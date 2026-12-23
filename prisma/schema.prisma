@@ -689,6 +689,7 @@ model Empresa {
   relatorioEnvios RelatorioEnvio[]
   pacotesContador PacoteContadorEnvio[]
   relatoriosPersonalizados RelatorioPersonalizado[]
+  manuaisEquipamento ManualEquipamento[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
   osEquipamentosRemovidos OsEquipamentoRemovido[]
   /// A13 (segunda rodada, item 6): os registros do primeiro acesso guiado do app (dados conferidos, ciência da LGPD, Pix)
@@ -12887,4 +12888,79 @@ model ResumoManhaEnvio {
   @@unique([usuarioId, dia])
   @@index([empresaId, criadoEm])
   @@map("resumo_manha_envios")
+}
+
+/// Frivo IA › manuais da empresa: o PDF do manual ou a tabela de códigos de erro (CSV) de uma marca e um modelo
+/// (modelo vazio = todos os modelos da marca). O técnico pergunta no app, dentro do equipamento, e a resposta sai só
+/// daqui (páginas e códigos), com o documento e a página. A leitura pela IA tem o custo medido.
+/// SQL: prisma/sql/2027-07-03_manuais_equipamento.sql
+model ManualEquipamento {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  marca           String   @db.VarChar(80)
+  modelo          String?  @db.VarChar(120)
+  /// "PDF" (manual) ou "TABELA" (CSV de códigos)
+  tipo            String   @db.VarChar(20)
+  nome            String   @db.VarChar(200)
+  arquivoNome     String   @map("arquivo_nome") @db.VarChar(200)
+  arquivoTipo     String   @map("arquivo_tipo") @db.VarChar(100)
+  arquivoTamanho  Int      @default(0) @map("arquivo_tamanho")
+  /// O arquivo no banco só quando o armazenamento está desligado ou falhou (arquivoPendente)
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  paginas         Int      @default(0)
+  codigos         Int      @default(0)
+  /// "PRONTO", "SEM_CODIGOS" (lido, sem tabela de códigos achada)
+  situacao        String   @default("PRONTO") @db.VarChar(20)
+  modeloIa        String?  @map("modelo_ia") @db.VarChar(60)
+  tokensEntrada   Int      @default(0) @map("tokens_entrada")
+  tokensSaida     Int      @default(0) @map("tokens_saida")
+  custoUsd        Decimal  @default(0) @map("custo_usd") @db.Decimal(12, 6)
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+  atualizadoEm    DateTime @updatedAt @map("atualizado_em")
+
+  empresa      Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  paginasTexto ManualPagina[]
+  codigosErro  ManualCodigo[]
+
+  @@index([empresaId, marca])
+  @@map("manuais_equipamento")
+}
+
+/// O texto de uma página do manual, como saiu do PDF: é dele que sai cada trecho citado
+model ManualPagina {
+  id        String @id @default(cuid())
+  manualId  String @map("manual_id")
+  empresaId String @map("empresa_id")
+  pagina    Int
+  texto     String @db.Text
+
+  manual ManualEquipamento @relation(fields: [manualId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, manualId])
+  @@map("manuais_paginas")
+}
+
+/// Um código de erro do manual ou da tabela. Do PDF, só entra o código que aparece no texto da página indicada.
+model ManualCodigo {
+  id        String  @id @default(cuid())
+  manualId  String  @map("manual_id")
+  empresaId String  @map("empresa_id")
+  /// Normalizado para busca: "E4", "CH05" (sem espaço nem hífen, maiúsculo)
+  codigo    String  @db.VarChar(20)
+  /// Como está no manual: "E-4", "CH 05"
+  exibicao  String  @db.VarChar(30)
+  descricao String  @db.Text
+  causa     String? @db.Text
+  solucao   String? @db.Text
+  pagina    Int?
+
+  manual ManualEquipamento @relation(fields: [manualId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, codigo])
+  @@index([manualId])
+  @@map("manuais_codigos")
 }
