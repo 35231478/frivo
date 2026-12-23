@@ -84,22 +84,6 @@ No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna 
 | O funil some: ao lado do período, a faixa dos contadores (Em aberto, Aprovados, Recusados, Total, Aguardando pedido) ficava com 19 px, sem nada à vista nem onde tocar | lista de Orçamentos | `components/orcamento/orcamentos-periodo.tsx`: no celular os contadores descem para a linha de baixo, com rolagem para o lado (como a lista de OS); no computador, igual. O robô passou a acusar "rolagem espremida" | idem |
 | X de remover (18 px) e "Tornar responsável" (20 px de altura) | quem executa: nova OS, gerar OS do orçamento, editar atividade | `components/os/seletor-tecnicos.tsx`: 44 px de toque abaixo do lg, sem mudar a altura do chip; mais folga entre as linhas | idem |
 
-## Corrigido na quarta rodada (relatórios e painel do financeiro)
-
-O que ficou diferente do computador ou do Conta Azul, com a decisão de cada ponto, está em
-`docs/financeiro/diferencas-celular.md`.
-
-| Problema | Onde aparecia | Correção | Teste |
-|---|---|---|---|
-| Os meses não apareciam: a coluna presa tomava 323 dos 346 px. Sem Tela cheia, e o cabeçalho sumia ao rolar | DRE, Visão de caixa, DRE por centro de custo, Fluxo de caixa mensal, Categorias por mês, Posição de contas, Vendas por cliente | `components/relatorios/quadro-relatorio.tsx`: tabela única, rolagem dentro dela, cabeçalho e primeira coluna presos, Recolher e Tela cheia (sai no Sair, no voltar do aparelho e no Esc) | `tests/unit/app-gestor-celular-4.test.ts` |
-| Tela cheia sem efeito no iPhone, primeira coluna solta, lista da engrenagem fora da tela | Relação de contas | `components/financeiro/relacao-contas-view.tsx` | idem |
-| Valor de nove dígitos passava da borda do cartão | Painel financeiro, Análise de inadimplentes, resumo dos relatórios | `components/ui/valor-que-cabe.tsx`: a letra diminui até caber | idem |
-| Exportar do menu Mais opções não baixava nada (fechar o menu volta o histórico e cancelava o download) | Contas a receber, Contas a pagar, Extrato | `baixarPeloLink` em `lib/baixar-cliente.ts`; os outros Exportar do financeiro também passam a baixar por link | idem |
-| Rótulos cortados nos cartões do dia | Fluxo de caixa diário | uma linha por valor, só os que têm valor | idem |
-| Botões do topo em três linhas | Extrato | Nova à vista, o resto no menu Mais opções | idem |
-| Descrição, categoria, cliente e serviço cortados | cartões do Extrato e da Competência, Análise de inadimplentes, Atividades do dia, Equipe hoje | o texto quebra a linha no celular | idem |
-| Voltar e Imprimir embaixo do relógio | relatório da OS, recibo, proposta de licitação | `app/(impressao)/layout.tsx`: área segura no topo | idem |
-
 ## Pendente
 
 | Problema | Onde | Motivo de ficar para depois |
@@ -107,8 +91,7 @@ O que ficou diferente do computador ou do Conta Azul, com a decisão de cada pon
 | Leitor de QR (folha que sobe) sem a área segura | Nova OS › equipamento, execução da atividade | o componente é usado sobretudo pelo app do técnico (outra sessão) |
 | Título cortado com o aparelho deitado ("Contas a…") | Contas a pagar e a receber | os dois arquivos estão em 4 PRs abertos (1242, 1250, 1253, 1264) |
 | "Faturar o mês" some no celular (só `md:` para cima e fora do Mais opções) | Contas a receber | mesmo arquivo dos PRs acima |
-| Tabela larga no celular (rola para o lado dentro do quadro) | baixas, análise por centros, margem, vendas por vendedor, situação dos contratos e dos orçamentos; itens do contrato | os relatórios de vários meses ganharam o quadro com Recolher e Tela cheia (quarta rodada, abaixo); faltam estes (`docs/financeiro/diferencas-celular.md`) |
-| O botão Tela cheia do mapa não faz nada no iPhone | Mapa | usa a tela cheia do navegador, que o iPhone não tem; trocar pela camada da página, como na Relação de contas |
+| Tabela larga no celular (rola para o lado dentro do quadro) | relatórios DRE, DRE por centro de custo, visão de caixa, baixas, relação de contas; itens do contrato | tabela por mês é larga por natureza; virar cartão é mudança de tela, não de componente |
 
 Conferido no aparelho depois da correção e retirado da lista: as telas de configurações abrem na gaveta comum e o Salvar fica acima da barra de início; o painel "Montar equipes" rola inteiro com o topo e o rodapé à vista; a ajuda do Horário comercial abre abaixo do relógio; o erro de hidratação não se repetiu (Chrome no fuso de São Paulo e em UTC); o salvar lento mostra o botão desligado com o ícone girando (o robô procurava o texto).
 
@@ -293,3 +276,41 @@ Colunas de perfil: administradora, gestor, financeiro, mínimo (✓ abre, — se
 | `/veiculos/[id]/editar` | ✓ ✓ · · | — | corrigido (toque < 44 px) |  |
 | `/veiculos/checklist` | ✓ ✓ — — | — | corrigido (toque < 44 px) |  |
 | `/veiculos/novo` | ✓ ✓ — — | — | pendente (toque < 44 px) | coberto-pela-barra: base em 763px, barra de baixo em 756px (iphone); coberto-pela-barra: base em 885px, barra de baixo em 756px (iphone); coberto-pela-barra: base em 841px, barra de baixo em 746px (android) |
+
+## Corrigido na quinta rodada (relatórios e painel do financeiro)
+
+O que ficou diferente do computador ou do Conta Azul, com a decisão de cada ponto, está em
+`docs/financeiro/diferencas-celular.md`.
+
+| Problema | Onde aparecia | Correção | Teste |
+|---|---|---|---|
+| Os meses não apareciam: a coluna presa tomava 323 dos 346 px. Sem Tela cheia, e o cabeçalho sumia ao rolar | DRE, Visão de caixa, DRE por centro de custo, Fluxo de caixa mensal, Categorias por mês, Posição de contas, Vendas por cliente | `components/relatorios/quadro-relatorio.tsx`: tabela única, rolagem dentro dela, cabeçalho e primeira coluna presos, Recolher e Tela cheia (sai no Sair, no voltar do aparelho e no Esc) | `tests/unit/app-gestor-celular-4.test.ts` |
+| Tela cheia sem efeito no iPhone, primeira coluna solta, lista da engrenagem fora da tela | Relação de contas | `components/financeiro/relacao-contas-view.tsx` | idem |
+| Valor de nove dígitos passava da borda do cartão | Painel financeiro, Análise de inadimplentes, resumo dos relatórios | `components/ui/valor-que-cabe.tsx`: a letra diminui até caber | idem |
+| Exportar do menu Mais opções não baixava nada (fechar o menu volta o histórico e cancelava o download) | Contas a receber, Contas a pagar, Extrato | `baixarPeloLink` em `lib/baixar-cliente.ts`; os outros Exportar do financeiro também passam a baixar por link | idem |
+| Rótulos cortados nos cartões do dia | Fluxo de caixa diário | uma linha por valor, só os que têm valor | idem |
+| Botões do topo em três linhas | Extrato | Nova à vista, o resto no menu Mais opções | idem |
+| Descrição, categoria, cliente e serviço cortados | cartões do Extrato e da Competência, Análise de inadimplentes, Atividades do dia, Equipe hoje | o texto quebra a linha no celular | idem |
+| Voltar e Imprimir embaixo do relógio | relatório da OS, recibo, proposta de licitação | `app/(impressao)/layout.tsx`: área segura no topo | idem |
+
+Prints antes e depois em 390: `docs/prints/app-gestor-celular/27-` a `39-`. Esta rodada resolve quatro linhas dos
+pendentes: tabela larga no celular (nos relatórios de vários meses), Relação de contas, rótulos do Fluxo de caixa diário
+e topo do Extrato. Resolve também o relatório da OS sob o relógio.
+
+Pendente novo: o botão Tela cheia do Mapa não faz nada no iPhone, porque usa a tela cheia do navegador, que o aparelho
+não tem. A correção é a mesma da Relação de contas.
+
+### Relatórios e painel testados na quinta rodada
+
+Administradora, gestor, financeiro e mínimo, no iPhone (390) e no Android (360).
+
+| Tela | Administradora e financeiro | Gestor e mínimo | Resultado |
+|---|---|---|---|
+| Painel do início | abre | abre (o mínimo, sem os blocos) | corrigido |
+| Painel financeiro | abre | sem permissão | corrigido |
+| DRE, Visão de caixa, DRE por centro de custo | Recolher, Expandir, Tela cheia, Sair, voltar, Exportar | sem permissão | corrigido |
+| Fluxo de caixa mensal e diário | os mesmos, no mensal; cartões por dia, no diário | sem permissão | corrigido |
+| Relação de contas | filtros, engrenagem, expandir, Tela cheia, Exportar | sem permissão | corrigido |
+| Posição de contas, Vendas por cliente, Categorias por mês | Tela cheia, Sair, voltar, Exportar | sem permissão | corrigido |
+| Análise de inadimplentes | abas, cartões, Exportar | sem permissão | corrigido |
+| Extrato | Nova, Mais opções, Exportar, Imprimir | sem permissão | corrigido |
