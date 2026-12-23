@@ -31,11 +31,13 @@ import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
 import { FERRAMENTAS_CONTAS } from "@/lib/ia/ferramentas-contas";
 import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
 import { FERRAMENTAS_FORMULARIOS } from "@/lib/ia/ferramentas-formularios";
-import { FERRAMENTAS_RELATORIO } from "@/lib/ia/ferramentas-relatorio";
 import { FERRAMENTAS_OS } from "@/lib/ia/ferramentas-os";
 import { FERRAMENTAS_COMERCIAL } from "@/lib/ia/ferramentas-comercial";
 import { FERRAMENTAS_CADASTRO } from "@/lib/ia/ferramentas-cadastro";
 import { FERRAMENTAS_OPERACAO } from "@/lib/ia/ferramentas-operacao";
+import { FERRAMENTAS_BANCO } from "@/lib/ia/ferramentas-banco";
+import { FERRAMENTAS_COBRANCA } from "@/lib/ia/ferramentas-cobranca";
+import { FERRAMENTAS_RELATORIO } from "@/lib/ia/ferramentas-relatorio";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
@@ -441,14 +443,17 @@ export const FERRAMENTAS: Ferramenta[] = [
   ...FERRAMENTAS_SEMANA,
   // Tarefas pelo chat, grupo 1: contas a pagar e a receber (preparar_* só propõe)
   ...FERRAMENTAS_CONTAS,
-  // Achar um relatório pela descrição: só o link com o período, sem valor
-  ...FERRAMENTAS_RELATORIO,
   // Tarefas pelo chat, grupo 2: OS e agenda (lib/ia/ferramentas-os prepara; lib/ia/ferramentas-operacao só lê)
   ...FERRAMENTAS_OS,
   // Orçamento, faturamento, contrato, cadastro e estoque (grupo 3 das tarefas pelo chat)
   ...FERRAMENTAS_COMERCIAL,
   ...FERRAMENTAS_CADASTRO,
   ...FERRAMENTAS_OPERACAO,
+  // Tarefas pelo chat, grupo 4: banco, boleto, nota e contador
+  ...FERRAMENTAS_BANCO,
+  ...FERRAMENTAS_COBRANCA,
+  // Achar um relatório pela descrição: só o link com o período, sem valor
+  ...FERRAMENTAS_RELATORIO,
 ];
 
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));

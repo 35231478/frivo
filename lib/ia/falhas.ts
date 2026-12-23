@@ -129,12 +129,20 @@ const PEDIDO: Record<string, RegExp> = {
   preparar_cliente: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnovo cliente\b/,
   preparar_local: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnov[ao] (local|unidade|endereco|filial|loja)\b/,
   preparar_equipamento: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnovo (equipamento|aparelho|split|ar)\b/,
+  // Banco, boleto, nota e contador (grupo 4): "inporta o estrato", "consilia", "boletto"
+  preparar_transferencia: /\b(pass?[ae]r?|transfer\w*|transfir\w*|mand[ae]r?|mov[ae]r?|tir[ae]r?|jog[aeu]\w*|coloc\w*|poe|manda)\b.{0,60}\b(pr[oa]|para|no|na|do|da|entre)\b/,
+  preparar_extrato: /\b(i[mn]port\w*|con[sc]ili\w*|sub[ei]r?|carreg\w*|bat[ea]r?)\b|\b(cri[ae]r?|lan[cs]\w*|registr\w*|desfa[zsc]\w*)\b.{0,80}\b(e[xs]trato|con[sc]ili\w*|banco)\b/,
+  preparar_boleto: /\b([gj]er[ae]r?|emit[ei]r?|emiss?ao|fa[czs]\w*|mand[ae]r?|envi[ae]r?|reenvi\w*|cri[ae]r?|segunda via|solt[ae]r?)\b.{0,60}\bbolett?o\w*/,
+  preparar_nota: /\b(emit[ei]r?|[gj]er[ae]r?|tir[ae]r?|fa[czs]\w*|solt[ae]r?|cri[ae]r?|emiss?ao)\b.{0,40}\b(notas?|nfs?e?|nfs-e|nf)\b/,
+  preparar_acordo: /\b(rene[gj]oci\w*|acordo|parcel[ae]r?|dividir|divid[ae])\b|\b(quer|pediu|vai|topou|combinou|fechou)\b.{0,60}\b(\d+ ?x|\d+ (vezes|parcelas))/,
+  preparar_mudanca_conta: /\b(poe|coloc\w*|bot[ae]r?|troc[ae]r?|tro[kq]\w*|mud[ae]r?|alter[ae]r?|pass?[ae]r?)\b.{0,80}\b(sair?|pelo|pela|conta|banco)\b|\b(e[xs]clu\w*|apag\w*|can[cs]el\w*|delet\w*|tir[ae]r?|copi[ae]r?|clon[ae]r?|duplic\w*|repet\w*|anex\w*|junt[ae]r?)\b/,
+  preparar_contador: /\b(mand[ae]r?|envi[ae]r?|pass?[ae]r?|encaminh\w*)\b.{0,60}\b(contador\w*|contabil\w*)\b/,
   preparar_renovacao: /\b(renov(a|ar|e|ou|amos)|prorrog\w*|estend\w*|prolong\w*)\b/,
 };
 /** As ações com pedido conferido (o teste confere que toda preparar_* está aqui) */
 export const ACOES_COM_PEDIDO = Object.keys(PEDIDO);
 /** Onde o valor em reais só entra se a pessoa digitou */
-const VALOR_DITO = ["preparar_cobranca", "preparar_despesa", "preparar_baixa", "preparar_estorno", "preparar_vencimento", "preparar_despesa_os"];
+const VALOR_DITO = ["preparar_cobranca", "preparar_despesa", "preparar_baixa", "preparar_estorno", "preparar_vencimento", "preparar_despesa_os", "preparar_transferencia", "preparar_extrato", "preparar_boleto", "preparar_nota", "preparar_mudanca_conta"];
 
 /** Os valores em reais que aparecem no texto da pessoa (em centavos): "R$ 1.250,00", "980", "mil e duzentos" */
 export function valoresDoTexto(texto: string): Set<number> {
@@ -174,11 +182,18 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
       return "O preço de cada item tem de ser o que a pessoa digitou. Pergunte o preço.";
     }
   }
+  if (ferramenta === "preparar_acordo") {
+    // Juros e desconto do acordo são decisão da pessoa: só o que ela digitou
+    const { juros, desconto } = (entrada ?? {}) as { juros?: unknown; desconto?: unknown };
+    const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(f)]));
+    if ([juros, desconto].some((v) => v != null && !(typeof v === "number" && ditos.has(Math.round(v * 100))))) return "Juros e desconto têm de ser os que a pessoa digitou. Prepare sem eles.";
+  }
   if (VALOR_DITO.includes(ferramenta)) {
     const valor = (entrada as { valor?: unknown } | null)?.valor;
     const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(f)]));
     const dito = typeof valor === "number" && ditos.has(Math.round(valor * 100));
     if (ferramenta === "preparar_cobranca" && !dito) return "O valor da cobrança tem de ser o que a pessoa digitou. Pergunte o valor.";
+    if (ferramenta === "preparar_transferencia" && !dito) return "O valor da transferência tem de ser o que a pessoa digitou. Pergunte o valor.";
     if ((ferramenta === "preparar_despesa" || ferramenta === "preparar_despesa_os") && !dito) return "O valor da despesa tem de ser o que a pessoa digitou. Pergunte o valor.";
     // Conta que já existe: o valor é o gravado nela; só vai junto quando a pessoa disse um
     if (valor != null && !dito) return "A pessoa não digitou este valor. Prepare sem o valor: vale o que está gravado na conta.";
