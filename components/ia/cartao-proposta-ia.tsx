@@ -4,7 +4,7 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { AlertTriangle, Check, ClipboardCheck, Loader2, Paperclip, X } from "lucide-react";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
-import { prepararDataUrl } from "@/lib/anexos-enviar";
+import { LIMITE_ENVIO_JSON, prepararDataUrl } from "@/lib/anexos-enviar";
 import { abrirValido, type FeitoIA, type PropostaIA } from "@/lib/ia/proposta";
 
 /**
@@ -22,6 +22,25 @@ export type PropostaNaConversa = PropostaIA & { desfecho?: DesfechoProposta };
 
 /** Sem resposta do servidor neste tempo, o cartão volta a aceitar o clique (gravar duas vezes o servidor não deixa) */
 const ESPERA_MS = 20_000;
+/** O banco, a prefeitura e o pacote do contador respondem mais devagar que uma gravação comum */
+const ESPERA_LONGA: Partial<Record<PropostaIA["tipo"], number>> = { gerar_boleto: 60_000, enviar_boleto: 60_000, emitir_nota: 60_000, enviar_contador: 280_000 };
+
+/** O arquivo que cada cartão pede (lib/ia/proposta: `arquivo`) */
+const ARQUIVO = {
+  cupom: { botao: "Anexar foto do cupom", obrigatorio: "Anexar foto do cupom (obrigatória)", aceita: "image/*", tipos: TIPOS_IMAGEM, erro: "Anexe a foto do cupom (JPG, PNG, WEBP ou HEIC)." },
+  documento: { botao: "Anexar comprovante", obrigatorio: "Anexar comprovante", aceita: "image/*,application/pdf", tipos: ["application/pdf", ...TIPOS_IMAGEM], erro: "Anexe um PDF ou uma imagem (JPG, PNG, WEBP ou HEIC)." },
+  ofx: { botao: "Escolher arquivo OFX", obrigatorio: "Escolher arquivo OFX", aceita: ".ofx", tipos: [], erro: "Escolha o arquivo OFX do banco." },
+} as const;
+
+/** O extrato vai como veio do banco: o servidor confere o conteúdo ao importar */
+async function lerOfx(f: File): Promise<{ ok: true; nome: string; dataUrl: string } | { ok: false; erro: string }> {
+  if (!/\.ofx$/i.test(f.name) || !f.size) return { ok: false, erro: ARQUIVO.ofx.erro };
+  if (f.size > LIMITE_ENVIO_JSON) return { ok: false, erro: "O arquivo passa de 3 MB. Exporte um período menor." };
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { ok: true, nome: f.name, dataUrl: `data:application/x-ofx;base64,${btoa(s)}` };
+}
 const MSG_SEM_CONEXAO = "Sem conexão. Confirme quando a conexão voltar.";
 const MSG_SEM_RESPOSTA = "Sem resposta do servidor. Confira na tela antes de tentar de novo.";
 
@@ -57,13 +76,14 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
   // A foto do cupom fica só neste cartão aberto: não vai para o modelo nem para o histórico da conversa
   const [foto, setFoto] = useState<{ nome: string; dataUrl: string } | null>(null);
   const faltaFoto = proposta.comprovante === "obrigatorio" && !foto;
+  const pede = ARQUIVO[proposta.arquivo ?? "cupom"];
   const d = proposta.desfecho;
 
   async function anexar(e: ChangeEvent<HTMLInputElement>) {
     const arq = e.target.files?.[0];
     e.target.value = "";
     if (!arq) return;
-    const p = await prepararDataUrl(arq, { tipos: TIPOS_IMAGEM, mensagemTipo: "Anexe a foto do cupom (JPG, PNG, WEBP ou HEIC).", imagemPrecisaAbrir: true });
+    const p = proposta.arquivo === "ofx" ? await lerOfx(arq) : await prepararDataUrl(arq, { tipos: pede.tipos, mensagemTipo: pede.erro, imagemPrecisaAbrir: true });
     if (!p.ok) { setErro(p.erro); return; }
     setFoto({ nome: p.nome, dataUrl: p.dataUrl }); setErro(null);
   }
@@ -72,11 +92,11 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
     if (gravando || !conectado || faltaFoto) return;
     setGravando(true); setErro(null);
     const ctrl = new AbortController();
-    const prazo = setTimeout(() => ctrl.abort(), ESPERA_MS);
+    const prazo = setTimeout(() => ctrl.abort(), ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
     try {
       const res = await fetch("/api/ia/acoes", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: proposta.token, ...(foto && { comprovante: foto.dataUrl }) }), signal: ctrl.signal,
+        body: JSON.stringify({ token: proposta.token, ...(foto && { comprovante: foto.dataUrl, ...(proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }) }), signal: ctrl.signal,
       });
       const j = await res.json().catch(() => ({}));
       if (res.ok && j?.feito && typeof j.feito.texto === "string") {
@@ -135,13 +155,13 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
           {!conectado && !erro && <p className="mt-2 text-ink-muted" data-proposta-offline>{MSG_SEM_CONEXAO}</p>}
           {proposta.comprovante && (foto ? (
             <p className="mt-3 flex items-center gap-2 text-ink" data-comprovante-anexado>
-              <Paperclip className="w-4 h-4 shrink-0 text-ink-muted" aria-hidden /><span className="truncate">{foto.nome || "Foto do cupom"}</span>
-              <button type="button" onClick={() => setFoto(null)} disabled={gravando} aria-label="Tirar o comprovante" className="rounded p-1 hover:bg-surface-page"><X className="w-4 h-4" aria-hidden /></button>
+              <Paperclip className="w-4 h-4 shrink-0 text-ink-muted" aria-hidden /><span className="truncate">{foto.nome || "Arquivo"}</span>
+              <button type="button" onClick={() => setFoto(null)} disabled={gravando} aria-label="Tirar o arquivo" className="rounded p-1 hover:bg-surface-page"><X className="w-4 h-4" aria-hidden /></button>
             </p>
           ) : (
             <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-card border border-surface-border bg-white px-3 py-2 text-ink hover:bg-surface-alt focus-within:ring-2 focus-within:ring-primary-500">
-              <Paperclip className="w-4 h-4" aria-hidden />{faltaFoto ? "Anexar foto do cupom (obrigatória)" : "Anexar foto do cupom"}
-              <input type="file" accept="image/*" className="sr-only" onChange={anexar} data-anexar-comprovante />
+              <Paperclip className="w-4 h-4" aria-hidden />{faltaFoto ? pede.obrigatorio : pede.botao}
+              <input type="file" accept={pede.aceita} className="sr-only" onChange={anexar} data-anexar-comprovante />
             </label>
           ))}
           <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -35,6 +35,8 @@ import { FERRAMENTAS_OS } from "@/lib/ia/ferramentas-os";
 import { FERRAMENTAS_COMERCIAL } from "@/lib/ia/ferramentas-comercial";
 import { FERRAMENTAS_CADASTRO } from "@/lib/ia/ferramentas-cadastro";
 import { FERRAMENTAS_OPERACAO } from "@/lib/ia/ferramentas-operacao";
+import { FERRAMENTAS_BANCO } from "@/lib/ia/ferramentas-banco";
+import { FERRAMENTAS_COBRANCA } from "@/lib/ia/ferramentas-cobranca";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
@@ -446,6 +448,9 @@ export const FERRAMENTAS: Ferramenta[] = [
   ...FERRAMENTAS_COMERCIAL,
   ...FERRAMENTAS_CADASTRO,
   ...FERRAMENTAS_OPERACAO,
+  // Tarefas pelo chat, grupo 4: banco, boleto, nota e contador
+  ...FERRAMENTAS_BANCO,
+  ...FERRAMENTAS_COBRANCA,
 ];
 
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
