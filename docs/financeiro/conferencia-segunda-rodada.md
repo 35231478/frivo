@@ -144,7 +144,7 @@ Nada disto foi mudado. São regras, e não contas erradas.
 
 1. Com "Controlar estoque do veículo" ligado, a contagem do almoxarifado compara com o saldo da empresa inteira, com o que
    está nos veículos. É o caso que mais pesa: a contagem certa do almoxarifado vira falta.
-2. O custo da nota não inclui frete, desconto nem IPI.
+2. O custo da nota não inclui frete, desconto nem IPI. Corrigido em 23/12: [diferencas-de-regra.md](diferencas-de-regra.md). Corrigido em 23/12: [diferencas-de-regra.md](diferencas-de-regra.md).
 3. O hodômetro aceita voltar, e a manutenção com quilometragem maior não atualiza a do veículo.
 4. Documento renovado, com a conta anterior paga, não gera conta nova.
 5. Compras e a planilha do estoque usam o último custo, e não o médio.

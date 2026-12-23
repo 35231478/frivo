@@ -174,7 +174,7 @@ delas. O extrato é a mesma informação por data, junta e com saldo, como no Co
   inicial", fora dos totais. Os filtros da lista (busca, Mais filtros, totais) só escondem linhas: o saldo de cada
   uma é sempre o da conta.
 - **Conta.** O seletor mostra "Selecionar todas", "(Em branco)" e as contas ativas, como o "Saldo das contas
-  ativas" do F1. Conta inativa fica fora do extrato; para ver o histórico dela, a pessoa reativa a conta.
+  ativas" do F1. Sem filtro, o que passou por conta inativada continua no mês dele, como no Conta Azul (23/12/2026).
 - **Mais filtros** com dado hoje, na ordem do Conta Azul: Categoria, Centro de custo, Cliente/Fornecedor, Situação,
   Tipo. Os outros entram com o dado (agendamento no P7 do pagar, conciliação na Parte 7, recorrência no PR 4 do
   receber) ou num PR pequeno depois (Baixa, Forma de pagamento, Origem, valores, Vencimento original, Data de
@@ -332,7 +332,7 @@ Fluxo de caixa mensal
   mensal.
 - **Realizado:** as linhas realizadas do extrato do ano, as mesmas do diário. O saldo realizado de cada mês é o
   saldo das contas, e o de dezembro bate com o de hoje.
-- **Previsto:** as contas pelo vencimento e pelo valor, pagas ou não. Ficam fora a cancelada, a perda (como no F4),
+- **Previsto:** as contas pela data de previsão (sem ela, a de vencimento) e pelo valor, pagas ou não. Ficam fora a cancelada, a perda (como no F4),
   a renegociada e o lançamento parcelado; as parcelas entram. A conta é a da receita ou da despesa. O saldo
   previsto parte do mesmo saldo real de 31/12 do ano anterior e corre com o previsto.
 - **Categorias:** as de hoje numa lista só, em ordem alfabética, com "Sem categoria" no fim. Os grupos do plano
@@ -357,7 +357,7 @@ O relatório avançado do diário. O print do Conta Azul ainda não veio; entrou
   No diário: Acessar relatório avançado ▾ › Análise por categorias, com o mesmo período e as mesmas contas.
 - **Realizado (o padrão):** as receitas e despesas realizadas do período, as mesmas linhas do extrato. Ficam fora
   a transferência e o saldo inicial, que não são receita nem despesa.
-- **Previsto:** as contas pelo vencimento e pelo valor, como no mensal; a cancelada fica fora.
+- **Previsto:** as contas pela data de previsão (sem ela, a de vencimento) e pelo valor, como no mensal; a cancelada fica fora.
 - **Tela:** os números Receitas, Despesas e Resultado; depois uma lista de receitas e outra de despesas, a maior
   primeiro, com valor, parte do total (barra e %) e quantidade. "Sem categoria" vai no fim do empate.
 - **Clique na categoria:** abre o extrato com a categoria, o período e as contas; no realizado, só o realizado.
