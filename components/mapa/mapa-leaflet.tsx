@@ -15,6 +15,9 @@ export type TecnicoComPosicao = TecnicoNoMapa & { posicao: PosicaoNoMapa };
 /** A atividade do dia com o endereço no mapa (a unidade da OS com coordenadas) */
 export type AtividadeNoMapa = AtividadeDoDia & { lat: number; lng: number };
 
+/** O endereço da empresa: um pino fixo, fora dos grupos e do enquadramento */
+export interface EmpresaNoMapa { nome: string; lat: number; lng: number }
+
 /** Sem nenhum marcador, o mapa abre no Brasil inteiro */
 const BRASIL: L.LatLngTuple = [-14.2, -51.9];
 
@@ -62,6 +65,18 @@ function iconeGrupo(total: number, tecnico: TecnicoComPosicao | null, foto: stri
     : `<span data-grupo="${total}" class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white/70 bg-ok text-white text-sm font-bold shadow-elevated">${total}</span>`;
   return L.divIcon({ className: "", html, iconSize: [44, 44], iconAnchor: [22, 22] });
 }
+
+/** O pino da empresa (o prédio, escuro), como na legenda */
+const TRACOS_DO_PREDIO = ["M9 22v-4h6v4", "M8 6h.01M16 6h.01M12 6h.01", "M12 10h.01M12 14h.01", "M16 10h.01M16 14h.01", "M8 10h.01M8 14h.01"];
+const iconeEmpresa = () => L.divIcon({
+  className: "",
+  html: [
+    `<span data-pino-empresa class="flex items-center justify-center w-8 h-8 rounded-lg border-2 border-white bg-ink text-white shadow-elevated">`,
+    `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" `, `stroke="currentColor" stroke-width="2" aria-hidden="true">`,
+    `<rect width="16" height="20" x="4" y="2" rx="2"/>`, ...TRACOS_DO_PREDIO.map((d) => `<path d="${d}"/>`), `</svg></span>`,
+  ].join(""),
+  iconSize: [32, 32], iconAnchor: [16, 16], popupAnchor: [0, -18],
+});
 
 type Item = { tipo: "tecnico"; id: string; lat: number; lng: number; t: TecnicoComPosicao } | { tipo: "atividade"; id: string; lat: number; lng: number; a: AtividadeNoMapa };
 
@@ -178,7 +193,8 @@ function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcado
  * outro, viram um grupo com o número. Recebe só dados — a mesma tela serve quando as posições passarem a chegar do
  * app nativo, em segundo plano: muda a frequência com que `tecnicos` é atualizado, não o mapa.
  */
-export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {}, agora, selecionado, enquadrar, tamanho = 0, onSelecionar }: {
+export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {}, agora, selecionado, enquadrar, tamanho = 0, onSelecionar, empresa = null }: {
+  empresa?: EmpresaNoMapa | null;
   tecnicos: TecnicoComPosicao[]; atividades?: AtividadeNoMapa[]; fotos?: Record<string, string | null>; nomes?: Record<string, string>; agora: number; selecionado: string | null;
   /** Muda quando alguém pede "Enquadrar todos" */ enquadrar: number;
   /** Muda quando a área do mapa muda de tamanho (tela cheia) */ tamanho?: number;
@@ -189,11 +205,12 @@ export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {},
     ...tecnicos.map((t) => ({ tipo: "tecnico" as const, id: t.id, lat: t.posicao.lat, lng: t.posicao.lng, t })),
     ...atividades.map((a) => ({ tipo: "atividade" as const, id: a.id, lat: a.lat, lng: a.lng, a })),
   ], [tecnicos, atividades]);
-  const centro = useMemo<L.LatLngTuple>(() => (itens[0] ? [itens[0].lat, itens[0].lng] : BRASIL), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const centro = useMemo<L.LatLngTuple>(() => (itens[0] ? [itens[0].lat, itens[0].lng] : empresa ? [empresa.lat, empresa.lng] : BRASIL), []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <MapContainer center={centro} zoom={itens.length ? 13 : 4} scrollWheelZoom className="h-full w-full" data-mapa-leaflet>
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Enquadramento itens={itens} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} marcadores={marcadores} />
+      {empresa && <Marker position={[empresa.lat, empresa.lng]} icon={iconeEmpresa()} title={empresa.nome} alt={`Empresa: ${empresa.nome}`} zIndexOffset={-200}><Popup>{empresa.nome}</Popup></Marker>}
       <Camada itens={itens} agora={agora} selecionado={selecionado} fotos={fotos} nomes={nomes} onSelecionar={onSelecionar} marcadores={marcadores} />
     </MapContainer>
   );

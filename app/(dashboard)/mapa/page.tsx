@@ -28,7 +28,12 @@ export default async function MapaPage({ searchParams }: { searchParams?: Promis
   const agora = new Date();
   const dia = lerDia(sp.dia) ?? chaveDiaBR(agora);
   // A19: o "Em andamento há 1h12" só com a chave da empresa ligada
-  const [inicial, atividades] = await Promise.all([mapaDoEscritorio(u.empresaId), atividadesDoDia(u.empresaId, u, dia, agora)]);
+  const [inicial, atividades, cadastro] = await Promise.all([
+    mapaDoEscritorio(u.empresaId), atividadesDoDia(u.empresaId, u, dia, agora),
+    prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, nomeFantasia: true, latitude: true, longitude: true } }),
+  ]);
+  const empresa = cadastro && typeof cadastro.latitude === "number" && typeof cadastro.longitude === "number" && (cadastro.latitude || cadastro.longitude)
+    ? { nome: cadastro.nomeFantasia || cadastro.nome, lat: cadastro.latitude, lng: cadastro.longitude } : null;
   const { tecnicos, equipes } = await tecnicosDaOperacao(u.empresaId, [...new Set(atividades.flatMap((a) => a.tecnicoIds))]);
   // Lote 7 (auditoria Field): "Técnicos mais perto" da OS — o local dela, só da própria empresa
   const perto = sp.perto ? await pontoDaOs(u.empresaId, sp.perto) : null;
@@ -46,6 +51,7 @@ export default async function MapaPage({ searchParams }: { searchParams?: Promis
       equipes={equipes}
       tiposOs={tiposOs}
       perto={perto}
+      empresa={empresa}
     />
   );
 }

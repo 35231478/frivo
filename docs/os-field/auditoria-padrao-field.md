@@ -274,7 +274,7 @@ Telas que apareciam só nos prints antigos. Mesma regra: nada de nome, número, 
 
 ## Lista de diferenças: decisões de 23/12 e quem corrige
 
-A lista completa está em `docs/os-field/diferencas-field.csv` (121 linhas). Regra do Edione: operacional como o Field,
+A lista completa está em `docs/os-field/diferencas-field.csv` (150 linhas). Regra do Edione: operacional como o Field,
 financeiro e vendas como o Conta Azul; o que o Frivo tem a mais e é útil continua.
 
 - **20**: a lista de OS abre com as criadas nos últimos 3 meses, sem as canceladas, da mais nova para a mais antiga (decisão corrigida em 23/12). **76**: Orçamentos e vendas abre no mês atual.
@@ -285,7 +285,7 @@ financeiro e vendas como o Conta Azul; o que o Frivo tem a mais e é útil conti
 - **99**: QR Code no veículo, que leva ao checklist dele. **119**: ligado por padrão só para empresa nova.
 - **93 e 115** (campos personalizados): com o Edione, com a recomendação de deixar para depois da virada.
 
-Quem corrige: linhas 20 a 75 e 117 a 121, esta sessão; 1 a 19 e 90 a 116, a sessão Fluxos; 76 a 89, a sessão Orçamentos.
+Quem corrige: linhas 20 a 75 e 117 em diante, esta sessão (a 4, a sessão OS screen Field parity); 1 a 19 e 90 a 116, a sessão Fluxos; 76 a 89, a sessão Orçamentos.
 
 ### Lote F1 (linhas 20 a 24, 27, 28, 32 a 35, 53, 64 a 69, 71 e 73 a 75)
 
@@ -316,18 +316,37 @@ Quem corrige: linhas 20 a 75 e 117 a 121, esta sessão; 1 a 19 e 90 a 116, a ses
 - **Sistema**: o tempo em andamento conta em dias depois de 24 h; empresa nova já nasce com os quadros do relatório ligados;
   as listas mostram o esqueleto da tela enquanto carregam; o caminho no alto não mostra mais código de endereço.
 
+### Lote F3 (linhas 122 a 150)
+
+Comparação com os prints que chegaram em 23/12: Nova OS, filtros e colunas da OS, Linha do tempo, Mapa e Atividades do dia.
+
+- **Nova OS**: dados da OS à esquerda e atividades à direita (no celular, uma embaixo da outra). A primeira já vem para hoje,
+  na hora padrão da empresa ou na próxima meia hora, e "Deixar sem data" tira. Até 20 atividades, cada uma com quem executa,
+  data, classificação, duração e observação; tudo é gravado junto com a OS. Marcadores e anexos já na abertura: os anexos sobem
+  depois de a OS ser criada, com andamento e "Tentar de novo".
+- **Filtros da OS**: colaborador da atividade, bairro, cidade, data do prazo, criador e abertura da solicitação; situação do
+  prazo com várias escolhas; a ordem é a do Field, e os que só o Frivo tem ficam no fim.
+- **Colunas da OS** (escondidas por padrão): situação da última atividade, tempo de atividade, tempo pausado e os três totais.
+  Os totais só aparecem para quem vê valores.
+- **Filtros salvos**: a gaveta de filtros ganha a aba Salvos, em todas as listas que usam a gaveta.
+- **Atividades de um dia**: o dia à vista, com o anterior e o próximo; da primeira visita para a última; a hora com o fim, pela
+  duração; coluna Descrição; filtros Identificador, Descrição e Tipo de OS.
+- **Linha do tempo e Mapa**: o Otimizador de rotas no alto, já no dia da tela; no Mapa, o pino da empresa, com a legenda.
+- **Ficam como estão**: toda visita com hora marcada (decisão de 17/12) e Exportar Excel em Mais ações (12/12).
+- **Com o Edione**: Tipo de OS obrigatório na Nova OS e etiqueta no cliente.
+
 ## Falta print
 
 O que ainda não apareceu em nenhum print do Field. A comparação dessas telas usa só o padrão geral e fica para a volta
 seguinte.
 
-1. **Nova OS**: o formulário inteiro, e o que aparece depois de salvar.
-2. **Nova atividade** dentro da OS, e Editar atividade ainda Agendada (só há o da Concluída).
-3. **OS, gaveta Filtros**: rolar até o fim (só aparecem os três primeiros).
-4. **OS, menu Colunas**: rolar até o fim. O mesmo em Atividades, Orçamentos e Clientes.
+1. **Nova OS**: o formulário chegou; falta o que aparece depois de salvar.
+2. **Nova atividade** dentro da OS, e Editar atividade ainda Agendada (só há o da Concluída). Chegou em 23/12.
+3. **OS, gaveta Filtros**: rolar até o fim (só aparecem os três primeiros). Chegou em 23/12.
+4. **Menu Colunas** até o fim: o da OS chegou em 23/12; faltam Atividades, Orçamentos e Clientes.
 5. **Atividades, gaveta Filtros**: inteira.
 6. **OS, seleção em lote**: marcar duas linhas e abrir a setinha ao lado da caixa do cabeçalho (em OS, Atividades e Orçamentos).
-7. **OS, botão com ícone de planilha** da lista: o que abre.
+7. **OS, botão com ícone de planilha** da lista: o que abre. Chegou em 23/12.
 8. **OS, abas Produtos e Serviços com itens**, e a janela de adicionar. Orçamentos da OS com um orçamento.
 9. **OS, abrir um anexo e "Adicionar anexo"**; "Adicionar vínculo"; "Responder" formulário.
 10. **Orçamento aberto**: abas Itens, Anexos e Histórico; o de situação Pendente (editável); Mais ações aberto; Novo orçamento.
@@ -336,7 +355,7 @@ seguinte.
 13. **Equipes**: a lista e a equipe aberta.
 14. **Localizações** (menu Clientes) e **Histórico de viagens** (menu Ativos).
 15. **Cliente**: o resto da aba Geral, abas Atendimento, Modelos, Anexos, Campos customizados e Histórico.
-16. **Mapa**, **Linha do tempo** e **Atividades do dia**.
+16. **Mapa**, **Linha do tempo** e **Atividades do dia**. Chegou em 23/12.
 17. **Central de notificações** e uma notificação aberta.
 18. **Relatórios**: a página inicial e os relatórios do operacional.
 19. **Telas com erro e carregando**: qualquer uma (sem internet, por exemplo).

@@ -32,6 +32,8 @@ import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, situacaoPrazoExecu
 import { textoPrazo } from "@/lib/os/prazos";
 import { enderecoEmLinha } from "@/lib/tecnico/cartao";
 import { resumoStatus } from "@/lib/os/status";
+import { temposDasVisitas, ultimaVisita } from "@/lib/os/tempos-lista";
+import { totaisDaOs } from "@/lib/relatorio-os/totais";
 import { compararPorTipo, tiposDaOs } from "@/lib/os/ordem-por-tipo";
 import { pedidoDasOs, resumoOsAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
@@ -64,6 +66,8 @@ async function idsNaOrdemDoTipo(where: Prisma.OrdemServicoWhereInput, dir: "asc"
 const porId = <T extends { id: string }>(xs: T[]) => new Map(xs.map((x) => [x.id, x]));
 
 export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Date = new Date(), quem?: QuemVe) {
+  // Os totais da OS só vão para quem vê orçamentos ou o financeiro (sem eles, as colunas não existem no menu)
+  const veValores = !quem || pode(quem.permissoes, "orcamentos", "visualizar", quem.role ?? undefined) || pode(quem.permissoes, "financeiro", "visualizar", quem.role ?? undefined);
   const porTipo = sp.sort === SORT_TIPO;
   const sort = sp.sort && SORT_ORDENS[sp.sort] ? sp.sort : "criadoEm";
   const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
@@ -81,7 +85,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   };
 
   // 1ª onda: a contagem e a página pedida juntas (não esperam uma pela outra), e as opções dos filtros
-  const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir, osAFaturar, [ufsDaEmpresa, marcadoresAtivos, projetosAtivos]] = await Promise.all([
+  const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir, osAFaturar, [ufsDaEmpresa, marcadoresAtivos, projetosAtivos, colaboradores]] = await Promise.all([
     prisma.ordemServico.count({ where }),
     daPagina(pedida),
     prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
@@ -118,6 +122,8 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       temModulo(empresaId, "projetos").then((tem) => tem
         ? prisma.projeto.findMany({ where: { empresaId, ativo: true }, select: { id: true, numero: true, titulo: true }, orderBy: { criadoEm: "desc" } })
         : []),
+      // O filtro "Colaborador": quem executa as visitas
+      prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     ]),
   ]);
   const pagina = paginaValida(pedida, porPagina, total);
@@ -132,11 +138,11 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   };
   // COM-1: o vendedor da OS (gravado ao gerar do orçamento) ou, na OS antiga, o do orçamento de origem
   const origens = ordens.filter((o) => !o.vendedorId && o.orcamentoOrigemId).map((o) => o.orcamentoOrigemId!);
-  const [clientesOs, unidades, responsaveis, atividades, equipes, tecnicos, itensMedicao, medicoes, pedidos, pausas, cfgAoVivo, tiposDasOs, equipesCadastradas, equipesDaAtividade, vendasOrigem, vinculosMarcadores, obras] = ids.length ? await Promise.all([
+  const [clientesOs, unidades, responsaveis, atividades, equipes, tecnicos, itensMedicao, medicoes, pedidos, pausas, cfgAoVivo, tiposDasOs, equipesCadastradas, equipesDaAtividade, vendasOrigem, vinculosMarcadores, obras, pausasDasOs, itensDasOs] = ids.length ? await Promise.all([
     doIds(ordens.map((o) => o.clienteId), (i) => prisma.cliente.findMany({ where: { id: { in: i } }, select: { id: true, nome: true, nomeFantasia: true, logo: true } })),
     doIds(ordens.map((o) => o.unidadeId), (i) => prisma.unidade.findMany({ where: { id: { in: i } }, select: { id: true, nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } })),
     doIds(ordens.map((o) => o.responsavelId), (i) => prisma.usuario.findMany({ where: { id: { in: i } }, select: { id: true, nome: true } })),
-    prisma.atividadeOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { id: true, ordemServicoId: true, status: true, dataAgendada: true, iniciadaEm: true, tecnicoId: true, tipoOsId: true, equipeId: true } }),
+    prisma.atividadeOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { id: true, ordemServicoId: true, status: true, dataAgendada: true, iniciadaEm: true, concluidaEm: true, criadoEm: true, tecnicoId: true, tipoOsId: true, equipeId: true } }),
     prisma.atividadeTecnico.findMany({ where: { atividade: { ordemServicoId: { in: ids } } }, select: { atividadeId: true, tecnicoId: true } }),
     // os técnicos das atividades (responsáveis e membros das equipes), numa consulta só
     prisma.tecnico.findMany({
@@ -164,7 +170,10 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     prisma.osMarcadorVinculo.findMany({ where: { ordemServicoId: { in: ids }, empresaId }, select: { ordemServicoId: true, marcador: { select: { nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } }),
     // Projetos (O-1, PR B): a obra de cada OS da página (o selo "OBR-N" ao lado do número)
     prisma.projetoOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { ordemServicoId: true, projeto: { select: { id: true, numero: true, titulo: true } } } }),
-  ]) : [[], [], [], [], [], [], [], [], new Map(), [], null, [], [], [], [], [], []];
+    // As colunas de tempo (todas as pausas) e as de total (as linhas das abas Serviços e Produtos)
+    prisma.atividadePausa.findMany({ where: { empresaId, atividade: { ordemServicoId: { in: ids } } }, select: { atividadeId: true, inicio: true, fim: true } }),
+    veValores ? prisma.osItemOrcamento.findMany({ where: { ordemServicoId: { in: ids } }, select: { ordemServicoId: true, tipo: true, valorTotal: true } }) : Promise.resolve([]),
+  ]) : [[], [], [], [], [], [], [], [], new Map(), [], null, [], [], [], [], [], [], [], []];
   // A19: as atividades com pausa aberta não estão correndo (ficam com o selo da pausa)
   const aoVivoLigado = cfgAoVivo?.osAndamentoAoVivo ?? true;
   const pausadas = new Set(pausas.map((p) => p.atividade.id));
@@ -204,6 +213,10 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const marcadoresDa = new Map<string, { nome: string; cor: string }[]>();
   for (const v of vinculosMarcadores) marcadoresDa.set(v.ordemServicoId, [...(marcadoresDa.get(v.ordemServicoId) ?? []), v.marcador]);
   const obraDa = new Map(obras.map((x) => [x.ordemServicoId!, x.projeto]));
+  const pausasDa = new Map<string, { inicio: Date; fim: Date | null }[]>();
+  for (const p of pausasDasOs) pausasDa.set(p.atividadeId, [...(pausasDa.get(p.atividadeId) ?? []), p]);
+  const itensDa = new Map<string, typeof itensDasOs>();
+  for (const i of itensDasOs) itensDa.set(i.ordemServicoId, [...(itensDa.get(i.ordemServicoId) ?? []), i]);
   const linhas = ordens.map((o) => {
     const ats = atividadesDa.get(o.id) ?? [];
     // Técnicos das atividades (responsáveis + membros das equipes), deduplicados por id e ordenados por nome (pt-BR)
@@ -250,6 +263,10 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       // A19: desde quando a OS tem atividade correndo (null = nada correndo agora, ou a chave da empresa desligada)
       aoVivoDesde: aoVivoLigado ? inicioAoVivo(ats.map((a) => ({ ...a, pausada: pausadas.has(a.id) }))) : null,
       obra: obraDa.get(o.id) ?? null,
+      // As colunas do fim do menu do Field: a situação da última visita, os tempos e os totais (só para quem vê valores)
+      ultimaSituacao: ultimaVisita(ats)?.status ?? null,
+      ...temposDasVisitas(ats.map((a) => ({ ...a, pausas: pausasDa.get(a.id) ?? [] })), agora),
+      totais: veValores ? totaisDaOs(itensDa.get(o.id)) : undefined,
     };
   });
 
@@ -266,6 +283,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       clientes: opcoesDeClientes(clientes),
       usuarios: usuarios.map((u) => ({ value: u.id, label: u.nome })),
       tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
+      colaboradores: colaboradores.map((t) => ({ value: t.id, label: t.nome })),
       contratos: contratos.map((c) => ({ value: c.id, label: c.numero })),
       // O filtro "Estado": só os estados onde a empresa tem local de atendimento
       ufs: ufsDaEmpresa

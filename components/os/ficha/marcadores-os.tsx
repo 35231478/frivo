@@ -3,7 +3,8 @@
 /**
  * MARCADORES DA OS (OS igual ao Field, parte 7), no alto de Dados da OS: os marcadores da OS (a bolinha na cor e o
  * nome) e "+ Adicionar", que abre a lista da empresa com "Pesquisar" para marcar ou desmarcar, e cria um marcador
- * novo (nome e cor) quando a pesquisa não acha. Cada mudança grava na hora e fica no Histórico.
+ * novo (nome e cor) quando a pesquisa não acha. Cada mudança grava na hora e fica no Histórico. Na Nova OS (sem `osId`),
+ * a escolha só vai para a tela (`onMudar`) e é gravada com a OS.
  */
 import { useEffect, useRef, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
@@ -26,7 +27,10 @@ function Pilula({ m, onRemover }: { m: Marcador; onRemover?: () => void }) {
   );
 }
 
-export function MarcadoresOs({ osId, iniciais, podeEditar }: { osId: string; iniciais: Marcador[]; podeEditar: boolean }) {
+export function MarcadoresOs({ osId, iniciais, podeEditar, onMudar, podeCadastrar = true }: {
+  osId: string | null; iniciais: Marcador[]; podeEditar: boolean; onMudar?: (m: Marcador[]) => void;
+  /** Sem a permissão de editar a OS, só escolhe entre os que já existem */ podeCadastrar?: boolean;
+}) {
   const [marcados, setMarcados] = useState<Marcador[]>(iniciais);
   const [aberto, setAberto] = useState(false);
   const [lista, setLista] = useState<Marcador[] | null>(null);
@@ -52,6 +56,7 @@ export function MarcadoresOs({ osId, iniciais, podeEditar }: { osId: string; ini
   }, [aberto]);
 
   async function gravar(novos: Marcador[]) {
+    if (!osId) { setMarcados(novos); onMudar?.(novos); setOcupado(false); return; }
     setOcupado(true); setErro("");
     try {
       const r = await fetch(`/api/ordens/${osId}/marcadores`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: novos.map((m) => m.id) }) });
@@ -77,7 +82,7 @@ export function MarcadoresOs({ osId, iniciais, podeEditar }: { osId: string; ini
   const alternar = (m: Marcador) => void gravar(marcados.some((x) => x.id === m.id) ? marcados.filter((x) => x.id !== m.id) : [...marcados, m]);
   const achados = pesquisarPorNome(lista ?? [], busca);
   const nomeNovo = nomeDoCadastro(busca);
-  const podeCriar = !!nomeNovo && !(lista ?? []).some((m) => m.nome.toLowerCase() === nomeNovo.toLowerCase());
+  const podeCriar = podeCadastrar && !!nomeNovo && !(lista ?? []).some((m) => m.nome.toLowerCase() === nomeNovo.toLowerCase());
 
   return (
     <div className="mb-4" data-marcadores-os>
@@ -96,7 +101,7 @@ export function MarcadoresOs({ osId, iniciais, podeEditar }: { osId: string; ini
             <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar" aria-label="Pesquisar marcadores" autoFocus />
             <ul className="mt-2 max-h-56 overflow-y-auto">
               {lista === null && <li className="px-2 py-1.5 text-sm text-ink-muted">Carregando…</li>}
-              {lista !== null && !achados.length && !podeCriar && <li className="px-2 py-1.5 text-sm text-ink-muted">Nenhum marcador. Digite um nome para criar.</li>}
+              {lista !== null && !achados.length && !podeCriar && <li className="px-2 py-1.5 text-sm text-ink-muted">{podeCadastrar ? "Nenhum marcador. Digite um nome para criar." : "Nenhum marcador encontrado."}</li>}
               {achados.map((m) => {
                 const marcado = marcados.some((x) => x.id === m.id);
                 return (
