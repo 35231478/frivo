@@ -537,6 +537,23 @@ html:has(.app-tecnico-rolagem) body {
    lista) e as gavetas (detalhe do lançamento) têm largura própria e não mudam. */
 @media (min-width: 1024px) { [data-painel-os-conteudo] { max-width: 1606px; margin-inline: auto; } }
 @media print { [data-largura-conteudo] { max-width: none; } }
+
+/* As listas no papel (TabelaPro: contas a receber, contas a pagar e as outras): a folha manda, não as larguras da tela.
+   Com as larguras fixas, a pessoa que liga mais colunas (Nº, Categoria, Centro de custo) tinha a tabela mais larga que
+   a folha, cortada à direita. No papel a tabela se ajusta ao conteúdo dentro da folha: o título e o texto quebram
+   linha, o valor (já sem quebra) fica inteiro, e nada sai cortado nem com reticências. */
+@media print {
+  [data-tabela-planilha] { table-layout: auto !important; width: 100% !important; min-width: 0 !important; }
+  [data-tabela-planilha] col { width: auto !important; }
+  /* A coluna presa da tela (rolagem lateral) no papel não fica por cima das outras */
+  [data-tabela-planilha] :is(th, td)[data-presa] { position: static !important; left: auto !important; box-shadow: none !important; }
+  [data-tabela-planilha] th { white-space: normal !important; overflow: visible !important; }
+  [data-tabela-planilha] th .truncate,
+  [data-tabela-planilha] td .truncate,
+  [data-tabela-planilha] td.truncate { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+  /* O título que na tela quebra em até duas linhas, no papel mostra tudo */
+  [data-tabela-planilha] th .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }
+}
 /* Formulário largo (components/ui/form-field.tsx, FormSection e FormGrid): alargar não é esticar campo. Com a seção
    acima de 60rem, como no Conta Azul, as linhas de campos ocupam 75% do cartão numa grade de 12 colunas:
    - a grade de 2 dá 6 colunas a cada campo; a de 3, 4 (o que ocupava 2 de 3, 8; a linha toda, 12);
@@ -557,6 +574,41 @@ html:has(.app-tecnico-rolagem) body {
   [data-form-secao] > [data-form-campo]:has(textarea) { max-width: 75%; }
   [data-form-secao] > [data-form-campo][data-campo-curto] { max-width: calc(18.75% - 0.75rem); min-width: 11rem; }
 }
+
+/* Tabelas de relatório do financeiro no espaço apertado (abaixo de 1920 px de CSS: o zoom do navegador em 1366 e em
+   1920, e o menu fixo): menos respiro entre as colunas de valor, o título de cada coluna quebra linha em vez de alargar a
+   coluna, e a 1ª coluna (a descrição) quebra linha em vez de ocupar 220 a 260 px. Os valores continuam inteiros, numa
+   linha. A indentação da 1ª coluna (os níveis da DRE) fica como está. */
+@media (max-width: 1919.98px) {
+  [data-pagina-relatorio] table :is(th, td):not(:first-child) { padding-left: 0.5rem; padding-right: 0.5rem; }
+  [data-pagina-relatorio] table thead th:not(:first-child) { white-space: normal; }
+  [data-pagina-relatorio] table tbody tr > th:first-child { min-width: 11rem; white-space: normal; }
+  /* O título da 1ª coluna não dita a largura dela (tinha 220 a 260 px próprios): quem dita é a descrição das linhas */
+  [data-pagina-relatorio] table thead tr > th:first-child { min-width: 0; white-space: normal; }
+}
+/* Mais apertado (menos de ~1250 px para a página: 110 e 125% em 1366 com o menu solto; 90 a 125% em 1366 e 125% em 1920
+   com o menu fixo):
+   o respiro cai mais, a 1ª coluna desce a 8rem e as colunas de texto com largura mínima própria (a descrição, a barra
+   do "% do total") cedem até 8rem, quebrando linha; o texto de uma célula (o nome da conta, a descrição) quebra linha.
+   Os valores e as datas (tabular-nums) seguem inteiros, numa linha. */
+@media (max-width: 1300px) {
+  [data-pagina-relatorio] table :is(th, td):not(:first-child) { padding-left: 0.375rem; padding-right: 0.375rem; }
+  [data-pagina-relatorio] table tbody tr > th:first-child { min-width: 8rem; }
+  [data-pagina-relatorio] table :is(th, td)[class*="min-w-["]:not(:first-child) { min-width: 8rem; }
+  [data-pagina-relatorio] table td:not(.tabular-nums) { white-space: normal; }
+  [data-pagina-relatorio] table td .truncate { max-width: 8rem; }
+}
+@media (max-width: 1560px) {
+  body:has([data-menu-lateral="aberto"]) [data-pagina-relatorio] table :is(th, td):not(:first-child) { padding-left: 0.375rem; padding-right: 0.375rem; }
+  body:has([data-menu-lateral="aberto"]) [data-pagina-relatorio] table tbody tr > th:first-child { min-width: 8rem; }
+  body:has([data-menu-lateral="aberto"]) [data-pagina-relatorio] table :is(th, td)[class*="min-w-["]:not(:first-child) { min-width: 8rem; }
+  body:has([data-menu-lateral="aberto"]) [data-pagina-relatorio] table td:not(.tabular-nums) { white-space: normal; }
+  body:has([data-menu-lateral="aberto"]) [data-pagina-relatorio] table td .truncate { max-width: 8rem; }
+}
+
+/* A ⓘ (components/ui/dica.tsx): alvo de toque de 44 px em volta do ícone, só na tela de toque. Com mouse os 13 px a
+   mais não servem e, perto da borda direita de uma faixa ou tabela, faziam a área rolar para o lado. */
+@media (pointer: coarse) { .alvo-dica::before { inset: -13px; } }
 
 /*
  * O rodapé das janelas e gavetas, como no Conta Azul (lib/ui/janela.ts e components/ui/padrao-janela.ts): a fileira de

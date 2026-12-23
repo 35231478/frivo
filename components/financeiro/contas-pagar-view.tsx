@@ -322,9 +322,10 @@ function ContasPagarCorpo({
     <div className="space-y-3" data-lista-pagar>
       {/* Impressão (P8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
       <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
-      <div className="flex items-center justify-between gap-3">
+      {/* Sem espaço (zoom de 125% com o menu fixo), os botões descem para a linha de baixo em vez de cortar o título */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title min-w-0 sm:truncate">Contas a pagar</h1>
-        <div className="flex items-center gap-2 shrink-0 print:hidden" data-topo-botoes>
+        <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>
           {/* Criar conta mexe em dinheiro: só quem tem Financeiro › fluxo de caixa (a tela /nova barra igual) */}
           {podeLote && (
             <Link href="/financeiro/contas-pagar/nova" data-nova-conta className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow">
@@ -332,7 +333,7 @@ function ContasPagarCorpo({
             </Link>
           )}
           {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir */}
-          <div className="hidden md:flex items-center gap-2" data-botoes-topo>
+          <div className="hidden md:flex flex-wrap items-center justify-end gap-2" data-botoes-topo>
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
@@ -417,7 +418,8 @@ function ContasPagarCorpo({
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
                 { id: "vencimento", titulo: "Vencimento", largura: 120, ordenar: "vencimento" },
-                { id: "pagamento", titulo: "Pagamento", largura: 124, ordenar: "pagamento", dica: DICA_COLUNA_PAGAMENTO },
+                // Sem espaço (zoom de 125% com o menu fixo), depois de as colunas de texto encolherem: sai o Pagamento
+                { id: "pagamento", titulo: "Pagamento", largura: 124, ordenar: "pagamento", dica: DICA_COLUNA_PAGAMENTO, saiSemEspaco: 1 },
                 { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
                 { id: "total", titulo: "Total (R$)", alinhar: "direita", largura: 112, obrigatoria: true, ordenar: "total" },
                 { id: "aPagar", titulo: "A pagar (R$)", alinhar: "direita", largura: 116, ordenar: "aPagar" },
