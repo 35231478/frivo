@@ -43,7 +43,7 @@ const NOTA = { id: "n1", numero: "4521", serie: "1", chave: "3526101122233300018
   cnpj: "11222333000181", itens: 3, valorTotal: 1749.3, valores: { produtos: 1749.3, frete: 0, desconto: 0, icms: 0, icmsSt: 0, ipi: 0 }, pedido: null, lancadoPor: null, status: "IMPORTADA" };
 const RECEBIDA = { id: "r1", dataEmissao: "2026-12-18T12:00:00.000Z", emitenteNome: "Refrigas", emitenteCnpj: "33444555000162", serie: "2", numero: "906", valor: 290, valorLiquido: null,
   situacao: "A_INFORMAR", situacaoLabel: "A informar", cancelada: false, descricao: null, tipo: "NFE", temXml: true, temPdf: true,
-  manifestacao: { atual: "CIENCIA", situacao: "CONCLUIDA", resposta: null, bloqueio: null }, conta: null, compra: null, bloqueioCompra: null, parecidas: [] };
+  manifestacao: { atual: "CIENCIA", situacao: "REGISTRADA", resposta: null, bloqueio: null }, conta: null, compra: null, bloqueioCompra: null, parecidas: [] };
 const MES = { tipo: "mes", mes: "2026-12", de: null, ate: null, rotulo: "Dezembro de 2026" };
 
 async function montar(props: Record<string, unknown> = {}) {

@@ -71,7 +71,7 @@ describe.skipIf(!URL_PG)("Notas de compra: uma lista só (PostgreSQL real)", () 
     await recebida("r20", "2026-12-20"); await recebida("r12", "2026-12-12", { situacao: "VINCULADA", contaPagarId: "cp1" });
     await recebida("r08", "2026-12-08", { situacaoFiscal: "CANCELADA" }); await recebida("rNov", "2026-11-20");
     // A recebida que já virou a compra c18: aparece uma vez, pela compra
-    await recebida("r18", "2026-12-18", { situacao: "IMPORTADA", notaCompraId: "c18", manifestacao: "CIENCIA", manifestacaoSituacao: "CONCLUIDA" });
+    await recebida("r18", "2026-12-18", { situacao: "IMPORTADA", notaCompraId: "c18", manifestacao: "CIENCIA", manifestacaoSituacao: "REGISTRADA" });
     await recebida("rE2", "2026-12-15", { empresaId: "e2" });
     await recebida("s14", "2026-12-14", { tipo: "NFSE", emitenteNome: "Oficina" }); await recebida("s02", "2026-11-02", { tipo: "NFSE", emitenteNome: "Oficina" });
   }, 120_000);
