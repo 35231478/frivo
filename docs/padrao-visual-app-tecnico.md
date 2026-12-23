@@ -590,7 +590,10 @@ Substitui o que acima diz o contrário.
 
 A tabela completa está em `docs/app-tecnico/diferencas-field.md`; a guarda, em `tests/unit/app-padrao-field.test.ts`.
 
-- **Cartão de destaque do Meu dia:** a rota à esquerda e o botão largo à direita. O canto direito é do "+" fixo.
+- **Cartão de destaque do Meu dia:** a rota à esquerda e o botão largo à direita. Nada flutua sobre a lista:
+  o "+" fica no alto, na linha do "Hoje", ao lado da contagem.
+- **Folha Concluir atividade:** o botão fica no fim, e uma sombra na base avisa que ainda há conteúdo para baixo
+  (`components/tecnico/sombra-rolagem.tsx`).
 - **Formulário longo em folha de baixo** (Lançar despesa, Pausar): o botão principal fica preso na base da folha.
 - **O que falta** é neutro também dentro do equipamento. O vermelho é de erro e de recusa.
 - **Ponto do estado no Chat:** as mesmas cores da linha da OS (verde em andamento, cinza pausada).

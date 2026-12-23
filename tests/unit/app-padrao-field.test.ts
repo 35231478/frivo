@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { detalhesDaOs } from "@/lib/tecnico/topo-os";
+import { haConteudoAbaixo } from "@/components/tecnico/sombra-rolagem";
 
 const RAIZ = process.cwd();
 const arquivos = (dir: string): string[] => readdirSync(join(RAIZ, dir), { withFileTypes: true })
@@ -80,9 +81,25 @@ describe("cores e lugar do botão", () => {
     expect(rodape[0]).toContain("data-falta-despesa");
   });
 
-  it("no cartão de destaque, a rota fica à esquerda: o + fixo do canto direito não a cobre", () => {
+  it("no cartão de destaque, a rota fica à esquerda e o botão largo à direita", () => {
     const acoes = semComentario("components/tecnico/inicio-dia.tsx").match(/<div className="space-y-1" data-acoes-cartao>[\s\S]*?data-abrir-os/)![0];
     expect(acoes.indexOf("<BotaoRota")).toBeGreaterThan(-1);
     expect(acoes.indexOf("<BotaoRota")).toBeLessThan(acoes.indexOf("data-continuar"));
+  });
+
+  it("nenhum botão flutua sobre a lista: o + fica na linha do Hoje, com 48 px (decisão de 23/12)", () => {
+    const inicio = semComentario("components/tecnico/inicio-dia.tsx");
+    const mais = inicio.slice(inicio.indexOf("data-botao-mais"), inicio.indexOf("<Plus"));
+    expect(mais).toContain("w-12 h-12");
+    expect(mais).not.toMatch(/fixed|sticky|bottom/);
+    expect(semComentario("components/tecnico/meu-dia.tsx")).toMatch(/<CabecalhoInicio [^\n]*<BotaoMais/);
+    for (const f of arquivos("components/tecnico")) for (const b of semComentario(f).match(/<button\b[^>]*className="[^"]*"/g) ?? []) expect(b, f).not.toMatch(/className="[^"]*\bfixed\b/);
+  });
+
+  it("a folha do Concluir tem a sombra na base: aparece com conteúdo para baixo e some no fim", () => {
+    expect(semComentario("components/tecnico/execucao.tsx")).toMatch(/<SombraRolagem \/>\s*<\/Modal>/);
+    expect(haConteudoAbaixo({ scrollHeight: 1000, scrollTop: 0, clientHeight: 600 })).toBe(true);
+    expect(haConteudoAbaixo({ scrollHeight: 1000, scrollTop: 390, clientHeight: 600 })).toBe(false);
+    expect(haConteudoAbaixo({ scrollHeight: 500, scrollTop: 0, clientHeight: 600 })).toBe(false);
   });
 });
