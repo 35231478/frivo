@@ -336,7 +336,8 @@ function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedi
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível devolver."); return; }
-      toast(`Devolvido ao fornecedor: ${formatarMoeda(d.valorDevolvido)}${d.abatimentos?.length ? ", abatido das parcelas em aberto" : ""}.`, "sucesso");
+      const abatido = d.abatimentos?.length ? ", abatido das parcelas em aberto" : "";
+      toast(`Devolvido ao fornecedor: ${formatarMoeda(d.valorDevolvido)}${abatido}.`, "sucesso");
       onFeito();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
