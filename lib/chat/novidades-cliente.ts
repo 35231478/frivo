@@ -8,6 +8,7 @@
  *  - `avisar()` força uma pergunta agora (ex.: a notificação push chegou, ou a pessoa acabou de enviar).
  */
 import { esperaDepoisDeErro, marcaValida } from "@/lib/chat/regras";
+import { ehAvisoDePush } from "@/lib/push/sw";
 import type { EstadoTecnico } from "@/lib/chat/presenca";
 
 export interface RespostaNovidades {
@@ -28,6 +29,12 @@ export interface AmbienteLaco {
 
 /** Resposta rápida sem mudança: a menor espera antes de perguntar de novo */
 export const PAUSA_MINIMA_MS = 1_000;
+/**
+ * Aparelho fraco (22/12): só o contador da barra do app assina (a conversa não está aberta). Entre uma pergunta e a
+ * próxima, espera isto: o rádio do celular descansa (antes, 10 pedidos por minuto o dia todo, com o app parado). O
+ * contador atualiza na hora ao voltar para o app, e a conversa aberta continua em tempo real.
+ */
+export const PAUSA_FUNDO_MS = 45_000;
 
 const ambientePadrao = (): AmbienteLaco => ({
   fetch: (...a) => fetch(...a),
@@ -43,7 +50,8 @@ const ambientePadrao = (): AmbienteLaco => ({
 });
 
 export class LacoNovidades {
-  private ouvintes = new Set<Ouvinte>();
+  /** Cada ouvinte e se ele quer tempo real (a conversa aberta) ou só o contador (a barra do app) */
+  private ouvintes = new Map<Ouvinte, boolean>();
   private marca: string | null = null;
   private ultima: RespostaNovidades | null = null;
   private rodando = false;
@@ -52,14 +60,17 @@ export class LacoNovidades {
   private controle: AbortController | null = null;
   private acordar: (() => void) | null = null;
   private pararDeOuvir: (() => void) | null = null;
+  private emPausaDeFundo = false;
   falhas = 0;
 
   constructor(readonly url: string, private amb: AmbienteLaco = ambientePadrao()) {}
 
-  assinar(o: Ouvinte): () => void {
-    this.ouvintes.add(o);
+  assinar(o: Ouvinte, tempoReal = true): () => void {
+    this.ouvintes.set(o, tempoReal);
     if (this.ultima) o(this.ultima);
     if (!this.rodando) void this.rodar();
+    // A conversa abriu durante a pausa do contador: pergunta já
+    else if (tempoReal && this.emPausaDeFundo) this.acordar?.();
     return () => {
       this.ouvintes.delete(o);
       if (!this.ouvintes.size) this.parar();
@@ -112,7 +123,12 @@ export class LacoNovidades {
         const mudouTecnicos = r.tecnicos !== undefined && JSON.stringify(r.tecnicos) !== JSON.stringify(this.ultima?.tecnicos);
         if (r.mudou || primeira || r.naoLidas !== this.ultima?.naoLidas || mudouTecnicos) {
           this.ultima = r;
-          for (const o of [...this.ouvintes]) o(r);
+          for (const o of [...this.ouvintes.keys()]) o(r);
+        }
+        if (!primeira && ![...this.ouvintes.values()].some(Boolean)) {
+          this.emPausaDeFundo = true;
+          try { await Promise.race([this.amb.dormir(PAUSA_FUNDO_MS), this.esperarAparecer()]); } finally { this.emPausaDeFundo = false; }
+          continue;
         }
         // O servidor segura até 8 s; se respondeu depressa SEM mudança (ex.: reiniciou), espera um pouco antes da próxima
         if (!r.mudou && !primeira && this.amb.agora() - inicio < PAUSA_MINIMA_MS) await Promise.race([this.amb.dormir(PAUSA_MINIMA_MS), this.esperarAparecer()]);
@@ -137,3 +153,15 @@ export function lacoDe(url: string): LacoNovidades {
 
 export const URL_NOVIDADES_ESCRITORIO = "/api/conversas/novidades";
 export const URL_NOVIDADES_APP = "/api/tecnico/conversas/novidades";
+
+/**
+ * O aviso do service worker de que chegou um push (com o app aberto): `aoChegar` pergunta as novidades na hora.
+ * Sem service worker (navegador sem suporte, testes), não faz nada. Devolve a função que para de ouvir.
+ */
+export function ouvirPushNaAba(aoChegar: () => void, sw: Pick<EventTarget, "addEventListener" | "removeEventListener"> | null | undefined =
+  typeof navigator !== "undefined" ? navigator.serviceWorker : undefined): () => void {
+  if (!sw?.addEventListener) return () => {};
+  const f = (e: Event) => { if (ehAvisoDePush((e as MessageEvent).data)) aoChegar(); };
+  sw.addEventListener("message", f);
+  return () => sw.removeEventListener("message", f);
+}

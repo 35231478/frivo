@@ -197,7 +197,7 @@ describe("mapa", () => {
 describe("Configurações › Ordens de serviço", () => {
   it("a chave do andamento ao vivo está no grupo da OS, com a explicação no (i); a API aceita a chave", () => {
     const tela = fs.readFileSync(path.join(RAIZ, "components/forms/configuracoes-client.tsx"), "utf8");
-    const inicio = tela.indexOf('<ToggleGroup title="Ordens de serviço">');
+    const inicio = tela.indexOf('{parte === "os" && <>');
     const grupo = tela.slice(inicio, tela.indexOf("</ToggleGroup>", inicio));
     expect(grupo).toContain('label="Mostrar o andamento ao vivo" dica={DICA_ANDAMENTO_AO_VIVO}');
     expect(grupo).toContain('checked={cfg.osAndamentoAoVivo} onChange={() => toggleCfg("osAndamentoAoVivo")}');

@@ -134,7 +134,7 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     const porId = Object.fromEntries(r.json.itens.map((i: any) => [i.id, i]));
     expect(porId[v9]).toMatchObject({ ok: true, rotulo: expect.stringMatching(/^OS-/) });
     expect(porId[v14].ok).toBe(true);
-    expect(porId[comecou]).toMatchObject({ ok: false, motivo: expect.stringMatching(/já começou/) });
+    expect(porId[comecou]).toMatchObject({ ok: false, motivo: expect.stringMatching(/já iniciada/) });
     expect(porId[deOutro]).toMatchObject({ ok: false, motivo: "A visita não é deste técnico." });
     expect(porId[fora]).toMatchObject({ ok: false, motivo: "Atividade não encontrada." });
 

@@ -1,5 +1,5 @@
 /**
- * Configurar cobranças (Cobrança C1): a multa e os juros padrão de cada meio (boleto e Pix) numa tela só, o aviso dos
+ * Multa e juros (Cobrança C1): a multa e os juros padrão de cada meio (boleto e Pix) numa tela só, o aviso dos
  * limites legais e a sugestão do que cobrar no "Informar recebimento" da parcela vencida. Arquivo puro: serve à tela
  * e ao servidor.
  *
@@ -34,14 +34,14 @@ export const ENCARGOS_POR_MEIO_FABRICA: EncargosPorMeio = {
 
 /** Os textos da tela (fora do JSX: a régua de despoluição pede textos longos em constantes) */
 export const MSG_COBRANCAS = {
-  titulo: "Configurar cobranças",
+  titulo: "Multa e juros",
   descricao: "Multa e juros padrão de cada meio de pagamento",
-  dica: "O que a empresa cobra de quem paga depois do vencimento. O boleto leva estes valores ao banco na emissão; no Pix, o Frivo sugere a multa e os juros quando você informa um recebimento atrasado.",
+  dica: "O que a empresa cobra de quem paga depois do vencimento. O boleto leva estes valores ao banco na emissão; no Pix, o Frivo sugere a multa e os juros no recebimento informado com atraso.",
   limites: "Limites legais: multa de até 2% da parcela quando o cliente é consumidor (Código de Defesa do Consumidor, art. 52, § 1º). Juros: até 1% ao mês é o usual; sem taxa no contrato, vale a taxa legal do Código Civil (art. 406, Lei 14.905/2024). Na dúvida, confirme com o contador.",
   falhaLeitura: "Não foi possível ler a multa e os juros. Recarregue a página.",
   vazio: "Preencha a multa e os juros de cada meio. Para não cobrar, use 0.",
   salvo: "Multa e juros salvos.",
-  bancoInter: "A multa e os juros que o boleto leva ficam em Configurar cobranças, junto com os do Pix.",
+  bancoInter: "A multa e os juros que o boleto leva ficam em Configurações › Cobrança, junto com os do Pix.",
 } as const;
 
 const pct = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });

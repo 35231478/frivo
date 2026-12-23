@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
+import { InputHora } from "@/components/ui/input-hora";
+import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { toast } from "@/components/ui/avisos";
 import { useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
@@ -37,6 +39,8 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
   const [acao, setAcao] = useState<AcaoLoteAtividades | null>(null);
   const [dia, setDia] = useState("");
   const [hora, setHora] = useState("");
+  // A hora começada e incompleta não pode passar por vazia ("fica na hora que já tem")
+  const [horaTexto, setHoraTexto] = useState("");
   const [de, setDe] = useState("");
   const [para, setPara] = useState("");
   const [avisar, setAvisar] = useState(true);
@@ -56,7 +60,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
 
   function abrir(a: AcaoLoteAtividades) {
     setAcao(a); setErro(""); setItens(null); setAvisar(true);
-    if (a === "remarcar") { setDia(""); setHora(""); } else { setDe(sugestaoDe); setPara(""); }
+    if (a === "remarcar") { setDia(""); setHora(""); setHoraTexto(""); } else { setDe(sugestaoDe); setPara(""); }
   }
   function fechar() {
     if (enviando) return;
@@ -65,7 +69,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
     if (mudou) { limpar(); router.refresh(); }
   }
 
-  const faltando = acao === "remarcar" ? (!dia ? "Informe o novo dia." : "") : !de || !para ? "Escolha quem sai e quem entra." : de === para ? "Escolha outro técnico para cobrir." : "";
+  const faltando = acao === "remarcar" ? (!dia ? "Informe o novo dia." : horaTexto && !hora ? MSG_HORA_INVALIDA : "") : !de || !para ? "Escolha quem sai e quem entra." : de === para ? "Escolha outro técnico para cobrir." : "";
 
   async function enviar(ids: string[], confirmarConflito = false) {
     if (!acao || faltando) return;
@@ -133,7 +137,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
                 </label>
                 <label className="flex flex-col gap-1 text-xs text-ink-muted">
                   <span className="inline-flex items-center gap-1">Hora <Dica texto="Vazia, cada visita fica na hora que já tem." rotulo="Hora" /></span>
-                  <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className="input-base" aria-label="Hora" data-lote-hora />
+                  <span data-lote-hora><InputHora value={hora} onChange={setHora} onTexto={setHoraTexto} aria-label="Hora" /></span>
                 </label>
               </div>
             )}

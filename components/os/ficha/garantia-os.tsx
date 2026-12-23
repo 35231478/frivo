@@ -4,7 +4,9 @@
  * GARANTIA NO TOPO DA OS (lote 8 da auditoria de padrão Field). O escritório vê de cara, ao abrir a OS:
  *  - o selo ao lado do número: "Em garantia" (OS de garantia, sem cobrar) ou "Serviço anterior em garantia";
  *  - a linha embaixo do topo: o serviço original e o técnico, a garantia do equipamento e das peças, o custo da
- *    garantia (quem vê custo) e o botão "Marcar como garantia" / "Cobrar normalmente".
+ *    garantia (quem vê custo) e o botão "Marcar como garantia" / "Cobrar normalmente";
+ *  - fora do prazo, para quem tem "Dar garantia fora do prazo": "Garantia por cortesia", com o motivo.
+ * As ações ficam à direita da primeira linha no computador e no fim do quadro no celular.
  * A regra (prazo, quando pode marcar) é a do servidor (lib/garantia); a tela só mostra e pede.
  */
 import { useState } from "react";
@@ -12,7 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ShieldCheck, ShieldAlert } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
-import { mostrarServicoAnterior, nomesDosTecnicos, textoDepoisDaOsOriginal, textoPeca } from "@/lib/garantia/regras";
+import { MOTIVO_CORTESIA_MAX, MOTIVO_CORTESIA_MIN, mostrarServicoAnterior, nomesDosTecnicos, textoDepoisDaOsOriginal, textoPeca } from "@/lib/garantia/regras";
 import type { GarantiaNaOs } from "@/lib/garantia/servidor";
 import { Dica } from "@/components/ui/dica";
 
@@ -41,6 +43,8 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [todas, setTodas] = useState(false);
+  const [cortesiaAberta, setCortesiaAberta] = useState(false);
+  const [motivo, setMotivo] = useState("");
   if (!garantia) return null;
   const s = garantia.servico;
   const verServico = garantia.emGarantia ? !!s : mostrarServicoAnterior(s, new Date(abertaEm));
@@ -48,12 +52,14 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
   const pecas = (s?.pecas ?? []).filter((p) => p.situacao === "vigente");
   if (!verServico && !equipamentos.length && !pecas.length) return null;
 
-  async function alternar(emGarantia: boolean) {
+  async function alternar(emGarantia: boolean, motivoCortesia?: string) {
     setErro(""); setSalvando(true);
     try {
-      const res = await fetch(`/api/ordens/${osId}/garantia`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ emGarantia }) });
+      const corpo = motivoCortesia === undefined ? { emGarantia } : { emGarantia, motivo: motivoCortesia };
+      const res = await fetch(`/api/ordens/${osId}/garantia`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar a garantia."); return; }
+      setCortesiaAberta(false); setMotivo("");
       router.refresh();
     } finally {
       setSalvando(false);
@@ -70,6 +76,35 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
       <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", todas && "rotate-180")} aria-hidden />
     </button>
   );
+  const motivoOk = motivo.trim().length >= MOTIVO_CORTESIA_MIN;
+  // A ação da linha: no computador à direita da primeira linha, no celular no fim do quadro (a mesma, uma de cada vez)
+  const acao = (onde: "linha" | "fim") => {
+    if (!podeEditar || !s) return null;
+    const cls = onde === "linha" ? "hidden sm:inline-flex ml-auto" : "sm:hidden inline-flex";
+    if (garantia.emGarantia) {
+      return (
+        <button type="button" onClick={() => alternar(false)} disabled={salvando} className={cn(cls, "text-sm font-semibold text-ink-muted hover:text-ink disabled:opacity-60")} data-cobrar-normalmente={onde}>
+          Cobrar normalmente
+        </button>
+      );
+    }
+    if (s.situacao === "vigente") {
+      return (
+        <button type="button" onClick={() => alternar(true)} disabled={salvando || !!garantia.motivoNaoMarcar} title={garantia.motivoNaoMarcar ?? undefined}
+          className={cn(cls, "btn-secondary items-center gap-1.5 px-3 py-1 text-sm")} data-marcar-garantia={onde}>
+          <ShieldCheck className="w-4 h-4" aria-hidden /> Marcar como garantia
+        </button>
+      );
+    }
+    if (garantia.podeCortesia && !cortesiaAberta) {
+      return (
+        <button type="button" onClick={() => setCortesiaAberta(true)} className={cn(cls, "btn-secondary items-center gap-1.5 px-3 py-1 text-sm")} data-garantia-cortesia={onde}>
+          <ShieldCheck className="w-4 h-4" aria-hidden /> Garantia por cortesia
+        </button>
+      );
+    }
+    return null;
+  };
 
   const tom = garantia.emGarantia ? "border-ok/40 bg-ok-claro/40" : s?.situacao === "vigente" ? "border-atencao/40 bg-atencao-claro/40" : "border-surface-border bg-white";
   return (
@@ -77,29 +112,39 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
       {verServico && s && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="text-ink" data-garantia-servico={s.situacao}>
-            {garantia.emGarantia ? <>OS de garantia do serviço da <Link href={`/ordens/${s.osId}`} className="font-semibold text-primary-600 hover:underline" data-garantia-os-original>{s.rotulo}</Link>, sem cobrança. Garantia até {formatarData(s.fim)}.</>
+            {garantia.emGarantia && garantia.cortesiaMotivo ? <>OS de garantia por cortesia do serviço da <Link href={`/ordens/${s.osId}`} className="font-semibold text-primary-600 hover:underline" data-garantia-os-original>{s.rotulo}</Link>, sem cobrança. A garantia venceu em {formatarData(s.fim)}.</>
+              : garantia.emGarantia ? <>OS de garantia do serviço da <Link href={`/ordens/${s.osId}`} className="font-semibold text-primary-600 hover:underline" data-garantia-os-original>{s.rotulo}</Link>, sem cobrança. Garantia até {formatarData(s.fim)}.</>
               : <><Link href={`/ordens/${s.osId}`} className="font-semibold text-primary-600 hover:underline" data-garantia-os-original>{s.rotulo}</Link>: {textoDepoisDaOsOriginal(s)}</>}
             {s.equipamento && <span className="text-ink-muted"> {s.equipamento}.</span>}
           </p>
           {s.tecnicos.length > 0 && <span className="text-ink-muted" data-garantia-tecnico>Técnico do serviço: <span className="font-medium text-ink">{nomesDosTecnicos(s.tecnicos)}</span></span>}
           {botaoOutras}
-          {podeEditar && (garantia.emGarantia ? (
-            <button type="button" onClick={() => alternar(false)} disabled={salvando} className="ml-auto text-sm font-semibold text-ink-muted hover:text-ink disabled:opacity-60" data-cobrar-normalmente>
-              Cobrar normalmente
-            </button>
-          ) : s.situacao === "vigente" && (
-            <button type="button" onClick={() => alternar(true)} disabled={salvando || !!garantia.motivoNaoMarcar} title={garantia.motivoNaoMarcar ?? undefined}
-              className="ml-auto btn-secondary inline-flex items-center gap-1.5 px-3 py-1 text-sm" data-marcar-garantia>
-              <ShieldCheck className="w-4 h-4" aria-hidden /> Marcar como garantia
-            </button>
-          ))}
+          {acao("linha")}
+        </div>
+      )}
+      {garantia.emGarantia && garantia.cortesiaMotivo && (
+        <p className="text-ink-muted" data-garantia-cortesia-motivo>Motivo da cortesia: <span className="text-ink">{garantia.cortesiaMotivo}</span></p>
+      )}
+      {cortesiaAberta && (
+        <div className="flex flex-wrap items-end gap-2 pt-1" data-form-cortesia>
+          <label className="flex-1 min-w-[14rem] text-ink-muted">
+            Motivo da cortesia
+            <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={MOTIVO_CORTESIA_MAX} autoFocus
+              className="input-base mt-0.5 w-full !py-1.5" placeholder="Ex.: cliente antigo, defeito no mesmo ponto" data-motivo-cortesia />
+          </label>
+          <button type="button" onClick={() => alternar(true, motivo)} disabled={salvando || !motivoOk} className="btn-primary px-3 py-1.5 text-sm disabled:opacity-60" data-confirmar-cortesia>
+            Dar garantia
+          </button>
+          <button type="button" onClick={() => { setCortesiaAberta(false); setMotivo(""); setErro(""); }} className="text-sm font-semibold text-ink-muted hover:text-ink" data-cancelar-cortesia>
+            Cancelar
+          </button>
         </div>
       )}
       {garantia.emGarantia && garantia.custo && (
         <p className="text-ink-muted" data-custo-garantia>
           Custo da garantia <span className="font-bold text-ink tabular-nums">{formatarMoeda(garantia.custo.total)}</span>
           <span className="text-xs"> (peças {formatarMoeda(garantia.custo.materiais)} · despesas {formatarMoeda(garantia.custo.despesas)})</span>{" "}
-          <Dica rotulo="Custo da garantia" texto="Peças que saíram do estoque para esta OS, pelo custo de compra, e despesas de campo aprovadas. Mão de obra não entra." />
+          <Dica rotulo="Custo da garantia" texto="Peças que saíram do estoque para esta OS, pelo custo de compra, e despesas de campo aprovadas. A mão de obra não entra: o técnico não tem custo por hora no cadastro." />
         </p>
       )}
       {equipamentos.map((e, i) => (verOutras || (!verServico && i === 0)) && (
@@ -109,6 +154,7 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
         </p>
       ))}
       {(verOutras || (!verServico && !equipamentos.length)) && pecas.map((p) => <p key={p.nome} className="text-ink-muted" data-garantia-peca>{textoPeca(p)} (usada na {s!.rotulo}).</p>)}
+      {verServico && s && acao("fim") && <div className="pt-1 sm:hidden">{acao("fim")}</div>}
       {erro && <p className="text-atrasado font-medium" role="alert" data-erro-garantia>{erro}</p>}
     </section>
   );

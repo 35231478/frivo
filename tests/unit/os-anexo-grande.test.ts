@@ -4,7 +4,8 @@ import {
   ENVIO_DIRETO_MAX, MAX_DOCUMENTO, MAX_IMAGEM_VIDEO, MSG_DOCUMENTO_GRANDE, MSG_VIDEO_OS_GRANDE, MSG_VIDEO_OS_TIPO, PARTE_BYTES, PARTES_MAX,
   passouDoLimite, problemaDoAnexo, tipoDoAnexoGrande,
 } from "@/lib/os/anexo-tamanho";
-import { MSG_ENVIO_PAROU, enviarAnexoDaOs, type EnvioDeAnexo } from "@/lib/os/enviar-anexo";
+import { MSG_SEM_CONEXAO_ENVIO } from "@/lib/anexos-enviar";
+import { enviarAnexoDaOs, type EnvioDeAnexo } from "@/lib/os/enviar-anexo";
 import { MSG_TIPO_NAO_PERMITIDO } from "@/lib/anexos";
 import { PDF, PNG } from "./arquivos-exemplo";
 
@@ -34,9 +35,9 @@ describe("o tamanho e o tipo do anexo da OS", () => {
 describe("o envio no navegador", () => {
   it("documento pequeno vai num pedido só; vídeo vai sempre em partes", async () => {
     const urls: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => { urls.push(String(url)); return Response.json({ documento: DOC }); });
-    expect(await enviarAnexoDaOs("os1", envio(arquivo(pdf(1000), "a.pdf")), () => {}, 0)).toEqual({ ok: true, documento: DOC });
-    expect(await enviarAnexoDaOs("os1", envio(arquivo(mp4(1000), "a.mov")), () => {}, 0)).toEqual({ ok: true, documento: DOC });
+    vi.stubGlobal("fetch", async (url: string) => { urls.push(String(url)); return Response.json({ tipo: "documento", documento: DOC }); });
+    expect(await enviarAnexoDaOs("os1", envio(arquivo(pdf(1000), "a.pdf")), () => {}, 0)).toEqual({ ok: true, dados: { tipo: "documento", documento: DOC } });
+    expect(await enviarAnexoDaOs("os1", envio(arquivo(mp4(1000), "a.mov")), () => {}, 0)).toEqual({ ok: true, dados: { tipo: "documento", documento: DOC } });
     expect(urls[0]).toBe("/api/ordens/os1/anexos");
     expect(urls[1]).toContain("/api/ordens/os1/anexos/partes?");
   });
@@ -49,17 +50,17 @@ describe("o envio no navegador", () => {
       return Response.json(n === 2 ? { documento: DOC } : { recebida: n });
     });
     const e = envio(arquivo(pdf(PARTE_BYTES * 2 + 10), "grande.pdf"));
-    expect(await enviarAnexoDaOs("os1", e, (p) => andamento.push(p), 0)).toEqual({ ok: false, erro: MSG_ENVIO_PAROU });
+    expect(await enviarAnexoDaOs("os1", e, (p) => andamento.push(p), 0)).toEqual({ ok: false, erro: MSG_SEM_CONEXAO_ENVIO, tentarDeNovo: true });
     expect(e.proxima).toBe(1);
     caiu = false;
-    expect(await enviarAnexoDaOs("os1", e, (p) => andamento.push(p), 0)).toEqual({ ok: true, documento: DOC });
+    expect(await enviarAnexoDaOs("os1", e, (p) => andamento.push(p), 0)).toEqual({ ok: true, dados: { tipo: "documento", documento: DOC } });
     expect(partes).toEqual(["0/3", "1/3", "2/3"]);
     expect(andamento.at(-1)).toBe(100);
   });
   it("faltou parte no servidor: recomeça sozinho uma vez; a recusa mostra o motivo", async () => {
     let n = 0;
     vi.stubGlobal("fetch", async () => { n++; return Response.json({ erro: "O arquivo chegou incompleto. Envie de novo.", recomecar: true }, { status: 409 }); });
-    expect(await enviarAnexoDaOs("os1", envio(arquivo(mp4(100), "a.mp4")), () => {}, 0)).toEqual({ ok: false, erro: "O arquivo chegou incompleto. Envie de novo." });
+    expect(await enviarAnexoDaOs("os1", envio(arquivo(mp4(100), "a.mp4")), () => {}, 0)).toEqual({ ok: false, erro: "O arquivo chegou incompleto. Envie de novo.", tentarDeNovo: true });
     expect(n).toBe(2);
   });
 });

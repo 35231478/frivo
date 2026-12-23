@@ -7,7 +7,7 @@ import { AlertTriangle, FileBadge, KeyRound, Loader2, Power, RefreshCw } from "l
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
-import { BuscaUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { BuscaSimplesUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -62,7 +62,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
     <>
       <CabecalhoLista
         titulo="Notas recebidas" ajuda={ajuda} total={total} carregando={pendente}
-        busca={<BuscaUrl lista="notas-recebidas" placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
+        busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
         filtros={<BotaoFiltros tela="notas-recebidas" filtros={filtros} navegar={navegar} />}
         maisAcoes={podeReprocessar ? (
           <MaisAcoes acoes={[{ id: "reprocessar", rotulo: "Reprocessar pela chave", icone: KeyRound, onClick: () => setReprocessando(true), dados: { "data-reprocessar-chave": "" } }]} />

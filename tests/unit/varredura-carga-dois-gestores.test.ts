@@ -29,11 +29,11 @@ describe("VO-44 — tela velha na Linha do tempo", () => {
     expect(trocaDeTecnico({ tecnicoIds: ["carga1"], responsavelId: "carga1" }, "diego", "carga3").tecnicoIds).toEqual(["carga3", "carga1"]);
   });
   it("a rota responde 409 MUDOU antes de gravar e a tela recarrega com o aviso", () => {
-    // A regra mora em lib/despacho/mover-server (a mesma da troca em lote); a rota pede a conferência da tela
-    const regra = ler("lib/despacho/mover-server.ts");
-    expect(regra).toMatch(/if \(p\.conferirTela && telaVelha\(/);
-    expect(regra).toMatch(/falha\(409, MSG_LINHA_MUDOU, \{ codigo: "MUDOU" \}\)/);
-    expect(ler("app/api/linha-do-tempo/mover/route.ts")).toMatch(/conferirTela: true/);
+    const rota = ler("app/api/linha-do-tempo/mover/route.ts");
+    // Pacote K: a regra foi para lib/despacho/mover-server (#1450), a mesma da lista de Atividades
+    expect(rota).toMatch(/telaDaLinha: true/);
+    expect(ler("lib/despacho/mover-server.ts")).toMatch(/if \(p\.telaDaLinha && telaVelha\(/);
+    expect(rota).toMatch(/codigo: "MUDOU" \}, \{ status: 409 \}/);
     const tela = ler("components/linha-do-tempo/linha-do-tempo.tsx");
     expect(tela).toMatch(/r\.status === 409 && d\.codigo === "MUDOU"\) \{ toast\(d\.erro, "erro"\); setPedido\(null\); atualizar\(\); return; \}/);
     expect(MSG_LINHA_MUDOU).not.toMatch(/você|!/i);

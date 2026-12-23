@@ -23,6 +23,7 @@ import { MSG_EXIGE_FOTO, MSG_EXIGE_OS, textoPrevisao, type QuandoTipo } from "@/
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import { contextoDasDespesas, type ContextoDespesa } from "@/lib/reembolso/contexto-server";
 import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
+import { ACAO_CORRIGIDA, bloqueioDaCorrecao } from "@/lib/execucao/corrigir-despesa";
 import { agendarPush, notificarDespesa, URL_DESPESAS_APP, URL_DESPESAS_ESCRITORIO } from "@/lib/push/eventos";
 import type { Ator, ContextoExecucao } from "@/lib/execucao/contexto";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
@@ -391,6 +392,10 @@ export interface DespesaEscritorio {
   temFoto?: boolean;
   /** D7 — o que o colaborador corrigiu pelo app antes da decisão (a mais recente primeiro) */
   correcoes: { em: string; detalhes: string }[];
+  /** O valor e a categoria que o escritório corrigiu antes de pagar, com o motivo e quem corrigiu (a mais recente primeiro) */
+  correcoesEscritorio: { em: string; detalhes: string; quem: string | null }[];
+  /** Ainda dá para corrigir valor e categoria (antes de pagar, lib/execucao/corrigir-despesa) */
+  podeCorrigir: boolean;
   /** REEMBOLSO — a conta do reembolso (do grupo, antecipada ou avulsa) e a antecipação */
   reembolso: { id: string; numero: string; status: string; tipo: string | null; dia: string | null; dadosPendentes: boolean } | null;
   antecipacao: { em: string; motivo: string | null } | null;
@@ -497,16 +502,16 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
       id: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true, decididoPorId: true, decididoEm: true, criadoEm: true,
       antecipadaEm: true, antecipacaoMotivo: true, pagamentoMeio: true, contaBancaria: { select: { nome: true } }, foto: { select: { despesaId: true } },
       tecnico: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } }, contaPagar: { select: { id: true, numero: true, status: true } },
-      reembolsoConta: { select: { id: true, numero: true, status: true, reembolsoTipo: true, dataVencimento: true, dadosPagamentoPendentes: true } },
+      reembolsoConta: { select: { id: true, numero: true, status: true, reembolsoTipo: true, dataVencimento: true, dadosPagamentoPendentes: true, valorPago: true } },
     },
   });
-  const ids = [...new Set(l.map((d) => d.decididoPorId).filter((x): x is string => !!x))];
-  const [nomes, trilha] = await Promise.all([
-    ids.length ? prisma.usuario.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true } }).then((us) => new Map(us.map((u) => [u.id, u.nome]))) : new Map<string, string>(),
-    l.length ? prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: "EDITADA", despesaId: { in: l.map((d) => d.id) } }, orderBy: { criadoEm: "desc" }, select: { despesaId: true, criadoEm: true, detalhes: true } }) : [],
-  ]);
+  const trilha = l.length ? await prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: { in: ["EDITADA", ACAO_CORRIGIDA] }, despesaId: { in: l.map((d) => d.id) } }, orderBy: { criadoEm: "desc" }, select: { despesaId: true, criadoEm: true, detalhes: true, acao: true, usuarioId: true } }) : [];
+  const ids = [...new Set([...l.map((d) => d.decididoPorId), ...trilha.filter((t) => t.acao === ACAO_CORRIGIDA).map((t) => t.usuarioId)].filter((x): x is string => !!x))];
+  const nomes = ids.length ? await prisma.usuario.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true } }).then((us) => new Map(us.map((u) => [u.id, u.nome]))) : new Map<string, string>();
   const correcoes = new Map<string, { em: string; detalhes: string }[]>();
-  for (const t of trilha) (correcoes.get(t.despesaId) ?? correcoes.set(t.despesaId, []).get(t.despesaId)!).push({ em: t.criadoEm.toISOString(), detalhes: t.detalhes });
+  const doEscritorio = new Map<string, DespesaEscritorio["correcoesEscritorio"]>();
+  for (const t of trilha) if (t.acao === ACAO_CORRIGIDA) doEscritorio.set(t.despesaId, [...(doEscritorio.get(t.despesaId) ?? []), { em: t.criadoEm.toISOString(), detalhes: t.detalhes, quem: t.usuarioId ? nomes.get(t.usuarioId) ?? null : null }]);
+  for (const t of trilha) if (t.acao === "EDITADA") (correcoes.get(t.despesaId) ?? correcoes.set(t.despesaId, []).get(t.despesaId)!).push({ em: t.criadoEm.toISOString(), detalhes: t.detalhes });
   const contextos = f.contexto || f.comSinal !== undefined ? await contextoDasDespesas(empresaId, l.map((d) => d.id), await configDaEmpresa(empresaId)) : null;
   const linhas: DespesaEscritorio[] = l.map((d) => {
     const r = d.reembolsoConta;
@@ -517,7 +522,8 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
       status: d.status as StatusDespesa, motivoRecusa: d.motivoRecusa, decididoPor: d.decididoPorId ? nomes.get(d.decididoPorId) ?? null : null,
       decididoEm: d.decididoEm?.toISOString() ?? null, contaPagar: d.contaPagar, criadoEm: d.criadoEm.toISOString(),
       meio: d.pagamentoMeio, contaQuePagou: d.contaBancaria?.nome ?? null, temFoto: !!d.foto,
-      correcoes: correcoes.get(d.id) ?? [],
+      correcoes: correcoes.get(d.id) ?? [], correcoesEscritorio: doEscritorio.get(d.id) ?? [],
+      podeCorrigir: !bloqueioDaCorrecao({ status: d.status, pagamento: d.pagamento, contaPagar: d.contaPagar, reembolso: r ? { status: r.status, pago: Number(r.valorPago) } : null }),
       reembolso: r ? { id: r.id, numero: r.numero, status: r.status, tipo: r.reembolsoTipo, dia: r.dataVencimento ? chaveDiaCivil(r.dataVencimento) : null, dadosPendentes: r.dadosPagamentoPendentes } : null,
       antecipacao: d.antecipadaEm ? { em: d.antecipadaEm.toISOString(), motivo: d.antecipacaoMotivo } : null,
       ...(contextos?.get(d.id) && { contexto: contextos.get(d.id) }),

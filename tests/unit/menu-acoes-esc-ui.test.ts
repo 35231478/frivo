@@ -119,3 +119,18 @@ describe("Menu de ações: Esc", () => {
     expect($("[data-menu-acoes]")).toBeNull();
   });
 });
+
+describe("Menu de ações: link", () => {
+  it("fecha quando o link troca de tela sem recarregar (Duplicar OS); o de nova aba e o download não mudam", async () => {
+    const link = (trata: boolean) => createElement("a", { key: "l", href: "#x", "data-link": "", onClick: (e: React.MouseEvent) => { if (trata) e.preventDefault(); } }, "Duplicar OS");
+    await montar(menu(link(true)));
+    await clicar($('[data-acao="menu"]'));
+    await clicar($("[data-link]"));
+    expect($("[data-menu-acoes]")).toBeNull();
+    act(() => root?.unmount()); document.body.innerHTML = "";
+    await montar(menu(link(false)));
+    await clicar($('[data-acao="menu"]'));
+    await clicar($("[data-link]"));
+    expect($("[data-menu-acoes]")).not.toBeNull();
+  });
+});

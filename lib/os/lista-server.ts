@@ -98,7 +98,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     // R5: quantas OS (no escopo de quem vê) têm orçamento a fazer — o filtro rápido
     whereOrdensDaLista(empresaId, { ...sp, orcamento: FILTRO_ORCAMENTO_A_FAZER }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
     // OS a conferir (o filtro rápido): só para quem confere (OS › Conferir materiais) e com a conferência
-    // ligada na empresa (Configurações › Preferências); null = o filtro não aparece
+    // ligada na empresa (Configurações › Regras da OS); null = o filtro não aparece
     quem && pode(quem.permissoes, "ordens", "conferirMateriais", quem.role ?? undefined)
       ? configConferencia(empresaId).then((c) => c.ligada
         ? whereOrdensDaLista(empresaId, { ...sp, conferencia: FILTRO_MATERIAIS_A_CONFERIR }, agora, quem).then((w) => prisma.ordemServico.count({ where: w }))
