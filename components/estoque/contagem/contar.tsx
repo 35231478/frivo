@@ -252,7 +252,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
       )}
 
       {aberta && (
-        <div className="fixed bottom-0 inset-x-0 bg-white border-t border-surface-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="fixed bottom-[calc(4rem+var(--area-segura-baixo))] lg:bottom-0 inset-x-0 z-20 bg-white border-t border-surface-border p-3 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button type="button" onClick={concluir} className="w-full max-w-lg mx-auto block rounded-lg bg-primary-500 text-white h-12 font-semibold" data-concluir>
             Concluir contagem
           </button>

@@ -1,7 +1,7 @@
 import { ajusteDosMetros, aplicarMetros, metrosDaLinha, temMetros } from "@/lib/orcamentos/metros-linha";
 import { type Comportamento, ehComportamento } from "@/lib/estoque/categoria";
 import type { MaterialEfetivo } from "@/lib/estoque/composicao";
-import { round2, totalDoItem, totalDoUnitario, unitarioDoTotal } from "@/lib/orcamentos/calculo";
+import { quantidadeDaLinha, round2, totalDoItem, totalDoUnitario, unitarioDoTotal } from "@/lib/orcamentos/calculo";
 
 /**
  * Estoque E3.3 — materiais e peças de uma linha de serviço do ORÇAMENTO. REGRA PURA (tela, servidor e testes):
@@ -119,15 +119,21 @@ export const diferencaDoMaterial = (m: MaterialOrcamento, regra?: CobrancaMateri
 export const ajusteDosMateriais = (ms: readonly MaterialOrcamento[] | null | undefined, regra?: CobrancaMateriais | null) =>
   round2((ms ?? []).reduce((s, m) => s + diferencaDoMaterial(m, regra), 0));
 
+/** O material tem 3 casas; a linha de produto que o cliente paga, 2 (2,345 m = 2,35 m). O que é usado nunca vira zero */
+const quantidadeCobrada = (q: number) => Math.max(0.01, quantidadeDaLinha(q));
+
 /**
  * Linha de produto de cada item cobrado à parte (quantidade > 0): o que o cliente vê e paga à parte — a Peça sempre;
  * o Material também quando a regra é "Cobrado à parte" (`material: true` no retorno: continua Material).
  */
 export function pecasDosMateriais(ms: readonly MaterialOrcamento[] | null | undefined, regra?: CobrancaMateriais | null) {
-  return (ms ?? []).filter((m) => cobradoAParte(m, regra) && num(m.quantidade) > 0).map((m) => ({
-    material: m, ehMaterial: !ehPeca(m), descricao: m.descricao, quantidade: num(m.quantidade), valorUnitario: round2(num(m.valorVendaUnit)),
-    valorTotal: totalDoUnitario(m.quantidade, m.valorVendaUnit),
-  }));
+  return (ms ?? []).filter((m) => cobradoAParte(m, regra) && num(m.quantidade) > 0).map((m) => {
+    const quantidade = quantidadeCobrada(num(m.quantidade));
+    return {
+      material: m, ehMaterial: !ehPeca(m), descricao: m.descricao, quantidade, valorUnitario: round2(num(m.valorVendaUnit)),
+      valorTotal: totalDoUnitario(quantidade, m.valorVendaUnit),
+    };
+  });
 }
 
 export interface LinhaServicoComMateriais {

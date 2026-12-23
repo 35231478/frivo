@@ -238,7 +238,7 @@ describe("A23 — sem sinal no cadastro", () => {
     await abrirCadastro();
     await fotografarEtiqueta();
     await esperarAte(() => !!$("[data-leitura]"), "1ª leitura");
-    expect(texto($("[data-leitura]"))).toBe("Não deu para ler a etiqueta: digite os dados.");
+    expect(texto($("[data-leitura]"))).toBe("Não foi possível ler a etiqueta. Digite os dados.");
     expect($("[data-leitura]")!.hasAttribute("data-leitura-espera-sinal")).toBe(false);
     expect(sugestoes()).toHaveLength(4);
     respostaEtiqueta = { status: 200, corpo: LIDA };

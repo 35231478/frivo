@@ -18,6 +18,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { EditarNoContexto, type EdicaoDoSelecionado } from "@/components/ui/select-cadastro-rapido";
 import { numeroDoCampo, numeroParaCampo } from "@/lib/edicao-contexto";
 import { formatarMoeda } from "@/lib/utils";
+import { quantidadeDaLinha, totalDoUnitario } from "@/lib/orcamentos/calculo";
 
 export interface DespesaParaEditar { id: string; descricao: string; quantidade: number; valorUnitario: number; observacao: string | null }
 
@@ -39,7 +40,7 @@ export function AdicionarDespesaOrcamento({ orcamentoId }: { orcamentoId: string
   const [erro, setErro] = useState<string | null>(null);
 
   const qtd = numeroDoCampo(quantidade);
-  const total = qtd && valor != null ? Math.round(qtd * valor * 100) / 100 : 0;
+  const total = qtd && valor != null ? totalDoUnitario(quantidadeDaLinha(qtd), valor) : 0;
   const fechar = () => { setAberto(false); setErro(null); };
   const limpar = () => { setDescricao(""); setQuantidade("1"); setValor(null); setObservacao(""); };
 
