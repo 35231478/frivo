@@ -135,7 +135,7 @@ describe("Plano e faturamento", () => {
     // A partir de 80% dos pedidos do teste: quanto resta; no fim, o que fazer
     for (const [ia, texto] of [
       [{ usados: 40, limite: 50, fase: "aviso" }, "Restam 10 dos 50 pedidos à Frivo IA do teste grátis."],
-      [{ usados: 50, limite: 50, fase: "acabou" }, "Os 50 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e assinatura."],
+      [{ usados: 50, limite: 50, fase: "acabou" }, "Os 50 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e faturamento."],
     ] as const) {
       const d = await montar(createElement(PlanoEAssinatura, { inicial: tela({
         rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 10 }) as any, iaNoTeste: ia, vagas: { tecnicos: { usados: 1, limite: 5 }, usuarios: { usados: 1, limite: 3 } },

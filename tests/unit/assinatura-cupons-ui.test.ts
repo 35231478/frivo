@@ -349,6 +349,37 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/u1", metodo: "PATCH", corpo: { acao: "ligar-cobranca" } });
   });
 
+  it("o menu só oferece o que dá para fazer: cancelada sem prorrogar e com novo teste; sem assinar, nada a cancelar", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const base = { ...linha, cupom: null, planoNome: "Completo", cancelada: false, acessoAte: null };
+    const linhas = [
+      { ...base, empresaId: "m1", fase: "LEITURA", rotulo: "Cancelada", cancelada: true, testeAte: "2027-01-18", acessoAte: "2027-01-18" },
+      { ...base, empresaId: "m2", fase: "LEITURA", rotulo: "Somente leitura", testeAte: "2027-01-18" },
+      { ...base, empresaId: "m3", fase: "EM_DIA", rotulo: "Em dia", testeAte: null, planoNome: null, planoId: null },
+      { ...base, empresaId: "m4", fase: "EM_DIA", rotulo: "Em dia", testeAte: null, assinou: true, formaPagamento: "PIX", descontoAte: "2099-10-03", precoGarantidoAte: null, reajuste: null },
+    ];
+    const div = await montar(createElement(PainelAssinaturas, { inicial: { ...painel, linhas } as any }));
+    const menu = async (id: string) => {
+      await clicar(div.querySelector(`[data-linha-empresa="${id}"] [data-acao=menu]`));
+      const itens = Object.fromEntries([...document.querySelectorAll("[data-item]")].map((i) => [i.getAttribute("data-item"), !i.hasAttribute("data-desabilitado")]));
+      return itens;
+    };
+    const fechar = async () => act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    const m1 = await menu("m1");
+    expect([m1.prorrogar, m1["dar-teste"], m1["cancelar-assinatura"]]).toEqual([undefined, true, undefined]);
+    await fechar();
+    const m2 = await menu("m2");
+    expect([m2.prorrogar, m2["dar-teste"]]).toEqual([true, undefined]);
+    await fechar();
+    const m3 = await menu("m3");
+    expect([m3["cancelar-assinatura"], m3.isentar]).toEqual([false, true]);
+    await fechar();
+    // O reajuste já abre na 1ª data que vale: depois do desconto do cupom
+    await menu("m4");
+    await clicar(document.querySelector('[data-item="reajustar"]'));
+    expect(document.querySelector('[data-janela-empresa="reajustar"]')?.textContent).toContain("De 03/10/2099 em diante.");
+  });
+
   it("cancelar o reajuste marcado pede confirmação", async () => {
     const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
     const l = { ...linha, empresaId: "g2", nome: "Com reajuste", cupom: null, fase: "EM_DIA", rotulo: "Em dia", testeAte: null, assinou: true, formaPagamento: "PIX",

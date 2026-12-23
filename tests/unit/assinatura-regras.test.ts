@@ -118,6 +118,9 @@ describe("os avisos do Asaas", () => {
     expect(situacaoDoStatus("RECEIVED")).toBe("PAGA");
     expect(situacaoDoStatus("CONFIRMED")).toBe("PAGA");
     expect(situacaoDoStatus("OVERDUE")).toBe("VENCIDA");
+    // Negativada: em aberto até o cliente pagar; recuperada = paga
+    expect(situacaoDoStatus("DUNNING_REQUESTED")).toBe("VENCIDA");
+    expect(situacaoDoStatus("DUNNING_RECEIVED")).toBe("PAGA");
     expect(situacaoDoStatus("REFUNDED")).toBe("ESTORNADA");
     expect(situacaoDoStatus("CHARGEBACK_REQUESTED")).toBe("ESTORNADA");
     expect(situacaoDoStatus("QUALQUER")).toBeNull();
@@ -286,6 +289,6 @@ describe("Frivo IA no teste grátis", () => {
       .toEqual(["livre", "livre", "aviso", "aviso", "acabou", "acabou"]);
     expect(msgIaTesteAviso(320, 400)).toBe("Restam 80 dos 400 pedidos à Frivo IA do teste grátis.");
     expect(msgIaTesteAviso(399, 400)).toBe("Resta 1 dos 400 pedidos à Frivo IA do teste grátis.");
-    expect(msgIaTesteAcabou(400)).toBe("Os 400 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e assinatura.");
+    expect(msgIaTesteAcabou(400)).toBe("Os 400 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e faturamento.");
   });
 });
