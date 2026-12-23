@@ -11,6 +11,7 @@ import { definirArtDoContrato } from "@/lib/arts/art-server";
 import { vencimentoDoContrato } from "@/lib/orcamentos/recorrencia";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { chaveDiaCivil } from "@/lib/fuso";
+import { faturamentoDoContrato } from "@/lib/orcamentos/venda-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -93,6 +94,8 @@ export async function POST(_req: NextRequest, { params }: Params) {
         artNumero: orcamento.artNumero,
         responsavelTecnicoId: orcamento.responsavelTecnicoId,
         observacoes: orcamento.descricao,
+        // Nova venda recorrente (23/12): a classificação e o pagamento escolhidos no formulário valem nas cobranças do contrato
+        ...faturamentoDoContrato(orcamento),
         origemOrcamentoId: orcamento.id,
         // COM-1.2: o vendedor do contrato é o da proposta (sem vendedor na proposta, quem converte)
         vendedorId: orcamento.vendedorId ?? session.user!.id,

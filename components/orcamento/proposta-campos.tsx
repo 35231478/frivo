@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { Select } from "@/components/ui/select";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,7 +17,7 @@ import { EquipamentosCobertos, type EquipamentoDaProposta, type LocalDaProposta 
 import { useState } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { rotuloRt } from "@/lib/rt/registro";
-import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, textoVigencia } from "@/lib/orcamentos/recorrencia";
+import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, textoVigencia, maxOcorrencias, mesesDasOcorrencias, ocorrenciasDosMeses } from "@/lib/orcamentos/recorrencia";
 
 export interface PropostaState {
   valorMensal: string;
@@ -74,6 +75,9 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
   // Fica aberto enquanto a tela estiver montada, mesmo se o texto for apagado durante a edição.
   const [mostrarTermo] = useState(() => !!proposta.termoReferencia?.trim());
   const vigencia = proposta.vigenciaMeses ? Number(proposta.vigenciaMeses) : null;
+  // Vigência fora das opções prontas (18 meses, por exemplo): Término em "Personalizar…", em número de ocorrências
+  const [personalizado, setPersonalizado] = useState(() => !!vigencia && !VIGENCIAS.includes(vigencia));
+  const ocorrencias = ocorrenciasDosMeses(vigencia ?? 12, proposta.frequenciaContrato);
   const termino = dataTermino(proposta.dataInicioContrato, vigencia);
   const primeiraVenda = dataPrimeiraVenda(proposta.dataInicioContrato, proposta.diaFaturamento ? Number(proposta.diaFaturamento) : null);
   const Calculado = ({ valor, attr }: { valor: string; attr: string }) => (
@@ -96,7 +100,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
         <FormSection title="Configurações de recorrência">
           <FormGrid cols={3}>
             <FormField label="Repetir venda a cada" dica="De quanto em quanto tempo a venda se repete. No contrato, é o Repetir a cada.">
-              <Select value={proposta.frequenciaContrato} onChange={(e) => onChange({ frequenciaContrato: e.target.value })} data-repetir-a-cada>
+              <Select value={proposta.frequenciaContrato} onChange={(e) => onChange({ frequenciaContrato: e.target.value, ...(personalizado && vigencia ? { vigenciaMeses: String(mesesDasOcorrencias(ocorrencias, e.target.value)) } : {}) })} data-repetir-a-cada>
                 {FREQUENCIAS_RECORRENCIA.map((f) => (
                   <option key={f} value={f}>{REPETIR_A_CADA[f] ?? LABELS_PERIODICIDADE[f]}</option>
                 ))}
@@ -114,12 +118,25 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
             <FormField label="Data da primeira venda" hint="Calculada" dica="O dia da geração no mês do início. Se esse dia já passou quando o contrato começa, a primeira venda sai no próprio dia do início.">
               <Calculado valor={primeiraVenda ? formatarData(primeiraVenda) : "—"} attr="data-primeira-venda" />
             </FormField>
-            <FormField label="Término" dica="Em quantos meses o contrato termina. Indeterminado: sem data de término.">
-              <Select value={proposta.vigenciaMeses} onChange={(e) => onChange({ vigenciaMeses: e.target.value })} data-termino>
+            <FormField label="Término" dica="Em quantos meses o contrato termina. Personalizar: após o número de ocorrências informado. Indeterminado: sem data de término.">
+              <Select value={personalizado ? "PERSONALIZAR" : proposta.vigenciaMeses} data-termino
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setPersonalizado(v === "PERSONALIZAR");
+                  onChange({ vigenciaMeses: v === "PERSONALIZAR" ? String(mesesDasOcorrencias(ocorrencias, proposta.frequenciaContrato)) : v });
+                }}>
                 {VIGENCIAS.map((m) => <option key={m} value={m}>Após {m} meses</option>)}
+                <option value="PERSONALIZAR">Personalizar…</option>
                 <option value="">Indeterminado</option>
               </Select>
             </FormField>
+            {personalizado && (
+              <FormField label="Após quantas ocorrências" required dica={`Quantas vendas o contrato gera, de 1 a ${maxOcorrencias(proposta.frequenciaContrato)} nesta frequência.`}>
+                <Input type="number" inputMode="numeric" min="1" max={maxOcorrencias(proposta.frequenciaContrato)} value={vigencia ? String(ocorrencias) : ""} data-ocorrencias
+                  onChange={(e) => onChange({ vigenciaMeses: e.target.value ? String(mesesDasOcorrencias(Number(e.target.value), proposta.frequenciaContrato)) : "" })}
+                  onBlur={() => { if (!vigencia) onChange({ vigenciaMeses: String(mesesDasOcorrencias(12, proposta.frequenciaContrato)) }); }} />
+              </FormField>
+            )}
             <FormField label="Data de término" hint="Calculada">
               <Calculado valor={termino ? formatarData(termino) : vigencia ? "—" : "Sem término"} attr="data-data-termino" />
             </FormField>
@@ -143,8 +160,8 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
         <FormSection title="Dados do contrato proposto">
           <FormGrid cols={3}>
             <FormField label="Valor mensal (R$)" required name="valorMensal">
-              <Input type="number" step="0.01" min="0" value={proposta.valorMensal}
-                onChange={(e) => onChange({ valorMensal: e.target.value })} placeholder="0,00" />
+              <InputDinheiro semPrefixo className="text-left" valor={proposta.valorMensal === "" ? null : Number(proposta.valorMensal)}
+                onChange={(v) => onChange({ valorMensal: v == null ? "" : String(v) })} />
               {totalItens > 0 && Number(proposta.valorMensal || 0) !== totalItens && (
                 <button type="button" className="mt-1 text-xs font-medium text-primary-600 hover:underline" onClick={() => onChange({ valorMensal: totalItens.toFixed(2) })} data-usar-total-itens>
                   Usar o total dos itens: {formatarMoeda(totalItens)}

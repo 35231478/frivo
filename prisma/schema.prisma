@@ -5073,6 +5073,16 @@ model Orcamento {
   /// à vista (uma conta só, como sempre). A venda recorrente (proposta de contrato) não usa: cobra pelo contrato.
   /// SQL: prisma/sql/2027-06-29_orcamento_parcelas.sql
   parcelas                Int?
+  /// Nova venda (23/12, como no Conta Azul): preenchida = nasceu como venda; vira a competência da conta a receber.
+  /// Classificação, conta de recebimento, vencimentos escolhidos ([{vencimento, valor}]) e observações da venda.
+  /// SQL: prisma/sql/2027-07-05_orcamento_venda.sql
+  dataVenda               DateTime?         @map("data_venda") @db.Date
+  categoriaId             String?           @map("categoria_id")
+  centroCustoId           String?           @map("centro_custo_id")
+  contaBancariaId         String?           @map("conta_bancaria_id")
+  parcelasPlano           Json?             @map("parcelas_plano")
+  observacaoPagamento     String?           @map("observacao_pagamento") @db.Text
+  observacaoNota          String?           @map("observacao_nota") @db.Text
   /// Garantias (texto curto: "90 dias", "Conforme fabricante"); saem nas Condições do documento
   garantiaServico         String?           @map("garantia_servico")
   garantiaPecas           String?           @map("garantia_pecas")
@@ -5187,6 +5197,13 @@ model Orcamento {
 
   /// Retorno programado: o que este orçamento atendeu (Cliente confirmou)
   retornosAtendidos RetornoProgramado[]
+
+  categoria     CategoriaFinanceira? @relation("OrcamentoCategoria", fields: [categoriaId], references: [id], onDelete: SetNull)
+  centroCusto   CentroCusto?         @relation("OrcamentoCentroCusto", fields: [centroCustoId], references: [id], onDelete: SetNull)
+  contaBancaria ContaBancaria?       @relation("OrcamentoContaBancaria", fields: [contaBancariaId], references: [id], onDelete: SetNull)
+  @@index([categoriaId])
+  @@index([centroCustoId])
+  @@index([contaBancariaId])
 
   @@unique([codigo, empresaId])
   @@index([empresaId, status])
@@ -6009,6 +6026,7 @@ model ContaBancaria {
   empresa         Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   contasReceber   ContaReceber[]
   contratos          Contrato[]              @relation("ContratoContaBancaria")
+  orcamentos         Orcamento[]             @relation("OrcamentoContaBancaria")
   recebimentos    ContaReceberRecebimento[]
   /// Contas a pagar: a conta de pagamento, os pagamentos que saíram dela e as despesas recorrentes
   contasPagar       ContaPagar[]
@@ -6241,6 +6259,7 @@ model CategoriaFinanceira {
   padroes            CategoriaPadrao[]
   contasReceber      ContaReceber[]
   contratos          Contrato[]              @relation("ContratoCategoria")
+  orcamentos         Orcamento[]             @relation("OrcamentoCategoria")
   contasPagar        ContaPagar[]
   /// Linhas de rateio das contas a receber (PR 3): em uso, a categoria não é excluída (RESTRICT)
   rateiosReceber     ContaReceberRateio[]
@@ -6661,6 +6680,7 @@ model CentroCusto {
   recorrenciasPagar  ContaPagarRecorrencia[]
   contasReceber      ContaReceber[]
   contratos          Contrato[]              @relation("ContratoCentroCusto")
+  orcamentos         Orcamento[]             @relation("OrcamentoCentroCusto")
   /// Repetir lançamento (PR 4): as regras que levam este centro
   recorrenciasReceber ContaReceberRecorrencia[]
   /// Centros dentro das linhas de rateio das contas a receber (PR 3)
