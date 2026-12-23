@@ -151,9 +151,9 @@ describe("uma página só, na ordem da venda", () => {
     const marcas = ["data-informacoes-contrato", "data-classificacao", "data-recorrencia", "data-itens-do-contrato", "data-valor-do-contrato", "data-informacoes-pagamento"];
     const seletor = [...marcas.map((m) => `[${m}]`), "[data-bloco-recolhido]"].join(",");
     expect($$(seletor).map((e) => e.getAttribute("data-bloco-recolhido") ?? marcas.find((m) => e.hasAttribute(m)))).toEqual([
-      ...marcas, "envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "descricao", "opcoes-avancadas",
+      ...marcas, "envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "multa", "descricao", "opcoes-avancadas",
     ]);
-    for (const d of ["envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "descricao", "opcoes-avancadas"]) expect(bloco(d).open).toBe(false);
+    for (const d of ["envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "multa", "descricao", "opcoes-avancadas"]) expect(bloco(d).open).toBe(false);
     const t = pagina().textContent!;
     for (const campo of ["Cliente", "Número do contrato", "Repetir venda a cada", "Data de início", "Dia da geração das vendas", "Data da primeira venda", "Término", "Data de término",
       "Valor mensal", "Valor total", "Categoria financeira", "Centro de custo", "Forma de pagamento", "Conta de recebimento", "Vencer sempre no"]) expect(t).toContain(campo);
@@ -215,6 +215,19 @@ describe("uma página só, na ordem da venda", () => {
     const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo;
     expect(post).toMatchObject({ status: "AGUARDANDO_ASSINATURA", dataInicio: chaveHojeBR(), diaFaturamento: Number(chaveHojeBR().slice(8)) });
     expect(post.dataFim).toBeTruthy(); // 12 meses, calculado
+  });
+
+  it("a multa de rescisão (D5) é opcional: sem multa por padrão; em % ou em valor, vai no salvar", async () => {
+    await montar();
+    const m = bloco("multa");
+    const tipo = m.querySelector<HTMLSelectElement>("[data-multa-rescisao-tipo]")!;
+    expect(tipo.value).toBe("");
+    expect(m.querySelector("[data-multa-rescisao]")).toBeNull();
+    await act(async () => { tipo.value = "PERCENTUAL"; tipo.dispatchEvent(new Event("change", { bubbles: true })); });
+    await flush();
+    await digitar(m.querySelector<HTMLInputElement>("[data-multa-rescisao]")!, "20");
+    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({ multaRescisaoTipo: "PERCENTUAL", multaRescisao: 20 });
   });
 
   it("o que saiu não aparece em lugar nenhum (itens inclusos, visitas, RT na NFS-e)", async () => {
