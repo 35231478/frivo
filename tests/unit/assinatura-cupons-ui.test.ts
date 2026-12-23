@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Cupons da assinatura do Frivo, as telas num DOM de verdade (API simulada):
- *  - Plano e assinatura: "Tenho um cupom", conferir (o código vai em maiúsculas), a prévia no cartão do plano com o preço
+ *  - Plano e faturamento: "Tenho um cupom", conferir (o código vai em maiúsculas), a prévia no cartão do plano com o preço
  *    cheio, o desconto e até quando vale, ANTES de confirmar; o teste e a assinatura levam o cupom; o motivo da recusa;
  *    o link com o cupom confere sozinho; já no teste, "Aplicar cupom"; com a chave do Asaas, sem a palavra "Simulação";
  *  - o painel do dono: o resumo (teste acabando, recebido por mês), novo cupom, pausar, excluir só sem uso, prorrogar o
@@ -69,7 +69,9 @@ const PC = { ...EXTRA, id: "pC", ordem: 2, nome: "Completo", valorCentavos: 6970
 const estado = (o: object = {}) => ({ fase: "SEM_ASSINATURA", pendenteDesde: null, diasAtraso: 0, diasDeTeste: 0, diasAteLeitura: 0, ...o });
 const tela = (o: Partial<TelaAssinatura> = {}): TelaAssinatura => ({
   modo: "simulado", estado: estado() as any, rotulo: "Sem assinatura", assinatura: null, planos: [PE, PC], cobrancas: [],
-  vagas: { tecnicos: { usados: 2, limite: null }, usuarios: { usados: 3, limite: null } }, iaNoTeste: null, ...o,
+  vagas: { tecnicos: { usados: 2, limite: null }, usuarios: { usados: 3, limite: null } }, iaNoTeste: null,
+  hoje: "2027-01-10", resumo: { periodo: null, noTeste: false, valorPagoCentavos: null, valorOriginalCentavos: 69700, proxima: null, cartao: null },
+  faturamento: { nome: "", cnpj: "", emailCobranca: "", cep: "", endereco: "", numero: "", complemento: "", bairro: "", cidade: "", estado: "" }, ...o,
 });
 const PREVIA_FUNDADOR = {
   codigo: "FUNDADOR", resumo: "60 dias de teste no total · preço garantido por 12 meses", aviso: null,
@@ -79,7 +81,7 @@ const PREVIA_FUNDADOR = {
   ],
 };
 
-describe("Plano e assinatura: o cupom", () => {
+describe("Plano e faturamento: o cupom", () => {
   it("Tenho um cupom: confere, mostra a prévia no cartão e o teste leva o cupom", async () => {
     const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
     const div = await montar(createElement(PlanoEAssinatura, { inicial: tela() }));
@@ -157,7 +159,7 @@ describe("Plano e assinatura: o cupom", () => {
         cupom: { codigo: "VINTE", resumo: "20% de desconto por 3 meses", valorCheioCentavos: 69700, descontoAte: "2027-04-09", precoGarantidoAte: null }, reajuste: null } }) }));
     expect(div.querySelector("[data-simulacao]")).toBeNull();
     expect(div.textContent).not.toContain("Simulação");
-    expect(div.querySelector("[data-cupom-atual]")?.textContent).toBe("Cupom VINTE: 20% de desconto por 3 meses. Desconto até 09/04/2027");
+    expect(div.querySelector("[data-cupom-atual]")?.textContent).toBe("Cupom VINTE: 20% de desconto por 3 meses. Válido até 09/04/2027");
   });
 });
 
@@ -356,7 +358,7 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     expect(document.querySelector('[data-item="reajustar"]')).toBeNull();
     respostas["PATCH /api/admin/assinaturas/g2 cancelar-reajuste"] = { status: 200, corpo: painel };
     await clicar(document.querySelector('[data-item="cancelar-reajuste"]'));
-    expect(avisos.confirmar.mock.calls.at(-1)![0]).toMatchObject({ titulo: "Cancelar o reajuste de Com reajuste?", confirmarTexto: "Cancelar reajuste" });
+    expect(avisos.confirmar.mock.calls.at(-1)![0]).toMatchObject({ titulo: "Cancelar o reajuste de Com reajuste?", confirmarTexto: "Cancelar reajuste", cancelarTexto: "Voltar" });
     expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/g2", metodo: "PATCH", corpo: { acao: "cancelar-reajuste" } });
   });
 
@@ -376,7 +378,34 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     await clicar(div.querySelector('[data-linha-empresa="c1"] [data-acao=menu]'));
     respostas["PATCH /api/admin/assinaturas/c1 cancelar"] = { status: 200, corpo: painel };
     await clicar(document.querySelector('[data-item="cancelar-assinatura"]'));
-    expect(avisos.confirmar.mock.calls.at(-1)![0]).toMatchObject({ titulo: "Cancelar a assinatura de Pagante?", confirmarTexto: "Cancelar assinatura" });
+    // "Voltar" e "Cancelar assinatura" em vermelho (não dois "Cancelar")
+    expect(avisos.confirmar.mock.calls.at(-1)![0]).toMatchObject({ titulo: "Cancelar a assinatura de Pagante?", confirmarTexto: "Cancelar assinatura", cancelarTexto: "Voltar", perigo: true });
     expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/c1", metodo: "PATCH", corpo: { acao: "cancelar" } });
+  });
+
+  it("cancelada pela empresa: aviso no resumo e, na linha, quando e o motivo", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const saiu = { ...linha, empresaId: "k1", nome: "Saiu", cupom: null, fase: "EM_DIA", rotulo: "Cancelada", testeAte: null, assinou: false, formaPagamento: "PIX",
+      cancelada: true, acessoAte: "2099-03-31", cancelamento: { por: "EMPRESA", em: "2099-03-10", motivo: "Preço alto" } };
+    const pelo = { ...saiu, empresaId: "k2", nome: "Pelo dono", cancelamento: { por: "FRIVO", em: "2099-03-11", motivo: null } };
+    const div = await montar(createElement(PainelAssinaturas, { inicial: { ...painel, resumo: { ...painel.resumo, cancelamentosDaEmpresa: 1 }, linhas: [saiu, pelo] } as any }));
+    expect(div.querySelector("[data-aviso-cancelamentos]")?.textContent).toBe("1 empresa cancelou pela própria tela nos últimos 30 dias.");
+    expect(div.querySelector('[data-linha-empresa="k1"] [data-cancelada-pela-empresa]')?.textContent).toBe("pela empresa em 10/03/2099. Motivo: Preço alto");
+    expect(div.querySelector('[data-linha-empresa="k2"] [data-cancelada-pela-empresa]')).toBeNull();
+  });
+
+  it("estorno e contestação: aviso no resumo e o selo na linha da empresa, sem mudar a situação", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const est = { ...linha, empresaId: "x1", nome: "Estornou", cupom: null, fase: "EM_DIA", rotulo: "Em dia", testeAte: null, assinou: true, formaPagamento: "CARTAO",
+      estorno: { tipo: "ESTORNO", data: "2099-03-01", valorCentavos: 69700 } };
+    const cont = { ...est, empresaId: "x2", nome: "Contestou", estorno: { tipo: "CONTESTACAO", data: "2099-04-01", valorCentavos: 69700 } };
+    const sem = { ...est, empresaId: "x3", nome: "Normal", estorno: null };
+    const div = await montar(createElement(PainelAssinaturas, { inicial: { ...painel, resumo: { ...painel.resumo, estornos: 2 }, linhas: [est, cont, sem] } as any }));
+    expect(div.querySelector("[data-aviso-estornos]")?.textContent).toBe("2 empresas com estorno ou contestação nos últimos 90 dias. O acesso não trava.");
+    expect(div.querySelector('[data-linha-empresa="x1"] [data-estorno-empresa]')?.textContent).toContain("Estorno");
+    expect(div.querySelector('[data-linha-empresa="x1"]')?.textContent).toContain("01/03/2099");
+    expect(div.querySelector('[data-linha-empresa="x2"] [data-estorno-empresa]')?.textContent).toContain("Contestação");
+    expect(div.querySelector('[data-linha-empresa="x3"] [data-estorno-empresa]')).toBeNull();
+    expect(div.querySelector('[data-linha-empresa="x2"]')?.textContent).toContain("Em dia");
   });
 });
