@@ -238,6 +238,18 @@ describe.skipIf(!URL_PG)("Cobrança C3: régua de cobrança por WhatsApp (Postgr
     expect((await srv.previaDoDia("e3")).find((i) => i.canal === "WHATSAPP")?.motivo).toBe("O Atendimento pelo WhatsApp não está contratado nesta empresa: a régua manda só por e-mail.");
   });
 
+  it("cada canal liga sozinho: com o e-mail da régua desligado, o WhatsApp sai assim mesmo e a prévia diz que o e-mail não sai", async () => {
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaCobrancaAtiva: false } });
+    await prisma.contaReceber.create({ data: { id: "crW", empresaId: "e1", clienteId: "kDed", numero: "R-W", descricao: "Só WhatsApp", valor: 80, status: "A_RECEBER", dataVencimento: venc(-3) } });
+    const previa = (await srv.previaDoDia("e1")).filter((i) => i.contaId === "crW");
+    expect(previa.map((i) => [i.canal, i.motivo])).toEqual([["EMAIL", "O e-mail da régua está desligado"], ["WHATSAPP", null]]);
+    const r = await srv.processarReguaCobranca();
+    expect(r.whatsapp.enviados).toBeGreaterThanOrEqual(1);
+    expect(await lembretes("crW")).toEqual(["-3 ENVIADO"]);
+    expect(await lembretes("crW", "EMAIL")).toEqual([]);
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaCobrancaAtiva: true } });
+  });
+
   it("rotas: lê a situação do WhatsApp; salva só modelo ativo do número da empresa, com até 4 variáveis", async () => {
     logar({ perfil: "receber" });
     const lido = await chamar("configuracoes/regua-cobranca", "GET");

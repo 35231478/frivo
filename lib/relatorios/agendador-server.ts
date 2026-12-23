@@ -9,7 +9,7 @@
 import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { emailConfigAtiva, enviarEmail } from "@/lib/email";
+import { baseUrl, emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { acessoAtual } from "@/lib/acesso/acesso-atual";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { modulosDoCatalogo, podeAbrirRelatorio } from "@/lib/financeiro/relatorios";
@@ -302,11 +302,23 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
   }
 }
 
+/** A rotina para de começar agendamentos novos depois deste tempo (o limite da função é 300 s; fica a folga do último) */
+export const PRAZO_DA_PARTE_MS = 220_000;
+/** Depois deste tempo, o envio automático de hoje ainda em ENVIANDO é de uma rodada que caiu no meio: sai de novo */
+export const ENVIANDO_PRESO_MS = 20 * 60_000;
+export const MSG_ENVIO_INTERROMPIDO = "A rotina parou no meio deste envio. O agendamento saiu de novo na parte seguinte.";
+
+export interface OpcoesDaParte { prazoMs?: number; relogio?: () => number }
+
 /**
- * A rotina diária (cron): cada agendamento ativo que sai hoje, um de cada vez. Um erro num não para os outros. A chave
- * do dia deixa a rotina rodar de novo sem repetir o envio.
+ * A rotina diária (cron), em partes: cada agendamento ativo que sai hoje, um de cada vez, até o prazo da parte. O que
+ * já saiu hoje (a chave do dia) fica de fora sem gastar tempo; o que sobrou fica para a parte seguinte (`faltam`), que a
+ * rota chama logo em seguida. O envio de hoje preso em ENVIANDO (a função caiu no meio) é encerrado com o motivo e sai
+ * de novo. Um erro num agendamento não para os outros.
  */
-export async function enviarAgendadosDoDia(agora = new Date()) {
+export async function enviarAgendadosDoDia(agora = new Date(), opcoes: OpcoesDaParte = {}) {
+  const relogio = opcoes.relogio ?? Date.now;
+  const prazo = relogio() + (opcoes.prazoMs ?? PRAZO_DA_PARTE_MS);
   const dia = hojeBR(agora);
   const ativos = await prisma.agendamentoRelatorio.findMany({
     // Caçada FI2-1: empresa desativada (login bloqueado) não manda mais relatório a ninguém
@@ -318,13 +330,19 @@ export async function enviarAgendadosDoDia(agora = new Date()) {
   const ativas = new Set(await soAtivas(ativos.map((a) => a.empresaId)));
   const candidatos = ativos.filter((a) => ativas.has(a.empresaId))
     .flatMap((a) => diasDeEnvio(a, dia, hojeBR(a.atualizadoEm)).map((d) => ({ ...a, dia: d })));
-  // O dia anterior que já saiu não conta como envio de hoje
-  const saidos = new Set((await prisma.envioRelatorioAgendado.findMany({
-    where: { chaveAutomatica: { in: candidatos.filter((a) => a.dia !== dia).map((a) => chaveAutomatica(a.id, a.dia)) } }, select: { chaveAutomatica: true },
-  })).map((e) => e.chaveAutomatica));
-  const hoje = candidatos.filter((a) => !saidos.has(chaveAutomatica(a.id, a.dia)));
-  const resumo = { dia, agendamentos: hoje.length, enviados: 0, parciais: 0, falhas: 0, jaSaiu: 0 };
+  const chaves = candidatos.map((a) => chaveAutomatica(a.id, a.dia));
+  // O preso em ENVIANDO: a chave é solta (o histórico guarda a tentativa interrompida) e o agendamento sai de novo
+  const presos = await prisma.envioRelatorioAgendado.updateMany({
+    where: { chaveAutomatica: { in: chaves }, situacao: "ENVIANDO", criadoEm: { lt: new Date(Date.now() - ENVIANDO_PRESO_MS) } },
+    data: { situacao: "FALHOU", erro: MSG_ENVIO_INTERROMPIDO, chaveAutomatica: null, concluidoEm: new Date() },
+  });
+  const feitos = new Set((await prisma.envioRelatorioAgendado.findMany({ where: { chaveAutomatica: { in: chaves } }, select: { chaveAutomatica: true } })).map((e) => e.chaveAutomatica));
+  // O dia anterior que já saiu não conta como envio de hoje; o de hoje que já saiu conta como "já saiu"
+  const hoje = candidatos.filter((a) => a.dia === dia || !feitos.has(chaveAutomatica(a.id, a.dia)));
+  const resumo = { dia, agendamentos: hoje.length, enviados: 0, parciais: 0, falhas: 0, jaSaiu: 0, retomados: presos.count, faltam: 0 };
   for (const a of hoje) {
+    if (feitos.has(chaveAutomatica(a.id, a.dia))) { resumo.jaSaiu++; continue; }
+    if (relogio() >= prazo) { resumo.faltam++; continue; }
     try {
       const r = await enviarAgendamento({ empresaId: a.empresaId, agendamentoId: a.id, agora, dia: a.dia });
       if (!r) resumo.jaSaiu++;
@@ -338,4 +356,21 @@ export async function enviarAgendadosDoDia(agora = new Date()) {
     }
   }
   return resumo;
+}
+
+/** Quantas partes a rotina roda no mesmo dia, no máximo (para não rodar em laço) */
+export const MAX_PARTES = 12;
+
+/** Chama a parte seguinte. Só espera a chamada sair: a parte seguinte roda na sua própria função, com o seu prazo */
+export async function chamarParte(parte: number, url = baseUrl(), chamar: typeof fetch = fetch) {
+  if (!url || !process.env.CRON_SECRET) return false;
+  try {
+    await chamar(`${url}/api/cron/relatorios-agendados?parte=${parte}`, {
+      headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    // o tempo de espera acabou (a parte seguinte segue rodando) ou a chamada falhou: o resumo do dia mostra o que faltou
+  }
+  return true;
 }
