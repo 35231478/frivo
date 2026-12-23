@@ -34,17 +34,17 @@ export function FaixaResumo({ itens, ativo, onEscolher, unidade, quantidadeNoRot
   onEscolher: (id: string) => void;
   /** ["conta", "contas"] para a quantidade embaixo do valor */
   unidade: [string, string];
-  /** "Ativos (40)": a quantidade ao lado do rótulo, sem a linha de baixo */
+  /** "Ativos (40)": a quantidade ao lado do rótulo, sem a linha de baixo; no celular, duas partes por linha, sem rolar */
   quantidadeNoRotulo?: boolean;
 }) {
   return (
     // No papel a faixa vai inteira, as 5 partes lado a lado (a folha é mais estreita que o "md" da tela)
     <div className="overflow-x-auto rounded-card border border-surface-border bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden print:overflow-visible" data-faixa-resumo>
-      <div className="flex min-w-max md:min-w-0 print:min-w-0 divide-x divide-surface-border" data-cards>
+      <div className={cn("print:flex print:min-w-0 divide-x divide-surface-border", quantidadeNoRotulo ? "grid grid-cols-2 md:flex max-md:[&>*:nth-child(n+3)]:border-t max-md:[&>*:nth-child(odd)]:border-l-0" : "flex min-w-max md:min-w-0")} data-cards>
         {itens.map((c) => {
           const marcado = typeof ativo === "string" ? ativo === c.id : ativo.includes(c.id);
           return (
-            <div key={c.id} className="relative flex-none w-40 md:w-auto md:flex-1 print:w-auto print:flex-1 min-w-0" data-card-caixa={c.id}>
+            <div key={c.id} className={cn("relative print:w-auto print:flex-1 min-w-0 md:flex-1", !quantidadeNoRotulo && "flex-none w-40 md:w-auto")} data-card-caixa={c.id}>
               <button
                 type="button" onClick={() => onEscolher(c.id)} aria-pressed={marcado} data-card={c.id}
                 className={cn("block w-full h-full text-left px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-primary-500",

@@ -95,10 +95,10 @@ export function JanelaAtualizarContratos({ contratos, onFechar }: { contratos: C
                 {renovar && (
                   <div className="pb-2" data-renovar-lote>
                     <label className="flex items-center gap-2 text-sm text-ink" htmlFor={campoMeses}>
-                      Por mais
+                      <span className="whitespace-nowrap">Por mais</span>
                       <Input id={campoMeses} type="number" inputMode="numeric" min={1} max={RENOVAR_MESES_MAX} value={mesesTexto} disabled={aplicando}
                         onChange={(e) => setMesesTexto(e.target.value)} className="w-20" data-renovar-meses-lote />
-                      {meses === 1 ? "mês" : "meses"}, a partir do fim de cada contrato
+                      {meses === 1 ? "mês" : "meses"} depois do fim de cada um
                     </label>
                     {erroMeses && <p className="mt-1 text-xs text-atrasado-texto">{erroMeses}</p>}
                   </div>
