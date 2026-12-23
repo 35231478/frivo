@@ -36,7 +36,7 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
 
   return (
     <>
-      <MenuAcoes rotulo="Outras ações" largura="min-w-60" classeGatilho="btn-secondary min-h-[44px]" dadosGatilho={{ "data-outras-acoes-contrato": "" }}
+      <MenuAcoes rotulo="Outras ações" largura="min-w-60" classeGatilho="btn-secondary min-h-[44px] whitespace-nowrap" dadosGatilho={{ "data-outras-acoes-contrato": "" }}
         gatilho={<>Outras ações <ChevronDown className="w-4 h-4" aria-hidden /></>}>
         {(fechar) => (
           <>

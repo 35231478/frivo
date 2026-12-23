@@ -142,7 +142,7 @@ function ReajustesCorpo({ linhas, ligados, podeDecidir, situacao, setSituacao, m
   const comValorNovo = marcados.filter((l) => l.percentual > 0 && l.valeDesde);
   const contadoresUi = (
     <span className="flex flex-wrap items-center gap-3">
-      <ContadoresLista contadores={contadores} />
+      <ContadoresLista contadores={contadores} className="max-md:flex-wrap max-md:overflow-visible" />
       {marcados.length > 0 && (
         <Button type="button" variant="outline" size="sm" onClick={() => setPercentual(marcados)} data-percentual-lote={marcados.length}>
           <Percent className="w-4 h-4" aria-hidden /> Informar percentual

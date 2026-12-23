@@ -92,7 +92,10 @@ export function RodapeTelaCheia({ children, fora }: { children: ReactNode; fora?
  * O Cancelar de um formulário que abre dentro e fora da tela cheia (as telas do operacional também abrem como painel
  * sobre a lista): dentro, volta para onde a pessoa estava, com o aviso de sair sem salvar; fora, `aoSairFora`.
  */
-export function SairDaTela({ aoSairFora, rotulo = "Cancelar", className }: { aoSairFora: () => void; rotulo?: string; className?: string }) {
+export function SairDaTela({ aoSairFora = () => {}, rotulo = "Cancelar", className }: {
+  /** Só para a tela que também abre fora da tela cheia */
+  aoSairFora?: () => void; rotulo?: string; className?: string;
+}) {
   const ctx = useTelaCheia();
   return (
     <Button type="button" variant="secondary" className={className} onClick={() => (ctx ? ctx.voltar() : aoSairFora())} data-sair-da-tela>

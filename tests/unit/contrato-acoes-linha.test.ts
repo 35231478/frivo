@@ -108,13 +108,13 @@ describe("ficha: o ?acao= abre o diálogo", () => {
   it("renovar: o diálogo já aberto, e o acao sai do endereço", async () => {
     window.history.replaceState(null, "", "/contratos/ct-1?acao=renovar");
     const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados, variante: "botao", abrirAoCarregar: true }));
+    await montar(createElement(RenovarContrato, { dados, abrirAoCarregar: true }));
     expect($("[data-dialogo-renovacao]")).toBeTruthy();
     expect(window.location.search).toBe("");
   });
   it("sem o acao, o diálogo fica fechado", async () => {
     const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados, variante: "botao" }));
+    await montar(createElement(RenovarContrato, { dados }));
     expect($("[data-dialogo-renovacao]")).toBeNull();
   });
   const outrasAcoes = async (status: string, podeEditar: boolean) => {
@@ -173,14 +173,14 @@ describe("telas ligadas", () => {
     expect(s).toContain("<AcoesDaLinha ct={ct} podeEditar={podeEditar} />");
     expect(s).toContain("acoesDaLinhaContrato(ct, { podeEditar })");
   });
-  it("ficha: lê o ?acao= e entrega ao Renovar (botão ou faixa) e ao status", () => {
+  it("ficha: lê o ?acao= e entrega ao Renovar e ao status", () => {
     const pg = ler("app/(dashboard)/contratos/[id]/page.tsx");
     expect(pg).toContain("const { aba, acao } = await searchParams;");
     expect(pg).toContain("acaoInicial={acaoDaFicha(acao)}");
     const v = ler("components/contratos/contrato-visualizacao.tsx");
     expect(v).toContain('abrir={p.acaoInicial === "encerrar" || p.acaoInicial === "atualizar" ? p.acaoInicial : null}');
     expect(v).toContain('abrirAoCarregar={p.acaoInicial === "editar"}');
-    expect(v.match(/abrirAoCarregar=\{p\.acaoInicial === "renovar"\}/g)?.length).toBe(2);
+    expect(v.match(/abrirAoCarregar=\{p\.acaoInicial === "renovar"\}/g)?.length).toBe(1);
   });
   it("reajustes: aplica só o que pode dos marcados, pela mesma rota e com os valores da prévia", () => {
     const s = ler("components/contratos/reajustes-view.tsx");

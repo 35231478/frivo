@@ -12,7 +12,7 @@
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { gerarPrevisaoContratoContasReceber, sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
-import { decidirReajuste, ErroReajuste } from "@/lib/contratos/reajuste-server";
+import { decidirReajuste, ErroReajuste, reajustarComPercentual } from "@/lib/contratos/reajuste-server";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import type { VigenciaDoContrato } from "@/lib/contratos/atualizar";
 import {
@@ -88,11 +88,13 @@ export async function renovarContrato(empresaId: string, contratoId: string, e: 
     return 0;
   });
 
-  // O reajuste que já chegou, se a pessoa marcou (a regra e a trava são as de Contratos › Reajustes)
+  // O reajuste, se a pessoa marcou: o que já chegou ou o percentual que ela digitou (a regra e a trava são as de Contratos › Reajustes)
   let reajuste: { texto: string } | { erro: string } | null = null;
   if (e.reajuste) {
     try {
-      const r = await decidirReajuste(empresaId, contratoId, { acao: "APLICAR", ano: e.reajuste.ano, valorEsperado: e.reajuste.valorEsperado }, usuarioId, agora);
+      const r = "percentual" in e.reajuste
+        ? await reajustarComPercentual(empresaId, contratoId, e.reajuste, usuarioId, agora)
+        : await decidirReajuste(empresaId, contratoId, { acao: "APLICAR", ano: e.reajuste.ano, valorEsperado: e.reajuste.valorEsperado }, usuarioId, agora);
       const texto = r.situacao === "APLICADO" ? r.texto : "Reajuste aplicado.";
       reajuste = { texto };
       await prisma.contratoHistoricoStatus.update({ where: { id: feito.historicoId }, data: { motivo: motivoDaRenovacao(feito.fimAtual, e.fimNovo, texto) } });

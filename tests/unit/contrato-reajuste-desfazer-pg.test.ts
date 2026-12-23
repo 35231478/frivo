@@ -37,7 +37,7 @@ async function reajuste(id: string, corpo: unknown) {
 
 describe.skipIf(!URL_PG)("CO-06 — Desfazer reajuste (PostgreSQL real)", () => {
   let prisma: any;
-  let desfazivel: (empresaId: string, contratoId: string) => Promise<{ id: string; ano: number } | null>;
+  let desfazivel: (empresaId: string, contratoId: string) => Promise<{ id: string; ano: number | null } | null>;
   const agora = partesBR(new Date());
   const competenciaAtual = { refAno: agora.ano, refMes: agora.mes + 1 };
 

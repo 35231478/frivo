@@ -163,18 +163,17 @@ describe("CadastroPadrao — clique na linha abre a visualização (fornecedores
   });
 });
 
-describe("Visualização do contrato — abas e documentos", () => {
-  it("as abas mostram um painel por vez; ?aba= abre a certa (inválida = a 1ª)", async () => {
-    const { AbasVisualizacao } = await import("@/components/contratos/abas-visualizacao");
-    const abas = [{ id: "contrato", label: "Contrato", conteudo: "A" }, { id: "planos", label: "Planos de manutenção", conteudo: "B" }];
-    await montar(createElement(AbasVisualizacao, { abas, inicial: "planos" }), montarPermissoes({}));
-    expect($('[data-painel-visualizacao="planos"]')!.hidden).toBe(false);
-    expect($('[data-painel-visualizacao="contrato"]')!.hidden).toBe(true);
-    await clicar($('[data-aba-visualizacao="contrato"]'));
-    expect($('[data-painel-visualizacao="contrato"]')!.hidden).toBe(false);
+describe("Visualização do contrato — página única e documentos", () => {
+  it("o ?aba= dos links antigos rola até a parte certa da página única (inválida = fica no topo)", async () => {
+    const { IrParaSecao } = await import("@/components/contratos/ir-para-secao");
+    const rolou: (string | undefined)[] = [];
+    Element.prototype.scrollIntoView = function () { rolou.push((this as HTMLElement).dataset.secao); };
+    const pagina = (secao: string | null) => createElement("div", null, createElement("div", { "data-secao": "contrato" }), createElement("div", { "data-secao": "planos" }), createElement(IrParaSecao, { secao }));
+    await montar(pagina("planos"), montarPermissoes({}));
+    expect(rolou).toEqual(["planos"]);
     act(() => root?.unmount()); root = null;
-    await montar(createElement(AbasVisualizacao, { abas, inicial: "xyz" }), montarPermissoes({}));
-    expect($('[data-painel-visualizacao="contrato"]')!.hidden).toBe(false);
+    await montar(pagina("xyz"), montarPermissoes({}));
+    expect(rolou).toEqual(["planos"]);
   });
 
   it("documentos na visualização: ver/baixar sim; anexar e excluir não", async () => {

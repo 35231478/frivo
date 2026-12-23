@@ -41,10 +41,13 @@ vi.setConfig({ testTimeout: 90_000 });
 describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
   let prisma: any;
 
-  async function abrir(id = "ct1", aba?: string) {
+  async function elementoDaPagina(id = "ct1", aba?: string): Promise<any> {
     const { default: Pagina } = await import("@/app/(dashboard)/contratos/[id]/page");
+    return Pagina({ params: Promise.resolve({ id }), searchParams: Promise.resolve(aba ? { aba } : {}) });
+  }
+  async function abrir(id = "ct1", aba?: string) {
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
-    const el = await Pagina({ params: Promise.resolve({ id }), searchParams: Promise.resolve(aba ? { aba } : {}) });
+    const el = await elementoDaPagina(id, aba);
     const u = sessao.atual.user;
     return renderToStaticMarkup(createElement(PermissoesProvider, { role: u.role, permissoes: u.permissoes, children: el }));
   }
@@ -133,8 +136,8 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     const h = await abrir();
     expect(h).toContain('data-visualizacao-contrato="ct1"');
     expect(h).toContain("Contrato CT-77");
-    for (const aba of ["contrato", "escopo", "faturamento", "planos", "rt", "historico"]) expect(h, aba).toContain(`data-aba-visualizacao="${aba}"`);
-    for (const s of ["dados", "valores", "vigencia", "regra-faturamento", "rt"]) expect(h, s).toContain(`data-secao-contrato="${s}"`);
+    for (const aba of ["contrato", "escopo", "faturamento", "planos", "rt", "historico"]) expect(h, aba).toContain(`data-secao="${aba}"`);
+    for (const s of ["dados", "pagamento", "vigencia", "regra-faturamento", "rt"]) expect(h, s).toContain(`data-secao-contrato="${s}"`);
     // D15: renovação e alertas ainda sem rotina ficam fora da ficha (o dado gravado continua no banco)
     expect(h).not.toContain('data-secao-contrato="renovacao"');
     // dados, vigência e reajuste
@@ -173,17 +176,18 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(h).toContain('data-reajuste-historico="APLICADO"');
     expect(h).toContain("Retomado");
     expect(h).toContain("data-nota-aditivos");
-    // ações
-    expect(h).toContain("data-editar-contrato");
+    // ações: a situação na página; o rodapé preso (Outras ações, Editar, Renovar) monta no navegador
     expect(h).toContain("data-mudar-status-contrato");
+    expect(h).toContain("data-tela-cheia");
+    expect((await elementoDaPagina()).props.podeEditar).toBe(true);
   });
 
   it("Contratos PR3 (como no CA): \"Parcela X de N\" nas cobranças, o histórico por ano e o último reajuste", async () => {
     logar(permissoesTotais());
     const h = await abrir();
     // Vigência 10/01/2026 a 10/01/2027 = 12 cobranças mensais: outubro é a 10ª, dezembro a 12ª
-    expect(h).toMatch(/data-parcela-contrato="true">Parcela 10 de 12:/);
-    expect(h).toContain("Parcela 12 de 12:");
+    expect(h).toMatch(/data-parcela-contrato="true">Parcela 10 de 12</);
+    expect(h).toContain("Parcela 12 de 12<");
     // Por ano (a cancelada fica de fora): 2 cobranças, 3.000,00; recebido 1.500,00; a receber 1.500,00
     expect(h).toContain('data-ano-cobrancas="2026"');
     const ini = h.indexOf(">", h.indexOf('data-ano-cobrancas="2026"')) + 1;
@@ -199,8 +203,7 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(h).toContain("Contrato CT-77");
     expect(h).not.toContain("data-escolher-art");
     expect(h).toContain('href="/arts?art=art1"'); // ver a ART continua (Clientes › Visualizar)
-    expect(h).not.toContain("data-editar-contrato");
-    expect(h).not.toContain("data-editar-contrato");
+    expect((await elementoDaPagina()).props).toMatchObject({ podeEditar: false, renovacao: null, duplicarHref: null });
     expect(h).not.toContain("data-mudar-status-contrato");
     expect(h).toContain('data-status-contrato="ATIVO"');
     expect(h).not.toContain("data-cobrancas-contrato");
@@ -211,8 +214,8 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     // equipamentos: só a contagem, sem link (quem não vê equipamentos)
     expect(h).toContain('data-total-equipamentos="2"');
     expect(h).not.toContain("/equipamentos/eq1");
-    // sem PMOC: a aba dos planos não aparece
-    expect(h).not.toContain('data-aba-visualizacao="planos"');
+    // sem PMOC: a parte dos planos não aparece
+    expect(h).not.toContain('data-secao="planos"');
   });
 
   it("financeiro sem Contas a receber (só Medições): as cobranças aparecem, sem o Abrir", async () => {
@@ -230,13 +233,13 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     logar(montarPermissoes({ contratos: ["visualizar", "editar"] }));
     const h = await abrir();
     expect(h).toContain("data-mudar-status-contrato");
-    expect(h).toContain("data-editar-contrato");
+    expect((await elementoDaPagina()).props).toMatchObject({ podeEditar: true, podeCancelar: false });
   });
 
   it("Item 5 (como no Field): Acompanhamento, OS do contrato (Previstas e Ocorrências), cronograma só leitura, Pausar e Duplicar", async () => {
     logar(permissoesTotais());
     const h = await abrir();
-    for (const aba of ["acompanhamento", "os", "cronograma"]) expect(h, aba).toContain(`data-aba-visualizacao="${aba}"`);
+    for (const aba of ["acompanhamento", "os", "cronograma"]) expect(h, aba).toContain(`data-secao="${aba}"`);
     // as canceladas não contam; a OS do plano conta como prevista mesmo sem o contratoId
     expect(h).toContain('data-acompanhamento-previstas="1/2"');
     expect(h).toContain('data-acompanhamento-ocorrencias="0/1"');
@@ -257,17 +260,16 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(h).not.toContain("data-novo-item");
     // ações do cabeçalho
     expect(h).toContain("data-pausar-contrato");
-    // Duplicar, Encerrar e Atualizar ficam em Outras ações (23/12, como no Conta Azul): o menu fechado não vai no HTML
-    expect(h).toContain("data-outras-acoes-contrato");
+    // Duplicar, Encerrar e Atualizar ficam em Outras ações (23/12, como no Conta Azul), no rodapé
+    expect((await elementoDaPagina()).props.duplicarHref).toBe("/contratos/novo?duplicar=ct1");
   });
 
   it("Item 5: sem ver OS, sem Acompanhamento e sem OS do contrato; \"Ver só os próprios\" vale nas OS do contrato; só ver: sem Pausar e sem Duplicar", async () => {
     logar(SO_VER());
     let h = await abrir();
-    expect(h).not.toContain('data-aba-visualizacao="acompanhamento"');
-    expect(h).not.toContain('data-aba-visualizacao="os"');
+    expect(h).not.toContain('data-secao="acompanhamento"');
+    expect(h).not.toContain('data-secao="os"');
     expect(h).not.toContain("data-pausar-contrato");
-    expect(h).not.toContain("data-duplicar-contrato");
     logar(montarPermissoes({ contratos: ["visualizar"], ordens: ["visualizar", "verSoProprios"] }));
     h = await abrir();
     expect(h).toContain('data-os-contrato="os1"');
@@ -295,10 +297,12 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(await render("ct1")).not.toContain("data-contrato-duplicado");
   });
 
-  it("?aba=planos abre na aba dos planos", async () => {
+  it("?aba=planos abre com o Atendimento aberto e rola até os planos; sem ele, o Atendimento vem recolhido", async () => {
     logar(permissoesTotais());
     const h = await abrir("ct1", "planos");
-    expect(h).toMatch(/data-aba-visualizacao="planos"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-aba-visualizacao="planos"/);
+    const atendimento = (x: string) => x.match(/<details[^>]*data-bloco-recolhido="atendimento"[^>]*>/)![0];
+    expect(atendimento(h)).toContain('open=""');
+    expect(atendimento(await abrir())).not.toContain("open");
   });
 
   it("multiempresa: o contrato de outra empresa é 404 (mesmo número); sem permissão de ver: /sem-permissao", async () => {

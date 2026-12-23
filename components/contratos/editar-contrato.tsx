@@ -50,7 +50,7 @@ export function EditarContrato({ contratoId, proxima, periodicidade, referencia,
   return (
     <>
       <button type="button" onClick={editar} data-editar-contrato className="btn-secondary min-h-[44px]">
-        <Pencil className="w-4 h-4" aria-hidden /> Editar
+        <Pencil className="hidden sm:block w-4 h-4" aria-hidden /> Editar
       </button>
       {aberto && createPortal(
         <Modal aberto onFechar={() => setAberto(false)} tamanho="sm" titulo="O que editar?">

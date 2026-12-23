@@ -1,21 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Drawer } from "@/components/ui/drawer";
+import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
-import { formatarMoeda, cn } from "@/lib/utils";
+import { useAcumuladoDoIndice } from "@/components/contratos/percentual-do-indice";
+import { formatarMoeda, LABELS_INDICE_REAJUSTE, cn } from "@/lib/utils";
 import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
+import type { DescontoContrato, ItemContrato } from "@/lib/contratos/itens";
+import { valorNovoDe } from "@/lib/contratos/reajuste";
+import { lerPercentual } from "@/lib/contratos/reajuste-lote";
 import { RENOVAR_MESES_MAX, dataDaChave, erroDoFimNovo, maisMeses, mesesAteOFimNovo, numeracaoNaRenovacao, textoNumeracaoNaRenovacao } from "@/lib/contratos/renovacao";
 
 /** O reajuste que a renovação mostra: o que já chegou (pode ir junto) ou o próximo (só informação) */
 export interface ReajusteDaRenovacao {
   aplicavel: boolean; ano: number; competencia: string; percentual: string; valorAtual: number; valorNovo: number;
+  /** O índice e o percentual em número, para vir preenchido na gaveta */
+  indice?: string | null; pct?: number;
 }
 
 export interface DadosRenovacao {
@@ -33,38 +41,41 @@ export interface DadosRenovacao {
   /** Dias até o fim (negativo = vencido há tantos dias) */
   dias: number;
   reajuste: ReajusteDaRenovacao | null;
+  /** O valor do contrato com os itens e o desconto: a prévia do percentual digitado (a conta do servidor) */
+  valor?: { mensal: number; itens: readonly ItemContrato[]; desconto: DescontoContrato } | null;
+  /** O contrato pede o aceite do cliente: percentual digitado não vale aqui */
+  exigeAceite?: boolean;
 }
 
 /**
- * Proposta 5.4: RENOVAR o contrato (nunca automático). O botão fica nas ações da ficha; a faixa aparece quando o fim da
- * vigência está nos dias de aviso da empresa (ou já passou). O diálogo pede o fim novo e, se o aniversário do reajuste
- * já chegou, oferece aplicá-lo junto. Só aparece para quem tem Contratos › Editar (a rota confere de novo).
+ * Proposta 5.4: RENOVAR o contrato (nunca automático). O botão fica no rodapé do contrato e abre a gaveta com as duas
+ * chaves do Conta Azul: Renovar (o fim novo) e Reajustar (o que está previsto ou outro percentual). Só aparece para quem
+ * tem Contratos › Editar (a rota confere de novo).
  */
-export function RenovarContrato({ dados, variante, abrirAoCarregar = false }: {
-  dados: DadosRenovacao; variante: "botao" | "faixa";
-  /** Frente F, item 4: o "Renovar" da linha da lista abre a ficha com o diálogo já aberto (`?acao=renovar`) */
+export function RenovarContrato({ dados, abrirAoCarregar = false }: {
+  dados: DadosRenovacao;
+  /** Frente F, item 4: o "Renovar" da linha da lista abre o contrato com a gaveta já aberta (`?acao=renovar`) */
   abrirAoCarregar?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
-  const abrir = () => setAberto(true);
   useEffect(() => {
     if (!abrirAoCarregar) return;
     setAberto(true);
     limparAcaoDaUrl();
   }, [abrirAoCarregar]);
+  return (
+    <>
+      <Button type="button" variant="primary" className="min-h-[44px] whitespace-nowrap" onClick={() => setAberto(true)} data-renovar-contrato>
+        <RefreshCw className="hidden sm:block w-4 h-4" aria-hidden /> <span>Renovar<span className="hidden sm:inline"> contrato</span></span>
+      </Button>
+      {/* Renovado ou reajustado, a gaveta recomeça com o fim e o valor novos */}
+      <GavetaRenovacao key={`${dados.fimAtual}|${dados.valor?.mensal ?? ""}|${dados.reajuste?.ano ?? ""}`} dados={dados} aberto={aberto} onFechar={() => setAberto(false)} />
+    </>
+  );
+}
 
-  const dialogo = <DialogoRenovacao dados={dados} aberto={aberto} onFechar={() => setAberto(false)} />;
-
-  if (variante === "botao") {
-    return (
-      <>
-        <Button type="button" variant="primary" className="min-h-[44px]" onClick={abrir} data-renovar-contrato>
-          <RefreshCw className="w-4 h-4" aria-hidden /> Renovar contrato
-        </Button>
-        {dialogo}
-      </>
-    );
-  }
+/** O aviso do fim da vigência, no topo do contrato: nos dias de aviso da empresa ou já vencido. O Renovar é o do rodapé */
+export function FaixaRenovacao({ dados }: { dados: DadosRenovacao }) {
   if (!dados.situacao) return null;
   const vencido = dados.situacao === "vencido";
   const n = Math.abs(dados.dias);
@@ -74,7 +85,7 @@ export function RenovarContrato({ dados, variante, abrirAoCarregar = false }: {
     : `Vigência termina em ${dataDaChave(dados.fimAtual)} (em ${n} ${n === 1 ? "dia" : "dias"}).`;
   return (
     <div
-      className={cn("rounded-card border px-4 py-3 flex flex-wrap items-center gap-3", vencido ? "bg-atrasado-claro border-atrasado/20" : "bg-atencao-claro border-atencao/20")}
+      className={cn("rounded-card border px-4 py-3 flex items-center gap-3", vencido ? "bg-atrasado-claro border-atrasado/20" : "bg-atencao-claro border-atencao/20")}
       data-faixa-renovacao={dados.situacao}
     >
       <CalendarClock className={cn("w-5 h-5 shrink-0", vencido ? "text-atrasado-texto" : "text-atencao-texto")} aria-hidden />
@@ -82,22 +93,19 @@ export function RenovarContrato({ dados, variante, abrirAoCarregar = false }: {
         <p className={cn("text-sm font-semibold", vencido ? "text-atrasado-texto" : "text-atencao-texto")}>{quando}</p>
         <p className="text-xs text-ink-muted">A renovação não é automática: renove ou mude a situação do contrato.</p>
       </div>
-      <Button type="button" variant="primary" className="min-h-[44px]" onClick={abrir} data-renovar-faixa>
-        <RefreshCw className="w-4 h-4" aria-hidden /> Renovar contrato
-      </Button>
-      {dialogo}
     </div>
   );
 }
 
-function DialogoRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; aberto: boolean; onFechar: () => void }) {
+function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; aberto: boolean; onFechar: () => void }) {
   const router = useRouter();
+  const r = dados.reajuste;
+  const [renovar, setRenovar] = useState(true);
+  const [reajustar, setReajustar] = useState(!!r?.aplicavel);
   const [fimNovo, setFimNovo] = useState(dados.fimSugerido);
-  const [aplicar, setAplicar] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [tentou, setTentou] = useState(false);
-  const erro = erroDoFimNovo(dados.fimAtual, fimNovo);
-  const r = dados.reajuste;
+  const erroFim = renovar ? erroDoFimNovo(dados.fimAtual, fimNovo) : null;
   // D3 (como no CA): "por mais N meses" leva ao fim novo; a data também pode ser escolhida (aí o N some se não fechar)
   const meses = mesesAteOFimNovo(dados.fimAtual, fimNovo);
   const [mesesDigitados, setMesesDigitados] = useState<string | null>(null);
@@ -106,73 +114,107 @@ function DialogoRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; 
     const n = Number(t);
     if (Number.isInteger(n) && n >= 1 && n <= RENOVAR_MESES_MAX) setFimNovo(maisMeses(dados.fimAtual, n));
   };
-  const numeracao = dados.inicio ? numeracaoNaRenovacao({ inicio: dados.inicio, fimAtual: dados.fimAtual, fimNovo, periodicidade: dados.periodicidade }) : null;
+  const numeracao = renovar && dados.inicio ? numeracaoNaRenovacao({ inicio: dados.inicio, fimAtual: dados.fimAtual, fimNovo, periodicidade: dados.periodicidade }) : null;
 
-  async function renovar() {
+  // Reajustar: vem com o que está previsto no contrato; a pessoa pode trocar o índice e o percentual
+  const previsto = r?.pct ? String(r.pct).replace(".", ",") : "";
+  const [indice, setIndice] = useState<string>(r?.indice ?? "PERCENTUAL_FIXO");
+  const [texto, setTexto] = useState(previsto);
+  const digitou = useRef(!!previsto);
+  const dica = useAcumuladoDoIndice(indice, aberto && reajustar ? dados.contratoId : "", (p) => { if (!digitou.current) setTexto(String(p).replace(".", ",")); });
+  const percentual = lerPercentual(texto);
+  const doPrevisto = !!r?.aplicavel && indice === (r.indice ?? "PERCENTUAL_FIXO") && percentual === (r.pct ?? null);
+  const erroPercentual = reajustar && percentual == null ? "Informe um percentual maior que zero, até 99,99." : null;
+  const valor = dados.valor ?? null;
+  const valorNovo = !reajustar || percentual == null ? null : doPrevisto ? r!.valorNovo : valor ? valorNovoDe({ valorMensal: valor.mensal, itens: valor.itens, desconto: valor.desconto }, percentual) : null;
+  const soComAceite = !!dados.exigeAceite && !r?.aplicavel;
+
+  async function confirmar() {
     setTentou(true);
-    if (erro) return;
+    if (erroFim || erroPercentual || (!renovar && !reajustar)) return;
+    const reajuste = !reajustar ? null : doPrevisto ? { ano: r!.ano, valorEsperado: r!.valorAtual } : { indice, percentual, valorEsperado: valor!.mensal };
     setSalvando(true);
     try {
-      const res = await fetch(`/api/contratos/${dados.contratoId}/renovacao`, {
+      const res = await fetch(`/api/contratos/${dados.contratoId}/${renovar ? "renovacao" : "reajuste"}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fimNovo, fimEsperado: dados.fimAtual,
-          reajuste: r?.aplicavel && aplicar ? { ano: r.ano, valorEsperado: r.valorAtual } : null,
-        }),
+        body: JSON.stringify(renovar ? { fimNovo, fimEsperado: dados.fimAtual, reajuste } : { acao: doPrevisto ? "APLICAR" : "PERCENTUAL", ...reajuste }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível renovar o contrato.", "erro"); return; }
-      toast(`Contrato renovado até ${dataDaChave(fimNovo)}.`);
-      if (d?.reajuste?.texto) toast(d.reajuste.texto);
+      if (!res.ok) { toast(d?.erro ?? `Não foi possível ${renovar ? "renovar" : "reajustar"} o contrato.`, "erro"); return; }
+      if (renovar) toast(`Contrato renovado até ${dataDaChave(fimNovo)}.`);
+      const aplicado = renovar ? d?.reajuste?.texto : d?.texto;
+      if (aplicado) toast(aplicado);
       if (d?.reajuste?.erro) toast(`Renovado, mas o reajuste não foi aplicado: ${d.reajuste.erro}`, "erro");
       onFechar();
       router.refresh();
     } catch {
-      toast("Sem conexão: o contrato não foi renovado. Tente de novo.", "erro");
+      toast(`Sem conexão: o contrato não foi ${renovar ? "renovado" : "reajustado"}. Tente de novo.`, "erro");
     } finally {
       setSalvando(false);
     }
   }
 
   return (
-    <Modal aberto={aberto} onFechar={() => { if (!salvando) onFechar(); }} tamanho="sm" titulo={`Renovar o contrato ${dados.numero}`}>
-      <div className="space-y-4" data-dialogo-renovacao>
-        <p className="text-sm text-ink-muted">Fim atual da vigência: <span className="font-medium text-ink">{dataDaChave(dados.fimAtual)}</span></p>
-        <div>
-          <div className="flex items-end gap-3">
-            <div className="w-28 shrink-0">
-              <label className="text-xs font-semibold text-ink" htmlFor="renovacao-meses">Por mais (meses)</label>
-              <Input id="renovacao-meses" type="number" inputMode="numeric" min={1} max={RENOVAR_MESES_MAX} data-renovar-meses
-                value={mesesDigitados ?? (meses != null ? String(meses) : "")} onChange={(e) => mudarMeses(e.target.value)} onBlur={() => setMesesDigitados(null)} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <label className="text-xs font-semibold text-ink" htmlFor="renovacao-fim">Novo fim da vigência</label>
-              <InputData id="renovacao-fim" value={fimNovo} onChange={(v) => { setMesesDigitados(null); setFimNovo(v); }} aria-label="Novo fim da vigência" />
-            </div>
-          </div>
-          {tentou && erro && <p className="text-xs text-atrasado-texto mt-1" data-erro-fim-novo>{erro}</p>}
-        </div>
-        {r?.aplicavel && (
-          <ToggleSwitch
-            checked={aplicar} onChange={setAplicar}
-            label={`Aplicar o reajuste de ${r.percentual} (${r.competencia})`}
-            description={`${formatarMoeda(r.valorAtual)} → ${formatarMoeda(r.valorNovo)} a partir do mês atual`}
-          />
-        )}
-        {r && !r.aplicavel && (
-          <p className="text-sm text-ink-muted" data-reajuste-futuro>
-            Próximo reajuste: {r.competencia} · {formatarMoeda(r.valorAtual)} → {formatarMoeda(r.valorNovo)}, em Contratos › Reajustes
-          </p>
-        )}
-        {numeracao && !erro && (
-          <p className="text-sm text-ink" data-numeracao-renovacao>{textoNumeracaoNaRenovacao(numeracao, fimNovo)}</p>
-        )}
-        <p className="text-xs text-ink-muted">As cobranças previstas acompanham a vigência nova. O histórico do contrato guarda a renovação.</p>
-        <div className="flex justify-end gap-2">
+    <Drawer aberto={aberto} onFechar={() => { if (!salvando) onFechar(); }} tamanho="pequena" titulo={`Renovar o contrato ${dados.numero}`}
+      rodape={(
+        <>
           <Button type="button" variant="secondary" onClick={onFechar} disabled={salvando}>Cancelar</Button>
-          <Button type="button" variant="primary" loading={salvando} onClick={renovar} data-confirmar-renovacao>Renovar</Button>
-        </div>
+          <Button type="button" variant="primary" loading={salvando} disabled={!renovar && !reajustar} onClick={confirmar} data-confirmar-renovacao>
+            {renovar && reajustar ? "Renovar e reajustar" : reajustar ? "Reajustar" : "Renovar"}
+          </Button>
+        </>
+      )}>
+      <div className="divide-y divide-surface-linha" data-dialogo-renovacao>
+        <section className="pb-4" data-chave-renovar>
+          <ToggleSwitch label="Renovar" description={`Fim atual da vigência: ${dataDaChave(dados.fimAtual)}`} checked={renovar} onChange={setRenovar} disabled={salvando} />
+          {renovar && (
+            <div className="space-y-2">
+              <div className="flex items-end gap-3">
+                <div className="w-28 shrink-0">
+                  <label className="text-xs font-semibold text-ink" htmlFor="renovacao-meses">Por mais (meses)</label>
+                  <Input id="renovacao-meses" type="number" inputMode="numeric" min={1} max={RENOVAR_MESES_MAX} data-renovar-meses
+                    value={mesesDigitados ?? (meses != null ? String(meses) : "")} onChange={(e) => mudarMeses(e.target.value)} onBlur={() => setMesesDigitados(null)} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <label className="text-xs font-semibold text-ink" htmlFor="renovacao-fim">Novo fim da vigência</label>
+                  <InputData id="renovacao-fim" value={fimNovo} onChange={(v) => { setMesesDigitados(null); setFimNovo(v); }} aria-label="Novo fim da vigência" />
+                </div>
+              </div>
+              {tentou && erroFim && <p className="text-xs text-atrasado-texto" data-erro-fim-novo>{erroFim}</p>}
+              {numeracao && !erroFim && <p className="text-sm text-ink-muted" data-numeracao-renovacao>{textoNumeracaoNaRenovacao(numeracao, fimNovo)}</p>}
+            </div>
+          )}
+        </section>
+        {(valor || r) && (
+          <section className="pt-1" data-chave-reajustar>
+            <ToggleSwitch label="Reajustar" checked={reajustar} onChange={setReajustar} disabled={salvando || soComAceite || (!valor && !r?.aplicavel)}
+              description={soComAceite ? "Este contrato pede o aceite do cliente: reajuste em Contratos › Reajustes." : r ? `Previsto: ${r.percentual} em ${r.competencia}` : undefined} />
+            {reajustar && (
+              <div className="space-y-3 pb-2">
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField label="Índice">
+                    <Select value={indice} disabled={salvando || dados.exigeAceite} onChange={(e) => { digitou.current = false; setTexto(""); setIndice(e.target.value); }} data-renovar-indice>
+                      {Object.entries(LABELS_INDICE_REAJUSTE).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </Select>
+                  </FormField>
+                  <FormField label="Percentual (%)" error={tentou ? erroPercentual ?? undefined : undefined}>
+                    <Input value={texto} inputMode="decimal" placeholder="0,00" disabled={salvando || dados.exigeAceite}
+                      onChange={(e) => { digitou.current = true; setTexto(e.target.value); }} data-renovar-percentual />
+                  </FormField>
+                </div>
+                {dica && <p className="text-xs text-ink-muted">{dica}</p>}
+                {valorNovo != null && (
+                  <p className="text-sm text-ink tabular-nums" data-valor-reajustado>
+                    Valor: {formatarMoeda(valor?.mensal ?? r!.valorAtual)} → <span className="font-semibold">{formatarMoeda(valorNovo)}</span>
+                  </p>
+                )}
+                {r && !r.aplicavel && <p className="text-xs text-ink-muted" data-reajuste-futuro>O reajuste de {r.competencia} continua previsto.</p>}
+              </div>
+            )}
+          </section>
+        )}
+        <p className="pt-4 text-xs text-ink-muted">Vale nas cobranças previstas do mês atual em diante. O que já virou cobrança não muda.</p>
       </div>
-    </Modal>
+    </Drawer>
   );
 }

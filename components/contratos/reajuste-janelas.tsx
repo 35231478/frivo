@@ -15,7 +15,7 @@ import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { formatarMoeda, LABELS_INDICE_REAJUSTE } from "@/lib/utils";
 import { lerPercentual, marcadosDoIndice, textoDoLote } from "@/lib/contratos/reajuste-lote";
 import { textoCompetencia } from "@/lib/contratos/reajuste";
-import type { Acumulado } from "@/lib/contratos/indice-reajuste";
+import { useAcumuladoDoIndice } from "@/components/contratos/percentual-do-indice";
 import type { LinhaReajuste } from "@/lib/contratos/reajuste-server";
 
 interface JanelaProps<T> { alvo: T | null; onFechar: () => void; onFeito: () => void }
@@ -30,7 +30,6 @@ export function JanelaPercentual({ alvo, onFechar, onFeito }: JanelaProps<LinhaR
   const [indice, setIndice] = useState("IPCA");
   const [texto, setTexto] = useState("");
   const [ligar, setLigar] = useState(true);
-  const [sugestao, setSugestao] = useState<Acumulado | "buscando" | "falhou" | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const digitou = useRef(false);
@@ -49,19 +48,7 @@ export function JanelaPercentual({ alvo, onFechar, onFeito }: JanelaProps<LinhaR
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave]);
 
-  useEffect(() => {
-    if (!alvo?.length || indice === "PERCENTUAL_FIXO") { setSugestao(null); return; }
-    let vivo = true;
-    setSugestao("buscando");
-    fetch(`/api/contratos/reajustes/indice?indice=${indice}`).then(async (r) => {
-      const a = r.ok ? ((await r.json()) as Acumulado) : null;
-      if (!vivo) return;
-      setSugestao(a ?? "falhou");
-      if (a && a.percentual > 0 && !digitou.current) setTexto(String(a.percentual).replace(".", ","));
-    }).catch(() => { if (vivo) setSugestao("falhou"); });
-    return () => { vivo = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chave, indice]);
+  const dica = useAcumuladoDoIndice(indice, chave, (p) => { if (!digitou.current) setTexto(String(p).replace(".", ",")); });
 
   async function salvar() {
     const percentual = lerPercentual(texto);
@@ -78,9 +65,6 @@ export function JanelaPercentual({ alvo, onFechar, onFeito }: JanelaProps<LinhaR
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 
-  const dica = sugestao === "buscando" ? "Consultando o Banco Central…"
-    : sugestao === "falhou" ? "O Banco Central não respondeu. Digite o percentual."
-    : sugestao ? `Acumulado de ${textoCompetencia(sugestao.de)} a ${textoCompetencia(sugestao.ate)}: ${sugestao.percentual.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}% (Banco Central).${sugestao.percentual <= 0 ? " Sem aumento: dispense o reajuste." : ""}` : undefined;
   return (
     <Modal aberto={!!alvo} onFechar={onFechar} titulo="Informar percentual" tamanho="sm">
       {alvo && (
