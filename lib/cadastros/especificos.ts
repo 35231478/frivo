@@ -1,5 +1,5 @@
 import { garantirLocalPrincipal, saldosPorLocal } from "@/lib/estoque/locais-server";
-import { chaveSigla } from "@/lib/estoque/unidades-medida";
+import { chaveSigla, UNIDADES_PADRAO } from "@/lib/estoque/unidades-medida";
 import { garantirUnidades, produtosComUnidade } from "@/lib/estoque/unidades-medida-server";
 import { erroVigencia } from "@/lib/precos/tabela-vigente";
 import { prisma } from "@/lib/prisma";
@@ -561,8 +561,19 @@ export function erroLimitesDeEstoque(p: { estoqueMinimo?: unknown; estoqueMaximo
   return Number(p.estoqueMaximo) < Number(p.estoqueMinimo) ? "O estoque máximo precisa ser igual ou maior que o mínimo." : null;
 }
 
+/** Unidade nova no produto precisa estar no cadastro da empresa. A que já estava no produto (a da NF, por exemplo) continua */
+async function erroDaUnidade(dados: Record<string, unknown>, empresaId: string, antes?: Registro) {
+  for (const campo of ["unidade", "unidadeUso"] as const) {
+    const sigla = dados[campo];
+    if (typeof sigla !== "string" || !sigla || sigla === antes?.[campo] || UNIDADES_PADRAO.some((u) => u.sigla === sigla)) continue;
+    if (!(await prisma.unidadeMedida.findFirst({ where: { empresaId, sigla }, select: { id: true } }))) return falha(400, `A unidade “${sigla}” não está cadastrada. Escolha da lista.`, campo);
+  }
+  return null;
+}
 const produtos: RegrasCadastro = {
   async criar(dados, ator) {
+    const semUnidade = await erroDaUnidade(dados, ator.empresaId);
+    if (semUnidade) return semUnidade;
     const erroLimite = erroLimitesDeEstoque(dados);
     if (erroLimite) return falha(400, erroLimite, "estoqueMaximo");
     const erroUso = erroUnidadeUso(dados as ProdutoComUso);
@@ -575,6 +586,8 @@ const produtos: RegrasCadastro = {
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
+    const semUnidade = await erroDaUnidade(dados, ator.empresaId, existente);
+    if (semUnidade) return semUnidade;
     if ("estoqueMinimo" in dados || "estoqueMaximo" in dados) {
       const erroLimite = erroLimitesDeEstoque({ estoqueMinimo: "estoqueMinimo" in dados ? dados.estoqueMinimo : existente.estoqueMinimo, estoqueMaximo: "estoqueMaximo" in dados ? dados.estoqueMaximo : existente.estoqueMaximo });
       if (erroLimite) return falha(400, erroLimite, "estoqueMaximo");
@@ -899,7 +912,7 @@ const unidadesMedida: RegrasCadastro = {
       if (rep) return falha(409, rep, "sigla");
       // O produto e os documentos guardam a sigla: mudar aqui deixaria os produtos com uma unidade que não existe
       const n = await produtosComUnidade(ator.empresaId, String(existente.sigla));
-      if (n) return falha(409, `A sigla ${existente.sigla} está em ${pl(n, "produto", "produtos")}. Cadastre outra unidade e troque nos produtos.`, "sigla");
+      if (n) return falha(409, `A sigla ${existente.sigla} está em ${pl(n, "produto", "produtos")}. Cadastre outra.`, "sigla");
     }
     return { ok: true, item: await prisma.unidadeMedida.update({ where: { id: existente.id }, data: dados as { nome?: string; sigla?: string } }) };
   },

@@ -96,6 +96,8 @@ describe.skipIf(!URL)("SQL de produção A17: materiais (PostgreSQL real)", () =
   });
 
   it("dá exatamente o que o Prisma espera: o migrate diff contra o schema.prisma fica vazio", () => {
+    // O local da empresa na transferência do veículo veio depois (2027-07-10)
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-07-10_estoque_unidades_locais.sql")]);
     const diff = execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), [
       "migrate", "diff", "--from-url", urlDo(SCHEMA), "--to-schema-datamodel", "prisma/schema.prisma", "--script",
     ], { cwd: RAIZ, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, DATABASE_URL: urlDo(SCHEMA) } });

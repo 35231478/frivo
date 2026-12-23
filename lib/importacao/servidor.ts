@@ -21,7 +21,6 @@ import { proximoCodigoServico } from "@/lib/cadastros/codigos";
 import { proximoCodigoProduto } from "@/lib/cadastros/codigos-server";
 import { ErroEstoque, movimentar } from "@/lib/estoque/servidor";
 import { ultimosCustos } from "@/lib/estoque/custo";
-import { garantirUnidades } from "@/lib/estoque/unidades-medida-server";
 import { arred } from "@/lib/estoque/regras";
 import { PAPEL_LOGIN_DO_APP, avisoOutrosColaboradores, loginDoAppDoColaborador, outrosColaboradoresComEmail, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAIL_PORTAL_EM_USO, normalizarEmailLogin } from "@/lib/acesso/email-unico";
@@ -173,8 +172,9 @@ export async function carregarContexto(
     case "servicos": { const ss = await prisma.servico.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true } }); porId(ss); porCodigo(ss); porNome(ss); break; }
     case "produtos": {
       // As unidades de medida da empresa; o apelido ("caixa", "pç") continua valendo para as padrão
-      await garantirUnidades(empresaId);
-      refs.unidade = refsDeUnidades(await prisma.unidadeMedida.findMany({ where: { empresaId, ativo: true }, orderBy: { criadoEm: "asc" }, select: { sigla: true, nome: true } }));
+      // (a prévia só lê: a empresa que ainda não abriu o cadastro usa as padrão)
+      const unidades = await prisma.unidadeMedida.findMany({ where: { empresaId, ativo: true }, orderBy: { criadoEm: "asc" }, select: { sigla: true, nome: true } });
+      if (unidades.length) refs.unidade = refsDeUnidades(unidades);
       const ps = await prisma.produto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, codigoOrigem: true } });
       porId(ps); porCodigo(ps); porNome(ps);
       // O código do sistema anterior (codigo_origem): a 2ª importação da mesma planilha acha o produto por ele

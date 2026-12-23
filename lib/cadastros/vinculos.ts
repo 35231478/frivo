@@ -25,6 +25,7 @@ const SEM_CHAVE: Partial<Record<ModeloComVinculo, readonly [modelo: string, camp
   servico: [["OrcamentoIaItem", "servicoId"], ["Contrato", "servicosNFSeIds", true]],
   categoriaProduto: [["ContagemEstoque", "categoriaProdutoId"]],
   tipoOs: [["ContratoRecorrenciaLocal", "tipoOsId"]],
+  localEstoque: [["MovimentacaoEstoque", "localId"], ["EstoqueTransferencia", "localId"]],
   unidade: [["ContratoRecorrenciaLocal", "unidadeId"]],
 };
 
@@ -38,7 +39,7 @@ const NOMES: Record<string, [string, string]> = {
   ContagemEstoque: ["contagem de estoque", "contagens de estoque"], ContagemEstoqueItem: ["item de contagem", "itens de contagem"],
   Contrato: ["contrato", "contratos"], ContratoItem: ["item de contrato", "itens de contrato"], ContratoRecorrenciaLocal: ["recorrência de contrato", "recorrências de contrato"],
   CotacaoCompra: ["cotação", "cotações"], Equipamento: ["equipamento", "equipamentos"],
-  EstoqueTransferencia: ["transferência de estoque", "transferências de estoque"], FormTypeMapping: ["vínculo de formulário", "vínculos de formulário"],
+  EstoqueTransferencia: ["transferência de estoque", "transferências de estoque"], EstoqueTransferenciaLocal: ["transferência entre locais", "transferências entre locais"], FormTypeMapping: ["vínculo de formulário", "vínculos de formulário"],
   FormularioTemplate: ["formulário", "formulários"], FormularioVinculo: ["vínculo de formulário", "vínculos de formulário"],
   KitMaterialItem: ["kit de material", "kits de material"], MedicaoItem: ["item de medição", "itens de medição"],
   MovimentacaoEstoque: ["movimentação de estoque", "movimentações de estoque"], NotaCompra: ["nota de compra", "notas de compra"], NotaCompraItem: ["item de nota de compra", "itens de nota de compra"],
