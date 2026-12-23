@@ -17,6 +17,8 @@ import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { chaveDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { horaAoRemarcar, naHora } from "@/lib/calendario/hora-padrao";
 import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
+import { lugaresDasVisitas } from "@/lib/calendario/fila-de-visitas-server";
+import { horaDeMinutos } from "@/lib/atendimento/prazo";
 import { STATUS_FINAIS_OS } from "@/lib/os/prazo-execucao";
 import { executorDoItem } from "@/lib/pmoc-executor";
 import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
@@ -182,26 +184,42 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
 
     // 1. OS novas: uma por (item, competência, local), com todos os equipamentos na atividade
     const numeros = await reservarNumeros(tx, c.empresaId, "os", plano.criar.length);
+    // D-20: as visitas do mesmo técnico no mesmo dia entram em fila pela duração, dentro do expediente; o que não cabe
+    // vai para o próximo dia com expediente (a execução guarda o dia do cronograma: o "Reagendar" não a puxa de volta)
+    const nomesUnidade = new Map((plano.criar.length ? await tx.unidade.findMany({ where: { id: { in: [...new Set(plano.criar.map((n) => n.unidadeId))] } }, select: { id: true, nome: true } }) : []).map((u) => [u.id, u.nome]));
+    const naFila: { chave: string; dia: string; tecnicos: string[]; nome: string; local: { id: string } }[] = [];
+    for (const [i, nova] of plano.criar.entries()) {
+      const comp = await composicaoDoItem(nova.itemId);
+      naFila.push({ chave: String(i), dia: chaveDiaBR(nova.data), tecnicos: comp && "responsavel" in comp ? [comp.responsavel, ...comp.outros] : [], nome: nomesUnidade.get(nova.unidadeId) ?? "", local: { id: nova.unidadeId } });
+    }
+    const ordemFila = [...naFila].sort((a, b) => a.dia.localeCompare(b.dia) || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
+    const lugares = await lugaresDasVisitas(tx, c.empresaId, ordemFila, horaPadrao);
     for (const [i, nova] of plano.criar.entries()) {
       const tipoOsId = itemPorId.get(nova.itemId)!.tipoOsId;
       const titulo = c.tipoOsNome.get(tipoOsId) ?? "Manutenção preventiva";
       const comp = await composicaoDoItem(nova.itemId);
       const executor = comp && "responsavel" in comp ? dadosDaComposicao(comp) : {};
       const semExecutor = comp && "motivo" in comp ? ` Sem técnico: ${comp.motivo}.` : "";
+      const lugar = lugares.get(String(i));
+      const diaVisita = lugar?.dia ?? chaveDiaBR(nova.data);
+      const horaVisita = lugar ? horaDeMinutos(lugar.inicioMin) : horaPadrao;
+      // O dia previsto anda junto quando a fila passou a visita para outro dia
+      const previsto = lugar?.passou ? new Date(nova.data.getTime() + (Date.parse(diaVisita) - Date.parse(chaveDiaBR(nova.data)))) : nova.data;
+      const passou = lugar?.passou ? ` Passou para ${dataBR(diaVisita)}: não cabia na jornada de ${dataBR(chaveDiaBR(nova.data))}.` : "";
       const os = await tx.ordemServico.create({
         data: {
           empresaId: c.empresaId, numero: numeros[i], clienteId: c.clienteId, unidadeId: nova.unidadeId, criadoPorId: ator.usuarioId,
           // O plano ligado a um contrato passa o contrato para a OS (anotação do dono, 30/11 — decisão C.2)
           contratoId: c.contratoId,
           status: "AGENDADA", origem: "RECORRENTE", periodoRecorrencia: periodoDaOs(nova.periodo), prioridade: "NORMAL",
-          descricao: descricaoDaOs(titulo, c.nome, nova.periodo), previsaoConclusao: nova.data,
-          prazoExecucao: prazoPadrao(nova.data, c.tipoOsPrazo.get(tipoOsId)),
+          descricao: descricaoDaOs(titulo, c.nome, nova.periodo), previsaoConclusao: previsto,
+          prazoExecucao: prazoPadrao(previsto, c.tipoOsPrazo.get(tipoOsId)),
           atividades: { create: {
             // A visita nasce no dia do cronograma, na hora padrão da agenda (antes: o meio-dia "sem horário")
-            empresaId: c.empresaId, tipoOsId, titulo, status: "AGENDADA", dataAgendada: naHora(nova.data, horaPadrao), semHorario: false, ...executor,
+            empresaId: c.empresaId, tipoOsId, titulo, status: "AGENDADA", dataAgendada: naHora(diaVisita, horaVisita), semHorario: false, ...executor,
             equipamentos: { create: nova.equipamentoIds.map((equipamentoId) => ({ equipamentoId })) },
           } },
-          historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pelo cronograma do PMOC", detalhes: `Plano ${c.nome}, competência ${nova.periodo}: ${plural(nova.equipamentoIds.length, "equipamento", "equipamentos")}.${semExecutor}` } },
+          historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pelo cronograma do PMOC", detalhes: `Plano ${c.nome}, competência ${nova.periodo}: ${plural(nova.equipamentoIds.length, "equipamento", "equipamentos")}.${semExecutor}${passou}` } },
         },
         select: { id: true, numero: true },
       });

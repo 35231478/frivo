@@ -4,6 +4,7 @@ import { carregarPedido } from "@/lib/compras/pedido-server";
 import { podeCotarPedido, respostaCotacaoSchema } from "@/lib/compras/cotacao";
 import { ErroCotacao, descartarCotacao, digitarResposta, escolherCotacao, marcarEnviada } from "@/lib/compras/cotacao-server";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 
 type Params = { params: Promise<{ id: string; cotacaoId: string; acao: string }> };
 
@@ -17,6 +18,8 @@ type Params = { params: Promise<{ id: string; cotacaoId: string; acao: string }>
 export async function POST(req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const u = session.user!;
   const { id, cotacaoId, acao } = await params;
   const pedido = await carregarPedido(id, u.empresaId);

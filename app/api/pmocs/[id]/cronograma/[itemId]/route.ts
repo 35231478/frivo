@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { itemCronogramaSchema } from "@/lib/pmoc-cronograma";
-import { lerCronograma } from "@/lib/pmoc-cronograma-server";
+import { carregarCronograma, lerCronograma } from "@/lib/pmoc-cronograma-server";
+import { levarExecutorAsFuturas, textoTroca, trocaDoPedido } from "@/lib/pmoc-executor-futuras-server";
 import { atorDoCronograma, dadosDoItem, gerarAoSalvar, planoEditavel, validarExecutorDoItem, validarItem } from "@/lib/pmoc-cronograma-rotas";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 
@@ -22,16 +23,23 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const atual = await itemDoPlano(id, itemId);
   if (!atual) return NAO_ENCONTRADO();
 
-  const parsed = itemCronogramaSchema.safeParse(await req.json().catch(() => ({})));
+  const corpo = await req.json().catch(() => ({}));
+  const parsed = itemCronogramaSchema.safeParse(corpo);
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const invalido = await validarItem(pmoc!, empresaId, parsed.data);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
   const executorInvalido = await validarExecutorDoItem(empresaId, parsed.data, pmoc, atual);
   if (executorInvalido) return executorInvalido;
 
+  // D-19: a caixa "Levar para as N OS futuras não iniciadas" — quem executava ANTES de gravar o item
+  const trocou = parsed.data.tecnicoId !== undefined && ((parsed.data.tecnicoId ?? null) !== atual.tecnicoId || (parsed.data.equipeId ?? null) !== atual.equipeId);
+  const plano = corpo?.levarExecutor === true && trocou ? await carregarCronograma(prisma, id, empresaId) : null;
+  const troca = plano ? trocaDoPedido(plano, itemId, { tecnicoId: parsed.data.tecnicoId ?? null, equipeId: parsed.data.equipeId ?? null }) : null;
+
   await prisma.pmocCronograma.update({ where: { id: itemId }, data: dadosDoItem(parsed.data, atual.fimSemana) });
   const gerado = await gerarAoSalvar(id, atorDoCronograma(guard.session));
-  return NextResponse.json({ cronograma: await lerCronograma(id, empresaId), gerado });
+  const levado = troca ? await levarExecutorAsFuturas(id, { empresaId, usuarioId: guard.session.user!.id! }, troca) : null;
+  return NextResponse.json({ cronograma: await lerCronograma(id, empresaId), gerado, osExecutor: textoTroca(levado) });
 }
 
 /**

@@ -22,6 +22,7 @@ import {
 } from "@/lib/pmoc-cronograma";
 import type { CronogramaTela, ItemCronogramaTela, OsDoCronograma } from "@/lib/pmoc-cronograma-server";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
+import { CaixaOsFuturas, textoLevarExecutor, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 /** A quem o item se aplica, por extenso */
@@ -301,6 +302,12 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
   const executorAtual = item?.tecnico ? { valor: `t:${item.tecnico.id}`, nome: item.tecnico.nome }
     : item?.equipe ? { valor: `e:${item.equipe.id}`, nome: rotuloEquipe(item.equipe.nome) } : null;
   const set = <K extends keyof FormItem>(k: K, v: FormItem[K]) => setF((x) => ({ ...x, [k]: v }));
+  // D-19: trocou quem executa o item? A caixa marcada leva o novo às OS futuras não iniciadas dele
+  const executorNovo = decodificarExecutor(f.executor);
+  const nFuturasExecutor = useContagemFuturas(item && f.executor !== codificarExecutor({ tecnicoId: item.tecnicoId, equipeId: item.equipeId })
+    ? `${url.replace(/\/cronograma$/, "/executor")}?item=${item.id}&tecnicoId=${executorNovo.tecnicoId ?? ""}&equipeId=${executorNovo.equipeId ?? ""}` : null);
+  const [levarExecutor, setLevarExecutor] = useState(true);
+  useEffect(() => { setLevarExecutor(true); }, [f.executor]);
   /** Há outro item no plano? Então a substituição pode valer para este */
   const outrosItens = dados.itens.filter((i) => i.id !== item?.id).length;
   const [erro, setErro] = useState("");
@@ -332,12 +339,13 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
           tipoEquipamentoId: f.escopo === "TIPO" ? f.tipoEquipamentoId : null, equipamentoId: f.escopo === "EQUIPAMENTO" ? f.equipamentoId : null,
           tipoOsId: f.tipoOsId, dataInicio: f.dataInicio, intervaloMeses: f.intervaloMeses === "" ? NaN : intervalo, diaExecucao: f.diaExecucao === "" ? NaN : dia,
           fimSemana: f.fimSemana, ...decodificarExecutor(f.executor),
+          ...(nFuturasExecutor && levarExecutor ? { levarExecutor: true } : {}),
         }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o item."); return; }
       const geradas = d.gerado ? textoResultado(d.gerado) : "";
-      onSalvo(d.cronograma, `Item ${item ? "salvo" : "criado"}.${geradas ? ` ${geradas}.` : ""}`);
+      onSalvo(d.cronograma, `Item ${item ? "salvo" : "criado"}.${geradas ? ` ${geradas}.` : ""}${d.osExecutor ?? ""}`);
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 
@@ -402,6 +410,8 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
             dica="Só aparecem os técnicos com competência neste tipo de OS e as equipes com alguém que a tenha.">
             <CampoExecutor rotulo="Quem executa" valor={f.executor} onChange={(v) => set("executor", v)} opcoes={opcoesExecutor} atual={executorAtual}
               vazio={dados.executorPlano ? `O do plano (${dados.executorPlano})` : "O do plano (ninguém: atribuir na OS)"} />
+            <CaixaOsFuturas id="executor-item" n={nFuturasExecutor} marcado={levarExecutor} onChange={setLevarExecutor} texto={textoLevarExecutor}
+              detalhe="Só as que estão com o executor anterior ou sem ninguém." />
           </FormField>
         </FormGrid>
         <p data-proximas className="text-xs text-ink-muted">
@@ -452,7 +462,7 @@ function ModalReagendar({ previa, url, podeCancelarOs, onFechar, onFeito }: {
             {linhas.map((l) => <li key={l}>{l}</li>)}
           </ul>
         ) : <p data-previa-vazia className="text-sm text-ink-muted bg-surface-alt rounded-lg px-3 py-2">A agenda já está igual ao cronograma.</p>}
-        {previa.mantidas > 0 && <p data-mantidas className="text-xs text-ink-muted">{plural(previa.mantidas, "OS com data ajustada à mão fica como está", "OS com data ajustada à mão ficam como estão")}.</p>}
+        {previa.mantidas > 0 && <p data-mantidas className="text-xs text-ink-muted">{plural(previa.mantidas, "OS em outro dia (à mão ou pela jornada) fica como está", "OS em outro dia (à mão ou pela jornada) ficam como estão")}.</p>}
         {previa.cancelar > 0 && !podeCancelarOs && (
           <p data-sem-cancelar className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">Cancelar OS exige a permissão Ordens de serviço › Excluir. Essas OS ficam como estão.</p>
         )}
