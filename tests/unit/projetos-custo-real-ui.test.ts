@@ -196,7 +196,7 @@ describe("o Custo real no Resumo", () => {
     expect(texto($("[data-custo-real-total]"))).toBe("R$ 6.719,90");
     expect(texto($("[data-grupo-real='TERCEIROS']"))).toBe("Terceiros e outros R$ 4.800,00");
     expect($$("[data-fonte]").map((f) => texto(f))).toEqual([
-      "Material do estoqueR$ 292,50", "Notas de compra fora do estoqueR$ 940,00", "Compras em campoR$ 42,00", "Mão de obra · 36 hR$ 560,00", "Despesas de campoR$ 85,40", "Contas a pagar da obraR$ 4.800,00",
+      "Material do estoqueR$ 292,50", "Compras fora do estoqueR$ 940,00", "Compras em campoR$ 42,00", "Mão de obra · 36 hR$ 560,00", "Despesas de campoR$ 85,40", "Contas a pagar da obraR$ 4.800,00",
     ]);
     expect(texto($("[data-horas-sem-custo]"))).toBe("8 h sem custo no Custo de pessoal");
     expect(texto($("[data-pessoa='rita']"))).toBe("Rita Campos (fictícia) · 28 h × R$ 20,00R$ 560,00");

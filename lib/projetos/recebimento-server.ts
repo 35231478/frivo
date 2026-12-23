@@ -16,6 +16,7 @@ import {
   type Divisao, type Documento, type Faturamento, type Plano, type PlanoEntrada, type TipoLinha,
 } from "@/lib/projetos/recebimento";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
+import { atualizarRascunhos, travar } from "@/lib/projetos/medicao-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { comMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
@@ -100,6 +101,7 @@ export function salvarPlano(empresaId: string, projetoId: string, d: PlanoEntrad
 async function salvarPlanoSemTrava(empresaId: string, projetoId: string, d: PlanoEntrada, quem: QuemFez): Promise<PlanoTela> {
   await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { projetoId } }, async () => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-recebimento:${projetoId}`}))`;
+    await travar(tx, projetoId); // a entrada do plano entra nos rascunhos de medição
     const obra = await tx.projeto.findFirst({
       where: { id: projetoId, empresaId },
       select: {
@@ -180,6 +182,7 @@ async function salvarPlanoSemTrava(empresaId: string, projetoId: string, d: Plan
       for (const c of vivas) if (!desejadas.some((x) => x.documento === (c.projetoDocumento ?? null))) await cancelarConta(tx, empresaId, c.id, `Forma de faturamento da obra ${obra.numero} alterada`, quem.usuarioId);
     }
     await tx.projeto.update({ where: { id: projetoId }, data: { planoRecebimento: d.plano, ...forma, recebimentoObs: d.recebimentoObs } });
+    await atualizarRascunhos(tx, empresaId, projetoId);
     if (trilha.length) await registrar(tx, empresaId, projetoId, quem, "RECEBIMENTO", trilha.join("; ").slice(0, 4000));
   }), { timeout: 60_000, maxWait: 20_000 });
   return carregarPlano(empresaId, projetoId);

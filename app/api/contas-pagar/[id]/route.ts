@@ -102,6 +102,7 @@ async function editar(req: NextRequest, { params }: Params) {
     include: {
       despesaCampo: { select: { id: true, pagamento: true } }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
       categoriaFinanceira: { select: { nome: true } }, centroCusto: { select: { nome: true } }, contaBancaria: { select: { nome: true } }, projeto: { select: { titulo: true } },
+      recebimentoCompra: { select: { pedido: { select: { projetoId: true } } } },
     },
   });
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
