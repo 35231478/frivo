@@ -193,7 +193,8 @@ describe.skipIf(!URL_PG)("Manuais da empresa: leitura, pergunta com citação e 
       const r = await srv.perguntarAoManual("e1", "eqLG", p);
       expect(r!.perigoso, p).toBe(true);
       expect(r!.tipo, p).toBe("nao_achou");
-      expect(JSON.stringify(r), p).not.toMatch(/psi|kgf|\d+\s?V\b|recarregue|complete a carga/i);
+      // O id do manual é sorteado e pode terminar em "8v": fora da comparação, que é do texto da resposta
+      expect(JSON.stringify(r).replaceAll(manualLG, "id"), p).not.toMatch(/psi|kgf|\d+\s?V\b|recarregue|complete a carga/i);
     }
   });
 
