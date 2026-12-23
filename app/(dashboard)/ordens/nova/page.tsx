@@ -105,6 +105,9 @@ export default function NovaOrdemPage() {
   const garantia = useGarantiaDaNovaOs(clienteId, form.unidadeId, atendidos.map((e) => e.id));
   const [emGarantia, setEmGarantia] = useState(false);
   const garantiaVigente = garantia?.servico?.situacao === "vigente";
+  // Fora do prazo, por cortesia (com o motivo), para quem tem "Dar garantia fora do prazo"
+  const [motivoCortesia, setMotivoCortesia] = useState("");
+  const garantiaCortesia = !!garantia?.podeCortesia && garantia?.servico?.situacao === "vencida";
   const tecnicoDoServico = garantia?.servico?.tecnicos[0]?.id;
   const execDoServico = tecnicoDoServico ? aplicarExecutor({ tipo: "tecnico", id: tecnicoDoServico }, opcoesExecucao, "") : null;
 
@@ -235,6 +238,7 @@ export default function NovaOrdemPage() {
           ...(atendidos.length ? { equipamentoIds: atendidos.map((e) => e.id) } : {}),
           ...(retorno ? { retornoId: retorno.id } : {}),
           ...(emGarantia && garantiaVigente ? { emGarantia: true } : {}),
+          ...(emGarantia && garantiaCortesia ? { emGarantia: true, garantiaCortesiaMotivo: motivoCortesia } : {}),
           // dataAgendada: instante (ISO) da hora de Brasília escolhida
           execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, ...corpoExecucao(execucao) },
         }),
@@ -432,7 +436,8 @@ export default function NovaOrdemPage() {
         )}
 
         {/* Lote 8: garantia do serviço anterior, do equipamento e das peças, antes de escolher quem executa */}
-        <AvisoGarantiaNovaOs consulta={garantia} emGarantia={emGarantia && garantiaVigente} onEmGarantia={setEmGarantia}
+        <AvisoGarantiaNovaOs consulta={garantia} emGarantia={emGarantia && (garantiaVigente || garantiaCortesia)} onEmGarantia={setEmGarantia}
+          motivoCortesia={motivoCortesia} onMotivoCortesia={setMotivoCortesia}
           onUsarTecnico={execDoServico ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
 
         <FormSection title="Quem executa">
