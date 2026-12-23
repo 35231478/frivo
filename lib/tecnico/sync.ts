@@ -455,6 +455,39 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
 /** JSON puro (datas viram texto) para guardar o resultado. */
 const json = (v: unknown) => JSON.parse(JSON.stringify(v ?? null));
 
+/** A marca de "em gravação": reserva a operação antes de aplicar; o resultado entra no lugar dela no fim */
+const EM_GRAVACAO = { emGravacao: true };
+const emGravacao = (r: unknown) => !!r && typeof r === "object" && (r as { emGravacao?: unknown }).emGravacao === true;
+/** Quem espera a outra gravação da mesma operação: olha de novo a cada passo, até o limite; depois, o app tenta de novo */
+const ESPERA_PASSO_MS = 150, ESPERA_LIMITE_MS = 8_000;
+/** Reserva mais velha que isto ficou para trás (o processo caiu no meio): outro envio assume */
+const RESERVA_VENCE_MS = 2 * 60_000;
+
+/**
+ * O mesmo envio duas vezes ao mesmo tempo (o sinal volta, o app reenvia o que já estava a caminho): só um aplica a
+ * operação. "minha" = aplicar agora; a linha feita = devolver o resultado dela; null = ainda gravando, tentar depois.
+ */
+async function reservarOperacao(ator: Ator, op: { id: string; tipo: string; atividadeId: string }) {
+  const limite = Date.now() + ESPERA_LIMITE_MS;
+  for (;;) {
+    const { count } = await prisma.syncOperacao.createMany({
+      data: [{ id: op.id, empresaId: ator.empresaId, usuarioId: ator.usuarioId, tipo: op.tipo, atividadeId: op.atividadeId, resultado: EM_GRAVACAO }],
+      skipDuplicates: true,
+    });
+    if (count) return "minha" as const;
+    const outra = await prisma.syncOperacao.findUnique({ where: { id: op.id }, select: { id: true, empresaId: true, usuarioId: true, resultado: true, processadoEm: true } });
+    if (outra && (!emGravacao(outra.resultado) || outra.empresaId !== ator.empresaId || outra.usuarioId !== ator.usuarioId)) return outra;
+    if (outra && outra.processadoEm.getTime() < Date.now() - RESERVA_VENCE_MS) {
+      const assumiu = await prisma.syncOperacao.updateMany({ where: { id: op.id, processadoEm: outra.processadoEm }, data: { processadoEm: new Date() } });
+      if (assumiu.count) return "minha" as const;
+    }
+    if (Date.now() >= limite) return null;
+    await new Promise((r) => setTimeout(r, ESPERA_PASSO_MS));
+  }
+}
+
+const MSG_FALHA_GRAVAR = "Não foi possível gravar agora: o app tenta de novo sozinho.";
+
 /** Processa um lote, em ordem. Nunca lança por causa de uma operação: cada uma tem o seu resultado. */
 export async function processarLote(ator: Ator, operacoes: unknown[], lote: OpcoesLote = {}): Promise<ResultadoOperacao[]> {
   const resultados: ResultadoOperacao[] = [];
@@ -467,7 +500,7 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
   const ids = operacoes.map((o) => (o && typeof o === "object" && typeof (o as { id?: unknown }).id === "string" ? (o as { id: string }).id : "")).filter(Boolean);
   const jaFeitas = new Map((await prisma.syncOperacao.findMany({
     where: { id: { in: ids } }, select: { id: true, empresaId: true, usuarioId: true, resultado: true },
-  })).map((s) => [s.id, s]));
+  })).filter((s) => !emGravacao(s.resultado)).map((s) => [s.id, s]));
 
   for (const bruta of operacoes) {
     const parsed = operacaoSchema.safeParse(bruta);
@@ -481,38 +514,52 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
       continue;
     }
     const op = parsed.data;
-    const feita = jaFeitas.get(op.id);
-    if (feita) {
+    const responderFeita = (feita: { empresaId: string; usuarioId: string; resultado: unknown }) => {
       if (feita.empresaId !== ator.empresaId || feita.usuarioId !== ator.usuarioId) {
         resultados.push({ id: op.id, ok: false, status: 409, erro: "Identificador de operação já usado por outro usuário." });
         travadas.add(op.atividadeId);
       } else {
         resultados.push({ id: op.id, ok: true, status: 200, dados: feita.resultado, repetida: true });
       }
-      continue;
-    }
+    };
+    const feita = jaFeitas.get(op.id);
+    if (feita) { responderFeita(feita); continue; }
     const chaveSituacao = op.tipo === "situacaoEquipamento" ? `${op.atividadeId}:${op.equipamentoId}` : null;
     if ((travadas.has(op.atividadeId) && esperaRecusada(op.tipo)) || (concluidas.has(op.atividadeId) && esperaRecusada(op.tipo, STATUS_JA_CONCLUIDA))
       || (chaveSituacao && situacaoFalhou.has(chaveSituacao))) {
       resultados.push({ id: op.id, ok: false, status: 0, erro: MSG_ADIADA, adiada: true });
       continue;
     }
+    // O banco falhou ao reservar: só esta operação volta com falha, nunca o lote inteiro
+    const reserva = await reservarOperacao(ator, op).catch((e) => { console.error("[sync técnico] falha ao reservar operação", op.tipo, e); return "falhou" as const; });
+    if (reserva === "falhou") {
+      if (!NAO_TRAVAM.has(op.tipo)) travadas.add(op.atividadeId);
+      if (chaveSituacao) situacaoFalhou.add(chaveSituacao);
+      resultados.push({ id: op.id, ok: false, status: 500, erro: MSG_FALHA_GRAVAR });
+      continue;
+    }
+    if (reserva === null) {
+      if (!NAO_TRAVAM.has(op.tipo)) travadas.add(op.atividadeId);
+      resultados.push({ id: op.id, ok: false, status: 0, erro: MSG_ADIADA, adiada: true });
+      continue;
+    }
+    if (reserva !== "minha") { responderFeita(reserva); continue; }
     let r: ResultadoAcao<unknown>;
     try {
       r = await executar(ator, op, lote);
     } catch (e) {
       console.error("[sync técnico] falha ao aplicar operação", op.tipo, e);
-      r = { ok: false, status: 500, erro: "Não foi possível gravar agora: o app tenta de novo sozinho." };
+      r = { ok: false, status: 500, erro: MSG_FALHA_GRAVAR };
     }
     if (r.ok) {
       const resultado = json(r.dados);
-      await prisma.syncOperacao.createMany({
-        data: [{ id: op.id, empresaId: ator.empresaId, usuarioId: ator.usuarioId, tipo: op.tipo, atividadeId: op.atividadeId, resultado }],
-        skipDuplicates: true,
-      });
+      await prisma.syncOperacao.updateMany({ where: { id: op.id }, data: { resultado: resultado ?? {}, processadoEm: new Date() } });
       jaFeitas.set(op.id, { id: op.id, empresaId: ator.empresaId, usuarioId: ator.usuarioId, resultado });
       resultados.push({ id: op.id, ok: true, status: r.status, dados: resultado });
     } else {
+      // Recusada ou com falha: a reserva sai, e o próximo envio tenta de novo
+      await prisma.syncOperacao.deleteMany({ where: { id: op.id, empresaId: ator.empresaId, usuarioId: ator.usuarioId } })
+        .catch((e) => console.error("[sync técnico] a reserva vence sozinha", op.tipo, e));
       // A mensagem do chat e o QR recusados não seguram o resto da atividade (o mesmo do aparelho: NAO_TRAVAM)
       if (!NAO_TRAVAM.has(op.tipo)) (r.status === STATUS_JA_CONCLUIDA ? concluidas : travadas).add(op.atividadeId);
       if (chaveSituacao) situacaoFalhou.add(chaveSituacao);

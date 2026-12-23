@@ -153,7 +153,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (horarios?.ok && horarios.concluidaEm !== undefined) data.concluidaEm = horarios.concluidaEm;
 
   const atualizado = await prisma.$transaction(async (tx) => {
-    if (Object.keys(data).length) await tx.atividadeOs.update({ where: { id: atividadeId }, data });
+    if (status !== undefined && status !== existente.status) {
+      // A situação só muda a partir da que esta pessoa viu: se o app ou outra pessoa mudou antes, nada é gravado
+      const { count } = await tx.atividadeOs.updateMany({ where: { id: atividadeId, status: existente.status }, data });
+      if (!count) return null;
+    } else if (Object.keys(data).length) await tx.atividadeOs.update({ where: { id: atividadeId }, data });
     const novos = tecnicos ? await gravarTecnicos(tx, atividadeId, tecnicos) : [];
     // Data mudou: os técnicos da atividade recebem o push (depois da resposta; relê a data gravada)
     if (data.dataAgendada !== undefined) agendarPush(() => notificarReagendamento(empresaId, atividadeId, existente.dataAgendada, novos));
@@ -162,6 +166,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       include: { tipoOs: { select: { id: true, nome: true, cor: true } }, classificacao: { select: { id: true, nome: true } }, ...INCLUDE_TECNICOS_ATIVIDADE, respostas: { include: { campo: true } } },
     });
   });
+  if (!atualizado) return NextResponse.json({ erro: await fraseSituacaoMudou(atividadeId) }, { status: 409 });
   const mudouEquipe = !!tecnicos && (
     tecnicos.responsavel !== existente.tecnicoId || tecnicos.equipeId !== existente.equipeId
     || [...tecnicos.outros].sort().join() !== antes.map((a) => a.tecnicoId).sort().join()
@@ -252,6 +257,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
     ? { dataPrevista: combinado.dataPrevista }
     : { erro: `${combinado?.erro ?? "Não foi possível combinar a próxima manutenção."} A atividade foi concluída.` };
   return NextResponse.json({ ...resposta, retornoProgramado });
+}
+
+/** "A atividade já está Concluída, por outra pessoa. Recarregue a página para continuar." */
+async function fraseSituacaoMudou(atividadeId: string) {
+  const a = await prisma.atividadeOs.findUnique({ where: { id: atividadeId }, select: { status: true } });
+  if (!a) return "Atividade não encontrada.";
+  const situacao = ROTULO_ESTADO_ATIVIDADE[a.status as keyof typeof ROTULO_ESTADO_ATIVIDADE] ?? a.status;
+  return `A atividade já está ${situacao}, alterada por outra pessoa. Recarregue a página para continuar.`;
 }
 
 /**
