@@ -50,6 +50,8 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
             <StatusPill tom={TOM[p.situacao]} tamanho="sm" data-situacao-plano={p.situacao}>{LABEL_SITUACAO_PORTAL[p.situacao]}</StatusPill>
           </div>
           <p className="text-sm text-ink-muted">{p.unidadeNome} · vigência de {dataBR(p.dataInicio)} a {dataBR(p.dataExpiracao)}</p>
+          {/* D-21: plano gravado em outro local que cobre equipamentos deste: só o documento */}
+          {p.soDocumento && <p className="text-sm text-ink-muted" data-plano-so-documento>Plano de outro local que cobre equipamentos deste.</p>}
           {(p.situacao === "PAUSADO" || p.situacao === "CONTRATO_ENCERRADO") && (
             <p className="text-sm text-atencao-texto" data-plano-pelo-contrato={p.situacao}>
               {p.situacao === "PAUSADO" ? "As manutenções estão pausadas enquanto o contrato estiver suspenso." : "O plano foi encerrado junto com o contrato."}
