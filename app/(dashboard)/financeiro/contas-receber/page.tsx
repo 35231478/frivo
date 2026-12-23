@@ -82,6 +82,9 @@ export default async function ContasReceberPage({
   // Ordem (PR 6: todas as colunas ordenáveis). As do banco vão no orderBy; "A receber", "Situação" e "Forma" só a regra
   // sabe calcular: ordena os ids do filtro inteiro (poucos campos) e busca a página por eles
   const consulta = total ? await consultaNaOrdemReceber({ where, ordem, parte }, janela(pagina, porPagina), agora) : null;
+  // O período sem nenhuma conta diz quantas há fora dele (a 1ª conta da empresa nova vence no mês seguinte)
+  const noutroPeriodo = total || !noPeriodo ? 0
+    : await prisma.contaReceber.count({ where: filtroListaReceber(empresaId, { ...sp, mes: undefined, de: undefined, ate: undefined, periodo: "todos" }, agora).where });
   const doBanco = consulta
     ? await prisma.contaReceber.findMany({
         where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,
@@ -202,6 +205,7 @@ export default async function ContasReceberPage({
       contaPadraoId={contaPadraoId}
       resumo={resumo}
       total={total}
+      noutroPeriodo={noutroPeriodo}
       totalFiltrado={somaFiltrada.total}
       abertoFiltrado={somaFiltrada.aberto}
       pagina={pagina}

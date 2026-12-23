@@ -50,7 +50,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const parsed = pagamentoContaPagarSchema.safeParse(await req.json());
   if (!parsed.success) return erroDeValidacao(parsed.error);
-  const d = parsed.data;
+  const { confirmarRepetida, ...d } = parsed.data;
   // D-14: a baixa não tem data futura (como na importação e no Conta Azul)
   if (baixaFutura(d.dataPagamento)) return erroNoCampo("dataPagamento", msgBaixaFutura("Data do pagamento"));
 
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const r = await prisma.$transaction((tx) => registrarPagamentoPagar(tx, {
       empresaId, contaId: id,
-      pagamento: { ...d, dataPagamento: new Date(d.dataPagamento), contaBancariaId: saida.contaBancariaId ?? null, banco: saida.banco ?? d.banco ?? null, usuarioId: guard.session.user.id ?? null },
+      pagamento: { ...d, dataPagamento: new Date(d.dataPagamento), contaBancariaId: saida.contaBancariaId ?? null, banco: saida.banco ?? d.banco ?? null, usuarioId: guard.session.user.id ?? null, conferirRepetida: !confirmarRepetida },
     }), { timeout: 20_000 });
     return NextResponse.json(r.conta, { status: 201 });
   } catch (e) {

@@ -1,7 +1,8 @@
 "use client";
 
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -78,7 +79,7 @@ export function MedicaoForm({
   obrasPorCliente = {},
 }: MedicaoFormProps) {
   const router = useRouter();
-  const idForm = useId();
+  const idForm = useIdDoForm();
   const agora = new Date();
 
   const [clienteId, setClienteId] = useState(inicial?.clienteId ?? clienteIdInicial ?? "");
@@ -354,7 +355,7 @@ export function MedicaoForm({
 }
 
 /** O rodapé fixo da tela cheia: Voltar à esquerda e Criar fatura à direita (fora do <form>: o envio vai pelo id dele) */
-function RodapeFatura({ idForm, salvando, jaCobrada, novo }: { idForm: string; salvando: boolean; jaCobrada: boolean; novo: boolean }) {
+function RodapeFatura({ idForm, salvando, jaCobrada, novo }: { idForm: string | undefined; salvando: boolean; jaCobrada: boolean; novo: boolean }) {
   const telaCheia = useTelaCheia();
   return (
     <div className="flex items-center justify-between gap-3" data-rodape-fatura>

@@ -102,7 +102,7 @@ describe.skipIf(!URL_PG)("PJ4 — comissões: 6 cenários com os números confer
     const conta = await prisma.contaReceber.findFirst({ where: { medicaoId: m.id, status: { not: "CANCELADO" } } });
     return { medicaoId: m.id as string, conta };
   }
-  const receber = (contaId: string, valor: number) => { logar("uAdm"); return chamar("contas-receber/[id]/recebimentos", "POST", { id: contaId }, { valor, data: hoje() }); };
+  const receber = (contaId: string, valor: number, outra = {}) => { logar("uAdm"); return chamar("contas-receber/[id]/recebimentos", "POST", { id: contaId }, { valor, data: hoje(), ...outra }); };
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=12`;
@@ -285,7 +285,8 @@ describe.skipIf(!URL_PG)("PJ4 — comissões: 6 cenários com os números confer
     const conta = await prisma.contaReceber.findFirst({ where: { medicaoId: medId, status: { not: "CANCELADO" } } });
     expect((await receber(conta.id, 750)).status).toBe(201);
     expect(await daVenda("uAna", chave)).toMatchObject({ prevista: 475, liberada: 175 });
-    expect((await receber(conta.id, 750)).status).toBe(201);
+    // A segunda metade é igual à primeira, no mesmo dia: vai confirmada
+    expect((await receber(conta.id, 750, { confirmarRepetida: true })).status).toBe(201);
     expect(await daVenda("uAna", chave)).toMatchObject({ prevista: 300, liberada: 350 });
   });
 

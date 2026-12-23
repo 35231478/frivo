@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { origemDoPedidoCompleto } from "@/lib/compras/pedido-server";
 import { PedidoCompraDocumento } from "@/components/compras/pedido-compra-documento";
 import { tituloDeArquivo } from "@/lib/impressao/titulo-arquivo-server";
+import { EstiloFolha } from "@/components/documento/estilo-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
@@ -49,10 +50,7 @@ export default async function PedidoCompraPublicoPage({ params, searchParams }: 
 
   return (
     <>
-      <style>{`
-        @page { size: A4; margin: 1.5cm; }
-        @media print { html, body { background: white !important; } .print-hide { display: none !important; } }
-      `}</style>
+      <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
           <PedidoCompraDocumento

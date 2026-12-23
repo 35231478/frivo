@@ -59,7 +59,7 @@ export const AUTONOMIA: Record<TipoAutonomia, DefAutonomia> = {
   lancar_despesa: { rotulo: "Lançar despesa", onde: "Chat: conta a pagar e despesa da OS", natureza: ["dinheiro"], temRotina: false },
   dar_baixa: { rotulo: "Informar pagamento ou recebimento", onde: "Chat: baixa e estorno", natureza: ["dinheiro"], temRotina: false },
   mudar_vencimento: { rotulo: "Alterar vencimento", onde: "Chat: contas a pagar e a receber", natureza: ["dinheiro"], temRotina: false },
-  mudar_os: { rotulo: "Alterar OS", onde: "Chat: cancelar visita, prioridade, prazo e comentário", natureza: ["operacao"], temRotina: false },
+  mudar_os: { rotulo: "Editar OS", onde: "Chat: cancelar visita, prioridade, prazo e comentário", natureza: ["operacao"], temRotina: false },
   fazer_orcamento: { rotulo: "Orçamento", onde: "Chat: novo orçamento e aprovação do cliente", natureza: ["dinheiro"], temRotina: false },
   cadastrar: { rotulo: "Cadastrar", onde: "Chat: cliente, local e equipamento", natureza: ["operacao"], temRotina: false },
 };

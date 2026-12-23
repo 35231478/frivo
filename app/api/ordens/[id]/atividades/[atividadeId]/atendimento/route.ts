@@ -4,6 +4,7 @@ import { carregarExecucao } from "@/lib/execucao/dados";
 import { prisma } from "@/lib/prisma";
 import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { variosLocais } from "@/lib/listagem/em-lotes";
 import { linhaDaVisita, type EquipamentoDaVisita } from "@/lib/os/ficha/atendimento";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
@@ -31,8 +32,10 @@ export async function GET(_: NextRequest, { params }: Params) {
     select: { id: true, feitoEm: true, feitoPor: { select: { nome: true } } },
   });
   const porVinculo = new Map(feitos.map((f) => [f.id, { em: f.feitoEm, por: f.feitoPor?.nome ?? null }]));
+  // OS em várias lojas: a "Sala 01" de cada uma diz a loja
+  const comLocal = variosLocais(execucao.equipamentos.map((e) => e.equipamento.unidade));
   return NextResponse.json({
     bloqueada: execucao.bloqueada,
-    equipamentos: execucao.equipamentos.map((e) => linhaDaVisita(e as unknown as EquipamentoDaVisita, porVinculo.get(e.vinculoId) ?? null)),
+    equipamentos: execucao.equipamentos.map((e) => linhaDaVisita(e as unknown as EquipamentoDaVisita, porVinculo.get(e.vinculoId) ?? null, comLocal)),
   });
 }

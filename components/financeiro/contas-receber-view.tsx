@@ -1,8 +1,10 @@
 "use client";
 
 import { Tabs } from "@/components/ui/tabs";
+import { baixarPeloLink } from "@/lib/baixar-cliente";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
@@ -146,6 +148,8 @@ export function ContasReceberView(props: PropsReceber) {
 }
 
 interface PropsReceber {
+  /** Lista vazia no período: quantas contas o mesmo filtro tem em todo o período */
+  noutroPeriodo?: number;
   contas: ContaView[]; clientes: Opcao[]; categorias: CategoriaFinanceiraOpcao[];
   /** Os centros de custo do filtro (ativos e inativos) */
   centros?: { id: string; nome: string; ativo: boolean }[];
@@ -185,7 +189,7 @@ const BOTAO_TOPO = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-s
 export const rotuloSelecao = (n: number) => plural(n, "registro selecionado", "registros selecionados");
 
 function ContasReceberCorpo({
-  contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado,
+  contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado, noutroPeriodo = 0,
   pagina, porPagina, filtros, periodo,
 }: PropsReceber) {
   const { pode, somenteLeitura } = usePermissoes();
@@ -246,7 +250,7 @@ function ContasReceberCorpo({
   }
   /** Exporta o FILTRO inteiro (o servidor monta o CSV com o mesmo where da tela). */
   function exportar() {
-    window.location.href = `/api/contas-receber/exportar${window.location.search}`;
+    baixarPeloLink(`/api/contas-receber/exportar${window.location.search}`);
   }
   // Relatórios ▾ › Relação de contas a receber/pagar: a tela da relação (a do CA), só do receber, no mês da lista
   const hrefRelacao = hrefRelacaoDaTela({ lado: "receber", periodo });
@@ -276,6 +280,7 @@ function ContasReceberCorpo({
   const Vazio = () => (
     <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
       <p className="text-sm font-medium text-ink">{card && VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}` : periodo.tipo === "todos" ? "Nenhuma conta encontrada" : `Nenhuma conta${noPeriodo}`}</p>
+      {!!noutroPeriodo && <p className="text-sm text-ink-muted" data-noutro-periodo={noutroPeriodo}>{noutroPeriodo === 1 ? "Há 1 conta" : `Há ${noutroPeriodo} contas`} fora do período.</p>}
       {card ? (
         <button type="button" onClick={() => navegar({ card: null })} className="text-sm text-primary-600 hover:underline" data-tirar-card>Tirar filtro</button>
       ) : periodo.tipo !== "todos" && (
@@ -579,6 +584,7 @@ function ContasReceberCorpo({
 
         {/* Celular: a seleção em cima (só com alguma marcada) e um cartão por conta (toque abre os detalhes; ações no ⋮) */}
         {n > 0 && <div className="md:hidden print:hidden px-4 py-2 border-b border-surface-border">{barraSelecao(true)}</div>}
+        {comStatus.length > 0 && <LugarBarraCartoes tela={TELA_TABELA_RECEBER} className="md:hidden print:hidden" />}
         <ul className="md:hidden print:hidden divide-y divide-surface-border" data-cartoes-receber>
           {comStatus.length === 0 ? (
             <li><Vazio /></li>
