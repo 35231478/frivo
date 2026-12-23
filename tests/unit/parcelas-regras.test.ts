@@ -135,7 +135,7 @@ describe("lista, filtros e situação", () => {
   it("o lançamento parcelado nunca entra na lista; chip 'Recebido em parte'; cards abertos pelo saldo", () => {
     expect(whereContasReceber("e1", {}).AND).toContainEqual({ status: { not: "PARCELADO" } });
     expect(condStatusVisualReceber("PARCIAL")).toEqual({ status: { in: ["A_RECEBER", "ATRASADO"] }, valorRecebido: { gt: 0 } });
-    expect(CAMPO_CARD_RECEBER).toEqual({ VENCIDO: "saldo", VENCE_HOJE: "saldo", A_VENCER: "saldo", RECEBIDO: "recebido", PERDA: "valorPerda", TOTAL: "valor" });
+    expect(CAMPO_CARD_RECEBER).toEqual({ VENCIDO: "saldo", VENCE_HOJE: "saldo", A_VENCER: "saldo", RECEBIDO: "recebido", PERDA: "valorPerda", TOTAL: "total" });
     expect(statusVisualReceber("PARCELADO", null)).toMatchObject({ chave: "PARCELADO", label: "Parcelado", linhaVermelha: false });
   });
   it("OS: a conta parcelada conta pelas parcelas (uma vencida = Vencido; todas pagas = Pago)", () => {

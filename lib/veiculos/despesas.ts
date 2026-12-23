@@ -98,5 +98,8 @@ export function avisoDoVencimento(venc: string | null | undefined, dias: number,
   return dia <= limite.toISOString().slice(0, 10) ? "vencendo" : null;
 }
 
-/** O texto do destaque "vencendo" (a quantidade de dias é a da empresa) */
-export const rotuloVencendo = (dias: number) => (dias === 1 ? "Vence em 1 dia" : `Vence em ${dias} dias`);
+/** Quantos dias civis faltam para vencer (hoje = 0) */
+export const diasParaVencer = (venc: string, hoje: string) => Math.round((Date.parse(venc.slice(0, 10)) - Date.parse(hoje)) / 86_400_000);
+
+/** O texto do destaque "vencendo": os dias que FALTAM para vencer (e não os dias de aviso da empresa) */
+export const rotuloVencendo = (dias: number) => (dias === 0 ? "Vence hoje" : dias === 1 ? "Vence em 1 dia" : `Vence em ${dias} dias`);
