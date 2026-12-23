@@ -13,6 +13,7 @@ import { modeloParaDuplicar } from "@/lib/contratos/duplicar-server";
 import { dadosDoNovoContrato } from "@/lib/contratos/novo-server";
 import { dadosNovoOrcamento } from "@/lib/orcamentos/form-dados";
 import { vendaParaOFormulario } from "@/lib/orcamentos/venda-server";
+import { contratoDaLicitacaoNaTela } from "@/lib/licitacoes/contrato-server";
 
 export const metadata: Metadata = { title: "Novo contrato" };
 
@@ -22,20 +23,22 @@ export const metadata: Metadata = { title: "Novo contrato" };
  * /api/contratos; sem Orçamentos › criar (ou com o módulo desligado), os outros tipos de venda ficam travados.
  * OR-07: com ?orcamentoId=, o contrato abre preenchido com o orçamento aprovado (o que não serve abre vazio).
  * Item 5: com ?duplicar=, abre preenchido com outro contrato da empresa (o Duplicar da visualização).
+ * Licitações: com ?licitacaoId=, abre preenchido com a licitação ganha (cliente, itens, valores e vigência da ata).
  */
-export default async function NovoContratoPage({ searchParams }: { searchParams: Promise<{ orcamentoId?: string; duplicar?: string; clienteId?: string }> }) {
+export default async function NovoContratoPage({ searchParams }: { searchParams: Promise<{ orcamentoId?: string; duplicar?: string; clienteId?: string; licitacaoId?: string }> }) {
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
   const u = session.user;
   if (!pode(u.permissoes, "contratos", "criar", u.role)) redirect("/sem-permissao");
   const empresaId = u.empresaId;
-  const { orcamentoId, duplicar, clienteId } = await searchParams;
-  const [doOrcamento, modelo] = await Promise.all([
+  const { orcamentoId, duplicar, clienteId, licitacaoId } = await searchParams;
+  const [doOrcamento, modelo, daLicitacao] = await Promise.all([
     contratoDoOrcamentoNaTela(empresaId, orcamentoId, u),
     orcamentoId ? Promise.resolve(null) : modeloParaDuplicar(empresaId, duplicar),
+    orcamentoId ? Promise.resolve(null) : contratoDaLicitacaoNaTela(session.user, licitacaoId),
   ]);
   const contrato = await dadosDoNovoContrato(u, { vendedorId: doOrcamento?.vendedorId });
-  if (doOrcamento || modelo) {
-    return <Suspense><ProtegerSaida><ContratoForm {...contrato} doOrcamento={doOrcamento} modelo={modelo} /></ProtegerSaida></Suspense>;
+  if (doOrcamento || modelo || daLicitacao) {
+    return <Suspense><ProtegerSaida><ContratoForm {...contrato} doOrcamento={doOrcamento} modelo={modelo} daLicitacao={daLicitacao} /></ProtegerSaida></Suspense>;
   }
   const temOrcamentos = empresaTemModulo(await modulosDesligados(empresaId), "orcamentos");
   const podeVender = temOrcamentos && pode(u.permissoes, "orcamentos", "criar", u.role);

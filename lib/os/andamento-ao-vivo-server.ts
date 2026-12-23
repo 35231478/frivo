@@ -1,5 +1,5 @@
 /**
- * A19 NO ESCRITÓRIO — o lado do servidor da chave "Mostrar o andamento ao vivo" (Configurações › Preferências ›
+ * A19 NO ESCRITÓRIO — o lado do servidor da chave "Mostrar o andamento ao vivo" (Configurações › Regras da OS ›
  * Ordens de serviço; padrão ligada). Desligada, nenhuma tela do escritório recebe o início do andamento.
  */
 import { prisma } from "@/lib/prisma";

@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
  * sabe preencher — **em verde o que o texto já usa**. Campo que o modelo usa e o sistema não
  * conhece aparece num aviso, porque é erro de quem escreveu e esconder só atrasaria a descoberta.
  */
-export function EditorModeloDocumento({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
+export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo }: EditorCadastroProps) {
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState<string>(TIPO_PADRAO);
   const [texto, setTexto] = useState("");
@@ -40,15 +40,16 @@ export function EditorModeloDocumento({ item, aberto, onFechar, onSalvo }: Edito
   useEffect(() => {
     if (!aberto) return;
     setErro("");
-    const t = (item?.tipo as string) ?? TIPO_PADRAO;
-    setNome(item?.nome ?? "");
+    const base = item ?? copiaDe;
+    const t = (base?.tipo as string) ?? TIPO_PADRAO;
+    setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : ""));
     setTipo(t);
-    setTexto((item?.texto as string | null) ?? "");
-    setCategoria((item?.categoria as string | null) ?? "");
-    setTemItens(item ? !!item.temItens : temItensPadrao(t));
-    setValidadeDias(item?.validadeDias === null || item?.validadeDias === undefined ? "" : String(item.validadeDias));
-    setExigeAssinatura(item ? item.exigeAssinatura !== false : true);
-  }, [aberto, item]);
+    setTexto((base?.texto as string | null) ?? "");
+    setCategoria((base?.categoria as string | null) ?? "");
+    setTemItens(base ? !!base.temItens : temItensPadrao(t));
+    setValidadeDias(base?.validadeDias === null || base?.validadeDias === undefined ? "" : String(base.validadeDias));
+    setExigeAssinatura(base ? base.exigeAssinatura !== false : true);
+  }, [aberto, item, copiaDe]);
 
   const def = tipoDe(tipo);
   const usados = useMemo(() => new Set(camposUsados(texto)), [texto]);

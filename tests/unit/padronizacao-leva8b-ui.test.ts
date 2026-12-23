@@ -106,7 +106,9 @@ describe("faturar só para quem pode", () => {
     for (const status of ["PAGO", "CANCELADA"]) {
       await montar(permissoesTotais(), { status });
       expect($("[data-registrar-pagamento]"), status).toBeNull();
-      expect($("[data-cancelar-medicao]"), status).toBeNull();
+      // CE-07: o Cancelar fica à vista, desligado e com o motivo
+      expect($("[data-cancelar-medicao]")!.getAttribute("aria-disabled"), status).toBe("true");
+      expect($("[data-cancelar-medicao]")!.getAttribute("title"), status).toMatch(status === "PAGO" ? /Estorne o recebimento/ : /já cancelada/);
       act(() => root.unmount()); caixa.remove();
     }
     await montar(permissoesTotais(), { status: "PAGO" });

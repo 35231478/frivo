@@ -5,7 +5,7 @@ import { decidirRevisao } from "@/lib/comissoes/executor-server";
 
 /**
  * COM-2 — decide a revisão do retorno: ESTORNAR (a comissão do técnico vai a zero) ou MANTER, com motivo. Ninguém
- * decide a própria; decidida não muda de novo. "Desempenho › Gerenciar".
+ * decide a própria; decidida, pode ser trocada até o mês fechar. "Desempenho › Gerenciar".
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("desempenho", "gerenciar");

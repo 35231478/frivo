@@ -9,7 +9,7 @@ import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 
 export const SELECT_ATIVIDADE_LISTA = {
-  id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, arquivadaEm: true,
+  id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, arquivadaEm: true, tecnicoId: true,
   tecnico: { select: { nome: true, avatar: true } },
   tipoOs: { select: { nome: true } },
   ordemServico: {
@@ -35,7 +35,8 @@ export async function carregarAtividades(empresaId: string, sp: ParamsUrl, agora
     prisma.atividadeOs.count({ where }),
     daPagina(pedida),
     prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
-    prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    // Lote 9: o filtro "Colaborador" é por quem executa (o técnico); antes listava os usuários do sistema e não achava nada
+    prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
   const pagina = paginaValida(pedida, porPagina, total);
   const atividades = pagina === pedida ? paginaPedida : await daPagina(pagina);

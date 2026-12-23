@@ -7,6 +7,8 @@ import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servid
 import { documentoDeAnexo, equipamentosDaOs, fotoDeAnexo, SELECT_ANEXO_GALERIA } from "@/lib/os/galeria-server";
 import { ehImagem, limparLegenda, MSG_EQUIPAMENTO_FORA, MSG_LEGENDA, MSG_REFERENCIA, REFERENCIA_GERAL } from "@/lib/os/galeria";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { anexoRepetido } from "@/lib/anexos-excluidos-server";
+import { MSG_HEIC_NAO_ABRE } from "@/lib/anexos";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -25,7 +27,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
 
-  const formData = await req.formData();
+  const formData = await req.formData().catch(() => new FormData());
   const file = formData.get("arquivo") as File | null;
   if (!file) return NextResponse.json({ erro: "Nenhum arquivo enviado." }, { status: 400 });
   // Tipo decidido pelo conteúdo (não pelo que o navegador declara): bloqueia HTML/SVG/scripts
@@ -50,6 +52,15 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
   } else if (typeof legendaBruta === "string" && legendaBruta.trim() && !legenda) {
     return NextResponse.json({ erro: MSG_LEGENDA }, { status: 400 });
+  }
+
+  // A HEIC não abre no navegador nem entra no PDF do relatório (a tela converte antes de enviar)
+  if (tipo === "image/heic") return NextResponse.json({ erro: MSG_HEIC_NAO_ABRE }, { status: 400 });
+  // O mesmo arquivo de novo; a mesma foto pode valer para outro equipamento ou com outra legenda
+  const igual = await anexoRepetido("OS", empresaId, id, v.arquivo, foto ? { equipamentoId, legenda } : {});
+  if (igual) {
+    const a = await prisma.osAnexo.findUniqueOrThrow({ where: { id: igual }, select: SELECT_ANEXO_GALERIA });
+    return NextResponse.json({ ...(foto ? { tipo: "foto", foto: fotoDeAnexo(id, a) } : { tipo: "documento", documento: documentoDeAnexo(id, a) }), repetido: true });
   }
 
   // ARQUIVOS FORA DO BANCO: envia e confere; sem armazenamento (ou se falhar) fica no banco, marcado para migrar

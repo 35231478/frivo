@@ -158,7 +158,7 @@ describe("E4.2 — a amarra em Configurações", () => {
   };
   it("a opção 'Exigir prestação de contas de material para concluir a OS' nasce desligada, tem ⓘ curta e vai no PUT ao ligar", async () => {
     const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
-    await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: { issAliquota: 2, osExigirPrestacaoMaterial: false } as any, parte: "preferencias" }));
+    await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: { issAliquota: 2, osExigirPrestacaoMaterial: false } as any, parte: "os" }));
     const rotulo = [...document.querySelectorAll("label")].find((l) => txt(l).startsWith("Exigir prestação de contas de material para concluir a OS"));
     expect(rotulo).toBeTruthy();
     const dica = document.querySelector('[data-dica][aria-label="Ajuda: Exigir prestação de contas de material para concluir a OS"]');
@@ -170,7 +170,7 @@ describe("E4.2 — a amarra em Configurações", () => {
     expect(sw!.getAttribute("aria-checked") ?? String((sw as HTMLInputElement).checked)).toBe("false");
     await clicar(sw);
     expect(sw!.getAttribute("aria-checked") ?? String((sw as HTMLInputElement).checked)).toBe("true");
-    const salvar = [...document.querySelectorAll("button")].find((b) => /Salvar/.test(txt(b)) && b.closest("form, section, div")?.textContent?.includes("Ordens de serviço"));
+    const salvar = [...document.querySelectorAll("button")].find((b) => /Salvar/.test(txt(b)) && b.closest("form, section, div")?.textContent?.includes("Regras da OS"));
     if (salvar) {
       await clicar(salvar);
       const put = chamadas.find((c) => c.url === "/api/configuracoes" && c.metodo === "PUT");
