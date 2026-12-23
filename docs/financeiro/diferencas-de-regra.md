@@ -29,21 +29,38 @@ Prints de antes e depois em [docs/prints/numeros-ghi](../prints/numeros-ghi).
 | Número | Conta Azul | Frivo | Exemplo | Situação |
 |---|---|---|---|---|
 | Extrato e contas com filtro de categoria ou centro de custo | Mostra o valor total do lançamento, mesmo rateado ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/45430738587021)) | Mostra e soma só a parte filtrada; o valor cheio fica no detalhe | Conta de 1.000,00, com 60% em Peças: no filtro Peças, o Conta Azul mostra 1.000,00 e o Frivo, 600,00 | Fica por decisão (22/12) |
-| Lugar da perda na DRE | Despesas não operacionais ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/8707320428429)) | Linha "Perdas com contas a receber", em Despesas operacionais | Perda de 250,00 em dezembro: o resultado do mês é o mesmo, 19.795,40; o resultado operacional fica 250,00 menor no Frivo | **Para decidir.** Recomendação: mover para não operacionais |
-| Competência da conta renegociada | Passa a ser a data da renegociação ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/38497508029837)) | Continua a da cobrança original; juros e desconto entram na data da renegociação | Venda de 1.000,00 em outubro, renegociada em dezembro: Conta Azul em dezembro, Frivo em outubro | **Para decidir.** Recomendação: manter, para não mexer em mês já fechado |
+| Lugar da perda na DRE | Despesas não operacionais ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/8707320428429)) | Antes: linha "Perdas com contas a receber", em Despesas operacionais | Perda de 250,00 em dezembro: o resultado do mês não muda; o resultado operacional ficava 250,00 menor no Frivo | **Decidido em 23/12: segue o Conta Azul.** A linha fica em Outras despesas, e o resultado operacional deixa de incluir a perda |
+| Competência da conta renegociada | Passa a ser a data da renegociação ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/38497508029837)) | Antes: continuava a da cobrança original; juros e desconto na data da renegociação | Venda de 1.000,00 em outubro, renegociada em dezembro: Conta Azul em dezembro, Frivo em outubro | **Decidido em 23/12: segue o Conta Azul**, com as exceções da seção 2.1 |
 | Conta financeira sem uso | Não inativa: exclui, e o saldo e os lançamentos em aberto vão para outra conta ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/44330628793997)) | Inativa, desde que o saldo seja zero | Conta com 500,00: o Frivo pede a transferência antes de inativar | Fica por decisão (D-15) |
-| Projeção do Extrato e do Fluxo diário | A vencer entra no saldo; vencido em aberto, não ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/45711159199245)). Uso da data de previsão nessas telas: não documentado | O mesmo, sempre pelo vencimento | A conta de 1.111,11 aparece no Extrato em 28/12 e no Previsto do Fluxo mensal em janeiro | **Para decidir.** Recomendação: usar a previsão também aqui |
+| Projeção do Extrato e do Fluxo diário | A vencer entra no saldo; vencido em aberto, não ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/45711159199245)). Uso da data de previsão nessas telas: não documentado | Antes: sempre pelo vencimento | A conta de 1.111,11 aparecia no Extrato em 28/12 e no Previsto do Fluxo mensal em janeiro | **Decidido em 23/12: data de previsão**; sem ela, vencimento. As três telas mostram janeiro |
 | Previsto depois da baixa | Um artigo diz que a previsão passa para a data da baixa; outro, que fica a original ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/45430656970381), [artigo](https://ajuda.contaazul.com/hc/pt-br/articles/7712942875789)) | Fica a original | Prevista para 28/12 e paga em 05/01: Previsto em dezembro, Realizado em janeiro | Fica: preserva a comparação entre previsto e realizado |
 | Baixado na Posição de contas | A pessoa escolhe líquido (menos tarifa) ou bruto ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/7322828420877)) | Só o líquido, com juros e multa, menos desconto e tarifa | 2.500,00 + 63,33 de juros − 1,79 de tarifa: 2.561,54 | Fica: é o valor que entrou na conta |
 | Juros, multa e tarifa no Fluxo mensal | Padrão: na categoria do lançamento. Personalizado: em categorias próprias ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/49976005134605)) | Só o modo padrão | Os mesmos 2.561,54 ficam na categoria da venda | Fica: o total é igual nos dois modos |
-| Custo das vendas na DRE | Custo médio do produto na data da venda ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/45753152374029)) | A compra entra como despesa, pela conta a pagar | Compra de 10 peças a 50,00 em novembro e venda de 4 em dezembro: Conta Azul, 200,00 em dezembro; Frivo, 500,00 em novembro | **Para decidir.** Muda a DRE de toda empresa com estoque; pede trabalho próprio |
+| Custo das vendas na DRE | Custo médio do produto na data da venda ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/45753152374029)) | A compra entra como despesa, pela conta a pagar | Compra de 10 peças a 50,00 em novembro e venda de 4 em dezembro: Conta Azul, 200,00 em dezembro; Frivo, 500,00 em novembro | **Para decidir com o contador.** Os dois jeitos, com números, em [custo-das-vendas.md](custo-das-vendas.md) |
 | Custo médio na entrada manual | Entrada e saída manuais não mudam o custo ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/8469337991565)) | A entrada manual com custo informado muda | 10 un a 50,00 e entrada manual de 10 a 60,00: Conta Azul 50,00, Frivo 55,00 | Fica: atende compra sem nota |
 | Custo no recebimento de pedido sem nota | O custo vem da compra, com frete e impostos ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/8469337991565)) | O custo digitado no recebimento | Peça de 100,00 com 10,00 de frete: vale o que for digitado | Fica: não há nota para ler o frete |
-| Item da nota ligado direto à obra | Não documentado | O valor do produto, sem frete nem imposto | Item de 100,00 com 12,00 de acréscimo: 100,00 na obra | **Para decidir.** Recomendação: usar o custo completo, como no estoque |
+| Item da nota ligado direto à obra | Não documentado | Antes: o valor do produto, sem frete nem imposto | Item de 100,00 com 12,00 de acréscimo: 100,00 na obra | **Decidido em 23/12: custo completo**, 112,00, como no estoque |
 | Mensalidade de contrato | Data de competência da venda ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/38497508029837)) | Mês da mensalidade, mesmo com vencimento no mês seguinte | Mensalidade de dezembro, de 1.302,46, com vencimento em janeiro: conta em dezembro | Mesma regra; registrada porque mudou em 12/2026 |
 | Comissão | Não calcula ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/44620528060301)) | Calcula na proporção do que foi recebido | Comissão de 50,00, com 1/3 da venda recebido em novembro: 16,67 | Sem comparação |
 | Margem por OS, obra e contrato | Margem por item de venda ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/28520725431565)) | Receita menos material, horas e despesas de campo | OS de 999,99: 320,00 de material, 50,00 de horas e 85,40 de campo; lucro 544,59 | Sem comparação |
 | Folha, custo de pessoal e portal do cliente | Não comparado: fora do material consultado | Folha pelo custo do mês; portal pelo que falta pagar | Folha de dezembro: 4.400,00 | Conferido só entre as telas do Frivo |
+
+### 2.1 Conta renegociada
+
+| Caso | Competência |
+|---|---|
+| Mês da cobrança original em aberto | O saldo renegociado passa para a data da renegociação. O que já tinha sido recebido fica no mês original |
+| Mês da cobrança original fechado | Não muda. A resposta da renegociação traz a linha "Mês 11/2026 já fechado: a competência original fica." |
+| Renegociação feita antes desta regra | Não muda |
+| Renegociada de novo | O saldo segue para a nova data, na proporção das parcelas renegociadas |
+| Renegociação desfeita | Volta para o mês original |
+| Imposto retido na nota | Fica no mês da nota, com a receita bruta correspondente |
+
+**Mês fechado** é o mês com o pacote do contador enviado depois de ele terminar. É o único registro de fechamento do
+financeiro. Pacote enviado com o mês em andamento não fecha o mês.
+
+A venda não muda de mês: Vendas por cliente, Vendas por vendedor e o Gráfico de vendas continuam na data da venda. Por isso,
+em mês com renegociação, o Gráfico de vendas difere da Competência.
 
 ## 3. Mesma regra
 
@@ -66,6 +83,9 @@ rateio, retenção, cartão, transferência e conta inativada. "Hoje" é 22/12/2
 
 A **Competência** fica 250,00 acima da **DRE** em dezembro. É a perda, que só a DRE mostra, como no Conta Azul.
 
+O **Gráfico de vendas** difere da **Competência** em 800,00: a venda de outubro foi renegociada em dezembro. A cobrança de
+310,10, de novembro, também foi renegociada, mas o mês já estava fechado e não mudou.
+
 | Mês | Número | Valor | Onde foi conferido |
 |---|---|---:|---|
 | 2026-08 | Recebido no mês | 25.000,00 | Extrato, Fluxo diário, Fluxo mensal, Análise por categoria, Categorias por mês, Análise de baixas, Relação de contas (baixa), Painel financeiro |
@@ -80,16 +100,26 @@ A **Competência** fica 250,00 acima da **DRE** em dezembro. É a perda, que só
 | 2026-12 | Recebido no mês | 28.770,11 | Extrato, Fluxo diário, Fluxo mensal, Análise por categoria, Categorias por mês, Análise de baixas, Relação de contas (baixa), Painel financeiro |
 | 2026-12 | Pago no mês | 10.085,40 | Extrato, Fluxo diário, Fluxo mensal, Análise por categoria, Categorias por mês, Análise de baixas, Relação de contas (baixa), Painel financeiro |
 | 2026-12 | Resultado de caixa | 18.684,71 | Visão de caixa |
-| 2026-08 | A receber em aberto | 0,00 | Contas a receber, Extrato, Posição de contas, Relação de contas |
-| 2026-08 | A pagar em aberto | 0,00 | Contas a pagar, Extrato, Posição de contas, Relação de contas |
-| 2026-10 | A receber em aberto | 0,00 | Contas a receber, Extrato, Posição de contas, Relação de contas |
-| 2026-10 | A pagar em aberto | 0,00 | Contas a pagar, Extrato, Posição de contas, Relação de contas |
-| 2026-11 | A receber em aberto | 2.134,56 | Contas a receber, Extrato, Posição de contas, Relação de contas |
-| 2026-11 | A pagar em aberto | 0,00 | Contas a pagar, Extrato, Posição de contas, Relação de contas |
-| 2026-12 | A receber em aberto | 25.622,90 | Contas a receber, Extrato, Posição de contas, Relação de contas, Painel financeiro |
-| 2026-12 | A pagar em aberto | 13.012,22 | Contas a pagar, Extrato, Posição de contas, Relação de contas, Painel financeiro |
-| 2027-01 | A receber em aberto | 8.484,60 | Contas a receber, Extrato, Posição de contas, Relação de contas |
-| 2027-01 | A pagar em aberto | 1.400,00 | Contas a pagar, Extrato, Posição de contas, Relação de contas |
+| 2026-08 | A receber em aberto | 0,00 | Contas a receber, Posição de contas, Relação de contas |
+| 2026-08 | A receber pela previsão | 0,00 | Extrato, Fluxo diário |
+| 2026-08 | A pagar em aberto | 0,00 | Contas a pagar, Posição de contas, Relação de contas |
+| 2026-08 | A pagar pela previsão | 0,00 | Extrato, Fluxo diário |
+| 2026-10 | A receber em aberto | 0,00 | Contas a receber, Posição de contas, Relação de contas |
+| 2026-10 | A receber pela previsão | 0,00 | Extrato, Fluxo diário |
+| 2026-10 | A pagar em aberto | 0,00 | Contas a pagar, Posição de contas, Relação de contas |
+| 2026-10 | A pagar pela previsão | 0,00 | Extrato, Fluxo diário |
+| 2026-11 | A receber em aberto | 2.134,56 | Contas a receber, Posição de contas, Relação de contas |
+| 2026-11 | A receber pela previsão | 2.134,56 | Extrato, Fluxo diário |
+| 2026-11 | A pagar em aberto | 0,00 | Contas a pagar, Posição de contas, Relação de contas |
+| 2026-11 | A pagar pela previsão | 0,00 | Extrato, Fluxo diário |
+| 2026-12 | A receber em aberto | 25.622,90 | Contas a receber, Posição de contas, Relação de contas, Painel financeiro |
+| 2026-12 | A receber pela previsão | 24.511,79 | Extrato, Fluxo diário |
+| 2026-12 | A pagar em aberto | 13.012,22 | Contas a pagar, Posição de contas, Relação de contas, Painel financeiro |
+| 2026-12 | A pagar pela previsão | 12.790,00 | Extrato, Fluxo diário |
+| 2027-01 | A receber em aberto | 8.794,70 | Contas a receber, Posição de contas, Relação de contas |
+| 2027-01 | A receber pela previsão | 9.905,81 | Extrato, Fluxo diário |
+| 2027-01 | A pagar em aberto | 1.400,00 | Contas a pagar, Posição de contas, Relação de contas |
+| 2027-01 | A pagar pela previsão | 1.622,22 | Extrato, Fluxo diário |
 | hoje | Vencido a receber | 1.933,33 | Contas a receber, Posição de contas, Painel inicial, Painel financeiro, Inadimplentes |
 | hoje | Vencido a pagar | 1.900,00 | Contas a pagar, Posição de contas, Painel inicial, Painel financeiro |
 | 2026-08 | Recebimentos previstos | 25.000,00 | Fluxo mensal, Análise por categoria, Contas a receber (previsão) |
@@ -100,24 +130,32 @@ A **Competência** fica 250,00 acima da **DRE** em dezembro. É a perda, que só
 | 2026-11 | Pagamentos previstos | 13.845,50 | Fluxo mensal, Análise por categoria, Contas a pagar (previsão) |
 | 2026-12 | Recebimentos previstos | 52.615,24 | Fluxo mensal, Análise por categoria, Contas a receber (previsão) |
 | 2026-12 | Pagamentos previstos | 22.875,40 | Fluxo mensal, Análise por categoria, Contas a pagar (previsão) |
-| 2027-01 | Recebimentos previstos | 9.595,71 | Fluxo mensal, Análise por categoria, Contas a receber (previsão) |
+| 2027-01 | Recebimentos previstos | 9.905,81 | Fluxo mensal, Análise por categoria, Contas a receber (previsão) |
 | 2027-01 | Pagamentos previstos | 1.622,22 | Fluxo mensal, Análise por categoria, Contas a pagar (previsão) |
-| 2026-08 | Vendas do mês | 25.000,00 | Competência, Gráfico de vendas do painel |
+| 2026-08 | Vendas do mês | 25.000,00 | Gráfico de vendas do painel |
+| 2026-08 | Receitas na competência | 25.000,00 | Competência |
+| 2026-08 | Perdas do mês | 0,00 | DRE (Outras despesas) |
 | 2026-08 | Despesas do mês | 11.500,00 | Competência |
 | 2026-08 | Resultado antes das perdas | 13.500,00 | Competência |
 | 2026-08 | Resultado do mês | 13.500,00 | DRE, Análise de centros de custo, DRE por centro de custo |
-| 2026-10 | Vendas do mês | 33.380,00 | Competência, Gráfico de vendas do painel |
+| 2026-10 | Vendas do mês | 33.380,00 | Gráfico de vendas do painel |
+| 2026-10 | Receitas na competência | 32.580,00 | Competência |
+| 2026-10 | Perdas do mês | 0,00 | DRE (Outras despesas) |
 | 2026-10 | Despesas do mês | 12.600,00 | Competência |
-| 2026-10 | Resultado antes das perdas | 20.759,84 | Competência |
-| 2026-10 | Resultado do mês | 20.759,84 | DRE, Análise de centros de custo, DRE por centro de custo |
-| 2026-11 | Vendas do mês | 45.514,55 | Competência, Gráfico de vendas do painel |
+| 2026-10 | Resultado antes das perdas | 19.959,84 | Competência |
+| 2026-10 | Resultado do mês | 19.959,84 | DRE, Análise de centros de custo, DRE por centro de custo |
+| 2026-11 | Vendas do mês | 45.824,65 | Gráfico de vendas do painel |
+| 2026-11 | Receitas na competência | 45.824,65 | Competência |
+| 2026-11 | Perdas do mês | 0,00 | DRE (Outras despesas) |
 | 2026-11 | Despesas do mês | 13.870,50 | Competência |
-| 2026-11 | Resultado antes das perdas | 31.669,05 | Competência |
-| 2026-11 | Resultado do mês | 31.669,05 | DRE, Análise de centros de custo, DRE por centro de custo |
-| 2026-12 | Vendas do mês | 43.487,02 | Competência, Gráfico de vendas do painel |
+| 2026-11 | Resultado antes das perdas | 31.979,15 | Competência |
+| 2026-11 | Resultado do mês | 31.979,15 | DRE, Análise de centros de custo, DRE por centro de custo |
+| 2026-12 | Vendas do mês | 43.487,02 | Gráfico de vendas do painel |
+| 2026-12 | Receitas na competência | 44.287,02 | Competência |
+| 2026-12 | Perdas do mês | 250,00 | DRE (Outras despesas) |
 | 2026-12 | Despesas do mês | 23.497,62 | Competência |
-| 2026-12 | Resultado antes das perdas | 20.045,40 | Competência |
-| 2026-12 | Resultado do mês | 19.795,40 | DRE, Análise de centros de custo, DRE por centro de custo |
+| 2026-12 | Resultado antes das perdas | 20.845,40 | Competência |
+| 2026-12 | Resultado do mês | 20.595,40 | DRE, Análise de centros de custo, DRE por centro de custo |
 | 2026-10 | Saldo no fim do mês | 111.309,84 | Fluxo mensal, Extrato, Fluxo diário |
 | 2026-11 | Saldo no fim do mês | 130.161,00 | Fluxo mensal, Extrato, Fluxo diário |
 | hoje | Saldo das contas | 148.845,71 | Painel inicial, Fluxo mensal |
@@ -128,7 +166,7 @@ A **Competência** fica 250,00 acima da **DRE** em dezembro. É a perda, que só
 | 2026-12 | Comissão liberada | 33,33 | Relatório de comissões, Fechamento do mês |
 | 2026-12 | Custo da folha | 4.400,00 | Mês fechado, Evolução da folha, Colaboradores |
 | 2026-11 | Material das OS | 380,00 | Margem da OS |
-| hoje | Em aberto de Hotel Fictício | 11.361,11 | Portal do cliente, Posição de contas |
+| hoje | Em aberto de Hotel Fictício | 11.671,21 | Portal do cliente, Posição de contas |
 | hoje | Em aberto de Mercado Fictício | 2.622,67 | Portal do cliente, Posição de contas |
 
 **Achado na própria demonstração:** a saída de estoque era gravada com sinal positivo, e o histórico não fechava com o saldo
