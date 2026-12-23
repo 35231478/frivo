@@ -20,8 +20,9 @@ const VALIDADE_MAX_S = 28 * 24 * 60 * 60;
 
 /** O texto do aviso (puro). `trocou`: outro técnico entrou no lugar; sem isso, a visita só saiu dele */
 export function msgSaiuDaVisita(visitas: VisitaQueSaiu[], trocou: boolean, agora: Date, grupo = "visitas"): MensagemPush {
+  // O endereço muda a cada aviso: com o Meu dia já aberto na tela, o toque recarrega a lista (worker › notificationclick)
   // `grupo`: o aviso novo da MESMA ação ("Mover mesmo assim") substitui o anterior; o de outra ação fica ao lado
-  const comum = { url: "/tecnico", tag: `saiu-${grupo}`, acao: "Ver o dia" };
+  const comum = { url: `/tecnico?ver=dia&aviso=${agora.getTime()}`, tag: `saiu-${grupo}`, acao: "Ver o dia" };
   if (visitas.length === 1) {
     const v = visitas[0];
     return {

@@ -160,7 +160,7 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
       expect((await lote({ ...corpo, ids: [v9, v11, v14] })).json.itens.map((i: any) => i.ok)).toEqual([true, true, false]);
       const [um, ...resto] = await avisosDeSaida();
       expect(resto).toEqual([]);
-      expect(um).toMatchObject({ usuarios: ["uAnaCampo"], titulo: "2 visitas de hoje passaram para outro técnico", url: "/tecnico" });
+      expect(um).toMatchObject({ usuarios: ["uAnaCampo"], titulo: "2 visitas de hoje passaram para outro técnico", url: `/tecnico?ver=dia&aviso=${br("07:00").getTime()}` });
       expect(um.corpo).toMatch(/^seg\. 15\/03 · OS-\d+, OS-\d+ · Não precisa mais ir\.$/);
       await lote({ ...corpo, ids: [v14], confirmarConflito: true, jaTrocadas: [v9, v11] });
       const [dois, ...mais] = await avisosDeSaida();

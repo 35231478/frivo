@@ -231,7 +231,8 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
       await depoisDaResposta();
       const saida = h.enviados.filter((e) => e.msg.tag.startsWith("saiu-"));
       expect(saida.map((e) => e.endpoint).sort()).toEqual(["https://push.exemplo/carlos-cel", "https://push.exemplo/carlos-tab"]);
-      expect([saida[0].msg.titulo, saida[0].msg.url]).toEqual(["Visita passou para outro técnico: OS-0003", "/tecnico"]);
+      expect(saida[0].msg.titulo).toBe("Visita passou para outro técnico: OS-0003");
+      expect(saida[0].msg.url).toMatch(/^\/tecnico\?ver=dia&aviso=\d+$/);
       // de 10/12 às 7h até a meia-noite do dia 21/12 (Brasília)
       expect(saida[0].ttl).toBe((new Date("2026-12-22T03:00:00Z").getTime() - new Date("2026-12-10T10:00:00Z").getTime()) / 1000);
     } finally {
