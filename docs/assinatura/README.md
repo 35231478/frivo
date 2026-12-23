@@ -136,7 +136,9 @@ pede confirmação e entra no histórico da empresa, com data e quem fez:
   - Se o Asaas recusar, o cron tenta de novo no dia seguinte.
 - **Ligar cobrança:** para quem usa livre. A empresa passa a ver "Plano e faturamento" e escolhe o plano; sem teste
   grátis, sem fatura e sem trava até assinar.
-- **Dar teste grátis, Isentar e Tirar isenção.**
+- **Dar teste grátis, Isentar e Tirar isenção.** Ao tirar a isenção, o teste que ainda corre volta; o que acabou durante a
+  isenção não conta, e a empresa usa normalmente até escolher o plano. A cancelada que já perdeu o acesso pode receber
+  outro teste.
 - **Cancelar assinatura:** a cobrança para no Asaas e as faturas em aberto são canceladas. A empresa usa normalmente
   até o fim do mês pago (no teste, até o fim do teste) e depois fica somente leitura, sem apagar nada. A linha mostra
   "Cancelada" e "uso até". Assinar de novo antes do fim do mês pago não cobra esse período outra vez: a 1ª fatura
