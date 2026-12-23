@@ -26,7 +26,7 @@ import {
 } from "@/lib/financeiro/conta-receber-gestao";
 import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
-  TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock, Copy, ChevronDown,
+  TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock, Copy, ChevronDown, Send,
 } from "lucide-react";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
@@ -60,6 +60,7 @@ import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { Dica } from "@/components/ui/dica";
 import { mensagemCobranca } from "@/lib/financeiro/mensagem-cobranca";
+import { MSG_COBRANCA_EMAIL } from "@/lib/financeiro/cobranca-email";
 import type { EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
@@ -94,7 +95,7 @@ export interface ContaAcoes {
   notas?: { status: string }[];
   interAtivo: boolean;
   /** Quem cobra e como pagar sem boleto: vão na mensagem de cobrança */
-  remetente?: { empresa: string; pix: string | null };
+  remetente?: { empresa: string; pix: string | null; emailAtivo?: boolean };
   /** A conta bancária padrão da empresa: vem marcada ao informar o recebimento de uma conta sem conta (pergunta 7) */
   contaPadraoId?: string | null;
   boletoStatus: string | null;
@@ -176,7 +177,9 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   // Marcar e reverter perda de dentro do Editar: o modal abre por cima do painel do Editar; Voltar fecha só o modal
   // Estornar a partir da linha de um recebimento (painel): ele já vem escolhido
   const [estornoInicial, setEstornoInicial] = useState<string | null>(null);
-  const fechar = () => setModal(null);
+  const [enviandoEmail, setEnviandoEmail] = useState(false);
+  const [erroEmail, setErroEmail] = useState<string | null>(null);
+  const fechar = () => { setModal(null); setErroEmail(null); };
   // Cobrança C1: a multa e os juros padrão de cada meio (Configurar cobranças), lidos quando o Informar recebimento abre
   const [encargosPadrao, setEncargosPadrao] = useState<EncargosPorMeio | null>(null);
   // O painel de cima: o do endereço (detalhe) ou um local (quem não guarda no endereço)
@@ -224,6 +227,17 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   async function registrarCobranca(canal: "whatsapp" | "email") {
     try { await fetch(`/api/contas-receber/${conta.id}/notificar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) }); } catch {}
     router.refresh();
+  }
+  /** "Enviar" da cobrança por e-mail: pelo sistema, com o modelo da régua (a rota grava o histórico) */
+  async function enviarCobrancaEmail() {
+    setEnviandoEmail(true); setErroEmail(null);
+    try {
+      const r = await fetch(`/api/contas-receber/${conta.id}/cobrar-email`, { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErroEmail(d.erro ?? MSG_COBRANCA_EMAIL.falhou); return; }
+      toast(MSG_COBRANCA_EMAIL.enviado(d.para ?? conta.email ?? ""), "sucesso");
+      fechar(); router.refresh(); onAlterada?.();
+    } catch { setErroEmail("Erro de conexão."); } finally { setEnviandoEmail(false); }
   }
   /** "Acessar cobrança" / "Gerar cobrança": o boleto emitido, a emissão (Inter ligado) ou o convite a configurar */
   function abrirBoleto() {
@@ -282,11 +296,24 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
 
       {/* Cobrança: e-mail */}
       <Modal aberto={modal === "email"} onFechar={fechar} titulo="Enviar cobrança por e-mail" tamanho="sm">
-        <p className="text-sm text-ink-muted mb-2">Prévia para <strong>{conta.email}</strong>:</p>
-        <div className="bg-surface-alt rounded-lg p-3 text-sm text-ink whitespace-pre-wrap">{msg}</div>
-        <div className="flex justify-end gap-2 mt-4">
+        {/* Com o e-mail da empresa configurado, o "Enviar" manda pelo sistema (prova 22/12, como no Conta Azul); o
+            "Abrir e-mail" continua para quem prefere mandar do próprio e-mail */}
+        {conta.remetente?.emailAtivo ? (
+          <div className="space-y-2" data-cobranca-email-sistema>
+            <p className="text-sm text-ink">Para <strong>{conta.email}</strong> e os e-mails de cobrança do cliente.</p>
+            <p className="text-sm text-ink-muted">{MSG_COBRANCA_EMAIL.modelo(!!conta.dataVencimento && conta.dataVencimento.slice(0, 10) < chaveHojeBR())}</p>
+            {erroEmail && <p className="text-sm text-atrasado" role="alert" data-erro-cobranca-email>{erroEmail}</p>}
+          </div>
+        ) : (
+          <>
+            <p className="text-sm text-ink-muted mb-2">Prévia para <strong>{conta.email}</strong>:</p>
+            <div className="bg-surface-alt rounded-lg p-3 text-sm text-ink whitespace-pre-wrap">{msg}</div>
+          </>
+        )}
+        <div className="flex flex-wrap justify-end gap-2 mt-4">
           <Button variant="secondary" onClick={fechar}>Cancelar</Button>
-          <Button onClick={() => { registrarCobranca("email"); window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Pendência financeira — ${conta.numero}`)}&body=${encodeURIComponent(msg)}`; fechar(); }}><Mail className="w-4 h-4" /> Abrir e-mail</Button>
+          <Button variant={conta.remetente?.emailAtivo ? "secondary" : undefined} onClick={() => { registrarCobranca("email"); window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Pendência financeira — ${conta.numero}`)}&body=${encodeURIComponent(msg)}`; fechar(); }} data-abrir-email><Mail className="w-4 h-4" /> Abrir e-mail</Button>
+          {conta.remetente?.emailAtivo && <Button loading={enviandoEmail} onClick={enviarCobrancaEmail} data-enviar-cobranca-email><Send className="w-4 h-4" /> Enviar</Button>}
         </div>
       </Modal>
 

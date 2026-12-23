@@ -135,7 +135,7 @@ describe("Bloco de faturamento (P5)", () => {
     expect($<HTMLButtonElement>("[data-confirmar-parcial]")!.disabled).toBe(false);
     // 70% = 700 > saldo 600 → erro e trava
     await digitar($("[data-valor-parcial]"), "70");
-    expect(txt($("[role=dialog]"))).toContain("passa do saldo a faturar (600.00)");
+    expect(txt($("[role=dialog]"))).toContain("passa do saldo a faturar (R$ 600,00)");
     expect($("[data-previa-parcial]")).toBeNull();
     expect($<HTMLButtonElement>("[data-confirmar-parcial]")!.disabled).toBe(true);
     // 60% fecha a origem
@@ -167,10 +167,10 @@ describe("Bloco de faturamento (P5)", () => {
     await clicar($("[data-modo-parcial=valor]"));
     await digitar($("[data-valor-parcial]"), "99,5");
     expect(txt($("[data-previa-parcial]"))).toMatch(/^Esta parte: R\$\s?99,50 \(parcial 9,95% do total\)/);
-    resposta = { status: 409, corpo: { erro: "A parte (99.50) passa do saldo a faturar (50.00)." } };
+    resposta = { status: 409, corpo: { erro: "A parte (R$ 99,50) passa do saldo a faturar (R$ 50,00)." } };
     await clicar($("[data-confirmar-parcial]"));
     expect(posts()[0].corpo).toEqual({ parcial: { valor: 99.5 } });
-    expect(txt($("[role=dialog]"))).toContain("A parte (99.50) passa do saldo a faturar (50.00).");
+    expect(txt($("[role=dialog]"))).toContain("A parte (R$ 99,50) passa do saldo a faturar (R$ 50,00).");
     expect(avisos.toast).not.toHaveBeenCalled();
     expect(nav.push).not.toHaveBeenCalled();
     // "Voltar" fecha

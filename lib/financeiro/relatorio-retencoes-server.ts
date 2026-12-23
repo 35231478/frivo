@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { lerPeriodo } from "@/lib/periodo";
 import { anoBR } from "@/lib/fuso";
 import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
-import { faixaDaColuna, type Db } from "@/lib/financeiro/movimentos-server";
+import { ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
 import { baseRetencoes, calcularRetencoes, naProporcao, retencoesDaMedicao, retencoesNaProporcao, type Proporcao } from "@/lib/financeiro/retencoes";
 import {
@@ -32,7 +32,6 @@ function parcelasQueValem(c: { status: string; parcelas: { valor: unknown; statu
 }
 
 export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; ate: string }, agora: Date = new Date(), db: Db = prisma): Promise<ItemRetencao[]> {
-  const faixa = faixaDaColuna(lerPeriodo(dias, agora));
   const contas = await db.contaReceber.findMany({
     where: {
       empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null,
@@ -42,15 +41,11 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
           // Receita avulsa: sem fatura, com a retenção na própria conta
           { medicaoId: null, valorRetencoes: { gt: 0 }, valorBruto: { not: null } },
         ],
-      }, { OR: [
-        faixa("dataCompetencia"),
-        { AND: [{ dataCompetencia: null }, faixa("dataVencimento")] },
-        { AND: [{ dataCompetencia: null }, { dataVencimento: null }, faixa("criadoEm")] },
-      ] }],
+      }, ondeCompetenciaDaReceita(lerPeriodo(dias, agora))],
     },
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     select: {
-      id: true, numero: true, status: true, parcelas: { select: { valor: true, status: true, excluidaEm: true } }, dataCompetencia: true, dataVencimento: true, criadoEm: true, categoriaId: true, centroCustoId: true,
+      id: true, numero: true, status: true, parcelas: { select: { valor: true, status: true, excluidaEm: true } }, dataCompetencia: true, dataVencimento: true, criadoEm: true, refAno: true, refMes: true, categoriaId: true, centroCustoId: true,
       valorBruto: true, retIssAliquota: true, retIrAliquota: true, retPisAliquota: true, retCofinsAliquota: true, retCsllAliquota: true, retInssAliquota: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       medicao: {

@@ -127,6 +127,10 @@ export function EmailTemplatesClient() {
           </div>
           <div>
             <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-1.5">Prévia</p>
+            {/* O assunto também tem variáveis: a prévia mostra como chega na caixa do cliente */}
+            <p className="text-sm text-ink mb-2 truncate" title={substituirVariaveis(assunto, amostra)} data-previa-assunto>
+              <span className="text-ink-muted">Assunto: </span>{substituirVariaveis(assunto, amostra)}
+            </p>
             <iframe title="Prévia do e-mail" srcDoc={previewHtml} className="w-full h-[520px] rounded-lg border border-surface-border bg-white" />
           </div>
         </div>

@@ -189,10 +189,20 @@ describe("Nova receita ▾, igual ao do Conta Azul", () => {
     expect(txt($("[data-nova-receita]"))).toBe("Nova receita");
     await clicar($("[data-nova-receita]"));
     const itens = $$("[data-menu-acoes] [role=menuitem]");
-    expect(itens.map(txt)).toEqual(["Receita de serviço", "Receita de produto", "Receita diversa"]);
+    // Prova de 22/12 (linha 60): com o módulo Frivo IA, o "Preencher com a ajuda da IA" do Conta Azul abre a Nova receita com o Ler documento
+    expect(itens.map(txt)).toEqual(["Receita de serviço", "Receita de produto", "Receita diversa", "Preencher com a ajuda da IA"]);
     expect(itens.map((i) => i.getAttribute("href"))).toEqual([
       "/ordens?faturar=os&periodo=todos", "/financeiro/contas-receber/nova?receita=produto", "/financeiro/contas-receber/nova",
+      "/financeiro/contas-receber/nova?ler=1",
     ]);
+  });
+
+  it("sem o módulo Frivo IA, o Preencher com a ajuda da IA não aparece", async () => {
+    const { BotaoNovaReceita } = await import("@/components/financeiro/lancamento/botao-nova-receita");
+    const { ModulosProvider } = await import("@/components/providers/modulos-provider");
+    await montar(createElement(ModulosProvider, { desligados: ["frivoIa"], children: createElement(BotaoNovaReceita) }));
+    await clicar($("[data-nova-receita]"));
+    expect($$("[data-menu-acoes] [role=menuitem]").map(txt)).toEqual(["Receita de serviço", "Receita de produto", "Receita diversa"]);
   });
 
   it("sem acesso às OS, Receita de serviço fica apagada com o motivo (nunca um botão sem destino)", async () => {
