@@ -71,3 +71,23 @@ export function pisoDaColuna(titulo: string, largura: number, opcoes: { ordenave
   const base = opcoes.valor ? Math.max(PISO_VALOR, Math.round(largura * 0.7)) : Math.max(PISO_TEXTO, Math.round(largura * 0.55));
   return Math.min(largura, Math.max(opcoes.minimo ?? 0, doTitulo, base));
 }
+
+/**
+ * A ordem em que as colunas saem quando nem encolhidas cabem (pedido do Edione, 22/12: o corte automático vale para
+ * todas as listas do financeiro). A ordem declarada na lista (`saiSemEspaco`) vem primeiro; depois saem, sozinhas, as
+ * outras colunas que a pessoa pode desligar no menu "Colunas":
+ *  - as de texto antes das de valor (o valor é o que a lista soma);
+ *  - em cada grupo, da direita para a esquerda (a da direita é a menos importante na leitura).
+ * Nunca saem: a fixa (seleção, ações), a obrigatória, a sem título e a 1ª coluna de dados (a que identifica a linha).
+ */
+export interface ColunaComSaida { id: string; sai?: number; fixa?: boolean; obrigatoria?: boolean; semTitulo?: boolean; valor?: boolean }
+export function ordemDeSaida(colunas: ColunaComSaida[]): Map<string, number> {
+  const ordem = new Map<string, number>();
+  const podeSair = (c: ColunaComSaida) => !c.fixa && !c.obrigatoria && !c.semTitulo;
+  const primeira = colunas.find((c) => !c.fixa && !c.semTitulo)?.id;
+  let n = 0;
+  for (const c of colunas.filter((c) => podeSair(c) && typeof c.sai === "number").sort((a, b) => (a.sai as number) - (b.sai as number))) ordem.set(c.id, ++n);
+  const resto = colunas.filter((c) => podeSair(c) && typeof c.sai !== "number" && c.id !== primeira).reverse();
+  for (const c of [...resto.filter((c) => !c.valor), ...resto.filter((c) => c.valor)]) ordem.set(c.id, ++n);
+  return ordem;
+}
