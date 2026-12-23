@@ -120,4 +120,4 @@ export function textoRecusada(n: number, motivo: string | null | undefined, conc
 }
 
 /** "1 gravação desta OS no aparelho" — a faixa de envio pendente. */
-export const textoAEnviar = (n: number) => `${n === 1 ? "1 gravação" : `${n} gravações`} desta OS no aparelho`;
+export const textoAEnviar = (n: number) => `${n === 1 ? "1 gravação" : `${n} gravações`} desta OS no celular`;

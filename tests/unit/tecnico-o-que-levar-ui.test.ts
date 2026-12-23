@@ -196,7 +196,7 @@ describe("O que levar — Meu dia", () => {
     expect($("[data-vista=levar] h1 .lucide-package")).toBeNull();
     // A18: a nota vai para o (i) do título, fora do meio da tela
     const dica = $("h1 [data-nota-previsao] [data-dica]")!;
-    expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("Previsão pelo que foi lançado nas OS. O “separei” fica só neste aparelho; o que for usado é registrado na OS.");
+    expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("Previsão pelo que foi lançado nas OS. O “separei” fica só neste celular; o que for usado é registrado na OS.");
   });
 
   it("SEPAREI: marca por material, fica no aparelho (sem gravar nada na OS), o Meu dia mostra o progresso; 'Desmarcar tudo'", async () => {
@@ -262,7 +262,7 @@ describe("O que levar — Meu dia", () => {
     await abrirMeuDia();
     online = false;
     await act(async () => { await motor.registrar([{ tipo: "concluir", atividadeId: "aB", dados: {} } as any]); });
-    await esperarAte(() => blocoDoDia()?.getAttribute("data-os") === "1", "a OS concluída no aparelho saiu da conta");
+    await esperarAte(() => blocoDoDia()?.getAttribute("data-os") === "1", "a OS concluída no celular saiu da conta");
     expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais · 1 OS0 de 2 separados");
     await abrirTelaLevar();
     expect(linhas($("[data-lista-materiais]"))).toEqual(["Filtro G4|2 un", "Gás R410A|1,5 kg"]);
@@ -368,7 +368,7 @@ describe("Como chegar — o botão de rota", () => {
     ajustarCartao = (c) => (c.atividadeId === "aB" ? { ...c, pausa: { clientId: "pz", motivo: "Aguardando peça", inicio: "2026-11-12T14:00:00.000Z", impedimento: false } } : c);
     await abrirMeuDia();
     // Nova tela inicial: a rota fica no cartão de destaque (a OS de agora), ao lado do botão grande
-    expect(acoes("aA")).toEqual(["Cheguei", "Como chegar", "Avisar que estou a caminho"]);
+    expect(acoes("aA")).toEqual(["Como chegar", "Cheguei", "Avisar que estou a caminho"]);
     expect(acoes("aS")).toEqual([]); // as de "Depois" são compactas: tocar abre a OS (a rota fica no topo dela)
     const link = card("aA")!.querySelector<HTMLAnchorElement>("[data-rota]")!;
     expect(link.getAttribute("aria-label")).toBe("Como chegar");
@@ -481,7 +481,7 @@ describe("Como chegar — o botão de rota", () => {
     };
     await montar();
     expect($$("[data-opcao-rota]").map((b) => texto(b))).toEqual(["Perguntar", "Google Maps", "Waze"]);
-    expect(texto($("[data-preferencia-rota]"))).toContain("App que abre em “Como chegar”, neste aparelho.");
+    expect(texto($("[data-preferencia-rota]"))).toContain("App que abre em “Como chegar”, neste celular.");
     act(() => root.unmount()); caixa.remove();
     usarAparelho(IPHONE);
     await montar();

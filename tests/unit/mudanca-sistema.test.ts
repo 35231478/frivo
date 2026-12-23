@@ -29,7 +29,7 @@ describe("planilha de pessoas: o perfil decide quem é cliente e quem é fornece
   it("clientes: só fornecedor e transportadora ficam de fora (não é erro); cliente e 'cliente e fornecedor' entram", () => {
     const a = analisar(linhas, IMPORTACOES.clientes, ctx());
     expect(a.linhas.map((l) => `${l.linha}:${l.status}`)).toEqual(["2:fora", "3:criar", "4:criar", "5:fora"]);
-    expect(a.linhas[0].erros).toEqual(["Só fornecedor na coluna perfil: não entra como cliente. Importe a mesma planilha em Fornecedores."]);
+    expect(a.linhas[0].erros).toEqual(["A coluna perfil diz Fornecedor: não entra como cliente. Importe a mesma planilha em Fornecedores."]);
     expect(a.resumo).toMatchObject({ total: 4, criar: 2, erros: 0, fora: 2 });
     expect(a.colunas?.ligadas).toMatchObject({ tipo_pessoa: "Tipo de pessoa", perfil: "Perfil" });
   });
@@ -37,7 +37,7 @@ describe("planilha de pessoas: o perfil decide quem é cliente e quem é fornece
   it("fornecedores: a mesma planilha; só cliente fica de fora", () => {
     const a = analisar(linhas, IMPORTACOES.fornecedores, ctx());
     expect(a.linhas.map((l) => `${l.linha}:${l.status}`)).toEqual(["2:criar", "3:fora", "4:criar", "5:fora"]);
-    expect(a.linhas[1].erros).toEqual(["Só cliente na coluna perfil: não entra como fornecedor."]);
+    expect(a.linhas[1].erros).toEqual(["A coluna perfil diz Cliente: não entra como fornecedor."]);
   });
 
   it("sem perfil: o documento de um fornecedor que não é cliente é erro com a saída; a planilha de erros traz a coluna perfil", () => {
@@ -129,7 +129,7 @@ describe("categorias, centros de custo e contas financeiras", () => {
     ], IMPORTACOES["contas-bancarias"], c);
     expect(a.linhas.map((l) => l.status)).toEqual(["criar", "criar", "erro", "erro", "erro", "erro"]);
     expect(a.linhas[0].valores).toMatchObject({ banco: "041", saldo_inicial: "12.345,67" });
-    expect(a.linhas[4].erros.join(" | ")).toBe("saldo_inicial: “doze mil” não é um número. | data_do_saldo: “31/02/2026” não é uma data (use dd/mm/aaaa).");
+    expect(a.linhas[4].erros.join(" | ")).toBe("saldo_inicial: “doze mil” não é um número. Escreva como 1250,00. | data_do_saldo: “31/02/2026” não existe no calendário. Corrija a data (dd/mm/aaaa).");
   });
 });
 

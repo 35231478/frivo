@@ -64,7 +64,8 @@ describe("o passo Localização no aparelho", () => {
 
   async function montar() {
     const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
-    const { ProvedorPrimeiroAcesso, PassoPrimeiroAcesso, usePrimeiroAcesso } = await import("@/components/tecnico/primeiro-acesso");
+    const { ProvedorPrimeiroAcesso, usePrimeiroAcesso } = await import("@/components/tecnico/primeiro-acesso");
+    const { PassoPrimeiroAcesso } = await import("@/components/tecnico/primeiro-acesso-telas");
     function Passo() {
       const item = usePrimeiroAcesso()?.lista?.find((i) => i.item === "localizacao");
       return item ? createElement(PassoPrimeiroAcesso, { item: "localizacao", situacao: item.situacao }) : null;

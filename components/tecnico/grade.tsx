@@ -64,7 +64,7 @@ export function LinhaApp({ Icone, rotulo, valor, legendaValor, apoio, tom = "nor
       {valor !== undefined && valor !== null && valor !== "" && (
         <span className="shrink-0 text-right leading-tight" data-valor-linha>
           <span className="block text-sm font-semibold text-ink tabular-nums">{valor}</span>
-          {legendaValor && <span className="block text-[11px] text-ink-muted">{legendaValor}</span>}
+          {legendaValor && <span className="block text-xs text-ink-muted">{legendaValor}</span>}
         </span>
       )}
       <ChevronRight className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />

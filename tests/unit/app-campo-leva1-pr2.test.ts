@@ -159,11 +159,11 @@ describe("topo da OS", () => {
       visita: { numero: 3, total: 12 }, orientacao: "Entrar pela portaria 2.",
     } as unknown as CartaoTela;
     expect(detalhesDaOs(c, { titulo: "Preventiva", verDados: true })).toEqual([
-      { rotulo: "Atividade", valor: "Preventiva" }, { rotulo: "Horário", valor: "09:00 · 90 min" }, { rotulo: "Unidade", valor: "Matriz" },
+      { rotulo: "Atividade", valor: "Preventiva" }, { rotulo: "Horário", valor: "09:00 · 1 h 30 min" }, { rotulo: "Local", valor: "Matriz" },
       { rotulo: "Prioridade", valor: "Alta" }, { rotulo: "Origem", valor: "Chamado do cliente" }, { rotulo: "Aberta por", valor: "Ana Escritório" },
       { rotulo: "Visita", valor: "3 de 12" }, { rotulo: "Orientação do escritório", valor: "Entrar pela portaria 2." },
     ]);
-    expect(detalhesDaOs(c, { titulo: null, verDados: false }).map((d) => d.rotulo)).not.toContain("Unidade");
+    expect(detalhesDaOs(c, { titulo: null, verDados: false }).map((d) => d.rotulo)).not.toContain("Local");
     const vazio = { prioridade: "NORMAL", orientacao: "  " } as unknown as CartaoTela;
     expect(detalhesDaOs(vazio, { titulo: null, verDados: true })).toEqual([{ rotulo: "Prioridade", valor: "Normal" }]);
     expect(detalhesDaOs({ prioridade: "X", origem: "RECORRENTE", hora: "07:00" } as unknown as CartaoTela, { titulo: "", verDados: true }))

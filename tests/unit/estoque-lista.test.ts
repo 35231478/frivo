@@ -107,7 +107,7 @@ describe("planilha de produtos: local e código de origem", () => {
 describe("cadastro do produto e tela", () => {
   it("o cadastro tem Local no estoque e Código de origem (texto livre, opcionais) e a busca acha pelo código de origem", () => {
     const def = CADASTROS.produtos;
-    expect(def.campos.filter((c) => ["localEstoque", "codigoOrigem"].includes(c.key)).map((c) => c.label)).toEqual(["Local no estoque", "Código de origem"]);
+    expect(def.campos.filter((c) => ["localEstoque", "codigoOrigem"].includes(c.key)).map((c) => c.label)).toEqual(["Código de origem", "Local no estoque"]);
     expect(def.busca).toContain("codigoOrigem");
     expect(def.schemaCriar.parse({ nome: "X" })).toMatchObject({ localEstoque: null, codigoOrigem: null });
     expect(def.schemaEditar.parse({ codigoOrigem: "  FLD-1 " })).toEqual({ codigoOrigem: "FLD-1" });
