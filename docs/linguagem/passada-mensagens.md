@@ -6,7 +6,7 @@ Só o texto exibido muda. Rota, enum, coluna, permissão e dado gravado ficam co
 
 | Onde | Antes | Depois |
 |---|---|---|
-| Assunto dos e-mails (42 modelos) | Orçamento 120 — Empresa | Orçamento 120 · Empresa |
+| Assunto dos e-mails (40 modelos) | Orçamento 120 — Empresa | Orçamento 120 · Empresa |
 | Boleto emitido, assunto | Boleto de X — vencimento 10/01/2027 — Empresa | Boleto de X, vencimento 10/01/2027 · Empresa |
 | Medição e aditivo da obra, assunto | Medição 2 — obra X — Empresa | Medição 2 da obra X · Empresa |
 | Convite de admissão, assunto | Admissão — Empresa: preencha os seus dados | Admissão em Empresa: dados para preencher |
@@ -51,4 +51,4 @@ Cerca de 1.650 pontos em 900 arquivos.
 
 - Arquivos travados: Banco Inter, Itaú, webhooks, PlugNotas, cálculo e importação da folha.
 - Páginas públicas de aprovação do relatório e da medição.
-- 88 arquivos que os PRs abertos também mudam nas mesmas linhas. Entram quando esses PRs entrarem.
+- 80 arquivos que os PRs abertos também mudam nas mesmas linhas. Entram quando esses PRs entrarem.
