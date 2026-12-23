@@ -237,7 +237,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
       if (!r.ok) { setErroEmail(d.erro ?? MSG_COBRANCA_EMAIL.falhou); return; }
       toast(MSG_COBRANCA_EMAIL.enviado(d.para ?? conta.email ?? ""), "sucesso");
       fechar(); router.refresh(); onAlterada?.();
-    } catch { setErroEmail("Erro de conexão."); } finally { setEnviandoEmail(false); }
+    } catch { setErroEmail("Sem conexão. Tente de novo."); } finally { setEnviandoEmail(false); }
   }
   /** "Acessar cobrança" / "Gerar cobrança": o boleto emitido, a emissão (Inter ligado) ou o convite a configurar */
   function abrirBoleto() {
