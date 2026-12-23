@@ -47,23 +47,25 @@ const paraCorpo = (linhas: LinhaEdit[]) => linhas.map((l) => ({
  *
  * O formulário genérico só envia o campo se a seção mexer: carregar a composição não conta como mudança.
  */
-export function SecaoMateriaisServico({ campos, mudar, item }: GrupoFormProps) {
+export function SecaoMateriaisServico({ campos, mudar, item, copiaDe }: GrupoFormProps) {
   const campo = campos[0];
   const [linhas, setLinhas] = useState<LinhaEdit[]>([]);
-  const [carregando, setCarregando] = useState(!!item);
+  const [carregando, setCarregando] = useState(!!(item ?? copiaDe));
   const [erro, setErro] = useState("");
   const produtos = useCadastro<ProdutoLista>("produtos");
   const kits = useCadastro<KitLista>("kits-material");
 
   useEffect(() => {
-    if (!item) return;
+    const base = item ?? copiaDe;
+    if (!base) return;
     let vivo = true;
-    fetch(`/api/cadastros/servicos/${item.id}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (!vivo) return; if (r.ok && d) setLinhas(paraEdicao(d.materiais)); else setErro(d?.erro ?? "Não foi possível carregar os materiais padrão."); })
+    fetch(`/api/cadastros/servicos/${base.id}`, { cache: "no-store" })
+      .then(async (r) => { const d = await r.json().catch(() => null); if (!vivo) return; if (r.ok && d) { const l = paraEdicao(d.materiais); setLinhas(l); if (!item && l.length) mudar(campo.key, JSON.stringify(paraCorpo(l))); } else setErro(d?.erro ?? "Não foi possível carregar os materiais padrão."); })
       .catch(() => { if (vivo) setErro("Erro de conexão ao carregar os materiais padrão."); })
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [item]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item, copiaDe]);
 
   const produtoDe = (id: string) => produtos.itens.find((p) => p.id === id) ?? null;
   const kitDe = (id: string) => kits.itens.find((k) => k.id === id) ?? null;

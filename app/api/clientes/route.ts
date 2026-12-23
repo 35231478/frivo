@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
   const codigoRepetido = parsed.data.codigo ? await erroCodigoRepetido(empresaId, parsed.data.codigo, idFornecedor ? { tipo: "fornecedor", id: idFornecedor } : undefined) : null;
   if (codigoRepetido) return erroNoCampo("codigo", codigoRepetido);
 
-  // CF-01: os campos que a empresa exige (Configurações › Preferências) e o "exigir endereço" — a regra é esta, a tela só antecipa
+  // CF-01: os campos que a empresa exige (Configurações › Cadastro de clientes) e o "exigir endereço" — a regra é esta, a tela só antecipa
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true, ...SELECT_PREFERENCIAS_CLIENTE } });
   const faltando = faltandoNoCliente(cfg, parsed.data);
   if (Object.keys(faltando).length) return errosNosCampos(faltando, resumoFaltando(faltando) ?? undefined);

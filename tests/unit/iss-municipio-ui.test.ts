@@ -84,11 +84,11 @@ describe("ISS por município (tela)", () => {
     expect(chamadas.find((c) => c.metodo === "PUT")!.url).toBe("/api/fiscal/iss-municipios/m1");
 
     await clicar($("[data-tirar-municipio]"));
-    expect(txt($("[data-confirmacao]"))).toContain("Tirar Santos/SP da tabela?");
+    expect(txt($("[data-confirmacao]"))).toContain("Excluir Santos/SP?");
     await clicar([...document.querySelectorAll("[data-confirmacao] button")].find((b) => txt(b) === "Cancelar"));
     expect(chamadas.some((c) => c.metodo === "DELETE")).toBe(false);
     await clicar($("[data-tirar-municipio]"));
-    await clicar([...document.querySelectorAll("[data-confirmacao] button")].find((b) => txt(b) === "Tirar da tabela"));
+    await clicar([...document.querySelectorAll("[data-confirmacao] button")].find((b) => txt(b) === "Excluir"));
     expect(chamadas.find((c) => c.metodo === "DELETE")!.url).toBe("/api/fiscal/iss-municipios/m1");
   });
 

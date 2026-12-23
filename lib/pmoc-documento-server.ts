@@ -18,7 +18,7 @@ import { lerReferencia } from "@/lib/pmoc-renovacao";
 import { decodificarDataUrl } from "@/lib/anexos-server";
 import { lerBytes } from "@/lib/arquivos/servidor";
 import { arquivoDaArtDoPlano } from "@/lib/arts/art-server";
-import { laudoAtual } from "@/lib/pmoc-laudos";
+import { laudoAtual, parametrosDoBanco } from "@/lib/pmoc-laudos";
 import { diasAvisoLaudo } from "@/lib/pmoc-laudos-server";
 import { enderecoEmLinha } from "@/lib/orcamentos/proposta";
 import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
@@ -165,7 +165,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
     }),
     prisma.laudoQualidadeAr.findMany({
       where: { empresaId: p.empresaId, unidadeId: { in: locais.map(([id]) => id) }, ativo: true },
-      select: { unidadeId: true, dataColeta: true, criadoEm: true, laboratorio: true, validade: true, resultado: true, observacao: true },
+      select: { unidadeId: true, dataColeta: true, criadoEm: true, laboratorio: true, validade: true, resultado: true, observacao: true, parametros: true },
     }),
     diasAvisoLaudo(p.empresaId),
     // A relação dos ambientes climatizados (a capacidade instalada é calculada em lib/pmoc-ambientes, não é gravada)
@@ -214,7 +214,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
       atividades, textoPadrao: config.textoPadrao, geradoEm: agora,
       laudos: locais.map(([unidadeId, local]) => {
         const l = laudoAtual(laudos.filter((x) => x.unidadeId === unidadeId));
-        return { local, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao } : null };
+        return { local, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao, parametros: parametrosDoBanco(l.parametros) ?? undefined } : null };
       }),
       diasAvisoLaudo: diasLaudo,
       ambientes: ambientes.map((a) => ({ ...a, areaM2: a.areaM2 === null ? null : Number(a.areaM2) })),

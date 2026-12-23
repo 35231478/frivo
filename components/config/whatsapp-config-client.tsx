@@ -144,6 +144,10 @@ export function WhatsappConfigClient() {
         }} />
       )}
 
+      {/* Com o botão "Conectar WhatsApp", os códigos da Meta são o caminho avançado: fechados até alguém precisar */}
+      <details open={!es || !!conta || undefined} data-whatsapp-avancado>
+        <summary className={es && !conta ? "cursor-pointer select-none text-sm font-semibold text-acento" : "hidden"}>Avançado: conectar com os dados da Meta</summary>
+        <div className="space-y-6 pt-3">
       <FormGrid>
         <FormField label="Phone number ID" error={erros.phoneNumberId} dica={COMO_OBTER}>
           <Input value={phoneNumberId} onChange={(e) => setPhoneNumberId(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Ex.: 106540352242922" data-campo="phoneNumberId" />
@@ -173,6 +177,8 @@ export function WhatsappConfigClient() {
           <Input type="password" autoComplete="off" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} placeholder={conta?.appProprio ? "••••••••" : "App Secret do app da Meta"} data-campo="appSecret" />
         </FormField>
       )}
+        </div>
+      </details>
 
       {msg && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-whatsapp>{msg}</div>}
 

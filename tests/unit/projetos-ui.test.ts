@@ -97,15 +97,15 @@ describe("o cabeçalho: a ação principal e o menu 'Mais'", () => {
   it("cada situação tem a sua ação principal; as outras transições, editar, avanço e inativar ficam no 'Mais'", async () => {
     await abrir(PROJETO({ situacao: "EM_ORCAMENTO" }));
     expect($("[data-acao-principal]")?.getAttribute("data-acao-principal")).toBe("APROVADO");
-    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "aditivo", "situacao-CANCELADO", "inativar"]);
+    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "aditivo", "situacao-CANCELADO", "inativar", "excluir"]);
     await abrir();
     expect(texto($("[data-acao-principal]"))).toBe("Marcar como entregue");
-    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "aditivo", "situacao-PAUSADO", "situacao-CANCELADO", "inativar"]);
+    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "aditivo", "situacao-PAUSADO", "situacao-CANCELADO", "inativar", "excluir"]);
     await abrir(PROJETO({ situacao: "PAUSADO" }));
     expect(texto($("[data-acao-principal]"))).toBe("Retomar execução");
     await abrir(PROJETO({ situacao: "CANCELADO" }));
     expect($("[data-acao-principal]")).toBeNull();
-    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "aditivo", "situacao-EM_ORCAMENTO", "inativar"]);
+    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "aditivo", "situacao-EM_ORCAMENTO", "inativar", "excluir"]);
   });
   it("quem só visualiza não vê ação nenhuma; quem edita sem excluir não vê inativar; o inativo mostra Reativar", async () => {
     await abrir(PROJETO(), montarPermissoes({ projetos: ["visualizar"] }));

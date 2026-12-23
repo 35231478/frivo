@@ -4,7 +4,7 @@ import { validarArquivoUpload } from "@/lib/anexos-server";
 import { camposDoZod } from "@/lib/forms/erros";
 import { MSG_ARQUIVO_OBRIGATORIO, MSG_TIPO_DOCUMENTO_ARQUIVO, TAMANHO_MAX_DOCUMENTO } from "@/lib/projetos/regras";
 import { garantiaSchema, MSG_NOME_SIGNATARIO } from "@/lib/projetos/entrega";
-import { anexarTermoAssinado } from "@/lib/projetos/entrega-server";
+import { anexarTermoAssinado, removerTermoAnexado } from "@/lib/projetos/entrega-server";
 import { quemDa, tratar } from "@/lib/projetos/rotas";
 
 /**
@@ -31,4 +31,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   return tratar(async () => NextResponse.json(await anexarTermoAssinado(guard.session.user!.empresaId, id,
     { nome: nome.slice(0, 120), ...(garantia?.success ? { garantiaMeses: garantia.data.garantiaMeses } : {}) }, v.arquivo, quemDa(guard.session))));
+}
+
+/** DELETE (CE-09): remove o termo anexado por engano; o termo volta a pendente. Pede Projetos › Editar */
+export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const guard = await exigirPermissao("projetos", "editar");
+  if (guard.erro) return guard.resposta;
+  const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "projetos");
+  if (semModulo) return semModulo;
+  const { id } = await params;
+  return tratar(async () => NextResponse.json(await removerTermoAnexado(guard.session.user!.empresaId, id, quemDa(guard.session))));
 }

@@ -7,6 +7,7 @@ import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servid
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { MSG_TIPO_ANEXO_RECEBER, TAMANHO_MAX_ANEXO_RECEBER, TIPOS_ANEXO_RECEBER, erroDoArquivo } from "@/lib/financeiro/anexos-receber";
 import { SELECT_ANEXO_RECEBER, anexoParaView, anexosDaConta, contaParaAnexos } from "@/lib/financeiro/anexos-receber-server";
+import { anexoRepetido } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -46,6 +47,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!v.ok) return erroNoCampo("anexos", erroDoArquivo(file.name || "arquivo", v.erro));
     validos.push(v.arquivo);
   }
+
+  // O mesmo arquivo de novo (reenvio depois de uma queda, clique dobrado): a tela envia um por pedido
+  const igual = validos.length === 1 && await anexoRepetido("CONTA_RECEBER", empresaId, id, validos[0]);
+  if (igual) return NextResponse.json([{ ...anexoParaView(await prisma.contaReceberAnexo.findUniqueOrThrow({ where: { id: igual }, select: SELECT_ANEXO_RECEBER })), repetido: true }]);
 
   // ARQUIVOS FORA DO BANCO: envia e confere cada um; sem armazenamento (ou se falhar) fica no banco, marcado para migrar
   const gs = await Promise.all(validos.map((a) => guardar(empresaId, "conta-receber-anexo", decodificarDataUrl(a.conteudo) ?? new Uint8Array(), a.tipo)));

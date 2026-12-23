@@ -209,14 +209,18 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     // primeira ocorrência de uma regra (a que já é de uma regra mostra "ver-recorrencia" no lugar)
     // P6: a ordem do Conta Azul (Informar pagamento, Editar lançamento, Ver detalhes do lançamento), depois os do Frivo
     // P7: "Marcar como agendado" logo depois do Editar, como no Conta Azul
-    expect(await itens("cp1")).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "tornar-recorrente", "cancelar"]);
+    expect(await itens("cp1")).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "tornar-recorrente", "clonar", "cancelar"]);
     // Quitada: nem pagar nem editar. "Tornar recorrente" continua, e de propósito — "esta despesa
     // que acabei de pagar se repete todo mês" é o caso comum, e virar regra não mexe em um centavo
     // da conta paga (ela mantém número, pagamentos e histórico e vira a primeira ocorrência).
     // (leva 4 de cadastros) Quitada também não CANCELA: o dinheiro já saiu, e cancelar sumiria com a
     // saída do caixa. Antes o menu oferecia "Cancelar" e a rota aceitava; agora os dois recusam.
     // D10 (decisões 05/12): a quitada tem pagamento, então oferece "Estornar pagamento" (mesma permissão de pagar)
-    expect(await itens("cp3")).toEqual(["detalhes", "historico", "recibo", "estornar", "tornar-recorrente"]);
+    expect(await itens("cp3")).toEqual(["detalhes", "historico", "recibo", "estornar", "tornar-recorrente", "clonar", "editar", "cancelar"]);
+    // CE-06: na quitada, Editar e Cancelar ficam desligados, com o motivo
+    await clicar($("[data-linha-conta=cp3] [data-acao=menu]"));
+    for (const id of ["editar", "cancelar"]) expect($(`[data-menu-acoes] [data-item=${id}]`)!.getAttribute("title"), id).toMatch(/[Ee]storn/);
+    await clicar($("[data-linha-conta=cp3] [data-acao=menu]")); // fecha
     await clicar($("[data-linha-conta=cp1] [data-acao=menu]"));
     expect($("[data-menu-acoes] [data-item=detalhes]")!.getAttribute("href"), "PR C: abre o painel, não navega").toBeNull();
     expect($("[data-menu-acoes] [data-item=editar]")!.getAttribute("href"), "PR E: o Editar empilha no painel, não navega").toBeNull();
