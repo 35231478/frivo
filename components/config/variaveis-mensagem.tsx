@@ -15,14 +15,19 @@ const TEXTO = {
 
 type CampoTexto = HTMLInputElement | HTMLTextAreaElement;
 
+type EventoCursor = { currentTarget: CampoTexto; type: string };
+
 /**
  * Inserir a variável onde o cursor estava, em qualquer um dos campos registrados (o assunto ou o corpo). O campo perde o
  * foco quando a gaveta abre: a posição fica guardada a cada toque, e o foco volta para depois da variável inserida.
  */
 export function useInserirNoCursor() {
   const ultimo = useRef<{ campo: CampoTexto; ini: number; fim: number } | null>(null);
-  const guardar = useCallback((e: { currentTarget: CampoTexto }) => {
+  const tocados = useRef(new WeakSet<CampoTexto>());
+  const guardar = useCallback((e: EventoCursor) => {
     const c = e.currentTarget;
+    // O foco automático da gaveta não é escolha de ninguém: só vale o campo em que a pessoa clicou ou escreveu
+    if (e.type === "blur" || e.type === "select") { if (!tocados.current.has(c)) return; } else tocados.current.add(c);
     ultimo.current = { campo: c, ini: c.selectionStart ?? c.value.length, fim: c.selectionEnd ?? c.value.length };
   }, []);
   /** `padrao`: o campo que recebe quando nenhum foi tocado ainda (no fim do texto) */
@@ -41,7 +46,7 @@ export function useInserirNoCursor() {
 }
 
 /** Os eventos do campo que guardam a posição do cursor */
-export const eventosDoCursor = (guardar: (e: { currentTarget: CampoTexto }) => void) => ({ onSelect: guardar, onKeyUp: guardar, onClick: guardar, onBlur: guardar });
+export const eventosDoCursor = (guardar: (e: EventoCursor) => void) => ({ onSelect: guardar, onKeyUp: guardar, onClick: guardar, onInput: guardar, onBlur: guardar });
 
 export function BotaoVariaveis({ onClick }: { onClick: () => void }) {
   return (

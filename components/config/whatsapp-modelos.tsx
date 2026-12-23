@@ -165,7 +165,7 @@ export function WhatsappModelos() {
           rodape={
             <>
               <Button type="button" variant="secondary" onClick={() => void excluir(vendo)} data-excluir-modelo><Trash2 className="w-4 h-4" aria-hidden /> Excluir</Button>
-              <Button type="button" onClick={() => setVendo(null)}>Fechar</Button>
+              <Button type="button" variant="secondary" onClick={() => setVendo(null)}>Fechar</Button>
             </>
           }>
           <div className="space-y-5" data-modelo-aprovado>

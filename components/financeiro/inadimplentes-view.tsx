@@ -365,8 +365,8 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                             </Link>
                             <span className="block text-xs text-ink-muted">venceu {dia(p.vencimento)} · <span className="text-atrasado whitespace-nowrap">{dias(p.dias)}</span></span>
                             {p.andamento && <span className="block text-xs text-primary-700">{p.andamento.texto}</span>}
+                            <span className="block mt-0.5 font-medium tabular-nums">{formatarMoeda(p.saldo)}</span>
                           </div>
-                          <span className="tabular-nums whitespace-nowrap">{formatarMoeda(p.saldo)}</span>
                           {botaoHistorico(c, p)}
                           <MenuAcoes rotulo={`Ações de ${p.numero}`} dadosGatilho={{ "data-acoes-parcela-cartao": p.id }}>{itensParcela(c, p)}</MenuAcoes>
                         </li>

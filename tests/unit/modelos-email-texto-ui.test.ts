@@ -172,6 +172,16 @@ describe("as variáveis disponíveis", () => {
     }
   });
 
+  it("sem tocar em campo nenhum, entra no fim do corpo (o foco automático no assunto não conta)", async () => {
+    await abrir([modelo("c", "BOLETO_EMITIDO")]);
+    await editar("c");
+    await act(async () => { assuntoNaTela().focus(); assuntoNaTela().blur(); });
+    await clicar($("[data-ver-variaveis]"));
+    await clicar($('[data-inserir-variavel="{{cliente_nome}}"]'));
+    expect(assuntoNaTela().value).toBe(padrao("BOLETO_EMITIDO").assunto);
+    expect(corpoNaTela().value.endsWith("{{cliente_nome}}")).toBe(true);
+  });
+
   it("clicar insere onde o cursor estava, no corpo ou no assunto, e a gaveta fecha", async () => {
     await abrir([modelo("c", "BOLETO_EMITIDO")]);
     await editar("c");
