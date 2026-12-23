@@ -352,7 +352,7 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
       detalhe: [...new Set([e.setor, e.localizacao, e.garantiaAte ? `garantia até ${diaBR(e.garantiaAte)}` : null].filter(Boolean))].join(" · ") || undefined,
       href: `/equipamentos/${e.id}`,
     })), 10, undefined, ["equipamento", "equipamentos"]) : null,
-    verContratos ? lista("Contratos", `/contratos?clienteId=${cli.id}`, contratosTotal, contratos.map((c) => ({
+    verContratos ? lista("Contratos", `/contratos?clienteId=${cli.id}&status=TODOS`, contratosTotal, contratos.map((c) => ({
       rotulo: c.numero,
       detalhe: [contratoVencido(c, ctx.agora) ? "Vencido" : LABELS_STATUS_CONTRATO[c.status] ?? c.status, LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo, `${diaBR(c.dataInicio) ?? "?"} a ${diaBR(c.dataFim) ?? "sem fim"}`,
         ...(passoCobranca(c.periodicidade) > 1 ? [`cobrança ${textoFrequencia(passoCobranca(c.periodicidade))}`] : [])].join(" · "),

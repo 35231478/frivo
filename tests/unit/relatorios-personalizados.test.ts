@@ -17,6 +17,8 @@ describe("relatórios personalizados (Salvar filtros)", () => {
     expect(urlParaSalvar("/financeiro/relatorios/posicao-contas", q, false)).toBe("/financeiro/relatorios/posicao-contas?mes=2026-03&lado=pagar");
     expect(urlParaSalvar("/financeiro/relatorios/posicao-contas", q, true)).toBe("/financeiro/relatorios/posicao-contas?lado=pagar");
     expect(urlParaSalvar("/financeiro/relatorios/posicao-contas", "", true)).toBe("/financeiro/relatorios/posicao-contas");
+    // A data que vale na DRE (vencimento ou baixa) é filtro, e não a página da lista
+    expect(urlParaSalvar("/financeiro/relatorios/dre", "ano=2026&filtro=vencimento&pessoa=A&pessoa=B", true)).toBe("/financeiro/relatorios/dre?filtro=vencimento&pessoa=A&pessoa=B");
   });
 
   it("acha o relatório de base pelo endereço, o mais específico", () => {

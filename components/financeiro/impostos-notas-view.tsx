@@ -24,7 +24,7 @@ export interface ImpostosNotasViewProps {
   total: TotaisImpostos;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const aliquota = (v: number | null) => (v == null ? "–" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`);
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 const th = "text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
@@ -42,10 +42,10 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-impostos-notas>
-      <CabecalhoRelatorio icone={<Landmark className="w-5 h-5 text-ink-muted" />} titulo={TITULO_IMPOSTOS_NOTAS} sub={SUB_IMPOSTOS_NOTAS} />
+      <CabecalhoRelatorio id="impostos-notas" icone={<Landmark className="w-5 h-5 text-ink-muted" />} titulo={TITULO_IMPOSTOS_NOTAS} sub={SUB_IMPOSTOS_NOTAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-impostos-notas>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Autorização" dica="Pela data em que a prefeitura autorizou a nota." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Autorização" dica="Pela data em que a prefeitura autorizou a nota." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           ISS
           <select value={p.filtro ?? ""} onChange={(e) => navegar({ iss: e.target.value || null })} data-filtro-iss

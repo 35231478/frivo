@@ -138,16 +138,49 @@ const DICA_SITUACAO: Record<ModoVenda, string> = {
 };
 
 /**
+ * O tipo da venda e a situação: as duas primeiras células das Informações. No Novo contrato são as mesmas; lá, Aprovada
+ * é o próprio contrato e Em andamento volta para a proposta.
+ */
+export function TipoESituacao({ venda: v, modo, onModo, tipoTravado = false, podeVender, podeContrato, contratoDireto = false, soContrato }: {
+  venda: VendaNaTela; modo: ModoVenda; onModo: (m: ModoVenda) => void; tipoTravado?: boolean; podeVender: boolean; podeContrato: boolean;
+  /** O contrato nasce direto em Contratos (só Contratos › Criar), sem passar pela aprovação de um orçamento */
+  contratoDireto?: boolean;
+  /** Só o contrato: não há proposta para escolher, a situação não aparece */
+  soContrato?: string;
+}) {
+  const podeAprovar = podeAprovarNoTipo(modo, { podeVender, podeContrato, contratoDireto });
+  const motivo = podeAprovar ? "" : modo === "RECORRENTE" ? ` Criar o contrato direto pede ${contratoDireto ? "" : "Orçamentos › Aprovar e "}Contratos › Criar.` : " Aprovar pede a permissão Orçamentos › Aprovar.";
+  return (
+    <>
+      <div className="sm:col-span-2"><TipoDaVenda valor={modo} onChange={(m) => { onModo(m); v.voltarSituacao(); }} podeAprovar={podeVender} travado={tipoTravado} soContrato={soContrato} /></div>
+      {!soContrato && (
+        <FormField label="Situação da negociação" required name="situacaoVenda" valor={v.situacao} dica={DICA_SITUACAO[modo] + motivo}>
+          <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} disabled={v.aprovada} data-situacao-venda>
+            <option value="APROVADA" disabled={!podeAprovar}>{modo === "ORCAMENTO" ? "Aprovado" : "Aprovada"}</option>
+            <option value="EM_ANDAMENTO">Em andamento</option>
+          </Select>
+        </FormField>
+      )}
+    </>
+  );
+}
+
+/** Quem pode deixar aprovado: a recorrente cria contrato; o contrato direto não passa pela aprovação do orçamento */
+export const podeAprovarNoTipo = (modo: ModoVenda, p: { podeVender: boolean; podeContrato: boolean; contratoDireto?: boolean }) =>
+  modo === "RECORRENTE" ? p.podeContrato && (p.podeVender || !!p.contratoDireto) : p.podeVender;
+
+/**
  * As Informações, na ordem do Conta Azul: tipo, situação, número, cliente e data; depois validade, vendedor, categoria e
  * centro de custo. O cliente (`cliente`) e o que vier no fim da grade (`children`) são de quem usa: o Novo contrato pode
  * passar os dele.
  */
-export function VendaInformacoes({ venda: v, modo, onModo, tipoTravado = false, podeVender, podeContrato, dados, novo, cliente, validade, children }: {
+export function VendaInformacoes({ venda: v, modo, onModo, tipoTravado = false, podeVender, podeContrato, contratoDireto, dados, novo, cliente, validade, children }: {
   venda: VendaNaTela; modo: ModoVenda; onModo: (m: ModoVenda) => void; tipoTravado?: boolean;
   /** Orçamentos › Aprovar: sem ela, nada nasce aprovado e a Venda avulsa fica travada */
   podeVender: boolean;
   /** Contratos › Criar: a recorrente aprovada cria o contrato ao salvar */
   podeContrato: boolean;
+  contratoDireto?: boolean;
   dados?: DadosDaVenda; novo: boolean;
   cliente: ReactNode; validade?: ReactNode; children?: ReactNode;
 }) {
@@ -155,17 +188,9 @@ export function VendaInformacoes({ venda: v, modo, onModo, tipoTravado = false, 
   const daVenda = orcamento ? "do orçamento" : "da venda";
   const nomeData = modo === "AVULSA" ? "dataVenda" : "dataOrcamento";
   const comFinanceiro = dados?.financeiro !== false;
-  const podeAprovar = podeVender && (modo !== "RECORRENTE" || podeContrato);
-  const motivo = podeAprovar ? "" : modo === "RECORRENTE" ? " Criar o contrato direto pede Orçamentos › Aprovar e Contratos › Criar." : " Aprovar pede a permissão Orçamentos › Aprovar.";
   return (
     <FormGrid cols={3}>
-      <div className="sm:col-span-2"><TipoDaVenda valor={modo} onChange={(m) => { onModo(m); v.voltarSituacao(); }} podeAprovar={podeVender} travado={tipoTravado} /></div>
-      <FormField label="Situação da negociação" required name="situacaoVenda" valor={v.situacao} dica={DICA_SITUACAO[modo] + motivo}>
-        <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} disabled={v.aprovada} data-situacao-venda>
-          <option value="APROVADA" disabled={!podeAprovar}>{orcamento ? "Aprovado" : "Aprovada"}</option>
-          <option value="EM_ANDAMENTO">Em andamento</option>
-        </Select>
-      </FormField>
+      <TipoESituacao venda={v} modo={modo} onModo={onModo} tipoTravado={tipoTravado} podeVender={podeVender} podeContrato={podeContrato} contratoDireto={contratoDireto} />
       <FormField label={`Número ${daVenda}`} required name="codigo" valor={v.codigo} hint={v.aprovada ? undefined : contador(v.codigo, LIMITES_CAMPOS.numero)}
         dica="Segue a sequência dos orçamentos. Pode ser trocado enquanto o registro é rascunho. Sem o prefixo, ele entra ao salvar.">
         <Input value={v.codigo} onChange={(e) => v.setCodigo(e.target.value)} readOnly={v.aprovada} maxLength={LIMITES_CAMPOS.numero} placeholder="Automático"
@@ -185,7 +210,7 @@ export function VendaInformacoes({ venda: v, modo, onModo, tipoTravado = false, 
 }
 
 /** O vendedor: quem cria; outro só com Orçamentos › Trocar vendedor. No registro salvo, troca-se na tela do orçamento */
-export function CampoVendedor({ venda: v, dados, novo }: { venda: VendaNaTela; dados: DadosDaVenda; novo: boolean }) {
+export function CampoVendedor({ venda: v, dados, novo }: { venda: Pick<VendaNaTela, "vendedorId" | "setVendedorId">; dados: DadosDaVenda; novo: boolean }) {
   const travado = !novo || !dados.podeTrocar;
   return (
     <FormField label="Vendedor responsável" name="vendedorId" valor={v.vendedorId}
@@ -284,13 +309,16 @@ export function VendaPagamento({ venda: v, recorrente = false, campoForma, comCo
 }
 
 /** Um bloco que abre e fecha (o que se usa pouco fica fechado, como no Conta Azul). Já preenchido, abre aberto */
-export function BlocoRecolhido({ titulo, aberto = false, dado, children }: { titulo: string; aberto?: boolean; dado: string; children: ReactNode }) {
+export function BlocoRecolhido({ titulo, aberto = false, dado, resumo, children }: { titulo: string; aberto?: boolean; dado: string; /** O que há dentro, à direita, para não precisar abrir */ resumo?: string; children: ReactNode }) {
   const [abriu, setAbriu] = useState(aberto);
   return (
     <details className="card group" open={abriu} onToggle={(e) => setAbriu(e.currentTarget.open)} data-bloco-recolhido={dado}>
       <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink sm:px-6 [&::-webkit-details-marker]:hidden">
-        {titulo}
-        <ChevronDown className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180" aria-hidden />
+        <span className="shrink-0">{titulo}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          {resumo && <span className="truncate text-xs font-normal text-ink-muted group-open:hidden" data-resumo-bloco>{resumo}</span>}
+          <ChevronDown className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180" aria-hidden />
+        </span>
       </summary>
       <div className="space-y-6 px-4 pb-4 pt-2 sm:px-6 sm:pb-6">{children}</div>
     </details>

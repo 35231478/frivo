@@ -3,10 +3,11 @@ import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { anoBR } from "@/lib/fuso";
-import { modulosDoCatalogo, relatoriosVisiveis } from "@/lib/financeiro/relatorios";
+import { podeConfigurarDre } from "@/lib/financeiro/dre-config-server";
+import { TIPOS_PERSONALIZADO } from "@/lib/relatorios/tipos-personalizado";
+import { modulosDoCatalogo, podeAbrirRelatorio, relatoriosVisiveis } from "@/lib/financeiro/relatorios";
 import { RelatoriosView } from "@/components/financeiro/relatorios-view";
 import { agendaveisDe } from "@/lib/relatorios/agendador-server";
-import { relatoriosPersonalizaveis } from "@/lib/financeiro/relatorios-personalizados";
 import { listarPersonalizados } from "@/lib/financeiro/relatorios-personalizados-server";
 
 export const metadata: Metadata = { title: "Relatórios" };
@@ -25,12 +26,14 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   // O agendador abre para quem vê algum relatório que ele sabe mandar por e-mail
   const agendador = agendaveisDe(u, (m) => modulos[m] !== false).length > 0;
   // Lacunas do Conta Azul: a aba Personalizados (os salvos da empresa cujo relatório de base a pessoa abre)
-  const personalizados = await listarPersonalizados({ id: u.id!, empresaId: u.empresaId, role: u.role, permissoes: u.permissoes }, relatoriosPersonalizaveis(grupos));
+  const personalizados = await listarPersonalizados({ id: u.id!, empresaId: u.empresaId, role: u.role, permissoes: u.permissoes });
   const { aba } = await searchParams;
   return (
     <RelatoriosView
       grupos={grupos}
       agendador={agendador}
+      novo={TIPOS_PERSONALIZADO.some((t) => podeAbrirRelatorio(t.id, u, (m) => modulos[m] !== false))}
+      configura={podeConfigurarDre(u)}
       personalizados={personalizados}
       abaInicial={aba === "personalizados" || aba === "favoritos" ? aba : "padrao"}
     />

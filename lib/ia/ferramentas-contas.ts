@@ -30,24 +30,24 @@ import { LISTA_PAGAR, LISTA_RECEBER } from "@/lib/financeiro/painel-links";
 
 type ResultadoAcao = Proposta | Pendencia;
 
-const FORMAS = ["PIX", "BOLETO", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"] as const;
-const ROTULO_FORMA: Record<string, string> = { PIX: "Pix", BOLETO: "Boleto", TRANSFERENCIA: "Transferência", DINHEIRO: "Dinheiro", CARTAO: "Cartão", CHEQUE: "Cheque" };
+export const FORMAS = ["PIX", "BOLETO", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"] as const;
+export const ROTULO_FORMA: Record<string, string> = { PIX: "Pix", BOLETO: "Boleto", TRANSFERENCIA: "Transferência", DINHEIRO: "Dinheiro", CARTAO: "Cartão", CHEQUE: "Cheque" };
 /** As contas citadas uma a uma no cartão; o resto vira "e mais N" */
 const MAX_NO_CARTAO = 6;
 
-const PERMISSAO: Record<Lado, Requisito> = { pagar: ["financeiro", "fluxoCaixa"], receber: ["financeiro", "contasReceber"] };
-const semPermissao = (ctx: ContextoIA, lado: Lado): Pendencia | null =>
+export const PERMISSAO: Record<Lado, Requisito> = { pagar: ["financeiro", "fluxoCaixa"], receber: ["financeiro", "contasReceber"] };
+export const semPermissao = (ctx: ContextoIA, lado: Lado): Pendencia | null =>
   podeCtx(ctx, ...PERMISSAO[lado]) ? null : { erro: `O perfil não dá acesso a mexer nas contas a ${lado}.` };
 
-const dia = z.string().refine(diaValido, "Data no formato AAAA-MM-DD");
-const valorZ = z.number().positive("Valor maior que zero").max(9_999_999_999.99).refine((v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6, "Valor com mais de duas casas decimais");
+export const dia = z.string().refine(diaValido, "Data no formato AAAA-MM-DD");
+export const valorZ = z.number().positive("Valor maior que zero").max(9_999_999_999.99).refine((v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6, "Valor com mais de duas casas decimais");
 const cent = (n: number) => Math.round(n * 100);
 const hojeDe = (ctx: ContextoIA) => chaveDiaBR(ctx.agora ?? new Date());
-const dividir = (contas: ContaAchada[], linha: (c: ContaAchada) => string) => {
+export const dividir = (contas: ContaAchada[], linha: (c: ContaAchada) => string) => {
   const mostra = contas.length > MAX_NO_CARTAO ? contas.slice(0, MAX_NO_CARTAO - 1) : contas;
   return [...mostra.map(linha), ...(mostra.length < contas.length ? [`E mais ${contas.length - mostra.length} contas`] : [])];
 };
-const registros = (contas: ContaAchada[]) => contas.slice(0, MAX_NO_CARTAO).map((c) => ({ rotulo: c.numero, href: hrefConta(c) }));
+export const registros = (contas: ContaAchada[]) => contas.slice(0, MAX_NO_CARTAO).map((c) => ({ rotulo: c.numero, href: hrefConta(c) }));
 
 /* ───────── a conta bancária ───────── */
 
@@ -68,7 +68,7 @@ async function faltaBanco(lado: Lado, ctx: ContextoIA): Promise<Pendencia> {
   return { faltando: `${lado === "pagar" ? "de qual conta saiu" : "em qual conta entrou"} o dinheiro (${todas.map((c) => c.nome).slice(0, 6).join(", ")})` };
 }
 
-const nomeDoBanco = async (id: string, ctx: ContextoIA) =>
+export const nomeDoBanco = async (id: string, ctx: ContextoIA) =>
   (await prisma.contaBancaria.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { nome: true } }))?.nome ?? "conta não encontrada";
 
 /* ───────── Nova despesa ───────── */
@@ -99,7 +99,7 @@ async function acharFornecedor(dito: string, ctx: ContextoIA) {
 }
 
 /** A categoria dita; sem dizer, a padrão do fornecedor ou a da última despesa dele. A de folha só para quem pode ver */
-async function acharCategoria(dita: string | undefined, fornecedor: { id: string; categoriaPadraoId: string | null } | null, ctx: ContextoIA):
+export async function acharCategoria(dita: string | undefined, fornecedor: { id: string; categoriaPadraoId: string | null } | null, ctx: ContextoIA):
   Promise<{ categoria: { id: string; nome: string } | null; origem?: string } | Pendencia> {
   const folha = semFolhaPara(ctx) ? await categoriasDeFolha(ctx.empresaId) : [];
   const todas = (await prisma.categoriaFinanceira.findMany({
@@ -206,14 +206,14 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
 
 /* ───────── Informar pagamento e recebimento ───────── */
 
-const busca = { lado: z.enum(LADOS), contas: z.array(textoCurto(30)).min(1).max(50).optional(), quem: textoCurto(120).optional(), valor: valorZ.optional() };
+export const busca = { lado: z.enum(LADOS), contas: z.array(textoCurto(30)).min(1).max(50).optional(), quem: textoCurto(120).optional(), valor: valorZ.optional() };
 const entradaBaixa = z.object({ ...busca, data: dia.optional(), forma: z.enum(FORMAS).optional(), contaBancaria: textoCurto(120).optional(), juros: valorZ.optional() }).strict();
 
 const motivoDaAcao = (lado: Lado, acao: "baixar" | "vencimento", c: ContaAchada, p?: { modo: "data"; data: string } | { modo: "dias"; dias: number }, banco?: string | null) =>
   (lado === "pagar" ? motivoLotePagar(acao, c.regra, p, banco) : motivoLoteReceber(acao, c.regra, p, banco));
 
 /** As que a regra deixa e as que ficam de fora, com o motivo (o mesmo da tela) */
-function separar(contas: ContaAchada[], motivo: (c: ContaAchada) => string | null): { entram: ContaAchada[]; avisos: string[] } | Pendencia {
+export function separar(contas: ContaAchada[], motivo: (c: ContaAchada) => string | null): { entram: ContaAchada[]; avisos: string[] } | Pendencia {
   const fora = contas.map((c) => ({ c, m: motivo(c) })).filter((x) => x.m);
   if (fora.length === contas.length) {
     return { erro: fora.length === 1 ? `${fora[0].c.numero}: ${fora[0].m}` : fora.slice(0, 5).map((x) => `${x.c.numero}: ${x.m}`).join(" "), listas: [listaDeContas("Contas citadas", contas)] };
@@ -383,16 +383,16 @@ const SITUACAO: Record<string, string> = {
 
 /* ───────── o que a IA recebe ───────── */
 
-const PREPARA = "Só PREPARA: a pessoa confirma no cartão.";
-const LADO = { type: "string", enum: [...LADOS], description: "pagar = despesa, fornecedor; receber = cliente" };
-const BUSCA = {
+export const PREPARA = "Só PREPARA: a pessoa confirma no cartão.";
+export const LADO = { type: "string", enum: [...LADOS], description: "pagar = despesa, fornecedor; receber = cliente" };
+export const BUSCA = {
   lado: LADO,
   contas: { type: "array", items: { type: "string" }, description: "Números das contas, só se a pessoa disse (ex.: CP-12)" },
   quem: { type: "string", description: "Fornecedor, cliente ou o que está escrito na conta, como a pessoa disse" },
 };
-const DATA = (d: string) => ({ type: "string", description: `${d}, AAAA-MM-DD` });
-const objeto = (properties: Record<string, unknown>, required: string[]) => ({ type: "object", properties, required, additionalProperties: false });
-const UM_LADO: Requisito[] = [PERMISSAO.pagar, PERMISSAO.receber];
+export const DATA = (d: string) => ({ type: "string", description: `${d}, AAAA-MM-DD` });
+export const objeto = (properties: Record<string, unknown>, required: string[]) => ({ type: "object", properties, required, additionalProperties: false });
+export const UM_LADO: Requisito[] = [PERMISSAO.pagar, PERMISSAO.receber];
 
 export const FERRAMENTAS_CONTAS: Ferramenta[] = [
   {

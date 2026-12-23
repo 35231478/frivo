@@ -1,12 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { SalvarPersonalizado } from "@/components/financeiro/relatorios-personalizados";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, BarChart3 } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { LADOS_ANALISE, ROTULO_LADO, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
 import {
   ROTULO_TIPO_CATEGORIAS, SUB_CATEGORIAS_MES, TIPOS_CATEGORIAS_MES, TITULO_CATEGORIAS_MES, hrefCategoriasMes, seriesCategoriasMes,
@@ -18,6 +15,7 @@ import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 
 export interface CategoriasMensalViewProps {
   periodo: PeriodoTela;
@@ -31,7 +29,7 @@ export interface CategoriasMensalViewProps {
   contasParam: string;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 function Alternar<T extends string>({ itens, atual, rotulo, aoEscolher, dado }: { itens: readonly T[]; atual: T; rotulo: (v: T) => string; aoEscolher: (v: T) => void; dado: string }) {
@@ -54,7 +52,6 @@ function Alternar<T extends string>({ itens, atual, rotulo, aoEscolher, dado }: 
 export function CategoriasMensalView(p: CategoriasMensalViewProps) {
   const router = useRouter();
   const sp = useSearchParams();
-  const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const params = {
     tipo: p.tipo, lado: p.lado, contas: p.contasParam || null,
     mes: p.periodo.mes, de: p.periodo.de, ate: p.periodo.ate, periodo: p.periodo.tipo === "mes" || p.periodo.tipo === "intervalo" ? null : p.periodo.tipo, ref: p.periodo.ref ?? null,
@@ -73,19 +70,10 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-categorias-mes>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><BarChart3 className="w-5 h-5 text-ink-muted" /></div>
-          <div>
-            <h1 className="page-title">{TITULO_CATEGORIAS_MES}</h1>
-            <p className="text-sm text-ink-muted">{SUB_CATEGORIAS_MES}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2"><SalvarPersonalizado nome={TITULO_CATEGORIAS_MES} /><Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link></div>
-      </div>
+      <CabecalhoRelatorio id="categorias-mensal" icone={<BarChart3 className="w-5 h-5 text-ink-muted" />} titulo={TITULO_CATEGORIAS_MES} sub={SUB_CATEGORIAS_MES} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-categorias-mes>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} dica="No realizado, pela data do recebimento ou do pagamento; no previsto, pela data de previsão ou de vencimento." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} dica="No realizado, pela data do recebimento ou do pagamento; no previsto, pela data de previsão ou de vencimento." />
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
         <Alternar itens={TIPOS_CATEGORIAS_MES} atual={p.tipo} rotulo={(v) => ROTULO_TIPO_CATEGORIAS[v]} aoEscolher={(v) => navegar({ tipo: v === "receitas" ? null : v })} dado="tipo-categorias" />
         <Alternar itens={LADOS_ANALISE} atual={p.lado} rotulo={(v) => ROTULO_LADO[v]} aoEscolher={(v) => navegar({ lado: v === "previsto" ? v : null })} dado="lado-categorias" />

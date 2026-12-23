@@ -177,9 +177,9 @@ describe("isolamento por empresa", () => {
     // sua_semana (Fase 6) roda as consultas das telas (Faturar o mês, Inadimplentes, cronograma do PMOC): o isolamento
     // dela é provado no PostgreSQL real, com duas empresas (tests/unit/frivo-ia-semana-pg)
     // procurar_lancamento lê as contas e as baixas inteiras: idem, em tests/unit/frivo-ia-tarefas-contas-pg
-    // abrir_relatorio não consulta o banco: só o catálogo (tests/unit/frivo-ia-pedido-relatorio)
     // falta_conferir conta pelo painel de Pendências inteiro: idem, em tests/unit/frivo-ia-tarefas-os-pg
-    for (const f of FERRAMENTAS.filter((x) => !["fluxo_mes", "sua_semana", "procurar_lancamento", "abrir_relatorio", "falta_conferir"].includes(x.nome) && !x.nome.startsWith("preparar_"))) {
+    // abrir_relatorio não consulta o banco: só o catálogo (tests/unit/frivo-ia-pedido-relatorio)
+    for (const f of FERRAMENTAS.filter((x) => !["fluxo_mes", "sua_semana", "procurar_lancamento", "falta_conferir", "abrir_relatorio"].includes(x.nome) && !x.nome.startsWith("preparar_"))) {
       banco.chamadas.length = 0;
       const r = await executarFerramenta(f.nome, EXEMPLO[f.nome], c);
       expect(r.ok, `${f.nome}: ${JSON.stringify(r)}`).toBe(true);

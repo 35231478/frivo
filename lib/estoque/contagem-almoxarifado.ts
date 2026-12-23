@@ -18,12 +18,13 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { arred } from "@/lib/estoque/regras";
+import { manuaisComLocal, movimentosDosLocais } from "@/lib/estoque/locais-movimentos";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
 export interface NoVeiculo { veiculoId: string; quantidade: number; semContagem: boolean }
-/** A conta que a tela mostra: empresa − veículos = esperado */
-export interface ContaAlmoxarifado { empresa: number; veiculos: number; esperado: number; porVeiculo: NoVeiculo[] }
+/** A conta que a tela mostra: empresa − veículos − outros locais = esperado */
+export interface ContaAlmoxarifado { empresa: number; veiculos: number; locais: number; esperado: number; porVeiculo: NoVeiculo[] }
 
 interface Mov { quantidade: number; em: number; aprovadoEm?: number }
 export interface MovimentoDoVeiculo { base: Mov[]; carregado: Mov[]; usado: Mov[] }
@@ -45,28 +46,22 @@ export function noVeiculoEm({ base, carregado, usado }: MovimentoDoVeiculo, t: n
 export interface ItemContado { id: string; produtoId: string; contadoEm: Date; ate?: Date | null }
 
 /**
- * A conta de cada item contado (id → conta), na hora em que ele foi contado. `contagemId` = a própria contagem (o ajuste
- * dela não entra). O que outras contagens corrigiram depois entra no saldo da empresa: as do almoxarifado (a falta não é
- * lançada duas vezes) e as de veículo contadas antes (o saldo do veículo já vem corrigido; o da empresa tem de vir junto).
+ * O que entrou e saiu de cada veículo (produto → veículo → movimentos): as contagens aprovadas, o carregado, o usado em
+ * campo e a entrada ou saída manual feita no veículo (Nova movimentação). `aprovados` vem junto para quem confere contagem.
  */
-export async function contasDoAlmoxarifado(db: Db, empresaId: string, contagemId: string, itens: readonly ItemContado[]): Promise<Map<string, ContaAlmoxarifado>> {
-  const contas = new Map<string, ContaAlmoxarifado>();
-  if (!itens.length) return contas;
-  const produtoId = { in: [...new Set(itens.map((i) => i.produtoId))] };
-  const [aprovados, carregados, usados] = await Promise.all([
+export async function movimentosDosVeiculos(db: Db, empresaId: string, produtoIds: readonly string[] | null, exceto?: string) {
+  const produtoId = produtoIds ? { in: [...new Set(produtoIds)] } : undefined;
+  const [aprovados, carregados, usados, manuais] = await Promise.all([
     db.contagemEstoqueItem.findMany({
-      where: { empresaId, produtoId, situacao: "APROVADO", quantidade: { not: null }, contadoEm: { not: null }, contagemId: { not: contagemId } },
+      where: { empresaId, ...(produtoId && { produtoId }), situacao: "APROVADO", quantidade: { not: null }, contadoEm: { not: null }, ...(exceto && { contagemId: { not: exceto } }) },
       select: { produtoId: true, quantidade: true, contadoEm: true, aprovadoEm: true, movimentacaoId: true, contagem: { select: { localTipo: true, veiculoId: true } } },
     }),
-    db.estoqueTransferencia.findMany({ where: { empresaId, produtoId }, orderBy: { criadoEm: "asc" }, select: { produtoId: true, veiculoId: true, ordemServicoId: true, quantidade: true, criadoEm: true } }),
-    db.atividadeMaterial.findMany({ where: { empresaId, produtoId, veiculoId: { not: null }, removidoEm: null, osMaterialId: null }, select: { produtoId: true, veiculoId: true, quantidade: true, criadoEm: true } }),
+    db.estoqueTransferencia.findMany({ where: { empresaId, ...(produtoId && { produtoId }) }, orderBy: { criadoEm: "asc" }, select: { produtoId: true, veiculoId: true, ordemServicoId: true, quantidade: true, criadoEm: true } }),
+    db.atividadeMaterial.findMany({ where: { empresaId, produtoId: produtoId ?? { not: null }, veiculoId: { not: null }, removidoEm: null, osMaterialId: null }, select: { produtoId: true, veiculoId: true, quantidade: true, criadoEm: true } }),
+    manuaisComLocal(db, empresaId, produtoIds),
   ]);
   const osIds = [...new Set(carregados.map((c) => c.ordemServicoId).filter((x): x is string => !!x))];
-  const [ajustes, separados] = await Promise.all([
-    db.movimentacaoEstoque.findMany({ where: { empresaId, id: { in: aprovados.map((a) => a.movimentacaoId).filter((x): x is string => !!x) } }, select: { id: true, quantidade: true, data: true } }),
-    osIds.length ? db.osMaterial.findMany({ where: { ordemServicoId: { in: osIds }, ordemServico: { empresaId }, produtoId, quantidadeSeparada: { gt: 0 } }, select: { ordemServicoId: true, produtoId: true, quantidadeSeparada: true } }) : [],
-  ]);
-  const ajustePorId = new Map(ajustes.map((a) => [a.id, a]));
+  const separados = osIds.length ? await db.osMaterial.findMany({ where: { ordemServicoId: { in: osIds }, ordemServico: { empresaId }, produtoId: produtoId ?? { not: null }, quantidadeSeparada: { gt: 0 } }, select: { ordemServicoId: true, produtoId: true, quantidadeSeparada: true } }) : [];
   const separado = new Map<string, number>();
   for (const s of separados) { const k = `${s.ordemServicoId}|${s.produtoId}`; separado.set(k, (separado.get(k) ?? 0) + Number(s.quantidadeSeparada)); }
 
@@ -88,6 +83,25 @@ export async function contasDoAlmoxarifado(db: Db, empresaId: string, contagemId
     if (arred(q - jaSaiu) !== 0) dele(c.produtoId, c.veiculoId).carregado.push({ quantidade: arred(q - jaSaiu), em: c.criadoEm.getTime() });
   }
   for (const u of usados) dele(u.produtoId!, u.veiculoId!).usado.push({ quantidade: Number(u.quantidade), em: u.criadoEm.getTime() });
+  for (const m of manuais.veiculos) dele(m.produtoId, m.localId).carregado.push({ quantidade: m.quantidade, em: m.data.getTime() });
+  return { aprovados, porProduto };
+}
+
+/**
+ * A conta de cada item contado (id → conta), na hora em que ele foi contado. `contagemId` = a própria contagem (o ajuste
+ * dela não entra). O que outras contagens corrigiram depois entra no saldo da empresa: as do almoxarifado (a falta não é
+ * lançada duas vezes) e as de veículo contadas antes (o saldo do veículo já vem corrigido; o da empresa tem de vir junto).
+ *
+ * O que está nos outros locais de estoque também sai da conta (lib/estoque/locais-server). `comVeiculos: false` (o
+ * estoque do veículo desligado) desconta só esses outros locais.
+ */
+export async function contasDoAlmoxarifado(db: Db, empresaId: string, contagemId: string, itens: readonly ItemContado[], { comVeiculos = true }: { comVeiculos?: boolean } = {}): Promise<Map<string, ContaAlmoxarifado>> {
+  const contas = new Map<string, ContaAlmoxarifado>();
+  if (!itens.length) return contas;
+  const produtoIds = [...new Set(itens.map((i) => i.produtoId))];
+  const [{ aprovados, porProduto }, nosOutrosLocais] = await Promise.all([movimentosDosVeiculos(db, empresaId, produtoIds, contagemId), movimentosDosLocais(db, empresaId, produtoIds)]);
+  const ajustes = await db.movimentacaoEstoque.findMany({ where: { empresaId, id: { in: aprovados.map((a) => a.movimentacaoId).filter((x): x is string => !!x) } }, select: { id: true, quantidade: true, data: true } });
+  const ajustePorId = new Map(ajustes.map((a) => [a.id, a]));
 
   for (const i of itens) {
     const t = i.contadoEm.getTime();
@@ -99,11 +113,12 @@ export async function contasDoAlmoxarifado(db: Db, empresaId: string, contagemId
     const depois = aprovados.filter((a) => a.produtoId === i.produtoId && (a.aprovadoEm?.getTime() ?? 0) <= ate && (a.contagem.localTipo !== "VEICULO" || a.contadoEm!.getTime() <= t))
       .reduce((s, a) => { const m = a.movimentacaoId ? ajustePorId.get(a.movimentacaoId) : undefined; return m && m.data.getTime() > t ? s + Number(m.quantidade) : s; }, 0);
     const empresa = arred(Number(ultimo?.saldoApos ?? 0) + depois);
-    const porVeiculo = [...(porProduto.get(i.produtoId) ?? [])]
+    const porVeiculo = (comVeiculos ? [...(porProduto.get(i.produtoId) ?? [])] : [])
       .map(([veiculoId, v]) => ({ veiculoId, ...noVeiculoEm({ ...v, base: v.base.filter((b) => (b.aprovadoEm ?? 0) <= ate) }, t) }))
       .filter((v) => v.quantidade > 0);
     const veiculos = arred(porVeiculo.reduce((s, v) => s + v.quantidade, 0));
-    contas.set(i.id, { empresa, veiculos, esperado: arred(empresa - veiculos), porVeiculo });
+    const locais = arred(nosOutrosLocais.filter((m) => m.produtoId === i.produtoId && m.data.getTime() <= t).reduce((s, m) => s + m.quantidade, 0));
+    contas.set(i.id, { empresa, veiculos, locais, esperado: arred(empresa - veiculos - locais), porVeiculo });
   }
   return contas;
 }

@@ -21,6 +21,7 @@ import { formatarData } from "@/lib/utils";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { fimSugerido, podeRenovar, reajusteNaRenovacao, situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
+import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
   percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
@@ -117,13 +118,15 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const podeTrocarVendedor = p("orcamentos", "trocarVendedor");
   const pessoas = podeTrocarVendedor ? await prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [];
   const vendedor = (contrato.vendedor || podeTrocarVendedor) ? (
-    <VendedorTravado url={`/api/contratos/${contrato.id}/vendedor`} vendedor={contrato.vendedor} podeTrocar={podeTrocarVendedor} opcoes={pessoas} dica="Fica no histórico do contrato." />
+    <VendedorTravado semRotulo url={`/api/contratos/${contrato.id}/vendedor`} vendedor={contrato.vendedor} podeTrocar={podeTrocarVendedor} opcoes={pessoas} dica="Fica no histórico do contrato." />
   ) : null;
 
   // Proposta 5.4: os dias de aviso da empresa (pílula e faixa) e, para quem pode editar, o Renovar já com o reajuste
   const diasAviso = await diasAvisoContratoDaEmpresa(empresaId);
   const renovacao = podeEditar ? dadosDaRenovacao(contrato, diasAviso) : null;
   const desfazivel = podeEditar ? await reajusteDesfazivel(empresaId, contrato.id) : null;
+
+  const proximaParcela = podeEditar && contrato.status === "ATIVO" ? await proximaParcelaPrevista(prisma, contrato) : null;
 
   // D1: sem categoria no contrato, a linha diz qual padrão vale (ou que não há nenhuma)
   const categoriaPadrao = contrato.categoriaFinanceira ? null : await categoriaPadraoDoContrato(empresaId);
@@ -142,12 +145,12 @@ export default async function ContratoPage({ params, searchParams }: { params: P
         reajustes: contrato.reajustes.map((r) => ({ ...r, percentual: Number(r.percentual), valorAnterior: Number(r.valorAnterior), valorNovo: Number(r.valorNovo) })),
       }}
       categoriaPadrao={categoriaPadrao}
-      podeEditar={podeEditar} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
+      podeEditar={podeEditar} proximaParcela={proximaParcela} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
       art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
       cobrancas={cobrancas} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
-      diasAviso={diasAviso} renovacao={renovacao} anoReajusteDesfazivel={desfazivel?.ano ?? null}
+      diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel}
       os={os}
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
       duplicarHref={p("contratos", "criar") ? `/contratos/novo?duplicar=${contrato.id}` : null}
@@ -178,16 +181,17 @@ function dadosDaRenovacao(
     const s = junto.sugestao;
     reajuste = {
       aplicavel: junto.aplicavel, ano: s.aniversario.ano, competencia: textoCompetencia(s.aniversario),
-      percentual: textoPercentual(s.percentual), valorAtual: s.valorAtual, valorNovo: s.valorNovo,
+      percentual: textoPercentual(s.percentual), valorAtual: s.valorAtual, valorNovo: s.valorNovo, indice: s.indice, pct: s.percentual,
     };
   } else if (pct != null) {
     const prox = proximoAniversario(base, hoje);
-    reajuste = { aplicavel: false, ano: prox.ano, competencia: textoCompetencia(prox), percentual: textoPercentual(pct), valorAtual: valor, valorNovo: valorNovoDe(base, pct) };
+    reajuste = { aplicavel: false, ano: prox.ano, competencia: textoCompetencia(prox), percentual: textoPercentual(pct), valorAtual: valor, valorNovo: valorNovoDe(base, pct), indice: base.reajusteIndice, pct };
   }
   return {
     contratoId: c.id, numero: c.numero, fimAtual, fimSugerido: fimSugerido(fimAtual),
     // D3: a prévia da numeração das parcelas (o início e a periodicidade do contrato)
     inicio: chaveDiaCivil(c.dataInicio), periodicidade: c.periodicidade,
     situacao: situacaoDaVigencia(fimAtual, diasAviso, chaveDiaCivil(hojeDiaCivil())), dias: diasAteDiaCivil(c.dataFim) ?? 0, reajuste,
+    valor: valor > 0 ? { mensal: valor, itens: base.itens ?? [], desconto: base.desconto ?? { tipo: null, valor: null } } : null, exigeAceite: !!base.reajusteExigeAceite,
   };
 }

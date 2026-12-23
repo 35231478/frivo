@@ -35,7 +35,10 @@ export interface Movimentar {
   refId?: string | null;
   /** Sobrescreve a origem padrão da operação (ex.: ENTRADA vinda de inventário inicial) */
   origem?: OrigemMov;
-  /** De onde saiu/entrou (ex.: o veículo do técnico no uso em campo) — coluna local_id do razão */
+  /**
+   * Onde entrou ou saiu (local_id do razão): um local de estoque ou um veículo. Sem o campo, vale o local padrão da
+   * empresa; `null` é o principal (lib/estoque/locais). Quem chama confere se o local é da empresa.
+   */
   localId?: string | null;
   /**
    * Lacunas de Compras e Estoque: recusa a saída que deixaria o saldo negativo (Configurações › Preferências ›
@@ -106,7 +109,7 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
   if (m.conferirRepetida && (m.operacao === "ENTRADA" || m.operacao === "SAIDA")) {
     const igual = await tx.movimentacaoEstoque.findFirst({
       where: {
-        empresaId: m.empresaId, produtoId: m.produtoId, tipo, origem: m.origem ?? origem, quantidade: delta, refId: null,
+        empresaId: m.empresaId, produtoId: m.produtoId, tipo, origem: m.origem ?? origem, quantidade: delta, refId: null, localId: m.localId ?? null,
         criadoEm: { gte: new Date(Date.now() - JANELA_ESTOQUE_MS) },
       },
       orderBy: { criadoEm: "desc" }, select: { criadoEm: true, usuario: { select: { nome: true } } },
@@ -121,13 +124,14 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
     data: { saldo: { increment: delta } },
     select: { saldo: true },
   });
+  const localId = m.localId === undefined ? await localPadraoGravado(tx, m.empresaId) : m.localId;
   const saldoApos = m.data ? await encaixarNaData(tx, m.empresaId, m.produtoId, m.data, delta, arred(Number(novo.saldo))) : arred(Number(novo.saldo));
   const mov = await tx.movimentacaoEstoque.create({
     data: {
       empresaId: m.empresaId, produtoId: m.produtoId, tipo, origem: m.origem ?? origem,
       quantidade: delta, saldoApos,
       custoUnitario: m.custoUnitario ?? null, refId: m.refId ?? null,
-      observacao: m.observacao?.trim() || null, usuarioId: m.usuarioId ?? null, localId: m.localId ?? null,
+      observacao: m.observacao?.trim() || null, usuarioId: m.usuarioId ?? null, localId,
       ...(m.data && { data: m.data }),
     },
     select: { id: true },
@@ -137,6 +141,12 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
     saldo: arred(Number(novo.saldo)),
     aviso: avisoSaldo(arred(Number(novo.saldo)), atual.unidade),
   };
+}
+
+/** O local padrão, como o razão grava: vazio quando ele é o principal (ou a empresa ainda não tem locais) */
+async function localPadraoGravado(tx: Prisma.TransactionClient, empresaId: string): Promise<string | null> {
+  const l = await tx.localEstoque.findFirst({ where: { empresaId, padrao: true, principal: false, ativo: true }, select: { id: true } });
+  return l?.id ?? null;
 }
 
 /**
@@ -275,7 +285,7 @@ const SELECT_LINHA = {
  * A lista da tela Estoque (paginada). `comCusto` (quem pode ver custo — lib/estoque/custo-acesso ›
  * usuarioVeCustoDeCompra) acrescenta o custo médio de cada linha, calculado em lote para a página inteira.
  */
-export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { comCusto?: boolean } = {}) {
+export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { comCusto?: boolean; /** Todos de uma vez (o Exportar) */ todos?: boolean } = {}) {
   const busca = um(sp.busca), inativos = um(sp.inativos), sit = um(sp.situacao), uso = um(sp.uso), abaPedida = um(sp.aba);
   const situacao = (Object.prototype.hasOwnProperty.call(FILTROS_SITUACAO, sit) ? sit : "") as FiltroSituacao | "";
   const aba: AbaEstoque = ehAbaEstoque(abaPedida) ? abaPedida : "todos";
@@ -297,7 +307,7 @@ export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { 
   const total = ids.length;
   const pagina = paginaValida(pedida, porPagina, total);
   const { skip, take } = janela(pagina, porPagina);
-  const daPagina = ids.slice(skip, skip + take);
+  const daPagina = opcoes.todos ? ids : ids.slice(skip, skip + take);
   let itens = daPagina.length
     ? (await prisma.produto.findMany({ where: { id: { in: daPagina }, empresaId }, select: SELECT_LINHA, orderBy })).map((p) => ({ ...linha(p), reservado: reservados.get(p.id) ?? 0 }))
     : [];

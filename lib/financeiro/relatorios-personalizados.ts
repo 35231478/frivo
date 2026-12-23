@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { GrupoRelatorios, Relatorio } from "@/lib/financeiro/relatorios";
+import { URL_MONTADO } from "@/lib/relatorios/modelos";
+import { PARAMS_RECEITA } from "@/lib/relatorios/montador";
 
 /**
  * Relatório personalizado salvo (lacunas do Conta Azul, 22/12; Relatórios › aba Personalizados).
@@ -16,8 +18,8 @@ import type { GrupoRelatorios, Relatorio } from "@/lib/financeiro/relatorios";
  * Guardado na tabela relatorios_personalizados (prisma/sql/2027-06-30_relatorios_personalizados.sql).
  */
 
-/** Os parâmetros que não são filtro: a página da lista e o formato do Exportar */
-export const PARAMS_FORA_DO_FILTRO = ["pagina", "por", "formato"] as const;
+/** Os parâmetros que não são filtro: a página da lista, o formato do Exportar, a edição aberta e o próprio personalizado */
+export const PARAMS_FORA_DO_FILTRO = ["pagina", "por", "formato", "editar", "personalizado"] as const;
 /** Os parâmetros de período das telas (lib/periodo › PARAMS_PERIODO, e o `ano` da DRE, Fluxo mensal e Retenções) */
 export const PARAMS_PERIODO_RELATORIO = ["mes", "de", "ate", "periodo", "ref", "ano"] as const;
 
@@ -28,7 +30,7 @@ export const MSG_PERSONALIZADO = {
   botao: "Salvar filtros",
   titulo: "Salvar como relatório personalizado",
   ajuda: "Guarda este relatório com os filtros de agora (centro, situação, cliente) na aba Personalizados de Relatórios, para toda a empresa.",
-  vazio: "Nenhum relatório personalizado. Abra um relatório, escolha os filtros e use Salvar filtros, ao lado do título.",
+  vazio: "Nenhum relatório personalizado. Use Novo relatório personalizado ou, num relatório aberto, Editar ou Salvar filtros.",
   salvo: "Salvo em Relatórios › Personalizados.",
   atualizado: "Filtros trocados em Relatórios › Personalizados.",
   excluido: "Relatório personalizado excluído.",
@@ -108,6 +110,17 @@ export function urlDoRelatorio(url: string, relatorio: Pick<Relatorio, "href">):
   }
 }
 
+/** O personalizado aberto na tela do montador */
+export interface PersonalizadoAberto { id: string; nome: string; periodoAtual: boolean; podeAlterar: boolean }
+/** O id de um personalizado nos Favoritos e no Agendador, onde ele divide a lista com os relatórios prontos */
+const PREFIXO = "personalizado:";
+export const chavePersonalizado = (id: string) => `${PREFIXO}${id}`;
+export const idDoPersonalizado = (id: string): string | null => (id.startsWith(PREFIXO) && /^[\w-]{1,60}$/.test(id.slice(PREFIXO.length)) ? id.slice(PREFIXO.length) : null);
+
+/** O endereço de um personalizado na lista. Só a tela do montador sabe mostrar o nome e gravar a edição */
+export const hrefDoPersonalizado = (url: string, id: string): string =>
+  (url.split("?")[0] === URL_MONTADO ? `${url}${url.includes("?") ? "&" : "?"}personalizado=${id}` : url);
+
 /** Quem pode editar o nome, trocar os filtros ou excluir: quem criou e o administrador */
 export const podeAlterarPersonalizado = (r: { criadoPorId: string | null }, u: { id: string; role?: string | null }) =>
   u.role === "ADMIN" || (!!r.criadoPorId && r.criadoPorId === u.id);
@@ -125,6 +138,8 @@ export const schemaAlterarPersonalizado = z.object({
 /** Uma linha da aba Personalizados (o que a tela recebe do servidor) */
 export interface LinhaPersonalizado {
   id: string; nome: string; url: string; periodoAtual: boolean;
+  /** O endereço que a lista abre: o relatório montado leva o personalizado, para a tela mostrar o nome e deixar editar */
+  href: string;
   relatorioId: string; relatorioNome: string; grupo: string; resumo: string;
   criadoPor: string | null; atualizadoEm: string; podeAlterar: boolean;
 }
@@ -150,9 +165,11 @@ export function resumoDosFiltros(href: string, periodoAtual: boolean, doRelatori
   else if (periodo === "ano" && ref) per = ref.slice(0, 4);
   else if (periodo) per = `${ROTULO_PERIODO[periodo] ?? periodo}${ref ? ` (referência ${dataBr(ref)})` : ""}`;
   else if (ano && /^\d{4}$/.test(ano)) per = ano;
-  const fora: string[] = [...PARAMS_PERIODO_RELATORIO, ...PARAMS_FORA_DO_FILTRO, "voltar", ...doRelatorio];
+  const montado = href.split("?")[0] === URL_MONTADO;
+  const fora: string[] = [...PARAMS_PERIODO_RELATORIO, ...PARAMS_FORA_DO_FILTRO, "voltar", ...(montado ? PARAMS_RECEITA : []), ...doRelatorio];
   const outros = [...new Set(q.keys())].filter((k) => !fora.includes(k)).length;
   const textos = [per ? `Período: ${per}` : "Período padrão do relatório"];
+  if (montado && PARAMS_RECEITA.some((k) => q.has(k))) textos.push("campos próprios");
   if (outros) textos.push(outros === 1 ? "mais 1 filtro" : `mais ${outros} filtros`);
   return textos.join(" · ");
 }

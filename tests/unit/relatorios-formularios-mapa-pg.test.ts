@@ -227,7 +227,7 @@ describe.skipIf(!URL_PG)("Relatórios: Formulários, Pontuação e Mapa de calor
     const pedir = (q: string) => GET(new NextRequest(`http://localhost/api/relatorios/operacional?${q}`));
     sessao.atual = { user: { id: "uA", name: "Ana", email: "a@ficticio.test", empresaId: "e1", role: "OPERADOR", permissoes: montarPermissoes({ relatorios: ["visualizar", "exportar"] }) } };
     for (const aba of ["formularios", "pontuacao", "mapa"]) for (const formato of ["pdf", "xlsx", "csv"]) expect((await pedir(`aba=${aba}&formato=${formato}&mes=2026-12`)).status, `${aba} ${formato}`).toBe(200);
-    const csv = async (q: string) => Buffer.from(await (await pedir(`${q}&formato=csv&mes=2026-12`)).arrayBuffer()).toString("utf8").trim().split(/\r?\n/);
+    const csv = async (q: string) => Buffer.from(await (await pedir(`${q}&formato=csv&mes=2026-12`)).arrayBuffer()).toString("utf8").trim().split(/\r?\n\r?\n/)[0].split(/\r?\n/); // o período e os filtros vêm depois, no fim
     const respostas = await csv("aba=formularios&form=f.fA");
     expect(respostas).toHaveLength(1 + (await f.respondidos(ctx({ mes: "2026-12" }), "f.fA")).length);
     expect(respostas[0]).toContain("Pergunta kVelha (versão anterior)");

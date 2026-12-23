@@ -9,7 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ManuaisDoEquipamento, MSG_PECA_ESCRITORIO, MSG_SEM_SINAL_MANUAL } from "@/components/tecnico/manuais-equipamento";
-import { MSG, type RespostaManual } from "@/lib/manuais/regras";
+import { BYTES_PARTE, MSG, type RespostaManual } from "@/lib/manuais/regras";
+import { enviarManualDaTela, novoEnvio, problemaDoArquivo } from "@/lib/manuais/enviar";
+import { ManuaisClient } from "@/components/equipamentos/manuais-client";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), usePathname: () => "/equipamentos/manuais", useSearchParams: () => new URLSearchParams() }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -37,7 +41,43 @@ const responder = (r: Partial<RespostaManual>) => {
   return f;
 };
 
+/** O XMLHttpRequest simulado: cada pedido avisa metade e tudo do que subiu e recebe a resposta dada (null = caiu) */
+const xhrAntes = globalThis.XMLHttpRequest;
+afterEach(() => { (globalThis as any).XMLHttpRequest = xhrAntes; });
+type Pedido = { url: string; corpo: any };
+function simularEnvio(responda: (p: Pedido, n: number) => { status: number; corpo: unknown } | null, demoraMs = 0) {
+  const pedidos: Pedido[] = [];
+  (globalThis as any).XMLHttpRequest = class {
+    upload: any = {}; onload: any; onerror: any; status = 0; responseText = ""; url = "";
+    open(_m: string, url: string) { this.url = url; }
+    setRequestHeader() {}
+    send(corpo: any) {
+      const p = { url: this.url, corpo };
+      pedidos.push(p);
+      setTimeout(() => {
+        const total = corpo instanceof Blob ? corpo.size : 1000;
+        this.upload.onprogress?.({ loaded: Math.floor(total / 2) });
+        const r = responda(p, pedidos.length);
+        if (!r) { this.onerror?.(); return; }
+        this.upload.onprogress?.({ loaded: total });
+        this.status = r.status; this.responseText = JSON.stringify(r.corpo);
+        this.onload?.();
+      }, demoraMs);
+    }
+  };
+  return pedidos;
+}
+const arquivoPdf = (bytes: number, nome = "vrf.pdf") => {
+  const b = new Uint8Array(bytes); b.set([0x25, 0x50, 0x44, 0x46, 0x2d]);
+  return new File([b], nome, { type: "application/pdf" });
+};
+
 const FONTE = { manualId: "m1", nome: "Cassete ATNQ", tipo: "PDF" as const, pagina: 7, href: "/api/manuais/m1/arquivo?inline=1#page=7" };
+
+const MANUAL = {
+  id: "m1", marca: "LG", modelo: null, tipo: "PDF" as const, nome: "Cassete ATNQ", arquivoNome: "c.pdf", arquivoTamanho: 22 * 1024 * 1024,
+  paginas: 640, codigos: 48, situacao: "PRONTO", criadoEm: "2026-12-20T12:00:00.000Z", criadoPor: "Marina Alves",
+};
 
 describe("manuais na ficha do equipamento", () => {
   it("'E4 neste cassete': a linha do manual e o link do documento e da página", async () => {
@@ -85,12 +125,12 @@ describe("manuais na ficha do equipamento", () => {
     const chamadas: any[] = [];
     (globalThis as any).fetch = vi.fn(async (url: string, init: any) => {
       chamadas.push({ url, init });
-      if (url === "/api/manuais") return { ok: true, status: 201, json: async () => ({ manuais: [{ id: "m1" }] }) };
-      const achou = chamadas.some((c) => c.url === "/api/manuais");
+      const achou = pedidos.length > 0;
       return { ok: true, status: 200, json: async () => (achou
         ? { tipo: "codigo", mensagem: null, codigos: [{ codigo: "E4", descricao: "Falha no sensor.", causa: null, solucao: null, fonte: FONTE }], trechos: [], manuais: [], perigoso: false }
         : { tipo: "sem_manual", mensagem: MSG.semManual, codigos: [], trechos: [], manuais: [], perigoso: false }) };
     });
+    const pedidos = simularEnvio(() => ({ status: 201, corpo: { manuais: [{ id: "m1" }] } }));
     await montar(true);
     await perguntar("E4");
     const entrada = caixa.querySelector<HTMLInputElement>("[data-manual-arquivo]")!;
@@ -98,10 +138,63 @@ describe("manuais na ficha do equipamento", () => {
     Object.defineProperty(entrada, "files", { value: [arquivo] });
     await act(async () => { entrada.dispatchEvent(new Event("change", { bubbles: true })); });
     await esperar(); await esperar();
-    const envio = chamadas.find((c) => c.url === "/api/manuais")!;
-    const form = envio.init.body as FormData;
+    expect(pedidos.map((p) => p.url)).toEqual(["/api/manuais"]);
+    const form = pedidos[0].corpo as FormData;
     expect([form.get("marca"), form.get("modelo"), (form.get("arquivo") as File).name]).toEqual(["LG", "ATNQ24GPLE7", "manual.pdf"]);
     expect(caixa.querySelector("[data-manual-codigo='E4']")).not.toBeNull();
+  });
+
+  it("PDF grande: em partes, com a barra subindo; a internet cai e continua da parte que faltou, com o mesmo id", async () => {
+    let cair = true;
+    const pedidos = simularEnvio((p) => {
+      if (p.url === "/api/manuais/concluir") return { status: 201, corpo: { manuais: [{ id: "m1" }] } };
+      return cair && p.url.includes("parte=1") ? null : { status: 200, corpo: { recebida: 0 } };
+    });
+    const e = novoEnvio(arquivoPdf(BYTES_PARTE * 2 + 10), "LG", "Multi V");
+    const visto: unknown[] = [];
+    expect(await enviarManualDaTela(e, (a) => visto.push(a), 0)).toEqual({ ok: false, erro: MSG.parou, tentar: true });
+    expect(pedidos.filter((p) => p.url.includes("parte=1"))).toHaveLength(3);
+    cair = false; pedidos.length = 0;
+    expect(await enviarManualDaTela(e, (a) => visto.push(a), 0)).toMatchObject({ ok: true, dados: { manuais: [{ id: "m1" }] } });
+    expect(pedidos.map((p) => new URL(p.url, "http://x").searchParams.get("parte"))).toEqual(["1", "2", null]);
+    expect(pedidos.slice(0, 2).map((p) => p.corpo.size)).toEqual([BYTES_PARTE, 10]);
+    expect(JSON.parse(pedidos[2].corpo)).toEqual({ envio: e.envio, partes: 3, nomeArquivo: "vrf.pdf", marca: "LG", modelo: "Multi V" });
+    expect(visto.at(-1)).toBe("lendo");
+    const numeros = visto.slice(-6).filter((v): v is number => typeof v === "number");
+    expect(numeros).toEqual([...numeros].sort((a, b) => a - b));
+    expect(Math.max(...numeros)).toBeLessThan(100);
+  });
+
+  it("recusa antes de gastar a internet: acima de 50 MB, planilha, tabela grande e outro formato", async () => {
+    const comTamanho = (f: File, size: number) => Object.defineProperty(f, "size", { value: size });
+    expect(await problemaDoArquivo(comTamanho(arquivoPdf(100), 50 * 1024 * 1024 + 1))).toBe(MSG.pdfGrande);
+    expect(await problemaDoArquivo(comTamanho(arquivoPdf(100), 50 * 1024 * 1024))).toBeNull();
+    expect(await problemaDoArquivo(new File(["x"], "codigos.xlsx"))).toBe(MSG.planilha);
+    expect(await problemaDoArquivo(new File(["x"], "foto.png"))).toBe(MSG.tipo);
+    expect(await problemaDoArquivo(comTamanho(new File(["a;b"], "c.csv"), 600 * 1024))).toBe(MSG.tabelaGrande);
+  });
+
+  it("a tela do escritório: escolhe arrastando, mostra a barra, e nenhum custo em dólar", async () => {
+    simularEnvio(() => ({ status: 201, corpo: { manuais: [{ ...MANUAL, id: "m2", nome: "Chiller" }] } }), 60);
+    await act(async () => { root.render(createElement(ManuaisClient, { inicial: [MANUAL], podeEnviar: true, podeExcluir: true })); });
+    const area = caixa.querySelector("[data-escolher-anexos]")!;
+    expect(area.textContent).toBe("Arraste o arquivo aqui ou clique para escolherPDF até 50 MB ou tabela em CSV");
+    expect(caixa.querySelector<HTMLInputElement>("[data-input-anexos]")!.className).toBe("sr-only");
+    const soltar = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(soltar, "dataTransfer", { value: { files: [arquivoPdf(2000, "chiller.pdf")] } });
+    await act(async () => { area.dispatchEvent(soltar); });
+    expect(caixa.querySelector("[data-lista-anexos]")!.textContent).toContain("chiller.pdf");
+    const enviar = () => act(async () => { caixa.querySelector<HTMLFormElement>("[data-manuais-envio]")!.requestSubmit(); });
+    await enviar();
+    expect(caixa.querySelector("[data-manual-erro]")!.textContent).toBe(MSG.marca);
+    const marca = caixa.querySelector<HTMLInputElement>("[data-manual-marca]")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(marca, "Trane"); marca.dispatchEvent(new Event("input", { bubbles: true })); });
+    await enviar();
+    expect(caixa.querySelector("[role='progressbar']")).not.toBeNull();
+    await act(async () => { await new Promise((r) => setTimeout(r, 120)); });
+    expect([...caixa.querySelectorAll("[data-manual]")].map((l) => l.getAttribute("data-manual"))).toEqual(["m2", "m1"]);
+    expect(caixa.querySelector("[data-escolher-anexos]")).not.toBeNull();
+    expect(document.body.textContent).not.toMatch(/US\$|custo|dólar/i);
   });
 
   it("elétrico, gás ou pressão: o aviso fixo; o código que não está: abrir o manual", async () => {

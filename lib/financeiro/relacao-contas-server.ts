@@ -33,6 +33,7 @@ import {
   contasDeVeiculo, origemDaContaPagar, origemDaContaReceber, SELECT_ORIGEM_PAGAR, SELECT_ORIGEM_RECEBER,
 } from "@/lib/financeiro/extrato-lancamento-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import type { NomesDasPilulas } from "@/lib/financeiro/pilulas-parcelas";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { juntarFolhaDaRelacao, ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
@@ -41,7 +42,7 @@ const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 
 /** A categoria e o centro de custo da conta, e os do rateio (os chips Categoria e Centro de custo) */
 const CLASSIFICACAO = {
-  categoriaId: true, centroCustoId: true, rateios: SELECT_RATEIO_PARTE,
+  categoriaId: true, centroCustoId: true, contaBancariaId: true, rateios: SELECT_RATEIO_PARTE,
 } as const;
 const SELECT_RECEBER = {
   id: true, descricao: true, status: true, valor: true, valorRecebido: true, valorPerda: true,
@@ -59,7 +60,7 @@ const SELECT_PAGAR = {
 } as const;
 
 type Classificacao = {
-  categoriaId: string | null; centroCustoId: string | null;
+  categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null;
   rateios: RateioDoBanco[];
 };
 type ContaReceberRel = {
@@ -96,10 +97,11 @@ type ValorPagar = Pick<ContaPagarRel, "id" | "status" | "valorPago" | "saldoRest
 function valorReceber(c: ValorReceber) {
   // O que entrou: as baixas (com juros e multa, menos desconto e tarifa); a recebida antiga, sem baixa gravada, pelo valor
   const baixado = c.recebimentos.length ? c.recebimentos.reduce((s, r) => s + cent(dinheiroDoRecebimento(r)), 0) : cent(recebidoDaConta(c));
+  const tarifa = c.recebimentos.reduce((s, r) => s + cent(r.tarifa), 0);
   return {
     lado: "receber" as const, nome: nomeDoCliente(c.cliente), pessoa: c.clienteId, vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
     aberto: cent(saldoDaConta(c)), baixado, perda: c.status === "PERDA" ? cent(c.valorPerda) : 0,
-    ...(c.status === "PREVISTO" && { previsto: true }),
+    ...(tarifa && { tarifa }), ...(c.status === "PREVISTO" && { previsto: true }),
   };
 }
 
@@ -107,7 +109,7 @@ function valorReceber(c: ValorReceber) {
 function daReceber(c: ContaReceberRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
   return {
     ...valorReceber(c), id: c.id, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), href: hrefContaReceber(c.id),
-    origem: origemDaContaReceber(c), ...classificacao(c, cx),
+    origem: origemDaContaReceber(c), conta: c.contaBancariaId, ...classificacao(c, cx),
   };
 }
 function valorPagar(c: ValorPagar) {
@@ -127,7 +129,7 @@ function daPagar(c: ContaPagarRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
       descricao: c.descricao, parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal,
       recorrenciaNumero: cx.repeticao.get(c.id)?.numero ?? null, recorrenciaTotal: cx.repeticao.get(c.id)?.total ?? null,
     }),
-    origem: origemDaContaPagar(c, cx.deVeiculo.has(c.id)), ...classificacao(c, cx),
+    origem: origemDaContaPagar(c, cx.deVeiculo.has(c.id)), conta: c.contaBancariaId, ...classificacao(c, cx),
   };
 }
 
@@ -173,7 +175,7 @@ export async function parcelasPorData(
   ], await folhaOculta(empresaId, o.semFolha));
 }
 
-export type ParcelaPosicao = Pick<ParcelaRelacao, "lado" | "nome" | "pessoa" | "vencimento" | "aberto" | "baixado" | "perda" | "previsto">;
+export type ParcelaPosicao = Pick<ParcelaRelacao, "lado" | "nome" | "pessoa" | "vencimento" | "aberto" | "baixado" | "perda" | "tarifa" | "previsto">;
 
 /**
  * As parcelas de um lado pelo vencimento, só com a pessoa e os valores: as mesmas contas de `parcelasPorData`, sem ler
@@ -197,23 +199,27 @@ export async function parcelasDaPosicao(empresaId: string, dias: { de: string | 
 
 /** As parcelas do mês, já com a data do relatório */
 export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, agora = new Date(), semFolha = false): Promise<ParcelaRelacao[]> {
-  const { de, ate } = diasDoMes(p.mes);
+  const { de, ate } = p.dias ?? diasDoMes(p.mes);
   const lados = new Set<Lado>(p.lados);
 
   if (p.filtro !== "baixa") return parcelasPorData(empresaId, { dias: { de, ate }, filtro: p.filtro, lados: p.lados, semFolha });
 
   // Baixa: as baixas do mês, as mesmas do fluxo de caixa
   const periodo = lerPeriodo({ de, ate }, agora);
-  const movimentos = movimentosRealizados(await fontesDoRealizado(empresaId, periodo), periodo.dias)
+  const fontes = await fontesDoRealizado(empresaId, periodo);
+  const movimentos = movimentosRealizados(fontes, periodo.dias)
     .filter((m) => (m.origem === "PAGAMENTO" ? lados.has("pagar") : m.origem === "RECEBIMENTO" || m.origem === "RECEBIDA_ANTIGA" ? lados.has("receber") : false));
+  // A tarifa das baixas do dia (a da conta soma também as baixas de fora do período)
+  const tarifas = new Map<string, number>();
+  for (const r of fontes.recebimentos) { const k = `${r.conta.id}|${chaveDiaCivil(r.data)}`; tarifas.set(k, (tarifas.get(k) ?? 0) + cent(r.tarifa)); }
   // Conta e dia → o que entrou ou saiu
-  const porContaDia = new Map<string, { contaId: string; lado: Lado; dia: string; valor: number }>();
+  const porContaDia = new Map<string, { contaId: string; lado: Lado; dia: string; valor: number; conta: string | null }>();
   for (const m of movimentos) {
     const lado: Lado = m.origem === "PAGAMENTO" ? "pagar" : "receber";
     const k = `${lado}|${m.contaId}|${m.dia}`;
     const atual = porContaDia.get(k);
     if (atual) atual.valor += cent(m.valor);
-    else porContaDia.set(k, { contaId: m.contaId, lado, dia: m.dia, valor: cent(m.valor) });
+    else porContaDia.set(k, { contaId: m.contaId, lado, dia: m.dia, valor: cent(m.valor), conta: m.contaBancariaId });
   }
   const ids = (lado: Lado) => [...new Set([...porContaDia.values()].filter((b) => b.lado === lado).map((b) => b.contaId))];
   const [receber, pagar] = await Promise.all([
@@ -237,11 +243,34 @@ export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, ago
     if (!conta) continue;
     const ehUltima = ultima.get(`${b.lado}|${b.contaId}`) === b.dia;
     out.push({
-      ...conta, id: `${conta.id}|${b.dia}`, data: b.dia, baixado: b.valor,
+      ...conta, id: `${conta.id}|${b.dia}`, data: b.dia, baixado: b.valor, conta: b.conta, tarifa: b.lado === "receber" ? tarifas.get(`${b.contaId}|${b.dia}`) ?? 0 : 0,
       aberto: ehUltima ? conta.aberto : 0, perda: ehUltima ? conta.perda : 0,
     });
   }
   return juntarFolhaDaRelacao(out, await folhaOculta(empresaId, semFolha));
+}
+
+/**
+ * De onde veio cada conta (a origem, as categorias, os centros, o rateio e a pessoa), pelo id: a Análise de recebimentos
+ * e pagamentos mostra e filtra as baixas por isto, com a mesma leitura da Relação.
+ */
+export async function classificacaoDasContas(empresaId: string, lado: Lado, ids: readonly string[]): Promise<Map<string, Omit<ParcelaRelacao, "data">>> {
+  if (!ids.length) return new Map();
+  if (lado === "receber") {
+    const [contas, cx] = await Promise.all([prisma.contaReceber.findMany({ where: { empresaId, id: { in: [...ids] } }, select: SELECT_RECEBER }), contexto(empresaId, [])]);
+    return new Map((contas as ContaReceberRel[]).map((c) => [c.id, daReceber(c, cx)]));
+  }
+  const contas = await prisma.contaPagar.findMany({ where: { empresaId, id: { in: [...ids] } }, select: SELECT_PAGAR });
+  const cx = await contexto(empresaId, contas);
+  return new Map((contas as ContaPagarRel[]).map((c) => [c.id, daPagar(c, cx)]));
+}
+
+/** Os nomes do cadastro que as pílulas mostram */
+export async function nomesDasPilulas(empresaId: string): Promise<NomesDasPilulas> {
+  const por = { where: { empresaId }, select: { id: true, nome: true } } as const;
+  const [categorias, centros, contas] = await Promise.all([prisma.categoriaFinanceira.findMany(por), prisma.centroCusto.findMany(por), prisma.contaBancaria.findMany(por)]);
+  const mapa = (l: { id: string; nome: string }[]) => new Map(l.map((x) => [x.id, x.nome]));
+  return { categorias: mapa(categorias), centros: mapa(centros), contas: mapa(contas) };
 }
 
 /** Os lados que a pessoa vê: o receber com a permissão do Contas a receber, o pagar com a do Contas a pagar */

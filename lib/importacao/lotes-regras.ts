@@ -95,6 +95,8 @@ export const TOLERANCIA_ALTERADO_MS = 2000;
 
 /** Nome de cada vínculo, no motivo do "fica". O que não está aqui vira o nome do campo em palavras. */
 export const NOMES_VINCULO: Record<string, string> = {
+  // Transferência de estoque entre locais (Produto.transferenciasLocais)
+  transferenciasLocais: "transferências entre locais de estoque",
   // Conciliação bancária (F11): regra de "Configurar conciliação › Automações" que sugere o cliente ou fornecedor
   conciliacaoAutomacoes: "automações da conciliação bancária",
   // Acessos por local (#607): o local de um Usuário de local do portal (Unidade.contatosPortal, ContatoCliente.locaisPortal)

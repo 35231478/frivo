@@ -31,9 +31,9 @@ export function AtualizarRecebidas({ secundario }: { secundario?: boolean }) {
     }
   }
   return (
-    <button type="button" onClick={atualizar} disabled={atualizando} className={cn(secundario ? "btn-secondary" : "btn-primary", "shrink-0 h-9 py-0")} data-atualizar-recebidas>
+    <button type="button" onClick={atualizar} disabled={atualizando} className={cn(secundario ? "btn-secondary" : "btn-primary", "shrink-0 h-9 py-0 max-sm:px-3")} aria-label="Atualizar lista" title="Atualizar lista" data-atualizar-recebidas>
       {atualizando ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <RefreshCw className="w-4 h-4" aria-hidden />}
-      <span className="hidden sm:inline">Atualizar lista</span><span className="sm:hidden">Atualizar</span>
+      <span className="hidden sm:inline">Atualizar lista</span>
     </button>
   );
 }

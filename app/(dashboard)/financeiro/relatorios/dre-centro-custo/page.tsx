@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
-import { TITULO_DRE_CENTROS } from "@/lib/financeiro/dre-centros";
+import { regimeDaUrl, tituloDreCentros } from "@/lib/financeiro/dre-centros";
 import { dreCentrosDaEmpresa } from "@/lib/financeiro/dre-centros-server";
 import { DreCentrosView } from "@/components/financeiro/dre-centros-view";
 
-export const metadata: Metadata = { title: TITULO_DRE_CENTROS };
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ regime?: string }> }): Promise<Metadata> {
+  return { title: tituloDreCentros(regimeDaUrl((await searchParams).regime)) };
+}
 
 /**
  * DRE por centro de custo e resultado por obra (Relatórios › DRE; fila do Edione, 21/12, item 1): a DRE do período
@@ -21,6 +23,6 @@ export default async function DreCentrosPage({ searchParams }: { searchParams: P
   const d = await dreCentrosDaEmpresa(u.empresaId, sp);
   return (
     <DreCentrosView periodo={d.periodo} colunas={d.colunas} linhas={d.linhas} receitaBruta={d.receitaBruta}
-      resumo={d.resumo} quantidade={d.quantidade} comRateio={d.comRateio} />
+      resumo={d.resumo} quantidade={d.quantidade} comRateio={d.comRateio} base={d.base} filtros={d.filtros} />
   );
 }

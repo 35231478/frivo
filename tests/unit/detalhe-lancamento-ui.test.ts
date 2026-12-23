@@ -848,6 +848,28 @@ describe("aba Cobrança da OS (contas vinculadas)", () => {
     expect(window.location.pathname + window.location.search).toBe("/ordens/os1?aba=financeiro");
   });
 
+  it("no contrato, as cobranças são uma lista: a linha inteira abre a conta, sem botão Abrir; sem permissão, só leitura", async () => {
+    const { ContasReceberVinculadas } = await import("@/components/financeiro/contas-receber-vinculadas");
+    const contas = VINC.map((c: any) => ({ ...c, rotulo: "Parcela 3 de 12" }));
+    await montar(createElement(ContasReceberVinculadas, { contas, podeAbrir: true, variante: "lista" }));
+    const linhas = [...document.querySelectorAll("[data-lista-cobrancas] > li")];
+    expect(linhas).toHaveLength(contas.length);
+    const a = linhas[0].querySelector("a[data-abrir-conta]")!;
+    expect(a.parentElement).toBe(linhas[0]);
+    expect(linhas[0].children).toHaveLength(1);
+    expect(a.querySelector("[data-parcela-contrato]")!.textContent).toBe("Parcela 3 de 12");
+    expect(a.textContent).toMatch(/Vencimento \d{2}\/\d{2}\/\d{4}|Sem vencimento/);
+    expect(a.textContent).toMatch(/R\$/);
+    expect(document.body.textContent).not.toContain("Abrir");
+  });
+
+  it("as cobranças do contrato para quem não vê o financeiro: a mesma lista, sem link", async () => {
+    const { ContasReceberVinculadas } = await import("@/components/financeiro/contas-receber-vinculadas");
+    await montar(createElement(ContasReceberVinculadas, { contas: VINC, podeAbrir: false, variante: "lista" }));
+    expect(document.querySelectorAll("[data-lista-cobrancas] > li")).toHaveLength(VINC.length);
+    expect(document.querySelector("[data-lista-cobrancas] a")).toBeNull();
+  });
+
   it("dentro da OS, o link da própria OS no título do painel fecha o painel (já está nela); o link de outro lugar segue", async () => {
     window.history.replaceState(null, "", "/ordens/os1?aba=cobranca");
     const { ContasReceberVinculadas, linkParaEstaPagina } = await import("@/components/financeiro/contas-receber-vinculadas");

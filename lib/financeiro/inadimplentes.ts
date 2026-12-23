@@ -1,5 +1,5 @@
 import { diasAteVencimento } from "@/lib/financeiro-status";
-import { celulaCsv } from "@/lib/exportacao/arquivos";
+import type { FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 
@@ -174,34 +174,36 @@ export const URL_INADIMPLENTES = "/financeiro/relatorios/inadimplentes";
 export const hrefVencidasDoCliente = (clienteId: string) =>
   `/financeiro/contas-receber?clienteId=${encodeURIComponent(clienteId)}&card=VENCIDO&periodo=todos`;
 
-/** A planilha (CSV, ";" e vírgula decimal, como os outros relatórios): uma linha por conta vencida */
-export function csvInadimplentes(clientes: ClienteInadimplente[]): string {
-  const num = (v: number) => v.toFixed(2).replace(".", ",");
-  const campo = celulaCsv;
-  const dia = (iso: string) => iso.split("-").reverse().join("/");
-  const linhas = ["Cliente;Número;Descrição;Vencimento;Dias de atraso;Faixa;Saldo em aberto"];
-  let qtd = 0, centavos = 0;
+/** O Exportar da aba aberta (PDF, planilha e CSV): uma linha por conta vencida, com a faixa e a busca da tela */
+export function tabelaInadimplentes(clientes: ClienteInadimplente[], filtros: string[], hoje: string): RelatorioTabela {
+  const linhas: LinhaTabela[] = [];
   const porFaixa = new Map<FaixaAtraso, { qtd: number; centavos: number }>();
+  let qtd = 0, centavos = 0;
   for (const c of clientes) {
     for (const p of c.parcelas) {
-      const faixa = FAIXAS_ATRASO.find((f) => f.id === p.faixa)!.rotulo;
-      linhas.push([campo(c.nome), campo(p.numero), campo(p.descricao), dia(p.vencimento), String(p.dias), faixa, num(p.saldo)].join(";"));
-      const cent = Math.round(p.saldo * 100);
+      linhas.push({ celulas: [c.nome, p.numero, p.descricao, diaBR(p.vencimento), p.dias, FAIXAS_ATRASO.find((f) => f.id === p.faixa)!.rotulo, p.saldo] });
+      const cent = Math.round(p.saldo * 100), f = porFaixa.get(p.faixa) ?? { qtd: 0, centavos: 0 };
       qtd++; centavos += cent;
-      const f = porFaixa.get(p.faixa) ?? { qtd: 0, centavos: 0 };
       porFaixa.set(p.faixa, { qtd: f.qtd + 1, centavos: f.centavos + cent });
     }
   }
   // Os totais da tela também no arquivo, somados em centavos: o total geral e o de cada faixa de atraso (os cartões)
   const parcelas = (n: number) => `${n} ${n === 1 ? "parcela" : "parcelas"}`;
   if (qtd) {
-    linhas.push(["Total", "", parcelas(qtd), "", "", "", num(centavos / 100)].join(";"));
+    linhas.push({ celulas: ["Total", "", parcelas(qtd), "", null, "", centavos / 100], estilo: "total" });
     for (const f of FAIXAS_ATRASO) {
       const t = porFaixa.get(f.id);
-      if (t) linhas.push([`Total ${f.rotulo}`, "", parcelas(t.qtd), "", "", f.rotulo, num(t.centavos / 100)].join(";"));
+      if (t) linhas.push({ celulas: [`Total ${f.rotulo}`, "", parcelas(t.qtd), "", null, f.rotulo, t.centavos / 100], estilo: "secao" });
     }
   }
-  return linhas.join("\n");
+  return {
+    titulo: "Análise de inadimplentes", filtros, arquivo: `inadimplentes-${hoje}`,
+    secoes: [{
+      titulo: "Contas vencidas", linhas, vazio: "Nenhuma conta a receber vencida em aberto.",
+      colunas: [{ titulo: "Cliente", largura: 36 }, { titulo: "Número", largura: 14 }, { titulo: "Descrição", largura: 40 }, { titulo: "Vencimento", largura: 12 },
+        { titulo: "Dias de atraso", tipo: "numero" }, { titulo: "Faixa", largura: 18 }, { titulo: "Saldo em aberto", tipo: "valor" }],
+    }],
+  };
 }
 
 /* ───────── C4: Inadimplentes como tela de trabalho ───────── */
@@ -297,18 +299,38 @@ export function analisarResolvidas(contas: ContaResolvidaBruta[], agora: Date = 
   return r.sort((a, b) => b.resolvidaEm.localeCompare(a.resolvidaEm) || a.clienteNome.localeCompare(b.clienteNome, "pt-BR") || a.numero.localeCompare(b.numero, "pt-BR"));
 }
 
-/** A planilha da aba Resolvidas (o mesmo formato da das vencidas) */
-export function csvResolvidas(lista: ContaResolvida[]): string {
-  const num = (v: number) => v.toFixed(2).replace(".", ",");
-  const campo = celulaCsv;
-  const linhas = ["Cliente;Número;Descrição;Vencimento;Resolvida em;Como;Dias de atraso;Valor"];
-  let centavos = 0;
-  for (const c of lista) {
-    linhas.push([campo(c.clienteNome), campo(c.numero), campo(c.descricao), diaBR(c.vencimento), diaBR(c.resolvidaEm), ROTULO_RESOLVEU[c.como], String(c.dias), num(c.valor)].join(";"));
-    centavos += Math.round(c.valor * 100);
-  }
-  if (lista.length) linhas.push(["Total", "", `${lista.length} ${lista.length === 1 ? "conta" : "contas"}`, "", "", "", "", num(centavos / 100)].join(";"));
-  return linhas.join("\n");
+/** O Exportar da aba Resolvidas */
+export function tabelaResolvidas(lista: ContaResolvida[], filtros: string[], hoje: string): RelatorioTabela {
+  const total = lista.reduce((t, c) => t + Math.round(c.valor * 100), 0) / 100;
+  return {
+    titulo: "Análise de inadimplentes: resolvidas", filtros, arquivo: `inadimplentes-resolvidas-${hoje}`,
+    secoes: [{
+      titulo: "Contas resolvidas", vazio: "Nenhuma conta resolvida.",
+      colunas: [{ titulo: "Cliente", largura: 36 }, { titulo: "Número", largura: 14 }, { titulo: "Descrição", largura: 40 }, { titulo: "Vencimento", largura: 12 },
+        { titulo: "Resolvida em", largura: 14 }, { titulo: "Como", largura: 16 }, { titulo: "Dias de atraso", tipo: "numero" }, { titulo: "Valor", tipo: "valor" }],
+      linhas: [
+        ...lista.map((c): LinhaTabela => ({ celulas: [c.clienteNome, c.numero, c.descricao, diaBR(c.vencimento), diaBR(c.resolvidaEm), ROTULO_RESOLVEU[c.como], c.dias, c.valor] })),
+        ...(lista.length ? [{ celulas: ["Total", "", `${lista.length} ${lista.length === 1 ? "conta" : "contas"}`, "", "", "", null, total], estilo: "total" as const }] : []),
+      ],
+    }],
+  };
+}
+
+/** Os filtros da análise em texto, no cabeçalho do Exportar */
+export function filtrosInadimplentesEmTexto(o: { aba: AbaInadimplentes; faixa: FaixaAtraso | null; busca: string; hoje: string }): string[] {
+  return [
+    `Posição em ${diaBR(o.hoje)}`, `Situação: ${ABAS_INADIMPLENTES.find((a) => a.id === o.aba)!.rotulo}`,
+    ...(o.faixa && o.aba !== "resolvidas" ? [`Faixa: ${FAIXAS_ATRASO.find((f) => f.id === o.faixa)!.rotulo}`] : []),
+    ...(o.busca.trim() ? [`Busca: ${o.busca.trim()}`] : []),
+  ];
+}
+
+/** O endereço do Exportar, com a aba, a faixa e a busca da tela */
+export function hrefExportarInadimplentes(o: { aba: AbaInadimplentes; faixa: FaixaAtraso | null; busca: string }, formato: FormatoTabela): string {
+  const q = new URLSearchParams({ aba: o.aba, formato });
+  if (o.faixa && o.aba !== "resolvidas") q.set("faixa", o.faixa);
+  if (o.busca.trim()) q.set("busca", o.busca.trim());
+  return `/api/financeiro/relatorios/inadimplentes?${q}`;
 }
 
 /** A busca da aba Resolvidas (cliente, número ou descrição) */

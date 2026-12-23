@@ -10,7 +10,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { execFileSync } from "node:child_process";
 import { inflateRawSync } from "node:zlib";
 import path from "node:path";
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { trechosDoPdf } from "./pdf-texto-util";
@@ -166,7 +165,9 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
     const { GET } = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
     const res: Response = await GET(new NextRequest(`http://localhost/api/${rota}?${query}`));
     expect(res.status, `${rota}?${query}`).toBe(200);
-    return (await res.text()).replace(/^\uFEFF/, "").trim().split(/\r?\n/).map((l) => l.split(";").map((c) => c.replace(/^"|"$/g, "")));
+    const linhas = (await res.text()).replace(/^\uFEFF/, "").trim().split(/\r?\n/).map((l) => l.split(";").map((c) => c.replace(/^"|"$/g, "")));
+    // O período e os filtros vêm no fim, depois de uma linha em branco: aqui interessam os números
+    return linhas.at(-1)![0].startsWith("Gerado em") ? linhas.slice(0, linhas.findLastIndex((l) => l.length === 1 && l[0] === "")) : linhas;
   };
   const num = (t: string) => Number(t.replace(/\./g, "").replace(",", "."));
   const imprimir = async (tela: string, sp: object) => {
@@ -182,12 +183,11 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
   /** O arquivo que o agendador anexa ao e-mail (o mensal, enviado no dia 1º do mês seguinte a `mes`) */
   const anexo = async (e: Empresa, id: string, mes: string, formato: "XLSX" | "PDF") => {
     const { gerarRelatorio } = await import("@/lib/relatorios/agendador-server");
-    const { periodoDoEnvio } = await import("@/lib/relatorios/agendador");
+    const { diasDoPeriodo } = await import("@/lib/relatorios/agendador-periodos");
     const seguinte = mes === "2026-12" ? "2027-01-01" : `2026-${String(Number(mes.slice(5)) + 1).padStart(2, "0")}-01`;
-    const periodo = periodoDoEnvio("MENSAL", seguinte);
-    expect(periodo.mes).toBe(mes);
+    expect(diasDoPeriodo("mes-anterior", seguinte).mes).toBe(mes);
     const quem = { empresaId: e, usuarioId: `u-${e}`, id: `u-${e}`, role: "ADMIN", permissoes: permissoesTotais() };
-    return gerarRelatorio(id, { empresaId: e, periodo, formato, empresa: { nome: "Clima", cnpj: "", logo: null }, agora: HOJE[e], quem } as any);
+    return gerarRelatorio({ relatorio: id, periodo: "mes-anterior" }, { empresaId: e, hoje: seguinte, formato, empresa: { nome: "Clima", cnpj: "", logo: null }, agora: HOJE[e], quem } as any);
   };
   /** A linha da planilha pelo rótulo (sem o recuo do nível) */
   const linhaDe = (t: unknown[][], rotulo: string) => {
@@ -401,36 +401,21 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
     } finally { await prisma.contaBancaria.update({ where: { id: conta.id }, data: { ativo: true } }); }
   });
 
-  it("planilha da DRE e da Visão de caixa baixada na tela: os valores da tela", async () => {
-    const { Window } = await import("happy-dom");
-    const w: any = new Window({ url: "http://localhost/" });
-    const antes = new Map<string, PropertyDescriptor | undefined>();
-    const por = (k: string, v: unknown) => { antes.set(k, Object.getOwnPropertyDescriptor(globalThis, k)); Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true }); };
-    const baixados: Blob[] = [];
-    const criarUrl = URL.createObjectURL;
-    try {
-      for (const k of ["document", "navigator", "HTMLElement", "HTMLIFrameElement", "Node", "Event"]) por(k, w[k]);
-      por("window", w); por("self", w); por("IS_REACT_ACT_ENVIRONMENT", true);
-      URL.createObjectURL = ((b: Blob) => { baixados.push(b); return "blob:x"; }) as any;
-      const { act } = await import("react");
-      const { createRoot } = await import("react-dom/client");
-      const { DreView } = await import("@/components/financeiro/dre-view");
-      const { dreDaEmpresa } = await import("@/lib/financeiro/dre-server");
-      for (const e of EMPRESAS) for (const base of ["competencia", "caixa"] as const) {
-        const d = await dreDaEmpresa(e, base, { ano: "2026" }, HOJE[e]);
-        const caixa = w.document.createElement("div"); w.document.body.appendChild(caixa);
-        const root = createRoot(caixa);
-        await act(async () => { root.render(createElement(DreView, { ...d } as any)); });
-        const botao = [...caixa.querySelectorAll("button")].find((b: any) => /Exportar/.test(b.textContent)) as any;
-        await act(async () => { botao.click(); });
-        const linhas = (await baixados.at(-1)!.text()).replace(/^\uFEFF/, "").split("\r\n").map((l) => l.split(";"));
-        const l = linhas.find((y) => y[0] === rotuloDre(d, "RESULTADO_LIQUIDO"))!;
-        expect(l.slice(1).map(num), `${e} ${base}`).toEqual(valoresDre(d, "RESULTADO_LIQUIDO"));
-        await act(async () => root.unmount());
+  it("Exportar da DRE e da Visão de caixa: os valores do relatório, só nos meses com movimento", async () => {
+    const { dreDaEmpresa } = await import("@/lib/financeiro/dre-server");
+    for (const e of EMPRESAS) for (const base of ["competencia", "caixa"] as const) {
+      entrar(e);
+      const d = await dreDaEmpresa(e, base, { ano: "2026" }, HOJE[e]);
+      const arq = await csv("financeiro/relatorios/dre", `base=${base}&ano=2026&formato=csv`);
+      const meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"].map((m) => `${m}/2026`);
+      const indices = arq[0].slice(1).map((t) => (t === "Total 2026" ? 12 : meses.indexOf(t)));
+      expect(indices.at(-1)).toBe(12);
+      for (const id of ["RECEITA_BRUTA", "RECEITA_LIQUIDA", "LUCRO_BRUTO", "RESULTADO_LIQUIDO"]) {
+        const l = arq.find((y) => y[0] === rotuloDre(d, id))!, todos = valoresDre(d, id);
+        expect(l.slice(1).map(num), `${e} ${base} ${id}`).toEqual(indices.map((i) => todos[i]));
+        // O mês que não aparece não tem valor
+        todos.forEach((v, i) => { if (!indices.includes(i)) expect(v, `${e} ${base} ${id} ${i}`).toBe(0); });
       }
-    } finally {
-      URL.createObjectURL = criarUrl;
-      for (const [k, v] of antes) if (v) Object.defineProperty(globalThis, k, v); else delete (globalThis as any)[k];
     }
   });
 });

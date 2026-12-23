@@ -15,6 +15,7 @@ import { PlanosManutencaoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
 import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server";
 import { semDecimal } from "@/lib/decimal";
 import { versaoDoContrato } from "@/lib/contratos/versao-server";
+import { APLICAR_VALOR } from "@/lib/contratos/valor-contrato";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 
 export const metadata: Metadata = { title: "Editar contrato" };
@@ -24,8 +25,11 @@ export const metadata: Metadata = { title: "Editar contrato" };
  * botão = editar): quem só visualiza vai para a visualização (/contratos/[id]) — o antigo formulário em
  * "somente leitura" saiu (um jeito só de ver o contrato); quem não vê contratos, para /sem-permissao.
  */
-export default async function EditarContratoPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditarContratoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ aplicar?: string }> }) {
   const { id } = await params;
+  const aplicarPedido = (await searchParams)?.aplicar;
+  // A escolha feita ao clicar em Editar (components/contratos/editar-contrato); sem ela, a pergunta aparece ao salvar
+  const aplicar = APLICAR_VALOR.find((v) => v === aplicarPedido) ?? null;
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
   const u = session.user;
   if (!pode(u.permissoes, "contratos", "editar", u.role)) {
@@ -33,7 +37,7 @@ export default async function EditarContratoPage({ params }: { params: Promise<{
   }
   const empresaId = u.empresaId;
 
-  const contrato = await prisma.contrato.findFirst({ where: { id, empresaId }, include: INCLUIR_CONTRATO });
+  const contrato = await prisma.contrato.findFirst({ where: { id, empresaId }, include: { ...INCLUIR_CONTRATO, cliente: { select: { nome: true, nomeFantasia: true } } } });
   if (!contrato) notFound();
   const [horarioComercial, catalogoServicos, categoriaPadrao, proximaParcela, versao] = await Promise.all([
     jornadaDaEmpresa(prisma, empresaId).then(rotuloDaJornada),
@@ -47,14 +51,14 @@ export default async function EditarContratoPage({ params }: { params: Promise<{
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
   const pessoas = podeTrocarVendedor ? await prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [];
   const { vendedor, ...dados } = contrato;
-  const vendedorNoCabecalho = (vendedor || podeTrocarVendedor) ? (
+  const vendedorTravado = (vendedor || podeTrocarVendedor) ? (
     <VendedorTravado url={`/api/contratos/${contrato.id}/vendedor`} vendedor={vendedor} podeTrocar={podeTrocarVendedor} opcoes={pessoas} dica="Fica no histórico do contrato." />
   ) : null;
 
-  // A aba "Planos de manutenção": os planos ligados e o atalho para criar um (só para quem vê PMOC, com o módulo)
+  // Os planos de manutenção no Atendimento: os planos ligados e o atalho para criar um (só para quem vê PMOC, com o módulo)
   const planos = await planosDoContrato(u, contrato);
   const planosManutencao = planos ? <PlanosManutencaoDoContrato {...planos} /> : null;
 
   // Decimal não atravessa para o formulário (lib/decimal): valor mensal/total, % de reajuste e o histórico vão como número
-  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><ContratoForm initialData={semDecimal(dados)} versao={versao} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorNoCabecalho} planosManutencao={planosManutencao} categoriaPadrao={categoriaPadrao} proximaParcela={proximaParcela} /></ProtegerSaida>;
+  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><ContratoForm initialData={semDecimal(dados)} versao={versao} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorTravado} planosManutencao={planosManutencao} categoriaPadrao={categoriaPadrao} proximaParcela={proximaParcela} aplicar={aplicar} /></ProtegerSaida>;
 }

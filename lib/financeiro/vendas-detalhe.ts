@@ -17,7 +17,9 @@ import { dataBr, type Venda } from "@/lib/financeiro/vendas-relatorios";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
 
 export const TITULO_RELACAO_VENDAS = "Relação de vendas";
-export const SUB_RELACAO_VENDAS = "Cada venda do período, com o total por mês e o que já foi recebido, está em aberto ou vencido.";
+export const SUB_RELACAO_VENDAS = "Cada venda do período com a nota fiscal, a negociação, os valores e a situação.";
+/** A nota, a negociação e o desconto de uma venda (lib/financeiro/vendas-notas-server) */
+export interface DetalheDaVenda { nota: string | null; notaSituacao: string | null; negociacao: string; desconto: number }
 export const URL_RELACAO_VENDAS = "/financeiro/relatorios/vendas-relacao";
 export const API_RELACAO_VENDAS = "/api/financeiro/relatorios/vendas-relacao";
 
@@ -43,7 +45,11 @@ export const situacaoDaUrl = (v: string | null | undefined): SituacaoVenda | nul
   (SITUACOES_VENDA as readonly string[]).includes(v ?? "") ? (v as SituacaoVenda) : null;
 
 /** A situação financeira de uma venda (reais) */
-export interface ValoresSituacao { recebido: number; aberto: number; vencido: number; perda: number }
+export interface ValoresSituacao {
+  recebido: number; aberto: number; vencido: number; perda: number;
+  /** A soma dos dias de atraso das parcelas vencidas em aberto, e quantas são (a média sai das duas) */
+  diasAtraso?: number; parcelasAtraso?: number;
+}
 export const SITUACAO_ZERO: ValoresSituacao = { recebido: 0, aberto: 0, vencido: 0, perda: 0 };
 
 /** Vencida (algo vencido), em aberto (falta receber), perda (dada como perdida) ou recebida */
@@ -68,6 +74,12 @@ export interface LinhaRelacaoVenda {
   origem: string;
   cliente: string;
   vendedor: string;
+  nota: string;
+  notaSituacao: string;
+  negociacao: string;
+  /** O valor antes do desconto do documento */
+  bruto: number;
+  desconto: number;
   valor: number;
   recebido: number;
   aberto: number;
@@ -76,7 +88,7 @@ export interface LinhaRelacaoVenda {
   href: string;
 }
 
-export interface TotaisVendas { vendas: number; valor: number; recebido: number; aberto: number; vencido: number }
+export interface TotaisVendas { vendas: number; bruto: number; desconto: number; valor: number; recebido: number; aberto: number; vencido: number }
 
 /** Os meses do período (AAAA-MM) */
 export function mesesEntre(de: string, ate: string): string[] {
@@ -95,6 +107,7 @@ export function mesesEntre(de: string, ate: string): string[] {
 export function relacaoVendas(
   vendas: readonly Venda[], dias: { de: string; ate: string },
   filtro: { situacao?: SituacaoVenda | null; vendedor?: string | null } = {},
+  detalhes: ReadonlyMap<string, DetalheDaVenda> = new Map(),
 ) {
   const doPeriodo = vendas.filter((v) => noPeriodo(v.dia, dias));
   // Os cartões por situação contam antes do filtro de situação (são o próprio filtro)
@@ -105,13 +118,15 @@ export function relacaoVendas(
 
   const filtradas = doVendedor.filter((v) => !filtro.situacao || situacaoDaVenda(sit(v)) === filtro.situacao)
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.cliente.localeCompare(b.cliente, "pt-BR") || a.contaId.localeCompare(b.contaId));
-  const t = { vendas: 0, valor: 0, recebido: 0, aberto: 0, vencido: 0 };
+  const t = { vendas: 0, desconto: 0, valor: 0, recebido: 0, aberto: 0, vencido: 0 };
   const linhas: LinhaRelacaoVenda[] = filtradas.map((v) => {
-    const s = sit(v);
+    const s = sit(v), d = detalhes.get(v.contaId), desconto = cent(d?.desconto ?? 0);
+    t.desconto += desconto;
     t.vendas += 1; t.valor += cent(v.valor); t.recebido += cent(s.recebido); t.aberto += cent(s.aberto); t.vencido += cent(s.vencido);
     return {
       contaId: v.contaId, dia: v.dia, descricao: v.descricao ?? "", origem: v.origem ?? "Lançamento", cliente: v.cliente,
-      vendedor: v.vendedor ?? "Sem vendedor", valor: v.valor, recebido: s.recebido, aberto: s.aberto, vencido: s.vencido,
+      vendedor: v.vendedor ?? "Sem vendedor", nota: d?.nota ?? "", notaSituacao: d?.notaSituacao ?? "", negociacao: d?.negociacao ?? "Avulsa",
+      bruto: (cent(v.valor) + desconto) / 100, desconto: desconto / 100, valor: v.valor, recebido: s.recebido, aberto: s.aberto, vencido: s.vencido,
       situacao: situacaoDaVenda(s), href: v.href ?? "",
     };
   });
@@ -124,7 +139,7 @@ export function relacaoVendas(
   const meses = mesesEntre(dias.de, dias.ate).map((mes) => ({
     mes, rotulo: rotuloMesMargem(mes), vendas: porMes.get(mes)?.vendas ?? 0, valor: (porMes.get(mes)?.valor ?? 0) / 100,
   }));
-  const total: TotaisVendas = { vendas: t.vendas, valor: t.valor / 100, recebido: t.recebido / 100, aberto: t.aberto / 100, vencido: t.vencido / 100 };
+  const total: TotaisVendas = { vendas: t.vendas, bruto: (t.valor + t.desconto) / 100, desconto: t.desconto / 100, valor: t.valor / 100, recebido: t.recebido / 100, aberto: t.aberto / 100, vencido: t.vencido / 100 };
   return { linhas, total, meses, porSituacao };
 }
 
@@ -139,6 +154,8 @@ export interface ItemBruto {
   quantidade: number;
   /** O valor do item no documento (só para a proporção) */
   valorTotal: number;
+  /** O produto do cadastro (o custo médio) */
+  produtoId?: string;
 }
 
 export interface ItemVendido extends ItemBruto {
@@ -257,12 +274,13 @@ export function tabelaRelacaoVendas(r: ReturnType<typeof relacaoVendas>, o: { ro
         titulo: "Vendas",
         colunas: [
           { titulo: "Cliente", largura: 26 }, { titulo: "Data", largura: 10 }, { titulo: "Venda", largura: 30 }, { titulo: "Origem", largura: 14 },
-          { titulo: "Vendedor", largura: 16 }, { titulo: "Valor", tipo: "valor" }, { titulo: "Recebido", tipo: "valor" },
+          { titulo: "Nota fiscal", largura: 12 }, { titulo: "Situação da nota", largura: 13 }, { titulo: "Negociação", largura: 13 },
+          { titulo: "Vendedor", largura: 16 }, { titulo: "Valor bruto", tipo: "valor" }, { titulo: "Desconto", tipo: "valor" }, { titulo: "Valor líquido", tipo: "valor" }, { titulo: "Recebido", tipo: "valor" },
           { titulo: "Em aberto", tipo: "valor" }, { titulo: "Vencido", tipo: "valor" }, { titulo: "Situação", largura: 10 },
         ],
         linhas: [
-          ...r.linhas.map((l) => ({ celulas: [l.cliente, dataBr(l.dia), l.descricao, l.origem, l.vendedor, l.valor, l.recebido, l.aberto, l.vencido, ROTULO_SITUACAO[l.situacao]] })),
-          ...(r.linhas.length ? [{ celulas: [`Total (${r.total.vendas} ${r.total.vendas === 1 ? "venda" : "vendas"})`, null, null, null, null, r.total.valor, r.total.recebido, r.total.aberto, r.total.vencido, null], estilo: "total" as const }] : []),
+          ...r.linhas.map((l) => ({ celulas: [l.cliente, dataBr(l.dia), l.descricao, l.origem, l.nota, l.notaSituacao, l.negociacao, l.vendedor, l.bruto, l.desconto, l.valor, l.recebido, l.aberto, l.vencido, ROTULO_SITUACAO[l.situacao]] })),
+          ...(r.linhas.length ? [{ celulas: [`Total (${r.total.vendas} ${r.total.vendas === 1 ? "venda" : "vendas"})`, null, null, null, null, null, null, null, r.total.bruto, r.total.desconto, r.total.valor, r.total.recebido, r.total.aberto, r.total.vencido, null], estilo: "total" as const }] : []),
         ],
         vazio: "Nenhuma venda no período.",
       },
