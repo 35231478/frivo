@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Boxes, Package, Plus, Trash2 } from "lucide-react";
 import type { GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
+import { semKits } from "@/lib/produtos/formato";
 import { PilulaComportamento } from "@/components/estoque/categoria-produto";
 import { ComportamentoDoProduto, CustoDoMaterial, ResumoCustoMateriais, useCustosProdutos } from "@/components/estoque/composicao";
 import { Button } from "@/components/ui/button";
@@ -135,7 +136,7 @@ function LinhaProduto({ linha, produtos, produto, custos, disabled, onChange, on
     <Cartao icone={<Package className="w-4 h-4" />} onRemover={onRemover} rotulo={produto?.nome ?? "material"} disabled={disabled} tipo="produto">
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_190px] gap-2 items-end">
         <FormField label="Produto" required>
-          <SeletorCadastro entidade="produtos" itens={produtos} valor={linha.id} onChange={(v) => onChange({ id: v })} nome="produtoId" disabled={disabled} />
+          <SeletorCadastro entidade="produtos" itens={produtos} filtrar={semKits} valor={linha.id} onChange={(v) => onChange({ id: v })} nome="produtoId" disabled={disabled} />
         </FormField>
         <FormField label={`Quantidade${usoDoProduto(produto) ? ` (${usoDoProduto(produto)!.unidadeUso})` : produto?.unidade ? ` (${produto.unidade})` : ""}`} required>
           <QuantidadeUso produto={produto} valor={linha.quantidade} onValor={(q) => onChange({ quantidade: q })} disabled={disabled} data-quantidade-material />

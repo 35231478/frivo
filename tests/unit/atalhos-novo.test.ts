@@ -25,10 +25,10 @@ describe("atalhos do Novo", () => {
     }
     expect(lerTecla({ key: "®", code: "KeyR", altKey: true }, null, 1000, TODOS).acao).toMatchObject({ item: "receber" });
     expect(Object.fromEntries(ATALHOS_NOVO.map((a) => [a.item, textoAtalho(a.item)]))).toEqual({
-      os: "Alt+S", orcamento: "Alt+O", cliente: "Alt+L", contrato: "Alt+B", receber: "Alt+R", pagar: "Alt+D",
+      os: "Alt+S", orcamento: "Alt+O", venda: "Alt+V", cliente: "Alt+L", fornecedor: "Alt+F", contrato: "Alt+B", receber: "Alt+R", pagar: "Alt+D",
     });
     // Alt + letra sem atalho, ou sem permissão, não faz nada (e não segura a tecla do navegador)
-    expect(lerTecla({ key: "f", code: "KeyF", altKey: true }, null, 1000, TODOS).acao).toBeNull();
+    expect(lerTecla({ key: "g", code: "KeyG", altKey: true }, null, 1000, TODOS).acao).toBeNull();
     expect(lerTecla({ key: "d", code: "KeyD", altKey: true }, null, 1000, ["os"]).acao).toBeNull();
   });
 
@@ -72,7 +72,7 @@ describe("atalhos do Novo", () => {
     expect(itensNovoPermitidos(pode(["clientes.criar", "contratos.criar"]), () => true)).toEqual(["cliente", "contrato"]);
     expect(itensNovoPermitidos(pode(["clientes.criar", "contratos.criar"]), (m) => m !== "contratos")).toEqual(["cliente"]);
     expect(itensNovoPermitidos(pode(["ordens.criar", "orcamentos.criar"]), (m) => m !== "orcamentos")).toEqual(["os"]);
-    expect(itensNovoPermitidos(pode(["financeiro.contasReceber", "financeiro.fluxoCaixa"]), () => true)).toEqual(["receber", "pagar"]);
+    expect(itensNovoPermitidos(pode(["financeiro.contasReceber", "financeiro.fluxoCaixa"]), () => true)).toEqual(["fornecedor", "receber", "pagar"]);
     expect(itensNovoPermitidos(pode([]), () => true)).toEqual([]);
   });
 

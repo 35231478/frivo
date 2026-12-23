@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
+import { semKits } from "@/lib/produtos/formato";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SugestoesCompra, useSugestoesCompra } from "@/components/compras/sugestoes-compra";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
@@ -206,7 +207,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
               {/* min-w-0: o nome longo do produto não invade a Descrição (VO-22) */}
               <div className="col-span-12 md:col-span-4 min-w-0">
                 <label className="text-[11px] text-ink-muted">Produto</label>
-                <SeletorCadastro entidade="produtos" itens={produtos} valor={it.produtoId} vazio="Manual / digitar" editavel onChange={(v) => escolherProduto(it._k, v)} />
+                <SeletorCadastro entidade="produtos" itens={produtos} filtrar={semKits} valor={it.produtoId} vazio="Manual / digitar" editavel onChange={(v) => escolherProduto(it._k, v)} />
               </div>
               <div className="col-span-12 md:col-span-3 min-w-0">
                 <label htmlFor={`item-${it._k}-descricao`} className="text-[11px] text-ink-muted">Descrição</label>

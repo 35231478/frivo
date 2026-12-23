@@ -87,16 +87,16 @@ describe("ES-05: 'Compras pendentes' do Painel abre só os pedidos em aberto", (
 });
 
 describe("IN-05: cliente sem contato para o relatório abre a edição na aba Comunicação", () => {
-  it("a ficha em consulta não tem a aba; a edição tem", () => {
+  it("a edição abre a seção Comunicação pedida no link", () => {
     const d = {
       osSemTecnico: 0, osSemTecnicoId: null, atendimentosAtraso: 0, atividadesEsquecidas: 0, atividadeEsquecidaOsId: null,
       foraDoNumero: { contasPagarHoje: 0, contasReceberHoje: 0, relatoriosSemContato: 1, relatorioSemContatoClienteId: "cli9", relatorioSemContatoCliente: "Padaria Sol" },
     } as unknown as DadosPendencias;
     expect(itemPendencia("relatorioSemContato", d).href).toBe("/clientes/cli9/editar?aba=comunicacao");
-    // A ficha em consulta manda "comunicacao" para a Geral; a edição abre a aba pedida
-    // (a lista das abas só da edição pode crescer: o que importa é "comunicacao" estar nela)
-    const soNaEdicao = fonte("components/forms/cliente-form.tsx").match(/\(isEditing \|\| !\[([^\]]*)\]\.includes\(abaPedida\)\)/);
-    expect(soNaEdicao?.[1]).toContain('"comunicacao"');
+    // 23/12: na edição, a página única abre a seção pedida; no cadastro novo a seção não existe
+    const form = fonte("components/forms/cliente-form.tsx");
+    expect(form).toContain("new Set([...SECOES_ABERTAS, ...(abaPedida ? [abaPedida] : [])])");
+    expect(form).toMatch(/\{isEditing && \(consulta \|\| perfis\.cliente\) && \(\s*<SecaoCadastro \{\.\.\.secao\("comunicacao"\)\}/);
   });
 });
 

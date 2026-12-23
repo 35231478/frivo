@@ -156,7 +156,7 @@ describe("o menu da NF-e: Gerar compra e Vincular", () => {
     expect(nav.push).toHaveBeenLastCalledWith("/estoque/notas/nc3");
   });
 
-  it("Gerar compra com conta parecida: pergunta antes; cancelar não chama; erro do servidor vira aviso", async () => {
+  it("Gerar compra de quem não lança, com conta parecida: pergunta antes; cancelar não chama; erro do servidor vira aviso", async () => {
     const parecida = { id: "cp1", numero: "CP-77", descricao: "Gás", fornecedor: "Refrigas", valor: 1453, vencimento: "2026-12-12", status: "PENDENTE" };
     await montar(nfe({ parecidas: [parecida as any] }), { podeLancar: false });
     avisos.confirmar.mockResolvedValueOnce(false);
@@ -172,6 +172,31 @@ describe("o menu da NF-e: Gerar compra e Vincular", () => {
     await esperar();
     expect(avisos.toast).toHaveBeenLastCalledWith("Esta nota já tem nota de compra.", "erro");
     expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it("Gerar compra de quem lança no financeiro: a janela avisa a conta parecida e manda a categoria e o Gerar financeiro", async () => {
+    const parecida = { id: "cp1", numero: "CP-77", descricao: "Gás", fornecedor: "Refrigas", valor: 1453, vencimento: "2026-12-12", status: "PENDENTE" };
+    respostas["GET /api/fiscal/recebidas/n1/compra"] = { status: 200, corpo: { categoriaId: "cat1" } };
+    respostas["GET /api/cadastros/categorias-financeiras"] = { status: 200, corpo: [] };
+    respostas["POST /api/fiscal/recebidas/n1/compra"] = { status: 409, corpo: { erro: "Esta nota já tem nota de compra." } };
+    await montar(nfe({ parecidas: [parecida as any] }));
+    const menu = await abrirMenu();
+    await act(async () => { (menu.querySelector("[data-gerar-compra]") as HTMLElement).click(); });
+    await esperar();
+    const janela = document.querySelector("[data-janela-gerar-compra]") as HTMLElement;
+    expect(janela.querySelector("[data-aviso-parecida]")?.textContent).toContain("A conta CP-77 tem o mesmo fornecedor e o mesmo valor.");
+    expect(chamadas.filter((c) => c.startsWith("POST"))).toEqual([]);
+
+    const gerar = () => act(async () => { (janela.querySelector("[data-confirmar-gerar-compra]") as HTMLElement).click(); });
+    await gerar(); await esperar();
+    expect(janela.querySelector("[role=alert]")?.textContent).toBe("Esta nota já tem nota de compra.");
+    expect(nav.push).not.toHaveBeenCalled();
+
+    respostas["POST /api/fiscal/recebidas/n1/compra"] = { status: 201, corpo: { notaCompraId: "nc7", nova: true, pronta: false } };
+    await gerar(); await esperar();
+    expect(chamadas.filter((c) => c.startsWith("POST")).at(-1)).toBe('POST /api/fiscal/recebidas/n1/compra {"categoriaId":"cat1","gerarFinanceiro":true}');
+    expect(avisos.toast).toHaveBeenLastCalledWith("Nota de compra criada. Confira os itens e lance.");
+    expect(nav.push).toHaveBeenCalledWith("/estoque/notas/nc7");
   });
 });
 

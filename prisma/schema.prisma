@@ -607,6 +607,10 @@ model Empresa {
   anexosExcluidos         AnexoExcluido[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
+  marcas                  Marca[]
+  produtoConversoesCompra ProdutoConversaoCompra[]
+  produtoFotos            ProdutoFoto[]
+  etiquetasImpressoes     EtiquetaImpressao[]
   contasBancarias         ContaBancaria[]
   /// Transferências entre as contas da empresa (docs/fluxo-extrato, Parte 3)
   transferenciasContas    TransferenciaConta[]
@@ -1399,6 +1403,8 @@ model Usuario {
   contaPagarAnexos       ContaPagarAnexo[]           @relation("ContaPagarAnexoAutor")
   pedidoCompraAnexos     PedidoCompraAnexo[]         @relation("PedidoCompraAnexoAutor")
   fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
+  produtoFotos           ProdutoFoto[]               @relation("ProdutoFotoAutor")
+  etiquetasImpressoes    EtiquetaImpressao[]         @relation("EtiquetaImpressaoAutor")
   documentosImportados   DocumentoImportado[]        @relation("DocumentoImportadoPor")
   documentosResolvidos   DocumentoImportado[]        @relation("DocumentoResolvidoPor")
   anexosExcluidos        AnexoExcluido[]             @relation("AnexoExcluidoPor")
@@ -1799,6 +1805,10 @@ model Cliente {
   nome                       String
   nomeFantasia               String?          @map("nome_fantasia")
   cpfCnpj                    String?          @map("cpf_cnpj")
+  /// Novo cadastro (23/12, como no Conta Azul): código da pessoa, RG e data de nascimento (pessoa física) ou de abertura (empresa)
+  codigo                     String?
+  rg                         String?
+  dataNascimento             DateTime?        @map("data_nascimento") @db.Date
   inscricaoEstadual          String?          @map("inscricao_estadual")
   // Informações fiscais (alimentam o tomador da NFS-e e, no futuro, o destinatário da NF de produto)
   optanteSimples             Boolean?         @map("optante_simples")
@@ -2782,6 +2792,12 @@ model Servico {
   descricao   String?
   unidade     String   @default("un")
   valorPadrao Decimal? @map("valor_padrao") @db.Decimal(10, 2)
+  /// Como no Conta Azul: PRESTADO (vendido ao cliente), TOMADO (contratado de terceiros) ou AMBOS (texto + CHECK).
+  /// O tomado não aparece nas escolhas de venda (lib/servicos/tipo)
+  tipo        String   @default("PRESTADO")
+  /// Quanto o serviço custa para a empresa (só para quem pode ver custo)
+  valorCusto  Decimal? @map("valor_custo") @db.Decimal(10, 2)
+  centroCustoId String? @map("centro_custo_id")
   /// COM-1 — categoria do serviço (texto livre, ex.: "Instalação"): usada nas regras de comissão "Sobre: categoria"
   categoria   String?
   /// ANOTAÇÕES 03/12 (Orçamento): "Disponível para". Nulo = TODOS os clientes (catálogo geral). Preenchido = só os
@@ -2832,6 +2848,7 @@ model Servico {
 
   empresa         Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   tabelaExclusiva TabelaPreco?       @relation("ServicoTabelaExclusiva", fields: [tabelaExclusivaId], references: [id], onDelete: SetNull)
+  centroCusto     CentroCusto?       @relation("ServicoCentroCusto", fields: [centroCustoId], references: [id], onDelete: SetNull)
   comissaoRegras  ComissaoRegra[]
   orcamentoItens  OrcamentoServico[]
   medicaoItens    MedicaoItem[]
@@ -2850,6 +2867,7 @@ model Servico {
 
   @@unique([empresaId, codigo])
   @@index([tabelaExclusivaId])
+  @@index([centroCustoId])
   @@map("servicos")
 }
 
@@ -2863,6 +2881,9 @@ model Produto {
   /// Código numérico do produto, sequencial por empresa (1, 2, 3…), gerado ao criar; único na empresa.
   /// Chave da planilha (exportar → editar → importar atualiza em vez de duplicar).
   codigo             Int?
+  /// Código (SKU) digitado pela empresa, como no Conta Azul: aparece no lugar do sequencial (lib/produtos/codigo).
+  /// Único na empresa sem diferença de maiúsculas (índice do prisma/sql/2027-07-06_produtos_sku_kit.sql). Vazio = o sequencial.
+  sku                String?
   nome               String
   descricao          String?
   unidade            String     @default("un")
@@ -2893,6 +2914,10 @@ model Produto {
   /// Categoria (E3.1). Desde "Orçamento E" o comportamento no orçamento vem do USO abaixo; a categoria só
   /// sugere o Uso de um produto novo.
   categoriaProdutoId String?    @map("categoria_produto_id")
+  /// Marca (opcional), do cadastro de Marcas
+  marcaId            String?    @map("marca_id")
+  /// Centro de custo do produto (opcional), como no Conta Azul
+  centroCustoId      String?    @map("centro_custo_id")
   /// "Orçamento E": MATERIAL = consumo, vai dentro do serviço (sem valor para o cliente); PECA = vendida à parte,
   /// em linha própria com valor. O orçamento pode trocar o Uso de um item só naquele orçamento.
   uso                UsoProduto @default(MATERIAL)
@@ -2915,6 +2940,14 @@ model Produto {
   /// "Produto usado" dos materiais lançados na OS que têm registro (lib/relatorio-os/produto-usado).
   fabricante         String?
   registro           String?
+  /// Tipo do item na tabela do SPED ("00" mercadoria para revenda, "07" uso e consumo...); nulo = não informado
+  tipoItem           String?    @map("tipo_item")
+  profundidadeCm     Decimal?   @map("profundidade_cm") @db.Decimal(10, 2)
+  larguraCm          Decimal?   @map("largura_cm") @db.Decimal(10, 2)
+  alturaCm           Decimal?   @map("altura_cm") @db.Decimal(10, 2)
+  volumeM3           Decimal?   @map("volume_m3") @db.Decimal(12, 6)
+  pesoLiquidoKg      Decimal?   @map("peso_liquido_kg") @db.Decimal(12, 3)
+  pesoBrutoKg        Decimal?   @map("peso_bruto_kg") @db.Decimal(12, 3)
   /// Frente F (item 6): VARIAÇÃO. A variação aponta para o produto principal; cada variação é um produto de verdade
   /// (código, preço e saldo próprios). Vazio = produto simples (como sempre).
   produtoPaiId       String?    @map("produto_pai_id")
@@ -2937,7 +2970,11 @@ model Produto {
   deParas            DeParaProdutoFornecedor[]
   categoriaProduto   CategoriaProduto?         @relation(fields: [categoriaProdutoId], references: [id], onDelete: SetNull)
   tabelaExclusiva    TabelaPreco?              @relation("ProdutoTabelaExclusiva", fields: [tabelaExclusivaId], references: [id], onDelete: SetNull)
+  marca              Marca?                    @relation(fields: [marcaId], references: [id], onDelete: SetNull)
+  centroCusto        CentroCusto?              @relation("ProdutoCentroCusto", fields: [centroCustoId], references: [id], onDelete: SetNull)
   kitItens           KitMaterialItem[]
+  /// Preenchido quando este produto É um kit de produtos (Formato Kit): a composição fica no kit
+  kit                KitMaterial?              @relation("ProdutoDoKit")
   servicoMateriais   ServicoMaterial[]
   servicoMateriaisEquipamento ServicoMaterialEquipamento[]
   orcamentoMateriais OrcamentoMaterial[]
@@ -2950,6 +2987,8 @@ model Produto {
   /// Frente F (item 6): o produto principal e as variações dele
   produtoPai         Produto?                  @relation("ProdutoVariacoes", fields: [produtoPaiId], references: [id], onDelete: SetNull)
   variacoes          Produto[]                 @relation("ProdutoVariacoes")
+  conversoesCompra   ProdutoConversaoCompra[]
+  fotos              ProdutoFoto[]
   /// Frente F (item 3): itens dos pedidos de compra recorrentes
   recorrenciaCompraItens PedidoCompraRecorrenciaItem[]
 
@@ -2957,11 +2996,76 @@ model Produto {
   @@index([produtoPaiId])
   @@index([categoriaProdutoId])
   @@index([tabelaExclusivaId])
+  @@index([marcaId])
+  @@index([centroCustoId])
   @@map("produtos")
   /// O-2: os itens da planilha de custo das obras que puxaram este produto
   projetoItens       ProjetoItem[] @relation("ProjetoItemProduto")
   /// O-2 (PR B): os itens dos modelos de composição das obras com este produto
   projetoComposicaoItens ProjetoComposicaoItem[] @relation("ProjetoComposicaoItemProduto")
+}
+
+/// Conversão na compra: 1 [unidade] deste fornecedor = fator [unidade do produto]. Fornecedor nulo = qualquer um
+model ProdutoConversaoCompra {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  produtoId    String   @map("produto_id")
+  fornecedorId String?  @map("fornecedor_id")
+  unidade      String
+  fator        Decimal  @db.Decimal(15, 6)
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  produto    Produto     @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([produtoId])
+  @@index([fornecedorId])
+  @@map("produto_conversoes_compra")
+}
+
+/// Fotos do produto (até 5): o arquivo segue lib/arquivos, como os anexos do fornecedor
+model ProdutoFoto {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  produtoId       String   @map("produto_id")
+  nome            String
+  descricao       String?
+  /// MIME decidido pelos BYTES
+  tipo            String
+  tamanho         Int
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  produto   Produto  @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  criadoPor Usuario? @relation("ProdutoFotoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId])
+  @@index([produtoId])
+  @@index([chaveArquivo])
+  @@map("produto_fotos")
+}
+
+/// Impressão de etiquetas guardada com nome: os produtos, as quantidades e o modelo (lib/produtos/etiqueta › ConfigEtiqueta)
+model EtiquetaImpressao {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  nome        String
+  config      Json
+  criadoPorId String?  @map("criado_por_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  criadoPor Usuario? @relation("EtiquetaImpressaoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, criadoEm])
+  @@map("etiquetas_impressoes")
 }
 
 // ─────────────────────────────────────────────
@@ -5090,6 +5194,10 @@ model Orcamento {
   parcelasPlano           Json?             @map("parcelas_plano")
   observacaoPagamento     String?           @map("observacao_pagamento") @db.Text
   observacaoNota          String?           @map("observacao_nota") @db.Text
+  /// A data do orçamento ou da venda: a que a lista mostra e o período usa (na venda, igual a dataVenda). A natureza de
+  /// operação da venda vai para a NF-e (vazio = a sugerida). SQL: prisma/sql/2027-07-07_venda_data_natureza.sql
+  dataOrcamento           DateTime?         @default(dbgenerated("((now() AT TIME ZONE 'America/Sao_Paulo'::text))::date")) @map("data_orcamento") @db.Date
+  naturezaId              String?           @map("natureza_id")
   /// Garantias (texto curto: "90 dias", "Conforme fabricante"); saem nas Condições do documento
   garantiaServico         String?           @map("garantia_servico")
   garantiaPecas           String?           @map("garantia_pecas")
@@ -5211,6 +5319,9 @@ model Orcamento {
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([contaBancariaId])
+  natureza      NaturezaOperacao?    @relation("OrcamentoNatureza", fields: [naturezaId], references: [id], onDelete: SetNull)
+  @@index([naturezaId])
+  @@index([empresaId, dataOrcamento])
 
   @@unique([codigo, empresaId])
   @@index([empresaId, status])
@@ -5543,6 +5654,8 @@ model OrcamentoDespesa {
   valorTotal    Decimal  @map("valor_total") @db.Decimal(12, 2)
   observacao    String?
   ordem         Int      @default(0)
+  /// O frete da venda, digitado no formulário (no máximo um por orçamento)
+  frete         Boolean  @default(false)
   criadoEm      DateTime @default(now()) @map("criado_em")
 
   orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
@@ -6536,6 +6649,23 @@ enum ComportamentoFaturamento {
 /// Categoria de produto (por empresa): nome + comportamento de faturamento. Duas vêm pré-cadastradas
 /// ("Peças de reposição", "Materiais de instalação/consumo"); o usuário cria outras. Produto sem
 /// categoria é tratado como INCLUSO (lib/estoque/categoria.ts).
+/// Marca do produto, como no Conta Azul. Nome único na empresa sem diferença de maiúsculas (índice do
+/// prisma/sql/2027-07-08_marcas_arredondamento.sql).
+model Marca {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  nome         String
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa  Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  produtos Produto[]
+
+  @@index([empresaId, ativo])
+  @@map("marcas")
+}
+
 model CategoriaProduto {
   id            String                   @id @default(cuid())
   empresaId     String                   @map("empresa_id")
@@ -6563,10 +6693,14 @@ model KitMaterial {
   /// serviço soma por metro a mais (ex.: R$ 150,00). Sem comprimento, o kit é como sempre. Ver lib/orcamentos/metros-linha
   comprimentoPadrao   Decimal? @map("comprimento_padrao") @db.Decimal(10, 2)
   valorMetroAdicional Decimal? @map("valor_metro_adicional") @db.Decimal(12, 2)
+  /// O produto que representa o kit na lista de Produtos (código, preço, situação). Vazio = kit antigo que ainda não abriu
+  /// a lista: o produto nasce sozinho (lib/produtos/kit-server)
+  produtoId    String?  @unique @map("produto_id")
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
+  produto          Produto?          @relation("ProdutoDoKit", fields: [produtoId], references: [id], onDelete: SetNull)
   empresa          Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   itens            KitMaterialItem[]
   servicoMateriais ServicoMaterial[]
@@ -6586,6 +6720,8 @@ model KitMaterialItem {
   /// cima em unidade inteira (barra de 2 m: 3 m = 2 barras, 5 m = 3 barras)
   escalaComprimento Boolean @default(false) @map("escala_comprimento")
   arredondaCima     Boolean @default(false) @map("arredonda_cima")
+  /// Valor unitário dentro do kit (vazio = o valor de venda do produto); a soma sugere o valor de venda do kit
+  valorUnitario     Decimal? @map("valor_unitario") @db.Decimal(10, 2)
 
   kit     KitMaterial @relation(fields: [kitId], references: [id], onDelete: Cascade)
   produto Produto     @relation(fields: [produtoId], references: [id], onDelete: Cascade)
@@ -6757,6 +6893,8 @@ model CentroCusto {
   contasReceber      ContaReceber[]
   contratos          Contrato[]              @relation("ContratoCentroCusto")
   orcamentos         Orcamento[]             @relation("OrcamentoCentroCusto")
+  servicos           Servico[]               @relation("ServicoCentroCusto")
+  produtos           Produto[]               @relation("ProdutoCentroCusto")
   /// Repetir lançamento (PR 4): as regras que levam este centro
   recorrenciasReceber ContaReceberRecorrencia[]
   /// Centros dentro das linhas de rateio das contas a receber (PR 3)
@@ -6783,6 +6921,24 @@ model Fornecedor {
   telefone            String?
   email               String?
   observacoes         String?
+  /// Novo cadastro (23/12): o cadastro completo de quem é só fornecedor. Ligado a um cliente, vale o do cliente
+  codigo                     String?
+  rg                         String?
+  dataNascimento             DateTime? @map("data_nascimento") @db.Date
+  razaoSocial                String?   @map("razao_social")
+  celular                    String?
+  pais                       String?
+  inscricaoEstadual          String?   @map("inscricao_estadual")
+  indicadorInscricaoEstadual String?   @map("indicador_inscricao_estadual")
+  inscricaoMunicipal         String?   @map("inscricao_municipal")
+  cep                        String?
+  endereco                   String?
+  numero                     String?
+  complemento                String?
+  bairro                     String?
+  cidade                     String?
+  estado                     String?
+  codigoIbge                 String?   @map("codigo_ibge")
   /// Padrões aprendidos na nota de compra (E2.1): a próxima nota deste fornecedor já vem com eles
   categoriaPadraoId   String?  @map("categoria_padrao_id")
   centroCustoPadraoId String?  @map("centro_custo_padrao_id")
@@ -6809,6 +6965,7 @@ model Fornecedor {
   recorrenciasCompra PedidoCompraRecorrencia[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
   anexos            FornecedorAnexo[]
+  conversoesCompra  ProdutoConversaoCompra[]
 
   @@unique([empresaId, documento])
   @@index([empresaId, ativo])
@@ -7653,6 +7810,8 @@ model TabelaPreco {
   regraValor       Decimal?        @map("regra_valor") @db.Decimal(10, 2)
   /// Onde a regra vale: "TODOS" (ou vazio) | "SERVICOS" | "PRODUTOS"
   regraAplicaEm    String?         @map("regra_aplica_em")
+  /// O final do preço calculado pela regra: INTEIRO (,00), NOVENTA (,90) ou NOVENTA_E_NOVE (,99). Vazio = sem arredondar
+  regraArredondamento String?      @map("regra_arredondamento")
   /// Vigência (datas inclusivas, opcionais). Fora dela a tabela não vale: o cliente fica com o catálogo.
   vigenciaInicio   DateTime?       @map("vigencia_inicio") @db.Date
   vigenciaFim      DateTime?       @map("vigencia_fim") @db.Date
@@ -9046,6 +9205,10 @@ model NotaFiscal {
   plugnotasId       String?   @unique @map("plugnotas_id")
   protocolo         String?
   numero            String?
+  /// O recibo provisório (RPS) que virou a nota, como o PlugNotas informa na consulta. Vazio nas notas de antes.
+  /// SQL: prisma/sql/2027-07-06_nfse_rps.sql
+  rpsNumero         String?   @map("rps_numero")
+  rpsSerie          String?   @map("rps_serie")
   codigoVerificacao String?   @map("codigo_verificacao")
   autorizadaEm      DateTime? @map("autorizada_em")
   /// Endereços do PDF/XML no PlugNotas (exigem o token: a tela baixa pelo nosso servidor)
@@ -13054,6 +13217,7 @@ model NaturezaOperacao {
 
   empresa Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   regras  RegraFiscalProduto[]
+  orcamentos Orcamento[] @relation("OrcamentoNatureza")
 
   @@unique([empresaId, nome])
   @@map("naturezas_operacao")

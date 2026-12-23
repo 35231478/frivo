@@ -310,7 +310,7 @@ export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParce
         empresaId: conta.empresaId, clienteId: conta.clienteId, clienteCnpj: conta.clienteCnpj,
         numero: numeroParcela(conta.numero, i), descricao: descricaoParcela(conta.descricao, i, n),
         valor: parc.valor, status, dataVencimento: new Date(`${parc.vencimento}T00:00:00.000Z`),
-        formaPagamento: conta.formaPagamento, banco: conta.banco, contaBancariaId: conta.contaBancariaId,
+        formaPagamento: parc.forma ?? conta.formaPagamento, banco: conta.banco, contaBancariaId: conta.contaBancariaId,
         ...(principal
           ? { categoriaId: principal.categoriaId, categoria: nomes.get(principal.categoriaId ?? "") ?? null, centroCustoId: principal.centroCustoId }
           : { categoriaId: conta.categoriaId, categoria: conta.categoria, centroCustoId: conta.centroCustoId }),

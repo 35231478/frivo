@@ -12,7 +12,15 @@ export const MIN_PARCELAS = 2;
 export const MAX_PARCELAS = 48;
 
 /** Uma parcela do plano: vencimento "AAAA-MM-DD" (dia civil) e valor em reais */
-export interface ParcelaPlano { vencimento: string; valor: number }
+export interface ParcelaPlano {
+  vencimento: string;
+  valor: number;
+  /** A forma de receber desta parcela, quando não é a da conta (entrada no PIX, o resto no boleto) */
+  forma?: FormaDaParcela | null;
+}
+/** O enum FormaPagamento do financeiro */
+export type FormaDaParcela = "BOLETO" | "PIX" | "TRANSFERENCIA" | "DINHEIRO" | "CARTAO" | "CHEQUE";
+export const FORMAS_DA_PARCELA: readonly FormaDaParcela[] = ["PIX", "BOLETO", "CARTAO", "TRANSFERENCIA", "DINHEIRO", "CHEQUE"];
 
 const cent = (v: number) => Math.round(Number(v) * 100);
 const reais = (c: number) => c / 100;

@@ -177,8 +177,8 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
 export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], ve: { clientes: boolean; fornecedores: boolean } = { clientes: true, fornecedores: true }) {
   const statusFiltro = sp.inadimplentes === "1" ? "INADIMPLENTE" as const
     : (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
-  // Por padrão lista só os ativos; "Mostrar inativos" mostra só os inativos (anotação do Edione)
-  const where: any = { empresaId, ativo: sp.inativos !== "1" };
+  // Por padrão lista só os ativos; Inativo (?inativos=1) mostra só os inativos e Todos (?inativos=todos), os dois
+  const where: any = { empresaId, ...situacaoDoCadastro(sp.inativos) };
   if (statusFiltro) Object.assign(where, whereStatusFinanceiroCliente(statusFiltro));
   if (sp.busca) {
     where.OR = [
@@ -189,18 +189,100 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
       ...variantesDocumento(sp.busca).map((v) => ({ cpfCnpj: { contains: v } })),
       // "clinica" também acha "Clínica" (lib/busca-sem-acento)
       ...semAcento,
+      { codigo: { equals: sp.busca.trim(), mode: "insensitive" } },
     ];
   }
   if (sp.segmento) where.segmento = sp.segmento;
   // Etiqueta do cliente (Geral › Adicionar etiquetas): a grafia é a da empresa (a rota de gravar unifica)
   if (sp.etiqueta?.trim()) where.etiquetas = { has: sp.etiqueta.trim() };
+  const mais = whereCadastro(sp);
+  if (mais.length) where.AND = [...(where.AND ?? []), ...mais];
   // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
   where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };
 }
 
+/** Os países do cadastro: quem não é estrangeiro é do Brasil, mesmo sem o campo preenchido */
+export const PAIS_BRASIL = "Brasil";
+export const TIPOS_PESSOA = ["JURIDICA", "FISICA", "ESTRANGEIRA"] as const;
+
+/** Cidade, UF, código, inscrições e data do cadastro: as mesmas colunas no cliente e em quem é só fornecedor */
+const igualSemCaixa = (v: string) => ({ equals: v, mode: "insensitive" as const });
+function whereDoCadastroComum(sp: SP) {
+  const contem = (v: string) => ({ contains: v, mode: "insensitive" as const });
+  const criadoEm = periodoInstanteBR(sp.cadastroDe, sp.cadastroAte);
+  const cidade = sp.cidade?.trim(), uf = sp.uf?.trim();
+  return {
+    lugar: { ...(cidade && { cidade: igualSemCaixa(cidade) }), ...(uf && { estado: igualSemCaixa(uf) }) },
+    resto: {
+      ...(sp.codigo?.trim() && { codigo: contem(sp.codigo.trim()) }),
+      ...(sp.ie?.trim() && { inscricaoEstadual: contem(sp.ie.trim()) }),
+      ...(sp.im?.trim() && { inscricaoMunicipal: contem(sp.im.trim()) }),
+      ...(criadoEm && { criadoEm }),
+    },
+  };
+}
+
+/**
+ * Os filtros de cadastro do Mais filtros (como no Conta Azul): Cidade, UF e País (no endereço do cadastro ou num local
+ * ativo dele), Tipo de pessoa, Código, Inscrição estadual, Inscrição municipal e Data do cadastro.
+ */
+function whereCadastro(sp: SP): any[] {
+  const pais = sp.pais?.trim();
+  const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
+  const { lugar, resto } = whereDoCadastroComum(sp);
+  return [
+    // Cidade e UF no mesmo endereço: um local em Campinas e outro no Rio não é "Campinas, RJ"
+    ...(Object.keys(lugar).length ? [{ OR: [lugar, { unidades: { some: { ativo: true, ...lugar } } }] }] : []),
+    ...(pais ? [pais === PAIS_BRASIL ? { OR: [{ tipoPessoa: { not: "ESTRANGEIRA" } }, { pais: igualSemCaixa(pais) }] } : { tipoPessoa: "ESTRANGEIRA", pais: igualSemCaixa(pais) }] : []),
+    ...(tipo ? [{ tipoPessoa: tipo }] : []),
+    ...Object.entries(resto).map(([k, v]) => ({ [k]: v })),
+  ];
+}
+
+/** A situação da lista de clientes e fornecedores (?inativos=): Ativo (o padrão), Inativo ou Todos */
+export const situacaoDoCadastro = (inativos: string | undefined) => (inativos === "todos" ? {} : { ativo: inativos !== "1" });
+
+/**
+ * Quem existe só como fornecedor (sem cliente ligado), com a mesma busca e os mesmos filtros da lista. Os que só existem
+ * no cliente (segmento, etiqueta e situação financeira) deixam esses de fora: null. O tipo de pessoa vem do documento,
+ * gravado só com os dígitos: 14 = jurídica, 11 = física ("_" no LIKE é um caractere qualquer).
+ */
+export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
+  if ([sp.segmento, sp.status, sp.inadimplentes, sp.etiqueta].some((v) => v?.trim())) return null;
+  const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
+  if (tipo === "ESTRANGEIRA") return null;
+  const pais = sp.pais?.trim();
+  const { lugar, resto } = whereDoCadastroComum(sp);
+  const busca = (sp.busca ?? "").trim();
+  const dig = busca.replace(/\D/g, "");
+  return {
+    empresaId, clienteId: null, perfilFornecedor: true, ...situacaoDoCadastro(sp.inativos),
+    ...lugar, ...resto,
+    // Sem país gravado, o fornecedor é do Brasil (o país só é pedido no cadastro estrangeiro)
+    ...(pais && (pais === PAIS_BRASIL ? { AND: [{ OR: [{ pais: null }, { pais: igualSemCaixa(pais) }] }] } : { pais: igualSemCaixa(pais) })),
+    ...(tipo === "JURIDICA" && { documento: { startsWith: "_".repeat(14) } }),
+    ...(tipo === "FISICA" && { documento: { startsWith: "_".repeat(11) }, NOT: { documento: { startsWith: "_".repeat(12) } } }),
+    ...(busca && { OR: [
+      { nome: { contains: busca, mode: "insensitive" as const } },
+      { razaoSocial: { contains: busca, mode: "insensitive" as const } },
+      { email: { contains: busca, mode: "insensitive" as const } },
+      { codigo: igualSemCaixa(busca) },
+      ...(dig.length >= 3 ? [{ documento: { contains: dig } }, { telefone: { contains: dig } }] : []),
+    ] }),
+  };
+}
+
 /** Status gravado antigo na URL → etapa do ciclo (links antigos continuam funcionando) */
 const ETAPA_DO_STATUS: Record<string, string> = { REPROVADO: "RECUSADO", CONVERTIDA: "CONVERTIDO" };
+
+/** Tipo de negociação e Tipo de item (como no Conta Azul): valem na lista e nos totais do período. A venda é o registro com a data da venda */
+export function condNegociacao(sp: SP): object[] {
+  return [
+    ...(sp.negociacao === "VENDA" ? [{ dataVenda: { not: null } }] : sp.negociacao === "ORCAMENTO" ? [{ dataVenda: null }] : []),
+    ...(sp.item === "SERVICO" ? [{ servicos: { some: {} } }] : sp.item === "PRODUTO" ? [{ produtos: { some: {} } }] : []),
+  ];
+}
 
 export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), diasVencendo = DIAS_ORCAMENTO_VENCENDO_PADRAO) {
   const where: any = { empresaId };
@@ -210,8 +292,8 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   const porEtapa = etapa ? whereEtapa(etapa, hojeDiaCivil(agora)) : null;
   // Cancelado = orçamento inativado: fica fora da lista padrão (filtre o status ou marque "Mostrar cancelados")
   if (porEtapa) e.push(porEtapa);
-  // Com o chip Situações ligado, ele decide (escolher "Cancelado" traz os cancelados)
-  else if (!mostrarCancelados(sp) && !lerLista(sp.situacoes).length) where.status = { not: "CANCELADO" };
+  // Com o chip Situações ou o quadro Cancelados ligado, ele decide (escolher "Cancelado" traz os cancelados)
+  else if (!mostrarCancelados(sp) && sp.card !== "CANCELADO" && !lerLista(sp.situacoes).length) where.status = { not: "CANCELADO" };
   // Os chips da lista (Field, op04): Situações, Moeda, Cliente e Criado por (lib/orcamentos/filtros-chips.ts)
   e.push(...condicoesChips(sp, hojeDiaCivil(agora)));
   // Sino: respostas do cliente (aprovou/recusou) que ninguém abriu ainda
@@ -219,11 +301,7 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   // Painel de pendências: enviados que vencem até o prazo do aviso da empresa (lib/orcamentos/ciclo.ts)
   if (sp.validade === FILTRO_VENCENDO) e.push(whereOrcamentoVencendo(hojeDiaCivil(agora), diasVencendo));
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOrcamentoAguardando());
-  // Tipo de negociação (como no Conta Azul): a venda é o registro com a data da venda
-  if (sp.negociacao === "VENDA") e.push({ dataVenda: { not: null } });
-  if (sp.negociacao === "ORCAMENTO") e.push({ dataVenda: null });
-  if (sp.item === "SERVICO") e.push({ servicos: { some: {} } });
-  if (sp.item === "PRODUTO") e.push({ produtos: { some: {} } });
+  e.push(...condNegociacao(sp));
   if (e.length) where.AND = e;
   const tipoOrcamento = doEnum(sp.tipo, ENUMS_DA_URL.tipoOrcamento);
   if (tipoOrcamento) where.tipo = tipoOrcamento;
@@ -530,13 +608,14 @@ export function whereListaReceber(empresaId: string, sp: SP, periodo: Periodo, a
 /* ───────── Orçamentos: período + cards de funil (o mesmo padrão das telas financeiras) ───────── */
 
 /** Os cards de funil do período de Orçamentos, na ordem da tela */
-export const CARDS_PERIODO_ORCAMENTOS = ["EM_ABERTO", "APROVADO", "RECUSADO", "VENCIDO", "TOTAL"] as const;
+export const CARDS_PERIODO_ORCAMENTOS = ["CANCELADO", "PREVISTO", "APROVADO", "TOTAL"] as const;
 export type CardPeriodoOrcamentos = (typeof CARDS_PERIODO_ORCAMENTOS)[number];
 
 /**
  * where de um card de funil (a validade é dia civil de Brasília, como no ciclo):
- * Em aberto = enviado ainda na validade (visto ou não); Aprovados inclui os que já viraram contrato;
- * Vencidos = enviado com a validade vencida sem resposta; Total = todos menos os cancelados.
+ * Previstos = ainda sem resposta (rascunho e enviado, na validade ou não); Aprovados inclui os que já viraram contrato;
+ * Cancelados = cancelados e recusados; Total = previstos e aprovados, como no Conta Azul. Em aberto, Recusado e
+ * Vencido não têm mais quadro: continuam valendo nos links que já existem.
  */
 export function condCardPeriodoOrcamentos(card: string, agora = new Date()) {
   const hoje = hojeDiaCivil(agora);
@@ -545,7 +624,9 @@ export function condCardPeriodoOrcamentos(card: string, agora = new Date()) {
     case "APROVADO": return { status: { in: ["APROVADO", "CONVERTIDA"] } };
     case "RECUSADO": return { status: "REPROVADO" };
     case "VENCIDO": return { status: "ENVIADO", validadeEm: { lt: hoje } };
-    case "TOTAL": return { status: { not: "CANCELADO" } };
+    case "CANCELADO": return { status: { in: ["CANCELADO", "REPROVADO"] } };
+    case "PREVISTO": return { status: { in: ["RASCUNHO", "ENVIADO"] } };
+    case "TOTAL": return { status: { notIn: ["CANCELADO", "REPROVADO"] } };
     default: return null;
   }
 }
@@ -557,13 +638,22 @@ export function condPeriodoCriacao(p: Periodo) {
 }
 
 /**
+ * O período de Orçamentos e vendas pela DATA do registro (dia civil): a da venda ou a do orçamento. O registro de antes
+ * da coluna tem a data vazia: vale a da criação, a mesma que a lista mostra.
+ */
+export function condPeriodoOrcamentos(p: Periodo) {
+  const faixa = faixaDiaCivil(p);
+  return faixa ? { OR: [{ dataOrcamento: faixa }, { dataOrcamento: null, ...condPeriodoCriacao(p) }] } : null;
+}
+
+/**
  * where da LISTA de Orçamentos: os filtros da URL (whereOrcamentos, sem as datas antigas do painel —
- * o período faz esse papel) + o período pela data de criação + o card de funil clicado.
+ * o período faz esse papel) + o período pela data do orçamento ou da venda + o card de funil clicado.
  */
 export function whereListaOrcamentos(empresaId: string, sp: SP, periodo: Periodo, agora = new Date(), diasVencendo = DIAS_ORCAMENTO_VENCENDO_PADRAO) {
   const base = whereOrcamentos(empresaId, { ...sp, dataInicio: undefined, dataFim: undefined }, agora, diasVencendo);
   const and: object[] = [...(base.AND ?? [])];
-  const per = condPeriodoCriacao(periodo);
+  const per = condPeriodoOrcamentos(periodo);
   if (per) and.push(per);
   const card = condCardPeriodoOrcamentos(sp.card ?? "", agora);
   if (card) and.push(card);

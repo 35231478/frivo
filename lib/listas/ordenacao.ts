@@ -7,6 +7,10 @@ import type { MapaOrdem } from "@/lib/listagem";
 export const ORDEM_CLIENTES: MapaOrdem = {
   nome: (d) => ({ nome: d }),
   documento: (d) => ({ cpfCnpj: d }),
+  email: (d) => ({ email: { sort: d, nulls: "last" } }),
+  situacao: (d) => ({ ativo: d }),
+  // O telefone da lista vem do contato principal ou do cadastro: a página ordena pelo que aparece (lib/clientes/lista)
+  telefone: () => ({ nome: "asc" }),
   segmento: (d) => ({ segmento: { sort: d, nulls: "last" } }),
   unidades: (d) => ({ unidades: { _count: d } }),
   os: (d) => ({ ordensServico: { _count: d } }),
@@ -25,8 +29,11 @@ export const ORDEM_ORCAMENTOS: MapaOrdem = {
   valor: (d) => ({ totalGeral: d }),
   status: (d) => ({ status: d }),
   criado: (d) => ({ criadoEm: d }),
+  // Data vazia = registro de antes da coluna: fica do lado dos mais antigos, na ordem da criação
+  data: (d) => [{ dataOrcamento: { sort: d, nulls: d === "asc" ? "first" : "last" } }, { criadoEm: d }],
 };
-export const ORDEM_PADRAO_ORCAMENTOS = [{ criadoEm: "desc" }];
+/** A data primeiro (a que a lista mostra); no mesmo dia, o criado por último em cima */
+export const ORDEM_PADRAO_ORCAMENTOS = [{ dataOrcamento: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }];
 
 /** Faturas (lista de medições): a referência é o mês da fatura (ano e mês juntos) */
 export const ORDEM_FATURAS: MapaOrdem = {

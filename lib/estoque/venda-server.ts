@@ -13,6 +13,7 @@
 import type { Prisma } from "@prisma/client";
 import { movimentar } from "@/lib/estoque/servidor";
 import { arred, PREFIXO_VENDA } from "@/lib/estoque/regras";
+import { abrirKits } from "@/lib/produtos/kit-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 
@@ -23,8 +24,9 @@ interface Quem { empresaId: string; usuarioId?: string | null }
 const NAO_FATURADA = ["RASCUNHO", "AGUARDANDO_APROVACAO", "CANCELADA"] as const;
 const somar = (m: Map<string, number>, id: string, q: number) => m.set(id, arred((m.get(id) ?? 0) + q));
 
-/** Leva o razão da venda ao alvo por produto (ordem fixa: duas vendas dos mesmos produtos trancam na mesma ordem) */
-async function levarAoAlvo(tx: Tx, quem: Quem, refId: string, alvo: Map<string, number>, rotulo: string): Promise<string[]> {
+/** Leva o razão da venda ao alvo por produto. O kit de produtos entra pelos itens dele, que são o que sai (ordem fixa: duas vendas dos mesmos produtos trancam na mesma ordem) */
+async function levarAoAlvo(tx: Tx, quem: Quem, refId: string, vendido: Map<string, number>, rotulo: string): Promise<string[]> {
+  const alvo = await abrirKits(quem.empresaId, vendido, tx);
   const lancado = await tx.movimentacaoEstoque.groupBy({ by: ["produtoId"], where: { empresaId: quem.empresaId, refId }, _sum: { quantidade: true } });
   const fora = new Map(lancado.map((l) => [l.produtoId, arred(-Number(l._sum.quantidade ?? 0))]));
   const produtos = await tx.produto.findMany({
@@ -76,8 +78,10 @@ export async function acertarVendaDoOrcamento(tx: Tx, quem: Quem, orcamentoId: s
     where: { orcamentoId, tipo: "PRODUTO", produtoId: { not: null }, ordemServicoId: null, medicao: { empresaId: quem.empresaId, status: { notIn: [...NAO_FATURADA] } } },
     select: { produtoId: true }, distinct: ["produtoId"],
   })).map((i) => i.produtoId!));
-  const alvo = new Map<string, number>();
-  for (const p of orc.produtos) if (p.produtoId && vendidos.has(p.produtoId)) somar(alvo, p.produtoId, Number(p.quantidade));
+  const linhas = new Map<string, number>();
+  for (const p of orc.produtos) if (p.produtoId && vendidos.has(p.produtoId)) somar(linhas, p.produtoId, Number(p.quantidade));
+  // Kits abertos antes de descontar as OS: nelas o material já é cada item do kit
+  const alvo = await abrirKits(quem.empresaId, linhas, tx);
   if (alvo.size) for (const [id, q] of await nasOsDoOrcamento(tx, quem.empresaId, orcamentoId)) if (alvo.has(id)) alvo.set(id, Math.max(0, arred(alvo.get(id)! - q)));
   return levarAoAlvo(tx, quem, refId, alvo, `Orçamento ${orc.codigo}`);
 }

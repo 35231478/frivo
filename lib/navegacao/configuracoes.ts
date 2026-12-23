@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, Truck, UserSquare2, Bookmark, Bot, PackageCheck, PauseCircle, Receipt, Ruler, Shapes, Smartphone, Warehouse } from "lucide-react";
+import { AlertTriangle, ClipboardList, Truck, UserSquare2, Bookmark, Bot, PackageCheck, PauseCircle, Receipt, Ruler, Shapes, Smartphone, Warehouse, BadgeCheck } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
@@ -190,8 +190,9 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "classificacoes", juntoDe: "marcadores", href: "/configuracoes/classificacoes", icone: Shapes, label: "Classificações da atividade", dica: "O que a atividade é para a empresa (Dados da atividade › Classificação)", termos: ["classificação", "atividade"] },
           { id: "motivos-pausa", href: "/configuracoes/motivos-pausa", icone: PauseCircle, label: "Motivos de pausa", dica: "O que o técnico escolhe ao pausar uma atividade no app (impedimento ou intervalo)", termos: ["impedimento", "intervalo", "pausa"] },
           { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS", termos: ["etapa", "responsável", "compra de peça"] },
-          { id: "kits-material", href: "/configuracoes/kits-material", icone: Boxes, label: "Kits de material", dica: "Conjuntos de produtos com quantidade (ex.: kit de instalação), reutilizados nos materiais padrão dos serviços", termos: ["kit", "instalação"] },
+          { id: "kits-material", href: "/configuracoes/kits-material", icone: Boxes, label: "Kits de produtos", dica: "Conjuntos de produtos com quantidade (ex.: kit de instalação), reutilizados nos materiais padrão dos serviços", termos: ["kit", "instalação"] },
           { id: "categorias-produto", href: "/configuracoes/categorias-produto", icone: Tags, label: "Categorias de produto", dica: "Grupos de produtos para listas, filtros e contagens", termos: ["grupo de produto"] },
+          { id: "marcas", href: "/configuracoes/marcas", icone: BadgeCheck, label: "Marcas", dica: "Marcas dos produtos, usadas nos filtros da lista", termos: ["fabricante"] },
         ],
       },
     ],

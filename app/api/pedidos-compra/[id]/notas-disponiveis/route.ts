@@ -17,7 +17,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (!pedido.fornecedorId) return NextResponse.json([]);
   const notas = await prisma.notaCompra.findMany({
     where: { empresaId, fornecedorId: pedido.fornecedorId, status: "LANCADA", vinculosPedido: { none: {} } },
-    orderBy: { dataEmissao: "desc" }, take: 50,
+    orderBy: { dataEmissao: "desc" },
     select: { id: true, numero: true, serie: true, dataEmissao: true, valorTotal: true },
   });
   return NextResponse.json(notas.map((n) => ({ id: n.id, numero: n.numero, serie: n.serie, dataEmissao: chaveDiaCivil(n.dataEmissao), valorTotal: Number(n.valorTotal) })));

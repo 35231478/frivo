@@ -93,7 +93,11 @@ async function montar(permissoes: Permissoes, o: { role?: string; gaveta?: boole
   await act(async () => { root.render(createElement(PermissoesProvider, { role: o.role ?? "OPERADOR", permissoes, children: tela })); });
   await esperar();
 }
-const selecionar = async (...nomes: string[]) => { for (const n of nomes) await clicar(document.querySelector(`input[aria-label="Selecionar ${n}"]`)); };
+// Como em Produtos: com seleção, as ações ficam no menu "Ações em lote"
+const selecionar = async (...nomes: string[]) => {
+  for (const n of nomes) await clicar(document.querySelector(`input[aria-label="Selecionar ${n}"]`));
+  await clicar(document.querySelector("[data-acoes-lote]"));
+};
 const botaoAplicar = () => document.querySelector('[data-acao-massa="aplicar-fiscal"]') as HTMLButtonElement | null;
 const modal = () => document.querySelector("[data-modal-massa]") as HTMLElement | null;
 const confirmar = () => document.querySelector('[data-acao="confirmar-massa"]') as HTMLButtonElement;

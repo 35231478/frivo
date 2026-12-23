@@ -326,4 +326,57 @@ describe.skipIf(!URL_PG)("Cadastro único com etiquetas e Excluir (PostgreSQL re
     expect(await prisma.contatoCliente.count({ where: { clienteId: id } })).toBe(0);
     expect(await prisma.fornecedor.findUnique({ where: { id: fornecedorId } })).toMatchObject({ clienteId: null });
   });
+
+  // Tela como no Conta Azul (23/12): Inativar e Excluir pela seleção e pela linha, cliente e só fornecedor juntos
+  describe("Inativar e Excluir pela lista", () => {
+    const massa = (acao: string, ids: string[]) => chamar("acoes-massa", "POST", {}, { entidade: "clientes", acao, ids });
+    const fornecedor = (id: string, empresaId = "e1") => prisma.fornecedor.create({ data: { id, empresaId, nome: `Fornecedor ${id}` } });
+    const cliente = (id: string, empresaId = "e1") => prisma.cliente.create({ data: { id, empresaId, nome: `Cliente ${id}`, tipoPessoa: "JURIDICA" } });
+    const existe = async (id: string) => (await prisma.fornecedor.count({ where: { id } })) + (await prisma.cliente.count({ where: { id } }));
+
+    it("Excluir em lote: os sem histórico saem; com conta a pagar ou OS ficam, com o motivo; de outra empresa, nunca", async () => {
+      await Promise.all([fornecedor("fxLivre"), fornecedor("fxConta"), fornecedor("fxOutra", "e2"), cliente("cxLivre"), cliente("cxOS"), cliente("cxOutra", "e2")]);
+      await prisma.contaPagar.create({ data: { id: "cpx", empresaId: "e1", numero: "CP-X", descricao: "Peças", fornecedor: "Fornecedor fxConta", fornecedorId: "fxConta", valorTotal: 10, saldoRestante: 10, dataVencimento: new Date("2026-12-30T12:00:00Z") } });
+      await prisma.ordemServico.create({ data: { id: "osx", empresaId: "e1", numero: "OS-X", clienteId: "cxOS", criadoPorId: "uA", descricao: "x" } });
+      const r = await massa("excluir", ["cxLivre", "cxOS", "cxOutra", "f:fxLivre", "f:fxConta", "f:fxOutra"]);
+      expect(r.status).toBe(200);
+      const itens = Object.fromEntries((r.json.resultados ?? r.json.itens).map((i: any) => [i.id, i]));
+      expect(Object.entries(itens).filter(([, i]: any) => i.ok).map(([id]) => id).sort()).toEqual(["cxLivre", "f:fxLivre"]);
+      expect(itens["cxOS"].motivo).toContain("ordens de serviço");
+      expect(itens["f:fxConta"].motivo).toContain("contas a pagar");
+      expect(await Promise.all(["cxLivre", "fxLivre", "cxOS", "fxConta", "cxOutra", "fxOutra"].map(existe))).toEqual([0, 0, 1, 1, 1, 1]);
+    });
+
+    it("Inativar e Reativar em lote com os dois tipos; sem a permissão de fornecedor, só o cliente muda; sem Excluir, 403", async () => {
+      await Promise.all([fornecedor("fxI"), cliente("cxI")]);
+      logar("e1", montarPermissoes({ clientes: ["visualizar", "editar", "excluir"] }), "OPERADOR");
+      await massa("inativar", ["cxI", "f:fxI"]);
+      const ativos = async () => [(await prisma.cliente.findUnique({ where: { id: "cxI" } })).ativo, (await prisma.fornecedor.findUnique({ where: { id: "fxI" } })).ativo];
+      expect(await ativos()).toEqual([false, true]);
+      expect((await massa("excluir", ["f:fxI"])).json).toBeTruthy();
+      expect(await existe("fxI")).toBe(1);
+      logar("e1", montarPermissoes({ clientes: ["visualizar", "editar"] }), "OPERADOR");
+      expect((await massa("excluir", ["cxI"])).status).toBe(403);
+      logar();
+      await massa("inativar", ["f:fxI"]);
+      expect(await ativos()).toEqual([false, false]);
+      await massa("reativar", ["cxI", "f:fxI"]);
+      expect(await ativos()).toEqual([true, true]);
+    });
+
+    it("Excluir da linha do só fornecedor: 409 com o histórico; outra empresa e ligado a cliente = 404; sem permissão = 403", async () => {
+      await Promise.all([fornecedor("fxL"), fornecedor("fxLO", "e2"), cliente("cxL")]);
+      await prisma.fornecedor.create({ data: { id: "fxLigado", empresaId: "e1", nome: "Ligado", clienteId: "cxL" } });
+      const del = (id: string) => chamar("cadastros-perfis/fornecedor/[id]", "DELETE", { id });
+      expect((await del("fxLO")).status).toBe(404);
+      expect((await del("fxLigado")).status).toBe(404);
+      const com = await del("fxConta");
+      expect([com.status, com.json.historico]).toEqual([409, ["contas a pagar"]]);
+      logar("e1", montarPermissoes({ clientes: ["visualizar", "editar", "excluir"] }), "OPERADOR");
+      expect((await del("fxL")).status).toBe(403);
+      logar();
+      expect((await del("fxL")).status).toBe(200);
+      expect(await existe("fxL")).toBe(0);
+    });
+  });
 });

@@ -133,7 +133,7 @@ describe("CadastroPadrao — clique na linha abre a visualização (fornecedores
     expect($('[data-visualizacao-cadastro="f1"]')).toBeTruthy();
   });
 
-  it("produto: opção pelo rótulo, R$, a categoria pelo nome, o booleano por extenso; Editar só com Configurações › gerenciar", async () => {
+  it("produto: opção pelo rótulo, R$, a categoria pelo nome, o booleano por extenso; com Configurações › gerenciar, abre para editar", async () => {
     await abrirCadastro("produtos", montarPermissoes({ configuracoes: ["visualizar"] }), PRODUTO);
     await clicar($('tr[data-linha="p1"] [data-celula="nome"]'));
     const v = $('[data-visualizacao-cadastro="p1"]')!;
@@ -146,7 +146,9 @@ describe("CadastroPadrao — clique na linha abre a visualização (fornecedores
     act(() => root?.unmount()); root = null; document.body.innerHTML = ""; caixa = document.createElement("div"); document.body.appendChild(caixa);
     await abrirCadastro("produtos", montarPermissoes({ configuracoes: ["visualizar", "gerenciar"] }), PRODUTO);
     await clicar($('tr[data-linha="p1"] [data-celula="nome"]'));
-    expect($("[data-editar-da-visualizacao]")).toBeTruthy();
+    // Como no Conta Azul: quem pode editar já abre o cadastro para editar
+    expect($("[data-visualizacao-cadastro]")).toBeNull();
+    expect($("[data-form-cadastro]")).toBeTruthy();
   });
 
   it("os outros cadastros não mudaram: o clique na linha abre a edição (centro de custo)", async () => {
@@ -156,10 +158,10 @@ describe("CadastroPadrao — clique na linha abre a visualização (fornecedores
     expect(dialogo()!.textContent).toContain("Editar Frota");
   });
 
-  it("o registro liga a visualização só em produtos e fornecedores", async () => {
+  it("o registro liga a visualização só em produtos, serviços e fornecedores", async () => {
     const { CADASTROS } = await import("@/lib/cadastros/registro");
     const ligados = Object.values(CADASTROS).filter((d) => d.visualizarAoAbrir).map((d) => d.entidade).sort();
-    expect(ligados).toEqual(["fornecedores", "produtos"]);
+    expect(ligados).toEqual(["fornecedores", "produtos", "servicos"]);
   });
 });
 

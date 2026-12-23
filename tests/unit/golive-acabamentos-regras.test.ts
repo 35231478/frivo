@@ -55,8 +55,8 @@ describe("a) orçamentos: a validade que passou se chama Vencido — em toda a �
   });
 
   it("card, filtro e selo usam a mesma palavra", () => {
-    expect(fonte("components/orcamento/orcamentos-periodo.tsx")).toContain('rotulo: "Vencidos"');
-    expect(fonte("components/orcamento/painel-totais-orcamentos.tsx")).toContain('rotulo: "Vencidos"');
+    // Os quadros são os quatro do Conta Azul; o link antigo ?card=VENCIDO continua com o nome na etiqueta
+    expect(fonte("components/orcamento/orcamentos-periodo.tsx")).toContain('VENCIDO: "Vencidos"');
     expect(fonte("app/(publico)/orcamento/[token]/page.tsx")).toContain('titulo="Orçamento vencido"');
   });
 });
@@ -92,7 +92,7 @@ describe("b) satisfação = média do aceite das OS", () => {
   it("a coluna mostra a média do aceite de cada cliente e não ordena pelo campo manual antigo", () => {
     expect(fonte("lib/listas/ordenacao.ts")).not.toContain("satisfacao");
     const lista = fonte("app/(dashboard)/clientes/page.tsx");
-    expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150 }');
+    expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150, oculta: true }');
     // PJ4.2 (decisão 14): com o usuário (o "Ver só os próprios" em OS conta só as OS dele)
     // (na 2ª onda da abertura, junto com as visitas e o status financeiro: docs/performance-abertura-telas.md)
     expect(lista).toContain("const idsDaPagina = clientes.map((c) => c.id);");

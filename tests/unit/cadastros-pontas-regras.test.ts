@@ -20,6 +20,7 @@ const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT ${u}`); }, notFound: () => { throw new Error("404"); } }));
 vi.mock("@/lib/orcamentos/form-dados", () => ({ dadosNovoOrcamento: async () => ({}) }));
+vi.mock("@/lib/orcamentos/venda-server", () => ({ vendaParaOFormulario: async () => ({ codigo: "ORC-1", vendedorId: "u1", vendedores: [], podeTrocar: true }) }));
 vi.mock("@/components/forms/orcamento-form", () => ({ OrcamentoForm: () => null }));
 
 describe("medição: excluir só o rascunho limpo", () => {

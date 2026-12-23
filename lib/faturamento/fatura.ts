@@ -119,7 +119,7 @@ export function faturaDoOrcamento(o: EntradaCalculo & {
   servicos: (ItemOrc & { servicoId?: string | null })[];
   produtos: (ItemOrc & { produtoId?: string | null })[];
   /** Parte 18c: as despesas viram linhas "Despesa — ..." (como o "Serviço adicional — ..." da OS), sem desconto */
-  despesas?: ItemOrc[] | null;
+  despesas?: (ItemOrc & { frete?: boolean })[] | null;
 }): Fatura {
   const ordenar = <T extends ItemOrc>(l: T[]) => l.map((it, i) => ({ it, i })).sort((a, b) => (a.it.ordem ?? 0) - (b.it.ordem ?? 0) || a.i - b.i).map((x) => x.it);
   const servicos = ordenar(o.servicos);
@@ -136,7 +136,8 @@ export function faturaDoOrcamento(o: EntradaCalculo & {
       valorUnitario: v.produtos[i].valorUnitario, valorTotal: v.produtos[i].valorTotal, produtoId: p.produtoId ?? null, orcamentoId: o.id,
     })),
     ...despesas.map((d, i) => ({
-      tipo: "SERVICO" as const, descricao: `Despesa — ${d.descricao.trim()}`.slice(0, 500), quantidade: Number(d.quantidade),
+      // O frete acompanha os produtos: fica fora da base da NFS-e e vai na NF-e
+      tipo: d.frete ? "PRODUTO" as const : "SERVICO" as const, descricao: d.frete ? d.descricao.trim() : `Despesa — ${d.descricao.trim()}`.slice(0, 500), quantidade: Number(d.quantidade),
       valorUnitario: v.despesas[i].valorUnitario, valorTotal: v.despesas[i].valorTotal, orcamentoId: o.id,
     })),
   ];
@@ -348,5 +349,5 @@ export const SELECT_ORC = {
   servicos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, servicoId: true } },
   produtos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, produtoId: true } },
   // Parte 18c: as despesas entram na fatura como linhas "Despesa — ..."
-  despesas: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true } },
+  despesas: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, frete: true } },
 } as const;

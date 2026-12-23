@@ -4,14 +4,16 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Ban, CheckCircle2, Download, FileText, Loader2, Printer, QrCode, Receipt, RotateCcw, Tags, X, XCircle } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ChevronDown, Download, FileText, Loader2, Printer, QrCode, Receipt, RotateCcw, Tags, Trash2, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { usePainelGaveta } from "@/components/ui/drawer";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { abrirCamada, fecharCamada, noTopo } from "@/components/ui/camadas";
 import { usePadraoRodape } from "@/components/ui/padrao-janela";
 import { CLASSE_JANELA } from "@/lib/ui/janela";
+import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { useSelecaoMassa } from "@/components/acoes-massa/selecao";
 import {
   ENTIDADE, LIMITE_CONFIRMACAO_REFORCADA, MAX_SELECAO, TAMANHO_PARTE, podeAcao, podeExportar, type AcaoItem,
@@ -38,15 +40,34 @@ const FormDefinirCategoriaMassa = dynamic<ComponentProps<Awaited<ReturnType<type
 
 interface Item { id: string; rotulo: string; ok: boolean; detalhe?: string; codigo?: string; motivo?: string; qrcodeId?: string }
 
-const ICONE: Record<AcaoItem, React.ComponentType<{ className?: string }>> = { inativar: Ban, reativar: RotateCcw, "gerar-qr": QrCode, "aplicar-fiscal": FileText, "definir-categoria": Tags, cancelar: XCircle, "emitir-nfse": Receipt };
+const ICONE: Record<AcaoItem, React.ComponentType<{ className?: string }>> = { inativar: Ban, reativar: RotateCcw, "gerar-qr": QrCode, "aplicar-fiscal": FileText, "definir-categoria": Tags, cancelar: XCircle, "emitir-nfse": Receipt, excluir: Trash2 };
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 
 /** Uma ação aberta de fora da barra para ids escolhidos (ex.: o botão "Inativar" de UMA linha da lista) */
 export interface PedidoAcaoMassa { acao: AcaoItem; ids: string[] }
 
+/** Uma ação própria da lista no menu Ações em lote (barra fixa) */
+export interface ItemLote { id: string; rotulo: string; icone: React.ComponentType<{ className?: string }>; aoEscolher: (ids: string[], limpar: () => void) => void }
+
 /** `aoConcluir`: listas carregadas no cliente recarregam por aqui (padrão: router.refresh()). */
-export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFechado }: {
+export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFechado, lugar = "flutuante", esconder, antes, fixa, itensLote = [] }: {
   aoConcluir?: () => void;
+  /**
+   * Onde a barra fica. "flutuante": embaixo da tela, só com seleção (o padrão). "tabela": no topo da tabela, sempre à
+   * vista e apagada sem seleção, como no Conta Azul (passe na `barra` da TabelaPro). "celular": a flutuante, só no
+   * celular, para a lista que tem a da tabela no computador.
+   */
+  lugar?: "flutuante" | "tabela" | "celular";
+  /** Ações que não cabem no filtro de agora (ex.: Reativar na lista de ativos) */
+  esconder?: readonly AcaoItem[];
+  /** Uma ação própria da lista que vem ANTES das outras (ex.: "Atualizar contratos") */
+  antes?: React.ReactNode;
+  /**
+   * Como no Conta Azul: a barra fica na página, acima da tabela, sempre à vista ("0 registros selecionados"), com um botão
+   * Ações em lote no lugar dos botões soltos. As ações próprias da lista entram no menu por `itensLote`.
+   */
+  fixa?: boolean;
+  itensLote?: ItemLote[];
   /** Uma ação própria da lista, ao lado das outras (ex.: "Informar pedido do cliente", components/pedido-cliente) */
   extra?: React.ReactNode;
   /**
@@ -80,7 +101,8 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
   const acoes = (Object.keys(def.acoes) as AcaoItem[])
     // módulo desligado: a ação some como o servidor recusaria (ex.: "Aplicar dados fiscais" sem a NFS-e)
     .filter((a) => podeAcao(permissoes, role, sel.entidade, a, desligados))
-    .filter((a) => a !== "gerar-qr" || temQr);
+    .filter((a) => a !== "gerar-qr" || temQr)
+    .filter((a) => !esconder?.includes(a));
   const exportar = podeExportar(permissoes, role, sel.entidade);
   const n = sel.selecionados.size;
   // Com algo selecionado na lista que tem a ação, o formulário já desce (abre sem espera quando a pessoa escolher)
@@ -113,13 +135,98 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
     }
   }
 
-  if (!montado || (n === 0 && !acao && !pedido)) return null;
   const faltam = Math.min(sel.total, MAX_SELECAO) - n;
+  const fecharAcao = (houveMudanca: boolean) => { setAcao(null); if (houveMudanca) { sel.limpar(); if (aoConcluir) aoConcluir(); else router.refresh(); } };
+
+  if (lugar === "tabela") {
+    const semSelecao = n === 0 ? "Selecione os registros." : null;
+    return (
+      <>
+        <BarraSelecao n={n} onLimpar={sel.limpar}>
+          {antes}
+          {acoes.map((a) => (
+            <AcaoSelecao key={a} onClick={() => setAcao(a)} motivo={semSelecao} perigo={def.acoes[a]!.irreversivel} data-acao-tabela={a}>{def.acoes[a]!.rotulo}</AcaoSelecao>
+          ))}
+          {extra}
+          {exportar && n > 0 && <AcaoSelecao onClick={baixar} motivo={exportando ? "Exportando…" : null} data-acao-tabela="exportar">Exportar</AcaoSelecao>}
+          {n > 0 && !sel.todosDoFiltro && faltam > 0 && (
+            <button type="button" onClick={sel.selecionarFiltro} disabled={sel.carregandoFiltro} data-acao="selecionar-filtro" className="text-xs text-acento hover:underline disabled:opacity-60">
+              {sel.carregandoFiltro ? "Selecionando…" : `Selecionar ${sel.total > MAX_SELECAO ? `os primeiros ${fmt(MAX_SELECAO)}` : `todos os ${fmt(sel.total)}`} do filtro`}
+            </button>
+          )}
+          {(sel.erroFiltro || erro) && <span role="alert" className="text-xs text-atrasado-texto">{sel.erroFiltro || erro}</span>}
+        </BarraSelecao>
+        {montado && acao && createPortal(
+          <ExecucaoMassa acao={acao} ids={[...sel.selecionados]} previa={previa} podeImprimirQr={temQr && pode("qrcodes", "visualizar")} onFechar={fecharAcao} />,
+          painel ?? document.body,
+        )}
+      </>
+    );
+  }
+
+  const janelas = (
+    <>
+      {acao && (
+        <ExecucaoMassa
+          acao={acao} ids={[...sel.selecionados]} previa={previa}
+          podeImprimirQr={temQr && pode("qrcodes", "visualizar")}
+          onFechar={fecharAcao}
+        />
+      )}
+      {!acao && pedido && (
+        <ExecucaoMassa
+          acao={pedido.acao} ids={pedido.ids} previa={previa} avulso
+          podeImprimirQr={temQr && pode("qrcodes", "visualizar")}
+          onFechar={(houveMudanca) => { onPedidoFechado?.(); if (houveMudanca) { if (aoConcluir) aoConcluir(); else router.refresh(); } }}
+        />
+      )}
+    </>
+  );
+  if (fixa) {
+    const nenhuma = !exportar && acoes.length === 0 && itensLote.length === 0;
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" role="region" aria-label="Ações em lote" data-barra-massa data-barra-fixa>
+        <span className="tabular-nums text-ink" data-contagem aria-live="polite">{fmt(n)} {n === 1 ? "registro selecionado" : "registros selecionados"}</span>
+        {!nenhuma && (
+          <MenuAcoes rotulo="Ações em lote" ocupado={exportando} dadosGatilho={{ "data-acoes-lote": "" }} desabilitado={n === 0} motivo="Selecionar ao menos um registro"
+            gatilho={<>Ações em lote <ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}
+            classeGatilho="inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white hover:bg-surface-page px-3 py-1.5 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed">
+            {(fechar) => (
+              <>
+                {itensLote.map((i) => (
+                  <ItemMenu key={i.id} id={`lote-${i.id}`} icone={i.icone} dados={{ "data-acao-massa": i.id }} onClick={() => { fechar(); i.aoEscolher([...sel.selecionados], sel.limpar); }}>{i.rotulo}</ItemMenu>
+                ))}
+                {exportar && <ItemMenu id="lote-exportar" icone={Download} dados={{ "data-acao-massa": "exportar" }} onClick={() => { fechar(); void baixar(); }}>Exportar</ItemMenu>}
+                {acoes.map((a) => (
+                  <ItemMenu key={a} id={`lote-${a}`} icone={ICONE[a]} perigo={!!def.acoes[a]!.perigo} dados={{ "data-acao-massa": a }} onClick={() => { fechar(); setAcao(a); }}>{def.acoes[a]!.rotulo}</ItemMenu>
+                ))}
+              </>
+            )}
+          </MenuAcoes>
+        )}
+        {n > 0 && (
+          <span className="flex flex-wrap items-center gap-x-3 text-xs">
+            {sel.todosDoFiltro
+              ? <span className="text-ink-muted">{sel.total > MAX_SELECAO ? `Os primeiros ${fmt(MAX_SELECAO)} dos ${fmt(sel.total)} do filtro (máximo por vez)` : `Todos os ${fmt(sel.total)} do filtro`}</span>
+              : faltam > 0 && (
+                <button type="button" onClick={sel.selecionarFiltro} disabled={sel.carregandoFiltro} data-acao="selecionar-filtro" className="text-acento hover:text-acento-hover disabled:opacity-60">
+                  {sel.carregandoFiltro ? "Selecionando…" : sel.total > MAX_SELECAO ? `Selecionar os primeiros ${fmt(MAX_SELECAO)} dos ${fmt(sel.total)}` : `Selecionar todos os ${fmt(sel.total)}`}
+                </button>
+              )}
+            <button type="button" onClick={sel.limpar} className="text-ink-muted hover:text-ink" data-acao="limpar-selecao">Limpar seleção</button>
+          </span>
+        )}
+        {(sel.erroFiltro || erro) && <p className="text-xs text-atrasado" role="alert">{sel.erroFiltro || erro}</p>}
+        {montado && createPortal(janelas, painel ?? document.body)}
+      </div>
+    );
+  }
+  if (!montado || (n === 0 && !acao && !pedido)) return null;
 
   return createPortal(
     <>
       {n > 0 && (
-        <div className="fixed z-40 inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 bottom-20 lg:bottom-6 sm:w-max sm:max-w-[min(960px,calc(100%-2rem))]"
+        <div className={cn("fixed z-40 inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 bottom-20 lg:bottom-6 sm:w-max sm:max-w-[min(960px,calc(100%-2rem))] print:hidden", lugar === "celular" && "md:hidden")}
           role="region" aria-label="Ações em massa" data-barra-massa>
           <div className="rounded-card bg-white text-ink border border-surface-border shadow-elevated px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
             <div className="flex items-center gap-2 min-w-0">
@@ -167,20 +274,7 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
           </div>
         </div>
       )}
-      {acao && (
-        <ExecucaoMassa
-          acao={acao} ids={[...sel.selecionados]} previa={previa}
-          podeImprimirQr={temQr && pode("qrcodes", "visualizar")}
-          onFechar={(houveMudanca) => { setAcao(null); if (houveMudanca) { sel.limpar(); if (aoConcluir) aoConcluir(); else router.refresh(); } }}
-        />
-      )}
-      {!acao && pedido && (
-        <ExecucaoMassa
-          acao={pedido.acao} ids={pedido.ids} previa={previa} avulso
-          podeImprimirQr={temQr && pode("qrcodes", "visualizar")}
-          onFechar={(houveMudanca) => { onPedidoFechado?.(); if (houveMudanca) { if (aoConcluir) aoConcluir(); else router.refresh(); } }}
-        />
-      )}
+      {janelas}
     </>,
     painel ?? document.body,
   );

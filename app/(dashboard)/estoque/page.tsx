@@ -108,7 +108,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                     : "Configurações › Produtos"} (os que controlam estoque).</p>}
                 {/* Teste de usuário novo (22/12): a empresa sem produto ganha o caminho direto para o primeiro cadastro */}
                 {!busca && total === 0 && !sp.situacao && !sp.uso && !sp.categoria && !sp.inativos && temRequisito(CADASTROS.produtos.permissoes.criar, u.permissoes, u.role) && (
-                  <Link href={`${hrefSecaoConfig("produtos")}&novo=1`} className="btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px] mt-2" data-cadastrar-produto>
+                  <Link href="/estoque/produtos?novo=1" className="btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px] mt-2" data-cadastrar-produto>
                     Cadastrar produto
                   </Link>
                 )}

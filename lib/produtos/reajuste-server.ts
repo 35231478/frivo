@@ -2,7 +2,11 @@
  * Frente F (item 4): atualizar o preço de venda em lote, com o registro do antes e depois e o DESFAZER.
  * Tudo filtrado pela empresa da sessão: id de outra empresa não entra (nem na prévia).
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { custosMedios } from "@/lib/estoque/custo";
+import { arred2 } from "@/lib/estoque/preco";
+import { codigoDoProduto } from "@/lib/produtos/codigo";
 import { registrarPrecos, type PrecoMudado } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
 import { itensDoReajuste, precoReajustado, textoDoReajuste, type DadosReajuste, type ItemReajuste, type TipoReajuste } from "@/lib/produtos/reajuste";
@@ -12,7 +16,7 @@ export class ErroReajuste extends Error {
 }
 
 /** Uma linha da prévia / do resultado */
-export interface LinhaReajuste { produtoId: string; nome: string; codigo: number | null; antes: number | null; depois: number | null }
+export interface LinhaReajuste { produtoId: string; nome: string; codigo: string | number | null; antes: number | null; depois: number | null; /** Só para quem vê custo (a rota tira) */ custo?: number | null }
 
 export interface ResultadoReajuste {
   /** O que muda (antes ≠ depois) */
@@ -27,28 +31,35 @@ export interface ResultadoReajuste {
 
 const numero = (v: unknown) => (v == null ? null : Number(v));
 
-type ComProduto = Pick<typeof prisma, "produto">;
+type Calculo = Pick<DadosReajuste, "ids" | "tipo" | "valor" | "arredondar" | "precos">;
+type Banco = Prisma.TransactionClient | typeof prisma;
 
-async function calcularCom(db: ComProduto, empresaId: string, d: Pick<DadosReajuste, "ids" | "tipo" | "valor">): Promise<ResultadoReajuste> {
+async function calcularCom(db: Banco, empresaId: string, d: Calculo): Promise<ResultadoReajuste> {
   const ids = [...new Set(d.ids)];
   const produtos = await db.produto.findMany({
-    where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, codigo: true, valorPadrao: true }, orderBy: { nome: "asc" },
+    // O produto escolhido traz as variações ativas dele (na lista elas ficam embaixo do principal)
+    where: { empresaId, OR: [{ id: { in: ids } }, { produtoPaiId: { in: ids }, ativo: true }] },
+    select: { id: true, nome: true, codigo: true, sku: true, valorPadrao: true }, orderBy: { nome: "asc" },
   });
+  const achados = new Set(produtos.map((p) => p.id));
+  const custos = await custosMedios(empresaId, produtos.map((p) => p.id), db);
   const mudam: LinhaReajuste[] = [];
   const ficam: ResultadoReajuste["ficam"] = [];
   for (const p of produtos) {
     const antes = numero(p.valorPadrao);
-    const depois = precoReajustado(antes, d.tipo, d.valor);
-    const linha = { produtoId: p.id, nome: p.nome, codigo: p.codigo, antes, depois };
-    if (depois == null) ficam.push({ ...linha, motivo: "Sem preço de venda: só “Definir preço” muda este produto." });
+    const custo = custos.get(p.id) ?? null;
+    const digitado = d.precos?.[p.id];
+    const depois = digitado != null ? arred2(digitado) : precoReajustado(antes, d.tipo, d.valor, { custo, arredondar: d.arredondar });
+    const linha = { produtoId: p.id, nome: p.nome, codigo: codigoDoProduto(p), antes, depois, custo };
+    if (depois == null) ficam.push({ ...linha, motivo: d.tipo === "MARGEM" ? "Sem custo médio: digite o preço." : "Sem preço de venda: digite o preço." });
     else if (antes === depois) ficam.push({ ...linha, motivo: "Já está neste preço." });
     else mudam.push(linha);
   }
-  return { mudam, ficam, naoEncontrados: ids.length - produtos.length };
+  return { mudam, ficam, naoEncontrados: ids.filter((id) => !achados.has(id)).length };
 }
 
 /** A prévia: o que muda e o que fica, sem gravar */
-export const calcularReajuste = (empresaId: string, d: Pick<DadosReajuste, "ids" | "tipo" | "valor">) => calcularCom(prisma, empresaId, d);
+export const calcularReajuste = (empresaId: string, d: Calculo) => calcularCom(prisma, empresaId, d);
 
 /** Aplica o reajuste: um registro por lote, com o antes e o depois de cada produto que mudou. */
 export async function aplicarReajuste(empresaId: string, usuarioId: string, d: DadosReajuste): Promise<ResultadoReajuste> {
@@ -86,7 +97,7 @@ export async function desfazerReajuste(empresaId: string, usuarioId: string, rea
       if (!preco.has(i.produtoId) || preco.get(i.produtoId) !== i.depois) { mantidos++; continue; }
       await tx.produto.update({ where: { id: i.produtoId }, data: { valorPadrao: i.antes } });
       voltaram++;
-      naTrilha.push({ itemId: i.produtoId, mudancas: [mudou("Valor padrão", i.depois, i.antes, "moeda") ?? ""] });
+      naTrilha.push({ itemId: i.produtoId, mudancas: [mudou("Valor de venda", i.depois, i.antes, "moeda") ?? ""] });
     }
     await tx.produtoReajustePreco.update({ where: { id: reg.id }, data: { desfeitoEm: new Date(), desfeitoPorId: usuarioId } });
     // O reajuste em si já está em `itens`, que a ficha lê; o desfazer só fica aqui, item por item

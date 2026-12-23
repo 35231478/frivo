@@ -196,10 +196,16 @@ describe("folha e NFS-e são razão: nada se apaga", () => {
       const src = ler(arq);
       // A nota com falha (rejeitada ou interrompida) nunca foi emitida: o "Excluir nota com falha" (#1317) é a exceção
       expect(src, arq).not.toMatch(/\bExcluir (foto|fechamento|folha|lançamento|nota(?! com falha))\b/i);
-      // Na central, o único DELETE é o da nota com falha (a rota recusa a emitida; ver o teste abaixo)
-      const semExcluirComFalha = arq === CENTRAL ? src.replace('fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" })', "") : src;
-      expect(semExcluirComFalha, arq).not.toMatch(/method: "DELETE"/);
+      // Na central, o único DELETE é o do rascunho da fatura em aberto (texto e e-mails guardados, sem nota emitida)
+      const semDescartar = arq === CENTRAL ? src.replace('fetch(`/api/fiscal/notas/rascunho?medicaoId=${encodeURIComponent(n.medicaoId!)}`, { method: "DELETE" })', "") : src;
+      expect(semDescartar, arq).not.toMatch(/method: "DELETE"/);
     }
+  });
+
+  it("na tela da nota, o único DELETE é o da nota com falha (a rota recusa a emitida)", () => {
+    const src = ler("components/fiscal/visualizar-nota.tsx");
+    expect(src.replace('fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" })', "")).not.toMatch(/method: "DELETE"/);
+    expect(src).toContain("MSG_EXCLUIR_NOTA.titulo");
   });
 
   it("as rotas de folha e da nota não expõem DELETE (refazer o mês substitui a foto)", () => {
@@ -273,7 +279,7 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     // Linguagem (6, #1354): em lib/folha/importacao.ts só as instruções da planilha modelo mudaram (sem "você").
     // Auditoria (#1417): app/api/folha/colaboradores/[id]/route.ts passou a registrar quem mudou, com o antes e o depois; o
     // que é gravado na folha e o cálculo continuam iguais.
-    const mudouDeProposito = ["app/api/folha/colaboradores/[id]/route.ts", "lib/folha/calculo.ts", "app/api/folha/fechar-mes/route.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts", "app/api/folha/fechar-mes/route.ts", "lib/folha/importacao.ts"];
+    const mudouDeProposito = ["app/api/folha/colaboradores/[id]/route.ts", "lib/folha/calculo.ts", "app/api/folha/fechar-mes/route.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts", "lib/folha/importacao.ts"];
     expect(mudados.filter((arq) => !mudouDeProposito.includes(arq))).toEqual([]);
   });
 

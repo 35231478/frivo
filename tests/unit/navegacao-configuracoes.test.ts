@@ -72,7 +72,7 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
       ["Ordens de serviço", false, ["Tipos de OS", "Formulários", "Regras da OS", "Conferência e estoque do veículo", "Impressão da OS", "Envio do relatório", "Pendências técnicas", "Retorno programado"]],
       ["Catálogo", false, ["Serviços", "Produtos", "Tabelas de preços", "Unidades de medida", "Locais de estoque"]],
       ["Equipamentos e frota", false, ["Tipos de equipamento", "Conferir cadastro", "Checklists de veículo"]],
-      ["Avançado", true, ["Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Kits de material", "Categorias de produto"]],
+      ["Avançado", true, ["Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Kits de produtos", "Categorias de produto", "Marcas"]],
     ]);
     expect(sub("comercial")).toEqual([
       ["Comercial", false, ["Orçamentos e propostas", "Comissões"]], // Termos de referência saiu do menu (07/12)

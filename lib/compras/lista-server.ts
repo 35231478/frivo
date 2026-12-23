@@ -68,8 +68,7 @@ async function idsPeloValor(empresaId: string, valorBuscado: number): Promise<st
     WHERE p.empresa_id = ${empresaId} AND (
       t.real + p.frete + p.seguro + p.impostos + p.outras_despesas - p.desconto = ${valor}
       OR t.estimado + p.frete + p.seguro + p.impostos + p.outras_despesas - p.desconto = ${valor}
-      OR EXISTS (SELECT 1 FROM pedidos_compra_recebimentos rc WHERE rc.pedido_id = p.id AND rc.valor_total = ${valor}))
-    LIMIT 500`;
+      OR EXISTS (SELECT 1 FROM pedidos_compra_recebimentos rc WHERE rc.pedido_id = p.id AND rc.valor_total = ${valor}))`;
   return r.map((x) => x.id);
 }
 

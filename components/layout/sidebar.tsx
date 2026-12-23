@@ -17,11 +17,13 @@ import { Stamp, ArrowLeftRight,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
-  PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
+  PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Boxes, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck, FileInput, FolderArchive, Inbox,
   Target,
   BarChart3,
+  Shapes, BadgeCheck,
+  Ruler, Warehouse
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -127,6 +129,13 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Estoque", icone: Package, itens: [
           { href: "/estoque", icone: Package, label: "Saldos e extrato" },
+          // Como no Conta Azul, o cadastro de produtos (e kits) abre pelo Estoque; o atalho das Configurações continua
+          { href: "/estoque/produtos", icone: Boxes, label: "Produtos", modulo: "configuracoes" },
+          { href: "/estoque/tabelas-preco", icone: Tags, label: "Tabelas de preços", modulo: "configuracoes" },
+          { href: "/estoque/categorias-produto", icone: Shapes, label: "Categorias de produto", modulo: "configuracoes" },
+          { href: "/estoque/marcas", icone: BadgeCheck, label: "Marcas", modulo: "configuracoes" },
+          { href: "/estoque/unidades", icone: Ruler, label: "Unidades de medida", modulo: "configuracoes" },
+          { href: "/estoque/locais", icone: Warehouse, label: "Locais de estoque", modulo: "configuracoes" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
           { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque" },
           // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela
@@ -136,11 +145,15 @@ const OPERACIONAL: Secao[] = [
           { href: "/estoque/movimentacoes", icone: ArrowLeftRight, label: "Movimentações manuais", modulo: "estoque" },
           { href: "/estoque/contagens", icone: ClipboardCheck, label: "Contagens", modulo: "estoque", qualquer: [["estoque", "contar"], ["estoque", "aprovarContagem"]] },
           { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
+          // Como no Conta Azul, o cadastro de Fornecedores junto das compras: a mesma lista única, já na aba Fornecedores
+          { href: "/clientes?perfil=fornecedores", icone: Truck, label: "Fornecedores", modulo: "compras" },
         ],
       },
       {
         tipo: "grupo", label: "Comercial", icone: FileText, itens: [
           { href: "/orcamentos", icone: Calculator, label: "Orçamentos" },
+          // Como no Conta Azul, o cadastro de serviços abre pelo menu de vendas; o atalho das Configurações continua
+          { href: "/servicos", icone: Wrench, label: "Serviços", modulo: "configuracoes" },
           { href: "/contratos", icone: FileText, label: "Contratos" },
           { href: "/contratos/reajustes", icone: TrendingUp, label: "Reajustes", modulo: "contratos", acao: "editar" },
           { href: "/leads-site", icone: Globe, label: "Leads do site" },

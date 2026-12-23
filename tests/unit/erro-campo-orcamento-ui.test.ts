@@ -72,7 +72,7 @@ async function digitar(el: Element | null | undefined, v: string) {
   await esperar();
 }
 async function adicionar(nome: string) {
-  await digitar($("input[placeholder='Pesquisar serviço por nome ou código...']"), nome.slice(0, 5));
+  await digitar($("input[placeholder='Pesquisar serviço ou produto por nome ou código...']"), nome.slice(0, 5));
   await clicar($$("button").find((b) => b.textContent?.includes(nome)));
 }
 const enviar = async () => { await act(async () => { $("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); await esperar(); };
@@ -82,7 +82,7 @@ const linhas = () => $$("[data-item-linha]");
 const celula = (linha: Element, c: string) => linha.querySelector<HTMLInputElement>(`[data-campo='${c}']`)!;
 
 describe("orçamento: cada erro no seu campo", () => {
-  it("sem cliente e sem itens: o cliente e a lista de serviços marcados, a faixa resume e o foco vai ao cliente; nada vai ao servidor", async () => {
+  it("sem cliente e sem itens: o cliente e a lista de itens marcados, a faixa resume e o foco vai ao cliente; nada vai ao servidor", async () => {
     await montar();
     await enviar();
     expect(posts()).toEqual([]);
@@ -90,14 +90,14 @@ describe("orçamento: cada erro no seu campo", () => {
     expect(erroDoCampo("servicos")).toBe("Adicione ao menos um serviço ou produto.");
     const faixa = $("[data-resumo-erros]")!;
     expect(faixa.textContent).toContain("2 campos para corrigir");
-    expect($$("[data-resumo-erros] [data-ir-campo]").map((b) => b.textContent)).toEqual(["Cliente", "Serviços"]);
+    expect($$("[data-resumo-erros] [data-ir-campo]").map((b) => b.textContent)).toEqual(["Cliente", "Itens"]);
     // o gatilho do seletor de cliente fica marcado e recebe o foco (o 1º erro na tela)
     // fase 2: o campo de cliente vazio é a busca (input); o que importa é o controle marcado como inválido
     const gatilho = $<HTMLElement>('[data-campo-nome="clienteId"] [aria-invalid="true"]')!;
     expect(gatilho).toBeTruthy();
     expect(document.activeElement).toBe(gatilho);
     // a busca de serviços também fica marcada e descrita pela mensagem
-    const busca = $<HTMLInputElement>("input[placeholder='Pesquisar serviço por nome ou código...']")!;
+    const busca = $<HTMLInputElement>("input[placeholder='Pesquisar serviço ou produto por nome ou código...']")!;
     expect(busca.getAttribute("aria-invalid")).toBe("true");
     expect(document.getElementById(busca.getAttribute("aria-describedby")!)!.textContent).toBe("Adicione ao menos um serviço ou produto.");
   });
