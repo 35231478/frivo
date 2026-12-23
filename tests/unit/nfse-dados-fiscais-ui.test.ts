@@ -37,6 +37,8 @@ beforeEach(() => {
     const metodo = String(init.method ?? "GET");
     // a consulta (só leitura) do passo a passo da cidade não entra na contagem das ações da tela
     if (String(url).startsWith("/api/fiscal/cidade?")) return new Response(JSON.stringify({ erro: "fora deste teste" }), { status: 503 });
+    // idem a leitura do prazo de cancelamento da NFS-e (bloco Cancelamento da NFS-e)
+    if (String(url) === "/api/fiscal/cancelamento-prazo") return new Response(JSON.stringify({ erro: "fora deste teste" }), { status: 503 });
     chamadas.push({ url, metodo, corpo: init.body instanceof FormData ? init.body : null });
     const r = respostas[`${metodo} ${url}`] ?? { status: 200, corpo: {} };
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
