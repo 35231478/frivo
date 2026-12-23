@@ -163,7 +163,7 @@ describe("SelecaoLinhasProvider + TabelaPro", () => {
     expect($("tr[data-linha=o1]")!.hasAttribute("data-selecionada")).toBe(false);
   });
 
-  it("Orçamentos: o painel lê a seleção em massa — sem marcados mostra os quadros do período; marcados, só a soma deles (cancelados, previstos e aprovados)", async () => {
+  it("Orçamentos: o painel lê a seleção em massa — sem marcados não aparece (os quadros de cima já somam o período); marcados, a soma deles (cancelados, previstos e aprovados)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-15T15:00:00.000Z"));
     try {
       const { SelecaoMassaProvider, useSelecaoMassa } = await import("@/components/acoes-massa/selecao");
@@ -184,14 +184,13 @@ describe("SelecaoLinhasProvider + TabelaPro", () => {
         createElement(PainelTotaisOrcamentos, { key: "p", itens, resumo, periodo: { tipo: "mes", mes: "2026-11", de: null, ate: null, rotulo: "Novembro de 2026" } }),
       ] }));
       const valor = (k: string) => txt($(`[data-painel-linha=${k}] [data-painel-valor]`));
-      expect($("[data-painel-totais]")!.getAttribute("data-modo")).toBe("periodo");
+      expect($("[data-painel-totais]")).toBeNull();
       expect($("[data-espaco-barra]")).toBeNull();
-      expect(txt($("[data-painel-total]"))).toBe("R$ 14.700,00");
-      expect($$("[data-painel-linha]").map((l) => l.getAttribute("data-painel-linha"))).toEqual(["CANCELADO", "PREVISTO", "APROVADO"]);
       await clicar($("[data-massa=o2]"));
       await clicar($("[data-massa=o3]"));
       expect(txt($("[data-painel-titulo]"))).toBe("Total dos 2 orçamentos selecionados");
       expect(txt($("[data-painel-total]"))).toBe("R$ 1.200,00");
+      expect($$("[data-painel-linha]").map((l) => l.getAttribute("data-painel-linha"))).toEqual(["CANCELADO", "PREVISTO", "APROVADO"]);
       expect([valor("CANCELADO"), valor("PREVISTO"), valor("APROVADO")]).toEqual(["R$ 0,00", "R$ 200,00", "R$ 1.000,00"]);
       expect($("[data-painel-linha=PREVISTO] [data-painel-valor]")!.className).toContain("text-atencao-texto");
       expect($("[data-espaco-barra]")).not.toBeNull(); // a barra de ações em massa está na tela: o painel rola acima dela

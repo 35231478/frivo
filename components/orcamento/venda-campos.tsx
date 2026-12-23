@@ -16,6 +16,7 @@ import { somaParcelas, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 import {
   MAX_OBSERVACAO_NOTA, MAX_OBSERVACAO_PAGAMENTO, motivoPlanoDaVenda, planoDaVenda, planoNoTotal, situacaoPadrao, vencimentoSugerido,
   type ModoVenda, type SituacaoVenda,
+  LIMITES_CAMPOS, contador,
 } from "@/lib/orcamentos/venda";
 import { naturezaDoPerfil, type PerfilNfe } from "@/lib/nfe/natureza-sugerida";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -165,9 +166,9 @@ export function VendaInformacoes({ venda: v, modo, onModo, tipoTravado = false, 
           <option value="EM_ANDAMENTO">Em andamento</option>
         </Select>
       </FormField>
-      <FormField label={`Número ${daVenda}`} required name="codigo" valor={v.codigo}
+      <FormField label={`Número ${daVenda}`} required name="codigo" valor={v.codigo} hint={v.aprovada ? undefined : contador(v.codigo, LIMITES_CAMPOS.numero)}
         dica="Segue a sequência dos orçamentos. Pode ser trocado enquanto o registro é rascunho. Sem o prefixo, ele entra ao salvar.">
-        <Input value={v.codigo} onChange={(e) => v.setCodigo(e.target.value)} readOnly={v.aprovada} maxLength={30} placeholder="Automático"
+        <Input value={v.codigo} onChange={(e) => v.setCodigo(e.target.value)} readOnly={v.aprovada} maxLength={LIMITES_CAMPOS.numero} placeholder="Automático"
           className={cn("font-mono", v.aprovada && "bg-surface-alt/60")} data-numero-venda />
       </FormField>
       {cliente}

@@ -31,7 +31,7 @@ import {
 import { AtalhoDoCliente } from "@/components/orcamento/atalho-do-cliente";
 import { DetalharItens, ItemSimples, type TipoItemSimples } from "@/components/orcamento/venda-item-simples";
 import type { PerfilNfe } from "@/lib/nfe/natureza-sugerida";
-import { tituloDoFormulario, type ModoVenda } from "@/lib/orcamentos/venda";
+import { LIMITES_CAMPOS, contador, tituloDoFormulario, type ModoVenda } from "@/lib/orcamentos/venda";
 import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
@@ -992,8 +992,8 @@ export function OrcamentoForm({
     </div>
   );
   const campoNome = (
-    <FormField label={ehAvulsa || ehRecorrente ? "Nome da venda" : "Nome do orçamento"} dica="Gerado automaticamente a partir do tipo da OS, do equipamento, do cliente ou dos itens. Pode ser editado; apague o texto para voltar ao nome automático.">
-      <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={nomeAuto} data-nome-orcamento />
+    <FormField label={ehAvulsa || ehRecorrente ? "Nome da venda" : "Nome do orçamento"} hint={contador(nome, LIMITES_CAMPOS.nome)} dica="Gerado automaticamente a partir do tipo da OS, do equipamento, do cliente ou dos itens. Pode ser editado; apague o texto para voltar ao nome automático.">
+      <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={nomeAuto} maxLength={LIMITES_CAMPOS.nome} data-nome-orcamento />
     </FormField>
   );
   const campoCliente = (
@@ -1126,8 +1126,8 @@ export function OrcamentoForm({
             </div>
           )}
           <div className="space-y-2" data-descricao-orcamento>
-            <FormField label="Descrição" dica="Resumo da proposta, exibido ao cliente.">
-              <Textarea value={descricao ?? ""} onChange={(e) => setDescricao(e.target.value)} rows={Math.min(14, Math.max(5, (descricao ?? "").split("\n").length + 1))} />
+            <FormField label="Descrição" hint={contador(descricao, LIMITES_CAMPOS.descricao)} dica="Resumo da proposta, exibido ao cliente.">
+              <Textarea maxLength={LIMITES_CAMPOS.descricao} value={descricao ?? ""} onChange={(e) => setDescricao(e.target.value)} rows={Math.min(14, Math.max(5, (descricao ?? "").split("\n").length + 1))} />
             </FormField>
             <div className="flex flex-wrap items-center gap-2">
               <Button

@@ -1,7 +1,8 @@
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { comEscopo, filtroOrcamentos, filtroOrdens } from "@/lib/escopo/proprios";
-import { indicadorVistorias } from "@/lib/orcamentos/pendencia-server";
-import { IndicadorVistoriasOrcamento } from "@/components/orcamento/indicador-vistorias";
+import { FILTRO_VISTORIAS, contarVistoriasSemOrcamento, vistoriasSemOrcamento } from "@/lib/orcamentos/vistorias-lista-server";
+import { VistoriasSemOrcamento } from "@/components/orcamento/vistorias-sem-orcamento";
+import { etiquetasEmUso } from "@/lib/clientes/etiquetas-server";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Metadata } from "next";
@@ -26,7 +27,7 @@ import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamento
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
-import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
+import { MOEDAS, OPCOES_SITUACOES, valorDaEtiqueta } from "@/lib/orcamentos/filtros-chips";
 import type { Prisma } from "@prisma/client";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
@@ -96,11 +97,36 @@ export default async function OrcamentosPage({
     _sum: { totalGeral: true }, _count: true,
   });
 
-  // R5: vistorias concluídas x orçamentos enviados x aprovados, no mesmo período (só para quem vê OS; COM-1: no escopo das OS)
+  // R5: as vistorias sem orçamento viram um filtro à vista (só para quem vê OS; COM-1: no escopo das OS)
   const verVistorias = pode(session.user.permissoes, "ordens", "visualizar", session.user.role);
+  const topo = { podeCriar, ajuda: <Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" /> };
+  if (verVistorias && sp.vistorias === FILTRO_VISTORIAS) {
+    const [quantas, v] = await Promise.all([
+      contarVistoriasSemOrcamento(empresaId, filtroOrdens(session.user)),
+      vistoriasSemOrcamento(empresaId, filtroOrdens(session.user), { busca, pagina: paginaPedida, porPagina }, agora),
+    ]);
+    return (
+      <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
+        <div className="space-y-3">
+          <TopoListaOrcamentos {...topo} total={v.total} tipos={[]} chips={[]} vistorias />
+          <div className="card overflow-hidden">
+            <ConteudoUrl>
+              <BarraDaLista esquerda={<FaixaOrcamentos periodo={periodoTela(periodo)} vistorias={quantas} vendoVistorias />} />
+              <VistoriasSemOrcamento linhas={v.linhas} busca={busca} podeCriar={podeCriar} />
+            </ConteudoUrl>
+            {v.total > 0 && (
+              <div className="px-4 py-3 border-t border-surface-border">
+                <PaginacaoUrl total={v.total} pagina={v.pagina} porPagina={porPagina} rotulo="vistorias" estilo="field" padrao={TAMANHO_OPERACIONAL} />
+              </div>
+            )}
+          </div>
+        </div>
+      </ListaUrl>
+    );
+  }
   // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
   const usaPedidoP = usaPedidoCliente(empresaId);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos] = await Promise.all([
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos, etiquetas] = await Promise.all([
     prisma.orcamento.count({ where }),
     prisma.cliente.findMany({
       where: { empresaId, ativo: true },
@@ -110,7 +136,7 @@ export default async function OrcamentosPage({
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
     usaPedidoP,
     usaPedidoP.then((u) => (u ? resumoOrcamentosAguardando(where) : null)),
-    verVistorias ? indicadorVistorias(empresaId, { gte: periodo.gte ?? undefined, lt: periodo.lt ?? undefined }, filtroOrdens(session.user)) : Promise.resolve(null),
+    verVistorias ? contarVistoriasSemOrcamento(empresaId, filtroOrdens(session.user)) : Promise.resolve(null),
     // Chip "Criado por": quem já criou orçamento na empresa (ativo ou não)
     prisma.usuario.findMany({ where: { empresaId, orcamentosCriados: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     // Parte 18e: chip "Marcadores" (a lista da empresa, a mesma da OS; o desativado ainda em uso continua) e
@@ -119,6 +145,7 @@ export default async function OrcamentosPage({
     prisma.cliente.findMany({ where: { empresaId, orcamentosContratados: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // CO-21: o filtro e a coluna Tipo só com alguma proposta de contrato na empresa
     tiposDaListaOrcamentos(empresaId),
+    etiquetasEmUso(empresaId),
   ]);
   const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => {
     const a = aggCards[i] as { _sum?: { totalGeral?: unknown }; _count: number };
@@ -147,7 +174,7 @@ export default async function OrcamentosPage({
   const podeNfe = verNotas && pode(u.permissoes, "financeiro", "emitirNfe", u.role);
   const notas = verNotas ? await notasDosOrcamentos(empresaId, orcamentos.map((o) => o.id)) : null;
   // A faixa da lista: o período (pela data) e Todos/Vendas/Orçamentos; os quatro quadros do período embaixo
-  const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumoPedido={resumoPedido} />;
+  const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumoPedido={resumoPedido} vistorias={vistorias} />;
   // A barra da seleção, sempre à vista no computador (no celular ela só aparece com algo marcado)
   const extra = (celular?: boolean) => <><AcaoMassaImprimir celular={celular} />{usaPedido && <AcaoMassaPedido />}</>;
   const barraSelecao = massa ? <BarraAcoesMassa lugar="tabela" extra={extra()} /> : undefined;
@@ -160,13 +187,14 @@ export default async function OrcamentosPage({
     <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
     <div className="space-y-3">
       <TopoListaOrcamentos
-        total={total} podeCriar={podeCriar} ajuda={<Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" />} diasVencendo={diasVencendo}
+        {...topo} total={total} diasVencendo={diasVencendo}
         tipos={tipos}
         chips={[
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
           { param: "moeda", rotulo: "Moeda", opcoes: [...MOEDAS] },
           { param: "clienteId", rotulo: "Cliente", opcoes: opcoesDeClientes(clientes), busca: true },
-          { param: "marcadorId", rotulo: "Marcadores", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
+          { param: "etiquetaCliente", rotulo: "Etiquetas do cliente", opcoes: etiquetas.map((e) => ({ value: valorDaEtiqueta(e), label: e })), busca: true, vazio: "Nenhuma etiqueta. Adicione no cadastro do cliente." },
+          { param: "marcadorId", rotulo: "Marcadores do orçamento", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
           { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante ainda." },
           { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
         ]}
@@ -295,8 +323,6 @@ export default async function OrcamentosPage({
           </div>
         )}
       </div>
-
-      {vistorias && <IndicadorVistoriasOrcamento dados={vistorias} rotuloPeriodo={periodo.rotulo} />}
     </div>
     </ListaUrl>
     <BarraAcoesMassa lugar="celular" extra={extra(true)} />

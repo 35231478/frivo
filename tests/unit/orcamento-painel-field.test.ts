@@ -79,13 +79,17 @@ describe("vencido travado", () => {
     expect(travadoPorVencer({ status: "ENVIADO", validadeEm: "2026-12-11" }, agora)).toBe(false);
     expect(travadoPorVencer({ status: "APROVADO", validadeEm: "2026-12-01" }, agora)).toBe(false);
   });
-  it("o painel mostra o aviso no rodapé e a página tira a edição das linhas, das opções e dos anexos", () => {
+  it("o painel mostra o aviso no rodapé e a página tira a edição dos itens, do modelo e dos anexos", () => {
     expect(ler("components/orcamento/painel-orcamento.tsx")).toContain("AVISO_VENCIDO");
     expect(AVISO_VENCIDO).toBe("Este orçamento venceu. Para editar, use Reabrir.");
     const p = ler("app/(dashboard)/orcamentos/[id]/page.tsx");
-    // 18c: a aba Itens recebe a trava; sem lápis nem incluir no vencido (components/orcamento/itens-orcamento.tsx)
+    // 18c: a aba Itens recebe a trava; sem editar nem incluir no vencido (components/orcamento/itens-orcamento.tsx)
     expect(p).toContain("travado={vencido ? MOTIVO_REABRA : null}");
-    expect(ler("components/orcamento/itens-orcamento.tsx")).toContain("const edicao = travado ? undefined :");
+    expect(ler("components/orcamento/itens-orcamento.tsx")).toContain("const incluir = podeEditar && !travado;");
+    // Uma vez só (Field, linha 86): o aviso é o do rodapé, a página não repete
+    expect(p).not.toContain("AVISO_VENCIDO");
+    // Uma edição só (linha 82): os dados e os itens abrem o formulário inteiro
+    expect(p).toContain("data-editar-dados");
     // anexos: podeEditar já exige rascunho, e o vencido é sempre um enviado
     expect(p).toContain("editavel={podeEditar}");
     expect(ler("app/api/orcamentos/[id]/opcoes-documento/route.ts")).toContain("travadoPorVencer(o)");

@@ -179,6 +179,26 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     expect(Number((await orc(velha)).totalGeral)).toBe(1000);
   });
 
+  it("o histórico diz quem mudou cada campo, com o antes e o depois; salvar sem mudar não grava", async () => {
+    const { mudancasDoEvento } = await import("@/lib/orcamentos/historico-campos");
+    const historico = async (id: string) => (await prisma.orcamentoEvento.findMany({ where: { orcamentoId: id, tipo: "CAMPOS" }, orderBy: { criadoEm: "asc" } }))
+      .map((e: any) => ({ quem: e.usuarioId, empresa: e.empresaId, m: mudancasDoEvento(e.tipo, e.detalhe).map((x) => [x.campo, x.antes, x.depois].map((v) => v.replace(/\u00a0/g, " "))) }));
+    // O rascunho, no formulário
+    const base = { validadeEm: "2026-12-30", dataOrcamento: "2026-12-20" };
+    const id = (await criar(base)).json.id;
+    const salvar = (d: object) => chamar("orcamentos/[id]", "PUT", { id }, { ...BASE, ...base, ...d });
+    expect((await salvar({})).status).toBe(200);
+    expect(await historico(id)).toEqual([]);
+    expect((await salvar({ validadeEm: "2027-01-15", descricao: "Troca dos filtros", servicos: dobro })).status).toBe(200);
+    expect(await historico(id)).toEqual([{ quem: "uA", empresa: "e1", m: [
+      ["Validade", "30/12/2026", "15/01/2027"], ["Descrição", "", "Troca dos filtros"], ["Serviço: Instalação", "1 × R$ 1.000,00", "2 × R$ 1.000,00"],
+    ] }]);
+    // A venda já aprovada
+    const v = await vendaAprovada();
+    expect((await editar(v, { centroCustoId: null })).status).toBe(200);
+    expect((await historico(v)).map((h: any) => h.m)).toEqual([[["Centro de custo", "Loja", ""]]]);
+  });
+
   it("a lista filtra e ordena pela data; com ela vazia (registro antigo) vale a da criação, e só o arquivo à parte preenche", async () => {
     const a = (await criar({ dataOrcamento: "2025-03-02" })).json.id, b = (await criar({ dataVenda: "2025-03-20", parcelasPlano: null })).json.id;
     const x = (await criar()).json.id, y = (await criar()).json.id;

@@ -51,7 +51,7 @@ describe("ficha da OS e do orçamento no iPhone instalado", () => {
   });
   it("orçamento: o topo branco desce abaixo do relógio e o conteúdo termina acima da barra de início", () => {
     const c = ler("components/orcamento/painel-orcamento.tsx");
-    expect(c).toMatch(/<header className="shrink-0 flex items-center gap-3 px-4 sm:px-6 py-3 pt-\[calc\(0\.75rem\+var\(--area-segura-topo\)\)\] bg-white border-b border-surface-border" data-topo-orcamento>/);
+    expect(c).toMatch(/<header className="shrink-0 flex max-sm:flex-wrap items-center gap-3 max-sm:gap-y-2 px-4 sm:px-6 py-3 pt-\[calc\(0\.75rem\+var\(--area-segura-topo\)\)\] bg-white border-b border-surface-border" data-topo-orcamento>/);
     expect(c).toMatch(/className="flex-1 overflow-y-auto overscroll-contain p-6 pb-\[calc\(1\.5rem\+var\(--area-segura-baixo\)\)\]" data-conteudo-orcamento/);
   });
 });

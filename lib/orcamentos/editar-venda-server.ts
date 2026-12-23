@@ -15,6 +15,7 @@ import { copiarItensParaOs } from "@/lib/orcamentos/gerar-os-server";
 import { itensParaOs } from "@/lib/orcamentos/gerar-os";
 import { previstoDoOrcamento } from "@/lib/os/previsto-executado";
 import { registrarEvento, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
+import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
 import { faturarOrcamento } from "@/lib/faturamento/faturar-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { classificacaoDaConta } from "@/lib/orcamentos/venda-server";
@@ -128,6 +129,7 @@ export async function editarVendaAprovada(p: {
       const recusa = motivoNaoEditarVenda(fatos) ?? motivoNaoMudar(fatos, mudou) ?? (mudou.itens || mudou.valor ? comissaoPaga : null);
       if (recusa) throw new RecusaVenda(recusa);
 
+      const retrato = await retratoDoOrcamento(tx, id);
       if (mudou.itens) await apagarItensOrcamento(tx, id);
       const depois = await tx.orcamento.update({ where: { id }, data: { ...p.dados, clienteId: p.clienteId, unidadeId: p.unidadeId } });
       if (mudou.itens) {
@@ -136,6 +138,7 @@ export async function editarVendaAprovada(p: {
       }
       await p.registrar?.(tx);
       await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId, antes: antes.totalGeral, depois: depois.totalGeral }, tx);
+      await registrarCampos(tx, { empresaId, orcamentoId: id, usuarioId, antes: retrato });
       if (mudou.itens || mudou.valor) await comissoesDaVendaEditada(tx, empresaId, id);
 
       const refazer = chaveDaCobranca(antes) !== chaveDaCobranca(depois) || mudou.itens;

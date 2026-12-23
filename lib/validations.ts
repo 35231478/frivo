@@ -833,7 +833,7 @@ export const orcamentoSchema = z.object({
   frete: z.preprocess((v) => (v === "" ? null : v), z.coerce.number().nonnegative("Frete não pode ser negativo.").max(9_999_999.99, "Frete muito alto.").nullable()).optional(),
   /** O número trocado à mão (só no novo e no rascunho); ausente = o automático ou o gravado */
   codigo: z.preprocess((v) => (typeof v === "string" && !v.trim() ? undefined : v),
-    z.string().trim().max(30, "Número: até 30 caracteres.").regex(/^[\p{L}\d][\p{L}\d./-]*$/u, "Número: letras, números, ponto, barra e hífen.").optional()),
+    z.string().trim().max(50, "Número: até 50 caracteres.").regex(/^[\p{L}\d][\p{L}\d./-]*$/u, "Número: letras, números, ponto, barra e hífen.").optional()),
 });
 
 export const termoTemplateSchema = z.object({

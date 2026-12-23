@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { gravarFrete, linhaDoFrete, NumeroEmUso, numeroEscolhido } from "@/lib/orcamentos/frete-e-numero-server";
+import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -271,6 +272,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const agora = await tx.orcamento.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
     if (agora.status !== "RASCUNHO" || (versao && versao !== agora.atualizadoEm.toISOString())) return null;
     const codigo = await numeroEscolhido(tx, empresaId, data.codigo, existente.codigo, id);
+    const antes = await retratoDoOrcamento(tx, id);
     await apagarItensOrcamento(tx, id);
     await tx.orcamentoOs.deleteMany({ where: { orcamentoId: id } });
 
@@ -290,6 +292,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     await gravarItensOrcamento(tx, id, valores);
     await registrarPreco(tx);
     await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId: session.user!.id, antes: existente.totalGeral, depois: o.totalGeral }, tx);
+    await registrarCampos(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id, antes });
     return o;
   }).catch((e) => { if (e instanceof NumeroEmUso) return e; throw e; });
   if (atualizado instanceof NumeroEmUso) return erroNoCampo("codigo", atualizado.message, 409);

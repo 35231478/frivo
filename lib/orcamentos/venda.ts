@@ -8,6 +8,10 @@ import { vencimentoAvulso } from "@/lib/faturamento/fatura";
 export const MAX_OBSERVACAO_PAGAMENTO = 1000;
 export const MAX_OBSERVACAO_NOTA = 500;
 
+/** Até quantos caracteres se digita em cada campo (os do Field), com o contador embaixo. O texto antigo mais longo continua valendo */
+export const LIMITES_CAMPOS = { numero: 50, nome: 150, descricao: 5000 } as const;
+export const contador = (texto: string | null | undefined, limite: number) => `${(texto ?? "").length}/${limite}`;
+
 export type ModoVenda = "ORCAMENTO" | "AVULSA" | "RECORRENTE";
 /** Situação da negociação: aprovada gera a OS e a cobrança (ou o contrato, na recorrente) ao salvar; em andamento só grava */
 export type SituacaoVenda = "APROVADA" | "EM_ANDAMENTO";
