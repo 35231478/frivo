@@ -9,7 +9,6 @@ import {
   aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, soFinanceiro, type BlocoId,
 } from "@/lib/dashboard/blocos";
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
-import { NOVO_DO_PAINEL, type ItemNovo } from "@/lib/dashboard/visao-geral";
 import { atividadesDoDia, lerDia } from "@/lib/operacao/atividades-do-dia-server";
 import { hojeBR } from "@/lib/periodo";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
