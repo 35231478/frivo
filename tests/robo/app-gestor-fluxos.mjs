@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
 import { TELAS, novoContexto, entrar } from "./navegador.mjs";
 import { monitorar } from "./checagens.mjs";
 import { subirServidor } from "./servidor.mjs";
@@ -104,6 +105,18 @@ async function acaoDaLinha(page, { gatilho, item, confirmar, antes }) {
   return { ok: false, detalhe: `nenhuma das ${total} primeiras linhas tem "${item}" ativo` };
 }
 
+
+/** A conta (pagamento ou recebimento) é obrigatória ao informar a baixa: escolhe a primeira da lista, se nada vier escolhido */
+async function escolherConta(pg) {
+  const jan = pg.locator("[role=dialog]:visible").last();
+  const vazio = jan.getByText(/escolha a conta/i).first();
+  if (!(await vazio.count())) return;
+  await vazio.tap().catch(() => {});
+  await pg.waitForTimeout(600);
+  await pg.getByRole("option").locator("visible=true").first().tap().catch(() => {});
+  await pg.waitForTimeout(400);
+}
+
 const FLUXOS = {
   async entrar({ base, browsers }) {
     // entrar pelo formulário no iPhone e sair pelo botão do cabeçalho
@@ -193,7 +206,8 @@ const FLUXOS = {
       await abrir(page, base, "/clientes/novo");
       await preencherCliente(page, marca);
       await page.route("**/*", async (route) => { if (route.request().method() !== "GET") await esperar(4000); return route.fallback(); });
-      const b = botaoSalvar(page);
+      // o mesmo elemento antes e depois do toque: com "Salvando…" no rótulo o botão deixa de casar com /salvar/
+      const b = await botaoSalvar(page).elementHandle();
       await b.tap().catch(() => {});
       await page.waitForTimeout(500);
       const desligado = await b.isDisabled().catch(() => false);
@@ -315,14 +329,17 @@ const FLUXOS = {
         if (!(await b.count())) { casos.push(`${rota}: sem ${nome}`); continue; }
         await b.tap().catch(() => {});
         await page.waitForTimeout(600);
-        const abriu = await page.locator("[role=dialog]:visible").count();
+        // camada aberta: janela, gaveta ou a lista do "Mais filtros" (um menu, sem role=dialog)
+        const CAMADA = "[role=dialog]:visible, [data-menu-filtros]:visible";
+        const abriu = await page.locator(CAMADA).count();
         await page.goBack().catch(() => {});
         await page.waitForTimeout(900);
-        const ainda = await page.locator("[role=dialog]:visible").count();
+        const ainda = await page.locator(CAMADA).count();
         const onde = new URL(page.url()).pathname;
         casos.push(`${rota}: janela ${abriu ? "abriu" : "não abriu"}; voltar → ${ainda ? "janela continua" : "janela fechou"}, tela ${onde === rota ? "a mesma" : onde}`);
       }
-      const ruins = casos.filter((c) => /janela abriu.*(continua|tela \/)/.test(c));
+      // ruim: a camada ficou ou o voltar saiu da tela; e a camada que nem abriu não testa nada
+      const ruins = casos.filter((c) => /janela abriu.*(continua|tela \/)|janela não abriu|: sem /.test(c));
       return { ok: !ruins.length, detalhe: casos.join(" | ") };
     } finally { await ctx.close(); }
   },
@@ -372,13 +389,21 @@ const FLUXOS = {
     };
     let aviso1 = "";
     let entrouComNova = false;
+    let recusouFraca = "";
     try {
       aviso1 = await trocar(SENHA_DEMO, nova);
       entrouComNova = !!(await entrar(browsers.iphone, base, { login: "/login", email: ROBO_MINIMO.email }, nova).catch(() => null));
+      // a regra da senha (letra e número) recusa voltar para a de demonstração, que não tem número: o aviso tem de aparecer
+      if (entrouComNova) recusouFraca = await trocar(nova, SENHA_DEMO).catch(() => "");
     } finally {
-      if (entrouComNova) await trocar(nova, SENHA_DEMO).catch(() => {});
+      // devolve a senha de demonstração pelo seed do robô (só banco local de teste), para os outros fluxos e a varredura
+      if (entrouComNova) execFileSync("npx", ["vite-node", "--config", "vitest.config.ts", "tests/robo/seed-robo.ts"], { cwd: RAIZ, stdio: "ignore", timeout: 180_000 });
     }
-    return { ok: entrouComNova, detalhe: `aviso: ${aviso1.slice(0, 100) || "nenhum"}; entrou com a nova: ${entrouComNova ? "sim" : "não"}` };
+    const voltou = !!(await entrar(browsers.iphone, base, { login: "/login", email: ROBO_MINIMO.email }, SENHA_DEMO).catch(() => null));
+    return {
+      ok: entrouComNova && /número/i.test(recusouFraca) && voltou,
+      detalhe: `aviso: ${aviso1.slice(0, 100) || "nenhum"}; entrou com a nova: ${entrouComNova ? "sim" : "não"}; senha sem número: ${recusouFraca.slice(0, 80) || "aceita"}; senha de demonstração devolvida: ${voltou ? "sim" : "não"}`,
+    };
   },
 
   async "duas-etapas"({ base, browsers, sessoes }) {
@@ -413,7 +438,8 @@ const FLUXOS = {
     const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
     try {
       await abrir(page, base, "/financeiro/contas-receber");
-      const r = await acaoDaLinha(page, { gatilho: "Mais ações", item: /^informar recebimento/i, confirmar: /^confirmar/i });
+      // a conta de recebimento é obrigatória (pergunta 7): escolhe a primeira da lista, como no pagar
+      const r = await acaoDaLinha(page, { gatilho: "Mais ações", item: /^informar recebimento/i, confirmar: /^confirmar/i, antes: escolherConta });
       return { ...r, achados: r.janela ?? [] };
     } finally { await ctx.close(); }
   },
@@ -423,15 +449,7 @@ const FLUXOS = {
     const { ctx, page } = await celular(browsers.android, base, sessoes.admin, "android");
     try {
       await abrir(page, base, "/financeiro/contas-pagar");
-      const r = await acaoDaLinha(page, { gatilho: "Ações da conta", item: /^informar pagamento/i, confirmar: /^confirmar|^salvar|^informar/i,
-        // a conta não vem escolhida no pagar (no receber vem a principal): escolhe a primeira da lista
-        antes: async (pg) => {
-          const jan = pg.locator("[role=dialog]:visible").last();
-          await jan.getByText(/escolha a conta/i).first().tap().catch(() => {});
-          await pg.waitForTimeout(600);
-          await pg.getByRole("option").locator("visible=true").first().tap().catch(() => {});
-          await pg.waitForTimeout(400);
-        } });
+      const r = await acaoDaLinha(page, { gatilho: "Ações da conta", item: /^informar pagamento/i, confirmar: /^confirmar|^salvar|^informar/i, antes: escolherConta });
       return { ...r, achados: r.janela ?? [] };
     } finally { await ctx.close(); }
   },
@@ -714,12 +732,13 @@ const FLUXOS = {
       await abrir(page, base, "/clientes");
       const href = await page.locator("main a[href^='/clientes/c']").first().getAttribute("href").catch(() => null);
       if (!href) return { ok: false, detalhe: "nenhum cliente" };
-      await abrir(page, base, href);
-      // a aba Anexos da ficha (o primeiro campo de arquivo da ficha é o do logo: não serve)
+      // na consulta os anexos são só leitura (desde o #447): o envio é no Editar
+      await abrir(page, base, `${href}/editar`);
+      // a aba Anexos do cadastro (o primeiro campo de arquivo é o do logo: não serve)
       const aba = page.getByRole("tab", { name: /^anexos/i }).or(page.getByRole("button", { name: /^anexos/i })).first();
       if (await aba.count()) { await aba.tap(); await page.waitForTimeout(1200); }
       const input = page.locator("input[type=file][accept*='.pdf']").first();
-      if (!(await input.count())) return { ok: false, detalhe: `${href}: nenhum campo de anexo na ficha do cliente` };
+      if (!(await input.count())) return { ok: false, detalhe: `${href}/editar: nenhum campo de anexo no cadastro do cliente` };
       const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
       const nome = `robo-gestor-${Date.now().toString(36)}.png`;
       await input.setInputFiles({ name: nome, mimeType: "image/png", buffer: png });

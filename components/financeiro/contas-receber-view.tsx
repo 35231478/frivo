@@ -387,10 +387,10 @@ function ContasReceberCorpo({
     <div className="space-y-3" data-lista-receber>
       {/* Impressão (PR 8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
       <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
-      <div className="flex items-center justify-between gap-3">
-        {/* No celular o título quebra em duas linhas em vez de cortar ("Contas a re…") ao lado do Nova receita */}
-        <h1 className="page-title min-w-0 sm:truncate">Contas a receber</h1>
-        <div className="flex items-center gap-2 shrink-0 print:hidden" data-topo-botoes>
+      {/* Celular deitado (844 px): o título fica inteiro e os botões descem para a linha de baixo; no computador, igual */}
+      <div className="flex items-center justify-between gap-3 max-lg:flex-wrap" data-topo-lista>
+        <h1 className="page-title min-w-0 lg:truncate">Contas a receber</h1>
+        <div className="flex items-center gap-2 shrink-0 print:hidden max-lg:flex-wrap max-lg:shrink" data-topo-botoes>
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
           {/* Faturar o mês (docs/faturar-o-mes.md): a mesma permissão do "A faturar" (Financeiro › Medições) */}
           {podeFaturarMes && (
@@ -402,7 +402,7 @@ function ContasReceberCorpo({
           {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir. O Importar segue a
               permissão do Nova receita (lançar conta a receber); dele, só "Por planilha manualmente" — o "Com ajuda da IA"
               do Conta Azul é a tela de Importações que ainda não existe no Frivo (PR 9) */}
-          <div className="hidden md:flex items-center gap-2" data-botoes-topo>
+          <div className="hidden md:flex items-center gap-2 max-lg:flex-wrap" data-botoes-topo>
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
@@ -430,6 +430,7 @@ function ContasReceberCorpo({
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
+                  {podeFaturarMes && <ItemMenu id="faturar-mes" icone={Receipt} href="/financeiro/faturar">Faturar o mês</ItemMenu>}
                   <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
