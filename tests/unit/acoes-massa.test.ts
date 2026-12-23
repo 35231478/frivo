@@ -296,7 +296,10 @@ describe("limites e registro", () => {
   it("ação que a lista não tem (ex.: gerar QR em clientes) e lista vazia: 400", async () => {
     expect((await chamar({ entidade: "clientes", acao: "gerar-qr", ids: ["c1"] })).status).toBe(400);
     expect((await chamar({ entidade: "clientes", acao: "inativar", ids: [] })).status).toBe(400);
-    expect((await chamar({ entidade: "clientes", acao: "excluir", ids: ["c1"] })).status).toBe(400); // não existe exclusão definitiva
+    expect((await chamar({ entidade: "clientes", acao: "emitir-nfse", ids: ["c1"] })).status).toBe(400);
+    // Exclusão definitiva só em Clientes e fornecedores (23/12), e só sem histórico: nas outras listas não existe
+    expect((await chamar({ entidade: "contratos", acao: "excluir", ids: ["c1"] })).status).toBe(400);
+    expect((await chamar({ entidade: "ordens", acao: "excluir", ids: ["c1"] })).status).toBe(400);
   });
 
   it("registra quem, quando, o quê e quantos", async () => {

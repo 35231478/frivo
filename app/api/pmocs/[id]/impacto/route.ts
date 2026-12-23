@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prisma } from "@/lib/prisma";
 import { situacaoPmoc, dataBR } from "@/lib/pmoc";
 import { osFuturasDoPlano } from "@/lib/pmoc-cronograma-server";
@@ -17,7 +18,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const avisos: string[] = [];
   if (situacaoPmoc(p).status === "VIGENTE") {
     avisos.push(`Este PMOC está vigente até ${dataBR(p.dataExpiracao)}.`);
-    const cliente = p.cliente.nomeFantasia ?? p.cliente.nome;
+    const cliente = nomeExibido(p.cliente);
     avisos.push(`Inativado, ${cliente} fica sem PMOC ativo neste local. A lei exige um plano em vigor.`);
   }
   if (p._count.equipamentos) avisos.push(`${p._count.equipamentos === 1 ? "O equipamento vinculado continua" : `Os ${p._count.equipamentos} equipamentos vinculados continuam`} no cadastro e no PMOC (nada é apagado).`);

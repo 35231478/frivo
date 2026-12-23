@@ -15,7 +15,7 @@ import { CADASTROS, type Requisito } from "@/lib/cadastros/registro";
 import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { chaveNome, resumoDasLinhas, type Analise, type ContextoImportacao, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
 import { APELIDOS_TIPO_EQUIPAMENTO, chaveCodigo, chaveParecido, chavePlaca, IMPORTACOES, PERMISSOES_IMPORTACAO, statusImportado, type EntidadeImportacao } from "@/lib/importacao/entidades";
-import { proximoNumero } from "@/lib/numeracao-server";
+import { proximoNumero, reservarNumeros } from "@/lib/numeracao-server";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { proximoCodigoServico } from "@/lib/cadastros/codigos";
@@ -26,13 +26,13 @@ import { arred } from "@/lib/estoque/regras";
 import { PAPEL_LOGIN_DO_APP, avisoOutrosColaboradores, loginDoAppDoColaborador, outrosColaboradoresComEmail, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAIL_PORTAL_EM_USO, normalizarEmailLogin } from "@/lib/acesso/email-unico";
 import { mapaDeClientes } from "@/lib/clientes/sem-documento";
-import { ErroLinha } from "@/lib/importacao/erro-linha";
+import { ErroLinha, MSG_NADA_GRAVADO, textoComErros } from "@/lib/importacao/erro-linha";
 import { conferirTrocaEmailDoLogin, MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { resumoLigadasAContrato } from "@/lib/importacao/receitas";
-import { carregarContextoReceitas, gravarReceita } from "@/lib/importacao/receitas-server";
-import { carregarContextoDespesas, gravarDespesa } from "@/lib/importacao/despesas-server";
+import { carregarContextoReceitas, gravarReceita, prepararReceitas, type PreparoReceitas } from "@/lib/importacao/receitas-server";
+import { carregarContextoDespesas, gravarDespesa, prepararDespesas, type PreparoDespesas } from "@/lib/importacao/despesas-server";
 import { registrarPrecos } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
 import { BANCOS } from "@/lib/financeiro/bancos";
@@ -396,7 +396,7 @@ const MODELO: Record<EntidadeImportacao, string> = {
   estoque: "produto", colaboradores: "tecnico", veiculos: "veiculo", contratos: "contrato", pmocs: "pmoc", receitas: "contaReceber", despesas: "contaPagar",
   "categorias-financeiras": "categoriaFinanceira", "centros-custo": "centroCusto", "contas-bancarias": "contaBancaria",
 };
-const tabela = (e: EntidadeImportacao) => (prisma as unknown as Record<string, Delegate>)[MODELO[e]];
+const tabela = (e: EntidadeImportacao, db: Tx) => (db as unknown as Record<string, Delegate>)[MODELO[e]];
 const semIndefinidos = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
 /* ───────── PJ4.2 (item 15): e-mail único, como na ficha ───────── */
@@ -517,8 +517,10 @@ async function atualizar(
   if (n !== 1) throw new Error("O registro a atualizar não foi encontrado na sua empresa.");
 }
 
-/** Erro de UMA linha, com a mensagem que a pessoa vê (o resto do lote segue). */
-export { ErroLinha };
+type Tx = Prisma.TransactionClient;
+
+/** Erro de UMA linha, com a mensagem que a pessoa vê (nada da planilha entra). */
+export { ErroLinha, textoComErros };
 
 /**
  * O que a gravação de UMA linha fez: o registro dela (criado ou atualizado) e o que criou por conta própria
@@ -543,29 +545,29 @@ function unidadePrincipalDe(c: Record<string, unknown>, empresaId: string, clien
  * Cliente: cria (com a unidade "Principal" com o endereço dele, na mesma transação) ou atualiza;
  * cliente atualizado que ainda não tem NENHUMA unidade também ganha a "Principal".
  */
-async function gravarCliente(l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, ef: Efeitos): Promise<Feito> {
+async function gravarCliente(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, ef: Efeitos): Promise<Feito> {
   if (dados.tabelaPrecoId)
-    await validarRefEmpresa("tabelaPreco", dados.tabelaPrecoId as string, empresaId, "Tabela de preço", { novoAtivo: true });
-  return prisma.$transaction(async (tx) => {
-    let clienteId: string;
-    let resultado: "criado" | "atualizado";
-    if (l.status === "criar") {
-      const c = await tx.cliente.create({ data: { ...(dados as Prisma.ClienteUncheckedCreateInput), empresaId, ativo: true } });
-      clienteId = c.id; resultado = "criado";
-    } else {
-      await atualizar(tx.cliente as unknown as Delegate, { id: l.existenteId, empresaId }, dados);
-      clienteId = l.existenteId!; resultado = "atualizado";
-    }
-    const extras: { entidade: string; id: string }[] = [];
-    if ((await tx.unidade.count({ where: { clienteId, empresaId } })) === 0) {
-      // O endereço gravado (no update, o que já estava + o que veio preenchido)
-      const c = await tx.cliente.findFirstOrThrow({ where: { id: clienteId, empresaId } });
-      const u = await tx.unidade.create({ data: unidadePrincipalDe(c as unknown as Record<string, unknown>, empresaId, clienteId), select: { id: true } });
-      extras.push({ entidade: "unidades", id: u.id });
-      ef.unidadesPrincipais++;
-    }
-    return { r: resultado, id: clienteId, extras };
-  });
+    await validarRefEmpresa("tabelaPreco", dados.tabelaPrecoId as string, empresaId, "Tabela de preço", { novoAtivo: true, db: tx });
+  let clienteId: string;
+  let resultado: "criado" | "atualizado";
+  /** O cliente recém-criado não tem unidade: não precisa contar nem reler */
+  let novo: Record<string, unknown> | null = null;
+  if (l.status === "criar") {
+    const c = await tx.cliente.create({ data: { ...(dados as Prisma.ClienteUncheckedCreateInput), empresaId, ativo: true } });
+    clienteId = c.id; resultado = "criado"; novo = c as unknown as Record<string, unknown>;
+  } else {
+    await atualizar(tx.cliente as unknown as Delegate, { id: l.existenteId, empresaId }, dados);
+    clienteId = l.existenteId!; resultado = "atualizado";
+  }
+  const extras: { entidade: string; id: string }[] = [];
+  if (novo || (await tx.unidade.count({ where: { clienteId, empresaId } })) === 0) {
+    // O endereço gravado (no update, o que já estava + o que veio preenchido)
+    const c = novo ?? (await tx.cliente.findFirstOrThrow({ where: { id: clienteId, empresaId } })) as unknown as Record<string, unknown>;
+    const u = await tx.unidade.create({ data: unidadePrincipalDe(c, empresaId, clienteId), select: { id: true } });
+    extras.push({ entidade: "unidades", id: u.id });
+    ef.unidadesPrincipais++;
+  }
+  return { r: resultado, id: clienteId, extras };
 }
 
 /**
@@ -573,36 +575,34 @@ async function gravarCliente(l: LinhaAnalisada, dados: Record<string, unknown>, 
  * do principal anterior DO MESMO CLIENTE (na mesma transação). Unidade nova de um cliente sem nenhuma
  * unidade vira a principal (o cliente sempre tem um endereço principal). Nunca muda o cliente.
  */
-async function gravarDoCliente(entidade: "unidades" | "contatos", l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, ef: Efeitos): Promise<Feito> {
+async function gravarDoCliente(tx: Tx, entidade: "unidades" | "contatos", l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, ef: Efeitos): Promise<Feito> {
   const clienteId = String(dados.clienteId);
   delete dados.clienteId;
-  return prisma.$transaction(async (tx) => {
     const cliente = await tx.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { id: true } });
-    if (!cliente) throw new Error("O cliente desta linha não foi encontrado na sua empresa.");
-    const t = (entidade === "unidades" ? tx.unidade : tx.contatoCliente) as unknown as Delegate;
-    // Unidade: "Não" só quer dizer "não vira a principal" — a principal só troca quando OUTRA vem "Sim"
-    // (o cliente nunca fica sem endereço principal, como na tela)
-    if (entidade === "unidades" && dados.principal === false) delete dados.principal;
-    if (entidade === "unidades" && l.status === "criar" && dados.principal === undefined
-      && (await t.count({ where: { clienteId, empresaId } })) === 0) dados.principal = true;
-    if (dados.principal === true) {
-      const r = await t.updateMany({ where: { clienteId, empresaId, principal: true, ...(l.existenteId && { NOT: { id: l.existenteId } }) }, data: { principal: false } });
-      ef.principaisTrocados += r.count;
-    }
-    if (l.status === "criar") {
-      const novo = await t.create({ data: { ...dados, principal: dados.principal === true, empresaId, clienteId } }) as { id: string };
-      return { r: "criado", id: novo.id } as Feito;
-    }
-    // Contato com acesso ao portal: o e-mail é o login dele — o novo não pode ser acesso de outro contato do Frivo
-    if (entidade === "contatos" && typeof dados.email === "string") {
-      const c = await tx.contatoCliente.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true, senha: true } });
-      if (c?.senha && emailMudou(c.email, dados.email) && (await emailDePortalEmUso(dados.email, l.existenteId)))
-        throw new ErroLinha(`email: ${MSG_EMAIL_PORTAL_EM_USO}`);
-    }
-    if (l.chave?.includes("|") && !l.chave.startsWith("ctmail:")) delete dados.nome; // casou pelo nome: não renomeia
-    await atualizar(t, { id: l.existenteId, empresaId, clienteId }, dados);
-    return { r: "atualizado", id: l.existenteId } as Feito;
-  });
+  if (!cliente) throw new Error("O cliente desta linha não foi encontrado na sua empresa.");
+  const t = (entidade === "unidades" ? tx.unidade : tx.contatoCliente) as unknown as Delegate;
+  // Unidade: "Não" só quer dizer "não vira a principal" — a principal só troca quando OUTRA vem "Sim"
+  // (o cliente nunca fica sem endereço principal, como na tela)
+  if (entidade === "unidades" && dados.principal === false) delete dados.principal;
+  if (entidade === "unidades" && l.status === "criar" && dados.principal === undefined
+    && (await t.count({ where: { clienteId, empresaId } })) === 0) dados.principal = true;
+  if (dados.principal === true) {
+    const r = await t.updateMany({ where: { clienteId, empresaId, principal: true, ...(l.existenteId && { NOT: { id: l.existenteId } }) }, data: { principal: false } });
+    ef.principaisTrocados += r.count;
+  }
+  if (l.status === "criar") {
+    const novo = await t.create({ data: { ...dados, principal: dados.principal === true, empresaId, clienteId } }) as { id: string };
+    return { r: "criado", id: novo.id } as Feito;
+  }
+  // Contato com acesso ao portal: o e-mail é o login dele — o novo não pode ser acesso de outro contato do Frivo
+  if (entidade === "contatos" && typeof dados.email === "string") {
+    const c = await tx.contatoCliente.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true, senha: true } });
+    if (c?.senha && emailMudou(c.email, dados.email) && (await emailDePortalEmUso(dados.email, l.existenteId, tx)))
+      throw new ErroLinha(`email: ${MSG_EMAIL_PORTAL_EM_USO}`);
+  }
+  if (l.chave?.includes("|") && !l.chave.startsWith("ctmail:")) delete dados.nome; // casou pelo nome: não renomeia
+  await atualizar(t, { id: l.existenteId, empresaId, clienteId }, dados);
+  return { r: "atualizado", id: l.existenteId } as Feito;
 }
 
 type TipoResolvido = { tipo: string; tipoEquipamentoId: string | null };
@@ -612,21 +612,21 @@ type TipoResolvido = { tipo: string; tipoEquipamentoId: string | null };
  * resolvido (uma vez por planilha). Cria nunca sem tipo (vazio = Outro); atualiza sem mudar de
  * cliente (pode mudar de unidade dentro do mesmo cliente) e só o que veio preenchido.
  */
-async function gravarEquipamento(l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, tipos: Map<string, TipoResolvido>): Promise<Feito> {
+async function gravarEquipamento(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, tipos: Map<string, TipoResolvido>): Promise<Feito> {
   const { clienteId, tipoRef, semChave: _s, ...campos } = dados as Record<string, unknown> & { clienteId: string; tipoRef?: string };
-  const unidade = await prisma.unidade.findFirst({ where: { id: String(campos.unidadeId), empresaId, clienteId }, select: { id: true } });
+  const unidade = await tx.unidade.findFirst({ where: { id: String(campos.unidadeId), empresaId, clienteId }, select: { id: true } });
   if (!unidade) throw new ErroLinha("A unidade desta linha não foi encontrada no cliente (na sua empresa).");
   const tipo = tipoRef ? tipos.get(tipoRef) : undefined;
   if (tipoRef && !tipo) throw new ErroLinha("Tipo de equipamento não encontrado (ou inativo).");
   if (l.status === "criar") {
     const t = tipo ?? tipos.get("e:OUTRO");
     if (!t) throw new ErroLinha("Tipo de equipamento não encontrado.");
-    const novo = await prisma.equipamento.create({ data: { ...(campos as Prisma.EquipamentoUncheckedCreateInput), tipo: t.tipo as Prisma.EquipamentoUncheckedCreateInput["tipo"], tipoEquipamentoId: t.tipoEquipamentoId, empresaId, ativo: true, fotos: [] }, select: { id: true } });
+    const novo = await tx.equipamento.create({ data: { ...(campos as Prisma.EquipamentoUncheckedCreateInput), tipo: t.tipo as Prisma.EquipamentoUncheckedCreateInput["tipo"], tipoEquipamentoId: t.tipoEquipamentoId, empresaId, ativo: true, fotos: [] }, select: { id: true } });
     return { r: "criado", id: novo.id };
   }
-  const existe = await prisma.equipamento.count({ where: { id: l.existenteId, empresaId, unidade: { clienteId } } });
+  const existe = await tx.equipamento.count({ where: { id: l.existenteId, empresaId, unidade: { clienteId } } });
   if (existe !== 1) throw new ErroLinha("O equipamento a atualizar não foi encontrado neste cliente (na sua empresa).");
-  await atualizar(prisma.equipamento as unknown as Delegate, { id: l.existenteId, empresaId }, { ...campos, ...(tipo && { tipo: tipo.tipo, tipoEquipamentoId: tipo.tipoEquipamentoId }) });
+  await atualizar(tx.equipamento as unknown as Delegate, { id: l.existenteId, empresaId }, { ...campos, ...(tipo && { tipo: tipo.tipo, tipoEquipamentoId: tipo.tipoEquipamentoId }) });
   return { r: "atualizado", id: l.existenteId };
 }
 
@@ -634,13 +634,13 @@ async function gravarEquipamento(l: LinhaAnalisada, dados: Record<string, unknow
  * Tipos de equipamento da planilha, resolvidos UMA vez e em sequência antes de gravar (o tipo do
  * sistema sem personalizado ganha o personalizado na 1ª vez — gravar em paralelo criaria vários).
  */
-async function resolverTipos(linhas: LinhaAnalisada[], empresaId: string, criados: string[] = []) {
+async function resolverTipos(tx: Tx, linhas: LinhaAnalisada[], empresaId: string, criados: string[] = []) {
   const refs = new Set(linhas.filter((l) => l.status === "criar" || l.dados?.tipoRef).map((l) => String(l.dados?.tipoRef ?? "e:OUTRO")));
   const tipos = new Map<string, TipoResolvido>();
   for (const ref of refs) {
     // Tipo do sistema que ainda não tem o personalizado: a resolução CRIA o personalizado (entra no lote)
-    const antes = ref.startsWith("e:") ? await prisma.tipoEquipamentoCustom.count({ where: { empresaId, chaveEnum: ref.slice(2) } }) : 1;
-    const r = ref.startsWith("c:") ? await resolverTipoEquipamento(empresaId, "OUTRO", ref.slice(2)) : await resolverTipoEquipamento(empresaId, ref.slice(2), null);
+    const antes = ref.startsWith("e:") ? await tx.tipoEquipamentoCustom.count({ where: { empresaId, chaveEnum: ref.slice(2) } }) : 1;
+    const r = ref.startsWith("c:") ? await resolverTipoEquipamento(empresaId, "OUTRO", ref.slice(2), null, tx) : await resolverTipoEquipamento(empresaId, ref.slice(2), null, null, tx);
     if (!("erro" in r)) {
       tipos.set(ref, r);
       if (antes === 0 && r.tipoEquipamentoId) criados.push(r.tipoEquipamentoId);
@@ -656,64 +656,60 @@ export const OBS_SALDO_INICIAL = "Saldo inicial (planilha de implantação)";
  * travada (o saldo é relido aqui, nunca o da prévia). Subindo = ENTRADA de origem Inventário, com o custo
  * (vira o último custo de compra do produto); descendo = ajuste de inventário (sem custo); igual = nada.
  */
-async function gravarEstoque(l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, ef: Efeitos): Promise<Feito> {
+async function gravarEstoque(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, ef: Efeitos): Promise<Feito> {
   const produtoId = l.existenteId!;
   const quantidade = Number(dados.quantidade);
   const custo = dados.custoUnitario === undefined ? null : Number(dados.custoUnitario);
-  return prisma.$transaction(async (tx) => {
     const p = await tx.produto.update({ where: { id: produtoId, empresaId }, data: { saldo: { increment: 0 } }, select: { saldo: true, controlaEstoque: true, ativo: true } })
-      .catch((e: { code?: string }) => { throw e?.code === "P2025" ? new ErroLinha("O produto desta linha não foi encontrado na sua empresa.") : e; });
-    if (!p.controlaEstoque || !p.ativo) throw new ErroLinha("Este produto não controla estoque ou está inativo.");
-    const atual = arred(Number(p.saldo));
-    if (quantidade === atual) { ef.saldosIguais++; return { r: "igual" } as Feito; }
-    const base = { empresaId, produtoId, usuarioId, observacao: OBS_SALDO_INICIAL, origem: "INVENTARIO" as const };
-    if (quantidade > atual) await movimentar({ ...base, operacao: "ENTRADA", valor: arred(quantidade - atual), custoUnitario: custo }, tx);
-    else await movimentar({ ...base, operacao: "INVENTARIO", valor: quantidade }, tx);
-    return { r: "atualizado", id: produtoId } as Feito;
-  });
+    .catch((e: { code?: string }) => { throw e?.code === "P2025" ? new ErroLinha("O produto desta linha não foi encontrado na sua empresa.") : e; });
+  if (!p.controlaEstoque || !p.ativo) throw new ErroLinha("Este produto não controla estoque ou está inativo.");
+  const atual = arred(Number(p.saldo));
+  if (quantidade === atual) { ef.saldosIguais++; return { r: "igual" } as Feito; }
+  const base = { empresaId, produtoId, usuarioId, observacao: OBS_SALDO_INICIAL, origem: "INVENTARIO" as const };
+  if (quantidade > atual) await movimentar({ ...base, operacao: "ENTRADA", valor: arred(quantidade - atual), custoUnitario: custo }, tx);
+  else await movimentar({ ...base, operacao: "INVENTARIO", valor: quantidade }, tx);
+  return { r: "atualizado", id: produtoId } as Feito;
 }
 
 /** Colaborador: cria (com o CPF formatado e o cargo conferido) ou atualiza só o que veio — nunca o CPF. */
-async function gravarColaborador(l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string): Promise<Feito> {
-  if (dados.cargoId) await validarRefEmpresa("cargo", dados.cargoId as string, empresaId, "Cargo", { novoAtivo: true });
+async function gravarColaborador(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string): Promise<Feito> {
+  if (dados.cargoId) await validarRefEmpresa("cargo", dados.cargoId as string, empresaId, "Cargo", { novoAtivo: true, db: tx });
   delete dados.cargoNovo; // já virou cargoId (resolverCargos)
   if (l.status === "criar") {
     // Assinatura do Frivo: técnico de campo novo precisa de vaga no plano (a linha que passa do limite fica de fora)
     if ((dados.tipoEquipe ?? "CAMPO") === "CAMPO") {
-      const semVaga = await conferirVaga(empresaId, "tecnicos");
+      const semVaga = await conferirVaga(empresaId, "tecnicos", 1, tx);
       if (semVaga) throw new ErroLinha(semVaga);
     }
     // Sem telefone entra vazio (a coluna é obrigatória), como na planilha da folha; a prévia avisou
-    const novo = await prisma.tecnico.create({ data: { ...(dados as Prisma.TecnicoUncheckedCreateInput), telefone: (dados.telefone as string | undefined) ?? "", empresaId, ativo: true }, select: { id: true } });
+    const novo = await tx.tecnico.create({ data: { ...(dados as Prisma.TecnicoUncheckedCreateInput), telefone: (dados.telefone as string | undefined) ?? "", empresaId, ativo: true }, select: { id: true } });
     return { r: "criado", id: novo.id };
   }
   const { cpf: _cpf, ...resto } = dados;
   // O login do APP acompanha o e-mail (o vínculo é por e-mail), como na ficha: muda junto, na mesma transação, e o
   // novo não pode ser login de outro usuário do Frivo (a prévia já conferiu; aqui confere de novo, perto de gravar).
   // Só o login de papel TECNICO ligado a ESTE colaborador sem ambiguidade; login de painel nunca (lib/colaborador/login-vinculado)
-  return prisma.$transaction(async (tx) => {
-    const atual = await tx.tecnico.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true } });
-    const { login } = atual && emailMudou(atual.email, resto.email) ? await loginDoAppDoColaborador(tx, empresaId, l.existenteId!, atual.email) : { login: null };
-    if (login && (await emailDeLoginEmUso(String(resto.email), login.id))) throw new ErroLinha(`email: ${MSG_EMAIL_LOGIN_EM_USO}`);
-    await atualizar(tx.tecnico as unknown as Delegate, { id: l.existenteId, empresaId }, resto);
-    if (login) {
-      await tx.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: String(resto.email).trim() } });
-      // O convite que foi ao e-mail antigo deixa de valer
-      await encerrarConvitesAbertos(login.id, "CANCELADO", tx as typeof prisma);
-    }
-    return { r: "atualizado", id: l.existenteId } as Feito;
-  });
+  const atual = await tx.tecnico.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true } });
+  const { login } = atual && emailMudou(atual.email, resto.email) ? await loginDoAppDoColaborador(tx, empresaId, l.existenteId!, atual.email) : { login: null };
+  if (login && (await emailDeLoginEmUso(String(resto.email), login.id, tx))) throw new ErroLinha(`email: ${MSG_EMAIL_LOGIN_EM_USO}`);
+  await atualizar(tx.tecnico as unknown as Delegate, { id: l.existenteId, empresaId }, resto);
+  if (login) {
+    await tx.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: String(resto.email).trim() } });
+    // O convite que foi ao e-mail antigo deixa de valer
+    await encerrarConvitesAbertos(login.id, "CANCELADO", tx as typeof prisma);
+  }
+  return { r: "atualizado", id: l.existenteId } as Feito;
 }
 
 /** Veículo: cria com a placa normalizada ou atualiza só o que veio — nunca a placa. Responsável conferido na empresa. */
-async function gravarVeiculo(l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string): Promise<Feito> {
-  if (dados.responsavelId) await validarRefEmpresa("tecnico", dados.responsavelId as string, empresaId, "Responsável");
+async function gravarVeiculo(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string): Promise<Feito> {
+  if (dados.responsavelId) await validarRefEmpresa("tecnico", dados.responsavelId as string, empresaId, "Responsável", { db: tx });
   if (l.status === "criar") {
-    const novo = await prisma.veiculo.create({ data: { ...(dados as Prisma.VeiculoUncheckedCreateInput), empresaId, fotos: [] }, select: { id: true } });
+    const novo = await tx.veiculo.create({ data: { ...(dados as Prisma.VeiculoUncheckedCreateInput), empresaId, fotos: [] }, select: { id: true } });
     return { r: "criado", id: novo.id };
   }
   const { placa: _placa, ...resto } = dados;
-  await atualizar(prisma.veiculo as unknown as Delegate, { id: l.existenteId, empresaId }, resto);
+  await atualizar(tx.veiculo as unknown as Delegate, { id: l.existenteId, empresaId }, resto);
   return { r: "atualizado", id: l.existenteId };
 }
 
@@ -725,61 +721,58 @@ const dataDe = (iso: unknown) => (typeof iso === "string" && iso ? new Date(`${i
  * SUSPENSO (só contrato ATIVO gera previsão de contas a receber, entra nas medições e gera OS — regra CO2). Não
  * chama a previsão nem a recorrência que a tela chama ao salvar. O número vazio vem da numeração da empresa.
  */
-async function gravarContrato(dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, ef: Efeitos): Promise<Feito> {
+async function gravarContrato(tx: Tx, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, ef: Efeitos): Promise<Feito> {
   const clienteId = dados.clienteId as string;
-  await validarRefEmpresa("cliente", clienteId, empresaId, "Cliente");
+  await validarRefEmpresa("cliente", clienteId, empresaId, "Cliente", { db: tx });
   const unidadeIds = (dados.unidadeIds as string[] | undefined) ?? [];
-  if (unidadeIds.length && (await prisma.unidade.count({ where: { id: { in: unidadeIds }, empresaId, clienteId } })) !== unidadeIds.length)
+  if (unidadeIds.length && (await tx.unidade.count({ where: { id: { in: unidadeIds }, empresaId, clienteId } })) !== unidadeIds.length)
     throw new ErroLinha("unidades: uma das unidades não é mais deste cliente. Gere a prévia de novo.");
   const situacao = String(dados.situacao ?? "ATIVO");
   const status = statusImportado(situacao) as "SUSPENSO" | "ENCERRADO" | "CANCELADO";
-  const autor = usuarioId && (await prisma.usuario.count({ where: { id: usuarioId, empresaId } })) ? usuarioId : null;
-  const id = await prisma.$transaction(async (tx) => {
-    const numero = (dados.numero as string | undefined) ?? await proximoNumero(tx, empresaId, "contrato");
-    const c = await tx.contrato.create({
-      data: {
-        empresaId, clienteId, numero, status,
-        tipo: dados.tipo as Prisma.ContratoUncheckedCreateInput["tipo"],
-        periodicidade: dados.periodicidade as Prisma.ContratoUncheckedCreateInput["periodicidade"],
-        dataInicio: dataDe(dados.dataInicio)!, dataFim: dataDe(dados.dataFim),
-        valorMensal: (dados.valorMensal as number | undefined) ?? null, diaVencimento: (dados.diaVencimento as number | undefined) ?? null,
-        descricaoServicos: (dados.descricaoServicos as string | undefined) ?? null, artNumero: (dados.artNumero as string | undefined) ?? null,
-        observacoes: (dados.observacoes as string | undefined) ?? null,
-        // DESLIGADO até a revisão (explícito: não depende do padrão do banco)
-        faturamentoAutomatico: false, aprovacaoAutomatica: false, emitirNfseAuto: false, emitirBoletoAuto: false,
-        recorrencia: false, renovacaoAutomatica: false, reajusteAtivo: false, reajusteNotificar: false,
-        notificarClienteRenovacao: false, alertaEmailCliente: false,
-        unidades: { create: unidadeIds.map((unidadeId) => ({ unidadeId })) },
-      },
-      select: { id: true, numero: true, valorMensal: true, periodicidade: true },
-    });
-    // Contratos (itens, 15/12): o valor da planilha vira o item único do contrato
-    await gravarItensDoContrato(tx, c.id, itensDaCobranca(c));
-    if (status === "SUSPENSO" && autor)
-      await tx.contratoHistoricoStatus.create({
-        data: {
-          empresaId, contratoId: c.id, statusAnterior: "ATIVO", statusNovo: "SUSPENSO", usuarioId: autor,
-          motivo: "Importado por planilha (ativo na planilha): suspenso até a revisão de cobrança, NFS-e, boleto e recorrência.",
-        },
-      });
-    return c.id;
+  const autor = usuarioId && (await tx.usuario.count({ where: { id: usuarioId, empresaId } })) ? usuarioId : null;
+  const numero = (dados.numero as string | undefined) ?? await proximoNumero(tx, empresaId, "contrato");
+  const c = await tx.contrato.create({
+    data: {
+      empresaId, clienteId, numero, status,
+      tipo: dados.tipo as Prisma.ContratoUncheckedCreateInput["tipo"],
+      periodicidade: dados.periodicidade as Prisma.ContratoUncheckedCreateInput["periodicidade"],
+      dataInicio: dataDe(dados.dataInicio)!, dataFim: dataDe(dados.dataFim),
+      valorMensal: (dados.valorMensal as number | undefined) ?? null, diaVencimento: (dados.diaVencimento as number | undefined) ?? null,
+      descricaoServicos: (dados.descricaoServicos as string | undefined) ?? null, artNumero: (dados.artNumero as string | undefined) ?? null,
+      observacoes: (dados.observacoes as string | undefined) ?? null,
+      // DESLIGADO até a revisão (explícito: não depende do padrão do banco)
+      faturamentoAutomatico: false, aprovacaoAutomatica: false, emitirNfseAuto: false, emitirBoletoAuto: false,
+      recorrencia: false, renovacaoAutomatica: false, reajusteAtivo: false, reajusteNotificar: false,
+      notificarClienteRenovacao: false, alertaEmailCliente: false,
+      unidades: { create: unidadeIds.map((unidadeId) => ({ unidadeId })) },
+    },
+    select: { id: true, numero: true, valorMensal: true, periodicidade: true },
   });
+  // Contratos (itens, 15/12): o valor da planilha vira o item único do contrato
+  await gravarItensDoContrato(tx, c.id, itensDaCobranca(c));
+  if (status === "SUSPENSO" && autor)
+    await tx.contratoHistoricoStatus.create({
+      data: {
+        empresaId, contratoId: c.id, statusAnterior: "ATIVO", statusNovo: "SUSPENSO", usuarioId: autor,
+        motivo: "Importado por planilha (ativo na planilha): suspenso até a revisão de cobrança, NFS-e, boleto e recorrência.",
+      },
+    });
   if (status === "SUSPENSO") ef.contratosSuspensos++;
-  return { r: "criado", id };
+  return { r: "criado", id: c.id };
 }
 
 /** Plano PMOC da planilha (leva 6): SÓ cadastra, sempre em RASCUNHO (não gera cronograma, OS nem aviso). */
-async function gravarPmoc(dados: Record<string, unknown>, empresaId: string, usuarioId: string | null): Promise<Feito> {
+async function gravarPmoc(tx: Tx, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null): Promise<Feito> {
   const clienteId = dados.clienteId as string;
   const unidadeId = dados.unidadeId as string;
-  await validarRefEmpresa("cliente", clienteId, empresaId, "Cliente");
-  if (!(await prisma.unidade.count({ where: { id: unidadeId, empresaId, clienteId, ativo: true } })))
+  await validarRefEmpresa("cliente", clienteId, empresaId, "Cliente", { db: tx });
+  if (!(await tx.unidade.count({ where: { id: unidadeId, empresaId, clienteId, ativo: true } })))
     throw new ErroLinha("unidade: não é mais uma unidade ativa deste cliente. Gere a prévia de novo.");
   const equipamentoIds = (dados.equipamentoIds as string[] | undefined) ?? [];
-  if (equipamentoIds.length && (await prisma.equipamento.count({ where: { id: { in: equipamentoIds }, empresaId, ativo: true, unidade: { clienteId } } })) !== equipamentoIds.length)
+  if (equipamentoIds.length && (await tx.equipamento.count({ where: { id: { in: equipamentoIds }, empresaId, ativo: true, unidade: { clienteId } } })) !== equipamentoIds.length)
     throw new ErroLinha("equipamentos: algum equipamento foi inativado ou não é mais deste cliente. Gere a prévia de novo.");
-  const autor = usuarioId && (await prisma.usuario.count({ where: { id: usuarioId, empresaId } })) ? usuarioId : null;
-  const p = await prisma.pmoc.create({
+  const autor = usuarioId && (await tx.usuario.count({ where: { id: usuarioId, empresaId } })) ? usuarioId : null;
+  const p = await tx.pmoc.create({
     data: {
       empresaId, clienteId, unidadeId, status: "RASCUNHO", criadoPorId: autor,
       nome: dados.nome as string, descricao: (dados.descricao as string | undefined) ?? null,
@@ -796,15 +789,15 @@ async function gravarPmoc(dados: Record<string, unknown>, empresaId: string, usu
  * Cargos que a planilha cita e não existem: criados UMA vez cada (sem acento/maiúsculas), em sequência, antes de
  * gravar; o que já existe ativo (criado enquanto se importava) é reaproveitado. As linhas passam a ter o cargoId.
  */
-export async function resolverCargos(linhas: LinhaAnalisada[], empresaId: string, criadosIds: string[] = []): Promise<string[]> {
+export async function resolverCargos(linhas: LinhaAnalisada[], empresaId: string, criadosIds: string[] = [], tx: Tx | typeof prisma = prisma): Promise<string[]> {
   const novos = new Map<string, string>(); // chave → nome como veio na 1ª linha
   for (const l of linhas) { const n = l.dados?.cargoNovo as string | undefined; if (n && !novos.has(chaveNome(n))) novos.set(chaveNome(n), n); }
   const ids = new Map<string, string>();
   const criados: string[] = [];
   for (const [k, nome] of novos) {
-    const existe = await prisma.cargo.findFirst({ where: { empresaId, ativo: true, nome: { equals: nome, mode: "insensitive" } }, select: { id: true } });
+    const existe = await tx.cargo.findFirst({ where: { empresaId, ativo: true, nome: { equals: nome, mode: "insensitive" } }, select: { id: true } });
     if (existe) { ids.set(k, existe.id); continue; }
-    const c = await prisma.cargo.create({ data: { empresaId, nome }, select: { id: true } });
+    const c = await tx.cargo.create({ data: { empresaId, nome }, select: { id: true } });
     ids.set(k, c.id); criados.push(nome); criadosIds.push(c.id);
   }
   for (const l of linhas) {
@@ -815,21 +808,22 @@ export async function resolverCargos(linhas: LinhaAnalisada[], empresaId: string
 }
 
 /** Uma linha: cria (com os padrões do cadastro) ou atualiza só o que veio preenchido. */
-async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empresaId: string, ef: Efeitos, tipos: Map<string, TipoResolvido> = new Map(), usuarioId: string | null = null, arquivo?: string, marcar?: MarcarSemCampo | null): Promise<Feito> {
+async function gravarLinha(tx: Tx, entidade: EntidadeImportacao, l: LinhaAnalisada, empresaId: string, p: PreparoGravacao): Promise<Feito> {
+  const { ef, tipos, usuarioId } = p;
   const dados = semIndefinidos(l.dados ?? {});
   // Nunca deixa a planilha escolher empresa, id ou situação
   delete dados.empresaId; delete dados.id; delete dados.ativo;
-  if (entidade === "clientes") return gravarCliente(l, dados, empresaId, ef);
-  if (entidade === "unidades" || entidade === "contatos") return gravarDoCliente(entidade, l, dados, empresaId, ef);
-  if (entidade === "equipamentos") return gravarEquipamento(l, dados, empresaId, tipos);
-  if (entidade === "estoque") return gravarEstoque(l, dados, empresaId, usuarioId, ef);
-  if (entidade === "colaboradores") return gravarColaborador(l, dados, empresaId);
-  if (entidade === "veiculos") return gravarVeiculo(l, dados, empresaId);
+  if (entidade === "clientes") return gravarCliente(tx, l, dados, empresaId, ef);
+  if (entidade === "unidades" || entidade === "contatos") return gravarDoCliente(tx, entidade, l, dados, empresaId, ef);
+  if (entidade === "equipamentos") return gravarEquipamento(tx, l, dados, empresaId, tipos);
+  if (entidade === "estoque") return gravarEstoque(tx, l, dados, empresaId, usuarioId, ef);
+  if (entidade === "colaboradores") return gravarColaborador(tx, l, dados, empresaId);
+  if (entidade === "veiculos") return gravarVeiculo(tx, l, dados, empresaId);
   // Contratos e PMOC só cadastram: uma linha que "casou" com um existente nunca chega aqui (é erro na prévia)
   // Receitas: só lançam, pelo caminho da Nova receita (lib/importacao/receitas-server)
   if (entidade === "receitas") {
     if (l.status !== "criar") throw new ErroLinha("A planilha só lança receitas novas.");
-    const r = await gravarReceita(l, dados, empresaId, usuarioId, arquivo, marcar);
+    const r = await gravarReceita(tx, l, dados, p.receitas!);
     if (r.recebida) ef.receitasRecebidas++;
     if (r.refAno && r.refMes) (ef.ligadasAContrato ??= []).push({ refAno: r.refAno, refMes: r.refMes });
     return { r: "criado", id: r.id };
@@ -837,14 +831,14 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
   // Despesas: só lançam, pelo caminho da Nova despesa (lib/importacao/despesas-server)
   if (entidade === "despesas") {
     if (l.status !== "criar") throw new ErroLinha("A planilha só lança despesas novas.");
-    const r = await gravarDespesa(l, dados, empresaId, usuarioId, marcar);
+    const r = await gravarDespesa(tx, l, dados, p.despesas!);
     if (r.paga) ef.despesasPagas++;
     return { r: "criado", id: r.id };
   }
-  if (entidade === "categorias-financeiras" || entidade === "centros-custo" || entidade === "contas-bancarias") return gravarFinanceiroDaImplantacao(entidade, l, dados, empresaId);
+  if (entidade === "categorias-financeiras" || entidade === "centros-custo" || entidade === "contas-bancarias") return gravarFinanceiroDaImplantacao(tx, entidade, l, dados, empresaId);
   if (entidade === "contratos" || entidade === "pmocs") {
     if (l.status !== "criar") throw new ErroLinha(`A planilha só cadastra ${entidade === "contratos" ? "contratos" : "planos PMOC"} novos.`);
-    return entidade === "contratos" ? gravarContrato(dados, empresaId, usuarioId, ef) : gravarPmoc(dados, empresaId, usuarioId);
+    return entidade === "contratos" ? gravarContrato(tx, dados, empresaId, usuarioId, ef) : gravarPmoc(tx, dados, empresaId, usuarioId);
   }
   if (l.status === "criar") {
     // O código já foi reservado para a linha (gravarImportacao); o schema do produto não aceita código
@@ -853,22 +847,22 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
     const base = cad.schemaCriar.parse(semCodigo) as Record<string, unknown>;
     // Campo estruturado (ex.: materiais padrão do serviço, E3.2) não vem da planilha: o padrão do schema (lista vazia) fica de fora da gravação
     for (const c of cad.campos) if (c.tipo === "estruturado") delete base[c.key];
-    const novo = await tabela(entidade).create({ data: { ...base, ...(codigo !== undefined && { codigo }), empresaId, ativo: true } }) as { id: string };
+    const novo = await tabela(entidade, tx).create({ data: { ...base, ...(codigo !== undefined && { codigo }), empresaId, ativo: true } }) as { id: string };
     return { r: "criado", id: novo.id };
   }
   // Casou pelo nome: o nome é a chave — "gas r410a" na planilha não renomeia o "Gás R410A" do cadastro
   if (l.chave?.startsWith("nome:")) delete dados.nome;
   const comPreco = (entidade === "produtos" || entidade === "servicos") && dados.valorPadrao !== undefined;
-  const antes = comPreco ? await (tabela(entidade) as unknown as { findFirst(a: unknown): Promise<{ nome: string; valorPadrao: unknown } | null> })
+  const antes = comPreco ? await (tabela(entidade, tx) as unknown as { findFirst(a: unknown): Promise<{ nome: string; valorPadrao: unknown } | null> })
     .findFirst({ where: { id: l.existenteId, empresaId }, select: { nome: true, valorPadrao: true } }) : null;
-  await atualizar(tabela(entidade), { id: l.existenteId, empresaId }, dados);
+  await atualizar(tabela(entidade, tx), { id: l.existenteId, empresaId }, dados);
   // Kit de produtos: o nome e a descrição são os mesmos do kit que os serviços usam
   if (entidade === "produtos" && (dados.nome !== undefined || dados.descricao !== undefined)) {
-    await prisma.kitMaterial.updateMany({ where: { produtoId: l.existenteId, empresaId }, data: { ...(dados.nome !== undefined && { nome: String(dados.nome) }), ...(dados.descricao !== undefined && { descricao: dados.descricao as string | null }) } });
+    await tx.kitMaterial.updateMany({ where: { produtoId: l.existenteId, empresaId }, data: { ...(dados.nome !== undefined && { nome: String(dados.nome) }), ...(dados.descricao !== undefined && { descricao: dados.descricao as string | null }) } });
   }
   // O lote guarda quem e quando; o preço de antes só fica aqui
   const m = antes && mudou("Valor de venda", antes.valorPadrao, dados.valorPadrao, "moeda");
-  if (m) await registrarPrecos({ empresaId, usuarioId, acao: "Alterou o preço", itens: [{ itemId: l.existenteId!, mudancas: [m, "Pela importação de planilha"] }] });
+  if (m) await registrarPrecos({ empresaId, usuarioId, acao: "Alterou o preço", itens: [{ itemId: l.existenteId!, mudancas: [m, "Pela importação de planilha"] }] }, tx);
   return { r: "atualizado", id: l.existenteId };
 }
 
@@ -878,46 +872,49 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
  * agência, conta e saldo inicial. Conta padrão: uma por empresa (marcar esta desmarca a outra, na mesma transação).
  */
 async function gravarFinanceiroDaImplantacao(
-  entidade: "categorias-financeiras" | "centros-custo" | "contas-bancarias", l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string,
+  tx: Tx, entidade: "categorias-financeiras" | "centros-custo" | "contas-bancarias", l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string,
 ): Promise<Feito> {
   if (entidade === "categorias-financeiras") {
     if (l.status === "criar") {
-      const c = await prisma.categoriaFinanceira.create({ data: { empresaId, nome: String(dados.nome), tipo: String(dados.tipo), grupo: false, grupoId: (dados.grupoId as string | undefined) ?? null }, select: { id: true } });
+      const c = await tx.categoriaFinanceira.create({ data: { empresaId, nome: String(dados.nome), tipo: String(dados.tipo), grupo: false, grupoId: (dados.grupoId as string | undefined) ?? null }, select: { id: true } });
       return { r: "criado", id: c.id };
     }
-    await atualizar(tabela(entidade), { id: l.existenteId, empresaId, grupo: false }, dados.grupoId ? { grupoId: dados.grupoId } : {});
+    await atualizar(tabela(entidade, tx), { id: l.existenteId, empresaId, grupo: false }, dados.grupoId ? { grupoId: dados.grupoId } : {});
     return { r: "atualizado", id: l.existenteId };
   }
   if (entidade === "centros-custo") {
     if (l.status === "criar") {
-      const c = await prisma.centroCusto.create({ data: { empresaId, nome: String(dados.nome), codigo: (dados.codigo as string | undefined) ?? null, ativo: true }, select: { id: true } });
+      const c = await tx.centroCusto.create({ data: { empresaId, nome: String(dados.nome), codigo: (dados.codigo as string | undefined) ?? null, ativo: true }, select: { id: true } });
       return { r: "criado", id: c.id };
     }
-    await atualizar(tabela(entidade), { id: l.existenteId, empresaId }, dados.codigo ? { codigo: dados.codigo } : {});
+    await atualizar(tabela(entidade, tx), { id: l.existenteId, empresaId }, dados.codigo ? { codigo: dados.codigo } : {});
     return { r: "atualizado", id: l.existenteId };
   }
   const { nome, saldoInicialEm, ...resto } = dados;
   const data: Record<string, unknown> = { ...resto, ...(typeof saldoInicialEm === "string" && { saldoInicialEm: new Date(`${saldoInicialEm}T00:00:00.000Z`) }) };
-  return prisma.$transaction(async (tx) => {
-    let id = l.existenteId;
-    if (l.status === "criar") id = (await tx.contaBancaria.create({ data: { ...data, nome: String(nome), empresaId, ativo: true } as Prisma.ContaBancariaUncheckedCreateInput, select: { id: true } })).id;
-    else if (Object.keys(data).length) {
-      const n = (await tx.contaBancaria.updateMany({ where: { id, empresaId }, data })).count;
-      if (n !== 1) throw new Error("O registro a atualizar não foi encontrado na sua empresa.");
-    }
-    if (data.padrao === true) await tx.contaBancaria.updateMany({ where: { empresaId, padrao: true, id: { not: id } }, data: { padrao: false } });
-    return { r: l.status === "criar" ? "criado" as const : "atualizado" as const, id };
-  });
+  let id = l.existenteId;
+  if (l.status === "criar") id = (await tx.contaBancaria.create({ data: { ...data, nome: String(nome), empresaId, ativo: true } as Prisma.ContaBancariaUncheckedCreateInput, select: { id: true } })).id;
+  else if (Object.keys(data).length) {
+    const n = (await tx.contaBancaria.updateMany({ where: { id, empresaId }, data })).count;
+    if (n !== 1) throw new Error("O registro a atualizar não foi encontrado na sua empresa.");
+  }
+  if (data.padrao === true) await tx.contaBancaria.updateMany({ where: { empresaId, padrao: true, id: { not: id } }, data: { padrao: false } });
+  return { r: l.status === "criar" ? "criado" as const : "atualizado" as const, id };
 }
 
-export const TAMANHO_LOTE = 50;
 /**
- * Quanto tempo a confirmação grava, contado desde a chegada do pedido (a rota tem 60 s; a leitura, a análise e o registro do lote estão dentro). A
- * planilha grande (ex.: 3.000 contas do sistema anterior) não cabe numa ida: o que não deu tempo fica PENDENTE, o lote
- * registra o que entrou (e pode ser desfeito) e enviar o mesmo arquivo de novo grava o resto — o que já entrou é
- * reconhecido pela chave e não duplica.
+ * A importação grava TUDO OU NADA: uma transação só para o arquivo inteiro (linhas, tipos e cargos novos, lote). Uma
+ * linha que falhe, o tempo esgotado ou a conexão que caia desfazem tudo. A rota tem 300 s; o que sobra é da resposta.
  */
-export const ORCAMENTO_GRAVACAO_MS = 35_000;
+export const TEMPO_GRAVACAO_MS = 270_000;
+
+/** A gravação parou: nada entrou. A mensagem diz a linha e o que corrigir. */
+export class ErroGravacao extends Error {
+  constructor(mensagem: string, public linha?: LinhaAnalisada, public motivo = mensagem) { super(mensagem); }
+}
+
+/** O que é lido ou reservado uma vez por planilha, e não por linha */
+interface PreparoGravacao { ef: Efeitos; tipos: Map<string, TipoResolvido>; usuarioId: string | null; receitas?: PreparoReceitas; despesas?: PreparoDespesas }
 
 export interface ResultadoImportacao {
   criados: number;
@@ -926,12 +923,8 @@ export interface ResultadoImportacao {
   observacoes: string[];
   /** Linhas GRAVADAS com aviso (sem chave, possível duplicado…), para a pessoa revisar */
   avisos: (Pick<LinhaAnalisada, "linha" | "rotulo" | "valores"> & { avisos: string[] })[];
-  /** Linhas com erro (da análise e da gravação), com os valores originais para a planilha de erros */
-  erros: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros" | "valores">[];
   /** Linhas que ficaram de fora de propósito (o motivo em `erros`): não são erro e não vão para a planilha de erros */
   fora: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[];
-  /** Linhas válidas que não deu tempo de gravar nesta ida (ORCAMENTO_GRAVACAO_MS): enviar o mesmo arquivo de novo grava */
-  pendentes: number;
   /** O lote desta importação (Implantação › Importações), quando registrado */
   loteId?: string;
 }
@@ -947,22 +940,18 @@ export const ENTIDADE_DO_ITEM: Record<EntidadeImportacao, string> = {
 type ItemLote = { entidade: string; registroId: string; acao: "CRIADO" | "ATUALIZADO"; linha: number | null };
 
 /**
- * Grava as linhas válidas em lotes (uma linha que falhar ao gravar vira erro e as outras seguem).
- * Os erros da análise entram no resultado do jeito que estão.
- */
-/**
- * Reserva os códigos das linhas NOVAS antes de gravar (as linhas são gravadas em paralelo): produto =
+ * Reserva os códigos das linhas NOVAS antes de gravar (uma vez, e não por linha): produto =
  * o maior da empresa + 1, + 2…; serviço sem código = o próximo do prefixo do nome, contando os já usados
  * e os que a própria planilha trouxe.
  */
-async function reservarCodigos(entidade: EntidadeImportacao, linhas: LinhaAnalisada[], empresaId: string) {
+async function reservarCodigos(tx: Tx, entidade: EntidadeImportacao, linhas: LinhaAnalisada[], empresaId: string) {
   const novas = linhas.filter((l) => l.status === "criar");
   if (!novas.length) return;
   if (entidade === "produtos") {
-    let proximo = await proximoCodigoProduto(empresaId);
+    let proximo = await proximoCodigoProduto(empresaId, tx);
     for (const l of novas) l.dados = { ...l.dados, codigo: proximo++ };
   } else if (entidade === "servicos") {
-    const usados = (await prisma.servico.findMany({ where: { empresaId, codigo: { not: null } }, select: { codigo: true } })).map((s) => s.codigo as string);
+    const usados = (await tx.servico.findMany({ where: { empresaId, codigo: { not: null } }, select: { codigo: true } })).map((s) => s.codigo as string);
     for (const l of novas) if (l.dados?.codigo) usados.push(String(l.dados.codigo));
     for (const l of novas) {
       if (l.dados?.codigo) continue;
@@ -973,99 +962,86 @@ async function reservarCodigos(entidade: EntidadeImportacao, linhas: LinhaAnalis
   }
 }
 
+/** Por que a linha não gravou, para quem importa ler */
+function motivoDaFalha(e: unknown, entidade: EntidadeImportacao): string {
+  const x = e as { code?: string; message?: string; meta?: { target?: unknown } };
+  if (e instanceof ErroRefEmpresa || e instanceof ErroLinha || e instanceof ErroEstoque || e instanceof ErroConta) return e.message;
+  if (x?.code === "P2002" && String(x.meta?.target ?? "").includes("codigo")) return "Este código já é de outro cadastro (ou foi usado enquanto a planilha era gravada). Gere a prévia de novo.";
+  if (entidade === "produtos" && colisaoDeSku(e)) return "sku: este código já é de outro produto.";
+  if (x?.code === "P2002")
+    return `Já existe um registro com ${entidade === "veiculos" ? "esta placa" : entidade === "colaboradores" ? "este CPF" : entidade === "contratos" ? "este número de contrato" : "este documento"} (cadastrado enquanto a planilha era gravada). Gere a prévia de novo.`;
+  if (x?.message?.includes("não foi encontrado")) return x.message;
+  return "Não foi possível gravar esta linha. Gere a prévia de novo.";
+}
+/** A transação acabou antes da gravação (tempo ou conexão): a culpa não é da linha */
+const transacaoEncerrada = (e: unknown) => ["P2028", "P1001", "P1002", "P1008", "P1017", "P2024"].includes((e as { code?: string })?.code ?? "");
+
+/**
+ * Grava a planilha inteira ou nada. Com UMA linha em erro na análise, recusa antes de começar; se uma linha falhar ao
+ * gravar, a transação volta e o erro diz qual foi. O lote (Implantação › Importações, com o desfazer) nasce junto.
+ */
 export async function gravarImportacao(
   entidade: EntidadeImportacao, analise: Analise, empresaId: string,
   /** arquivo: o nome do arquivo enviado — com ele, a importação vira um LOTE (leva 5) */
-  o: { usuarioId?: string | null; arquivo?: string; marcar?: MarcarSemCampo | null; orcamentoMs?: number; /** Quando o pedido chegou (a leitura e a análise contam) */ inicio?: number } = {},
+  o: { usuarioId?: string | null; arquivo?: string; marcar?: MarcarSemCampo | null; tempoMs?: number; /** Quando o pedido chegou (a leitura e a análise contam) */ inicio?: number } = {},
 ): Promise<ResultadoImportacao> {
-  const inicio = o.inicio ?? Date.now();
-  const res: ResultadoImportacao = { criados: 0, atualizados: 0, observacoes: [], avisos: [], erros: analise.linhas.filter((l) => l.status === "erro"),
-    fora: analise.linhas.filter((l) => l.status === "fora").map(({ linha, rotulo, erros }) => ({ linha, rotulo, erros })), pendentes: 0 };
-  const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0, despesasPagas: 0 };
-  // Só o que entra: a linha com erro e a que fica de fora de propósito (status "fora") nunca são gravadas
+  const primeira = analise.linhas.find((l) => l.status === "erro");
+  if (primeira) throw new ErroGravacao(textoComErros(analise.resumo.erros), primeira);
   const gravar = analise.linhas.filter((l) => l.status === "criar" || l.status === "atualizar");
-  await reservarCodigos(entidade, gravar, empresaId);
+  // CR- e CP- são reservados antes, numa transação curta: segurar a numeração até o fim travaria quem lança conta na tela
+  const numeros = entidade === "receitas" || entidade === "despesas"
+    ? await prisma.$transaction((tx) => reservarNumeros(tx, empresaId, entidade === "receitas" ? "conta_receber" : "conta_pagar", gravar.length), { timeout: 20_000 })
+    : [];
+  const resta = Math.max(1_000, (o.tempoMs ?? TEMPO_GRAVACAO_MS) - (Date.now() - (o.inicio ?? Date.now())));
+  try {
+    return await prisma.$transaction((tx) => gravarTudo(tx, entidade, analise, gravar, numeros, empresaId, o), { timeout: resta, maxWait: 15_000 });
+  } catch (e) {
+    if (e instanceof ErroGravacao) throw e;
+    console.error("[importacao] nada gravado", { entidade, linhas: gravar.length }, e);
+    throw new ErroGravacao(transacaoEncerrada(e)
+      ? `A gravação não terminou a tempo. ${MSG_NADA_GRAVADO} Tente de novo ou divida a planilha em arquivos menores.`
+      : `Não foi possível gravar a planilha. ${MSG_NADA_GRAVADO} Tente de novo.`);
+  }
+}
+
+async function gravarTudo(
+  tx: Tx, entidade: EntidadeImportacao, analise: Analise, gravar: LinhaAnalisada[], numeros: string[], empresaId: string,
+  o: { usuarioId?: string | null; arquivo?: string; marcar?: MarcarSemCampo | null },
+): Promise<ResultadoImportacao> {
+  // Duas importações da mesma empresa ao mesmo tempo: a segunda espera e enxerga o que a primeira gravou
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`importacao:${empresaId}`}))`;
+  const res: ResultadoImportacao = { criados: 0, atualizados: 0, observacoes: [], avisos: [],
+    fora: analise.linhas.filter((l) => l.status === "fora").map(({ linha, rotulo, erros }) => ({ linha, rotulo, erros })) };
+  const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0, despesasPagas: 0 };
+  const usuarioId = o.usuarioId && (await tx.usuario.count({ where: { id: o.usuarioId } })) ? o.usuarioId : null;
+  await reservarCodigos(tx, entidade, gravar, empresaId);
   const itens: ItemLote[] = [];
   const tiposCriados: string[] = [];
   const cargosCriadosIds: string[] = [];
-  const tipos = entidade === "equipamentos" ? await resolverTipos(gravar, empresaId, tiposCriados) : new Map<string, TipoResolvido>();
-  const cargosCriados = entidade === "colaboradores" ? await resolverCargos(gravar, empresaId, cargosCriadosIds) : [];
+  const tipos = entidade === "equipamentos" ? await resolverTipos(tx, gravar, empresaId, tiposCriados) : new Map<string, TipoResolvido>();
+  const cargosCriados = entidade === "colaboradores" ? await resolverCargos(gravar, empresaId, cargosCriadosIds, tx) : [];
   for (const id of tiposCriados) itens.push({ entidade: "tiposEquipamento", registroId: id, acao: "CRIADO", linha: null });
   for (const id of cargosCriadosIds) itens.push({ entidade: "cargos", registroId: id, acao: "CRIADO", linha: null });
-
-  // O lote: quem, quando, o arquivo, as contagens e cada registro criado/atualizado (para "Desfazer lote"). Nasce
-  // antes de gravar e recebe os registros a cada bloco: se o pedido morrer no meio (limite de tempo, conexão), o que
-  // já entrou está no lote e pode ser desfeito. A data do lote acompanha o último bloco (o desfazer só conta como
-  // "movimento depois da importação" o que veio depois dela). Registrar o lote nunca derruba a importação.
-  let loteId: string | null = null;
-  let loteFalhou = false;
-  let ultimaFalhou = false;
-  if (o.arquivo !== undefined) {
-    try {
-      const usuarioId = o.usuarioId && (await prisma.usuario.count({ where: { id: o.usuarioId } })) ? o.usuarioId : null;
-      loteId = (await prisma.importacaoLote.create({
-        data: { empresaId, usuarioId, entidade, arquivo: o.arquivo.slice(0, 200) || "planilha", criados: 0, atualizados: 0, comErro: res.erros.length, avisos: 0 },
-        select: { id: true },
-      })).id;
-    } catch (e) {
-      console.error("[importacao] lote não registrado", e);
-      loteFalhou = true;
-    }
-  }
-  const registrarNoLote = async () => {
-    if (!loteId) return;
-    const novos = itens.splice(0);
-    try {
-      await prisma.$transaction([
-        ...(novos.length ? [prisma.importacaoLoteItem.createMany({ data: novos.map((x) => ({ ...x, empresaId, loteId: loteId! })) })] : []),
-        prisma.importacaoLote.update({
-          where: { id: loteId },
-          data: { criados: res.criados, atualizados: res.atualizados, comErro: res.erros.length, avisos: res.avisos.length, criadoEm: new Date() },
-        }),
-      ]);
-      ultimaFalhou = false;
-    } catch (e) {
-      // Os registros voltam para a fila: o próximo bloco (ou o fim) tenta de novo
-      console.error("[importacao] lote não atualizado", e);
-      itens.unshift(...novos);
-      ultimaFalhou = true;
-    }
+  const preparo: PreparoGravacao = {
+    ef, tipos, usuarioId: o.usuarioId ?? null,
+    ...(entidade === "receitas" && { receitas: await prepararReceitas(tx, { empresaId, usuarioId: o.usuarioId ?? null, numeros, arquivo: o.arquivo, marcar: o.marcar }) }),
+    ...(entidade === "despesas" && { despesas: await prepararDespesas(tx, { empresaId, usuarioId: o.usuarioId ?? null, numeros, marcar: o.marcar }) }),
   };
 
-  for (let i = 0; i < gravar.length; i += TAMANHO_LOTE) {
-    // Sem tempo para mais um bloco: o resto fica pendente (o lote abaixo registra o que entrou)
-    // (o 1º bloco sempre grava: cada ida anda)
-    if (i > 0 && Date.now() - inicio > (o.orcamentoMs ?? ORCAMENTO_GRAVACAO_MS)) { res.pendentes = gravar.length - i; break; }
-    const lote = gravar.slice(i, i + TAMANHO_LOTE);
-    // Unidades e contatos: uma linha por vez (o "principal" de um cliente não pode correr em paralelo); contratos
-    // também (o número automático e o número digitado não podem disputar o mesmo valor); receitas também (cada uma
-    // espera a numeração CR- da empresa: em paralelo, só ocupariam conexões esperando a mesma trava); despesas idem (CP-)
-    const feitos = entidade === "unidades" || entidade === "contatos" || entidade === "contratos" || entidade === "pmocs" || entidade === "receitas" || entidade === "despesas"
-      ? await (async () => { const r: PromiseSettledResult<Feito>[] = []; for (const l of lote) r.push(...await Promise.allSettled([gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null, o.arquivo, o.marcar)])); return r; })()
-      : await Promise.allSettled(lote.map((l) => gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null, o.arquivo, o.marcar)));
-    feitos.forEach((f, k) => {
-      if (f.status === "fulfilled") {
-        const l = lote[k];
-        if (f.value.r === "criado") res.criados++; else if (f.value.r === "atualizado") res.atualizados++;
-        if (f.value.id && f.value.r !== "igual")
-          itens.push({ entidade: ENTIDADE_DO_ITEM[entidade], registroId: f.value.id, acao: f.value.r === "criado" ? "CRIADO" : "ATUALIZADO", linha: l.linha });
-        for (const x of f.value.extras ?? []) itens.push({ entidade: x.entidade, registroId: x.id, acao: "CRIADO", linha: null });
-        if (l.avisos?.length) res.avisos.push({ linha: l.linha, rotulo: l.rotulo, valores: l.valores, avisos: l.avisos });
-        return;
-      }
-      const e = f.reason as { code?: string; message?: string };
-      const motivo = e instanceof ErroRefEmpresa || e instanceof ErroLinha || e instanceof ErroEstoque || e instanceof ErroConta ? e.message
-        : e?.code === "P2002" && String((e as { meta?: { target?: unknown } }).meta?.target ?? "").includes("codigo")
-          ? "Este código já é de outro cadastro (ou foi usado enquanto você importava). Gere a prévia de novo."
-        : entidade === "produtos" && colisaoDeSku(e) ? "sku: este código já é de outro produto."
-        : e?.code === "P2002" ? `Já existe um registro com ${entidade === "veiculos" ? "esta placa" : entidade === "colaboradores" ? "este CPF" : entidade === "contratos" ? "este número de contrato" : "este documento"} (cadastrado enquanto você importava). Gere a prévia de novo.`
-        : e?.message?.includes("não foi encontrado") ? e.message
-        : "Não foi possível gravar esta linha.";
-      res.erros.push({ ...lote[k], erros: [motivo] });
-    });
-    await registrarNoLote();
+  // Uma linha por vez: é uma transação só, e a 1ª que falha encerra tudo
+  for (const l of gravar) {
+    let f: Feito;
+    try { f = await gravarLinha(tx, entidade, l, empresaId, preparo); } catch (e) {
+      if (transacaoEncerrada(e)) throw e;
+      const motivo = motivoDaFalha(e, entidade);
+      if (motivo.startsWith("Não foi possível gravar esta linha")) console.error("[importacao] linha não gravada", { entidade, linha: l.linha }, e);
+      throw new ErroGravacao(`Linha ${l.linha}${l.rotulo ? ` (${l.rotulo})` : ""}: ${motivo} ${MSG_NADA_GRAVADO}`, l, motivo);
+    }
+    if (f.r === "criado") res.criados++; else if (f.r === "atualizado") res.atualizados++;
+    if (f.id && f.r !== "igual") itens.push({ entidade: ENTIDADE_DO_ITEM[entidade], registroId: f.id, acao: f.r === "criado" ? "CRIADO" : "ATUALIZADO", linha: l.linha });
+    for (const x of f.extras ?? []) itens.push({ entidade: x.entidade, registroId: x.id, acao: "CRIADO", linha: null });
+    if (l.avisos?.length) res.avisos.push({ linha: l.linha, rotulo: l.rotulo, valores: l.valores, avisos: l.avisos });
   }
-  res.erros.sort((a, b) => a.linha - b.linha);
   res.avisos.sort((a, b) => a.linha - b.linha);
   if (ef.contratosSuspensos)
     res.observacoes.push(`${ef.contratosSuspensos === 1 ? "1 contrato ativo entrou SUSPENSO" : `${ef.contratosSuspensos} contratos ativos entraram SUSPENSOS`}: faturamento automático, NFS-e, boleto, recorrência de OS, renovação automática e reajuste estão desligados. Revise cada um e ative pela tela do contrato — só então a cobrança começa.`);
@@ -1083,11 +1059,15 @@ export async function gravarImportacao(
     res.observacoes.push(`${ef.saldosIguais} ${ef.saldosIguais === 1 ? "produto já estava" : "produtos já estavam"} com esse saldo: nada foi lançado.`);
   if (ef.principaisTrocados)
     res.observacoes.push(`${ef.principaisTrocados} ${entidade === "contatos" ? (ef.principaisTrocados === 1 ? "contato deixou" : "contatos deixaram") : (ef.principaisTrocados === 1 ? "unidade deixou" : "unidades deixaram")} de ser ${entidade === "contatos" ? "o principal" : "a principal"}: a planilha marcou outro.`);
-  // As contagens finais (os erros da gravação já estão em res.erros)
-  await registrarNoLote();
-  if (ultimaFalhou) loteFalhou = true;
-  if (loteId && !loteFalhou) res.loteId = loteId;
-  if (loteFalhou)
-    res.observacoes.push("Os dados foram gravados, mas o lote desta importação não foi registrado: ela não aparece em Implantação › Importações e não pode ser desfeita por lá.");
+  // O lote: quem, quando, o arquivo e cada registro (para "Desfazer lote"). Por último: a data dele separa o que a
+  // importação fez do movimento que veio depois
+  if (o.arquivo !== undefined) {
+    const lote = await tx.importacaoLote.create({
+      data: { empresaId, usuarioId, entidade, arquivo: o.arquivo.slice(0, 200) || "planilha", criados: res.criados, atualizados: res.atualizados, comErro: 0, avisos: res.avisos.length, criadoEm: new Date() },
+      select: { id: true },
+    });
+    if (itens.length) await tx.importacaoLoteItem.createMany({ data: itens.map((x) => ({ ...x, empresaId, loteId: lote.id })) });
+    res.loteId = lote.id;
+  }
   return res;
 }

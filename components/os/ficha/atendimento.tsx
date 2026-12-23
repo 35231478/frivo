@@ -38,7 +38,9 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
   abrirVisita?: { id: string; vez: number } | null;
   /** Parte 2: o lápis do cartão abre a página "Editar atividade" */
   onEditarAtividade?: (a: any) => void;
-}>(function AtendimentoOs({ os, destacado, onMudou, onVerRelatorio, rodape, abrirVisita, onEditarAtividade }, ref) {
+  /** "Agendar visita" da OS sem atividade: abre o formulário da nova (o número muda a cada pedido) */
+  abrirNova?: number;
+}>(function AtendimentoOs({ os, destacado, onMudou, onVerRelatorio, rodape, abrirVisita, onEditarAtividade, abrirNova }, ref) {
   const { pode } = usePermissoes();
   const resumo = resumoDoPainel(os.atividades ?? []);
   const { dados: envios, recarregar } = useEnviosRelatorio(os.id);
@@ -72,6 +74,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
         destacado ? "border-acento ring-4 ring-acento/15" : "border-surface-border")}
     >
       <OsAtividades
+        abrirNova={abrirNova}
         key={(os.atividades ?? []).map((a: any) => `${a.id}:${a.planoVisitasId ?? ""}:${a.dataAgendada ?? ""}`).join("|")}
         osId={os.id} atividades={os.atividades ?? []} clienteId={os.cliente?.id} unidadeId={os.unidadeId} onMudou={onMudou}
         tipoOsPadrao={os.tipoOsId ?? ""}

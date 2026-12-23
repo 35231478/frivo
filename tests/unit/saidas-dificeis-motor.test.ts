@@ -64,8 +64,8 @@ describe("SAI-41: texto maior que a folha continua na seguinte", () => {
 describe("SAI-42: a descrição não empurra as colunas para fora da folha", () => {
   it.each([
     ["components/orcamento/orcamento-documento.tsx", /<td className=\{cn\(td, "text-ink \[overflow-wrap:anywhere\]"\)\}>\s*<TextoItemDocumento/],
-    ["components/orcamento/proposta-documento.tsx", /\[overflow-wrap:anywhere\]"><TextoItemDocumento/],
-    ["components/medicao/medicao-documento.tsx", /\[overflow-wrap:anywhere\]">\s*\{it\.descricao\}/],
+    ["components/orcamento/proposta-documento.tsx", /\[overflow-wrap:anywhere\]`\}><TextoItemDocumento/],
+    ["components/medicao/medicao-documento.tsx", /\[overflow-wrap:anywhere\]"\)\}>\s*\{it\.descricao\}/],
     ["components/medicao/relatorio-mensal-contrato.tsx", /\[overflow-wrap:anywhere\]">\{l\.descricao\}/],
     ["components/compras/pedido-compra-documento.tsx", /text-ink \[overflow-wrap:anywhere\]/],
   ])("%s", (arquivo, regra) => expect(readFileSync(arquivo, "utf8")).toMatch(regra));

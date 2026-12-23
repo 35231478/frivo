@@ -1,5 +1,6 @@
 "use client";
 
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -34,6 +35,7 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { PLANILHA } from "@/lib/planilha";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
+import { motivoParaExcluir } from "@/lib/cadastros/texto-excluir";
 import { GavetaImportacao, ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
 import { ehEntidadeImportacao, PERMISSOES_EXPORTACAO, type EntidadeImportacao } from "@/lib/importacao/entidades";
@@ -279,7 +281,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   const nIcones = 2 + (def.excluivel ? 1 : 0) + (def.clonavel ? 1 : 0) + (acoesLinha ? 1 : 0);
   // Com o Excluir, a coluna tem pelo menos 128 (caçada de cadastros). Cada ícone ocupa 32 px (28 do botão e o espaço) e
   // a célula tem 16 de respiro: com três ícones, 96 deixava a tabela 4 px mais larga que a área (rolava para o lado)
-  const larguraAcoes = Math.max(16 + nIcones * 32, def.excluivel ? 128 : 96);
+  const larguraAcoes = Math.max(16 + nIcones * 32, def.excluivel || acoesLinha ? 128 : 96);
   // QA-62: no celular as ações viram um ⋮ só (AcoesLinha), com 44 px por ação
   // Clonar, Inativar / Reativar e Excluir: na linha (cadastros de apoio) ou, no cabeçalho de lista (titulo), no Mais
   // ações do registro aberto, como no Field (a linha fica só com o Editar)
@@ -366,10 +368,11 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   // Excluir de vez (cadastros `excluivel`): primeiro o impacto; em uso, diz onde e que o caminho é inativar
   async function excluir(item: Item) {
     const o = def.feminino ? "a" : "o";
-    const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { bloqueio?: string | null; usos?: { rotulo: string }[]; vinculos?: { rotulo: string }[] } | null;
+    const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { bloqueio?: string | null; bloqueioExcluir?: string | null; usos?: { rotulo: string }[]; vinculos?: { rotulo: string }[] } | null;
     if (!imp) { toast("Não foi possível conferir o uso. Tente de novo.", "erro"); return; }
     // O que não se pode inativar (perfil padrão, modelo padrão) também não se exclui: a mesma frase do servidor
-    if (imp.bloqueio) { toast(imp.bloqueio.replace("ser inativado", "ser excluído").replace("antes de inativar", "antes de excluir"), "erro"); return; }
+    if (imp.bloqueio) { toast(motivoParaExcluir(imp.bloqueio), "erro"); return; }
+    if (imp.bloqueioExcluir) { toast(imp.bloqueioExcluir, "erro"); return; }
     const ligados = imp.vinculos ?? imp.usos;
     if (ligados?.length) {
       const usos = ligados.map((u) => u.rotulo).join(", ");
@@ -554,6 +557,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
         ) : (
           <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>
             {/* Celular: cada registro vira um cartão */}
+            <LugarBarraCartoes tela={`cadastro-${entidade}`} className="sm:hidden [&>div]:border-0 [&>div]:px-3" />
             <ul className="sm:hidden space-y-2" data-cartoes>
               {itens.map((item) => (
                 <li key={item.id} data-cartao={item.id} className={cn("relative border border-surface-border rounded-lg bg-white p-3", !item.ativo && "text-ink-muted")}>

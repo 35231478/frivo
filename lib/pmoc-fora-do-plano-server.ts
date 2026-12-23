@@ -10,7 +10,7 @@
 import { prisma } from "@/lib/prisma";
 import { hojeISO } from "@/lib/pmoc";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
-import { planoVigenteDoEquipamento, planoVigenteDoLocal } from "@/lib/pmoc-ocorrencias-auto-server";
+import { planosVigentesDosEquipamentos, planoVigenteDoLocal } from "@/lib/pmoc-ocorrencias-auto-server";
 
 export interface EquipamentoForaDoPlano {
   equipamentoId: string;
@@ -35,12 +35,13 @@ export async function equipamentosForaDoPlano(empresaId: string, osId: string, a
   });
   const hoje = hojeISO(agora);
   const fora: EquipamentoForaDoPlano[] = [];
+  const cobertos = await planosVigentesDosEquipamentos(prisma, empresaId, equipamentos.map((e) => e.id), hoje);
   const planosDoLocal = new Map<string, { id: string } | null>();
   for (const e of equipamentos) {
     if (!planosDoLocal.has(e.unidadeId)) planosDoLocal.set(e.unidadeId, await planoVigenteDoLocal(prisma, empresaId, e.unidadeId, os.clienteId, hoje));
     const doLocal = planosDoLocal.get(e.unidadeId);
     if (!doLocal) continue;
-    if (await planoVigenteDoEquipamento(prisma, empresaId, e.id, hoje)) continue;
+    if (cobertos.has(e.id)) continue;
     fora.push({ equipamentoId: e.id, equipamento: rotuloDoEquipamento(e), plano: { id: doLocal.id, nome: "" } });
   }
   if (!fora.length) return [];

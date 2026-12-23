@@ -102,6 +102,8 @@ describe("o rodapé: Cancelar à esquerda, a ação à direita", () => {
     const css = readFileSync("app/globals.css", "utf8");
     expect(css).toMatch(/\[data-corpo-janela\] \[data-rodape-janela\] \{[^}]*position: sticky;[^}]*bottom: 0;[^}]*border-top/);
     expect(css).toMatch(/\[data-rodape-janela\] > \[data-cancelar-janela\] \{ order: -1; margin-right: auto; \}/);
+    // Os botões da gaveta num bloco próprio (Transferência, Categoria, Agendador): o bloco ocupa a largura do rodapé
+    expect(css).toMatch(/\[data-rodape-acoes\] > \[data-rodape-janela\] \{ flex: 1 1 auto; \}/);
     expect(css).toMatch(/\[data-corpo-janela\]:has\(\[data-rodape-janela\]\) \{ padding-bottom: 0; \}/);
   });
 });

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { registrarUsoServico } from "@/lib/custos/registrar";
 
 /**
  * Infraestrutura comum de leitura de fotos por IA (Claude com visão), usada pelo
@@ -34,8 +35,14 @@ export function lerDataUrl(dataUrl: unknown): { mediaType: (typeof TIPOS_IMAGEM)
   return { mediaType, base64: m[2] };
 }
 
-export async function chamarClaude(prompt: string, schema: object, imagem: { mediaType: (typeof TIPOS_IMAGEM)[number]; base64: string }): Promise<unknown> {
-  return (await chamarClaudeArquivo(prompt, schema, { tipo: "imagem", ...imagem })).dados;
+/**
+ * Leitura de foto (etiqueta, placa, CRLV). Com `empresaId`, os tokens vão para uso_servicos_frivo (o custo por empresa
+ * no painel do dono do Frivo); a gravação nunca atrapalha a leitura.
+ */
+export async function chamarClaude(prompt: string, schema: object, imagem: { mediaType: (typeof TIPOS_IMAGEM)[number]; base64: string }, empresaId?: string): Promise<unknown> {
+  const r = await chamarClaudeArquivo(prompt, schema, { tipo: "imagem", ...imagem });
+  if (empresaId) await registrarUsoServico({ empresaId, item: "leitura-foto", tokens: r.uso });
+  return r.dados;
 }
 
 /** A foto (JPG/PNG/WEBP) ou o PDF que vai para a leitura */

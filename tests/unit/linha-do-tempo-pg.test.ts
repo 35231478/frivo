@@ -144,6 +144,17 @@ describe.skipIf(!URL_PG)("Linha do tempo — consulta do dia e o mover (PostgreS
       expect((await lib.tecnicosDaOperacao("e2")).tecnicos).toEqual([]);
     });
 
+    it("quem está com o app aberto: o contato só vem quando pedido, pelo login da própria empresa", async () => {
+      const contato = new Date("2026-12-15T12:59:00.000Z");
+      await prisma.usuario.create({ data: { id: "uAna", empresaId: "e1", nome: "Ana Campo", email: "TANA@exemplo.test", senha: "x", ultimoContatoEm: contato } });
+      const sem = (await lib.tecnicosDaOperacao("e1")).tecnicos;
+      expect(sem.every((t) => !("contatoEm" in t))).toBe(true);
+      const com = (await lib.tecnicosDaOperacao("e1", [], true)).tecnicos;
+      expect(com.find((t) => t.id === "tAna")!.contatoEm).toBe(contato.toISOString());
+      expect(com.find((t) => t.id === "tBia")!.contatoEm).toBeNull();
+      expect((await lib.tecnicosDaOperacao("e2", [], true)).tecnicos).toEqual([]);
+    });
+
     it("dia inválido não passa", () => {
       expect(lib.lerDia("2026-02-31")).toBeNull();
       expect(lib.lerDia("15/12/2026")).toBeNull();

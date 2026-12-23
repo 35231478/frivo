@@ -126,8 +126,8 @@ export function FolhaCorrigirEquipamento({ e, x, r, registrar, onFechar, onOutro
       await registrar([{ tipo: "corrigirEquipamento", atividadeId: x.atividade.id, equipamentoId: e.id, dados: correcao, ...(modo === "CONFERENCIA" && { correcaoNaTela: true }) } as NovaOperacao]);
       const offline = semSinal();
       toast(modo === "CONFERENCIA"
-        ? (offline ? "Correção guardada no aparelho: sobe quando houver sinal." : "Cadastro corrigido.")
-        : (offline ? "Sugestão guardada no aparelho: sobe quando houver sinal." : "Sugestão enviada ao escritório."));
+        ? (offline ? "Correção guardada no celular: sobe quando houver sinal." : "Cadastro corrigido.")
+        : (offline ? "Sugestão guardada no celular: sobe quando houver sinal." : "Sugestão enviada ao escritório."));
       onFechar();
     } catch { setSalvando(false); }
   }

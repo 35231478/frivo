@@ -37,6 +37,8 @@ export interface Mensagem {
   anexo?: string;
   /** Fase 5: o que o chat preparou para confirmar na tela (cartão com Confirmar e Cancelar) e o desfecho */
   propostas?: PropostaNaConversa[];
+  /** No teste grátis, a partir de 80% dos pedidos: quantos ainda restam (ou que acabaram) */
+  avisoTeste?: string;
   /** O documento lido, em texto (o cartão com o "Abrir na Nova despesa") */
   documento?: ResumoDocumento;
   /** Linhas fixas do servidor abaixo da resposta (registro com texto com cara de instrução) */
@@ -224,7 +226,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       const d = await res.json().catch(() => ({}));
       const avisos = Array.isArray(d.avisos) ? d.avisos.filter((x: unknown): x is string => typeof x === "string").slice(0, 2) : [];
       setMensagens((m) => [...m, res.ok
-        ? { papel: "assistente", texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas), ...(avisos.length && { avisos }) }
+        ? { papel: "assistente", texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas), ...(avisos.length && { avisos }), ...(typeof d.avisoTeste === "string" && { avisoTeste: d.avisoTeste }) }
         // sem JSON (o 504 da hospedagem): a mensagem sai do status
         : { papel: "assistente", texto: typeof d.erro === "string" ? d.erro : MSG_FALHA[falhaDoStatus(res.status)], erro: true }]);
       // Fase 9: a pergunta feita por voz tem a resposta lida em voz alta (o começo; a lista fica na tela)
@@ -338,6 +340,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
                     {m.propostas?.map((p, k) => (
                       <CartaoPropostaIA key={p.token} proposta={p} aoAbrir={aoNavegar} aoMudar={(x) => mudarProposta(i, k, x)} />
                     ))}
+                    {m.avisoTeste && <p className="mt-2 text-xs text-atencao-texto" data-aviso-teste-ia>{m.avisoTeste}</p>}
                     <div className="mt-2 flex justify-end"><BotaoCopiar texto={m.texto} /></div>
                   </>
                 ) : m.texto}

@@ -60,8 +60,17 @@ describe("DOC-09: o rodapé único", () => {
     expect(texto(d.querySelector("[data-rodape-empresa]"))).toBe("Polar Clima · CNPJ 11.111.111/0001-11");
     expect(texto(d.querySelector("[data-rodape-extra]"))).toBe("Documento eletrônico");
     const css = d.querySelector("style")!.textContent!;
-    expect(css).toContain("@bottom-center");
-    expect(css).toContain('"Polar Clima · CNPJ 11.111.111/0001-11 · Página " counter(page) " de " counter(pages)');
+    // À esquerda o documento e a empresa (espaço e hífen que não partem no CNPJ); à direita, a página
+    expect(css).toContain("@bottom-left");
+    expect(css).toContain(`"${textoCss("Polar Clima · CNPJ\u00a011.111.111/0001\u201111")}"`);
+    expect(css).toMatch(/@bottom-right \{ content: "Página " counter\(page\) " de " counter\(pages\)/);
+  });
+
+  it("`documento`: o número vai para o pé de cada folha e não abre uma folha só para ele no fim", () => {
+    const d = montar(renderToStaticMarkup(createElement(RodapeDocumento, { empresa: EMPRESA, documento: "Orçamento Nº 2026-0042" })));
+    expect(d.querySelector("style")!.textContent).toContain(textoCss("Orçamento\u00a0Nº\u00a02026-0042 · Polar Clima"));
+    expect(d.querySelector("[data-rodape-documento]")!.className).toContain("print:hidden");
+    expect(texto(d.querySelector("[data-rodape-numero]"))).toBe("Orçamento Nº 2026-0042");
   });
 
   it("sem acréscimo, o rodapé do fim some na impressão (o pé da folha já tem tudo)", () => {

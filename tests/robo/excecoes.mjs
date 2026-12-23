@@ -10,6 +10,7 @@
 
 /** @type {Excecao[]} */
 export const EXCECOES = [
+  { tipo: "nao-encontrada", rota: "/configuracoes/assinatura", detalhe: /P[áa]gina n[ãa]o encontrada/i, motivo: "Plano e faturamento só existe com a cobrança do Frivo ligada para a empresa; sem isso, a página responde não encontrada de propósito e o menu não mostra o link", aceitoPor: "robô, conferido no código (23/12/2026)" },
   { tipo: "botao-sem-acao", rota: "/tecnico", detalhe: /^Frivo Técnico, Meu dia\b/, motivo: "o logotipo do app leva ao Meu dia: sem efeito quando a tela já é o Meu dia (previsto)", aceitoPor: "robô, 1ª rodada (18/12/2026)" },
   // "Buscar pelo endereço" consulta ViaCEP e BrasilAPI (lib/nfse/municipio), que o robô bloqueia; sem resposta, a rota
   // devolve 404 com o motivo, e a tela o mostra ("Código IBGE não encontrado… ou digite o código"). O console registra o 404.

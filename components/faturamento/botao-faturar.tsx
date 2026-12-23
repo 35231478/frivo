@@ -1,5 +1,6 @@
 "use client";
 
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -73,7 +74,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
   async function enviar(corpo: Record<string, unknown> | null, aoErro: (erro: string) => void = (e) => toast(e, "erro")) {
     setFaturando(true);
     try {
-      const r = await fetch(url, corpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { method: "POST" });
+      const r = await (corpo ? enviarConferindoRepetida(url, corpo) : fetch(url, { method: "POST" }));
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.id) { aoErro(d.erro ?? "Não foi possível faturar."); return false; }
       avisarFaturado(d);

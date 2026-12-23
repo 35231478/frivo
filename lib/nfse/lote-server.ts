@@ -26,10 +26,19 @@ export class ErroLote extends Error {
 /** O período do lote: o mesmo da tela (lerPeriodo, com "todo o período" permitido) */
 export const periodoDoLote = (sp: ParamsUrl, agora = new Date()) => lerPeriodo(sp, agora, { permitirTodos: true });
 
+/** As notas que o zip leva: de produção, autorizadas ou canceladas, com o arquivo no emissor */
+const whereDoLote = (empresaId: string, periodo: Periodo) => ({
+  empresaId, ambiente: AMBIENTE_DO_LOTE, status: { in: [...STATUS_DO_LOTE] }, plugnotasId: { not: null }, ...wherePeriodo(periodo),
+});
+
+/** O período tem alguma nota para o zip? Sem nenhuma, a tela desliga "Baixar as NFS-e do período" e diz o motivo. */
+export const temNotaNoLote = async (empresaId: string, periodo: Periodo) =>
+  (await prisma.notaFiscal.findFirst({ where: whereDoLote(empresaId, periodo), select: { id: true } })) !== null;
+
 /** As notas do lote, pela data da nota; uma a mais que o teto, para saber que passou */
 async function notasDoPeriodo(empresaId: string, periodo: Periodo) {
   const linhas = await prisma.notaFiscal.findMany({
-    where: { empresaId, ambiente: AMBIENTE_DO_LOTE, status: { in: [...STATUS_DO_LOTE] }, plugnotasId: { not: null }, ...wherePeriodo(periodo) },
+    where: whereDoLote(empresaId, periodo),
     select: {
       id: true, numero: true, status: true, autorizadaEm: true, criadoEm: true, tomadorNome: true, tomadorCpfCnpj: true,
       valorServicos: true, issRetido: true, codigoVerificacao: true, plugnotasId: true, ambiente: true,

@@ -237,9 +237,8 @@ describe("implantação (etapas)", () => {
   it("as 7 etapas na ordem (+ a opcional de fotos, que não conta); tudo vazio = 0% e a próxima é a 1ª", () => {
     const e = montarEtapas(VAZIO, () => true);
     // QA-12: só as que contam têm número (o cabeçalho diz "0 de 7"); a opcional de fotos fica sem
-    expect(e.map((x) => `${x.numero ?? "-"}.${x.id}`)).toEqual(["1.empresa", "2.clientes", "3.equipamentos", "-.fotosEquipamentos", "4.estoque", "5.colaboradores", "6.veiculos", "7.contratos", "-.servicos", "-.contas", "-.primeiraOs", "-.financeiro"]);
-    // Mudança de sistema: o financeiro do sistema anterior é opcional (quem começa do zero não tem o que trazer)
-    expect(e.filter((x) => x.opcional).map((x) => x.id)).toEqual(["fotosEquipamentos", "servicos", "contas", "primeiraOs", "financeiro"]);
+    expect(e.map((x) => `${x.numero ?? "-"}.${x.id}`)).toEqual(["1.empresa", "2.clientes", "3.equipamentos", "-.fotosEquipamentos", "4.estoque", "5.colaboradores", "6.veiculos", "7.contratos", "-.servicos", "-.contas", "-.financeiro", "-.primeiraOs"]);
+    expect(e.filter((x) => x.opcional).map((x) => x.id)).toEqual(["fotosEquipamentos", "servicos", "contas", "financeiro", "primeiraOs"]);
     expect(progresso(e)).toMatchObject({ feitas: 0, total: 7, pct: 0, completa: false });
     expect(progresso(e).proxima?.id).toBe("empresa");
   });
@@ -253,7 +252,7 @@ describe("implantação (etapas)", () => {
   });
   it("módulo desligado: a etapa some e as outras renumeram; contratos só some com os dois desligados", () => {
     const sem = (...fora: string[]) => montarEtapas(VAZIO, (m) => !fora.includes(m)).map((x) => x.id);
-    expect(sem("veiculos", "estoque", "equipamentos")).toEqual(["empresa", "clientes", "colaboradores", "contratos", "servicos", "contas", "primeiraOs", "financeiro"]);
+    expect(sem("veiculos", "estoque", "equipamentos")).toEqual(["empresa", "clientes", "colaboradores", "contratos", "servicos", "contas", "financeiro", "primeiraOs"]);
     expect(sem("financeiro")).not.toContain("financeiro");
     expect(sem("contratos")).toContain("contratos");
     expect(sem("contratos", "pmoc")).not.toContain("contratos");
@@ -374,7 +373,7 @@ describe("tela: Implantação", () => {
     await render(createElement(PainelImplantacao, etapasDe({ ...CHEIO, logo: false })));
     expect($("[data-implantacao-progresso]")!.dataset.implantacaoProgresso).toBe("85");
     expect($("[data-implantacao-progresso]")!.textContent).toMatch(/6 de 7 etapas.*85%.*Próxima etapa: Empresa e configurações/);
-    expect($$("[data-etapa]").map((e) => `${e.dataset.etapa}:${e.dataset.etapaFeita}`)).toEqual(["empresa:nao", "clientes:sim", "equipamentos:sim", "fotosEquipamentos:nao", "estoque:sim", "colaboradores:sim", "veiculos:sim", "contratos:sim", "servicos:nao", "contas:nao", "primeiraOs:nao", "financeiro:nao"]);
+    expect($$("[data-etapa]").map((e) => `${e.dataset.etapa}:${e.dataset.etapaFeita}`)).toEqual(["empresa:nao", "clientes:sim", "equipamentos:sim", "fotosEquipamentos:nao", "estoque:sim", "colaboradores:sim", "veiculos:sim", "contratos:sim", "servicos:nao", "contas:nao", "financeiro:nao", "primeiraOs:nao"]);
     expect($("[data-etapa='clientes']")!.textContent).toMatch(/Clientes10.*Unidades12.*Contatos8/);
     expect($("[data-etapa='empresa'] [data-item-etapa='Logo']")!.textContent).toMatch(/Logofalta/);
     expect($("[data-etapa='empresa'] [data-item-etapa='Logo'] a")!.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=empresa");

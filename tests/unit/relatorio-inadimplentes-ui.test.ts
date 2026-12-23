@@ -50,30 +50,40 @@ async function montar(extra: Record<string, unknown> = {}) {
 const clientes = () => $$("[data-cliente-inadimplente]").map((tr) => tr.getAttribute("data-cliente-inadimplente"));
 const brl = (s: string) => s.replace(/ /g, " ");
 
+async function escolher(el: Element | null, v: string) {
+  expect(el).not.toBeNull();
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("change", { bubbles: true })); });
+}
+
 describe("Análise de inadimplentes: a tela", () => {
   it("título, a data da posição, o resumo, as faixas e os clientes (quem mais deve primeiro) com o total", async () => {
     await montar();
-    expect(txt($("h1"))).toBe("Análise de inadimplentes");
+    expect(txt($("h1"))).toBe("Inadimplentes");
     expect(txt($("[data-posicao]"))).toContain("11/12/2026");
     expect(brl(txt($("[data-numero=total]")))).toContain("R$ 3.500,00");
-    expect(txt($("[data-numero=clientes]"))).toContain("2");
-    expect(txt($("[data-numero=contas]"))).toContain("3");
-    expect(brl(txt($("[data-faixa=mais90]")))).toContain("R$ 2.000,00");
-    expect(txt($("[data-faixa=mais90]"))).toContain("1 conta");
+    // Como no Conta Azul: a chamada, o total à direita e a etiqueta de cada aba; as faixas são um filtro, não cartões
+    expect(txt($("[data-resumo-inadimplentes] h2"))).toBe("Recuperar lançamentos atrasados");
+    expect(txt($("[data-resumo-atraso]"))).toContain("2 clientes · 3 contas vencidas");
+    expect(txt($("[data-aba=atrasadas] [data-numero-aba]"))).toBe("3");
+    expect($("[data-linha-abas] [data-busca-inadimplentes]")).not.toBeNull();
+    expect(brl(txt($("[data-filtro-atraso] option[value=mais90]")))).toContain("R$ 2.000,00 (1 conta)");
     expect(clientes()).toEqual(["b", "a"]);
     const beta = $("[data-cliente-inadimplente=b]")!;
     expect(brl(txt(beta))).toContain("R$ 2.000,00");
     expect(txt(beta)).toContain("132 dias");
     expect(txt(beta)).toMatch(/57,1%/);
     expect(brl(txt($("[data-total-inadimplentes]")))).toContain("R$ 3.500,00");
-    expect($("[data-voltar-relatorios]")!.getAttribute("href")).toBe("/financeiro/relatorios");
+    // Item do menu Financeiro (23/12): sem a seta de volta aos Relatórios
+    expect($("[data-voltar-relatorios]")).toBeNull();
     expect($("[data-cliente-inadimplente=a] [data-vencidas-cliente]")!.getAttribute("href")).toBe("/financeiro/contas-receber?clienteId=a&card=VENCIDO&periodo=todos");
   });
 
-  it("o cliente abre as contas dele, a mais antiga primeiro, e cada uma abre a conta; Expandir tudo e Recolher tudo", async () => {
+  it("os clientes já vêm abertos, a conta mais antiga primeiro, e cada uma abre a conta; fechar um, Recolher e Expandir tudo", async () => {
     await montar();
-    expect($$("[data-parcela-vencida]")).toHaveLength(0);
-    await clicar($("[data-cliente-inadimplente=a] [data-abrir-cliente]"));
+    expect($$("[data-parcela-vencida]").map((e) => e.getAttribute("data-parcela-vencida"))).toEqual(["cr-3", "cr-2", "cr-1"]);
+    expect(txt($("[data-expandir-todos]"))).toBe("Recolher tudo");
+    await clicar($("[data-cliente-inadimplente=b] [data-abrir-cliente]"));
+    expect(txt($("[data-expandir-todos]"))).toBe("Expandir tudo");
     expect($$("[data-parcela-vencida]").map((e) => e.getAttribute("data-parcela-vencida"))).toEqual(["cr-2", "cr-1"]);
     expect($("[data-parcela-vencida=cr-2] [data-abrir-conta]")!.getAttribute("href")).toBe("/financeiro/contas-receber?conta=cr-2");
     expect(txt($("[data-parcela-vencida=cr-2]"))).toContain("01/10/2026");
@@ -84,15 +94,14 @@ describe("Análise de inadimplentes: a tela", () => {
     expect($$("[data-parcela-vencida]")).toHaveLength(0);
   });
 
-  it("a faixa filtra e guarda no endereço; clicada de novo, solta", async () => {
+  it("a faixa filtra e guarda no endereço; Qualquer atraso solta", async () => {
     await montar();
-    await clicar($("[data-faixa=ate30]"));
-    expect($("[data-faixa=ate30]")!.getAttribute("aria-pressed")).toBe("true");
+    await escolher($("[data-filtro-atraso]"), "ate30");
     expect(clientes()).toEqual(["a"]);
     expect(brl(txt($("[data-total-inadimplentes]")))).toContain("Total do filtro");
     expect(brl(txt($("[data-total-inadimplentes]")))).toContain("R$ 1.000,00");
     expect(window.location.search).toBe("?faixa=ate30");
-    await clicar($("[data-faixa=ate30]"));
+    await escolher($("[data-filtro-atraso]"), "");
     expect(clientes()).toEqual(["b", "a"]);
     expect(window.location.search).toBe("");
   });

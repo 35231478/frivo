@@ -7,9 +7,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { SomenteLeitura } from "@/components/config/permissao-config";
+import { BotaoVariaveis, Contador, GavetaVariaveis, eventosDoCursor, useInserirNoCursor } from "@/components/config/variaveis-mensagem";
 import { cn } from "@/lib/utils";
 import {
-  CAMPOS_MENSAGEM, DADOS_EXEMPLO, DICA_MODO, MAX_MENSAGEM, MENSAGEM_PADRAO, MODOS_ENVIO, MSG_SEM_LINK, ROTULO_MODO,
+  CAMPOS_MENSAGEM, DADOS_EXEMPLO, DICA_MODO, MAX_MENSAGEM, MENSAGEM_PADRAO, MODOS_ENVIO, MSG_SEM_LINK, ORIGEM_CAMPO, ROTULO_MODO,
   configEnvioSchema, montarMensagem, type ConfigEnvio, type ModoEnvio,
 } from "@/lib/relatorio-envio/regras";
 
@@ -22,20 +23,14 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
   const [mensagem, setMensagem] = useState(inicial.mensagem ?? MENSAGEM_PADRAO);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [gaveta, setGaveta] = useState(false);
   const campo = useRef<HTMLTextAreaElement>(null);
+  const cursor = useInserirNoCursor();
 
   const lido = configEnvioSchema.safeParse({ modo, mensagem });
   const previa = montarMensagem(mensagem, DADOS_EXEMPLO);
 
-  function inserir(nome: string) {
-    const t = campo.current;
-    const marca = `{{${nome}}}`;
-    if (!t) { setMensagem((m) => m + marca); return; }
-    const ini = t.selectionStart ?? mensagem.length, fim = t.selectionEnd ?? mensagem.length;
-    setMensagem(mensagem.slice(0, ini) + marca + mensagem.slice(fim));
-    requestAnimationFrame(() => { t.focus(); t.setSelectionRange(ini + marca.length, ini + marca.length); });
-    setErro(null);
-  }
+  const inserir = (marca: string) => { setGaveta(false); cursor.inserir(marca, campo, (_, texto) => { setMensagem(texto); setErro(null); }); };
 
   async function salvar() {
     if (!lido.success) { setErro(lido.error.issues[0]?.message ?? "Configuração inválida."); return; }
@@ -72,18 +67,10 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
 
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="space-y-2 min-w-0">
-            <h3 className="section-title flex items-center gap-1.5">Mensagem <Dica texto={'Toque num campo para inserir; a linha com campo vazio não sai. O assunto do e-mail fica em Modelos de e-mail.'} rotulo="Mensagem" lado="direita" /></h3>
+            <h3 className="section-title flex items-center gap-1.5">Mensagem <Dica texto={'A linha com campo vazio não sai. O assunto do e-mail fica em Modelos de e-mail.'} rotulo="Mensagem" lado="direita" /></h3>
             <Textarea ref={campo} value={mensagem} onChange={(e) => { setMensagem(e.target.value); setErro(null); }} rows={9} maxLength={MAX_MENSAGEM}
-              aria-label="Mensagem do envio" data-mensagem-envio />
-            <div>
-              <p className="text-xs text-ink-muted mb-1.5">Campos automáticos</p>
-              <div className="flex flex-wrap gap-1.5">
-                {CAMPOS_MENSAGEM.map((c) => (
-                  <button key={c.campo} type="button" onClick={() => inserir(c.campo)} data-campo={c.campo}
-                    className="text-xs bg-surface-alt hover:bg-surface-border text-ink-muted px-2 py-1 rounded transition-colors">{c.rotulo}</button>
-                ))}
-              </div>
-            </div>
+              {...eventosDoCursor(cursor.guardar)} aria-label="Mensagem do envio" data-mensagem-envio />
+            <div className="text-right"><Contador tamanho={mensagem.length} limite={MAX_MENSAGEM} /></div>
           </div>
           <div className="space-y-2 min-w-0">
             <h3 className="section-title">Prévia</h3>
@@ -91,6 +78,9 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
           </div>
         </section>
       </fieldset>
+      <BotaoVariaveis onClick={() => setGaveta(true)} />
+      <GavetaVariaveis aberta={gaveta} onFechar={() => setGaveta(false)} onInserir={podeEditar ? inserir : undefined}
+        variaveis={CAMPOS_MENSAGEM.map((c) => ({ marca: `{{${c.campo}}}`, exemplo: DADOS_EXEMPLO[c.campo], origem: ORIGEM_CAMPO[c.campo] }))} />
 
       {erro && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-envio-config>{erro}</p>}
       {!erro && !lido.success && <p className="text-sm text-atrasado">{lido.error.issues[0]?.message ?? MSG_SEM_LINK}</p>}

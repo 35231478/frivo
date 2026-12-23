@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { formatarCpfCnpj } from "@/lib/utils";
 import { sha256Hex } from "@/lib/arquivos/chave";
 import { camposDoArquivo, criarComArquivo, guardar, lerBytes } from "@/lib/arquivos/servidor";
-import { ErroRefEmpresa, categoriaParaGravar, centroCustoParaGravar } from "@/lib/ref-empresa";
+import { ErroRefEmpresa, categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar } from "@/lib/ref-empresa";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { criarDespesa } from "@/lib/financeiro/nova-despesa-server";
 import { automacoesDaEmpresa } from "@/lib/financeiro/conciliacao-server";
@@ -29,7 +29,7 @@ import { LIMITE_POR_HORA, custoUsd, perguntasNaUltimaHora, registrarUso } from "
 import type { Permissoes } from "@/lib/permissoes";
 import {
   ABAS_FILA, MAX_ARQUIVOS_POR_ENVIO, MAX_LOTE, TAMANHO_MAX_DOCUMENTO, dadosIniciais, motivoNaoLancar, regraQueCasa,
-  situacaoDaAba, tituloDoDocumento, type AbaFila, type DadosLancamento, type OrigemFila, type RegraFila, type SituacaoFila,
+  situacaoDaAba, tituloDoDocumento, type AbaFila, type DadosLancamento, type MaisCamposLancamento, type OrigemFila, type RegraFila, type SituacaoFila,
 } from "@/lib/importacoes/fila";
 
 export class ErroFila extends Error {
@@ -105,9 +105,9 @@ export async function receberArquivos(
 
 /** O que a tela mostra para cada falha do leitor de imagem (sem falar de IA: regra "sem cara de IA") */
 const MSG_LEITURA: Record<number, string> = {
-  400: "Não consegui abrir este arquivo.",
+  400: "Não foi possível abrir este arquivo.",
   413: "Arquivo grande demais para ler.",
-  422: "Não consegui ler este documento. Preencha à mão.",
+  422: "Não foi possível ler este documento. Preencha à mão.",
   429: "Muitas leituras ao mesmo tempo. Tente de novo em instantes.",
   503: "A leitura de foto e PDF está indisponível agora.",
   504: "A leitura demorou demais.",
@@ -168,6 +168,8 @@ export interface ItemFila {
   nome: string;
   criadoEm: string;
   origem: string;
+  /** NFE, NFSE, BOLETO, RECIBO ou OUTRO; null = não lido */
+  tipoDocumento: string | null;
   valor: number | null;
   vencimento: string | null;
   lido: boolean;
@@ -188,6 +190,10 @@ export interface DetalheFila {
   /** O fornecedor do cadastro com o CNPJ lido (null = será criado no lançamento, ou o documento não trouxe o CNPJ) */
   fornecedor: { id: string; nome: string } | null;
   regra: { id: string; texto: string } | null;
+  /** De onde saiu a categoria sugerida (null = sem sugestão) */
+  categoriaDe: "regra" | "historico" | null;
+  /** O que vale quando a pessoa não abre os Mais campos */
+  padroes: { competencia: string | null; centroCustoId: string | null; contaBancariaId: string | null };
   dados: DadosLancamento;
   duplicadas: Duplicidade[];
   avisos: string[];
@@ -227,7 +233,7 @@ export async function carregarFila(empresaId: string, o: { aba: AbaFila; doc?: s
     const leitura = leituraDe(l.leitura);
     return {
       id: l.id, titulo: tituloDoDocumento(l.nome, leitura), nome: l.nome, criadoEm: l.criadoEm.toISOString(), origem: l.origem,
-      valor: leitura?.valor ?? null, vencimento: leitura?.vencimento ?? null, lido: !!leitura, situacao: l.situacao as SituacaoFila,
+      tipoDocumento: leitura?.tipo ?? null, valor: leitura?.valor ?? null, vencimento: leitura?.vencimento ?? null, lido: !!leitura, situacao: l.situacao as SituacaoFila,
     };
   });
   const alvo = (o.doc && itens.find((i) => i.id === o.doc)?.id) || o.doc || itens[0]?.id;
@@ -246,7 +252,7 @@ export async function detalheDoDocumento(empresaId: string, id: string): Promise
   });
   if (!d) return null;
   const leitura = leituraDe(d.leitura);
-  const [completa, regras] = await Promise.all([leitura ? completarLeitura(empresaId, leitura) : null, regrasDespesa(empresaId)]);
+  const [completa, regras, contaPadrao] = await Promise.all([leitura ? completarLeitura(empresaId, leitura) : null, regrasDespesa(empresaId), contaPadraoDaEmpresa(empresaId)]);
   const regra = regraQueCasa(regras, leitura);
   const dados = dadosIniciais(leitura, { nomeFornecedor: completa?.fornecedor?.nome, regra, categoriaHistorico: completa?.categoria?.id ?? null });
   const situacao = d.situacao as SituacaoFila;
@@ -255,6 +261,8 @@ export async function detalheDoDocumento(empresaId: string, id: string): Promise
     situacao, leitura, leituraErro: d.leituraErro,
     fornecedor: completa?.fornecedor ? { id: completa.fornecedor.id, nome: completa.fornecedor.nome } : null,
     regra: regra ? { id: regra.id, texto: regra.texto } : null,
+    categoriaDe: !dados.categoriaId ? null : regra?.categoriaId ? "regra" : "historico",
+    padroes: { competencia: leitura?.dataEmissao ?? null, centroCustoId: regra?.centroCustoId ?? null, contaBancariaId: contaPadrao },
     dados, duplicadas: situacao === "PENDENTE" ? completa?.duplicadas ?? [] : [], avisos: completa?.avisos ?? [],
     conta: d.contaPagar ? { id: d.contaPagar.id, numero: d.contaPagar.numero } : null,
     bloqueio: motivoNaoLancar({ situacao, ...dados }),
@@ -284,6 +292,15 @@ async function fornecedorDoDocumento(empresaId: string, l: LeituraDocumento | nu
   }
 }
 
+/** O arquivo da fila como anexo da conta (a mesma chave no armazenamento; sem ele, o conteúdo pendente) */
+export const anexoDoDocumento = (
+  empresaId: string, contaPagarId: string, criadoPorId: string | null,
+  a: { nome: string; tipo: string; tamanho: number; conteudo: string; chaveArquivo: string | null; sha256: string; arquivoPendente: boolean },
+): Prisma.ContaPagarAnexoUncheckedCreateInput => ({
+  empresaId, contaPagarId, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, criadoPorId,
+  conteudo: a.conteudo, chaveArquivo: a.chaveArquivo, sha256: a.chaveArquivo ? a.sha256 : null, arquivoPendente: a.arquivoPendente,
+});
+
 export interface ResultadoLancar { id: string; ok: boolean; contaId?: string; numero?: string; erro?: string }
 
 /**
@@ -291,7 +308,7 @@ export interface ResultadoLancar { id: string; ok: boolean; contaId?: string; nu
  * está Pendente e o que falta valor, vencimento ou descrição. Fornecedor fora da transação (a chave única recusada lá
  * dentro desfaria tudo); a linha é "pega" e a conta nasce na mesma transação.
  */
-export async function lancarDocumento(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> = {}): Promise<ResultadoLancar> {
+export async function lancarDocumento(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> & MaisCamposLancamento = {}): Promise<ResultadoLancar> {
   const det = await detalheDoDocumento(empresaId, id);
   if (!det) throw new ErroFila("Documento não encontrado.", 404);
   const dados: DadosLancamento = {
@@ -303,10 +320,11 @@ export async function lancarDocumento(empresaId: string, usuarioId: string | nul
   const motivo = motivoNaoLancar({ situacao: det.situacao, ...dados });
   if (motivo) throw new ErroFila(motivo, 409);
   const regra = det.regra ? (await regrasDespesa(empresaId)).find((r) => r.id === det.regra!.id) ?? null : null;
-  let categoriaId: string | null, centroCustoId: string | null;
+  let categoriaId: string | null, centroCustoId: string | null, contaBancariaId: string | null | undefined;
   try {
     categoriaId = (await categoriaParaGravar(dados.categoriaId || null, empresaId, null, "DESPESA")).categoriaId ?? null;
-    centroCustoId = (await centroCustoParaGravar(regra?.centroCustoId || null, empresaId)).centroCustoId ?? null;
+    centroCustoId = (await centroCustoParaGravar(ajuste.centroCustoId !== undefined ? ajuste.centroCustoId || null : regra?.centroCustoId || null, empresaId)).centroCustoId ?? null;
+    if (ajuste.contaBancariaId !== undefined) contaBancariaId = (await contaBancariaParaGravar(ajuste.contaBancariaId || null, empresaId)).contaBancariaId ?? null;
   } catch (e) {
     if (e instanceof ErroRefEmpresa) throw new ErroFila(e.message, 400);
     throw e;
@@ -326,18 +344,13 @@ export async function lancarDocumento(empresaId: string, usuarioId: string | nul
       empresaId,
       entrada: {
         fornecedorId: f?.id ?? null, favorecido: f?.nome ?? det.leitura?.fornecedorNome?.trim() ?? "", fornecedorCnpj: f?.documento ?? det.leitura?.fornecedorDocumento ?? null,
-        descricao: dados.descricao, valor: dados.valor!, dataVencimento: dados.vencimento, dataCompetencia: det.leitura?.dataEmissao ?? dados.vencimento,
-        contaBancariaId: await contaPadraoDaEmpresa(empresaId, tx), categoriaId, centroCustoId,
+        descricao: dados.descricao, valor: dados.valor!, dataVencimento: dados.vencimento, dataCompetencia: ajuste.competencia || (det.leitura?.dataEmissao ?? dados.vencimento), formaPagamento: ajuste.formaPagamento || null,
+        contaBancariaId: contaBancariaId !== undefined ? contaBancariaId : await contaPadraoDaEmpresa(empresaId, tx), categoriaId, centroCustoId,
         observacao: `Importado de ${arquivo.nome}.`, criadoPorId: usuarioId,
       },
     });
     // O arquivo vira o anexo da conta (a mesma chave no armazenamento; sem ele, o conteúdo pendente)
-    await tx.contaPagarAnexo.create({
-      data: {
-        empresaId, contaPagarId: conta.id, nome: arquivo.nome, tipo: arquivo.tipo, tamanho: arquivo.tamanho, criadoPorId: usuarioId,
-        conteudo: arquivo.conteudo, chaveArquivo: arquivo.chaveArquivo, sha256: arquivo.chaveArquivo ? arquivo.sha256 : null, arquivoPendente: arquivo.arquivoPendente,
-      },
-    });
+    await tx.contaPagarAnexo.create({ data: anexoDoDocumento(empresaId, conta.id, usuarioId, arquivo) });
     await tx.documentoImportado.update({ where: { id }, data: { contaPagarId: conta.id } });
     return { id, ok: true, contaId: conta.id, numero: conta.numero };
   }, { timeout: 20_000, maxWait: 10_000 });

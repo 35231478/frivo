@@ -24,6 +24,7 @@ import { CADASTROS } from "@/lib/cadastros/registro";
 import { alvoDoCadastro, camposRapidos, permissaoCriarCadastro, permissaoEditarCadastro, valoresDoItem } from "@/components/cadastros/seletor-cadastro";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { avisoMarcarTipo, lembreteMarcarTipo, telefonesDoCadastro, type OpcaoEscolha, type PapelEscolha } from "@/lib/clientes/escolha";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /** Busca sem acento e sem caixa: "clinica" acha "Clínica", "hotel ipe" acha "Hotel Ipê" (anotação do Edione, 16/12) */
 export const semAcento = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -68,7 +69,7 @@ export function filtrarClientes<T extends OpcaoBuscavel>(clientes: readonly T[],
     });
   });
   const inicio = palavras.join(" ");
-  const comeca = (c: T) => semAcento(c.nomeFantasia ?? c.nome).startsWith(inicio) || semAcento(c.nome).startsWith(inicio);
+  const comeca = (c: T) => semAcento(nomeExibido(c)).startsWith(inicio) || semAcento(c.nome).startsWith(inicio);
   const ordenados = [...achados.filter(comeca), ...achados.filter((c) => !comeca(c))];
   return { lista: ordenados.slice(0, CLIENTES_NA_BUSCA), restantes: Math.max(0, ordenados.length - CLIENTES_NA_BUSCA) };
 }

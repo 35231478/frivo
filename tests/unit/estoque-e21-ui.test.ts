@@ -90,8 +90,8 @@ const ultima = (prefixo: string) => chamadas.filter((c) => c.url.startsWith(pref
 const SEM_FISCAL = { ncm: null, cest: null, gtin: null, origemMercadoria: null, unidadeTributavel: null };
 const GAS = { id: "pGas", nome: "Gás R410A 11,35 kg", unidade: "un", preco: 950, margemVenda: null, custo: 689.9, fiscal: SEM_FISCAL };
 const ITENS = [
-  { id: "i1", numeroItem: 1, codigoFornecedor: "R410A-11", descricaoFornecedor: "GAS REFRIGERANTE R410A CILINDRO 11,35KG", unidade: "UN", quantidade: 2, valorUnitario: 689.9, valorTotal: 1379.8, fiscal: SEM_FISCAL, fator: 1, fatorAprendido: null, produto: GAS, aprendido: false },
-  { id: "i3", numeroItem: 3, codigoFornecedor: "TUB-14-15", descricaoFornecedor: "TUBO COBRE FLEXIVEL 1/4 ROLO 15M", unidade: "M", quantidade: 15, valorUnitario: 12.3333, valorTotal: 185, fiscal: SEM_FISCAL, fator: 1, fatorAprendido: null, produto: null, aprendido: false },
+  { id: "i1", numeroItem: 1, codigoFornecedor: "R410A-11", descricaoFornecedor: "GAS REFRIGERANTE R410A CILINDRO 11,35KG", unidade: "UN", quantidade: 2, valorUnitario: 689.9, custoUnitario: 689.9, valorTotal: 1379.8, fiscal: SEM_FISCAL, fator: 1, fatorAprendido: null, produto: GAS, aprendido: false },
+  { id: "i3", numeroItem: 3, codigoFornecedor: "TUB-14-15", descricaoFornecedor: "TUBO COBRE FLEXIVEL 1/4 ROLO 15M", unidade: "M", quantidade: 15, valorUnitario: 12.3333, custoUnitario: 12.3333, valorTotal: 185, fiscal: SEM_FISCAL, fator: 1, fatorAprendido: null, produto: null, aprendido: false },
 ];
 const DUPS = [["001", "2026-11-14"], ["002", "2026-12-14"], ["003", "2027-01-13"]].map(([d, v]) => ({ duplicata: d, vencimento: v, valor: 583.1, boleto: null }));
 const FIN = {

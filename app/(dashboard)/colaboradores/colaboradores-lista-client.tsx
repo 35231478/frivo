@@ -17,6 +17,7 @@ import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { textoDemitido } from "@/lib/colaborador/demissao";
 import { CadastroRapidoModal, type CampoRapido } from "@/components/ui/select-cadastro-rapido";
 import { TECNICO } from "@/components/cadastro-rapido/definicoes";
+import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -27,7 +28,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { textoSemNotificacoes } from "@/lib/push/regras-app";
 import { toast } from "@/components/ui/avisos";
 import type { FiltrosColaboradores, OrdemColaboradores } from "@/lib/colaborador-listagem";
-import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { Button } from "@/components/ui/button";
 import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/colaborador/funcao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
@@ -174,6 +175,8 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
           <>
             <div className="md:hidden bg-white border border-surface-border rounded-card overflow-hidden">
               <BarraDaLista esquerda={contadoresUi} />
+              <BarraCartoes colunas={[...(massa ? [{ id: "sel", titulo: "Selecionar a página", cabecalho: <CheckboxPagina /> }] : []), ...COLUNAS]}
+                ordenacao={{ ativa: f.ordem, dir: f.dir, onOrdenar: (k) => ordenar(k as OrdemColaboradores) }} />
               <div className="divide-y divide-surface-border" data-visao="mobile">
                 {itens.map((c) => (
                   <div key={c.id} className="flex items-stretch">

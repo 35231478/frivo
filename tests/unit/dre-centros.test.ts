@@ -155,6 +155,19 @@ describe("a tela", () => {
     expect($$("[data-categoria-dre='Mão de obra'] [data-valor-dre]").map(txt)).toEqual(["–", "-4.000,00", "–", "–", "-4.000,00"]);
   });
 
+  it("período sem grupo para abrir: o menu Expandir/Recolher não aparece (robô: clique sem efeito)", async () => {
+    await montar({ linhas: D.linhas.map((l) => (l.tipo === "secao" ? { ...l, secao: { ...l.secao, grupos: [] } } : l)) });
+    expect($$("[data-secao-dre]").length).toBeGreaterThan(0);
+    expect($("[data-expandir='menu']")).toBeNull();
+  });
+
+  it("com grupo, o Expandir tudo abre até as categorias", async () => {
+    await montar();
+    await act(async () => { $("[data-expandir='menu']")!.click(); });
+    await act(async () => { $("[data-item='expandir-tudo']")!.click(); });
+    expect($$("[data-categoria-dre]").length).toBeGreaterThan(0);
+  });
+
   it("o Exportar leva o período da tela; sem lançamento, o aviso", async () => {
     await montar();
     await act(async () => { $("[data-exportar-relatorio]")!.click(); });

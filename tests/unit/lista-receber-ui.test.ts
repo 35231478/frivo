@@ -293,7 +293,7 @@ describe("menu ⋮ e detalhes", () => {
     expect(itens.map(txt)).toEqual([
       "Acessar cobrança", "Download do boleto", "Enviar cobrança por WhatsApp", "Enviar cobrança por e-mail", "Cancelar cobrança",
       "Informar recebimento", "Editar parcela", "Marcar como perda", "Ver detalhes da parcela", "Ver detalhes do lançamento",
-      "Excluir parcela", "Renegociar",
+      "Clonar lançamento", "Excluir parcela", "Renegociar",
       "Parcelar", "Conferir boleto no banco", "Emitir recibo (PDF)",
     ]);
     for (const i of itens) { expect(i.className).toContain("whitespace-nowrap"); expect(i.className).toContain("text-left"); }

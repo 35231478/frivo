@@ -1,3 +1,5 @@
+import { agendarPush } from "@/lib/push/eventos";
+import { notificarRecebimento } from "@/lib/push/eventos-financeiro";
 import { contaConciliada } from "@/lib/financeiro/lancamento-conciliado-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { motivoEdicaoConciliada } from "@/lib/financeiro/lancamento-conciliado";
@@ -9,6 +11,7 @@ import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { contaReceberUpdateSchema, diaQueExiste } from "@/lib/validations";
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -87,7 +90,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Conciliada com o extrato do banco: só a descrição (e os anexos, pela rota deles), como no Conta Azul
   const travadaConciliada = motivoEdicaoConciliada(await contaConciliada(empresaId, "receber", id), d);
   if (travadaConciliada) return NextResponse.json({ erro: travadaConciliada }, { status: 409 });
-  const regra = { ...existente, notas: existente.notasFiscais, renegociacao: await ehRenegociacao(prisma, existente) };
+  const regra = { ...existente, notas: existente.notasFiscais, renegociacao: await ehRenegociacao(prisma, existente), semCliente: !existente.clienteId };
   const mudaStatus = d.status !== undefined && d.status !== existente.status;
   // Caçada do financeiro FI-1: pela edição o status só muda para Recebido (a baixa) e Cancelado. Perda, reabrir,
   // renegociar e parcelar têm rota própria (com a permissão, o estorno e os campos de cada uma); antes, um PUT com
@@ -206,11 +209,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
     : novoVencimento !== undefined ? statusReceberPeloVencimento(d.status ?? existente.status, novoVencimento) : d.status;
   if (recebendo) {
     try {
-      await prisma.$transaction((tx) => registrarRecebimento(tx, {
+      const r = await prisma.$transaction((tx) => registrarRecebimento(tx, {
         empresaId, contaId: id, data: dataRecebimento!, formaPagamento: d.formaPagamento ?? null,
         contaBancariaId: contaBancaria.contaBancariaId !== undefined ? contaBancaria.contaBancariaId : existente.contaBancariaId,
         origem: "MANUAL", observacao: d.comentario || null, usuarioId,
       }), { timeout: 20_000 });
+      agendarPush(() => notificarRecebimento(empresaId, r.recebimentoId));
     } catch (e) {
       if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
       throw e;
@@ -300,7 +304,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     proximas = await prisma.$transaction((tx) => cancelarProximas(tx, { empresaId, usuarioId, origem: origemRepeticao, motivo: d.motivoCancelamento! }));
   }
   const resumo = (c: typeof existente | typeof atualizada) => ({
-    cliente: c.cliente ? c.cliente.nomeFantasia ?? c.cliente.nome : null, descricao: c.descricao, valor: Number(c.valor), dataVencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
+    cliente: c.cliente ? nomeExibido(c.cliente) : null, descricao: c.descricao, valor: Number(c.valor), dataVencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
     formaPagamento: c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] : null,
     categoria: c.categoriaFinanceira?.nome ?? c.categoria ?? null, centroCusto: c.centroCusto?.nome ?? null,
     contaBancaria: c.contaBancaria?.nome ?? c.banco ?? null, observacao: c.observacao ?? null,

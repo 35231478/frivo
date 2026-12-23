@@ -14,6 +14,7 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { Dica } from "@/components/ui/dica";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
+import { EditarEmLote } from "@/components/financeiro/editar-lote";
 import {
   ACOES_DA_LISTA, CAMPOS_DA_LISTA, motivoPedidoInvalido, resumoPagar, resumoReceber, rotuloCampoData, rotuloLote,
   type AcaoLote, type CampoData, type ContaPagarLote, type ContaReceberLote, type ParamsVencimento, type TipoLista,
@@ -25,7 +26,7 @@ import {
  * recebido, Definir como em aberto, Alterar vencimento ou previsão, Alterar valor, Alterar conta e Cancelar. No pagar
  * (P7), as do Conta Azul: Definir como pago, Definir como em aberto, Marcar e Desmarcar como agendado, Alterar
  * vencimento e/ou previsão, Alterar valor, Alterar conta e Cancelar. Nas duas, o Editar do Conta Azul entra antes do
- * Cancelar (o Excluir de lá): com 1 conta marcada, abre o Editar dela; com mais, fica apagado com o motivo.
+ * Cancelar (o Excluir de lá): com 1 conta marcada, abre o Editar dela; com mais, a edição em lote (editar-lote).
  * Cada uma abre um modal com o formulário e o RESUMO antes de confirmar ("X serão baixadas (R$ …), Y ignoradas: 1 já
  * recebida…"), calculado com as mesmas regras do servidor (lib/financeiro/acoes-lote). O servidor processa só as
  * elegíveis, numa transação, e devolve o que fez e o que ignorou.
@@ -48,8 +49,8 @@ const DICA_VALOR_LOTE: Record<TipoLista, string> = {
 export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = null, onRenegociar, onEditar }: {
   lista: Lista; onConcluido: () => void;
   /**
-   * O "Editar" do Conta Azul, o penúltimo item (antes do Excluir). Com uma conta marcada, abre o Editar dela; com
-   * mais de uma, o item fica apagado com o motivo ("marque 1 conta"). Sem ele (sem a permissão), o item não aparece
+   * O "Editar" do Conta Azul, o penúltimo item (antes do Excluir). Com uma conta marcada, abre o Editar dela (isto);
+   * com mais de uma, a edição em lote. Sem ele (sem a permissão), o item não aparece
    */
   onEditar?: (id: string) => void;
   /**
@@ -64,6 +65,7 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
 }) {
   const [aberto, setAberto] = useState(false);
   const [acao, setAcao] = useState<AcaoLote | null>(null);
+  const [editando, setEditando] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   // O lote aberto já mudou contas? (o resultado chegou com alguma feita)
   const mudouRef = useRef(false);
@@ -99,14 +101,12 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
                   <Icone className="w-3.5 h-3.5 shrink-0" /> {rotuloLote(lista.tipo, a).rotulo}
                 </button>
                 {/* O "Editar" do Conta Azul, o penúltimo (antes do Excluir, que no Frivo é Cancelar). Com 1 conta marcada,
-                    abre o Editar dela (empilhado por cima do detalhe); a edição de várias de uma vez não existe no Frivo */}
+                    abre o Editar dela (empilhado por cima do detalhe); com mais, a edição em lote (só o preenchido muda) */}
                 {a === "conta" && onEditar && (
-                  <button type="button" role="menuitem" disabled={n !== 1} aria-disabled={n !== 1} data-acao-lote="editar"
-                    title={n === 1 ? undefined : "Marque uma conta só para editar"}
-                    onClick={() => { if (n !== 1) return; setAberto(false); onEditar(lista.contas[0].id); }}
-                    className="flex items-center gap-2 w-full px-3 py-2 text-sm text-left whitespace-nowrap text-ink hover:bg-surface-alt disabled:text-ink-muted disabled:hover:bg-transparent disabled:cursor-not-allowed">
+                  <button type="button" role="menuitem" data-acao-lote="editar"
+                    onClick={() => { setAberto(false); if (n === 1) onEditar(lista.contas[0].id); else setEditando(true); }}
+                    className="flex items-center gap-2 w-full px-3 py-2 text-sm text-left whitespace-nowrap text-ink hover:bg-surface-alt">
                     <Pencil className="w-3.5 h-3.5 shrink-0" /> Editar
-                    {n !== 1 && <>{" "}<span className="ml-auto text-xs text-ink-muted" data-editar-motivo>marque 1 conta</span></>}
                   </button>
                 )}
                 {a === "cobranca" && onRenegociar && (
@@ -120,6 +120,9 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
           })}
         </div>
       )}
+      <Modal aberto={editando} onFechar={() => setEditando(false)} titulo={`Editar ${n} ${unidade(lista.tipo, n)}`}>
+        {editando && <EditarEmLote tipo={lista.tipo} contas={lista.contas} onFechar={(mudou) => { setEditando(false); if (mudou) onConcluido(); }} />}
+      </Modal>
       {/* Fechar pelo X ou pelo Esc depois de um lote que mudou contas também atualiza a lista (prova 22/12: só o
           botão Fechar atualizava, e as contas baixadas seguiam como vencidas) */}
       <Modal aberto={!!acao} onFechar={() => fecharExecucao(false)} titulo={acao ? `${rotuloLote(lista.tipo, acao).rotulo} — ${n} ${unidade(lista.tipo, n)}` : ""}>

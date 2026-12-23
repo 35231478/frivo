@@ -61,6 +61,13 @@ describe("a situação de cada execução", () => {
     expect(situacaoDaExecucao(ex("q1", "2027-03", os("1", { dataAgendada: "2027-03-15T02:30:00.000Z" })), HOJE)).toBe("ATRASADA");
   });
 
+  it("a visita que já começou não está atrasada, nem pesa no percentual, até concluir", () => {
+    const x = ex("q1", "2027-02", os("1", { comecou: true }));
+    expect(situacaoDaExecucao(x, HOJE)).toBe("PREVISTA");
+    expect(situacaoDaExecucao(ex("q1", "2027-02", os("1")), HOJE)).toBe("ATRASADA");
+    expect(cumprimentoDoPlano([x], VIGENCIA, HOJE)).toMatchObject({ osAtrasadas: [], total: { devidas: 0, percentual: null } });
+  });
+
   it("não realizada (vencida) x cancelada (ainda não venceu); concluída sem o equipamento", () => {
     expect(situacaoDaExecucao(ex("q1", "2027-01", os("1", { status: "CANCELADA" })), HOJE)).toBe("NAO_REALIZADA");
     expect(situacaoDaExecucao(ex("q1", "2027-01", null), HOJE)).toBe("NAO_REALIZADA"); // a OS foi apagada
