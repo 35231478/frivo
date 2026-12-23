@@ -15,7 +15,7 @@ const HREF: Partial<Record<EntidadeImportacao, string>> = { receitas: URL_IMPORT
 const GRUPOS: { titulo: string; entidades: EntidadeImportacao[] }[] = [
   { titulo: "Clientes", entidades: ["clientes", "unidades", "contatos", "equipamentos"] },
   { titulo: "Produtos, serviços e estoque", entidades: ["produtos", "servicos", "estoque", "fornecedores"] },
-  { titulo: "Financeiro", entidades: ["receitas", "despesas"] },
+  { titulo: "Financeiro", entidades: ["categorias-financeiras", "centros-custo", "contas-bancarias", "receitas", "despesas"] },
   { titulo: "Equipe e frota", entidades: ["colaboradores", "veiculos"] },
   { titulo: "Contratos", entidades: ["contratos", "pmocs"] },
 ];
