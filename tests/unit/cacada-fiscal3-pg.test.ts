@@ -2,6 +2,7 @@
  * Caçada fiscal, 3ª volta (docs/varredura/cacada-fiscal3.md). Rotas e serviços reais, PostgreSQL real.
  *  - FC3-3: o próximo número da série não volta para um número já usado (antes: aceito, e toda emissão dava 500);
  *  - FC3-6: o contrato cuja cobrança virou perda ou foi renegociada não aparece como "Pago" na Situação dos contratos;
+ *  - FC3-9: as pendências da emissão levam à aba certa da NF-e de produto (antes: o link perdia a aba);
  *  - FC3-10: valores fora do tamanho da nota são recusados na validação (antes: erro 500 na emissão).
  *   PG_TESTE_URL=… npx vitest run tests/unit/cacada-fiscal3-pg --maxWorkers=1
  */
@@ -112,5 +113,16 @@ describe.skipIf(!URL_PG)("Caçada fiscal 3 (PostgreSQL real)", () => {
     expect(s.linhas.map((l) => [l.numero, l.situacao, l.recebido])).toEqual([["CT-1", "perda", 0], ["CT-2", "perda", 0], ["CT-3", "pago", 300]]);
     expect(s.porSituacao.perda).toEqual({ contratos: 2, valor: 1800 });
     expect(s.porSituacao.pago).toEqual({ contratos: 1, valor: 300 });
+  });
+
+  it("FC3-9: sem regra fiscal e sem série, os links das pendências já levam a aba (nfe=regras, nfe=series)", async () => {
+    await prisma.produto.create({ data: { id: "pR", empresaId: "e1", nome: "Filtro G4", ncm: "84213990" } });
+    await prisma.contaReceber.create({ data: { id: "crN", empresaId: "e1", clienteId: "c1", numero: "CR-NFE", descricao: "Venda", valor: 10, status: "A_RECEBER", dataVencimento: new Date("2026-12-30T12:00:00Z") } });
+    await prisma.regraFiscalProduto.deleteMany({ where: { empresaId: "e1" } });
+    const { propostaNfe } = await import("@/lib/nfe/emissao-nfe-server");
+    const r = await propostaNfe("e1", { origem: { tipo: "RECEITA", id: "crN" }, serieId: "nao-existe", linhas: [{ produtoId: "pR", quantidade: 1, valorUnitario: 10 }] } as any);
+    const link = (rotulo: string) => r.pendencias.find((p) => p.rotuloLink === rotulo)?.link;
+    expect(link("Abrir as regras fiscais")).toBe("/configuracoes?aba=comercial&secao=nfe-produto&nfe=regras");
+    expect(link("Abrir Série e numeração")).toBe("/configuracoes?aba=comercial&secao=nfe-produto&nfe=series");
   });
 });

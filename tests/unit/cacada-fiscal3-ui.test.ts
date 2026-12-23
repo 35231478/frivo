@@ -16,7 +16,6 @@ const nav = vi.hoisted(() => ({ sp: "tipo=nfe" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn(), push: vi.fn(), back: () => {} }),
   usePathname: () => "/financeiro/notas-fiscais", useSearchParams: () => new URLSearchParams(nav.sp),
-  redirect: (url: string) => { throw Object.assign(new Error("NEXT_REDIRECT"), { url }); },
 }));
 vi.mock("@/components/ui/avisos", () => ({ toast: () => {}, confirmar: async () => true }));
 vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ valor: null, itens: [], total: 0 }), { status: 200, headers: { "Content-Type": "application/json" } })));
@@ -65,13 +64,15 @@ describe("Caçada fiscal 3: a tela", () => {
     expect((await menuExportar("")).apagado).toBe(false);
   });
 
-  it("FC3-9: /configuracoes/nfe-produto?aba=regras leva a aba da NF-e (nfe=regras), e a gaveta abre nela", async () => {
-    const { default: Page } = await import("@/app/(dashboard)/configuracoes/nfe-produto/page");
-    const destino = await (Page as any)({ searchParams: Promise.resolve({ aba: "regras" }) }).catch((e: any) => e.url);
-    expect(destino).toMatch(/[?&]nfe=regras$/);
-    nav.sp = "aba=fiscal&secao=nfe-produto&nfe=series";
+  it("FC3-9: o link das pendências (nfe=regras, nfe=series) abre a gaveta na aba pedida", async () => {
+    const { hrefAbaNfeProduto } = await import("@/lib/navegacao/configuracoes");
     const { NfeProdutoConfig } = await import("@/components/fiscal/nfe-produto-config");
-    await montar(createElement(NfeProdutoConfig, { podeEditar: true }));
-    expect($("[data-aba-nfe]")?.getAttribute("data-aba-nfe")).toBe("series");
+    for (const aba of ["regras", "series"] as const) {
+      nav.sp = hrefAbaNfeProduto(aba).split("?")[1];
+      await montar(createElement(NfeProdutoConfig, { podeEditar: true }));
+      expect($("[data-aba-nfe]")?.getAttribute("data-aba-nfe")).toBe(aba);
+      act(() => root.unmount());
+      caixa.remove();
+    }
   });
 });

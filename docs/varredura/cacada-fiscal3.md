@@ -76,9 +76,9 @@ Os prints usam a base de QA com dados fictícios da Polar Climatização, com ho
 
 **O que acontecia:** os atalhos das pendências da emissão levam a `/configuracoes/nfe-produto?aba=regras` e a `?aba=series`. O redirecionamento descartava a aba, porque o `?aba=` da página de Configurações é a aba dela. A tela da NF-e sempre começava em Naturezas.
 
-**Correção:** a página repassa a aba como `&nfe=regras` (ou `series`), e a tela da NF-e abre nela.
+**Correção:** os atalhos das pendências apontam direto para a gaveta, com a aba em `&nfe=regras` (ou `series`), e a tela da NF-e abre nela. A rota antiga continua só redirecionando, como as outras de Configurações (regra conferida por `navegacao-configuracoes`).
 
-**Teste:** `cacada-fiscal3-ui` › FC3-9. No master, o destino não levava a aba.
+**Testes:** `cacada-fiscal3-pg` › FC3-9 (o link que a pendência gera) e `cacada-fiscal3-ui` › FC3-9 (a gaveta abre na aba).
 
 **Prints:** `antes|depois-aba-regras-fiscais-{1440,390}.png`.
 
