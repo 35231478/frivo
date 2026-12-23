@@ -111,18 +111,15 @@ describe("Configurações › Produtos — o Editar pela linha (a gaveta estreit
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes(permissoes as any), children: createElement(TelaProdutos) } as any));
   }
 
-  // Anotações 02/12 (clique = ver, botão = editar): a linha abre a VISUALIZAÇÃO; o lápis (e o "Editar" dela) edita
-  it("quem pode editar: clicar na linha abre a visualização com Editar; o lápis fica na coluna presa à direita", async () => {
+  // Como no Conta Azul: em Produtos o clique na linha já abre para editar
+  it("quem pode editar: clicar na linha abre para editar; o lápis fica na coluna presa à direita", async () => {
     await abrir({ configuracoes: ["visualizar", "gerenciar"] });
     const linha = $('tr[data-linha="p1"]')!;
     expect(linha.hasAttribute("data-abrir")).toBe(true);
     expect(linha.querySelector('[aria-label="Editar Filtro secador"]')!.closest("td")!.hasAttribute("data-grudada")).toBe(true);
     expect($('[role="dialog"]')).toBeNull();
     await clicar(linha.querySelector('[data-celula="nome"]'));
-    expect($('[data-visualizacao-cadastro="p1"]')).toBeTruthy();
-    expect($('[role="dialog"]')!.textContent).not.toContain("Editar Filtro secador");
-    await clicar($("[data-editar-da-visualizacao]"));
-    // a gaveta de edição abre por cima (a da leitura sai com a animação)
+    expect($('[data-visualizacao-cadastro="p1"]')).toBeNull();
     expect($$('[role="dialog"]').at(-1)!.textContent).toContain("Editar Filtro secador");
   });
 

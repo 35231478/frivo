@@ -15,6 +15,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { codigoDoProduto } from "@/lib/produtos/codigo";
+import { PLANILHA } from "@/lib/planilha";
 import { cn } from "@/lib/utils";
 import { HistoricoPreco } from "@/components/historico/historico-preco";
 import { GRUPO_ITENS_KIT, GRUPO_VARIACOES, SECAO_ESTOQUE, SECAO_PRODUTO } from "@/lib/cadastros/registro";
@@ -53,7 +54,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
         grupos={GRUPOS} outrosNovos={NOVO_KIT} esconder={esconder} recarregarQuando={versao}
         valoresDoNovo={(p) => (p.kit ? valoresDoKit(p.kit as KitGravado) : { formato: "SIMPLES" })}
         celula={(col, p) => {
-          if (col === "codigo") return codigoDoProduto(p as { sku?: string | null; codigo?: number | null }) ?? "—";
+          if (col === "codigo") return <span className={cn(PLANILHA.codigo, "text-ink-muted")} data-codigo>{codigoDoProduto(p as { sku?: string | null; codigo?: number | null }) ?? "—"}</span>;
           if (col === "categoriaProduto") return <CategoriaDoProduto produto={{ categoriaProduto: p.categoriaProduto }} />;
           if (col === "formato") return <FormatoDoProduto produto={p} />;
           if (col === "saldo") {

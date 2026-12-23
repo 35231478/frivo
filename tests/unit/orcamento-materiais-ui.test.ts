@@ -300,6 +300,7 @@ describe("'Definir categoria' em massa (tela de Produtos)", () => {
     act(() => root.unmount()); caixa.remove();
     await montarProdutos(montarPermissoes({ configuracoes: ["visualizar", "gerenciar"] }));
     await selecionar("Gás R410A", "Capacitor");
+    await clicar($("[data-acoes-lote]"));
     await clicar(botaoDefinir());
     expect($("[data-modal-massa]")).not.toBeNull();
     expect(txt($("[data-modal-massa]"))).toContain("Definir categoria 2 produtos");
@@ -315,6 +316,7 @@ describe("'Definir categoria' em massa (tela de Produtos)", () => {
     // "Sem categoria" manda null
     await clicar($("[data-modal-massa] button[aria-label='Fechar']"));
     await selecionar("Gás R410A");
+    await clicar($("[data-acoes-lote]"));
     await clicar(botaoDefinir());
     await escolher($("[data-form-definir-categoria] select[name='categoriaProdutoId']"), "");
     await clicar(confirmar());
