@@ -9,6 +9,7 @@ import { ErroPmoc, SELECT_PMOC, artDoPmoc, dadosArt, mudancaDaArt, paraData, dad
 import { validarExecutorDoPlano } from "@/lib/pmoc-executor-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
+import { levarExecutorAsFuturas, textoTroca } from "@/lib/pmoc-executor-futuras-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -28,11 +29,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
 
-  const existente = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, artArquivoNome: true, contratoId: true, _count: { select: { equipamentos: true } }, equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } } });
+  const existente = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, artArquivoNome: true, contratoId: true, tecnicoPadraoId: true, equipePadraoId: true, _count: { select: { equipamentos: true } }, equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } } });
   if (!existente) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
   if (!existente.ativo) return NextResponse.json({ erro: "PMOC inativo: reative antes de editar." }, { status: 409 });
 
-  const parsed = pmocSchema.safeParse(await req.json().catch(() => ({})));
+  const corpo = await req.json().catch(() => ({}));
+  // D-19: a caixa "Levar para as N OS futuras não iniciadas" (fora do schema do plano: não é dado do PMOC)
+  const levarExecutor = corpo?.levarExecutor === true;
+  const parsed = pmocSchema.safeParse(corpo);
   // Erro no campo: `campos` diz qual; o `erro` segue a 1ª mensagem de sempre
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const d = parsed.data;
@@ -78,10 +82,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (art) await registrarHistorico(prisma, { pmocId: id, usuarioId, ...art });
     // Etapa 2: publicado, o cronograma gera as OS que faltam (só cria; mudar datas é "Reagendar atividades")
     const gerado = d.status === "PUBLICADO" ? await gerarAoSalvar(id, atorDoCronograma(guard.session)) : null;
+    // D-19: o novo técnico ou a nova equipe vai para as OS futuras não iniciadas que estavam com o anterior
+    const trocou = d.tecnicoPadraoId !== undefined && ((d.tecnicoPadraoId ?? null) !== existente.tecnicoPadraoId || (d.equipePadraoId ?? null) !== existente.equipePadraoId);
+    const troca = levarExecutor && trocou ? await levarExecutorAsFuturas(id, { empresaId, usuarioId }, {
+      itemId: null,
+      de: existente.tecnicoPadraoId || existente.equipePadraoId ? { tecnicoId: existente.tecnicoPadraoId, equipeId: existente.tecnicoPadraoId ? null : existente.equipePadraoId } : null,
+      para: { tecnicoId: d.tecnicoPadraoId ?? null, equipeId: d.tecnicoPadraoId ? null : d.equipePadraoId ?? null },
+    }) : null;
     // PMOC B-1 (B3): outro plano vigente no mesmo local é permitido (um por sistema), mas a tela avisa
     const avisos = d.status === "PUBLICADO" ? await outrosPlanosNoLocal(empresaId, id, d.unidadeId, { dataInicio: paraData(d.dataInicio), dataExpiracao: paraData(d.dataExpiracao) }) : [];
     if (avisos.length && mudouStatus) await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: "Publicado com outro plano vigente no mesmo local", detalhes: avisos.join(" ") });
-    return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0, osAtribuidas: gerado?.atribuidas ?? 0, avisos });
+    return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0, osAtribuidas: gerado?.atribuidas ?? 0, osExecutor: textoTroca(troca), avisos });
   } catch (e) {
     if (e instanceof ErroPmoc) return respostaErroPmoc(e);
     throw e;

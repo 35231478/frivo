@@ -96,6 +96,7 @@ describe.skipIf(!URL_PG)("Varredura de acesso 22/12: operação (PostgreSQL real
   it("o pedido de compra da OS de outro vendedor não abre pela OS", async () => {
     comoVendedor();
     expect((await chamarRota("pedidos-compra/[id]", "GET", undefined, { id: "pc2" })).status).toBe(403);
+    expect((await chamarRota("pedidos-compra/[id]/cotacoes", "GET", undefined, { id: "pc2" })).status).toBe(403);
     expect((await chamarRota("pedidos-compra", "GET", undefined, {}, "?ordemServicoId=osV2")).status).toBe(404);
     logarComo(sessao);
     expect((await chamarRota("pedidos-compra/[id]", "GET", undefined, { id: "pc2" })).status).toBe(200);
@@ -163,7 +164,9 @@ describe.skipIf(!URL_PG)("Varredura de acesso 22/12: operação (PostgreSQL real
   it("app do técnico: as rotas do escritório recusam", async () => {
     comoTecnico();
     for (const [rota, metodo, params] of [
-      ["solicitacoes", "GET", {}], ["solicitacoes/contador", "GET", {}], ["pedidos-compra", "GET", {}], ["ordens", "POST", {}],
+      ["solicitacoes", "GET", {}], ["solicitacoes/contador", "GET", {}], ["pedidos-compra", "GET", {}], ["pedidos-compra/[id]/cotacoes", "GET", { id: "pc2" }],
+      ["pedidos-compra/[id]/cotacoes", "POST", { id: "pc2" }], ["pedidos-compra/[id]/cotacoes/[cotacaoId]/[acao]", "POST", { id: "pc2", cotacaoId: "c1", acao: "escolher" }],
+      ["ordens", "POST", {}],
       ["os-prazos/[id]", "DELETE", { id: "pz-osV1" }], ["os-prazos/[id]/avancar", "POST", { id: "pz-osV1" }],
       ["unidades", "GET", {}], ["unidades/[id]", "GET", { id: "un1" }], ["ia/chat", "GET", {}],
       ["importacao/[entidade]/exportar", "GET", { entidade: "clientes" }],
