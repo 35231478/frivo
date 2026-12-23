@@ -54,9 +54,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     where: { id: parsed.data.templateId, empresaId },
     include: { etapas: { orderBy: { ordem: "asc" } } },
   });
-  if (!template) return NextResponse.json({ erro: "Template inválido" }, { status: 400 });
+  if (!template) return NextResponse.json({ erro: "Modelo de prazos não encontrado. Escolha outro." }, { status: 400 });
   if (template.etapas.length === 0) {
-    return NextResponse.json({ erro: "Template não possui etapas" }, { status: 400 });
+    return NextResponse.json({ erro: "Modelo de prazos sem etapas. Escolha outro." }, { status: 400 });
   }
 
   const etapas = montarEtapas(template.etapas, new Date());

@@ -119,6 +119,8 @@ export interface CampoCadastro {
   placeholder?: string;
   /** Agrupa no formulário (ex.: "Dados fiscais") */
   grupo?: string;
+  /** Seção do formulário só no desenho (abre e fecha pelo título); o campo continua no cadastro rápido, que olha o `grupo` */
+  secao?: string;
   /** Padroniza a digitação ao sair do campo (onBlur); o servidor normaliza de novo ao gravar */
   caixa?: TipoTexto;
   /** Texto de ajuda discreto embaixo do campo */
@@ -152,6 +154,10 @@ export interface ColunaCadastro {
    * (relação/contagem). Sem isto a coluna não é ordenável — o servidor só aceita a lista branca.
    */
   ordenar?: string | ((dir: "asc" | "desc") => unknown);
+  /** Escondida por padrão: aparece quando a pessoa liga no menu Colunas */
+  oculta?: boolean;
+  /** Número à direita na tabela */
+  aDireita?: boolean;
   /** Largura própria na tabela do computador (px), no lugar da padrão (coluna curta: data, situação, contagem) */
   largura?: number;
 }
@@ -336,6 +342,12 @@ const percentualRegra = z.preprocess((v) => {
   if (typeof v === "string") { const n = Number(v.trim().replace("−", "-").replace(",", ".")); return Number.isFinite(n) ? n : v; }
   return v;
 }, z.number({ invalid_type_error: "Informe o percentual da regra." }).min(-100, "O desconto vai até 100%.").max(1000, "O acréscimo vai até 1000%.").nullable());
+/** A mesma regra em reais, com sinal (−10 = R$ 10,00 a menos em cada item); vazio = sem regra em reais */
+const valorRegra = z.preprocess((v) => {
+  if (vazio(v)) return null;
+  if (typeof v === "string") return numeroDigitado(v.trim().replace("−", "-")) ?? v;
+  return v;
+}, z.number({ invalid_type_error: "Informe o valor da regra em reais." }).min(-9_999_999, "Valor inválido.").max(9_999_999, "Valor inválido.").nullable());
 /** Uma opção de uma lista fechada (texto); vazio = null */
 const opcaoDe = (lista: readonly string[], msg: string) =>
   z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((x) => lista.includes(x), msg).nullable());
@@ -431,6 +443,10 @@ export const CAMPOS_NFE_PRODUTO: CampoCadastro[] = [
 
 /** Seção "Materiais padrão" do serviço (E3.2): desenho próprio (components/servicos/secao-materiais-servico.tsx) */
 export const GRUPO_MATERIAIS = "Materiais padrão";
+/** As primeiras seções do produto e do serviço, com o nome do Conta Azul (só desenho: CampoCadastro.secao) */
+export const SECAO_PRODUTO = "Informações do produto";
+export const SECAO_ESTOQUE = "Estoque";
+export const SECAO_SERVICO = "Informações do serviço";
 /** Frente F (item 6): a seção das variações do produto (components/produtos/variacoes-produto.tsx; grava pela própria rota) */
 export const GRUPO_VARIACOES = "Variações";
 /**
@@ -558,66 +574,72 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
     soComCusto: ["margemVenda"],
+    // A ordem e as seções do Conta Azul: Informações do produto, Estoque, dados fiscais e variações
     campos: [
-      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Fluido R410A cilindro 11 kg", caixa: "nome" },
-      { key: "descricao", label: "Descrição", tipo: "textarea" },
-      { key: "unidade", label: "Unidade", tipo: "select", opcoes: UNIDADES_PRODUTO },
-      // ESTOQUE-CONTAGEM (parte 2): opcional — estoca numa unidade, usa em outra (lib/estoque/unidade-uso)
+      { key: "nome", secao: SECAO_PRODUTO, label: "Nome", obrigatorio: true, placeholder: "Ex.: Fluido R410A cilindro 11 kg", caixa: "nome" },
+      { key: "valorPadrao", secao: SECAO_PRODUTO, label: "Valor padrão (R$)", tipo: "moeda", placeholder: "0,00" },
+      { key: "unidade", secao: SECAO_PRODUTO, label: "Unidade", tipo: "select", opcoes: UNIDADES_PRODUTO },
       {
-        key: "unidadeUso", label: "Unidade de uso", tipo: "select", opcoes: [{ value: "", label: "A mesma do estoque" }, ...UNIDADES_PRODUTO],
-        ajuda: "Opcional. Ex.: tubo de cobre estocado em kg e usado em metro. No kit, no serviço, no orçamento e na OS digita-se em metro; o estoque guarda e baixa em kg.",
-      },
-      { key: "fatorUso", label: "1 unidade de uso vale (na unidade do estoque)", tipo: "numero", placeholder: "Ex.: 0,123", ajuda: "Ex.: 1 m de tubo de cobre 1/4 = 0,123 kg." },
-      // Anotações 03/12: "Disponível para" — vazio = todos os clientes; uma tabela = só os clientes dela (lib/precos/catalogo-cliente)
-      {
-        key: "tabelaExclusivaId", label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
-        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e medições ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
-      },
-      { key: "valorPadrao", label: "Valor padrão (R$)", tipo: "moeda", placeholder: "0,00" },
-      { key: "estoqueMinimo", label: "Estoque mínimo", tipo: "inteiro", placeholder: "0" },
-      // ANOTAÇÕES 02/12 (Estoque): texto livre, colunas da lista do Estoque (e da planilha de produtos)
-      { key: "localEstoque", label: "Local no estoque", placeholder: "Ex.: Almoxarifado · prateleira B3", ajuda: "Onde o produto fica guardado. Só informativo: o saldo continua um só por produto." },
-      { key: "codigoOrigem", label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior, para achar pela busca. O código do Frivo continua sendo o número gerado." },
-      // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
-      { key: "fabricante", label: "Fabricante", placeholder: "Ex.: Fabricante do produto" },
-      // Lote 8: a garantia da peça aparece no topo da OS quando o defeito volta (lib/garantia)
-      {
-        key: "garantiaFabricanteMeses", label: "Garantia do fabricante (meses)", tipo: "inteiro", placeholder: "Ex.: 12",
-        ajuda: "Opcional. Conta do dia em que a OS que usou a peça foi concluída. Se o defeito voltar, a garantia da peça aparece no topo da nova OS.",
-      },
-      {
-        key: "registro", label: "Registro (Anvisa/MAPA)", placeholder: "Ex.: 3.0000.0000.000-0",
-        ajuda: "Opcional. Produto com registro lançado na OS aparece em \"Produto aplicado\" no relatório da atividade, com fabricante e registro. Na higienização, sem nenhum lançado, vale o padrão de Configurações › Impressão da OS.",
-      },
-      {
-        key: "categoriaProdutoId", label: "Categoria", tipo: "cadastro", cadastro: "categorias-produto", relacao: "categoriaProduto",
+        key: "categoriaProdutoId", secao: SECAO_PRODUTO, label: "Categoria", tipo: "cadastro", cadastro: "categorias-produto", relacao: "categoriaProduto",
         // D3 (05/12): só agrupa (listas, filtros, contagens); não sugere mais o Uso
         ajuda: "Só agrupa os produtos nas listas, filtros e contagens. Quem decide a cobrança é o campo Uso.",
       },
       {
+        // D3 (05/12): a categoria não sugere mais o Uso; o produto novo começa em Material (padrão do schema)
+        key: "uso", secao: SECAO_PRODUTO, label: "Uso", tipo: "select", opcoes: OPCOES_USO,
+        ajuda: "Material é consumo do serviço: entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça é vendida à parte, em linha própria. No orçamento, a troca vale só para aquele orçamento.",
+      },
+      // Anotações 03/12: "Disponível para" — vazio = todos os clientes; uma tabela = só os clientes dela (lib/precos/catalogo-cliente)
+      {
+        key: "tabelaExclusivaId", secao: SECAO_PRODUTO, label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
+        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e medições ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
+      },
+      { key: "codigoOrigem", secao: SECAO_PRODUTO, label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior, para achar pela busca. O código do Frivo continua sendo o número gerado." },
+      // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
+      { key: "fabricante", secao: SECAO_PRODUTO, label: "Fabricante", placeholder: "Ex.: Fabricante do produto" },
+      // Lote 8: a garantia da peça aparece no topo da OS quando o defeito volta (lib/garantia)
+      {
+        key: "garantiaFabricanteMeses", secao: SECAO_PRODUTO, label: "Garantia do fabricante (meses)", tipo: "inteiro", placeholder: "Ex.: 12",
+        ajuda: "Opcional. Conta do dia em que a OS que usou a peça foi concluída. Se o defeito voltar, a garantia da peça aparece no topo da nova OS.",
+      },
+      {
+        key: "registro", secao: SECAO_PRODUTO, label: "Registro (Anvisa/MAPA)", placeholder: "Ex.: 3.0000.0000.000-0",
+        ajuda: "Opcional. Produto com registro lançado na OS aparece em \"Produto aplicado\" no relatório da atividade, com fabricante e registro. Na higienização, sem nenhum lançado, vale o padrão de Configurações › Impressão da OS.",
+      },
+      { key: "descricao", secao: SECAO_PRODUTO, label: "Descrição", tipo: "textarea" },
+      {
         // Anotações 01/12 (F): o que a caixa faz, dito ao lado dela (e não só na ajuda)
-        key: "controlaEstoque", label: "Controla estoque", tipo: "booleano",
+        key: "controlaEstoque", secao: SECAO_ESTOQUE, label: "Controla estoque", tipo: "booleano",
         rotulosBooleano: { sim: "Sim: tem saldo, alerta de mínimo e entra nas contagens", nao: "Não: sem saldo, fora das contagens e dos alertas" },
         ajuda: "Desmarque para item sob encomenda ou serviço embalado: ele sai da tela Estoque, dos alertas, da sugestão de compra e das contagens. O histórico de movimentações fica.",
       },
+      { key: "estoqueMinimo", secao: SECAO_ESTOQUE, label: "Estoque mínimo", tipo: "inteiro", placeholder: "0" },
+      { key: "estoqueMaximo", secao: SECAO_ESTOQUE, label: "Estoque máximo", tipo: "inteiro", placeholder: "0", ajuda: "Opcional. A sugestão de compra completa o saldo até este número; em branco, completa até o mínimo." },
+      // ANOTAÇÕES 02/12 (Estoque): texto livre, colunas da lista do Estoque (e da planilha de produtos)
+      { key: "localEstoque", secao: SECAO_ESTOQUE, label: "Local no estoque", placeholder: "Ex.: Almoxarifado · prateleira B3", ajuda: "Onde o produto fica guardado. Só informativo: o saldo continua um só por produto." },
+      // ESTOQUE-CONTAGEM (parte 2): opcional — estoca numa unidade, usa em outra (lib/estoque/unidade-uso)
       {
-        // D3 (05/12): a categoria não sugere mais o Uso; o produto novo começa em Material (padrão do schema)
-        key: "uso", label: "Uso", tipo: "select", opcoes: OPCOES_USO,
-        ajuda: "Material é consumo do serviço: entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça é vendida à parte, em linha própria. No orçamento, a troca vale só para aquele orçamento.",
+        key: "unidadeUso", secao: SECAO_ESTOQUE, label: "Unidade de uso", tipo: "select", opcoes: [{ value: "", label: "A mesma do estoque" }, ...UNIDADES_PRODUTO],
+        ajuda: "Opcional. Ex.: tubo de cobre estocado em kg e usado em metro. No kit, no serviço, no orçamento e na OS digita-se em metro; o estoque guarda e baixa em kg.",
       },
+      { key: "fatorUso", secao: SECAO_ESTOQUE, label: "1 unidade de uso vale (na unidade do estoque)", tipo: "numero", placeholder: "Ex.: 0,123", ajuda: "Ex.: 1 m de tubo de cobre 1/4 = 0,123 kg." },
       ...CAMPOS_NFE_PRODUTO,
       // Frente F (item 6): atributos e combinações; cada variação é um produto (lib/produtos/variacao-server)
       { key: "variacaoAtributos", label: "Variações", tipo: "estruturado", grupo: GRUPO_VARIACOES },
     ],
     colunas: [
       { key: "codigo", label: "Cód.", formato: "codigo", ordenar: "codigo" },
-      { key: "nome", label: "Nome", ordenar: "nome" },
+      { key: "nome", label: "Nome", ordenar: "nome", larga: true },
       // Frente F (item 6): Simples, Com variação ou Variação (como o Formato do Conta Azul)
       { key: "formato", label: "Formato" },
       { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso" },
       { key: "categoriaProduto", label: "Categoria", ordenar: (dir) => ({ categoriaProduto: { nome: dir } }) },
-      { key: "unidade", label: "Unidade", ordenar: "unidade" },
-      { key: "valorPadrao", label: "Valor padrão", formato: "moeda", ordenar: "valorPadrao" }, { key: "estoqueMinimo", label: "Est. mín.", ordenar: "estoqueMinimo" },
+      { key: "valorPadrao", label: "Valor padrão", formato: "moeda", ordenar: "valorPadrao" },
+      // Como no Conta Azul: o disponível (saldo) na lista, com a unidade; a unidade sozinha e os limites, no menu Colunas
+      { key: "saldo", label: "Disponível", ordenar: "saldo", largura: 104, aDireita: true },
+      { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
+      { key: "estoqueMinimo", label: "Est. mín.", ordenar: "estoqueMinimo", oculta: true, aDireita: true },
+      { key: "estoqueMaximo", label: "Est. máx.", ordenar: "estoqueMaximo", oculta: true, aDireita: true },
     ],
     // A categoria vem junto (nome + comportamento) para a lista, a planilha e o orçamento (E3.3)
     incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } }, produtoPai: { select: { id: true, nome: true } }, _count: { select: { variacoes: { where: { ativo: true } } } } },
@@ -631,7 +653,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       nome, descricao: textoOpcional(), unidade,
       // Os dois juntos ou nenhum, fator > 0, unidade diferente da de estoque: conferido em especificos.ts (erroUnidadeUso)
       unidadeUso: textoOpcional(20), fatorUso: numero(),
-      valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro, variacaoAtributos: gravadoPorRotaPropria,
+      valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), estoqueMaximo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro, variacaoAtributos: gravadoPorRotaPropria,
       localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60),
       fabricante: textoOpcional(120), registro: textoOpcional(60),
       garantiaFabricanteMeses: numero({ inteiro: true }).refine((v) => v === null || v <= GARANTIA_PECA_MESES_MAX, `No máximo ${GARANTIA_PECA_MESES_MAX} meses.`),
@@ -643,25 +665,25 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       uso: z.preprocess((v) => (vazio(v) ? undefined : v), z.enum(USOS, { errorMap: () => ({ message: "Uso inválido: Material ou Peça." }) }).optional()),
       // NF-e de produto (PR1): normalizados (só dígitos; EAN com o dígito verificador)
       ncm: ncmProduto, cest: cestProduto, origemMercadoria, unidadeTributavel, gtin: gtinProduto,
-    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, fabricante: null, registro: null, garantiaFabricanteMeses: null, tabelaExclusivaId: null, uso: USO_PADRAO, ncm: null, cest: null, origemMercadoria: null, unidadeTributavel: null, gtin: null }),
+    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, estoqueMaximo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, fabricante: null, registro: null, garantiaFabricanteMeses: null, tabelaExclusivaId: null, uso: USO_PADRAO, ncm: null, cest: null, origemMercadoria: null, unidadeTributavel: null, gtin: null }),
   },
   servicos: {
-    entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true,
+    entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true, criarOutro: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/servicos",
     busca: ["codigo", "nome", "descricao", "codigoLc116", "codigoMunicipal"], detalheSugestao: "codigo",
     campos: [
-      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Manutenção Preventiva", caixa: "nome" },
-      { key: "codigo", label: "Código", placeholder: "Vazio = gerado pelo nome (ex.: MANU01)" },
-      { key: "descricao", label: "Descrição", tipo: "textarea" },
-      { key: "unidade", label: "Unidade", tipo: "select", opcoes: UNIDADES_SERVICO },
+      { key: "nome", secao: SECAO_SERVICO, label: "Nome", obrigatorio: true, placeholder: "Ex: Manutenção Preventiva", caixa: "nome" },
+      { key: "codigo", secao: SECAO_SERVICO, label: "Código", placeholder: "Vazio = gerado pelo nome (ex.: MANU01)" },
+      { key: "valorPadrao", secao: SECAO_SERVICO, label: "Valor padrão (R$)", tipo: "moeda", placeholder: "0,00" },
+      { key: "unidade", secao: SECAO_SERVICO, label: "Unidade", tipo: "select", opcoes: UNIDADES_SERVICO },
+      // COM-1: categoria livre (ex.: "Instalação") — as regras de comissão podem valer para uma categoria inteira
+      { key: "categoria", secao: SECAO_SERVICO, label: "Categoria", placeholder: "Ex.: Instalação, Manutenção", ajuda: "Agrupa serviços parecidos. As regras de comissão podem valer para uma categoria inteira." },
       // Anotações 03/12: "Disponível para" — vazio = todos os clientes; uma tabela = só os clientes dela (lib/precos/catalogo-cliente)
       {
-        key: "tabelaExclusivaId", label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
+        key: "tabelaExclusivaId", secao: SECAO_SERVICO, label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
         ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e medições ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
       },
-      { key: "valorPadrao", label: "Valor padrão (R$)", tipo: "moeda", placeholder: "0,00" },
-      // COM-1: categoria livre (ex.: "Instalação") — as regras de comissão podem valer para uma categoria inteira
-      { key: "categoria", label: "Categoria", placeholder: "Ex.: Instalação, Manutenção", ajuda: "Agrupa serviços parecidos. As regras de comissão podem valer para uma categoria inteira." },
+      { key: "descricao", secao: SECAO_SERVICO, label: "Descrição", tipo: "textarea" },
       // E3.2: composição (produto solto ou kit + quantidade; override opcional). Viaja como JSON; serviço sem composição = como sempre
       { key: "materiais", label: "Materiais padrão", tipo: "estruturado", grupo: GRUPO_MATERIAIS,
         ajuda: "Produtos e kits que este serviço costuma consumir. No orçamento/OS eles entram pré-preenchidos (e editáveis). Peça (venda à parte) é cobrada do cliente; material (incluso) só baixa o estoque." },
@@ -839,9 +861,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       tipo: z.enum(["PADRAO", "CONTRATO", "PERSONALIZADA"]), precosBloqueados: z.boolean(),
       itens: z.array(itemTabelaSchema).max(2000),
       // Frente F (item 1): regra automática (% sobre o catálogo, −100 a 1000), vigência e rascunho (lib/precos/tabela-vigente)
-      regraPercentual: percentualRegra, regraAplicaEm: opcaoDe(["TODOS", "SERVICOS", "PRODUTOS"], "Escolha onde a regra vale."),
+      regraPercentual: percentualRegra, regraValor: valorRegra, regraAplicaEm: opcaoDe(["TODOS", "SERVICOS", "PRODUTOS"], "Escolha onde a regra vale."),
       vigenciaInicio: dataOpcional, vigenciaFim: dataOpcional, rascunho: booleano,
-    }, { descricao: null, tipo: "PERSONALIZADA", precosBloqueados: false, itens: [], regraPercentual: null, regraAplicaEm: null, vigenciaInicio: null, vigenciaFim: null, rascunho: false }),
+    }, { descricao: null, tipo: "PERSONALIZADA", precosBloqueados: false, itens: [], regraPercentual: null, regraValor: null, regraAplicaEm: null, vigenciaInicio: null, vigenciaFim: null, rascunho: false }),
   },
   "termos-referencia": {
     entidade: "termos-referencia", modelo: "termoReferenciaTemplate", massa: true, singular: "termo de referência", plural: "termos de referência",
@@ -913,14 +935,16 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Igual às categorias financeiras (a outra classificação da despesa): qualquer usuário logado lê
     // (seletor da conta a pagar e da nota de compra); gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/financeiro/centros-custo",
-    busca: ["nome"],
+    busca: ["nome", "codigo"], criarOutro: true,
     incluir: { _count: { select: { contasPagar: true } } },
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Obra Shopping Norte, Frota, Administrativo" },
+      { key: "codigo", label: "Código", placeholder: "Ex.: 10.01", ajuda: "Opcional. O código usado pela contabilidade ou pelo sistema anterior; não se repete na empresa." },
     ],
-    colunas: [{ key: "nome", label: "Centro de custo", ordenar: "nome" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
+    // Como no Conta Azul: Código, Nome e Situação; o uso nas contas é do Frivo
+    colunas: [{ key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" }, { key: "nome", label: "Centro de custo", ordenar: "nome", larga: true }, { key: "situacao", label: "Situação", ordenar: "ativo", largura: 96 }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
     // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts
-    ...schemas({ nome: nome.max(120) }),
+    ...schemas({ nome: nome.max(120), codigo: textoOpcional(20) }, { codigo: null }),
   },
   "categorias-produto": {
     entidade: "categorias-produto", modelo: "categoriaProduto", massa: true, singular: "categoria de produto", plural: "categorias de produto", feminino: true,
@@ -1381,6 +1405,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
  * da lista. Em uso, a rota recusa e diz onde (lib/cadastros/vinculos). Fora: usuários e contas financeiras (têm
  * histórico próprio), naturezas e séries da NF-e, categorias financeiras e centros de custo (o plano deles decide).
  */
+/** "Salvar e criar outro" (como no Conta Azul) nos cadastros curtos, que se preenchem em sequência */
+for (const e of ["cargos", "categorias-produto", "tipos-problema", "motivos-pausa", "motivos-urgencia"] as const) CADASTROS[e].criarOutro = true;
+
 const EXCLUIVEIS: EntidadeCadastro[] = [
   "produtos", "servicos", "cargos", "perfis-acesso", "modelos-encargos", "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo",
   "fornecedores", "categorias-produto", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento",

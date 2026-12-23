@@ -150,6 +150,6 @@ describe("F8, com o P1 do pagar: a despesa pela competência e o parcelado uma v
     const s = ler("lib/financeiro/competencia-server.ts");
     expect(s).toContain('{ parcelaNumero: 1, parcelas: { some: { status: { not: "CANCELADO" } } } }');
     expect(s).toContain('faixa("dataCompetencia")');
-    expect(s).toContain('parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true } }');
+    expect(s).toContain('parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true, pagamentos: BAIXAS_PAGAR } }');
   });
 });

@@ -126,7 +126,7 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
       </main>
       <footer className="bg-white border-t border-surface-border py-5 text-center text-xs text-ink-subtle">
         <p>{a.empresa.nome}{a.empresa.email && ` · ${a.empresa.email}`}</p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
+        <p className="mt-1">Documento eletrônico</p>
       </footer>
     </div>
   );

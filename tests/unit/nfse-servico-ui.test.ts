@@ -77,7 +77,8 @@ async function abrir(permissoes: Permissoes, o: { role?: string; novo?: boolean;
   if (o.novo) await clicar(document.querySelector('[data-acao="novo-cadastro"]'));
   else await abrirServico(o.nome ?? "Limpeza de split");
 }
-const fechar = () => clicar([...document.querySelectorAll("button")].find((b) => texto(b) === "Cancelar"));
+// O rodapé do registro: Fechar à esquerda, Salvar à direita (decisão do Edione, #1347 com #1344)
+const fechar = () => clicar([...document.querySelectorAll("button")].find((b) => texto(b) === "Fechar"));
 
 /** O controle do campo pelo rótulo (label ligado por htmlFor) */
 function campo<T extends HTMLElement = HTMLInputElement>(rotulo: string): T {

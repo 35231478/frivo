@@ -94,6 +94,8 @@ export async function montarEmpresaConferencia(prisma: PrismaClient, p: { empres
   await executarLoteReceber({ ...lote, acao: "cancelar", ids: [r8.id] } as Parameters<typeof executarLoteReceber>[0]);
   const r9 = await receita("R9 renegociada", 800, "2026-10-10", "2026-10-10");
   await prisma.$transaction((tx) => renegociar(tx, { empresaId, contaIds: [r9.id], juros: 40, multa: 16, plano: [{ vencimento: "2026-12-30", valor: 856 }], contaBancariaId: id("banco"), usuarioId }));
+  // Feita "hoje": a data de criação vem do relógio da máquina, e não do da conferência
+  await prisma.contaReceber.updateMany({ where: { empresaId, renegociadas: { some: {} } }, data: { criadoEm: AGORA_CONFERENCIA } });
   const r10 = await receita("R10 dada como perda", 250, "2026-10-15", "2026-10-15");
   await prisma.$transaction((tx) => marcarPerda(tx, { empresaId, contaId: r10.id, motivo: "Cliente fechou", usuarioId }));
   const r11 = await receita("R11 com rateio de centavos", 100, "2026-12-31", "2026-12-31");

@@ -1,10 +1,12 @@
 "use client";
 
+import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Check, Copy, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,9 +33,9 @@ import { CampoBusca, ListaVazia, Paginacao, SkeletonLista, sugerirPorUrl } from 
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
-import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao, ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
-import { ehEntidadeImportacao } from "@/lib/importacao/entidades";
+import { ehEntidadeImportacao, PERMISSOES_EXPORTACAO, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import { CADASTROS, padraoAoCriar, type AcaoCadastro, type CampoCadastro, type ColunaCadastro, type DefCadastro, type EntidadeCadastro, type FiltroCadastro } from "@/lib/cadastros/registro";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
@@ -171,6 +173,8 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   const [origemClone, setOrigemClone] = useState<Item | null>(null);
   // Anotações 02/12: o registro aberto em VISUALIZAÇÃO (só nos cadastros com `visualizarAoAbrir`)
   const [vendo, setVendo] = useState<Item | null>(null);
+  // Inativar / Reativar pedido pelo Mais ações do registro aberto (o modal de sempre, sem botão próprio)
+  const [inativando, setInativando] = useState<Item | null>(null);
   const [busca, setBusca] = useState(qUrl);
 
   function mudarUrl(m: Record<string, string | null>, manterPagina = false) {
@@ -239,20 +243,13 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   // Com o Excluir, a coluna tem pelo menos 128 (caçada de cadastros)
   const larguraAcoes = Math.max(nIcones > 3 ? 16 + nIcones * 32 : 96, def.excluivel ? 128 : 96);
   // QA-62: no celular as ações viram um ⋮ só (AcoesLinha), com 44 px por ação
-  const acoes = (item: Item) => (
-    <AcoesLinha rotulo={item.nome}>
-      {acoesLinha?.(item, () => void carregar())}
-      {podeCad("editar") && (
-        <button type="button" onClick={() => setEditando(item)} className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded" title={`Editar ${item.nome}`} aria-label={`Editar ${item.nome}`}>
-          <Pencil className="w-4 h-4" />
-        </button>
-      )}
-      {def.clonavel && podeCad("criar") && (
-        <button type="button" onClick={() => { setOrigemClone(item); setEditando("novo"); }} data-clonar-cadastro={item.id}
-          className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded" title="Clonar" aria-label={`Clonar ${item.nome}`}>
-          <Copy className="w-4 h-4" />
-        </button>
-      )}
+  // Clonar, Inativar / Reativar e Excluir: na linha (cadastros de apoio) ou, no cabeçalho de lista (titulo), no Mais
+  // ações do registro aberto, como no Field (a linha fica só com o Editar)
+  const situacaoForaDaLinha = !!titulo && !(def.editorProprio && Editor);
+  const clonar = (item: Item) => { setVendo(null); setOrigemClone(item); setEditando("novo"); };
+  const fecharRegistro = () => { setVendo(null); setEditando(null); setOrigemClone(null); };
+  const situacao = (item: Item) => (
+    <>
       {podeCad(item.ativo ? "inativar" : "reativar") && (
         <InativarRegistro
           url={`/api/cadastros/${entidade}/${item.id}`} modulo={def.permissoes.inativar?.[0]?.[0] ?? def.modulo}
@@ -264,10 +261,55 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
       )}
       {def.excluivel && podeCad("inativar") && (
         <button type="button" onClick={() => void excluir(item)} data-excluir-cadastro={item.id}
-          className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title={`Excluir ${item.nome}`} aria-label={`Excluir ${item.nome}`}>
+          className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title={`Excluir ${item.nome} (só quando não está em uso)`} aria-label={`Excluir ${item.nome}`}>
           <Trash2 className="w-4 h-4" />
         </button>
       )}
+    </>
+  );
+  // O Mais ações do registro aberto (cabeçalho de lista): Clonar, Inativar ou Reativar e Excluir; sem nenhuma, nada
+  const maisAcoes = (item: Item) => {
+    const podeClonar = !!def.clonavel && podeCad("criar");
+    const podeSituacao = podeCad(item.ativo ? "inativar" : "reativar");
+    const podeExcluir = !!def.excluivel && podeCad("inativar");
+    if (!podeClonar && !podeSituacao && !podeExcluir) return null;
+    return (
+      <MenuAcoes rotulo="Mais ações" dadosGatilho={{ "data-mais-acoes-registro": item.id }}>
+        {(fecharMenu) => (
+          <>
+            {podeClonar && (
+              <ItemMenu id="clonar-registro" icone={Copy} onClick={() => { fecharMenu(); clonar(item); }} dados={{ "data-clonar-cadastro": item.id }}>Clonar</ItemMenu>
+            )}
+            {podeSituacao && (
+              <ItemMenu id="situacao-registro" icone={RefreshCw} onClick={() => { fecharMenu(); setInativando(item); }} dados={{ "data-situacao-registro": item.id }}>
+                {item.ativo ? "Inativar" : "Reativar"}
+              </ItemMenu>
+            )}
+            {podeExcluir && (
+              <ItemMenu id="excluir-registro" icone={Trash2} perigo onClick={() => { fecharMenu(); void excluir(item).then((ok) => { if (ok) fecharRegistro(); }); }} dados={{ "data-excluir-cadastro": item.id }}>
+                Excluir
+              </ItemMenu>
+            )}
+          </>
+        )}
+      </MenuAcoes>
+    );
+  };
+  const acoes = (item: Item) => (
+    <AcoesLinha rotulo={item.nome}>
+      {acoesLinha?.(item, () => void carregar())}
+      {podeCad("editar") && (
+        <button type="button" onClick={() => setEditando(item)} className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded" title={`Editar ${item.nome}`} aria-label={`Editar ${item.nome}`}>
+          <Pencil className="w-4 h-4" />
+        </button>
+      )}
+      {!situacaoForaDaLinha && def.clonavel && podeCad("criar") && (
+        <button type="button" onClick={() => clonar(item)} data-clonar-cadastro={item.id}
+          className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded" title="Clonar" aria-label={`Clonar ${item.nome}`}>
+          <Copy className="w-4 h-4" />
+        </button>
+      )}
+      {!situacaoForaDaLinha && situacao(item)}
     </AcoesLinha>
   );
   // Excluir de vez (cadastros `excluivel`): primeiro o impacto; em uso, diz onde e que o caminho é inativar
@@ -287,9 +329,10 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
     if (!ok) return;
     const r = await fetch(`/api/cadastros/${entidade}/${item.id}/excluir`, { method: "POST" }).catch(() => null);
     const j = await r?.json().catch(() => null) as { erro?: string } | null;
-    if (!r?.ok) { toast(j?.erro ?? "Não deu para excluir agora.", "erro"); return; }
+    if (!r?.ok) { toast(j?.erro ?? "Não deu para excluir agora.", "erro"); return false; }
     toast(`${Titulo} excluíd${o}.`);
     void carregar();
+    return true;
   }
   // Clique na linha: VISUALIZAÇÃO (cadastros com `visualizarAoAbrir`, para todos que veem a lista) ou o mesmo editor do
   // lápis (quem não pode editar não recebe: a linha fica só leitura)
@@ -314,10 +357,10 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
             )}
             navegar={mudarUrl} sp={sp}
             atualizar={atualizar ? () => void carregar() : undefined}
+            // Baixar e Importar planilha ficam no Mais ações (o topo cabe numa linha, como nas listas do operacional)
+            planilhas={podeCad("criar") && ehEntidadeImportacao(entidade) ? { entidade, onConcluido: () => void carregar() } : undefined}
             novo={podeCad("criar") && (
               <>
-                {ehEntidadeImportacao(entidade) && <BaixarPlanilha entidade={entidade} />}
-                {ehEntidadeImportacao(entidade) && <ImportarPlanilha entidade={entidade} onConcluido={() => void carregar()} />}
                 <BotaoNovo rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => setEditando("novo")} dados={{ "data-acao": "novo-cadastro" }} />
               </>
             )}
@@ -396,7 +439,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                       )}
                       {!item.ativo && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">Inativo</span>}
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
-                        {def.colunas.slice(nTitulo).map((col, i) => (
+                        {def.colunas.slice(nTitulo).map((col, i) => !col.oculta && (
                           <div key={col.key} className="contents">
                             <dt className="text-ink-subtle">{col.label}</dt>
                             {/* CNPJ / CPF inteiro, como na tabela (em 390 o cartão cortava "11.222.333/0001…"); só quebra se não couber */}
@@ -419,7 +462,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                 ...def.colunas.map((col, i) => ({
                   id: col.key, titulo: col.label, ordenar: col.ordenar ? col.key : undefined,
                   // A 1ª coluna (ou código + nome) identifica o registro: fica sempre; valores em R$ à direita
-                  obrigatoria: i < nTitulo, alinhar: col.formato === "moeda" ? "direita" as const : undefined,
+                  obrigatoria: i < nTitulo, alinhar: col.formato === "moeda" || col.aDireita ? "direita" as const : undefined, oculta: col.oculta,
                   // CNPJ / CPF formatado (18 caracteres) cabe inteiro: em 140 saía "11.222.333/000…"
                   largura: col.largura ?? (col.formato === "codigo" ? 80 : col.formato === "moeda" ? 120 : col.key === "documento" ? 168 : i >= nTitulo && !col.larga ? 140 : undefined),
                   classe: "truncate",
@@ -427,7 +470,10 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                 // Cadastro com a própria coluna Situação (ex.: tabela de preços, que já diz "Inativa") não ganha a segunda
                 ...(aba === "todos" && !def.colunas.some((c) => c.label === "Situação") ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
                 // Presa à direita: numa gaveta estreita (Configurações › Produtos) a tabela rola e as ações sumiam depois da última coluna
-                { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: larguraAcoes, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
+                // No cabeçalho de lista, só o Editar (como no Field): a coluna estreita, com o título "Editar"
+                situacaoForaDaLinha
+                  ? { id: "acoes", titulo: "Editar", fixa: true, grudada: true, largura: acoesLinha ? 84 : 52, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" }
+                  : { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: larguraAcoes, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
               ]}
               linhas={itens.map((item) => ({
                 id: item.id,
@@ -446,7 +492,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                 },
               }))}
             />
-            <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} />
+            <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} estilo={titulo ? "field" : undefined} />
           </div>
         )}
       </div>
@@ -460,15 +506,26 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
       ) : (
         <FormularioCadastro
           def={def} titulo={Titulo} editando={editando} origem={origemClone} onFechar={() => { setEditando(null); setOrigemClone(null); }} grupos={grupos} secaoRegistro={secaoRegistro}
+          maisAcoes={situacaoForaDaLinha ? maisAcoes : undefined}
           onSalvo={() => { avisarSalvo(); setEditando(null); setOrigemClone(null); void carregar(); }}
           // "Salvar e criar outro": grava, avisa, recarrega a lista e o formulário fica aberto e limpo
           onSalvoContinuar={def.criarOutro ? () => { toast(`${Titulo} criad${def.feminino ? "a" : "o"}.`); setOrigemClone(null); void carregar(); } : undefined}
+        />
+      )}
+      {inativando && (
+        <InativarRegistro
+          url={`/api/cadastros/${entidade}/${inativando.id}`} modulo={def.permissoes.inativar?.[0]?.[0] ?? def.modulo}
+          acaoInativar={def.permissoes.inativar?.[0]?.[1] ?? "gerenciar"} acaoReativar={def.permissoes.reativar?.[0]?.[1] ?? "gerenciar"}
+          ativo={inativando.ativo} nome={inativando.nome} entidade={def.singular} feminino={def.feminino} comMotivo={false}
+          variante="oculto" abrirAoMontar onFechar={() => setInativando(null)}
+          aoConcluir={() => { fecharRegistro(); void carregar(); }}
         />
       )}
       {visualiza && (
         <VisualizacaoCadastro
           def={def} titulo={Titulo} item={vendo} celula={celula} onFechar={() => setVendo(null)} secaoRegistro={secaoRegistro}
           onEditar={podeCad("editar") ? (item) => { setVendo(null); setEditando(item); } : null}
+          maisAcoes={situacaoForaDaLinha ? maisAcoes : undefined}
         />
       )}
       {def.massa && <BarraAcoesMassa aoConcluir={() => void carregar()} extra={extraMassa?.(() => void carregar())} />}
@@ -509,11 +566,15 @@ function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; prim
  * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o painel
  * Filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
  */
-function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas }: {
+function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas, planilhas }: {
   titulo: string; def: DefCadastro; entidade: EntidadeCadastro; ajuda?: ReactNode; total?: number; carregando: boolean;
   busca: ReactNode; navegar: (m: Record<string, string | null>) => void; sp: URLSearchParams | { get: (k: string) => string | null };
   atualizar?: () => void; novo: ReactNode; abas: ReactNode;
+  /** Baixar e Importar planilha, no Mais ações */
+  planilhas?: { entidade: EntidadeImportacao; onConcluido: () => void };
 }) {
+  const { pode } = usePermissoes();
+  const [importando, setImportando] = useState(false);
   const filtros: FiltroDef[] = (def.filtros ?? []).map((fl) => ({
     id: fl.param, label: fl.rotulo, params: [fl.param],
     etiqueta: () => {
@@ -523,13 +584,24 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
     },
     render: () => <FiltroVinculo filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => navegar({ [fl.param]: v || null })} noPainel />,
   }));
-  const acoes: AcaoLista[] = atualizar
-    ? [{ id: "atualizar", rotulo: "Atualizar", icone: RefreshCw, onClick: atualizar, dados: { "data-atualizar-cadastro": "" } }]
-    : [];
+  const reqBaixar = planilhas && PERMISSOES_EXPORTACAO[planilhas.entidade];
+  const podeBaixar = !!planilhas && (!reqBaixar || reqBaixar.some(([m, a]) => pode(m, a)));
+  const acoes: AcaoLista[] = [
+    ...(atualizar ? [{ id: "atualizar", rotulo: "Atualizar", icone: RefreshCw, onClick: atualizar, dados: { "data-atualizar-cadastro": "" } } as AcaoLista] : []),
+    ...(planilhas && podeBaixar ? [{
+      id: "baixar-planilha", rotulo: "Baixar planilha", icone: Download, href: `/api/importacao/${planilhas.entidade}/exportar`, download: true,
+      separar: !!atualizar, dados: { "data-acao": "baixar-planilha" },
+    } as AcaoLista] : []),
+    ...(planilhas ? [{
+      id: "importar-planilha", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true),
+      separar: !!atualizar && !podeBaixar, dados: { "data-acao": "importar-planilha", "data-importar": planilhas.entidade },
+    } as AcaoLista] : []),
+  ];
   return (
     <div className="space-y-2">
       <CabecalhoLista
         titulo={titulo} total={total} carregando={carregando} atualizarSozinha={false}
+        larguraBusca="sm:w-56"
         ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
         busca={busca}
         filtros={filtros.length > 0 && <BotaoFiltros tela={`cadastro-${entidade}`} filtros={filtros} navegar={navegar} />}
@@ -538,6 +610,7 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
       />
       {filtros.length > 0 && <FiltrosAplicados filtros={filtros} navegar={navegar} />}
       {abas}
+      {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>
   );
 }
@@ -593,9 +666,11 @@ export function textoDoCampoCadastro(c: CampoCadastro, item: Item): ReactNode {
  * Anotações 02/12 — a VISUALIZAÇÃO de um registro (`visualizarAoAbrir` no registro): os campos como texto, nas mesmas
  * seções do formulário; "Editar" só para quem pode editar (abre a gaveta de edição de sempre). Nada grava daqui.
  */
-function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, secaoRegistro }: {
+function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, secaoRegistro, maisAcoes }: {
   def: DefCadastro; titulo: string; item: Item | null; celula?: CadastroPadraoProps["celula"];
   onFechar: () => void; onEditar: ((item: Item) => void) | null; secaoRegistro?: CadastroPadraoProps["secaoRegistro"];
+  /** Mais ações do registro (cabeçalho de lista: Clonar, Inativar ou Reativar e Excluir; a linha só tem o Editar) */
+  maisAcoes?: (item: Item) => ReactNode;
 }) {
   // O registro continua na gaveta durante a animação de saída (sem "piscar" vazia ao fechar)
   const [mostrado, setMostrado] = useState<Item | null>(item);
@@ -604,8 +679,10 @@ function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, s
   return (
     <Drawer
       aberto={!!item} onFechar={onFechar} titulo={mostrado?.nome ?? titulo}
+      acoes={maisAcoes && item ? maisAcoes(item) : undefined}
       rodape={<>
-        <Button type="button" variant="secondary" onClick={onFechar} data-fechar-visualizacao>Fechar</Button>
+        {/* Fechar à esquerda, a ação principal à direita */}
+        <Button type="button" variant="secondary" onClick={onFechar} className="mr-auto" data-fechar-visualizacao>Fechar</Button>
         {onEditar && item && (
           <Button type="button" onClick={() => onEditar(item)} data-editar-da-visualizacao><Pencil className="w-4 h-4" /> Editar</Button>
         )}
@@ -620,8 +697,9 @@ function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, s
           )}
           <dl className="space-y-3">
             {def.campos.filter((c) => c.tipo !== "estruturado").map((c) => {
-              const cabecalho = c.grupo && c.grupo !== grupoAnterior ? c.grupo : null;
-              grupoAnterior = c.grupo;
+              const daSecao = secaoDoCampo(c);
+              const cabecalho = daSecao && daSecao !== grupoAnterior ? daSecao : null;
+              grupoAnterior = daSecao;
               return (
                 <div key={c.key}>
                   {cabecalho && <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted pt-2 pb-1 border-b border-surface-border mb-3">{cabecalho}</h4>}
@@ -638,16 +716,32 @@ function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, s
   );
 }
 
+/** A seção em que o campo aparece: a do desenho ou a do grupo */
+const secaoDoCampo = (c: CampoCadastro) => c.secao ?? c.grupo;
+/** Os campos juntos por seção, na ordem do registro (campos seguidos sem seção formam um bloco sem título) */
+export function secoesDoFormulario(campos: readonly CampoCadastro[]): { titulo: string | undefined; campos: CampoCadastro[] }[] {
+  const blocos: { titulo: string | undefined; campos: CampoCadastro[] }[] = [];
+  for (const c of campos) {
+    const titulo = secaoDoCampo(c);
+    const ultimo = blocos.at(-1);
+    const bloco = titulo ? blocos.find((b) => b.titulo === titulo) : ultimo && !ultimo.titulo ? ultimo : undefined;
+    if (bloco) bloco.campos.push(c); else blocos.push({ titulo, campos: [c] });
+  }
+  return blocos;
+}
+
 /* ───────── Painel de criar/editar ───────── */
 function FormularioCadastro({
-  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro, origem = null, onSalvoContinuar,
+  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro, origem = null, onSalvoContinuar, maisAcoes,
 }: {
   def: DefCadastro; titulo: string; editando: Item | "novo" | null; onFechar: () => void; onSalvo: (i: Item) => void;
   grupos?: CadastroPadraoProps["grupos"]; secaoRegistro?: CadastroPadraoProps["secaoRegistro"];
   /** Clonar: o registro de onde vêm os valores do novo */
   origem?: Item | null;
-  /** "Salvar e criar outro" (só no novo) */
+  /** "Salvar e criar outro" (só no novo): a seta do Salvar */
   onSalvoContinuar?: (i: Item) => void;
+  /** Mais ações do registro (cabeçalho de lista: Clonar, Inativar ou Reativar e Excluir; a linha só tem o Editar) */
+  maisAcoes?: (item: Item) => ReactNode;
 }) {
   const [form, setForm] = useState<Record<string, string>>({});
   // Cada abertura remonta as seções próprias (estado local delas começa do registro aberto)
@@ -710,18 +804,30 @@ function FormularioCadastro({
   // PJ4.2 (decisão 16): só nas gavetas que guardam rascunho, e só com mudança não salva
   const mudou = !!editando && def.campos.some((c) => (form[c.key] ?? "") !== (item ? valorParaForm(c, item[c.key]) : vazioParaForm(def, c)));
   const fechar = useFecharComPergunta(!!def.perguntarAoFechar && mudou, onFechar);
-  let grupoAnterior: string | undefined;
   return (
     <Drawer
       aberto={!!editando} onFechar={onFechar} alteracoesNaoSalvas={def.perguntarAoFechar ? mudou : undefined}
       titulo={item ? `Editar ${item.nome}` : origem ? `Clonar ${origem.nome}` : `Nov${def.feminino ? "a" : "o"} ${def.singular}`}
+      acoes={maisAcoes && item ? maisAcoes(item) : undefined}
       rodape={<>
-        {/* Com o "Salvar e criar outro", no celular o Cancelar fica no X do topo (os três não cabem numa linha) */}
-        <Button type="button" variant="secondary" onClick={() => void fechar()} className={!item && onSalvoContinuar ? "hidden sm:inline-flex" : undefined} data-cancelar-gaveta>Cancelar</Button>
-        {!item && onSalvoContinuar && (
-          <Button type="button" variant="secondary" loading={salvando} onClick={() => void salvar(true)} className="whitespace-nowrap" data-salvar-criar-outro>Salvar e criar outro</Button>
+        {/* Fechar à esquerda, a ação principal à direita; "Salvar e criar outro" na seta do Salvar (só no novo) */}
+        <Button type="button" variant="secondary" onClick={() => void fechar()} className="mr-auto" data-cancelar-gaveta>Fechar</Button>
+        {!item && onSalvoContinuar ? (
+          <div className="inline-flex" data-salvar-dividido>
+            <Button type="button" loading={salvando} onClick={() => void salvar()} className="rounded-r-none"><Check className="w-4 h-4" /> Salvar</Button>
+            <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-56" ocupado={false}
+              gatilho={<ChevronDown className="w-4 h-4" />} dadosGatilho={{ "data-salvar-mais": "" }}
+              classeGatilho="inline-flex items-center px-2.5 rounded-r-lg rounded-l-none border-l border-white/30 bg-acento text-white hover:bg-acento-hover disabled:opacity-60">
+              {(fecharMenu) => (
+                <ItemMenu id="salvar-criar-outro" icone={Plus} onClick={() => { fecharMenu(); void salvar(true); }} dados={{ "data-salvar-criar-outro": "" }}>
+                  Salvar e criar outro
+                </ItemMenu>
+              )}
+            </MenuAcoes>
+          </div>
+        ) : (
+          <Button type="button" loading={salvando} onClick={() => void salvar()}><Check className="w-4 h-4" /> Salvar</Button>
         )}
-        <Button type="button" loading={salvando} onClick={() => void salvar()}><Check className="w-4 h-4" /> Salvar</Button>
       </>}
     >
       <ErrosDoFormulario valor={erros}>
@@ -733,27 +839,27 @@ function FormularioCadastro({
         </div>
       )}
       <div className="space-y-4">
-        {def.campos.map((c) => {
-          const cabecalho = c.grupo && c.grupo !== grupoAnterior ? c.grupo : null;
-          grupoAnterior = c.grupo;
-          const travado = cabecalho ? def.campos.find((x) => x.grupo === cabecalho && bloqueado(x)) : undefined;
-          const Grupo = c.grupo ? grupos[c.grupo] : undefined;
-          if (Grupo && !cabecalho) return null; // o grupo inteiro já saiu no primeiro campo dele
-          return (
-            <div key={c.key}>
-              {cabecalho && <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted pt-2 pb-1 border-b border-surface-border mb-3">{cabecalho}</h4>}
+        {secoesDoFormulario(def.campos).map(({ titulo: secao, campos }) => {
+          const travado = secao ? campos.find(bloqueado) : undefined;
+          const Grupo = secao ? grupos[secao] : undefined;
+          const conteudo = (
+            <>
               {travado && (
                 <p data-somente-leitura className="text-xs text-ink-muted bg-surface-page border border-surface-border rounded-lg px-3 py-2 mb-3">
                   Somente leitura: alterar estes dados exige a permissão {rotuloPermissao(travado.permissao!)}.
                 </p>
               )}
               {Grupo ? (
-                <Grupo key={abertura} campos={def.campos.filter((x) => x.grupo === c.grupo)} valores={form} mudar={mudar} bloqueado={bloqueado} item={item} />
+                <Grupo key={abertura} campos={campos} valores={form} mudar={mudar} bloqueado={bloqueado} item={item} />
               ) : (
-                <CampoCadastroForm campo={c} valores={form} mudar={mudar} bloqueado={bloqueado(c)} />
+                <div className="space-y-4">
+                  {campos.map((c) => <CampoCadastroForm key={c.key} campo={c} valores={form} mudar={mudar} bloqueado={bloqueado(c)} />)}
+                </div>
               )}
-            </div>
+            </>
           );
+          // Como no Conta Azul, a seção com título abre e fecha; sem título (cadastro curto), os campos ficam soltos
+          return secao ? <SecaoRecolhivel key={secao} titulo={secao}>{conteudo}</SecaoRecolhivel> : <div key={campos[0].key}>{conteudo}</div>;
         })}
         {item && secaoRegistro && <div key={`${item.id}-${abertura}`}>{secaoRegistro(item, "editar")}</div>}
       </div>
@@ -768,7 +874,7 @@ export function GrupoDuasColunas({ campos, valores, mudar, bloqueado }: GrupoFor
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3" data-grupo-colunas>
       {campos.map((c) => (
-        <CampoCadastroForm key={c.key} campo={c} valores={valores} mudar={mudar} bloqueado={bloqueado(c)} className={c.tipo === "textarea" ? "sm:col-span-2" : undefined} />
+        <CampoCadastroForm key={c.key} campo={c} valores={valores} mudar={mudar} bloqueado={bloqueado(c)} className={c.tipo === "textarea" || c.tipo === "booleano" || c.key === "nome" ? "sm:col-span-2" : undefined} />
       ))}
     </div>
   );

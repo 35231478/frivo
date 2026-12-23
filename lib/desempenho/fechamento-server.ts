@@ -16,6 +16,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import type { z } from "zod";
+import { hojeDiaCivil } from "@/lib/fuso";
 import { gerarCsv } from "@/lib/folha/planilha";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { comissoesDoMes, empresaUsaComissao, lancamentosDoTeto, movimentosAbertos, sincronizarComissoes, tetosAtivos, type ExcedenteDoMes } from "@/lib/comissoes/servidor";

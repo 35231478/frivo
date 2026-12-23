@@ -8,6 +8,7 @@
  * Nada fixo por empresa: os tipos de OS de visita vêm da configuração da própria empresa (contrato e PMOC).
  */
 import { ehPreventivaDoCronograma } from "@/lib/pmoc-ocorrencias-auto";
+import type { APagarDaFatura } from "@/lib/financeiro/retencoes";
 import type { TomLinha } from "@/lib/tecnico/linha-os";
 import type { EstadoConformidade } from "@/lib/portal/conformidade";
 import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
@@ -303,7 +304,7 @@ export interface DadosAguardando {
   verValoresOrcamentos?: boolean;
   orcamentos: { id: string; codigo: string; nome: string; proposta: boolean; total: number; validade: string | null; href: string }[];
   /** Medições aguardando aprovação; `podeAprovar` = a permissão "aprovar medições" */
-  faturasAprovar: { id: string; mes: number | null; ano: number | null; valor: number }[];
+  faturasAprovar: { id: string; mes: number | null; ano: number | null; valor: number; pagar?: APagarDaFatura | null }[];
   podeAprovarFaturas: boolean;
   /** Faturas em aberto (boletos a receber e atrasados), já com o saldo */
   faturasAbertas: { vencimento: string | null; vencida: boolean; saldo: number }[];
@@ -333,7 +334,9 @@ export function itensAguardando(d: DadosAguardando): ItemAguardando[] {
   for (const f of d.faturasAprovar) {
     itens.push({
       chave: `med:${f.id}`, tipo: "fatura-aprovar", principal: f.mes && f.ano ? `Fatura de ${MESES[f.mes - 1]}/${f.ano}` : "Fatura",
-      apoio: [d.podeAprovarFaturas ? "Aguardando a sua aprovação" : "Aguardando aprovação"], valor: valor(f.valor), estado: null, href: "/portal/financeiro", externo: false, acao: d.podeAprovarFaturas ? "Aprovar" : "Ver",
+      apoio: [d.podeAprovarFaturas ? "Aguardando a sua aprovação" : "Aguardando aprovação",
+        // Com impostos retidos, o valor do cartão é o que se paga, igual ao boleto
+        ...(f.pagar && d.verValores ? [`Valor da fatura ${reais(f.pagar.fatura)}`, `Impostos retidos ${reais(f.pagar.retido)}`, `Valor a pagar ${reais(f.pagar.aPagar)}`] : [])], valor: valor(f.pagar?.aPagar ?? f.valor), estado: null, href: "/portal/financeiro", externo: false, acao: d.podeAprovarFaturas ? "Aprovar" : "Ver",
     });
   }
   if (d.faturasAbertas.length) {

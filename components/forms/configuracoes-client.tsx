@@ -27,6 +27,9 @@ import { QUAIS_CONFERIR, ROTULO_QUAIS_CONFERIR } from "@/lib/os/conferencia";
 import type { Empresa, Configuracao } from "@prisma/client";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { formatarCnae } from "@/lib/nfse/servico";
+import { LABEL_REGIME, type Regime } from "@/lib/nfse/regras";
+import { enderecoDaConsulta } from "@/lib/clientes/endereco-principal";
+import { InputData } from "@/components/ui/input-data";
 import { Upload, Trash2, ImageIcon, Building2, SlidersHorizontal } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta } from "@/components/config/permissao-config";
@@ -35,6 +38,9 @@ import type { ResponsavelTecnicoItem } from "@/lib/rt/registro";
 
 /** A lista de responsáveis técnicos: o que o principal faz e o que cada documento escolhe (no ⓘ) */
 const DICA_RTS = "O principal já vem escolhido em todo orçamento, contrato, PMOC e ART novos; em cada documento dá para escolher outro da lista. Nome, formação e registro saem impressos. Remover tira só a função de responsável técnico: o colaborador continua, e o que já foi emitido não muda.";
+
+/** O mesmo motivo que o servidor devolve (lib/empresa/cnpj-travado) */
+const AVISO_CNPJ_TRAVADO = "A edição do CNPJ está bloqueada: já há nota fiscal autorizada com ele. Para outro CNPJ, cadastre outra empresa.";
 
 const ESTADOS_BR = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG",
@@ -61,9 +67,13 @@ interface Props {
   parte?: "empresa" | "preferencias";
   /** A lista de responsáveis técnicos da empresa (o principal marcado) */
   tecnicosRt?: ResponsavelTecnicoItem[];
+  /** O regime gravado em Dados fiscais (aqui só aparece) */
+  regimeTributario?: string | null;
+  /** Já há nota autorizada: o CNPJ fica só para leitura */
+  cnpjTravado?: boolean;
 }
 
-export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialConfig, parte, tecnicosRt = [] }: Props) {
+export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialConfig, parte, tecnicosRt = [], regimeTributario = null, cnpjTravado = false }: Props) {
   const router = useRouter();
   // CNAE principal é dado fiscal: sem Financeiro › Fiscal fica só para leitura (o servidor confere)
   const permissoes = usePermissoes();
@@ -82,7 +92,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   const raizRef = useRef<HTMLDivElement>(null);
   useAvisoSairSemSalvar(raizRef);
 
-  const [emp, setEmp] = useState({
+  // Os dados gravados na forma do formulário: o começo da tela e o que o Cancelar devolve
+  const gravados = () => ({
     nome: initialEmpresa.nome,
     nomeFantasia: initialEmpresa.nomeFantasia ?? "",
     cnpj: initialEmpresa.cnpj,
@@ -107,7 +118,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     pixChave: initialEmpresa.pixChave ?? "",
     inscricaoEstadual: initialEmpresa.inscricaoEstadual ?? "",
     cnaePrincipal: formatarCnae(initialEmpresa.cnaePrincipal),
+    dataFundacao: initialEmpresa.dataFundacao ? new Date(initialEmpresa.dataFundacao).toISOString().slice(0, 10) : "",
   });
+  const [emp, setEmp] = useState(gravados);
+  const [buscandoCnpj, setBuscandoCnpj] = useState(false);
 
   const [cfg, setCfg] = useState<ConfigTela>(initialConfig);
 
@@ -162,6 +176,28 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
       setLogo(null);
       toast("Logo excluída.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
+  }
+
+  /**
+   * "Buscar dados" (como no Conta Azul): a Receita devolve razão social, fantasia, CNAE, fundação, contato e endereço.
+   * Razão social, CNAE e fundação são os oficiais; o resto só entra onde está em branco. Nada grava antes do Salvar.
+   */
+  async function buscarDadosDoCnpj() {
+    const m = validarFormato("cnpj", emp.cnpj);
+    if (m || !digitos(emp.cnpj ?? "")) { errosEmpresa.validar({ cnpj: m || "Informe o CNPJ." }); return; }
+    setBuscandoCnpj(true);
+    try {
+      const res = await fetch(`/api/cnpj/${digitos(emp.cnpj)}`);
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { errosEmpresa.validar({ cnpj: d.erro ?? "Não foi possível consultar o CNPJ." }); return; }
+      setEmp((e) => ({
+        ...e, ...enderecoDaConsulta(d, e),
+        nome: d.nome || e.nome, nomeFantasia: e.nomeFantasia || d.nomeFantasia || "",
+        ...(podeFiscal && d.cnae && { cnaePrincipal: formatarCnae(d.cnae) }),
+        dataFundacao: d.dataAbertura || e.dataFundacao, email: e.email || d.email || "", telefone: e.telefone || d.telefone || "",
+      }));
+      toast("Dados do CNPJ preenchidos. Confira e salve.");
+    } catch { errosEmpresa.validar({ cnpj: "Sem conexão. Tente de novo." }); } finally { setBuscandoCnpj(false); }
   }
 
   /** O que a tela já sabe antes de mandar: razão social, e-mail e o formato do que foi trocado */
@@ -251,6 +287,16 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         </FormSection>
 
         <FormSection title="Informações">
+          {/* A ordem do Conta Azul: o CNPJ primeiro (com Buscar dados), depois os nomes, o CNAE, a fundação e o regime */}
+          <FormGrid>
+            <FormField label="CNPJ" name="cnpj" formato="cnpj">
+              <div className="flex gap-2">
+                <Input value={emp.cnpj} onChange={(e) => updateEmp("cnpj", e.target.value)} disabled={cnpjTravado} className="flex-1 min-w-0" />
+                <Button type="button" variant="secondary" onClick={() => void buscarDadosDoCnpj()} loading={buscandoCnpj} className="shrink-0" data-buscar-cnpj>Consultar</Button>
+              </div>
+            </FormField>
+          </FormGrid>
+          {cnpjTravado && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2" data-cnpj-travado>{AVISO_CNPJ_TRAVADO}</p>}
           <FormGrid>
             <FormField label="Razão social" name="nome" required>
               <Input caixa="nome" value={emp.nome} onChange={(e) => updateEmp("nome", e.target.value)} />
@@ -260,8 +306,27 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
           </FormGrid>
           <FormGrid>
-            <FormField label="CNPJ" name="cnpj" formato="cnpj">
-              <Input value={emp.cnpj} onChange={(e) => updateEmp("cnpj", e.target.value)} />
+            <FormField
+              label="CNAE principal" name="cnaePrincipal"
+              dica="Usado na NFS-e dos serviços que não têm CNAE próprio. Formato: 0000-0/00."
+              hint={podeFiscal ? undefined : "Somente leitura: requer a permissão Financeiro › Fiscal."}
+            >
+              <Input
+                value={emp.cnaePrincipal} onChange={(e) => updateEmp("cnaePrincipal", e.target.value)}
+                disabled={!podeFiscal} maxLength={12} inputMode="numeric" placeholder="Ex.: 4322-3/02" data-campo="cnae-principal"
+              />
+            </FormField>
+            <FormField label="Data de fundação" name="dataFundacao" valor={emp.dataFundacao}>
+              <InputData value={emp.dataFundacao} onChange={(iso) => updateEmp("dataFundacao", iso)} disabled={!podeEditar} />
+            </FormField>
+          </FormGrid>
+          <FormGrid>
+            {/* Como a inscrição municipal: o regime se muda só em Dados fiscais, porque vale para as notas */}
+            <FormField label="Regime de tributação">
+              <p className="min-h-[42px] flex items-center gap-3 flex-wrap text-sm" data-regime-tributario>
+                <span className={regimeTributario ? "text-ink" : "text-ink-subtle"}>{regimeTributario ? LABEL_REGIME[regimeTributario as Regime] ?? regimeTributario : "Não informado"}</span>
+                {podeFiscal && <Link href={hrefSecaoConfig("dados-fiscais")} className="font-medium text-primary-600 hover:text-primary-700">Editar em Dados fiscais</Link>}
+              </p>
             </FormField>
             <FormField label="E-mail" name="email" formato="email" required>
               <Input value={emp.email} onChange={(e) => updateEmp("email", e.target.value)} type="email" />
@@ -281,18 +346,6 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
               </FormField>
             </FormGrid>
           </div>
-          <FormGrid>
-            <FormField
-              label="CNAE principal" name="cnaePrincipal"
-              dica="Usado na NFS-e dos serviços que não têm CNAE próprio. Formato: 0000-0/00."
-              hint={podeFiscal ? undefined : "Somente leitura: requer a permissão Financeiro › Fiscal."}
-            >
-              <Input
-                value={emp.cnaePrincipal} onChange={(e) => updateEmp("cnaePrincipal", e.target.value)}
-                disabled={!podeFiscal} maxLength={12} inputMode="numeric" placeholder="Ex.: 4322-3/02" data-campo="cnae-principal"
-              />
-            </FormField>
-          </FormGrid>
           <FormGrid cols={3}>
             <FormField label="Telefone" name="telefone" formato="telefone">
               <PhoneInput value={emp.telefone} onChange={(e: any) => updateEmp("telefone", e.target.value)} placeholder="(00) 0000-0000" />
@@ -358,6 +411,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
 
         {podeEditar && (
           <div className="flex justify-end pt-2 border-t border-surface-linha">
+            <Button type="button" variant="secondary" className="mr-auto" disabled={salvandoEmpresa} data-cancelar-empresa
+              onClick={() => { setEmp(gravados()); errosEmpresa.limparTudo(); marcarFormularioSalvo(); }}>Cancelar</Button>
             <Button onClick={salvarEmpresa} loading={salvandoEmpresa} data-salvar-empresa>Salvar dados da empresa</Button>
           </div>
         )}
@@ -442,7 +497,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
           )}
           <div data-cfg-estoque-veiculo>
-            <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois da primeira contagem de cada veículo (Estoque › Contagens). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e a contagem do veículo compara com o saldo dele. Desligado: o app não mostra saldo nem aviso de estoque."
+            <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois da primeira contagem de cada veículo (Estoque › Contagens). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e cada contagem compara com o saldo do próprio local (almoxarifado: empresa menos veículos). Desligado: o app não mostra saldo nem aviso de estoque."
               checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
           </div>
           <div data-cfg-bloquear-negativo>

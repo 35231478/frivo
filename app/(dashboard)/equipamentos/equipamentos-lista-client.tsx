@@ -328,6 +328,9 @@ const COLUNAS: ColunaPro[] = [
   { id: "garantia", titulo: "Garantia", largura: 96, ordenar: "garantia" },
   { id: "ultimo", titulo: "Últ. atend.", largura: 96, ordenar: "ultimo" },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
+  { id: "serie", titulo: "Nº de série", largura: 130, classe: "truncate", oculta: true },
+  { id: "modelo", titulo: "Modelo", largura: 140, classe: "truncate", oculta: true },
+  { id: "tipo", titulo: "Tipo", largura: 130, classe: "truncate", oculta: true },
   { id: "garantiaInicio", titulo: "Início da garantia", largura: 110, oculta: true },
   { id: "criadoEm", titulo: "Cadastrado em", largura: 104, oculta: true },
   // 4 ícones de 28px + respiro: abaixo disso a célula estoura e a tabela ganha rolagem lateral
@@ -385,6 +388,9 @@ function Tabela({
             ultimo: e.ultimoAtendimento
               ? <span className={PLANILHA.data} title={haQuanto(e.ultimoAtendimento) ?? undefined}>{formatarData(e.ultimoAtendimento)}</span>
               : <span className="text-ink-subtle">—</span>,
+            serie: e.numeroSerie ? <span className={PLANILHA.codigo}>{e.numeroSerie}</span> : <span className="text-ink-subtle">—</span>,
+            modelo: e.modelo || <span className="text-ink-subtle">—</span>,
+            tipo: e.tipo || <span className="text-ink-subtle">—</span>,
             garantiaInicio: e.garantiaInicio ? <span className={PLANILHA.data}>{formatarData(e.garantiaInicio)}</span> : <span className="text-ink-subtle">—</span>,
             criadoEm: e.criadoEm ? <span className={PLANILHA.data}>{formatarData(e.criadoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: <AcoesLinha e={e} podeEditar={podeEditar} />,

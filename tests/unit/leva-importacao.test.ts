@@ -136,7 +136,10 @@ describe("clientes (dedup por CNPJ/CPF)", () => {
   });
 
   it("CSV com ; e cabeçalho por apelido (CPF/CNPJ, Razão Social) também funciona", async () => {
-    const arq = new File([`Razão Social;CPF/CNPJ;UF\nPadaria Pão Quente;${formatarDocumento(CNPJ_B)};mg\n`], "x.csv");
+    // O CNPJ_B é também do fornecedor Frigelar desta empresa: sem a coluna perfil, não vira cliente (mudança de sistema)
+    const soCliente = await previa("clientes", new File([`Razão Social;CPF/CNPJ;UF\nPadaria Pão Quente;${formatarDocumento(CNPJ_B)};mg\n`], "x.csv"));
+    expect(soCliente.json.analise.linhas[0].erros).toEqual(["cnpj_cpf: é do fornecedor “Frigelar”, que não é cliente. Se ele também é cliente, acrescente a coluna perfil com “Cliente e fornecedor”."]);
+    const arq = new File([`Razão Social;CPF/CNPJ;UF;Perfil\nPadaria Pão Quente;${formatarDocumento(CNPJ_B)};mg;Cliente e fornecedor\n`], "x.csv");
     const p = await previa("clientes", arq);
     expect(p.status).toBe(200);
     // CNPJ_B existe só na OUTRA empresa: aqui vira "criar", nunca "atualizar" o cadastro dela
@@ -432,9 +435,9 @@ describe("modelo e planilha de erros", () => {
     expect(r.status).toBe(200);
     const t = lerXlsx(Buffer.from(await r.arrayBuffer()));
     expect(t[0]).toEqual([...IMPORTACOES.produtos.colunas.map((x) => x.titulo), "linha_original", "motivo_do_erro"]);
-    // Colunas do modelo: codigo, nome, descricao, unidade, valor_padrao, estoque_minimo, uso ("Orçamento E"),
+    // Colunas do modelo: codigo, nome, descricao, unidade, valor_padrao, estoque_minimo, estoque_maximo, uso ("Orçamento E"),
     // local_estoque e codigo_origem (Anotações 02/12), os dados fiscais da NF-e (PR6), id_sistema
-    expect(t[1].map((c) => c ?? "")).toEqual(["", "Ruim", "", "", "abc", "", "", "", "", "", "", "", "", "", "", "3", "valor_padrao: “abc” não é um número."]);
+    expect(t[1].map((c) => c ?? "")).toEqual(["", "Ruim", "", "", "abc", "", "", "", "", "", "", "", "", "", "", "", "3", "valor_padrao: “abc” não é um número."]);
     expect(t).toHaveLength(2);
   });
 });

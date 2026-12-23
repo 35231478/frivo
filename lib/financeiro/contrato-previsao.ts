@@ -47,6 +47,13 @@ export const MESES_POR_PERIODICIDADE: Record<string, number> = { MENSAL: 1, BIME
 export const PERIODICIDADES_COBRANCA = ["MENSAL", "BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"] as const;
 export const passoCobranca = (periodicidade: string | null | undefined) => MESES_POR_PERIODICIDADE[periodicidade ?? ""] ?? 1;
 
+/**
+ * D1: o valor é o de cada cobrança; no total, o equivalente em `meses` meses (trimestral de R$ 900: 300 por mês, 3.600 por
+ * ano). O ano sai dos valores cheios, e não do mês já arredondado (1.000 por trimestre são 4.000 no ano, não 3.999,96).
+ */
+export const equivalenteEmMeses = (grupos: readonly { periodicidade: string | null; _sum: { valorMensal: unknown } }[], meses: number) =>
+  Math.round(grupos.reduce((s, g) => s + (Number(g._sum.valorMensal ?? 0) * meses) / passoCobranca(g.periodicidade), 0) * 100) / 100;
+
 /** "por mês" · "a cada 3 meses" · "por ano" */
 export function textoFrequencia(passo: number): string {
   if (passo <= 1) return "por mês";
