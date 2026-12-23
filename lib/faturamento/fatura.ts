@@ -300,7 +300,7 @@ export function validarParcial(f: { total: number; saldo: number }, pedido: Pedi
     return { ok: false, erro: "Informe o valor ou o percentual da parte a faturar." };
   }
   if (valor <= 0) return { ok: false, erro: "A parte a faturar precisa ser maior que zero." };
-  if (valor > saldo + 0.01) return { ok: false, erro: `A parte (${valor.toFixed(2)}) passa do saldo a faturar (${saldo.toFixed(2)}).` };
+  if (valor > saldo + 0.01) return { ok: false, erro: `A parte (R$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) passa do saldo a faturar (R$ ${saldo.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).` };
   if (valor > saldo) valor = saldo;
   return { ok: true, valor, percentual: percentualDoTotal(valor, total) };
 }

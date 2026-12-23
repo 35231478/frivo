@@ -130,13 +130,10 @@ describe.skipIf(!URL_PG)("avisos: uma vez, para a pessoa certa (PostgreSQL real,
   });
 
   describe("push: uma vez", () => {
-    it("mover a visita trocando colaborador e hora: quem entrou recebe um aviso só", async () => {
+    it("mover a visita trocando colaborador e horário: quem entrou recebe um aviso só", async () => {
       logarAna();
       const os = await novaOs(["tCarlos"]);
-      // O dia é o que a tela mostra: arrastar não troca de dia, e um dia diferente do atual é tela velha (409)
-      const { dataAgendada } = await prisma.atividadeOs.findUniqueOrThrow({ where: { id: os.atividades[0] }, select: { dataAgendada: true } });
-      const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(dataAgendada!);
-      const r = await rota("api/linha-do-tempo/mover", "POST", { atividadeId: os.atividades[0], de: "tCarlos", para: "tRosa", dia: hoje, hora: "09:00", confirmarConflito: true });
+      const r = await rota("api/linha-do-tempo/mover", "POST", { atividadeId: os.atividades[0], de: "tCarlos", para: "tRosa", dia: "2027-01-10", hora: "14:00", confirmarConflito: true });
       expect(r.status).toBe(200);
       await depoisDaResposta();
       expect(para("rosa").map((m) => m.titulo)).toHaveLength(1);

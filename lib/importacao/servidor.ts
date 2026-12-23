@@ -2,9 +2,9 @@
  * Importação por planilha — lado do servidor: permissões, contexto (o que já existe NA EMPRESA DA
  * SESSÃO) e gravação em lotes. Só cria e atualiza: nunca apaga, nunca inativa, nunca reativa.
  */
+import { encerrarConvitesAbertos } from "@/lib/acesso/convite-acesso";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 import type { MarcarSemCampo } from "@/lib/clientes/escolha-server";
-import { encerrarConvitesAbertos } from "@/lib/acesso/convite-acesso";
 import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
 import { itensDaCobranca } from "@/lib/contratos/itens";
 import type { Prisma } from "@prisma/client";
@@ -30,9 +30,9 @@ import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { carregarContextoReceitas, gravarReceita } from "@/lib/importacao/receitas-server";
 import { carregarContextoDespesas, gravarDespesa } from "@/lib/importacao/despesas-server";
-import { BANCOS } from "@/lib/financeiro/bancos";
 import { registrarPrecos } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
+import { BANCOS } from "@/lib/financeiro/bancos";
 
 export { PERMISSOES_IMPORTACAO };
 export { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
