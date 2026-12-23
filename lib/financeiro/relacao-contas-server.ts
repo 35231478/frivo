@@ -34,9 +34,10 @@ import {
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { juntarFolhaDaRelacao } from "@/lib/financeiro/sigilo-folha";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
-const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => nomeExibido(c);
 
 /** A categoria e o centro de custo da conta, e os do rateio (os chips Categoria e Centro de custo) */
 const CLASSIFICACAO = {

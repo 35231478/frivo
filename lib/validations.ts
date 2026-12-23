@@ -150,7 +150,9 @@ export const clienteSchema = z.object({
   tipoPessoa: z.nativeEnum(TipoPessoa),
   // VO-30: sem teto, a lista e os PDFs recebiam o texto inteiro (o robô cadastrou 5.000 letras)
   nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).transform(caixaNome),
-  nomeFantasia: z.string().max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).optional().transform(caixaNome),
+  // Em branco grava nulo, como no cadastro rápido: "" no lugar do nome deixava o cliente sem nome nas listas e seletores
+  nomeFantasia: z.string().max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).nullish()
+    .transform((v) => (v === undefined ? v : caixaNome(v) || null)),
   cpfCnpj: z.string().min(11, "CPF/CNPJ inválido"),
   inscricaoEstadual: z.string().optional(),
   // Informações fiscais (todas opcionais/nulas; alimentam a NFS-e). Salvas no create e no edit.

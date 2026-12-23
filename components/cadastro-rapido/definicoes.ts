@@ -82,7 +82,9 @@ export const CLIENTE = {
     }, "Erro ao cadastrar o cliente.");
   },
   opcao(c: { id: string; nome: string; nomeFantasia?: string | null }): OpcaoCadastro {
-    return { value: c.id, label: c.nomeFantasia ?? c.nome, descricao: c.nomeFantasia ? c.nome : undefined };
+    // Fantasia em branco ("", de cadastro antigo) não vira opção sem nome
+    const fantasia = c.nomeFantasia?.trim();
+    return { value: c.id, label: fantasia || c.nome, descricao: fantasia ? c.nome : undefined };
   },
   /**
    * Editar no contexto (de dentro da OS e do orçamento): telefone, celular e e-mail do CADASTRO do cliente,
