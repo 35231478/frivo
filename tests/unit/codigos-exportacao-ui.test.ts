@@ -97,7 +97,7 @@ describe("código na lista", () => {
     const { CadastroPadrao } = await import("@/components/cadastros/cadastro-padrao");
     await renderizar(createElement(CadastroPadrao, { entidade: "produtos" }));
     const cabecalho = $$("thead th").map((th) => texto(th));
-    expect(cabecalho[1]).toContain("Cód.");
+    expect(cabecalho[1]).toContain("SKU");
     const cartao = $('[data-cartao="p2"]')!;
     const titulo = cartao.querySelector(".text-sm")!;
     const cod = titulo.querySelector("[data-codigo]")!;

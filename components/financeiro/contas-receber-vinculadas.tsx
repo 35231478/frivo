@@ -4,7 +4,7 @@ import { useMemo, type MouseEvent } from "react";
 import Link from "next/link";
 import { ExternalLink, Receipt } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
-import { statusVisualReceber } from "@/lib/financeiro-status";
+import { situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { recebidaEmParte, rotuloParcela, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
@@ -55,7 +55,7 @@ export function ContasReceberVinculadas({ contas, podeAbrir, className }: { cont
   return (
     <div className={cn("space-y-2", className)} data-contas-vinculadas>
       {contas.map((c) => {
-        const sv = statusVisualReceber(c.status, c.dataVencimento);
+        const sv = situacaoNaTela(statusVisualReceber(c.status, c.dataVencimento));
         return (
           <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-conta-vinculada={c.id}>
             <Receipt className="w-4 h-4 text-acento shrink-0" aria-hidden />
@@ -63,6 +63,7 @@ export function ContasReceberVinculadas({ contas, podeAbrir, className }: { cont
               {c.rotulo ? <span data-parcela-contrato>{c.rotulo}:</span> : rotuloParcela(c) ? <>{rotuloParcela(c)}:</> : <>Conta a receber:</>} <strong className="font-mono">{c.numero}</strong>{" "}
               <span className="text-ink-muted">({formatarMoeda(c.valor)} · </span>
               <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}</span>
+              {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}> {textoVencida(sv)}</span>}
               {recebidaEmParte({ valor: c.valor, valorRecebido: c.valorRecebido, status: c.status }) && (
                 <span className="text-ink-muted" data-vinculada-parcial> · recebido {formatarMoeda(c.valorRecebido ?? 0)}, falta {formatarMoeda(saldoDaConta({ valor: c.valor, valorRecebido: c.valorRecebido, status: c.status }))}</span>
               )}

@@ -152,7 +152,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos }: GrupoFormPr
               <div key={chave} className="px-3 py-2 grid grid-cols-1 sm:grid-cols-[1fr_8rem_10rem] gap-2 items-center" data-combinacao={chave}>
                 <div className="min-w-0">
                   <p className="text-sm text-ink truncate">{nome}</p>
-                  <p className="text-xs text-ink-muted">{v ? `Cód. ${v.codigo ?? "—"} · saldo ${v.saldo.toLocaleString("pt-BR")}${v.ativo ? "" : " · volta a ficar ativa"}` : "Nova: o código sai ao salvar"}</p>
+                  <p className="text-xs text-ink-muted">{v ? `SKU ${v.codigo ?? "—"} · saldo ${v.saldo.toLocaleString("pt-BR")}${v.ativo ? "" : " · volta a ficar ativa"}` : "Nova: o código sai ao salvar"}</p>
                 </div>
                 <Input inputMode="decimal" value={l.preco} placeholder={dados.produto.valorPadrao == null ? "Preço (R$)" : formatarMoeda(dados.produto.valorPadrao)} disabled={somenteLeitura}
                   aria-label={`Preço de ${nome}`} onChange={(e) => mudarLinha(chave, { preco: e.target.value })} data-preco-variacao={chave} />

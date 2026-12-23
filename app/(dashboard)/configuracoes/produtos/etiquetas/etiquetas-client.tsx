@@ -85,7 +85,7 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar }: { etiquet
             <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-surface-linha">
               <div className="sm:pr-3 divide-y divide-surface-linha">
                 <ToggleSwitch label="Preço de venda" checked={dados.preco} onChange={() => toggle("preco")} />
-                <ToggleSwitch label="Código do produto" checked={dados.codigo} onChange={() => toggle("codigo")} />
+                <ToggleSwitch label="Código (SKU)" checked={dados.codigo} onChange={() => toggle("codigo")} />
                 <ToggleSwitch label="Código de barras (EAN-13)" checked={dados.barras} onChange={() => toggle("barras")} />
               </div>
               <div className="sm:pl-3 divide-y divide-surface-linha border-t border-surface-linha sm:border-t-0">
@@ -112,7 +112,7 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar }: { etiquet
                 {dados.empresa && empresa && <div style={{ fontSize: fonte * 0.8, color: neutro.secundario, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{empresa}</div>}
                 <div style={{ fontWeight: 700, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{e.nome}</div>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 4, color: neutro.secundario, fontSize: fonte * 0.85 }}>
-                  <span>{dados.codigo && e.codigo != null ? `Cód. ${e.codigo}` : ""}{dados.unidade ? `${dados.codigo && e.codigo != null ? " · " : ""}${e.unidade}` : ""}</span>
+                  <span>{dados.codigo && e.codigo != null ? `SKU ${e.codigo}` : ""}{dados.unidade ? `${dados.codigo && e.codigo != null ? " · " : ""}${e.unidade}` : ""}</span>
                   {dados.local && e.local && <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.local}</span>}
                 </div>
               </div>
