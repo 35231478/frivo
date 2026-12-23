@@ -191,7 +191,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect(n.pedidoCompraId).toBe("pcA");
     expect(n.contasPagar.map((c: any) => c.pedidoCompraId)).toEqual(["pcA"]);
     expect(resend.enviados).toHaveLength(1);
-    expect(resend.enviados[0]).toMatchObject({ to: "sergio@ct.com.br", subject: `Pedido PCI-2026-0001: chegou a NF ${4600 + 1} — Concluído` });
+    expect(resend.enviados[0]).toMatchObject({ to: "sergio@ct.com.br", subject: `Pedido PCI-2026-0001: chegou a NF ${4600 + 1} · Concluído` });
     expect(resend.enviados[0].html).toContain("https://app.frivo.com.br/compras/pedidos/pcA");
     expect(resend.enviados[0].html).toContain("Gás R410A: 11,35 kg");
   });
@@ -276,7 +276,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect(r.json.vinculoPedido).toMatchObject({ pedidoId: "pcB", status: "PARCIAL", automatico: false, criados: 1, itens: [{ descricao: "Gás R410A", quantidade: 4, unidade: "kg" }] });
     expect((await pedido("pcB")).status).toBe("PARCIAL");
     expect(await valores("pcB")).toEqual([["Filtro secador", null], ["Gás R410A", 95]]);
-    expect(resend.enviados[0].subject).toBe(`Pedido PCI-2026-0002: chegou a NF ${4600 + 2} — Parcial`);
+    expect(resend.enviados[0].subject).toBe(`Pedido PCI-2026-0002: chegou a NF ${4600 + 2} · Parcial`);
 
     // 2ª NF: o resto (6 kg) + os filtros. Não é idêntica (o pedido já recebeu NF): só sugere
     const n3 = await nota([

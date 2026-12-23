@@ -193,7 +193,7 @@ describe("prioridade 1: o servidor recusa de novo", () => {
       const src = ler(arq);
       expect(src, arq).toContain(marca);
       expect(src, arq).toMatch(/status: 403/);
-      expect(src, arq).toMatch(/Não autorizado|naoAutorizado/);
+      expect(src, arq).toMatch(/Não autorizado|Sessão encerrada|naoAutorizado/);
     }
   });
 });
