@@ -1,5 +1,5 @@
 {
- "geradoEm": "2026-12-22",
+ "geradoEm": "2026-12-23",
  "totais": {
   "emoji": 0,
   "hex": 0,
@@ -8,7 +8,7 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 28,
-  "tom": 22,
+  "tom": 21,
   "fraseLonga": 20,
   "orientacao": 14
  },
@@ -65,7 +65,6 @@
    "lib/comissoes/frase.ts": 1,
    "lib/desempenho/fechamento-server.ts": 1,
    "lib/financeiro/cobranca-encargos.ts": 1,
-   "lib/financeiro/conciliacao-permissao.ts": 1,
    "lib/financeiro/parcelas-server.ts": 1,
    "lib/financeiro/renegociacao-server.ts": 2,
    "lib/importacao/despesas-server.ts": 1,

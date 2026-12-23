@@ -114,11 +114,16 @@ export interface LinhaCompetencia {
 const ultimoDia = (ano: number, mes: number) => new Date(Date.UTC(ano, mes, 0)).getUTCDate();
 const doisDigitos = (n: number) => String(n).padStart(2, "0");
 
-export function diaDaReceita(c: Pick<ReceitaCompetencia, "dataCompetencia" | "dataVencimento" | "criadoEm">): string {
-  return chaveDiaCivil(c.dataCompetencia ?? c.dataVencimento ?? c.criadoEm);
-}
+type DatasDaCompetencia = {
+  dataCompetencia?: Date | string | null; dataVencimento?: Date | string | null; criadoEm: Date | string;
+  refAno?: number | null; refMes?: number | null;
+};
 
-export function diaDaDespesa(c: Pick<DespesaCompetencia, "dataCompetencia" | "dataVencimento" | "criadoEm" | "refAno" | "refMes">): string {
+/**
+ * O dia da competência: a data de competência; sem ela, o mês de referência (refAno/refMes: a mensalidade do contrato,
+ * a despesa recorrente) no dia do vencimento (limitado ao fim do mês); sem nenhum dos dois, o vencimento e a criação.
+ */
+function diaDaCompetencia(c: DatasDaCompetencia): string {
   if (c.dataCompetencia) return chaveDiaCivil(c.dataCompetencia);
   const venc = c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null;
   if (c.refAno && c.refMes && c.refMes >= 1 && c.refMes <= 12) {
@@ -126,6 +131,19 @@ export function diaDaDespesa(c: Pick<DespesaCompetencia, "dataCompetencia" | "da
     return `${c.refAno}-${doisDigitos(c.refMes)}-${doisDigitos(dia)}`;
   }
   return venc ?? chaveDiaCivil(c.criadoEm);
+}
+
+/**
+ * A receita pela competência. A cobrança do contrato vale pelo mês que ela cobra (refAno/refMes): a mensalidade de
+ * janeiro faturada em 03/02 é receita de janeiro (antes caía em fevereiro, pelo vencimento da fatura, e a DRE de cada
+ * mês trazia a mensalidade do mês anterior; o mês suspenso aparecia com receita e o seguinte sem).
+ */
+export function diaDaReceita(c: DatasDaCompetencia): string {
+  return diaDaCompetencia(c);
+}
+
+export function diaDaDespesa(c: Pick<DespesaCompetencia, "dataCompetencia" | "dataVencimento" | "criadoEm" | "refAno" | "refMes">): string {
+  return diaDaCompetencia(c);
 }
 
 /** Venda: a receita que veio de OS, orçamento, fatura, medição, contrato ou obra. O resto é lançamento financeiro */

@@ -310,6 +310,9 @@ describe("F2: filtros da lista e seletor de conta", () => {
     expect([...contasEscolhidas(undefined, cs)]).toEqual(["inter", CONTA_EM_BRANCO]);
     expect([...contasEscolhidas("itau,inter,outra-empresa", cs)]).toEqual(["inter"]);
     expect([...contasEscolhidas("nenhuma", cs)]).toEqual([]);
+    // Caçada FI4-4: a inativa pedida SOZINHA (Exportar/Imprimir da aba Movimentações dela) entra; a de fora, não
+    expect([...contasEscolhidas("itau", cs)]).toEqual(["itau"]);
+    expect([...contasEscolhidas("outra-empresa", cs)]).toEqual([]);
   });
 });
 

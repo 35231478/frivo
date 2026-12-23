@@ -29,6 +29,28 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export type ContratoComCliente = Contrato & { cliente: Cliente };
 
 /**
+ * Os contratos que a competência cobra: os ativos e o que saiu de Ativo (suspenso, encerrado...) e ainda tem a previsão
+ * daquela competência em aberto: como no Conta Azul, a parcela atual fica quando o contrato para
+ * (lib/financeiro-server › previsoesQueSaemDoContrato). Cancelado nunca entra.
+ */
+export async function contratosQueCobram(db: Db, empresaId: string, ano: number, mes: number) {
+  return db.contrato.findMany({
+    where: {
+      empresaId,
+      OR: [
+        { status: "ATIVO" },
+        {
+          status: { notIn: ["ATIVO", "CANCELADO"] },
+          contasReceber: { some: { refAno: ano, refMes: mes, status: "PREVISTO", medicaoId: null, lancamentoId: null, excluidaEm: null } },
+        },
+      ],
+    },
+    include: { cliente: true },
+    orderBy: { numero: "asc" },
+  });
+}
+
+/**
  * Medição viva (não cancelada) que já cobra o contrato nesta competência — direta ou pela previsão ligada.
  * `exceto`: a própria medição (a edição e a aprovação não acusam a si mesmas).
  */
@@ -116,11 +138,16 @@ export function vencimentoDosContratos(
   return naoAntesDeHoje(vencimento, agora);
 }
 
-/** Vencimento da medição na aprovação: os contratos dela (o da medição, ou os das previsões ligadas) pela regra acima */
-export async function vencimentoDaMedicao(db: Db, m: { id: string; contratoId: string | null; mes: number | null; ano: number | null; cliente: { diaFaturamento: number } }) {
+/**
+ * Vencimento da medição na aprovação: os contratos dela (o da medição, ou os das previsões ligadas) pela regra acima.
+ * Caçada FA-1: sem contrato, o vencimento que a fatura já tem vale (a fatura só de OS e orçamentos do Faturar o mês
+ * nasce no próximo dia do cliente; a aprovação recalculava pelo dia da competência e a conta vencia hoje)
+ */
+export async function vencimentoDaMedicao(db: Db, m: { id: string; contratoId: string | null; mes: number | null; ano: number | null; dataVencimento?: Date | null; cliente: { diaFaturamento: number } }) {
   const ids = m.contratoId
     ? [m.contratoId]
     : [...new Set((await db.contaReceber.findMany({ where: { medicaoId: m.id, contratoId: { not: null } }, select: { contratoId: true } })).map((c) => c.contratoId!))];
+  if (!ids.length && m.dataVencimento) return naoAntesDeHoje(m.dataVencimento);
   const contratos = ids.length ? await db.contrato.findMany({ where: { id: { in: ids } } }) : [];
   return vencimentoDosContratos(contratos, m.ano, m.mes, m.cliente.diaFaturamento);
 }

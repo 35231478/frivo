@@ -42,7 +42,7 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | Notas recebidas (07:07) | ok CRON_SECRET | ok (chave da nota) | novo trava | ok erro na empresa; novo aviso | aberto conta a pagar | novo inativa; ok busca ligada | ok |
 | Reconciliar NFS-e (07:17) | ok | ok | novo trava | novo um erro não para a rodada | novo efeitos retomados | ok módulo na emissão | ok |
 | Lembretes de orçamento (06:00) | ok | ok (chave por etapa) | novo trava | novo por empresa | ok | ok módulo | novo dia civil |
-| Relatórios agendados (06:51) | ok | ok (chave do dia) | novo trava | ok por agendamento; novo aviso | aberto envio parado | novo inativa | ok |
+| Relatórios agendados (06:51) | ok | ok (chave do dia) | novo trava | ok por agendamento; novo aviso | novo em partes; envio parado sai de novo | novo inativa | ok |
 | Pedidos de compra recorrentes (06:17) | ok | ok (idempotente no dia) | novo trava | ok | ok | não filtra inativa | ok |
 | Faturar contratos (08:23) | ok | ok (execução com lease) | ok lease + novo trava | novo um passo não para os outros | ok | aberto inativa (emite pelo Inter: só nota); ok módulo | ok |
 | Municípios (08:29) | ok | ok | novo trava | ok | ok | não se aplica | ok |
@@ -87,11 +87,14 @@ O caminho de emissão, a conferência diária (`/api/cron/conferir-boletos`) e o
 4. O aviso do Inter e o do Itaú respondem 200 mesmo quando o banco não responde à consulta. O banco não reenvia, e a conferência diária cobre a lacuna.
 5. A conferência diária não passa pelo registro: a tela mostra só o estado do cartão de cada banco.
 
+## Corrigido depois (#1412)
+
+- **Relatórios agendados em partes:** cada parte para de começar agendamentos aos 220 s. A parte seguinte é chamada pela própria rota, com o segredo do cron, e continua de onde parou (até 12 partes no dia). O envio preso em "Enviando" há mais de 20 min fica como "Falhou", com o motivo, e sai de novo.
+- **Régua de cobrança:** o e-mail e o WhatsApp ligam cada um sozinho. Antes, com o e-mail desligado, o WhatsApp também não saía.
+
 ## O que fica em aberto
 
 - **Notas recebidas:** a nota é gravada antes da conta a pagar. Se a segunda parte falhar, a conta não nasce, e nada a retoma.
-- **Relatórios agendados:** um envio que morreu no meio fica sem conclusão. A chave do dia não deixa repetir; falta retomar. Aviso da sessão do financeiro (22/12): com uns 120 agendamentos, a função estoura os 300 s perto do 100º; os mais novos ficam sem sair naquele dia. Caminho: parar antes do prazo e liberar o ENVIANDO antigo.
-- **Régua de cobrança, WhatsApp:** com o e-mail da régua desligado, o WhatsApp também não sai (a rotina só pega empresas com `reguaCobrancaAtiva`). Caminho, como no Conta Azul: cada canal liga sozinho.
 - **Pedidos de compra recorrentes (do master, 22/12):** entrou no catálogo e no registro; a rotina não filtra empresa inativa.
 - **Fuso:** ocorrências (`regras.ts`) e orçamentos a fazer ainda contam dias em milissegundos. A régua usa UTC-3 fixo, o que hoje está certo porque o Brasil não tem horário de verão.
 - **Tempo esgotado:** as chamadas ao Resend e ao web-push não têm limite próprio. Hoje vale o limite da função (`maxDuration`).

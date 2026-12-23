@@ -176,7 +176,7 @@ describe.skipIf(!URL_PG)("Contas a Pagar — período e cards (PostgreSQL real)"
     const linhas = async (qs: string) => (await csv(qs)).length - 1;
     const todas = await csv("");
     // P8: as 11 colunas de antes no mesmo lugar; as novas entram no fim
-    expect(todas[0].startsWith('"Número";"Fornecedor";"CNPJ/CPF";"Descrição";"Categoria";"Centro de custo";"Vencimento";"Valor";"Situação";"Pago";"Em aberto";')).toBe(true);
+    expect(todas[0].startsWith('"Número";"Fornecedor";"CPF/CNPJ";"Descrição";"Categoria";"Centro de custo";"Vencimento";"Valor";"Situação";"Pago";"Em aberto";')).toBe(true);
     expect(todas.length - 1).toBe(6); // o mês, sem a cancelada (igual à lista)
     expect(await linhas("?cancelados=1")).toBe(7);
     expect(await linhas("?card=VENCIDO")).toBe(2);
