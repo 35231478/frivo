@@ -490,7 +490,7 @@ const tabelasPreco: RegrasCadastro = {
       // A trava é a mesma do reajuste: quem chega depois junta o que mudou com o que já foi gravado
       await travarTabela(tx, ator.empresaId, existente.id);
       const lista = itens && await itensParaGravar(tx, existente.id, itens, itensAntes);
-      if (lista && "conflitos" in lista) return falha(409, lista.conflitos);
+      if (lista && lista.conflitos !== undefined) return falha(409, lista.conflitos);
       const linhas = lista && await montarItensTabela(lista.itens, ator.empresaId, lista.atuais);
       const item = await tx.tabelaPreco.update({
         where: { id: existente.id }, data: { ...(d as any), ...(linhas && { itens: { deleteMany: {}, create: linhas } }) },
