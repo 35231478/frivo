@@ -321,7 +321,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
     if (ocupados.length) throw new ErroEmissao("Outra emissão desta medição acabou de começar. Atualize a tela.", 409);
     const criadas = [];
     for (const g of grupos) {
-      const substitui = await notaASubstituir(medicaoId, g.itens.map(({ item }) => item.id));
+      const substitui = await notaASubstituir(tx, medicaoId, g.itens.map(({ item }) => item.id));
       criadas.push(await tx.notaFiscal.create({
         data: {
           empresaId, medicaoId, ordemServicoId: o.ordemServicoId ?? null, clienteId: p.c.medicao.clienteId, contaReceberId,
