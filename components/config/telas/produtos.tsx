@@ -7,6 +7,7 @@ import { CategoriaDoProduto } from "@/components/estoque/categoria-produto";
 import { LancarEstoque, type ProdutoLancamento } from "@/components/estoque/lancar-estoque";
 import { abrirEtiquetas, HistoricoReajustes, ReajustePrecoDoLote } from "@/components/produtos/acoes-produtos";
 import { ItensDoKitSecao, valoresDoKit, type KitGravado } from "@/components/produtos/itens-do-kit";
+import { SituacaoKit } from "@/components/produtos/situacao-kit";
 import { VariacoesDoProdutoSecao } from "@/components/produtos/variacoes-produto";
 import { EstoqueDoProdutoSecao, QuantidadesDoProduto } from "@/components/produtos/estoque-produto";
 import { FormatoDoProduto, formatoDoForm, InformacoesDoProdutoSecao } from "@/components/produtos/formato-produto";
@@ -42,6 +43,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
   const temEstoque = useModulos().tem("estoque");
   const [lancando, setLancando] = useState<ProdutoLancamento | null>(null);
   const [reajuste, setReajuste] = useState<{ ids: string[]; limpar: () => void } | null>(null);
+  const [kit, setKit] = useState<{ id: string; nome: string } | null>(null);
   const [versao, setVersao] = useState(0);
   const recarregar = () => setVersao((v) => v + 1);
   const veSaldo = temEstoque && pode("estoque", "visualizar");
@@ -79,6 +81,11 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
                 )}
                 <SeparadorMenu />
               </>
+            ) : veSaldo && p.kit ? (
+              <>
+                <ItemMenu id="situacao-kit" icone={Eye} onClick={() => { fechar(); setKit({ id: p.id, nome: p.nome }); }}>Ver situação do estoque</ItemMenu>
+                <SeparadorMenu />
+              </>
             ) : null,
             depois: <ItemMenu id="etiqueta" icone={Tag} dados={{ "data-etiqueta-linha": p.id }} onClick={() => { fechar(); abrirEtiquetas([p.id]); }}>Gerar etiqueta</ItemMenu>,
           };
@@ -90,6 +97,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
         ]}
       />
       {lancando && <LancarEstoque key={lancando.id} produto={lancando} abrirAoMontar onFechar={() => setLancando(null)} aoLancar={recarregar} />}
+      {kit && <SituacaoKit produto={kit} onFechar={() => setKit(null)} />}
       {reajuste && <ReajustePrecoDoLote ids={reajuste.ids} limpar={reajuste.limpar} onFechar={() => setReajuste(null)} recarregar={recarregar} />}
     </div>
   );

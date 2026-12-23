@@ -5,7 +5,7 @@ import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, RefreshCw, TableProperties, Trash2 } from "lucide-react";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -148,7 +148,7 @@ const vazioParaForm = (def: DefCadastro, c: CampoCadastro) => (c.tipo === "cor" 
 // Campo estruturado (lista editada por uma seção própria): começa vazio no formulário e só é enviado se a seção mexer
 // Número com vírgula, como se digita: com ponto, o fator gravado 1.234 voltaria do formulário como mil duzentos e trinta e quatro
 const NUMERICOS: readonly CampoCadastro["tipo"][] = ["moeda", "numero", "inteiro"];
-const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "")
+export const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "")
   : c.formatar ? c.formatar(String(v)) : NUMERICOS.includes(c.tipo) ? String(v).replace(".", ",") : String(v));
 
 /** Seleção em massa: só cadastros registrados nas ações em massa e com alguma ação permitida. */
@@ -171,6 +171,7 @@ const FILTRO_ABA: Record<Aba, string> = { ativos: "sim", inativos: "nao", todos:
 function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, secaoRegistro, menuLinha, itensLote, outrosNovos, valoresDoNovo, esconder, filtroFixo, recarregarQuando }: CadastroPadraoProps) {
   const contaAzul = !!CADASTROS[entidade].padraoContaAzul;
   const def = CADASTROS[entidade];
+  const colunasDef = esconder ? def.colunas.filter((col) => !esconder({ campo: col.key }, {}, null)) : def.colunas;
   const podeCad = usePodeCadastro(def);
   const massa = useMassa(def);
   const router = useRouter();
@@ -196,6 +197,11 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   // Inativar / Reativar pedido pelo Mais ações do registro aberto (o modal de sempre, sem botão próprio)
   const [inativando, setInativando] = useState<Item | null>(null);
   const [busca, setBusca] = useState(qUrl);
+  // As variações abertas embaixo do principal (`agrupar`) e as células em edição na lista (`editarNaLista`)
+  const [abertos, setAbertos] = useState<Record<string, Item[]>>({});
+  const [edicao, setEdicao] = useState<Record<string, Record<string, string>> | null>(null);
+  const [errosEdicao, setErrosEdicao] = useState<Record<string, string>>({});
+  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
 
   function mudarUrl(m: Record<string, string | null>, manterPagina = false) {
     const p = new URLSearchParams(sp.toString());
@@ -243,14 +249,16 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
       const d = await r.json().catch(() => null);
       if (meu !== pedido.current) return; // chegou uma resposta antiga: ignora
       if (!r.ok || !Array.isArray(d?.itens)) { setErroLista(d?.erro ?? `Não foi possível carregar ${def.plural}.`); return; }
-      setDados(d);
+      setDados(d); setAbertos({});
     } catch { if (meu === pedido.current) setErroLista("Erro de conexão ao carregar a lista."); }
     finally { if (meu === pedido.current) setCarregando(false); }
   }, [entidade, def.plural, chaveConsulta]);
   useEffect(() => { void carregar(); }, [carregar, recarregarQuando]);
 
   const sugerir = useMemo(() => sugerirPorUrl(`/api/cadastros/${entidade}?sugestoes=1&ativo=${FILTRO_ABA[aba]}`), [entidade, aba]);
-  const itens = dados?.itens ?? [];
+  // As variações abertas entram logo depois do produto principal, na tabela e nos cartões
+  const itens = (dados?.itens ?? []).flatMap((i) => [i, ...(abertos[i.id] ?? [])]);
+  const filhos = new Set(Object.values(abertos).flat().map((i) => i.id));
   const contagem = dados?.contagens;
   const Titulo = def.singular[0].toUpperCase() + def.singular.slice(1);
   // Toda gravação que dá certo avisa (o painel fecha e a lista recarrega: sem o aviso, parece que nada aconteceu)
@@ -375,8 +383,69 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   // No padrão do Conta Azul, o clique já abre para editar; quem não pode editar vê a leitura
   const abrirLinha = visualiza && !(contaAzul && podeCad("editar")) ? (item: Item) => setVendo(item) : podeCad("editar") ? (item: Item) => setEditando(item) : null;
   // Título (em destaque) = 1ª coluna — ou código + nome, quando a 1ª é o código (produto/serviço)
-  const nTitulo = def.colunas[0]?.formato === "codigo" ? 2 : 1;
-  const valor = (col: ColunaCadastro, item: Item, i: number) => celula?.(col.key, item) ?? <Celula col={col} item={item} primeira={i === nTitulo - 1} />;
+  const abrirFilhos = async (item: Item) => {
+    if (abertos[item.id]) { setAbertos(({ [item.id]: _sai, ...resto }) => resto); return; }
+    const r = await fetch(`/api/cadastros/${entidade}?ativo=${item.ativo ? "sim" : "nao"}&pagina=1&por=100&filhosDe=${item.id}`, { cache: "no-store" }).catch(() => null);
+    const d = await r?.json().catch(() => null) as PaginaLista | null;
+    if (!r?.ok || !Array.isArray(d?.itens)) { toast("Não foi possível carregar as variações.", "erro"); return; }
+    setAbertos((a) => ({ ...a, [item.id]: d.itens }));
+  };
+  const nFilhos = (item: Item) => (def.agrupar && !item[def.agrupar.campo] ? Number(item._count?.[def.agrupar.contagem] ?? 0) : 0);
+
+  // Edição em lote na lista: só as linhas que mudaram são gravadas, uma a uma, com as regras de sempre
+  const campoNaLista = (col: string) => def.campos.find((k) => k.key === def.editarNaLista?.[col]);
+  const podeEditarNaLista = contaAzul && !!def.editarNaLista && podeCad("editar");
+  const mudadas = Object.entries(edicao ?? {}).flatMap(([id, campos]) => {
+    const item = itens.find((x) => x.id === id);
+    const novos = Object.entries(campos).filter(([k, v]) => item && v !== valorParaForm(def.campos.find((x) => x.key === k)!, item[k]));
+    return novos.length ? [{ id, corpo: Object.fromEntries(novos) }] : [];
+  });
+  const sairDaEdicao = () => { setEdicao(null); setErrosEdicao({}); };
+  async function salvarEdicao() {
+    setSalvandoEdicao(true);
+    const erros: Record<string, string> = {};
+    for (const m of mudadas) {
+      const r = await fetch(`/api/cadastros/${entidade}/${m.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(m.corpo) }).catch(() => null);
+      if (!r?.ok) erros[m.id] = ((await r?.json().catch(() => null)) as { erro?: string } | null)?.erro ?? "Sem conexão: não foi salvo.";
+    }
+    setSalvandoEdicao(false);
+    const salvas = mudadas.length - Object.keys(erros).length;
+    if (salvas) { toast(`${salvas} ${salvas === 1 ? `${def.singular} atualizad${def.feminino ? "a" : "o"}` : `${def.plural} atualizad${def.feminino ? "as" : "os"}`}.`); void carregar(); }
+    // A linha recusada continua em edição, com o motivo
+    if (Object.keys(erros).length) { setErrosEdicao(erros); setEdicao((e) => Object.fromEntries(Object.entries(e ?? {}).filter(([id]) => id in erros))); } else sairDaEdicao();
+  }
+
+  const nTitulo = colunasDef[0]?.formato === "codigo" ? 2 : 1;
+  const valorLido = (col: ColunaCadastro, item: Item, i: number) => celula?.(col.key, item) ?? <Celula col={col} item={item} primeira={i === nTitulo - 1} />;
+  const valor = (col: ColunaCadastro, item: Item, i: number) => {
+    const n = i === 0 ? nFilhos(item) : 0;
+    if (!n) return valorLido(col, item, i);
+    const aberto = !!abertos[item.id];
+    return (
+      <span className="inline-flex items-center gap-1.5 max-w-full">
+        <button type="button" onClick={(e) => { e.stopPropagation(); void abrirFilhos(item); }} aria-expanded={aberto} data-abrir-variacoes={item.id}
+          aria-label={`${aberto ? "Recolher" : "Mostrar"} as variações de ${item.nome}`} title={aberto ? "Recolher variações" : "Mostrar variações"} className="p-0.5 -ml-1 rounded text-ink-muted hover:text-ink hover:bg-surface-alt">
+          <ChevronDown className={cn("w-4 h-4 transition-transform", !aberto && "-rotate-90")} aria-hidden />
+        </button>
+        <span className="truncate">{valorLido(col, item, i)}</span>
+        <span className="shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-surface-alt text-ink-muted" data-selo-variacoes={n}>{n} {n === 1 ? "variação" : "variações"}</span>
+      </span>
+    );
+  };
+  /** A célula da tabela: em edição, o campo; senão, o valor */
+  const celulaDaTabela = (col: ColunaCadastro, item: Item, i: number) => {
+    const campo = edicao ? campoNaLista(col.key) : undefined;
+    if (!campo) return filhos.has(item.id) && i === 0 ? <span className="pl-7">{valorLido(col, item, i)}</span> : valor(col, item, i);
+    return (
+      <span className="block">
+        <Input value={edicao![item.id]?.[campo.key] ?? valorParaForm(campo, item[campo.key])} disabled={salvandoEdicao} aria-label={`${campo.label} de ${item.nome}`} data-editar-celula={`${item.id}:${campo.key}`}
+          inputMode={campo.tipo === "moeda" ? "decimal" : undefined} placeholder={col.formato === "codigo" && item[col.key] != null ? String(item[col.key]) : campo.tipo === "moeda" ? "0,00" : undefined}
+          className={cn("h-8 px-2 text-sm", campo.tipo === "moeda" && "text-right")}
+          onChange={(e) => setEdicao((x) => ({ ...x, [item.id]: { ...x?.[item.id], [campo.key]: e.target.value } }))} />
+        {i === 0 && errosEdicao[item.id] && <span className="block whitespace-normal text-xs text-atrasado mt-0.5" role="alert" data-erro-linha={item.id}>{errosEdicao[item.id]}</span>}
+      </span>
+    );
+  };
 
   return (
     <ComSelecao ativo={!!def.massa} entidade={entidade} ids={itens.map((i) => i.id)} total={dados?.total ?? 0} filtroFixo={filtroFixo}>
@@ -443,7 +512,23 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
         </div>
         )}
 
-        {contaAzul && def.massa && massa && <BarraAcoesMassa fixa itensLote={itensLote} aoConcluir={() => void carregar()} />}
+        {contaAzul && (edicao ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" data-barra-edicao>
+            <span className="tabular-nums text-ink" aria-live="polite">{mudadas.length} {mudadas.length === 1 ? "registro alterado" : "registros alterados"}</span>
+            <Button type="button" variant="secondary" size="sm" onClick={sairDaEdicao} disabled={salvandoEdicao} data-cancelar-edicao>Cancelar</Button>
+            <Button type="button" size="sm" onClick={() => void salvarEdicao()} loading={salvandoEdicao} disabled={!mudadas.length} data-salvar-edicao>Salvar</Button>
+          </div>
+        ) : (
+          <div className="flex items-start justify-between gap-3">
+            {def.massa && massa ? <BarraAcoesMassa fixa itensLote={itensLote} aoConcluir={() => void carregar()} /> : <span />}
+            {podeEditarNaLista && itens.length > 0 && (
+              <button type="button" onClick={() => setEdicao({})} data-editar-na-lista title="Editar na lista" aria-label="Editar na lista"
+                className="hidden sm:inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:bg-surface-page">
+                <TableProperties className="w-4 h-4" aria-hidden />
+              </button>
+            )}
+          </div>
+        ))}
         {erroLista ? (
           <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />
         ) : !dados ? (
@@ -451,7 +536,12 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
         ) : itens.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
             <ListaVazia mensagem={vazio} busca={qUrl.trim() || undefined} onLimpar={() => setBusca("")}
-              acao={podeCad("criar") && aba !== "inativos" ? <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo(filtroFixo ? outrosNovos?.[0]?.valores : undefined)} /> : undefined} />
+              acao={podeCad("criar") && contaAzul && !filtroFixo && contagem?.todos === 0 && !(def.filtros ?? []).some((fl) => sp.get(fl.param)) ? (
+                <div className="flex flex-wrap justify-center gap-2">
+                  <AcaoVazio rotulo={`Criar primeiro ${def.singular}`} onClick={() => abrirNovo()} />
+                  {ehEntidadeImportacao(entidade) && <ImportarNoVazio entidade={entidade} plural={def.plural} onConcluido={() => void carregar()} />}
+                </div>
+              ) : podeCad("criar") && aba !== "inativos" ? <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo(filtroFixo ? outrosNovos?.[0]?.valores : undefined)} /> : undefined} />
           </div>
         ) : (
           <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>
@@ -468,16 +558,16 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                       {visualiza && abrirLinha ? (
                         <button type="button" onClick={() => abrirLinha(item)} data-ver-cadastro={item.id} aria-label={contaAzul && podeCad("editar") ? `Editar ${item.nome}` : `Ver ${item.nome}`}
                           className="text-sm flex items-baseline gap-1.5 min-w-0 text-left hover:text-primary-600">
-                          {def.colunas.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
+                          {colunasDef.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
                         </button>
                       ) : (
                         <div className="text-sm flex items-baseline gap-1.5 min-w-0">
-                          {def.colunas.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
+                          {colunasDef.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
                         </div>
                       )}
                       {!item.ativo && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">Inativo</span>}
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
-                        {def.colunas.slice(nTitulo).map((col, i) => !col.oculta && (
+                        {colunasDef.slice(nTitulo).map((col, i) => !col.oculta && (
                           <div key={col.key} className="contents">
                             <dt className="text-ink-subtle">{col.label}</dt>
                             {/* CNPJ / CPF inteiro, como na tabela (em 390 o cartão cortava "11.222.333/0001…"); só quebra se não couber */}
@@ -497,7 +587,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
               ordenacao={{ ativa: ordem.campo, dir: ordem.dir, onOrdenar: ordenar }}
               colunas={[
                 ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-                ...def.colunas.map((col, i) => ({
+                ...colunasDef.map((col, i) => ({
                   id: col.key, titulo: col.label, ordenar: col.ordenar ? col.key : undefined,
                   // A 1ª coluna (ou código + nome) identifica o registro: fica sempre; valores em R$ à direita
                   obrigatoria: i < nTitulo, alinhar: col.formato === "moeda" || col.aDireita ? "direita" as const : undefined, oculta: col.oculta,
@@ -506,7 +596,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                   classe: "truncate",
                 })),
                 // Cadastro com a própria coluna Situação (ex.: tabela de preços, que já diz "Inativa") não ganha a segunda
-                ...(aba === "todos" && !def.colunas.some((c) => c.label === "Situação") ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
+                ...(aba === "todos" && !colunasDef.some((c) => c.label === "Situação") ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
                 // Presa à direita: numa gaveta estreita (Configurações › Produtos) a tabela rola e as ações sumiam depois da última coluna
                 // No cabeçalho de lista, só o Editar (como no Field): a coluna estreita, com o título "Editar"
                 contaAzul
@@ -517,12 +607,12 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
               ]}
               linhas={itens.map((item) => ({
                 id: item.id,
-                atributos: { "data-linha": item.id },
-                aoAbrir: abrirLinha ? () => abrirLinha(item) : undefined,
-                classe: !item.ativo ? "text-ink-muted" : undefined,
+                atributos: { "data-linha": item.id, "data-variacao-da-linha": filhos.has(item.id) ? "" : undefined },
+                aoAbrir: abrirLinha && !edicao ? () => abrirLinha(item) : undefined,
+                classe: cn(!item.ativo && "text-ink-muted", filhos.has(item.id) && "bg-surface-page") || undefined,
                 celulas: {
                   sel: massa ? <CheckboxLinha id={item.id} rotulo={item.nome} /> : null,
-                  ...Object.fromEntries(def.colunas.map((col, i) => [col.key, valor(col, item, i)])),
+                  ...Object.fromEntries(colunasDef.map((col, i) => [col.key, celulaDaTabela(col, item, i)])),
                   situacao: (
                     <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full", item.ativo ? "bg-ok-claro text-ok-texto" : "bg-surface-alt text-ink-muted")}>
                       {item.ativo ? "Ativo" : "Inativo"}
@@ -571,6 +661,17 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
       )}
       {def.massa && !contaAzul && <BarraAcoesMassa aoConcluir={() => void carregar()} />}
     </ComSelecao>
+  );
+}
+
+/** A lista ainda sem nenhum registro: importar a planilha, ao lado do criar */
+function ImportarNoVazio({ entidade, plural, onConcluido }: { entidade: EntidadeImportacao; plural: string; onConcluido: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <>
+      <Button type="button" variant="secondary" className="mt-1" onClick={() => setAberto(true)} data-importar-vazio><FileUp className="w-4 h-4" aria-hidden /> Importar {plural}</Button>
+      <GavetaImportacao entidade={entidade} aberto={aberto} onFechar={() => setAberto(false)} onConcluido={onConcluido} />
+    </>
   );
 }
 
@@ -859,6 +960,15 @@ function FormularioCadastro({
   const mudou = !!editando && def.campos.some((c) => (form[c.key] ?? "") !== (item ? valorParaForm(c, item[c.key]) : vazioParaForm(def, c)))
     || (!!editando && Object.entries(form).some(([k, v]) => !chaves.has(k) && k !== "formato" && (item || v !== "")));
   const telaCheia = !!def.padraoContaAzul;
+  const secoes = secoesDoFormulario(def.campos.filter((c) => !escondido(c)));
+  // Como no Conta Azul, o índice ao lado leva à seção (e a abre, se estiver recolhida)
+  const indice = telaCheia ? secoes.flatMap((x) => (x.titulo ? [x.titulo] : [])) : [];
+  const irParaSecao = (t: string) => {
+    const alvo = [...(erros.ref.current?.querySelectorAll<HTMLDetailsElement>("[data-secao-formulario]") ?? [])].find((d) => d.dataset.secaoFormulario === t);
+    if (!alvo) return;
+    alvo.open = true;
+    alvo.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  };
   const fechar = useFecharComPergunta(!!def.perguntarAoFechar && mudou, onFechar);
   return (
     <Drawer
@@ -905,8 +1015,18 @@ function FormularioCadastro({
           {titulo} inativ{def.feminino ? "a" : "o"}: não aparece para novas escolhas até ser reativad{def.feminino ? "a" : "o"}.
         </div>
       )}
-      <div className="space-y-4">
-        {secoesDoFormulario(def.campos.filter((c) => !escondido(c))).map(({ titulo: secao, campos }) => {
+      <div className={cn(indice.length > 2 && "lg:grid lg:grid-cols-[176px_minmax(0,1fr)] lg:gap-8")}>
+      {indice.length > 2 && (
+        <nav aria-label="Seções do cadastro" className="hidden lg:block" data-indice-secoes>
+          <ul className="sticky top-0 space-y-0.5 pt-1">
+            {indice.map((t) => (
+              <li key={t}><button type="button" onClick={() => irParaSecao(t)} className="w-full text-left rounded-lg px-3 py-2 text-sm text-ink-muted hover:text-ink hover:bg-surface-alt" data-ir-para={t}>{t}</button></li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      <div className="space-y-4 min-w-0">
+        {secoes.map(({ titulo: secao, campos }) => {
           const travado = secao ? campos.find(bloqueado) : undefined;
           const Grupo = secao ? grupos[secao] : undefined;
           const conteudo = (
@@ -929,6 +1049,7 @@ function FormularioCadastro({
           return secao ? <SecaoRecolhivel key={secao} titulo={secao}>{conteudo}</SecaoRecolhivel> : <div key={campos[0].key}>{conteudo}</div>;
         })}
         {item && secaoRegistro && <div key={`${item.id}-${abertura}`}>{secaoRegistro(item, "editar")}</div>}
+      </div>
       </div>
       </div>
       </ErrosDoFormulario>

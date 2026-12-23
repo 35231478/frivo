@@ -37,8 +37,11 @@ type Banco = Prisma.TransactionClient | typeof prisma;
 async function calcularCom(db: Banco, empresaId: string, d: Calculo): Promise<ResultadoReajuste> {
   const ids = [...new Set(d.ids)];
   const produtos = await db.produto.findMany({
-    where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, codigo: true, sku: true, valorPadrao: true }, orderBy: { nome: "asc" },
+    // O produto escolhido traz as variações ativas dele (na lista elas ficam embaixo do principal)
+    where: { empresaId, OR: [{ id: { in: ids } }, { produtoPaiId: { in: ids }, ativo: true }] },
+    select: { id: true, nome: true, codigo: true, sku: true, valorPadrao: true }, orderBy: { nome: "asc" },
   });
+  const achados = new Set(produtos.map((p) => p.id));
   const custos = await custosMedios(empresaId, produtos.map((p) => p.id), db);
   const mudam: LinhaReajuste[] = [];
   const ficam: ResultadoReajuste["ficam"] = [];
@@ -52,7 +55,7 @@ async function calcularCom(db: Banco, empresaId: string, d: Calculo): Promise<Re
     else if (antes === depois) ficam.push({ ...linha, motivo: "Já está neste preço." });
     else mudam.push(linha);
   }
-  return { mudam, ficam, naoEncontrados: ids.length - produtos.length };
+  return { mudam, ficam, naoEncontrados: ids.filter((id) => !achados.has(id)).length };
 }
 
 /** A prévia: o que muda e o que fica, sem gravar */

@@ -260,6 +260,13 @@ export interface DefCadastro {
    * vista e formulário em tela cheia (components/cadastros/cadastro-padrao)
    */
   padraoContaAzul?: boolean;
+  /** Edição em lote na própria lista (coluna → campo gravado): o lápis acima da tabela abre as células, com Salvar e Cancelar */
+  editarNaLista?: Readonly<Record<string, string>>;
+  /**
+   * Registros que ficam embaixo de outro (as variações do produto): sem pesquisa nem filtro, a lista mostra o principal
+   * com a seta que os abre. `campo` = a coluna do vínculo; `pai` = a relação; `contagem` = a do _count.
+   */
+  agrupar?: { campo: string; pai: string; contagem: string };
 }
 
 /* ───────── Peças de validação ───────── */
@@ -594,6 +601,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Frente F (item 4): o código de barras e o código do sistema anterior são de um produto só
     // Frente F (item 6): a cópia nasce Simples; as variações são do produto de origem
     clonavel: true, naoClonar: ["sku", "gtin", "codigoOrigem", "descricao", "variacaoAtributos"], criarOutro: true, padraoContaAzul: true,
+    editarNaLista: { nome: "nome", codigo: "sku", valorPadrao: "valorPadrao" }, agrupar: { campo: "produtoPaiId", pai: "produtoPai", contagem: "variacoes" },
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "sku", "gtin", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
@@ -712,6 +720,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true, criarOutro: true,
     // Como no Conta Azul: Ações na linha, cadastro em tela cheia, Clonar e Excluir (só sem uso)
     visualizarAoAbrir: true, clonavel: true, naoClonar: ["codigo", "descricao"], excluivel: true, padraoContaAzul: true, soComCusto: ["valorCusto"],
+    editarNaLista: { nome: "nome", codigo: "codigo", valorCusto: "valorCusto", valorPadrao: "valorPadrao" },
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/servicos",
     busca: ["codigo", "nome", "descricao", "codigoLc116", "codigoMunicipal"], detalheSugestao: "codigo",
     campos: [

@@ -57,6 +57,22 @@ async function whereLista(def: DefCadastro, empresaId: string, f: FiltroLista) {
   return ids.length ? { ...where, OR: [...where.OR, { id: { in: ids } }] } : where;
 }
 
+/**
+ * As variações ficam embaixo do produto principal (`agrupar` no registro): sem pesquisa nem filtro, a lista traz só o
+ * principal. A variação em situação diferente da dele (inativa de um produto ativo) continua como linha própria.
+ */
+function whereAgrupado(def: DefCadastro, f: FiltroLista) {
+  const g = def.agrupar;
+  if (!g || f.q?.trim() || Object.values(f.filtros ?? {}).some((v) => v?.trim())) return null;
+  return { OR: [{ [g.campo]: null }, { ativo: true, [g.pai]: { ativo: false } }, { ativo: false, [g.pai]: { ativo: true } }] };
+}
+/** O where da tela: a pesquisa e os filtros, com os registros agrupados (ou só os de um principal, `filhosDe`) */
+async function whereTela(def: DefCadastro, empresaId: string, f: FiltroLista, filhosDe?: string) {
+  const where = await whereLista(def, empresaId, f);
+  const extra = def.agrupar && filhosDe ? { [def.agrupar.campo]: filhosDe } : whereAgrupado(def, f);
+  return extra ? { AND: [where, extra] } : where;
+}
+
 /** Nome repetido (409 no campo) e, por garantia, o índice único do banco: nunca erro 500 */
 const recusaNome = (erro: string): ResultadoGravacao => ({ ok: false, status: 409, erro, campos: { nome: erro } });
 async function semRepetir(def: DefCadastro, gravar: () => Promise<ResultadoGravacao>): Promise<ResultadoGravacao> {
@@ -92,7 +108,7 @@ export interface PaginaCadastro {
 export async function listarCadastroPaginado(def: DefCadastro, empresaId: string, f: FiltroLista, sp: ParamsUrl): Promise<PaginaCadastro> {
   await REGRAS[def.entidade]?.antesDeListar?.(empresaId);
   const t = tabela(def);
-  const comBusca = await whereLista(def, empresaId, { ...f, ativo: "todos" });
+  const comBusca = await whereTela(def, empresaId, { ...f, ativo: "todos" }, sp.filhosDe ? String(sp.filhosDe) : undefined);
   const [ativos, inativos] = await Promise.all([t.count({ where: { ...comBusca, ativo: true } }), t.count({ where: { ...comBusca, ativo: false } })]);
   const total = f.ativo === "sim" ? ativos : f.ativo === "nao" ? inativos : ativos + inativos;
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
@@ -366,7 +382,7 @@ export async function rotulosCadastro(entidade: EntidadeCadastro, ids: string[],
 export async function idsCadastro(entidade: EntidadeCadastro, sp: Record<string, string>, empresaId: string, max: number) {
   const def = CADASTROS[entidade];
   const ativo: FiltroAtivo = sp.aba === "inativos" ? "nao" : sp.aba === "todos" ? "todos" : "sim";
-  const where = await whereLista(def, empresaId, { ativo, q: sp.q, filtros: Object.fromEntries((def.filtros ?? []).map((fl) => [fl.param, sp[fl.param]])) });
+  const where = await whereTela(def, empresaId, { ativo, q: sp.q, filtros: Object.fromEntries((def.filtros ?? []).map((fl) => [fl.param, sp[fl.param]])) });
   const [linhas, total] = await Promise.all([
     tabela(def).findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take: max + 1 }),
     tabela(def).count({ where }),

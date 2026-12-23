@@ -151,7 +151,7 @@ export function ReajustePrecoDoLote({ ids, onFechar, limpar, recarregar }: { ids
         <p className="text-sm" data-reajuste-feito>Preço de venda atualizado em <strong>{feito.n}</strong> {feito.n === 1 ? "produto" : "produtos"}. Fica no histórico em “Reajustes de preço”.</p>
       ) : (
         <div className="space-y-5" data-form-reajuste>
-          <p className="text-sm text-ink-muted">{ids.length} {ids.length === 1 ? "produto selecionado" : "produtos selecionados"}. Orçamentos e OS já feitos ficam como estão.</p>
+          <p className="text-sm text-ink-muted">{ids.length} {ids.length === 1 ? "produto selecionado" : "produtos selecionados"}, com as variações. Orçamentos e OS já feitos ficam como estão.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <FormField label="Reajuste para todos">
               <Select value={como} onChange={(e) => setComo(e.target.value as Como)} data-reajuste-como>

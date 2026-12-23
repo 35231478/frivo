@@ -5,7 +5,8 @@ import { Layers, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/avisos";
-import type { GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
+import { valorParaForm, type GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
+import { CADASTROS } from "@/lib/cadastros/registro";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
@@ -22,6 +23,9 @@ import type { VariacaoTela, VariacoesDoProduto } from "@/lib/produtos/variacao-s
 const AJUDA = "Cada combinação vira um produto, com código, preço, código de barras e saldo próprios. Ela entra no orçamento, na OS, na compra e no estoque. Preço vazio = o do produto principal.";
 const AJUDA_SALVAR = "As variações são salvas pelo botão Salvar variações; o restante do produto, pelo Salvar do formulário.";
 const SAI = "Sai das combinações: fica inativa ao salvar (o histórico continua).";
+
+/** O que é só da variação e não vem do produto principal */
+const PROPRIOS_DA_VARIACAO = new Set(["nome", "sku", "gtin", "codigoOrigem", "localEstoque", "estoqueMinimo", "estoqueMaximo", "controlaEstoque"]);
 
 interface Linha { preco: string; gtin: string; sku: string; quantidade: string; custo: string }
 const LINHA_VAZIA: Linha = { preco: "", gtin: "", sku: "", quantidade: "", custo: "" };
@@ -83,11 +87,30 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos, valores, muda
   const montado = !item && atributos.length ? JSON.stringify(corpo()) : "";
   useEffect(() => { if (!item && (valores.variacoes ?? "") !== montado) mudar("variacoes", montado); }, [montado]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Só preenche o formulário: nada é gravado até o Salvar. O que identifica a variação (nome, códigos, estoque) fica
+  async function usarDadosDoPai() {
+    setSalvando(true); setErro(null);
+    try {
+      const r = await fetch(`/api/cadastros/produtos/${item!.produtoPaiId}`, { cache: "no-store" });
+      const pai = await r.json().catch(() => null);
+      if (!r.ok || !pai?.id) { setErro(pai?.erro ?? "Não foi possível carregar o produto principal."); return; }
+      for (const c of CADASTROS.produtos.campos) if (c.tipo !== "estruturado" && !PROPRIOS_DA_VARIACAO.has(c.key) && !bloqueado(c)) mudar(c.key, valorParaForm(c, pai[c.key]));
+      toast("Dados do produto principal copiados para o formulário.");
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+  }
+
   if (ehVariacao) {
     return (
-      <p className="text-sm text-ink-muted" data-variacao-de>
-        Este produto é uma variação{item.produtoPai?.nome ? ` de ${item.produtoPai.nome}` : ""}. Os atributos e as outras variações se editam no produto principal.
-      </p>
+      <div className="space-y-3">
+        <p className="text-sm text-ink-muted" data-variacao-de>
+          Este produto é uma variação{item.produtoPai?.nome ? ` de ${item.produtoPai.nome}` : ""}. Os atributos e as outras variações se editam no produto principal.
+        </p>
+        {!somenteLeitura && (
+          <Button type="button" variant="secondary" size="sm" loading={salvando} onClick={() => void usarDadosDoPai()} data-usar-dados-do-pai
+            title="Repete unidade, categoria, valor de venda e dados fiscais do produto principal">Utilizar dados do produto principal</Button>
+        )}
+        {erro && <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>}
+      </div>
     );
   }
   if (erroCarga) return <p className="text-sm text-atrasado-texto" role="alert">{erroCarga}</p>;

@@ -74,3 +74,24 @@ export async function abrirKits(empresaId: string, quantidades: Map<string, numb
   }
   return saida;
 }
+
+export interface SituacaoKit {
+  nome: string;
+  /** Quantos kits dá para montar com o saldo de hoje; null = nenhum item controla estoque */
+  kits: number | null;
+  itens: { produtoId: string; nome: string; unidade: string; porKit: number; saldo: number | null; kits: number | null }[];
+}
+
+/** O saldo de cada item e quantos kits dá para montar (Ver situação do estoque). null = não é um kit desta empresa */
+export async function situacaoDoKit(empresaId: string, produtoId: string): Promise<SituacaoKit | null> {
+  const kit = (await kitsDosProdutos(empresaId, [produtoId])).get(produtoId);
+  if (!kit) return null;
+  const saldos = new Map((await prisma.produto.findMany({ where: { empresaId, id: { in: kit.itens.map((i) => i.produtoId) } }, select: { id: true, saldo: true } })).map((p) => [p.id, Number(p.saldo)]));
+  const itens = kit.itens.map((i) => {
+    const saldo = i.controlaEstoque ? saldos.get(i.produtoId) ?? 0 : null;
+    // O arredondamento tira a sobra do ponto flutuante (0,3 ÷ 0,1 = 3 kits, não 2)
+    return { produtoId: i.produtoId, nome: i.nome, unidade: i.unidade, porKit: i.quantidade, saldo, kits: saldo == null || i.quantidade <= 0 ? null : Math.max(0, Math.floor(arred(saldo / i.quantidade))) };
+  });
+  const limites = itens.flatMap((i) => (i.kits == null ? [] : [i.kits]));
+  return { nome: kit.nome, kits: limites.length ? Math.min(...limites) : null, itens };
+}
