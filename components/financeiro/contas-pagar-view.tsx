@@ -39,7 +39,7 @@ import { dicaDaParte, type PartePagar } from "@/lib/financeiro/rateio-parte";
 import { CHAVES_PAGAR, totaisPagar } from "@/lib/listagem/totais-selecao";
 import { rotuloSelecao, temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-view";
 import { rotuloCompetencia } from "@/lib/financeiro/conta-pagar-recorrencia";
-import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
+import { numeroNoConjunto, resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCentros, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import {
@@ -424,8 +424,9 @@ function ContasPagarCorpo({
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
                 { id: "vencimento", titulo: "Vencimento", largura: 120, ordenar: "vencimento" },
-                // Sem espaço (zoom de 125% com o menu fixo), depois de as colunas de texto encolherem: sai o Pagamento
                 { id: "pagamento", titulo: "Pagamento", largura: 124, ordenar: "pagamento", dica: DICA_COLUNA_PAGAMENTO, saiSemEspaco: 1 },
+                // Número da parcela: "2/3" (parcelado, duplicata da nota), "5/12" (repetição); sem fim, só o número. Ordena pelo número; sem espaço, é a primeira a sair (o resumo já traz o número)
+                { id: "parcela", titulo: "Parcela", largura: 84, ordenar: "parcela", saiSemEspaco: 0, dica: "A posição da despesa na série: parcela, duplicata da nota ou repetição. Repetição sem fim mostra só o número." },
                 { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
                 { id: "total", titulo: "Total (R$)", alinhar: "direita", largura: 112, obrigatoria: true, ordenar: "total" },
                 { id: "aPagar", titulo: "A pagar (R$)", alinhar: "direita", largura: 116, ordenar: "aPagar" },
@@ -460,6 +461,7 @@ function ContasPagarCorpo({
                         {pag.data ? formatarData(pag.data) : "—"}
                       </span>
                     ),
+                    parcela: <span className={cn(PLANILHA.data, "text-ink")} data-parcela-coluna>{numeroNoConjunto(c) ?? "—"}</span>,
                     resumo: <ResumoLancamento c={c} categorias={categorias} onAbrir={() => abrirDetalhe(c.id)} />,
                     total: (
                       <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor title={dicaDaParte(c.parte, c.valorTotal)}>

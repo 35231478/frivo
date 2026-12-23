@@ -10,7 +10,7 @@ import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faixaDaColuna, type Db } from "@/lib/financeiro/movimentos-server";
 import { RETENCOES } from "@/lib/financeiro/retencoes";
 import {
-  federaisDaNota, federaisPorItem, filtroIssDaUrl, montarImpostosNotas, type Federais, type NotaImpostosEntrada,
+  federaisDaNota, federaisPorItem, filtroIssDaUrl, montarImpostosNotas, situacaoNotaDaUrl, type Federais, type NotaImpostosEntrada,
 } from "@/lib/financeiro/impostos-notas";
 
 type Sp = Record<string, string | undefined>;
@@ -18,11 +18,13 @@ const ALIQUOTAS = Object.fromEntries(RETENCOES.map((r) => [r.campo, true])) as R
 
 export async function impostosNotasDaEmpresa(empresaId: string, sp: Sp, agora: Date = new Date(), db: Db = prisma) {
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
+  // A situação da nota (Conta Azul): as autorizadas; ou as canceladas, com os impostos que levavam
+  const situacao = situacaoNotaDaUrl(sp.situacao);
   const faixa = faixaDaColuna(periodo);
   // Todo o período: sem condição de data (um OR com o filtro vazio não acha nada)
   const datas = periodo.dias ? { OR: [faixa("autorizadaEm"), { AND: [{ autorizadaEm: null }, faixa("criadoEm")] }] } : {};
   const notas = await db.notaFiscal.findMany({
-    where: { empresaId, status: "CONCLUIDO", ...datas },
+    where: { empresaId, status: situacao === "canceladas" ? "CANCELADO" : "CONCLUIDO", ...datas },
     orderBy: [{ autorizadaEm: "asc" }, { id: "asc" }],
     select: {
       id: true, numero: true, autorizadaEm: true, criadoEm: true, valorServicos: true, valorDesconto: true, aliquotaIss: true, issRetido: true,
@@ -60,5 +62,10 @@ export async function impostosNotasDaEmpresa(empresaId: string, sp: Sp, agora: D
     };
   });
   const filtro = filtroIssDaUrl(sp.iss);
-  return { periodo: periodoTela(periodo), filtro, ...montarImpostosNotas(entradas, filtro) };
+  // O filtro de cliente: só um cliente com nota no período (o id de outra empresa não acha nada)
+  const clientes = [...new Map(entradas.map((e) => [e.clienteId, e.cliente])).entries()]
+    .map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const cliente = clientes.find((c) => c.id === sp.cliente) ?? null;
+  const escolhidas = cliente ? entradas.filter((e) => e.clienteId === cliente.id) : entradas;
+  return { periodo: periodoTela(periodo), filtro, situacao, clientes, cliente, ...montarImpostosNotas(escolhidas, filtro) };
 }
