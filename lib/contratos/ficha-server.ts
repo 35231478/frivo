@@ -45,7 +45,7 @@ export async function planosDoContrato(u: Quem, c: { id: string; clienteId: stri
   const vePmoc = pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(u.empresaId, "pmoc"));
   if (!vePmoc) return null;
   const planos = await prisma.pmoc.findMany({
-    where: { empresaId: u.empresaId, contratoId: c.id, ativo: true }, orderBy: { dataInicio: "desc" },
+    where: { empresaId: u.empresaId, contratoId: c.id, ativo: true }, orderBy: [{ dataInicio: "desc" }, { nome: "asc" }],
     select: { id: true, nome: true, status: true, unidadeId: true, dataInicio: true, dataExpiracao: true },
   });
   const podeCriarPlano = pode(u.permissoes, "pmoc", "criar", u.role);

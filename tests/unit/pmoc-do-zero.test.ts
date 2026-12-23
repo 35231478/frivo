@@ -37,9 +37,16 @@ it("andamentoDosPlanos: o que falta publicar e assinar, e se a ART e o RT precis
   expect([a.rascunhos.length, a.publicados.length, a.semAssinatura.map((p) => p.id), a.faltaArt, a.faltaRt]).toEqual([1, 3, ["p2", "p4"], true, false]);
 });
 
+it("situacaoDoPlano: o local não se repete na segunda linha", () => {
+  const plano = { id: "p", nome: "PMOC 2026 — Loja 01", status: "RASCUNHO" as const, equipamentos: 17 };
+  expect(situacaoDoPlano(plano, "Loja 01")).toBe("PMOC 2026 · 17 equipamentos · Rascunho");
+  // Nome escolhido pela empresa, sem o local no fim: fica inteiro
+  expect(situacaoDoPlano({ ...plano, nome: "Climatização do prédio" }, "Loja 01")).toBe("Climatização do prédio · 17 equipamentos · Rascunho");
+});
+
 it("situacaoDoPlano: a linha de cada plano", () => {
-  expect(situacaoDoPlano({ id: "p", nome: "P", status: "RASCUNHO", equipamentos: 17, falta: ["número da ART"] })).toBe("Rascunho · 17 equipamentos · Falta: número da ART");
-  expect(situacaoDoPlano({ id: "p", nome: "P", status: "PUBLICADO", equipamentos: 1, falta: [], assinatura: ASSINADO })).toBe("Publicado · 1 equipamento · Assinado por Ana Souza em 22/12/2026");
+  expect(situacaoDoPlano({ id: "p", nome: "P", status: "RASCUNHO", equipamentos: 17, falta: ["número da ART"] })).toBe("P · 17 equipamentos · Rascunho · Falta: número da ART");
+  expect(situacaoDoPlano({ id: "p", nome: "P", status: "PUBLICADO", equipamentos: 1, falta: [], assinatura: ASSINADO })).toBe("P · 1 equipamento · Publicado · Assinado por Ana Souza em 22/12/2026");
   expect(situacaoDoPlano({ id: "p", nome: "P", status: "PUBLICADO", equipamentos: 2, assinatura: { ...ASSINADO, situacao: "ALTERADO" } })).toContain("Alterado depois da assinatura de 22/12/2026");
 });
 

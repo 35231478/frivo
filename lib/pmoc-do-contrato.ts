@@ -56,6 +56,12 @@ export function nomeDoRascunho(local: string, dataInicio: string): string {
   return `PMOC ${dataInicio.slice(0, 4)} — ${local.trim() || "Local"}`.slice(0, 150);
 }
 
+/** "PMOC 2026 — Loja 01" na linha da Loja 01 vira "PMOC 2026". O nome que não termina com o local fica inteiro */
+export function nomeSemOLocal(nome: string, local: string): string {
+  const fim = ` — ${local.trim()}`;
+  return local.trim() && nome.trim().endsWith(fim) ? nome.trim().slice(0, -fim.length).trim() || nome : nome;
+}
+
 /** Um local coberto pelo contrato: com ou sem plano ligado a este contrato */
 export interface LocalDoContrato {
   unidadeId: string;

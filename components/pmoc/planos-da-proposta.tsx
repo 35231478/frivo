@@ -3,20 +3,21 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, FileBadge, Plus } from "lucide-react";
+import { ChevronRight, FileBadge, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { PublicarEAssinar } from "@/components/pmoc/publicar-e-assinar";
 import { formatarData } from "@/lib/utils";
-import { locaisSemPlano, resumoDosRascunhos, type LocalDoContrato, type PlanoDoLocal, type ResultadoRascunhos } from "@/lib/pmoc-do-contrato";
+import { locaisSemPlano, nomeSemOLocal, resumoDosRascunhos, type LocalDoContrato, type PlanoDoLocal, type ResultadoRascunhos } from "@/lib/pmoc-do-contrato";
 
-/** "Rascunho · 17 equipamentos · Falta: número da ART" / "Publicado · 17 equipamentos · Assinado por Ana em 22/12/2026" */
-export function situacaoDoPlano(p: PlanoDoLocal): string {
+/** "PMOC 2026 · 17 equipamentos · Rascunho · Falta: número da ART". O local já está na linha de cima */
+export function situacaoDoPlano(p: PlanoDoLocal, local = ""): string {
   const a = p.assinatura;
   return [
-    p.status === "PUBLICADO" ? "Publicado" : "Rascunho",
+    nomeSemOLocal(p.nome, local),
     p.equipamentos != null && (p.equipamentos === 1 ? "1 equipamento" : `${p.equipamentos} equipamentos`),
+    p.status && (p.status === "PUBLICADO" ? "Publicado" : "Rascunho"),
     !!p.falta?.length && `Falta: ${p.falta.join(", ")}`,
     p.status === "PUBLICADO" && a?.situacao === "ASSINADO" && `Assinado por ${a.nome} em ${formatarData(a.em!)}`,
     p.status === "PUBLICADO" && a?.situacao === "ALTERADO" && `Alterado depois da assinatura de ${formatarData(a.em!)}`,
@@ -83,12 +84,17 @@ export function PlanosDaProposta({ contratoId, clienteId, locais, podeCriar, pod
       {comPlano.length > 0 && (
         <ul className="divide-y divide-surface-border border border-surface-border rounded-lg">
           {comPlano.map((l) => (
-            <li key={l.unidadeId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-              <span className="min-w-0 break-words sm:truncate"><span className="text-ink-muted">{l.nome}:</span> <span className="font-medium text-ink">{l.plano!.nome}</span>
-                {l.plano!.status && <span className="block text-xs text-ink-muted sm:truncate" data-situacao-do-plano={l.plano!.status}>{situacaoDoPlano(l.plano!)}</span>}
-              </span>
-              <Link href={`/pmoc/${l.plano!.id}`} className="inline-flex items-center gap-1 font-medium text-primary-600 hover:underline shrink-0" data-plano-do-local={l.plano!.id}>
-                {novos.has(l.plano!.id) && l.plano!.status !== "PUBLICADO" ? "Conferir e publicar" : "Abrir o plano"} <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+            <li key={l.unidadeId}>
+              <Link href={`/pmoc/${l.plano!.id}`} data-plano-do-local={l.plano!.id}
+                className="group flex items-center gap-3 px-3 py-2.5 min-h-11 text-sm hover:bg-surface-alt focus-visible:bg-surface-alt">
+                <span className="min-w-0 flex-1 break-words">
+                  <span className="block font-medium text-ink">{l.nome}</span>
+                  <span className="block text-xs text-ink-muted" data-situacao-do-plano={l.plano!.status}>{situacaoDoPlano(l.plano!, l.nome)}</span>
+                </span>
+                <span className="hidden sm:inline font-medium text-primary-600 group-hover:underline shrink-0">
+                  {novos.has(l.plano!.id) && l.plano!.status !== "PUBLICADO" ? "Conferir e publicar" : "Abrir o plano"}
+                </span>
+                <ChevronRight className="w-4 h-4 shrink-0 text-ink-muted" aria-hidden />
               </Link>
             </li>
           ))}

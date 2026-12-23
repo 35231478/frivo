@@ -78,7 +78,8 @@ describe("a seção Planos de manutenção da proposta convertida", () => {
     expect(html).toContain("2 locais ainda não têm plano.");
     expect(html).toMatch(/data-criar-planos[^>]*>[\s\S]*?Criar 2 planos em rascunho/);
     expect(html).toContain('href="/pmoc/p1"');
-    expect(html).toContain("PMOC 2027 — Sede");
+    expect(html).toContain("PMOC 2027"); // o local fica na primeira linha, sem repetir no nome do plano
+    expect(html).not.toContain("PMOC 2027 — Sede");
   });
   it("um local só: a frase e o botão no singular", async () => {
     const html = await render({ contratoId: "k1", locais: [locais[1]], podeCriar: true });

@@ -18,6 +18,7 @@ vi.mock("@/components/arts/campo-art", () => ({
 
 import { EquipamentosCobertos } from "@/components/orcamento/equipamentos-cobertos";
 import { PublicarEAssinar } from "@/components/pmoc/publicar-e-assinar";
+import { PlanosDaProposta } from "@/components/pmoc/planos-da-proposta";
 import type { LocalDoContrato } from "@/lib/pmoc-do-contrato";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -110,5 +111,18 @@ describe("PublicarEAssinar", () => {
     expect(escrever).toHaveBeenCalledWith("https://x/relatorio/pmoc-assinatura/t");
     await tela([p("ASSINADO")]);
     expect(el("[data-publicar-e-assinar]")).toBeNull();
+  });
+});
+
+describe("PlanosDaProposta: a lista dos planos", () => {
+  it("a linha inteira abre o plano; o local aparece uma vez só", async () => {
+    const locais = [{ unidadeId: "u1", nome: "Loja 01", plano: { id: "p1", nome: "PMOC 2026 — Loja 01", status: "RASCUNHO", equipamentos: 17 } }] as LocalDoContrato[];
+    await act(async () => raiz.render(createElement(PlanosDaProposta, { contratoId: "ct1", locais, podeCriar: true })));
+    const linha = document.querySelector("[data-planos-da-proposta] li")!;
+    const link = linha.querySelector("a")!;
+    expect(linha.children).toHaveLength(1);
+    expect(link.getAttribute("href")).toBe("/pmoc/p1");
+    expect(link.querySelector("[data-situacao-do-plano]")!.textContent).toBe("PMOC 2026 · 17 equipamentos · Rascunho");
+    expect(link.textContent!.match(/Loja 01/g)).toHaveLength(1);
   });
 });

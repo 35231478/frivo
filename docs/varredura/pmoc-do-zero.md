@@ -49,12 +49,12 @@ O mesmo bloco de publicar e assinar fica na aba "Planos de manutenção" do cont
 - Contrato cancelado ou encerrado fecha o link. O link vence como os outros links públicos.
 - O link é do contrato, não do plano: quem recebe o link de um plano só não vê os outros locais (D-21).
 
-## Decisões para o Edione
+## Decisões (23/12)
 
-| Nº | Pergunta | Como está | Recomendação |
-|----|----------|-----------|--------------|
-| D-30 | O equipamento cadastrado na proposta fica no cadastro do cliente se a proposta for recusada? | Fica, e a janela avisa | Manter: o levantamento serve para a próxima proposta |
-| D-31 | O responsável técnico também assina o plano no sistema, como o cliente? | Não. O PDF traz a linha dele para assinar | Esperar a resposta da pergunta J2 (assinatura aceita pelo CREA) |
+| Nº | Decisão | Como ficou |
+|----|---------|------------|
+| D-30 | O equipamento cadastrado numa proposta recusada fica no cadastro do cliente | Mantido. A janela avisa |
+| D-31 | A assinatura do responsável técnico no plano, pelo sistema | Espera a resposta da J2. O PDF traz a linha dele para assinar |
 
 ## Pergunta para o responsável técnico
 
