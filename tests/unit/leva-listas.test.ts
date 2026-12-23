@@ -41,7 +41,7 @@ vi.mock("@/lib/prisma", async () => {
           contratos: 0,
         },
         responsavelTecnico: null,
-        contatosCliente: [],
+        contatosCliente: [], marcadores: [],
       }),
       orcamento: (r, T) => ({ cliente: T("cliente").find((c) => c.id === r.clienteId) ?? null, _count: { ordensServico: 0 } }),
       ordemServico: (r, T) => ({ cliente: T("cliente").find((c) => c.id === r.clienteId) ?? null, unidade: null, responsavel: null, atividades: [], medicaoItens: [] }),
