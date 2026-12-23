@@ -180,7 +180,7 @@ describe("seleção, colunas e ordem", () => {
     expect($(".fixed [data-barra-contagem]")).toBeNull();
     await clicar(barra.querySelector("[data-acoes-lote]"));
     // As ações do Conta Azul, na ordem dele, com o Renegociar em 2º (o link da faixa continua)
-    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["cobranca", "renegociar", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "editar", "cancelar"]);
+    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["cobranca", "renegociar", "baixar", "emAberto", "vencimento", "valor", "conta", "editar", "cancelar", "excluir", "boletos"]);
   });
 
   it("colunas do Conta Azul, todas ordenáveis; as do Frivo no 'Colunas' (desligadas); a Previsão ligada mostra a data", async () => {
@@ -253,7 +253,7 @@ describe("barra e Mais filtros", () => {
   it("Mais filtros na ordem do Conta Azul, depois os do Frivo; sem 'Banco'; origem, data do lançamento e previsão vão para a URL", async () => {
     await tela();
     await clicar($("[data-mais-filtros]"));
-    expect($$("[data-filtro-caixa]").map((o) => o.getAttribute("data-filtro-opcao"))).toEqual([
+    expect($$("[data-filtro-caixa]").map((o) => o.getAttribute("data-filtro-caixa"))).toEqual([
       "clienteId", "categoria", "centro", "lancamento", "forma", "origem", "previsao", "recebimento", "recorrencia", "status", "valor", "cadastro", "aviso", "boleto", "cancelados",
     ]);
     // Os nomes dos 12 do Conta Azul (prints de 11/12), na ordem dele
@@ -267,9 +267,10 @@ describe("barra e Mais filtros", () => {
     await escolher(origem, "CONTRATO");
     await clicar($("[data-aplicar-filtros]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?origem=CONTRATO");
-    nav.qs = "prevDe=2026-11-25";
+    nav.qs = "prevDe=2026-11-25"; // o filtro ativo vem da URL como etiqueta; clicar nela abre o painel
     await tela({ filtros: { origem: "", prevDe: "2026-11-25" } });
-    await clicar($("[data-mais-filtros]"));
+    expect(txt($("[data-etiqueta-filtro=previsao]"))).toBe("Previsão de recebimento: a partir de 25/11/2026");
+    await clicar($("[data-etiqueta-filtro=previsao] button"));
     expect($<HTMLInputElement>('[data-filtro-datas="prevDe"] input[aria-label="Previsão de recebimento: de"]')!.value).toBe("25/11/2026");
     await digitar($('[data-filtro-datas="prevDe"] input[aria-label="Previsão de recebimento: até"]'), "30/11/2026");
     await clicar($("[data-aplicar-filtros]"));
@@ -277,7 +278,7 @@ describe("barra e Mais filtros", () => {
     nav.qs = "lancDe=2026-11-01";
     await tela({ filtros: { lancDe: "2026-11-01" } });
     await clicar($("[data-mais-filtros]"));
-    expect($('[data-filtro-datas="lancDe"]')).not.toBeNull();
+    expect(txt($("[data-etiqueta-filtro=lancamento]"))).toBe("Data do lançamento: a partir de 01/11/2026");
   });
 });
 
@@ -289,18 +290,16 @@ describe("menu ⋮ e detalhes", () => {
     await clicar($("[data-acao=menu]"));
   }
 
-  it("na ordem do Conta Azul, com os nomes da parcela; os extras do Frivo depois do separador; itens numa linha, à esquerda", async () => {
+  it("na ordem do Conta Azul, com os nomes da parcela; Parcelar, Conferir, recibo e NF-e só no detalhe; itens numa linha, à esquerda", async () => {
     const onAbrirConta = vi.fn();
     await menu(PARCELA, { onAbrirConta });
     const itens = $$("[data-menu-acoes] [data-item]");
     expect(itens.map(txt)).toEqual([
-      "Acessar cobrança", "Download do boleto", "Enviar cobrança por WhatsApp", "Enviar cobrança por e-mail", "Cancelar cobrança",
+      "Acessar cobrança", "Download do boleto", "Enviar cobrança", "Cancelar cobrança",
       "Informar recebimento", "Editar parcela", "Marcar como perda", "Ver detalhes da parcela", "Ver detalhes do lançamento",
       "Clonar lançamento", "Excluir parcela", "Renegociar",
-      "Parcelar", "Conferir boleto no banco", "Emitir recibo (PDF)",
     ]);
     for (const i of itens) { expect(i.className).toContain("whitespace-nowrap"); expect(i.className).toContain("text-left"); }
-    expect($("[data-menu-acoes] [role=separator], [data-menu-acoes] hr, [data-menu-acoes] [data-separador]")).not.toBeNull();
     await clicar($('[data-menu-acoes] [data-item="detalhes-lancamento"]'));
     expect(onAbrirConta).toHaveBeenCalledWith("L1");
   });

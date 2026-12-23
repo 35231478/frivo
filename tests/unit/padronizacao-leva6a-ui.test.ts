@@ -128,7 +128,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect($("[data-ir-reajustes]")).toBeNull();
   });
 
-  it("o alto é o cabeçalho padrão: título, total, busca, Mais filtros, Imprimir, Mais ações (Relatório e Reajustes) e Novo contrato", async () => {
+  it("o alto é o cabeçalho padrão: título, total, busca, Filtrar, Imprimir, Mais ações (Relatório e Reajustes) e Novo contrato", async () => {
     await abrirLista(permissoesTotais());
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toContain("Contratos");
@@ -138,7 +138,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect(topo.querySelector("[data-novo-contrato]")!.getAttribute("href")).toBe("/contratos/novo");
     // os cartões de resumo saíram do alto; o botão dos filtros leva o nome do Conta Azul (23/12)
     expect($("[data-card-resumo]")).toBeNull();
-    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Mais filtros");
+    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtrar");
     expect(topo.querySelector('[data-botao-topo="imprimir"]')).toBeTruthy();
     await clicar(topo.querySelector("[data-mais-acoes]"));
     expect($('[data-item="imprimir"]')).toBeTruthy(); // o menu do celular leva os botões do topo

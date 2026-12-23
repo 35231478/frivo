@@ -10,6 +10,11 @@
  *    fornecedor, e o arquivo como anexo da conta. A linha é "pega" (Pendente → Lançado) na mesma transação: duas
  *    chamadas ao mesmo tempo geram UMA conta só.
  *  - Descartar e restaurar.
+ *  - Auditoria de 23/12 (linhas 252 a 259): receita na mesma lista (Transformar em), um arquivo com vários lançamentos
+ *    (as outras linhas apontam para a primeira, que guarda o arquivo), as regras próprias de Importações, que podem
+ *    gravar sozinhas, e o parecido que já existe (Anexar fica em lib/importacoes/vincular-server.ts).
+ * `semFolha` = quem pede não tem a permissão Folha: o documento ligado a uma conta de folha não aparece nem baixa, e nada
+ * é lançado numa categoria de folha (lib/financeiro/sigilo-folha).
  * Empresa SEMPRE a da sessão (quem chama passa); documento, categoria e fornecedor de outra empresa nunca entram.
  */
 import { Prisma } from "@prisma/client";
@@ -17,20 +22,34 @@ import { prisma } from "@/lib/prisma";
 import { formatarCpfCnpj } from "@/lib/utils";
 import { sha256Hex } from "@/lib/arquivos/chave";
 import { camposDoArquivo, criarComArquivo, guardar, lerBytes } from "@/lib/arquivos/servidor";
-import { ErroRefEmpresa, categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar } from "@/lib/ref-empresa";
+import { ErroRefEmpresa, categoriaParaGravar, centroCustoParaGravar } from "@/lib/ref-empresa";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { criarDespesa } from "@/lib/financeiro/nova-despesa-server";
 import { automacoesDaEmpresa } from "@/lib/financeiro/conciliacao-server";
-import { ErroDocumento, lerDocumentoSemIa, tipoDoArquivo, type LeituraDocumento } from "@/lib/financeiro/documento-despesa";
-import { TAMANHO_MAX_FOTO, lerDocumentoComIa } from "@/lib/financeiro/documento-despesa-ia";
-import { completarLeitura, type Duplicidade } from "@/lib/financeiro/documento-despesa-server";
+import type { Automacao } from "@/lib/financeiro/conciliacao";
+import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import { ErroDocumento, tipoDoArquivo, type LeituraDocumento } from "@/lib/financeiro/documento-despesa";
+import { TAMANHO_MAX_FOTO } from "@/lib/financeiro/documento-despesa-ia";
+import { lerDocumentosComIa } from "@/lib/financeiro/documentos-varios-ia";
+import { categoriasDeFolha, condicoesDaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { MSG_FOLHA } from "@/lib/financeiro/sigilo-folha";
+import { completarLeitura, type LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
+import { completarLeituraReceita, type LeituraReceitaCompleta } from "@/lib/financeiro/documento-receita-server";
+import { descricaoDaLeituraReceita } from "@/lib/financeiro/documento-receita";
+import { criarReceita } from "@/lib/financeiro/nova-receita-server";
 import { ErroOcr } from "@/lib/ocr-ia";
 import { LIMITE_POR_HORA, custoUsd, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
 import type { Permissoes } from "@/lib/permissoes";
 import {
-  ABAS_FILA, MAX_ARQUIVOS_POR_ENVIO, MAX_LOTE, TAMANHO_MAX_DOCUMENTO, dadosIniciais, motivoNaoLancar, regraQueCasa,
-  situacaoDaAba, tituloDoDocumento, type AbaFila, type DadosLancamento, type MaisCamposLancamento, type OrigemFila, type RegraFila, type SituacaoFila,
+  ABAS_FILA, MAX_ARQUIVOS_POR_ENVIO, MAX_LOTE, MAX_LOTE_LINHAS, TAMANHO_MAX_DOCUMENTO, dadosIniciais, motivoNaoLancar, regraQueCasa,
+  MSG_SEM_CLIENTE, situacaoDaAba, tituloDoDocumento, type AbaFila, type DadosLancamento, type OrigemFila, type RegraFila, type SituacaoFila,
 } from "@/lib/importacoes/fila";
+import {
+  automacaoDoDocumento, contraparteDaLeitura, lerArquivoDaFila, leituraReceitaDe, motivoNaoGravarSozinha, tipoSugerido,
+  type FiltroTipo, type TipoLancamentoFila,
+} from "@/lib/importacoes/lancamentos";
+import { parecidos, type LancamentoParecido } from "@/lib/importacoes/parecidos-server";
+import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 export class ErroFila extends Error {
   constructor(msg: string, public status = 400) { super(msg); }
@@ -75,7 +94,7 @@ export async function receberArquivos(
     if (a.bytes.length > TAMANHO_MAX_DOCUMENTO) { r.recusados.push({ nome, erro: "Arquivo maior que 10 MB. Envie um arquivo menor." }); continue; }
     const mime = mimeDosBytes(a.bytes);
     if (!mime) { r.recusados.push({ nome, erro: "Envie o XML da NF-e, o PDF ou a foto do documento." }); continue; }
-    if (mime === "application/xml" && !lerDocumentoSemIa({ bytes: a.bytes }).ok) { r.recusados.push({ nome, erro: "Este XML não é de uma NF-e." }); continue; }
+    if (mime === "application/xml" && !lerArquivoDaFila(a.bytes).ok) { r.recusados.push({ nome, erro: "Este XML não é de uma NF-e nem de uma NFS-e." }); continue; }
     const sha256 = sha256Hex(a.bytes);
     const ja = await prisma.documentoImportado.findFirst({ where: { empresaId, sha256 }, select: { id: true } });
     if (ja) { r.repetidos.push({ id: ja.id, nome }); continue; }
@@ -115,49 +134,116 @@ const MSG_LEITURA: Record<number, string> = {
 export const MSG_SEM_LEITURA = "Leitura de foto e PDF desligada nesta empresa. Preencha à mão.";
 export const MSG_LER_NA_FILA = "Chegou por e-mail e ainda não foi lido. Use Ler de novo ou preencha à mão.";
 
+export interface ResultadoLeitura {
+  lido: boolean;
+  erro: string | null;
+  /** Quantos lançamentos o arquivo trouxe (só quando mais de um) */
+  lancamentos?: number;
+  /** Quantos uma regra de Importações já gravou sozinha */
+  gravados?: number;
+}
+
+/** O arquivo da linha: o da primeira linha, quando ele tem vários lançamentos */
+const ARQUIVO = { id: true, nome: true, tipo: true, tamanho: true, conteudo: true, chaveArquivo: true, sha256: true, arquivoPendente: true } as const;
+export async function arquivoDaLinha(empresaId: string, id: string, db: Prisma.TransactionClient | typeof prisma = prisma) {
+  const d = await db.documentoImportado.findFirst({ where: { id, empresaId }, select: { ...ARQUIVO, documentoOrigem: { select: ARQUIVO } } });
+  if (!d) return null;
+  const { documentoOrigem, ...proprio } = d;
+  return documentoOrigem ?? proprio;
+}
+
 /**
- * Lê o documento e grava a leitura (ou o motivo de não ter lido). `comIa` = a empresa tem o módulo Frivo IA: só aí
- * PDF e foto são lidos. Nunca lança erro de leitura: ele fica na linha, e a pessoa preenche à mão.
+ * Lê o arquivo e grava a leitura (ou o motivo de não ter lido). `comIa` = a empresa tem o módulo Frivo IA: só aí PDF e
+ * foto são lidos. Um arquivo com vários lançamentos vira uma linha por lançamento. Ler de novo refaz as linhas, e só
+ * vale enquanto nenhuma virou conta. Nunca lança erro de leitura: ele fica na linha, e a pessoa preenche à mão.
  */
-export async function lerDocumento(empresaId: string, usuarioId: string | null, id: string, o: { comIa: boolean }): Promise<{ lido: boolean; erro: string | null }> {
-  const d = await prisma.documentoImportado.findFirst({ where: { id, empresaId }, select: { id: true, conteudo: true, chaveArquivo: true, tipo: true, situacao: true } });
+export async function lerDocumento(empresaId: string, usuarioId: string | null, id: string, o: { comIa: boolean }): Promise<ResultadoLeitura> {
+  const pedido = await prisma.documentoImportado.findFirst({ where: { id, empresaId }, select: { id: true, documentoOrigemId: true } });
+  if (!pedido) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
+  const d = await prisma.documentoImportado.findFirst({
+    where: { id: pedido.documentoOrigemId ?? pedido.id, empresaId },
+    select: { id: true, nome: true, origem: true, remetente: true, criadoPorId: true, criadoEm: true, conteudo: true, chaveArquivo: true, sha256: true, tipo: true, tamanho: true, situacao: true, _count: { select: { partes: { where: { situacao: { not: "PENDENTE" } } } } } },
+  });
   if (!d) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
-  if (d.situacao !== "PENDENTE") return { lido: false, erro: null };
-  const gravar = async (leitura: LeituraDocumento | null, erro: string | null) => {
-    await prisma.documentoImportado.updateMany({
-      where: { id: d.id, empresaId, situacao: "PENDENTE" },
-      data: { leitura: leitura ? (leitura as unknown as Prisma.InputJsonValue) : Prisma.DbNull, leituraErro: erro, lidoEm: new Date() },
+  if (d.situacao !== "PENDENTE" || d._count.partes) return { lido: false, erro: null };
+  const gravar = async (leituras: LeituraDocumento[], erro: string | null): Promise<ResultadoLeitura> => {
+    const cnpj = leituras.length ? (await prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnpj: true } }))?.cnpj : null;
+    const campos = (l: LeituraDocumento | undefined) => ({
+      leitura: l ? (l as unknown as Prisma.InputJsonValue) : Prisma.DbNull, leituraErro: erro, lidoEm: new Date(),
+      ...(l && { tipoLancamento: tipoSugerido(l, cnpj) }),
     });
-    return { lido: !!leitura, erro };
+    const ids = await prisma.$transaction(async (tx) => {
+      const pegou = await tx.documentoImportado.updateMany({ where: { id: d.id, empresaId, situacao: "PENDENTE" }, data: campos(leituras[0]) });
+      if (!pegou.count) return [];
+      await tx.documentoImportado.deleteMany({ where: { empresaId, documentoOrigemId: d.id, situacao: "PENDENTE" } });
+      const novos = [d.id];
+      for (const [i, l] of leituras.slice(1).entries()) {
+        const parte = i + 2;
+        // O arquivo fica na primeira linha; o "#2" só deixa a chave (empresa, arquivo) única em cada lançamento
+        novos.push((await tx.documentoImportado.create({
+          data: {
+            empresaId, origem: d.origem, remetente: d.remetente, nome: d.nome, tipo: d.tipo, tamanho: d.tamanho, chaveArquivo: d.chaveArquivo,
+            sha256: `${d.sha256}#${parte}`, criadoPorId: d.criadoPorId, criadoEm: d.criadoEm, documentoOrigemId: d.id, parte, ...campos(l),
+          },
+          select: { id: true },
+        })).id);
+      }
+      return novos;
+    }, { timeout: 20_000 });
+    const gravados = ids.length && leituras.length ? await gravarSozinhas(empresaId, ids) : 0;
+    return { lido: leituras.length > 0, erro, ...(leituras.length > 1 && { lancamentos: leituras.length }), ...(gravados && { gravados }) };
   };
   const bytes = await lerBytes(d);
-  if (!bytes) return gravar(null, "Arquivo indisponível no momento. Tente ler de novo.");
-  const r = lerDocumentoSemIa({ bytes });
-  if (r.ok) return gravar(r.leitura, null);
-  if (!r.precisaIa) return gravar(null, r.erro);
-  if (!o.comIa) return gravar(null, MSG_SEM_LEITURA);
+  if (!bytes) return gravar([], "Arquivo indisponível no momento. Tente ler de novo.");
+  const r = lerArquivoDaFila(bytes);
+  if (r.ok) return gravar([r.leitura], null);
+  if (!r.precisaIa) return gravar([], r.erro);
+  if (!o.comIa) return gravar([], MSG_SEM_LEITURA);
   // Chegou sem uma pessoa (e-mail): a foto e o PDF só são lidos quando alguém pede na fila (o uso da leitura é de quem pede)
-  if (!usuarioId) return gravar(null, MSG_LER_NA_FILA);
-  if (r.tipo === "imagem" && bytes.length > TAMANHO_MAX_FOTO) return gravar(null, "Foto maior que 5 MB. Preencha à mão.");
-  if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) return gravar(null, "Limite de leituras por hora atingido. Tente mais tarde ou preencha à mão.");
+  if (!usuarioId) return gravar([], MSG_LER_NA_FILA);
+  if (r.tipo === "imagem" && bytes.length > TAMANHO_MAX_FOTO) return gravar([], "Foto maior que 5 MB. Preencha à mão.");
+  if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) return gravar([], "Limite de leituras por hora atingido. Tente mais tarde ou preencha à mão.");
   const ctx = { empresaId, usuarioId, permissoes: {} as Permissoes };
   const pergunta = `[importações] ler documento — ${r.tipo === "pdf" ? "PDF" : "foto"}`;
   const inicio = Date.now();
+  let lida: Awaited<ReturnType<typeof lerDocumentosComIa>>;
   try {
-    const lida = await lerDocumentoComIa({ bytes, tipo: r.tipo });
-    await registrarUso({
-      ctx, pergunta, duracaoMs: Date.now() - inicio,
-      resultado: { resposta: "", ferramentas: ["ler_documento"], uso: lida.uso, modelo: lida.modelo, custoUsd: custoUsd(lida.uso, lida.modelo) },
-    });
-    return gravar(lida.leitura, null);
+    lida = await lerDocumentosComIa({ bytes, tipo: r.tipo });
   } catch (e) {
     const conhecido = e instanceof ErroOcr || e instanceof ErroDocumento;
     if (!conhecido) console.error("[importacoes] leitura falhou:", e);
     const status = conhecido ? e.status : 502;
     await registrarUso({ ctx, pergunta, erro: conhecido ? e.message : "falhou", duracaoMs: Date.now() - inicio });
     const naTela = e instanceof ErroDocumento ? e.message : MSG_LEITURA[status] ?? "Não foi possível ler o documento agora. Tente de novo.";
-    return gravar(null, status >= 500 && !naTela.includes("à mão") ? `${naTela} Preencha à mão ou leia de novo.` : naTela);
+    return gravar([], status >= 500 && !naTela.includes("à mão") ? `${naTela} Preencha à mão ou leia de novo.` : naTela);
   }
+  await registrarUso({
+    ctx, pergunta, duracaoMs: Date.now() - inicio,
+    resultado: { resposta: "", ferramentas: ["ler_documento"], uso: lida.uso, modelo: lida.modelo, custoUsd: custoUsd(lida.uso, lida.modelo) },
+  });
+  return gravar(lida.leituras, null);
+}
+
+/**
+ * As regras de Importações com "Criar a conta sozinha": só o lançamento inteiro, sem campo lido com dúvida, sem aviso e
+ * sem um parecido já lançado. O que não passa continua em Pendentes, já preenchido pela regra. Falha não desfaz a leitura.
+ */
+async function gravarSozinhas(empresaId: string, ids: string[]): Promise<number> {
+  const regras = await regrasDaFila(empresaId);
+  if (!regras.documento.some((r) => r.ativo && r.conciliar)) return 0;
+  let gravados = 0;
+  for (const id of ids) {
+    try {
+      const det = await detalheDoDocumento(empresaId, id, { regras });
+      if (!det?.regra?.sozinha) continue;
+      if (motivoNaoGravarSozinha({ bloqueio: det.bloqueio, duplicadas: det.encontrados.length + det.duplicadas.length, avisos: det.avisos.length, duvidosos: det.leitura?.duvidosos.length ?? 0 })) continue;
+      await lancarDocumento(empresaId, null, id, {}, { podeReceber: true, regra: det.regra.texto });
+      gravados++;
+    } catch (e) {
+      if (!(e instanceof ErroFila)) console.error("[importacoes] regra que grava sozinha:", id, e instanceof Error ? e.message : e);
+    }
+  }
+  return gravados;
 }
 
 /* ───────── A fila na tela ───────── */
@@ -168,12 +254,13 @@ export interface ItemFila {
   nome: string;
   criadoEm: string;
   origem: string;
-  /** NFE, NFSE, BOLETO, RECIBO ou OUTRO; null = não lido */
-  tipoDocumento: string | null;
   valor: number | null;
   vencimento: string | null;
   lido: boolean;
   situacao: SituacaoFila;
+  tipoLancamento: TipoLancamentoFila;
+  /** Os lançamentos do arquivo nesta aba (mais de um: a fatura, o PDF com várias notas). O id do item é o do primeiro */
+  ids: string[];
 }
 
 export interface DetalheFila {
@@ -185,19 +272,28 @@ export interface DetalheFila {
   remetente: string | null;
   criadoEm: string;
   situacao: SituacaoFila;
+  tipoLancamento: TipoLancamentoFila;
+  /** A posição do lançamento no arquivo (1 = o primeiro) */
+  parte: number;
   leitura: LeituraDocumento | null;
   leituraErro: string | null;
+  /** A leitura com o cadastro, os avisos e a categoria: o que o formulário inteiro usa para abrir preenchido */
+  completa: LeituraCompleta | LeituraReceitaCompleta | null;
   /** O fornecedor do cadastro com o CNPJ lido (null = será criado no lançamento, ou o documento não trouxe o CNPJ) */
   fornecedor: { id: string; nome: string } | null;
-  regra: { id: string; texto: string } | null;
-  /** De onde saiu a categoria sugerida (null = sem sugestão) */
-  categoriaDe: "regra" | "historico" | null;
-  /** O que vale quando a pessoa não abre os Mais campos */
-  padroes: { competencia: string | null; centroCustoId: string | null; contaBancariaId: string | null };
+  /** O cliente do cadastro, na receita */
+  cliente: { id: string; nome: string } | null;
+  regra: { id: string; texto: string; sozinha?: boolean; contraparteId?: string | null; centroCustoId?: string | null } | null;
   dados: DadosLancamento;
-  duplicadas: Duplicidade[];
+  /** A NF-e que já está em Notas de compra: só avisa (não há conta para anexar) */
+  duplicadas: { tipo: "conta" | "nota"; numero: string; valor: number | null; vencimento: string | null; motivo: "chave" | "boleto" | "valor" }[];
+  /** Os lançamentos que já existem e parecem ser este documento: "Encontramos", com Anexar */
+  encontrados: LancamentoParecido[];
   avisos: string[];
-  conta: { id: string; numero: string } | null;
+  conta: { id: string; numero: string; tipo?: TipoLancamentoFila } | null;
+  /** O arquivo foi para uma conta que já existia */
+  anexado: boolean;
+  gravadoPorRegra: string | null;
   bloqueio: string | null;
 }
 
@@ -206,66 +302,149 @@ export interface TelaFila {
   contagem: Record<AbaFila, number>;
   itens: ItemFila[];
   selecionado: DetalheFila | null;
+  /** Todos os lançamentos do arquivo aberto, na ordem do arquivo (um só na maioria) */
+  lancamentos: DetalheFila[];
+  filtro: FiltroTipo | null;
 }
 
 const leituraDe = (v: Prisma.JsonValue | null): LeituraDocumento | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as unknown as LeituraDocumento) : null);
 
-async function regrasDespesa(empresaId: string): Promise<RegraFila[]> {
-  return (await automacoesDaEmpresa(empresaId)).filter((a) => a.tipo === "DESPESA").map((a) => ({
-    id: a.id, tipo: a.tipo, texto: a.texto, ativo: a.ativo, categoriaId: a.categoriaId, fornecedorId: a.contraparteId,
-    centroCustoId: a.centroCustoId, descricao: a.descricao,
-  }));
+interface RegrasDaFila { documento: Automacao[]; extrato: RegraFila[] }
+/** As regras de Importações e, como reserva, as de despesa da conciliação (que só preenchem) */
+async function regrasDaFila(empresaId: string): Promise<RegrasDaFila> {
+  const [documento, extrato] = await Promise.all([automacoesDaEmpresa(empresaId, prisma, "DOCUMENTO"), automacoesDaEmpresa(empresaId)]);
+  return {
+    documento,
+    extrato: extrato.filter((a) => a.tipo === "DESPESA").map((a) => ({
+      id: a.id, tipo: a.tipo, texto: a.texto, ativo: a.ativo, categoriaId: a.categoriaId, fornecedorId: a.contraparteId,
+      centroCustoId: a.centroCustoId, descricao: a.descricao,
+    })),
+  };
 }
 
-/** A fila da aba (os mais novos primeiro, até 200) e o documento aberto (`doc`, ou o primeiro da aba) */
-export async function carregarFila(empresaId: string, o: { aba: AbaFila; doc?: string | null }): Promise<TelaFila> {
-  const situacao = situacaoDaAba(o.aba);
+/** A regra que vale para o lançamento: a de Importações primeiro; sem ela, na despesa, a da conciliação */
+function regraDoLancamento(regras: RegrasDaFila, l: LeituraDocumento | null, tipo: TipoLancamentoFila, descricao: string) {
+  const a = automacaoDoDocumento(regras.documento, l, tipo, descricao);
+  if (a) return { id: a.id, texto: a.nome || a.texto, sozinha: a.conciliar, categoriaId: a.categoriaId, contraparteId: a.contraparteId, centroCustoId: a.centroCustoId, descricao: a.descricao };
+  const r = tipo === "DESPESA" ? regraQueCasa(regras.extrato, l) : null;
+  return r ? { id: r.id, texto: r.texto, sozinha: false, categoriaId: r.categoriaId, contraparteId: r.fornecedorId, centroCustoId: r.centroCustoId, descricao: r.descricao } : null;
+}
+
+/**
+ * Sem a permissão Folha: os arquivos com algum lançamento ligado a uma conta de folha (o arquivo é um só: some inteiro,
+ * também quando só uma das linhas dele é folha)
+ */
+async function arquivosDeFolha(empresaId: string, semFolha: boolean | undefined): Promise<string[]> {
+  if (!semFolha) return [];
+  const linhas = await prisma.documentoImportado.findMany({ where: { empresaId, contaPagar: (await condicoesDaFolha(empresaId)).folha }, select: { id: true, documentoOrigemId: true } });
+  return [...new Set(linhas.map((l) => l.documentoOrigemId ?? l.id))];
+}
+const foraDaFolha = (ocultos: string[]): Prisma.DocumentoImportadoWhereInput[] =>
+  ocultos.length ? [{ id: { notIn: ocultos } }, { OR: [{ documentoOrigemId: null }, { documentoOrigemId: { notIn: ocultos } }] }] : [];
+
+/** Em quantos arquivos cada situação aparece (o arquivo com vários lançamentos conta uma vez) */
+async function contarArquivos(empresaId: string, ocultos: string[]): Promise<Map<string, number>> {
+  const rs = await prisma.$queryRaw<{ situacao: string; n: number }[]>`
+    SELECT "situacao", COUNT(DISTINCT COALESCE("documento_origem_id", "id"))::int AS n FROM "documentos_importados" WHERE "empresa_id" = ${empresaId} AND COALESCE("documento_origem_id", "id") <> ALL(${ocultos}::text[]) GROUP BY "situacao"`;
+  return new Map(rs.map((r) => [r.situacao, r.n]));
+}
+
+/** A fila da aba (os mais novos primeiro, até 200) e o arquivo aberto (`doc`, ou o primeiro da aba) */
+export async function carregarFila(empresaId: string, o: { aba: AbaFila; doc?: string | null; filtro?: FiltroTipo | null; soContagem?: boolean; semFolha?: boolean }): Promise<TelaFila> {
+  const ocultos = await arquivosDeFolha(empresaId, o.semFolha);
+  const situacao = situacaoDaAba(o.aba), filtro = o.filtro ?? null;
   const [linhas, porSituacao] = await Promise.all([
-    prisma.documentoImportado.findMany({
-      where: { empresaId, situacao }, orderBy: { criadoEm: "desc" }, take: 200,
-      select: { id: true, nome: true, criadoEm: true, origem: true, leitura: true, situacao: true },
+    o.soContagem ? [] : prisma.documentoImportado.findMany({
+      where: { empresaId, situacao, AND: foraDaFolha(ocultos), ...(filtro === "NAO_LIDO" ? { leitura: { equals: Prisma.DbNull } } : filtro ? { leitura: { path: ["tipo"], equals: filtro } } : {}) },
+      orderBy: [{ criadoEm: "desc" }, { parte: "asc" }], take: 200,
+      select: { id: true, nome: true, criadoEm: true, origem: true, leitura: true, situacao: true, tipoLancamento: true, documentoOrigemId: true },
     }),
-    prisma.documentoImportado.groupBy({ by: ["situacao"], where: { empresaId }, _count: { _all: true } }),
+    contarArquivos(empresaId, ocultos),
   ]);
-  const conta = (s: SituacaoFila) => porSituacao.find((p) => p.situacao === s)?._count._all ?? 0;
-  const contagem = Object.fromEntries(ABAS_FILA.map((a) => [a.id, conta(a.situacao)])) as Record<AbaFila, number>;
-  const itens: ItemFila[] = linhas.map((l) => {
-    const leitura = leituraDe(l.leitura);
-    return {
-      id: l.id, titulo: tituloDoDocumento(l.nome, leitura), nome: l.nome, criadoEm: l.criadoEm.toISOString(), origem: l.origem,
-      tipoDocumento: leitura?.tipo ?? null, valor: leitura?.valor ?? null, vencimento: leitura?.vencimento ?? null, lido: !!leitura, situacao: l.situacao as SituacaoFila,
-    };
-  });
-  const alvo = (o.doc && itens.find((i) => i.id === o.doc)?.id) || o.doc || itens[0]?.id;
-  const selecionado = alvo ? await detalheDoDocumento(empresaId, alvo) : null;
-  return { aba: o.aba, contagem, itens, selecionado };
+  const contagem = Object.fromEntries(ABAS_FILA.map((a) => [a.id, porSituacao.get(a.situacao) ?? 0])) as Record<AbaFila, number>;
+  const porArquivo = new Map<string, ItemFila>();
+  for (const l of linhas) {
+    const leitura = leituraDe(l.leitura), tipoLancamento = l.tipoLancamento as TipoLancamentoFila, arquivo = l.documentoOrigemId ?? l.id;
+    const ja = porArquivo.get(arquivo);
+    if (ja) {
+      ja.ids.push(l.id);
+      // Vários lançamentos: o nome do arquivo e o total deles
+      ja.titulo = l.nome;
+      ja.valor = leitura?.valor != null ? Math.round(((ja.valor ?? 0) + leitura.valor) * 100) / 100 : ja.valor;
+      continue;
+    }
+    porArquivo.set(arquivo, {
+      id: l.id, titulo: tituloDoDocumento(l.nome, leitura && { ...leitura, fornecedorNome: contraparteDaLeitura(leitura, tipoLancamento).nome }), nome: l.nome,
+      criadoEm: l.criadoEm.toISOString(), origem: l.origem, valor: leitura?.valor ?? null, vencimento: leitura?.vencimento ?? null, lido: !!leitura,
+      situacao: l.situacao as SituacaoFila, tipoLancamento, ids: [l.id],
+    });
+  }
+  const itens = [...porArquivo.values()];
+  const alvo = o.soContagem ? null : (o.doc && itens.find((i) => i.ids.includes(o.doc!)) ? o.doc : null) || o.doc || itens[0]?.id;
+  const lancamentos = alvo ? await lancamentosDoArquivo(empresaId, alvo, o.semFolha) : [];
+  return { aba: o.aba, contagem, itens, selecionado: lancamentos.find((l) => l.id === alvo) ?? null, lancamentos, filtro };
 }
 
-/** Um documento da empresa, com a leitura completa (fornecedor do cadastro, regra, duplicadas) e o que vai para a conta */
-export async function detalheDoDocumento(empresaId: string, id: string): Promise<DetalheFila | null> {
+/** Todos os lançamentos do arquivo em que a linha está, na ordem dele */
+async function lancamentosDoArquivo(empresaId: string, id: string, semFolha?: boolean): Promise<DetalheFila[]> {
+  const d = await prisma.documentoImportado.findFirst({ where: { id, empresaId }, select: { id: true, documentoOrigemId: true } });
+  if (!d) return [];
+  const origem = d.documentoOrigemId ?? d.id;
+  const [linhas, regras] = await Promise.all([
+    prisma.documentoImportado.findMany({ where: { empresaId, OR: [{ id: origem }, { documentoOrigemId: origem }] }, orderBy: { parte: "asc" }, select: { id: true } }),
+    regrasDaFila(empresaId),
+  ]);
+  const r: DetalheFila[] = [];
+  // De 5 em 5: cada um confere o cadastro, a categoria do histórico e os parecidos
+  for (let i = 0; i < linhas.length; i += 5) {
+    const parte = await Promise.all(linhas.slice(i, i + 5).map((l) => detalheDoDocumento(empresaId, l.id, { regras, semFolha })));
+    r.push(...parte.filter((x): x is DetalheFila => !!x));
+  }
+  return r;
+}
+
+/** Um lançamento da fila, com a leitura completa (cadastro, regra, parecidos) e o que vai para a conta */
+export async function detalheDoDocumento(empresaId: string, id: string, o: { regras?: RegrasDaFila; semFolha?: boolean } = {}): Promise<DetalheFila | null> {
   const d = await prisma.documentoImportado.findFirst({
-    where: { id, empresaId },
+    where: { id, empresaId, AND: foraDaFolha(await arquivosDeFolha(empresaId, o.semFolha)) },
     select: {
       id: true, nome: true, tipo: true, tamanho: true, origem: true, remetente: true, criadoEm: true, situacao: true,
-      leitura: true, leituraErro: true, contaPagar: { select: { id: true, numero: true } },
+      leitura: true, leituraErro: true, tipoLancamento: true, parte: true, anexado: true, gravadoPorRegra: true,
+      contaPagar: { select: { id: true, numero: true } }, contaReceber: { select: { id: true, numero: true } },
     },
   });
   if (!d) return null;
-  const leitura = leituraDe(d.leitura);
-  const [completa, regras, contaPadrao] = await Promise.all([leitura ? completarLeitura(empresaId, leitura) : null, regrasDespesa(empresaId), contaPadraoDaEmpresa(empresaId)]);
-  const regra = regraQueCasa(regras, leitura);
-  const dados = dadosIniciais(leitura, { nomeFornecedor: completa?.fornecedor?.nome, regra, categoriaHistorico: completa?.categoria?.id ?? null });
-  const situacao = d.situacao as SituacaoFila;
+  const leitura = leituraDe(d.leitura), tipoLancamento = d.tipoLancamento as TipoLancamentoFila, situacao = d.situacao as SituacaoFila;
+  const receita = tipoLancamento === "RECEITA";
+  const [despesaLida, receitaLida, regras] = await Promise.all([
+    leitura && !receita ? completarLeitura(empresaId, leitura, o.semFolha) : null,
+    leitura && receita ? completarLeituraReceita(empresaId, leituraReceitaDe(leitura)) : null,
+    o.regras ?? regrasDaFila(empresaId),
+  ]);
+  const fornecedor = despesaLida?.fornecedor ?? null, cliente = receitaLida?.cliente ?? null;
+  const base = dadosIniciais(leitura, { nomeFornecedor: fornecedor?.nome });
+  const descricaoLida = receitaLida ? descricaoDaLeituraReceita(receitaLida.leitura, cliente?.nome) : base.descricao;
+  const regra = regraDoLancamento(regras, leitura, tipoLancamento, descricaoLida);
+  const dados: DadosLancamento = {
+    ...base, descricao: (regra?.descricao?.trim() || descricaoLida).slice(0, 500), categoriaId: regra?.categoriaId ?? despesaLida?.categoria?.id ?? null,
+  };
+  const pendente = situacao === "PENDENTE";
+  const contaPagar = despesaLida?.duplicadas ?? [];
+  const encontrados = !pendente || !leitura ? [] : await parecidos(empresaId, {
+    tipo: tipoLancamento, contraparteId: fornecedor?.id ?? cliente?.id ?? regra?.contraparteId ?? null, valor: leitura.valor, vencimento: leitura.vencimento,
+    certos: receita ? (receitaLida?.duplicadas ?? []).map((x) => ({ id: x.id, motivo: "numero" as const }))
+      : contaPagar.filter((x) => x.tipo === "conta").map((x) => ({ id: x.id, motivo: x.motivo })),
+  });
   return {
     id: d.id, nome: d.nome, tipo: d.tipo, tamanho: d.tamanho, origem: d.origem, remetente: d.remetente, criadoEm: d.criadoEm.toISOString(),
-    situacao, leitura, leituraErro: d.leituraErro,
-    fornecedor: completa?.fornecedor ? { id: completa.fornecedor.id, nome: completa.fornecedor.nome } : null,
-    regra: regra ? { id: regra.id, texto: regra.texto } : null,
-    categoriaDe: !dados.categoriaId ? null : regra?.categoriaId ? "regra" : "historico",
-    padroes: { competencia: leitura?.dataEmissao ?? null, centroCustoId: regra?.centroCustoId ?? null, contaBancariaId: contaPadrao },
-    dados, duplicadas: situacao === "PENDENTE" ? completa?.duplicadas ?? [] : [], avisos: completa?.avisos ?? [],
-    conta: d.contaPagar ? { id: d.contaPagar.id, numero: d.contaPagar.numero } : null,
-    bloqueio: motivoNaoLancar({ situacao, ...dados }),
+    situacao, tipoLancamento, parte: d.parte, leitura, leituraErro: d.leituraErro, completa: despesaLida ?? receitaLida,
+    fornecedor: fornecedor ? { id: fornecedor.id, nome: fornecedor.nome } : null, cliente: cliente ? { id: cliente.id, nome: cliente.nome } : null,
+    regra: regra ? { id: regra.id, texto: regra.texto, sozinha: regra.sozinha, contraparteId: regra.contraparteId, centroCustoId: regra.centroCustoId } : null,
+    dados, encontrados, duplicadas: pendente ? contaPagar.filter((x) => x.tipo === "nota") : [],
+    avisos: despesaLida?.avisos ?? receitaLida?.avisos ?? [],
+    conta: d.contaPagar ? { ...d.contaPagar, tipo: "DESPESA" } : d.contaReceber ? { ...d.contaReceber, tipo: "RECEITA" } : null,
+    anexado: d.anexado, gravadoPorRegra: d.gravadoPorRegra,
+    bloqueio: motivoNaoLancar({ situacao, tipoLancamento, contraparteId: receita ? cliente?.id ?? regra?.contraparteId ?? null : undefined, ...dados }),
   };
 }
 
@@ -292,79 +471,106 @@ async function fornecedorDoDocumento(empresaId: string, l: LeituraDocumento | nu
   }
 }
 
-/** O arquivo da fila como anexo da conta (a mesma chave no armazenamento; sem ele, o conteúdo pendente) */
-export const anexoDoDocumento = (
-  empresaId: string, contaPagarId: string, criadoPorId: string | null,
-  a: { nome: string; tipo: string; tamanho: number; conteudo: string; chaveArquivo: string | null; sha256: string; arquivoPendente: boolean },
-): Prisma.ContaPagarAnexoUncheckedCreateInput => ({
-  empresaId, contaPagarId, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, criadoPorId,
-  conteudo: a.conteudo, chaveArquivo: a.chaveArquivo, sha256: a.chaveArquivo ? a.sha256 : null, arquivoPendente: a.arquivoPendente,
-});
-
 export interface ResultadoLancar { id: string; ok: boolean; contaId?: string; numero?: string; erro?: string }
+
+/** O arquivo vira o anexo da conta (a mesma chave no armazenamento; sem ele, o conteúdo pendente) */
+export async function anexarArquivo(tx: Prisma.TransactionClient, p: { empresaId: string; usuarioId: string | null; documentoId: string; conta: { id: string; tipo: TipoLancamentoFila } }) {
+  const a = await arquivoDaLinha(p.empresaId, p.documentoId, tx);
+  if (!a) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
+  const dados = {
+    empresaId: p.empresaId, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, criadoPorId: p.usuarioId,
+    conteudo: a.conteudo, chaveArquivo: a.chaveArquivo, sha256: a.chaveArquivo ? a.sha256 : null, arquivoPendente: a.arquivoPendente,
+  };
+  // Dois lançamentos do mesmo arquivo na mesma conta: um anexo só
+  const igual = { empresaId: p.empresaId, nome: a.nome, tamanho: a.tamanho, chaveArquivo: a.chaveArquivo };
+  const ja = p.conta.tipo === "RECEITA" ? await tx.contaReceberAnexo.findFirst({ where: { ...igual, contaReceberId: p.conta.id }, select: { id: true } })
+    : await tx.contaPagarAnexo.findFirst({ where: { ...igual, contaPagarId: p.conta.id }, select: { id: true } });
+  if (ja) return;
+  if (p.conta.tipo === "RECEITA") {
+    await tx.contaReceberAnexo.create({ data: { ...dados, contaReceberId: p.conta.id } });
+    await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: p.conta.id, tipo: "ANEXO_ADICIONADO", detalhe: a.nome, usuarioId: p.usuarioId }, tx);
+  } else await tx.contaPagarAnexo.create({ data: { ...dados, contaPagarId: p.conta.id } });
+}
 
 /**
  * Lança um documento: os dados da tela (`ajuste`) por cima do que a leitura e a regra trouxeram. Recusa o que não
- * está Pendente e o que falta valor, vencimento ou descrição. Fornecedor fora da transação (a chave única recusada lá
- * dentro desfaria tudo); a linha é "pega" e a conta nasce na mesma transação.
+ * está Pendente e o que falta valor, vencimento ou descrição. A receita pede um cliente do cadastro e a permissão de
+ * Contas a receber (`podeReceber`). Fornecedor fora da transação (a chave única recusada lá dentro desfaria tudo); a
+ * linha é "pega" e a conta nasce na mesma transação. `regra`: gravado sozinho por ela, e o nome fica na linha.
  */
-export async function lancarDocumento(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> & MaisCamposLancamento = {}): Promise<ResultadoLancar> {
-  const det = await detalheDoDocumento(empresaId, id);
+type OpcoesLancar = { podeReceber?: boolean; regra?: string; semFolha?: boolean };
+export function lancarDocumento(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> = {}, o: OpcoesLancar = {}): Promise<ResultadoLancar> {
+  return recusaComo((m) => new ErroFila(m, 409), () => lancarDocumentoSemTrava(empresaId, usuarioId, id, ajuste, o));
+}
+
+async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> = {}, o: OpcoesLancar = {}): Promise<ResultadoLancar> {
+  const det = await detalheDoDocumento(empresaId, id, { semFolha: o.semFolha });
   if (!det) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
+  const receita = det.tipoLancamento === "RECEITA", regra = det.regra;
   const dados: DadosLancamento = {
     descricao: (ajuste.descricao ?? det.dados.descricao).trim().slice(0, 500),
     valor: ajuste.valor !== undefined ? ajuste.valor : det.dados.valor,
     vencimento: ajuste.vencimento !== undefined ? ajuste.vencimento : det.dados.vencimento,
     categoriaId: ajuste.categoriaId !== undefined ? ajuste.categoriaId : det.dados.categoriaId,
   };
-  const motivo = motivoNaoLancar({ situacao: det.situacao, ...dados });
+  const motivo = motivoNaoLancar({ situacao: det.situacao, tipoLancamento: det.tipoLancamento, contraparteId: receita ? det.cliente?.id ?? regra?.contraparteId ?? null : undefined, ...dados });
   if (motivo) throw new ErroFila(motivo, 409);
-  const regra = det.regra ? (await regrasDespesa(empresaId)).find((r) => r.id === det.regra!.id) ?? null : null;
-  let categoriaId: string | null, centroCustoId: string | null, contaBancariaId: string | null | undefined;
+  if (receita && !o.podeReceber) throw new ErroFila("Para criar receita, é preciso a permissão de Contas a receber.", 403);
+  let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>, centroCustoId: string | null;
   try {
-    categoriaId = (await categoriaParaGravar(dados.categoriaId || null, empresaId, null, "DESPESA")).categoriaId ?? null;
-    centroCustoId = (await centroCustoParaGravar(ajuste.centroCustoId !== undefined ? ajuste.centroCustoId || null : regra?.centroCustoId || null, empresaId)).centroCustoId ?? null;
-    if (ajuste.contaBancariaId !== undefined) contaBancariaId = (await contaBancariaParaGravar(ajuste.contaBancariaId || null, empresaId)).contaBancariaId ?? null;
+    categoria = await categoriaParaGravar(dados.categoriaId || null, empresaId, null, det.tipoLancamento);
+    centroCustoId = (await centroCustoParaGravar(regra?.centroCustoId || null, empresaId)).centroCustoId ?? null;
   } catch (e) {
     if (e instanceof ErroRefEmpresa) throw new ErroFila(e.message, 400);
     throw e;
   }
-  // O fornecedor da regra vale quando o documento não trouxe o CNPJ
-  const f = (await fornecedorDoDocumento(empresaId, det.leitura))
-    ?? (regra?.fornecedorId ? await prisma.fornecedor.findFirst({ where: { id: regra.fornecedorId, empresaId }, select: { id: true, nome: true, documento: true, ...PADROES } }) : null);
-  if (!categoriaId && f?.categoriaPadrao?.ativo) categoriaId = f.categoriaPadrao.id;
-  const arquivo = await prisma.documentoImportado.findFirst({ where: { id, empresaId }, select: { nome: true, tipo: true, tamanho: true, conteudo: true, chaveArquivo: true, sha256: true, arquivoPendente: true } });
-  if (!arquivo) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
+  let categoriaId = categoria.categoriaId ?? null;
+  // O fornecedor (ou o cliente) da regra vale quando o documento não trouxe o CNPJ
+  const f = receita ? null : (await fornecedorDoDocumento(empresaId, det.leitura))
+    ?? (regra?.contraparteId ? await prisma.fornecedor.findFirst({ where: { id: regra.contraparteId, empresaId }, select: { id: true, nome: true, documento: true, ...PADROES } }) : null);
+  if (!receita && !categoriaId && f?.categoriaPadrao?.ativo) categoriaId = f.categoriaPadrao.id;
+  // A categoria da pessoa, da regra, do histórico ou a padrão do fornecedor: folha só com a permissão
+  if (!receita && o.semFolha && categoriaId && (await categoriasDeFolha(empresaId)).includes(categoriaId)) throw new ErroFila(MSG_FOLHA, 403);
+  const cliente = receita ? await prisma.cliente.findFirst({ where: { id: det.cliente?.id ?? regra?.contraparteId ?? "", empresaId }, select: { id: true, cpfCnpj: true } }) : null;
+  if (receita && !cliente) throw new ErroFila(MSG_SEM_CLIENTE, 409);
+  const nomeArquivo = det.nome, competencia = det.leitura?.dataEmissao ?? dados.vencimento;
   return prisma.$transaction(async (tx) => {
     const pegou = await tx.documentoImportado.updateMany({
-      where: { id, empresaId, situacao: "PENDENTE" }, data: { situacao: "LANCADO", resolvidoEm: new Date(), resolvidoPorId: usuarioId },
+      where: { id, empresaId, situacao: "PENDENTE", tipoLancamento: det.tipoLancamento },
+      data: { situacao: "LANCADO", resolvidoEm: new Date(), resolvidoPorId: usuarioId, gravadoPorRegra: o.regra?.slice(0, 120) ?? null },
     });
-    if (pegou.count !== 1) throw new ErroFila("Este documento já virou conta a pagar.", 409);
-    const conta = await criarDespesa(tx, {
+    if (pegou.count !== 1) throw new ErroFila("Este documento já foi lançado.", 409);
+    const contaBancariaId = await contaPadraoDaEmpresa(empresaId, tx);
+    const conta = receita ? await criarReceita(tx, {
+      empresaId, usuarioId,
+      entrada: {
+        clienteId: cliente!.id, clienteCnpj: cliente!.cpfCnpj, descricao: dados.descricao, categoriaId, categoria: categoria.nome ?? null, valor: dados.valor!,
+        dataVencimento: new Date(dados.vencimento!), dataCompetencia: competencia ? new Date(competencia) : null, contaBancariaId, centroCustoId, banco: null, formaPagamento: null, nsu: null,
+        codigoReferencia: det.leitura?.numeroDocumento ?? null, observacao: `Importado de ${nomeArquivo}.`,
+      },
+    }) : await criarDespesa(tx, {
       empresaId,
       entrada: {
         fornecedorId: f?.id ?? null, favorecido: f?.nome ?? det.leitura?.fornecedorNome?.trim() ?? "", fornecedorCnpj: f?.documento ?? det.leitura?.fornecedorDocumento ?? null,
-        descricao: dados.descricao, valor: dados.valor!, dataVencimento: dados.vencimento, dataCompetencia: ajuste.competencia || (det.leitura?.dataEmissao ?? dados.vencimento), formaPagamento: ajuste.formaPagamento || null,
-        contaBancariaId: contaBancariaId !== undefined ? contaBancariaId : await contaPadraoDaEmpresa(empresaId, tx), categoriaId, centroCustoId,
-        observacao: `Importado de ${arquivo.nome}.`, criadoPorId: usuarioId,
+        descricao: dados.descricao, valor: dados.valor!, dataVencimento: dados.vencimento, dataCompetencia: competencia,
+        contaBancariaId, categoriaId, centroCustoId, observacao: `Importado de ${nomeArquivo}.`, criadoPorId: usuarioId,
       },
     });
-    // O arquivo vira o anexo da conta (a mesma chave no armazenamento; sem ele, o conteúdo pendente)
-    await tx.contaPagarAnexo.create({ data: anexoDoDocumento(empresaId, conta.id, usuarioId, arquivo) });
-    await tx.documentoImportado.update({ where: { id }, data: { contaPagarId: conta.id } });
+    await anexarArquivo(tx, { empresaId, usuarioId, documentoId: id, conta: { id: conta.id, tipo: det.tipoLancamento } });
+    await tx.documentoImportado.update({ where: { id }, data: receita ? { contaReceberId: conta.id } : { contaPagarId: conta.id } });
     return { id, ok: true, contaId: conta.id, numero: conta.numero };
   }, { timeout: 20_000, maxWait: 10_000 });
 }
 
 /** Lança vários (a revisão em lote): cada um com o que a leitura e a regra trouxeram; o que falha não para os outros */
-export async function lancarEmLote(empresaId: string, usuarioId: string | null, ids: string[]): Promise<ResultadoLancar[]> {
+export async function lancarEmLote(empresaId: string, usuarioId: string | null, ids: string[], o: { podeReceber?: boolean; semFolha?: boolean } = {}): Promise<ResultadoLancar[]> {
   const unicos = [...new Set(ids)];
   if (!unicos.length) throw new ErroFila("Escolha pelo menos um documento.");
-  if (unicos.length > MAX_LOTE) throw new ErroFila(`Escolha até ${MAX_LOTE} documentos por vez.`);
+  if (unicos.length > MAX_LOTE) throw new ErroFila(`Escolha até ${MAX_LOTE} lançamentos por vez.`);
   const r: ResultadoLancar[] = [];
   for (const id of unicos) {
     try {
-      r.push(await lancarDocumento(empresaId, usuarioId, id));
+      r.push(await lancarDocumento(empresaId, usuarioId, id, {}, o));
     } catch (e) {
       if (!(e instanceof ErroFila)) console.error("[importacoes] lançar em lote", e instanceof Error ? e.message : e);
       r.push({ id, ok: false, erro: e instanceof ErroFila ? e.message : "Não foi possível lançar agora." });
@@ -376,22 +582,38 @@ export async function lancarEmLote(empresaId: string, usuarioId: string | null, 
 /* ───────── Descartar e restaurar ───────── */
 
 export async function descartar(empresaId: string, usuarioId: string | null, ids: string[]): Promise<number> {
-  const unicos = [...new Set(ids)].slice(0, MAX_LOTE);
+  const unicos = [...new Set(ids)].slice(0, MAX_LOTE_LINHAS);
   if (!unicos.length) throw new ErroFila("Escolha pelo menos um documento.");
   return (await prisma.documentoImportado.updateMany({
     where: { id: { in: unicos }, empresaId, situacao: "PENDENTE" }, data: { situacao: "DESCARTADO", resolvidoEm: new Date(), resolvidoPorId: usuarioId },
   })).count;
 }
 
+/** Transformar em ▾: a despesa vira receita, ou o contrário. Só o que ainda está Pendente */
+export async function transformar(empresaId: string, ids: string[], para: TipoLancamentoFila): Promise<number> {
+  const unicos = [...new Set(ids)].slice(0, MAX_LOTE_LINHAS);
+  if (!unicos.length) throw new ErroFila("Escolha pelo menos um lançamento.");
+  return (await prisma.documentoImportado.updateMany({ where: { id: { in: unicos }, empresaId, situacao: "PENDENTE" }, data: { tipoLancamento: para } })).count;
+}
+
+/**
+ * Volta para Pendentes: o descartado e o lançado cuja conta foi excluída depois (ninguém mais aponta para ela). Os dois
+ * minutos de folga são de quem ainda está salvando a conta a partir do documento.
+ */
 export async function restaurar(empresaId: string, ids: string[]): Promise<number> {
-  const unicos = [...new Set(ids)].slice(0, MAX_LOTE);
+  const unicos = [...new Set(ids)].slice(0, MAX_LOTE_LINHAS);
   if (!unicos.length) throw new ErroFila("Escolha pelo menos um documento.");
   return (await prisma.documentoImportado.updateMany({
-    where: { id: { in: unicos }, empresaId, situacao: "DESCARTADO" }, data: { situacao: "PENDENTE", resolvidoEm: null, resolvidoPorId: null },
+    where: {
+      id: { in: unicos }, empresaId,
+      OR: [{ situacao: "DESCARTADO" }, { situacao: "LANCADO", contaPagarId: null, contaReceberId: null, resolvidoEm: { lt: new Date(Date.now() - 120_000) } }],
+    },
+    data: { situacao: "PENDENTE", resolvidoEm: null, resolvidoPorId: null, anexado: false, gravadoPorRegra: null },
   })).count;
 }
 
 /** O arquivo do documento (para ver na tela e baixar): só da empresa */
-export async function arquivoDoDocumento(empresaId: string, id: string) {
-  return prisma.documentoImportado.findFirst({ where: { id, empresaId }, select: { nome: true, tipo: true, tamanho: true, conteudo: true, chaveArquivo: true } });
+export async function arquivoDoDocumento(empresaId: string, id: string, semFolha = false) {
+  if (semFolha && !(await prisma.documentoImportado.count({ where: { id, empresaId, AND: foraDaFolha(await arquivosDeFolha(empresaId, true)) } }))) return null;
+  return arquivoDaLinha(empresaId, id);
 }

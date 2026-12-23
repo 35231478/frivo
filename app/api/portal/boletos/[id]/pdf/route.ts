@@ -13,7 +13,7 @@ import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
  */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!sessao?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId, "financeiro");
   if (semModulo) return semModulo;

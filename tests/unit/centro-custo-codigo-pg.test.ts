@@ -58,7 +58,7 @@ describe.skipIf(!URL_PG)("Centro de custo com código (PostgreSQL real)", () => 
     const id = (await prisma.centroCusto.findFirst({ where: { empresaId: "e1", nome: "Obra Norte" } })).id;
     expect((await prisma.centroCusto.findUnique({ where: { id } })).codigo).toBe("1.02");
     const dup = await criar({ nome: "Frota", codigo: "1.02" });
-    expect([dup.status, dup.json.erro]).toEqual([409, "O código 1.02 já é do centro de custo “Obra Norte”."]);
+    expect([dup.status, dup.json.erro]).toEqual([409, "O código já é do centro “Obra Norte”."]);
     expect((await criar({ nome: "Frota" })).status).toBe(201);
     expect((await criar({ nome: "Administrativo", codigo: "" })).status).toBe(201);
     const { GET } = await import("@/app/api/cadastros/[entidade]/route");

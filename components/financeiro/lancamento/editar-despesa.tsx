@@ -36,6 +36,9 @@ export interface ContaDoEditar {
   contaBancariaId: string | null;
   categoriaId: string | null;
   centroCustoId: string | null;
+  /** Os nomes, para o Editar mostrar como texto (com o lápis) */
+  categoriaNome?: string | null;
+  centroCustoNome?: string | null;
   codigoReferencia: string | null;
   observacao: string | null;
   linhaDigitavel: string | null;
@@ -99,7 +102,8 @@ export function EditarDespesa({ conta, noPainel, focoBoleto = false }: {
   return (
     <FormLancamento tipo="despesa"
       edicao={{
-        id: conta.id, conta: campos, semRateio: daRecorrencia, contraparteTravada: conta.contraparteTravada,
+        id: conta.id, conta: campos, semRateio: daRecorrencia, recorrente: daRecorrencia, contraparteTravada: conta.contraparteTravada,
+        categoriaNome: conta.categoriaNome, centroCustoNome: conta.centroCustoNome,
         colaborador: conta.colaborador, aviso: (r) => avisoDoEditar(r, conta.numero), noPainel,
       }}
       encaixes={{

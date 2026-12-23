@@ -16,6 +16,7 @@ import {
 } from "@/lib/execucao/desfazer-despesa";
 import { resumoDaDespesa, type CategoriaDespesa, type MeioDespesa, type Pagamento } from "@/lib/tecnico/despesas";
 import { chaveDiaCivil } from "@/lib/fuso";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string; precisaConfirmar?: true };
@@ -122,7 +123,8 @@ async function desfazerConta(tx: Prisma.TransactionClient, p: {
   const motivoConta = p.motivoConta.slice(0, 500);
   if (impacto.conta.valorPago > 0) await estornarTudo(tx, empresaId, impacto.conta.id, motivoConta, usuarioId);
   if (d.contaPagarId) {
-    await tx.contaPagar.update({ where: { id: d.contaPagarId }, data: { status: "CANCELADO", motivoCancelamento: motivoConta } });
+    await comMesAberto(tx, empresaId, { pagar: { id: d.contaPagarId } }, () =>
+      tx.contaPagar.update({ where: { id: d.contaPagarId! }, data: { status: "CANCELADO", motivoCancelamento: motivoConta } }));
     await tx.contaPagarEvento.create({ data: { empresaId, contaPagarId: d.contaPagarId, tipo: "CANCELADA", detalhe: motivoConta, usuarioId } });
     return true;
   }

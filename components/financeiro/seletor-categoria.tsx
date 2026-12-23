@@ -17,7 +17,7 @@ type Item = ItemCadastro & CategoriaPlano;
  * lados). Grupo nunca é escolhido. O valor que a conta já tem continua aparecendo, mesmo inativo ou do outro tipo.
  * "+ Nova categoria…" cria já do tipo da conta, no grupo escolhido.
  */
-export function SeletorCategoria({ tipo, valor, onChange, itens: itensProp, vazio, placeholder, nome, id, disabled, semCriar, className }: {
+export function SeletorCategoria({ tipo, valor, onChange, itens: itensProp, vazio, placeholder, nome, id, disabled, semCriar, className, selo }: {
   tipo: TipoCategoria;
   valor: string | null | undefined;
   onChange: (valor: string) => void;
@@ -30,6 +30,8 @@ export function SeletorCategoria({ tipo, valor, onChange, itens: itensProp, vazi
   disabled?: boolean;
   semCriar?: boolean;
   className?: string;
+  /** Algo dentro do campo (o raio da sugestão nas categorias padrão) */
+  selo?: React.ReactNode;
 }) {
   const proprio = useCadastro("categorias-financeiras", itensProp);
   const [extras, setExtras] = useState<Item[]>([]);
@@ -71,7 +73,7 @@ export function SeletorCategoria({ tipo, valor, onChange, itens: itensProp, vazi
   return (
     <div>
       <BuscaSelect
-        id={id} nome={nome} className={className} disabled={disabled || carregando}
+        id={id} nome={nome} className={className} disabled={disabled || carregando} selo={selo}
         value={valor ?? ""} rotulo="Categoria"
         placeholder={carregando ? "Carregando…" : vazio ?? placeholder ?? "Selecione…"}
         atributos={{ "data-seletor-cadastro": "categorias-financeiras", "data-seletor-categoria": tipo }}

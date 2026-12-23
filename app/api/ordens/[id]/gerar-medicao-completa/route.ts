@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { criarMedicaoDeRelatorio } from "@/lib/financeiro-server";
+import { ErroCobrancaMedicao, criarMedicaoDeRelatorio } from "@/lib/financeiro-server";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { partesBR } from "@/lib/fuso";
 import { comNumero } from "@/lib/numeracao-server";
@@ -94,7 +94,11 @@ export async function POST(_: NextRequest, { params }: Params) {
     relatorioId = novo.id;
   }
 
-  const medicao = await criarMedicaoDeRelatorio(relatorioId);
+  const medicao = await criarMedicaoDeRelatorio(relatorioId).catch((e) => {
+    if (e instanceof ErroCobrancaMedicao) return { recusa: e.message };
+    throw e;
+  });
+  if (medicao && "recusa" in medicao) return NextResponse.json({ erro: medicao.recusa }, { status: 409 });
   if (!medicao) return NextResponse.json({ erro: "Não foi possível gerar a medição. Tente de novo." }, { status: 500 });
 
   return NextResponse.json({ ok: true, medicaoToken: medicao.tokenPublico, jaExistia: false }, { status: 201 });

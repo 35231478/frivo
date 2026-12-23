@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cobrancasDaMedicao, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
+import { comMesAberto, ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { MSG_VOLTOU_RASCUNHO, motivoNaoDesfazer, passoADesfazer, type AcaoDesfazer } from "@/lib/faturamento/desfazer-passo";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -25,7 +26,7 @@ export async function desfazerDaFatura(m: { id: string; status: string }): Promi
 
 /** Desfaz o passo. Devolve o motivo quando não dá (nada muda) */
 export async function desfazerPasso(empresaId: string, id: string, acao: AcaoDesfazer): Promise<{ erro: string } | { status: string }> {
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: cobrancasDaMedicao(id) }, async () => {
     await travarMedicaoComCobrancas(tx, id);
     const m = await tx.medicao.findFirst({ where: { id, empresaId }, select: { status: true, avulsa: true } });
     if (!m) return { erro: "Fatura não encontrada. Atualize a página." };
@@ -49,5 +50,8 @@ export async function desfazerPasso(empresaId: string, id: string, acao: AcaoDes
     // A cobrança liberada pela nota volta a prevista
     await tx.contaReceber.updateMany({ where: { ...cobrancasDaMedicao(id), excluidaEm: null, status: { in: ["A_RECEBER", "ATRASADO"] } }, data: { status: "PREVISTO" } });
     return { status: "PC_RECEBIDO" };
-  }, { timeout: 20_000 });
+  }), { timeout: 20_000 }).catch((e) => {
+    if (e instanceof ErroMesFechado) return { erro: e.message };
+    throw e;
+  });
 }

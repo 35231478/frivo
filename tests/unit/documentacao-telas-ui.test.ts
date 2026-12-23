@@ -96,7 +96,7 @@ const escolher = async (sel: string, valor: string) => {
   });
   await esperar();
 };
-const toasts = (tipo: string) => $$(`[data-toast='${tipo}']`).map(txt);
+const toasts = (tipo: string) => $$(`[data-toast='${tipo}'] [data-toast-texto]`).map(txt);
 const feitas = (trecho: string, metodo = "POST") => chamadas.filter((c) => c.url.includes(trecho) && c.metodo === metodo);
 
 /* ───────── fixtures ───────── */

@@ -151,7 +151,7 @@ function useAprovacoes(pmocId: string, aoMudar?: () => void) {
     try {
       const r = await fetch(`/api/pmocs/${pmocId}/aprovacao`, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mes }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a aprovação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a aprovação. Tente de novo."); return; }
       toast(metodo === "POST" ? `Registro de ${tituloCompetencia(mes)} aprovado.` : `Aprovação de ${tituloCompetencia(mes)} desfeita.`);
       await carregar();
       aoMudar?.();

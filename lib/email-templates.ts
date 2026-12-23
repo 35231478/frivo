@@ -78,7 +78,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong> (<strong>{{valor}}</strong>), com vencimento em {{vencimento}}, está em aberto. O pagamento pode ser feito pelo botão abaixo.</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
     botaoLabel: "Ver cobrança", botaoVar: "link_boleto" },
   // Prova das funções (68): o "Enviar por e-mail" dos Inadimplentes, uma mensagem só com as vencidas escolhidas
-  { tipo: "LEMBRETE_CONTAS_VENCIDAS", nome: "Lembrete de contas vencidas (Inadimplentes)", assunto: "Cobranças em aberto — {{empresa_nome}}",
+  { tipo: "LEMBRETE_CONTAS_VENCIDAS", nome: "Lembrete de contas vencidas (Inadimplentes)", assunto: "Cobranças em aberto · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Consta em aberto, com vencimento já passado:</p>{{lista_pendencias}}<p>Total em aberto: <strong>{{total_pendente}}</strong></p>{{pix_empresa}}<p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>` },
   // Varredura POR-20: para o cliente, a cobrança do mês é a "fatura" (no portal, no e-mail e no WhatsApp)
   { tipo: "MEDICAO_DISPONIVEL", nome: "Fatura do mês disponível", assunto: "Fatura de {{mes_referencia}} · {{empresa_nome}}",
@@ -117,7 +117,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `${SAUDACAO("usuario_nome")}<p>Segue o pacote de <strong>{{mes_referencia}}</strong> de <strong>{{empresa_nome}}</strong>.</p><p>Ele traz o XML e o PDF das notas emitidas e recebidas, a DRE e a relação de contas a receber e a pagar do mês.</p>{{mensagem_pacote}}<p style="${APOIO}">O LEIA-ME do pacote diz o que há em cada pasta.</p>`,
     botaoLabel: "Baixar o pacote", botaoVar: "link_pacote" },
   // NF-e de produto › Ações › Enviar NF-e ao contador: só as notas do período da tela, em anexo
-  { tipo: "NFE_CONTADOR", nome: "NF-e ao contador", assunto: "NF-e de {{mes_referencia}} — {{empresa_nome}}",
+  { tipo: "NFE_CONTADOR", nome: "NF-e ao contador", assunto: "NF-e de {{mes_referencia}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("usuario_nome")}<p>Seguem o XML e o DANFE das NF-e de <strong>{{mes_referencia}}</strong> de <strong>{{empresa_nome}}</strong>.</p>{{mensagem_pacote}}` },
   { tipo: "DOCUMENTACAO_EQUIPE", nome: "Documentação da equipe", assunto: "Documentação da equipe · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue a documentação da equipe de <strong>{{empresa_nome}}</strong> que atende a sua empresa.</p><p>Os arquivos estão organizados em pastas e podem ser baixados um a um ou todos de uma vez, pelo botão abaixo.</p><p style="${APOIO}">O link vale até {{validade_link}}. Depois disso, peça um novo respondendo a este e-mail.</p>`,
@@ -125,6 +125,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "ORCAMENTO_ENVIADO", nome: "Orçamento enviado", assunto: "Orçamento {{numero_orcamento}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o orçamento <strong>{{numero_orcamento}}</strong>, no valor de <strong>{{valor}}</strong>. A aprovação ou a recusa pode ser feita pelo botão abaixo.</p>`,
     botaoLabel: "Ver orçamento", botaoVar: "link_orcamento" },
+  { tipo: "VENDA_ENVIADA", nome: "Venda enviada", assunto: "Pedido de venda {{numero_orcamento}} · {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>Segue o pedido de venda <strong>{{numero_orcamento}}</strong>, no valor de <strong>{{valor}}</strong>.</p>`,
+    botaoLabel: "Ver pedido", botaoVar: "link_orcamento" },
   { tipo: "ORCAMENTO_NAO_RESPONDIDO", nome: "Lembrete de orçamento sem resposta", assunto: "Orçamento {{numero_orcamento}} aguarda resposta · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>O orçamento <strong>{{numero_orcamento}}</strong> (<strong>{{valor}}</strong>) aguarda resposta. A aprovação ou a recusa pode ser feita pelo botão abaixo.</p>`,
     botaoLabel: "Ver orçamento", botaoVar: "link_orcamento" },
@@ -163,13 +166,13 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "TECNICO_CHEGOU", nome: "Técnico no local", assunto: "Técnico no local · {{empresa_nome}}",
     corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
   // Auditoria Field, lote 9: a visita remarcada pela lista de Atividades (chuva, técnico que faltou, cliente que pediu)
-  { tipo: "VISITA_REMARCADA", nome: "Visita remarcada", assunto: "Visita remarcada — {{empresa_nome}}",
+  { tipo: "VISITA_REMARCADA", nome: "Visita remarcada", assunto: "Visita remarcada · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> foi remarcada para <strong>{{data_visita}}</strong>.</p><p style="${APOIO}">Para outro horário, responda a este e-mail.</p>` },
   { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,
     botaoLabel: "Assinar contrato", botaoVar: "link_documento" },
   // Contratos › Reajustes: a carta de reajuste do contrato, com o PDF anexo
-  { tipo: "CARTA_REAJUSTE", nome: "Carta de reajuste do contrato", assunto: "Reajuste do contrato {{numero_contrato}} — {{empresa_nome}}",
+  { tipo: "CARTA_REAJUSTE", nome: "Carta de reajuste do contrato", assunto: "Reajuste do contrato {{numero_contrato}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>O contrato <strong>{{numero_contrato}}</strong> passa de {{valor_atual}} para <strong>{{valor_novo}}</strong> a partir da cobrança de {{mes_referencia}} ({{indice_reajuste}}, {{percentual_reajuste}}).</p><p>A carta de reajuste está anexa.</p>` },
   // Usuário novo do sistema (Configurações › Usuários): a senha é definida por ele, pelo link
   { tipo: "CONVITE_USUARIO", nome: "Convite de usuário do sistema", assunto: "Acesso ao sistema · {{empresa_nome}}",

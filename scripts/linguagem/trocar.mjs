@@ -12,7 +12,7 @@
  *   - antigo e novo: o texto inteiro, como aparece no código (sem as aspas). Só troca quando o texto é igual do começo
  *     ao fim: "Status" não mexe em "Status da obra". Num texto com variável, cada pedaço entre as variáveis é um texto.
  *   - onde: "*" (todo o código), "testes" (todos os testes) ou caminhos separados por espaço; pasta termina com "/".
- *   - exceto: caminhos em que o texto antigo fica.
+ *   - exceto: caminhos em que o texto antigo fica; pasta termina com "/".
  * Só muda texto entre aspas, em crase ou escrito na tela (JSX): nunca nome de variável, comentário, rota ou tipo.
  * Rodar duas vezes dá o mesmo resultado.
  */
@@ -74,7 +74,7 @@ export const travado = (arquivo) => TRAVADOS.some((r) => r.test(arquivo));
 function trocasDe(arquivo, tabela) {
   const m = new Map();
   for (const t of tabela) {
-    if (!dentro(arquivo, t.onde) || t.exceto.includes(arquivo)) continue;
+    if (!dentro(arquivo, t.onde) || dentro(arquivo, t.exceto)) continue;
     const especifica = t.onde.some((o) => o.includes("/"));
     if (!m.has(t.antigo) || especifica) m.set(t.antigo, t);
   }

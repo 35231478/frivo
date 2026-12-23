@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Select } from "@/components/ui/select";
-import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
 import { erroDaResposta } from "@/components/config/permissao-config";
 import { SkeletonLista } from "@/components/listagem/listagem-ui";
 import { PreviaCelular } from "@/components/config/formularios/construtor";
@@ -121,6 +121,7 @@ export function BibliotecaFormularios<F extends Copia>({ aberto, onFechar, ativo
                 </Select>
               </div>
             </div>
+            {!grupos.length && <SemResultado compacto frase="Nenhum modelo com estes filtros." onLimpar={() => { setEquipamento(""); setServico(""); }} />}
             {grupos.map((g) => (
               <section key={g.id} aria-label={g.nome} className="space-y-2">
                 <h3 className="text-sm font-semibold text-ink">{g.nome}</h3>

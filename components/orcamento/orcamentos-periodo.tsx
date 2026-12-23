@@ -6,6 +6,7 @@ import { CheckCircle2, Clock, Send, Sigma, ThumbsDown, TimerOff } from "lucide-r
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { useListaUrl } from "@/components/listagem/lista-url";
 import { ContadoresLista, type Contador } from "@/components/listagem/filtros-lista";
+import { SeletorNegociacao } from "@/components/orcamento/seletor-negociacao";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { DICA_FILTRO_AGUARDANDO } from "@/lib/pedido-cliente/regra";
 import { formatarMoeda } from "@/lib/utils";
@@ -19,11 +20,11 @@ export const CARDS_ORCAMENTOS: { key: CardKey; rotulo: string; icone: ComponentT
   { key: "APROVADO", rotulo: "Aprovados", icone: CheckCircle2, cor: "text-success-600", dica: "Aprovados pelo cliente, inclusive os que já viraram contrato." },
   { key: "RECUSADO", rotulo: "Recusados", icone: ThumbsDown, cor: "text-atrasado", dica: "Recusados pelo cliente." },
   { key: "VENCIDO", rotulo: "Vencidos", icone: TimerOff, cor: "text-atencao-texto", dica: "Enviados que passaram da validade sem resposta." },
-  { key: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink", dica: "Todos os orçamentos criados no período (rascunhos inclusive), menos os cancelados." },
+  { key: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink", dica: "Todos os orçamentos e vendas do período (rascunhos inclusive), menos os cancelados." },
 ];
 
 /**
- * A faixa da tabela de Orçamentos: o período (pela DATA DE CRIAÇÃO: mês com ‹ ›, intervalo ou todo o período) e os
+ * A faixa da tabela de Orçamentos: o período (pela DATA do orçamento ou da venda: mês com ‹ ›, intervalo ou todo o período) e os
  * contadores do funil do período (quantidade e R$), compactos: só os que têm orçamento, o Total sempre. O clique no
  * contador filtra a lista (o mesmo `card` de antes); o atalho "Aguardando pedido" fica ao lado, quando a empresa usa.
  * A lista é do servidor: isto só mexe na URL.
@@ -51,8 +52,9 @@ export function FaixaOrcamentos({ periodo, resumo, resumoPedido = null }: {
     // Celular: os contadores descem para a linha de baixo, com a largura toda e rolagem para o lado (ao lado do período
     // sobravam 19 px e o funil sumia); no computador, na mesma linha, como antes
     <div className="flex items-center gap-2 min-w-0 max-md:flex-wrap" data-faixa-orcamentos>
-      <BarraPeriodo rotulo="Criação" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de criação do orçamento."
+      <BarraPeriodo rotulo="Data" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data do orçamento ou da venda."
         className="shrink-0 [&>[data-periodo-rotulo-tela]]:sr-only" />
+      <SeletorNegociacao />
       <ContadoresLista contadores={contadores} className="max-md:basis-full" />
     </div>
   );

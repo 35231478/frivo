@@ -21,6 +21,7 @@ import {
   contaSugerida, descricaoDespesaEmpresa, favorecidoDespesaEmpresa, meioDaConta, MSG_CONTA_INVALIDA, observacaoDespesaEmpresa,
   type ContaDaEmpresa,
 } from "@/lib/financeiro/despesa-campo-conta";
+import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -76,6 +77,7 @@ export async function lancarContaPagaDaDespesa(tx: Prisma.TransactionClient, p: 
     },
   });
   if (d.contaPagarId) throw new ErroContaDespesa(409, "Esta despesa já tem conta a pagar.");
+  await exigirMesAberto(tx, p.empresaId, [d.data]);
   const categoria = d.categoria as CategoriaDespesa;
   const osNumero = d.ordemServico ? d.ordemServico.chamadoNumero ?? d.ordemServico.numero : null;
   const dia = chaveDiaCivil(d.data);

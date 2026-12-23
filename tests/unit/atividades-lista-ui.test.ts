@@ -122,19 +122,20 @@ describe("o alto da lista de Atividades", () => {
     expect($("[data-endereco-dia]")).toBeNull();
   });
 
-  it("F3: a aba Salvos guarda os filtros ligados com um nome, aplica e exclui", async () => {
+  it("F3: o marcador guarda os filtros ligados com um nome; a aba Salvos aplica e exclui", async () => {
     await montar("situacao=CONCLUIDA&tecnicoId=t1");
     await clicar($("[data-abrir-filtros]"));
-    await clicar([...document.querySelectorAll("button")].find((b) => txt(b) === "Salvos")!);
-    const campo = document.querySelector<HTMLInputElement>("[data-nome-filtro]")!;
+    await clicar(document.querySelector("[data-salvar-filtros]")!);
+    const campo = document.querySelector<HTMLInputElement>("[data-campo-nome-filtros]")!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, "Concluídas do João"); campo.dispatchEvent(new Event("input", { bubbles: true })); });
-    await clicar(document.querySelector("[data-salvar-filtro]")!);
+    await clicar(document.querySelector("[data-confirmar-salvar-filtros]")!);
     const gravado = (fetch as any).mock.calls.filter((c: any[]) => c[1]?.method === "PUT").at(-1);
     expect(gravado[0]).toBe("/api/preferencias/filtros:atividades");
     expect(JSON.parse(gravado[1].body)).toEqual({ favoritos: [], salvos: [{ nome: "Concluídas do João", params: { tecnicoId: "t1", situacao: "CONCLUIDA" } }] });
-    await clicar(document.querySelector("[data-aplicar-filtro]")!);
+    await clicar(document.querySelector("[data-aplicar-salvo]")!);
     expect(new URLSearchParams(ultimaUrl().split("?")[1]).get("situacao")).toBe("CONCLUIDA");
-    await clicar(document.querySelector("[data-excluir-filtro]")!);
+    await clicar($("[data-abrir-filtros]")); // aplicar fecha a gaveta
+    await clicar(document.querySelector("[data-remover-salvo]")!);
     expect(document.querySelector("[data-sem-salvos]")).not.toBeNull();
     localStorage.clear();
   });

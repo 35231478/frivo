@@ -95,7 +95,7 @@ async function abrirApp(porteiro: ResumoPorteiro | null, usuarioId = "uT") {
   });
   await ate(() => !!$("[data-porteiro]") || !!$("[data-nav='dia']"), "o app abrir");
 }
-const toasts = () => [...document.querySelectorAll("[data-toast]")].map((t) => (t.textContent ?? "").trim());
+const toasts = () => [...document.querySelectorAll("[data-toast] [data-toast-texto]")].map((t) => (t.textContent ?? "").trim());
 async function responderTudo(oleo = "Normal") { await clicar($("[data-item-checklist='i-pneu'] [data-opcao='OK']")); await clicar($(`[data-item-checklist='i-oleo'] [data-opcao='${oleo}']`)); }
 
 describe("o porteiro no app", () => {

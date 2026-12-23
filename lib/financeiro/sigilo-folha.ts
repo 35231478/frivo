@@ -6,7 +6,8 @@
  * O que é lançamento de folha:
  *  - a despesa com um colaborador como favorecido (salário, pró-labore, comissão fechada), menos o reembolso;
  *  - a despesa numa categoria de folha: o grupo 4.03 (Salários e Encargos), o pró-labore, a comissão, a hora extra e as
- *    gratificações do plano padrão, e a categoria da empresa com esses nomes (inclusive por uma linha do rateio).
+ *    gratificações do plano padrão, e a categoria da empresa com esses nomes (inclusive por uma linha do rateio);
+ *  - a conta que nasceu da folha do mês (Lançar no financeiro): salário, FGTS e INSS, em qualquer categoria.
  * O uniforme, o plano de saúde e o curso pagos a um fornecedor não são: não dizem quanto a pessoa ganha.
  *
  * Este arquivo é puro. As consultas ficam em sigilo-folha-server.
@@ -57,7 +58,7 @@ export function whereFolha(categorias: string[]): Where {
     AND: [
       { reembolsoTipo: null, despesaCampo: { is: null } },
       { OR: [
-        { tecnicoId: { not: null } }, { fechamentoLinhas: { some: {} } },
+        { tecnicoId: { not: null } }, { fechamentoLinhas: { some: {} } }, { folhaItem: { is: { sigilosa: true } } },
         ...(categorias.length ? [{ categoriaId: { in: categorias } }, { rateios: { some: { categoriaId: { in: categorias } } } }] : []),
       ] },
     ],
@@ -69,7 +70,7 @@ export function whereSemFolha(categorias: string[]): Where {
   return {
     OR: [REEMBOLSO, {
       AND: [
-        { tecnicoId: null, fechamentoLinhas: { none: {} } },
+        { tecnicoId: null, fechamentoLinhas: { none: {} }, OR: [{ folhaItem: { is: null } }, { folhaItem: { is: { sigilosa: false } } }] },
         ...(categorias.length ? [{ OR: [{ categoriaId: null }, { categoriaId: { notIn: categorias } }] }, { rateios: { none: { categoriaId: { in: categorias } } } }] : []),
       ],
     }],

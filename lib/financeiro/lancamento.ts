@@ -151,7 +151,7 @@ export function corpoDoLancamento(tipo: TipoLancamento, d: DadosLancamento, extr
     ...(d.rateio && { rateio: d.rateio }),
     ...(d.repeticao && { repeticao: { ...d.repeticao, primeiroVencimento: d.vencimento } }),
   };
-  if (tipo === "receita") return { clienteId: d.contraparteId, valor: d.valor, nsu: d.nsu?.trim() || null, ...comum };
+  if (tipo === "receita") return { clienteId: d.contraparteId, valor: d.valor, nsu: d.nsu?.trim() || null, ...comum, ...extras };
   return { ...contraparteDaDespesa(d.contraparteId), valorTotal: d.valor, ...comum, ...extras };
 }
 

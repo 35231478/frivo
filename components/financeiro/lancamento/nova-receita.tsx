@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, Copy as CopyIcon } from "lucide-react";
+import { comCamposDoDocumento, type DocumentoNoFormulario } from "@/components/financeiro/lancamento/nova-despesa";
 import { FormLancamento, type CampoDestacavel, type CamposDaConta, type DestaqueCampo, type PreenchimentoDocumento } from "@/components/financeiro/lancamento/form-lancamento";
 import { BotaoLerDocumento } from "@/components/financeiro/lancamento/ler-documento";
 import { PageHeader } from "@/components/ui/page-header";
@@ -102,20 +103,22 @@ export function AvisoLeituraReceita({ leitura, extras = [] }: { leitura: Leitura
  * nota emitida pela empresa é lido sem IA; a foto ou o PDF (nota, contrato, pedido) pela IA. A leitura troca a tela pelo
  * que foi lido (key); quem grava é o Salvar de sempre. Sem o módulo Frivo IA, ou no Clonar, o botão não aparece.
  */
-export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, cabecalho, abrirLeitura = false, importacaoId = null }: {
+export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, cabecalho, abrirLeitura = false, importacaoId = null, importacao }: {
   contaPadraoId: string | null;
   categoriaInicial: string;
   copia?: CamposDaConta;
-  retencao: { aliquotaIss: number | null; regra?: RegraRetencao | null };
-  cabecalho: { titulo: string; dica?: string; voltar: string };
+  retencao?: { aliquotaIss: number | null; regra?: RegraRetencao | null };
+  /** Sem ele, só o formulário (ao lado de um documento de Importações) */
+  cabecalho?: { titulo: string; dica?: string; voltar: string };
+  importacao?: DocumentoNoFormulario<LeituraReceitaCompleta>;
   /** Veio do "Preencher com a ajuda da IA" (?ler=1): o painel do Ler documento já abre */
   abrirLeitura?: boolean;
   /** Veio do Importar com ajuda da IA (?importacao=): abre com o documento da fila e o Salvar volta para ela */
   importacaoId?: string | null;
 }) {
   const modulos = useModulos();
-  const comLeitura = !copia && modulos.tem(MODULO_IA);
-  const [leitura, setLeitura] = useState<LeituraReceitaCompleta | null>(null);
+  const comLeitura = !copia && !importacao && modulos.tem(MODULO_IA);
+  const [leitura, setLeitura] = useState<LeituraReceitaCompleta | null>(importacao?.leitura ?? null);
   const [arquivoLido, setArquivoLido] = useState<File | null>(null);
   const [versao, setVersao] = useState(0);
   const aoLer = (l: LeituraReceitaCompleta, arquivo: File | null) => { setLeitura(l); setArquivoLido(arquivo); setVersao((v) => v + 1); };
@@ -136,14 +139,15 @@ export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, 
   return (
     <>
       {/* Na tela cheia, o título é da barra dela e o Ler documento vai para a direita da barra (como na Nova despesa) */}
-      {telaCheia
+      {!cabecalho ? null : telaCheia
         ? botaoLer && <AcoesTelaCheia>{botaoLer}</AcoesTelaCheia>
         : <PageHeader title={cabecalho.titulo} dica={cabecalho.dica} backHref={cabecalho.voltar} actions={botaoLer} />}
       <FormLancamento key={versao} tipo="receita" contaPadraoId={contaPadraoId} categoriaInicial={categoriaInicial} copia={copia} retencao={retencao}
-        documento={leitura ? preenchimentoDaLeituraReceita(leitura, anexavel) : undefined}
+        documento={comCamposDoDocumento(leitura ? preenchimentoDaLeituraReceita(leitura, anexavel) : undefined, importacao)} noPainelNova={importacao?.painel}
+        extras={importacao ? { documentoImportadoId: importacao.id } : undefined}
         aoSalvar={() => { setLeitura(null); setArquivoLido(null); if (daFila) marcarLancado(daFila.id); }}
         voltarPara={daFila ? URL_IMPORTAR_IA.receita : undefined}
-        encaixes={{ antesDasInformacoes: leitura ? <AvisoLeituraReceita leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} /> : null }}
+        encaixes={{ antesDasInformacoes: leitura ? <AvisoLeituraReceita leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} /> : null, abaixoDaForma: importacao?.pago }}
         confirmarAntesDeSalvar={titulo ? () => confirmar({
           titulo: "Possível duplicidade", mensagem: `${titulo} Salvar mesmo assim?`,
           confirmarTexto: "Salvar mesmo assim", cancelarTexto: "Voltar e conferir",

@@ -33,7 +33,7 @@ afterEach(() => { if (root) act(() => root!.unmount()); caixa?.remove(); documen
 
 const $ = (s: string) => document.body.querySelector(s) as HTMLElement | null;
 const texto = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
-const ultimoToast = (tipo = "sucesso") => { const l = document.querySelectorAll(`[data-toast='${tipo}']`); return texto(l[l.length - 1] ?? null); };
+const ultimoToast = (tipo = "sucesso") => { const l = document.querySelectorAll(`[data-toast='${tipo}'] [data-toast-texto]`); return texto(l[l.length - 1] ?? null); };
 const esperar = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise((r) => setTimeout(r, 2)); }); };
 const clicar = async (el: Element | null) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 

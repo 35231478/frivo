@@ -444,10 +444,10 @@ function ModalFaixas({ itens, onFechar, onAplicar }: { itens: ItemTela[]; onFech
     <Modal aberto titulo="Aplicar faixas sugeridas" onFechar={onFechar}>
       <div className="space-y-4" data-modal-faixas>
         <div className="space-y-1.5">
-          <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">Gás do equipamento
+          <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">Fluido refrigerante
             <Dica rotulo="Faixas sugeridas" texto="Referências em condição nominal: confira com o fabricante e ajuste item a item. Corrente fica sem faixa, porque depende da placa." />
           </p>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Gás">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Fluido refrigerante">
             {GASES.map((g) => (
               <button key={g} type="button" role="radio" aria-checked={gas === g} onClick={() => setGas(g)} data-gas={g}
                 className={cn("rounded-full border px-3.5 py-1.5 text-sm font-semibold", gas === g ? "bg-acento text-white border-acento" : "bg-white text-ink border-surface-border")}>

@@ -158,7 +158,7 @@ export function sanearLeituraReceitaIa(bruto: unknown, hoje: Date = new Date()):
   };
   l.duvidosos = CAMPOS_RECEITA.filter((c) => duvidosos.has(c) && tem[c]);
   if (!tem.valor && !tem.cliente) {
-    throw new ErroDocumento("Não encontrei os dados de uma receita neste documento (cliente ou valor). Tente outra foto ou preencha à mão.", 422);
+    throw new ErroDocumento("O documento não tem os dados de uma receita (cliente ou valor). Envie outra foto ou preencha à mão.", 422);
   }
   return l;
 }

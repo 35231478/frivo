@@ -3,7 +3,7 @@
  * gravação do Editar dela (PUT com SÓ os campos preenchidos), então valem as mesmas travas, permissões e histórico.
  * O que não gravou volta com o motivo do servidor.
  */
-import type { TipoLista } from "@/lib/financeiro/acoes-lote";
+import { resumoLote, type TipoLista } from "@/lib/financeiro/acoes-lote";
 
 export interface CamposEditarLote { pessoaId: string; competencia: string; categoriaId: string; centroCustoId: string; observacao: string }
 export interface ResultadoEditarLote {
@@ -69,4 +69,12 @@ export async function editarContas(tipo: TipoLista, contas: readonly { id: strin
     ignoradas: saida.flatMap((s, i) => (s.motivo ? [{ ...linha(i), motivo: s.motivo }] : [])),
     mudou: saida.some((s) => s.mudou),
   };
+}
+
+/** O aviso do canto depois do Editar em lote (sem janela para fechar): quantas mudaram e quantas ficaram com aviso, e por quê */
+export function avisoDoEditarLote(r: ResultadoEditarLote): { texto: string; tipo: "sucesso" | "info"; temIgnoradas: boolean } {
+  const n = r.feitas.length, i = r.ignoradas.length;
+  const { porMotivo } = resumoLote(r.ignoradas.map((x) => ({ ...x, saldo: 0 })));
+  const editadas = n ? `${n} ${n === 1 ? "conta editada" : "contas editadas"}.` : "Nenhuma conta editada.";
+  return { texto: i ? `${editadas}\n${i} com aviso: ${porMotivo.map((m) => `${m.n > 1 ? `${m.n} × ` : ""}${m.motivo.replace(/\.$/, "")}`).join(" · ")}.` : editadas, tipo: n ? "sucesso" : "info", temIgnoradas: i > 0 };
 }

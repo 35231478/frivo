@@ -162,7 +162,7 @@ export function lerXlsx(buf: Buffer): Tabela {
   const texto = (nome: string) => z.get(nome)?.toString("utf8");
   // Primeira aba (na ordem do workbook)
   const sheet = texto(abasDoWorkbook(texto)[0].caminho);
-  if (!sheet) throw new ErroPlanilha("Não encontrei a primeira aba da planilha.");
+  if (!sheet) throw new ErroPlanilha("A primeira aba da planilha não foi encontrada. Confira o arquivo.");
   return lerFolha(sheet, compartilhadasDe(texto));
 }
 
@@ -178,7 +178,7 @@ export function lerXlsxAbas(buf: Buffer): { nome: string; tabela: Tabela }[] {
     const sheet = texto(a.caminho);
     return sheet ? [{ nome: a.nome, tabela: lerFolha(sheet, compartilhadas) }] : [];
   });
-  if (!abas.length) throw new ErroPlanilha("Não encontrei nenhuma aba na planilha.");
+  if (!abas.length) throw new ErroPlanilha("A planilha não tem nenhuma aba. Confira o arquivo.");
   return abas;
 }
 

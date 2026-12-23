@@ -289,7 +289,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
         body: JSON.stringify({ acao: a, donoVisto: c.atendenteId, ...extra }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { toast(j?.erro ?? "Não foi possível agora.", "erro"); await aoMudar(); return false; }
+      if (!r.ok) { toast(j?.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); await aoMudar(); return false; }
       await aoMudar();
       return true;
     } catch { toast("Sem conexão: nada mudou.", "erro"); return false; } finally { setOcupado(false); }

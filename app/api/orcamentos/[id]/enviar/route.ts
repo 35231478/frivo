@@ -48,10 +48,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const bloqueio = bloqueioEnvio(orcamento);
   if (bloqueio) return NextResponse.json({ erro: bloqueio }, { status: 400 });
 
+  // A venda aprovada continua aprovada: enviar o pedido de venda não reabre a negociação
+  const venda = orcamento.status === "APROVADO";
   const atualizado = await prisma.orcamento.update({
     where: { id },
     data: {
-      status: "ENVIADO",
+      ...(!venda && { status: "ENVIADO" }),
       enviadoEm: orcamento.enviadoEm ?? new Date(),
     },
   });
@@ -65,8 +67,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const telefone = contato?.whatsapp || contato?.telefone || orcamento.cliente.celular || orcamento.cliente.telefone || "";
   const ola = saudacao(contato?.nome);
   const msgWhats =
-    `${ola}\n\nSegue o orçamento Nº ${numero} de ${empresaNome}:\n${publicUrl}\n\n` +
-    `A aprovação ou a recusa pode ser feita digitalmente pelo link acima.`;
+    `${ola}\n\nSegue o ${venda ? "pedido de venda" : "orçamento"} Nº ${numero} de ${empresaNome}:\n${publicUrl}` +
+    (venda ? "" : `\n\nA aprovação ou a recusa pode ser feita digitalmente pelo link acima.`);
   const whatsappUrl = telefone ? whatsappLink(telefone, msgWhats) : null;
   const evento = (tipo: string, detalhe: string | null) =>
     registrarEvento({ empresaId, orcamentoId: id, tipo, detalhe, usuarioId: session.user!.id });

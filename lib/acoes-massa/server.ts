@@ -28,6 +28,7 @@ import { idsCadastro, linhasCadastro, rotulosCadastro } from "@/lib/cadastros/se
 import { aplicarFiscalServico } from "@/lib/acoes-massa/fiscal-servicos";
 import { definirCategoriaProduto } from "@/lib/acoes-massa/categoria-produtos";
 import { emitirNfseDaFatura } from "@/lib/nfse/emitir-lote-server";
+import { emitirNfseDoOrcamento } from "@/lib/nfse/emitir-orcamento-server";
 import type { EntidadeCadastro } from "@/lib/cadastros/registro";
 import {
   cancelarOrcamento, cancelarOs, definirAtivoCadastro, definirAtivoEquipamento, gerarQrEquipamento, inativarColaborador,
@@ -48,7 +49,7 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
     "gerar-qr": gerarQrEquipamento,
   },
   clientes: { inativar: (id, ctx) => definirAtivoDoCadastro(id, false, ctx), reativar: (id, ctx) => definirAtivoDoCadastro(id, true, ctx), excluir: excluirDoCadastro },
-  orcamentos: { inativar: cancelarOrcamento, reativar: reativarOrcamento },
+  orcamentos: { inativar: cancelarOrcamento, reativar: reativarOrcamento, "emitir-nfse": emitirNfseDoOrcamento },
   contratos: { inativar: suspenderContrato, reativar: reativarContrato },
   veiculos: { inativar: inativarVeiculo, reativar: reativarVeiculo },
   colaboradores: { inativar: inativarColaborador, reativar: reativarColaborador },

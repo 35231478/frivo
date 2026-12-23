@@ -49,6 +49,8 @@ export interface ContaPagarAcao {
   agendadoEm?: string | null;
   /** PR C: a forma de pagamento da conta (vem marcada no "Informar pagamento") */
   formaPagamento?: string | null;
+  /** Parcela de um parcelado: o menu diz "Editar parcela", como no receber */
+  ehParcela?: boolean;
 }
 
 /** As ações que abrem alguma coisa (modal, o painel de cima ou outra tela) */
@@ -136,7 +138,7 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const itens = (f: () => void, o: { comPagar?: boolean; onDetalhes?: () => void } = {}) => (
     <>
       {o.comPagar && podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); abrir("pagar"); }} id="pagar">Informar pagamento</ItemMenu>}
-      {podeMexer && !finalizada && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">Editar lançamento</ItemMenu>}
+      {podeMexer && !finalizada && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{conta.ehParcela ? "Editar parcela" : "Editar lançamento"}</ItemMenu>}
       {podeMexer && !finalizada && (conta.agendadoEm
         ? <ItemMenu icone={CalendarX} onClick={() => { f(); void agendar("desagendar"); }} id="desagendar">Desmarcar como agendado</ItemMenu>
         : <ItemMenu icone={CalendarCheck} onClick={() => { f(); void agendar("agendar"); }} id="agendar">Marcar como agendado</ItemMenu>)}
@@ -222,7 +224,7 @@ export function ContaPagarAcoes({ conta, contaPadraoId, onDetalhes, onPainel }: 
   return (
     <>
       <div className="flex items-center justify-end">
-        <MenuAcoes rotulo={`Ações da conta ${conta.numero}`}>
+        <MenuAcoes rotulo={`Ações da conta ${conta.numero}`} semIcones>
           {(f) => acoes.itens(f, { comPagar: true, onDetalhes: onDetalhes ?? (() => router.push(hrefDetalhePagar(conta.id))) })}
         </MenuAcoes>
       </div>

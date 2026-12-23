@@ -142,6 +142,7 @@ export default async function ContasPagarPage({
         agendadoEm: c.agendadoEm ? c.agendadoEm.toISOString() : null,
         // Parcela, duplicata ou ocorrência da repetição: o mesmo "N/M" no resumo
         parcelaNumero: c.parcelaNumero ?? repeticao.get(c.id)?.numero ?? null,
+        ehParcela: !!c.lancamentoId && !!c.parcelaNumero,
         parcelaTotal: c.parcelaNumero ? c.parcelaTotal ?? null : repeticao.get(c.id)?.total ?? null,
         rateio: c.rateios.length ? c.rateios.map((r) => ({
           categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,

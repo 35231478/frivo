@@ -9,6 +9,7 @@ import { ErroOcr } from "@/lib/ocr-ia";
 import { TAMANHO_MAX_XML } from "@/lib/compras/nfe";
 import { ErroDocumento, lerDocumentoSemIa } from "@/lib/financeiro/documento-despesa";
 import { TAMANHO_MAX_FOTO, lerDocumentoComIa } from "@/lib/financeiro/documento-despesa-ia";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { completarLeitura } from "@/lib/financeiro/documento-despesa-server";
 
 // A leitura com IA: até 2 tentativas de 25 s
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const usuarioId = guard.session.user!.id;
+  const semFolha = semFolhaPara(guard.session.user!);
   if (!empresaTemModulo(await modulosDesligados(empresaId), MODULO_IA))
     return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 });
 
@@ -61,7 +63,7 @@ export async function POST(req: NextRequest) {
   }
 
   const r = lerDocumentoSemIa({ bytes, texto: typeof texto === "string" ? texto.slice(0, 200) : null });
-  if (r.ok) return NextResponse.json(await completarLeitura(empresaId, r.leitura));
+  if (r.ok) return NextResponse.json(await completarLeitura(empresaId, r.leitura, semFolha));
   if (!r.precisaIa) return NextResponse.json({ erro: r.erro }, { status: 400 });
 
   // Foto ou PDF: a leitura com IA (o tamanho antes, para não contar como pedido)
@@ -77,7 +79,7 @@ export async function POST(req: NextRequest) {
       ctx, pergunta, duracaoMs: Date.now() - inicio,
       resultado: { resposta: "", ferramentas: ["ler_documento"], uso: lida.uso, modelo: lida.modelo, custoUsd: custoUsd(lida.uso, lida.modelo) },
     });
-    return NextResponse.json(await completarLeitura(empresaId, lida.leitura));
+    return NextResponse.json(await completarLeitura(empresaId, lida.leitura, semFolha));
   } catch (e) {
     const conhecido = e instanceof ErroOcr || e instanceof ErroDocumento;
     if (!conhecido) console.error("[ler-documento] leitura com IA falhou:", e);

@@ -48,15 +48,15 @@ async function montar(tipos: { value: string; label: string }[]) {
 const cartoes = () => $$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"));
 
 describe("CO-21: o Tipo só com proposta de contrato", () => {
-  it("empresa sem proposta de contrato: o painel Filtros não tem Tipo", async () => {
+  it("empresa sem proposta de contrato: o painel Mais filtros não tem Tipo", async () => {
     await montar([]);
-    expect(cartoes()).toEqual(["situacoes", "negociacao", "item", "inativos"]);
+    expect(cartoes()).toEqual(["situacoes", "item", "inativos"]);
   });
 
   it("empresa com proposta de contrato: o Tipo aparece como antes, com Proposta de Contrato", async () => {
     await montar(TIPOS);
-    expect(cartoes()).toEqual(["situacoes", "negociacao", "item", "tipo", "inativos"]);
-    expect([...document.querySelectorAll("[data-corpo-filtro='tipo'] option")].map((o) => o.textContent)).toContain("Proposta de Contrato");
+    expect(cartoes()).toEqual(["situacoes", "item", "tipo", "inativos"]);
+    expect([...document.querySelectorAll("[data-cartao-filtro='tipo'] option")].map((o) => o.textContent)).toContain("Proposta de Contrato");
   });
 
   it("endereço antigo com ?tipo= e sem proposta: o filtro fica para dar para tirar", async () => {

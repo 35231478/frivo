@@ -22,7 +22,7 @@ import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
 import { PerguntaDesvincularOs, RemovidosDaAtividade, oQueExisteNoEscritorio } from "@/components/os/desvincular-equipamento";
 import { nadaLancado, type OQueExiste } from "@/lib/tecnico/desvincular";
 import type { RemovidoNaTela } from "@/lib/execucao/desvincular-equipamento";
-import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
 
 interface Props {
   osId: string;
@@ -207,7 +207,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
             className="w-full rounded-lg border border-surface-border bg-white pl-8 pr-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-acento/30 focus:border-acento" />
         </label>
       )}
-      {grande && filtrados.length === 0 && <p className="text-xs text-ink-muted" data-vinculados-vazio>Nenhum equipamento encontrado.</p>}
+      {grande && filtrados.length === 0 && <SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-vinculados-vazio />}
 
       <div className="space-y-1.5">
         {filtrados.slice(0, lotes.mostrados).map((e) => {

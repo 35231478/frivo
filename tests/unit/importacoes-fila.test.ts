@@ -63,7 +63,7 @@ describe("Importações: as regras da fila", () => {
   it("o motivo de não lançar, na ordem em que a tela mostra", () => {
     const ok = { situacao: "PENDENTE", valor: 10, vencimento: "2026-12-30", descricao: "x" };
     expect(motivoNaoLancar(ok)).toBeNull();
-    expect(motivoNaoLancar({ ...ok, situacao: "LANCADO" })).toBe("Este documento já virou conta a pagar.");
+    expect(motivoNaoLancar({ ...ok, situacao: "LANCADO" })).toBe("Este documento já foi lançado.");
     expect(motivoNaoLancar({ ...ok, situacao: "DESCARTADO" })).toBe("Este documento foi descartado. Restaure antes de lançar.");
     expect(motivoNaoLancar({ ...ok, valor: 0 })).toBe("Falta o valor.");
     expect(motivoNaoLancar({ ...ok, vencimento: null })).toBe("Falta o vencimento.");

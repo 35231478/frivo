@@ -6,20 +6,18 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, ChevronDown, Scale, Trash2 } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import {
-  ehTipoConta, ROTULO_BANDEIRA, ROTULO_MODALIDADE, ROTULO_TIPO, rotuloNome, saldoInicialParaAcertar,
+  ehTipoConta, ROTULO_BANDEIRA, ROTULO_MODALIDADE, ROTULO_TIPO, rotuloNome,
   type Bandeira, type Modalidade,
 } from "@/lib/financeiro/contas-financeiras";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
-import { FormField } from "@/components/ui/form-field";
-import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { AcertarSaldo } from "@/components/financeiro/acertar-saldo";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { toast } from "@/components/ui/avisos";
 import { EditorContaFinanceira, type ContaParaCartao } from "@/components/cadastros/editores/editor-conta-financeira";
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { excluirContaFinanceira, mudarAtivoConta } from "@/components/financeiro/excluir-conta-financeira";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
-import { RodapeTelaCheia, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
+import { TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 
 /** A conta (lib/financeiro/contas-financeiras-server › ContaFinanceiraTela, como item do cadastro) */
 export type ContaParaEditar = ItemCadastroTela & {
@@ -55,8 +53,7 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
 
   async function excluir() {
     const r = await excluirContaFinanceira(conta);
-    if (r === "excluida") router.push(LISTA);
-    else if (r === "inativada") router.refresh();
+    if (r) { router.push(LISTA); router.refresh(); }
   }
   async function reativar() {
     if (await mudarAtivoConta(conta, true)) router.refresh();
@@ -80,14 +77,14 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
   ];
 
   // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o nome na barra do título, com o tipo e o banco
-  // ao lado e Ações ▾ à direita; o X, o Voltar (no rodapé fixo) e o Esc voltam para onde a pessoa estava
+  // ao lado, Ações ▾ e Voltar à direita; o X, o Voltar e o Esc voltam para onde a pessoa estava
   return (
     <TelaCheia titulo={conta.nome} lista={LISTA} dados={{ "data-pagina-conta": conta.id }}
       aoLadoDoTitulo={<>
         <LogoBanco codigoBanco={conta.codigoBanco} banco={conta.bancoNome} semBanco={tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} />
         <span data-tipo-conta>{tipo ? ROTULO_TIPO[tipo] : "Conta financeira"}{conta.ativo ? "" : " · inativa"}</span>
       </>}
-      acoes={
+      acoes={<>
         <MenuAcoes rotulo="Ações" largura="w-60" dadosGatilho={{ "data-acoes-conta": "pagina" }}
           classeGatilho="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt transition-colors"
           gatilho={<>Ações <ChevronDown className="w-4 h-4" /></>}>
@@ -100,12 +97,9 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
             </>
           )}
         </MenuAcoes>
-      }>
-    <div className="space-y-4">
-      <RodapeTelaCheia>
         <VoltarDaTela />
-      </RodapeTelaCheia>
-
+      </>}>
+    <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2 items-start">
         <Cartao titulo="Informações da conta" completo={!!tipo} botao="Editar informações" aoEditar={() => setEditando("dados")} dados="informacoes">
           <dl className="space-y-3">
@@ -159,10 +153,10 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
   );
 }
 
-/** O Voltar do rodapé fixo: o mesmo que o X */
+/** O Voltar, ao lado de Ações como no Conta Azul: o mesmo que o X (no celular, só o X, por falta de largura) */
 function VoltarDaTela() {
   const telaCheia = useTelaCheia();
-  return <Button type="button" variant="secondary" onClick={() => telaCheia?.voltar()} data-voltar-lista>Voltar</Button>;
+  return <Button type="button" variant="secondary" className="max-sm:hidden" onClick={() => telaCheia?.voltar()} data-voltar-lista>Voltar</Button>;
 }
 
 function Cartao({ titulo, completo, botao, aoEditar, dados, children }: {
@@ -179,65 +173,5 @@ function Cartao({ titulo, completo, botao, aoEditar, dados, children }: {
         <Button variant="secondary" onClick={aoEditar} data-editar-cartao={dados}>{botao}</Button>
       </footer>
     </section>
-  );
-}
-
-/**
- * Editar saldo da conta (pergunta 1): o saldo de hoje no banco; o Frivo acerta o saldo inicial pela diferença e
- * mostra o saldo inicial novo antes de salvar. Nenhum lançamento é criado. Sem a data do saldo inicial, pede ele antes.
- */
-function AcertarSaldo({ aberto, conta, onFechar, onSalvo, aoInformarInicial }: {
-  aberto: boolean; conta: ContaParaEditar; onFechar: () => void; onSalvo: () => void; aoInformarInicial: () => void;
-}) {
-  const [saldoHoje, setSaldoHoje] = useState<number | null>(null);
-  const [salvando, setSalvando] = useState(false);
-  const novo = saldoHoje == null ? null : saldoInicialParaAcertar(conta, saldoHoje);
-  const fechar = () => { setSaldoHoje(null); onFechar(); };
-
-  async function salvar() {
-    if (novo == null || !conta.saldoInicialEm) return;
-    setSalvando(true);
-    const res = await fetch(`/api/cadastros/contas-bancarias/${encodeURIComponent(conta.id)}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ saldoInicial: novo, saldoInicialEm: conta.saldoInicialEm.slice(0, 10) }),
-    }).catch(() => null);
-    setSalvando(false);
-    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível acertar o saldo. Tente de novo.", "erro"); return; }
-    toast("Saldo da conta acertado.");
-    setSaldoHoje(null);
-    onSalvo();
-  }
-
-  return (
-    <Modal aberto={aberto} onFechar={fechar} titulo="Editar saldo da conta">
-      {!conta.saldoInicialEm ? (
-        <div className="space-y-4" data-sem-saldo-inicial>
-          <p className="text-sm text-ink">Para acertar o saldo, informe antes o saldo inicial da conta e a data dele.</p>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={fechar}>Cancelar</Button>
-            <Button onClick={aoInformarInicial}>Informar saldo inicial</Button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-4" data-acertar-saldo>
-          <p className="text-sm text-ink-muted">
-            Saldo de hoje no Frivo: <b className="text-ink tabular-nums">{formatarMoeda(conta.saldo)}</b>
-          </p>
-          <FormField label="Saldo de hoje no banco" required>
-            <InputDinheiro valor={saldoHoje} onChange={setSaldoHoje} aria-label="Saldo de hoje no banco" data-campo="saldoHoje" />
-          </FormField>
-          {novo != null && (
-            <p className="text-sm text-ink rounded-lg bg-surface-alt px-3 py-2" data-saldo-inicial-novo>
-              O saldo inicial de {formatarData(conta.saldoInicialEm)} passa de <b className="tabular-nums">{formatarMoeda(conta.saldoInicial ?? 0)}</b> para{" "}
-              <b className="tabular-nums">{formatarMoeda(novo)}</b>. Nenhum lançamento é criado.
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={fechar}>Cancelar</Button>
-            <Button onClick={() => void salvar()} disabled={novo == null || salvando} data-salvar-saldo>Salvar</Button>
-          </div>
-        </div>
-      )}
-    </Modal>
   );
 }

@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     // Empresa nova: quem administra e também atende faz a própria ficha dali (não tem escritório com quem falar)
     const { empresaId, permissoes, role } = guard.session.user;
     const euAtendo = pode(permissoes, "equipes", "gerenciar", role) && (await empresaComecouAgora(empresaId));
-    return NextResponse.json({ tecnico: null, aviso: MSG_SEM_TECNICO, ...(euAtendo && { euAtendo }), dia: null, atividades: [], anteriores: [] });
+    return NextResponse.json({ usuarioId: guard.session.user.id, tecnico: null, aviso: MSG_SEM_TECNICO, ...(euAtendo && { euAtendo }), dia: null, atividades: [], anteriores: [] });
   }
   const empresaId = guard.session.user.empresaId;
   // Fotos do veículo pelo app: os pedidos abertos do escritório para este colaborador (sem o módulo Veículos: nenhum;
@@ -53,5 +53,5 @@ export async function GET(req: NextRequest) {
   ]);
   // g4-02: a versão da configuração do app de agora (o app compara com a da página e, se mudou, pede a página de novo)
   const configVersao = versaoConfigApp(config);
-  return NextResponse.json({ tecnico, dia: dia.dia, atividades: atividades.map(ver), anteriores: anteriores.map(ver), andamento, saidas, outroAparelho, pedidosFotos, configVersao }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ usuarioId, tecnico, dia: dia.dia, atividades: atividades.map(ver), anteriores: anteriores.map(ver), andamento, saidas, outroAparelho, pedidosFotos, configVersao }, { headers: { "Cache-Control": "private, no-store" } });
 }

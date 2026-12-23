@@ -187,8 +187,9 @@ describe.skipIf(!URL_PG)("O ano inteiro de uma empresa (PostgreSQL real)", () =>
     expect.soft(cobradas("RENOVA"), "renovado em junho").toEqual(todoMes());
     expect.soft(cobradas("ENCERRA"), "encerrado em 01/09").toEqual(todoMes(undefined, COMPETENCIAS.slice(0, 8)));
     expect.soft(cobradas("SUSPENSO"), "suspenso em maio e junho").toEqual(todoMes(undefined, COMPETENCIAS.filter((m) => m !== "2027-05" && m !== "2027-06")));
-    // A parcela do mês em que o contrato parou (suspenso em 03/05) fica em aberto, para Faturar o mês; só as seguintes saem (#1427)
+    // A parcela do mês em que parou (maio) continua a faturar; só a do mês seguinte sai (docs/contratos/contrato-14-meses.md)
     expect.soft(doAno("SUSPENSO").filter((c: any) => c.status === "CANCELADO").map(comp)).toEqual(["2027-06"]);
+    expect.soft(doAno("SUSPENSO").filter((c: any) => c.status === "PREVISTO").map(comp)).toEqual(["2027-05"]);
     // Dois contratos do mesmo cliente numa fatura só: a parte de cada um na conta dele
     expect.soft(cobradas("MES")).toEqual(todoMes());
     expect.soft(cobradas("FERIADO")).toEqual(todoMes());

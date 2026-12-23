@@ -315,7 +315,7 @@ function BuscaCatalogo({ catalogo, onEscolher, onFechar }: { catalogo: ProdutoCa
             className="w-full rounded-card border border-surface-border pl-10 pr-3 py-3.5 text-base" />
         </div>
         {catalogo === null && <p className="text-sm text-ink-muted">Carregando o catálogo</p>}
-        {catalogo !== null && !catalogo.length && <PrimeiraVez compacto frase="Catálogo indisponível no aparelho." texto="Abra com sinal uma vez." data-catalogo-vazio />}
+        {catalogo !== null && !catalogo.length && <PrimeiraVez compacto frase="Catálogo indisponível no celular." texto="Abra com sinal uma vez." data-catalogo-vazio />}
         {termo.trim() && catalogo !== null && !achados.length && <SemResultado compacto busca={termo.trim()} rotulo="Limpar pesquisa" onLimpar={() => setTermo("")} />}
         {noVeiculo.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted" data-titulo-no-veiculo>No veículo</p>}
         <ul className="divide-y divide-surface-border max-h-[45vh] overflow-y-auto" data-resultados-material>

@@ -8,7 +8,7 @@ import { exigirModuloNaApi } from "@/lib/permissoes-server";
 /** CE-03: reabre o pedido cancelado ou concluído sem NF por engano (quem pode editar). Volta à situação em que estava */
 export async function POST(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const { id } = await params;
   const u = session.user!;
   const pedido = await carregarPedido(id, u.empresaId);

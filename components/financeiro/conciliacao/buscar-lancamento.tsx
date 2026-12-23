@@ -166,7 +166,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
   ];
   const vazio = lista === null
     ? !erro && <p className="px-3 py-6 text-center text-sm text-ink-muted">Carregando…</p>
-    : <SemResultado compacto periodo frase="Nenhum lançamento do Frivo com estes filtros." />;
+    : <SemResultado compacto periodo frase="Nenhum lançamento do Frivo com estes filtros." onLimpar={limpar} />;
   const nomeDaConta = (c: CandidatoFrivo) => (c.origem === "TRANSFERENCIA" ? conta.nome : c.contaNome ?? (c.contaBancariaId === conta.id ? conta.nome : "(Em branco)"));
   const seloOutra = (c: CandidatoFrivo) => outra(c) && !!c.contaBancariaId && <span className="ml-1.5 rounded bg-atencao-claro px-1.5 py-0.5 text-[11px] font-medium text-atencao-texto" data-outra-conta>Outra conta</span>;
   const titulo = (id: ColunaBusca, rotulo: string, classe?: string) => {

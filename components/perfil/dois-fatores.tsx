@@ -225,7 +225,7 @@ export function DoisFatores({ aoConcluir }: { aoConcluir?: () => void } = {}) {
               <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => void copiar(etapa.codigos)}><Copy className="w-4 h-4" aria-hidden /> Copiar</Button>
                 <Button type="button" variant="outline" onClick={() => baixar(etapa.codigos)}><Download className="w-4 h-4" aria-hidden /> Baixar</Button>
-                <Button type="button" variant="primary" onClick={() => { setEtapa(null); aoConcluir?.(); }} data-guardei>Pronto, guardei</Button>
+                <Button type="button" variant="primary" onClick={() => { setEtapa(null); aoConcluir?.(); }} data-guardei>Códigos guardados</Button>
               </div>
             </div>
           )}

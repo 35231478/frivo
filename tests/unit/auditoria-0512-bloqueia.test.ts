@@ -80,7 +80,7 @@ describe("B3: o servidor recusou o envio inteiro — não é 'Offline'", () => {
     await motor.registrar([{ tipo: "despesa", atividadeId: SEM_OS, dados: { clientId: "d1" } } as NovaOperacao]);
     await motor.aguardar();
     expect(motor.atual.situacao).toBe("recusado");
-    expect(motor.atual.recusaEnvio).toContain("Sem permissão para esta ação: o seu acesso");
+    expect(motor.atual.recusaEnvio).toContain("Sem permissão para esta ação: o acesso");
     expect(motor.atual.recusaEnvio).toContain("fale com o escritório");
     const r = rotuloSync(motor.atual);
     expect(r.texto).toBe("Não enviado (1)"); // g4-34: sem a corrente com "·"

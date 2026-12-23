@@ -10,6 +10,7 @@ import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { conferirBoletoDaConta } from "@/lib/financeiro/boleto-conferir-server";
 import { digitos } from "@/lib/documento";
 import { MSG_BOLETO_SEM_DOCUMENTO } from "@/lib/clientes/perfis";
+import { fixarCompetenciaFechada } from "@/lib/financeiro/mes-fechado-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -57,6 +58,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const parsed = vencimentoSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Vencimento inválido. Confira o campo." }, { status: 400 });
   try {
+    await fixarCompetenciaFechada(guard.session.user.empresaId, id);
     const conta = await alterarVencimentoDoBoleto(guard.session.user.empresaId, id, parsed.data.vencimento, guard.session.user.id);
     return NextResponse.json(conta);
   } catch (e) {

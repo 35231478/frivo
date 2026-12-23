@@ -2,7 +2,7 @@
  * NOVA VENDA (23/12, comparada com o Conta Azul): as regras puras da venda registrada no formulário do orçamento. A tela
  * e o servidor usam as mesmas. A venda é um orçamento com `dataVenda`: o resto (itens, aprovação, OS, fatura) é igual.
  */
-import { dividirEmParcelas, MAX_PARCELAS, motivoPlanoInvalido, reajustarValores, somaParcelas, vencimentoPadrao, type ParcelaPlano } from "@/lib/financeiro/parcelas";
+import { dividirEmParcelas, FORMAS_DA_PARCELA, MAX_PARCELAS, motivoPlanoInvalido, reajustarValores, somaParcelas, vencimentoPadrao, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 import { vencimentoAvulso } from "@/lib/faturamento/fatura";
 
 export const MAX_OBSERVACAO_PAGAMENTO = 1000;
@@ -53,6 +53,8 @@ export function motivoPlanoDaVenda(total: number, plano: ParcelaPlano[]): string
 /** O plano gravado no orçamento (JSON): só o que tem o formato certo; senão, null (vale a regra de sempre) */
 export function lerPlano(json: unknown): ParcelaPlano[] | null {
   if (!Array.isArray(json) || !json.length || json.length > MAX_PARCELAS) return null;
-  const plano = json.map((p) => ({ vencimento: String((p as ParcelaPlano)?.vencimento ?? ""), valor: Number((p as ParcelaPlano)?.valor) }));
+  const plano = (json as ParcelaPlano[]).map((p): ParcelaPlano => ({
+    vencimento: String(p?.vencimento ?? ""), valor: Number(p?.valor), ...(p?.forma && FORMAS_DA_PARCELA.includes(p.forma) && { forma: p.forma }),
+  }));
   return plano.every((p) => DIA.test(p.vencimento) && Number.isFinite(p.valor) && p.valor >= 0) ? plano : null;
 }

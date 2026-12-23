@@ -49,6 +49,8 @@ export const MSG_DESFAZER = {
   semAcessoReceber: "Voltar para em aberto ou excluir uma receita pede acesso a Contas a receber.",
   outroPagamento: "A despesa tem outro pagamento: estorne-o antes de excluir.",
   outroRecebimento: "A receita tem outro recebimento: estorne-o antes de excluir.",
+  /** O que fica no estorno e na exclusão quando a pessoa não escreve o motivo (como no Conta Azul, um clique conclui) */
+  motivoPadrao: "Conciliação desfeita",
   modoInvalido: "Escolha como desfazer a conciliação.",
   semLancamento: "O lançamento ligado a esta linha já não vale: a linha só volta para as pendentes.",
 } as const;

@@ -13,6 +13,7 @@ import { ABAS, hrefAba, textoHorasMin, textoMedia, type AbaRelatorio } from "@/l
 import { ROTULO_SITUACAO_RELATORIO, type SituacaoRelatorio } from "@/lib/relatorios-operacional/atividades";
 import type { LinhaAtividadeRelatorio, ListaDoNumero } from "@/lib/relatorios-operacional/servidor";
 import { ItemAvaliacao } from "./aba-avaliacoes";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 const TOM: Record<SituacaoRelatorio, "previsto" | "acento" | "deslocamento" | "atencao" | "ok" | "atrasado"> = {
   PENDENTE: "previsto", AGENDADA: "acento", EM_DESLOCAMENTO: "deslocamento", EM_ANDAMENTO: "atencao", PAUSADA: "atencao", IMPEDIDA: "atrasado", CONCLUIDA: "ok", CANCELADA: "previsto",
@@ -35,7 +36,7 @@ export function ListaNumero({ aba, sp, titulo, lista, porPagina, abreOs }: { aba
         <p className="text-sm text-ink-muted tabular-nums" data-resumo-lista data-total={total}>{resumo}</p>
       </div>
       <div className="card overflow-hidden">
-        {total === 0 ? <p className="py-12 text-center text-sm text-ink-muted" data-lista-vazia>Nenhum dado no período.</p>
+        {total === 0 ? <SemResultado periodo frase="Nenhum dado no período." />
           : lista.tipo === "avaliacoes" ? <div className="divide-y divide-surface-linha">{lista.linhas.map((l) => <ItemAvaliacao key={l.osId} l={l} abreOs={abreOs} />)}</div>
             : (
               <TabelaPro

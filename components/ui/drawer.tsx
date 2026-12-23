@@ -4,7 +4,7 @@ import { CAMADA } from "@/lib/ui/camadas";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { IndicadorErroAba } from "@/components/ui/formulario-erros";
 import { abrirCamada, fecharCamada, noTopo, prenderFoco, quandoHistoricoLivre } from "@/components/ui/camadas";
 import { vigiarAlteracoes } from "@/components/ui/voltar-camada";
@@ -54,6 +54,8 @@ interface DrawerProps {
   alteracoesNaoSalvas?: boolean;
   /** Ações do registro no cabeçalho, ao lado do fechar (ex.: Duplicar, Arquivar). */
   acoes?: React.ReactNode;
+  /** Como na transferência do Conta Azul: uma seta ← antes do título fecha, no lugar do × à direita */
+  setaVoltar?: boolean;
 }
 
 /**
@@ -63,7 +65,7 @@ interface DrawerProps {
  * Esc, clique fora e X perguntam antes de fechar quando há algo digitado. Acessível: foco vai para o painel ao abrir,
  * fica preso nele (Tab) e volta para quem abriu; com camadas uma dentro da outra, Esc fecha só a de cima.
  */
-export function Drawer({ aberto, onFechar, titulo, children, tamanho, largura, rodape, abas, abaAtiva, onAbaChange, alteracoesNaoSalvas, acoes }: DrawerProps) {
+export function Drawer({ aberto, onFechar, titulo, children, tamanho, largura, rodape, abas, abaAtiva, onAbaChange, alteracoesNaoSalvas, acoes, setaVoltar = false }: DrawerProps) {
   const [montado, setMontado] = useState(false);
   const [entrando, setEntrando] = useState(false);
   const idTitulo = useId();
@@ -168,17 +170,25 @@ export function Drawer({ aberto, onFechar, titulo, children, tamanho, largura, r
       >
         {/* Header: superfície branca com divisória (sistema de design) */}
         <div className="flex items-center justify-between gap-3 px-5 py-4 bg-white border-b border-surface-border shrink-0">
-          <h3 id={idTitulo} className="font-display text-base font-semibold text-ink truncate">{titulo}</h3>
+          {setaVoltar && (
+            <button type="button" onClick={() => void fecharPerguntando()} title="Voltar" aria-label="Voltar" data-gaveta-voltar
+              className="p-1.5 -ml-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page transition-colors shrink-0">
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+          )}
+          <h3 id={idTitulo} className={cn("font-display text-base font-semibold text-ink truncate", setaVoltar && "flex-1 min-w-0")}>{titulo}</h3>
           {acoes && <div className="ml-auto flex items-center gap-1 shrink-0" data-acoes-gaveta>{acoes}</div>}
-          <button
-            type="button"
-            onClick={() => void fecharPerguntando()}
-            title="Fechar"
-            aria-label="Fechar"
-            className="p-1.5 -mr-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page transition-colors shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {!setaVoltar && (
+            <button
+              type="button"
+              onClick={() => void fecharPerguntando()}
+              title="Fechar"
+              aria-label="Fechar"
+              className="p-1.5 -mr-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page transition-colors shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
         {/* Abas opcionais */}

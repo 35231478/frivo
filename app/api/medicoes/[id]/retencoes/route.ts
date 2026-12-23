@@ -10,6 +10,8 @@ const MSG_RETENCAO_COM_RECEBIMENTO = "A conta já tem recebimento: as retençõe
 import { formatarMoeda } from "@/lib/utils";
 import { reajustarParcelas } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/erro-conta";
 
 type Params = { params: Promise<{ id: string }> };
 class ConflitoConta extends Error {}
@@ -73,7 +75,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const valorNovo = valorACobrarDaMedicao({ valorLiquido: medicao.valorLiquido, valorRetencoes: detalhe.total });
 
   try {
-    await prisma.$transaction(async (tx) => {
+    await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { OR: [{ medicaoId: id }, { lancamento: { medicaoId: id } }] } }, async () => {
       // Só grava se ninguém emitiu boleto/recebeu no meio (mesma regra de cima, agora atômica)
       if (conta?.status === "PARCELADO") {
         // Conta parcelada: o total novo se reparte nas parcelas (na mesma proporção), enquanto nenhuma
@@ -103,8 +105,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
         });
       }
       await tx.medicao.update({ where: { id }, data: { ...camposDaMedicao(novas), valorRetencoes: detalhe.total } });
-    });
+    }));
   } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     if (!(e instanceof ConflitoConta)) throw e;
     return NextResponse.json({ erro: e.message || "A conta foi alterada por outra ação (boleto ou recebimento). Atualize a tela." }, { status: 409 });
   }

@@ -108,6 +108,8 @@ async function abrirModal(...nomes: string[]) {
   await selecionar(...(nomes.length ? nomes : ["Higienização", "Recarga de gás"]));
   await clicar(botaoAplicar());
   expect(modal()?.getAttribute("data-modal-massa")).toBe("confirmar");
+  // O formulário baixa sob demanda (ver barra.tsx): na primeira abertura ele pode chegar depois do modal
+  await vi.waitFor(() => expect(modal()?.querySelector("select, input")).toBeTruthy(), { timeout: 5000 });
 }
 
 describe("quem vê a ação", () => {

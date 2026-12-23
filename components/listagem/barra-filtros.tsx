@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Trash2 } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
@@ -51,7 +51,12 @@ const reaisCurto = (v: number) => v.toLocaleString("pt-BR", { style: "currency",
  * O painel é o mesmo de todas as listas (components/listagem/painel-filtros). Com um filtro só, ele fica à vista e o
  * botão não existe. "Limpar filtros" zera todos e a busca; o período fica (é navegação, não filtro).
  */
-export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [], paramsGaveta = [] }: {
+export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [], paramsGaveta = [], etiquetas = false }: {
+  /**
+   * Como no Conta Azul: o filtro com valor vira uma etiqueta em "Mais filtros selecionados" ("Cliente: Hospital
+   * Central ×"); o nome abre o painel e o × tira o filtro. Usa FiltroDef.etiqueta para o texto
+   */
+  etiquetas?: boolean;
   /** Os parâmetros dos filtros que ficam fora do painel (os de `campos`): contam e saem no "Limpar filtros" daqui */
   paramsGaveta?: string[];
   /** O seletor de período (BarraPeriodo) — opcional nas listas sem período */
@@ -83,6 +88,8 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
   const ligados = filtrosLigados(lista, sp);
   const algum = ligados > 0 || rapidos.some(rapidoLigado) || paramsGaveta.some((k) => (sp.get(k) ?? "") !== "") || (sp.get(paramBusca) ?? "") !== "";
   const limpar = () => navegar(Object.fromEntries([...lista.flatMap((f) => f.params), ...rapidos.map((f) => f.param), ...paramsGaveta, paramBusca].map((k) => [k, null])));
+  // As etiquetas do que está ligado, embaixo da linha: o nome abre o painel; o × tira o filtro
+  const comEtiqueta = etiquetas && !unico ? lista.filter((f) => filtrosLigados([f], sp) > 0) : [];
 
   const botaoLimpar = (
     <button
@@ -131,6 +138,23 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
       </div>
       {/* Linha 2 (só no modo normal): Limpar filtros (zera os filtros e a busca; o período fica) */}
       {!compacto && <div className="mt-2">{botaoLimpar}</div>}
+      {/* Como no Conta Azul: uma etiqueta por filtro com valor; o nome abre o painel e o × tira o filtro */}
+      {comEtiqueta.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-1" data-filtros-selecionados>
+          <span className="text-xs font-medium text-ink-muted mr-1">Mais filtros selecionados</span>
+          {comEtiqueta.map((f) => {
+            const texto = f.etiqueta?.() ?? f.label;
+            return (
+              <span key={f.id} className="inline-flex items-center gap-1 max-w-full h-7 pl-2.5 pr-1 rounded-full bg-primary-50 border border-primary-200 text-xs font-medium text-primary-700" data-etiqueta-filtro={f.id}>
+                <button type="button" onClick={painel.alternar} aria-expanded={painel.aberto} title="Editar este filtro" className="truncate hover:underline">{texto}</button>
+                <button type="button" onClick={() => navegar(Object.fromEntries(f.params.map((k) => [k, null])))} aria-label={`Tirar o filtro ${texto}`} title="Tirar este filtro" data-tirar-etiqueta={f.id} className="p-0.5 rounded-full hover:bg-primary-100 shrink-0">
+                  <X className="w-3.5 h-3.5" aria-hidden />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
       {painel.aberto && lista.length > 1 && (
         <PainelFiltros id={painel.id} filtros={filtros} navegar={navegar} onFechar={painel.fechar} className={compacto ? undefined : "mt-3"} />
       )}
@@ -150,6 +174,12 @@ export function FiltroCanceladosUrl({ navegar, rotulo = "Mostrar cancelados", pa
     </label>
   );
 }
+
+/** O texto da etiqueta: "Cliente: Hospital Central"; sem o nome do valor, só o rótulo do filtro */
+export const textoEtiqueta = (rotulo: string, valor: string | null | undefined) => (valor ? `${rotulo}: ${valor}` : rotulo);
+/** A etiqueta de um intervalo (datas ou valores): "de X até Y", "a partir de X" ou "até Y" */
+export const textoIntervalo = (rotulo: string, de: string | null | undefined, ate: string | null | undefined, formatar: (v: string) => string) =>
+  textoEtiqueta(rotulo, de && ate ? `${formatar(de)} a ${formatar(ate)}` : de ? `a partir de ${formatar(de)}` : ate ? `até ${formatar(ate)}` : null);
 
 /** FiltroDef pronto de "Mostrar cancelados" para o painel "Mais filtros" (Receber, Pagar, Notas, Orçamentos…). */
 export const filtroCancelados = (navegar: Navegar, rotulo = "Mostrar cancelados", param = "cancelados"): FiltroDef => ({

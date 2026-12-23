@@ -12,6 +12,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface ItensVendidosViewProps {
   tipo: TipoItem;
@@ -65,9 +66,7 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
       </div>
 
       {p.linhas.length === 0 ? (
-        <div className="card px-3 py-8 text-sm text-ink-muted text-center" data-vazio>
-          {servico ? "Nenhum serviço vendido no período." : "Nenhum produto vendido no período."}
-        </div>
+        <div className="card"><SemResultado periodo frase={servico ? "Nenhum serviço vendido no período." : "Nenhum produto vendido no período."} data-vazio /></div>
       ) : (
         <section className="card overflow-hidden" data-tabela-itens-vendidos>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">

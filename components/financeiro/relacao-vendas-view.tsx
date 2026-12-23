@@ -17,6 +17,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface RelacaoVendasViewProps {
   periodo: PeriodoTela;
@@ -91,7 +92,7 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
       )}
 
       {p.linhas.length === 0 ? (
-        <div className="card px-3 py-8 text-sm text-ink-muted text-center" data-vazio>Nenhuma venda no período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhuma venda no período." data-vazio /></div>
       ) : (
         <section className="card overflow-hidden" data-tabela-relacao-vendas>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">

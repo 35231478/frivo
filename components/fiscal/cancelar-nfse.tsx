@@ -24,6 +24,7 @@ import {
   type EfeitoCancelamento, type StatusCancelamento,
 } from "@/lib/nfse/cancelamento";
 import type { ContextoCancelamento } from "@/lib/nfse/cancelamento-server";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const EVENTO = "frivo:cancelar-nfse";
 export const abrirCancelamentoNfse = (id: string) => window.dispatchEvent(new CustomEvent(EVENTO, { detail: id }));
@@ -122,7 +123,7 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
 
   return (
     <Modal aberto={!!id} onFechar={fechar} titulo={titulo} tamanho="md">
-      {erroCarga ? <p role="alert" className="text-sm text-atrasado" data-cancelar-erro-carga>{erroCarga}</p>
+      {erroCarga ? <ErroAoCarregar compacto oque="o cancelamento" motivo={erroCarga} onTentar={() => { if (id) void carregar(id); }} data-cancelar-erro-carga />
         : !ctx || !n || !s ? <div className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</div>
         : (
           <div className="space-y-4 text-sm" data-cancelar-nfse={n.id} data-via={s.via}>

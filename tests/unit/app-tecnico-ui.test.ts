@@ -881,18 +881,18 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     expect((await fila()).map((o) => [o.tipo, (o as any).dados?.status ?? null])).toEqual([["iniciar", null], ["tudoOk", null], ["resposta", "NAO_SE_APLICA"], ["resposta", "OK"]]);
   });
 
-  it("g3-04 · Atenção com o texto digitado: o X pergunta 'Sair sem salvar?' antes de perder o texto", async () => {
+  it("g3-04 · Atenção com o texto digitado: o X pergunta 'Descartar edições?' antes de perder o texto", async () => {
     await offline("eqA");
     await clicar($("[data-item=i2] [data-chip=ATENCAO]"));
     await digitar($("[data-modal-atencao] textarea"), "Bandeja com lodo");
     const xDaFolha = () => $("[data-modal-atencao]")!.closest("[role=dialog]")!.querySelector<HTMLElement>("button[aria-label='Fechar']");
-    // sem host de avisos, cai no confirm do navegador: "Continuar editando" fica com o texto
+    // sem host de avisos, cai no confirm do navegador: "Voltar à edição" fica com o texto
     const pergunta = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await clicar(xDaFolha());
     expect(pergunta).toHaveBeenCalledTimes(1);
-    expect(pergunta).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
+    expect(pergunta).toHaveBeenCalledWith("Todas as edições feitas serão perdidas.");
     expect($<HTMLTextAreaElement>("[data-modal-atencao] textarea")!.value).toBe("Bandeja com lodo");
-    // "Sair sem salvar": fecha e o item não muda
+    // "Descartar edições": fecha e o item não muda
     await clicar(xDaFolha());
     await esperarAte(() => !$("[data-modal-atencao]"), "modal fechado");
     expect(pergunta).toHaveBeenCalledTimes(2);

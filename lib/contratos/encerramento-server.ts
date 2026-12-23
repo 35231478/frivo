@@ -13,6 +13,7 @@ import {
   contaDaMulta, contaDoProporcional, diasNoMes, multaCadastrada, proporcionalDosDias, valorDaMulta,
   type SugestaoEncerramento,
 } from "@/lib/contratos/encerramento";
+import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 /** Dias até o vencimento sugerido da multa (editável no modal) */
 export const DIAS_VENCIMENTO_MULTA = 10;
@@ -62,7 +63,11 @@ export class ErroEncerramento extends Error {}
  * O proporcional que a pessoa confirmou, ANTES de trocar o status: só na cobrança deste mês do contrato, e só se ela
  * ainda for previsão (sem medição nem boleto). Devolve se mudou; recusa se a cobrança não é mais deste contrato e mês.
  */
-export async function aplicarProporcional(o: { empresaId: string; contratoId: string; contaId: string; valor: number; usuarioId: string | null; agora?: Date }) {
+export function aplicarProporcional(o: { empresaId: string; contratoId: string; contaId: string; valor: number; usuarioId: string | null; agora?: Date }) {
+  return recusaComo((m) => new ErroEncerramento(m), () => aplicarProporcionalSemTrava(o));
+}
+
+async function aplicarProporcionalSemTrava(o: { empresaId: string; contratoId: string; contaId: string; valor: number; usuarioId: string | null; agora?: Date }) {
   const hoje = partesBR(o.agora ?? new Date());
   const [ct, conta] = await Promise.all([
     prisma.contrato.findFirst({ where: { id: o.contratoId, empresaId: o.empresaId }, select: { numero: true } }),
@@ -73,10 +78,10 @@ export async function aplicarProporcional(o: { empresaId: string; contratoId: st
   ]);
   if (!ct || !conta) throw new ErroEncerramento("A cobrança deste mês não é mais deste contrato. Abra o Encerrar de novo.");
   if (o.valor > Number(conta.valor)) throw new ErroEncerramento("O proporcional não pode passar do valor da cobrança do mês.");
-  const mudou = await valorSoNaParcela(prisma, {
+  const mudou = await prisma.$transaction((tx) => valorSoNaParcela(tx, {
     empresaId: o.empresaId, contratoNumero: ct.numero, usuarioId: o.usuarioId, valor: o.valor,
     parcela: { id: conta.id, refAno: conta.refAno!, refMes: conta.refMes!, valor: Number(conta.valor), vencimento: null, numero: null, total: null },
-  });
+  }));
   if (!mudou) throw new ErroEncerramento("A cobrança deste mês já foi faturada: o proporcional não muda mais por aqui.");
   return true;
 }
@@ -92,7 +97,11 @@ async function categoriaDaMulta(empresaId: string): Promise<{ id: string; nome: 
 }
 
 /** A multa que a pessoa confirmou, DEPOIS de encerrar: uma conta a receber avulsa do cliente, competência no dia */
-export async function lancarMultaDeRescisao(o: { empresaId: string; contratoId: string; valor: number; vencimento: string; usuarioId: string | null; agora?: Date }) {
+export function lancarMultaDeRescisao(o: { empresaId: string; contratoId: string; valor: number; vencimento: string; usuarioId: string | null; agora?: Date }) {
+  return recusaComo((m) => new ErroEncerramento(m), () => lancarMultaDeRescisaoSemTrava(o));
+}
+
+async function lancarMultaDeRescisaoSemTrava(o: { empresaId: string; contratoId: string; valor: number; vencimento: string; usuarioId: string | null; agora?: Date }) {
   const ct = await prisma.contrato.findFirst({
     where: { id: o.contratoId, empresaId: o.empresaId },
     select: {

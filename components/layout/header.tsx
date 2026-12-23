@@ -102,6 +102,8 @@ const ROTULOS_ROTA: Record<string, string> = {
   fiscal: "Dados fiscais",
   colaborador: "Colaborador",
   encargos: "Encargos",
+  lancar: "Lançar no financeiro",
+  "configurar-lancamento": "Folha no financeiro",
   importar: "Importar",
   operacionais: "Operacionais",
   financeiras: "Financeiras",

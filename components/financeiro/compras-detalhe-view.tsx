@@ -15,6 +15,7 @@ import { Paginacao } from "@/components/listagem/listagem-ui";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 /** As quatro visões das compras (categorias, produtos, notas e itens), num seletor só */
 export function VisoesCompras({ visao, navegar }: { visao: VisaoCompras; navegar: (m: Record<string, string | null>) => void }) {
@@ -230,4 +231,4 @@ function Titulo({ titulo, contagem }: { titulo: string; contagem: string }) {
   );
 }
 
-const Vazio = ({ texto }: { texto: string }) => <div className="card px-3 py-8 text-sm text-ink-muted text-center" data-vazio>{texto}</div>;
+const Vazio = ({ texto }: { texto: string }) => <div className="card"><SemResultado periodo frase={texto} data-vazio /></div>;

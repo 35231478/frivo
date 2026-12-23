@@ -170,6 +170,8 @@ beforeEach(() => {
   try { localStorage.clear(); } catch { /* sem storage */ }
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     chamadas.push({ url, metodo: String(init.method ?? "GET"), corpo: init.body ? JSON.parse(String(init.body)) : null });
+    // A conferência antes de excluir (encerrar-conta-server): esta conta nunca foi usada
+    if (url.endsWith("/encerrar")) return new Response(JSON.stringify({ semUso: true, saldo: 0, tipo: null, bloqueio: null, emAberto: {} }), { status: 200 });
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
 });
@@ -209,8 +211,8 @@ describe("A lista de contas financeiras", () => {
     expect($("[data-voltar]")?.getAttribute("href")).toBe("/financeiro");
     expect($("[data-nova-conta]")).not.toBeNull();
     const titulos = $$("th", tabela()).map(txt);
-    // Auditoria CA (22/12): o Extrato bancário (o Importar de cada conta) à vista, como no Conta Azul
-    expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Situação", "Conciliações", "Extrato bancário", "Saldo atual", "Ações"]);
+    // Auditoria CA (23/12): a Situação começa escondida (as inativas têm a aba delas); o Extrato bancário (o Importar de cada conta) à vista, como no Conta Azul
+    expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Conciliações", "Extrato bancário", "Saldo atual", "Ações"]);
     expect(titulos.join(" ")).not.toMatch(/R\$/);
     for (const id of ["itau", "principal", "caixa"]) expect(txt(celula(id, "saldo"))).toMatch(/^-?R\$\s/);
     expect(txt(celula("principal", "saldo"))).toBe("-R$ 80,00");
@@ -321,37 +323,47 @@ describe("A lista de contas financeiras", () => {
   });
 });
 
-describe("Contas financeiras: cartões de saldo, situação e ações com nome", () => {
-  it("os cartões de saldo: o total do servidor e cada grupo das contas ativas, com quantas contas", async () => {
+describe("Contas financeiras: saldos do rodapé, situação e ações com nome", () => {
+  it("197: nada entre os botões e a busca; os saldos por grupo ficam no rodapé, só dos grupos que têm conta ativa", async () => {
     const CARTAO: Conta = { id: "cartao", nome: "Cartão Itaú", ativo: true, padrao: false, tipo: "CARTAO_CREDITO", codigoBanco: "341", banco: "Itaú", bancoNome: "Itaú Unibanco", saldo: -300, contaPagamentoId: "itau", conciliacao: null };
     await montar([ITAU, PRINCIPAL, { ...CAIXA, saldo: 50 }, CARTAO, ANTIGA]);
-    const cartao = (d: string) => $(`[data-cartao-saldo="${d}"]`)!;
-    expect(txt($("[data-valor]", cartao("total")))).toBe("R$ 1.004,25");
-    expect(txt(cartao("total"))).toContain("4 contas");
-    expect($("[data-dica]", cartao("total"))).not.toBeNull();
+    expect($("[data-cartoes-saldo]")).toBeNull();
+    const grupo = (d: string) => [txt($("dt", $(`[data-saldo-grupo="${d}"]`)!)), txt($("dd", $(`[data-saldo-grupo="${d}"]`)!))];
     // Em bancos: Itaú (1.234,50) + Conta principal sem tipo (-80); a inativa fica de fora
-    expect(txt($("[data-valor]", cartao("bancos")))).toBe("R$ 1.154,50");
-    expect(txt(cartao("bancos"))).toContain("2 contas");
-    expect(txt($("[data-valor]", cartao("caixinha")))).toBe("R$ 50,00");
-    expect(txt(cartao("caixinha"))).toContain("1 conta");
-    expect(txt($("[data-valor]", cartao("cartoes")))).toBe("-R$ 300,00");
-    expect($("[data-valor]", cartao("cartoes"))!.className).toMatch(/text-atrasado/);
+    expect(grupo("bancos")).toEqual(["Em bancos (2)", "R$ 1.154,50"]);
+    expect(grupo("caixinha")).toEqual(["Em caixinha (1)", "R$ 50,00"]);
+    expect(grupo("cartoes")).toEqual(["Cartões de crédito (1)", "-R$ 300,00"]);
+    await renderDeNovo([ITAU]);
+    expect($$("[data-saldo-grupo]")).toHaveLength(1);
   });
 
-  it("sem lançamentos sem conta, o total não tem a ⓘ; grupo vazio diz Nenhuma conta", async () => {
-    await montar([ITAU], { emBranco: 0, total: 1234.5 });
-    expect($("[data-cartao-saldo=\"total\"] [data-dica]")).toBeNull();
-    expect(txt($("[data-cartao-saldo=\"cartoes\"]"))).toContain("Nenhuma conta");
+  it("199: o boleto com problema aparece junto do nome, com a causa; o que está ligado, não", async () => {
+    await montar([{ ...ITAU, boleto: { codigo: "LIGADA", tom: "ok", texto: "Ligada" } }, { ...PRINCIPAL, boleto: { codigo: "ERRO", tom: "atrasado", texto: "Com erro", causa: "Falha ao obter token (401)" } }]);
+    expect(txt(celula("itau", "nome"))).not.toContain("Boleto");
+    expect(txt(celula("principal", "nome"))).toContain("Boleto: com erro");
+    expect($("[data-boleto-alerta=\"ERRO\"]", celula("principal", "nome")!)!.parentElement!.getAttribute("title")).toBe("Falha ao obter token (401)");
   });
 
-  it("Situação: ativa ou inativa e, na conta do boleto, a situação da integração", async () => {
-    await montar([{ ...ITAU, boleto: { codigo: "LIGADA", tom: "ok", texto: "Ligada" } }, { ...PRINCIPAL, boleto: { codigo: "ERRO", tom: "atrasado", texto: "Com erro", causa: "Falha ao obter token (401)" } }, CAIXA, ANTIGA]);
-    expect(txt(celula("itau", "situacao"))).toBe("AtivaRecebe boleto");
-    expect(txt(celula("principal", "situacao"))).toBe("AtivaBoleto: com erro");
-    expect($("[data-boleto-conta=\"ERRO\"]", celula("principal", "situacao")!)!.parentElement!.getAttribute("title")).toBe("Falha ao obter token (401)");
-    expect(txt(celula("caixa", "situacao"))).toBe("Ativa");
+  it("200, 201 e 203: ordena por Conciliações (quem nunca importou no fim); Ações com texto na linha; a lupa é um botão", async () => {
+    await montar([CAIXA, { ...ITAU, conciliacao: { pendencias: 7 } }, { ...PRINCIPAL, conciliacao: { pendencias: 2 } }]);
+    const ordem = () => $$("[data-linha-conta]").map((l) => l.getAttribute("data-linha-conta"));
+    const cabecalho = () => $$("th button", tabela()).find((b) => txt(b).startsWith("Conciliações"))!;
+    await clicar(cabecalho());
+    expect(ordem()).toEqual(["principal", "itau", "caixa"]);
+    await clicar(cabecalho());
+    expect(ordem()).toEqual(["itau", "principal", "caixa"]);
+    expect(txt($("[data-linha-conta] [data-mais-acoes-conta]"))).toBe("Ações");
+    expect($<HTMLInputElement>("[data-busca-contas] input")!.placeholder).toBe("Pesquise pelo nome da conta");
+    expect($("[data-busca-contas] [data-botao-lupa]")).not.toBeNull();
+  });
+
+  it("a encerrada: aparece nas Inativas com o nome marcado e sem Excluir; Reativar tira a marca", async () => {
+    await montar([ITAU, { ...ANTIGA, nome: "Bradesco antiga (Encerrada)" }]);
     await clicar($("[role=tab][data-aba=\"inativas\"]"));
-    expect(txt(celula("antiga", "situacao"))).toBe("Inativa");
+    await clicar($("[data-mais-acoes-conta=\"antiga\"]"));
+    expect($("[data-excluir-conta=\"antiga\"]")).toBeNull();
+    await clicar($("[data-reativar-conta=\"antiga\"]"));
+    expect(chamadas.find((c) => c.metodo === "PATCH")?.corpo).toEqual({ ativo: true, nome: "Bradesco antiga" });
   });
 
   it("o ⋮ da linha: Ver extrato, Importar extrato, Tornar padrão e Inativar, cada um com nome; Tornar padrão e Inativar gravam", async () => {

@@ -18,7 +18,7 @@ import { escolhaMarcaTipo } from "@/lib/clientes/escolha";
 import { conferirEscolhaSemGravar, resolverEscolha } from "@/lib/clientes/escolha-server";
 import type { Permite } from "@/lib/clientes/perfis-server";
 import { SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -41,11 +41,14 @@ import { categoriaParaGravar, centroCustoParaGravar, ErroRefEmpresa, fornecedorP
 import { lerOfx, MAX_BYTES_OFX, MSG_OFX, textoDoOfx } from "@/lib/financeiro/ofx";
 import {
   avisoMesesAnteriores, chaveDaDescricao, lerChave, MSG_REVISAR, partesDaBaixa, type AjusteConciliacao, linhaDaTela, movimentoDoExtrato, MSG_CONCILIACAO as MSG, MSG_CONCILIACAO_F11 as MSG_F11,
-  paresSugeridos, PREFERENCIAS_PADRAO, resumoDasPendentes, somarDias, sugestaoDaLinha, DIAS_APROXIMADA, TIPOS_AUTOMACAO,
-  type Automacao, type CandidatoFrivo, type LinhaBanco, type OrigemCandidato, type PreferenciasConciliacao, type SugestaoLancamento,
+  automacoesEmOrdem, paresSugeridos, PREFERENCIAS_AUTOMATICA_PADRAO, resumoDasPendentes, somarDias, sugestaoDaLinha, DIAS_APROXIMADA, TIPOS_AUTOMACAO,
+  type Automacao, type CandidatoFrivo, type LinhaBanco, type OrigemCandidato, type PreferenciasComAutomatica, type PreferenciasConciliacao, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
+import { linhasRepetidas, MOTIVO_REPETIDA } from "@/lib/financeiro/conciliacao-automatica";
+import { CAMPOS_CONDICAO, CAMPOS_CONDICAO_DOCUMENTO, ROTULO_CONDICAO_DOCUMENTO, errosDasCondicoes, lerCondicoes, MAX_CONDICOES, MAX_TEXTO_CONDICAO, textosDaCondicao, condicaoPorExtenso, type CondicaoAutomacao } from "@/lib/financeiro/conciliacao-regras";
 import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; status: number; erro: string; campos?: Record<string, string> };
@@ -73,24 +76,34 @@ export const ITEM_PENDENTE: Prisma.ExtratoItemWhereInput = {
   OR: [{ situacao: "PENDENTE" }, { situacao: "CONCILIADO", conciliacoes: { none: LIGACAO_VALENDO } }],
 };
 
-export async function preferenciasDaEmpresa(empresaId: string, db: Db = prisma): Promise<PreferenciasConciliacao> {
-  const p = await db.conciliacaoPreferencia.findUnique({ where: { empresaId }, select: { exata: true, aproximada: true } });
-  return p ?? PREFERENCIAS_PADRAO;
+export async function preferenciasDaEmpresa(empresaId: string, db: Db = prisma): Promise<PreferenciasComAutomatica> {
+  const p = await db.conciliacaoPreferencia.findUnique({ where: { empresaId }, select: { exata: true, aproximada: true, conciliarExata: true, conciliarAproximada: true } });
+  return p ?? PREFERENCIAS_AUTOMATICA_PADRAO;
 }
 
-export async function salvarPreferencias(empresaId: string, usuarioId: string | null, p: PreferenciasConciliacao, db: Db = prisma) {
-  await db.conciliacaoPreferencia.upsert({
-    where: { empresaId },
-    create: { empresaId, exata: p.exata, aproximada: p.aproximada, atualizadoPorId: usuarioId },
-    update: { exata: p.exata, aproximada: p.aproximada, atualizadoPorId: usuarioId },
-  });
+/** Só as chaves que vieram mudam (a tela antiga, aberta em outra aba, não desliga a conciliação automática) */
+export async function salvarPreferencias(empresaId: string, usuarioId: string | null, p: PreferenciasConciliacao & Partial<PreferenciasComAutomatica>, db: Db = prisma) {
+  const dados = {
+    exata: p.exata, aproximada: p.aproximada, atualizadoPorId: usuarioId,
+    ...(p.conciliarExata !== undefined && { conciliarExata: p.conciliarExata }),
+    ...(p.conciliarAproximada !== undefined && { conciliarAproximada: p.conciliarAproximada }),
+  };
+  await db.conciliacaoPreferencia.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados });
 }
 
 // ── Importar ───────────────────────────────────────────────────────────────────────────────────
 
-export interface ResultadoImportacao { importacaoId: string; novos: number; repetidos: number; inicio: string | null; fim: string | null }
+export interface ResultadoImportacao {
+  importacaoId: string; novos: number; repetidos: number; inicio: string | null; fim: string | null;
+  /** Entraram com outro identificador do banco, mas são as mesmas que a conta já tinha: foram para os arquivados */
+  arquivados: number;
+}
 
-/** Lê o OFX e grava as linhas novas na conta. A linha que a conta já tem (mesmo identificador) não entra de novo */
+/**
+ * Lê o OFX e grava as linhas novas na conta. A linha que a conta já tem (mesmo identificador) não entra de novo; a que
+ * veio com outro identificador, mas com a mesma data, descrição e valor de uma linha de outra importação, entra já
+ * arquivada (lib/financeiro/conciliacao-automatica, linhasRepetidas), e volta pelo Restaurar.
+ */
 export async function importarExtrato(p: { empresaId: string; contaId: string; usuarioId: string | null; arquivoNome: string; bytes: Uint8Array }, db: typeof prisma = prisma): Promise<Resultado<ResultadoImportacao>> {
   const conta = await db.contaBancaria.findFirst({ where: { id: p.contaId, empresaId: p.empresaId }, select: { id: true, ativo: true } });
   if (!conta) return falha(404, "Conta não encontrada. Atualize a página.");
@@ -111,16 +124,29 @@ export async function importarExtrato(p: { empresaId: string; contaId: string; u
       },
       select: { id: true },
     });
-    const criadas = await tx.extratoItem.createMany({
+    // As que a conta já tinha nesses dias, fora as que vieram agora com o mesmo identificador (lidas antes de gravar)
+    const ids = new Set(linhas.map((l) => l.idBanco));
+    const existentes = (await tx.extratoItem.findMany({
+      where: { empresaId: p.empresaId, contaBancariaId: conta.id, data: { gte: diaGravado(linhas.map((l) => l.data).sort()[0]), lte: diaGravado(linhas.map((l) => l.data).sort().at(-1)!) } },
+      select: { data: true, valor: true, descricao: true, idBanco: true, arquivadoMotivo: true },
+    })).map((i) => ({ dia: chaveDiaCivil(i.data), valor: Number(i.valor), descricao: i.descricao, noArquivo: ids.has(i.idBanco), repetida: i.arquivadoMotivo === MOTIVO_REPETIDA }));
+    // A repetida já responde por uma linha de verdade: fora dela, contaria a mesma duas vezes
+    const antigas = existentes.filter((i) => !i.noArquivo && !i.repetida), jaRepetidas = existentes.filter((i) => i.noArquivo && i.repetida);
+    const criadas = await tx.extratoItem.createManyAndReturn({
       data: linhas.map((l) => ({
         empresaId: p.empresaId, contaBancariaId: conta.id, importacaoId: imp.id, data: diaGravado(l.data), valor: l.valor,
         descricao: l.descricao, documento: l.documento, idBanco: l.idBanco,
       })),
       skipDuplicates: true,
+      select: { id: true, data: true, valor: true, descricao: true },
     });
-    const repetidos = linhas.length - criadas.count;
-    await tx.extratoImportacao.update({ where: { id: imp.id }, data: { itensNovos: criadas.count, itensRepetidos: repetidos } });
-    return { importacaoId: imp.id, novos: criadas.count, repetidos };
+    const repetidas = linhasRepetidas(criadas.map((c) => ({ id: c.id, dia: chaveDiaCivil(c.data), valor: Number(c.valor), descricao: c.descricao })), antigas, jaRepetidas);
+    if (repetidas.length) {
+      await tx.extratoItem.updateMany({ where: { id: { in: repetidas } }, data: { situacao: "ARQUIVADO", arquivadoEm: new Date(), arquivadoPorId: p.usuarioId, arquivadoMotivo: MOTIVO_REPETIDA } });
+    }
+    const novos = criadas.length - repetidas.length, repetidos = linhas.length - criadas.length;
+    await tx.extratoImportacao.update({ where: { id: imp.id }, data: { itensNovos: novos, itensRepetidos: repetidos + repetidas.length } });
+    return { importacaoId: imp.id, novos, repetidos, arquivados: repetidas.length };
   }, { timeout: 30_000 });
   return { ok: true, ...r, inicio: de, fim: ate };
 }
@@ -155,8 +181,8 @@ export async function resumoConciliacaoDasContas(empresaId: string, db: Db = pri
 
 // ── Os candidatos do Frivo ───────────────────────────────────────────────────────────────────────
 
-const STATUS_RECEBER_ABERTA = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
-const STATUS_PAGAR_ABERTA = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] as const;
+export const STATUS_RECEBER_ABERTA = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
+export const STATUS_PAGAR_ABERTA = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] as const;
 /** A receita sem cliente (opcional, como no CA) fica sem nome, como a despesa sem fornecedor */
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null) => (c ? nomeExibido(c) : "");
 /** A despesa sem fornecedor (opcional, como no CA) fica sem nome: o "—" da lista saía como "— · Banco do Brasil" */
@@ -292,7 +318,7 @@ export interface TelaConciliacao {
   pares: ParPendente[];
   resumo: ReturnType<typeof resumoDasPendentes>;
   aviso: ReturnType<typeof avisoMesesAnteriores>;
-  preferencias: PreferenciasConciliacao;
+  preferencias: PreferenciasComAutomatica;
   /** Quantas linhas arquivadas no período (o botão Ver lançamentos arquivados) */
   arquivadas: number;
   /** O que o Novo lançamento de cada linha já traz (automação ou a última conciliação da mesma descrição) */
@@ -329,11 +355,14 @@ export async function conciliacaoDaConta(empresaId: string, contaId: string, dia
   };
 }
 
-/** As automações da empresa, para a tela e para a sugestão */
-export async function automacoesDaEmpresa(empresaId: string, db: Db = prisma): Promise<Automacao[]> {
-  const rs = await db.conciliacaoAutomacao.findMany({ where: { empresaId }, orderBy: [{ tipo: "desc" }, { texto: "asc" }] });
-  return rs.map((a) => ({
-    id: a.id, tipo: a.tipo === "RECEITA" ? "RECEITA" : "DESPESA", texto: a.texto, descricao: a.descricao, categoriaId: a.categoriaId,
+/** Onde a regra vale: EXTRATO é a conciliação bancária; DOCUMENTO, a lista de Importações. Uma nunca aparece na outra */
+export type EscopoAutomacao = "EXTRATO" | "DOCUMENTO";
+
+/** As automações da empresa, na ordem em que valem, para a tela e para a sugestão */
+export async function automacoesDaEmpresa(empresaId: string, db: Db = prisma, escopo: EscopoAutomacao = "EXTRATO"): Promise<Automacao[]> {
+  const rs = await db.conciliacaoAutomacao.findMany({ where: { empresaId, escopo }, orderBy: [{ tipo: "desc" }, { texto: "asc" }] });
+  return automacoesEmOrdem(rs).map((a) => ({
+    id: a.id, tipo: a.tipo === "RECEITA" ? "RECEITA" : "DESPESA", nome: a.nome, texto: a.texto, condicoes: lerCondicoes(a.condicoes), ordem: a.ordem, conciliar: a.conciliar, descricao: a.descricao, categoriaId: a.categoriaId,
     contraparteId: a.tipo === "RECEITA" ? a.clienteId : a.fornecedorId, centroCustoId: a.centroCustoId, ativo: a.ativo,
   }));
 }
@@ -389,8 +418,12 @@ async function linhaParaConciliar(tx: Tx, empresaId: string, itemId: string, usu
 }
 type LinhaTrancada = Awaited<ReturnType<typeof linhaParaConciliar>>;
 
-async function ligar(tx: Tx, empresaId: string, item: LinhaTrancada, usuarioId: string | null, alvo: { recebimentoId?: string; pagamentoId?: string; transferenciaId?: string }) {
-  await tx.conciliacao.create({ data: { empresaId, extratoItemId: item.id, criadoPorId: usuarioId, ...alvo } });
+/** Quem concilia: a pessoa e, quando foi ao importar (sem clique), a marca de automática */
+interface QuemConcilia { empresaId: string; usuarioId: string | null; automatica?: boolean }
+
+/** `criou`: o que esta conciliação fez no Frivo (o Desfazer das automáticas devolve cada lançamento a como estava) */
+async function ligar(tx: Tx, p: QuemConcilia, item: LinhaTrancada, alvo: { recebimentoId?: string; pagamentoId?: string; transferenciaId?: string }, criou: "BAIXA" | "LANCAMENTO" | null = null) {
+  await tx.conciliacao.create({ data: { empresaId: p.empresaId, extratoItemId: item.id, criadoPorId: p.usuarioId, automatica: !!p.automatica, criou, ...alvo } });
   await tx.extratoItem.update({ where: { id: item.id }, data: { situacao: "CONCILIADO" } });
 }
 
@@ -400,6 +433,7 @@ function conferirValor(item: LinhaTrancada, entrada: boolean, valor: unknown) {
 }
 
 const OBS = "Conciliação bancária";
+const obsDe = (p: QuemConcilia) => (p.automatica ? "Conciliação automática" : OBS);
 
 async function emTransacao<T extends object>(fn: (tx: Tx) => Promise<T>, db: typeof prisma): Promise<Resultado<T>> {
   try {
@@ -440,7 +474,7 @@ function partesDoPedido(entrada: boolean, falta: number, revisar?: { banco: numb
  * do banco; mudar a conta de uma baixa é mexer no lançamento, então pede o poder de lançar daquele lado.
  */
 async function ligarChave(
-  tx: Tx, p: { empresaId: string; usuarioId: string | null }, item: LinhaTrancada, alvo: { origem: OrigemCandidato; id: string },
+  tx: Tx, p: QuemConcilia, item: LinhaTrancada, alvo: { origem: OrigemCandidato; id: string },
   revisar?: { banco: number; ajuste: AjusteConciliacao } | RevisaoLancamento,
   trazer?: { podeReceber: boolean; podePagar: boolean },
 ): Promise<number> {
@@ -461,7 +495,7 @@ async function ligarChave(
       await tx.contaReceberRecebimento.update({ where: { id: r.id }, data: { contaBancariaId: conta } });
       await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: r.contaReceberId, tipo: "EDITADA", detalhe: mudouDeConta(r.contaBancaria?.nome, item, "recebimento", r.data), usuarioId: p.usuarioId }, tx);
     }
-    await ligar(tx, p.empresaId, item, p.usuarioId, { recebimentoId: r.id });
+    await ligar(tx, p, item, { recebimentoId: r.id });
     return cent(dinheiroDoRecebimento(r));
   }
   if (alvo.origem === "PAGAMENTO") {
@@ -478,7 +512,7 @@ async function ligarChave(
       await tx.pagamentoContaPagar.update({ where: { id: pg.id }, data: { contaBancariaId: conta, banco: item.contaBancaria.nome } });
       await registrarEventoCP({ empresaId: p.empresaId, contaPagarId: pg.contaPagarId, tipo: "EDITADA", detalhe: mudouDeConta(pg.contaBancaria?.nome, item, "pagamento", pg.dataPagamento), usuarioId: p.usuarioId }, tx);
     }
-    await ligar(tx, p.empresaId, item, p.usuarioId, { pagamentoId: pg.id });
+    await ligar(tx, p, item, { pagamentoId: pg.id });
     return cent(pg.valor);
   }
   if (alvo.origem === "TRANSFERENCIA") {
@@ -491,7 +525,7 @@ async function ligarChave(
       throw new ErroConta(409, t.contaOrigemId === conta || t.contaDestinoId === conta ? MSG.sentidoDiferente : MSG.outraConta);
     }
     if (t.conciliacoes.length) throw new ErroConta(409, MSG.parJaConciliado);
-    await ligar(tx, p.empresaId, item, p.usuarioId, { transferenciaId: t.id });
+    await ligar(tx, p, item, { transferenciaId: t.id });
     return cent(t.valor);
   }
   if (alvo.origem === "RECEBER_ABERTA") {
@@ -507,9 +541,9 @@ async function ligarChave(
     const b = await registrarRecebimento(tx, {
       empresaId: p.empresaId, contaId: alvo.id, valor: reais(partes.valor), data: item.data, contaBancariaId: conta,
       jurosMulta: reais(partes.jurosMulta), multa: reais(partes.multa), desconto: reais(partes.desconto), tarifa: reais(partes.tarifa),
-      origem: "MANUAL", observacao: OBS, usuarioId: p.usuarioId,
+      origem: "MANUAL", observacao: obsDe(p), usuarioId: p.usuarioId,
     });
-    await ligar(tx, p.empresaId, item, p.usuarioId, { recebimentoId: b.recebimentoId });
+    await ligar(tx, p, item, { recebimentoId: b.recebimentoId }, "BAIXA");
     return partes.valor + partes.jurosMulta - partes.desconto - partes.tarifa;
   }
   const c = await tx.contaPagar.findFirst({ where: { id: alvo.id, empresaId: p.empresaId }, select: { contaBancariaId: true, saldoRestante: true, status: true } });
@@ -522,11 +556,11 @@ async function ligarChave(
   const b = await registrarPagamentoPagar(tx, {
     empresaId: p.empresaId, contaId: alvo.id,
     pagamento: {
-      valor: reais(partes.valor), dataPagamento: item.data, contaBancariaId: conta, banco: item.contaBancaria.nome, observacao: OBS,
+      valor: reais(partes.valor), dataPagamento: item.data, contaBancariaId: conta, banco: item.contaBancaria.nome, observacao: obsDe(p),
       jurosMulta: reais(partes.jurosMulta), multa: reais(partes.multa), desconto: reais(partes.desconto), usuarioId: p.usuarioId,
     },
   });
-  await ligar(tx, p.empresaId, item, p.usuarioId, { pagamentoId: b.pagamento.id });
+  await ligar(tx, p, item, { pagamentoId: b.pagamento.id }, "BAIXA");
   return partes.valor;
 }
 
@@ -538,7 +572,7 @@ async function ligarChave(
  */
 export async function conciliar(
   p: {
-    empresaId: string; usuarioId: string | null; itemId: string; chave?: string; chaves?: string[]; ajuste?: AjusteConciliacao | null;
+    empresaId: string; usuarioId: string | null; automatica?: boolean; itemId: string; chave?: string; chaves?: string[]; ajuste?: AjusteConciliacao | null;
     /** Revisar valores: juros, multa, desconto, tarifa e baixa parcial de cada conta em aberto escolhida */
     revisoes?: RevisaoLancamento[];
     /** Buscar lançamento: aceita o que foi lançado em outra conta (a baixa vem para a conta do banco) */
@@ -618,7 +652,7 @@ export interface DadosNovoLancamento {
  * Novo lançamento a partir da linha do banco: a receita (com ou sem cliente) ou a despesa, já recebida ou paga na data,
  * no valor e na conta da linha, e já conciliada. Valor, data e conta nunca são digitados: vêm do banco.
  */
-export async function novoLancamento(p: { empresaId: string; usuarioId: string | null; itemId: string; dados: DadosNovoLancamento; podeReceber?: boolean; podePagar?: boolean; marcarTipo?: { usuarioNome: string; permite: Permite } }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; contaId: string }>> {
+export async function novoLancamento(p: { empresaId: string; usuarioId: string | null; automatica?: boolean; itemId: string; dados: DadosNovoLancamento; podeReceber?: boolean; podePagar?: boolean; marcarTipo?: { usuarioNome: string; permite: Permite } }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; contaId: string }>> {
   let d = p.dados;
   const previa = await db.extratoItem.findFirst({ where: { id: p.itemId, empresaId: p.empresaId }, select: { valor: true } });
   if (!previa) return falha(404, MSG.itemNaoEncontrado);
@@ -658,6 +692,7 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
   const descricao = d.descricao.trim().slice(0, 300);
   return emTransacao(async (tx) => {
     const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);
+    await exigirMesAberto(tx, p.empresaId, [item.data]);
     const valor = reais(Math.abs(item.centavos));
     if (marca && p.marcarTipo) {
       // A etiqueta que falta, junto com a conta: se a linha já foi conciliada por outra pessoa, nada fica marcado
@@ -680,11 +715,11 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
         },
         select: { id: true },
       });
-      await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: OBS, usuarioId: p.usuarioId }, tx);
+      await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: obsDe(p), usuarioId: p.usuarioId }, tx);
       const b = await registrarRecebimento(tx, {
-        empresaId: p.empresaId, contaId: conta.id, valor, data: item.data, contaBancariaId: item.contaBancariaId, origem: "MANUAL", observacao: OBS, usuarioId: p.usuarioId,
+        empresaId: p.empresaId, contaId: conta.id, valor, data: item.data, contaBancariaId: item.contaBancariaId, origem: "MANUAL", observacao: obsDe(p), usuarioId: p.usuarioId,
       });
-      await ligar(tx, p.empresaId, item, p.usuarioId, { recebimentoId: b.recebimentoId });
+      await ligar(tx, p, item, { recebimentoId: b.recebimentoId }, "LANCAMENTO");
       return { itemId: item.id, contaId: conta.id };
     }
     const conta = await tx.contaPagar.create({
@@ -700,9 +735,9 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
     });
     const b = await registrarPagamentoPagar(tx, {
       empresaId: p.empresaId, contaId: conta.id,
-      pagamento: { valor, dataPagamento: item.data, contaBancariaId: item.contaBancariaId, banco: item.contaBancaria.nome, observacao: OBS, jurosMulta: 0, usuarioId: p.usuarioId },
+      pagamento: { valor, dataPagamento: item.data, contaBancariaId: item.contaBancariaId, banco: item.contaBancaria.nome, observacao: obsDe(p), jurosMulta: 0, usuarioId: p.usuarioId },
     });
-    await ligar(tx, p.empresaId, item, p.usuarioId, { pagamentoId: b.pagamento.id });
+    await ligar(tx, p, item, { pagamentoId: b.pagamento.id }, "LANCAMENTO");
     return { itemId: item.id, contaId: conta.id };
   }, db);
 }
@@ -723,7 +758,7 @@ export async function novaTransferencia(p: { empresaId: string; usuarioId: strin
       data: item.dia, valor: reais(Math.abs(item.centavos)), descricao: (p.descricao?.trim() || item.descricao).slice(0, 300),
     }, agora, tx);
     if (!r.ok) throw new ErroConta(r.status, r.campos ? Object.values(r.campos)[0] : r.erro);
-    await ligar(tx, p.empresaId, item, p.usuarioId, { transferenciaId: r.id });
+    await ligar(tx, p, item, { transferenciaId: r.id }, "LANCAMENTO");
     return { itemId: item.id, transferenciaId: r.id };
   }, db);
 }
@@ -732,18 +767,22 @@ export async function novaTransferencia(p: { empresaId: string; usuarioId: strin
 
 /** Arquivar: a linha pendente sai das pendentes e vai para "Lançamentos arquivados" (volta pelo Restaurar) */
 export async function arquivarItens(empresaId: string, usuarioId: string | null, ids: string[], agora = new Date(), db: Db = prisma) {
-  const r = await db.extratoItem.updateMany({ where: { id: { in: ids }, empresaId, ...ITEM_PENDENTE }, data: { situacao: "ARQUIVADO", arquivadoEm: agora, arquivadoPorId: usuarioId } });
+  const r = await db.extratoItem.updateMany({ where: { id: { in: ids }, empresaId, ...ITEM_PENDENTE }, data: { situacao: "ARQUIVADO", arquivadoEm: agora, arquivadoPorId: usuarioId, arquivadoMotivo: null } });
   return r.count;
 }
 /** Restaurar: a linha arquivada volta para as pendentes */
 export async function restaurarItens(empresaId: string, ids: string[], db: Db = prisma) {
-  const r = await db.extratoItem.updateMany({ where: { id: { in: ids }, empresaId, situacao: "ARQUIVADO" }, data: { situacao: "PENDENTE", arquivadoEm: null, arquivadoPorId: null } });
+  const r = await db.extratoItem.updateMany({ where: { id: { in: ids }, empresaId, situacao: "ARQUIVADO" }, data: { situacao: "PENDENTE", arquivadoEm: null, arquivadoPorId: null, arquivadoMotivo: null } });
   return r.count;
 }
 // Linha do banco nunca se exclui (como no Conta Azul): o que não serve fica arquivado, e volta pelo Restaurar.
 // Apagar faria a linha voltar a cada nova importação do mesmo período.
 
-export interface LinhaArquivada extends LinhaBanco { arquivadoEm: string | null }
+export interface LinhaArquivada extends LinhaBanco {
+  arquivadoEm: string | null;
+  /** Arquivada sozinha na importação: a conta já tinha a mesma linha, com outro identificador do banco */
+  repetida: boolean;
+}
 
 /** Lançamentos arquivados da conta no período, e o mês mais antigo com arquivadas fora dele (o aviso da janela) */
 export async function arquivadosDaConta(empresaId: string, contaId: string, dias: { de: string; ate: string }, q = "", db: Db = prisma) {
@@ -751,13 +790,13 @@ export async function arquivadosDaConta(empresaId: string, contaId: string, dias
   const [itens, fora] = await Promise.all([
     db.extratoItem.findMany({
       where: { empresaId, contaBancariaId: contaId, situacao: "ARQUIVADO", data: faixa },
-      select: { id: true, data: true, valor: true, descricao: true, documento: true, arquivadoEm: true }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
+      select: { id: true, data: true, valor: true, descricao: true, documento: true, arquivadoEm: true, arquivadoMotivo: true }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
     }),
     db.extratoItem.findMany({ where: { empresaId, contaBancariaId: contaId, situacao: "ARQUIVADO", NOT: { data: faixa } }, select: { data: true } }),
   ]);
   const t = q.trim().toLowerCase();
   const linhas: LinhaArquivada[] = itens
-    .map((i) => ({ ...linhaDaTela(i), arquivadoEm: i.arquivadoEm ? i.arquivadoEm.toISOString() : null }))
+    .map((i) => ({ ...linhaDaTela(i), arquivadoEm: i.arquivadoEm ? i.arquivadoEm.toISOString() : null, repetida: i.arquivadoMotivo === MOTIVO_REPETIDA }))
     .filter((l) => !t || l.descricao.toLowerCase().includes(t) || (l.documento ?? "").toLowerCase().includes(t));
   const meses = [...new Set(fora.map((f) => chaveDiaCivil(f.data).slice(0, 7)))].sort();
   return { linhas, outrosMeses: meses.map((mes) => ({ mes, quantidade: fora.filter((f) => chaveDiaCivil(f.data).startsWith(mes)).length })) };
@@ -800,14 +839,16 @@ export async function desfazerConciliacao(p: { empresaId: string; usuarioId: str
   }, db);
 }
 
-/** Os movimentos do extrato ("r-", "p-", "ts-", "te-") com conciliação valendo: o ícone e o filtro do extrato */
-export async function movimentosConciliados(empresaId: string, ids: string[], db: Db = prisma): Promise<Set<string>> {
+export type TipoConciliacao = "MANUAL" | "AUTOMATICA";
+
+/** Os movimentos do extrato ("r-", "p-", "ts-", "te-") com conciliação valendo, e se foi manual ou automática: o selo e o filtro do extrato */
+export async function movimentosConciliados(empresaId: string, ids: string[], db: Db = prisma): Promise<Map<string, TipoConciliacao>> {
   const rec: string[] = [], pag: string[] = [], tra: string[] = [];
   for (const id of ids) {
     const m = movimentoDoExtrato(id);
     if (m?.recebimentoId) rec.push(m.recebimentoId); else if (m?.pagamentoId) pag.push(m.pagamentoId); else if (m?.transferenciaId) tra.push(m.transferenciaId);
   }
-  if (!rec.length && !pag.length && !tra.length) return new Set();
+  if (!rec.length && !pag.length && !tra.length) return new Map();
   // Em lotes (lib/lotes-ids): com anos de extrato, a lista de ids passa do limite de parâmetros do PostgreSQL
   const consultas = [
     ...lotesDeIds([...new Set(rec)]).map((ids) => ({ recebimentoId: { in: ids } })),
@@ -816,15 +857,16 @@ export async function movimentosConciliados(empresaId: string, ids: string[], db
   ];
   const ligs = (await Promise.all(consultas.map((ou) => db.conciliacao.findMany({
     where: { empresaId, ...LIGACAO_VALENDO, OR: [ou] },
-    select: { recebimentoId: true, pagamentoId: true, transferenciaId: true, extratoItem: { select: { contaBancariaId: true } }, transferencia: { select: { contaOrigemId: true, contaDestinoId: true } } },
+    select: { automatica: true, recebimentoId: true, pagamentoId: true, transferenciaId: true, extratoItem: { select: { contaBancariaId: true } }, transferencia: { select: { contaOrigemId: true, contaDestinoId: true } } },
   })))).flat();
-  const r = new Set<string>();
+  const r = new Map<string, TipoConciliacao>();
   for (const l of ligs) {
-    if (l.recebimentoId) r.add(`r-${l.recebimentoId}`);
-    if (l.pagamentoId) r.add(`p-${l.pagamentoId}`);
+    const tipo = l.automatica ? "AUTOMATICA" : "MANUAL";
+    if (l.recebimentoId) r.set(`r-${l.recebimentoId}`, tipo);
+    if (l.pagamentoId) r.set(`p-${l.pagamentoId}`, tipo);
     if (l.transferenciaId && l.transferencia) {
-      if (l.extratoItem.contaBancariaId === l.transferencia.contaOrigemId) r.add(`ts-${l.transferenciaId}`);
-      if (l.extratoItem.contaBancariaId === l.transferencia.contaDestinoId) r.add(`te-${l.transferenciaId}`);
+      if (l.extratoItem.contaBancariaId === l.transferencia.contaOrigemId) r.set(`ts-${l.transferenciaId}`, tipo);
+      if (l.extratoItem.contaBancariaId === l.transferencia.contaDestinoId) r.set(`te-${l.transferenciaId}`, tipo);
     }
   }
   return r;
@@ -834,14 +876,21 @@ export async function movimentosConciliados(empresaId: string, ids: string[], db
 
 /** O corpo das rotas de automação (o resto é conferido em salvarAutomacao) */
 export const schemaAutomacao = z.object({
-  tipo: z.string().max(10), texto: z.string().max(120), descricao: z.string().max(300).nullish(),
+  tipo: z.string().max(10), nome: z.string().max(80).nullish(), texto: z.string().max(120).optional(), descricao: z.string().max(300).nullish(),
+  condicoes: z.array(z.object({ campo: z.string().max(20), operador: z.string().max(20), valor: z.string().max(MAX_TEXTO_CONDICAO) })).max(MAX_CONDICOES).optional(),
+  conciliar: z.boolean().optional(),
   categoriaId: z.string().max(40).nullish(), contraparteId: z.string().max(40).nullish(), centroCustoId: z.string().max(40).nullish(),
   ativo: z.boolean().optional(),
 });
 
 export interface DadosAutomacao {
   tipo: string;
-  texto: string;
+  nome?: string | null;
+  /** A regra de um texto só (a tela antiga); com `condicoes`, não é usado */
+  texto?: string;
+  condicoes?: { campo: string; operador: string; valor: string }[];
+  /** Ao importar, cria o lançamento e concilia sozinha */
+  conciliar?: boolean;
   descricao?: string | null;
   categoriaId?: string | null;
   contraparteId?: string | null;
@@ -850,14 +899,20 @@ export interface DadosAutomacao {
 }
 
 /** Cria (sem id) ou edita a automação; a categoria, o cliente/fornecedor e o centro de custo são da empresa */
-export async function salvarAutomacao(p: { empresaId: string; usuarioId: string | null; id?: string; dados: DadosAutomacao }, db: typeof prisma = prisma): Promise<Resultado<{ id: string }>> {
-  const d = p.dados;
+export async function salvarAutomacao(p: { empresaId: string; usuarioId: string | null; id?: string; dados: DadosAutomacao; escopo?: EscopoAutomacao }, db: typeof prisma = prisma): Promise<Resultado<{ id: string }>> {
+  const d = p.dados, escopo = p.escopo ?? "EXTRATO";
   const tipo = (TIPOS_AUTOMACAO as readonly string[]).includes(d.tipo) ? (d.tipo as "RECEITA" | "DESPESA") : null;
   const campos: Record<string, string> = {};
   if (!tipo) campos.tipo = "Escolha Receita ou Despesa.";
-  if (!d.texto?.trim()) campos.texto = MSG_F11.texto;
+  const condicoes: CondicaoAutomacao[] | null = d.condicoes ? lerCondicoes(d.condicoes, escopo === "EXTRATO" ? CAMPOS_CONDICAO : CAMPOS_CONDICAO_DOCUMENTO) : null;
+  if (condicoes) {
+    if (!condicoes.length || condicoes.length !== d.condicoes!.length) campos.condicoes = MSG_REGRA.condicao;
+    for (const [i, erro] of Object.entries(errosDasCondicoes(condicoes))) campos[`condicoes.${i}`] = erro;
+  } else if (!d.texto?.trim()) campos.texto = MSG_F11.texto;
+  // Criar o lançamento sozinha pede a categoria: o Novo lançamento não sai sem ela
+  if (d.conciliar && !d.categoriaId) campos.categoriaId = escopo === "EXTRATO" ? MSG_REGRA.categoria : MSG_REGRA.categoriaDocumento;
   if (Object.keys(campos).length) return falha(400, Object.values(campos)[0], campos);
-  if (p.id && !(await db.conciliacaoAutomacao.findFirst({ where: { id: p.id, empresaId: p.empresaId }, select: { id: true } }))) return falha(404, MSG_F11.automacaoNaoEncontrada);
+  if (p.id && !(await db.conciliacaoAutomacao.findFirst({ where: { id: p.id, empresaId: p.empresaId, escopo }, select: { id: true } }))) return falha(404, MSG_F11.automacaoNaoEncontrada);
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>, centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let clienteId: string | null = null, fornecedorId: string | null = null;
   try {
@@ -874,16 +929,43 @@ export async function salvarAutomacao(p: { empresaId: string; usuarioId: string 
     if (e instanceof ErroRefEmpresa) return falha(400, e.message);
     throw e;
   }
+  // O `texto` da regra com condições é o primeiro texto delas: o nome de reserva e o desempate de quem nunca ordenou
+  const primeiro = condicoes?.find((c) => c.campo !== "VALOR" && c.operador !== "NAO_CONTEM");
+  const texto = condicoes ? (primeiro ? textosDaCondicao(primeiro.valor)[0] : condicaoPorExtenso(condicoes[0], escopo === "EXTRATO" ? undefined : ROTULO_CONDICAO_DOCUMENTO)) : d.texto!.trim();
   const dados = {
-    tipo: tipo!, texto: d.texto.trim().slice(0, 120), descricao: d.descricao?.trim().slice(0, 300) || null,
+    tipo: tipo!, nome: d.nome?.trim().slice(0, 80) || null, texto: texto.slice(0, 120), condicoes: condicoes ? (condicoes as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+    conciliar: d.conciliar ?? false, descricao: d.descricao?.trim().slice(0, 300) || null,
     categoriaId: categoria.categoriaId ?? null, clienteId, fornecedorId, centroCustoId: centro.centroCustoId ?? null, ativo: d.ativo ?? true,
   };
   const a = p.id
     ? await db.conciliacaoAutomacao.update({ where: { id: p.id }, data: dados, select: { id: true } })
-    : await db.conciliacaoAutomacao.create({ data: { ...dados, empresaId: p.empresaId, criadoPorId: p.usuarioId }, select: { id: true } });
+    : await db.conciliacaoAutomacao.create({ data: { ...dados, escopo, ordem: await proximaOrdem(p.empresaId, db, escopo), empresaId: p.empresaId, criadoPorId: p.usuarioId }, select: { id: true } });
   return { ok: true, id: a.id };
 }
 
-export async function excluirAutomacao(empresaId: string, id: string, db: Db = prisma): Promise<boolean> {
-  return (await db.conciliacaoAutomacao.deleteMany({ where: { id, empresaId } })).count > 0;
+const MSG_REGRA = {
+  condicao: "Informe ao menos uma condição.",
+  categoria: "Escolha a categoria: a regra que concilia sozinha cria o lançamento com ela.",
+  categoriaDocumento: "Escolha a categoria: a regra que grava sozinha cria a conta com ela.",
+  ordem: "A lista de automações mudou. Abra de novo para ordenar.",
+} as const;
+
+/** A regra nova entra no fim da ordem; enquanto ninguém ordenou (tudo 0), segue 0 e a mais específica vale primeiro */
+async function proximaOrdem(empresaId: string, db: Db, escopo: EscopoAutomacao) {
+  const maior = (await db.conciliacaoAutomacao.aggregate({ where: { empresaId, escopo }, _max: { ordem: true } }))._max.ordem ?? 0;
+  return maior > 0 ? maior + 1 : 0;
+}
+
+/** Ordenar automações: todas as regras da empresa, na ordem em que valem */
+export async function ordenarAutomacoes(empresaId: string, ids: string[], db: typeof prisma = prisma, escopo: EscopoAutomacao = "EXTRATO"): Promise<Resultado> {
+  return emTransacao(async (tx) => {
+    const daEmpresa = new Set((await tx.conciliacaoAutomacao.findMany({ where: { empresaId, escopo }, select: { id: true } })).map((a) => a.id));
+    if (new Set(ids).size !== ids.length || ids.length !== daEmpresa.size || ids.some((id) => !daEmpresa.has(id))) throw new ErroConta(409, MSG_REGRA.ordem);
+    for (const [i, id] of ids.entries()) await tx.conciliacaoAutomacao.updateMany({ where: { id, empresaId }, data: { ordem: i + 1 } });
+    return {};
+  }, db);
+}
+
+export async function excluirAutomacao(empresaId: string, id: string, db: Db = prisma, escopo: EscopoAutomacao = "EXTRATO"): Promise<boolean> {
+  return (await db.conciliacaoAutomacao.deleteMany({ where: { id, empresaId, escopo } })).count > 0;
 }

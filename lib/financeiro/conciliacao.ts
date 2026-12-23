@@ -9,6 +9,7 @@
  * conta em aberto, a data é o vencimento. Com mais de um, vem o de data mais perto; um movimento serve a uma linha só.
  */
 import { chaveDiaCivil } from "@/lib/fuso";
+import { condicaoVale, type CondicaoAutomacao } from "@/lib/financeiro/conciliacao-regras";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const reais = (c: number) => c / 100;
@@ -25,8 +26,15 @@ export interface PreferenciasConciliacao {
   /** Mesmo valor e até 5 dias antes ou depois */
   aproximada: boolean;
 }
-/** Sem preferência gravada, as duas valem ligadas */
+/** Sem preferência gravada, as duas valem ligadas: o Frivo só mostra o par, e quem concilia confere */
 export const PREFERENCIAS_PADRAO: PreferenciasConciliacao = { exata: true, aproximada: true };
+
+/** Conciliar sozinho ao importar (lib/financeiro/conciliacao-automatica): as chaves nascem desligadas */
+export interface PreferenciasComAutomatica extends PreferenciasConciliacao {
+  conciliarExata: boolean;
+  conciliarAproximada: boolean;
+}
+export const PREFERENCIAS_AUTOMATICA_PADRAO: PreferenciasComAutomatica = { ...PREFERENCIAS_PADRAO, conciliarExata: false, conciliarAproximada: false };
 
 /** Uma linha do extrato do banco, para a tela */
 export interface LinhaBanco {
@@ -272,8 +280,15 @@ export const ROTULO_TIPO_AUTOMACAO: Record<TipoAutomacao, string> = { RECEITA: "
 export interface Automacao {
   id: string;
   tipo: TipoAutomacao;
-  /** "Quando a descrição do banco contiver" */
+  nome: string | null;
+  /** O texto da regra antiga ("quando a descrição do banco contiver"); com condições, o primeiro texto delas */
   texto: string;
+  /** Até 10, todas precisam valer (lib/financeiro/conciliacao-regras); vazia = a regra antiga, pelo texto */
+  condicoes: CondicaoAutomacao[];
+  /** A menor vale primeiro (Ordenar automações) */
+  ordem: number;
+  /** Ao importar, cria o lançamento e concilia sozinha */
+  conciliar: boolean;
   descricao: string | null;
   categoriaId: string | null;
   /** Cliente (receita) ou fornecedor (despesa) */
@@ -282,12 +297,24 @@ export interface Automacao {
   ativo: boolean;
 }
 
-/** A regra vale para a linha? Mesmo lado (receita/entrada, despesa/saída) e a descrição do banco contém o texto */
-export function automacaoCasa(a: Pick<Automacao, "tipo" | "texto" | "ativo">, linha: Pick<LinhaBanco, "valor" | "descricao">): boolean {
-  if (!a.ativo || !chaveDaDescricao(a.texto)) return false;
+/** A regra vale para a linha? Mesmo lado (receita/entrada, despesa/saída) e todas as condições dela */
+export function automacaoCasa(
+  a: Pick<Automacao, "tipo" | "texto" | "ativo"> & { condicoes?: CondicaoAutomacao[] }, linha: Pick<LinhaBanco, "valor" | "descricao"> & { documento?: string | null },
+): boolean {
+  if (!a.ativo) return false;
   if ((a.tipo === "RECEITA") !== (cent(linha.valor) > 0)) return false;
-  return chaveDaDescricao(linha.descricao).includes(chaveDaDescricao(a.texto));
+  if (a.condicoes?.length) return a.condicoes.every((c) => condicaoVale(c, linha));
+  const texto = chaveDaDescricao(a.texto);
+  return !!texto && chaveDaDescricao(linha.descricao).includes(texto);
 }
+
+/** Qual regra vale primeiro: a ordem da pessoa e, no empate (ninguém ordenou), a de texto mais comprido (a mais específica) */
+export const automacoesEmOrdem = <T extends Pick<Automacao, "ordem" | "texto">>(automacoes: readonly T[]): T[] =>
+  [...automacoes].sort((a, b) => a.ordem - b.ordem || chaveDaDescricao(b.texto).length - chaveDaDescricao(a.texto).length || a.texto.localeCompare(b.texto, "pt-BR"));
+
+/** A regra que vale para a linha: a primeira que casa, na ordem */
+export const automacaoDaLinha = (automacoes: readonly Automacao[], linha: Parameters<typeof automacaoCasa>[1]): Automacao | null =>
+  automacoesEmOrdem(automacoes).find((a) => automacaoCasa(a, linha)) ?? null;
 
 /** O que o Novo lançamento já traz preenchido, e de onde veio */
 export interface SugestaoLancamento {
@@ -299,12 +326,12 @@ export interface SugestaoLancamento {
 }
 
 /**
- * A sugestão da linha: a automação que casa (a de texto mais comprido, a mais específica) e, sem automação, a
+ * A sugestão da linha: a automação que casa (a primeira, na ordem de Ordenar automações) e, sem automação, a
  * categoria da última conciliação da mesma descrição do banco (`historico`: chaveDaDescricao → categoria, a mais
  * recente). null = nada a sugerir.
  */
 export function sugestaoDaLinha(linha: Pick<LinhaBanco, "valor" | "descricao">, automacoes: Automacao[], historico: Map<string, { categoriaId: string; entrada: boolean }>): SugestaoLancamento | null {
-  const casa = automacoes.filter((a) => automacaoCasa(a, linha)).sort((a, b) => chaveDaDescricao(b.texto).length - chaveDaDescricao(a.texto).length)[0];
+  const casa = automacaoDaLinha(automacoes, linha);
   if (casa) return { origem: "AUTOMACAO", descricao: casa.descricao, categoriaId: casa.categoriaId, contraparteId: casa.contraparteId, centroCustoId: casa.centroCustoId };
   const h = historico.get(chaveDaDescricao(linha.descricao));
   if (h && h.entrada === cent(linha.valor) > 0) return { origem: "HISTORICO", descricao: null, categoriaId: h.categoriaId, contraparteId: null, centroCustoId: null };

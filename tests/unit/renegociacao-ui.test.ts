@@ -112,6 +112,25 @@ const lista = [
   { id: "cr3", numero: "CR-2026-0044", descricao: "Peças", status: "A_RECEBER", dataVencimento: "2026-12-01T00:00:00.000Z", valor: 300, recebido: 0, saldo: 300, parcelaNumero: null, parcelaTotal: null, motivo: "Cancele o boleto antes: o cliente ainda consegue pagá-lo." },
 ];
 
+/** A resposta do detalhe da conta */
+const detalheApi = (extra: Record<string, unknown>) => ({
+  id: "a", numero: "CR-1", descricao: "Instalação", valor: 1000, status: "RENEGOCIADO",
+  dataVencimento: "2026-11-10T00:00:00.000Z", dataRecebimento: null, criadoEm: "2026-11-01T12:00:00.000Z",
+  formaPagamento: "PIX", banco: null, observacao: null, canceladaEm: null, motivoCancelamento: null, categoria: null, categoriaFinanceira: null,
+  centroCusto: null, contaBancaria: null, cliente: { id: "c1", nome: "Hospital", cpfCnpj: null }, origem: "MANUAL",
+  medicao: null, orcamento: null, contrato: null, ordens: [], itens: [], boleto: null, notas: [], eventos: [],
+  valorRecebido: 400, saldo: 0, recebimentos: [], renegociadaEm: null, renegociacao: null, ...extra,
+});
+
+const resumo = { VENCIDO: { v: 0, q: 0 }, VENCE_HOJE: { v: 0, q: 0 }, A_VENCER: { v: 0, q: 0 }, RECEBIDO: { v: 0, q: 0 }, PERDA: { v: 0, q: 0 }, TOTAL: { v: 0, q: 0 } };
+const props = (contas: Record<string, unknown>[], o: Record<string, unknown> = {}) => ({
+  contas: contas.map((c) => ({ ...base, ...c })), clientes: [], categorias: [], interAtivo: false, resumo,
+  periodo: { tipo: "todos", mes: "2026-11", de: null, ate: null, rotulo: "Todo o período" },
+  total: contas.length, totalFiltrado: 0, abertoFiltrado: 0, pagina: 1, porPagina: 25,
+  filtros: { q: "", card: "", clienteId: "", categoria: "", forma: "", banco: "", valorMin: "", valorMax: "", vencDe: "", vencAte: "", status: "", conta: "" },
+  ...o,
+});
+
 describe("⋮ Renegociar / Desfazer", () => {
   it("Renegociar: liberado na cobrança em aberto; também com boleto emitido; sem a permissão, apagado com o porquê; some na renegociada", async () => {
     await menu();
@@ -122,7 +141,7 @@ describe("⋮ Renegociar / Desfazer", () => {
     await menu({ boletoStatus: "EMITIDO" });
     expect(desabilitado("renegociar")).toBe(false); // com boleto emitido entra: a janela cancela o boleto depois da confirmação
     await menu({ status: "RENEGOCIADO", valorRecebido: 400, renegociadaEmNumero: "CR-2026-0050" });
-    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "clonar-lancamento", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(ids()).toEqual(["boleto-pdf", "cancelar", "editar", "detalhes", "clonar-lancamento", "excluir", "estornar"]); // PR 6: a ordem do Conta Azul, depois o estorno
     expect(motivo("estornar")).toBe("Conta renegociada: desfaça a renegociação antes de estornar.");
     expect(motivo("cancelar")).toBe("Conta renegociada: desfaça a renegociação antes.");
   });
@@ -368,14 +387,6 @@ describe("janela Renegociar (tela toda, quatro passos)", () => {
 });
 
 describe("lista e gaveta", () => {
-  const resumo = { VENCIDO: { v: 0, q: 0 }, VENCE_HOJE: { v: 0, q: 0 }, A_VENCER: { v: 0, q: 0 }, RECEBIDO: { v: 0, q: 0 }, PERDA: { v: 0, q: 0 }, TOTAL: { v: 0, q: 0 } };
-  const props = (contas: Record<string, unknown>[], o: Record<string, unknown> = {}) => ({
-    contas: contas.map((c) => ({ ...base, ...c })), clientes: [], categorias: [], interAtivo: false, resumo,
-    periodo: { tipo: "todos", mes: "2026-11", de: null, ate: null, rotulo: "Todo o período" },
-    total: contas.length, totalFiltrado: 0, abertoFiltrado: 0, pagina: 1, porPagina: 25,
-    filtros: { q: "", card: "", clienteId: "", categoria: "", forma: "", banco: "", valorMin: "", valorMax: "", vencDe: "", vencAte: "", status: "", conta: "" },
-    ...o,
-  });
   const contas = [
     { id: "a", numero: "CR-1", valorRecebido: 400 },
     { id: "b", numero: "CR-2", valor: 500, status: "A_RECEBER" },
@@ -384,7 +395,7 @@ describe("lista e gaveta", () => {
     { id: "r", numero: "CR-5", status: "RENEGOCIADO", valorRecebido: 100, renegociadaEmNumero: "CR-9" },
   ];
 
-  // NF-e PR3b: "Emitir NF-e" na faixa da seleção (Financeiro › Emitir NF-e); parcela e cancelada ficam de fora
+  // NF-e PR3b: "Emitir NF-e" no fim das Ações em lote (Financeiro › Emitir NF-e); parcela e cancelada ficam de fora
   it("Emitir NF-e em lote: só com a permissão; manda à conferência só as receitas originais não canceladas", async () => {
     respostas["POST /api/fiscal/nfe/lote/conferir"] = { status: 200, corpo: { origens: [], pendenciasEmitente: [], serie: null, prontas: 0 } };
     const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
@@ -392,18 +403,21 @@ describe("lista e gaveta", () => {
     const semNfe = (): Permissoes => { const p = permissoesTotais(); p.financeiro.emitirNfe = false; return p; };
     await montar(createElement(ContasReceberView, props(comParcela) as any), semNfe());
     await clicar($("[data-linha-conta=a] [data-escolher-conta]"));
+    await clicar($("[data-barra-selecao] [data-acoes-lote]"));
     expect($("[data-abrir-nfe-lote]")).toBeNull();
     await montar(createElement(ContasReceberView, props(comParcela) as any));
     expect($("[data-barra-selecao] [data-abrir-nfe-lote]")).toBeNull(); // sem seleção, sem o link
     // só parcela e cancelada: avisa o porquê e não abre
     await clicar($("[data-linha-conta=p2] [data-escolher-conta]"));
     await clicar($("[data-linha-conta=c] [data-escolher-conta]"));
-    await clicar($("[data-barra-selecao] [data-abrir-nfe-lote]"));
+    await clicar($("[data-barra-selecao] [data-acoes-lote]"));
+    await clicar($("[data-menu-lote] [data-abrir-nfe-lote]"));
     expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("Parcelas e contas canceladas não levam NF-e. Use a receita original.");
     expect($("[data-emitir-nfe-lote]")).toBeNull();
     await clicar($("[data-linha-conta=a] [data-escolher-conta]"));
     await clicar($("[data-linha-conta=b] [data-escolher-conta]"));
-    await clicar($("[data-barra-selecao] [data-abrir-nfe-lote]"));
+    await clicar($("[data-barra-selecao] [data-acoes-lote]"));
+    await clicar($("[data-menu-lote] [data-abrir-nfe-lote]"));
     expect($("[data-emitir-nfe-lote]")).not.toBeNull();
     const conf = chamadas.find((c) => c.url === "/api/fiscal/nfe/lote/conferir");
     expect(conf?.corpo.origens.map((o: any) => o.id).sort()).toEqual(["a", "b"]);
@@ -470,17 +484,9 @@ describe("lista e gaveta", () => {
   });
 
   it("gaveta: a original diz para onde foi (abre a renegociação); a renegociação diz de onde veio e a composição", async () => {
-    const det = (extra: Record<string, unknown>) => ({
-      id: "a", numero: "CR-1", descricao: "Instalação", valor: 1000, status: "RENEGOCIADO",
-      dataVencimento: "2026-11-10T00:00:00.000Z", dataRecebimento: null, criadoEm: "2026-11-01T12:00:00.000Z",
-      formaPagamento: "PIX", banco: null, observacao: null, canceladaEm: null, motivoCancelamento: null, categoria: null, categoriaFinanceira: null,
-      centroCusto: null, contaBancaria: null, cliente: { id: "c1", nome: "Hospital", cpfCnpj: null }, origem: "MANUAL",
-      medicao: null, orcamento: null, contrato: null, ordens: [], itens: [], boleto: null, notas: [], eventos: [],
-      valorRecebido: 400, saldo: 0, recebimentos: [], renegociadaEm: null, renegociacao: null, ...extra,
-    });
-    respostas["GET /api/contas-receber/a"] = { status: 200, corpo: det({ renegociadaEm: { id: "n1", numero: "CR-9", status: "PARCELADO", valor: 1160 } }) };
-    respostas["GET /api/contas-receber/n1"] = { status: 200, corpo: det({ id: "n1", numero: "CR-9", status: "PARCELADO" }) };
-    respostas["GET /api/contas-receber/p1"] = { status: 200, corpo: det({
+    respostas["GET /api/contas-receber/a"] = { status: 200, corpo: detalheApi({ renegociadaEm: { id: "n1", numero: "CR-9", status: "PARCELADO", valor: 1160 } }) };
+    respostas["GET /api/contas-receber/n1"] = { status: 200, corpo: detalheApi({ id: "n1", numero: "CR-9", status: "PARCELADO" }) };
+    respostas["GET /api/contas-receber/p1"] = { status: 200, corpo: detalheApi({
       id: "p1", numero: "CR-9/1", status: "A_RECEBER", valorRecebido: 290,
       renegociacao: {
         id: "n1", numero: "CR-9", status: "PARCELADO", total: 1160, saldo: 1100, juros: 50, multa: 20, desconto: 10, recebido: 580,
@@ -504,17 +510,27 @@ describe("lista e gaveta", () => {
   });
 });
 
-describe("⋮ Emitir NF-e de produto (NF-e PR3)", () => {
+describe("Emitir NF-e de produto no detalhe da receita (NF-e PR3)", () => {
   const semNfe = (): Permissoes => { const p = permissoesTotais(); p.financeiro.emitirNfe = false; return p; };
-  it("só com Financeiro › Emitir NF-e, na receita original e não cancelada; abre a tela de emitir", async () => {
-    await menu({}, semNfe());
-    expect(itemMenu("emitir-nfe")).toBeNull();
-    await menu({ lancamentoId: "cr0", lancamentoNumero: "CR-2026-0040", parcelaNumero: 2, parcelaTotal: 3 });
-    expect(itemMenu("emitir-nfe")).toBeNull();
-    await menu({ status: "CANCELADO" });
-    expect(itemMenu("emitir-nfe")).toBeNull();
+  const detalhe = async (o: Record<string, unknown> = {}, permissoes?: Permissoes) => {
+    respostas["GET /api/contas-receber/cr1"] = { status: 200, corpo: detalheApi({ id: "cr1", status: "A_RECEBER", valorRecebido: 0, saldo: 1000, ...o }) };
+    respostas["GET /api/fiscal/nfe?origem=RECEITA&id=cr1"] = { status: 200, corpo: { notas: [] } };
+    const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
+    await montar(createElement(ContasReceberView, props([{ id: "cr1", ...o }], { filtros: { ...props([]).filtros, conta: "cr1" } }) as any), permissoes);
+  };
+  it("saiu do menu da linha; só com Financeiro › Emitir NF-e, na receita original e não cancelada; abre a tela de emitir", async () => {
     await menu();
-    await clicar(itemMenu("emitir-nfe"));
+    expect(itemMenu("emitir-nfe")).toBeNull();
+    await detalhe({}, semNfe());
+    expect($("[data-secao=nfe]")).toBeNull();
+    await detalhe({ lancamentoId: "cr0", lancamentoNumero: "CR-2026-0040", parcelaNumero: 2, parcelaTotal: 3 });
+    expect($("[data-secao=nfe]")).toBeNull();
+    await detalhe({ status: "CANCELADO" });
+    expect($("[data-secao=nfe]")).toBeNull();
+    await detalhe();
+    expect(chamadas.some((c) => c.url.startsWith("/api/fiscal/nfe?"))).toBe(false); // fechada, não consulta
+    await clicar($("[data-secao=nfe] [data-alternar-secao]"));
+    await clicar($("[data-secao=nfe] [data-acao=abrir-emitir-nfe]"));
     expect($("[data-emitir-nfe=RECEITA]")).not.toBeNull();
     expect(chamadas.some((c) => c.url === "/api/fiscal/nfe/proposta" && c.metodo === "POST" && c.corpo?.origem?.id === "cr1")).toBe(true);
   });

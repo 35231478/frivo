@@ -35,6 +35,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_INATIVO, desempenhoAtivo, painelAoVivo, premiacoesDoMes } from "./servidor";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { comMesAberto, exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 export const MSG_FECHAMENTO_NAO_ENCONTRADO = "Fechamento não encontrado. Atualize a página.";
 export const MSG_JA_REABERTO = "Este fechamento já foi reaberto.";
@@ -191,7 +192,11 @@ export function descricaoDaConta(l: Pick<LinhaFolha, "valor" | "comissao">, comp
  * FECHA o mês: congela o painel (escore, faixa e valor de cada colaborador) e grava a folha. Os avisos
  * (itens sem revisão, mês em andamento) precisam ser confirmados. Um mês só tem um fechamento valendo.
  */
-export async function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, agora: Date = new Date()): Promise<FolhaDoFechamento> {
+export function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, agora: Date = new Date()): Promise<FolhaDoFechamento> {
+  return recusaComo((m) => new ErroDesempenho(m, 409), () => fecharMesSemTrava(autor, d, agora));
+}
+
+async function fecharMesSemTrava(autor: Autor, d: z.infer<typeof fecharSchema>, agora: Date = new Date()): Promise<FolhaDoFechamento> {
   const { empresaId } = autor;
   const { competencia } = d;
   const [ativo, comissoes] = await Promise.all([desempenhoAtivo(empresaId), empresaUsaComissao(empresaId)]);
@@ -237,6 +242,7 @@ export async function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, a
       const contaBancariaId = temFinanceiro ? await contaPadraoDaEmpresa(empresaId, tx) : null;
       // P2 do contas a pagar: a categoria padrão "Fechamento de comissão" (sem configuração, sem categoria, como antes)
       const categoriaId = temFinanceiro ? await categoriaPadraoId(tx, empresaId, "COMISSAO") : null;
+      if (temFinanceiro && folha.linhas.some((l) => totalDaLinha(l) > 0)) await exigirMesAberto(tx, empresaId, [vencimento]);
       for (const l of folha.linhas) {
         const linha = await tx.desempenhoFechamentoLinha.create({
           data: { fechamentoId: f.id, empresaId, tecnicoId: l.tecnicoId, nome: l.nome, perfil: l.perfil, posicao: l.posicao, escore: l.escore, faixa: l.faixa, valor: l.valor, usuarioId: l.usuarioId ?? null, comissao: l.comissao ?? 0 },
@@ -265,7 +271,11 @@ export async function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, a
 export const MSG_TETO_JA_FECHADO = "O excedente do teto deste mês já entrou no fechamento do mês seguinte. Reabra aquele mês primeiro.";
 
 /** REABRE o mês: o fechamento fica registrado como "REABERTO" (quem, quando, por quê) e o mês volta a ser calculado. */
-export async function reabrirMes(autor: Autor, id: string, motivo: string, agora: Date = new Date()): Promise<FechamentoResumo> {
+export function reabrirMes(autor: Autor, id: string, motivo: string, agora: Date = new Date()): Promise<FechamentoResumo> {
+  return recusaComo((m) => new ErroDesempenho(m, 409), () => reabrirMesSemTrava(autor, id, motivo, agora));
+}
+
+async function reabrirMesSemTrava(autor: Autor, id: string, motivo: string, agora: Date = new Date()): Promise<FechamentoResumo> {
   const f = await prisma.desempenhoFechamento.findFirst({ where: { id, empresaId: autor.empresaId }, select: { id: true } });
   if (!f) throw new ErroDesempenho(MSG_FECHAMENTO_NAO_ENCONTRADO, 404);
   await prisma.$transaction(async (tx) => {
@@ -290,10 +300,11 @@ export async function reabrirMes(autor: Autor, id: string, motivo: string, agora
     if (!count) throw new ErroDesempenho(MSG_JA_REABERTO, 409);
     // As contas (sem pagamento) são canceladas; as comissões voltam a "liberada" e entram no próximo fechamento
     if (contas.length) {
-      await tx.contaPagar.updateMany({
-        where: { id: { in: contas.map((c) => c.id) }, empresaId: autor.empresaId, valorPago: 0 },
-        data: { status: "CANCELADO", observacao: `Cancelada: o fechamento do mês ${competenciaCurta((await tx.desempenhoFechamento.findUniqueOrThrow({ where: { id }, select: { competencia: true } })).competencia)} foi reaberto.` },
-      });
+      const ids = contas.map((c) => c.id);
+      await comMesAberto(tx, autor.empresaId, { pagar: { id: { in: ids } } }, () => tx.contaPagar.updateMany({
+        where: { id: { in: ids }, empresaId: autor.empresaId, valorPago: 0 },
+        data: { status: "CANCELADO", observacao: `Cancelada: o fechamento do mês ${competenciaCurta(compReaberta)} foi reaberto.` },
+      }));
     }
     await tx.comissaoLancamento.updateMany({ where: { fechamentoId: id, empresaId: autor.empresaId }, data: { fechamentoId: null } });
   });

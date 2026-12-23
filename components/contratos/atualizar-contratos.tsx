@@ -13,6 +13,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { formatarMoeda } from "@/lib/utils";
 import { textoCompetencia, textoPercentual } from "@/lib/contratos/reajuste";
 import { separarParaAtualizar, textoResultadoAtualizar, type ContratoEscolhido, type ReajusteAberto } from "@/lib/contratos/atualizar";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * A janela "Atualizar contratos": o valor de hoje e o novo de cada contrato escolhido com reajuste anual em aberto, e o
@@ -23,17 +24,19 @@ export function JanelaAtualizarContratos({ contratos, onFechar }: { contratos: C
   const router = useRouter();
   const [abertos, setAbertos] = useState<ReajusteAberto[] | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const [andamento, setAndamento] = useState<number | null>(null);
   const [falhas, setFalhas] = useState<{ numero: string; motivo: string }[] | null>(null);
   const [mudou, setMudou] = useState(false);
   useEffect(() => {
     let vivo = true;
+    setErro("");
     fetch("/api/contratos/reajustes", { cache: "no-store" })
       .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.erro); return d as ReajusteAberto[]; })
       .then((d) => { if (vivo) setAbertos(d); })
-      .catch((e: Error) => { if (vivo) setErro(e.message || "Não foi possível ler os reajustes."); });
+      .catch((e: Error) => { if (vivo) setErro(e.message || "Não foi possível carregar os reajustes. Tente de novo."); });
     return () => { vivo = false; };
-  }, []);
+  }, [tentativa]);
 
   const { atualizar, fora } = separarParaAtualizar(contratos, abertos ?? []);
   const aplicando = andamento !== null;
@@ -61,7 +64,7 @@ export function JanelaAtualizarContratos({ contratos, onFechar }: { contratos: C
     <Modal aberto onFechar={fechar} tamanho="md" titulo={contratos.length === 1 ? `Atualizar o contrato ${contratos[0].numero}` : "Atualizar contratos"}>
       <div className="space-y-4" data-janela-atualizar-contratos>
         {!abertos && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Verificando os reajustes…</p>}
-        {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
+        {erro && <ErroAoCarregar compacto oque="os reajustes" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} />}
         {falhas ? (
           <ul className="space-y-1.5 text-sm" data-falhas-atualizar>
             {falhas.map((f) => <li key={f.numero}><span className="font-semibold text-ink">{f.numero}</span> <span className="text-atrasado-texto">{f.motivo}</span></li>)}
