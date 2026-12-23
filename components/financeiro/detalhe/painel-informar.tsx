@@ -77,6 +77,8 @@ interface PropsInformar {
    * dois, a receita paga depois do vencimento por boleto ou Pix mostra o que o padrão cobra e o botão de aplicar */
   vencimento?: string | null;
   encargosPadrao?: EncargosPorMeio | null;
+  /** Desconto (R$) combinado para quem paga até o vencimento: já vem no campo e sai se a data passar dele */
+  descontoAteVencer?: number | null;
   onCancelar: () => void;
   /** Grava. `emitirRecibo`: o "Confirmar e emitir recibo". Devolve o erro, ou null quando deu certo */
   onConfirmar: (dados: DadosInformar, opcoes: { emitirRecibo: boolean }) => Promise<string | null>;
@@ -91,7 +93,7 @@ export function PainelInformar(p: PropsInformar) {
   return p.aberto ? <Informar key={`${p.numero}|${p.saldo}`} {...p} /> : null;
 }
 
-function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", vencimento = null, encargosPadrao = null, onCancelar, onConfirmar, antes, depois, alterado = false }: PropsInformar) {
+function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", vencimento = null, encargosPadrao = null, descontoAteVencer = null, onCancelar, onConfirmar, antes, depois, alterado = false }: PropsInformar) {
   const R = ROTULOS[tipo];
   const [valor, setValor] = useState<number | null>(saldo);
   // Como no Conta Azul, a data já vem com o vencimento; a baixa não tem data futura, então a conta a vencer vem com hoje
@@ -99,16 +101,22 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
   const [data, setData] = useState(dataInicial);
   const [forma, setForma] = useState(inicial.formaPagamento ?? "");
   const [contaId, setContaId] = useState(inicial.contaBancariaId);
-  const [enc, setEnc] = useState<Encargos>({ juros: 0, multa: 0, desconto: 0, tarifa: 0 });
+  const descontoNaData = (d: string) => (descontoAteVencer && vencimento && d <= vencimento ? descontoAteVencer : 0);
+  const [enc, setEnc] = useState<Encargos>(() => ({ juros: 0, multa: 0, desconto: descontoNaData(dataInicial), tarifa: 0 }));
   const [comentario, setComentario] = useState("");
   const [obsAberta, setObsAberta] = useState(false);
   const [anexosAbertos, setAnexosAbertos] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
+  // O desconto combinado acompanha a data do recebimento, enquanto a pessoa não escreveu outro
+  const mudarData = (d: string) => {
+    setEnc((x) => (x.desconto === descontoNaData(data) ? { ...x, desconto: descontoNaData(d) } : x));
+    setData(d);
+  };
   const [de] = useState(inicial);
   const mudou = alterado || valor !== saldo || data !== dataInicial || forma !== (de.formaPagamento ?? "") || contaId !== de.contaBancariaId
-    || Object.values(enc).some((n) => n !== 0) || !!comentario.trim();
+    || enc.juros !== 0 || enc.multa !== 0 || enc.tarifa !== 0 || enc.desconto !== descontoNaData(data) || !!comentario.trim();
   const corpoRef = useRef<HTMLDivElement>(null);
   const sair = useDescartarEdicoes(corpoRef, onCancelar, mudou && !salvando);
 
@@ -176,7 +184,7 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
           <FormField label="Valor da parcela">
             <InputDinheiro valor={valorParcela} onChange={() => {}} disabled aria-label="Valor da parcela" data-valor-parcela />
           </FormField>
-          <FormField label={R.data} required error={dataFutura ?? undefined}><InputData value={data} onChange={setData} aria-label={R.data} /></FormField>
+          <FormField label={R.data} required error={dataFutura ?? undefined}><InputData value={data} onChange={mudarData} aria-label={R.data} /></FormField>
           <FormField label={R.forma}>
             <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label={R.forma} data-forma-informar>
               <option value="">Não informada</option>

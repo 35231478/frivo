@@ -3,12 +3,13 @@
  * escolha e o botão; o servidor usa as MESMAS para recusar.
  *
  * Uma ou mais cobranças em aberto do MESMO cliente viram uma conta nova (à vista ou parcelada): entra só
- * o SALDO de cada (o que já foi recebido fica onde está) + juros + multa − desconto. As originais ficam
+ * o SALDO de cada (o que já foi recebido fica onde está) + juros + multa − desconto. Cada parcela pode ter juros, multa, desconto, forma,
+ * conta e descrição próprios. As originais ficam
  * RENEGOCIADO, apontando para a nova. Juros e multa são receita financeira; o desconto é desconto
  * concedido — ficam em colunas próprias da conta nova e não inflam o faturamento (que continua sendo o
  * das cobranças originais). Desfazer: só enquanto nenhum dinheiro se mexeu nas cobranças novas.
  */
-import { diaValido, MIN_PARCELAS, motivoPlanoInvalido, saldoDaConta, type ParcelaPlano } from "@/lib/financeiro/parcelas";
+import { diaValido, MIN_PARCELAS, motivoPlanoInvalido, saldoDaConta, somaParcelas, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 
 const cent = (v: number) => Math.round(v * 100);
 const reais = (c: number) => Math.round(c) / 100;
@@ -25,8 +26,11 @@ export interface ContaRenegociavel {
   excluidaEm?: Date | string | null;
 }
 
+/** `cancelaBoleto`: a tela cancela o boleto emitido antes de renegociar (depois da confirmação da pessoa) */
+export interface OpcoesRenegociavel { cancelaBoleto?: boolean }
+
 /** Pode entrar numa renegociação: cobrança em aberto (a receber ou vencida), com saldo e sem boleto emitido */
-export function motivoNaoRenegociar(c: ContaRenegociavel): string | null {
+export function motivoNaoRenegociar(c: ContaRenegociavel, o: OpcoesRenegociavel = {}): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
   if (c.status === "RENEGOCIADO") return "Esta conta já foi renegociada.";
   if (c.status === "PERDA") return "Conta em perda: reverta a perda antes.";
@@ -34,17 +38,17 @@ export function motivoNaoRenegociar(c: ContaRenegociavel): string | null {
   if (c.status === "PREVISTO") return "Ainda é previsão: não é cobrança.";
   if (c.status === "RECEBIDO") return "Conta recebida não se renegocia.";
   if (c.status === "CANCELADO") return "Conta cancelada não se renegocia.";
-  if (c.boletoStatus === "EMITIDO") return "Cancele o boleto antes: o cliente ainda consegue pagá-lo.";
+  if (c.boletoStatus === "EMITIDO" && !o.cancelaBoleto) return "Cancele o boleto antes: o cliente ainda consegue pagá-lo.";
   if (!(saldoDaConta(c) > 0)) return "Não há nada em aberto nesta conta.";
   return null;
 }
 
 /** A escolha como um todo: pelo menos uma, todas do mesmo cliente, cada uma renegociável */
-export function motivoSelecaoInvalida(contas: (ContaRenegociavel & { numero: string; clienteId: string })[]): string | null {
+export function motivoSelecaoInvalida(contas: (ContaRenegociavel & { numero: string; clienteId: string })[], o: OpcoesRenegociavel = {}): string | null {
   if (!contas.length) return "Escolha pelo menos uma conta.";
   if (new Set(contas.map((c) => c.clienteId)).size > 1) return "Escolha contas do mesmo cliente.";
   for (const c of contas) {
-    const m = motivoNaoRenegociar(c);
+    const m = motivoNaoRenegociar(c, o);
     if (m) return `${c.numero}: ${m}`;
   }
   return null;
@@ -68,6 +72,92 @@ export function motivoEncargosInvalidos(saldo: number, e: Encargos): string | nu
   return null;
 }
 
+/**
+ * O total digitado direto (como no Conta Azul), devolvido em juros, multa e desconto: subir o total tira primeiro o
+ * desconto e o resto vira juros; baixar tira primeiro os juros, depois a multa, e o resto vira desconto.
+ */
+export function encargosPeloTotal(saldo: number, e: Encargos, total: number): { juros: number; multa: number; desconto: number } {
+  let juros = cent(e.juros ?? 0), multa = cent(e.multa ?? 0), desconto = cent(e.desconto ?? 0);
+  let falta = cent(total) - (cent(saldo) + juros + multa - desconto);
+  if (falta > 0) {
+    const tira = Math.min(desconto, falta);
+    desconto -= tira; juros += falta - tira;
+  } else if (falta < 0) {
+    falta = -falta;
+    const dosJuros = Math.min(juros, falta); juros -= dosJuros; falta -= dosJuros;
+    const daMulta = Math.min(multa, falta); multa -= daMulta; falta -= daMulta;
+    desconto += falta;
+  }
+  return { juros: reais(juros), multa: reais(multa), desconto: reais(desconto) };
+}
+
+/* ───────── As parcelas da renegociação (cada uma com o que é dela) ───────── */
+
+/** Como no Conta Azul (o parcelamento comum continua com o limite dele) */
+export const MAX_PARCELAS_RENEGOCIACAO = 60;
+
+/** `valor` é a parte dela no total renegociado; o que o cliente paga é `valorDaParcela` */
+export interface ParcelaRenegociada extends ParcelaPlano {
+  juros?: number | null; multa?: number | null; desconto?: number | null;
+  formaPagamento?: string | null; contaBancariaId?: string | null; descricao?: string | null;
+}
+
+/** O que a parcela cobra: a parte do total + juros + multa − desconto dela */
+export const valorDaParcela = (p: ParcelaRenegociada) => reais(cent(p.valor) + cent(p.juros ?? 0) + cent(p.multa ?? 0) - cent(p.desconto ?? 0));
+
+/** O percentual da parcela no total (duas casas) */
+export const percentualDaParcela = (valor: number, total: number) => (total > 0 ? Math.round((valor / total) * 10000) / 100 : 0);
+export const valorDoPercentual = (percentual: number, total: number) => reais(cent(total) * percentual / 100);
+
+/** Mudou o valor da parcela `i`: o que sobra do total se divide nas seguintes (na última, nada muda nas outras) */
+export function redistribuirDepois<P extends ParcelaPlano>(plano: P[], i: number, valor: number, total: number): P[] {
+  const novo = plano.map((p, k) => (k === i ? { ...p, valor } : p));
+  const depois = plano.length - i - 1;
+  const resta = cent(total) - novo.slice(0, i + 1).reduce((s, p) => s + cent(p.valor), 0);
+  if (depois <= 0 || resta < depois) return novo;
+  const base = Math.floor(resta / depois), sobra = resta - base * depois;
+  return novo.map((p, k) => (k <= i ? p : { ...p, valor: reais(base + (k === i + 1 ? sobra : 0)) }));
+}
+
+/** Juros, multa e desconto da parcela: nunca negativos, e o desconto não zera a parcela */
+export function motivoParcelasInvalidas(plano: ParcelaRenegociada[]): string | null {
+  for (const [i, p] of plano.entries()) {
+    const vals = [p.juros ?? 0, p.multa ?? 0, p.desconto ?? 0];
+    if (vals.some((v) => !Number.isFinite(v) || v < 0)) return `Parcela ${i + 1}: juros, multa e desconto não podem ser negativos.`;
+    if (!(cent(valorDaParcela(p)) > 0)) return `Parcela ${i + 1}: o desconto não pode zerar a parcela.`;
+  }
+  return null;
+}
+
+/** Os encargos da renegociação inteira (os do total + os de cada parcela) e quanto o cliente paga ao todo */
+export function somarEncargos(e: Encargos, plano: ParcelaRenegociada[]) {
+  const soma = (k: "juros" | "multa" | "desconto") => reais(cent(e[k] ?? 0) + plano.reduce((s, p) => s + cent(p[k] ?? 0), 0));
+  return { juros: soma("juros"), multa: soma("multa"), desconto: soma("desconto"), aReceber: somaParcelas(plano.map((p) => ({ valor: valorDaParcela(p) }))) };
+}
+
+/* ───────── Desconto para pagamento antecipado e lembrete ───────── */
+
+export interface DescontoAntecipado { tipo: "VALOR" | "PERCENTUAL"; valor: number }
+
+/** O desconto (R$) de uma conta de `valor`, para quem paga até o vencimento */
+export const descontoDaConta = (d: DescontoAntecipado | null | undefined, valor: number) =>
+  !d || !(d.valor > 0) ? 0 : d.tipo === "PERCENTUAL" ? reais(cent(valor) * d.valor / 100) : reais(cent(d.valor));
+
+export function motivoDescontoInvalido(d: DescontoAntecipado | null | undefined, valores: number[]): string | null {
+  if (!d) return null;
+  if (!Number.isFinite(d.valor) || !(d.valor > 0)) return "Informe o desconto para pagamento antecipado.";
+  if (valores.some((v) => cent(descontoDaConta(d, v)) >= cent(v))) return "O desconto para pagamento antecipado não pode zerar a cobrança.";
+  return null;
+}
+
+/** Os dias que a tela oferece (0 = no dia do vencimento) */
+export const DIAS_LEMBRETE = [0, 1, 2, 3, 5, 7, 10, 15, 30] as const;
+export const MAX_DIAS_LEMBRETE = 30;
+export const rotuloLembrete = (d: number) => (d === 0 ? "No dia do vencimento" : `${d} ${d === 1 ? "dia" : "dias"} antes do vencimento`);
+
+/** Vence hoje (ou antes): sem desconto antecipado nem lembrete, como no Conta Azul */
+export const venceDepoisDeHoje = (vencimento: string, hoje: string) => vencimento > hoje;
+
 /** O plano da conta nova: um vencimento só (à vista, valor = total) ou parcelas (regra do parcelamento) */
 export function motivoPlanoRenegociacao(total: number, plano: ParcelaPlano[]): string | null {
   if (!plano.length) return "Informe o vencimento.";
@@ -78,7 +168,7 @@ export function motivoPlanoRenegociacao(total: number, plano: ParcelaPlano[]): s
     return null;
   }
   if (plano.length < MIN_PARCELAS) return "Informe o vencimento.";
-  return motivoPlanoInvalido(total, plano);
+  return motivoPlanoInvalido(total, plano, MAX_PARCELAS_RENEGOCIACAO);
 }
 
 /** "Renegociação de CR-1 e CR-2" / "de CR-1, CR-2 e CR-3" / "de CR-1, CR-2, CR-3 e mais 4" */
@@ -122,3 +212,37 @@ export function motivoNaoDesfazer(r: { status: string }, cobrancas: CobrancaDaRe
 
 export const motivoTextoDesfazer = (motivo: string | null | undefined) =>
   (motivo ?? "").trim().length < MOTIVO_MINIMO_DESFAZER ? "Informe o motivo." : null;
+
+/* ───────── A mensagem ao cliente (uma só, com todas as cobranças novas) ───────── */
+
+export interface CobrancaNova { rotulo: string; valor: number; vencimento: string; linha?: string | null; link?: string | null; desconto?: number | null }
+
+const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+
+/** O corpo da mensagem (WhatsApp ou e-mail) da renegociação: cada cobrança com valor, vencimento e como pagar */
+export function mensagemRenegociacao(d: { saudacao: string; cobrancas: CobrancaNova[]; pix?: string | null; empresa?: string | null }): string {
+  const linhas = d.cobrancas.map((c) => [
+    `${c.rotulo}: ${brl(c.valor)}, vence em ${dataBR(c.vencimento)}`,
+    c.desconto ? `Até o vencimento, desconto de ${brl(c.desconto)}` : null,
+    c.linha ? `Linha digitável: ${c.linha}` : null,
+    c.link ? `Boleto e Pix: ${c.link}` : null,
+  ].filter(Boolean).join("\n"));
+  const semBoleto = d.cobrancas.some((c) => !c.linha && !c.link);
+  return [
+    `${d.saudacao} Segue a cobrança da renegociação combinada.`, ...linhas,
+    d.pix && semBoleto ? `Chave Pix: ${d.pix}` : null, d.empresa ?? null,
+  ].filter(Boolean).join("\n\n");
+}
+
+/* ───────── Competência (combinado com a sessão que cuida da conta no servidor) ───────── */
+
+/**
+ * A linha da tela sobre a competência. `mesFechado` vem do servidor em cada conta (GET /renegociar): o mês da
+ * competência original já fechado (AAAA-MM). Sem mês fechado, nada a dizer.
+ */
+export function avisoMesFechado(contas: { numero: string; mesFechado?: string | null }[]): string | null {
+  const fechadas = contas.filter((c) => c.mesFechado);
+  if (!fechadas.length) return null;
+  const meses = [...new Set(fechadas.map((c) => c.mesFechado!))].sort().map((m) => m.split("-").reverse().join("/")).join(", ");
+  return `Mês já fechado (${meses}): ${fechadas.length === 1 ? `${fechadas[0].numero} mantém` : `${fechadas.length} contas mantêm`} a competência original.`;
+}

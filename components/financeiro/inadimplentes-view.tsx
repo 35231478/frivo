@@ -387,10 +387,8 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
         </Modal>
       )}
       {acao?.tipo === "renegociar" && (
-        <Modal aberto onFechar={() => setAcao(null)} titulo={`Renegociar — ${acao.cliente.nome}`} tamanho="lg">
-          <RenegociarCobrancas clienteId={acao.cliente.clienteId} clienteNome={acao.cliente.nome} iniciais={acao.contas ?? acao.cliente.parcelas.map((p) => p.id)}
-            onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
-        </Modal>
+        <RenegociarCobrancas clienteId={acao.cliente.clienteId} clienteNome={acao.cliente.nome} iniciais={acao.contas ?? acao.cliente.parcelas.map((p) => p.id)}
+          onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
       )}
       {acao?.tipo === "perda" && (
         <Modal aberto onFechar={() => setAcao(null)} titulo={`Marcar como perda — ${acao.parcela.numero}`} tamanho="sm">

@@ -96,7 +96,7 @@ export interface DetalheConta {
   clienteId?: string; whatsapp?: string | null; email?: string | null; notificacaoEnviadaEm?: string | null;
   centroCustoId?: string | null; contaBancariaId?: string | null;
   boletoEmitidoEm?: string | null; boletoVencimento?: string | null; boletoLinhaDigitavel?: string | null; boletoCodigoBarras?: string | null; boletoPixCopiaECola?: string | null;
-  boletoBanco?: string | null;
+  boletoBanco?: string | null; descontoAntecipado?: number | null; lembreteDiasAntes?: number | null;
   valorPerda?: number | null; recorrenciaId?: string | null; recorrenciaProximas?: number; recorrente?: boolean;
   projetoId?: string | null; projetoMedicaoId?: string | null; projetoMedicaoNumero?: number | null; projetoRetencao?: boolean | null;
   contexto?: { interAtivo: boolean; remetente: { empresa: string; pix: string | null; emailAtivo?: boolean } | null; contaPadraoId: string | null };
@@ -119,7 +119,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     interAtivo: d.contexto?.interAtivo ?? false, remetente: d.contexto?.remetente ?? undefined, contaPadraoId: d.contexto?.contaPadraoId ?? null,
     boletoStatus: d.boleto?.status ?? null, boletoEmitidoEm: d.boletoEmitidoEm ?? d.boleto?.emitidoEm ?? null, boletoVencimento: d.boletoVencimento ?? d.boleto?.vencimento ?? null,
     boletoLinhaDigitavel: d.boletoLinhaDigitavel ?? d.boleto?.linhaDigitavel ?? null, boletoCodigoBarras: d.boletoCodigoBarras ?? null, boletoPixCopiaECola: d.boletoPixCopiaECola ?? null,
-    boletoBanco: d.boletoBanco ?? d.boleto?.banco ?? null,
+    boletoBanco: d.boletoBanco ?? d.boleto?.banco ?? null, descontoAntecipado: d.descontoAntecipado ?? null,
     valorRecebido: d.valorRecebido ?? 0,
     lancamentoId: d.lancamentoId ?? null, lancamentoNumero: d.lancamento?.numero ?? null, parcelaNumero: d.parcelaNumero ?? null, parcelaTotal: d.parcelaTotal ?? null,
     recorrenciaId: d.recorrenciaId ?? null, recorrenciaNumero: d.recorrenciaNumero ?? null, recorrenciaTotal: d.recorrenciaTotal ?? null, recorrenciaProximas: d.recorrenciaProximas ?? 0,

@@ -171,6 +171,7 @@ export default async function ContasReceberPage({
     email: c.cliente.emailsFaturamento?.[0] ?? c.cliente.email ?? null,
     notificacaoEnviadaEm: c.notificacaoEnviadaEm ? c.notificacaoEnviadaEm.toISOString() : null,
     boletoStatus: c.boletoStatus,
+    descontoAntecipado: c.descontoAntecipado == null ? null : Number(c.descontoAntecipado),
     boletoEmitidoEm: c.boletoEmitidoEm ? c.boletoEmitidoEm.toISOString() : null,
     boletoVencimento: c.boletoVencimento ? c.boletoVencimento.toISOString() : null,
     boletoLinhaDigitavel: c.boletoLinhaDigitavel,

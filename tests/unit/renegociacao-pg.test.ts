@@ -27,7 +27,7 @@ const RAIZ = path.resolve(__dirname, "../..");
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 const inter = vi.hoisted(() => ({ n: 0 }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("@/lib/email", () => ({ enviarConfirmacaoPagamento: vi.fn(async () => {}), enviarBoleto: vi.fn(async () => {}) }));
+vi.mock("@/lib/email", () => ({ enviarConfirmacaoPagamento: vi.fn(async () => {}), enviarBoleto: vi.fn(async () => {}), emailConfigAtiva: vi.fn(async () => true), getEmailsCobranca: vi.fn(async (c: any) => (c.email ? [c.email] : [])) }));
 vi.mock("@/lib/inter-api", () => ({
   carregarConfigInter: vi.fn(async () => ({ ativo: true, config: {} })),
   emitirBoletoInter: vi.fn(async () => { inter.n++; return { codigoSolicitacao: `cs-${inter.n}`, nossoNumero: `nn-${inter.n}`, codigoBarras: "0779", linhaDigitavel: "0779 1" }; }),
@@ -236,7 +236,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     // A lista do cliente para escolher: as que não podem vêm com o porquê
     const lista = (await chamar("contas-receber/renegociar", "GET", {}, undefined, "http://localhost/api/contas-receber/renegociar?clienteId=c1")).json;
     const por = (id: string) => lista.find((x: any) => x.id === id);
-    expect(por(comBoleto.id).motivo).toBe("Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
+    expect(por(comBoleto.id).motivo).toBeNull(); // a tela cancela o boleto depois da confirmação
     expect(por(emPerda.id).motivo).toBe("Conta em perda: reverta a perda antes.");
     expect(por(nova.id)).toMatchObject({ motivo: null, saldo: 309.9 });
     expect(por(ok.id)).toBeUndefined(); // renegociada não aparece mais para escolher
@@ -404,5 +404,72 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     const volta = await foto();
     expect(volta).toEqual(antes);
     logar();
+  });
+
+  it("como no Conta Azul: cada parcela com encargos, forma, conta e descrição próprios; desconto antecipado e lembrete; o ensaio não grava nada", async () => {
+    await prisma.contaBancaria.upsert({ where: { id: "cb1b" }, update: {}, create: { id: "cb1b", empresaId: "e1", nome: "Caixa" } });
+    const a = await novaConta(1000, "2026-11-10");
+    const pedido = {
+      contaIds: [a.id], juros: 0, multa: 0, desconto: 100,
+      parcelas: [
+        { vencimento: "2026-11-15", valor: 300, desconto: 10, formaPagamento: "DINHEIRO", descricao: "Entrada" },
+        { vencimento: "2026-12-15", valor: 300, juros: 5, multa: 2.5, formaPagamento: "BOLETO", contaBancariaId: "cb1b" },
+        { vencimento: "2027-01-15", valor: 300 },
+      ],
+      descontoAntecipado: { tipo: "PERCENTUAL", valor: 10 }, lembreteDiasAntes: 3,
+    };
+    const antes = [await prisma.contaReceber.count(), await prisma.contaReceberEvento.count()];
+    expect((await renegociar({ ...pedido, ensaio: true })).status).toBe(200);
+    expect((await renegociar({ ...pedido, desconto: 90, ensaio: true })).status).toBe(400); // a soma não fecha: o ensaio acusa
+    expect([await prisma.contaReceber.count(), await prisma.contaReceberEvento.count()]).toEqual(antes);
+    expect((await conta(a.id)).status).not.toBe("RENEGOCIADO");
+
+    const r = await renegociar(pedido);
+    expect(r.status).toBe(201);
+    expect(r.json.total).toBe(897.5);
+    const raiz = await conta(r.json.id);
+    // valor = saldo + juros + multa − desconto (os do total e os das parcelas somados)
+    expect([raiz.valor, raiz.renegJuros, raiz.renegMulta, raiz.renegDesconto].map(Number)).toEqual([897.5, 5, 2.5, 110]);
+    const ps = await parcelasDe(r.json.id);
+    expect(ps.map((p: any) => [Number(p.valor), p.formaPagamento, p.contaBancariaId, p.descontoAntecipado == null ? null : Number(p.descontoAntecipado), p.lembreteDiasAntes])).toEqual([
+      [290, "DINHEIRO", "cb1", null, null], // vence hoje: sem desconto antecipado nem lembrete
+      [307.5, "BOLETO", "cb1b", 30.75, 3], [300, "PIX", "cb1", 30, 3],
+    ]);
+    expect(ps[0].descricao).toMatch(/^Entrada — parcela 1\/3$/);
+    expect(ps.every((p: any) => p.renegJuros == null && p.renegDesconto == null)).toBe(true);
+    expect((await eventos(ps[1].id))[0][1]).toMatch(/^Parcela 2\/3 de CR-.* · juros R\$\s?5,00 · multa R\$\s?2,50$/);
+    expect(r.json.cobrancas.map((c: any) => [c.valor, c.vencimento, c.descontoAntecipado])).toEqual([[290, "2026-11-15", null], [307.5, "2026-12-15", 30.75], [300, "2027-01-15", 30]]);
+    // Conta bancária de outra empresa na parcela: recusada
+    const b = await novaConta(100, "2026-12-10");
+    await prisma.contaBancaria.upsert({ where: { id: "cbE2" }, update: {}, create: { id: "cbE2", empresaId: "e2", nome: "De outra" } });
+    expect((await renegociar({ contaIds: [b.id], parcelas: [{ vencimento: "2026-12-20", valor: 100, contaBancariaId: "cbE2" }] })).status).toBeGreaterThanOrEqual(400);
+    expect((await conta(b.id)).status).toBe("A_RECEBER");
+  });
+
+  it("boleto antigo: a lista deixa escolher e avisa; o ensaio passa, gravar com o boleto valendo não; cancelado, renegocia e emite a cobrança nova pela rota de sempre", async () => {
+    const a = await novaConta(500, "2026-12-10", { formaPagamento: "BOLETO" });
+    expect((await chamar("contas-receber/[id]/boleto", "POST", { id: a.id }, {})).status).toBe(201);
+    const lista = (await chamar("contas-receber/renegociar", "GET", {}, undefined, "http://localhost/api/x?clienteId=c1")).json;
+    expect(lista.find((c: any) => c.id === a.id)).toMatchObject({ motivo: null, boletoEmitido: true });
+    const pedido = { contaIds: [a.id], parcelas: [{ vencimento: "2026-12-20", valor: 500 }], descontoAntecipado: { tipo: "VALOR", valor: 25 } };
+    expect((await renegociar({ ...pedido, ensaio: true })).status).toBe(200);
+    expect((await renegociar(pedido)).status).toBe(409);
+    expect((await conta(a.id)).status).toBe("A_RECEBER");
+    expect((await chamar("contas-receber/[id]/boleto", "DELETE", { id: a.id })).status).toBe(200);
+    const r = await renegociar(pedido);
+    expect(r.status).toBe(201);
+    const [nova] = r.json.cobrancas;
+    expect(nova).toMatchObject({ id: r.json.id, valor: 500, descontoAntecipado: 25, formaPagamento: "BOLETO" });
+    const { emitirBoletoInter } = await import("@/lib/inter-api");
+    expect((await chamar("contas-receber/[id]/boleto", "POST", { id: nova.id }, { vencimento: nova.vencimento, descontoValor: nova.descontoAntecipado })).status).toBe(201);
+    expect((emitirBoletoInter as any).mock.lastCall[1]).toMatchObject({ valorNominal: 500, dataVencimento: "2026-12-20", descontoValor: 25 });
+  });
+
+  it("o contexto da tela: só da empresa de quem pede, com o porquê do lembrete que não sai", async () => {
+    const ctx = (id: string) => chamar("contas-receber/renegociar/contexto", "GET", {}, undefined, `http://localhost/api/x?clienteId=${id}`);
+    expect((await ctx("c2")).status).toBe(404);
+    const r = await ctx("c1");
+    expect(r.json).toMatchObject({ cliente: { id: "c1" }, boleto: { bloqueio: null }, semLembrete: "O cliente não tem e-mail de cobrança." });
+    expect(r.json.contasBancarias.every((c: any) => c.id !== "cbE2")).toBe(true);
   });
 });

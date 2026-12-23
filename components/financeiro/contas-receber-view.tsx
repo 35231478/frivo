@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter } from "next/navigation";
-import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
 import { CARTAO_VENCIDO, ClipeDoAnexo, CobrancaEnviada, LINHA_VENCIDA, TextoOuLink, Vencimento, type AnexoDaLinha } from "@/components/financeiro/linha-conta";
@@ -68,7 +67,7 @@ export interface ContaView {
   clienteId: string; clienteNome: string; clienteCnpj: string | null; clienteLogo: string | null;
   formaPagamento: string | null;
   whatsapp: string | null; email: string | null; notificacaoEnviadaEm: string | null;
-  boletoStatus: string | null; boletoEmitidoEm: string | null; boletoVencimento: string | null;
+  descontoAntecipado?: number | null; boletoStatus: string | null; boletoEmitidoEm: string | null; boletoVencimento: string | null;
   boletoLinhaDigitavel: string | null; boletoCodigoBarras: string | null; boletoPixCopiaECola?: string | null;
   /** O banco que emitiu o boleto (vazio = Inter) */
   boletoBanco?: string | null;
@@ -226,7 +225,7 @@ function ContasReceberCorpo({
   const [avisoReneg, setAvisoReneg] = useState<string | null>(null);
   useEffect(() => { setAvisoReneg(null); }, [selecionados]);
   function renegociar() {
-    const motivo = motivoSelecaoInvalida(listaEscolhidas);
+    const motivo = motivoSelecaoInvalida(listaEscolhidas, { cancelaBoleto: true });
     if (motivo) { setAvisoReneg(listaEscolhidas.length ? motivo : "Selecione as contas que vão para a renegociação."); return; }
     setRenegociando(true);
   }
@@ -685,12 +684,10 @@ function ContasReceberCorpo({
         painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} categorias={categorias} fundo="[data-lista-receber]"
         contaDaLista={contaDetalhe ? { ...contaDetalhe, interAtivo, remetente, contaPadraoId } : undefined} />
 
-      <Modal aberto={renegociando} onFechar={() => setRenegociando(false)} titulo={`Renegociar — ${listaEscolhidas[0]?.clienteNome ?? ""}`} tamanho="lg">
-        {renegociando && listaEscolhidas.length > 0 && (
-          <RenegociarCobrancas clienteId={listaEscolhidas[0].clienteId} clienteNome={listaEscolhidas[0].clienteNome} iniciais={listaEscolhidas.map((c) => c.id)}
-            onPronto={() => { setRenegociando(false); limpar(); router.refresh(); }} onCancelar={() => setRenegociando(false)} />
-        )}
-      </Modal>
+      {renegociando && listaEscolhidas.length > 0 && (
+        <RenegociarCobrancas clienteId={listaEscolhidas[0].clienteId} clienteNome={listaEscolhidas[0].clienteNome} iniciais={listaEscolhidas.map((c) => c.id)}
+          onPronto={() => { setRenegociando(false); limpar(); router.refresh(); }} onCancelar={() => setRenegociando(false)} />
+      )}
       {podeNfeLote && (
         <EmitirNfeLote origens={nfeLote ?? []} aberto={!!nfeLote} onFechar={() => setNfeLote(null)} onConcluido={() => { limpar(); router.refresh(); }} />
       )}
