@@ -525,10 +525,6 @@ export function OrcamentoForm({
   // O servidor decide o que vem (lib/orcamentos/estoque-margem-server): sem a permissão, o custo nem chega aqui.
   // Enviar ao salvar: a API do envio pede "Orçamentos › editar" e o e-mail da empresa ligado (sem ele, o envio abriria o
   // e-mail do usuário, o que não combina com salvar e sair da tela: aí fica o Compartilhar). Dentro da OS não aparece
-  // Venda avulsa (prova de 22/12, como no Conta Azul): o envio ao salvar vai DEPOIS de registrar a venda e leva a
-  // cobrança da fatura gerada (Financeiro › Contas a receber), não a proposta, que o cliente já aprovou
-  const avulsaDireta = !embutido && modoVenda === "AVULSA" && podeAprovarVenda && venda.situacao === "APROVADA";
-  const podeEnviarAoSalvar = !embutido && emailAtivo && (avulsaDireta ? pode("financeiro", "contasReceber") : pode("orcamentos", "editar"));
   const produtoIds = useMemo(() => [
     ...produtos.map((p) => p.catalogoId), ...pecasDerivadas.map((p) => p.catalogoId),
     ...servicos.flatMap((s) => (s.materiais ?? []).map((m) => m.produtoId)),
@@ -564,6 +560,10 @@ export function OrcamentoForm({
 
   // Nova venda (23/12, como no Conta Azul): situação, data, classificação, vencimentos e observações
   const venda = useVenda({ inicial, dados: dadosVenda, podeAprovar: podeAprovarVenda, retomar: mode !== "novo" || !!copiaDe, total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
+  // Venda avulsa (prova de 22/12, como no Conta Azul): o envio ao salvar vai DEPOIS de registrar a venda e leva a
+  // cobrança da fatura gerada (Financeiro › Contas a receber), não a proposta, que o cliente já aprovou
+  const avulsaDireta = !embutido && modoVenda === "AVULSA" && podeAprovarVenda && venda.situacao === "APROVADA";
+  const podeEnviarAoSalvar = !embutido && emailAtivo && (avulsaDireta ? pode("financeiro", "contasReceber") : pode("orcamentos", "editar"));
 
   // Serviço do catálogo com composição (E3.2): materializa os materiais/peças com os preços deste cliente
   async function materializarServico(item: ItemTabela, c: CatalogoItem) {
