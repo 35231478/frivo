@@ -135,4 +135,19 @@ describe.skipIf(!URL_PG)("F3: a transferência entre contas (PostgreSQL real)", 
     expect(await motivoNaoExcluirConta("e2", "outra")).toBeNull();
     await expect(prisma.contaBancaria.delete({ where: { id: "itau" } })).rejects.toThrow();
   });
+
+  it("caçada FI4-5: a conta de um contrato ou de uma recorrência não se exclui (antes ficavam sem conta, sem aviso)", async () => {
+    const { motivoNaoExcluirConta } = await import("@/lib/financeiro/contas-bancarias-server");
+    await prisma.contaBancaria.create({ data: { id: "livre", empresaId: "e1", nome: "Conta livre", saldoInicial: 0, saldoInicialEm: dia("2026-11-30") } });
+    expect(await motivoNaoExcluirConta("e1", "livre")).toBeNull();
+    await prisma.cliente.create({ data: { id: "cli-fi45", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181" } });
+    await prisma.contrato.create({ data: { id: "ct-fi45", empresaId: "e1", clienteId: "cli-fi45", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: dia("2026-01-01"), contaBancariaId: "livre" } });
+    await prisma.contaPagarRecorrencia.create({ data: { id: "rp-fi45", empresaId: "e1", descricao: "Aluguel", favorecidoNome: "Imobiliária", diaVencimento: 10, valor: 800, inicioAno: 2026, inicioMes: 1, contaBancariaId: "livre" } });
+    expect(await motivoNaoExcluirConta("e1", "livre")).toBe(
+      "Excluir bloqueado: 1 contrato recebe nela e 1 recorrência usa esta conta. Inative para tirá-la dos lançamentos novos, ou troque a conta neles antes de excluir.");
+    // outra empresa: o mesmo id de conta não conta os contratos de e1
+    expect(await motivoNaoExcluirConta("e2", "livre")).toBeNull();
+    await prisma.contaPagarRecorrencia.delete({ where: { id: "rp-fi45" } });
+    await prisma.contrato.delete({ where: { id: "ct-fi45" } });
+  });
 });
