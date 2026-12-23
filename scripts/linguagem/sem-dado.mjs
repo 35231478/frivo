@@ -15,7 +15,7 @@ export const DOC = "docs/linguagem/telas-sem-dado.md";
 const usa = (s, nome) => new RegExp(`<${nome}\\b`).test(s);
 
 /** Os arquivos de tela: app/ e components/, menos o próprio componente dos quatro casos e as duas camadas da tabela */
-const FORA = new Set(["components/ui/sem-dado.tsx", "components/listagem/tabela-pro.tsx", "components/listagem/listagem-ui.tsx", "components/portal/portal-ui.tsx"]);
+const FORA = new Set(["components/ui/sem-dado.tsx", "components/ui/sem-dado-quadro.tsx", "components/ui/sem-dado-cliente.tsx", "components/listagem/tabela-pro.tsx", "components/listagem/listagem-ui.tsx", "components/portal/portal-ui.tsx"]);
 export function arquivosDeTela() {
   return execFileSync("git", ["ls-files", "-co", "--exclude-standard", "app", "components"], { encoding: "utf8" })
     .split("\n").filter((a) => a.endsWith(".tsx") && !FORA.has(a) && fs.existsSync(a)).sort();

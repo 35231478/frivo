@@ -66,4 +66,12 @@ describe("telas sem dado: os quatro casos em toda lista", () => {
     for (const p of ["app/error.tsx", "app/(dashboard)/error.tsx", "app/(portal)/portal/(protegido)/error.tsx"]) expect(ler(p), p).toContain("<BotaoTentarDeNovo");
     expect(ler("app/offline/page.tsx")).toContain("Tentar de novo");
   });
+
+  it("a página lida no servidor não passa função para componente do navegador (a tela vazia caía com erro 500)", () => {
+    // Quem desenha o ícone recebe a função dele: não pode ser "use client"
+    for (const a of ["components/ui/sem-dado.tsx", "components/ui/sem-dado-quadro.tsx"]) expect(ler(a), a).not.toMatch(/^"use client"/m);
+    const falhas = arquivos.filter((a) => !/^\s*["']use client["']/.test(ler(a)))
+      .filter((a) => /<(SemResultado|ErroAoCarregar)\b[^>]*\b(onLimpar|onTentar)=/.test(ler(a)));
+    expect(falhas).toEqual([]);
+  });
 });
