@@ -15,7 +15,7 @@ import { retornoDiasDaEmpresa } from "@/lib/desempenho/retorno-dias-server";
 import { ultimosCustos } from "@/lib/estoque/custo";
 import { valorDesconto } from "@/lib/orcamentos/calculo";
 import {
-  VENDA_VIVA, alvoLiberado, liberacaoPorMes, baseDaFracao, vendaTodaFaturada, ateOFimDaCompetencia, dentroDaCompetencia, inicioDaCompetenciaBR, fimDaCompetenciaBR, chaveDaRegra, dataDeEmissao, lerVencimento, faturaFoiCancelada, fracaoEmitidaNoPeriodo, ultimaEmissaoNoPeriodo, vendaComFaturaCancelada, type FaturaDaVenda, comissoesDaVenda, entradasDaFatura, fracaoRecebidaNoPeriodo, inicioDaCompetencia, vistaPadrao, comissoesPorPessoa, descricaoDaRegra, fimDaCompetencia, fracaoRecebida, itensDaVenda, noPeriodo,
+  VENDA_VIVA, alvoLiberado, liberacaoPorMes, baseDaFracao, vendaTodaFaturada, ateOFimDaCompetencia, dentroDaCompetencia, inicioDaCompetenciaBR, fimDaCompetenciaBR, chaveDaRegra, dataDeEmissao, lerVencimento, faturaFoiCancelada, fracoesEmitidas, fracoesDoPeriodo, valorNoPeriodo, type FracoesDoPeriodo, ultimaEmissaoNoPeriodo, vendaComFaturaCancelada, type FaturaDaVenda, comissoesDaVenda, entradasDaFatura, inicioDaCompetencia, vistaPadrao, comissoesPorPessoa, descricaoDaRegra, fimDaCompetencia, fracaoRecebida, itensDaVenda, noPeriodo,
   movimentoNecessario, round2, situacaoDaComissao, chaveDaPessoa, type QuandoExecutor, type EntradaDaVenda, type FaturaRecebida, type Quando, type Vista, type RegraComissao, type normalizarRegra,
 } from "./regras";
 
@@ -231,6 +231,16 @@ export async function recebimentoDaOrigem(db: Db, empresaId: string, origem: { o
 export const baseRecebida = (totalVenda: number, rec: Pick<RecebimentoDaVenda, "todaFaturada" | "faturado">) =>
   baseDaFracao(totalVenda, { todaFaturada: !!rec.todaFaturada, faturado: rec.faturado ?? 0 });
 
+const SELECT_RENEGOCIAVEL = {
+  valor: true, status: true, renegociadaEmId: true, recebimentos: { where: { estornadoEm: null }, select: { valor: true, data: true } },
+} as const;
+const SELECT_CONTA_NOVA = {
+  id: true, ...SELECT_RENEGOCIAVEL, renegociadas: { select: SELECT_RENEGOCIAVEL },
+  parcelas: { where: { excluidaEm: null, status: { not: "CANCELADO" } }, select: SELECT_RENEGOCIAVEL },
+} as const;
+type ContaRenegociavel = Prisma.ContaReceberGetPayload<{ select: typeof SELECT_RENEGOCIAVEL }>;
+type ContaNova = Prisma.ContaReceberGetPayload<{ select: typeof SELECT_CONTA_NOVA }>;
+
 /**
  * O que cada fatura (medição) cobra e o que já entrou dela: as contas a receber (e as parcelas), os recebimentos
  * não estornados e, na conta renegociada, a parte dela no que já entrou da renegociação. Conta RECEBIDA antiga (sem
@@ -250,13 +260,27 @@ export async function recebidoDasMedicoes(db: Db, empresaId: string, ids: string
       recebimentos: { where: { estornadoEm: null }, select: { valor: true, data: true } },
     },
   });
-  // Renegociação: o que entrou na conta nova, repartido pelo saldo de cada conta renegociada
-  const novasIds = [...new Set(contas.map((c) => c.renegociadaEmId).filter(Boolean) as string[])];
-  const novas = novasIds.length ? await db.contaReceber.findMany({
-    where: { id: { in: novasIds }, empresaId },
-    select: { id: true, recebimentos: { where: { estornadoEm: null }, select: { valor: true, data: true } }, renegociadas: { select: { valor: true, recebimentos: { where: { estornadoEm: null }, select: { valor: true } } } } },
-  }) : [];
+  // Renegociação: o que entrou na conta nova, repartido pelo saldo de cada conta renegociada. Renegociada em parcelas, o
+  // dinheiro entra nas parcelas; renegociada de novo, na conta seguinte
+  const novas = new Map<string, ContaNova>();
+  let buscar = contas.flatMap((c) => (c.renegociadaEmId ? [c.renegociadaEmId] : []));
+  while (buscar.length) {
+    const lidas: ContaNova[] = await db.contaReceber.findMany({ where: { id: { in: [...new Set(buscar)] }, empresaId }, select: SELECT_CONTA_NOVA });
+    for (const l of lidas) novas.set(l.id, l);
+    buscar = lidas.flatMap((l) => [l, ...l.parcelas]).flatMap((c) => (c.renegociadaEmId && !novas.has(c.renegociadaEmId) ? [c.renegociadaEmId] : []));
+  }
   const saldo = (c: { valor: unknown; recebimentos: { valor: unknown }[] }) => Math.max(0, num(c.valor) - c.recebimentos.reduce((s, r) => s + num(r.valor), 0));
+
+  /** A parte desta conta em cada entrada da renegociação dela (no máximo o saldo que ela tinha) */
+  const daRenegociacao = (c: ContaRenegociavel): { data: Date; valor: number }[] => {
+    const nova = c.status === "RENEGOCIADO" && c.renegociadaEmId ? novas.get(c.renegociadaEmId) : undefined;
+    if (!nova) return [];
+    const entradas = [nova, ...nova.parcelas].flatMap((x) => [...x.recebimentos.map((r) => ({ data: r.data, valor: num(r.valor) })), ...daRenegociacao(x)]);
+    const meu = saldo(c), todos = nova.renegociadas.reduce((s, r) => s + saldo(r), 0), entrou = entradas.reduce((s, r) => s + r.valor, 0);
+    if (todos <= 0 || entrou <= 0) return [];
+    const fator = Math.min(meu, entrou * meu / todos) / entrou;
+    return entradas.map((r) => ({ data: r.data, valor: r.valor * fator }));
+  };
 
   const marcar = (d: Date | null | undefined) => { if (d && (!ultimaData || d > ultimaData)) ultimaData = d; };
   const entrar = (med: string, data: Date | null | undefined, valor: number) => {
@@ -271,21 +295,8 @@ export async function recebidoDasMedicoes(db: Db, empresaId: string, ids: string
     let recebido = c.recebimentos.reduce((s, r) => s + num(r.valor), 0);
     c.recebimentos.forEach((r) => { marcar(r.data); entrar(med, r.data, num(r.valor)); });
     if (c.status === "RECEBIDO" && !c.recebimentos.length) { recebido = num(c.valor); marcar(c.dataRecebimento); entrar(med, c.dataRecebimento, num(c.valor)); }
-    if (c.status === "RENEGOCIADO" && c.renegociadaEmId) {
-      const nova = novas.find((n) => n.id === c.renegociadaEmId);
-      if (nova) {
-        const meu = saldo(c);
-        const todos = nova.renegociadas.reduce((s, r) => s + saldo(r), 0);
-        const entrou = nova.recebimentos.reduce((s, r) => s + num(r.valor), 0);
-        if (todos > 0) {
-          recebido += Math.min(meu, entrou * meu / todos);
-          // Cada entrada da conta nova vale para esta na mesma proporção (sem passar do saldo dela)
-          const fator = entrou > 0 ? Math.min(meu, entrou * meu / todos) / entrou : 0;
-          nova.recebimentos.forEach((r) => entrar(med, r.data, num(r.valor) * fator));
-        }
-        nova.recebimentos.forEach((r) => marcar(r.data));
-      }
-    }
+    // Cada entrada da conta nova vale para esta na proporção do saldo dela
+    for (const e of daRenegociacao(c)) { recebido += e.valor; marcar(e.data); entrar(med, e.data, e.valor); }
     a.recebido += recebido;
     porMed.set(med, a);
   }
@@ -311,7 +322,7 @@ export async function faturasDaVenda(db: Db, empresaId: string, orcamentoId: str
     db.medicao.findMany({
       where: { id: { in: ids }, empresaId },
       select: {
-        id: true, status: true, avulsa: true, valorLiquido: true, dataEnvio: true,
+        id: true, status: true, avulsa: true, faturaParcial: true, percentualFaturado: true, valorLiquido: true, dataEnvio: true,
         itens: { select: { valorTotal: true, orcamentoId: true, ordemServicoId: true } },
         nfs: { select: { emitidaEm: true } },
         notasFiscais: { where: { status: "CONCLUIDO" }, select: { autorizadaEm: true } },
@@ -335,6 +346,7 @@ export async function faturasDaVenda(db: Db, empresaId: string, orcamentoId: str
         enviadaEm: m.dataEnvio, titulosEm: vivos.map((t) => t.criadoEm),
       }),
       daVenda: round2(num(m.valorLiquido) * parte),
+      avulsa: m.avulsa, faturaParcial: m.faturaParcial, percentualFaturado: m.percentualFaturado,
     };
   });
 }
@@ -696,13 +708,16 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
     where: {
       // COM-1.2: o contrato tem a conta própria (abaixo) — o gatilho dele é sempre o recebimento
       empresaId, ...valendo, contratoId: null,
-      ...(v === "EMISSAO" ? {
-        OR: [
-          { orcamento: { status: { in: [...VENDA_VIVA] } } },
+      // A do técnico com o retorno confirmado, ou de OS cancelada, foi estornada: não entra em nenhuma vista
+      revisoes: { none: { situacao: "ESTORNAR" } },
+      OR: [
+        v === "EMISSAO" ? { orcamento: { status: { in: [...VENDA_VIVA] } } } : { orcamentoId: { not: null } },
+        {
+          ordemServicoId: { not: null }, ordemServico: { status: { not: "CANCELADA" } },
           // PJ4.2b (decisão 3): o nascimento é um instante — o mês em Brasília
-          { ordemServicoId: { not: null }, ordemServico: { status: { not: "CANCELADA" } }, criadoEm: { gte: inicioDaCompetenciaBR(competencia), lt: fimDaCompetenciaBR(competencia) } },
-        ],
-      } : {}),
+          ...(v === "EMISSAO" ? { criadoEm: { gte: inicioDaCompetenciaBR(competencia), lt: fimDaCompetenciaBR(competencia) } } : {}),
+        },
+      ],
     },
     select: {
       orcamentoId: true, ordemServicoId: true, usuarioId: true, tecnicoId: true, beneficiarioNome: true, valor: true, criadoEm: true,
@@ -712,7 +727,7 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
     orderBy: { criadoEm: "asc" },
   });
   interface Origem { orcamentoId: string | null; osId: string | null; codigo: string; nome: string; cliente: string; total: number }
-  const porVenda = new Map<string, { o: Origem; data: Date; porPessoa: Map<string, { nome: string; usuarioId: string | null; valor: number }> }>();
+  const porVenda = new Map<string, { o: Origem; data: Date; porPessoa: Map<string, { nome: string; usuarioId: string | null; valores: number[] }> }>();
   for (const c of cs) {
     const chave = c.orcamentoId ?? `os:${c.ordemServicoId}`;
     const origem: Origem = c.orcamento
@@ -724,30 +739,31 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
     const ven = porVenda.get(chave) ?? { o: origem, data: c.criadoEm, porPessoa: new Map() };
     // QA-59: sem login, a pessoa é o colaborador (no nome dele)
     const k = chaveDaPessoa(c) ?? `nome:${c.beneficiarioNome}`;
-    const p = ven.porPessoa.get(k) ?? { nome: c.beneficiarioNome, usuarioId: c.usuarioId, valor: 0 };
-    p.valor += num(c.valor);
+    const p = ven.porPessoa.get(k) ?? { nome: c.beneficiarioNome, usuarioId: c.usuarioId, valores: [] };
+    p.valores.push(num(c.valor));
     ven.porPessoa.set(k, p);
     porVenda.set(chave, ven);
   }
   const pessoas = new Map<string, PessoaNoRelatorio>();
   for (const [chave, ven] of porVenda) {
-    let fator = 1;
+    let fracoes: FracoesDoPeriodo = { antes: 0, ate: 1 };
     let data = ven.data;
     if (v === "RECEBIMENTO") {
       const rec = await recebimentoDaOrigem(prisma, empresaId, ven.o.orcamentoId ? { orcamentoId: ven.o.orcamentoId } : { osId: ven.o.osId });
-      fator = fracaoRecebidaNoPeriodo(rec.entradas, baseRecebida(ven.o.total, rec), ini, fim);
-      if (fator <= 0) continue;
+      fracoes = fracoesDoPeriodo(rec.entradas, baseRecebida(ven.o.total, rec), ini, fim);
+      if (fracoes.ate <= fracoes.antes) continue;
       const noMes = rec.entradas.filter((e) => noPeriodo(e.data, ini, fim));
       data = noMes[noMes.length - 1]?.data ?? data;
     } else if (ven.o.orcamentoId) {
       // EMISSÃO do vendedor (COM-1.1): a parte coberta pelas faturas emitidas no mês
       const fs = await faturasDaVenda(prisma, empresaId, ven.o.orcamentoId);
-      fator = fracaoEmitidaNoPeriodo(fs, ven.o.total, ini, fim);
-      if (fator <= 0) continue;
+      fracoes = fracoesEmitidas(fs, ven.o.total, ini, fim);
+      if (fracoes.ate <= fracoes.antes) continue;
       data = ultimaEmissaoNoPeriodo(fs, ini, fim) ?? data;
     }
     // EMISSÃO do técnico (COM-2): a consulta já trouxe só as nascidas no mês, inteiras
-    const partes = [...ven.porPessoa].map(([k, p]) => ({ k, p, valor: round2(p.valor * fator) })).filter((x) => x.valor > 0);
+    // Comissão a comissão, pelo acumulado: o mesmo centavo que o fechamento paga em cada mês
+    const partes = [...ven.porPessoa].map(([k, p]) => ({ k, p, valor: round2(p.valores.reduce((s, x) => s + valorNoPeriodo(x, fracoes), 0)) })).filter((x) => x.valor > 0);
     // QA-59: a OS do técnico dividida entre mais de um: quem entrou na divisão e quanto (a mesma lista em cada um)
     const equipe = ven.o.osId && partes.length > 1 ? partes.map((x) => ({ nome: x.p.nome, valor: x.valor })).sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR")) : undefined;
     for (const { k, p, valor } of partes) {

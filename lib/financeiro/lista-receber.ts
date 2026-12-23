@@ -161,6 +161,7 @@ export function ordenarNaRegra<T extends LinhaOrdem>(linhas: T[], o: { chave: Or
   const sinal = o.dir === "asc" ? 1 : -1;
   const chave = (c: T): number | string | null => {
     if (o.chave === "aReceber") return valorAReceber(c);
+    if (o.chave === "total") return Number(c.valor);
     if (o.chave === "forma") return c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : null;
     const sv = statusVisualReceber(c.status, c.dataVencimento, agora);
     const i = ORDEM_SITUACAO.indexOf(sv.chave);

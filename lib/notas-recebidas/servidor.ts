@@ -269,7 +269,7 @@ export async function buscarRecebidasDeTodas(agora: Date = new Date()) {
       if (!(await temModulo(empresaId, "fiscal"))) continue;
       const r = await buscarRecebidas(empresaId, { agora });
       novas += r.novas;
-      if (!r.ok) { comErro++; await falhaNaRotina(empresaId, new Error(r.erro ?? "A busca de notas recebidas falhou.")); }
+      if (!r.ok) { comErro++; await falhaNaRotina(empresaId, new Error(r.erro ?? "A consulta de notas recebidas falhou.")); }
       else await acertoNaRotina(empresaId);
     } catch (e) {
       comErro++;

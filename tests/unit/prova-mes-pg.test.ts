@@ -24,6 +24,8 @@ const r2 = (v: number) => Math.round(v * 100) / 100 + 0; // + 0: sem -0
 const num = (t: string) => r2(Number(t.replace(/\./g, "").replace(",", ".")));
 /** O código do lançamento (R1, P6b…): a primeira palavra da descrição */
 const codigo = (descricao: string) => descricao.split(" ")[0];
+/** O encargo da baixa é uma linha à parte: "Juros recebidos: R3 ..." é "R3 Juros recebidos" na planilha */
+const codigoDaLinha = (descricao: string) => { const [encargo, conta] = descricao.split(": "); return conta ? `${codigo(conta)} ${encargo}` : codigo(descricao); };
 /** Data da planilha (número de série) em AAAA-MM-DD */
 const diaDaSerie = (n: number) => new Date(Math.round((n - 25569) * 86_400_000)).toISOString().slice(0, 10);
 
@@ -79,9 +81,9 @@ describe.skipIf(!URL_PG)("prova dos relatórios: março de 2027 (PostgreSQL real
       ...receber.map((c: any) => [codigo(c.descricao), [Number(c.valor), c.dataCompetencia.toISOString().slice(0, 10), c.dataVencimento.toISOString().slice(0, 10)]]),
       ...pagar.map((c: any) => [codigo(c.descricao), [Number(c.valorTotal), c.dataCompetencia.toISOString().slice(0, 10), c.dataVencimento.toISOString().slice(0, 10)]]),
     ]);
-    // Na despesa paga, o valor gravado é o da competência (D-03); na receita, o da conta
+    // A despesa paga fica gravada com o que saiu (juros, multa e desconto); a receita, com o valor dela
     const daPlanilha = Object.fromEntries(linhas("Lançamentos").map((l) => [String(l["Código"]), [
-      l.Tipo === "Despesa" ? Math.abs(valor(l["Valor na competência"])) : valor(l["Valor da conta"]), diaDaSerie(Number(l["Competência"])), diaDaSerie(Number(l["Vencimento"])),
+      valor(l["Valor da conta hoje"]), diaDaSerie(Number(l["Competência"])), diaDaSerie(Number(l["Vencimento"])),
     ]]));
     expect(doBanco).toEqual(daPlanilha);
     expect(Object.keys(daPlanilha)).toHaveLength(21);
@@ -181,7 +183,7 @@ describe.skipIf(!URL_PG)("prova dos relatórios: março de 2027 (PostgreSQL real
   it("competência, linha a linha: as contas de março com o valor de cada uma, e os totais", async () => {
     const arq = await csv("financeiro/competencia/exportar", "mes=2027-03");
     const [t] = arq;
-    const doFrivo = Object.fromEntries(arq.slice(1).map((l) => [codigo(l[t.indexOf("Descrição")]), num(l[t.indexOf("Valor")])]));
+    const doFrivo = Object.fromEntries(arq.slice(1).map((l) => [codigoDaLinha(l[t.indexOf("Descrição")]), num(l[t.indexOf("Valor")])]));
     expect(doFrivo).toEqual(porCodigo("Competência", "Valor na competência de março"));
     const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
     const c = await competenciaDaEmpresa("e1", { mes: "2027-03" }, agora);

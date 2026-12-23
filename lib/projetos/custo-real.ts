@@ -16,9 +16,12 @@
  *  - TERCEIROS E OUTROS: as contas a pagar ligadas à obra (campo Obra), não canceladas. A conta da nota de compra, do
  *    reembolso de despesa e do colaborador não leva obra: a nota, a despesa e as horas já contam.
  */
+import { centavos } from "@/lib/folha/calculo";
 import { GRUPOS_CUSTO, LABEL_GRUPO, type GrupoCusto } from "@/lib/projetos/planilha";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
+/** O custo das horas de uma pessoa numa atividade, em centavos: a mesma conta na obra, no apontamento e na Margem */
+export const custoDasHoras = (horas: number, custoHora: number | null) => centavos(horas * (custoHora ?? 0));
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
@@ -88,18 +91,19 @@ export function custoReal(f: FontesCustoReal, porPessoa: boolean): CustoReal {
   const despMaterial = r2(f.despesas.filter((d) => d.categoria === "MATERIAL").reduce((s, d) => s + d.valor, 0));
   const despesas = r2(f.despesas.filter((d) => d.categoria !== "MATERIAL").reduce((s, d) => s + d.valor, 0));
   // Mão de obra: horas × custo por hora, por pessoa. A mesma pessoa pode ter custos diferentes (congelados em datas
-  // diferentes): as horas somam por custo, e cada custo multiplica as horas dele
-  const pessoas = new Map<string, { tecnicoId: string; nome: string; porCusto: Map<number, number> }>();
+  // diferentes). O valor soma atividade a atividade, em centavos (o total da obra é a soma das OS dela, como na Margem)
+  const pessoas = new Map<string, { tecnicoId: string; nome: string; valor: number; porCusto: Map<number, number> }>();
   for (const h of f.horas) {
-    const p = pessoas.get(h.tecnicoId) ?? { tecnicoId: h.tecnicoId, nome: h.nome, porCusto: new Map<number, number>() };
+    const p = pessoas.get(h.tecnicoId) ?? { tecnicoId: h.tecnicoId, nome: h.nome, valor: 0, porCusto: new Map<number, number>() };
     const c = h.custoHora ?? 0;
+    p.valor += custoDasHoras(h.horas, c);
     p.porCusto.set(c, r4((p.porCusto.get(c) ?? 0) + h.horas));
     pessoas.set(h.tecnicoId, p);
   }
   const listaPessoas = [...pessoas.values()].map((p) => {
     const faixas = [...p.porCusto];
     const horasP = r4(faixas.reduce((s, [, h]) => s + h, 0));
-    const valor = r2(faixas.reduce((s, [c, h]) => s + r2(h * c), 0));
+    const valor = r2(p.valor);
     const comCusto = faixas.filter(([c]) => c > 0);
     // Um custo só: ele; mais de um: a média ponderada pelas horas (o valor é a soma exata de cada faixa)
     const custoHora = !comCusto.length ? null : comCusto.length === 1 && faixas.length === 1 ? comCusto[0][0] : (horasP > 0 ? r2(valor / horasP) : null);

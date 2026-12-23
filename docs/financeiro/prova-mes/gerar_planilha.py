@@ -92,9 +92,9 @@ COLS = ["Código", "Tipo", "Descrição", "Cliente ou fornecedor", "Categoria", 
         "Perda", "ISS retido", "IR retido",
         # calculadas
         "Sinal", "Dinheiro da baixa", "Caixa de março", "Valor na competência", "Competência de março", "Em aberto hoje", "Situação hoje",
-        "Valor da perda", "Vence em março", "Previsto no fluxo de março"]
+        "Valor da perda", "Vence em março", "Previsto no fluxo de março", "Valor da conta hoje", "Encargos de março"]
 C = {n: get_column_letter(i + 1) for i, n in enumerate(COLS)}
-LA = aba("Lançamentos", COLS, [7, 9, 34, 20, 12, 20, 10, 15] + [12] * 22)
+LA = aba("Lançamentos", COLS, [7, 9, 34, 20, 12, 20, 10, 15] + [12] * 24)
 N = len(L)
 FAIXA = lambda col: f"'Lançamentos'!${C[col]}$2:${C[col]}${N + 1}"
 for r, x in enumerate(L, start=2):
@@ -108,15 +108,18 @@ for r, x in enumerate(L, start=2):
         # O dinheiro que entrou ou saiu: a parcela + juros + multa - desconto; estornada não deixa nada
         "Dinheiro da baixa": f'=IF({c("Estornada")}="Sim",0,{c("Parcela baixada")}+{c("Juros")}+{c("Multa")}-{c("Desconto")})',
         "Caixa de março": f'=IF(AND({c("Data da baixa")}>={INI},{c("Data da baixa")}<={FI}),{c("Sinal")}*{c("Dinheiro da baixa")},0)',
-        # D-03: na despesa paga, juros, multa e desconto mudam o valor da conta; na receita, não
-        "Valor na competência": f'={c("Sinal")}*IF({c("Tipo")}="Despesa",{c("Valor da conta")}+IF({c("Estornada")}="Sim",0,{c("Juros")}+{c("Multa")}-{c("Desconto")}),{c("Valor da conta")})',
+        # A conta entra pelo valor dela, na data dela; juros, multa e desconto são linhas à parte, na data da baixa
+        "Valor na competência": f'={c("Sinal")}*{c("Valor da conta")}',
+        "Encargos de março": f'=IF(AND({c("Estornada")}="Não",{c("Data da baixa")}>={INI},{c("Data da baixa")}<={FI}),{c("Sinal")}*({c("Juros")}+{c("Multa")}-{c("Desconto")}),0)',
+        # A despesa paga passa a valer o que saiu (com juros, multa e desconto); a receita continua com o valor dela
+        "Valor da conta hoje": f'={c("Valor da conta")}+IF(AND({c("Tipo")}="Despesa",{c("Estornada")}="Não"),{c("Juros")}+{c("Multa")}-{c("Desconto")},0)',
         "Competência de março": f'=IF(AND({c("Competência")}>={INI},{c("Competência")}<={FI}),{c("Valor na competência")},0)',
         "Em aberto hoje": f'=IF({c("Perda")}="Sim",0,{c("Valor da conta")}-IF({c("Estornada")}="Sim",0,{c("Parcela baixada")}))',
         "Situação hoje": f'=IF({c("Perda")}="Sim","Perda",IF({c("Em aberto hoje")}=0,"Baixada",IF({c("Vencimento")}<{HJ},"Vencida",IF({c("Vencimento")}={HJ},"Vence hoje","A vencer"))))',
         "Valor da perda": f'=IF({c("Perda")}="Sim",{c("Valor da conta")}-{c("Parcela baixada")},0)',
         "Vence em março": f'=IF(AND({c("Vencimento")}>={INI},{c("Vencimento")}<={FI}),1,0)',
         # O previsto do mês: a conta pelo valor dela (a despesa já com os encargos do pagamento); a perda não entra
-        "Previsto no fluxo de março": f'=IF(AND({c("Vence em março")}=1,{c("Perda")}<>"Sim"),ABS({c("Valor na competência")}),0)',
+        "Previsto no fluxo de março": f'=IF(AND({c("Vence em março")}=1,{c("Perda")}<>"Sim"),{c("Valor da conta hoje")},0)',
     }
     for n, form in f.items():
         LA[c(n)] = form
@@ -124,7 +127,7 @@ for r, x in enumerate(L, start=2):
         LA[c(n)].number_format = "DD/MM/YYYY"
 for linha in LA.iter_rows(min_row=2):
     for cel in linha:
-        if cel.column_letter in [C[n] for n in ("Valor da conta", "Parcela baixada", "Juros", "Multa", "Desconto", "ISS retido", "IR retido", "Dinheiro da baixa", "Caixa de março", "Valor na competência", "Competência de março", "Em aberto hoje", "Valor da perda", "Previsto no fluxo de março")]:
+        if cel.column_letter in [C[n] for n in ("Valor da conta", "Parcela baixada", "Juros", "Multa", "Desconto", "ISS retido", "IR retido", "Dinheiro da baixa", "Caixa de março", "Valor na competência", "Competência de março", "Em aberto hoje", "Valor da perda", "Previsto no fluxo de março", "Valor da conta hoje", "Encargos de março")]:
             cel.number_format = MOEDA
 SOMA = lambda col, *crit: f"SUMIFS({FAIXA(col)}," + ",".join(f'{FAIXA(k)},{v}' for k, v in zip(crit[::2], crit[1::2])) + ")" if crit else f"SUM({FAIXA(col)})"
 Q = lambda s: f'"{s}"'
@@ -169,9 +172,21 @@ CP = aba("Competência", ["Código", "Descrição", "Competência", "Valor na co
 for r in range(2, N + 2):
     CP.append([f"='Lançamentos'!A{r}", f"='Lançamentos'!C{r}", f"='Lançamentos'!{C['Competência']}{r}", f"='Lançamentos'!{C['Competência de março']}{r}"])
     CP.cell(CP.max_row, 3).number_format = "DD/MM/YYYY"
-CP.append(["Receitas", "", "", f'=SUMIF(D2:D{N + 1},">0")'])
-CP.append(["Despesas", "", "", f'=SUMIF(D2:D{N + 1},"<0")'])
-CP.append(["Total", "", "", f"=SUM(D2:D{N + 1})"])
+# Os encargos de cada baixa de março, um a um, na data da baixa: o que se ganha soma, o que se perde subtrai
+ENCARGO = {("Receita", "Juros"): ("Juros recebidos", 1), ("Receita", "Multa"): ("Multas recebidas", 1), ("Receita", "Desconto"): ("Descontos financeiros concedidos", -1),
+           ("Despesa", "Juros"): ("Juros pagos", -1), ("Despesa", "Multa"): ("Multas pagas", -1), ("Despesa", "Desconto"): ("Descontos financeiros obtidos", 1)}
+for r, x in enumerate(L, start=2):
+    for k, campo in enumerate(("Juros", "Multa", "Desconto"), start=2):
+        if x.get("baixa") and x["baixa"][k]:
+            rotulo, sinal = ENCARGO[(x["tipo"], campo)]
+            lr = lambda n: f"'Lançamentos'!{C[n]}{r}"
+            CP.append([f'{x["cod"]} {rotulo}', f'{rotulo}: {x["desc"]}', f"={lr('Data da baixa')}",
+                       f'=IF(AND({lr("Estornada")}="Não",{lr("Data da baixa")}>={INI},{lr("Data da baixa")}<={FI}),{sinal}*{lr(campo)},0)'])
+            CP.cell(CP.max_row, 3).number_format = "DD/MM/YYYY"
+UC = CP.max_row
+CP.append(["Receitas", "", "", f'=SUMIF(D2:D{UC},">0")'])
+CP.append(["Despesas", "", "", f'=SUMIF(D2:D{UC},"<0")'])
+CP.append(["Total", "", "", f"=SUM(D2:D{UC})"])
 moeda(CP, 4)
 
 # ───────────────────────── DRE: competência e caixa ─────────────────────────
@@ -181,6 +196,7 @@ caixa = lambda cat: f'SUMIFS({FAIXA("Caixa de março")},{FAIXA("Categoria")},{Q(
 ret = lambda col: f'SUMIFS({FAIXA(col)},{FAIXA("Competência")},">="&{INI},{FAIXA("Competência")},"<="&{FI})'
 retcat = lambda cat: f'SUMIFS({FAIXA("ISS retido")},{FAIXA("Categoria")},{Q(cat)},{FAIXA("Competência")},">="&{INI},{FAIXA("Competência")},"<="&{FI})+SUMIFS({FAIXA("IR retido")},{FAIXA("Categoria")},{Q(cat)},{FAIXA("Competência")},">="&{INI},{FAIXA("Competência")},"<="&{FI})'
 perda = f'SUMIFS({FAIXA("Valor da perda")},{FAIXA("Perda")},"Sim")'  # dadas como perda hoje, em março
+enc = lambda tipo, campo: f'SUMIFS({FAIXA(campo)},{FAIXA("Tipo")},{Q(tipo)},{FAIXA("Estornada")},"Não",{FAIXA("Data da baixa")},">="&{INI},{FAIXA("Data da baixa")},"<="&{FI})'
 linhas = [
     ("01 (+) Receita bruta", "=B3", "=C3"),
     ("01.1 Receitas de serviços", "=B4+B5", "=C4+C5"),
@@ -203,11 +219,20 @@ linhas = [
     ("04.2 Perdas com contas a receber", "=B20", "=C20"),
     ("Contas dadas como perda", f"=-{perda}", 0),
     ("04T (=) Resultado operacional", "=B14+B15", "=C14+C15"),
-    ("05 (+) Receitas financeiras", 0, 0),
-    ("06 (−) Despesas financeiras", 0, 0),
+    # Os encargos das baixas do mês, só na competência: na Visão de caixa eles ficam na categoria da própria conta
+    ("05 (+) Receitas financeiras", "=B23", "=C23"),
+    ("05.1 Juros, multas e descontos recebidos", "=B24+B25+B26", "=C24+C25+C26"),
+    ("Descontos financeiros obtidos", f"={enc('Despesa', 'Desconto')}", 0),
+    ("Juros recebidos", f"={enc('Receita', 'Juros')}", 0),
+    ("Multas recebidas", f"={enc('Receita', 'Multa')}", 0),
+    ("06 (−) Despesas financeiras", "=B28", "=C28"),
+    ("06.1 Juros, multas, descontos e tarifas", "=B29+B30+B31", "=C29+C30+C31"),
+    ("Descontos financeiros concedidos", f"=-{enc('Receita', 'Desconto')}", 0),
+    ("Juros pagos", f"=-{enc('Despesa', 'Juros')}", 0),
+    ("Multas pagas", f"=-{enc('Despesa', 'Multa')}", 0),
     ("07 (+) Outras receitas", 0, 0),
     ("08 (−) Outras despesas", 0, 0),
-    ("08T (=) Resultado líquido", "=B21+B22+B23+B24+B25", "=C21+C22+C23+C24+C25"),
+    ("08T (=) Resultado líquido", "=B21+B22+B27+B32+B33", "=C21+C22+C27+C32+C33"),
 ]
 for l in linhas:
     DR.append(list(l))
@@ -216,14 +241,15 @@ for l in linhas:
 moeda(DR)
 
 # ───────────────────────── DRE por centro (resumo) ─────────────────────────
-DC = aba("DRE por centro", ["Centro de custo", "Receita líquida", "Custos", "Lucro bruto", "Despesas operacionais", "Resultado líquido"], [16, 16, 14, 14, 20, 16])
+DC = aba("DRE por centro", ["Centro de custo", "Receita líquida", "Custos", "Lucro bruto", "Despesas operacionais", "Receitas e despesas financeiras", "Resultado líquido"], [16, 16, 14, 14, 20, 20, 16])
 for i, centro in enumerate(["Campo", "Sede"], start=2):
     q = Q(centro)
     rec = f'SUMIFS({FAIXA("Competência de março")},{FAIXA("Centro de custo")},{q},{FAIXA("Linha da DRE")},"Receita bruta")'
     cus = f'SUMIFS({FAIXA("Competência de março")},{FAIXA("Centro de custo")},{q},{FAIXA("Linha da DRE")},"Custos")'
     des = f'SUMIFS({FAIXA("Competência de março")},{FAIXA("Centro de custo")},{q},{FAIXA("Linha da DRE")},"Despesas operacionais")-SUMIFS({FAIXA("Valor da perda")},{FAIXA("Centro de custo")},{q})'
-    DC.append([centro, f"={rec}", f"={cus}", f"=B{i}+C{i}", f"={des}", f"=D{i}+E{i}"])
-DC.append(["Total"] + [f"=SUM({k}2:{k}3)" for k in "BCDEF"])
+    DC.append([centro, f"={rec}", f"={cus}", f"=B{i}+C{i}", f"={des}",
+               f'=SUMIFS({FAIXA("Encargos de março")},{FAIXA("Centro de custo")},{q})', f"=D{i}+E{i}+F{i}"])
+DC.append(["Total"] + [f"=SUM({k}2:{k}3)" for k in "BCDEFG"])
 moeda(DC)
 
 # ───────────────────────── Fluxo de caixa diário ─────────────────────────
@@ -288,9 +314,9 @@ itens = [
     ("Contas a pagar de março", "Vencidos", f'=SUMIFS({FAIXA("Em aberto hoje")},{vm("Despesa", "Situação hoje", Q("Vencida"))})'),
     ("Contas a pagar de março", "Vencem hoje", f'=SUMIFS({FAIXA("Em aberto hoje")},{vm("Despesa", "Situação hoje", Q("Vence hoje"))})'),
     ("Contas a pagar de março", "A vencer", f'=SUMIFS({FAIXA("Em aberto hoje")},{vm("Despesa", "Situação hoje", Q("A vencer"))})'),
-    # Na despesa a conta paga já vale o que saiu (D-03): o card Pagos é o dinheiro
+    # A despesa paga já vale o que saiu: o card Pagos é o dinheiro
     ("Contas a pagar de março", "Pagos", f'=SUMIFS({FAIXA("Dinheiro da baixa")},{vm("Despesa")})'),
-    ("Contas a pagar de março", "Total do período", f'=-SUMIFS({FAIXA("Valor na competência")},{vm("Despesa")})'),
+    ("Contas a pagar de março", "Total do período", f'=SUMIFS({FAIXA("Valor da conta hoje")},{vm("Despesa")})'),
     ("Recebimentos de março", "Valor da parcela", f'=SUMIFS({FAIXA("Parcela baixada")},{caixa_tipo("Receita")})'),
     ("Recebimentos de março", "Juros", f'=SUMIFS({FAIXA("Juros")},{caixa_tipo("Receita")})'),
     ("Recebimentos de março", "Multa", f'=SUMIFS({FAIXA("Multa")},{caixa_tipo("Receita")})'),
@@ -319,11 +345,11 @@ for it in itens:
 moeda(TO, 3)
 
 # ───────────────────────── Ponte: competência × caixa ─────────────────────────
-PO = aba("Ponte", ["Código", "Descrição", "Competência de março", "Perda dada em março", "Caixa de março", "Diferença (caixa − competência)", "Por quê"], [7, 34, 16, 16, 14, 18, 60])
+PO = aba("Ponte", ["Código", "Descrição", "Competência de março", "Perda dada em março", "Encargos de março", "Caixa de março", "Diferença (caixa − competência)", "Por quê"], [7, 34, 16, 16, 14, 14, 18, 60])
 MOTIVO = {
     "R1": "O caixa recebe o líquido; a retenção sai da receita bruta nas deduções (resultado igual).",
-    "R2": "Na receita, o desconto muda só o caixa (D-03).",
-    "R3": "Na receita, juros e multa mudam só o caixa (D-03).",
+    "R2": "O desconto entra nos dois: despesa financeira na competência, dinheiro a menos no caixa.",
+    "R3": "Juros e multa entram nos dois: receita financeira na competência, dinheiro a mais no caixa.",
     "R4": "Receita e perda no mesmo mês: na competência, uma anula a outra; no caixa não houve dinheiro.",
     "R5": "Estornada: ainda não entrou.",
     "R6": "Entrou só uma parte.",
@@ -332,8 +358,8 @@ MOTIVO = {
     "R9": "Competência de fevereiro, dinheiro em março.",
     "R10": "Competência de março, vence em abril.",
     "P1": "Paga no mês da competência.",
-    "P2": "Na despesa, juros e multa entram no valor da conta (D-03): igual nos dois.",
-    "P3": "Na despesa, o desconto entra no valor da conta (D-03): igual nos dois.",
+    "P2": "Juros e multa entram nos dois: despesa financeira na competência, dinheiro a mais no caixa.",
+    "P3": "O desconto entra nos dois: receita financeira na competência, dinheiro a menos no caixa.",
     "P4": "Saiu só uma parte.",
     "P5": "Estornado: ainda não saiu.",
     "P6a": "Compra de fevereiro: fora de março nos dois.",
@@ -348,12 +374,13 @@ for r in range(2, N + 2):
     PO.append([f"='Lançamentos'!A{r}", f"='Lançamentos'!C{r}",
                f"='Lançamentos'!{C['Competência de março']}{r}",
                f"=-'Lançamentos'!{C['Valor da perda']}{r}",
+               f"='Lançamentos'!{C['Encargos de março']}{r}",
                f"='Lançamentos'!{C['Caixa de março']}{r}",
-               f"=E{i}-(C{i}+D{i})", MOTIVO[L[r - 2]["cod"]]])
-PO.append(["Total", "", f"=SUM(C2:C{N + 1})", f"=SUM(D2:D{N + 1})", f"=SUM(E2:E{N + 1})", f"=SUM(F2:F{N + 1})", ""])
-PO.append(["Confere", "Resultado da DRE por competência", "=DRE!B26", "", "", "", ""])
-PO.append(["Confere", "Mais a diferença das linhas", f"=F{N + 2}", "", "", "", ""])
-PO.append(["Confere", "Dá o resultado da Visão de caixa", f"=C{N + 3}+C{N + 4}", "", "=DRE!C26", f"=E{N + 5}-C{N + 5}", "Tem de ser zero."])
+               f"=F{i}-(C{i}+D{i}+E{i})", MOTIVO[L[r - 2]["cod"]]])
+PO.append(["Total", ""] + [f"=SUM({k}2:{k}{N + 1})" for k in "CDEFG"] + [""])
+PO.append(["Confere", "Resultado da DRE por competência", "=DRE!B34", "", "", "", "", ""])
+PO.append(["Confere", "Mais a diferença das linhas", f"=G{N + 2}", "", "", "", "", ""])
+PO.append(["Confere", "Dá o resultado da Visão de caixa", f"=C{N + 3}+C{N + 4}", "", "", "=DRE!C34", f"=F{N + 5}-C{N + 5}", "Tem de ser zero."])
 moeda(PO, 3)
 
 # ───────────────────────── Regras ─────────────────────────
@@ -363,7 +390,8 @@ for r in [
     ("Baixa estornada não conta em lugar nenhum do caixa: a conta volta a ficar em aberto.", "Estorno"),
     ("Cartão: a compra sai da conta do cartão no dia da compra; pagar a fatura é transferência do banco para o cartão.", "Fatura do cartão"),
     ("Transferência mexe no saldo de cada conta, mas não é receita nem despesa.", "Fluxo de caixa e DRE"),
-    ("Competência: a conta pelo valor dela, na data de competência. Na despesa paga, juros, multa e desconto mudam o valor da conta; na receita, não.", "D-03"),
+    ("Competência: a conta pelo valor dela, na data de competência. Juros, multa e desconto entram à parte, na data da baixa, em Receitas ou Despesas financeiras.", "Encargos da baixa (22/12)"),
+    ("Visão de caixa: juros, multa e desconto ficam na categoria da própria conta, porque ela mostra o dinheiro de cada baixa.", "Visão de caixa"),
     ("Retenção na fonte: a receita bruta é o valor da nota; o ISS e o IR retidos saem em Deduções. Só na competência.", "Retenções (17/12)"),
     ("Perda: a receita fica onde estava e a perda entra como despesa operacional no mês em que a conta foi dada como perda. O caixa não muda.", "D-13"),
     ("Contas por vencimento: a conta entra pelo vencimento; a despesa aparece negativa; baixado é o dinheiro, perda é o que ficou perdido.", "Relação de contas"),
