@@ -599,8 +599,12 @@ export function erroLimitesDeEstoque(p: { estoqueMinimo?: unknown; estoqueMaximo
 async function erroDaUnidade(dados: Record<string, unknown>, empresaId: string, antes?: Registro) {
   for (const campo of ["unidade", "unidadeUso"] as const) {
     const sigla = dados[campo];
-    if (typeof sigla !== "string" || !sigla || sigla === antes?.[campo] || UNIDADES_PADRAO.some((u) => u.sigla === sigla)) continue;
-    if (!(await prisma.unidadeMedida.findFirst({ where: { empresaId, sigla }, select: { id: true } }))) return falha(400, `A unidade “${sigla}” não está cadastrada. Escolha da lista.`, campo);
+    if (typeof sigla !== "string" || !sigla || sigla === antes?.[campo]) continue;
+    // "UN" e "un" são a mesma unidade: grava como está no cadastro
+    const unidade = UNIDADES_PADRAO.find((u) => chaveSigla(u.sigla) === chaveSigla(sigla))
+      ?? await prisma.unidadeMedida.findFirst({ where: { empresaId, sigla: { equals: sigla.trim(), mode: "insensitive" } }, select: { sigla: true } });
+    if (unidade) dados[campo] = unidade.sigla;
+    else return falha(400, `A unidade “${sigla}” não está cadastrada. Escolha da lista.`, campo);
   }
   return null;
 }
