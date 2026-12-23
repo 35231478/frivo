@@ -791,8 +791,10 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     ], uso: {}, usadas: ["c1"] } };
     const { TelaCategoriasFinanceiras } = await import("@/components/config/telas/categorias-financeiras");
     await montar(createElement(TelaCategoriasFinanceiras));
-    // CF-15: a categoria já usada é inativada pelo servidor, então o botão diz "Inativar"; a sem uso, "Excluir"
-    expect($("[data-excluir='c1']")!.getAttribute("aria-label")).toBe("Inativar Manutenção");
+    // Os grupos abrem fechados; o Excluir vale para as duas (a categoria em uso pede a nova antes de excluir)
+    expect($("[data-categoria]")).toBeNull();
+    await clicar($("[data-alternar-grupo='g1']"));
+    expect($("[data-excluir='c1']")!.getAttribute("aria-label")).toBe("Excluir Manutenção");
     expect($("[data-excluir='c3']")!.getAttribute("aria-label")).toBe("Excluir Instalação");
     const tela = $("[data-tela-cadastro-apoio]")!;
     const [cabecalho, cartao] = [...tela.children];
@@ -802,8 +804,8 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     expect(cartao.className).toContain("rounded-card");
     expect(cartao.querySelector("[data-plano-categorias]")).not.toBeNull();
     // A barra das outras listas: situação (Ativas / Inativas / Todas), busca e os botões à direita; embaixo, as abas de tipo
-    expect($$("[role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["ativas", "inativas", "todas"]);
-    expect($$("nav [data-aba]").map((t) => t.getAttribute("data-aba"))).toEqual(["RECEITA", "DESPESA", "CLASSIFICAR"]);
+    expect($$("[data-barra-categorias] [role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["ativas", "inativas", "todas"]);
+    expect($$("[data-abas-em-bloco] [role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["RECEITA", "DESPESA", "CLASSIFICAR"]);
     expect(cartao.querySelector("input[placeholder^='Pesquisar ']")).not.toBeNull();
     expect(txt(cartao)).toContain("3.01 Receitas de serviços");
     expect($("[data-cadastrar]")).not.toBeNull();
@@ -834,7 +836,9 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     expect(ordem).toEqual(["situacao", "busca", "padrao", "cadastrar"]);
     expect($("[data-mostrar-inativas]"), "a caixa \"Mostrar inativas\" saiu").toBeNull();
     // O número de cada situação (só categorias, grupo não conta), do tipo da aba
-    expect($$("[role='tab']").map(txt)).toEqual(["Ativas (2)", "Inativas (1)", "Todas (3)"]);
+    expect($$("[data-barra-categorias] [role='tab']").map(txt)).toEqual(["Ativas (2)", "Inativas (1)", "Todas (3)"]);
+    expect(categorias(), "os grupos abrem fechados").toEqual([]);
+    await clicar($("[data-alternar-grupo='g1']"));
     expect(categorias()).toEqual(["c3", "c1"]);
     await clicar($("[role='tab'][data-aba='inativas']"));
     expect(categorias()).toEqual(["c4"]);
@@ -847,9 +851,10 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     expect(categorias()).toEqual(["c1"]);
     await digitar($("[data-busca-categorias] input"), "");
     // Despesa: o número acompanha o tipo; a situação escolhida fica
-    await clicar($("nav [data-aba='DESPESA']"));
-    expect($("nav [data-aba='DESPESA']")!.getAttribute("aria-current")).toBe("page");
-    expect($$("[role='tab']").map(txt)).toEqual(["Ativas (1)", "Inativas (0)", "Todas (1)"]);
+    await clicar($("[data-abas-em-bloco] [data-aba='DESPESA']"));
+    expect($("[data-abas-em-bloco] [data-aba='DESPESA']")!.getAttribute("aria-selected")).toBe("true");
+    expect($$("[data-barra-categorias] [role='tab']").map(txt)).toEqual(["Ativas (1)", "Inativas (0)", "Todas (1)"]);
+    await clicar($("[data-alternar-grupo='g2']"));
     expect(categorias()).toEqual(["d1"]);
     await clicar($("[role='tab'][data-aba='inativas']"));
     expect(txt($("[data-plano-vazio]"))).toBe("Nenhuma categoria de despesa inativa.");
