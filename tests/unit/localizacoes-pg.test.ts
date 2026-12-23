@@ -194,6 +194,13 @@ describe.skipIf(!URL_PG)("Localizações (PostgreSQL real)", () => {
     await prisma.unidade.create({ data: { id: "l9", empresaId: "e1", clienteId: "c1", nome: "Provisório" } });
     expect(await (await import("@/lib/clientes/excluir-local")).excluirLocal("l9", "e1")).toEqual({ ok: true });
     expect([...await (await import("@/lib/clientes/exclusao-server")).historicoDosClientes("e1", ["c1"])]).toHaveLength(1);
+    await prisma.cliente.create({ data: { id: "c9", empresaId: "e1", nome: "Sem uso", unidades: { create: { id: "l10", empresaId: "e1", nome: "Matriz", principal: true } } } });
+    expect(await (await import("@/lib/clientes/exclusao-server")).excluirCliente("e1", "c9")).toMatchObject({ ok: true });
+    // Nem desfazer a importação
+    await prisma.unidade.create({ data: { id: "l11", empresaId: "e1", clienteId: "c1", nome: "Importado" } });
+    await prisma.importacaoLote.create({ data: { id: "lote1", empresaId: "e1", entidade: "unidades", arquivo: "x.csv", criados: 1, itens: { create: { empresaId: "e1", entidade: "unidades", registroId: "l11", acao: "CRIADO", linha: 2 } } } });
+    await (await import("@/lib/importacao/lotes")).desfazerLote("lote1", { empresaId: "e1", usuarioId: "u1", pode: () => true } as any);
+    expect(await prisma.unidade.count({ where: { id: "l11" } })).toBe(0);
     psql(["-f", ARQUIVO]); psql(["-f", ARQUIVO]);
     const falta = execFileSync(prismaBin, ["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
     expect(falta).not.toMatch(/unidade_anexos|unidade_alteracoes/);

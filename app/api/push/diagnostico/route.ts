@@ -50,6 +50,8 @@ export async function POST(req: NextRequest) {
         aparelhos: resultados.filter((r) => r.ok).length, falhas: resultados.filter((r) => !r.ok).length,
         resultados: resultados.map(({ aparelho, servico, ok, status, motivo }) => ({ aparelho, servico, ok, status, motivo })),
       },
+      // Só o id: sem o SQL do sino no banco, ler as colunas novas faria o registro falhar
+      select: { id: true },
     }).catch(() => null);
   }
   return NextResponse.json({
