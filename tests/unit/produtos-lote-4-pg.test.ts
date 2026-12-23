@@ -164,7 +164,7 @@ describe.skipIf(!URL_PG)("Produtos como no Conta Azul, lote 4 (PostgreSQL real)"
     const { MODELOS_ETIQUETA } = await import("@/lib/produtos/etiqueta");
     const config = { ids: [p.json.id, deFora.json.id], tamanho: "a4-14", dados: MODELOS_ETIQUETA[0].dados, porProduto: true, copias: 1, quantidades: { [p.json.id]: 7, [deFora.json.id]: 2 } };
     const mandar = async (corpo: unknown) => ler(await POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify(corpo) })));
-    expect((await mandar({ nome: "  ", config })).json.erro).toBe("Informar o nome da impressão.");
+    expect((await mandar({ nome: "  ", config })).json.erro).toBe("Informe o nome da impressão.");
     expect((await mandar({ nome: "Outra", config: { ...config, ids: [deFora.json.id] } })).status).toBe(404);
     const g = await mandar({ nome: "Prateleira A", config });
     expect(g.status, JSON.stringify(g.json)).toBe(201);
