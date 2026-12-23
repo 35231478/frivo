@@ -145,6 +145,7 @@ export const ORIGEM_VARIAVEL: Record<VariavelEmail, string> = {
   mensagem_relatorio: "Mensagem de Configurações › Envio do relatório ou lista dos relatórios agendados",
   prazo_vencimento: "Prazo por extenso: hoje, amanhã ou em tantos dias",
   pix_boleto: "Código Pix do boleto, registrado pelo banco. Sem Pix, não aparece",
+  pix_empresa: `Chave Pix, ${DADOS_EMPRESA}. Sem chave, não aparece`,
   pmoc_nome: "Nome do PMOC",
   vigencia: "Início e fim da vigência do PMOC",
   obra: "Nome da obra",

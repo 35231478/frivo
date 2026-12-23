@@ -72,7 +72,7 @@ Todas as linhas abaixo bateram, linha a linha.
 | Saldo das contas | Contas | Banco 24.415,00; Caixa 4.050,00; Cartão -450,00; total 28.015,00 |
 | Extrato, baixas a baixa | Caixa | Entraram 15.095,00 e saíram 7.780,00, em 12 baixas |
 | Visão de caixa (DRE pelo caixa) | DRE | Receita 15.095,00; custos -3.040,00; despesas -4.740,00; resultado 7.315,00 |
-| DRE por competência | DRE e Encargos | Receita bruta 22.900,00; retenções -650,00; custos -4.100,00; despesas -6.350,00 (com a perda de 800,00); receitas financeiras 105,00; despesas financeiras -140,00; resultado 11.765,00 |
+| DRE por competência | DRE e Encargos | Receita bruta 22.900,00; retenções -650,00; custos -4.100,00; despesas -5.550,00; receitas financeiras 105,00; despesas financeiras -140,00; outras despesas -800,00 (a perda); resultado 11.765,00 |
 | DRE por centro de custo | DRE por centro | Campo 17.355,00; Sede -5.590,00 |
 | Competência, conta a conta | Competência e Encargos | Receitas 22.355,00; despesas -9.790,00; total 12.565,00 |
 | Fluxo de caixa diário, dia a dia | Fluxo diário | Começa em -300,00; termina em 30.065,00 com o que ainda vence até 31/03 |

@@ -12,7 +12,6 @@ import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { classificacaoDoRateio } from "@/lib/financeiro/rateio-filtro";
-import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { linhasDoRateio, parteFiltrada, SELECT_RATEIO_PARTE } from "@/lib/financeiro/rateio-parte";
 import {
   categoriasDosEncargos, encargosDaRenegociacao, encargosDoPagamento, encargosDoRecebimento, valorDoLancamentoPagar, type OperacaoEncargo, type ParteEncargo,
@@ -78,7 +77,7 @@ async function encargosDasBaixas(empresaId: string, periodo: Periodo, db: Db): P
       });
     }
   };
-  const cliente = (c: { cliente: { nome: string; nomeFantasia: string | null } }) => nomeExibido(c.cliente);
+  const cliente = (c: { cliente: { nome: string; nomeFantasia: string | null } | null }) => nomeDoCliente(c.cliente);
   for (const r of recebimentos) juntar("receber", r.contaReceber, cliente(r.contaReceber), r.id, chaveDiaCivil(r.data), encargosDoRecebimento(r));
   for (const p of pagamentos) juntar("pagar", p.contaPagar, fornecedorDaConta(p.contaPagar).nome, p.id, chaveDiaCivil(p.dataPagamento), encargosDoPagamento(p));
   for (const c of renegociacoes) juntar("receber", c, cliente(c), c.id, chaveDiaBR(c.criadoEm), encargosDaRenegociacao(c));

@@ -18,7 +18,7 @@ import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import { condicoesDaFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { telasDaBusca } from "./telas";
 import { LIMITE_POR_GRUPO, TITULO_EXTRA, gruposDaBusca, tituloDoGrupo, type GrupoResultado } from "./global";
-import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 export interface QuemBuscaNoTopo { id: string; empresaId: string; permissoes: Permissoes | null | undefined; role?: string | null }
 
@@ -52,7 +52,7 @@ async function registrosFinanceiros(u: QuemBuscaNoTopo, termo: string, desligado
   ]);
   const grupos: GrupoResultado[] = [
     { id: "receber", titulo: TITULO_EXTRA.receber, itens: receber.map((c) => ({
-      id: c.id, rotulo: `${c.numero} · ${c.descricao}`, detalhe: detalheConta(c.valor, c.dataVencimento, nomeExibido(c.cliente)), href: hrefContaReceber(c.id),
+      id: c.id, rotulo: `${c.numero} · ${c.descricao}`, detalhe: detalheConta(c.valor, c.dataVencimento, nomeDoCliente(c.cliente)), href: hrefContaReceber(c.id),
     })) },
     { id: "pagar", titulo: TITULO_EXTRA.pagar, itens: pagar.map((c) => ({
       id: c.id, rotulo: `${c.numero} · ${c.descricao}`, detalhe: detalheConta(c.valorTotal, c.dataVencimento, c.fornecedor), href: hrefDetalhePagar(c.id),

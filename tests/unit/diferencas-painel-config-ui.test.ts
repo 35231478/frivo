@@ -71,6 +71,15 @@ describe("Configurações", () => {
     await clicar("[data-voltar-gaveta-config]");
     expect($('[data-grupo-gaveta-config="pessoas"]')).toBeTruthy();
   });
+  it("298: a pesquisa da gaveta acha pela palavra do dia a dia, como a da página", async () => {
+    await cabecalho("ADMIN", permissoesTotais());
+    await clicar('[data-item="configuracoes"]');
+    const busca = $('[data-gaveta-atalhos-config] input') as HTMLInputElement;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(busca, "logotipo"); busca.dispatchEvent(new Event("input", { bubbles: true })); });
+    await flush();
+    expect($("[data-item-gaveta-config]")).toBeTruthy();
+    expect($("[data-grupo-gaveta-config]")).toBeNull();
+  });
   it("297: quem não abre configuração nenhuma só vê o perfil", async () => {
     await cabecalho("OPERADOR", permissoesVazias());
     expect([!!$('[data-item="configuracoes"]'), !!$('[data-item="perfil"]')]).toEqual([false, true]);
