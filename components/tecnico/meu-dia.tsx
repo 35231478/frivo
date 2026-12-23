@@ -377,9 +377,10 @@ export function MeuDia() {
   useRestaurarRolagem(!!r);
   const cartao = (c: CartaoTela) => ({ c, fila, guardado: guardados.get(c.atividadeId), listaEm: r?.baixadoEm, comentariosNovos: comentarios.get(c.atividadeId) });
   return (
-    <div className="space-y-4 pb-20" data-vista="dia">
+    <div className="space-y-4 pb-4" data-vista="dia">
       <IndicadorPuxar puxado={puxar.puxado} atualizando={puxar.atualizando} />
-      <CabecalhoInicio contador={contador} />
+      {/* O "+" na linha do "Hoje": Nova OS, Escanear etiqueta e Lançar despesa. Nada flutua sobre os botões da lista */}
+      <CabecalhoInicio contador={contador} acao={d && d.tecnico && <BotaoMais atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />} />
       {depoisDoTitulo && <div className="empty:hidden [&>[data-atalho-checklist]]:mb-0">{depoisDoTitulo}</div>}
       {/* Só sem internet, com a lista velha ou com gravação que não subiu */}
       <AvisoConexaoInicio lista={r} onTentar={carregar} atualizando={atualizando} />
@@ -425,9 +426,6 @@ export function MeuDia() {
           {g.encerradas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
         </SecaoInicio>
       )}
-
-      {/* O "+" acima da barra de baixo: Escanear etiqueta e Lançar despesa (no lugar da fileira do topo) */}
-      {d && d.tecnico && <BotaoMais atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CARTAO } from "@/components/tecnico/grade";
+import { SombraRolagem } from "@/components/tecnico/sombra-rolagem";
 import { CAIXA_CARTAO, CartaoEquipamento, ListaPorBloco, MioloEquipamento } from "@/components/tecnico/cartao-equipamento";
 import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
@@ -1398,6 +1399,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           </button>
         </div>
       )}
+      {/* 23/12: o botão fica no fim da folha; a sombra na base avisa que ainda há conteúdo para baixo */}
+      <SombraRolagem />
     </Modal>
   );
 }

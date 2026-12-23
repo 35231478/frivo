@@ -21,8 +21,7 @@ detalhe.
 
 | Tela | Como é no Field | Como está no Frivo | Tamanho | O que fazer |
 |---|---|---|---|---|
-| Meu dia | falta print | O "+" fixo cobria o "Como chegar" do cartão: 40 dos 52 px de largura em 360 × 800 | Grande | **Corrigido:** a rota passou para a esquerda e fica livre. O "+" ainda encosta na ponta do botão largo: 40 dos 236 px em 360 × 800, nada em 390 × 844 |
-| Meu dia | falta print | O "+" encosta no "Retomar" de um cartão parado quando os dois param na mesma altura | Pequena | Fica: tocar no cartão abre a mesma OS, e rolar a tela descobre o botão |
+| Meu dia | falta print | O "+" flutuava no canto de baixo e cobria botões: "Como chegar", a ponta do "Continuar" e o "Retomar" do cartão parado | Grande | **Corrigido (decisão de 23/12):** o "+" fica no alto, na linha do "Hoje", ao lado da contagem. Nada flutua sobre a lista |
 | Meu dia | falta print | Ordem: OS em andamento, paradas, próximas e concluídas. O botão principal fica no cartão, a um toque | Pequena | Fica por decisão (desenho escolhido pelo Edione) |
 | OS aberta | Computador: cliente, local e endereço, dados da OS e a atividade, com "Duração estimada". Celular: falta print | A duração aparecia em minutos corridos ("900 min") | Média | **Corrigido:** "15 h", "1 h 30 min" |
 | OS aberta | Computador: "Localização" e "Endereço". Celular: falta print | O lugar do cliente aparecia como "Unidade" | Média | **Corrigido:** "Local", como manda o vocabulário |
@@ -33,12 +32,12 @@ detalhe.
 | Equipamento | falta print | "Desvincular desta OS", "Desvincular e apagar", "Continua cadastrado na unidade" | Média | **Corrigido:** "Remover desta OS", "Remover e excluir os registros", "Continua cadastrado no local" |
 | Formulário | Computador: perguntas numeradas, asterisco na obrigatória, resposta única em botões, contador no texto. Celular: falta print | Checklist sem número; OK, Atenção e N/A em cada item; "Tudo normal" responde todos num toque | Média | Fica: "Tudo normal" é do Frivo e poupa toques. Numerar as perguntas é da sessão PMOC (modelo e editor) |
 | Formulário | Computador: situação, quem respondeu e quando. Celular: falta print | O app mostra quanto falta ("Faltam 18") e, no toque, a lista do que falta | Pequena | Fica por decisão |
-| Fotos | Computador: miniaturas com legenda em cada uma e aviso de quantas ainda cabem. Celular: falta print | Fotos separadas em Antes e Depois, sem legenda | Média | Precisa de decisão: legenda por foto é mais digitação para o técnico |
+| Fotos | Computador: miniaturas com legenda em cada uma e aviso de quantas ainda cabem. Celular: falta print | Fotos separadas em Antes e Depois, sem legenda | Média | Fica por decisão (23/12): sem legenda no app. O escritório escreve a legenda na aba Formulários (35231478/frivo#1462) |
 | Fotos | falta print | "Apagar foto", "Apagar áudio" | Pequena | **Corrigido:** "Excluir foto", "Excluir áudio" |
 | Assinatura | falta print | Nome de quem recebeu, assinatura com o dedo (ou em tela cheia), nota opcional e "Confirmar" | Pequena | Fica |
 | Minha assinatura | falta print | Quadro para assinar e "Salvar assinatura" na mesma tela | Pequena | Fica |
-| Resumo (concluir) | Computador: "Descrição da conclusão" com contador, início e conclusão com ajuste. Celular: falta print | "Resumo" já escrito pelo app quando há equipamento, "Horário de término", "Acompanhado por", "Precisa de orçamento" e o botão no fim da folha | Média | Fica: o resumo pronto poupa digitação. O nome "Descrição da conclusão" é uma decisão do Edione |
-| Resumo (concluir) | falta print | O "Concluir atividade" fica no fim da folha, 140 px abaixo da tela em 390 × 844 | Média | Precisa de decisão: preso na base, poupa a rolagem; no fim, faz o técnico passar por materiais e acompanhante |
+| Resumo (concluir) | Computador: "Descrição da conclusão" com contador, início e conclusão com ajuste. Celular: falta print | "Resumo" já escrito pelo app quando há equipamento, "Horário de término", "Acompanhado por", "Precisa de orçamento" e o botão no fim da folha | Média | Fica: o resumo pronto poupa digitação. O nome continua "Resumo" (decisão de 23/12) |
+| Resumo (concluir) | falta print | O "Concluir atividade" fica no fim da folha, 140 px abaixo da tela em 390 × 844 | Média | **Decisão de 23/12:** fica no fim, para o técnico passar por materiais e acompanhante. Uma sombra na base avisa que há conteúdo para baixo |
 | Resumo (concluir) | falta print | O "Trocar" do motivo sem equipamento tinha 20 px de altura | Média | **Corrigido:** 44 px de área de toque |
 | Despesas | falta print | Em "Lançar despesa", o botão "Lançar" nascia 135 px abaixo da tela, em 390 × 844 | Grande | **Corrigido:** o botão e o que falta ficam presos na base da folha |
 | Despesas e Pausar | falta print | Uma faixa de 20 px do formulário aparecia embaixo do botão preso na base | Pequena | **Corrigido:** a faixa fica coberta |
@@ -64,13 +63,12 @@ detalhe.
    35231478/frivo#1408. A troca vem depois que ele entrar.
 5. **Histórico já gravado.** O registro da chegada pelo GPS continua como está.
 
-## Decisões para o Edione
+## Decisões do Edione (23/12/2026)
 
-- **Legenda por foto**, como no Field no computador, ou seguir só com Antes e Depois. Recomendação: seguir como está.
-- **"Concluir atividade" preso na base da folha** ou no fim, como hoje. Recomendação: manter no fim, porque a rolagem
-  passa pelo que ainda pode faltar.
-- **"Resumo" ou "Descrição da conclusão"**, o nome que o Field usa no computador. Recomendação: manter "Resumo", mais
-  curto.
+- **Legenda por foto:** não entra no app. O escritório escreve a legenda na aba Formulários (35231478/frivo#1462).
+- **Nome do texto de conclusão:** continua "Resumo".
+- **"Concluir atividade":** fica no fim da folha, com uma sombra na base enquanto houver conteúdo para baixo.
+- **"+" do Meu dia:** no alto, na linha do "Hoje". Nenhum botão flutua sobre a lista.
 
 ## Prints do Field que faltam (aplicativo no celular)
 
