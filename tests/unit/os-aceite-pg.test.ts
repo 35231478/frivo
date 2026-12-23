@@ -234,6 +234,27 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await historico(x.id, "Serviço confirmado pelo cliente")).toEqual(["Serviço confirmado pelo cliente | No local, por João Pereira da Silva (assinatura colhida na tela, IP 189.10.20.30) | uT"]);
   });
 
+  it("CLIENTE NÃO ASSINOU pela fila: o motivo e a hora do toque ficam no histórico, o aceite segue pendente e a assinatura ainda vale depois", async () => {
+    const x = await os();
+    comoTecnico();
+    const em = new Date(Date.now() - 40 * 60_000).toISOString();
+    const recusa = { id: randomUUID(), tipo: "aceiteRecusado", atividadeId: x.a, em, dados: { motivo: "Discorda do serviço: a sala 2 não gela" } };
+    expect((await sync([{ ...recusa, id: randomUUID() }]))[0]).toMatchObject({ ok: false, status: 409 }); // ainda não concluiu
+    expect((await sync([opConcluir(x.a), recusa])).map((r) => r.ok)).toEqual([true, true]);
+    expect((await sync([recusa]))[0]).toMatchObject({ ok: true, repetida: true });
+    expect(await prisma.osHistorico.findMany({ where: { ordemServicoId: x.id, acao: "Cliente não assinou" }, select: { detalhes: true, criadoEm: true, usuarioId: true } }))
+      .toEqual([{ detalhes: recusa.dados.motivo, criadoEm: new Date(em), usuarioId: "uT" }]);
+    expect((await aceite(x.id)).situacao).toBe("PENDENTE");
+    expect((await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: x.a })).json.aceite.recusa).toMatchObject({ motivo: recusa.dados.motivo, em });
+    comoEscritorio();
+    expect((await chamar(R_ACEITE, "GET", { id: x.id })).json.aceite.recusa).toMatchObject({ motivo: recusa.dados.motivo, em });
+    // o cliente mudou de ideia: assina, e a recusa sai da tela (fica no histórico)
+    comoTecnico();
+    expect((await sync([opAceite(x.a)]))[0].ok).toBe(true);
+    comoEscritorio();
+    expect((await chamar(R_ACEITE, "GET", { id: x.id })).json.aceite).toMatchObject({ situacao: "CONFIRMADO", recusa: null });
+  });
+
   it("a fila é idempotente: a mesma operação reenviada não regrava; um segundo aceite não troca quem já assinou", async () => {
     const x = await os();
     comoTecnico();

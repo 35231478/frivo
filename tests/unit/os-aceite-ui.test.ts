@@ -370,7 +370,7 @@ describe("Aceite no app do técnico (depois de concluir)", () => {
     expect($("[data-aceite-app='OFERECE']")).toBeTruthy();
     await abrir();
     // A18: a explicação vai para o (i) do título (o primeiro botão da caixa é o da dica, sem texto)
-    expect($$("[data-aceite-app] button:not([data-dica])").map((b) => texto(b))).toEqual(["Cliente assina agora", "Enviar link ao cliente"]);
+    expect($$("[data-aceite-app] button:not([data-dica])").map((b) => texto(b))).toEqual(["Cliente assina agora", "Enviar link ao cliente", "Cliente não assinou"]);
     const dica = $("[data-aceite-app] h2 [data-dica]")!;
     expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("Com alguém do cliente no local, peça a assinatura. Sem ninguém, envie o link para a confirmação.");
     expect(texto($("[data-aceite-app]"))).not.toContain("Peça a assinatura");

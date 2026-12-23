@@ -36,10 +36,10 @@ import { preencherPelaEtiqueta } from "@/lib/execucao/etiqueta-campo";
 import { etiquetaLidaSchema } from "@/lib/tecnico/etiqueta-sem-sinal";
 import { desvincularEquipamento } from "@/lib/execucao/desvincular-equipamento";
 import { desvincularSchema } from "@/lib/tecnico/desvincular";
-import { avisoClienteSchema } from "@/lib/tecnico/aviso-cliente";
+import { avisoClienteSchema, horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import { avisarCliente } from "@/lib/execucao/aviso-cliente";
-import { aceiteLocalSchema } from "@/lib/os/aceite";
-import { aceiteNoLocal } from "@/lib/os/aceite-server";
+import { aceiteLocalSchema, recusaLocalSchema } from "@/lib/os/aceite";
+import { aceiteNoLocal, recusaNoLocal } from "@/lib/os/aceite-server";
 import { materialRemoverSchema, materialSchema } from "@/lib/tecnico/materiais";
 import { gravarMaterial, removerMaterial } from "@/lib/execucao/materiais-campo";
 import { comentarioSchema } from "@/lib/tecnico/comentarios";
@@ -183,6 +183,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional(), acompanhante: acompanhanteSchema.optional() }).strict() }).strict(),
   // Aceite do cliente no local: nome + assinatura desenhada no aparelho, depois de concluir
   z.object({ ...base, tipo: z.literal("aceite"), dados: aceiteLocalSchema }).strict(),
+  // O cliente estava no local e não assinou: o motivo (o aceite segue pendente)
+  z.object({ ...base, tipo: z.literal("aceiteRecusado"), dados: recusaLocalSchema }).strict(),
   // T5: tirar da OS o equipamento vinculado em campo (desvincular, apagar os registros ou movê-los para outro)
   z.object({ ...base, tipo: z.literal("desvincularEquipamento"), dados: desvincularSchema }).strict(),
   // A9: "Quem está com você hoje?", os presentes da atividade (lib/equipes/presentes-server)
@@ -262,7 +264,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
  * depois do cadastro também (o técnico pode ter concluído sem sinal antes de a leitura sair; só a cancelada recusa)
  */
 // Item 15: o recado também (a rota dele aceita a atividade concluída; a cancelada, gravarRecado recusa)
-const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["visualizada", "concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "etiquetaLida", "recado"]);
+const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["visualizada", "concluir", "aceite", "aceiteRecusado", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "etiquetaLida", "recado"]);
 
 export interface ResultadoOperacao {
   id: string;
@@ -440,6 +442,9 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "aceite":
       if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
       return aceiteNoLocal(ctx, op.dados, { ip: lote.ip, userAgent: lote.userAgent });
+    case "aceiteRecusado":
+      if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
+      return recusaNoLocal(ctx, op.dados, horarioDoToque(op.em, Date.now(), lote.agoraAparelho).registradoEm);
     case "desvincularEquipamento": return desvincularEquipamento(ctx, op.dados);
     case "recado": {
       const r = await gravarRecado({ empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, atividadeId: ctx.atividade.id, texto: op.dados.texto });
