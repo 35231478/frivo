@@ -193,7 +193,7 @@ async function prepararAjuste(i: z.infer<typeof entradaAjuste>, ctx: ContextoIA)
   const atual = prazoEfetivo(os);
   return selar(ctx, "ajustar_os", {
     ordemServicoId: os.id, corpo: { ...(mudaPrioridade && { prioridade: i.prioridade }), ...(mudaPrazo && { prazoExecucao: i.prazo }) },
-  }, mudaPrioridade && mudaPrazo ? "Alterar prioridade e prazo" : mudaPrioridade ? "Alterar prioridade" : "Alterar prazo", [
+  }, mudaPrioridade && mudaPrazo ? "Editar prioridade e prazo" : mudaPrioridade ? "Editar prioridade" : "Editar prazo", [
     linhaDaOs(os),
     `Serviço: ${t(os.descricao, 160)}`,
     ...(mudaPrioridade ? [`Prioridade: ${LABELS_PRIORIDADE[i.prioridade!]} (antes: ${LABELS_PRIORIDADE[os.prioridade] ?? os.prioridade})`] : []),

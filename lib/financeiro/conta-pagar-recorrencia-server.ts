@@ -655,8 +655,8 @@ export async function editarOcorrenciaComEscopo(
 /* ───────── tornar uma conta avulsa em recorrente ───────── */
 
 /** O rateio da conta, no valor da regra (null quando a conta não tem rateio ou o valor não dá para dividir) */
-async function rateioParaRegra(contaId: string, valor: number): Promise<LinhaRateio[] | null> {
-  const linhas = await lerRateioPagar(prisma, contaId);
+async function rateioParaRegra(contaId: string, valor: number, db: Db = prisma): Promise<LinhaRateio[] | null> {
+  const linhas = await lerRateioPagar(db, contaId);
   if (!temRateio(linhas)) return null;
   const novas = distribuirRateio(linhas, valor);
   return motivoRateioInvalido(valor, novas) ? null : novas;
@@ -668,41 +668,45 @@ async function rateioParaRegra(contaId: string, valor: number): Promise<LinhaRat
  * a competência, e as próximas ocorrências nascem a partir dela.
  */
 export async function tornarContaRecorrente(empresaId: string, contaId: string, d: Omit<DadosRecorrencia, "descricao" | "favorecidoNome" | "inicioAno" | "inicioMes"> & Partial<Pick<DadosRecorrencia, "descricao" | "favorecidoNome" | "inicioAno" | "inicioMes">>, usuarioId?: string | null) {
-  const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-  if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
-  if (conta.recorrenciaId) throw new ErroRecorrencia(MSG_JA_RECORRENTE, 409);
-  if (conta.status === "CANCELADO") throw new ErroRecorrencia("Conta cancelada não vira despesa recorrente.", 409);
+  return prisma.$transaction(async (tx) => {
+    // A conta fica travada até o fim: dois pedidos juntos não criam duas regras (e as contas de cada uma)
+    await tx.$executeRaw`SELECT id FROM contas_pagar WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
+    const conta = await tx.contaPagar.findFirst({ where: { id: contaId, empresaId } });
+    if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+    if (conta.recorrenciaId) throw new ErroRecorrencia(MSG_JA_RECORRENTE, 409);
+    if (conta.status === "CANCELADO") throw new ErroRecorrencia("Conta cancelada não vira despesa recorrente.", 409);
 
-  const base = conta.dataVencimento ?? hojeDiaCivil();
-  const inicio = { ano: d.inicioAno ?? base.getUTCFullYear(), mes: d.inicioMes ?? base.getUTCMonth() + 1 };
-  const { regra } = await criarRecorrencia(empresaId, {
-    ...d,
-    descricao: d.descricao ?? conta.descricao,
-    favorecidoNome: d.favorecidoNome ?? conta.fornecedor,
-    fornecedorId: d.fornecedorId ?? conta.fornecedorId,
-    tecnicoId: d.tecnicoId ?? conta.tecnicoId,
-    categoriaId: d.categoriaId ?? conta.categoriaId,
-    centroCustoId: d.centroCustoId ?? conta.centroCustoId,
-    formaPagamento: d.formaPagamento ?? conta.formaPagamento,
-    contaBancariaId: d.contaBancariaId ?? conta.contaBancariaId,
-    codigoReferencia: d.codigoReferencia ?? conta.codigoReferencia,
-    // a conta com rateio repete o rateio (as linhas no valor da regra)
-    rateio: d.rateio ?? await rateioParaRegra(conta.id, d.valor ?? Number(conta.valorTotal)),
-    valor: d.valor ?? Number(conta.valorTotal),
-    inicioAno: inicio.ano,
-    inicioMes: inicio.mes,
-  }, usuarioId);
+    const base = conta.dataVencimento ?? hojeDiaCivil();
+    const inicio = { ano: d.inicioAno ?? base.getUTCFullYear(), mes: d.inicioMes ?? base.getUTCMonth() + 1 };
+    const { regra } = await criarRecorrenciaNa(tx, empresaId, {
+      ...d,
+      descricao: d.descricao ?? conta.descricao,
+      favorecidoNome: d.favorecidoNome ?? conta.fornecedor,
+      fornecedorId: d.fornecedorId ?? conta.fornecedorId,
+      tecnicoId: d.tecnicoId ?? conta.tecnicoId,
+      categoriaId: d.categoriaId ?? conta.categoriaId,
+      centroCustoId: d.centroCustoId ?? conta.centroCustoId,
+      formaPagamento: d.formaPagamento ?? conta.formaPagamento,
+      contaBancariaId: d.contaBancariaId ?? conta.contaBancariaId,
+      codigoReferencia: d.codigoReferencia ?? conta.codigoReferencia,
+      // a conta com rateio repete o rateio (as linhas no valor da regra)
+      rateio: d.rateio ?? await rateioParaRegra(conta.id, d.valor ?? Number(conta.valorTotal), tx),
+      valor: d.valor ?? Number(conta.valorTotal),
+      inicioAno: inicio.ano,
+      inicioMes: inicio.mes,
+    }, usuarioId);
 
-  // a conta que já existia passa a ser a ocorrência daquela competência (sem duplicar)
-  const duplicada = await prisma.contaPagar.findFirst({
-    where: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes },
-    select: { id: true, recorrenciaNumero: true },
-  });
-  // nasceu agora, sem histórico (o rateio dela sai junto, em cascata)
-  if (duplicada) await prisma.contaPagar.delete({ where: { id: duplicada.id } });
-  await prisma.contaPagar.update({
-    where: { id: conta.id },
-    data: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes, recorrenciaNumero: duplicada?.recorrenciaNumero ?? null },
-  });
-  return { regra };
+    // a conta que já existia passa a ser a ocorrência daquela competência (sem duplicar)
+    const duplicada = await tx.contaPagar.findFirst({
+      where: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes },
+      select: { id: true, recorrenciaNumero: true },
+    });
+    // nasceu agora, sem histórico (o rateio dela sai junto, em cascata)
+    if (duplicada) await tx.contaPagar.delete({ where: { id: duplicada.id } });
+    await tx.contaPagar.update({
+      where: { id: conta.id },
+      data: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes, recorrenciaNumero: duplicada?.recorrenciaNumero ?? null },
+    });
+    return { regra };
+  }, { timeout: 60_000, maxWait: 10_000 });
 }

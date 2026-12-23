@@ -12,10 +12,11 @@ import { pagarFatura } from "@/lib/financeiro/fatura-cartao-server";
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const g = await exigirPermissao("financeiro", "fluxoCaixa");
   if (g.erro) return g.resposta;
-  const parsed = pagarFaturaSchema.safeParse(await req.json().catch(() => ({})));
+  const corpo = await req.json().catch(() => ({}));
+  const parsed = pagarFaturaSchema.safeParse(corpo);
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const u = g.session.user!;
-  const r = await pagarFatura(u.empresaId, u.id ?? null, (await ctx.params).id, parsed.data);
-  if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos }, { status: r.status });
+  const r = await pagarFatura(u.empresaId, u.id ?? null, (await ctx.params).id, parsed.data, undefined, undefined, corpo?.confirmarRepetida !== true);
+  if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos, ...(r.repetida && { repetida: true }) }, { status: r.status });
   return NextResponse.json({ id: r.id }, { status: 201 });
 }

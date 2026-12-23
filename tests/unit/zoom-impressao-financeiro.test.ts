@@ -50,8 +50,10 @@ describe("relatórios do financeiro no espaço apertado", () => {
       // O título e as células do Total
       expect(tela.match(/data-total-preso/g)?.length, v).toBeGreaterThanOrEqual(2);
       expect(tela, v).toMatch(/<th [^\n]*sticky left-0/);
-      expect(tela, v).toMatch(/overflow-x-auto/);
+      // a tabela rola de lado, direto ou pelo quadro com a Tela cheia
+      expect(tela, v).toMatch(/overflow-x-auto|\{\.\.\.quadro\.rolagem\}/);
     }
+    expect(ler("components/relatorios/quadro-relatorio.tsx")).toMatch(/overflow-x-auto/);
   });
   it("o menu lateral expõe o estado que a regra do menu fixo lê", () => {
     expect(ler("components/layout/sidebar.tsx")).toMatch(/data-menu-lateral=\{variant === "desktop" \? \(flutuando \? "hover" : colapsada \? "recolhido" : "aberto"\)/);

@@ -15,6 +15,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface SituacaoOrcamentosViewProps extends Omit<SituacaoOrcamentos, "etapa"> {
   /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
@@ -34,6 +35,8 @@ const plural = (n: number) => `${n} ${n === 1 ? "orçamento" : "orçamentos"}`;
  * resumo com a taxa de aprovação, as etapas (a linha filtra) e os orçamentos.
  */
 export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
+  const etapas = useQuadroRelatorio({ titulo: TITULO_SITUACAO_ORCAMENTOS });
+  const lista = useQuadroRelatorio({ titulo: TITULO_SITUACAO_ORCAMENTOS });
   const navegar = useNavegarRelatorio(URL_SITUACAO_ORCAMENTOS);
   const params = { etapa: p.etapa, ...paramsDoPeriodo(p.periodo) };
   const da = (e: EtapaCiclo[]) => p.etapas.filter((x) => e.includes(x.etapa)).reduce((t, x) => ({ q: t.q + x.quantidade, v: t.v + x.valor }), { q: 0, v: 0 });
@@ -68,18 +71,19 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
         <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhum orçamento criado no período.</div>
       ) : (
         <>
-          <div className="card overflow-hidden" data-etapas-orcamentos>
+          <div {...etapas.cartao} data-etapas-orcamentos>
             <div className="px-3 py-2 border-b border-surface-border">
               <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                 Por etapa
                 <Dica rotulo="Como cada valor é calculado" texto={AJUDA_SITUACAO_ORCAMENTOS} />
               </h2>
             </div>
-            <div className="overflow-x-auto">
+            {etapas.barra}
+            <div {...etapas.rolagem}>
               <table className="min-w-full text-sm">
                 <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                   <tr>
-                    <th className="text-left font-semibold px-3 py-2 w-40">Etapa</th>
+                    <th className="max-lg:sticky max-lg:left-0 max-lg:z-10 max-lg:bg-surface-alt text-left font-semibold px-3 py-2 w-40">Etapa</th>
                     <th className="text-right font-semibold px-3 py-2 border-l border-surface-border">Orçamentos</th>
                     <th className="text-left font-semibold px-3 py-2 border-l border-surface-border min-w-[180px]">% dos orçamentos</th>
                     <th className="text-right font-semibold px-3 py-2 border-l border-surface-border">Valor</th>
@@ -88,7 +92,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
                 <tbody className="divide-y divide-surface-border">
                   {p.etapas.map((e) => (
                     <tr key={e.etapa} className={cn("hover:bg-surface-alt/40", p.etapa === e.etapa && "bg-surface-alt/60")} data-etapa-orcamentos={e.etapa}>
-                      <td className="px-3 py-2">
+                      <td className={cn("max-lg:sticky max-lg:left-0 max-lg:z-10 px-3 py-2", p.etapa === e.etapa ? "max-lg:bg-surface-alt" : "max-lg:bg-white")}>
                         <button type="button" onClick={() => navegar({ etapa: p.etapa === e.etapa ? null : e.etapa })} aria-pressed={p.etapa === e.etapa} data-escolher-etapa
                           className={cn(CLASSE_ETAPA[e.etapa], "cursor-pointer")}>{e.rotulo}</button>
                       </td>
@@ -105,7 +109,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
                     </tr>
                   ))}
                   <tr className="bg-surface-alt/40 font-semibold" data-etapa-orcamentos="total">
-                    <td className="px-3 py-2 text-ink">Total</td>
+                    <td className="max-lg:sticky max-lg:left-0 max-lg:z-10 max-lg:bg-surface-alt px-3 py-2 text-ink">Total</td>
                     <td className={celula}>{p.total.quantidade}</td>
                     <td className="px-3 py-2 border-l border-surface-border" />
                     <td className={celula}>{valor(p.total.valor)}</td>
@@ -115,7 +119,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
             </div>
           </div>
 
-          <div className="card overflow-hidden" data-lista-orcamentos-situacao>
+          <div {...lista.cartao} data-lista-orcamentos-situacao>
             <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-ink">{p.etapa ? `Orçamentos: ${LABELS_ETAPA[p.etapa].toLowerCase()}` : "Orçamentos"}</h2>
               <span className="text-xs text-ink-muted">{plural(p.pagina?.total ?? p.orcamentos.length)}</span>
@@ -123,7 +127,9 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
             {p.orcamentos.length === 0 ? (
               <p className="px-3 py-6 text-sm text-ink-muted text-center">Nenhum orçamento nesta etapa.</p>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              {lista.barra}
+              <div {...lista.rolagem}>
                 <table className="min-w-full text-sm">
                   <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                     <tr>
@@ -140,7 +146,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
                       <tr key={o.id} className="hover:bg-surface-alt/40" data-orcamento-situacao={o.id}>
                         <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
                           <Link href={`/orcamentos/${o.id}`} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-orcamento>{o.codigo} · {o.nome}</Link>
-                          <span className="block text-xs text-ink-muted truncate max-w-[18rem]">{o.cliente}</span>
+                          <span className="block text-xs text-ink-muted sm:truncate max-w-[18rem]">{o.cliente}</span>
                         </th>
                         <td className="px-3 py-2 text-ink-muted whitespace-nowrap">{o.vendedor ?? "–"}</td>
                         <td className="px-3 py-2 text-ink-muted tabular-nums whitespace-nowrap">{dataBr(o.criadoEm)}</td>
@@ -152,6 +158,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
             {p.pagina && <PaginacaoRelatorio {...p.pagina} rotulo="orçamentos" />}
           </div>

@@ -59,7 +59,7 @@ export const AUTONOMIA: Record<TipoAutonomia, DefAutonomia> = {
   lancar_despesa: { rotulo: "Lançar despesa", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
   dar_baixa: { rotulo: "Informar pagamento ou recebimento", onde: "Chat: baixa e estorno", natureza: ["dinheiro"], temRotina: false },
   mudar_vencimento: { rotulo: "Alterar vencimento", onde: "Chat: contas a pagar e a receber", natureza: ["dinheiro"], temRotina: false },
-  mudar_os: { rotulo: "Alterar OS", onde: "Chat: cancelar visita, prioridade, prazo e comentário", natureza: ["operacao"], temRotina: false },
+  mudar_os: { rotulo: "Editar OS", onde: "Chat: cancelar visita, prioridade, prazo e comentário", natureza: ["operacao"], temRotina: false },
 };
 
 export const ehTipoAutonomia = (v: unknown): v is TipoAutonomia => typeof v === "string" && (TIPOS_AUTONOMIA as readonly string[]).includes(v);

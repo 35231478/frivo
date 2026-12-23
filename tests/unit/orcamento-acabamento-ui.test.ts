@@ -100,14 +100,14 @@ describe("documento: planilha, total, Para: e dados para pagamento", () => {
     const d = await html("cliente");
     const tab = d.querySelector("[data-grupo-documento='serviços'] table[data-tabela-planilha]")!;
     expect([...tab.querySelectorAll("thead th")].map((th) => [th.textContent, th.className.includes("text-right")])).toEqual([
-      ["#", true], ["Descrição", false], ["Qtd", true], ["Unitário (R$)", true], ["Total (R$)", true],
+      ["#", true], ["Descrição", false], ["Quantidade", true], ["Valor unitário (R$)", true], ["Valor total (R$)", true],
     ]);
     expect(tab.className).toMatch(/text-\[13px\]/);
     expect(tab.className).toMatch(/print:text-\[11px\]/);
     const linhas = [...tab.querySelectorAll("tbody tr[data-linha-item]")];
     expect(linhas).toHaveLength(2);
+    expect(linhas.map((tr) => tr.className.includes("bg-surface-alt/60"))).toEqual([false, true]); // zebrado
     for (const tr of linhas) {
-      expect(tr.className).toContain("even:bg-surface-alt/60"); // zebrado
       expect(tr.className).toContain("border-surface-linha"); // fio fino
       expect(tr.className).toContain("break-inside-avoid"); // linha nunca cortada na quebra de página
       for (const k of ["qtd", "unitario", "total-item"]) {

@@ -7,6 +7,8 @@
  *  - cancelado/expirado no banco: o boleto passa a Cancelado/Vencido;
  *  - códigos que o Inter ainda não tinha na emissão (nosso número, linha digitável) entram agora.
  */
+import { agendarPush, comLoteDePush } from "@/lib/push/eventos";
+import { notificarRecebimento } from "@/lib/push/eventos-financeiro";
 import { prisma } from "@/lib/prisma";
 import { adaptadorDoBoleto, adaptadores } from "@/lib/bancos";
 import type { IdBancoCobranca } from "@/lib/bancos/registro";
@@ -76,10 +78,11 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     const partes = partesDoRecebimento(saldoDaConta(conta), leitura.valorRecebido);
     const contaBancariaId = await banco.contaDeRecebimento(empresaId);
     try {
-      await prisma.$transaction((tx) => registrarRecebimento(tx, {
+      const r = await prisma.$transaction((tx) => registrarRecebimento(tx, {
         empresaId, contaId: conta.id, data: leitura.dataPagamento(reservaData), formaPagamento: "BOLETO", origem: "BOLETO", boletoPago: true,
         valor: partes.valor > 0 ? partes.valor : undefined, jurosMulta: partes.jurosMulta, desconto: partes.desconto, contaBancariaId,
       }), { timeout: 20_000 });
+      agendarPush(() => notificarRecebimento(empresaId, r.recebimentoId));
     } catch (e) {
       if (!(e instanceof ErroConta)) throw e;
       // Já recebida à mão (ou travada por outra regra): só o boleto passa a pago
@@ -109,7 +112,8 @@ export async function conferirBoletosEmAberto(empresaId: string, o: { limite?: n
   // Os já vistos nesta rodada ficam de fora (os que seguem em aberto continuam EMITIDO)
   const vistos: string[] = [];
   let completo = false;
-  while (total < limite && (!o.prazo || Date.now() < o.prazo)) {
+  // Muitos boletos pagos na mesma rodada: um resumo no celular, não um aviso por boleto
+  await comLoteDePush(async () => { while (total < limite && (!o.prazo || Date.now() < o.prazo)) {
     const lote: { id: string; boletoBanco: string | null }[] = await prisma.contaReceber.findMany({
       where: { empresaId, boletoStatus: "EMITIDO", boletoId: { not: null }, excluidaEm: null, ...(vistos.length ? { id: { notIn: vistos } } : {}) },
       select: { id: true, boletoBanco: true },
@@ -132,7 +136,7 @@ export async function conferirBoletosEmAberto(empresaId: string, o: { limite?: n
         else if (r.mudou && (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO")) cancelados++;
       } catch (e) { erros++; b.erros++; b.causa = (e as Error)?.message || b.causa; }
     }
-  }
+  } });
   // A tela de integração, por banco: nenhuma conferência deu certo = "Com erro" com a causa; alguma deu = some o erro
   for (const [banco, b] of porBanco) {
     const erro = b.erros === b.total ? b.causa ?? "o banco não respondeu" : null;

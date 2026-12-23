@@ -1,5 +1,6 @@
 "use client";
 
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { prepararDataUrl } from "@/lib/anexos-enviar";
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
@@ -324,12 +325,9 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
     // A aba do recibo abre já no clique (o navegador bloqueia a que abre depois da resposta), como no receber
     const janela = emitirRecibo ? window.open("", "_blank") : null;
     try {
-      const res = await fetch(`/api/contas-pagar/${conta.id}/pagamentos`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const res = await enviarConferindoRepetida(`/api/contas-pagar/${conta.id}/pagamentos`, {
           valor: corpo.valor, jurosMulta: corpo.jurosMulta, multa: corpo.multa, desconto: corpo.desconto, dataPagamento: d.data, formaPagamento: d.formaPagamento,
           contaBancariaId: d.contaBancariaId || null, comprovante: comprovante?.dados ?? null, observacao: d.comentario,
-        }),
       });
       if (!res.ok) { janela?.close(); const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento."; }
       if (janela) janela.location.href = hrefReciboPagar(conta.id);

@@ -191,7 +191,7 @@ export async function responderPergunta(opts: {
       });
     } catch (e) {
       // O pedido recusado (400) é defeito nosso: o motivo da API fica no log, sem a pergunta
-      if (e instanceof Anthropic.APIError && e.status === 400) console.error("[frivo-ia] a API recusou o pedido:", e.status, e.message);
+      if (e instanceof Anthropic.APIError) console.error("[frivo-ia] a API recusou o pedido:", e.status, e.message);
       // Fora do ar, lento, limite, chave: mensagem curta. Se as ferramentas já acharam algo, a lista segue.
       const tipo = e instanceof Anthropic.APIConnectionTimeoutError ? "lento"
         : e instanceof Anthropic.APIConnectionError ? "fora_do_ar"

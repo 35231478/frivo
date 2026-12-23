@@ -7,9 +7,11 @@ import type { SemDecimal } from "@/lib/decimal";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDoCep } from "@/lib/cep";
+import { cnpjCompleto, completarVazios } from "@/lib/cadastros/autofill-cnpj";
+import { enderecoDaConsulta, temEndereco } from "@/lib/clientes/endereco-principal";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { useRouter } from "next/navigation";
@@ -87,12 +89,22 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   const errosEmpresa = useErrosDoFormulario();
   const errosConfig = useErrosDoFormulario();
   const [logo, setLogo] = useState<string | null>(initialEmpresa.logo);
+  const [consultandoCnpj, setConsultandoCnpj] = useState(false);
+  const [notaCnpj, setNotaCnpj] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   // Sair sem salvar (lib/ui/sair-sem-salvar): o aviso de toda tela de edição
   const raizRef = useRef<HTMLDivElement>(null);
   useAvisoSairSemSalvar(raizRef);
 
+  // Vindo da cobrança sem forma de pagamento (#chave-pix): para no campo, que fica no fim da tela. A espera é a do foco
+  // que o painel dá ao primeiro campo quando abre
+  const campoPix = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== "#chave-pix") return;
+    const t = setTimeout(() => { campoPix.current?.focus({ preventScroll: true }); campoPix.current?.scrollIntoView?.({ block: "center" }); }, 400);
+    return () => clearTimeout(t);
+  }, []);
   const [emp, setEmp] = useState({
     nome: initialEmpresa.nome,
     nomeFantasia: initialEmpresa.nomeFantasia ?? "",
@@ -173,6 +185,19 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
       setLogo(null);
       toast("Logo excluída.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
+  }
+
+  /** CNPJ da empresa na Receita: completa só o que está vazio (o endereço, tudo ou nada). Nada é gravado antes do Salvar */
+  async function consultarCnpj() {
+    setConsultandoCnpj(true); setNotaCnpj(null);
+    try {
+      const r = await fetch(`/api/cnpj/${digitos(emp.cnpj ?? "")}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setNotaCnpj(d.erro ?? "Não foi possível consultar o CNPJ. Preencha manualmente."); return; }
+      const novo = { ...completarVazios(emp, d, ["nome", "nomeFantasia", "telefone", "email"]), ...enderecoDaConsulta(d, emp) };
+      setEmp((e) => ({ ...e, ...novo }));
+      setNotaCnpj(Object.keys(novo).length ? "Campos vazios preenchidos com os dados da Receita. Confira antes de salvar." : "Nada a preencher: os campos já têm dados.");
+    } catch { setNotaCnpj("Sem conexão. Tente de novo."); } finally { setConsultandoCnpj(false); }
   }
 
   /** O que a tela já sabe antes de mandar: razão social, e-mail e o formato do que foi trocado */
@@ -279,6 +304,13 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
               <Input value={emp.email} onChange={(e) => updateEmp("email", e.target.value)} type="email" />
             </FormField>
           </FormGrid>
+          {/* Sem endereço (empresa nova, pelo cadastro público): a Receita preenche o que falta */}
+          {cnpjCompleto(emp.cnpj) && !temEndereco(emp) && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" variant="secondary" onClick={() => void consultarCnpj()} loading={consultandoCnpj} data-consultar-cnpj-empresa>Consultar CNPJ</Button>
+            </div>
+          )}
+          {notaCnpj && <p role="status" className="text-sm text-ink-muted" data-nota-cnpj-empresa>{notaCnpj}</p>}
           <div data-campos-timbre>
             <FormGrid>
               <FormField label="Inscrição estadual" name="inscricaoEstadual" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida. Informe “Isento” quando for o caso.">
@@ -363,7 +395,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
             <FormField label="Titular" dica="Em branco, é exibida a razão social." className="sm:col-span-2"><Input caixa="nome" value={emp.bancoTitular} onChange={(e) => updateEmp("bancoTitular", e.target.value)} maxLength={120} /></FormField>
           </FormGrid>
-          <FormField label="Chave PIX"><Input value={emp.pixChave} onChange={(e) => updateEmp("pixChave", e.target.value)} placeholder="CNPJ, e-mail, telefone ou chave aleatória" maxLength={120} className="max-w-md" /></FormField>
+          <FormField label="Chave PIX"><Input ref={campoPix} value={emp.pixChave} onChange={(e) => updateEmp("pixChave", e.target.value)} placeholder="CNPJ, e-mail, telefone ou chave aleatória" maxLength={120} className="max-w-md" /></FormField>
         </FormSection>
 
         </fieldset>

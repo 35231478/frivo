@@ -44,8 +44,8 @@ const ROTULO: Record<TipoAcao, string> = {
   criar_os: "Nova OS", agendar_visita: "Agendar visita", criar_cobranca: "Nova cobrança",
   gerar_os_pmoc: "Gerar as OS do PMOC", renovar_contrato: "Renovar contrato", lembrete_cobranca: "Lembrete de cobrança", faturar_mes: "Gerar as faturas do mês",
   criar_despesa: "Nova despesa", baixar_pagar: "Informar pagamento", baixar_receber: "Informar recebimento", estornar_pagar: "Estornar pagamento", estornar_receber: "Estornar recebimento",
-  vencimento_pagar: "Alterar vencimento (a pagar)", vencimento_receber: "Alterar vencimento (a receber)",
-  trocar_tecnico: "Trocar técnico da visita", nova_visita: "Nova visita", cancelar_visita: "Cancelar visita", ajustar_os: "Alterar prioridade ou prazo", comentar_os: "Novo comentário na OS",
+  vencimento_pagar: "Editar vencimento (a pagar)", vencimento_receber: "Editar vencimento (a receber)",
+  trocar_tecnico: "Trocar técnico da visita", nova_visita: "Nova visita", cancelar_visita: "Cancelar visita", ajustar_os: "Editar prioridade ou prazo", comentar_os: "Novo comentário na OS",
 };
 const NOTA_HISTORICO = "Pelo chat do Frivo IA, com confirmação na tela.";
 const OBSERVACAO = `Lançada ${NOTA_HISTORICO.charAt(0).toLowerCase()}${NOTA_HISTORICO.slice(1)}`;

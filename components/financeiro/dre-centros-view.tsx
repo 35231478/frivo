@@ -17,6 +17,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface DreCentrosViewProps {
   periodo: PeriodoTela;
@@ -42,6 +43,8 @@ export function DreCentrosView(p: DreCentrosViewProps) {
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const alternar = (k: string) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const secoes = p.linhas.flatMap((l) => (l.tipo === "secao" ? [l.secao] : []));
+  // Período sem lançamentos: nenhuma seção tem grupo para abrir, e o menu Expandir/Recolher não faria nada
+  const temOQueAbrir = secoes.some((s) => s.grupos.length > 0);
   const tudo = () => new Set<string>([...secoes.map((s) => s.id), ...secoes.flatMap((s) => s.grupos.map((g) => g.id))]);
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const colunas = [...p.colunas.map((c, i) => ({ i, rotulo: c.nome, inativo: !c.ativo })), { i: p.colunas.length, rotulo: "Total", inativo: false }];
@@ -66,6 +69,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
   ));
 
   const vazio = p.quantidade === 0;
+  const quadro = useQuadroRelatorio({ titulo: TITULO_DRE_CENTROS, niveis: { algumAberto: abertos.size > 0, expandir: () => setAbertos(tudo()), recolher: () => setAbertos(new Set()) } });
 
   return (
     <div className="space-y-3" data-relatorio-dre-centros>
@@ -137,27 +141,30 @@ export function DreCentrosView(p: DreCentrosViewProps) {
         )}
       </div>
 
-      <div className="card overflow-hidden">
+      <div {...quadro.cartao}>
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink" data-legenda-dre>
             DRE por centro de custo
             <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem do grupo da categoria no plano (3.01, 4.01…), como na DRE. O total fecha com a DRE do mesmo período." />
           </h2>
-          <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={botao}
-            gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
-            {(fechar) => (
-              <>
-                <ItemMenu id="expandir-tudo" icone={ChevronsUpDown} onClick={() => { fechar(); setAbertos(tudo()); }}>Expandir tudo</ItemMenu>
-                <ItemMenu id="recolher-tudo" icone={ChevronsDownUp} onClick={() => { fechar(); setAbertos(new Set()); }}>Recolher tudo</ItemMenu>
-              </>
-            )}
-          </MenuAcoes>
+          {temOQueAbrir && (
+            <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={cn(botao, "max-lg:hidden")}
+              gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
+              {(fechar) => (
+                <>
+                  <ItemMenu id="expandir-tudo" icone={ChevronsUpDown} onClick={() => { fechar(); setAbertos(tudo()); }}>Expandir tudo</ItemMenu>
+                  <ItemMenu id="recolher-tudo" icone={ChevronsDownUp} onClick={() => { fechar(); setAbertos(new Set()); }}>Recolher tudo</ItemMenu>
+                </>
+              )}
+            </MenuAcoes>
+          )}
         </div>
-        <div className="overflow-x-auto">
+        {quadro.barra}
+        <div {...quadro.rolagem}>
           <table className="min-w-full text-sm" data-tabela-dre-centros>
             <thead className="bg-surface-alt/60 text-xs text-ink-muted">
               <tr>
-                <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:w-auto sm:min-w-[260px]">Descrição</th>
+                <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 max-sm:px-2 py-2 max-sm:!min-w-40 sm:min-w-[260px]">Descrição</th>
                 {colunas.map((c) => (
                   <Fragment key={c.i}>
                     <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap" data-coluna-centro={c.i} data-total-preso={c.i === total ? "" : undefined}>{c.rotulo}</th>
@@ -171,7 +178,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                 if (l.tipo === "resultado") {
                   return (
                     <tr key={l.id} className="bg-surface-alt/40 font-semibold" data-resultado-dre={l.resultado}>
-                      <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 font-[inherit] sm:whitespace-nowrap text-ink max-sm:text-xs">{l.rotulo}</th>
+                      <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 max-sm:px-2 py-2 font-[inherit] sm:whitespace-nowrap text-ink max-sm:text-xs">{l.rotulo}</th>
                       {celulas(l.valores, l.id, true)}
                     </tr>
                   );
@@ -181,12 +188,12 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                 return (
                   <Fragment key={s.id}>
                     <tr className={cn("font-semibold", s.secao === "FORA" && "text-ink-muted")} data-secao-dre={s.secao}>
-                      <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-[inherit] sm:whitespace-nowrap max-sm:text-xs">
+                      <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 max-sm:px-2 py-2 font-[inherit] sm:whitespace-nowrap max-sm:text-xs">
                         {s.grupos.length ? (
-                          <button type="button" onClick={() => alternar(s.id)} className="inline-flex items-center gap-1.5 text-left text-ink hover:text-acento" aria-expanded={aberto} data-abrir-secao={s.secao}>
+                          <button type="button" onClick={() => alternar(s.id)} className="inline-flex items-center gap-1.5 max-sm:gap-0.5 text-left text-ink hover:text-acento" aria-expanded={aberto} data-abrir-secao={s.secao}>
                             {aberto ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />} {s.rotulo}
                           </button>
-                        ) : <span className="text-ink pl-[1.375rem]">{s.rotulo}</span>}
+                        ) : <span className="text-ink max-sm:block max-sm:pl-4 sm:pl-[1.375rem]">{s.rotulo}</span>}
                       </th>
                       {celulas(s.valores, s.id)}
                     </tr>
@@ -195,8 +202,8 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                       return (
                         <Fragment key={g.id}>
                           <tr className="font-medium" data-grupo-dre={g.rotulo}>
-                            <th scope="row" className="sticky left-0 z-10 bg-white text-left font-[inherit] pl-4 sm:pl-8 pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">
-                              <button type="button" onClick={() => alternar(g.id)} className="inline-flex items-center gap-1.5 text-left text-ink hover:text-acento" aria-expanded={gAberto} data-abrir-grupo-dre={g.rotulo}>
+                            <th scope="row" className="sticky left-0 z-10 bg-white text-left font-[inherit] max-sm:pl-4 max-sm:pr-2 sm:pl-8 sm:pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">
+                              <button type="button" onClick={() => alternar(g.id)} className="inline-flex items-center gap-1.5 max-sm:gap-0.5 text-left text-ink hover:text-acento" aria-expanded={gAberto} data-abrir-grupo-dre={g.rotulo}>
                                 {gAberto ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />} {g.rotulo}
                               </button>
                             </th>
@@ -204,7 +211,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                           </tr>
                           {gAberto && g.categorias.map((c) => (
                             <tr key={c.id} data-categoria-dre={c.rotulo}>
-                              <th scope="row" className="sticky left-0 z-10 bg-white text-left font-normal text-ink-muted pl-8 sm:pl-[4.25rem] pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">{c.rotulo}</th>
+                              <th scope="row" className="sticky left-0 z-10 bg-white text-left font-normal text-ink-muted max-sm:pl-8 max-sm:pr-2 sm:pl-[4.25rem] sm:pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">{c.rotulo}</th>
                               {celulas(c.valores, c.id)}
                             </tr>
                           ))}

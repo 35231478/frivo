@@ -19,6 +19,7 @@ import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { Paginacao, ListaVazia } from "@/components/listagem/listagem-ui";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
@@ -138,7 +139,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         <Dica texto="NFS-e emitidas pelo PlugNotas a partir das medições e das OS concluídas." rotulo="Notas fiscais de serviço" lado="direita" />
         {/* Frente F, item 2: Mais ações com o zip das NFS-e do período (PDF e XML) */}
         {/* o zip é do período inteiro: só o período sem nota (sem outro filtro) deixa o item desligado */}
-        <LoteNotas vazio={dados.notas.length === 0 && !filtros.situacao && !filtros.ambiente && !filtros.q} />
+        <LoteNotas vazio={!dados.temNoLote} />
       </div>
 
       {/* Lacunas do Conta Azul (linha 127): a situação da emissão onde as notas saem, com o que falta e o atalho */}
@@ -227,6 +228,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
             </div>
 
             {/* Celular: cartões (nada de tabela cortada) */}
+            <LugarBarraCartoes tela="notas-fiscais" className="md:hidden" />
             <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
               {dados.notas.map((n) => (
                 <li key={n.id} className={cn("p-3 space-y-2", selecionados.has(n.id) && "bg-primary-50")} data-nota={n.id} data-status={n.status} data-selecionada={selecionados.has(n.id) ? "" : undefined}>

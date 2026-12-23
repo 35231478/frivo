@@ -252,6 +252,8 @@ export interface FormLancamentoProps {
   copia?: CamposDaConta;
   /** Ler documento (Frivo IA, Fase 2): a Nova abre com o que foi lido, cada campo marcado (lido, conferir, não achado) */
   documento?: PreenchimentoDocumento;
+  /** O arquivo que já entra no Anexo sem ter sido lido (compartilhado do celular) */
+  anexoInicial?: File | null;
   /** Depois de gravar (antes de sair ou de abrir a próxima): quem abriu pela leitura limpa o que leu */
   aoSalvar?: () => void;
   /** Para onde o Salvar leva (padrão: a lista). O Importar com ajuda da IA volta para a fila de documentos */
@@ -275,7 +277,7 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, voltarPara, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao }: FormLancamentoProps) {
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, anexoInicial, aoSalvar, voltarPara, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao }: FormLancamentoProps) {
   const cfg = CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
@@ -336,7 +338,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const upd = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela). O documento
   // lido pelo Ler documento já entra aqui (a pessoa pode tirar antes de salvar)
-  const [anexos, setAnexos] = useState<File[]>(() => (cfg.temAnexo && comDocumento && documento?.arquivo ? [documento.arquivo] : []));
+  const [anexos, setAnexos] = useState<File[]>(() => (!cfg.temAnexo ? [] : comDocumento && documento?.arquivo ? [documento.arquivo] : anexoInicial ? [anexoInicial] : []));
   const escolherAnexos = (lista: File[]) => {
     const { aceitos, erro } = conferirArquivos(lista);
     erros.definirCampo("anexos", erro);

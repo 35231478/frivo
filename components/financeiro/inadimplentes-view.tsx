@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import {
   ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, csvInadimplentes, csvResolvidas, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
   hrefVencidasDoCliente, mensagemLembreteCliente, MSG_INADIMPLENTES, ROTULO_RESOLVEU, URL_INADIMPLENTES,
@@ -154,16 +155,16 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
             title={faixa === f.id ? "Tirar o filtro da faixa" : `Mostrar só as contas com ${f.rotulo.toLowerCase()} de atraso`}
             className={cn("card px-4 py-3 text-left transition-colors hover:bg-surface-alt/60", faixa === f.id && "bg-primary-50 ring-2 ring-offset-1 ring-primary-200")}>
             <p className="text-xs text-ink-muted">{f.rotulo}</p>
-            <p className="text-lg font-semibold tabular-nums text-ink">{formatarMoeda(f.valor)}</p>
+            <p className="text-lg font-semibold tabular-nums text-ink"><ValorQueCabe texto={formatarMoeda(f.valor)} /></p>
             <p className="text-xs text-ink-muted">{plural(f.parcelas, "conta", "contas")}</p>
           </button>
         ))}
       </div>
 
-      <div role="tablist" aria-label="Situação da cobrança" className="flex gap-1 overflow-x-auto border-b border-surface-border" data-abas-inadimplentes>
+      <div role="tablist" aria-label="Situação da cobrança" className="flex gap-1 max-sm:gap-0 overflow-x-auto overflow-y-hidden border-b border-surface-border" data-abas-inadimplentes>
         {ABAS_INADIMPLENTES.map((a) => (
           <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => trocarAba(a.id)} data-aba={a.id}
-            className={cn("px-2 sm:px-3 py-2 -mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors",
+            className={cn("px-1.5 sm:px-3 py-2 -mb-px max-sm:grow border-b-2 text-[13px] sm:text-sm font-medium whitespace-nowrap transition-colors",
               aba === a.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
             {a.rotulo} <span className="tabular-nums text-xs text-ink-muted" data-numero-aba>({numeroDaAba[a.id]})</span>
           </button>
@@ -175,7 +176,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
           <label className="relative flex-1 min-w-[14rem] max-w-md">
             <span className="sr-only">Pesquisar cliente ou conta</span>
             <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-            <input type="search" value={busca} onChange={(e) => trocarBusca(e.target.value)} placeholder="Pesquisar cliente, número ou descrição"
+            <input type="search" value={busca} onChange={(e) => trocarBusca(e.target.value)} placeholder="Pesquisar cliente ou conta"
               className="input-base w-full pl-9" data-busca-inadimplentes />
           </label>
           {filtrando && <button type="button" onClick={limpar} className={botao} data-limpar-filtro><X className="w-4 h-4" /> Limpar filtro</button>}
@@ -280,10 +281,10 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                     <button type="button" onClick={() => alternar(c.clienteId)} aria-expanded={aberto} className="flex-1 min-w-0 text-left" data-abrir-cartao>
                       <span className="flex items-center gap-1 font-medium text-ink">
                         {aberto ? <ChevronDown className="w-4 h-4 shrink-0 text-ink-muted" /> : <ChevronRight className="w-4 h-4 shrink-0 text-ink-muted" />}
-                        <span className="truncate">{c.nome}</span>
+                        <span className="min-w-0 break-words">{c.nome}</span>
                       </span>
                       <span className="block pl-5 text-xs text-ink-muted">
-                        {plural(c.parcelas.length, "conta", "contas")} · maior atraso <span className="text-atrasado whitespace-nowrap">{dias(c.maiorAtraso)}</span>
+                        {plural(c.parcelas.length, "conta", "contas")} · maior atraso <span className="text-atrasado whitespace-nowrap">{dias(c.maiorAtraso)}</span> · <span className="whitespace-nowrap" data-percentual-cartao>{c.percentual.toLocaleString("pt-BR")}% do total</span>
                       </span>
                     </button>
                     <span className="pt-0.5 font-semibold tabular-nums whitespace-nowrap">{formatarMoeda(c.total)}</span>
@@ -500,7 +501,7 @@ function TabelaResolvidas({ lista, filtrando }: { lista: ContaResolvida[]; filtr
       {lista.map((c) => (
         <li key={c.id} className="px-4 py-3 text-sm" data-cartao-resolvida={c.id}>
           <div className="flex justify-between gap-2">
-            <span className="font-medium text-ink truncate">{c.clienteNome}</span>
+            <span className="min-w-0 font-medium text-ink break-words">{c.clienteNome}</span>
             <span className="tabular-nums whitespace-nowrap">{formatarMoeda(c.valor)}</span>
           </div>
           <Link href={`/financeiro/contas-receber?conta=${c.id}`} className="block text-xs text-ink-muted hover:text-primary-700 hover:underline">{c.numero} · {c.descricao}</Link>
@@ -522,7 +523,7 @@ function Numero({ rotulo, dado, texto, destaque }: { rotulo: string; dado: strin
   return (
     <div className="card px-4 py-3" data-numero={dado}>
       <p className="text-xs text-ink-muted">{rotulo}</p>
-      <p className={cn("text-lg font-semibold tabular-nums", destaque ? "text-atrasado" : "text-ink")}>{texto}</p>
+      <p className={cn("text-lg font-semibold tabular-nums", destaque ? "text-atrasado" : "text-ink")}><ValorQueCabe texto={texto} /></p>
     </div>
   );
 }

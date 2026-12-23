@@ -58,7 +58,11 @@ export async function POST(_req: NextRequest, { params }: Params) {
       )]
     : [];
 
-  const contrato = await prisma.$transaction(async (tx) => {
+  const r = await prisma.$transaction(async (tx) => {
+    // Dois cliques ou duas pessoas: a proposta fica travada até o contrato nascer, e quem chega depois é levado a ele
+    await tx.$executeRaw`SELECT id FROM orcamentos WHERE id = ${id} AND empresa_id = ${empresaId} FOR UPDATE`;
+    const existente = await tx.contrato.findUnique({ where: { origemOrcamentoId: id } });
+    if (existente) return { contrato: existente, jaExistia: true };
     // Número pelo contador da empresa, sob trava, na mesma transação do INSERT
     const numero = await proximoNumero(tx, empresaId, "contrato");
     const novo = await tx.contrato.create({
@@ -121,8 +125,10 @@ export async function POST(_req: NextRequest, { params }: Params) {
       },
     });
 
-    return novo;
+    return { contrato: novo, jaExistia: false };
   });
+  const { contrato } = r;
+  if (r.jaExistia) return NextResponse.json({ contratoId: contrato.id, numero: contrato.numero, jaExistia: true });
 
   // COM-1.2: a proposta virou contrato ATIVO — o contrato está fechado: gera a comissão do vendedor
   const { comissoesDoContratoNoStatus } = await import("@/lib/comissoes/contrato-server");

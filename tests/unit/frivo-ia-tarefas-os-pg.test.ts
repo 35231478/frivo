@@ -195,7 +195,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
   });
 
   it("50: mudar a prioridade", async () => {
-    const p = await preparar("50", "preparar_ajuste_os", (f) => ({ os: daOs(f), prioridade: /ur[gj]ente/.test(f) ? "URGENTE" : "" }), "Alterar prioridade");
+    const p = await preparar("50", "preparar_ajuste_os", (f) => ({ os: daOs(f), prioridade: /ur[gj]ente/.test(f) ? "URGENTE" : "" }), "Editar prioridade");
     expect(p.linhas).toEqual(["OS: OS-112, Escola Horizonte", "Serviço: Ar da sala 5 desligando sozinho", "Prioridade: Urgente (antes: Normal)"]);
     const r = await confirmar(p.token);
     expect([r.status, r.texto]).toEqual([200, "OS-112 com prioridade Urgente."]);

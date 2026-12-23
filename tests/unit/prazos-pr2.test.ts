@@ -15,6 +15,7 @@ import {
   FILTROS_PRAZO, ROTULO_FILTRO_PRAZO, atividadeAtrasou, atrasosDaOs, ehFiltroPrazo, haAtrasoParaJustificar, podeJustificarAtraso, prazoDefinido,
   prazoParaOTecnico, whereOsAtrasada, whereOsVenceHoje, wherePrazo,
 } from "@/lib/os/prazo-execucao";
+import { whereVisitaComecou } from "@/lib/os/comecou";
 import { concluidaNoPrazo } from "@/lib/desempenho/regras";
 import { PRESETS, montarPermissoes, permissoesTotais, permissoesVazias } from "@/lib/permissoes";
 import { destinoDePrazos } from "@/lib/os/rota-prazos";
@@ -49,7 +50,7 @@ describe("Lista de OS — o filtro Prazo", () => {
     expect(w.OR).toEqual([
       { prazoExecucao: { lt: diaCivil("2026-11-18") } },
       // antes do começo de hoje em Brasília (03:00 UTC) — menos o valor que é o DIA de hoje
-      { prazoExecucao: null, previsaoConclusao: { lt: new Date("2026-11-18T03:00:00.000Z"), not: diaCivil("2026-11-18") } },
+      { prazoExecucao: null, previsaoConclusao: { lt: new Date("2026-11-18T03:00:00.000Z"), not: diaCivil("2026-11-18") }, atividades: { none: whereVisitaComecou(HOJE) } },
     ]);
   });
 

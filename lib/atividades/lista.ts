@@ -20,18 +20,21 @@
  */
 import type { Prisma } from "@prisma/client";
 import { hojeDiaCivil, inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
+import { whereChegouSemIniciar } from "@/lib/os/comecou";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { condPassouDoHorario } from "@/lib/despacho/regras";
 
 /**
- * A ATIVIDADE ATRASADA (o "Precisa da sua atenção" do Painel e o filtro `atrasadas=1` da lista): aberta (agendada ou
- * em andamento) e com o dia de referência já passado em Brasília — o prazo próprio ou, sem ele, o dia agendado. É a
+ * A ATIVIDADE ATRASADA (o "Precisa da sua atenção" do Painel e o filtro `atrasadas=1` da lista): a que não começou
+ * (lib/os/comecou) e com o dia de referência já passado em Brasília — o prazo próprio ou, sem ele, o dia agendado. É a
  * mesma referência do Desempenho (lib/desempenho/regras › diaDeReferencia). A OS inativada e a solicitação ainda
  * pendente ficam fora (como na Agenda).
  */
 export function condAtividadeAtrasada(agora: Date): Prisma.AtividadeOsWhereInput {
   return {
-    status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
+    status: "AGENDADA",
+    // sem data (a "não concluída") não há chegada que valha: o prazo próprio continua contando
+    AND: [{ OR: [{ dataAgendada: null }, { NOT: whereChegouSemIniciar(agora) }] }],
     OR: [
       { prazo: { lt: hojeDiaCivil(agora) } },
       { prazo: null, dataAgendada: { lt: inicioHojeBR(agora) } },

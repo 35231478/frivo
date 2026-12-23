@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { formatarCpfCnpj, formatarData, formatarMoeda } from "@/lib/utils";
 import { descricaoDaLeitura, nomeDoDocumento, nomeLegivel, type CampoDocumento } from "@/lib/financeiro/documento-despesa";
-import { reduzirImagem, FOTO_ETIQUETA } from "@/lib/imagem-cliente";
+import { dataUrlParaArquivo, reduzirImagem, FOTO_ETIQUETA } from "@/lib/imagem-cliente";
 import type { Duplicidade, LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 import type { CampoDestacavel, DestaqueCampo, PreenchimentoDocumento } from "@/components/financeiro/lancamento/form-lancamento";
 
@@ -84,7 +84,8 @@ export async function corpoDaLeitura(f: File): Promise<{ corpo: FormData; arquiv
   let envio: Blob = f;
   try {
     const { imagem } = await reduzirImagem(f, FOTO_ETIQUETA.ladoMax, FOTO_ETIQUETA.qualidade);
-    envio = await (await fetch(imagem.dataUrl)).blob();
+    // Sem fetch: a CSP do site recusa o fetch de data URL, e a foto ia no tamanho original
+    envio = dataUrlParaArquivo(imagem.dataUrl, "documento.jpg");
   } catch { /* o navegador não abriu a foto: vai a original e o servidor confere o formato */ }
   corpo.append("arquivo", envio, "documento.jpg");
   return { corpo, arquivo: arquivoDaFoto(envio, f) };
