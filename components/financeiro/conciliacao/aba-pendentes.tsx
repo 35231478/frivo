@@ -318,7 +318,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, centros, aoMudar
   const erro = (k: string) => erros[k] && <span className="block mt-1 text-xs text-atrasado">{erros[k]}</span>;
 
   return (
-    <div className="grid gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] lg:items-stretch" data-par={linha.id}>
+    <div className="grid grid-cols-1 gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] lg:items-stretch" data-par={linha.id}>
       {/* Linha do banco */}
       <div className="rounded-card border border-surface-border bg-white flex flex-col" data-linha-banco>
         <div className="p-4 space-y-1.5 flex-1">
@@ -383,7 +383,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, centros, aoMudar
             {aba === "novo" && bloqueado ? (
               <p className="rounded-lg bg-atencao-claro border border-atencao/20 px-3 py-2 text-sm text-atencao-texto" data-sem-lancar>{semLancar}</p>
             ) : aba === "novo" ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="block text-sm font-medium text-ink mb-1">Descrição <span className="text-atrasado">*</span></span>
                   <input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={300} className={campo} data-campo-conc="descricao" />
@@ -412,7 +412,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, centros, aoMudar
                 </div>
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="block text-sm font-medium text-ink mb-1">{entrada ? "Conta de origem" : "Conta de destino"} <span className="text-atrasado">*</span></span>
                   <select value={outraContaId} onChange={(e) => setOutraContaId(e.target.value)} className={campo} data-campo-conc="outraContaId">

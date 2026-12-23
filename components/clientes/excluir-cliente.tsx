@@ -22,14 +22,27 @@ export function ExcluirCliente({ id, nome, className, rotulo = false }: { id: st
 }
 
 /**
- * Pergunta e exclui (o item "Excluir" do Mais ações da ficha e da linha da lista); `aoExcluir`: para onde ir depois. Na
- * linha a lista não calcula o histórico: o servidor confere ao apagar e, com histórico, a janela diz qual é e oferece
- * Inativar (`aoInativar`, para quem pode).
+ * Pergunta e exclui (o item "Excluir" do Mais ações da ficha e da linha da lista). `aoExcluir`: para onde ir depois.
+ * `linha`: a lista não calcula o histórico; o servidor confere ao apagar e, com histórico, a janela diz qual é e oferece
+ * Inativar (`aoInativar`, para quem pode). `conferirAntes`: a ficha não conseguiu saber se há histórico; o clique confere
+ * antes de perguntar.
  */
-export function useExcluirCliente(id: string, nome: string, aoExcluir?: () => void, linha?: { url: string; aoInativar?: () => void }) {
+export function useExcluirCliente(id: string, nome: string, aoExcluir?: () => void,
+  { linha, conferirAntes = false }: { linha?: { url: string; aoInativar?: () => void }; conferirAntes?: boolean } = {}) {
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
+  /** Lê o histórico agora; com histórico ou sem resposta, avisa e não segue */
+  async function semHistorico(): Promise<boolean> {
+    setOcupado(true);
+    const r = await fetch(`/api/clientes/${id}/excluir`, { cache: "no-store" }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    setOcupado(false);
+    if (r?.ok && j?.excluivel === true) return true;
+    toast(j?.historico?.length ? `Este cliente tem histórico (${j.historico.join(", ")}): use Inativar.` : j?.erro ?? "Não foi possível conferir o histórico. Tente de novo.", "erro");
+    return false;
+  }
   async function excluir() {
+    if (conferirAntes && !(await semHistorico())) return;
     const ok = await confirmar({
       titulo: `Excluir ${nome}?`,
       mensagem: linha
