@@ -2,6 +2,7 @@
  * Caçada do financeiro, 5ª volta (docs/varredura/cacada-financeiro5.md): PostgreSQL real, rotas de verdade.
  *  - F5-1: "Esta e as próximas em aberto" na despesa que se repete não recua o vencimento das próximas.
  *  - F5-2: devolver ao fornecedor abate a parcela e leva o rateio dela junto.
+ *  - F5-3: renegociar leva o rateio (ou as categorias diferentes) das originais para a conta nova.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/cacada-financeiro5-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -139,5 +140,50 @@ describe.skipIf(!URL_PG)("Caçada do financeiro 5 (PostgreSQL real)", () => {
     const depois = await prisma.contaPagar.findUniqueOrThrow({ where: { id: conta.id } });
     expect([Number(depois.valorTotal), Number(depois.saldoRestante)]).toEqual([800, 800]);
     expect((await lerRateioPagar(prisma, conta.id)).map((l) => [l.categoriaId, l.valor])).toEqual([["catA", 560], ["catB", 240]]);
+  });
+
+  describe("F5-3: a conta da renegociação leva a divisão por categoria e centro das originais", () => {
+    const conta = (id: string, valor: number, categoriaId: string | null, centroCustoId: string | null = null, valorRecebido = 0) => prisma.contaReceber.create({
+      data: { id, empresaId: "e1", clienteId: "cli", numero: id, descricao: "Obra", valor, valorRecebido, status: "A_RECEBER", dataVencimento: new Date("2027-01-15"), dataCompetencia: new Date("2027-01-05"), categoriaId, centroCustoId },
+    });
+    const rateioDe = async (id: string) => {
+      const { lerRateio } = await import("@/lib/financeiro/rateio-receber-server");
+      return (await lerRateio(prisma, id)).map((l) => [l.categoriaId, l.valor, l.centros.map((c) => `${c.centroCustoId}:${c.valor}`).join(" ")]);
+    };
+    beforeAll(async () => {
+      await prisma.cliente.create({ data: { id: "cli", empresaId: "e1", nome: "Hospital Central", cpfCnpj: "11222333000181" } });
+      for (const id of ["Instalação", "Peças vendidas"]) await prisma.categoriaFinanceira.create({ data: { id, empresaId: "e1", nome: id, tipo: "RECEITA" } });
+      for (const id of ["Norte", "Sul"]) await prisma.centroCusto.create({ data: { id, empresaId: "e1", nome: id } });
+    });
+
+    it("conta com rateio, recebida em parte, com juros, em 2 parcelas: cada parcela dividida, e a soma fecha", async () => {
+      await conta("R1", 1200, "Instalação", null, 200);
+      const { gravarRateio } = await import("@/lib/financeiro/rateio-receber-server");
+      await gravarRateio(prisma, { empresaId: "e1", contaId: "R1", linhas: [
+        { categoriaId: "Instalação", valor: 840, percentual: 70, centros: [{ centroCustoId: "Norte", valor: 840, percentual: 100 }] }, { categoriaId: "Peças vendidas", valor: 360, percentual: 30, centros: [] },
+      ] });
+      const r = await chamar("contas-receber/renegociar", "POST", { contaIds: ["R1"], juros: 100, parcelas: [{ vencimento: "2027-02-10", valor: 550 }, { vencimento: "2027-03-10", valor: 550 }] });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      expect(await rateioDe(r.json.id)).toEqual([["Instalação", 770, "Norte:770"], ["Peças vendidas", 330, ""]]);
+      for (const p of r.json.parcelas) expect(await rateioDe(p.id)).toEqual([["Instalação", 385, "Norte:385"], ["Peças vendidas", 165, ""]]);
+    });
+
+    it("duas contas de categorias diferentes: o dinheiro de cada uma continua na categoria dela", async () => {
+      await conta("D1", 300, "Instalação", "Norte"); await conta("D2", 100, "Peças vendidas", "Sul");
+      const r = await chamar("contas-receber/renegociar", "POST", { contaIds: ["D1", "D2"], parcelas: [{ vencimento: "2027-02-10", valor: 400 }] });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      expect(await rateioDe(r.json.id)).toEqual([["Instalação", 300, "Norte:300"], ["Peças vendidas", 100, "Sul:100"]]);
+      expect((await prisma.contaReceber.findUnique({ where: { id: r.json.id } })).categoriaId).toBe("Instalação");
+    });
+
+    it("uma delas sem categoria, ou todas iguais: sem rateio, como antes", async () => {
+      await conta("S1", 300, "Instalação"); await conta("S2", 100, null);
+      const sem = await chamar("contas-receber/renegociar", "POST", { contaIds: ["S1", "S2"], parcelas: [{ vencimento: "2027-02-10", valor: 400 }] });
+      expect(await rateioDe(sem.json.id)).toEqual([]);
+      await conta("I1", 300, "Instalação"); await conta("I2", 100, "Instalação");
+      const igual = await chamar("contas-receber/renegociar", "POST", { contaIds: ["I1", "I2"], parcelas: [{ vencimento: "2027-02-10", valor: 400 }] });
+      expect(await rateioDe(igual.json.id)).toEqual([]);
+      expect((await prisma.contaReceber.findUnique({ where: { id: igual.json.id } })).categoriaId).toBe("Instalação");
+    });
   });
 });

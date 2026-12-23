@@ -10,6 +10,7 @@
  * das cobranças originais). Desfazer: só enquanto nenhum dinheiro se mexeu nas cobranças novas.
  */
 import { diaValido, MIN_PARCELAS, motivoPlanoInvalido, saldoDaConta, somaParcelas, type ParcelaPlano } from "@/lib/financeiro/parcelas";
+import { comCentroUnico, distribuirRateio, motivoRateioInvalido, rateioPorParcela, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 
 const cent = (v: number) => Math.round(v * 100);
@@ -247,4 +248,37 @@ export function avisoMesFechado(contas: { numero: string; mesFechado?: string | 
   if (!fechadas.length) return null;
   const meses = [...new Set(fechadas.map((c) => c.mesFechado!))].sort().map((m) => m.split("-").reverse().join("/")).join(", ");
   return `Mês já fechado (${meses}): ${fechadas.length === 1 ? `${fechadas[0].numero} mantém` : `${fechadas.length} contas mantêm`} a competência original.`;
+}
+
+/** Uma cobrança renegociada, para compor o rateio da conta nova: o saldo e a classificação dela */
+export interface ClassificacaoOriginal { saldo: number; categoriaId: string | null; centroCustoId: string | null; rateio: readonly LinhaRateio[] }
+
+/**
+ * O rateio da conta nova: o saldo de cada original pelas categorias e pelos centros dela, somado e levado para o total
+ * novo. Sem isso, o dinheiro da renegociação entrava inteiro na categoria da maior linha (ou em nenhuma, juntando contas
+ * de categorias diferentes). null = sem rateio: uma categoria só, alguma original sem categoria, ou valor pequeno demais
+ * para dividir (na conta ou numa das parcelas). Centro em só uma parte da categoria: a linha fica sem centro.
+ */
+export function rateioDaRenegociacao(originais: readonly ClassificacaoOriginal[], total: number, parcelas: readonly number[]): LinhaRateio[] | null {
+  const porCategoria = new Map<string, { valor: number; centros: Map<string, number> }>();
+  for (const o of originais) {
+    const linhas = temRateio(o.rateio) ? distribuirRateio(o.rateio, o.saldo)
+      : o.categoriaId ? [comCentroUnico({ categoriaId: o.categoriaId, valor: o.saldo, percentual: 100, centros: [] }, o.centroCustoId)] : null;
+    if (!linhas) return null;
+    for (const l of linhas) {
+      const x = porCategoria.get(l.categoriaId) ?? { valor: 0, centros: new Map<string, number>() };
+      x.valor += cent(l.valor);
+      for (const c of l.centros) x.centros.set(c.centroCustoId, (x.centros.get(c.centroCustoId) ?? 0) + cent(c.valor));
+      porCategoria.set(l.categoriaId, x);
+    }
+  }
+  const juntas = [...porCategoria].filter(([, x]) => x.valor > 0).map(([categoriaId, x]): LinhaRateio => ({
+    categoriaId, valor: reais(x.valor), percentual: 0,
+    centros: [...x.centros.values()].reduce((s, v) => s + v, 0) === x.valor
+      ? [...x.centros].filter(([, v]) => v > 0).map(([centroCustoId, v]) => ({ centroCustoId, valor: reais(v), percentual: 0 })) : [],
+  }));
+  if (!temRateio(juntas)) return null;
+  const linhas = distribuirRateio(juntas, total);
+  if (motivoRateioInvalido(total, linhas)) return null;
+  return parcelas.length > 1 && rateioPorParcela(linhas, parcelas).some((r, k) => motivoRateioInvalido(parcelas[k], r)) ? null : linhas;
 }

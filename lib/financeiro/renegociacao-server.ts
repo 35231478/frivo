@@ -15,8 +15,9 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import {
   composicaoDoRecebido, descontoDaConta, descricaoRenegociacao, MAX_PARCELAS_RENEGOCIACAO, motivoDescontoInvalido, motivoEncargosInvalidos,
   motivoNaoDesfazer, motivoNaoRenegociar, motivoParcelasInvalidas, motivoPlanoRenegociacao, motivoSelecaoInvalida, motivoTextoDesfazer,
-  rotuloLembrete, somarEncargos, totalRenegociacao, valorDaParcela, venceDepoisDeHoje, type DescontoAntecipado, type ParcelaRenegociada,
+  rateioDaRenegociacao, rotuloLembrete, somarEncargos, totalRenegociacao, valorDaParcela, venceDepoisDeHoje, type DescontoAntecipado, type ParcelaRenegociada,
 } from "@/lib/financeiro/renegociacao";
+import { camposDoPrincipal, gravarRateio, lerRateio } from "@/lib/financeiro/rateio-receber-server";
 import { avisoCompetenciaMantida, mesPorExtenso, type CompetenciaDaRenegociacao } from "@/lib/financeiro/renegociacao-competencia";
 import { diasDaCompetencia } from "@/lib/financeiro/renegociacao-competencia-server";
 import { comMesAberto, mesesFechados } from "@/lib/financeiro/mes-fechado-server";
@@ -95,6 +96,10 @@ async function renegociarSemTrava(tx: Tx, p: PedidoRenegociar) {
   const base = contas[0];
   const comum = <K extends "categoriaId" | "categoria" | "centroCustoId" | "contaBancariaId" | "formaPagamento" | "banco" | "clienteCnpj">(k: K) =>
     contas.every((c) => c[k] === base[k]) ? base[k] : null;
+  // Contas com rateio, ou de categorias diferentes: a nova leva a divisão, e o dinheiro entra em cada categoria
+  const classificadas = [];
+  for (const [k, c] of contas.entries()) classificadas.push({ saldo: saldos[k], categoriaId: c.categoriaId, centroCustoId: c.centroCustoId, rateio: await lerRateio(tx, c.id) });
+  const rateio = rateioDaRenegociacao(classificadas, doTotal.aReceber, p.plano.map(valorDaParcela));
   const numero = await proximoNumeroContaReceber(p.empresaId, tx);
   // A competência: hoje; a cobrança de um mês já fechado fica onde estava (o mês fechado não muda)
   const hojeDia = hojeDiaCivil();
@@ -119,12 +124,14 @@ async function renegociarSemTrava(tx: Tx, p: PedidoRenegociar) {
       formaPagamento: p.formaPagamento ?? comum("formaPagamento"),
       contaBancariaId: p.contaBancariaId !== undefined ? p.contaBancariaId : comum("contaBancariaId"),
       banco: p.contaBancariaId !== undefined ? null : comum("banco"),
-      categoriaId: comum("categoriaId"), categoria: comum("categoria"), centroCustoId: comum("centroCustoId"),
+      ...(rateio ? await camposDoPrincipal(tx, rateio) : { categoriaId: comum("categoriaId"), categoria: comum("categoria"), centroCustoId: comum("centroCustoId") }),
       observacao: p.observacao?.trim() || null,
       renegJuros: doTotal.juros, renegMulta: doTotal.multa, renegDesconto: doTotal.desconto,
       ...(p.plano.length === 1 && combinado(p.plano[0])),
     },
   });
+
+  if (rateio) await gravarRateio(tx, { empresaId: p.empresaId, contaId: nova.id, linhas: rateio });
 
   for (const [k, c] of contas.entries()) {
     // Guardado: só renegocia se ainda está como lemos (sem boleto emitido nem baixa no meio)
