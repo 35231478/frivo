@@ -9,7 +9,7 @@ import { pode as podeFn } from "@/lib/permissoes";
 import { podePerfilFornecedor, textoDoTipo } from "@/lib/clientes/perfis";
 import { marcarFornecedorAoLancar, trocarPerfil, type Permite } from "@/lib/clientes/perfis-server";
 import type { QuemAlterou } from "@/lib/clientes/alteracoes-server";
-import { lerEscolha, PREFIXO_CADASTRO_CLIENTE, PREFIXO_SO_FORNECEDOR, type OpcaoEscolha, type PapelEscolha } from "@/lib/clientes/escolha";
+import { lerEscolha, telefonesDoCadastro, PREFIXO_CADASTRO_CLIENTE, PREFIXO_SO_FORNECEDOR, type OpcaoEscolha, type PapelEscolha } from "@/lib/clientes/escolha";
 
 type Tx = Prisma.TransactionClient;
 
@@ -24,19 +24,21 @@ export function permiteDoUsuario(u: { permissoes: unknown; role: string }): Perm
 
 /**
  * As opções do campo: todo cadastro ativo da empresa, com o tipo ao lado do nome. Quem não tem o tipo do campo só
- * aparece se a pessoa pode marcá-lo (senão não conseguiria salvar).
+ * aparece se a pessoa pode marcá-lo (senão não conseguiria salvar). `comTelefone`: só no papel cliente, para achar pelo
+ * número; sem ele, o telefone nem sai do banco.
  */
-export async function opcoesDeEscolha(empresaId: string, papel: PapelEscolha, permite: Permite, atual?: string | null): Promise<OpcaoEscolha[]> {
+export async function opcoesDeEscolha(empresaId: string, papel: PapelEscolha, permite: Permite, atual?: string | null, comTelefone = false): Promise<OpcaoEscolha[]> {
+  const fones = comTelefone && papel === "cliente";
   const [clientes, avulsos] = await Promise.all([
     prisma.cliente.findMany({
       where: { empresaId, ativo: true },
-      select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, perfilCliente: true, fornecedor: { select: { id: true, perfilFornecedor: true, ativo: true } } },
+      select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, perfilCliente: true, telefone: fones, celular: fones, fornecedor: { select: { id: true, perfilFornecedor: true, ativo: true } } },
       orderBy: { nome: "asc" },
       take: LIMITE,
     }),
     prisma.fornecedor.findMany({
       where: { empresaId, ativo: true, clienteId: null },
-      select: { id: true, nome: true, documento: true, perfilFornecedor: true },
+      select: { id: true, nome: true, documento: true, perfilFornecedor: true, telefone: fones },
       orderBy: { nome: "asc" },
       take: LIMITE,
     }),
@@ -47,7 +49,7 @@ export async function opcoesDeEscolha(empresaId: string, papel: PapelEscolha, pe
     const eFornecedor = !!c.fornecedor && c.fornecedor.perfilFornecedor !== false && c.fornecedor.ativo;
     if (!eCliente && !eFornecedor) continue;
     const tipo = textoDoTipo({ cliente: eCliente, fornecedor: eFornecedor });
-    const base = { nome: c.nome, nomeFantasia: c.nomeFantasia, cpfCnpj: c.cpfCnpj, tipo };
+    const base = { nome: c.nome, nomeFantasia: c.nomeFantasia, cpfCnpj: c.cpfCnpj, tipo, ...(fones ? { telefones: telefonesDoCadastro(c) } : {}) };
     if (papel === "cliente") {
       if (eCliente) opcoes.push({ ...base, valor: c.id, falta: false });
       else if (permite.clienteEditar) opcoes.push({ ...base, valor: `${PREFIXO_CADASTRO_CLIENTE}${c.id}`, falta: true });
@@ -56,7 +58,7 @@ export async function opcoesDeEscolha(empresaId: string, papel: PapelEscolha, pe
   }
   for (const f of avulsos) {
     if (f.perfilFornecedor === false) continue;
-    const base = { nome: f.nome, nomeFantasia: null, cpfCnpj: f.documento, tipo: textoDoTipo({ cliente: false, fornecedor: true }) };
+    const base = { nome: f.nome, nomeFantasia: null, cpfCnpj: f.documento, tipo: textoDoTipo({ cliente: false, fornecedor: true }), ...(fones ? { telefones: telefonesDoCadastro(f) } : {}) };
     if (papel === "fornecedor") opcoes.push({ ...base, valor: f.id, falta: false });
     else if (permite.clienteCriar) opcoes.push({ ...base, valor: `${PREFIXO_SO_FORNECEDOR}${f.id}`, falta: true });
   }
