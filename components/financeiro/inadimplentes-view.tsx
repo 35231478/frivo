@@ -4,14 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, BarChart3, Bell, ChevronDown, ChevronRight, Download, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, X,
+  BarChart3, Bell, ChevronDown, ChevronRight, Download, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, X,
 } from "lucide-react";
 import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 import {
-  ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, csvInadimplentes, csvResolvidas, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
+  ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, csvInadimplentes, csvResolvidas, ehFaixaAtraso, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
   hrefVencidasDoCliente, mensagemLembreteCliente, MSG_INADIMPLENTES, ROTULO_RESOLVEU, URL_INADIMPLENTES,
   type AbaInadimplentes, type AnaliseInadimplentes, type ClienteInadimplente, type ContaResolvida, type EventoCobranca, type FaixaAtraso,
   type ParcelaVencida,
@@ -20,6 +20,7 @@ import { motivoNaoMarcarPerda } from "@/lib/financeiro/perda-estorno";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { GavetaCobrancas } from "@/components/config/cobrancas-config";
 import { toast } from "@/components/ui/avisos";
@@ -43,11 +44,15 @@ export interface InadimplentesViewProps {
 const dia = (iso: string) => iso.split("-").reverse().join("/");
 const dias = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
 const NOME_TELA = "Inadimplentes";
+/** A etiqueta com o número de cada aba, na cor da situação (como no Conta Azul) */
+const COR_DA_ABA: Record<AbaInadimplentes, string> = {
+  atrasadas: "bg-atrasado-claro text-atrasado-texto", andamento: "bg-atencao-claro text-atencao-texto", resolvidas: "bg-ok-claro text-ok-texto",
+};
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /**
  * Inadimplentes (docs/financeiro/relatorios.md; no catálogo, "Análise de inadimplentes"): o resumo (total vencido, clientes, contas e o atraso médio),
- * as faixas de atraso (cada uma filtra a tabela; clicar de novo tira o filtro), a busca e os grupos por cliente. O nome do cliente leva às vencidas dele no Contas a receber; a conta abre o detalhe dela.
+ * o filtro por faixa de atraso, a busca e os grupos por cliente. O nome do cliente leva às vencidas dele no Contas a receber; a conta abre o detalhe dela.
  * Exportar baixa a planilha do que está na tela.
  *
  * C4 (tela de trabalho): as abas Atrasadas (vencidas sem cobrança depois do vencimento), Em andamento (cobradas ou com
@@ -55,7 +60,8 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  *
  * 23/12/2026, como no Conta Azul: os clientes já abertos, com o número de contas e o total; as caixas para renegociar só
  * as marcadas; o histórico na linha; e no Ações da conta, Enviar lembrete, Renegociar, Informar recebimento e Marcar
- * como perda. No topo, Extrato, Relatórios e Configurar cobranças (a gaveta da multa e dos juros).
+ * como perda. No topo, Extrato, Relatórios e Configurar cobranças (a gaveta da multa e dos juros). A tela é item do menu
+ * Financeiro; no alto, a chamada e o total em aberto; a pesquisa fica na linha das abas e a faixa de atraso é um filtro.
  */
 export function InadimplentesView({ analise, resolvidas = [], remetente = null, abaInicial = "atrasadas", hoje, faixaInicial, buscaInicial }: InadimplentesViewProps) {
   const router = useRouter();
@@ -93,12 +99,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
     const s = q.toString();
     window.history.replaceState(null, "", `${URL_INADIMPLENTES}${s ? `?${s}` : ""}`);
   };
-  // Na aba Resolvidas a faixa não vale: clicar numa faixa volta para as Atrasadas
-  const trocarFaixa = (f: FaixaAtraso) => {
-    const nova = faixa === f && !emResolvidas ? null : f;
-    const ab = emResolvidas ? "atrasadas" : aba;
-    setFaixa(nova); setAba(ab); guardar(nova, busca, ab);
-  };
+  const trocarFaixa = (f: FaixaAtraso | null) => { setFaixa(f); guardar(f, busca); };
   const trocarAba = (ab: AbaInadimplentes) => { setAba(ab); guardar(faixa, busca, ab); };
   const depoisDaAcao = () => { setAcao(null); setMarcadas(new Set()); router.refresh(); };
 
@@ -153,7 +154,6 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
-          <Link href={URL_RELATORIOS} className="p-2 bg-surface-alt rounded-lg text-ink-muted hover:text-ink" aria-label="Voltar aos relatórios" data-voltar-relatorios><ArrowLeft className="w-5 h-5" /></Link>
           <div className="min-w-0">
             <TituloComEstrela id="inadimplentes" nome={NOME_TELA}>
               <h1 className="page-title">{NOME_TELA}</h1>
@@ -178,33 +178,35 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
       </div>
       <GavetaCobrancas aberta={cobrancas} onFechar={() => setCobrancas(false)} />
 
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4" data-resumo-inadimplentes>
-        <Numero rotulo="Total vencido" dado="total" texto={formatarMoeda(analise.total)} destaque />
-        <Numero rotulo="Clientes" dado="clientes" texto={String(analise.clientes.length)} />
-        <Numero rotulo="Contas vencidas" dado="contas" texto={String(analise.parcelas)} />
-        <Numero rotulo="Atraso médio (pelo valor)" dado="atraso" texto={dias(analise.atrasoMedio)} />
+      {/* Como no Conta Azul: a chamada da tela à esquerda e o total à direita (os oito cartões viraram esta linha e o filtro de atraso) */}
+      <div className="card px-4 py-3 flex items-center justify-between gap-x-6 gap-y-2 flex-wrap" data-resumo-inadimplentes>
+        <div className="min-w-0">
+          <h2 className="section-title">{MSG_INADIMPLENTES.chamada}</h2>
+          <p className="text-sm text-ink-muted" data-resumo-atraso>
+            {plural(analise.clientes.length, "cliente", "clientes")} · {plural(analise.parcelas, "conta vencida", "contas vencidas")}
+            {analise.parcelas > 0 && <> · atraso médio de {dias(analise.atrasoMedio)}</>}
+          </p>
+        </div>
+        <p className="text-sm text-ink-muted whitespace-nowrap sm:text-right" data-numero="total">Total em aberto <span className="block text-xl font-semibold tabular-nums text-atrasado">{formatarMoeda(analise.total)}</span></p>
       </div>
 
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4" role="group" aria-label="Faixas de atraso" data-faixas-atraso>
-        {analise.faixas.map((f) => (
-          <button key={f.id} type="button" onClick={() => trocarFaixa(f.id)} aria-pressed={faixa === f.id} data-faixa={f.id}
-            title={faixa === f.id ? "Tirar o filtro da faixa" : `Mostrar só as contas com ${f.rotulo.toLowerCase()} de atraso`}
-            className={cn("card px-4 py-3 text-left transition-colors hover:bg-surface-alt/60", faixa === f.id && "bg-primary-50 ring-2 ring-offset-1 ring-primary-200")}>
-            <p className="text-xs text-ink-muted">{f.rotulo}</p>
-            <p className="text-lg font-semibold tabular-nums text-ink">{formatarMoeda(f.valor)}</p>
-            <p className="text-xs text-ink-muted">{plural(f.parcelas, "conta", "contas")}</p>
-          </button>
-        ))}
-      </div>
-
-      <div role="tablist" aria-label="Situação da cobrança" className="flex gap-1 overflow-x-auto border-b border-surface-border" data-abas-inadimplentes>
-        {ABAS_INADIMPLENTES.map((a) => (
-          <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => trocarAba(a.id)} data-aba={a.id}
-            className={cn("px-2 sm:px-3 py-2 -mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors",
-              aba === a.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
-            {a.rotulo} <span className="tabular-nums text-xs text-ink-muted" data-numero-aba>({numeroDaAba[a.id]})</span>
-          </button>
-        ))}
+      {/* As abas e, à direita na mesma linha, a pesquisa (no celular, a pesquisa vem embaixo) */}
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:border-b sm:border-surface-border" data-linha-abas>
+        <div role="tablist" aria-label="Situação da cobrança" className="flex gap-1 overflow-x-auto border-b border-surface-border sm:border-b-0" data-abas-inadimplentes>
+          {ABAS_INADIMPLENTES.map((a) => (
+            <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => trocarAba(a.id)} data-aba={a.id}
+              className={cn("px-2 sm:px-3 py-2 sm:-mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors",
+                aba === a.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
+              {a.rotulo} <span className={cn("ml-0.5 inline-block min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums", COR_DA_ABA[a.id])} data-numero-aba>{numeroDaAba[a.id]}</span>
+            </button>
+          ))}
+        </div>
+        <label className="relative w-full sm:w-80 sm:mb-1.5">
+          <span className="sr-only">Pesquisar cliente ou conta</span>
+          <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+          <input type="search" value={busca} onChange={(e) => trocarBusca(e.target.value)} placeholder="Pesquisar por cliente ou conta"
+            className="input-base w-full pl-9" data-busca-inadimplentes />
+        </label>
       </div>
 
       <section className="card overflow-hidden" data-tabela-inadimplentes>
@@ -215,12 +217,12 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
           </div>
         )}
         <header className="flex items-center gap-3 flex-wrap px-4 py-3 border-b border-surface-border">
-          <label className="relative flex-1 min-w-[14rem] max-w-md">
-            <span className="sr-only">Pesquisar cliente ou conta</span>
-            <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-            <input type="search" value={busca} onChange={(e) => trocarBusca(e.target.value)} placeholder="Pesquisar cliente, número ou descrição"
-              className="input-base w-full pl-9" data-busca-inadimplentes />
-          </label>
+          {!emResolvidas && (
+            <Select value={faixa ?? ""} onChange={(e) => trocarFaixa(ehFaixaAtraso(e.target.value) ? e.target.value : null)} aria-label="Dias de atraso" className="w-full sm:w-72" data-filtro-atraso>
+              <option value="">Qualquer atraso</option>
+              {analise.faixas.map((f) => <option key={f.id} value={f.id}>{f.rotulo} · {formatarMoeda(f.valor)} ({plural(f.parcelas, "conta", "contas")})</option>)}
+            </Select>
+          )}
           {filtrando && <button type="button" onClick={limpar} className={botao} data-limpar-filtro><X className="w-4 h-4" /> Limpar filtro</button>}
           {!emResolvidas && (
             <button type="button" onClick={() => setFechados(todosAbertos ? new Set(clientes.map((c) => c.clienteId)) : new Set())}
@@ -596,11 +598,3 @@ function TabelaResolvidas({ lista, filtrando }: { lista: ContaResolvida[]; filtr
   );
 }
 
-function Numero({ rotulo, dado, texto, destaque }: { rotulo: string; dado: string; texto: string; destaque?: boolean }) {
-  return (
-    <div className="card px-4 py-3" data-numero={dado}>
-      <p className="text-xs text-ink-muted">{rotulo}</p>
-      <p className={cn("text-lg font-semibold tabular-nums", destaque ? "text-atrasado" : "text-ink")}>{texto}</p>
-    </div>
-  );
-}

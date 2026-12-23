@@ -21,7 +21,7 @@ const temPagina = (href: string) => existsSync(join(process.cwd(), "app/(dashboa
 describe("menu lateral de 16/12: Financeiro", () => {
   it("a ordem do Conta Azul, Faturamento e Cadastros; Custo de pessoal em Relatórios; Pedidos de compra só no Estoque", async () => {
     expect(grupos("financeiro")).toEqual([
-      [null, ["Painel"]], [null, ["Contas a receber"]], [null, ["Contas a pagar"]],
+      [null, ["Painel"]], [null, ["Contas a receber"]], [null, ["Inadimplentes"]], [null, ["Contas a pagar"]], // Inadimplentes: item do menu, como no Conta Azul (23/12)
       [null, ["Extrato de movimentações"]], [null, ["Fluxo de caixa"]], [null, ["Visão de competência"]], [null, ["Contas financeiras"]],
       // Notas recebidas: a busca automática das NFS-e (21/12). Notas de compra (acesso e contador, PR 3): só para quem
       // tem o fiscal e não tem o Estoque (o contador); a mesma tela de Estoque › Notas de compra

@@ -339,6 +339,8 @@ export const API_INADIMPLENTES = "/api/financeiro/inadimplentes";
 export const hrefInformarRecebimento = (contaId: string) => `/financeiro/contas-receber?conta=${encodeURIComponent(contaId)}&painel=receber`;
 
 export const MSG_INADIMPLENTES = {
+  /** O alto da lista, como no Conta Azul ("Recupere seus lançamentos atrasados"), no tom do Frivo */
+  chamada: "Recuperar lançamentos atrasados",
   semContato: "O cliente não tem WhatsApp nem e-mail de cobrança no cadastro.",
   semWhatsapp: "Sem WhatsApp de cobrança no cadastro do cliente.",
   semEmail: "Sem e-mail de cobrança no cadastro do cliente.",

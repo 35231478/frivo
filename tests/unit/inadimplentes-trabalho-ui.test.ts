@@ -57,6 +57,10 @@ async function montar(extra: Record<string, unknown> = {}, permissoes = permisso
   });
 }
 const clientes = () => $$("[data-cliente-inadimplente]").map((tr) => tr.getAttribute("data-cliente-inadimplente"));
+async function escolher(el: Element | null, v: string) {
+  expect(el).not.toBeNull();
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("change", { bubbles: true })); });
+}
 const menuCliente = (id: string) => clicar($(`[data-acoes-cliente="${id}"]`));
 const menuParcela = async (cliente: string, id: string) => {
   if (!$(`[data-parcela-vencida="${id}"]`)) await clicar($(`[data-cliente-inadimplente="${cliente}"] [data-abrir-cliente]`));
@@ -66,11 +70,11 @@ const menuParcela = async (cliente: string, id: string) => {
 describe("Inadimplentes: as abas", () => {
   it("Atrasadas (padrão), Em andamento com o porquê e Resolvidas; o número de cada uma e a aba no endereço", async () => {
     await montar();
-    expect($$("[data-aba]").map((b) => txt(b))).toEqual(["Atrasadas (2)", "Em andamento (1)", "Resolvidas (1)"]);
+    expect($$("[data-aba]").map((b) => txt(b))).toEqual(["Atrasadas 2", "Em andamento 1", "Resolvidas 1"]);
     expect($("[data-aba=atrasadas]")!.getAttribute("aria-selected")).toBe("true");
     expect(clientes()).toEqual(["a"]);
     // o resumo continua com todas as vencidas
-    expect(txt($("[data-numero=contas]"))).toContain("3");
+    expect(txt($("[data-resumo-atraso]"))).toContain("3 contas vencidas");
     await clicar($("[data-aba=andamento]"));
     expect(window.location.search).toBe("?aba=andamento");
     expect(clientes()).toEqual(["b"]);
@@ -80,9 +84,10 @@ describe("Inadimplentes: as abas", () => {
     expect(txt($("[data-resolvida=cr-9]"))).toContain("Recebida em 21/11/2026");
     expect(txt($("[data-resolvida=cr-9]"))).toContain("20 dias");
     expect($("[data-expandir-todos]")).toBeNull();
-    // A faixa não vale nas Resolvidas: clicar numa faixa volta para as Atrasadas com o filtro
-    await clicar($("[data-faixa=ate30]"));
-    expect($("[data-aba=atrasadas]")!.getAttribute("aria-selected")).toBe("true");
+    // A faixa não vale nas Resolvidas: o filtro some e volta com as outras abas
+    expect($("[data-filtro-atraso]")).toBeNull();
+    await clicar($("[data-aba=atrasadas]"));
+    await escolher($("[data-filtro-atraso]"), "ate30");
     expect(window.location.search).toBe("?faixa=ate30");
   });
 
@@ -294,7 +299,7 @@ describe("Inadimplentes: as ações", () => {
   it("a conta escondida pela faixa não entra na seleção", async () => {
     await montar();
     await clicar($("[data-marcar-cliente=a]"));
-    await clicar($("[data-faixa=ate30]"));
+    await escolher($("[data-filtro-atraso]"), "ate30");
     expect(txt($('[data-barra-selecao="a"] span'))).toBe("1 registro selecionado");
   });
 
