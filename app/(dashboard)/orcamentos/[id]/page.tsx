@@ -175,6 +175,9 @@ export default async function OrcamentoDetalhePage({
   // PC2-13: o cliente pediu ajuste pelo link e o orçamento voltou para rascunho
   const ajuste = ajusteEmAberto(orcamento.status, eventos);
 
+  // A mesma regra do "Cliente aprovou" (Mais ações), para a aba vazia ter o próximo passo
+  const podeRegistrarAprovacao = respostaPorFora(etapa, { aprova: pode(u.permissoes, "orcamentos", "aprovar", u.role), edita: pode(u.permissoes, "orcamentos", "editar", u.role) }).aprovou;
+
   const geral = (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6" data-aba-conteudo="geral">
       <div className="space-y-6 min-w-0">
@@ -344,9 +347,6 @@ export default async function OrcamentoDetalhePage({
       Na aprovação ({formatarData(automatico.criadoEm, "dd/MM/yyyy HH:mm")}): {automatico.detalhe}
     </p>
   ) : null;
-
-  // A mesma regra do "Cliente aprovou" (Mais ações), para a aba vazia ter o próximo passo
-  const podeRegistrarAprovacao = respostaPorFora(etapa, { aprova: pode(u.permissoes, "orcamentos", "aprovar", u.role), edita: pode(u.permissoes, "orcamentos", "editar", u.role) }).aprovou;
 
   const abaOs = (
     <div className="space-y-6" data-aba-conteudo="os">
