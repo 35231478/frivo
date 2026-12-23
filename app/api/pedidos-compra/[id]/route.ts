@@ -174,6 +174,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       // Só o cabeçalho mudou (código, comprador, motivo, observação): o que entrou no estoque e nas contas fica como está
       await tx.pedidoCompraInterno.update({ where: { id }, data: { compradorId, prazoNecessario: prazo, observacao: depois.observacao, motivo, codigoReferencia: compra!.codigoReferencia?.trim() || null } });
       if (mudancas.length) await registrarEventoPedido({ empresaId, pedidoId: id, tipo: "EDITADO", detalhe: mudancas.join("\n"), usuarioId: u.id }, tx);
+      if (!pedido.recorrenciaId) await criarRepeticao(tx, { empresaId, usuarioId: u.id, pedidoId: id, numero: pedido.numero, dados: compra!, fornecedorId });
       return null;
     }
     if (recebida) {

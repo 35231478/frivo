@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { variantesDocumento } from "@/lib/listagem";
 import { LIMITE_BUSCA_CLIENTES, type ClienteDaTabela } from "@/lib/precos/clientes-tabela";
 
 export type { ClienteDaTabela };
@@ -33,7 +34,6 @@ export async function clientesDaTabela(empresaId: string, tabelaId: string): Pro
 /** Clientes ativos da empresa para adicionar, pelo nome, fantasia ou documento (dígitos) */
 export async function buscarClientesParaTabela(empresaId: string, q: string): Promise<ClienteDaTabela[]> {
   const termo = q.trim();
-  const digitos = termo.replace(/\D/g, "");
   const linhas = await prisma.cliente.findMany({
     where: {
       empresaId, ativo: true,
@@ -42,7 +42,7 @@ export async function buscarClientesParaTabela(empresaId: string, q: string): Pr
           { nome: { contains: termo, mode: "insensitive" as const } },
           { nomeFantasia: { contains: termo, mode: "insensitive" as const } },
           // O documento pode estar gravado com ou sem pontuação
-          ...(digitos.length >= 3 ? [{ cpfCnpj: { contains: digitos } }, { cpfCnpj: { contains: termo } }] : []),
+          ...[termo, ...variantesDocumento(termo)].map((d) => ({ cpfCnpj: { contains: d } })),
         ],
       }),
     },

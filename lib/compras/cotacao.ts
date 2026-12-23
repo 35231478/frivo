@@ -99,6 +99,10 @@ export function compararCotacoes(itens: readonly ItemCotado[], cotacoes: readonl
 export const cotacaoAberta = (situacao: string, pedidoEncerrado: boolean) =>
   !pedidoEncerrado && (situacao === "AGUARDANDO" || situacao === "RESPONDIDA");
 
+/** Dá para escolher a respondida, e também a que ficou de fora na escolha anterior (o fornecedor escolhido desistiu) */
+export const podeEscolherCotacao = (c: { situacao: string; respondidaEm: unknown }) =>
+  c.situacao === "RESPONDIDA" || (c.situacao === "DESCARTADA" && !!c.respondidaEm);
+
 /** A mensagem para o fornecedor (WhatsApp ou e-mail), com o link da resposta */
 export function mensagemCotacao(p: { numero: string; empresa: string; link: string; prazo?: string | null; contato?: string | null }): string {
   return [

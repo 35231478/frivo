@@ -3,7 +3,7 @@
 import { ShoppingCart } from "lucide-react";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  AJUDA_COMPRAS, SUB_COMPRAS, TITULO_COMPRAS, URL_COMPRAS, hrefCompras, seriesCompras, type ComprasPorCategoria,
+  AJUDA_COMPRAS, DICA_DATA_COMPRA, SUB_COMPRAS, TITULO_COMPRAS, URL_COMPRAS, hrefCompras, seriesCompras, type ComprasPorCategoria,
 } from "@/lib/financeiro/compras-relatorio";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
@@ -36,13 +36,13 @@ export function ComprasView(p: ComprasViewProps) {
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-compras>
         <VisoesCompras visao="categorias" navegar={navegar} />
-        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Emissão" dica="Pela data de emissão da nota de compra." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Data" dica={DICA_DATA_COMPRA} />
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefCompras(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-compras>
         <CartaoResumo rotulo="Total comprado" valor={valorSemMoeda(p.total.valor)} forte data-cartao-compras="total" />
-        <CartaoResumo rotulo="Notas lançadas" valor={String(p.total.notas)} sub={`${p.total.fornecedores} ${p.total.fornecedores === 1 ? "fornecedor" : "fornecedores"}`} data-cartao-compras="notas" />
+        <CartaoResumo rotulo="Compras" valor={String(p.total.notas)} sub={`${p.total.fornecedores} ${p.total.fornecedores === 1 ? "fornecedor" : "fornecedores"}`} data-cartao-compras="notas" />
         <CartaoResumo rotulo="Média por mês com compra" valor={valor(p.total.mediaMes)} data-cartao-compras="media" />
         <CartaoResumo rotulo="Maior categoria" valor={maior ? pct(maior.percentual) : "–"} sub={maior?.nome} data-cartao-compras="maior" />
       </div>
@@ -71,7 +71,7 @@ export function ComprasView(p: ComprasViewProps) {
                     <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-36 sm:min-w-[13rem]">Categoria</th>
                     {p.meses.map((m) => <th key={m.mes} className={th}>{m.rotulo}</th>)}
                     <th className={th}>Total</th>
-                    <th className={th}>Notas</th>
+                    <th className={th}>Compras</th>
                     <th className={th}>%</th>
                   </tr>
                 </thead>

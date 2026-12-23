@@ -1,14 +1,15 @@
 /**
  * Sugestão do pedido de compra — o lado do banco das regras de lib/compras/sugestao-compra.ts.
  *
- * Duas consultas, e nada mais:
+ * As consultas:
  *  - os produtos ativos que controlam estoque e estão no mínimo ou abaixo (mesma conta da tela de
  *    Estoque: situacaoEstoque, que já trata saldo negativo);
  *  - as compras desses produtos na janela (entrada por COMPRA com custo, e item de NF já vinculado),
- *    cada nota contando UMA vez — é ela o documento da compra.
+ *    cada nota contando UMA vez — é ela o documento da compra. Sem NF, o documento é o recebimento do pedido.
  * Empresa sempre a da sessão (quem chama passa).
  */
 import { prisma } from "@/lib/prisma";
+import { RECEBIMENTO_DESFEITO } from "@/lib/compras/pedido";
 import { ORIGENS_ENTRADA_COM_PRECO, situacaoEstoque } from "@/lib/estoque/regras";
 import {
   inicioDaJanela, sugestoesDeCompra, type CompraDoHistorico, type ProdutoEmFalta, type SugestaoCompra,
@@ -53,15 +54,25 @@ export async function sugestoesDoEstoque(empresaId: string, agora: Date = new Da
       })
     : [];
   const notaPorId = new Map(notas.map((n) => [n.id, n]));
+  // A compra recebida sem NF: a referência é o recebimento. O desfeito (compra alterada ou cancelada) não é compra
+  const recebimentos = notaIds.length
+    ? await prisma.pedidoCompraRecebimento.findMany({
+        where: { empresaId, id: { in: notaIds } },
+        select: { id: true, observacao: true, pedido: { select: { fornecedor: { select: { nome: true } } } } },
+      })
+    : [];
+  const recebimentoPorId = new Map(recebimentos.map((r) => [r.id, r]));
 
   const compras: CompraDoHistorico[] = [];
   for (const m of movs) {
     const nota = m.refId ? notaPorId.get(m.refId) : undefined;
+    const recebimento = m.refId ? recebimentoPorId.get(m.refId) : undefined;
+    if (recebimento?.observacao === RECEBIMENTO_DESFEITO) continue;
     compras.push({
       produtoId: m.produtoId,
       // A nota é o documento da compra: a entrada e o item da MESMA nota são uma compra só
       compraId: m.refId ?? `mov:${m.id}`,
-      fornecedor: nota ? nota.fornecedor?.nome ?? nota.emitenteNome : null,
+      fornecedor: nota ? nota.fornecedor?.nome ?? nota.emitenteNome : recebimento?.pedido.fornecedor?.nome ?? null,
       valorUnitario: Number(m.custoUnitario),
       data: nota?.dataEmissao ?? m.data,
     });

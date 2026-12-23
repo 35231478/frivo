@@ -100,6 +100,8 @@ export function FecharMes({ competencia, rotulo, jaFechado, semDados = false }: 
   );
 }
 
+const ERRO_MESES = "Não foi possível conferir os meses já fechados.";
+
 /** Escolher o mês a fechar: o atual ou qualquer mês passado. Mês futuro fica recusado aqui e na rota. */
 function FecharOutroMes({ atual, aoFechar, aoFeito }: { atual: string; aoFechar: () => void; aoFeito: () => void }) {
   const inicial = competenciaAnterior(atual);
@@ -109,16 +111,20 @@ function FecharOutroMes({ atual, aoFechar, aoFeito }: { atual: string; aoFechar:
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [semLista, setSemLista] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   // Os meses já fechados (para avisar o refazer), carregados ao abrir
   useEffect(() => {
     let vivo = true;
+    // Sem a lista, fechar poderia trocar uma foto antiga sem avisar: o botão espera a resposta
+    const falhou = () => { if (vivo) setSemLista(true); };
     fetch("/api/folha/meses-fechados")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (vivo) setFechados(Array.isArray(d?.fechados) ? d.fechados : []); })
-      .catch(() => { if (vivo) setFechados([]); });
+      .then((d) => { if (!Array.isArray(d?.fechados)) { falhou(); return; } if (vivo) setFechados(d.fechados); })
+      .catch(falhou);
     return () => { vivo = false; };
-  }, []);
+  }, [tentativa]);
 
   const competencia = `${ano.trim()}-${String(mes).padStart(2, "0")}`;
   const motivo = motivoNaoFecharMes(competencia, atual);
@@ -165,7 +171,12 @@ function FecharOutroMes({ atual, aoFechar, aoFeito }: { atual: string; aoFechar:
         ) : (
           <p className="text-sm text-ink-muted">Grava a foto do custo e trava os lançamentos do mês.</p>
         )}
-        {erro && <p className="text-sm text-atrasado" role="alert" data-erro-outro-mes>{erro}</p>}
+        {(erro || semLista) && (
+          <p className="text-sm text-atrasado" role="alert" data-erro-outro-mes>
+            {erro ?? ERRO_MESES}
+            {semLista && <button type="button" className="ml-1 font-medium underline" onClick={() => { setSemLista(false); setTentativa((t) => t + 1); }} data-tentar-meses>Tentar de novo</button>}
+          </p>
+        )}
         <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
           <Button type="button" variant="secondary" onClick={aoFechar}>Cancelar</Button>
           <Button type="button" loading={enviando} disabled={!!motivo || fechados === null} onClick={fechar} data-confirmar-outro-mes>

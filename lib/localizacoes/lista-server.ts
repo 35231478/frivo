@@ -42,7 +42,7 @@ async function whereBusca(empresaId: string, q: string): Promise<Prisma.UnidadeW
   return { OR: [
     { nome: contem }, { logradouro: contem }, { bairro: contem }, { cidade: contem }, { telefone: contem },
     { cliente: { OR: [{ nome: contem }, { nomeFantasia: contem }] } },
-    ...variantesDocumento(q).map((d) => ({ cnpj: { contains: d } })),
+    ...[q, ...variantesDocumento(q)].map((d) => ({ cnpj: { contains: d } })),
     ...(locais.length ? [{ id: { in: locais } }] : []), ...(clientes.length ? [{ clienteId: { in: clientes } }] : []),
   ] };
 }
@@ -65,7 +65,8 @@ export async function carregarLocalizacoes(empresaId: string, sp: ParamsUrl, { t
       id: true, nome: true, ativo: true, principal: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, telefone: true, cnpj: true, criadoEm: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true, ativo: true } },
       contatoResponsavel: { select: { nome: true, telefone: true, whatsapp: true, ativo: true } },
-      _count: { select: { equipamentos: true } },
+      // Só os ativos: o mesmo número da aba Vínculos do local
+      _count: { select: { equipamentos: { where: { ativo: true } } } },
     },
   });
   return {

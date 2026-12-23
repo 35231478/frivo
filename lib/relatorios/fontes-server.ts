@@ -9,7 +9,7 @@ import { hojeBR, lerPeriodo, periodoTela, type Periodo, type PeriodoTela } from 
 import { custosMedios } from "@/lib/estoque/custo";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { notasDeCompra } from "@/lib/financeiro/compras-relatorio-server";
-import { itensDaNota, repartirCompra } from "@/lib/financeiro/compras-detalhe";
+import { hrefDaCompra, itensDaNota, repartirCompra } from "@/lib/financeiro/compras-detalhe";
 import { dividirPeloRateio } from "@/lib/financeiro/dre-centros";
 import { ROTULO_ORIGEM_EXTRATO, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, pessoaDaLinha, tipoDaLinha, type OrigemLancamento } from "@/lib/financeiro/extrato";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
@@ -123,7 +123,7 @@ async function fonteCompras(p: PedidoFonte): Promise<RegistrosDaFonte> {
   return {
     periodo: periodoTela(periodo), avisos: [],
     registros: notas.sort((a, b) => a.dia.localeCompare(b.dia) || a.numero.localeCompare(b.numero)).map((n) => ({
-      chave: n.notaId, href: `/estoque/notas/${n.notaId}`, ids: { nota: n.notaId, fornecedor: n.fornecedorId },
+      chave: n.notaId, href: hrefDaCompra(n), ids: { nota: n.notaId, fornecedor: n.fornecedorId },
       v: { dia: n.dia, nota: n.numero, fornecedor: n.fornecedor, categoria: n.categoria, liquido: n.valor },
     })),
   };
@@ -135,13 +135,13 @@ async function fonteItensCompra(p: PedidoFonte): Promise<RegistrosDaFonte> {
   return {
     periodo: periodoTela(periodo),
     registros: notas.sort((a, b) => a.dia.localeCompare(b.dia) || a.numero.localeCompare(b.numero)).flatMap((n) => itensDaNota(n).map((i, k): Registro => ({
-      chave: `${n.notaId}|${i.numeroItem}|${k}`, href: `/estoque/notas/${n.notaId}`, ids: { nota: n.notaId, fornecedor: n.fornecedorId, item: i.chave },
+      chave: `${n.notaId}|${i.numeroItem}|${k}`, href: hrefDaCompra(n), ids: { nota: n.notaId, fornecedor: n.fornecedorId, item: i.chave },
       v: {
         dia: n.dia, nota: n.numero, fornecedor: n.fornecedor, categoria: n.categoria, item: i.nome, unidade: i.unidade, quantidade: i.quantidade,
         bruto: i.bruto, desconto: i.desconto, acrescimo: i.acrescimo, liquido: i.valor,
       },
     }))),
-    avisos: semItens.length ? [`${semItens.length} ${semItens.length === 1 ? "nota sem itens fica" : "notas sem itens ficam"} fora: ${brl(semItens.reduce((s, n) => s + cent(n.valor), 0) / 100)}.`] : [],
+    avisos: semItens.length ? [`${semItens.length} ${semItens.length === 1 ? "compra sem itens fica" : "compras sem itens ficam"} fora: ${brl(semItens.reduce((s, n) => s + cent(n.valor), 0) / 100)}.`] : [],
   };
 }
 

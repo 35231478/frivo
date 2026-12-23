@@ -70,7 +70,7 @@ export function mudancasDoCadastro(def: DefCadastro, antes: Record<string, unkno
     por(mudou(c.label, v(antes), v(depois), c.formato));
   }
   if (def.entidade === "perfis-acesso") { vistos.add("permissoes"); saida.push(...diferencaDePermissoes(antes.permissoes, depois.permissoes)); }
-  if (def.entidade === "tabelas-preco") { vistos.add("itens");
+  if (def.entidade === "tabelas-preco") { vistos.add("itens"); vistos.add("itensAntes");
     // O preço de cada item vai para a ficha dele (registrarPrecos); aqui, só quantos
     const n = precosDaTabela(antes.itens, depois.itens).length;
     if (n) saida.push(`Preços: ${n} ${n === 1 ? "item alterado" : "itens alterados"}`);

@@ -1,7 +1,7 @@
 /**
  * Compras por produto, Relação das compras e Relação dos produtos comprados (Relatórios › Compras; referência do Conta
  * Azul, 22/12). As MESMAS notas das Compras por categoria (compras-relatorio.ts): as notas de compra LANÇADAS, pela
- * emissão (o dia de Brasília), com o valor total da nota.
+ * emissão (o dia de Brasília), com o valor total da nota, e as compras recebidas sem nota, pela data da compra.
  *
  *  - O valor da nota se reparte pelos itens na proporção do valor de cada um, em centavos exatos: o frete, o IPI e o
  *    desconto da nota vão junto, e a soma dos itens é o total comprado (o mesmo número das Compras por categoria).
@@ -10,7 +10,7 @@
  * Regras puras; o servidor em compras-relatorio-server.ts.
  */
 import type { FormatoTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
-import { API_COMPRAS, URL_COMPRAS } from "@/lib/financeiro/compras-relatorio";
+import { API_COMPRAS, FILTRO_COMPRAS, URL_COMPRAS } from "@/lib/financeiro/compras-relatorio";
 
 export const VISOES_COMPRAS = ["categorias", "produtos", "notas", "itens"] as const;
 export type VisaoCompras = (typeof VISOES_COMPRAS)[number];
@@ -21,12 +21,12 @@ export const TITULO_VISAO_COMPRAS: Record<Exclude<VisaoCompras, "categorias">, s
   produtos: "Compras por produto", notas: "Relação das compras", itens: "Relação dos produtos comprados",
 };
 export const SUB_VISAO_COMPRAS: Record<Exclude<VisaoCompras, "categorias">, string> = {
-  produtos: "Cada produto comprado no período: a quantidade, o valor, as notas, os fornecedores e o custo médio.",
-  notas: "Cada nota de compra lançada no período, com o fornecedor, a categoria e o valor.",
-  itens: "Cada item das notas de compra lançadas no período, com a quantidade e o valor.",
+  produtos: "Cada produto comprado no período: a quantidade, o valor, as compras, os fornecedores e o custo médio.",
+  notas: "Cada compra do período, com nota lançada ou recebida sem nota: o fornecedor, a categoria e o valor.",
+  itens: "Cada item comprado no período, com nota lançada ou recebido sem nota.",
 };
 export const AJUDA_ITENS_COMPRA =
-  "O valor da nota se reparte pelos itens na proporção de cada um (frete, IPI e desconto juntos), então a soma é o total comprado. A quantidade é na unidade do estoque.";
+  "O valor da compra se reparte pelos itens na proporção de cada um (frete, IPI e desconto juntos), então a soma é o total comprado. A quantidade é na unidade do estoque.";
 
 export interface ItemNotaBruto {
   numeroItem: number;
@@ -40,8 +40,13 @@ export interface ItemNotaBruto {
   valorTotal: number;
 }
 
+/** A compra na tela: a nota ou, na recebida sem nota, o pedido */
+export const hrefDaCompra = (c: { notaId: string; pedidoId?: string }) => (c.pedidoId ? `/compras/pedidos/${c.pedidoId}` : `/estoque/notas/${c.notaId}`);
+
 export interface NotaCompraDetalhe {
   notaId: string;
+  /** Só na compra recebida sem nota: o pedido dela (e o número é o do pedido) */
+  pedidoId?: string;
   dia: string;
   numero: string;
   fornecedorId: string;
@@ -53,6 +58,7 @@ export interface NotaCompraDetalhe {
 
 export interface ItemCompra {
   notaId: string;
+  pedidoId?: string;
   dia: string;
   numero: string;
   fornecedorId: string;
@@ -94,7 +100,7 @@ const chaveDescricao = (d: string) => `d:${d.trim().toLowerCase().replace(/\s+/g
 export function itensDaNota(n: NotaCompraDetalhe): ItemCompra[] {
   const partes = repartirCompra(cent(n.valor), n.itens.map((i) => cent(i.valorTotal)));
   return n.itens.map((i, k) => ({
-    notaId: n.notaId, dia: n.dia, numero: n.numero, fornecedorId: n.fornecedorId, fornecedor: n.fornecedor, numeroItem: i.numeroItem,
+    notaId: n.notaId, ...(n.pedidoId && { pedidoId: n.pedidoId }), dia: n.dia, numero: n.numero, fornecedorId: n.fornecedorId, fornecedor: n.fornecedor, numeroItem: i.numeroItem,
     chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto ?? i.descricao,
     unidade: i.produtoId ? i.unidadeProduto ?? i.unidade : i.unidade,
     quantidade: Math.round((i.produtoId ? i.quantidade * (i.fator || 1) : i.quantidade) * 1000) / 1000,
@@ -142,13 +148,13 @@ export function comprasPorProduto(notas: readonly NotaCompraDetalhe[]) {
   };
 }
 
-export interface LinhaNotaCompra { notaId: string; dia: string; numero: string; fornecedor: string; categoria: string; itens: number; valor: number }
+export interface LinhaNotaCompra { notaId: string; pedidoId?: string; dia: string; numero: string; fornecedor: string; categoria: string; itens: number; valor: number }
 
 /** Cada nota, pela emissão */
 export function relacaoNotas(notas: readonly NotaCompraDetalhe[]) {
   const linhas: LinhaNotaCompra[] = [...notas]
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.fornecedor.localeCompare(b.fornecedor, "pt-BR") || a.numero.localeCompare(b.numero, "pt-BR", { numeric: true }))
-    .map((n) => ({ notaId: n.notaId, dia: n.dia, numero: n.numero, fornecedor: n.fornecedor, categoria: n.categoria ?? "Sem categoria", itens: n.itens.length, valor: n.valor }));
+    .map((n) => ({ notaId: n.notaId, ...(n.pedidoId && { pedidoId: n.pedidoId }), dia: n.dia, numero: n.numero, fornecedor: n.fornecedor, categoria: n.categoria ?? "Sem categoria", itens: n.itens.length, valor: n.valor }));
   const valor = notas.reduce((s, n) => s + cent(n.valor), 0) / 100;
   return { linhas, total: { notas: linhas.length, valor, fornecedores: new Set(notas.map((n) => n.fornecedorId)).size } };
 }
@@ -200,12 +206,12 @@ const qtdTexto = (q: number, un: string) => `${q.toLocaleString("pt-BR", { maxim
 export function tabelaComprasProduto(r: ReturnType<typeof comprasPorProduto>, o: { rotuloPeriodo: string; arquivo: string }): RelatorioTabela {
   return {
     titulo: TITULO_VISAO_COMPRAS.produtos,
-    filtros: [`Emissão: ${o.rotuloPeriodo}`, "Notas de compra lançadas"],
+    filtros: [`Data: ${o.rotuloPeriodo}`, FILTRO_COMPRAS],
     secoes: [
       {
         titulo: "Por produto",
         colunas: [
-          { titulo: "Produto", largura: 34 }, { titulo: "Quantidade", largura: 14 }, { titulo: "Notas", tipo: "numero" }, { titulo: "Fornecedores", tipo: "numero" },
+          { titulo: "Produto", largura: 34 }, { titulo: "Quantidade", largura: 14 }, { titulo: "Compras", tipo: "numero" }, { titulo: "Fornecedores", tipo: "numero" },
           { titulo: "Valor", tipo: "valor" }, { titulo: "%", tipo: "percentual" }, { titulo: "Custo médio", tipo: "valor" },
         ],
         linhas: [
@@ -218,8 +224,8 @@ export function tabelaComprasProduto(r: ReturnType<typeof comprasPorProduto>, o:
         titulo: "Conferência com o total comprado",
         colunas: [{ titulo: "Parte", largura: 34 }, { titulo: "Valor", tipo: "valor" }],
         linhas: [
-          { celulas: ["Itens das notas", r.total.valor] },
-          { celulas: [`Notas sem itens (${r.semItens.notas})`, r.semItens.valor] },
+          { celulas: ["Itens das compras", r.total.valor] },
+          { celulas: [`Compras sem itens (${r.semItens.notas})`, r.semItens.valor] },
           { celulas: ["Total comprado", r.comprado], estilo: "total" as const },
         ],
       },
@@ -231,16 +237,16 @@ export function tabelaComprasProduto(r: ReturnType<typeof comprasPorProduto>, o:
 export function tabelaRelacaoNotas(r: ReturnType<typeof relacaoNotas>, o: { rotuloPeriodo: string; arquivo: string }): RelatorioTabela {
   return {
     titulo: TITULO_VISAO_COMPRAS.notas,
-    filtros: [`Emissão: ${o.rotuloPeriodo}`, "Notas de compra lançadas"],
+    filtros: [`Data: ${o.rotuloPeriodo}`, FILTRO_COMPRAS],
     secoes: [{
-      titulo: "Notas de compra",
+      titulo: "Compras",
       colunas: [
-        { titulo: "Fornecedor", largura: 30 }, { titulo: "Emissão", largura: 11 }, { titulo: "Nota", largura: 12 },
+        { titulo: "Fornecedor", largura: 30 }, { titulo: "Data", largura: 11 }, { titulo: "Nota ou pedido", largura: 15 },
         { titulo: "Categoria", largura: 26 }, { titulo: "Itens", tipo: "numero" }, { titulo: "Valor", tipo: "valor" },
       ],
       linhas: [
         ...r.linhas.map((l) => ({ celulas: [l.fornecedor, dataBrCompra(l.dia), l.numero, l.categoria, l.itens, l.valor] })),
-        ...(r.linhas.length ? [{ celulas: [`Total (${r.total.notas} ${r.total.notas === 1 ? "nota" : "notas"})`, null, null, null, null, r.total.valor], estilo: "total" as const }] : []),
+        ...(r.linhas.length ? [{ celulas: [`Total (${r.total.notas} ${r.total.notas === 1 ? "compra" : "compras"})`, null, null, null, null, r.total.valor], estilo: "total" as const }] : []),
       ],
       vazio: "Nenhuma compra no período.",
     }],
@@ -251,11 +257,11 @@ export function tabelaRelacaoNotas(r: ReturnType<typeof relacaoNotas>, o: { rotu
 export function tabelaRelacaoItens(r: ReturnType<typeof relacaoItens>, o: { rotuloPeriodo: string; arquivo: string }): RelatorioTabela {
   return {
     titulo: TITULO_VISAO_COMPRAS.itens,
-    filtros: [`Emissão: ${o.rotuloPeriodo}`, "Notas de compra lançadas"],
+    filtros: [`Data: ${o.rotuloPeriodo}`, FILTRO_COMPRAS],
     secoes: [{
-      titulo: "Itens das notas",
+      titulo: "Itens das compras",
       colunas: [
-        { titulo: "Produto", largura: 32 }, { titulo: "Emissão", largura: 11 }, { titulo: "Nota", largura: 12 }, { titulo: "Fornecedor", largura: 26 },
+        { titulo: "Produto", largura: 32 }, { titulo: "Data", largura: 11 }, { titulo: "Nota ou pedido", largura: 15 }, { titulo: "Fornecedor", largura: 26 },
         { titulo: "Quantidade", largura: 14 }, { titulo: "Valor unitário", tipo: "valor" }, { titulo: "Valor bruto", tipo: "valor" }, { titulo: "Desconto", tipo: "valor" },
         { titulo: "Frete e outros", tipo: "valor" }, { titulo: "Valor líquido", tipo: "valor" },
       ],
