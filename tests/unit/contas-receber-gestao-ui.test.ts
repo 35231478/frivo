@@ -153,9 +153,12 @@ describe("menu ⋮ por situação", () => {
     expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual([
       // PR 6: a ordem do Conta Azul (com "Marcar como perda" de volta ao ⋮; também continua no Editar);
       // depois, separados, os extras do Frivo
-      "boleto", "cobrar-whatsapp", "cobrar-email", "cancelar", "receber", "editar", "perda", "detalhes", "clonar-lancamento", "excluir", "renegociar",
+      "boleto", "boleto-pdf", "cobrar-whatsapp", "cobrar-email", "cancelar", "receber", "editar", "perda", "detalhes", "clonar-lancamento", "excluir", "renegociar",
       "parcelar", "recibo", "emitir-nfe",
     ]);
+    // Download e Cancelar ficam sempre no menu, apagados quando não servem
+    expect(desabilitado("boleto-pdf")).toBe(true);
+    expect(motivo("boleto-pdf")).toBe("Esta conta não tem boleto emitido.");
     expect(desabilitado("parcelar")).toBe(false);
     expect(desabilitado("excluir")).toBe(false);
     expect(desabilitado("recibo")).toBe(true);
@@ -199,11 +202,14 @@ describe("menu ⋮ por situação", () => {
     expect(itemMenu("boleto-conferir")).toBeNull();
   });
 
-  it("recebida: sem receber/cobrar/cancelar; recibo liberado (abre em nova aba)", async () => {
+  it("recebida: sem receber nem cobrar; Cancelar apagado com o motivo; recibo liberado (abre em nova aba)", async () => {
     await menu({ status: "RECEBIDO" });
     const ids = $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"));
     // A baixa antiga (sem histórico de recebimentos) pode ser estornada
-    expect(ids).toEqual(["editar", "detalhes", "clonar-lancamento", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(ids).toEqual(["boleto-pdf", "cancelar", "editar", "detalhes", "clonar-lancamento", "excluir", "estornar", "recibo", "emitir-nfe"]);
+    expect(desabilitado("cancelar")).toBe(true);
+    expect(motivo("cancelar")).toBe("Conta recebida não pode ser cancelada.");
+    // PR 6: a ordem do Conta Azul, depois os extras
     const r = itemMenu("recibo") as HTMLAnchorElement;
     expect(r.getAttribute("href")).toBe("/financeiro/contas-receber/cr1/recibo");
     expect(r.getAttribute("target")).toBe("_blank");

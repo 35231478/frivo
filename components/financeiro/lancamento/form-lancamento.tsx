@@ -31,12 +31,13 @@ import {
 } from "@/lib/financeiro/recorrencia";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { ROTULO_BAIXA, diaDaBaixa, motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
+import { ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { GradeRetencoes, alvoDasLinhas, detalheDasLinhas, linhasCompletas, linhasIniciais, type LinhasRetencao } from "@/components/medicao/medicao-retencoes";
 import { motivoRetencaoInvalida } from "@/lib/financeiro/retencoes";
 import { avisoRegraDesligada, sugestaoAvulsaComRegra } from "@/lib/financeiro/retencao-avulsa";
 import type { RegimeCliente, RegraRetencao } from "@/lib/financeiro/regra-retencao";
-import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
+import { BlocoRateio, ChaveRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta, EscolherAnexos, ListaAnexos, conferirArquivos, enviarAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
 import { avisoAnexosNaoEnviados } from "@/lib/financeiro/anexos-receber";
 import {
@@ -222,6 +223,8 @@ export interface EdicaoLancamento {
   semRateio?: boolean;
   /** A contraparte não troca (a conta da nota, do reembolso, da comissão): o motivo, abaixo do campo */
   contraparteTravada?: string | null;
+  /** O bloco do alto do Conta Azul: "Recorrente" (Sim ou Não) e o "Valor total" grande */
+  recorrente?: boolean;
   /** O colaborador da conta: entra no grupo mesmo inativo */
   colaborador?: { id: string; nome: string } | null;
   /** O aviso de salvo, a partir da resposta da rota */
@@ -577,8 +580,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             <Button type="button" variant="secondary" onClick={() => (voltarNoPainel ? voltarNoPainel() : telaCheia ? telaCheia.voltar() : router.back())} disabled={salvando && !!voltarNoPainel} data-voltar>Voltar</Button>
             {edicao?.noPainel?.informar ? (
               <div className="flex items-center justify-end gap-2 min-w-0">
-                <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" ocupado={false} dadosGatilho={{ "data-mais-salvar": "" }}
-                  gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}
+                <MenuAcoes rotulo="Outras ações" largura="min-w-64" ocupado={false} dadosGatilho={{ "data-mais-salvar": "" }}
+                  gatilho={<><span className="sm:hidden">Mais</span><span className="hidden sm:inline">Outras ações</span> <ChevronDown className="w-4 h-4" /></>}
                   classeGatilho="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-semibold bg-white border border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap">
                   {(fechar) => (
                     <ItemMenu id="salvar-informar" icone={CheckCircle2} desabilitado={!!edicao.noPainel!.informar!.motivo || salvando} motivo={edicao.noPainel!.informar!.motivo}
@@ -639,6 +642,12 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                     onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
                     sugestaoCriar={!edicao && comDocumento ? cadastroContraparte ?? null : null} editavel={!edicao?.contraparteTravada} />}
             </FormField>
+            {edicao?.recorrente !== undefined && (
+              <div className="flex items-start justify-between gap-4 lg:col-span-2">
+                <FormField label="Recorrente"><p className="text-sm text-ink py-2" data-campo-recorrente>{edicao.recorrente ? "Sim" : "Não"}</p></FormField>
+                <ValorGrande rotulo="Valor total" valor={valorConta ?? 0} />
+              </div>
+            )}
           </div>
           <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[210px_minmax(0,1fr)_200px] gap-4" data-linha-descricao>
             <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}
@@ -660,13 +669,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           {/* Como no CA: a chave "Habilitar rateio" abre a linha, antes de Categoria, Centro de custo e Código */}
           <div className={cn("grid grid-cols-2 gap-4", aceitaRateio ? "lg:grid-cols-[auto_1fr_1fr_200px]" : "lg:grid-cols-[1fr_1fr_200px]")}>
             {aceitaRateio && (
-              <label className="col-span-2 lg:col-span-1 flex flex-col gap-1.5 cursor-pointer select-none" data-habilitar-rateio>
-                <span className="text-sm font-medium text-ink">Habilitar rateio</span>
-                <span className="relative inline-flex h-[38px] items-center">
-                  <input type="checkbox" role="switch" checked={f.rateio} onChange={(e) => ligarRateio(e.target.checked)} className="peer sr-only" />
-                  <span aria-hidden className="relative inline-flex h-[26px] w-[46px] shrink-0 rounded-full bg-surface-border transition-colors peer-checked:bg-acento peer-focus-visible:ring-2 peer-focus-visible:ring-acento peer-focus-visible:ring-offset-2 after:absolute after:top-[3px] after:left-[3px] after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
-                </span>
-              </label>
+              <ChaveRateio ligada={f.rateio} onChange={ligarRateio} />
             )}
             {!comRateio && <>
               <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} hint={destaque("categoria").hint}

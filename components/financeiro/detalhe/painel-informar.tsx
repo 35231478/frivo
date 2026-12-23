@@ -153,7 +153,6 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
 
   return (
     <PainelDetalhe aberto onFechar={sair} titulo={R.titulo} dados={{ "data-painel-informar": tipo }}
-      documento={<span className="font-mono tabular-nums text-ink-muted">{numero}</span>}
       rodape={(
         <>
           <Button variant="secondary" onClick={sair} disabled={salvando} data-cancelar-informar>Cancelar</Button>

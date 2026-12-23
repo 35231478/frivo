@@ -5,6 +5,7 @@ import { baixarPeloLink } from "@/lib/baixar-cliente";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { NenhumResultado } from "@/components/listagem/nenhum-resultado";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/avisos";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
@@ -34,11 +35,11 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Paperclip, Printer, Receipt, RefreshCw, Repeat, ScanLine, X } from "lucide-react";
+import { AlertTriangle, Barcode, BarChart3, Check, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Paperclip, Printer, Receipt, RefreshCw, Repeat, ScanLine, X } from "lucide-react";
 import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, textoEtiqueta, textoIntervalo, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -280,15 +281,14 @@ function ContasReceberCorpo({
   // Nada no período: com um card ligado, diz qual e oferece tirá-lo (FIN-22); sem card, oferece todo o período
   const noPeriodo = periodo.tipo === "todos" ? "" : ` em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`;
   const Vazio = () => (
-    <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-      <p className="text-sm font-medium text-ink">{card && VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}` : periodo.tipo === "todos" ? "Nenhuma conta encontrada" : `Nenhuma conta${noPeriodo}`}</p>
+    <NenhumResultado motivo={card && VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}.` : periodo.tipo === "todos" ? undefined : `Nenhuma conta${noPeriodo}.`}>
       {card ? (
         <button type="button" onClick={() => navegar({ card: null })} className="text-sm text-primary-600 hover:underline" data-tirar-card>Tirar filtro</button>
       ) : periodo.tipo !== "todos" && (
         <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>
       )}
       {!card && podeCobrar && <AcaoVazio rotulo="Nova receita" href="/financeiro/contas-receber/nova" />}
-    </div>
+    </NenhumResultado>
   );
 
   // Data de / até (data do lançamento, previsão): dois campos de data, na URL
@@ -298,45 +298,48 @@ function ContasReceberCorpo({
       <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
     </div>
   );
+  // Os textos das etiquetas ("Mais filtros selecionados")
+  const diaBR = (chave: string) => chave.slice(0, 10).split("-").reverse().join("/");
+  const reais = (v: string) => formatarMoeda(Number(v));
   // Mais filtros: os 12 do Conta Azul, com os nomes e na ordem dele (prints de 11/12); depois os que só o Frivo tem
   // (Aviso ao cliente e as canceladas)
   const maisFiltros: FiltroDef[] = [
-    { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => (
+    { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => textoEtiqueta("Cliente", clientes.find((x) => x.id === filtros.clienteId)?.nome), render: () => (
       <FiltroBusca param="clienteId" rotulo="Cliente" valor={filtros.clienteId} onChange={(v) => navegar({ clienteId: v || null })}
         opcoes={clientes.map((c) => ({ value: c.id, label: c.nome }))} />
     ) },
-    { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
+    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
       /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
       <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
         opcoes={categorias.filter((c) => !c.grupo && (!c.tipo || c.tipo === "RECEITA" || c.id === filtros.categoria)).map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` }))} />
     ) },
-    { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
+    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
       <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro ?? ""} onChange={(v) => navegar({ centro: v || null })}
         opcoes={centros.map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativo)` }))} />
     ) },
-    { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
-    { id: "forma", label: "Forma de recebimento", params: ["forma"], render: () => (
+    { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], etiqueta: () => textoIntervalo("Data do lançamento", filtros.lancDe, filtros.lancAte, diaBR), render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
+    { id: "forma", label: "Forma de recebimento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de recebimento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (
       <select value={filtros.forma} onChange={(e) => navegar({ forma: e.target.value || null })} className={inputFiltro(filtros.forma)} aria-label="Forma de recebimento" data-filtro="forma">
         <option value="">Todas</option>
         {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     ) },
-    { id: "origem", label: "Origem do lançamento", params: ["origem"], render: () => (
+    { id: "origem", label: "Origem do lançamento", params: ["origem"], etiqueta: () => textoEtiqueta("Origem do lançamento", ROTULO_ORIGEM_FILTRO[filtros.origem as keyof typeof ROTULO_ORIGEM_FILTRO]), render: () => (
       <select value={filtros.origem ?? ""} onChange={(e) => navegar({ origem: e.target.value || null })} className={inputFiltro(filtros.origem)} aria-label="Origem do lançamento" data-filtro="origem">
         <option value="">Todas</option>
         {ORIGENS_RECEBER.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_FILTRO[o]}</option>)}
       </select>
     ) },
-    { id: "previsao", label: "Previsão de recebimento", params: ["prevDe", "prevAte"], render: () => deAte("prevDe", "prevAte", "Previsão de recebimento") },
-    { id: "recebimento", label: "Recebimento", params: ["recDe", "recAte"], render: () => deAte("recDe", "recAte", "Recebimento") },
-    { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], render: () => (
+    { id: "previsao", label: "Previsão de recebimento", params: ["prevDe", "prevAte"], etiqueta: () => textoIntervalo("Previsão de recebimento", filtros.prevDe, filtros.prevAte, diaBR), render: () => deAte("prevDe", "prevAte", "Previsão de recebimento") },
+    { id: "recebimento", label: "Recebimento", params: ["recDe", "recAte"], etiqueta: () => textoIntervalo("Recebimento", filtros.recDe, filtros.recAte, diaBR), render: () => deAte("recDe", "recAte", "Recebimento") },
+    { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], etiqueta: () => textoEtiqueta("Recorrência", filtros.recorrencia === "SIM" ? "Sim" : "Não"), render: () => (
       <select value={filtros.recorrencia ?? ""} onChange={(e) => navegar({ recorrencia: e.target.value || null })} className={inputFiltro(filtros.recorrencia ?? "")} aria-label="Recorrência" data-filtro="recorrencia">
         <option value="">Todas</option>
         <option value="SIM">Sim</option>
         <option value="NAO">Não</option>
       </select>
     ) },
-    { id: "status", label: "Situação", params: ["status"], largo: true, render: () => (
+    { id: "status", label: "Situação", params: ["status"], etiqueta: () => textoEtiqueta("Situação", SITUACOES_FILTRO_RECEBER.filter((s) => statusChips.has(s)).map((s) => ROTULO_SITUACAO_FILTRO[s]).join(", ")), largo: true, render: () => (
       <div className="flex flex-wrap gap-1.5">
         {SITUACOES_FILTRO_RECEBER.map((s) => (
           <button key={s} type="button" data-chip-status={s} onClick={() => toggleStatus(s)} aria-pressed={statusChips.has(s)}
@@ -346,20 +349,20 @@ function ContasReceberCorpo({
         ))}
       </div>
     ) },
-    { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], render: () => (
+    { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], etiqueta: () => textoIntervalo("Valor da parcela", filtros.valorMin, filtros.valorMax, reais), render: () => (
       <div className="flex gap-2">
         <FiltroTextoUrl param="valorMin" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor de" />
         <FiltroTextoUrl param="valorMax" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor até" />
       </div>
     ) },
-    { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
-    { id: "aviso", label: "Aviso ao cliente", params: ["aviso"], render: () => (
+    { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], etiqueta: () => textoIntervalo("Data de cadastro", filtros.cadDe, filtros.cadAte, diaBR), render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
+    { id: "aviso", label: "Aviso ao cliente", params: ["aviso"], etiqueta: () => textoEtiqueta("Aviso ao cliente", `vencidas há mais de ${DIAS_SEM_AVISO} dias, sem aviso`), render: () => (
       <select value={filtros.aviso ?? ""} onChange={(e) => navegar({ aviso: e.target.value || null })} className={inputFiltro(filtros.aviso ?? "")} aria-label="Aviso ao cliente" data-filtro="aviso">
         <option value="">Todas</option>
         <option value={AVISO_PENDENTE}>Vencidas há mais de {DIAS_SEM_AVISO} dias, sem aviso</option>
       </select>
     ) },
-    { id: "boleto", label: "Boleto", params: ["boleto"], render: () => (
+    { id: "boleto", label: "Boleto", params: ["boleto"], etiqueta: () => textoEtiqueta("Boleto", filtros.boleto === BOLETO_PAGO ? "Pago no banco" : "Com problema"), render: () => (
       <select value={filtros.boleto ?? ""} onChange={(e) => navegar({ boleto: e.target.value || null })} className={inputFiltro(filtros.boleto ?? "")} aria-label="Boleto" data-filtro="boleto">
         <option value="">Todos</option>
         <option value={BOLETO_PROBLEMA}>Com problema</option>
@@ -499,7 +502,7 @@ function ContasReceberCorpo({
         busca={campoBusca()}
         campos={<SeletorContas contas={opcoesConta} escolhidas={escolhidasConta} navegar={navegar} />}
         paramBusca="q" navegar={navegar}
-        filtros={maisFiltros}
+        filtros={maisFiltros} etiquetas
       />
       </div>
       <BarraPresa filtros="[data-barra-filtros-receber]" busca={campoBusca(false)} periodo={barraPeriodo()} paginas={paginas(true)} />
@@ -577,7 +580,7 @@ function ContasReceberCorpo({
                       // O selo "Parcial" desce de linha quando não cabe (não invade a coluna ao lado)
                       <span className="inline-flex flex-wrap items-center gap-1">
                         <span className={cn("inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
-                          {sv.label}
+                          {sv.label}{sv.chave === "PAGO" && <Check className="w-3 h-3" aria-hidden data-quitada />}
                         </span>
                         {recebidaEmParte(c) && <SeloParcial />}
                       </span>
@@ -645,7 +648,7 @@ function ContasReceberCorpo({
                     </p>
                   )}
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
-                    <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}</span>
+                    <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}{sv.chave === "PAGO" && <Check className="w-3 h-3" aria-hidden data-quitada />}</span>
                     {recebidaEmParte(c) && <SeloParcial />}
                     <span className="text-xs text-ink-muted">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                     {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}>{textoVencida(sv)}</span>}

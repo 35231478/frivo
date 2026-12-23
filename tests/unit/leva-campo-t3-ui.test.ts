@@ -355,13 +355,13 @@ describe("(11) 'Ler etiqueta ou QR': QR da Frivo, código de barras/nº de séri
     expect(pedidos.some((p) => p.url.includes("/serie?"))).toBe(false);
     // T1 (19): aberto pela OS, o cadastro é a tela cheia com a barra fina; o voltar dela fecha
     expect($("[data-tela-interna] [data-modal-cadastro-equipamento]")).toBeTruthy();
-    // g3-01: com a série vinda da leitura, o voltar pergunta antes de descartar ("Sair sem salvar?"); aqui: sair
+    // g3-01: com a série vinda da leitura, o voltar pergunta antes de descartar ("Descartar edições?"); aqui: sair
     const perguntar = vi.fn(() => true);
     (window as unknown as { confirm: (m: string) => boolean }).confirm = perguntar;
     try {
       await clicar($("[data-tela-interna] [data-voltar-tela-interna]"));
       expect(perguntar).toHaveBeenCalledTimes(1);
-      expect(perguntar).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
+      expect(perguntar).toHaveBeenCalledWith("Todas as edições feitas serão perdidas.");
       await esperarAte(() => !$("[data-modal-cadastro-equipamento]"), "o cadastro fechou");
     } finally { delete (window as unknown as { confirm?: unknown }).confirm; }
     await opcaoAdicionar("[data-ler-etiqueta]");

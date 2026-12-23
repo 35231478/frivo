@@ -38,7 +38,7 @@ export const CODIGO_CONCILIADO = "CONCILIADO";
 /** O motivo da conta que o lote deixa de fora por estar conciliada */
 export const MSG_LOTE_CONCILIADA = "Conciliada com o extrato do banco: desfaça a conciliação antes.";
 /** As ações em lote que a conta conciliada não aceita: ela sai do lote como ignorada, com o motivo (o lote não cai) */
-export const ACOES_LOTE_TRAVADAS = new Set(["emAberto", "vencimento", "valor", "conta", "cancelar"]);
+export const ACOES_LOTE_TRAVADAS = new Set(["emAberto", "vencimento", "valor", "conta", "cancelar", "excluir"]);
 
 const vazio = (a: AlvoConciliacao) =>
   !a.recebimentos?.length && !a.pagamentos?.length && !a.contasReceber?.length && !a.contasPagar?.length && !a.transferencias?.length;

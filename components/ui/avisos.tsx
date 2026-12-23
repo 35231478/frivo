@@ -65,8 +65,8 @@ const ouvintes = new Set<() => void>();
 let hosts = 0;
 const avisar = () => ouvintes.forEach((f) => f());
 
-/** Mostra um toast no canto da tela (some sozinho; "erro" fica mais tempo). */
-export function toast(mensagem: string, tipo: TipoToast = "sucesso", acao?: AcaoToast) {
+/** Mostra um toast no canto da tela (some sozinho; "erro" e o com ação ficam mais tempo; `tempoMs` para o texto maior). */
+export function toast(mensagem: string, tipo: TipoToast = "sucesso", acao?: AcaoToast, tempoMs = tipo === "erro" || acao ? 7000 : 4000) {
   const id = proximoId++;
   // O erro genérico da API ("Não autorizado", "Dados inválidos") sai com a frase da casa e a ação
   estado.toasts = [...estado.toasts, { id, mensagem: tipo === "erro" ? textoDeErroParaTela(mensagem) : mensagem, tipo, acao }];
@@ -74,7 +74,7 @@ export function toast(mensagem: string, tipo: TipoToast = "sucesso", acao?: Acao
   setTimeout(() => {
     estado.toasts = estado.toasts.filter((t) => t.id !== id);
     avisar();
-  }, tipo === "erro" || acao ? 7000 : 4000);
+  }, tempoMs);
 }
 
 /** Confirmação no padrão da casa. Resolve true (confirmou) ou false (cancelou/fechou). */
