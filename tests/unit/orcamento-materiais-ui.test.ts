@@ -303,6 +303,8 @@ describe("'Definir categoria' em massa (tela de Produtos)", () => {
     await clicar(botaoDefinir());
     expect($("[data-modal-massa]")).not.toBeNull();
     expect(txt($("[data-modal-massa]"))).toContain("Definir categoria 2 produtos");
+    // O formulário baixa sob demanda (ver barra.tsx): na primeira abertura ele pode chegar depois do modal
+    await vi.waitFor(() => expect($("[data-form-definir-categoria] select[name='categoriaProdutoId']")).not.toBeNull(), { timeout: 5000 });
     const sel = $<HTMLSelectElement>("[data-form-definir-categoria] select[name='categoriaProdutoId']")!;
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["__", "Escolha…"], ["", "Sem categoria (tirar a categoria)"], ["cPecas", "Peças — Peça"], ["cMat", "Materiais — Material"]]);
     expect(confirmar().disabled).toBe(true);
