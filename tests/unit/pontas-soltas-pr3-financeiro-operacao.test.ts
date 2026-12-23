@@ -24,7 +24,8 @@ vi.mock("@/lib/clientes/ficha-server", () => ({ carregarFichaCliente: vi.fn(asyn
 const whats = vi.hoisted(() => ({ conversas: vi.fn(async (..._a: unknown[]) => [] as unknown[]) }));
 vi.mock("@/lib/whatsapp/os-server", () => ({ conversasDoCliente: (...a: unknown[]) => whats.conversas(...a) }));
 // O histórico do cadastro (Excluir) tem o teste dele em cadastro-unico-pg: aqui não há banco
-vi.mock("@/lib/clientes/exclusao-server", () => ({ clientesExcluiveis: vi.fn(async () => new Set<string>()) }));
+const exclusao = vi.hoisted(() => ({ atual: new Set<string>() as Set<string> | null }));
+vi.mock("@/lib/clientes/exclusao-server", () => ({ clientesExcluiveis: vi.fn(async () => exclusao.atual) }));
 const banco = vi.hoisted(() => ({ conta: null as any }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -190,6 +191,16 @@ describe("O14: a aba Atendimento da edição do cliente traz as conversas do Wha
     expect(whats.conversas).toHaveBeenCalledTimes(2);
     expect(whats.conversas.mock.calls[1]).toEqual(whats.conversas.mock.calls[0]);
     expect(whats.conversas.mock.calls[1].slice(1)).toEqual(["e1", "c1"]);
+  });
+
+  it("Excluir na ficha: com histórico não aparece, sem histórico aparece, e sem resposta da consulta confere no clique", async () => {
+    whats.conversas.mockImplementation(async () => []);
+    const ficha$ = (await import("@/app/(dashboard)/clientes/[id]/page")).default;
+    const excluivel = async (r: Set<string> | null) => { exclusao.atual = r; return propsDe(await ficha$(args)).excluivel; };
+    expect(await excluivel(new Set())).toBe(false);
+    expect(await excluivel(new Set(["c1"]))).toBe(true);
+    expect(await excluivel(null)).toBe("conferir");
+    exclusao.atual = new Set();
   });
 
   it("sem o módulo ou sem permissão do atendimento (a conferência devolve vazio): a edição também não mostra nada", async () => {

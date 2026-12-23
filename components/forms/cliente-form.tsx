@@ -109,8 +109,8 @@ interface ClienteFormProps {
   emAtraso?: boolean;
   /** Perdas (inadimplência) nos últimos 12 meses: alerta informativo, não bloqueia */
   perdas12m?: PerdasCliente | null;
-  /** Sem nenhum histórico (o servidor calcula): "Excluir" aparece em Mais ações do cadastro aberto */
-  excluivel?: boolean;
+  /** Sem nenhum histórico (o servidor calcula): "Excluir" aparece em Mais ações. "conferir": a consulta falhou, confere no clique */
+  excluivel?: boolean | "conferir";
   /** FICHA em modo consulta (/clientes/[id]): o cadastro como texto, "Editar" como ação */
   consulta?: boolean;
   /** Aba aberta ao chegar (?aba=), para "Editar" manter a aba em que a pessoa estava */
@@ -574,7 +574,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   // (na linha da lista, só Editar). Inativar exige "excluir"; reativar, "editar"; Excluir, só sem histórico.
   const inativar = consulta ? (
     <MaisAcoesCliente id={initialData!.id} nome={initialData?.nomeFantasia || initialData?.nome || ""} ativo={ativoVal}
-      excluivel={!!excluivel} aoMudarAtivo={(novo) => setValue("ativo", novo)} />
+      excluivel={excluivel ?? false} aoMudarAtivo={(novo) => setValue("ativo", novo)} />
   ) : null;
 
   const enderecoAtual = { endereco: watch("endereco"), cidade: watch("cidade"), cep: watch("cep") };

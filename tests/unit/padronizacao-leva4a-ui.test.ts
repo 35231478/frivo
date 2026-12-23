@@ -917,3 +917,56 @@ describe("as telas da leva seguem o padrão (varredura)", () => {
     expect(fonte("components/equipamentos/cadastro-por-foto.tsx")).toContain("edicao={UNIDADE.edicao<UnidadeItem>(");
   });
 });
+
+/* ═════════ Excluir na ficha quando a consulta do histórico falhou ═════════ */
+describe("Excluir na ficha do cliente: sem saber se há histórico, confere na hora do clique", () => {
+  async function abrir(excluivel: boolean | "conferir") {
+    const { MaisAcoesCliente } = await import("@/components/clientes/mais-acoes-cliente");
+    await montar(createElement(MaisAcoesCliente, { id: "c1", nome: "Padaria Pão Quente", ativo: true, excluivel, aoMudarAtivo: () => {} }),
+      montarPermissoes({ clientes: ["visualizar", "excluir"] }));
+    await clicar($('[data-mais-acoes-cliente="c1"]'));
+  }
+  const item = () => $("[data-excluir-cliente]");
+  const ROTA = "/api/clientes/c1/excluir";
+  const conferencias = () => chamadas.filter((c) => c.metodo === "GET" && c.url === ROTA);
+
+  it("com histórico (sabido): o item não aparece; sem histórico: pergunta direto, sem conferir de novo", async () => {
+    await abrir(false);
+    expect(item()).toBeNull();
+    act(() => root.unmount());
+    await abrir(true);
+    await clicar(item());
+    expect(conferencias()).toHaveLength(0);
+    expect(txt(confirmacao())).toContain("Excluir Padaria Pão Quente?");
+  });
+
+  it("conferir: sem histórico, pergunta e exclui", async () => {
+    respostas[`GET ${ROTA}`] = { status: 200, corpo: { excluivel: true, historico: [] } };
+    respostas[`DELETE ${ROTA}`] = { status: 200, corpo: { ok: true, nome: "Padaria Pão Quente" } };
+    await abrir("conferir");
+    await clicar(item());
+    expect(conferencias()).toHaveLength(1);
+    expect(gravacoes()).toEqual([]);
+    await clicar($("[data-confirmar-sim]"));
+    expect(gravacoes()).toEqual([{ url: ROTA, metodo: "DELETE", corpo: null }]);
+    expect(nav.push).toHaveBeenCalledWith("/clientes");
+  });
+
+  it("conferir: com histórico, diz qual e não apaga", async () => {
+    respostas[`GET ${ROTA}`] = { status: 200, corpo: { excluivel: false, historico: ["ordens de serviço", "faturas"] } };
+    await abrir("conferir");
+    await clicar(item());
+    expect(confirmacao()).toBeNull();
+    expect(gravacoes()).toEqual([]);
+    expect(await toasts()).toEqual([["Este cliente tem histórico (ordens de serviço, faturas): use Inativar.", "erro"]]);
+  });
+
+  it("conferir: a consulta falhou de novo, avisa e não apaga", async () => {
+    respostas[`GET ${ROTA}`] = { status: 500, corpo: null, texto: "erro" };
+    await abrir("conferir");
+    await clicar(item());
+    expect(confirmacao()).toBeNull();
+    expect(gravacoes()).toEqual([]);
+    expect(await toasts()).toEqual([["Não foi possível conferir o histórico. Tente de novo.", "erro"]]);
+  });
+});
