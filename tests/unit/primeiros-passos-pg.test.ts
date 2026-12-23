@@ -59,6 +59,29 @@ describe.skipIf(!URL_PG)("Empresa nova (PostgreSQL real)", () => {
     expect(da("COMISSAO")?.tipo).toBe("DESPESA");
   });
 
+  it("nasce com os cinco formulários de split, iguais aos do Importar da biblioteca", async () => {
+    const { BIBLIOTECA } = await import("@/lib/formularios/biblioteca");
+    const rota = await import("@/app/api/formularios/biblioteca/route");
+    const ler = (onde: any) => prisma.formularioTemplate.findMany({
+      where: { empresaId, ...onde }, orderBy: { nome: "asc" },
+      include: { historico: true, campos: { orderBy: { ordem: "asc" }, include: { condicoes: { include: { campoOrigem: { select: { label: true } } } } } } },
+    });
+    const semIds = (f: any) => ({
+      origem: f.origemBiblioteca, descricao: f.descricao, ativo: f.ativo, visibilidade: f.visibilidade, tipoOsId: f.tipoOsId, antesDepois: f.historico[0].depois,
+      campos: f.campos.map(({ id: _i, formularioId: _f, condicoes, ...c }: any) => ({ ...c, condicoes: condicoes.map((x: any) => [x.campoOrigem.label, x.operador, x.valor]) })),
+    });
+    const prontos = await ler({});
+    expect(prontos.map((f: any) => f.nome)).toEqual(["corretiva", "higienizacao", "instalacao", "preventiva-mensal", "vistoria"].map((s) => BIBLIOTECA.find((m) => m.id === `split/${s}`)!.nome).sort());
+    for (const f of prontos) {
+      const r = await rota.POST(new NextRequest("http://localhost/api/formularios/biblioteca", { method: "POST", body: JSON.stringify({ modelo: f.origemBiblioteca.replace(/@.*/, "") }) }));
+      expect(r.status).toBe(201);
+      const [importado] = await ler({ id: (await r.json()).id });
+      expect(importado.nome).toBe(`${f.nome} (2)`);
+      expect(semIds(f)).toEqual(semIds(importado));
+      expect(f.campos.length).toBeGreaterThan(3);
+    }
+  });
+
   it("a primeira conta corrente vira a padrão na empresa nova; na que já existia, a escolha fica", async () => {
     const criar = async (nome: string) => {
       const r = await rotaCadastro.POST(new NextRequest("http://localhost/api/cadastros/contas-bancarias", { method: "POST", body: JSON.stringify({ nome, tipo: "CORRENTE", codigoBanco: "077", agencia: "0001", conta: "12345-6", modalidade: "PJ", saldoInicial: 0, saldoInicialEm: "2026-12-01" }) }), { params: Promise.resolve({ entidade: "contas-bancarias" }) });
