@@ -11,7 +11,7 @@ import { cliqueAbreLinha, destinoDoClique, teclaAbreLinha } from "@/lib/listagem
 import { PLANILHA } from "@/lib/planilha";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
-import { colunasQueSaem, largurasQueCabem, ordemDeSaida, pisoDaColuna } from "@/lib/listagem/caber";
+import { colunasQueSaem, larguraQueSobra, largurasQueCabem, ordemDeSaida, pisoDaColuna } from "@/lib/listagem/caber";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
   ajustarPreferencia, chaveTabela, LARGURA_MIN, lerPreferenciaTabela, moverColuna, ocultasEfetivas, ordenarColunas, PREFERENCIA_VAZIA,
@@ -92,6 +92,8 @@ export interface ColunaPro {
    * cada uma até o seu piso (pisoDaColuna: o valor fica inteiro); coluna sem título e coluna fixa nunca encolhem.
    */
   encolhe?: boolean;
+  /** Com `larguraReal`: a coluna que fica com o espaço que sobra numa tela larga (a largura declarada é o mínimo dela) */
+  cresce?: boolean;
   /** Coluna de serviço (checkbox, ações): não redimensiona, não entra no menu e é sempre visível */
   fixa?: boolean;
   /**
@@ -168,6 +170,11 @@ export interface TabelaProProps {
    * Nova OS). Sem ele, o botão fica na faixa de cima da tabela.
    */
   slotColunas?: string;
+  /**
+   * Como no Field (pedido do Edione, 23/12): cada coluna fica com a largura declarada. Nenhuma encolhe nem some por falta
+   * de espaço: a tabela rola para o lado, com a primeira coluna e a de ações presas nas pontas.
+   */
+  larguraReal?: boolean;
 }
 
 export interface PreferenciaAntiga { tela: string; migrar: (p: PreferenciaTabela) => PreferenciaTabela | null }
@@ -275,7 +282,7 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas }: TabelaProProps) {
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas, larguraReal = false }: TabelaProProps) {
   const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -333,6 +340,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   };
   const ocultas = useMemo(() => {
     const base = ocultasEfetivas(pref, colunas);
+    if (larguraReal) return base;
     // Quem escolheu as colunas no menu vê exatamente o que escolheu (as de texto ainda encolhem, abaixo)
     if (pref.ocultas) return base;
     const candidatas = ordenadas.filter((c) => c.fixa || !base.has(c.id));
@@ -347,13 +355,19 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
     );
     return saem.size ? new Set([...base, ...saem]) : base;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pref, colunas, ordenadas, larguraCaixa]);
+  }, [pref, colunas, ordenadas, larguraCaixa, larguraReal]);
   const visiveis = useMemo(() => ordenadas.filter((c) => c.fixa || !ocultas.has(c.id)), [ordenadas, ocultas]);
   // As de texto encolhem até a soma caber
   const encolhidas = useMemo(
-    () => largurasQueCabem(visiveis.map((c) => ({ id: c.id, largura: larguraDesenho(c), piso: pisoDe(c) })), larguraCaixa),
+    () => {
+      const medidas = visiveis.map((c) => ({ id: c.id, largura: larguraDesenho(c), piso: pisoDe(c) }));
+      if (!larguraReal) return largurasQueCabem(medidas, larguraCaixa);
+      // Largura real: ninguém encolhe; o que sobra vai para uma coluna só (a que a pessoa ajustou fica como ela deixou)
+      const quem = visiveis.find((c) => c.cresce && pref.larguras[c.id] === undefined) ?? visiveis.filter((c) => !c.fixa).at(-1);
+      return larguraQueSobra(medidas, quem?.id, larguraCaixa);
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visiveis, pref.larguras, larguraCaixa],
+    [visiveis, pref.larguras, larguraCaixa, larguraReal],
   );
   const largura = (c: ColunaPro): number | undefined => {
     if (arrastando?.id === c.id) return arrastando.px;
