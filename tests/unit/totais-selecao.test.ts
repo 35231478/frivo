@@ -76,7 +76,7 @@ describe("orçamentos — Cancelados · Previstos · Aprovados · Total", () => 
       { status: "REPROVADO", validadeEm: D("2026-11-01"), totalGeral: 300 },
       { status: "RASCUNHO", validadeEm: D("2026-11-30"), totalGeral: 70 },   
       { status: "CANCELADO", validadeEm: D("2026-11-30"), totalGeral: 9999 },
-    ], AGORA);
+    ]);
     expect(so(t)).toEqual({ CANCELADO: [10299, 2], PREVISTO: [420, 4], APROVADO: [3000, 2], TOTAL: [3420, 6] });
     expect(Object.keys(t)).toEqual([...CHAVES_ORCAMENTOS]);
   });
