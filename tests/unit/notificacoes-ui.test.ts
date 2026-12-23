@@ -1,0 +1,131 @@
+// @vitest-environment happy-dom
+/**
+ * O sino e a Central de notificações na tela (comparação com o Field, 15 a 19) e o Ctrl+K da busca (5). O servidor é um
+ * substituto; a regra e o banco estão em dif-field-lote1 e dif-field-lote1-pg.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { permissoesTotais } from "@/lib/permissoes";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("next-auth/react", () => ({ signOut: () => {}, useSession: () => ({ data: null, update: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: () => {}, replace: vi.fn(), back: () => {} }),
+  usePathname: () => "/x", useSearchParams: () => new URLSearchParams(""),
+}));
+
+const HOJE = new Date().toISOString();
+const nova = { id: "n1", titulo: "Orçamento aprovado", texto: "Padaria aprovou o ORC-0012", url: "/orcamentos/o1", em: HOJE, lida: false, favorita: false };
+const antiga = { id: "n2", titulo: "Chamado novo", texto: "", url: null, em: "2026-01-05T15:30:00Z", lida: true, favorita: true };
+let root: Root | undefined;
+let gravadas: unknown[] = [];
+let falhar = false;
+let lista: Record<string, unknown> = {};
+
+beforeEach(() => {
+  gravadas = []; falhar = false;
+  lista = { itens: [nova, antiga], total: 2, naoLidas: 1, favoritas: 1, temMais: false };
+  vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      if (falhar) return new Response("{}", { status: 500 });
+      gravadas.push(JSON.parse(String(init.body)));
+      return Response.json({ ok: true });
+    }
+    if (u.startsWith("/api/notificacoes")) return Response.json(u.includes("aba=favoritas") ? { ...lista, itens: [antiga] } : lista);
+    return Response.json({ osSemTecnico: 3, osSemTecnicoId: "os1", total: 3, totalGeral: 3, lidos: [], notificacoes: lista.naoLidas });
+  }));
+  const caixa = document.createElement("div");
+  document.body.replaceChildren(caixa);
+  root = createRoot(caixa);
+});
+afterEach(() => { act(() => root!.unmount()); vi.unstubAllGlobals(); });
+
+const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
+const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+const $$ = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
+const txt = (e: Element | null) => (e?.textContent ?? "").replace(/\s+/g, " ").trim();
+const clicar = async (s: string) => {
+  const el = $(s);
+  expect(el, s).not.toBeNull();
+  el.addEventListener("click", (e) => e.preventDefault(), { once: true });
+  await act(async () => { el.click(); });
+  await esperar();
+};
+
+async function sino() {
+  const [{ Header }, { PermissoesProvider }] = await Promise.all([import("@/components/layout/header"), import("@/components/providers/permissoes-provider")]);
+  const permissoes = permissoesTotais();
+  const sessao = { user: { id: "u1", name: "Ana", email: "a@x.test", empresaId: "e1", role: "ADMIN", permissoes }, expires: "2099-01-01T00:00:00Z" };
+  await act(async () => { root!.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes } as any, createElement(Header, { session: sessao, avatarUrl: null } as any))); });
+  await esperar();
+}
+
+describe("sino", () => {
+  it("abre em Todas: cada acontecimento com título, texto e hora, por dia; as pendências na aba delas", async () => {
+    await sino();
+    expect(txt($("[data-botao-sino]"))).toBe("1"); // o número é o das não lidas
+    await clicar("[data-botao-sino]");
+    expect($$("[data-aba-sino]").map(txt)).toEqual(["Todas (2)", "Favoritas (1)", "Pendências (3)"]);
+    expect(txt($("[data-dia-notificacoes] h3"))).toBe("Hoje");
+    expect(txt($("[data-notificacao=n1]"))).toContain("Orçamento aprovado (não lida)Padaria aprovou o ORC-0012");
+    expect(txt($("[data-notificacao=n2] time"))).toBe("12:30"); // Brasília
+    expect($("[data-notificacao=n1] a").getAttribute("href")).toBe("/orcamentos/o1");
+    expect($("[data-sino-rodape]").getAttribute("href")).toBe("/notificacoes");
+    await clicar("[data-aba-sino=pendencias]");
+    expect(txt($("[data-sino-menu]"))).toContain("OS sem técnico");
+    expect($("[data-sino-rodape]").getAttribute("href")).toBe("/pendencias");
+  });
+
+  it("o envelope marca e o número cai na hora; o toque abre e fecha o sino; a estrela favorita", async () => {
+    await sino();
+    await clicar("[data-botao-sino]");
+    await clicar("[data-notificacao=n1] [data-favoritar]");
+    expect(txt($("[data-aba-sino=favoritas]"))).toBe("Favoritas (2)");
+    lista = { ...lista, naoLidas: 0 };
+    await clicar("[data-notificacao=n1] [data-marcar-lida]");
+    expect($("[data-notificacao=n1] [data-ponto]").getAttribute("data-ponto")).toBe("lida");
+    expect(txt($("[data-botao-sino]"))).toBe("");
+    expect(gravadas).toEqual([{ id: "n1", favorita: true }, { id: "n1", lida: true }]);
+    await clicar("[data-notificacao=n1] a");
+    expect($("[data-sino-menu]")).toBeNull();
+    expect(gravadas).toHaveLength(2); // já lida: abrir não grava outra vez
+  });
+
+  it("a gravação que falha volta ao que estava e avisa", async () => {
+    await sino();
+    await clicar("[data-botao-sino]");
+    falhar = true;
+    await clicar("[data-notificacao=n1] [data-marcar-lida]");
+    expect($("[data-notificacao=n1] [data-ponto]").getAttribute("data-ponto")).toBe("nao-lida");
+    expect(txt($("[data-sino-menu] [role=alert]"))).toContain("Não foi possível salvar.");
+  });
+});
+
+describe("Central de notificações", () => {
+  it("Todas, Não lidas e Favoritas com a contagem; marcar todas como lidas", async () => {
+    const { CentralNotificacoes } = await import("@/components/notificacoes/central-notificacoes");
+    await act(async () => { root!.render(createElement(CentralNotificacoes, { inicial: lista as any })); });
+    expect(txt($("[data-central-notificacoes] h1"))).toBe("Notificações");
+    expect($$(".card button").map(txt).slice(0, 3)).toEqual(["Todas2", "Não lidas1", "Favoritas1"]);
+    await clicar("[data-marcar-todas]");
+    expect(gravadas).toEqual([{ todas: true }]);
+    expect($$("[data-ponto=nao-lida]")).toHaveLength(0);
+    expect($<HTMLButtonElement>("[data-marcar-todas]").disabled).toBe(true);
+  });
+});
+
+describe("Ctrl+K", () => {
+  it("leva o cursor para a busca; com uma janela aberta, não", async () => {
+    await sino();
+    const tecla = () => act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true })); });
+    const janela = document.createElement("div");
+    janela.setAttribute("aria-modal", "true");
+    document.body.appendChild(janela);
+    await tecla();
+    expect(document.activeElement?.tagName).not.toBe("INPUT");
+    janela.setAttribute("aria-modal", "false");
+    await tecla();
+    expect(document.activeElement?.tagName).toBe("INPUT");
+  });
+});

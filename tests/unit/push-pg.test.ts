@@ -124,15 +124,16 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
   beforeEach(() => { ligar(); limpar(); h.pendentes.length = 0; h.falhar = {}; });
 
   /* ───────── Desligado ───────── */
-  it("sem as chaves: nada sai, a chave pública diz desligado e a inscrição é recusada", async () => {
+  it("sem as chaves: nada sai (o aviso fica só no sino), a chave pública diz desligado e a inscrição é recusada", async () => {
     desligar();
     const r = await ev.notificarAtribuicao("at1", ["tCarlos"]);
     expect(r).toMatchObject({ desligado: true, enviados: [] });
+    expect(await prisma.pushEnvio.findMany({ select: { usuarioId: true, aparelhos: true, lidoEm: true } })).toEqual([{ usuarioId: "uCarlos", aparelhos: 0, lidoEm: null }]);
+    await prisma.pushEnvio.deleteMany();
     como("uCarlos");
     expect(await rota("api/push/chave", "GET")).toEqual({ status: 200, json: { ligado: false, chave: null } });
     expect((await rota("api/push/subscribe", "POST", { endpoint: "https://push.exemplo/novo", keys: { p256dh: "p", auth: "a" } })).status).toBe(409);
     expect(h.enviados).toEqual([]);
-    expect(await prisma.pushEnvio.count()).toBe(0);
     ligar();
     expect((await rota("api/push/chave", "GET")).json).toEqual({ ligado: true, chave: "BPublicaFicticia" });
   });

@@ -39,7 +39,7 @@ const push = vi.hoisted(() => ({ envios: [] as any[], aparelhos: [] as string[] 
 vi.mock("@/lib/push/servidor", async (original) => ({
   ...(await original<typeof import("@/lib/push/servidor")>()),
   enviarPush: vi.fn(async (p: any) => { push.envios.push(p); return { enviados: p.usuarios.length }; }),
-  usuariosComAparelho: vi.fn(async () => push.aparelhos),
+  usuariosDaEmpresa: vi.fn(async () => push.aparelhos),
 }));
 
 const NOMES: Record<string, string> = { uDona: "Gabi Dona", uAna: "Ana Lima", uBia: "Bia Souza", uSup: "Sara Vê", uB: "Beto Dono" };
@@ -259,7 +259,7 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — PR 5: alarmes, resposta autom
       await prisma.whatsappConta.update({ where: { id: conta.e1 }, data: { ativo: true } });
     });
 
-    it("o aviso no celular: o dono da conversa; sem dono, quem tem aparelho (a fila); a chave não deixa repetir", async () => {
+    it("o aviso no celular: o dono da conversa; sem dono, a fila (o sino de todos; o aparelho, de quem tem); a chave não deixa repetir", async () => {
       push.aparelhos = ["uAna", "uBia", "uDona"];
       expect(await eventos.verificarAlarmesWhatsapp("e1", AGORA)).toBe(4);
       const por = Object.fromEntries(push.envios.map((p) => [p.chave, p.usuarios]));

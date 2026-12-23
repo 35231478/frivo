@@ -235,6 +235,7 @@ describe("sino: NF chegou nos pedidos de quem pediu", () => {
     const sessao = { user: { id: "uSol", name: "Sérgio", email: "s@x.com", empresaId: "e1", role: "OPERADOR", permissoes }, expires: "2099-01-01T00:00:00Z" };
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes } as any, createElement(Header, { session: sessao, avatarUrl: null } as any)));
     await clicar([...caixa.querySelectorAll("button")].find((b) => b.querySelector("svg.lucide-bell"))!);
+    await clicar(caixa.querySelector<HTMLElement>("[data-aba-sino=pendencias]")!); // os totais ficam na aba Pendências
   }
 
   it("aparece para quem pediu (mesmo sem Compras); com mais de um pedido, leva à lista (pronto-janeiro-3: antes abria só o 1º)", async () => {

@@ -127,9 +127,9 @@ describe("Operação do dia (Painel operacional)", () => {
     expect(href("[data-dia-anterior]")).toBe("/dashboard?dia=2026-12-17");
     expect(href("[data-dia-seguinte]")).toBe("/dashboard?dia=2026-12-19");
     expect(txt($("[data-concluidas]"))).toBe("1 de 5 atividades concluídas");
-    expect(txt($('[data-situacao-contagem="AGENDADA"]'))).toBe("Agendada 2");
+    expect(txt($('[data-situacao-contagem="AGENDADA"]'))).toBe("Agendada 3"); // a sem executor conta como agendada
     expect(txt($('[data-situacao-contagem="IMPEDIDA"]'))).toBe("Impedida 0");
-    expect($("[data-barra-dia]").children).toHaveLength(5);
+    expect($("[data-barra-dia]").children).toHaveLength(4);
     expect(href('[data-link-secao="operacao"]')).toBe("/calendario?view=semanal&ano=2026&mes=12&dia=18");
   });
 
@@ -141,7 +141,7 @@ describe("Operação do dia (Painel operacional)", () => {
     expect(txt(grupo)).toContain("+1");
     expect(grupo.querySelectorAll("[data-atividade-painel]")).toHaveLength(4);
     expect(href('[data-atividade-painel="1"]')).toBe("/ordens/os-1");
-    expect(txt($('[data-atividade-painel="1"]'))).toBe("08:00 ~09:00 Cliente 1 OS-1 · Preventiva Concluída");
+    expect(txt($('[data-atividade-painel="1"]'))).toBe("08:00 ~09:00 Preventiva Cliente 1 · OS-1 Concluída");
     expect($('[data-link-secao="operacao"]')).toBeNull();
     expect(txt(caixa)).not.toContain("R$");
   });

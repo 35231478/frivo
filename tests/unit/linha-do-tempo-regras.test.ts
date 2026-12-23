@@ -19,9 +19,9 @@ const barra = (extra: Partial<BarraBase> = {}): BarraBase => ({
 
 describe("situação da atividade (Linha do tempo e Mapa)", () => {
   const base = { status: "AGENDADA", temExecutor: true };
-  it("as sete situações, cada uma com rótulo e cor própria", () => {
-    expect(SITUACOES).toEqual(["PENDENTE", "AGENDADA", "EM_DESLOCAMENTO", "EM_ANDAMENTO", "IMPEDIDA", "CONCLUIDA", "CANCELADA"]);
-    expect(new Set(SITUACOES.map((s) => COR_SITUACAO[s].fundo)).size).toBe(7);
+  it("as oito situações, cada uma com rótulo e cor própria", () => {
+    expect(SITUACOES).toEqual(["PENDENTE", "AGENDADA", "EM_DESLOCAMENTO", "EM_ANDAMENTO", "PAUSADA", "IMPEDIDA", "CONCLUIDA", "CANCELADA"]);
+    expect(new Set(SITUACOES.map((s) => COR_SITUACAO[s].fundo)).size).toBe(8);
     expect(ROTULO_SITUACAO.IMPEDIDA).toBe("Impedida");
     expect(estiloSituacao("PENDENTE").border).toContain("dashed");
     expect(estiloSituacao("AGENDADA").border).toContain("solid");
@@ -36,11 +36,11 @@ describe("situação da atividade (Linha do tempo e Mapa)", () => {
     expect(situacaoDaAtividade({ ...base, avisosCliente: [caminho, { evento: "CHEGOU", registradoEm: br("09:00") }] }, AGORA)).toBe("AGENDADA");
     expect(situacaoDaAtividade({ ...base, avisosCliente: [{ evento: "A_CAMINHO", registradoEm: br("08:30", "2026-12-14") }] }, AGORA)).toBe("AGENDADA");
   });
-  it("em andamento com pausa de impedimento aberta é impedida; o intervalo (almoço) não", () => {
+  it("em andamento com pausa de impedimento aberta é impedida; com a pausa comum (almoço), pausada", () => {
     const andando = { ...base, status: "EM_ANDAMENTO" };
     expect(situacaoDaAtividade(andando, AGORA)).toBe("EM_ANDAMENTO");
     expect(situacaoDaAtividade({ ...andando, pausasAbertas: [{ impedimento: true }] }, AGORA)).toBe("IMPEDIDA");
-    expect(situacaoDaAtividade({ ...andando, pausasAbertas: [{ impedimento: false }] }, AGORA)).toBe("EM_ANDAMENTO");
+    expect(situacaoDaAtividade({ ...andando, pausasAbertas: [{ impedimento: false }] }, AGORA)).toBe("PAUSADA");
   });
   it("concluída e cancelada valem mesmo sem executor", () => {
     expect(situacaoDaAtividade({ status: "CONCLUIDA", temExecutor: false }, AGORA)).toBe("CONCLUIDA");
