@@ -656,7 +656,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       ...CAMPOS_NFE_PRODUTO,
     ],
     colunas: [
-      { key: "codigo", label: "Cód.", formato: "codigo", ordenar: "codigo" },
+      { key: "codigo", label: "Cód.", formato: "codigo", largura: 136, ordenar: "codigo" },
       { key: "nome", label: "Nome", ordenar: "nome", larga: true },
       // Frente F (item 6): Simples, Com variação ou Variação (como o Formato do Conta Azul)
       { key: "formato", label: "Formato" },

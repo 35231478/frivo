@@ -142,9 +142,11 @@ export function MaisAcoes({ acoes }: { acoes: AcaoLista[] }) {
  * O botão primário "Novo X". Com `opcoes`, vira botão dividido: o clique no texto cria do jeito de sempre e a seta abre
  * os outros jeitos (ex.: "Por foto" em Equipamentos).
  */
-export function BotaoNovo({ rotulo, href, onClick, opcoes = [], dados }: {
+export function BotaoNovo({ rotulo, curto = "Novo", href, onClick, opcoes = [], dados }: {
   /** "Novo equipamento" (no celular fica só "Novo") */
   rotulo: string;
+  /** O texto do celular, quando a lista tem mais de um botão de criar */
+  curto?: string;
   href?: string;
   onClick?: () => void;
   opcoes?: AcaoLista[];
@@ -152,7 +154,7 @@ export function BotaoNovo({ rotulo, href, onClick, opcoes = [], dados }: {
 }) {
   const [classePrincipal, conteudo] = [
     cn("btn-primary shrink-0 h-9 py-0", opcoes.length > 0 && "rounded-r-none"),
-    <><Plus className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">{rotulo}</span><span className="sm:hidden">Novo</span></>,
+    <><Plus className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">{rotulo}</span><span className="sm:hidden">{curto}</span></>,
   ];
   const principal = href
     ? <Link href={href} className={classePrincipal} title={rotulo} {...dados}>{conteudo}</Link>

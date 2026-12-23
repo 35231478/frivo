@@ -21,7 +21,7 @@ import { HistoricoPreco } from "@/components/historico/historico-preco";
 import { GRUPO_ITENS_KIT, GRUPO_VARIACOES, SECAO_ESTOQUE, SECAO_PRODUTO } from "@/lib/cadastros/registro";
 
 const GRUPOS = { [SECAO_PRODUTO]: InformacoesDoProdutoSecao, [SECAO_ESTOQUE]: EstoqueDoProdutoSecao, [GRUPO_VARIACOES]: VariacoesDoProdutoSecao, [GRUPO_ITENS_KIT]: ItensDoKitSecao };
-const NOVO_KIT = [{ id: "kit", rotulo: "Novo kit de produtos", valores: { formato: "KIT" } }];
+const NOVO_KIT = [{ id: "kit", rotulo: "Novo kit de produtos", curto: "Kit", valores: { formato: "KIT" } }];
 const SO_KITS = { formato: "KIT" };
 
 /** O que cada formato não tem: o kit não tem estoque, uso nem variação próprios; só o kit tem itens */
