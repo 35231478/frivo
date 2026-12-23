@@ -312,7 +312,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     if (fotosNaTela.current >= MAX_FOTOS_EQUIPAMENTO_ATIVIDADE) { toast(MSG_LIMITE_FOTOS_EQUIPAMENTO, "erro"); return; }
     fotosNaTela.current++;
     const clientId = novoClientId();
-    await registrar([op({ tipo: "foto", dados: { dataUrl, clientId, ...extra } })]);
+    // Memória cheia (3ª rodada): a foto que o aparelho não guardou não conta para o limite de fotos
+    try { await registrar([op({ tipo: "foto", dados: { dataUrl, clientId, ...extra } })]); }
+    catch (e) { fotosNaTela.current = Math.max(0, fotosNaTela.current - 1); throw e; }
     return async () => {
       await registrar([{ tipo: "fotoRemover", atividadeId, dados: { clientId } }]);
       fotosNaTela.current = Math.max(0, fotosNaTela.current - 1);

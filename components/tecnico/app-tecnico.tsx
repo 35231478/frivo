@@ -9,6 +9,7 @@ const abrirSincronizacao = () => irPara({ ver: "perfil", sec: "sincronizacao" })
 import { signOut } from "next-auth/react";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { AcessoNaSincronizacao } from "@/components/tecnico/acesso-na-sincronizacao";
+import { useRenovarPaginaAoAtualizar } from "@/lib/tecnico/offline/pagina-guardada";
 import { CalendarDays, Loader2, MessageCircle, Sun, Trophy, UserRound } from "lucide-react";
 import { Avisos, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
@@ -80,6 +81,8 @@ export function AppTecnico({ usuario, config, perfilInicial, porteiro = null, pr
   /** A13: o que o servidor sabe do primeiro acesso deste colaborador (só marcas); null = sem o guia */
   primeiroAcesso?: PrimeiroAcessoServidor | null;
 }) {
+  // Versão nova do app assumiu com ele aberto: a página guardada para abrir sem sinal passa a ser a nova
+  useRenovarPaginaAoAtualizar();
   return (
     <ProvedorTecnico usuario={usuario} config={config}>
       {/* Hotfix push: refaz a inscrição feita com outra chave e devolve ao servidor a que ele apagou (sem pedir nada) */}
@@ -214,7 +217,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
     // Hotfix iPhone: quem rola é esta área (fixa na tela, sem elástico), não a página — as barras de baixo ficam coladas
     // embaixo e a lista não passa atrás do relógio (components/tecnico/rolagem.ts, .app-tecnico-rolagem em globals.css)
     <div className="app-tecnico-rolagem bg-surface-page campo-sol" data-rolagem-app>
-      <Avisos />
+      {/* no <body>: por cima da câmera em tela cheia (memória cheia: "Não deu para guardar…") */}
+      <Avisos noCorpo />
       {/* OS simultâneas: a pausa da outra OS, pedida pelo "Pausar e iniciar esta?" */}
       <HostSimultaneas />
       <header ref={topo} className={cn("sticky top-0 z-30 safe-top", inicio ? "bg-surface-page" : "bg-white border-b border-surface-border")} data-topo-app data-topo-interno={interna || undefined} data-topo-inicio={inicio || undefined}>

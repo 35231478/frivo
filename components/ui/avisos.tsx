@@ -3,6 +3,7 @@
 import { registrarVoltar } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CLASSE_JANELA } from "@/lib/ui/janela";
@@ -115,8 +116,17 @@ const COR: Record<TipoToast, string> = {
 export const TOPO_TOAST = "top-[max(1.25rem,calc(var(--area-segura-topo)+0.5rem))]";
 
 /** Host dos toasts e da confirmação — montar UMA vez por layout. */
-export function Avisos() {
+export function Avisos({ noCorpo = false }: {
+  /**
+   * 3ª rodada do app (celular ruim): os avisos vão para o <body>. Na área de rolagem do app do técnico (fixa na tela,
+   * uma camada à parte), ficavam ATRÁS da câmera em tela cheia: com a memória cheia, a foto não era guardada e o técnico
+   * não via o aviso
+   */
+  noCorpo?: boolean;
+}) {
   const [, setTick] = useState(0);
+  const [corpo, setCorpo] = useState<HTMLElement | null>(null);
+  useEffect(() => { if (noCorpo) setCorpo(document.body); }, [noCorpo]);
   useEffect(() => {
     const f = () => setTick((n) => n + 1);
     ouvintes.add(f);
@@ -144,7 +154,7 @@ export function Avisos() {
     return () => document.removeEventListener("keydown", onKey, true);
   }, [c]);
 
-  return (
+  const avisos = (
     <>
       {/* Toasts */}
       {/* G11 (teste de campo de 19/12): abaixo da área segura do celular (relógio e bateria do iPhone). No computador a
@@ -196,4 +206,5 @@ export function Avisos() {
       )}
     </>
   );
+  return corpo ? createPortal(avisos, corpo) : avisos;
 }

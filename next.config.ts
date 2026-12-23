@@ -102,8 +102,15 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
  * vão para a lista com `%5B…%5D` e o servidor responde 404. Um 404 no precache derruba a instalação inteira do
  * service worker (fica "redundant"), e aí o app do colaborador não reabre sem sinal. Esses pedaços são só do
  * escritório e continuam vindo da rede quando a tela abre.
+ *
+ * Celular ruim (3ª rodada do app, 22/12): o precache tinha 881 arquivos (6,3 MB comprimidos, 15,7 MB no aparelho), baixados
+ * por todo celular ao instalar e a cada versão nova. Saem: os ~600 pedaços vazios das rotas `/api` (o navegador nunca
+ * os pede; no 3G eram centenas de idas ao servidor) e as imagens da página de vendas e do fundo do login (pedem sinal
+ * de qualquer jeito). As telas do escritório continuam (o escritório também abre sem sinal).
  */
-const EXCLUIR_DO_PRECACHE = [/\/_next\/static\/.*(?<!\.p)\.woff2/, /\.map$/, /^manifest.*\.js$/, /\/@camada\//];
+const EXCLUIR_DO_PRECACHE = [/\/_next\/static\/.*(?<!\.p)\.woff2/, /\.map$/, /^manifest.*\.js$/, /\/@camada\//, /static\/chunks\/app\/api\//];
+/** Os arquivos de `public` que não entram no precache (o `noprecache` é o padrão do next-pwa) */
+const PUBLICO_FORA_DO_PRECACHE = ["!noprecache/**/*", "!marketing/**/*", "!login/**/*.webp"];
 
 const withPWA = withPWAInit({
   dest: "public",
@@ -127,6 +134,7 @@ const withPWA = withPWAInit({
   fallbacks: {
     document: "/offline",
   },
+  publicExcludes: PUBLICO_FORA_DO_PRECACHE,
   workboxOptions: {
     runtimeCaching: cacheDoServiceWorker,
     exclude: EXCLUIR_DO_PRECACHE,

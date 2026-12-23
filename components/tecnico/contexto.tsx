@@ -10,7 +10,7 @@ import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { iniciaAtividade } from "@/lib/tecnico/offline/trava";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
-import { MSG_SEM_ESPACO, protegerArmazenamento, type Armazenamento } from "@/lib/tecnico/offline/armazenamento";
+import { MSG_SEM_ESPACO, marcarAvisado, protegerArmazenamento, type Armazenamento } from "@/lib/tecnico/offline/armazenamento";
 import { Rastreio, motivoDaOperacao, type EstadoRastreio } from "@/lib/tecnico/offline/rastreio";
 import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { EntradaNecessaria } from "@/components/tecnico/entrada-necessaria";
@@ -413,7 +413,8 @@ export function useAtividade(atividadeId: string) {
       // O aparelho não guardou (sem espaço, armazenamento bloqueado): avisa na hora — nunca finge que gravou
       if (iniciar) iniciou.current = false;
       toast(MSG_SEM_ESPACO, "erro");
-      throw e;
+      // Já avisado: quem chamou (a câmera) não repete outro aviso para o mesmo problema
+      throw marcarAvisado(e);
     }
     setFila((f) => [...f, ...feitas]);
   }, [motor, tela?.atividade.status, fila, atividadeId]);

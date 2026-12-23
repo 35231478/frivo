@@ -18,6 +18,7 @@ import { abrirCamera, causaSemCamera, pararCamera } from "@/lib/qr/leitor";
 import { TelaCheia } from "@/components/tecnico/tela-cheia";
 import { Obturador } from "@/components/tecnico/obturador";
 import { anguloDaTela, giroEfetivo, pedirMovimento, quadroEmPe, useGiroDoAparelho } from "@/lib/tecnico/orientacao-foto";
+import { jaAvisado } from "@/lib/tecnico/offline/armazenamento";
 
 /**
  * Uma foto da sequência: o que fotografar e para onde ela vai. `varias` (Antes, Depois, Fotos): a câmera fica no
@@ -224,8 +225,9 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite, onde,
     const emPe = quadroEmPe(video, video.videoWidth, video.videoHeight, giroEfetivo(giro.current, anguloDaTela()));
     const quadro = faixa.aparelho ? emPe : recortar(emPe, zoom);
     setSalvando(true);
-    try { await guardar(await processarFoto(await paraBlob(quadro), config, marca)); } catch {
-      toast("A foto não pôde ser guardada. Tire de novo.", "erro");
+    try { await guardar(await processarFoto(await paraBlob(quadro), config, marca)); } catch (e) {
+      // memória cheia: o aviso de espaço já saiu (um aviso só por problema)
+      if (!jaAvisado(e)) toast("A foto não pôde ser guardada. Tire de novo.", "erro");
     } finally { setSalvando(false); }
   }
 
@@ -245,8 +247,8 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite, onde,
         const quando = await dataOriginalDaFoto(f);
         await guardar(await processarFoto(f, config, marca, quando), { galeria: { tiradaEm: quando ? quando.toISOString() : null } });
       }
-    } catch {
-      toast("Não foi possível ler a foto. Tente de novo.", "erro");
+    } catch (e) {
+      if (!jaAvisado(e)) toast("Não foi possível ler a foto. Tente de novo.", "erro");
     } finally { setSalvando(false); }
   }
 
@@ -259,8 +261,8 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite, onde,
       return;
     }
     setSalvando(true);
-    try { await guardar(await processarFoto(f, config, marca)); } catch {
-      toast("A foto não pôde ser guardada. Tire de novo.", "erro");
+    try { await guardar(await processarFoto(f, config, marca)); } catch (e) {
+      if (!jaAvisado(e)) toast("A foto não pôde ser guardada. Tire de novo.", "erro");
     } finally { setSalvando(false); }
   }
 

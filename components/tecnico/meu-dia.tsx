@@ -1,6 +1,6 @@
 "use client";
 
-import { AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
+import { AvisoGravacoesDeOutros, AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
 import { baixarMeuDia, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -390,6 +390,8 @@ export function MeuDia() {
 
       {/* D11: o outro aparelho ainda tem gravação sem enviar · D9: o que o escritório tirou do dia (até "Entendi") */}
       {d && d.tecnico && <AvisoOutroAparelho outro={r?.doAparelho ? null : d.outroAparelho} />}
+      {/* Troca de técnico no mesmo celular: gravações de outra pessoa que ainda não subiram (só sobem com a sessão dela) */}
+      <AvisoGravacoesDeOutros />
       {d && d.tecnico && d.dia && <FaixasSaiuDoDia hoje={d.dia} novas={r?.doAparelho ? undefined : d.saidas} />}
 
       {/* Atividade de hoje esquecida em andamento (limite da empresa, fim do expediente). As de outro dia já estão em
