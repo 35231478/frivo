@@ -91,7 +91,7 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
             <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden />
             <Input value={busca} onChange={(e) => { setBusca(e.target.value); setFora(null); }} className="pl-9" placeholder="Pesquisar produtos" aria-label="Pesquisar por nome ou código" data-busca />
           </div>
-          {aberta && busca.trim() && <Button type="submit" variant="secondary" data-buscar-fora><Plus className="w-4 h-4" aria-hidden /> Buscar fora da lista</Button>}
+          {aberta && busca.trim() && <Button type="submit" variant="secondary" data-buscar-fora><Plus className="w-4 h-4" aria-hidden /> Pesquisar fora da lista</Button>}
           <div className="flex gap-1 p-1 bg-surface-alt rounded-lg text-sm font-semibold" role="tablist" aria-label="Produtos">
             {([[false, `Todos (${prog.total})`], [true, `Não contados (${prog.faltam})`]] as const).map(([v, rotulo]) => (
               <button key={rotulo.split(" ")[0]} type="button" role="tab" aria-selected={soFaltam === v} onClick={() => { setDigitado({}); setSoFaltam(v); }} data-so-faltam={String(v)}
