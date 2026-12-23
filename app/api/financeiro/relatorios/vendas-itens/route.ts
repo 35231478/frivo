@@ -29,5 +29,5 @@ export async function GET(req: NextRequest) {
   ]);
   const base = r.tipo === "servico" ? "servicos-prestados" : "produtos-vendidos";
   const tabela = tabelaItensVendidos(r, r.tipo, { rotuloPeriodo: r.periodo.rotulo, arquivo: arquivoVendas(base, r.periodo.dias, r.periodo.mes) });
-  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora });
+  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

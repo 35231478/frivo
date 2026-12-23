@@ -32,5 +32,5 @@ export async function GET(req: NextRequest) {
     ...(r.nomeVendedor ? [`Vendedor: ${r.nomeVendedor}`] : []),
   ];
   const tabela = tabelaRelacaoVendas(r, { rotuloPeriodo: r.periodo.rotulo, filtros, arquivo: arquivoVendas("relacao-de-vendas", r.periodo.dias, r.periodo.mes) });
-  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora });
+  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }
