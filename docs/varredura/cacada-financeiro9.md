@@ -15,6 +15,8 @@ Como reproduzir: compre 55,3 m a R$ 1.391,85. O total certo é R$ 76.969,31; a c
 
 A conta 55,3 × 1.391,85 dá 76.969,305, e o computador guarda 76.969,30499…, que arredonda para baixo. O orçamento já tratava isso; as outras telas, não. Na NF-e, a diferença fazia aparecer o aviso de que o total da nota é diferente do valor da receita. A cotação e a tela da Nova fatura ainda somavam as linhas sem arredondar cada uma: três linhas de 0,5 × R$ 0,67 davam R$ 1,01 na tela e R$ 1,02 na fatura gravada.
 
+O mesmo erro existia em percentual: 370,00 × 0,65% dá 2,405 e saía 2,40. Corrigido na multa e nos juros sugeridos em Informar recebimento, na multa de rescisão do contrato, na regra da tabela de preço e no reajuste de preços. A retenção, o ISS e a comissão já faziam certo.
+
 Teste: `arredondar.test.ts` compara com a conta em números inteiros e confere que orçamento, fatura, NF-e, devolução, compra, cotação, obra e estoque dão o mesmo total.
 
 ## F9-2

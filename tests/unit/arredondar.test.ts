@@ -4,6 +4,7 @@
  * conta em inteiros (BigInt), sem ponto flutuante nenhum.
  */
 import { describe, expect, it } from "vitest";
+import { sugestaoEncargos } from "@/lib/financeiro/cobranca-encargos";
 import { totalEstimadoPedido } from "@/lib/compras/pedido";
 import { round2, totalDaConta } from "@/lib/arredondar";
 import { totalDoUnitario } from "@/lib/orcamentos/calculo";
@@ -53,5 +54,11 @@ describe("o centavo do meio (F9-1)", () => {
     expect(totalEstimadoPedido([{ quantidade: 55.3, valorEstimado: 1391.85 }])).toBe(76969.31);
     expect(totalEstimadoPedido([1, 2, 3].map(() => ({ quantidade: 0.5, valorEstimado: 0.67 })))).toBe(1.02);
     expect(totalEstimadoPedido([{ quantidade: 2, valorEstimado: null }])).toBe(0);
+  });
+
+  // 370,00 × 0,65% = 2,405: a conta em ponto flutuante dava 2,40
+  it("a multa sugerida no recebimento em atraso não perde o meio centavo", () => {
+    const e = { multaPercentual: 0.65, jurosPercentualMes: 0 };
+    expect(sugestaoEncargos({ valor: 370, vencimento: "2026-12-01", dataRecebimento: "2026-12-11", forma: "PIX", padrao: { PIX: e, BOLETO: e } })?.multa).toBe(2.41);
   });
 });

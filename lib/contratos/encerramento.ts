@@ -6,6 +6,7 @@
  * Os valores são editáveis, a conta aparece no (i), e só viram cobrança quando a pessoa confirma.
  * O servidor: lib/contratos/encerramento-server.ts.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { formatarMoeda } from "@/lib/utils";
 
 export type TipoMulta = "PERCENTUAL" | "VALOR";
@@ -43,7 +44,6 @@ export interface SugestaoEncerramento {
   multa: SugestaoMulta | null;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 /** Os dias do mês (mes 1-12) */
 export const diasNoMes = (ano: number, mes: number) => new Date(Date.UTC(ano, mes, 0)).getUTCDate();
 
