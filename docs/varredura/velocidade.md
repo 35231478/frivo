@@ -3,7 +3,7 @@
 Alvo: na segunda abertura, a tela aparece em até 1,5 s e responde ao toque em até 2 s; digitar na busca não trava com
 5 mil clientes e 20 mil contas. Nada de tirar informação da tela para ganhar tempo.
 
-**Resultado: 14 das 15 telas no alvo. A OS aberta aparece em 0,8 s, mas responde em 2,07 s (0,07 s acima).**
+**Resultado: 14 das 15 telas no alvo. A OS aberta aparece em 0,8 s (antes, 1,9 s), mas ainda responde em 2,1 a 2,3 s.**
 
 ## Como foi medido
 
@@ -38,6 +38,11 @@ Alvo: na segunda abertura, a tela aparece em até 1,5 s e responde ao toque em a
 
 Antes, 10 das 15 cumpriam os dois tempos. A conclusão da visita, no app do técnico, abre em 0,1 s depois do toque nos
 dois lados: já estava boa e não foi mexida.
+
+Depois das tabelas, a master recebeu os pacotes O, R e T, e as cinco mais críticas foram medidas de novo com eles (4
+aberturas): Contas a receber 0,67 / 1,69 s, Conciliação 0,80 / 1,71 s, Clientes 0,50 / 1,54 s, Atividade do técnico
+1,36 s e OS aberta 1,07 / 2,32 s. Numa rodada com a máquina de teste ocupada, todas subiram uns 30%, inclusive as que
+não mudaram: é a folga que falta para um aparelho ainda mais fraco.
 
 ## Primeira abertura (segundos; JavaScript em KB)
 
@@ -80,6 +85,7 @@ Oito letras seguidas, com o processador 4 vezes mais lento. A pior letra é a qu
 | Notas de serviço | 127 ms | 85 ms | 105 ms | 74 ms |
 | Conciliação | 183 ms | 64 ms | 174 ms | 79 ms |
 
+Na master de hoje, Contas a receber e a pagar pesquisam no Enter ou na lupa, então ali a digitação já não refaz a lista.
 Faturar o mês e Agenda não têm campo de busca na tela. Fornecedores tem só 2 cadastros na base de teste.
 
 ## O que estava lento e o que mudou
@@ -106,7 +112,7 @@ iguais nas 30 comparações, fora os relógios do tipo "há 1h03".
 
 ## O que falta
 
-- **OS aberta, resposta ao toque (2,07 s).** Ao abrir, o servidor alinha em sequência o status, o relatório e as
+- **OS aberta, resposta ao toque (2,1 a 2,3 s).** Ao abrir, o servidor alinha em sequência o status, o relatório e as
   ocorrências da OS (cerca de 0,25 s) antes de ler a ficha. Tirar isso da abertura resolve, mas muda quando essas regras
   rodam: fica para uma decisão à parte.
 - **Primeira abertura do app do técnico (5,9 s).** É o app inteiro sendo baixado; acontece uma vez por aparelho.
