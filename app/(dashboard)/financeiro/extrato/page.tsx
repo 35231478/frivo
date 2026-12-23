@@ -43,6 +43,8 @@ export default async function ExtratoPage({ searchParams }: { searchParams: Prom
       linhas={linhas.map((l) => ({
         id: l.id, origem: l.origem, tipo: l.tipo, dia: l.dia, valor: l.valor, saldo: l.saldo, realizada: l.realizada,
         situacao: l.situacao, numero: l.numero, descricao: l.descricao, nome: l.nome, parcela: l.parcela, href: l.href,
+        // O vencimento só vem quando a linha está na data de previsão (lib/financeiro/extrato)
+        vencimento: (l as { vencimento?: string }).vencimento,
         categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, contaId: l.contaId, conciliada: l.conciliada, comprovante: l.comprovante, contaBancariaId: l.contaBancariaId,
         lancamento: l.lancamento, rateio: l.rateio, parte: l.parte,
       }))}

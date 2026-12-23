@@ -42,14 +42,16 @@ afterEach(() => { act(() => root?.unmount()); caixa?.remove(); });
 describe("VO-05: Exportar para o Excel em Estoque e Veículos", () => {
   it("Estoque: quem lança vê Importar, Exportar e Importar NF de compra; o link é o da planilha dos saldos", async () => {
     await abrirEstoque({ podeLancar: true, podeExportar: true });
-    expect(itens()).toEqual(["importar", "exportar", "notas"]);
+    expect(itens()).toEqual(["importar", "exportar-pdf", "exportar-xlsx", "exportar-csv", "exportar", "notas"]);
+    // O relatório da lista, nos três formatos; a planilha de importação continua com o endereço de sempre
+    expect($('[data-menu-acoes] [data-item="exportar-csv"]')!.getAttribute("href")).toBe("/api/relatorios/tabela/posicao-estoque?formato=csv");
     expect($('[data-menu-acoes] [data-item="notas"]')!.getAttribute("href")).toBe("/estoque/notas?importar=1");
     expect($('[data-menu-acoes] [data-item="exportar"]')!.getAttribute("href")).toBe("/api/importacao/estoque/exportar");
   });
 
   it("Estoque: quem só vê tem Exportar e Notas de compra; sem a permissão, nada de Exportar", async () => {
     await abrirEstoque({ podeLancar: false, podeExportar: true });
-    expect(itens()).toEqual(["exportar", "notas"]);
+    expect(itens()).toEqual(["exportar-pdf", "exportar-xlsx", "exportar-csv", "exportar", "notas"]);
     act(() => root.unmount()); caixa.remove();
     await abrirEstoque({ podeLancar: false });
     expect(itens()).toEqual(["notas"]);

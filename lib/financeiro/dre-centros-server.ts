@@ -5,27 +5,33 @@
  */
 import { prisma } from "@/lib/prisma";
 import { lerPeriodo, periodoTela, type Periodo, type PeriodoTela } from "@/lib/periodo";
-import type { ParamsUrl } from "@/lib/listagem";
+import { um, type ParamsUrl } from "@/lib/listagem";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
-import { categoriasDePerda, movimentosDePerda } from "@/lib/financeiro/perdas-dre";
+import { movimentosDePerda, type PerdaDaConta } from "@/lib/financeiro/perdas-dre";
 import { perdasDoPeriodo } from "@/lib/financeiro/perdas-dre-server";
 import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
-import { gruposDreDaEmpresa } from "@/lib/financeiro/grupos-dre-server";
-import { categoriasDosGruposDre } from "@/lib/financeiro/grupos-dre";
+import { estruturaDaDre } from "@/lib/financeiro/dre-config-server";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
-import { categoriasDeRetencao, movimentosDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
-import { categoriasDeEncargo } from "@/lib/financeiro/encargos-baixa";
+import { movimentosDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
-import type { MovimentoDre } from "@/lib/financeiro/dre";
-import { dividirPeloRateio, montarDreCentros, type DreCentros } from "@/lib/financeiro/dre-centros";
-import type { MovimentoComOrigem } from "@/lib/financeiro/centros-lancamentos";
+import type { BaseDre, MovimentoDre } from "@/lib/financeiro/dre";
+import { PILULAS_DRE, SEM_FILTRO_DRE, TITULO_PILULA_DRE, filtrarMovimentosDre, opcoesDaDre, type PilulaDre } from "@/lib/financeiro/dre-filtros";
+import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { foraDosTotais } from "@/lib/financeiro/extrato";
+import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
+import { marcadosDaUrl, marcarOpcoes, type FiltroMontado } from "@/lib/relatorios/montador";
+import { dividirPeloRateio, montarDreCentros, regimeDaUrl, type DreCentros } from "@/lib/financeiro/dre-centros";
+import { origemDaLinhaDoExtrato, type MovimentoComOrigem, type OrigemLancamento } from "@/lib/financeiro/centros-lancamentos";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 
 export interface DreCentrosDaEmpresa extends DreCentros {
   periodo: PeriodoTela;
   /** Quantas contas entraram divididas pelo rateio (a legenda da tela) */
   comRateio: number;
+  /** Pela competência (a DRE) ou pelo caixa (a Visão de caixa) */
+  base: BaseDre;
+  filtros: FiltroMontado[];
 }
 
 type LinhaRateioDb = {
@@ -85,6 +91,10 @@ export async function dividirPelosRateios(empresaId: string, itens: readonly Mov
   return { movimentos, comRateio: divididas.size };
 }
 
+const origemDaPerda = (p: PerdaDaConta): OrigemLancamento => ({
+  lista: "receber", contaId: p.contaId, numero: p.numero ?? "", descricao: `Perda: ${p.descricao ?? ""}`, nome: p.cliente ?? "", href: hrefContaReceber(p.contaId), valorConta: p.valor,
+});
+
 /** Os valores da DRE de competência dos dias (as linhas da Visão de competência e as retenções), divididos pelo rateio */
 export async function movimentosCompetencia(empresaId: string, dias: { de: string; ate: string }, agora: Date, db: Db = prisma) {
   const [c, retencoes, perdas] = await Promise.all([
@@ -113,8 +123,18 @@ export async function movimentosCompetencia(empresaId: string, dias: { de: strin
       conta: { lista: "receber" as const, id: r.contaId }, soCentros: true,
     }))),
     // D-13: a perda, como despesa em linha própria, dividida pelos centros da conta (a categoria é a da perda)
-    ...perdas.flatMap((p) => movimentosDePerda([p]).map((m) => ({ m, conta: { lista: "receber" as const, id: p.contaId }, soCentros: true }))),
+    ...perdas.flatMap((p) => movimentosDePerda([p]).map((m) => ({ m: { ...m, origem: origemDaPerda(p) } as MovimentoComOrigem, conta: { lista: "receber" as const, id: p.contaId }, soCentros: true }))),
   ];
+  return dividirPelosRateios(empresaId, itens, db);
+}
+
+/** Os valores da Visão de caixa dos dias (o realizado do extrato, sem transferência nem saldo inicial), divididos pelo rateio */
+export async function movimentosDoCaixa(empresaId: string, faixa: { de: string; ate: string }, agora: Date, db: Db = prisma) {
+  // Todas as contas, também as inativadas depois: o recebido numa conta encerrada continua sendo receita daquele mês
+  // (como na DRE de competência e na Análise de pagamentos e recebimentos; caçada de relatórios RL2-1)
+  const e = await extratoDaEmpresa(empresaId, faixa, agora, db);
+  const itens = e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
+    .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId, origem: origemDaLinhaDoExtrato(l) } as MovimentoComOrigem, conta: contaDaLinha(l) }));
   return dividirPelosRateios(empresaId, itens, db);
 }
 
@@ -125,14 +145,20 @@ export async function movimentosPorCentro(empresaId: string, periodo: Periodo, a
   return movimentosCompetencia(empresaId, dias, agora, db) as Promise<{ movimentos: MovimentoComOrigem[]; comRateio: number }>;
 }
 
+/** O período inteiro da URL (sem fim, até onde houver lançamento) e o regime: a competência ou o caixa */
 export async function dreCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<DreCentrosDaEmpresa> {
-  const periodo = lerPeriodo(sp, agora);
-  const [{ movimentos, comRateio }, categorias, centros, gruposDre] = await Promise.all([
-    movimentosPorCentro(empresaId, periodo, agora, db),
-    categoriasDaEmpresa(empresaId, db),
+  const periodo = lerPeriodo(sp, agora), base = regimeDaUrl(um(sp.regime));
+  const dias = { de: periodo.dias?.de ?? "2000-01-01", ate: periodo.dias?.ate ?? "2100-12-31" };
+  const [{ movimentos, comRateio }, estrutura, centros] = await Promise.all([
+    base === "caixa" ? movimentosDoCaixa(empresaId, dias, agora, db) : movimentosPorCentro(empresaId, periodo, agora, db),
+    categoriasDaEmpresa(empresaId, db).then((plano) => estruturaDaDre(empresaId, base, plano, db)),
     db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
-    gruposDreDaEmpresa(empresaId, db),
   ]);
-  const dre = montarDreCentros({ movimentos, categorias: [...categorias, ...categoriasDosGruposDre(gruposDre), ...categoriasDeRetencao(), ...categoriasDePerda(), ...categoriasDeEncargo()], centros });
-  return { ...dre, periodo: periodoTela(periodo), comRateio };
+  const opcoes = opcoesDaDre(movimentos as MovimentoComOrigem[], estrutura.categorias, centros, estrutura.itens);
+  const pedidos = marcadosDaUrl(Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, um(v)])));
+  const filtros: FiltroMontado[] = PILULAS_DRE.map((p) => ({ id: p, titulo: TITULO_PILULA_DRE[p], ...marcarOpcoes(opcoes[p], pedidos[p]) })).filter((f) => f.opcoes.length > 1 || f.marcados);
+  const marcado = (p: PilulaDre) => filtros.find((f) => f.id === p)?.marcados ?? null;
+  const visiveis = filtrarMovimentosDre(movimentos as MovimentoComOrigem[], { ...SEM_FILTRO_DRE, grupos: marcado("grupos"), centros: marcado("centros"), pessoas: marcado("pessoas") }, estrutura.categorias, estrutura.itens);
+  const dre = montarDreCentros({ movimentos: visiveis, ...estrutura, centros });
+  return { ...dre, base, filtros, periodo: periodoTela(periodo), comRateio };
 }

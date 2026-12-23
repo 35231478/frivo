@@ -17,11 +17,10 @@ export default async function AgendadorPage() {
   const session = await exigirModuloNaPagina("financeiro");
   const u = session.user;
   const ligado = await moduloLigadoDe(u.empresaId);
-  const agendaveis = agendaveisDe(u, ligado);
-  if (!agendaveis.length) redirect("/sem-permissao");
+  if (!agendaveisDe(u, ligado).length) redirect("/sem-permissao");
   const [lista, emailOk] = await Promise.all([listarAgendamentos(u.empresaId, u, ligado), emailConfigAtiva(u.empresaId)]);
   return (
-    <AgendadorRelatorios inicial={lista} agendaveis={agendaveis} somenteLeitura={!!u.somenteLeitura}
+    <AgendadorRelatorios inicial={lista} somenteLeitura={!!u.somenteLeitura}
       emailConfigurado={emailOk} hoje={hojeBR()} />
   );
 }

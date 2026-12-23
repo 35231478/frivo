@@ -596,6 +596,7 @@ model Empresa {
   categoriasFinanceiras   CategoriaFinanceira[]
   /// Grupos próprios da DRE (DRE gerencial, lacunas do Conta Azul)
   gruposDre               DreGrupo[]
+  dreConfiguracoes        DreConfiguracao[]
   categoriasPadrao        CategoriaPadrao[]
   rateiosReceber          ContaReceberRateio[]
   recorrenciasReceber     ContaReceberRecorrencia[]
@@ -8038,16 +8039,32 @@ model AgendamentoRelatorio {
   id              String    @id @default(cuid())
   empresaId       String    @map("empresa_id")
   nome            String
-  /// Os ids do catálogo (lib/relatorios/agendador › RELATORIOS_AGENDAVEIS)
+  /// Os ids do catálogo (lib/relatorios/agendador › RELATORIOS_AGENDAVEIS) e "personalizado:<id>", sem repetir
   relatorios      String[]
+  /// [{ relatorio, periodo }] (lib/relatorios/agendador-periodos); null: o de antes, com o período da frequência
+  itens           Json?
   /// PDF | XLSX
   formato         String    @default("PDF")
-  /// DIARIA | SEMANAL | MENSAL
+  /// DIARIA | SEMANAL | MENSAL | ANUAL
   frequencia      String
-  /// SEMANAL: 0 (domingo) a 6 (sábado)
+  /// A cada N dias, semanas, meses ou anos, contados do primeiro envio
+  intervalo       Int       @default(1)
+  /// 0 (domingo) a 6 (sábado): o de antes do SEMANAL e o da semana do mês (modoMes SEMANA)
   diaSemana       Int?      @map("dia_semana")
-  /// MENSAL: 1 a 28
+  /// SEMANAL: um ou vários dias
+  diasSemana      Int[]     @default([]) @map("dias_semana")
+  /// MENSAL e ANUAL: 1 a 31 (mês mais curto: o último dia)
   diaMes          Int?      @map("dia_mes")
+  /// MENSAL e ANUAL: DIA | SEMANA
+  modoMes         String?   @map("modo_mes")
+  /// 1 a 4, e 5 = a última semana do mês
+  semanaMes       Int?      @map("semana_mes")
+  /// ANUAL: 1 a 12
+  mesAno          Int?      @map("mes_ano")
+  /// Nada sai antes deste dia
+  inicio          DateTime? @db.Date
+  /// O texto de quem agendou, no corpo do e-mail
+  mensagem        String?
   destinatarios   String[]
   ativo           Boolean   @default(true)
   /// Quem salvou por último: os relatórios saem com a permissão dele
@@ -13489,6 +13506,24 @@ model DreGrupo {
 
   @@index([empresaId])
   @@map("dre_grupos")
+}
+
+/// Configurar DRE e Configurar Visão de caixa (lib/financeiro/dre-config.ts): uma configuração por empresa e base
+model DreConfiguracao {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  /// "competencia" (DRE) ou "caixa" (Visão de caixa)
+  base            String   @db.VarChar(20)
+  /// As linhas, os totais, os grupos próprios e o lugar das categorias (ConfigDre)
+  config          Json
+  atualizadoPorId String?  @map("atualizado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+  atualizadoEm    DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, base])
+  @@map("dre_configuracoes")
 }
 
 /// Acesso e contador, PR 5: o pacote mensal do contador (Configurações › Contador › Pacote mensal). Cada linha é um

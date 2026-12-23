@@ -24,7 +24,7 @@ export default async function ImprimirFluxoPage({ searchParams }: { searchParams
     fluxoDiarioDaEmpresa(empresaId, sp),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_FOLHA }),
   ]);
-  const num = (v: number, saida = false) => (v ? (saida ? "-" : "") + valorSemMoeda(v) : "");
+  const num = (v: number, saida = false) => (v && saida ? "-" : "") + valorSemMoeda(v);
 
   // Linha mais baixa: o mês inteiro, com 31 dias, cabe numa folha
   const td = cn(DOC.td, "print:py-0.5");

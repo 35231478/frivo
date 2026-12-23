@@ -25,7 +25,7 @@ export default async function PosicaoContasPage({ searchParams }: { searchParams
   const pg = paginaDoRelatorio(p.linhas, sp);
   return (
     <PosicaoContasView
-      periodo={p.periodo} lado={p.lado} lados={lados} busca={p.busca} linhas={pg.linhas} total={p.total}
+      periodo={p.periodo} lado={p.lado} lados={lados} busca={p.busca} linhas={pg.linhas} total={p.total} base={p.base} valor={p.valor} filtros={p.filtros}
       pagina={{ pagina: pg.pagina, porPagina: pg.porPagina, total: pg.total }}
     />
   );

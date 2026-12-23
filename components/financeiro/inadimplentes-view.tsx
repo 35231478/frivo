@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  BarChart3, Bell, ChevronDown, ChevronRight, Download, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, X,
+  BarChart3, Bell, ChevronDown, ChevronRight, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, UserX, X,
 } from "lucide-react";
 import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -12,7 +12,7 @@ import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import {
-  ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, csvInadimplentes, csvResolvidas, ehFaixaAtraso, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
+  ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, ehFaixaAtraso, hrefExportarInadimplentes, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
   hrefVencidasDoCliente, mensagemLembreteCliente, MSG_INADIMPLENTES, ROTULO_RESOLVEU, URL_INADIMPLENTES,
   type AbaInadimplentes, type AnaliseInadimplentes, type ClienteInadimplente, type ContaResolvida, type EventoCobranca, type FaixaAtraso,
   type ParcelaVencida,
@@ -27,8 +27,10 @@ import { GavetaCobrancas } from "@/components/config/cobrancas-config";
 import { toast } from "@/components/ui/avisos";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
-import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
+import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 
 export interface InadimplentesViewProps {
   analise: AnaliseInadimplentes;
@@ -55,7 +57,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /**
  * Inadimplentes (docs/financeiro/relatorios.md; no catálogo, "Análise de inadimplentes"): o resumo (total vencido, clientes, contas e o atraso médio),
  * o filtro por faixa de atraso, a busca e os grupos por cliente. O nome do cliente leva às vencidas dele no Contas a receber; a conta abre o detalhe dela.
- * Exportar baixa a planilha do que está na tela.
+ * Exportar leva o que está na tela em PDF, planilha ou CSV.
  *
  * C4 (tela de trabalho): as abas Atrasadas (vencidas sem cobrança depois do vencimento), Em andamento (cobradas ou com
  * promessa de pagamento) e Resolvidas (lib/financeiro/inadimplentes.ts).
@@ -142,28 +144,13 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
   const limpar = () => { setFaixa(null); setBusca(""); guardar(null, ""); };
   const alternar = (id: string) => setFechados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
-  const exportar = () => {
-    const blob = new Blob(["﻿" + (emResolvidas ? csvResolvidas(resolvidasNaTela) : csvInadimplentes(clientes))], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `${emResolvidas ? "inadimplentes-resolvidas" : "inadimplentes"}-${hoje}.csv`;
-    document.body.appendChild(a); a.click(); a.remove();
-    URL.revokeObjectURL(url);
-  };
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors disabled:opacity-50 disabled:pointer-events-none";
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="min-w-0">
-            <TituloComEstrela id="inadimplentes" nome={NOME_TELA}>
-              <h1 className="page-title">{NOME_TELA}</h1>
-            </TituloComEstrela>
-            <p className="text-sm text-ink-muted" data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
+      <CabecalhoRelatorio semVolta id="inadimplentes" icone={<UserX className="w-5 h-5 text-ink-muted" />} titulo={NOME_TELA}
+        sub={<span data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</span>}
+        acoes={<><AtualizarRelatorio /><div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
           {pode("financeiro", "fluxoCaixa") && <Link href="/financeiro/extrato" className={botao} data-abrir-extrato><ScrollText className="w-4 h-4" /> Extrato</Link>}
           <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={botao}
             gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
@@ -174,10 +161,9 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
               </>
             )}
           </MenuAcoes>
-          <button type="button" onClick={exportar} disabled={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} className={botao} data-exportar-inadimplentes><Download className="w-4 h-4" /> Exportar</button>
+          <ExportarRelatorio href={(formato) => hrefExportarInadimplentes({ aba, faixa, busca }, formato)} desabilitado={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} />
           <button type="button" onClick={() => setCobrancas(true)} className={botao} data-configurar-cobrancas><Settings2 className="w-4 h-4" /> Configurar cobranças</button>
-        </div>
-      </div>
+          </div></>} />
       <GavetaCobrancas aberta={cobrancas} onFechar={() => setCobrancas(false)} />
 
       {/* Como no Conta Azul: a chamada da tela à esquerda e o total à direita (os oito cartões viraram esta linha e o filtro de atraso) */}

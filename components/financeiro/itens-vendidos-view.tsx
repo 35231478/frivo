@@ -23,7 +23,7 @@ export interface ItensVendidosViewProps {
   semItens: { vendas: number; valor: number };
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const qtd = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
@@ -39,7 +39,7 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-itens-vendidos={p.tipo}>
-      <CabecalhoRelatorio icone={<Icone className="w-5 h-5 text-ink-muted" />} titulo={TITULO_ITENS[p.tipo]} sub={SUB_ITENS[p.tipo]} />
+      <CabecalhoRelatorio id={p.tipo === "servico" ? "servicos-prestados" : "produtos-vendidos"} icone={<Icone className="w-5 h-5 text-ink-muted" />} titulo={TITULO_ITENS[p.tipo]} sub={SUB_ITENS[p.tipo]} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-itens-vendidos>
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="O que ver" data-tipo-itens>
@@ -50,7 +50,7 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
             </button>
           ))}
         </div>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefItensVendidos(params, f)} /></div>
       </div>
 

@@ -285,7 +285,7 @@ const SELECT_LINHA = {
  * A lista da tela Estoque (paginada). `comCusto` (quem pode ver custo — lib/estoque/custo-acesso ›
  * usuarioVeCustoDeCompra) acrescenta o custo médio de cada linha, calculado em lote para a página inteira.
  */
-export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { comCusto?: boolean } = {}) {
+export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { comCusto?: boolean; /** Todos de uma vez (o Exportar) */ todos?: boolean } = {}) {
   const busca = um(sp.busca), inativos = um(sp.inativos), sit = um(sp.situacao), uso = um(sp.uso), abaPedida = um(sp.aba);
   const situacao = (Object.prototype.hasOwnProperty.call(FILTROS_SITUACAO, sit) ? sit : "") as FiltroSituacao | "";
   const aba: AbaEstoque = ehAbaEstoque(abaPedida) ? abaPedida : "todos";
@@ -307,7 +307,7 @@ export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { 
   const total = ids.length;
   const pagina = paginaValida(pedida, porPagina, total);
   const { skip, take } = janela(pagina, porPagina);
-  const daPagina = ids.slice(skip, skip + take);
+  const daPagina = opcoes.todos ? ids : ids.slice(skip, skip + take);
   let itens = daPagina.length
     ? (await prisma.produto.findMany({ where: { id: { in: daPagina }, empresaId }, select: SELECT_LINHA, orderBy })).map((p) => ({ ...linha(p), reservado: reservados.get(p.id) ?? 0 }))
     : [];

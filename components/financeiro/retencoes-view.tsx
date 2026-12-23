@@ -3,23 +3,23 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Filter, Percent, Receipt, Sheet, Tag, Wallet } from "lucide-react";
+import { Filter, Percent, Receipt, Tag, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
   COLUNAS_IMPOSTO, MESES_RETENCOES, SITUACOES_RETENCAO, brutoDoItem, descontoDoItem, hrefExportarRetencoes, hrefRetencoes, liquidoDoItem,
   rotuloLancamento, rotuloNotaDoItem, situacaoDoItem, valorDoImposto, type RelatorioRetencoes,
 } from "@/lib/financeiro/relatorio-retencoes";
 import { CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { Button } from "@/components/ui/button";
-import { Dica } from "@/components/ui/dica";
-import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 
 const AJUDA = "O que os clientes retiveram (ISS, IRRF, PIS, COFINS, CSLL e INSS), pela competência, como na DRE. Use para conferir as guias com o contador.";
 const TEXTO_SEM_ICMS = "Sem ICMS e IPI: são impostos de produto (NF-e); aqui só entram as retenções das notas de serviço.";
 const dataBR = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
-const v = (n: number) => (n ? valorSemMoeda(n) : "–");
+const v = valorSemMoeda;
 
 /**
  * Retenções na fonte no formato do "Relatório de impostos" do Conta Azul (lib/financeiro/relatorio-retencoes): ano,
@@ -32,7 +32,6 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
   const inicial = { ano: r.ano, mes: r.mes ?? 0, situacao: r.filtro.situacao ?? "", cliente: r.filtro.cliente ?? "" };
   const [rascunho, setRascunho] = useState(inicial);
   const mudouFiltro = (Object.keys(inicial) as (keyof typeof inicial)[]).some((k) => rascunho[k] !== inicial[k]);
-  const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const campo = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink";
   const periodo = r.mes ? `${MESES_RETENCOES[r.mes - 1]} de ${r.ano}` : String(r.ano);
   const th = "px-3 py-2 text-right font-medium whitespace-nowrap";
@@ -43,18 +42,8 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
 
   return (
     <div className="space-y-3" data-relatorio-retencoes>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><Percent className="w-5 h-5 text-ink-muted" /></div>
-          <div>
-            <TituloComEstrela id="retencoes" nome={"Retenções na fonte"}>
-              <h1 className="page-title flex items-center gap-2">Retenções na fonte <Dica texto={AJUDA} /></h1>
-            </TituloComEstrela>
-            <p className="text-sm text-ink-muted">Uma linha por nota, com cada imposto retido, pela competência da conta a receber.</p>
-          </div>
-        </div>
-        <Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link>
-      </div>
+      <CabecalhoRelatorio id="retencoes" icone={<Percent className="w-5 h-5 text-ink-muted" />} titulo="Retenções na fonte" ajuda={AJUDA}
+        sub="Uma linha por nota, com cada imposto retido, pela competência da conta a receber." />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-retencoes>
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
@@ -87,9 +76,8 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
         <Button onClick={filtrar} variant={mudouFiltro ? "primary" : "secondary"} data-filtrar-relatorio>
           <Filter className="w-4 h-4" /> Filtrar relatório
         </Button>
-        <a href={hrefExportarRetencoes({ ano: r.ano, mes: r.mes, situacao: r.filtro.situacao, cliente: r.filtro.cliente })} download className={cn(botao, "sm:ml-auto")} data-exportar-retencoes>
-          <Sheet className="w-4 h-4" /> Exportar
-        </a>
+        <AtualizarRelatorio />
+        <div className="sm:ml-auto"><ExportarRelatorio href={(formato) => hrefExportarRetencoes({ ano: r.ano, mes: r.mes, situacao: r.filtro.situacao, cliente: r.filtro.cliente }, formato)} /></div>
       </div>
 
       {/* Cartões compactos: o que a lista abaixo soma */}
