@@ -151,6 +151,8 @@ export interface DefImportacao {
    * para o mesmo cliente). Devolve, por número de linha, o erro a aplicar.
    */
   conferirPlanilha?: (linhas: LinhaAnalisada[], ctx?: ContextoImportacao) => Map<number, string>;
+  /** O que dizer na linha que repete a chave de outra (vazio = a frase padrão) */
+  msgRepetida?: (linhaAnterior: number, tipo: string) => string;
   /** Avisos ENTRE linhas que não impedem a gravação (ex.: duas linhas iguais sem nº de série). */
   avisarPlanilha?: (linhas: LinhaAnalisada[]) => Map<number, string>;
   /** Aviso fixo da prévia (ex.: "cada cliente novo ganha a unidade Principal"). */
@@ -175,6 +177,8 @@ export interface LinhaAnalisada {
   erros: string[];
   /** A linha entra, mas com um aviso para a pessoa revisar */
   avisos?: string[];
+  /** O que a linha muda no cadastro que já existe ("Muda: e-mail (a → b)."): informação, não aviso */
+  muda?: string;
   existenteId?: string;
   /** Chave de dedup que casou com o cadastro (ex.: "doc:…", "nome:…") */
   chave?: string;
@@ -233,6 +237,16 @@ export function mapearCabecalho(cab: Celula[], colunas: ColunaImportacao[], liga
   });
   pares.sort((a, b) => a.nota - b.nota || a.i - b.i);
   for (const p of pares) if (!usados.has(p.i) && !mapa.has(p.chave)) { mapa.set(p.chave, p.i); usados.add(p.i); }
+  // 3º: coluna OBRIGATÓRIA que ficou sem coluna e tem um apelido ligado a uma OPCIONAL fica com ela (ex.: a planilha de
+  // produtos do Conta Azul traz só "Descrição": sem coluna de nome, a descrição é o nome). O que a pessoa ligou não muda.
+  for (const x of colunas) {
+    if (!x.obrig || mapa.has(x.chave) || desligadas.has(x.chave) || (ligacoes && x.chave in ligacoes)) continue;
+    const dona = [...mapa].find(([chave, i]) => {
+      const c = colunas.find((y) => y.chave === chave);
+      return c && !c.obrig && !(ligacoes && chave in ligacoes) && (x.apelidos ?? []).includes(normalizar(textos[i]));
+    });
+    if (dona) { mapa.delete(dona[0]); mapa.set(x.chave, dona[1]); }
+  }
   const ignoradas = textos.filter((t, i) => t && !usados.has(i) && normalizar(t) && !COLUNAS_DE_SERVICO.has(normalizar(t)));
   return { mapa, ignoradas };
 }
@@ -330,7 +344,7 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
     // Repetida na própria planilha (a 1ª ocorrência vale)
     const kRep = r.chaves.find((k) => vistas.has(k));
     if (kRep !== undefined)
-      return { linha, status: "erro", rotulo: r.rotulo, erros: [`Repete a linha ${vistas.get(kRep)} (mesmo ${tipoChave(kRep)}).`], valores };
+      return { linha, status: "erro", rotulo: r.rotulo, erros: [def.msgRepetida?.(vistas.get(kRep)!, tipoChave(kRep)) ?? `Repete a linha ${vistas.get(kRep)} (mesmo ${tipoChave(kRep)}).`], valores };
     for (const k of r.chaves) vistas.set(k, linha);
 
     const naoExiste = def.chavesQueExistem?.map((c) => {

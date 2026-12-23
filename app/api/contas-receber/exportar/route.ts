@@ -1,23 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { numeroNoConjunto, recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
+import type { Prisma } from "@prisma/client";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { lerNaOrdem } from "@/lib/exportacao/lista-inteira";
 import { paramsDe } from "@/lib/listagem";
 import { statusVisualReceber } from "@/lib/financeiro-status";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { conjuntoCsv, dinheiro, documentoCsv } from "@/lib/exportacao/arquivos";
-import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
+import { consultaNaOrdemReceber, filtroListaReceber } from "@/lib/financeiro/lista-receber-server";
 import { ROTULO_ORIGEM_FILTRO, origemFiltroDaConta } from "@/lib/financeiro/lista-receber";
 import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
-
-/** Teto do CSV: bem acima do dia a dia, sem deixar uma URL derrubar o servidor. */
-const MAX_LINHAS = 20000;
 
 /**
  * As colunas da planilha. As de antes ficam no mesmo lugar (quem já importa a planilha não quebra); as que a lista
@@ -40,6 +39,20 @@ const DOCUMENTOS = {
   medicaoId: true, orcamentoId: true, contratoId: true, projetoId: true, projetoMedicaoId: true, projetoRetencao: true, ...RELACOES_ORIGEM,
 } as const;
 
+/** O que cada linha da planilha lê da conta */
+const INCLUDE = {
+  cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
+  recorrencia: { select: { ocorrencias: true } },
+  contaBancaria: { select: { nome: true } },
+  centroCusto: { select: { nome: true } },
+  rateios: {
+    orderBy: [{ ordem: "asc" }, { id: "asc" }],
+    select: { categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } } },
+  },
+  ...RELACOES_ORIGEM,
+  lancamento: { select: DOCUMENTOS },
+} satisfies Prisma.ContaReceberInclude;
+
 /**
  * UX-4 (E4): exporta o FILTRO da tela de Contas a Receber, não só a página visível. PR 8: o filtro e a ORDEM são os da
  * tela (lib/financeiro/lista-receber-server), os mesmos da Relação de contas a receber.
@@ -56,27 +69,16 @@ export async function GET(req: NextRequest) {
   // O mesmo filtro (período pelo vencimento, card, busca, Conta, Mais filtros) e a mesma ordem da tela
   const agora = new Date();
   const f = filtroListaReceber(empresaId, sp, agora);
-  const consulta = await consultaNaOrdemReceber(f, { skip: 0, take: MAX_LINHAS }, agora);
+  const consulta = await consultaNaOrdemReceber(f, { skip: 0, take: Infinity }, agora);
 
-  const [doBanco, categorias] = await Promise.all([
-    prisma.contaReceber.findMany({
-      where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,
-      include: {
-        cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
-        recorrencia: { select: { ocorrencias: true } },
-        contaBancaria: { select: { nome: true } },
-        centroCusto: { select: { nome: true } },
-        rateios: {
-          orderBy: [{ ordem: "asc" }, { id: "asc" }],
-          select: { categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } } },
-        },
-        ...RELACOES_ORIGEM,
-        lancamento: { select: DOCUMENTOS },
-      },
-    }),
+  const [contas, categorias] = await Promise.all([
+    lerNaOrdem(
+      consulta.ids,
+      (janela) => prisma.contaReceber.findMany({ where: f.where, orderBy: consulta.orderBy, ...janela, include: INCLUDE }),
+      (ids) => prisma.contaReceber.findMany({ where: { empresaId, id: { in: ids } }, include: INCLUDE }),
+    ),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);
-  const contas = naOrdemDaConsulta(doBanco, consulta.ids);
 
   const linhas: string[][] = [[...COLUNAS_CSV_RECEBER]];
   const reais = dinheiro;

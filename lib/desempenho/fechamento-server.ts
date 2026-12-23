@@ -71,7 +71,7 @@ const resumir = (f: Linha): FechamentoResumo => ({
 
 /** HISTÓRICO: todos os fechamentos da empresa (os reabertos também), do mês mais recente para o mais antigo. */
 export async function historicoDeFechamentos(empresaId: string): Promise<FechamentoResumo[]> {
-  const linhas = await prisma.desempenhoFechamento.findMany({ where: { empresaId }, orderBy: [{ competencia: "desc" }, { versao: "desc" }], take: 240, select: SELECT_FECHAMENTO });
+  const linhas = await prisma.desempenhoFechamento.findMany({ where: { empresaId }, orderBy: [{ competencia: "desc" }, { versao: "desc" }], select: SELECT_FECHAMENTO });
   return linhas.map(resumir);
 }
 

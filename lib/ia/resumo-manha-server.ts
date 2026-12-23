@@ -214,7 +214,7 @@ export async function enviarResumosDaHora(agora = new Date(), entregar: Entregad
   const conta = { enviados: 0, simulados: 0, falhas: 0, pulados: 0 };
   if (!(await tabelaPronta())) return conta;
   const dia = hojeDiaCivil(agora);
-  const ligados = await prisma.resumoManhaConfig.findMany({ where: { ativo: true }, take: 2000 });
+  const ligados = await prisma.resumoManhaConfig.findMany({ where: { ativo: true } });
   const ja = new Set((await prisma.resumoManhaEnvio.findMany({ where: { dia, usuarioId: { in: ligados.map((l) => l.usuarioId) } }, select: { usuarioId: true } })).map((e) => e.usuarioId));
   for (const c of ligados) {
     if (ja.has(c.usuarioId) || !deveSair(c.hora, agora)) { conta.pulados++; continue; }

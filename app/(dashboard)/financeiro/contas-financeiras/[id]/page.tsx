@@ -99,7 +99,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
       ? movimentacoesPorDia({ empresaId, contaId: id, dias, extrato: e, sp, comBanco: !!resumoConc, semFolha: semFolhaPara(u) }, agora) : null,
     resumoConc && !leitura ? automaticasDaUltimaImportacao(empresaId, id) : null,
   ]);
-  const fat = cartao && aba === "faturas" ? await faturasDaConta(empresaId, id, agora) : null;
+  const fat = cartao && aba === "faturas" ? await faturasDaConta(empresaId, id, agora, undefined, semFolhaPara(u)) : null;
   // C7: o "Pagar fatura" sai de uma conta ativa que não é cartão (a de pagamento do cadastro já vem escolhida); o
   // somente leitura (Contador) não paga: sem o botão (e o middleware recusa a gravação)
   const hrefAba = (a: string) => {

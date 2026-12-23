@@ -187,6 +187,38 @@ export function totaisGerais(dados: AFaturar, marcadas: ReadonlySet<string>): To
   return { ...t, bruto: r2(t.bruto), retencoes: r2(t.retencoes), liquido: r2(t.bruto - t.retencoes) };
 }
 
+/**
+ * A tela em páginas (padrão das listas: 50 clientes por página). A marcação é uma só para todas as páginas: o que está
+ * numa página que não aparece continua marcado (ou não) e entra no "Gerar faturas" do mesmo jeito.
+ */
+export const POR_PAGINA_FATURAR = 50;
+
+export function clientesDaPagina(dados: AFaturar, pagina: number, porPagina: number): ClienteAFaturar[] {
+  const ultima = Math.max(1, Math.ceil(dados.clientes.length / porPagina));
+  const p = Math.min(Math.max(1, Math.floor(pagina) || 1), ultima);
+  return dados.clientes.slice((p - 1) * porPagina, p * porPagina);
+}
+
+/** O que há para faturar na competência, em todas as páginas: clientes, itens que podem ser cobrados e o total deles */
+export function totaisDeTudo(dados: AFaturar): Totais {
+  return totaisGerais(dados, marcacaoInicial(dados));
+}
+
+/**
+ * A caixa do topo, como nas listas: `pagina` = tudo o que pode ser marcado nos clientes desta página está marcado;
+ * `alguma` = algo desta página está; `tudo` = tudo o que pode ser marcado, em todas as páginas, está.
+ */
+export function selecaoDaPagina(dados: AFaturar, daPagina: readonly ClienteAFaturar[], marcadas: ReadonlySet<string>) {
+  const livres = daPagina.flatMap((c) => c.linhas.filter((l) => !l.bloqueio).map((l) => l.chave));
+  const todas = [...marcacaoInicial(dados)];
+  return {
+    pagina: livres.length > 0 && livres.every((k) => marcadas.has(k)),
+    alguma: livres.some((k) => marcadas.has(k)),
+    tudo: todas.length > 0 && todas.every((k) => marcadas.has(k)),
+    livresDaPagina: livres,
+  };
+}
+
 /** O resumo do "Gerar faturas" */
 export interface FaturaGerada {
   id: string; numero: string; cliente: string; valor: number;

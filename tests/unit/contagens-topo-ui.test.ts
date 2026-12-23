@@ -23,7 +23,7 @@ describe("Contagens: o alto da lista", () => {
   it("a página usa o cabeçalho padrão, com a Nova contagem só para quem aprova; Voltar continua", () => {
     const src = ler("app/(dashboard)/estoque/contagens/page.tsx");
     expect(src).toContain('import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";');
-    expect(src).toMatch(/<CabecalhoLista\s+titulo="Contagens" total=\{contagens\.length\}/);
+    expect(src).toMatch(/<CabecalhoLista\s+titulo="Contagens" total=\{todas\.length\}/);
     expect(src).toContain("novo={gestor ? <NovaContagem ");
     expect(src).toContain('{voltar && <Link href={voltar}');
     expect(src).not.toContain('<h1 className="page-title">');

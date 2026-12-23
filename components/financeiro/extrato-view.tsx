@@ -359,7 +359,7 @@ function ExtratoTela(p: ExtratoViewProps) {
 
       <BarraFiltros
         periodo={travada ? undefined : <BarraPeriodo periodo={periodo} navegar={navegar} />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no extrato" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         campos={travada ? undefined : <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />}
         navegar={navegar}
         filtros={[

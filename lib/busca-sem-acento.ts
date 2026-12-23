@@ -8,8 +8,8 @@ import { prisma } from "@/lib/prisma";
  */
 const COM = "áàâãäéèêëíìîïóòôõöúùûüçñ";
 const SEM = "aaaaaeeeeiiiiooooouuuucn";
-/** Acima disto a pesquisa é genérica demais para mandar id por id; o `contains` de sempre continua valendo */
-const MAX_IDS = 5000;
+/** Acima disto (a lista inteira de uma empresa grande) não cabe mandar id por id, com até três listas na consulta; o `contains` de sempre continua valendo */
+const MAX_IDS = 10_000;
 
 export const tirarAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const escaparLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
