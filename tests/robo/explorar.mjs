@@ -26,11 +26,14 @@ export const FORA_DA_VARREDURA = /^(enviar|reenviar|emitir|transmitir|disparar)\
 /** Botões de fechar/cancelar dentro de um diálogo: o caminho de volta (nunca o de confirmar). */
 const FECHAR = /^(cancelar|fechar|voltar|não|nao|agora não|depois|×|x)$/i;
 
+/** O que já está ativo (a aba aberta, a opção escolhida): o clique não tem o que mudar. */
+export const JA_ATIVO = "[aria-current]:not([aria-current=false]), [aria-selected=true], [aria-pressed=true], [role=radio][aria-checked=true], [role=tab][data-state=active]";
+
 /**
  * Roda no navegador: marca os clicáveis visíveis com data-robo-alvo e devolve a lista. `escopo` = "conteudo" (fora do
  * menu lateral e do cabeçalho) ou "moldura" (só o menu e o cabeçalho, explorados uma vez por perfil e tela).
  */
-export function marcarClicaveis({ seletor, escopo, inicio }) {
+export function marcarClicaveis({ seletor, escopo, inicio, jaAtivo }) {
   const visivel = (el) => {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
@@ -55,7 +58,7 @@ export function marcarClicaveis({ seletor, escopo, inicio }) {
     if (el.closest("[data-robo-ignorar]")) continue;
     // o que já está ativo (a aba aberta, o item do menu da tela atual) e as alças de arrastar não têm o que fazer no clique
     // (a opção já escolhida de um grupo: a aba, a vista "Lista", o filtro "Todas", a opção marcada)
-    if (el.matches("[aria-current]:not([aria-current=false]), [aria-selected=true], [aria-pressed=true], [role=radio][aria-checked=true], [role=tab][data-state=active]")) continue;
+    if (el.matches(jaAtivo)) continue;
     if (getComputedStyle(el).cursor === "grab") continue;
     // tabela: só a primeira linha de dados (as outras repetem os mesmos botões, cada um com o nome do registro)
     const linha = el.closest("tbody tr, [role=row]");
@@ -89,6 +92,12 @@ export async function esperarHidratacao(page, tetoMs = 10_000) {
   }, null, { timeout: tetoMs, polling: 100 }).catch(() => {});
 }
 
+/**
+ * O clique levou o foco a outro lugar (um campo que abriu, a busca)? O foco sair do botão clicado ANTES não é efeito:
+ * acontece em qualquer clique, e escondia todo botão morto que vinha depois de outro botão.
+ */
+export const focoMudou = (antes, depois) => !!depois && depois !== antes;
+
 /** Roda no navegador: a "foto" do estado, para comparar antes e depois do clique. */
 function estadoDaTela(alvo) {
   const camadas = document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [role=tooltip], dialog[open], [data-radix-popper-content-wrapper], [data-sonner-toast], [role=status]:not(:empty)").length;
@@ -101,7 +110,7 @@ function estadoDaTela(alvo) {
     camadas,
     menuAberto: !!document.querySelector("[role=menu]"),
     dialogoAberto: !!document.querySelector("[role=dialog], [role=alertdialog], dialog[open]"),
-    foco: ativo && ativo !== document.body && ativo !== el && !(el && el.contains(ativo)) ? (ativo.tagName + (ativo.getAttribute("name") ?? "")) : "",
+    foco: ativo && ativo !== document.body && ativo !== el && !(el && el.contains(ativo)) ? [ativo.tagName, ativo.getAttribute("name"), ativo.id, ativo.getAttribute("data-robo-alvo")].join("|") : "",
     rolagem: Math.round(window.scrollY) + Math.round(document.querySelector("main")?.scrollTop ?? 0),
     validacaoNativa: !!(el && el.form && (el.type === "submit" || el.getAttribute("type") === "submit") && !el.form.checkValidity()),
     // o próprio botão mudou (marcou, desligou, trocou o texto ou sumiu) ou um campo mudou de valor (o valor de um
@@ -229,7 +238,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
     const ruido = await medirRuido(page);
     let proximo = 1;
     const marcar = async () => {
-      const r = await page.evaluate(marcarClicaveis, { seletor: CLICAVEIS, escopo, inicio: proximo });
+      const r = await page.evaluate(marcarClicaveis, { seletor: CLICAVEIS, escopo, inicio: proximo, jaAtivo: JA_ATIVO });
       proximo = r.proximo;
       return r.lista;
     };
@@ -261,6 +270,8 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       const loc = page.locator(`[data-robo-alvo="${alvo}"]`).first();
       // ficou oculto (outra aba ou seção do formulário): volta a poder entrar na fila quando reaparecer
       if (!(await loc.isVisible().catch(() => false))) { naFila.delete(c.chave); jaVistos.delete(c.chave); continue; }
+      // ficou ativo depois de entrar na fila (o "Salvar" com erro abre a aba do campo): clicar de novo não muda nada
+      if (await loc.evaluate((el, ativo) => el.matches(ativo), JA_ATIVO, { timeout: 500 }).catch(() => false)) { naFila.delete(c.chave); jaVistos.delete(c.chave); continue; }
       const tClique = Date.now();
       const antes = await page.evaluate(estadoDaTela, alvo).catch(() => null);
       if (!antes) continue;
@@ -285,7 +296,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       const teveEfeito = (d) =>
         !d || d.url !== antes.url || d.mut - antes.mut > (ruido > 0 ? ruido * 3 + 5 : 0) || antes.validacaoNativa ||
         monitor.estado.requisicoes > req0 || monitor.estado.abortadas > ab0 ||
-        d.camadas !== antes.camadas || d.acoes > antes.acoes || d.foco !== antes.foco || d.rolagem !== antes.rolagem ||
+        d.camadas !== antes.camadas || d.acoes > antes.acoes || focoMudou(antes.foco, d.foco) || d.rolagem !== antes.rolagem ||
         d.alvo !== antes.alvo || d.campos !== antes.campos ||
         sinais.janela > s0.janela || sinais.dialogoNativo > s0.dialogoNativo || sinais.download > s0.download || sinais.arquivo > s0.arquivo;
       let efeito = teveEfeito(depois);
