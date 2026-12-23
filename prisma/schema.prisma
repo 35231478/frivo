@@ -3109,6 +3109,8 @@ model FormularioTemplate {
   atualizadoEm DateTime               @default(now()) @updatedAt @map("atualizado_em")
   /// De onde veio quando copiado de uma estrutura antiga (ex.: "checklist_modelo:<id>"); nulo = criado no editor
   origemLegado String?                @map("origem_legado")
+  /// Importado da biblioteca de climatização (ex.: "split/preventiva-mensal@1"); só informa, não liga a cópia ao modelo
+  origemBiblioteca String?            @map("origem_biblioteca")
 
   empresa              Empresa                         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   tipoOs               TipoOs?                         @relation(fields: [tipoOsId], references: [id])

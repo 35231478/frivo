@@ -23,12 +23,13 @@ import { ConstrutorPerguntas, MAX_DESCRICAO, comChave, copiarPerguntas, type Per
 import { MODELOS_FORMULARIO, type ModeloFormulario } from "@/lib/formularios/modelos";
 import { duplicarPergunta, ehEscolha, erroSemPerguntas, opcoesDaEscolha, problemaDaCondicao, problemaDaPergunta } from "@/lib/formularios/perguntas";
 import { pontosParaGravar } from "@/lib/os/ficha/formularios-field";
+import { BibliotecaFormularios } from "@/components/config/formularios/biblioteca";
 import { FormularioHistorico, FormularioVinculos } from "@/components/config/formularios/vinculos-historico";
 import { MAX_BYTES_MODELO, MSG_MODELO_GRANDE, lerArquivoDeModelo, modeloParaArquivo, nomeDoArquivo } from "@/lib/formularios/exportacao";
 import { PERIODOS_DATA, dentroDoPeriodo, type PeriodoData } from "@/lib/formularios/filtros";
 import {
   Plus, Pencil, Check, Copy, FilePlus2,
-  ListChecks, Link2, History, Upload, FileDown, FileSpreadsheet,
+  ListChecks, Link2, History, Upload, FileDown, FileSpreadsheet, BookOpen,
 } from "lucide-react";
 
 const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Os tipos de equipamento e de OS que pedem cada formulário ficam na aba Vínculos. Arquivar tira o formulário das próximas OS; as respostas já dadas continuam no histórico.";
@@ -61,6 +62,8 @@ const MAX_NOME = 255;
 interface Formulario {
   id: string; nome: string; descricao?: string | null; campos: Campo[];
   visibilidade?: Visibilidade; avaliado?: boolean; criadoEm?: string; atualizadoEm?: string;
+  /** Importado da biblioteca de climatização ("split/preventiva-mensal@1") */
+  origemBiblioteca?: string | null;
 }
 type DadosGerais = { nome: string; descricao: string; visibilidade: Visibilidade; avaliado: boolean };
 const GERAIS_VAZIO: DadosGerais = { nome: "", descricao: "", visibilidade: "PUBLICO", avaliado: false };
@@ -114,6 +117,8 @@ export function TelaFormularios() {
   const [carga, setCarga] = useState(0);
   /** Novo formulário: primeiro escolhe por onde começar (em branco ou um modelo pronto) */
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
+  /** A biblioteca de modelos de climatização (gaveta própria) */
+  const [biblioteca, setBiblioteca] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [exportandoExcel, setExportandoExcel] = useState(false);
   const [erro, setErro] = useState("");
@@ -326,7 +331,10 @@ export function TelaFormularios() {
           </div>
           <Dica texto={AJUDA} rotulo="Formulários" />
           {podeGerenciar && (
-            <div className="ml-auto flex items-center gap-2 shrink-0">
+            <div className="sm:ml-auto flex flex-wrap items-center gap-2">
+              <Button type="button" variant="secondary" onClick={() => setBiblioteca(true)} data-abrir-biblioteca>
+                <BookOpen className="w-4 h-4" aria-hidden /> Biblioteca
+              </Button>
               {/* Importar (Field): o arquivo de "Exportar modelo" abre um formulário novo já preenchido; nada grava sem Salvar */}
               <label className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-surface-border bg-white text-sm font-medium text-ink hover:bg-surface-alt cursor-pointer focus-within:ring-2 focus-within:ring-acento/40" data-importar-formulario>
                 <Upload className="w-4 h-4" aria-hidden /> Importar
@@ -345,7 +353,8 @@ export function TelaFormularios() {
           <div className="border border-surface-border rounded-lg"><SkeletonLista linhas={4} /></div>
         ) : filtrados.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
-            <ListaVazia mensagem={comFiltro ? "Nenhum formulário encontrado" : aba === "inativos" ? "Nenhum formulário arquivado" : "Nenhum formulário cadastrado"} busca={q ? busca.trim() : undefined} onLimpar={() => { setBusca(""); setFiltroVisibilidade(""); }} />
+            <ListaVazia mensagem={comFiltro ? "Nenhum formulário encontrado" : aba === "inativos" ? "Nenhum formulário arquivado" : "Nenhum formulário cadastrado"} busca={q ? busca.trim() : undefined} onLimpar={() => { setBusca(""); setFiltroVisibilidade(""); }} 
+              acao={podeGerenciar && !comFiltro && aba === "ativos" ? <Button type="button" onClick={() => setBiblioteca(true)} data-biblioteca-vazio><BookOpen className="w-4 h-4" aria-hidden /> Abrir a biblioteca</Button> : undefined} />
           </div>
         ) : (
           <>
@@ -355,6 +364,7 @@ export function TelaFormularios() {
                   <li key={f.id} data-cartao={f.id} className="border border-surface-border rounded-lg bg-white p-3 flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-ink break-words">{f.nome}</p>
+                      {f.origemBiblioteca && <SeloBiblioteca />}
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 text-xs">
                         <dt className="text-ink-subtle">Visibilidade</dt><dd className="text-ink"><SeloVisibilidade v={f.visibilidade} /></dd>
                         <dt className="text-ink-subtle">Perguntas</dt><dd className="text-ink tabular-nums">{f.campos.length}</dd>
@@ -371,7 +381,7 @@ export function TelaFormularios() {
             linhas={filtrados.map((f) => ({
               id: f.id, atributos: { "data-formulario": f.id }, titulos: { nome: f.nome },
               celulas: {
-                nome: <span className={PLANILHA.nome}>{f.nome}</span>, visibilidade: <SeloVisibilidade v={f.visibilidade} />,
+                nome: <span className="inline-flex items-center gap-2 min-w-0"><span className={PLANILHA.nome}>{f.nome}</span>{f.origemBiblioteca && <SeloBiblioteca />}</span>, visibilidade: <SeloVisibilidade v={f.visibilidade} />,
                 campos: <span className="tabular-nums">{f.campos.length}</span>,
                 criadoEm: <span className="tabular-nums text-ink-muted">{f.criadoEm ? dataHora(f.criadoEm) : "-"}</span>,
                 atualizadoEm: <span className="tabular-nums text-ink-muted">{f.atualizadoEm ? dataHora(f.atualizadoEm) : "-"}</span>,
@@ -384,6 +394,12 @@ export function TelaFormularios() {
 
         {somenteLeitura && <SomenteLeitura />}
       </div>
+
+      {podeGerenciar && (
+        <BibliotecaFormularios aberto={biblioteca} onFechar={() => setBiblioteca(false)} ativos={formularios ?? []}
+          onImportado={(f: Formulario) => setFormularios((p) => [...(p ?? []), f].sort(porNome))}
+          onEditar={(f: Formulario) => { setBiblioteca(false); abrir(f); }} />
+      )}
 
       {/* Gaveta de cadastro/edição (sem a permissão: só leitura, sem Salvar) */}
       <Drawer
@@ -437,7 +453,7 @@ export function TelaFormularios() {
         ) : abaForm === "historico" && editando && editando !== "novo" ? (
           <FormularioHistorico formId={editando} />
         ) : escolhendoModelo ? (
-          <EscolhaDeModelo onEscolher={usarModelo} />
+          <EscolhaDeModelo onEscolher={usarModelo} onBiblioteca={() => { setEditando(null); setBiblioteca(true); }} />
         ) : (
           <div className="space-y-4" data-form-formulario>
             {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-formulario>{erro}</div>}
@@ -475,7 +491,7 @@ export function TelaFormularios() {
 }
 
 /** Novo formulário: em branco ou um dos modelos prontos de climatização (só preenche; o dono revisa e salva) */
-function EscolhaDeModelo({ onEscolher }: { onEscolher: (m: ModeloFormulario | null) => void }) {
+function EscolhaDeModelo({ onEscolher, onBiblioteca }: { onEscolher: (m: ModeloFormulario | null) => void; onBiblioteca: () => void }) {
   const cartao = "text-left rounded-lg border border-surface-border bg-white p-3 hover:border-acento focus-visible:border-acento transition-colors";
   return (
     <div className="space-y-3" data-modelos-formulario>
@@ -484,6 +500,10 @@ function EscolhaDeModelo({ onEscolher }: { onEscolher: (m: ModeloFormulario | nu
         <button type="button" onClick={() => onEscolher(null)} className={cartao} data-modelo-formulario="branco">
           <span className="flex items-center gap-2 text-sm font-medium text-ink"><FilePlus2 className="w-4 h-4 text-ink-muted" aria-hidden /> Em branco</span>
           <span className="block text-xs text-ink-muted mt-0.5">Sem perguntas prontas</span>
+        </button>
+        <button type="button" onClick={onBiblioteca} className={cartao} data-modelo-formulario="biblioteca">
+          <span className="flex items-center gap-2 text-sm font-medium text-ink"><BookOpen className="w-4 h-4 text-ink-muted" aria-hidden /> Biblioteca de climatização</span>
+          <span className="block text-xs text-ink-muted mt-0.5">Modelos por equipamento e serviço</span>
         </button>
         {MODELOS_FORMULARIO.map((m) => (
           <button key={m.id} type="button" onClick={() => onEscolher(m)} className={cartao} data-modelo-formulario={m.id}>
@@ -495,6 +515,11 @@ function EscolhaDeModelo({ onEscolher }: { onEscolher: (m: ModeloFormulario | nu
     </div>
   );
 }
+
+/** Veio da biblioteca de climatização (a cópia é da empresa; o modelo não muda mais nada nela) */
+const SeloBiblioteca = () => (
+  <span title="Importado da biblioteca" data-da-biblioteca className="inline-flex items-center shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-linha text-ink-muted">Biblioteca</span>
+);
 
 /** Público ou Interno (o formulário antigo, sem a coluna preenchida, é Público) */
 function SeloVisibilidade({ v }: { v?: Visibilidade }) {
