@@ -25,8 +25,8 @@ const ddmm = (chave: string) => chave.split("-").reverse().join("/");
 async function enviar(url: string, method: string, corpo?: unknown): Promise<{ ok: true } | { ok: false; erro: string; campos: Record<string, string> }> {
   const r = await fetch(url, { method, ...(corpo ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {}) }).catch(() => null);
   const d = await r?.json().catch(() => null);
-  if (!r) return { ok: false, erro: "Erro de conexão: nada foi salvo.", campos: {} };
-  if (!r.ok) return { ok: false, erro: d?.erro ?? "Não foi possível salvar.", campos: d?.campos ?? {} };
+  if (!r) return { ok: false, erro: "Sem conexão: nada foi salvo. Tente de novo.", campos: {} };
+  if (!r.ok) return { ok: false, erro: d?.erro ?? "Não foi possível salvar. Tente de novo.", campos: d?.campos ?? {} };
   return { ok: true };
 }
 
@@ -143,7 +143,7 @@ export function DatasDoCartao({ licitacaoId, podeEditar, onMudou }: { licitacaoI
   const mudou = async () => { await carregar(); onMudou(); };
 
   async function excluir(d: DataLinha) {
-    const ok = await confirmar({ titulo: "Excluir data", mensagem: `Excluir "${nomeDaData(d.tipo, d.descricao)}"?`, confirmarTexto: "Excluir", perigo: true });
+    const ok = await confirmar({ titulo: `Excluir "${nomeDaData(d.tipo, d.descricao)}"?`, mensagem: "A data sai da licitação. Esta ação não pode ser desfeita.", confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
     const r = await enviar(`/api/licitacoes/${licitacaoId}/datas/${d.id}`, "DELETE");
     if (!r.ok) { toast(r.erro, "erro"); return; }

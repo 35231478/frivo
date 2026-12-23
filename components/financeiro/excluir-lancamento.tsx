@@ -30,7 +30,7 @@ export function ExcluirLancamento({ itens, onFechar }: { itens: ItemExclusao[]; 
     const recusas: string[] = [];
     for (const i of itens) {
       const res = await fetch(urlDe(i), { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }) }).catch(() => null);
-      if (!res?.ok) recusas.push(`${i.numero ? `${i.numero}: ` : ""}${(await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir."}`);
+      if (!res?.ok) recusas.push(`${i.numero ? `${i.numero}: ` : ""}${(await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir. Tente de novo."}`);
     }
     setEnviando(false);
     const feitos = itens.length - recusas.length;

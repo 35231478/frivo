@@ -61,13 +61,13 @@ export function montarRelatorio(r, { excecoes } = {}) {
   const L = [];
   L.push("# Robô de varredura — relatório");
   L.push("");
-  L.push(`Gerado pelo robô (\`tests/robo\`, modo **${r.modo}**) em ${r.geradoEm}, no commit \`${r.commit}\`, em ${r.duracaoMin} min. Não edite à mão: rode o robô de novo (README em \`tests/robo/README.md\`).`);
+  L.push(`Gerado pelo robô (\`tests/robo\`, modo **${r.modo}**${r.cenario && r.cenario !== "normal" ? `, cenário **${r.cenario}**` : ""}) em ${r.geradoEm}, no commit \`${r.commit}\`, em ${r.duracaoMin} min. Não edite à mão: rode o robô de novo (README em \`tests/robo/README.md\`).`);
   L.push("Os prints de cada achado ficam no artefato `robo-varredura` do GitHub Actions (pasta `prints/`), não no repositório.");
   L.push("");
   L.push("## Resumo");
   L.push("");
   L.push(`- Rotas descobertas: ${r.rotas.total} (${r.rotas.estaticas} fixas, ${r.rotas.dinamicas} com registro); visitadas: ${r.rotas.visitadas}; sem cobertura: ${r.rotas.naoCobertas.length}.`);
-  L.push(`- Telas abertas: ${r.telasAbertas}; cliques: ${r.cliques}; escritas bloqueadas na exploração: ${r.escritasBloqueadas}.`);
+  L.push(`- Telas abertas: ${r.telasAbertas}; cliques: ${r.cliques}; escritas bloqueadas na exploração: ${r.escritasBloqueadas}${r.foraPorRegra != null ? `; fora por regra (envio para fora, boleto e nota): ${r.foraPorRegra}` : ""}.`);
   if (r.prazoEsgotado) L.push("- **O prazo da rodada esgotou**: as últimas telas só passaram pelas checagens (sem cliques e sem links).");
   L.push(`- Achados: ${grupos.length} (${validos.length} ocorrências), mais ${aceitos.length} aceitos na lista de exceções.`);
   L.push("");
@@ -134,8 +134,8 @@ export function montarRelatorio(r, { excecoes } = {}) {
   } else L.push("Nenhum (a lista fica em `tests/robo/excecoes.mjs`).");
   L.push("");
   const json = {
-    geradoEm: r.geradoEm, modo: r.modo, commit: r.commit, duracaoMin: r.duracaoMin,
-    resumo: { rotas: { ...r.rotas, naoCobertas: r.rotas.naoCobertas.length }, telasAbertas: r.telasAbertas, cliques: r.cliques, escritasBloqueadas: r.escritasBloqueadas, prazoEsgotado: !!r.prazoEsgotado, achados: grupos.length, ocorrencias: validos.length, aceitos: aceitos.length, porTipo },
+    geradoEm: r.geradoEm, modo: r.modo, ...(r.cenario && r.cenario !== "normal" ? { cenario: r.cenario } : {}), commit: r.commit, duracaoMin: r.duracaoMin,
+    resumo: { rotas: { ...r.rotas, naoCobertas: r.rotas.naoCobertas.length }, telasAbertas: r.telasAbertas, cliques: r.cliques, escritasBloqueadas: r.escritasBloqueadas, ...(r.foraPorRegra != null ? { foraPorRegra: r.foraPorRegra } : {}), prazoEsgotado: !!r.prazoEsgotado, achados: grupos.length, ocorrencias: validos.length, aceitos: aceitos.length, porTipo },
     perfis: r.perfis,
     achados: grupos.map(({ chave, ondes, prints, print, ...g }) => ({ ...g, onde: [...new Set(ondes)], prints })),
     aceitos: aceitos.map(({ chave, ...a }) => a),

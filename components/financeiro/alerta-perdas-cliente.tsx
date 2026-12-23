@@ -27,7 +27,7 @@ export function AlertaPerdasCliente({ clienteId, perdas, className }: { clienteI
         {perdas.qtd} {perdas.qtd === 1 ? "conta" : "contas"}{perdas.valor != null ? ` · ${formatarMoeda(perdas.valor)}` : ""}
         {perdas.ultimaEm ? ` · última em ${formatarData(perdas.ultimaEm)}` : ""}
       </span>
-      <Dica rotulo="Perdas do cliente" texto="Contas a receber que a empresa deu como perdidas (o cliente não pagou). Só um aviso: dá para atender e cobrar normalmente." />
+      <Dica rotulo="Perdas do cliente" texto="Contas a receber que a empresa deu como perdidas (o cliente não pagou). Serve de aviso: o atendimento e a cobrança seguem normais." />
       {verCobrancas && (
         <Link href={`/financeiro/contas-receber?clienteId=${clienteId}&status=PERDA&periodo=todos`} className="underline hover:no-underline ml-auto" data-ver-perdas-cliente>Ver contas</Link>
       )}

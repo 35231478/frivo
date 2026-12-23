@@ -41,7 +41,7 @@ export interface ErrosFormulario {
   definirCampo: (nome: string, mensagem: string | null) => void;
   limpar: (nome: string) => void;
   limparTudo: () => void;
-  /** Só o erro geral (ex.: "Erro de conexão.") — mantém os de campo */
+  /** Só o erro geral (ex.: "Sem conexão. Tente de novo.") — mantém os de campo */
   definirGeral: (mensagem: string | null) => void;
   /** Marca os erros e, havendo algum, rola e foca o primeiro. Devolve true quando NÃO há erro (pode seguir). */
   validar: (campos: ErrosDeCampo, geral?: string | null) => boolean;

@@ -259,13 +259,13 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
           {serie && <p className="text-sm text-ink" data-leitor-serie-lida>{msgSemSerie(serie)}</p>}
           {fase.naOs ? (
             <>
-              <button type="button" onClick={() => gravarEAbrir(e, serie!)} data-leitor-gravar-serie className={PRIMARIO}>Gravar a série no cadastro</button>
-              <button type="button" onClick={() => abrirNaOs(e)} data-leitor-abrir className={SECUNDARIO}>Abrir sem gravar a série</button>
+              <button type="button" onClick={() => gravarEAbrir(e, serie!)} data-leitor-gravar-serie className={PRIMARIO}>Salvar a série no cadastro</button>
+              <button type="button" onClick={() => abrirNaOs(e)} data-leitor-abrir className={SECUNDARIO}>Abrir sem salvar a série</button>
             </>
           ) : (
             <>
               <button type="button" onClick={() => vincular(e as EquipamentoUnidade, fase.via, fase.valor)} data-leitor-vincular className={PRIMARIO}>Vincular a esta OS</button>
-              {serie && <button type="button" onClick={() => vincular(e as EquipamentoUnidade, fase.via, fase.valor, serie)} data-leitor-gravar-serie className={SECUNDARIO}>Vincular e gravar a série no cadastro</button>}
+              {serie && <button type="button" onClick={() => vincular(e as EquipamentoUnidade, fase.via, fase.valor, serie)} data-leitor-gravar-serie className={SECUNDARIO}>Vincular e salvar a série no cadastro</button>}
             </>
           )}
           <button type="button" onClick={onFechar} className={SECUNDARIO}>Cancelar</button>

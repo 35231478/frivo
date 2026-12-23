@@ -3,7 +3,7 @@ import { registrarUso, type ClienteIA, type RespostaIA } from "@/lib/ia/assisten
 import { pedirTextoIA } from "@/lib/ia/texto";
 import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
-import { LABELS_STATUS_OS, formatarDataHora } from "@/lib/utils";
+import { LABELS_STATUS_OS, formatarDataHora, formatarInstante } from "@/lib/utils";
 import { RESUMO_MAX, marcaDoResumo, resumoPrecisaRefazer } from "@/lib/os/ficha/dados-novos-field";
 import type { Permissoes } from "@/lib/permissoes";
 
@@ -82,7 +82,7 @@ export async function dadosDoResumo(osId: string, empresaId: string): Promise<st
   os.atividades.forEach((a, i) => {
     const situacao = ROTULO_ESTADO_ATIVIDADE[a.status as keyof typeof ROTULO_ESTADO_ATIVIDADE] ?? a.status;
     const quando = a.status === "CONCLUIDA" && a.concluidaEm ? `concluída em ${formatarDataHora(a.concluidaEm)}`
-      : a.dataAgendada ? `agendada para ${formatarDataHora(a.dataAgendada)}` : "sem data";
+      : a.dataAgendada ? `agendada para ${formatarInstante(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm")}` : "sem data";
     linhas.push(`Atividade ${i + 1}: ${corta(a.titulo, 200)} (${situacao}, ${quando})`);
     const feitos = a.equipamentos.filter((e) => e.feito);
     if (feitos.length) {

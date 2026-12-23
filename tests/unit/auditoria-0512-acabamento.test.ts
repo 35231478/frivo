@@ -19,7 +19,7 @@ const resposta = (status: number, corpo: unknown) => ({ status, json: async () =
 describe("C2/C3 — o servidor respondeu com erro: o motivo dele, não 'Sem sinal'", () => {
   it("motivoDaRespostaLista: o `erro` (ou `error`) do servidor; sem corpo, o código", async () => {
     expect(await motivoDaRespostaLista(resposta(403, { erro: "Você não está mais nesta equipe." }))).toBe("Você não está mais nesta equipe.");
-    expect(await motivoDaRespostaLista(resposta(400, { error: "Pedido inválido." }))).toBe("Pedido inválido.");
+    expect(await motivoDaRespostaLista(resposta(400, { error: "Pedido inválido. Atualize a página e tente de novo." }))).toBe("Pedido inválido. Atualize a página e tente de novo.");
     expect(await motivoDaRespostaLista(resposta(500, undefined))).toBe("O servidor não respondeu (erro 500).");
     expect(await motivoDaRespostaLista(resposta(502, { erro: "  " }))).toBe("O servidor não respondeu (erro 502).");
   });

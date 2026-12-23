@@ -46,6 +46,8 @@ import { lerDanfe, valoresDaNota, type ValoresNota } from "@/lib/compras/danfe";
 import { motivoNaoDescartarNota, motivoNaoRestaurarNota, msgNotaJaImportadaDeNovo } from "@/lib/cadastros/regras-arquivar";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { registrarPrecos } from "@/lib/auditoria/trilha-server";
+import { mudou } from "@/lib/auditoria/trilha";
 
 /** Recusa com status HTTP e dados extras (ex.: a nota que já existe). */
 export { LABEL_STATUS_NOTA };
@@ -374,7 +376,7 @@ function precoDoItem(preco: PrecoLinha | null, item: { quantidade: Prisma.Decima
   if (preco.modo === "preco") return { precoVenda: arred2(preco.preco), margemVenda: null };
   const custo = converterItem(Number(item.quantidade), Number(item.valorUnitario), fator).custoUnitario;
   const valor = precoPorMargem(custo, preco.margem);
-  if (valor == null) throw new ErroNota(`${item.descricaoFornecedor}: sem custo nesta nota não dá para calcular pela margem — defina um preço fixo.`);
+  if (valor == null) throw new ErroNota(`${item.descricaoFornecedor}: sem custo nesta nota, o cálculo pela margem não é possível. Defina um preço fixo.`);
   return { precoVenda: valor, margemVenda: arred2(preco.margem) };
 }
 
@@ -625,13 +627,15 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     for (const it of comPreco) {
       const margem = it.margemVenda == null ? null : Number(it.margemVenda);
       const preco = margem != null ? precoPorMargem(custoDoItem.get(it.id), margem) : Number(it.precoVenda);
-      if (preco == null || !(preco > 0)) throw new ErroNota(`${it.produto!.nome}: sem custo nesta nota não dá para calcular pela margem — defina um preço fixo.`);
+      if (preco == null || !(preco > 0)) throw new ErroNota(`${it.produto!.nome}: sem custo nesta nota, o cálculo pela margem não é possível. Defina um preço fixo.`);
       const ja = precosAplicados.find((p) => p.produtoId === it.produtoId);
       if (ja) {
         if (ja.preco !== preco || ja.margem !== margem) throw new ErroNota(`${it.produto!.nome} aparece em mais de um item com preços diferentes: deixe o preço de venda em um só.`);
         continue;
       }
       await tx.produto.update({ where: { id: it.produtoId!, empresaId }, data: { valorPadrao: preco, margemVenda: margem } });
+      const m = mudou("Valor padrão", it.produto!.valorPadrao, preco, "moeda");
+      if (m) await registrarPrecos({ empresaId, usuarioId, acao: "Alterou o preço", itens: [{ itemId: it.produtoId!, mudancas: [m, "Pela nota de compra"] }] }, tx);
       precosAplicados.push({ produtoId: it.produtoId!, produto: it.produto!.nome, precoAnterior: it.produto!.valorPadrao == null ? null : Number(it.produto!.valorPadrao), preco, margem });
     }
 

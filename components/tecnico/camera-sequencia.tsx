@@ -18,6 +18,7 @@ import { abrirCamera, causaSemCamera, pararCamera } from "@/lib/qr/leitor";
 import { TelaCheia } from "@/components/tecnico/tela-cheia";
 import { Obturador } from "@/components/tecnico/obturador";
 import { anguloDaTela, giroEfetivo, pedirMovimento, quadroEmPe, useGiroDoAparelho } from "@/lib/tecnico/orientacao-foto";
+import { jaAvisado } from "@/lib/tecnico/offline/armazenamento";
 
 /**
  * Uma foto da sequência: o que fotografar e para onde ela vai. `varias` (Antes, Depois, Fotos): a câmera fica no
@@ -224,8 +225,9 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite, onde,
     const emPe = quadroEmPe(video, video.videoWidth, video.videoHeight, giroEfetivo(giro.current, anguloDaTela()));
     const quadro = faixa.aparelho ? emPe : recortar(emPe, zoom);
     setSalvando(true);
-    try { await guardar(await processarFoto(await paraBlob(quadro), config, marca)); } catch {
-      toast("A foto não pôde ser guardada. Tire de novo.", "erro");
+    try { await guardar(await processarFoto(await paraBlob(quadro), config, marca)); } catch (e) {
+      // memória cheia: o aviso de espaço já saiu (um aviso só por problema)
+      if (!jaAvisado(e)) toast("A foto não pôde ser guardada. Tire de novo.", "erro");
     } finally { setSalvando(false); }
   }
 
@@ -245,8 +247,8 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite, onde,
         const quando = await dataOriginalDaFoto(f);
         await guardar(await processarFoto(f, config, marca, quando), { galeria: { tiradaEm: quando ? quando.toISOString() : null } });
       }
-    } catch {
-      toast("Não foi possível ler a foto. Tente de novo.", "erro");
+    } catch (e) {
+      if (!jaAvisado(e)) toast("Não foi possível ler a foto. Tente de novo.", "erro");
     } finally { setSalvando(false); }
   }
 
@@ -259,8 +261,8 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite, onde,
       return;
     }
     setSalvando(true);
-    try { await guardar(await processarFoto(f, config, marca)); } catch {
-      toast("A foto não pôde ser guardada. Tire de novo.", "erro");
+    try { await guardar(await processarFoto(f, config, marca)); } catch (e) {
+      if (!jaAvisado(e)) toast("A foto não pôde ser guardada. Tire de novo.", "erro");
     } finally { setSalvando(false); }
   }
 
@@ -450,7 +452,7 @@ export function HostDaCamera({ children }: { children: ReactNode }) {
  * fotografar em sequência a partir deste toque. Sem câmera ao vivo no aparelho, é o botão de sempre
  * (câmera do sistema), só para o primeiro passo.
  */
-export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoCompletar, rotuloAcessivel, onde = "equipamento", grande, sobreModal }: {
+export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoCompletar, aoPronto, rotuloAcessivel, onde = "equipamento", grande, sobreModal }: {
   rotulo: string; titulo: string; passos: () => PassoFoto[]; marca?: MarcaFoto; className?: string;
   /** O mesmo tamanho do BotaoFoto `grande` (a largura toda) */
   grande?: boolean;
@@ -460,6 +462,8 @@ export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoComple
   onde?: OndeFoto;
   /** Depois da última foto da sequência (o guia segue para o próximo passo) */
   aoCompletar?: () => void;
+  /** Só a câmera ao vivo: o "Pronto" com ao menos uma foto (a câmera do celular volta a cada foto: não chama) */
+  aoPronto?: () => void;
   /** A1: o nome lido pelo leitor de tela quando o rótulo visível é curto ("Antes" na câmera do rodapé) */
   rotuloAcessivel?: string;
 }) {
@@ -467,20 +471,21 @@ export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoComple
   const [aoVivo, setAoVivo] = useState(false);
   const anfitriao = useContext(AnfitriaoCamera);
   useEffect(() => { setAoVivo(cameraAoVivoDisponivel()); }, []);
+  const completou = aoPronto ? () => { aoCompletar?.(); aoPronto(); } : aoCompletar;
   if (!aoVivo) return <BotaoFoto onde={onde} rotulo={rotulo} marca={marca} grande={grande} onFoto={async (d, o) => { await passos()[0]?.onFoto(d, o); aoCompletar?.(); }} className={className} />;
   return (
     <>
       <button type="button" onClick={() => {
         void pedirMovimento();
         // Item 3: na tela com anfitrião, a câmera fica com a tela (não fecha quando este botão some)
-        if (anfitriao) anfitriao({ passos: passos(), titulo, marca, onde, sobreModal, aoCompletar }); else setAberta(passos());
+        if (anfitriao) anfitriao({ passos: passos(), titulo, marca, onde, sobreModal, aoCompletar: completou }); else setAberta(passos());
       }} data-botao-camera aria-label={rotuloAcessivel}
         // g3-50: o mesmo desenho do BotaoFoto (components/tecnico/captura): borda e letra azuis
         className={cn("inline-flex items-center justify-center gap-2 rounded-card border border-primary-300 bg-white text-primary-700 font-semibold touch-target active:bg-primary-50",
           grande ? "px-4 py-4 text-base w-full" : "px-3 py-2 text-sm", className)}>
         <Camera className="w-5 h-5" /> {rotulo}
       </button>
-      {aberta && aberta.length > 0 && <CameraSequencia onde={onde} sobreModal={sobreModal} passos={aberta} titulo={titulo} marca={marca} onFechar={(completou) => { setAberta(null); if (completou) aoCompletar?.(); }} />}
+      {aberta && aberta.length > 0 && <CameraSequencia onde={onde} sobreModal={sobreModal} passos={aberta} titulo={titulo} marca={marca} onFechar={(fim) => { setAberta(null); if (fim) completou?.(); }} />}
     </>
   );
 }

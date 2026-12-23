@@ -6,12 +6,14 @@ import { ProvedorBarraInterna } from "@/components/tecnico/barra-interna";
 
 /** "Toque para ver o motivo": o indicador de sincronização abre direto a Sincronização do Perfil */
 const abrirSincronizacao = () => irPara({ ver: "perfil", sec: "sincronizacao" });
-import { signOut } from "next-auth/react";
+import { sair } from "@/lib/sair";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { AcessoNaSincronizacao } from "@/components/tecnico/acesso-na-sincronizacao";
+import { useRenovarPaginaAoAtualizar } from "@/lib/tecnico/offline/pagina-guardada";
 import { CalendarDays, Loader2, MessageCircle, Sun, Trophy, UserRound } from "lucide-react";
 import { Avisos, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
+import { textoAvisoContato } from "@/lib/tecnico/offline/contato";
 import { toqueLeve } from "@/lib/haptico";
 import { FrivoMark } from "@/components/layout/frivo-logo";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -79,10 +81,12 @@ export function AppTecnico({ usuario, config, perfilInicial, porteiro = null, pr
   /** A13: o que o servidor sabe do primeiro acesso deste colaborador (só marcas); null = sem o guia */
   primeiroAcesso?: PrimeiroAcessoServidor | null;
 }) {
+  // Versão nova do app assumiu com ele aberto: a página guardada para abrir sem sinal passa a ser a nova
+  useRenovarPaginaAoAtualizar();
   return (
     <ProvedorTecnico usuario={usuario} config={config}>
       {/* Hotfix push: refaz a inscrição feita com outra chave e devolve ao servidor a que ele apagou (sem pedir nada) */}
-      <SincronizarPush />
+      <SincronizarPush usuarioId={usuario.id} />
       {/* g4-01: permissão nova vale na próxima sincronização, sem sair e entrar */}
       <AcessoNaSincronizacao />
       <ProvedorPrimeiroAcesso servidor={primeiroAcesso}>
@@ -103,12 +107,12 @@ export const MSG_AREA_ESCRITORIO = "Essa área é só do escritório.";
 function SemArmazenamento() {
   return (
     <div className="flex flex-col items-center text-center gap-3 py-16 px-4" data-sem-armazenamento>
-      <h2 className="text-lg font-bold text-ink">Não dá para usar o app neste navegador</h2>
+      <h2 className="text-lg font-bold text-ink">Este navegador não abre o app</h2>
       <p className="text-base text-ink-muted max-w-sm">{MSG_SEM_ARMAZENAMENTO}</p>
       <button type="button" onClick={() => window.location.reload()} className="mt-1 w-full max-w-sm rounded-card bg-acento text-white py-3 text-base font-semibold touch-target">
         Tentar de novo
       </button>
-      <button type="button" onClick={() => void signOut({ callbackUrl: "/login" })} className="w-full max-w-sm rounded-card border border-surface-border bg-white text-ink py-3 text-base font-semibold touch-target">
+      <button type="button" onClick={() => void sair()} className="w-full max-w-sm rounded-card border border-surface-border bg-white text-ink py-3 text-base font-semibold touch-target">
         Sair
       </button>
     </div>
@@ -213,7 +217,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
     // Hotfix iPhone: quem rola é esta área (fixa na tela, sem elástico), não a página — as barras de baixo ficam coladas
     // embaixo e a lista não passa atrás do relógio (components/tecnico/rolagem.ts, .app-tecnico-rolagem em globals.css)
     <div className="app-tecnico-rolagem bg-surface-page campo-sol" data-rolagem-app>
-      <Avisos />
+      {/* no <body>: por cima da câmera em tela cheia (memória cheia: "Não deu para guardar…") */}
+      <Avisos noCorpo />
       {/* OS simultâneas: a pausa da outra OS, pedida pelo "Pausar e iniciar esta?" */}
       <HostSimultaneas />
       <header ref={topo} className={cn("sticky top-0 z-30 safe-top", inicio ? "bg-surface-page" : "bg-white border-b border-surface-border")} data-topo-app data-topo-interno={interna || undefined} data-topo-inicio={inicio || undefined}>
@@ -223,7 +228,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
         <div className="flex items-center justify-between gap-2 px-4 h-14 max-w-2xl mx-auto">
           {/* Prints 05/12: a 390 px, "Frivo · Técnico" saía cortado ("Frivo · Téc…") ao lado da localização, da
               sincronização e do avatar. A marca fica só "Frivo" com o ícone, inteira (nada com reticências) */}
-          <button type="button" onClick={() => irPara({ ver: "dia" })} aria-label="Frivo Técnico, Meu dia"
+          <button type="button" onClick={() => irPara({ ver: "dia" })} aria-label="Frivo, Meu dia"
             className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg font-display font-bold text-ink touch-target" data-marca-topo>
             <FrivoMark size={28} /> <span>Frivo</span>
           </button>
@@ -245,6 +250,10 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
         <FaixaLocalizacao />
       </header>
       {semBanco && motor && <p className="bg-atrasado text-white text-sm px-4 py-2" data-faixa-sem-armazenamento>{MSG_FAIXA_SEM_ARMAZENAMENTO}</p>}
+      {/* Do 5º dia sem contato com o servidor em diante (com 7, o app pede nova entrada) */}
+      {estado.contato && estado.contato.fase !== "ok" && (
+        <p role="status" className="bg-atrasado text-white text-sm px-4 py-2" data-faixa-contato={estado.contato.dias}>{textoAvisoContato(estado.contato)}</p>
+      )}
       {/* O fim da página fica acima da barra inferior, qualquer que seja a altura dela (safe area do aparelho) */}
       <main className="max-w-2xl mx-auto px-4 pt-4" style={{ paddingBottom: espacoNoFimDaTela(semBarra) }}>
         {/* N3 (decisão do Edione): com a trava na frente, Perfil › Sincronização abre por cima dela (o indicador do topo

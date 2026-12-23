@@ -997,6 +997,8 @@ model Configuracao {
   comissaoExecutorQuando  String  @default("CONCLUSAO_OS") @map("comissao_executor_quando")
   /// COM-2: retorno no mesmo equipamento até N dias depois do serviço põe a comissão do técnico em revisão (0 = desligado)
   comissaoRetornoDias     Int     @default(30) @map("comissao_retorno_dias")
+  /// Lote 8: garantia do SERVIÇO, em dias contados da conclusão da OS. Retorno dentro dele pode virar OS de garantia (sem cobrar)
+  garantiaServicoDias      Int       @default(90) @map("garantia_servico_dias")
   /// QA-59: a divisão em equipe (todos os participantes, com ou sem login; regra zero não leva parte) vale para o
   /// serviço feito a partir deste instante. Antes dele, a conta de antes (nada do passado é refeito). Vazio = sempre
   comissaoEquipeDesde     DateTime? @default(now()) @map("comissao_equipe_desde")
@@ -2794,6 +2796,8 @@ model Produto {
   /// Nula = preço fixo. O preço nunca muda sozinho quando o custo muda (só há aviso).
   margemVenda        Decimal?   @map("margem_venda") @db.Decimal(5, 2)
   estoqueMinimo      Int?       @map("estoque_minimo")
+  /// Lote 8: garantia do FABRICANTE da peça, em meses contados da conclusão da OS em que foi usada. Vazio = sem garantia
+  garantiaFabricanteMeses Int? @map("garantia_fabricante_meses")
   /// Dados fiscais (para o faturamento): vêm do XML da NF de compra quando o produto é criado ou
   /// vinculado por ela; valor já preenchido não é sobrescrito.
   ncm                String?
@@ -3055,6 +3059,11 @@ model TipoOs {
   /// Item 4: no Concluir do app, "Precisa de orçamento" já vem marcado quando algum equipamento ficou em Atenção ou
   /// Parado (o técnico pode desmarcar). false = vem desmarcado, como antes
   orcamentoPelaSituacao  Boolean @default(true) @map("orcamento_pela_situacao")
+  /// Menos toques (decisão do Edione, 22/12): "Avisar equipamentos não atendidos" — no Concluir do app, a pergunta
+  /// "Concluir com menos equipamentos?" (equipamentos do local sem registro, previsto da OS, "todos os aparelhos").
+  /// Vazio = o padrão: avisa quando o tipo exige equipamento (preventiva, PMOC, higienização); conserto e visita
+  /// concluem direto. A regra é lib/tecnico/conferir-conclusao › avisaNaoAtendidosDoTipo (nunca pelo nome do tipo)
+  avisarNaoAtendidos     Boolean? @map("avisar_nao_atendidos")
   /// Relatório ao cliente (revisão do REL-4453): o limite de fotos POR EQUIPAMENTO no relatório da atividade deste tipo
   /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
   /// (lib/relatorio-os/fotos › limitarFotosPorEquipamento)
@@ -3414,6 +3423,10 @@ model OrdemServico {
   atendimentoComparecidoEm DateTime?          @map("atendimento_comparecido_em")
   dataInicio               DateTime?          @map("data_inicio")
   dataConclusao            DateTime?          @map("data_conclusao")
+  /// Lote 8: OS de GARANTIA — não gera cobrança (Faturar recusa, A faturar pula) e o custo aparece na tela.
+  emGarantia               Boolean   @default(false) @map("em_garantia")
+  /// Lote 8: a OS do serviço original de que esta volta (garantia ou retorno). Apagar a original deixa vazio.
+  garantiaDeOsId           String?   @map("garantia_de_os_id")
   observacoes              String?
   /// A17: a conferência dos materiais do campo pelo escritório (fila "Conferir materiais"): quando e quem
   materiaisConferidosEm    DateTime?          @map("materiais_conferidos_em")
@@ -3444,6 +3457,8 @@ model OrdemServico {
   despesasCampo        DespesaCampo[]
   anexos               OsAnexo[]
   formulariosEstado    OsFormularioEstado[]
+  garantiaDeOs         OrdemServico?  @relation("OsGarantiaDe", fields: [garantiaDeOsId], references: [id], onDelete: SetNull)
+  retornosEmGarantia   OrdemServico[] @relation("OsGarantiaDe")
   /// OS igual ao Field (parte 4): as OS ligadas à mão na aba Vínculos (valem nos dois sentidos)
   vinculosFeitos       OsVinculo[]          @relation("OsVinculoOrigem")
   vinculosRecebidos    OsVinculo[]          @relation("OsVinculoDestino")
@@ -3517,6 +3532,7 @@ model OrdemServico {
   @@index([unidadeId])
   @@index([pedidoClienteId])
   @@index([equipamentoId])
+  @@index([garantiaDeOsId])
   @@index([contatoOrigemId])
   @@map("ordens_servico")
 }
@@ -7207,6 +7223,8 @@ model PedidoCompraRecorrencia {
   intervalo      Int       @default(1)
   /// A próxima data em que gera (o cron gera no dia e avança)
   proximaEm      DateTime  @map("proxima_em") @db.Date
+  /// O dia do mês da regra: a do dia 31 cai em 28/02 e volta ao 31. Vazio = o dia da próxima data
+  diaBase        Int?      @map("dia_base")
   /// Até quando gera (inclusiva); vazio = sem fim
   fimEm          DateTime? @map("fim_em") @db.Date
   ativo          Boolean   @default(true)
@@ -12109,6 +12127,8 @@ model Licitacao {
   clienteId        String?   @map("cliente_id")
   /// O contrato que nasceu da licitação ganha (vinculado na aba Execução). Sem chave estrangeira, como o cliente
   contratoId       String?   @map("contrato_id")
+  /// A obra que nasceu da licitação ganha (vinculada na aba Execução). Sem chave estrangeira, como o contrato
+  projetoId        String?   @map("projeto_id")
   /// O BDI da planilha de custos, em %: lib/licitacoes/planilha.ts › BdiInput
   bdi              Json?
   /// A proposta: validade, prazo e condições (lib/licitacoes/planilha.ts › PropostaInput)
@@ -12870,4 +12890,40 @@ model RotinaMarca {
 
   @@unique([rotina, empresaId, chave])
   @@map("rotina_marcas")
+}
+
+/// Frivo IA, Fase 9: o RESUMO DA MANHÃ de cada pessoa (gestor). Desligado por padrão: a linha só existe depois que a
+/// pessoa salva. `canal` = "email" ou "whatsapp"; `hora` = a hora de Brasília (5 a 9) a partir da qual sai; `telefone`
+/// = o número do WhatsApp (só dígitos, com DDD). Sem chave estrangeira, como os outros registros da Frivo IA.
+model ResumoManhaConfig {
+  usuarioId    String   @id @map("usuario_id")
+  empresaId    String   @map("empresa_id")
+  ativo        Boolean  @default(false)
+  canal        String   @default("email")
+  hora         Int      @default(7)
+  telefone     String?
+  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  @@index([empresaId])
+  @@index([ativo, hora])
+  @@map("resumo_manha_config")
+}
+
+/// Frivo IA, Fase 9: cada resumo da manhã que saiu (ou falhou, ou foi simulado). Um por pessoa e dia: a chave única
+/// segura o cron que roda mais de uma vez. `linhas` = o texto que saiu, linha por linha.
+model ResumoManhaEnvio {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  usuarioId String   @map("usuario_id")
+  dia       DateTime @db.Date
+  canal     String
+  /// ENVIADO, FALHOU ou SIMULADO
+  situacao  String
+  linhas    String
+  erro      String?
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  @@unique([usuarioId, dia])
+  @@index([empresaId, criadoEm])
+  @@map("resumo_manha_envios")
 }

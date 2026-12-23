@@ -7,6 +7,25 @@ import { contatoSeguro } from "@/lib/contato-cliente";
 import { emailDePortalEmUso, MSG_EMAIL_PORTAL_EM_USO } from "@/lib/acesso/email-unico";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { contatoRepetido, mensagemContatoRepetido, type DadosContato } from "@/lib/clientes/contato-repetido";
+import { cabeMaisUm } from "@/lib/portal/limite-acessos";
+import { limiteDoCliente, outroAdministrador } from "@/lib/portal/limite-acessos-server";
+
+/**
+ * Caçada do portal P4-2: por que o contato com acesso ao portal volta SEM o acesso ao ser reativado. Inativo, ele não
+ * ocupa vaga nem conta como Administrador; antes, reativar devolvia o acesso com a senha antiga mesmo com o limite cheio,
+ * com outro Administrador já liberado ou com o e-mail dele já sendo o acesso de outro contato.
+ */
+async function motivoSemAcessoAoReativar(empresaId: string, clienteId: string, c: { id: string; email: string | null; senha: string | null; papelPortal: string | null }) {
+  if (!c.senha) return null;
+  if (c.email && await emailDePortalEmUso(c.email, c.id)) return "o e-mail dele já é o acesso de outro contato";
+  const outro = c.papelPortal === "ADMINISTRADOR" ? await outroAdministrador(empresaId, clienteId, c.id) : null;
+  if (outro) return `${outro.nome} é o Administrador deste cliente`;
+  const s = await limiteDoCliente(empresaId, clienteId);
+  if (s && !cabeMaisUm(s)) return "o limite de acessos do cliente está cheio";
+  return null;
+}
+const avisoReativadoSemAcesso = (motivo: string) =>
+  `Contato reativado sem o acesso ao portal: ${motivo}. Libere o acesso de novo pela aba Portal, se precisar.`;
 
 type Params = { params: Promise<{ id: string; contatoId: string }> };
 
@@ -82,14 +101,19 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id, contatoId } = await params;
   const empresaId = session.user!.empresaId;
 
-  const existente = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId }, select: { id: true, nome: true, email: true, telefone: true, whatsapp: true, senha: true } });
+  const existente = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId }, select: { id: true, nome: true, email: true, telefone: true, whatsapp: true, senha: true, papelPortal: true, ativo: true } });
   if (!existente) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
 
   const body = await req.json().catch(() => null);
   // Reativar (botão padrão dos cadastros): { ativo: true } — o contato volta às listas e seletores
   if (body?.ativo === true) {
-    const reativado = await prisma.contatoCliente.update({ where: { id: contatoId }, data: { ativo: true } });
-    return NextResponse.json(contatoSeguro(reativado));
+    const motivo = existente.ativo ? null : await motivoSemAcessoAoReativar(empresaId, id, existente);
+    const reativado = await prisma.contatoCliente.update({
+      where: { id: contatoId },
+      // Sem caber, o acesso sai como no "Revogar" (a senha e a troca pendente); o contato volta às listas
+      data: motivo ? { ativo: true, senha: null, senhaProvisoria: null, trocarSenha: false, acessoBloqueadoEm: null } : { ativo: true },
+    });
+    return NextResponse.json({ ...contatoSeguro(reativado), ...(motivo ? { aviso: avisoReativadoSemAcesso(motivo) } : {}) });
   }
   const parsed = contatoContextoSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });

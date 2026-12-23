@@ -313,7 +313,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     if (fotosNaTela.current >= MAX_FOTOS_EQUIPAMENTO_ATIVIDADE) { toast(MSG_LIMITE_FOTOS_EQUIPAMENTO, "erro"); return; }
     fotosNaTela.current++;
     const clientId = novoClientId();
-    await registrar([op({ tipo: "foto", dados: { dataUrl, clientId, ...extra } })]);
+    // Memória cheia (3ª rodada): a foto que o aparelho não guardou não conta para o limite de fotos
+    try { await registrar([op({ tipo: "foto", dados: { dataUrl, clientId, ...extra } })]); }
+    catch (e) { fotosNaTela.current = Math.max(0, fotosNaTela.current - 1); throw e; }
     return async () => {
       await registrar([{ tipo: "fotoRemover", atividadeId, dados: { clientId } }]);
       fotosNaTela.current = Math.max(0, fotosNaTela.current - 1);
@@ -378,6 +380,23 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     if (so || e.limpezaIniciadaEm) return;
     await registrar([op({ tipo: "iniciarLimpeza" })]);
     irParaEtapa("checklist");
+  }
+  // Menos toques (22/12): o "Pronto" da câmera de antes, com a foto de antes feita (1, ou o mínimo do tipo de OS), já
+  // inicia: um toque a menos por equipamento. Fechar no X não inicia. "Desfazer" volta a sem início (a hora passa a ser
+  // a do próximo início). Só na primeira passagem, antes do início (o mesmo caso do botão do passo)
+  const iniciaNoPronto = automatico && !so && momentoCamera === "ANTES" && botaoPasso !== null;
+  async function iniciarNoPronto() {
+    const precisa = Math.max(1, passoCamera.antesMinimo);
+    const pronto = () => fotosDoGrupo(ultimo.current.fotos, "ANTES").length >= precisa;
+    // A tela relê o aparelho logo depois da última foto: espera ela aparecer (até 0,5 s)
+    for (let i = 0; i < 20 && !pronto(); i++) await new Promise((ok) => window.setTimeout(ok, 25));
+    if (!pronto() || ultimo.current.limpezaIniciadaEm) return;
+    await registrar([op({ tipo: "iniciarLimpeza" })]);
+    irParaEtapa("checklist");
+    mostrarDesfazer(rotuloPassoIniciado(x.atividade.tipoOs), async () => {
+      await registrar([op({ tipo: "iniciarLimpeza", dados: { desfazer: true } })]);
+      irParaEtapa("antesDepois");
+    });
   }
 
   function tocarStatus(item: ItemTela, s: StatusItem) {
@@ -715,7 +734,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       {etapa === "antesDepois" && !so && botaoPasso === "foto-antes" ? (
         <span className="block" data-tirar-foto-antes>
           <BotaoCamera rotulo={ROTULO_TIRAR_FOTO_ANTES} titulo={e.equipamento.titulo} marca={marca} passos={passosCamera}
-            className="w-full min-h-[52px] py-3 text-base" />
+            aoPronto={iniciaNoPronto ? () => void iniciarNoPronto() : undefined} className="w-full min-h-[52px] py-3 text-base" />
         </span>
       ) : etapa === "antesDepois" && !so && botaoPasso === "iniciar-limpeza" ? (
         <button type="button" onClick={() => void iniciarLimpeza()} data-iniciar-limpeza
@@ -764,7 +783,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           {automatico && !so && (
             <span className="shrink-0 flex" data-camera-equipamento={momentoCamera}>
               <BotaoCamera rotulo={ROTULO_GRUPO[momentoCamera]} rotuloAcessivel={`Câmera: fotos ${ROTULO_GRUPO[momentoCamera].toLowerCase()}`}
-                titulo={e.equipamento.titulo} marca={marca} passos={passosCamera}
+                titulo={e.equipamento.titulo} marca={marca} passos={passosCamera} aoPronto={iniciaNoPronto ? () => void iniciarNoPronto() : undefined}
                 className="w-16 min-h-[56px] flex-col gap-0.5 px-1 py-1 text-xs text-primary-700" />
             </span>
           )}
@@ -988,6 +1007,9 @@ function ItemTextoLongo({ item, r, so, onResponder }: { item: ItemTela; r?: Resp
   );
 }
 
+/** A pausa de digitação depois da qual a medição digitada já vale (sem sair do campo) */
+export const PAUSA_DIGITACAO_MS = 600;
+
 /** O próximo campo de medição da tela (pula o ΔT calculado e o "Não se aplica"); null = era o último */
 export function proximaMedicao(atual: HTMLInputElement): HTMLInputElement | null {
   const campos = [...document.querySelectorAll<HTMLInputElement>("input[data-campo-medicao]:not(:disabled)")];
@@ -1013,6 +1035,10 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto, anter
   const atual = mostrarNumero(r?.valor ?? null);
   // Varredura do app (22/12): a medição digitada grava também quando o app sai da tela sem sair do campo
   useAoSairDaTela(() => { if (focado && texto.trim() !== atual) gravar(); });
+  // Menos toques (22/12): o número vale já ao digitar (uma pausa curta de digitação), sem precisar sair do campo: o
+  // "Falta 1" some com o número na tela. Campo vazio ou número inválido só contam ao sair do campo (com o aviso)
+  const pausa = useRef<number | null>(null);
+  useEffect(() => () => { if (pausa.current) window.clearTimeout(pausa.current); }, []);
   const unidade = r?.unidade ?? item.unidade ?? "";
   const na = r?.status === "NAO_SE_APLICA";
   const grandeza = grandezaDoItem(item);
@@ -1043,7 +1069,18 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto, anter
     );
   }
 
+  function digitar(t: string) {
+    setTexto(t); setErro(null);
+    if (pausa.current) window.clearTimeout(pausa.current);
+    pausa.current = window.setTimeout(() => {
+      pausa.current = null;
+      const n = lerNumero(t);
+      if (n === null || Number.isNaN(n) || Math.abs(n) > VALOR_MAX_MEDICAO || n === (r?.valor ?? null)) return;
+      onResponder({ valor: n });
+    }, PAUSA_DIGITACAO_MS);
+  }
   function gravar() {
+    if (pausa.current) { window.clearTimeout(pausa.current); pausa.current = null; }
     setFocado(false);
     const n = lerNumero(texto);
     if (Number.isNaN(n)) { setErro("Número inválido (use vírgula para decimais)."); return; }
@@ -1064,7 +1101,7 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto, anter
           // T1 (19): número digitado e ainda não gravado (grava ao sair do campo; o voltar por gesto pergunta antes)
           data-rascunho={focado && texto.trim() !== atual ? true : undefined}
           onFocus={(ev) => { setFocado(true); ev.currentTarget.enterKeyHint = proximaMedicao(ev.currentTarget) ? "next" : "done"; }}
-          onChange={(ev) => { setTexto(ev.target.value); setErro(null); }} onBlur={gravar}
+          onChange={(ev) => digitar(ev.target.value)} onBlur={gravar}
           onKeyDown={(ev) => { if (ev.key !== "Enter") return; ev.preventDefault(); irParaProximaMedicao(ev.currentTarget); }}
           className="min-w-0 flex-1 rounded-card border-2 border-surface-border px-3 py-3 text-xl font-bold text-ink focus:outline-none focus:border-primary-500 disabled:bg-surface-alt" />
         <select aria-label="Unidade" disabled={so || na} value={unidade} onChange={(ev) => onResponder(r?.valor !== null && r?.valor !== undefined ? { valor: r.valor, unidade: ev.target.value } : { unidade: ev.target.value })}

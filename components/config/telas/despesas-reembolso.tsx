@@ -29,7 +29,7 @@ export async function TelaDespesasReembolso() {
       <PageHeader
         title="Despesas de campo e reembolso"
         description="Limites, o que é obrigatório e quando o colaborador recebe"
-        dica="Vale para as próximas despesas e aprovações. Sem nada configurado: sem limites, foto do cupom obrigatória e reembolso junto com o salário no 5º dia útil. Reembolso não é salário: a conta a pagar é do reembolso, separada da folha."
+        dica="Sem nada configurado: sem limites, foto do cupom obrigatória e reembolso com o salário no 5º dia útil. O reembolso vira conta a pagar própria, separada da folha."
         backHref="/configuracoes/financeiras"
       />
       <DespesasReembolsoClient inicial={config} centros={centros} hoje={chaveHojeBR()} podeEditar={pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)} />

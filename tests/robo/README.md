@@ -8,8 +8,9 @@ Todos vêm do seed de QA e entram com a senha de demonstração (nenhuma senha r
 
 | Perfil | Quem | Onde entra | O que percorre |
 |---|---|---|---|
-| `admin` | marina@polarclima.exemplo (seed de demonstração) | `/login` | todas as rotas do escritório; clica em tudo em 1440; cadastros |
-| `financeiro` | financeiro.robo@polarclima.exemplo (perfil Financeiro) | `/login` | as rotas do escritório (as sem permissão contam como previstas); clica no `/financeiro` |
+| `admin` | marina@polarclima.exemplo (seed de demonstração) | `/login` | todas as rotas do escritório; clica em tudo em 1440 e 390; cadastros |
+| `financeiro` | financeiro.robo@polarclima.exemplo (perfil Financeiro) | `/login` | as rotas do escritório (as sem permissão contam como previstas); clica em tudo o que alcança, em 1440 e 390 |
+| `supervisor` | gestor.robo@polarclima.exemplo (perfil Supervisor) | `/login` | as rotas do escritório; clica em tudo o que alcança, em 1440 e 390 |
 | `tecnico` | rafael@polarclima.exemplo | `/login` | o app do técnico (`/tecnico`), clicando em 390 e 1440 |
 | `portal-admin` | contato administrador do portal | `/portal/login` | o portal inteiro |
 | `portal-local` | contato de um local só | `/portal/login` | o portal inteiro |
@@ -23,9 +24,15 @@ O seed do robô (`tests/robo/seed-robo.ts`) acrescenta à empresa de demonstraç
 
 ## O que cada tela checa
 
-Erro de servidor (5xx ou a tela de erro do sistema), tela em branco, 404, erro não tratado (exceção), erro no console, requisição com 4xx ou 5xx (401 e 403 não contam), rolagem horizontal em 390, título cortado ou coberto no topo, imagem quebrada e link interno quebrado (cada link `href="/..."` é pedido uma vez por perfil).
+Erro de servidor (5xx ou a tela de erro do sistema), tela em branco, 404, erro não tratado (exceção), erro no console, requisição com 4xx ou 5xx (401 e 403 não contam), rolagem para o lado (em 390 e em 1440; a tabela com rolagem própria não conta), título cortado ou coberto no topo, texto cortado sem como ler o resto (botão, aba, item de menu, cabeçalho de coluna, rótulo ou título com reticências e sem `title`, `aria-label` ou dica), imagem quebrada e link interno quebrado (cada link `href="/..."` é pedido uma vez por perfil).
+
+Os quatro perfis do escritório (administrador, financeiro, supervisor e técnico) clicam no computador (1440) e no celular (390) na varredura de madrugada. No PR, cada largura fica com um perfil: administrador e supervisor em 1440, financeiro e técnico em 390.
 
 Cliques (`explorar.mjs`): botões, abas, menus, filtros, ordenação, paginação, ícones e os itens de cada menu "...". Se o clique não muda a tela, não navega, não faz requisição e não abre nada (diálogo, menu, janela, download, seletor de arquivo, cópia, impressão, foco ou rolagem), entra como "botão que não faz nada", com print e o botão contornado em vermelho.
+
+Janela que não fecha: quando o clique abre uma janela (diálogo), o robô aperta Esc; se ela continua aberta, clica no botão de fechar (X, Fechar, Cancelar, Voltar). Se nem o Esc nem o botão fecham, ou se não há botão de fechar, entra como "janela que não fecha".
+
+Fora por regra (`FORA_DA_VARREDURA`): o robô não clica em envio para fora (Enviar, Reenviar, Enviar por e-mail ou WhatsApp), boleto (qualquer botão com "boleto", segunda via) nem nota (emitir, cancelar, gerar ou imprimir NFS-e, NF-e, DANFE). O relatório conta quantos ficaram de fora.
 
 Cadastros (`formularios.mjs`, só no modo completo e como administrador): em cada `.../novo` ou `.../nova` o robô abre a tela, tenta salvar vazio (tem de barrar), preenche, salva, confere na lista, edita e exclui o próprio registro (nome "Robô varredura <código>"). Quando o preenchimento genérico não completa um formulário, a tabela de cadastros mostra onde parou. Isso não conta como achado.
 
@@ -53,6 +60,37 @@ npm run robo                        # tudo (1 a 2 h)
 Opções: `--perfis admin,tecnico`, `--limite-rotas 10`, `--paralelo 3` (trilhas ao mesmo tempo: perfil × largura, e a tela larga do administrador em partes), `--prazo 100` (minutos; passado o prazo, só as checagens de tela), `--dev` (next dev), `--porta 3399`, `--saida <pasta>`, `--relatorio <pasta>`. O Playwright não é dependência do projeto: o robô usa o da máquina, ou `npm i --no-save playwright` e `npx playwright install chromium`.
 
 No GitHub Actions (`.github/workflows/robo-varredura.yml`): a varredura completa roda toda madrugada (05h UTC) e pode ser disparada à mão (Actions › Robô de varredura › Run workflow). Em todo PR roda o subconjunto rápido, com limite de 8 minutos. O relatório e os prints ficam no artefato `robo-varredura-<modo>`. O resumo também aparece na página da execução.
+
+## Cenários difíceis: empresa vazia, módulos desligados e internet lenta
+
+A mesma varredura (todas as telas, todos os cliques), com os quatro perfis do dia a dia (administrador, financeiro,
+supervisor e técnico), no computador e no celular:
+
+- `--cenario vazia`: a empresa "Robô Empresa Vazia", sem cliente, OS, conta nem cadastro;
+- `--cenario modulos`: a empresa "Robô Sem Módulos", com todos os módulos opcionais desligados (só o app do colaborador
+  fica ligado, para o técnico entrar);
+- `--cenario rede-lenta`: a empresa de demonstração com a internet lenta (cada pedido espera 400 ms; a banda é a de um
+  3G fraco). O robô espera até 6 s pela resposta do clique e até 30 s pelo fim do "carregando".
+
+As duas empresas vêm do `tests/robo/seed-cenarios.ts` (já no `npm run robo:seed`). Nos cenários, os cadastros não rodam
+(a empresa vazia continua vazia). O relatório sai em `docs/varredura/robo/relatorio-<cenario>.md` e os prints em
+`tests/robo/saida/<cenario>/`.
+
+Além das checagens de sempre, em todos os cenários (no normal também):
+
+- **Botão que fica girando:** o clique deixou um ícone girando (`.animate-spin`) ou uma região ocupada
+  (`aria-busy`) que não acaba no prazo (12 s; 30 s com a internet lenta). Isso inclui a gravação que o robô bloqueia: a
+  tela tem de parar de girar e avisar quando o pedido falha.
+- **Tela que fica carregando:** a tela abriu e o "carregando" não acaba no prazo. O esqueleto cinza (`animate-pulse`)
+  não conta.
+- **Botão que não responde:** antes de acusar, o robô espera mais um pouco pela resposta (1,2 s; 6 s com a internet
+  lenta), porque a tela pode trocar só quando os dados chegam.
+
+```
+node tests/robo/varredura.mjs --modo completo --cenario vazia
+node tests/robo/varredura.mjs --modo completo --cenario modulos
+node tests/robo/varredura.mjs --modo completo --cenario rede-lenta
+```
 
 ## Permissões (suíte própria, mesmo relatório)
 
@@ -247,3 +285,7 @@ Para o relatório já gravado refletir uma exceção nova sem rodar a varredura 
 
 - `Cannot read properties of undefined (reading 'waiting')` (Chromium) e `undefined is not an object (evaluating '….waiting')` (WebKit): o registro do PWA lê o service worker que o robô bloqueia. Ele é ignorado.
 - Erros de console e de rede logo depois de uma escrita bloqueada são do próprio robô e são ignorados.
+
+Refazer só algumas telas (para conferir uma correção, sem os cadastros): `node tests/robo/varredura.mjs --modo completo --rotas /financeiro/fiscal,/mapa --relatorio /tmp/robo`.
+
+O robô espera o React montar cada tela antes de marcar os botões: marcar antes muda o HTML e o React acusa uma diferença de hidratação (#418) que seria do robô. A lista do que a ampliação de 22/12 achou e corrigiu está em `docs/varredura/robo/todo-clique.md`.

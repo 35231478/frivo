@@ -5,7 +5,20 @@ import { criarMedicaoDeRelatorio } from "@/lib/financeiro-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 import { MSG_DOCUMENTO_CANCELADO, osCancelada } from "@/lib/publico/cancelado";
+import { corpoJaRespondido } from "@/lib/publico/ja-respondido";
+import { agendarPush, notificarRelatorioAprovado } from "@/lib/push/eventos";
 import { relatorioVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+
+/** A linha do Histórico pede um usuário: o gestor da empresa é só o dono técnico do registro (o texto diz quem aprovou) */
+async function registrarAprovacaoDoRelatorio(empresaId: string, ordemServicoId: string, nome: string) {
+  try {
+    const gestor = await prisma.usuario.findFirst({ where: { empresaId, ativo: true, role: { in: ["ADMIN", "GERENTE"] } }, select: { id: true }, orderBy: { criadoEm: "asc" } })
+      ?? await prisma.usuario.findFirst({ where: { empresaId, ativo: true }, select: { id: true } });
+    if (gestor) await prisma.osHistorico.create({ data: { ordemServicoId, usuarioId: gestor.id, acao: "Relatório aprovado pelo cliente", detalhes: nome } });
+  } catch (e) {
+    console.error("[relatorio/aprovar] histórico", ordemServicoId, e); // a aprovação já está gravada
+  }
+}
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -18,10 +31,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (osCancelada(relatorio.ordemServico.status)) return NextResponse.json({ erro: MSG_DOCUMENTO_CANCELADO }, { status: 410 });
   if (await relatorioVencidoNoLink(token)) return respostaLinkVencido();
   if (relatorio.status === "APROVADO") {
-    return NextResponse.json({ erro: "Relatório já aprovado" }, { status: 400 });
+    return NextResponse.json(corpoJaRespondido("Relatório já aprovado"), { status: 409 });
   }
   if (relatorio.status === "REPROVADO") {
-    return NextResponse.json({ erro: "Relatório reprovado" }, { status: 400 });
+    return NextResponse.json(corpoJaRespondido("Relatório reprovado"), { status: 409 });
   }
 
   const cpfLimpo = parsed.data.cpf.replace(/\D/g, "");
@@ -40,7 +53,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   });
   if (count === 0) {
     const agora = await prisma.relatorioOs.findUnique({ where: { id: relatorio.id }, select: { status: true } });
-    return NextResponse.json({ erro: agora?.status === "REPROVADO" ? "Relatório reprovado" : "Relatório já aprovado" }, { status: 400 });
+    return NextResponse.json(corpoJaRespondido(agora?.status === "REPROVADO" ? "Relatório reprovado" : "Relatório já aprovado"), { status: 409 });
   }
 
   // Cria a medição financeira automaticamente (status conforme perfil do cliente).
@@ -55,5 +68,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     }
   }
 
+  // A empresa fica sabendo: a linha no Histórico da OS e o aviso no celular (depois da resposta)
+  await registrarAprovacaoDoRelatorio(relatorio.empresaId, relatorio.ordemServicoId, parsed.data.nome.trim());
+  agendarPush(() => notificarRelatorioAprovado(relatorio.empresaId, relatorio.id));
   return NextResponse.json({ ok: true, status: "APROVADO" });
 }

@@ -10,6 +10,7 @@ import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { SORT_ORDENS } from "@/lib/os/lista-server";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 function csvCampo(v: string | null | undefined): string {
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
@@ -72,6 +73,7 @@ export async function GET(req: NextRequest) {
   const csv = "﻿" + [cabecalho.map(csvCampo).join(";"), ...linhas].join("\r\n");
   const dataArquivo = chaveHojeBR();
 
+  await registrarExportacao(session.user!, "Ordens de serviço", { linhas: linhas.length, formato: "csv" });
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

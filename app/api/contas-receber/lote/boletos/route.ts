@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Requisição inválida" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   try {
     return NextResponse.json(await emitirBoletosDoLote(guard.session.user!.empresaId, parsed.data.ids, guard.session.user!.id));
   } catch (e) {

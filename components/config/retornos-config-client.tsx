@@ -53,7 +53,7 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
     try {
       const r = await fetch("/api/configuracoes/retornos", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lido.data) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setDias(String(j.avisoDias));
       setMensagem(j.mensagem ?? MENSAGEM_RETORNO_PADRAO);
       toast("Retorno programado salvo.");

@@ -145,14 +145,15 @@ export const CLIENTES: ClienteDemo[] = [
 
 /**
  * Tipos de OS: nome, cor (cor de dado do cadastro) e se exige equipamento. P-14: cores da paleta do tipo de OS
- * (lib/os/cor-tipo-os › PALETA_TIPO_OS), sem verde, vermelho e âmbar.
+ * (lib/os/cor-tipo-os › PALETA_TIPO_OS), sem verde, vermelho e âmbar. `avisarNaoAtendidos` (22/12): a pergunta
+ * "Concluir com menos equipamentos?" no app, ligada na preventiva e na limpeza; o conserto conclui direto.
  */
 export const TIPOS_OS = [
-  { chave: "preventiva", nome: "Manutenção preventiva", cor: "#0E7490", exigeEquipamento: true },
-  { chave: "corretiva", nome: "Manutenção corretiva", cor: "#BE185D", exigeEquipamento: true },
-  { chave: "instalacao", nome: "Instalação", cor: "#6D28D9", exigeEquipamento: true },
-  { chave: "limpeza", nome: "Limpeza química", cor: "#1E3A8A", exigeEquipamento: true },
-  { chave: "visita", nome: "Visita técnica", cor: "#475569", exigeEquipamento: false },
+  { chave: "preventiva", nome: "Manutenção preventiva", cor: "#0E7490", exigeEquipamento: true, avisarNaoAtendidos: true },
+  { chave: "corretiva", nome: "Manutenção corretiva", cor: "#BE185D", exigeEquipamento: true, avisarNaoAtendidos: false },
+  { chave: "instalacao", nome: "Instalação", cor: "#6D28D9", exigeEquipamento: true, avisarNaoAtendidos: false },
+  { chave: "limpeza", nome: "Limpeza química", cor: "#1E3A8A", exigeEquipamento: true, avisarNaoAtendidos: true },
+  { chave: "visita", nome: "Visita técnica", cor: "#475569", exigeEquipamento: false, avisarNaoAtendidos: false },
 ] as const;
 export type ChaveTipoOs = (typeof TIPOS_OS)[number]["chave"];
 

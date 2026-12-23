@@ -20,7 +20,7 @@ export const MSG_MOTIVO_CURTO = `Explique por que a OS está sendo reaberta (mí
 export const MSG_MOTIVO_LONGO = `Motivo com no máximo ${MOTIVO_REABRIR_MAX} caracteres.`;
 export const MSG_SEM_PERMISSAO_REABRIR = "Sem permissão para reabrir OS (Ordens de serviço › Reabrir OS).";
 export const MSG_NADA_CONCLUIDO = "Não há atividade concluída para reabrir nesta OS.";
-export const MSG_ATIVIDADE_NAO_CONCLUIDA = "Só dá para reabrir uma atividade concluída.";
+export const MSG_ATIVIDADE_NAO_CONCLUIDA = "Só a atividade concluída pode ser reabrida.";
 /** A troca de situação pela edição não tira mais a atividade de Concluída: o caminho é o Reabrir (pede o motivo) */
 export const MSG_USE_REABRIR = "Para tirar a atividade de Concluída, use “Reabrir” no menu “...” da atividade (pede o motivo).";
 
@@ -131,7 +131,7 @@ export function impedimentosDaReabertura(f: FatosReabrir): ImpedimentoReabrir[] 
 
 /** O texto único da resposta de bloqueio (409): a primeira linha diz que não deu; depois, cada impedimento */
 export function mensagemDoBloqueio(imp: ImpedimentoReabrir[]): string {
-  return ["Não dá para reabrir esta OS:", ...imp.map((i) => `${i.mensagem} ${i.onde}`)].join("\n");
+  return ["Esta OS não pode ser reaberta:", ...imp.map((i) => `${i.mensagem} ${i.onde}`)].join("\n");
 }
 
 /** O que a reabertura descartou, para o histórico ("Descartado: 2 relatórios em rascunho e o aceite pendente.") */

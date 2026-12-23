@@ -9,6 +9,7 @@ import { ROTULO_LADO } from "@/lib/financeiro/analise-categorias";
 import { um } from "@/lib/listagem";
 import { LINHAS_MENSAL, ROTULO_VER, parDaLinha, parDoGrupo, rotuloMesCurto, type MesFluxo, type Par } from "@/lib/financeiro/fluxo-mensal";
 import { nomesDasContas } from "@/lib/financeiro/fluxo-diario";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /**
  * Exportar do Fluxo de caixa, com a mesma permissão da tela (Fluxo de caixa):
@@ -31,6 +32,7 @@ export async function GET(req: NextRequest) {
   const g = await exigirPermissao("financeiro", "fluxoCaixa");
   if (g.erro) return g.resposta;
   const sp = paramsDe(new URL(req.url).searchParams);
+  await registrarExportacao(g.session.user!, "Fluxo de caixa", { formato: "csv" });
   if (visaoDoFluxo(sp) === "mensal") return mensal(g.session.user!.empresaId, sp);
   if (um(sp.visao) === "categorias") return categorias(g.session.user!.empresaId, sp);
   const f = await fluxoDiarioDaEmpresa(g.session.user!.empresaId, sp);

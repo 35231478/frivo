@@ -21,7 +21,7 @@ export function AvisoInativacaoStatus({ url, mostrar, motivo, onMotivo }: {
     setCarregando(true); setErro("");
     fetch(`${url}/impacto`, { cache: "no-store" })
       .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) setImpacto(d); else setErro(d?.erro ?? "Não foi possível verificar os vínculos."); })
-      .catch(() => { if (!cancelado) setErro("Erro de conexão."); })
+      .catch(() => { if (!cancelado) setErro("Sem conexão. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
     return () => { cancelado = true; };
   }, [url, mostrar]);

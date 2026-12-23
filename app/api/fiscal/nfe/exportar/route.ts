@@ -4,6 +4,7 @@ import { gerarCsv, gerarXlsx } from "@/lib/folha/planilha";
 import { respostaArquivo } from "@/lib/pdf/resposta";
 import { notasParaExportar } from "@/lib/nfe/central-nfe-server";
 import { CABECALHO_PLANILHA_NFE, linhasPlanilhaNfe } from "@/lib/nfe/planilha-nfe";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /**
  * NF-e de produto (PR7): "Ações › Exportar planilha" da aba NF-e, com os filtros da tela (período, busca e situação),
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
   const sp = Object.fromEntries(req.nextUrl.searchParams.entries());
   const formato = sp.formato === "csv" ? "csv" : "xlsx";
   const { notas, cortadas, periodo } = await notasParaExportar(guard.session.user!.empresaId, sp);
+  await registrarExportacao(guard.session.user!, "Notas fiscais de produto", { linhas: notas.length, formato, filtro: periodo });
   const linhas = linhasPlanilhaNfe(notas, cortadas);
   const nome = `notas-fiscais-produto-${periodo.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "periodo"}`;
   if (formato === "csv") {

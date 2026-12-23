@@ -58,7 +58,7 @@ export function MarcadoresOs({ osId, iniciais, podeEditar }: { osId: string; ini
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar os marcadores."); return; }
       setMarcados(Array.isArray(d.marcadores) ? d.marcadores : novos);
-    } catch { setErro("Erro de conexão."); } finally { setOcupado(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
 
   async function criar() {
@@ -71,7 +71,7 @@ export function MarcadoresOs({ osId, iniciais, podeEditar }: { osId: string; ini
       setLista((l) => [...(l ?? []), d.marcador].sort((a, b) => a.nome.localeCompare(b.nome)));
       setBusca("");
       await gravar([...marcados, d.marcador]);
-    } catch { setErro("Erro de conexão."); setOcupado(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); setOcupado(false); }
   }
 
   const alternar = (m: Marcador) => void gravar(marcados.some((x) => x.id === m.id) ? marcados.filter((x) => x.id !== m.id) : [...marcados, m]);

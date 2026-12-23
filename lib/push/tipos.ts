@@ -18,7 +18,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
-  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "WHATSAPP_ALARME" | "OCORRENCIA" | "TESTE";
+  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "WHATSAPP_ALARME" | "OCORRENCIA" | "TESTE";
 
 export interface QuemRecebe {
   permissoes: Permissoes | null | undefined;
@@ -54,11 +54,12 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "IMPEDIMENTO", rotulo: "Atividade pausada por impedimento", dica: "O técnico pausou a atividade por um impedimento (falta de peça, cliente ausente, acesso negado…). Pausa de almoço não avisa.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ATIVIDADE_ESQUECIDA", rotulo: "Atividade esquecida em andamento", dica: "Atividade em andamento além do limite da empresa ou desde outro dia. O técnico recebe a dele; o escritório, todas.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Mensagem nova no chat: no app, a escrita para o técnico; no escritório, a de uma conversa ligada a esta pessoa.", podeReceber: (q) => tecnico(q) || veOrdens(q) || veConversas(q) },
-  { id: "ACEITE", rotulo: "Ressalva, comentário ou nota baixa no aceite", dica: "O cliente confirmou o serviço com ressalva, comentário ou nota de 1 ou 2 estrelas. O técnico recebe só o da OS dele.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
+  { id: "ACEITE", rotulo: "Aceite com ressalva e relatório aprovado", dica: "O cliente confirmou o serviço com ressalva, comentário ou nota de 1 ou 2 estrelas, ou aprovou o relatório. O técnico recebe só o aceite da OS dele.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || p(q, "financeiro", "fluxoCaixa") },
   { id: "WHATSAPP_ALARME", rotulo: "Conversa do WhatsApp em alarme", dica: "Cliente sem resposta, ou conversa sem OS, além do tempo da empresa (contado só no horário comercial). Vai para o atendente da conversa; sem atendente, para quem atende o WhatsApp.", podeReceber: (q) => escritorio(q) && p(q, "atendimento", "atender") },
-  { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do portal", dica: "O cliente abriu um chamado pelo Portal do Cliente.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
+  { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do cliente", dica: "O cliente abriu um chamado ou respondeu pelo portal, ou pediu atendimento pelo QR Code do equipamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento respondido pelo cliente", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
+  { id: "FATURA_APROVADA", rotulo: "Fatura aprovada pelo cliente", dica: "O cliente aprovou a fatura pelo link ou pelo portal. O próximo passo é a nota ou o pedido de compra.", podeReceber: (q) => escritorio(q) && p(q, "financeiro", "medicoes") },
   { id: "PEDIDO_CLIENTE", rotulo: "Pedido do cliente recebido pelo portal", dica: "O comprador do cliente anexou o pedido de compra no portal. Confira e confirme (ou recuse) para liberar o faturamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   // A34: a ocorrência que esta pessoa trata (aberta, escalonada para ela ou parada na etapa além do lembrete)
   { id: "OCORRENCIA", rotulo: "Pendências técnicas a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
@@ -120,6 +121,8 @@ export interface MensagemPush {
   acao?: string;
   /** CHAT-1.3: o ícone (caminho interno: a imagem da conversa com o escritório); ausente = o do Frivo */
   icone?: string;
+  /** O resumo de muitos avisos juntos se atualiza sem tocar de novo (lib/push/resumo) */
+  silencioso?: boolean;
 }
 
 /**
@@ -246,8 +249,19 @@ export function msgDespesa(a: { situacao: SituacaoDespesa; descricao?: string | 
   };
 }
 
-export function msgSolicitacaoPortal(a: { osId: string; osNumero: string; cliente?: string | null; descricao?: string | null }): MensagemPush {
-  return { titulo: `Chamado novo do portal: ${a.osNumero}`, corpo: juntar(a.cliente, curto(a.descricao, 100)), url: urlOs(a.osId), tag: `os-${a.osId}`, acao: "Abrir" };
+export function msgSolicitacaoPortal(a: { osId: string; osNumero: string; cliente?: string | null; descricao?: string | null; peloQr?: boolean }): MensagemPush {
+  return { titulo: `Chamado novo ${a.peloQr ? "pelo QR Code" : "do portal"}: ${a.osNumero}`, corpo: juntar(a.cliente, curto(a.descricao, 100)), url: urlOs(a.osId), tag: `os-${a.osId}`, acao: "Abrir" };
+}
+
+/** O cliente aprovou a fatura (link ou portal): a empresa segue para a nota ou para o pedido de compra */
+export function msgFaturaAprovada(a: { id: string; rotulo: string; cliente?: string | null; quem?: string | null; valor: number }): MensagemPush {
+  const valor = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(a.valor);
+  return { titulo: `${a.rotulo} aprovada`, corpo: juntar(a.cliente, valor, a.quem ? `por ${curto(a.quem, 60)}` : null), url: `/financeiro/faturas/${encodeURIComponent(a.id)}`, tag: `fatura-${a.id}`, acao: "Abrir fatura" };
+}
+
+/** O cliente aprovou o relatório pelo link */
+export function msgRelatorioAprovado(a: { osId: string; osNumero: string; cliente?: string | null; quem?: string | null }): MensagemPush {
+  return { titulo: `Relatório aprovado: ${a.osNumero}`, corpo: juntar(a.cliente, a.quem ? `por ${curto(a.quem, 60)}` : null), url: urlOs(a.osId), tag: `relatorio-${a.osId}`, acao: "Abrir OS" };
 }
 
 /** Parte 16: o cliente respondeu no portal, na comunicação externa da OS (mesmo público do chamado novo do portal) */

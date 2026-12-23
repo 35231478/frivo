@@ -58,7 +58,7 @@ export async function completarPadroesDaEmpresa(db: Db, empresaId: string, o: { 
     const existentes = await db.tipoOs.findMany({ where: { empresaId }, select: { nome: true } });
     for (const t of faltando(TIPOS_OS_PADRAO, existentes)) {
       // A17: o passo Materiais do Concluir nasce no padrão de fábrica (os tipos padrão têm a aba Materiais: Obrigatório)
-      await db.tipoOs.create({ data: { empresaId, nome: t.nome, descricao: t.descricao, cor: t.cor, exigeEquipamento: t.exigeEquipamento, pedirOrcamento: t.pedirOrcamento, materiaisAoConcluir: materiaisAoConcluirPadrao(true) } });
+      await db.tipoOs.create({ data: { empresaId, nome: t.nome, descricao: t.descricao, cor: t.cor, exigeEquipamento: t.exigeEquipamento, pedirOrcamento: t.pedirOrcamento, avisarNaoAtendidos: t.avisarNaoAtendidos, materiaisAoConcluir: materiaisAoConcluirPadrao(true) } });
       tiposOs++;
     }
   }

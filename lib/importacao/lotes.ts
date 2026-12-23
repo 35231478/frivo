@@ -142,7 +142,7 @@ export interface PreviaDesfazer {
 export class ErroDesfazerConciliado extends Error {}
 export const msgDesfazerConciliado = (numeros: string[]) => {
   const lista = numeros.slice(0, 5).join(", ") + (numeros.length > 5 ? ` e mais ${numeros.length - 5}` : "");
-  return `Não dá para desfazer: ${numeros.length === 1 ? "a conta" : "as contas"} ${lista} ${numeros.length === 1 ? "tem baixa conciliada" : "têm baixa conciliada"} com o extrato do banco. Desfaça a conciliação antes, na conta financeira (Conciliação bancária), e desfaça a importação depois.`;
+  return `A importação não pode ser desfeita: ${numeros.length === 1 ? "a conta" : "as contas"} ${lista} ${numeros.length === 1 ? "tem baixa conciliada" : "têm baixa conciliada"} com o extrato do banco. Desfaça a conciliação antes, na conta financeira (Conciliação bancária), e desfaça a importação depois.`;
 };
 
 /** As contas (receitas ou despesas) do lote, ainda vivas, com baixa conciliada: os números, para a mensagem */

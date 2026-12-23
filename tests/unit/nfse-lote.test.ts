@@ -50,7 +50,7 @@ describe("totais", () => {
 
 describe("tela", () => {
   it("Mais ações da central tem 'Baixar as NFS-e do período'; o envio ao contador não está aqui", () => {
-    expect(ler("components/fiscal/notas-central.tsx")).toContain("<LoteNotas />");
+    expect(ler("components/fiscal/notas-central.tsx")).toContain("<LoteNotas vazio=");
     const lote = ler("components/fiscal/lote-notas.tsx");
     expect(lote).toContain("Baixar as NFS-e do período");
     expect(lote).toContain("/api/fiscal/notas/lote?");

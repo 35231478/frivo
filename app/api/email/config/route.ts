@@ -6,15 +6,26 @@ import { criptografar } from "@/lib/crypto";
 import { enviarEmailTeste } from "@/lib/email";
 
 const bool = z.boolean().optional();
-const int = z.number().int().positive().optional();
+// Caçada de Configurações CF4-2: os dias têm teto (antes, 99999999999 estourava a coluna e dava 500)
+const int = z.number().int().positive().max(365, "Use de 1 a 365 dias.").optional();
+/**
+ * Caçada CF4-1 e CF4-2: e-mail opcional, conferido; vazio vira null. Antes o "E-mail de resposta" vazio gravava "" e o
+ * "Responder para" de reserva (o comprador, o e-mail da empresa) não entrava; e o remetente sem @ era aceito e todos
+ * os e-mails automáticos falhavam depois no envio.
+ */
+const emailOpcional = (rotulo: string) => z.preprocess(
+  (v) => (typeof v === "string" ? v.trim() || null : v),
+  z.string().email(`${rotulo}: e-mail inválido.`).max(200, `${rotulo}: texto muito longo.`).nullable().optional(),
+);
 const schema = z.object({
-  ativo: bool, apiKey: z.string().optional().nullable(),
-  remetente: z.string().optional().nullable(), nomeRemetente: z.string().optional().nullable(), replyTo: z.string().optional().nullable(),
+  ativo: bool, apiKey: z.string().max(500).optional().nullable(),
+  remetente: emailOpcional("E-mail do remetente"), nomeRemetente: z.string().max(120, "Nome do remetente: texto muito longo.").optional().nullable(), replyTo: emailOpcional("E-mail de resposta"),
   notifBoletoEmitido: bool, notifMedicaoGerada: bool, notifLembreteVencimento: bool, notifConfirmacaoPagamento: bool,
   // CF-06: "OS concluída" não se grava mais aqui (o envio do relatório ao concluir é a escolha de Envio do relatório)
   notifCobrancaVencida: bool, notifOsAberta: bool, notifOrcamentoEnviado: bool, notifContratoAssinatura: bool,
   lembreteOrcNaoRespondido: bool, lembreteOrcVencendo: bool, lembreteOrcVencido: bool, lembreteOrcAprovadoSemOs: bool, pararSeVisualizado: bool,
-  diasLembreteVencimento: int, diasLembreteOrcamento: int, diasLembreteOrcamentoVencendo: int, diasAposAprovacaoSemOs: int, maxLembretesOrcamento: int,
+  diasLembreteVencimento: int, diasLembreteOrcamento: int, diasLembreteOrcamentoVencendo: int, diasAposAprovacaoSemOs: int,
+  maxLembretesOrcamento: z.number().int().positive().max(10, "Use de 1 a 10 lembretes.").optional(),
 });
 
 export async function GET() {
@@ -32,7 +43,7 @@ export async function PUT(req: NextRequest) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json());
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   const { apiKey, ...resto } = parsed.data;
 
   const data: any = { ...resto };

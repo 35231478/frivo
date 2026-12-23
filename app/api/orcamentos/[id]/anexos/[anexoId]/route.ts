@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { linhaDoAnexo, MSG_SO_RASCUNHO, orcamentoParaAnexos, SELECT_ARQUIVO_ANEXO_ORCAMENTO } from "@/lib/orcamentos/anexos-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
@@ -36,7 +37,9 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const orc = await orcamentoParaAnexos(empresaId, id);
   if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
   if (orc.status !== "RASCUNHO") return NextResponse.json({ erro: MSG_SO_RASCUNHO }, { status: 409 });
+  const era = await prisma.orcamentoAnexo.findFirst({ where: { id: anexoId, orcamentoId: id, empresaId }, select: { nome: true } });
   const r = await prisma.orcamentoAnexo.deleteMany({ where: { id: anexoId, orcamentoId: id, empresaId } });
   if (!r.count) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
+  await registrarTrilha({ empresaId, usuarioId: guard.session.user!.id, grupo: "ORCAMENTO", acao: "Excluiu o anexo do orçamento", nome: era?.nome });
   return NextResponse.json({ ok: true });
 }

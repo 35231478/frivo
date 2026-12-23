@@ -33,6 +33,13 @@ const oitoHoras = (iso: string) => new Date(`${iso}T11:00:00.000Z`);
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+/** Quem o cronograma manda avisar (o envio em si está em avisos-uma-vez-pg) */
+const avisos = vi.hoisted(() => ({ lista: [] as string[] }));
+vi.mock("@/lib/push/eventos", async (orig) => ({
+  ...(await orig<typeof import("@/lib/push/eventos")>()),
+  notificarOsCancelada: vi.fn(async (_e: string, os: string) => { avisos.lista.push(`cancelada ${os}`); }),
+  notificarReagendamento: vi.fn(async (_e: string, a: string) => { avisos.lista.push(`reagendada ${a}`); }),
+}));
 
 const como = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1", extra: Record<string, unknown> = {}) => {
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes, tecnicoId: null, ...extra } };
@@ -390,7 +397,9 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     expect((await ordens(id)).map((o: any) => o.dia)).toEqual(["2026-11-25", "2027-05-25"]); // ainda nas datas antigas
     expect(salvar.json.cronograma.previa).toMatchObject({ mover: 2, criar: 0 });               // a tela mostra o que está pendente
 
+    avisos.lista = [];
     const r = await reagendar(id);
+    await vi.waitFor(() => expect(avisos.lista.filter((a) => a.startsWith("reagendada "))).toHaveLength(2)); // os colaboradores escalados são avisados
     expect(r.json.resultado).toMatchObject({ movidas: 2, criadas: [], canceladas: 0 });
     const os = await ordens(id);
     expect(os.map((o: any) => o.dia)).toEqual(["2026-11-27", "2027-05-27"]);

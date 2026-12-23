@@ -19,12 +19,13 @@ export default async function LicitacaoPage({ params, searchParams }: { params: 
   const existe = await prisma.licitacao.findFirst({ where: { id, empresaId: u.empresaId }, select: { id: true } });
   if (!existe) notFound();
   const podeEditar = pode(u.permissoes, "licitacao", "editar", u.role);
-  const [temIA, temContratos] = await Promise.all([temModulo(u.empresaId, MODULO_IA), temModulo(u.empresaId, "contratos")]);
+  const [temIA, temContratos, temObras] = await Promise.all([temModulo(u.empresaId, MODULO_IA), temModulo(u.empresaId, "contratos"), temModulo(u.empresaId, "projetos")]);
   return (
     <div>
       <FichaLicitacaoTela id={id} abaInicial={aba} podeEditar={podeEditar} temIA={temIA}
         podeCriarContrato={temContratos && pode(u.permissoes, "contratos", "criar", u.role)}
-        podeCriarOS={pode(u.permissoes, "ordens", "criar", u.role)} />
+        podeCriarOS={pode(u.permissoes, "ordens", "criar", u.role)}
+        podeCriarObra={temObras && pode(u.permissoes, "projetos", "criar", u.role)} />
     </div>
   );
 }

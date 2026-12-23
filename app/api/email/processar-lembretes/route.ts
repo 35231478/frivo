@@ -47,7 +47,7 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
 
     // Orçamentos ENVIADOS (não respondidos / vencendo / vencido)
     const enviados = await prisma.orcamento.findMany({
-      where: { empresaId, status: "ENVIADO" },
+      where: { empresaId, status: "ENVIADO", cliente: { ativo: true } }, // cliente inativado não recebe lembrete
       select: { id: true, enviadoEm: true, validadeEm: true, totalLembretes: true, lembretesAtivos: true, visualizadoEm: true, lembreteEnviadoEm: true },
     });
     for (const o of enviados) {
@@ -59,7 +59,7 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
     if (cfg.lembreteOrcAprovadoSemOs) {
       const aprovados = await prisma.orcamento.findMany({
         // A proposta de contrato aprovada vira contrato, não OS
-        where: { empresaId, status: "APROVADO", tipo: { not: "PROPOSTA_CONTRATO" } },
+        where: { empresaId, status: "APROVADO", tipo: { not: "PROPOSTA_CONTRATO" }, cliente: { ativo: true } },
         select: { id: true, assinadoEm: true, atualizadoEm: true, totalLembretes: true, lembretesAtivos: true, visualizadoEm: true, lembreteEnviadoEm: true, _count: { select: { ordensServico: true } } },
       });
       for (const o of aprovados) {

@@ -2,13 +2,14 @@ import Link from "next/link";
 import { Mail, MessageCircle } from "lucide-react";
 import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { RODAPE_LINKS, contatoDeVendas } from "./conteudo";
+import { anoBR } from "@/lib/fuso";
 
 /**
  * Rodapé da home de vendas. O contato vem de `contatoDeVendas` (./conteudo): o e-mail sempre; o WhatsApp
  * só com número configurado (WHATSAPP_VENDAS) — sem ele, a linha não aparece.
  */
 export function Rodape() {
-  const ano = new Date().getFullYear();
+  const ano = anoBR();
   const contato = contatoDeVendas();
   return (
     <footer className="border-t border-surface-border bg-white">

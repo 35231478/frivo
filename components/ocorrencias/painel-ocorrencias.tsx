@@ -59,7 +59,7 @@ export interface PropsPainel {
  * em aberto e a etapa, as ações em lote (gerar orçamento juntando o mesmo local, agendar corretiva, dispensar) e a
  * gaveta com o histórico, as fotos do problema e as ações de cada uma.
  */
-const AJUDA = "Equipamentos parados e em atenção, reclamações e impedimentos até a solução. Abre sozinha quando o técnico conclui a visita com o equipamento em Atenção ou Parado, ou não consegue concluir. Quem trata cada tipo fica em Configurações › Pendências técnicas.";
+const AJUDA = "Abre sozinha quando o técnico deixa o equipamento em Atenção ou Parado, ou não consegue concluir. Quem trata cada tipo fica em Configurações › Pendências técnicas.";
 
 export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrcar, podeCriarOs }: PropsPainel) {
   const router = useRouter();
@@ -288,7 +288,7 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensa
     try {
       const r = await fetch(`/api/ocorrencias/${l.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(corpo) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setResolvendo(false); setTexto("");
       await aoMudar(msg);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -402,7 +402,7 @@ function ModalEditar({ linha: l, aoFechar, aoMudar }: { linha: LinhaPainel; aoFe
     try {
       const r = await fetch(`/api/ocorrencias/${l.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ acao: "editar", descricao, equipamentoId: equipamentoId || null }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       aoFechar();
       await aoMudar("Pendência salva.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

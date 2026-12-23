@@ -109,12 +109,12 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Erro ao salvar os dados financeiros."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar os dados financeiros. Tente de novo."); return; }
       aplicar(d);
       // Sucesso é toast (padrão da casa); o erro de validação fica na tela
       toast("Dados financeiros salvos.");
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setSalvando(false);
     }

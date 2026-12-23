@@ -38,7 +38,7 @@ export function OsNovoOrcamento({ osId, numeroOs, onCriado, origem = false, rotu
         if (!vivo) return;
         if (r.ok) setDados(d); else setErro(d.erro ?? "Não foi possível abrir o orçamento.");
       })
-      .catch(() => vivo && setErro("Erro de conexão."));
+      .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
   }, [aberto, osId, origem]);
 

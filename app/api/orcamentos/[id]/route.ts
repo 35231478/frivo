@@ -12,7 +12,7 @@ import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
 import { validarDestinatario } from "@/lib/orcamentos/padroes-server";
 import { podeMudarStatus } from "@/lib/orcamentos/ciclo";
 import { diaCivilPassou } from "@/lib/fuso";
-import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
+import { registrarEvento, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
 import { itensDoOrcamentoParaTrava, precosAnterioresDoOrcamento, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { LABELS_STATUS_ORCAMENTO } from "@/lib/utils";
@@ -251,6 +251,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo) {
       await registrarEvento({ empresaId, orcamentoId: id, tipo: "PRECO_TABELA", usuarioId: session.user!.id, detalhe: textoDaTrilha(trava.alteracoes, trava.veredito.motivo) }, tx);
     }
+    await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId: session.user!.id, antes: existente.totalGeral, depois: o.totalGeral }, tx);
     return o;
   });
   if (!atualizado) return NextResponse.json({ erro: MSG_ORCAMENTO_MUDOU }, { status: 409 });
@@ -274,8 +275,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
   const r = await cancelarOrcamento(id, { empresaId, usuarioId: guard.session.user!.id, usuarioNome: guard.session.user!.name ?? "usuário" });
   if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Orçamento não encontrado" : r.motivo }, { status: statusHttp(r) });
-  // Quem cancelou e quando, na mesma linha do tempo da troca de status (a tela de Leads do site mostra isso)
-  await registrarEvento({ empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: guard.session.user!.id, detalhe: "Cancelado" });
   return NextResponse.json({ ok: true, status: "CANCELADO" });
 }
 
@@ -292,8 +291,5 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const r = await reativarOrcamento(id, { empresaId, usuarioId: guard.session.user!.id, usuarioNome: guard.session.user!.name ?? "usuário" });
   if (!r.ok) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: statusHttp(r) });
-  if (r.dados?.status === "RASCUNHO") {
-    await registrarEvento({ empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: guard.session.user!.id, detalhe: "Reaberto" });
-  }
   return NextResponse.json({ ok: true, status: r.dados?.status });
 }

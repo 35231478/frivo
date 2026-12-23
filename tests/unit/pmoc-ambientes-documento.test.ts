@@ -56,6 +56,11 @@ describe("o modelo dos ambientes", () => {
     expect(montarAmbientes(undefined, EQUIPAMENTOS)).toBeNull();
   });
 
+  it("fiscalização: a atividade do ambiente desce abaixo do setor (Portaria 3.523, Anexo I)", () => {
+    const a = montarAmbientes([amb("a1", "Recepção", "Bloco A", { atividade: "Atendimento ao público" }), amb("a2", "Sala 2", "", { atividade: "Consultório" })], EQUIPAMENTOS.filter((e) => e.ativo))!;
+    expect(a.linhas.map((l) => l.ambiente)).toEqual(["Sala 2\nConsultório", "Recepção\nBloco A\nAtendimento ao público"]);
+  });
+
   it("o documento usa só os equipamentos ativos do plano", () => {
     const m = montarDocumento(dados(AMBIENTES));
     expect(m.ambientes!.linhas[0].equipamentos).toBe("AC-03, AC-04");

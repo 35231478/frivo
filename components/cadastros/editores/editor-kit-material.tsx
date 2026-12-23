@@ -59,7 +59,7 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
     setCarregando(true);
     fetch(`/api/cadastros/kits-material/${item.id}`, { cache: "no-store" })
       .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { setItens(paraEdicao(d.itens)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens do kit."); })
-      .catch(() => { if (!cancelado) setErro("Erro de conexão ao carregar os itens."); })
+      .catch(() => { if (!cancelado) setErro("Sem conexão: os itens não foram carregados. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
     return () => { cancelado = true; };
   }, [aberto, item]);
@@ -106,7 +106,7 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
         <FormField label="Nome" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Kit instalação split 12k" maxLength={120} /></FormField>
         <FormField label="Descrição"><Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} maxLength={1000} /></FormField>
         <div className="grid grid-cols-2 gap-3" data-metros-kit>
-          <FormField label="Comprimento padrão (m)" dica="Opcional. Os metros de linha que o kit já cobre (ex.: 3 m). No orçamento e na OS, a linha do serviço ganha o campo Metros de linha.">
+          <FormField label="Comprimento padrão (m)" dica="Opcional: os metros de linha que o kit já cobre (ex.: 3 m). No orçamento e na OS, a linha do serviço ganha o campo Metros de linha.">
             <Input inputMode="decimal" value={comprimento} onChange={(e) => setComprimento(e.target.value)} placeholder="Ex.: 3" data-comprimento-kit />
           </FormField>
           <FormField label="Valor do metro adicional (R$)" dica="O que o serviço soma por metro além do padrão (no lugar do preço de venda de cada material que acompanha os metros).">
@@ -117,7 +117,7 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
         <div>
           <div className="flex items-center gap-1 mb-2">
             <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider">Itens do kit</h5>
-            <Dica rotulo="Itens do kit" texto="Produto + quantidade por kit. Material ou Peça vem do Uso de cada produto. Alterar o kit atualiza todos os serviços que o usam; no orçamento/OS vira uma cópia editável." />
+            <Dica rotulo="Itens do kit" texto="Produto e quantidade por kit; Material ou Peça vem do Uso de cada produto. Alterar o kit muda os serviços que o usam; no orçamento e na OS, ele vira cópia editável." />
           </div>
           <div className="space-y-2">
             {carregando && <p className="text-sm text-ink-subtle text-center py-4">Carregando itens…</p>}
