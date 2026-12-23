@@ -1,7 +1,7 @@
 número;tela;onde;como é no Field;como está no Frivo;peso;situação
-1;Lista de formulários;Clique na linha;Abre o formulário num painel por cima da lista;"Só o lápis abria; o clique na linha não fazia nada";muda o trabalho da pessoa;em PR #PRNUM
-2;Lista de formulários;Seleção;Caixa de marcar em cada linha e no cabeçalho;"Sem caixa; arquivar era um por um";incomoda;"em PR #PRNUM (o print não mostra as ações em lote; a nossa é Arquivar ou Desarquivar)"
-3;Lista de formulários;Paginação;25 por página, com o rodapé de páginas;Todos os formulários numa lista só;incomoda;em PR #PRNUM
+1;Lista de formulários;Clique na linha;Abre o formulário num painel por cima da lista;"Só o lápis abria; o clique na linha não fazia nada";muda o trabalho da pessoa;em PR #1462
+2;Lista de formulários;Seleção;Caixa de marcar em cada linha e no cabeçalho;"Sem caixa; arquivar era um por um";incomoda;"em PR #1462 (o print não mostra as ações em lote; a nossa é Arquivar ou Desarquivar)"
+3;Lista de formulários;Paginação;25 por página, com o rodapé de páginas;Todos os formulários numa lista só;incomoda;em PR #1462
 4;Lista de formulários;Filtros;Botão Filtrar, que abre os filtros;Visibilidade, data de criação e data de atualização já abertas no topo;detalhe;"corrigir se o print do Filtrar aberto mostrar outro filtro; falta print"
 5;Lista de formulários;Colunas e ações da linha;falta print da lista inteira (no print ela está atrás do editor);"Nome, Visibilidade, Perguntas, Criado em, Última atualização; Editar, Duplicar e Arquivar";detalhe;falta print
 6;Lista de formulários;Ativos e arquivados;falta print;Abas Ativos e Arquivados, com a quantidade;detalhe;falta print
@@ -18,20 +18,20 @@ número;tela;onde;como é no Field;como está no Frivo;peso;situação
 17;Editor do formulário;Duplicar e arrastar;falta print;"Duplicar no cartão; arrastar pela alça e arrastar um tipo para a lista";detalhe;falta print
 18;Editor do formulário;Vínculos;falta print;Tipo de equipamento por tipo de OS, com Obrigatório ao concluir e ao impedir;incomoda;falta print
 19;Editor do formulário;Histórico;falta print;Alterações, com antes e depois, e Preenchimentos;detalhe;falta print
-20;Aba Formulários da OS;Corrigir as respostas;As respostas se editam na própria aba e o botão Salvar liga quando algo muda;"A aba só mostrava; era preciso abrir a execução da atividade";muda o trabalho da pessoa;em PR #PRNUM
+20;Aba Formulários da OS;Corrigir as respostas;As respostas se editam na própria aba e o botão Salvar liga quando algo muda;"A aba só mostrava; era preciso abrir a execução da atividade";muda o trabalho da pessoa;em PR #1462
 21;Aba Formulários da OS;Corrigir depois de concluído;No print, o formulário Concluído continua editável;"Com a atividade concluída as respostas ficam travadas; a aba agora diz o motivo e leva à atividade";muda o trabalho da pessoa;corrigir se o Edione aprovar: hoje vale a regra da execução, em que atividade concluída só muda se for reaberta (docs/os-field/cliques.md)
-22;Aba Formulários da OS;Fotos: inserir e excluir;Inserir imagem, quantas ainda cabem e X em cada foto;As fotos só apareciam;muda o trabalho da pessoa;em PR #PRNUM
+22;Aba Formulários da OS;Fotos: inserir e excluir;Inserir imagem, quantas ainda cabem e X em cada foto;As fotos só apareciam;muda o trabalho da pessoa;em PR #1462
 23;Aba Formulários da OS;Tamanho e quantidade de fotos;O print avisa o limite de 2 MB por imagem;"Sem esse limite para a pessoa: o Frivo reduz a foto antes de enviar; 40 por equipamento";detalhe;fica: limites do Field sem travar (Edione, 10/12, item 12 de docs/os-field/perguntas.md)
-24;Aba Formulários da OS;Legenda da foto;Caixa de texto ao lado da foto;"A legenda só aparecia; mudava em Anexos";incomoda;em PR #PRNUM
-25;Aba Formulários da OS;Situação do formulário;Concluído;Respondido;detalhe;em PR #PRNUM
+24;Aba Formulários da OS;Legenda da foto;Caixa de texto ao lado da foto;"A legenda só aparecia; mudava em Anexos";incomoda;em PR #1462
+25;Aba Formulários da OS;Situação do formulário;Concluído;Respondido;detalhe;em PR #1462
 26;Aba Formulários da OS;Pontos das opções;Mostra (0 pts.) em toda opção;Mostrava (0 pts.) também no checklist, que não pontua;detalhe;em PR #1420 e aqui: os pontos só aparecem no formulário que pontua
-27;Aba Formulários da OS;Número da pergunta;Mantém o número do formulário quando uma condicional não aparece;Renumerava pela posição;detalhe;em PR #PRNUM
-28;Aba Formulários da OS;Condicional que não se aplica;Não aparece;Aparecia como Sem resposta e deixava o formulário Em andamento;muda o trabalho da pessoa;em PR #PRNUM
-29;Aba Formulários da OS;Pergunta obrigatória;Asterisco depois do texto;Sem marca na aba;detalhe;em PR #PRNUM
-30;Aba Formulários da OS;Múltiplas imagens e documento;A imagem aparece;Aparecia só o texto (3 imagens, ou o nome do arquivo);incomoda;em PR #PRNUM
-31;Aba Formulários da OS;Quem respondeu e quando;"Respondido por e em; última edição por e em";"A última edição do formulário saía sempre no nome do técnico; no checklist, a correção do escritório apagava o nome de quem respondeu";muda o trabalho da pessoa;"em PR #PRNUM (SQL 2027-07-05_checklist_primeiro_autor; vale para o que for corrigido daqui em diante)"
-32;Aba Formulários da OS;Formulário que perdeu o vínculo;O respondido continua na OS;"O respondido sumia da aba quando o vínculo com o tipo era tirado ou trocado; as respostas ficavam no banco";muda o trabalho da pessoa;em PR #PRNUM
-33;Aba Formulários da OS;Sair com resposta não salva;falta print;"Não havia edição; agora pergunta antes de trocar de formulário";detalhe;em PR #PRNUM
+27;Aba Formulários da OS;Número da pergunta;Mantém o número do formulário quando uma condicional não aparece;Renumerava pela posição;detalhe;em PR #1462
+28;Aba Formulários da OS;Condicional que não se aplica;Não aparece;Aparecia como Sem resposta e deixava o formulário Em andamento;muda o trabalho da pessoa;em PR #1462
+29;Aba Formulários da OS;Pergunta obrigatória;Asterisco depois do texto;Sem marca na aba;detalhe;em PR #1462
+30;Aba Formulários da OS;Múltiplas imagens e documento;A imagem aparece;Aparecia só o texto (3 imagens, ou o nome do arquivo);incomoda;em PR #1462
+31;Aba Formulários da OS;Quem respondeu e quando;"Respondido por e em; última edição por e em";"A última edição do formulário saía sempre no nome do técnico; no checklist, a correção do escritório apagava o nome de quem respondeu";muda o trabalho da pessoa;"em PR #1462 (SQL 2027-07-05_checklist_primeiro_autor; vale para o que for corrigido daqui em diante)"
+32;Aba Formulários da OS;Formulário que perdeu o vínculo;O respondido continua na OS;"O respondido sumia da aba quando o vínculo com o tipo era tirado ou trocado; as respostas ficavam no banco";muda o trabalho da pessoa;em PR #1462
+33;Aba Formulários da OS;Sair com resposta não salva;falta print;"Não havia edição; agora pergunta antes de trocar de formulário";detalhe;em PR #1462
 34;Aba Formulários da OS;Botão Responder (refazer);falta print do que abre no Responder;Abre a execução da atividade;incomoda;falta print
 35;Aba Formulários da OS;Equipamentos da visita;Não tem;Botão no fim da lista;detalhe;fica por decisão do Edione (10/12): o botão continua (docs/os-field/igual-ao-field.md)
 36;Preencher no celular;Número de toques;falta print;"Checklist: um toque por item, ou Tudo OK de uma vez; mostra quantos faltam";muda o trabalho da pessoa;falta print
@@ -45,9 +45,9 @@ número;tela;onde;como é no Field;como está no Frivo;peso;situação
 44;Relatório do cliente;Informações complementares;Texto livre com Ver mais;Contrato, plano PMOC e ART;incomoda;corrigir depois do #1352: o texto livre precisa vir nos dados do relatório
 45;Relatório do cliente;Atividade;Situação à direita e cinco quadros: Data, Início, Fim, Duração e colaborador;Os mesmos cinco dados, com o colaborador na largura inteira;detalhe;a foto de quem atendeu está em PR #1352
 46;Relatório do cliente;Duração;Horas, minutos e segundos;Horas e minutos;detalhe;fica: o Frivo guarda a duração em minutos
-47;Relatório do cliente;Tamanho das fotos;Cerca de três por linha;Quatro por linha no computador e no papel;incomoda;em PR #PRNUM: três por linha na tela, no papel e no PDF
+47;Relatório do cliente;Tamanho das fotos;Cerca de três por linha;Quatro por linha no computador e no papel;incomoda;em PR #1462: três por linha na tela, no papel e no PDF
 48;Relatório do cliente;Enquadramento das fotos;A foto inteira dentro de uma moldura;"A foto preenche a célula, em pé ou deitada; na proporção do celular (3 por 4) sai inteira";detalhe;"fica: a revisão do primeiro relatório enviado (item R8 de docs/relatorio-cliente-revisao.md) tirou a moldura; mudar só se o Edione pedir"
-49;Relatório do cliente;Assinatura;Quadro, Assinatura de e o nome, Assinado em e a data;Sem quadro, com o nome e a data soltos;incomoda;em PR #PRNUM
+49;Relatório do cliente;Assinatura;Quadro, Assinatura de e o nome, Assinado em e a data;Sem quadro, com o nome e a data soltos;incomoda;em PR #1462
 50;Relatório do cliente;Medições;falta print;Valor, unidade e faixa esperada, com destaque para o que ficou fora;incomoda;falta print
 51;Relatório do cliente;Quebra de página;falta print do PDF;Cada linha de fotos fica inteira na mesma página e o título não fica sozinho no fim;incomoda;falta print
 52;Relatório do cliente;Formulários privados;falta print;O formulário Privado não entra no relatório;detalhe;fica por decisão do Edione (21/12): relatório único, igual para todos
