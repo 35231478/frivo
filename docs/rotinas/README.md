@@ -42,7 +42,9 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | Notas recebidas (07:07) | ok CRON_SECRET | ok (chave da nota) | novo trava | ok erro na empresa; novo aviso | aberto conta a pagar | novo inativa; ok busca ligada | ok |
 | Reconciliar NFS-e (07:17) | ok | ok | novo trava | novo um erro não para a rodada | novo efeitos retomados | ok módulo na emissão | ok |
 | Lembretes de orçamento (06:00) | ok | ok (chave por etapa) | novo trava | novo por empresa | ok | ok módulo | novo dia civil |
+| Assinatura do Frivo (07:43) | ok CRON_SECRET | ok (avisos marcados; conferência relê o Asaas) | novo trava | ok uma falha do Asaas não para as outras | ok | ok só empresa com assinatura | ok dia civil |
 | Relatórios agendados (06:51) | ok | ok (chave do dia) | novo trava | ok por agendamento; novo aviso | aberto envio parado | novo inativa | ok |
+| Pedidos de compra recorrentes (06:17) | ok | ok (idempotente no dia) | novo trava | ok | ok | não filtra inativa | ok |
 | Faturar contratos (08:23) | ok | ok (execução com lease) | ok lease + novo trava | novo um passo não para os outros | ok | aberto inativa (emite pelo Inter: só nota); ok módulo | ok |
 | Municípios (08:29) | ok | ok | novo trava | ok | ok | não se aplica | ok |
 | Ocorrências (08:37) | ok | novo resumo diário sem repetir | novo trava | ok por empresa; novo aviso | ok | novo inativa; ok ligada | aberto dias em ms |
@@ -89,7 +91,9 @@ O caminho de emissão, a conferência diária (`/api/cron/conferir-boletos`) e o
 ## O que fica em aberto
 
 - **Notas recebidas:** a nota é gravada antes da conta a pagar. Se a segunda parte falhar, a conta não nasce, e nada a retoma.
-- **Relatórios agendados:** um envio que morreu no meio fica sem conclusão. A chave do dia não deixa repetir; falta retomar.
+- **Relatórios agendados:** um envio que morreu no meio fica sem conclusão. A chave do dia não deixa repetir; falta retomar. Aviso da sessão do financeiro (22/12): com uns 120 agendamentos, a função estoura os 300 s perto do 100º; os mais novos ficam sem sair naquele dia. Caminho: parar antes do prazo e liberar o ENVIANDO antigo.
+- **Régua de cobrança, WhatsApp:** com o e-mail da régua desligado, o WhatsApp também não sai (a rotina só pega empresas com `reguaCobrancaAtiva`). Caminho, como no Conta Azul: cada canal liga sozinho.
+- **Pedidos de compra recorrentes (do master, 22/12):** entrou no catálogo e no registro; a rotina não filtra empresa inativa.
 - **Fuso:** ocorrências (`regras.ts`) e orçamentos a fazer ainda contam dias em milissegundos. A régua usa UTC-3 fixo, o que hoje está certo porque o Brasil não tem horário de verão.
 - **Tempo esgotado:** as chamadas ao Resend e ao web-push não têm limite próprio. Hoje vale o limite da função (`maxDuration`).
 - **Push:** `/api/cron/push` precisa de um agendador externo, que não está no repositório (docs/push-notificacoes.md).

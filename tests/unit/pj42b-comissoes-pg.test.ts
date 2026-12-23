@@ -151,7 +151,8 @@ describe.skipIf(!URL_PG)("PJ4.2b — as 5 decisões das comissões (PostgreSQL r
     expect((await aprovar("e1", o.id)).status).toBe(200);
     const [c] = await prisma.comissao.findMany({ where: { orcamentoId: o.id } });
     expect(r2(c.valor)).toBe(510);
-    // A OS gerada copia o serviço SEM o ISS (R$ 10.000) e é ela que fatura: a fatura sai de R$ 10.000
+    // A OS gerada copia o serviço SEM o ISS (R$ 10.000) e é ela que fatura. Desde o #1391 (orçamento de ponta a ponta)
+    // a fatura da OS sai pelo preço aprovado, com o ISS: R$ 10.200. A decisão segue: toda faturada, a base é o faturado
     logar("adme1");
     expect((await chamar("orcamentos/[id]/gerar-os", "POST", { id: o.id }, { execucao: { tecnicoId: "tE1" } })).status).toBeLessThan(300);
     const os = await prisma.ordemServico.findFirst({ where: { orcamentoOrigemId: o.id }, include: { itensOrcamento: true } });
@@ -162,12 +163,12 @@ describe.skipIf(!URL_PG)("PJ4.2b — as 5 decisões das comissões (PostgreSQL r
     expect(fat.status, JSON.stringify(fat.json)).toBe(201);
     const m = await prisma.medicao.findFirst({ where: { itens: { some: { ordemServicoId: os.id } } } });
     const conta = await contaDaFatura(m.id);
-    expect(r2(conta.valor)).toBe(10000);
-    // Metade da fatura: 5.000 ÷ 10.000 (a base é o FATURADO: a venda está toda faturada) = 50% → 255,00 liberados
-    expect((await receber("e1", conta.id, 5000)).status).toBe(201);
+    expect(r2(conta.valor)).toBe(10200);
+    // Metade da fatura: 5.100 ÷ 10.200 (a base é o FATURADO: a venda está toda faturada) = 50% → 255,00 liberados
+    expect((await receber("e1", conta.id, 5100)).status).toBe(201);
     expect(await daVenda("vene1", o.id)).toMatchObject({ liberada: 255, prevista: 255 });
-    // Toda a fatura: 10.000 ÷ 10.000 = 100% → 510,00 (antes: 10.000 ÷ 10.200 = 98,04% → 500,00 e R$ 10 previstos para sempre)
-    expect((await receber("e1", conta.id, 5000)).status).toBe(201);
+    // Toda a fatura: 10.200 ÷ 10.200 = 100% → 510,00 (o resto nunca fica previsto para sempre)
+    expect((await receber("e1", conta.id, 5100)).status).toBe(201);
     expect(await daVenda("vene1", o.id)).toMatchObject({ liberada: 510, prevista: 0 });
     // O relatório por recebimento do mês mostra a comissão inteira
     logar("adme1");
@@ -188,7 +189,7 @@ describe.skipIf(!URL_PG)("PJ4.2b — as 5 decisões das comissões (PostgreSQL r
   });
 
   it("D1 — o dinheiro de dois meses num recálculo só: cada mês leva a sua parte sobre o total FATURADO (e1)", async () => {
-    // Venda R$ 10.000 + ISS 2% = 10.200 → comissão 510; a OS fatura R$ 10.000 (sem o ISS): a base é 10.000
+    // Venda R$ 10.000 + ISS 2% = 10.200 → comissão 510; a OS fatura o preço aprovado (#1391), R$ 10.200: a base é 10.200
     const o = await novoOrcamento("e1", { vendedorId: "vene1", v: 10000, iss: 2 });
     expect((await aprovar("e1", o.id)).status).toBe(200);
     logar("adme1");
@@ -199,12 +200,11 @@ describe.skipIf(!URL_PG)("PJ4.2b — as 5 decisões das comissões (PostgreSQL r
     expect((await chamar("ordens/[id]/faturar", "POST", { id: os.id }, {})).status).toBe(201);
     const m = await prisma.medicao.findFirst({ where: { itens: { some: { ordemServicoId: os.id } } } });
     const conta = await contaDaFatura(m.id);
-    expect(r2(conta.valor)).toBe(10000);
-    // 5.000 no dia 20 do mês passado e 5.000 hoje, pegos num recálculo só: 510 × 5.000/10.000 = 255 em cada mês
-    // (com a base no total da venda seriam 250 + 260: o mês passado perderia 5 e o de agora levaria a diferença)
+    expect(r2(conta.valor)).toBe(10200);
+    // 5.100 no dia 20 do mês passado e 5.100 hoje, pegos num recálculo só: 510 × 5.100/10.200 = 255 em cada mês
     await prisma.contaReceberRecebimento.createMany({ data: [
-      { empresaId: "e1", contaReceberId: conta.id, valor: 5000, data: new Date(`${COMP(-1)}-20T00:00:00Z`) },
-      { empresaId: "e1", contaReceberId: conta.id, valor: 5000, data: new Date(`${hoje()}T00:00:00Z`) },
+      { empresaId: "e1", contaReceberId: conta.id, valor: 5100, data: new Date(`${COMP(-1)}-20T00:00:00Z`) },
+      { empresaId: "e1", contaReceberId: conta.id, valor: 5100, data: new Date(`${hoje()}T00:00:00Z`) },
     ] });
     await srv.sincronizarComissoes("e1", { orcamentoIds: [o.id] });
     const lanc = await prisma.comissaoLancamento.findMany({ where: { comissao: { orcamentoId: o.id } }, orderBy: { data: "asc" } });

@@ -1,13 +1,14 @@
 import { modeloAtual } from "@/lib/relatorio-envio/modelo";
 import { Resend } from "resend";
 import { descricaoParaCobranca, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { aPagarDaFatura } from "@/lib/financeiro/retencoes";
 import { serieDaConta } from "@/lib/financeiro/serie";
 import { numeroDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 import { TipoContato, TipoComunicacao, CanalComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
-import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, quadroDeValores, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
@@ -68,17 +69,17 @@ async function visualDaEmpresa(empresaId: string) {
 type VisualDaEmpresa = NonNullable<Awaited<ReturnType<typeof visualDaEmpresa>>>;
 
 /** O assunto e o corpo com as variáveis trocadas, no layout da empresa, com o botão do modelo e o logo em linha */
-async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: string, corpoBase: string, variaveis: Record<string, string>) {
+async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: string, corpoBase: string, p: { variaveis: Record<string, string>; valores?: { rotulo: string; valor: string }[] }) {
   const def = TEMPLATES_PADRAO.find((t) => t.tipo === tipo);
   const vars: Record<string, string> = {
     empresa_nome: v.dados.nome,
     empresa_telefone: v.dados.telefone ?? "",
     empresa_email: v.empresa.email ?? "",
     empresa_site: v.empresa.site ?? "",
-    ...variaveis,
+    ...p.variaveis,
   };
   const botaoUrl = def?.botaoVar ? vars[def.botaoVar] : undefined;
-  const corpoHtml = substituirVariaveisHtml(corpoBase, vars);
+  const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeValores(p.valores);
   const logo = await logoEmLinha(v.logoDoCadastro);
   const html = montarEmailHtml({
     empresa: v.dados, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined,
@@ -106,6 +107,8 @@ export async function enviarEmail(empresaId: string, p: {
   para: string | string[];
   cc?: string[];
   variaveis: Record<string, string>;
+  /** Linhas de valor depois do texto (rótulo e valor; a última em destaque). Saem também no modelo que a empresa editou */
+  valores?: { rotulo: string; valor: string }[];
   referenciaId?: string;
   referenciaTipo?: string;
   /**
@@ -130,7 +133,7 @@ export async function enviarEmail(empresaId: string, p: {
   const tpl = salvo && modeloAtual(salvo);
   if (tpl && !tpl.ativo) return { ok: false, erro: "Template inativo." };
 
-  const { assunto, html, logo } = await montarMensagem(visual, p.tipo, tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}", tpl?.corpo ?? def?.corpo ?? "", p.variaveis);
+  const { assunto, html, logo } = await montarMensagem(visual, p.tipo, tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}", tpl?.corpo ?? def?.corpo ?? "", p);
 
   let ok = true, erro: string | undefined;
   try {
@@ -206,7 +209,7 @@ export async function enviarTesteDoModelo(empresaId: string, para: string, m: { 
   if (!visual) return { ok: false, erro: "Empresa não encontrada." };
   // Os dados da empresa são os dela; do exemplo, só os do cliente e do documento
   const exemplo = Object.fromEntries(Object.entries(amostraParaLer(m.tipo)).filter(([v]) => !v.startsWith("empresa_")));
-  const { assunto, html, logo } = await montarMensagem(visual, m.tipo, m.assunto, m.corpo, exemplo);
+  const { assunto, html, logo } = await montarMensagem(visual, m.tipo, m.assunto, m.corpo, { variaveis: exemplo });
   const { from, fixo } = remetenteDoEnvio(cfg, m.remetenteEmail);
   try {
     const anexos = anexoDoLogo(logo);
@@ -439,9 +442,14 @@ export async function enviarMedicao(medicaoId: string): Promise<ResultadoEmail> 
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const ref = m.mes ? `${nomeMes(m.mes)}/${m.ano ?? ""}` : (m.numero ?? "");
   const link = m.tokenPublico ? `${baseUrl()}/medicao/${m.tokenPublico}` : "";
+  const pagar = aPagarDaFatura(m);
   const r = await enviarEmail(m.empresaId, {
     tipo: "MEDICAO_DISPONIVEL", para: dest.para, cc: dest.cc, referenciaId: m.id, referenciaTipo: "Medicao",
     variaveis: { cliente_nome: m.cliente.nomeFantasia ?? m.cliente.nome, mes_referencia: ref, valor: formatarMoeda(Number(m.valorLiquido)), link_documento: link },
+    valores: pagar ? [
+      { rotulo: "Valor da fatura", valor: formatarMoeda(pagar.fatura) }, { rotulo: "Impostos retidos", valor: `- ${formatarMoeda(pagar.retido)}` },
+      { rotulo: "Valor a pagar", valor: formatarMoeda(pagar.aPagar) },
+    ] : undefined,
   });
   // SEG-12: o link enviado vale 180 dias a partir deste envio (lib/publico/validade)
   if (r.ok && link) await prisma.medicao.update({ where: { id: m.id }, data: { linkEnviadoEm: new Date() } }).catch(() => {});
