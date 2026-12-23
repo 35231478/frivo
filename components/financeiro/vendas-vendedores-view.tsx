@@ -4,8 +4,9 @@ import { BadgeDollarSign } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  AJUDA_VENDEDOR, SUB_VENDAS_VENDEDORES, TITULO_VENDAS_VENDEDORES, URL_VENDAS_VENDEDORES, hrefVendasVendedores, type LinhaVendedor,
+  AJUDA_VENDEDOR, SUB_VENDAS_VENDEDORES, TITULO_VENDAS_VENDEDORES, URL_VENDAS_VENDEDORES, hrefVendasVendedores, type LinhaVendedor, type SituacaoGrupo,
 } from "@/lib/financeiro/vendas-relatorios";
+import { AJUDA_SITUACAO } from "@/lib/financeiro/vendas-detalhe";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
@@ -16,7 +17,7 @@ import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 export interface VendasVendedoresViewProps {
   periodo: PeriodoTela;
   linhas: LinhaVendedor[];
-  total: { vendas: number; valor: number; clientes: number; ticket: number };
+  total: { vendas: number; valor: number; clientes: number; ticket: number } & SituacaoGrupo;
 }
 
 const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
@@ -70,6 +71,9 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
                   <th className={th}>Valor vendido</th>
                   <th className="text-left font-semibold px-3 py-2 border-l border-surface-border min-w-[200px]">% do total</th>
                   <th className={th}>Ticket médio</th>
+                  <th className={th}><span className="inline-flex items-center gap-1">Recebido <Dica rotulo="Situação financeira" texto={AJUDA_SITUACAO} /></span></th>
+                  <th className={th}>Em aberto</th>
+                  <th className={th}>Vencido</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
@@ -88,6 +92,9 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
                       </div>
                     </td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.ticket)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.recebido)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.aberto)}</td>
+                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{valor(l.vencido)}</td>
                   </tr>
                 ))}
                 <tr className="bg-surface-alt/40 font-semibold" data-vendedor="total">
@@ -97,6 +104,9 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
                   <td className={celula}>{valor(p.total.valor)}</td>
                   <td className="px-3 py-2 border-l border-surface-border" />
                   <td className={celula}>{valor(p.total.ticket)}</td>
+                  <td className={celula}>{valor(p.total.recebido)}</td>
+                  <td className={celula}>{valor(p.total.aberto)}</td>
+                  <td className={cn(celula, p.total.vencido ? "text-atrasado" : "")}>{valor(p.total.vencido)}</td>
                 </tr>
               </tbody>
             </table>

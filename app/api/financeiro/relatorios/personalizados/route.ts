@@ -9,13 +9,13 @@ export async function GET() {
   return NextResponse.json({ personalizados: await listarPersonalizados(q.u) });
 }
 
-/** POST — salva um relatório personalizado: { nome, relatorioId, url, periodoAtual } */
+/** POST — Salvar filtros: { nome, url, periodoAtual, substituir? }. O relatório de base sai do endereço. */
 export async function POST(req: NextRequest) {
   const q = await quemPersonaliza();
   if (q.resposta) return q.resposta;
   const p = schemaCriarPersonalizado.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   const r = await criarPersonalizado(q.u, p.data);
-  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
-  return NextResponse.json({ id: r.id }, { status: 201 });
+  if (!r.ok) return NextResponse.json({ erro: r.erro, ...("podeSubstituir" in r ? { podeSubstituir: r.podeSubstituir } : {}) }, { status: r.status });
+  return NextResponse.json({ id: r.id, substituido: !!r.substituido }, { status: r.substituido ? 200 : 201 });
 }

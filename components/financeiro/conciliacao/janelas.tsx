@@ -362,7 +362,8 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
   );
 }
 
-function ConfigurarConciliacao({ aberto, onFechar, preferencias }: { aberto: boolean; onFechar: () => void; preferencias: PreferenciasConciliacao }) {
+/** Também no topo das Contas financeiras, como no Conta Azul (docs/financeiro/auditoria-padrao-ca.md): a mesma janela */
+export function ConfigurarConciliacao({ aberto, onFechar, preferencias }: { aberto: boolean; onFechar: () => void; preferencias: PreferenciasConciliacao }) {
   const podeConc = usePermissoes().pode("financeiro", "conciliar");
   const router = useRouter();
   const [p, setP] = useState(preferencias);
