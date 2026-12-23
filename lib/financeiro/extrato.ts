@@ -18,7 +18,7 @@
  */
 import { chaveDiaCivil } from "@/lib/fuso";
 import { diaMais } from "@/lib/periodo";
-import { ehTransferencia, hrefContaPagar, inicioDoEmBranco, noPeriodo, saldosNoDia, somaSaldos, type ContaParaSaldo, type Movimento, type OrigemMovimento } from "@/lib/financeiro/movimentos";
+import { ehTransferencia, hrefContaPagar, inicioDoEmBranco, noPeriodo, saldosNoDia, somaSaldos, type AberturaEmBranco, type ContaParaSaldo, type Movimento, type OrigemMovimento } from "@/lib/financeiro/movimentos";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
@@ -211,6 +211,8 @@ export const linhaRealizada = (m: Movimento): LinhaExtrato => ({
 export interface ContaDoExtrato extends ContaParaSaldo {
   nome: string;
   ativo: boolean;
+  /** O saldo inicial foi recuado para o primeiro movimento da conta (movimentos.ts › abrirContas) */
+  abertura?: true;
 }
 
 export interface TotaisExtrato {
@@ -253,6 +255,8 @@ export function montarExtrato(p: {
   contas: ContaDoExtrato[]; realizados: Movimento[]; abertos: LinhaExtrato[];
   dias: { de: string | null; ate: string | null }; escolhidas: ReadonlySet<string>;
   anteriores?: readonly Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[];
+  /** O saldo do "(Em branco)" antes do primeiro movimento dele (lib/financeiro/movimentos › abrirContas) */
+  aberturaEmBranco?: AberturaEmBranco | null;
 }): Extrato {
   const { contas, dias, escolhidas } = p;
   const escolhida = (contaBancariaId: string | null) => escolhidas.has(contaBancariaId ?? CONTA_EM_BRANCO);
@@ -262,14 +266,14 @@ export function montarExtrato(p: {
     ...todas.filter(entraNoSaldo).map((l) => ({ tipo: l.tipo, valor: l.valor, dia: l.dia, contaBancariaId: l.contaBancariaId })),
   ];
   const somaEscolhidas = (dia: string) => {
-    const s = saldosNoDia(contas, doSaldo, dia);
+    const s = saldosNoDia(contas, doSaldo, dia, p.aberturaEmBranco);
     return somaSaldos([...contas.filter((c) => escolhidas.has(c.id)).map((c) => s.porConta.get(c.id) ?? 0), escolhidas.has(CONTA_EM_BRANCO) ? s.emBranco : 0]);
   };
   // Sem começo (intervalo "até"): antes de tudo, só o saldo inicial das contas sem data (ele vale desde sempre)
   const saldoAnterior = somaEscolhidas(dias.de ? diaMais(dias.de, -1) : "");
 
   const inicio = new Map(contas.map((c) => [c.id, c.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null]));
-  const inicioEmBranco = inicioDoEmBranco(contas);
+  const inicioEmBranco = p.aberturaEmBranco?.dia ?? inicioDoEmBranco(contas);
   // A linha mexe no saldo? A mesma regra de saldosNoDia: movimento de antes da data do saldo inicial já está nele
   const contaNoSaldo = (l: LinhaExtrato) => {
     if (l.origem === "SALDO_INICIAL") return true;
@@ -281,17 +285,19 @@ export function montarExtrato(p: {
   };
 
   const linhas = todas.filter((l) => escolhida(l.contaBancariaId) && noPeriodo(l.dia, dias));
-  for (const c of contas) {
-    const de = inicio.get(c.id);
-    if (!de || !escolhidas.has(c.id) || !noPeriodo(de, dias) || cent(c.saldoInicial) === 0) continue;
-    const v = cent(c.saldoInicial);
+  const abrir = (id: string | null, de: string | null | undefined, valor: unknown, descricao: string) => {
+    const v = cent(valor);
+    if (!de || !escolhida(id) || !noPeriodo(de, dias) || v === 0) return;
     linhas.push({
-      id: `si-${c.id}`, origem: "SALDO_INICIAL", tipo: v >= 0 ? "ENTRADA" : "SAIDA", dia: de, valor: reais(Math.abs(v)), parcela: null,
-      contaBancariaId: c.id, parcial: false, realizada: true, situacao: "SALDO_INICIAL", status: null,
-      contaId: c.id, numero: "", descricao: `Saldo inicial de ${c.nome}`, nome: "", href: "",
+      id: `si-${id ?? CONTA_EM_BRANCO}`, origem: "SALDO_INICIAL", tipo: v >= 0 ? "ENTRADA" : "SAIDA", dia: de, valor: reais(Math.abs(v)), parcela: null,
+      contaBancariaId: id, parcial: false, realizada: true, situacao: "SALDO_INICIAL", status: null,
+      contaId: id ?? "", numero: "", descricao, nome: "", href: "",
       categoriaId: null, categoria: null, centroCustoId: null, saldo: 0,
     });
-  }
+  };
+  // Conta com movimento de antes da data do saldo inicial: a abertura é calculada (abrirContas)
+  for (const c of contas) abrir(c.id, inicio.get(c.id), c.saldoInicial, `Saldo inicial ${c.abertura ? "calculado " : ""}de ${c.nome}`);
+  if (p.aberturaEmBranco) abrir(null, p.aberturaEmBranco.dia, p.aberturaEmBranco.saldo, "Saldo inicial calculado sem conta financeira");
   linhas.sort(ordemLinha);
 
   let corrido = cent(saldoAnterior);
@@ -463,13 +469,16 @@ export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
 }
 
 /**
- * As escolhidas da URL (`contas=id1,id2,branco`); sem o parâmetro, as contas ativas e o "(Em branco)". Caçada FI4-4: UMA
+ * As escolhidas da URL (`contas=id1,id2,branco`); sem o parâmetro, todas as contas e o "(Em branco)", também as
+ * inativadas: o que passou pela conta encerrada continua no mês em que aconteceu, no Extrato, no Fluxo de caixa (diário,
+ * mensal e por categoria) e na Visão de caixa, como no Conta Azul, que mantém a conta "(Encerrada)" nos lançamentos
+ * baixados. A conta só se inativa com saldo zero (D-15), então o saldo final não muda. Caçada FI4-4: UMA
  * conta pedida sozinha vale mesmo inativa: é o Exportar e o Imprimir da aba Movimentações do detalhe da conta, que mostra
  * o histórico dela (a tela usa `contaTravada`; antes o arquivo saía vazio, com totais 0,00, e a tela com as linhas)
  */
 export function contasEscolhidas(param: string | undefined, contas: Pick<ContaDoExtrato, "id" | "ativo">[]): Set<string> {
   const ativas = contas.filter((c) => c.ativo).map((c) => c.id);
-  if (!param?.trim()) return new Set([...ativas, CONTA_EM_BRANCO]);
+  if (!param?.trim()) return new Set([...contas.map((c) => c.id), CONTA_EM_BRANCO]);
   const so = param.trim();
   if (contas.some((c) => c.id === so && !c.ativo)) return new Set([so]);
   const validas = new Set([...ativas, CONTA_EM_BRANCO]);
