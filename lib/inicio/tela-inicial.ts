@@ -78,7 +78,7 @@ export type QuemInicia = UsuarioModo & { role?: string | null; permissoes?: Perm
 
 /**
  * O perfil padrão de Técnico (as permissões dele, nem mais nem menos) sem ficha de técnico ligada ao login: entra no
- * app, que mostra o aviso "não está ligado a um técnico ativo" com o porquê. Antes caía na Agenda do escritório, sem
+ * app, que mostra o aviso "não está ligado a um colaborador ativo" com o porquê. Antes caía na Agenda do escritório, sem
  * explicação. Um perfil só de consulta (menos que o de Técnico) segue no escritório.
  */
 export const tecnicoSemFicha = (u: QuemInicia | null | undefined): boolean =>

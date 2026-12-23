@@ -44,7 +44,7 @@ describe.skipIf(!URL)("SQL das decisões (PostgreSQL real)", () => {
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}` }, stdio: "pipe",
     });
   }, 240_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE; DROP SCHEMA IF EXISTS "${PRISMA}" CASCADE;`], { stdio: "pipe" }); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE;`, "-c", `DROP SCHEMA IF EXISTS "${PRISMA}" CASCADE;`], { stdio: "pipe" }); });
 
   it("roda três vezes, não toca no que existe e fica igual ao que o Prisma espera", () => {
     psql(["-f", ARQUIVO]);
