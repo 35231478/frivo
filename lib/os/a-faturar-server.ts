@@ -24,6 +24,8 @@ export async function idsAFaturar(empresaId: string, quem: QuemVe): Promise<stri
   const modo = modoFilaFaturar(cfg);
   const where: Prisma.OrdemServicoWhereInput = {
     empresaId, status: "CONCLUIDA", ...filtroOrdens(quem),
+    // Lote 8: a OS de garantia não gera cobrança
+    emGarantia: false,
     dataConclusao: { gte: cfg.desde },
     ...(modo === "CONFERIDAS" && { materiaisConferidosEm: { not: null } }),
     medicaoItens: { none: { medicao: VIVA } },

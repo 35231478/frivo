@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { GARANTIA_SERVICO_DIAS_MAX } from "@/lib/garantia/regras";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { limiteHorasSchema } from "@/lib/tecnico/andamento";
 import { modoSimultaneasSchema } from "@/lib/tecnico/simultaneas";
@@ -43,6 +44,9 @@ const configuracaoSchema = z.object({
   osExigirQuestionario: z.boolean().optional(),
   osPermitirEdicaoConcluida: z.boolean().optional(),
   osExigirPrestacaoMaterial: z.boolean().optional(),
+  // Lote 8: a garantia do serviço, em dias contados da conclusão da OS
+  garantiaServicoDias: z.number({ invalid_type_error: "Informe os dias da garantia." }).int("Use um número inteiro de dias.")
+    .min(0, "Não pode ser negativo.").max(GARANTIA_SERVICO_DIAS_MAX, `No máximo ${GARANTIA_SERVICO_DIAS_MAX} dias.`).optional(),
   // A25: o previsto da OS gerada do orçamento vem dele
   osPrevistoDoOrcamento: z.boolean().optional(),
   // Orçamentos 18d: o aprovado gera sozinho a OS e a cobrança

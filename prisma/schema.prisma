@@ -988,6 +988,8 @@ model Configuracao {
   comissaoExecutorQuando  String  @default("CONCLUSAO_OS") @map("comissao_executor_quando")
   /// COM-2: retorno no mesmo equipamento até N dias depois do serviço põe a comissão do técnico em revisão (0 = desligado)
   comissaoRetornoDias     Int     @default(30) @map("comissao_retorno_dias")
+  /// Lote 8: garantia do SERVIÇO, em dias contados da conclusão da OS. Retorno dentro dele pode virar OS de garantia (sem cobrar)
+  garantiaServicoDias      Int       @default(90) @map("garantia_servico_dias")
   /// QA-59: a divisão em equipe (todos os participantes, com ou sem login; regra zero não leva parte) vale para o
   /// serviço feito a partir deste instante. Antes dele, a conta de antes (nada do passado é refeito). Vazio = sempre
   comissaoEquipeDesde     DateTime? @default(now()) @map("comissao_equipe_desde")
@@ -2785,6 +2787,8 @@ model Produto {
   /// Nula = preço fixo. O preço nunca muda sozinho quando o custo muda (só há aviso).
   margemVenda        Decimal?   @map("margem_venda") @db.Decimal(5, 2)
   estoqueMinimo      Int?       @map("estoque_minimo")
+  /// Lote 8: garantia do FABRICANTE da peça, em meses contados da conclusão da OS em que foi usada. Vazio = sem garantia
+  garantiaFabricanteMeses Int? @map("garantia_fabricante_meses")
   /// Dados fiscais (para o faturamento): vêm do XML da NF de compra quando o produto é criado ou
   /// vinculado por ela; valor já preenchido não é sobrescrito.
   ncm                String?
@@ -3405,6 +3409,10 @@ model OrdemServico {
   atendimentoComparecidoEm DateTime?          @map("atendimento_comparecido_em")
   dataInicio               DateTime?          @map("data_inicio")
   dataConclusao            DateTime?          @map("data_conclusao")
+  /// Lote 8: OS de GARANTIA — não gera cobrança (Faturar recusa, A faturar pula) e o custo aparece na tela.
+  emGarantia               Boolean   @default(false) @map("em_garantia")
+  /// Lote 8: a OS do serviço original de que esta volta (garantia ou retorno). Apagar a original deixa vazio.
+  garantiaDeOsId           String?   @map("garantia_de_os_id")
   observacoes              String?
   /// A17: a conferência dos materiais do campo pelo escritório (fila "Conferir materiais"): quando e quem
   materiaisConferidosEm    DateTime?          @map("materiais_conferidos_em")
@@ -3435,6 +3443,8 @@ model OrdemServico {
   despesasCampo        DespesaCampo[]
   anexos               OsAnexo[]
   formulariosEstado    OsFormularioEstado[]
+  garantiaDeOs         OrdemServico?  @relation("OsGarantiaDe", fields: [garantiaDeOsId], references: [id], onDelete: SetNull)
+  retornosEmGarantia   OrdemServico[] @relation("OsGarantiaDe")
   /// OS igual ao Field (parte 4): as OS ligadas à mão na aba Vínculos (valem nos dois sentidos)
   vinculosFeitos       OsVinculo[]          @relation("OsVinculoOrigem")
   vinculosRecebidos    OsVinculo[]          @relation("OsVinculoDestino")
@@ -3508,6 +3518,7 @@ model OrdemServico {
   @@index([unidadeId])
   @@index([pedidoClienteId])
   @@index([equipamentoId])
+  @@index([garantiaDeOsId])
   @@index([contatoOrigemId])
   @@map("ordens_servico")
 }

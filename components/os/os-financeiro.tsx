@@ -8,6 +8,7 @@ import { formatarMoeda, formatarData, LABELS_STATUS_MEDICAO } from "@/lib/utils"
 import { Receipt, ExternalLink } from "lucide-react";
 import { NotasFiscais } from "@/components/fiscal/nfse-notas";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { BotaoFaturar, type FaturaExistente, type FaturamentoOrigem } from "@/components/faturamento/botao-faturar";
 import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/etiqueta-pedido";
@@ -30,9 +31,11 @@ interface MedicaoResumo { id: string; numero: string; status: string; valorTotal
  * liberada) e abre a emissão da NFS-e. OS de contrato: entra numa medição oficial ("Gerar medição").
  * A antiga "medição interna" (OsMedicao) saiu: nunca virava conta a receber.
  */
-export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento, nadaACobrar, medicoes: iniciais, itensOrcamento, contasReceber = [], abrirNfse, onAbriuNfse, onAba, pedidoCliente = null }: {
+export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento, nadaACobrar, emGarantia = false, medicoes: iniciais, itensOrcamento, contasReceber = [], abrirNfse, onAbriuNfse, onAba, pedidoCliente = null }: {
   /** O pedido do cliente desta OS (a etiqueta ao lado do Faturar); null = o cliente não exige */
   pedidoCliente?: PedidoDaLinha | null;
+  /** Lote 8: OS de garantia (não gera cobrança) */
+  emGarantia?: boolean;
   osId: string; temContrato?: boolean; medicoes: MedicaoResumo[]; itensOrcamento: any[];
   /** Faturar só com a OS concluída */
   concluida?: boolean;
@@ -160,7 +163,10 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
         </Button>
       ) : fatura || faturamento?.faturas.length || (concluida && pode("financeiro", "medicoes")) ? (
         <div className="border-t border-surface-linha pt-5">
-          {nadaAFaturar ? (
+          {emGarantia && !fatura && !faturamento?.faturas.length ? (
+            // Lote 8: a OS de garantia não gera cobrança (o custo está no topo da OS)
+            <p className="text-sm text-ink-muted" data-garantia-sem-cobranca>{MSG_OS_GARANTIA_NAO_COBRA} O custo está no topo da OS.</p>
+          ) : nadaAFaturar ? (
             <p className="text-sm text-ink-muted" data-nada-a-faturar>
               Nada a faturar ainda: nenhum item desta OS está marcado como executado.{" "}
               {onAba ? (
