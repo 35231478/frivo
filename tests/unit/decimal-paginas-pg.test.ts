@@ -235,7 +235,8 @@ describe.skipIf(!URL_PG)("Decimal não atravessa para o cliente nas páginas do 
     // (financeiro/medicoes/page só redireciona para as faturas; ordens/nova/page é "use client" e só o layout é servidor)
     ["financeiro/faturas/nova/page"],
     ["financeiro/notas-fiscais/page"], ["financeiro/fiscal/page"], ["financeiro/fluxo-caixa/page"], ["financeiro/faturamento-contratos/page"],
-    ["financeiro/despesas-campo/page"], ["financeiro/fornecedores/page"], ["financeiro/contas-financeiras/page"],
+    ["financeiro/despesas-campo/page"], ["financeiro/contas-financeiras/page"],
+    // (financeiro/fornecedores/page só redireciona para a tela única; o cadastro só de fornecedor é clientes/fornecedor/[id])
     ["financeiro/custo-pessoal/page"], ["financeiro/custo-pessoal/colaborador/[id]/page", { id: "t1" }], ["financeiro/custo-pessoal/encargos/page"], ["financeiro/custo-pessoal/importar/page"],
     ["estoque/page"], ["estoque/[produtoId]/page", { produtoId: "p1" }], ["estoque/contagens/page"], ["estoque/contagens/[id]/page", { id: "cg1" }], ["estoque/contagens/[id]/contar/page", { id: "cg1" }],
     ["estoque/notas/page"], ["estoque/notas/[id]/page", { id: "nc1" }], ["estoque/separacao/page"], ["estoque/separacao/[osId]/page", { osId: "os1" }],
@@ -250,6 +251,7 @@ describe.skipIf(!URL_PG)("Decimal não atravessa para o cliente nas páginas do 
     // o item de configuração é montado pela própria página de Configurações, com ?secao=)
     ["dashboard/page"], ["pendencias/page"], ["calendario/page"], ["mapa/page"], ["atendimento/page"], ["conversas/page"],
     ["clientes/page"], ["clientes/[id]/page", { id: "c1" }], ["clientes/[id]/editar/page", { id: "c1" }], ["clientes/novo/page"],
+    ["clientes/fornecedor/[id]/page", { id: "f1" }],
     ["equipamentos/page"], ["equipamentos/[id]/page", { id: "eq1" }], ["equipamentos/[id]/editar/page", { id: "eq1" }], ["equipamentos/novo/page"],
     ["colaboradores/page"], ["colaboradores/[id]/editar/page", { id: "t1" }], ["colaboradores/novo/page"],
     ["veiculos/page"], ["veiculos/[id]/editar/page", { id: "v1" }], ["veiculos/novo/page"], ["veiculos/checklist/page"],

@@ -1,4 +1,5 @@
 import { contaConciliada } from "@/lib/financeiro/lancamento-conciliado-server";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { motivoEdicaoConciliada } from "@/lib/financeiro/lancamento-conciliado";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -109,12 +110,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: travas.vencimento }, { status: 409 });
 
   // Cliente: só na conta manual sem boleto/nota; precisa ser da empresa
-  let novoCliente: { id: string; cpfCnpj: string } | null = null;
+  let novoCliente: { id: string; cpfCnpj: string | null } | null = null;
+  let escolhaCliente: Extract<Awaited<ReturnType<typeof prepararEscolha>>, { ok: true }> | null = null;
   if (d.clienteId && d.clienteId !== existente.clienteId) {
     const m = motivoNaoTrocarCliente(regra);
     if (m) return NextResponse.json({ erro: m }, { status: 409 });
-    novoCliente = await prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { id: true, cpfCnpj: true } });
-    if (!novoCliente) return NextResponse.json({ erro: "Cliente: opção inválida. Escolha de novo." }, { status: 400 });
+    // Cadastro único, fase 2: trocar para quem ainda não é Cliente confere aqui (sem gravar) e marca a etiqueta
+    // Cliente depois das demais conferências, logo antes de gravar
+    const p = await prepararEscolha(session.user!, "cliente", d.clienteId, "clienteId");
+    if (!p.ok) return p.resposta;
+    escolhaCliente = p;
+    if (!p.marca || p.paraConferir) {
+      novoCliente = await prisma.cliente.findFirst({ where: { id: p.paraConferir ?? d.clienteId, empresaId }, select: { id: true, cpfCnpj: true } });
+      if (!novoCliente) return NextResponse.json({ erro: "Cliente: opção inválida. Escolha de novo." }, { status: 400 });
+    }
   }
 
   // Vínculos por ID, da empresa; escolha NOVA precisa estar ativa (manter a atual é aceito)
@@ -173,6 +182,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     ? (contaBancaria.contaBancariaId ? contaBancaria.banco : d.banco === undefined ? null : d.banco || null)
     : d.banco === undefined ? undefined : d.banco || null;
 
+  // Cadastro único, fase 2: tudo conferido; o cadastro ganha a etiqueta Cliente e a conta grava o cliente dele
+  if (escolhaCliente?.marca) {
+    const g = await escolhaCliente.gravar();
+    if (!g.ok) return g.resposta;
+    novoCliente = await prisma.cliente.findFirst({ where: { id: g.id ?? "", empresaId }, select: { id: true, cpfCnpj: true } });
+    if (!novoCliente) return NextResponse.json({ erro: "Cliente inválido(a)." }, { status: 400 });
+  }
   // Baixa total: o saldo que falta, com a conta trancada (dois cliques não recebem 2×); grava o
   // recebimento, o evento e quita a medição de origem
   const recebendo = mudaStatus && d.status === "RECEBIDO";

@@ -10,6 +10,7 @@
  *    próxima atualização da lista.
  * Empresa SEMPRE a da sessão (quem chama passa).
  */
+import type { MarcarSemCampo } from "@/lib/clientes/escolha-server";
 import { prisma } from "@/lib/prisma";
 import { ErroNota, importarNota } from "@/lib/compras/notas";
 import { sincronizarNfeDestinadas, ErroPlugNotas } from "@/lib/nfse/plugnotas";
@@ -34,7 +35,7 @@ export interface ResultadoCompra {
   fornecedor: string | null;
 }
 
-export async function gerarCompra(empresaId: string, notaId: string, usuarioId: string | null): Promise<ResultadoCompra> {
+export async function gerarCompra(empresaId: string, notaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null): Promise<ResultadoCompra> {
   const n = await prisma.notaRecebida.findFirst({
     where: { id: notaId, empresaId },
     select: { id: true, tipo: true, chave: true, xml: true, xmlCompleto: true, situacaoFiscal: true, notaCompraId: true, contaPagarId: true },
@@ -50,7 +51,7 @@ export async function gerarCompra(empresaId: string, notaId: string, usuarioId: 
   let nova = true;
   let fornecedor: string | null = null;
   try {
-    const r = await importarNota({ empresaId, usuarioId, xml: n.xml! });
+    const r = await importarNota({ empresaId, usuarioId, xml: n.xml!, marcar });
     notaCompraId = r.nota.id;
     fornecedor = r.fornecedor.nome;
   } catch (e) {

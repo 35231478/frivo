@@ -4,11 +4,12 @@ import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { poderesDeLancar } from "@/lib/financeiro/conciliacao-permissao";
 import { novoLancamento } from "@/lib/financeiro/conciliacao-server";
 import { recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { permiteDoUsuario } from "@/lib/clientes/escolha-server";
 
 const schema = z.object({
   descricao: z.string().max(300).default(""),
   categoriaId: z.string().max(40).default(""),
-  contraparteId: z.string().max(40).optional().nullable(),
+  contraparteId: z.string().max(60).optional().nullable(), // com o prefixo de quem ganha o tipo ao salvar
   centroCustoId: z.string().max(40).optional().nullable(),
 });
 
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ite
   const u = g.session.user!;
   const folha = await recusaVirarFolha(u, { categoriaId: parsed.data.categoriaId });
   if (folha) return folha;
-  const r = await novoLancamento({ empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, dados: parsed.data, ...poderesDeLancar(u) });
+  const r = await novoLancamento({ empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, dados: parsed.data, ...poderesDeLancar(u), marcarTipo: { usuarioNome: u.name || "Usuário", permite: permiteDoUsuario(u) } });
   if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos }, { status: r.status });
   return NextResponse.json({ contaId: r.contaId }, { status: 201 });
 }

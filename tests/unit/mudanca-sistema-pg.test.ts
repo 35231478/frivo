@@ -132,9 +132,17 @@ describe.skipIf(!URL_PG)("mudança de sistema (PostgreSQL real)", () => {
     // Sem a coluna perfil, o CNPJ do fornecedor numa planilha de clientes é erro (com a saída)
     const sem = await importar("clientes", csv([["nome", "cnpj_cpf"], ["Gás Frio", fmt(CNPJ_F)]]), "previa");
     expect(sem.json.analise.linhas[0].erros[0]).toBe("cnpj_cpf: é do fornecedor “Gás Frio (fictício)”, que não é cliente. Se ele também é cliente, acrescente a coluna perfil com “Cliente e fornecedor”.");
-    // E a receita no CNPJ dele diz o porquê
-    const rec = await importar("receitas", csv([["cnpj_cpf", "descricao", "valor", "vencimento", "categoria"], [fmt(CNPJ_F), "Serviço", "100,00", "10/01/2027", "Receitas de Serviços"]]), "previa");
-    expect(rec.json.analise.linhas[0].erros.join(" ")).toMatch(/é do fornecedor “Gás Frio \(fictício\)”/);
+    // Cadastro único, fase 2: a receita no CNPJ dele entra com o aviso (ganha o tipo Cliente ao gravar); a prévia não muda nada
+    const receita = () => csv([["cnpj_cpf", "descricao", "valor", "vencimento", "categoria"], [fmt(CNPJ_F), "Serviço", "100,00", "10/01/2027", "Receitas de Serviços"]]);
+    const rec = await importar("receitas", receita(), "previa");
+    expect(rec.json.analise.linhas[0].erros).toEqual([]);
+    expect(rec.json.analise.linhas[0].avisos.join(" ")).toMatch(/Gás Frio \(fictício\)/);
+    expect(await prisma.cliente.count({ where: { empresaId: "e1" } })).toBe(2);
+    // Sem a permissão de criar cliente, a linha é recusada e diz o porquê
+    const todas = permissoesTotais();
+    sessao.atual.user.permissoes = { ...todas, clientes: { ...(todas as any).clientes, criar: false } };
+    const semPermissao = await importar("receitas", receita(), "previa");
+    expect(semPermissao.json.analise.linhas[0].erros.join(" ")).toMatch(/é do fornecedor “Gás Frio \(fictício\)”/);
   });
 
   it("planilha grande: grava em partes (o que entrou fica no lote), enviar de novo grava o resto sem duplicar; o desfazer anda em partes", async () => {

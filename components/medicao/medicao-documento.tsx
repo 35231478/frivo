@@ -70,7 +70,7 @@ export interface MedicaoDocumentoProps {
     tipoFaturamento?: string | null;
     nome: string;
     nomeFantasia?: string | null;
-    cpfCnpj: string;
+    cpfCnpj: string | null;
     email?: string | null;
     telefone?: string | null;
     endereco?: string | null;
