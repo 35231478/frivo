@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarCheck, Eye, FileSpreadsheet, Pencil, Route } from "lucide-react";
+import { CalendarCheck, Clock3, Eye, FileSpreadsheet, Pencil, Route } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
@@ -20,6 +20,8 @@ import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
+import { LoteAtividades } from "@/components/atividades/lote-atividades";
+import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider } from "@/components/listagem/selecao-linhas";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import {
   PARAMS_FILTROS_ATIVIDADES, ROTULO_SITUACAO_ATIVIDADE, SITUACOES_ATIVIDADE, textoAgendamento,
@@ -84,6 +86,21 @@ function VerHoje({ ligado, onClick }: { ligado: boolean; onClick: () => void }) 
   );
 }
 
+/**
+ * Lote 9: "Passou do horário" ao lado do "Ver hoje": as visitas de hoje com a hora marcada já passada e sem início,
+ * para remarcar ou trocar o técnico na hora (lib/despacho/regras › condPassouDoHorario)
+ */
+function PassouHorario({ ligado, onClick }: { ligado: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={ligado} data-passou-horario
+      title={ligado ? "Voltar a ver todas as atividades" : "Hoje, com a hora marcada já passada e sem início"}
+      className={cn("shrink-0 inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-xs transition-colors whitespace-nowrap",
+        ligado ? "bg-atencao-claro text-atencao-texto ring-1 ring-atencao/40" : "text-ink-muted hover:bg-surface-alt hover:text-ink")}>
+      <Clock3 className="w-3.5 h-3.5" aria-hidden /> Passou do horário
+    </button>
+  );
+}
+
 export function AtividadesListaClient({ atividades, total, pagina, porPagina, opcoes }: {
   atividades: LinhaAtividade[]; total: number; pagina: number; porPagina: number;
   opcoes: { clientes: OpcaoBusca[]; colaboradores: OpcaoBusca[] };
@@ -143,14 +160,21 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   ];
   // "Atrasadas": chega pelo "Precisa da sua atenção" do Painel (lib/atividades/lista › condAtividadeAtrasada)
   const atrasadas = get("atrasadas") === "1";
-  const ligados = PARAMS_FILTROS_ATIVIDADES.some((k) => get(k) !== "") || hoje || atrasadas;
+  const passouHorario = get("passouHorario") === "1";
+  const ligados = PARAMS_FILTROS_ATIVIDADES.some((k) => get(k) !== "") || hoje || atrasadas || passouHorario;
   // "Limpar filtros" tira tudo, menos a busca (o número da OS fica no campo)
-  const limparFiltros = () => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "numero"), "hoje", "atrasadas"].map((k) => [k, null])));
+  const limparFiltros = () => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "numero"), "hoje", "atrasadas", "passouHorario"].map((k) => [k, null])));
   const etiquetasExtras: EtiquetaFiltro[] = [
     ...(hoje ? [{ id: "hoje", texto: "Agendadas hoje", remover: () => setParams({ hoje: null }) }] : []),
     ...(atrasadas ? [{ id: "atrasadas", texto: "Atrasadas", remover: () => setParams({ atrasadas: null }) }] : []),
+    ...(passouHorario ? [{ id: "passouHorario", texto: "Passou do horário", remover: () => setParams({ passouHorario: null }) }] : []),
   ];
-  const verHoje = <VerHoje ligado={hoje} onClick={() => setParams({ hoje: hoje ? null : "1", de: null, ate: null })} />;
+  const verHoje = (
+    <span className="inline-flex items-center gap-1">
+      <VerHoje ligado={hoje} onClick={() => setParams({ hoje: hoje ? null : "1", de: null, ate: null })} />
+      <PassouHorario ligado={passouHorario} onClick={() => setParams({ passouHorario: passouHorario ? null : "1" })} />
+    </span>
+  );
 
   const acoes: AcaoLista[] = [
     { id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportUrl, download: true, dados: { "data-exportar-atividades": "" } },
@@ -174,12 +198,16 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
     </Link>
   );
 
+  // Lote 9: marcar visitas para "Remarcar" ou "Trocar técnico" (components/atividades/lote-atividades), com ordens › editar
+  const comLote = podeEditar;
   return (
+    <SelecaoLinhasProvider idsPagina={comLote ? atividades.map((a) => a.id) : []}>
     <div className="space-y-3">
+      {comLote && <LoteAtividades linhas={atividades} colaboradores={opcoes.colaboradores} tecnicoDoFiltro={get("tecnicoId")} />}
       <CabecalhoLista
         titulo="Atividades" ajuda={<Dica texto={AJUDA} rotulo="Atividades" lado="direita" />} total={total} carregando={pendente}
         busca={<BuscaNumero navegar={(m) => setParams(m)} />}
-        filtros={<>{botaoOtimizador}<BotaoFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} paramsExtras={["hoje", "atrasadas"]} /></>}
+        filtros={<>{botaoOtimizador}<BotaoFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} paramsExtras={["hoje", "atrasadas", "passouHorario"]} /></>}
         maisAcoes={<MaisAcoes acoes={acoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os-atividades": "" }} /> : null}
       />
@@ -194,7 +222,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
             <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
               <p className="text-sm font-medium text-ink">Nenhuma atividade encontrada</p>
               {ligados ? (
-                <button type="button" onClick={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje", "atrasadas"].map((k) => [k, null])))} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
+                <button type="button" onClick={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje", "atrasadas", "passouHorario"].map((k) => [k, null])))} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
               ) : (<>
                 <p className="text-xs text-ink-muted">As atividades aparecem aqui quando uma OS é agendada.</p>
                 {pode("ordens", "criar") && <AcaoVazio rotulo="Nova OS" href="/ordens/nova" />}
@@ -221,7 +249,10 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                           <p className="text-sm font-medium text-ink truncate">{a.cliente}</p>
                           <p className="text-xs text-ink-muted truncate">{a.localizacao ?? "—"}</p>
                         </div>
-                        {editar(a, "shrink-0")}
+                        <div className="flex items-center gap-1 shrink-0">
+                          {comLote && <CheckboxSelecao id={a.id} rotulo={`a visita da OS ${a.identificador}`} />}
+                          {editar(a, "shrink-0")}
+                        </div>
                       </div>
                       <p className="text-xs text-ink-muted mt-2 tabular-nums">{textoAgendamento(a.agendada, a.semHorario, formatar)}</p>
                     </div>
@@ -229,6 +260,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                 </div>
               }
               colunas={[
+                ...(comLote ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
                 { id: "identificador", titulo: "Identificador", largura: 150, ordenar: "identificador", obrigatoria: true },
                 { id: "agendamento", titulo: "Data do agendamento", largura: 190, ordenar: "agendamento" },
                 { id: "cliente", titulo: "Cliente", ordenar: "cliente", obrigatoria: true, classe: "truncate" },
@@ -247,6 +279,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                 href: hrefOs(a),
                 titulos: { cliente: a.cliente, localizacao: a.localizacao ?? undefined, atividade: a.titulo, tipo: a.tipo ?? undefined, endereco: a.endereco ?? undefined },
                 celulas: {
+                  sel: <CheckboxSelecao id={a.id} rotulo={`a visita da OS ${a.identificador}`} />,
                   identificador: <span className={cn(PLANILHA.codigo, "text-acento")}>{a.identificador}</span>,
                   agendamento: <span className={cn(PLANILHA.data, !a.agendada && PLANILHA.apagado, "whitespace-nowrap")} data-agendamento>{textoAgendamento(a.agendada, a.semHorario, formatar)}</span>,
                   cliente: <span className={cn(PLANILHA.nome, "truncate")}>{a.cliente}</span>,
@@ -270,5 +303,6 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
         </div>
       </div>
     </div>
+    </SelecaoLinhasProvider>
   );
 }

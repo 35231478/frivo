@@ -1,16 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
-import { escopoBarra } from "@/lib/escopo/proprios-server";
-import { ErroTecnicos, gravarTecnicos, resolverTecnicos } from "@/lib/atividade-tecnicos";
-import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
-import { instanteBR, partesBR } from "@/lib/fuso";
-import { lerDia, limitesDoDia } from "@/lib/operacao/atividades-do-dia-server";
-import { aposReagendarVisita } from "@/lib/os/reagendar-server";
-import { MSG_JA_COMECOU, MSG_OS_FECHADA, MSG_SEM_TECNICO, conflitosNoHorario, textoDoConflito, trocaDeTecnico } from "@/lib/linha-do-tempo/regras";
-import { rotuloDaOs } from "@/lib/os/rotulo";
+import { lerDia } from "@/lib/operacao/atividades-do-dia-server";
+import { MSG_SEM_TECNICO } from "@/lib/linha-do-tempo/regras";
+import { moverAtividade } from "@/lib/despacho/mover-server";
 
 const corpoSchema = z.object({
   atividadeId: z.string().min(1),
@@ -32,7 +26,8 @@ const corpoSchema = z.object({
  * arrastar da Agenda), a COMPETÊNCIA do técnico no tipo de OS e técnico ativo (lib/atividade-tecnicos ›
  * resolverTecnicos, a mesma regra de quem edita a atividade) e o CONFLITO com outra visita marcada do técnico
  * (409 com a lista; só move com `confirmarConflito`). Depois: a data prevista da OS, o push "OS reagendada", o
- * histórico e o status — o mesmo helper do PATCH da Agenda (lib/os/reagendar-server).
+ * histórico e o status — o mesmo helper do PATCH da Agenda (lib/os/reagendar-server). A regra fica em
+ * lib/despacho/mover-server, a mesma da ação em lote da lista de Atividades.
  */
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("ordens", "editar");
@@ -52,61 +47,10 @@ export async function POST(req: NextRequest) {
   if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida." }, { status: 400 });
   if (!para) return NextResponse.json({ erro: MSG_SEM_TECNICO }, { status: 400 });
 
-  const ativ = await prisma.atividadeOs.findFirst({
-    where: { id: atividadeId, empresaId },
-    select: {
-      id: true, status: true, dataAgendada: true, duracaoMin: true, tipoOsId: true, tecnicoId: true, equipeId: true,
-      tecnicosEquipe: { select: { tecnicoId: true }, orderBy: { criadoEm: "asc" } },
-      equipes: { select: { equipeId: true } },
-      ordemServico: { select: { id: true, numero: true, status: true, previsaoConclusao: true } },
-    },
-  });
-  if (!ativ) return NextResponse.json({ erro: "Atividade não encontrada." }, { status: 404 });
-  const os = ativ.ordemServico;
-  const foraDoEscopo = await escopoBarra("ordem", os.id); // COM-1: "Ver só os próprios" → 404
-  if (foraDoEscopo) return foraDoEscopo;
-  if (os.status === "CONCLUIDA" || os.status === "CANCELADA") return NextResponse.json({ erro: MSG_OS_FECHADA }, { status: 422 });
-  if (ativ.status !== "AGENDADA") return NextResponse.json({ erro: MSG_JA_COMECOU }, { status: 422 });
-
-  // Quem executa depois de mover: troca só quem estava na linha de origem
-  const atuais = [ativ.tecnicoId, ...ativ.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x);
-  const trocaTecnico = de !== para;
-  const nova = trocaTecnico ? trocaDeTecnico({ tecnicoIds: atuais, responsavelId: ativ.tecnicoId }, de, para) : { tecnicoIds: atuais, responsavelId: ativ.tecnicoId };
-  let tecnicos: Awaited<ReturnType<typeof resolverTecnicos>> | null = null;
-  if (trocaTecnico) {
-    const equipeIds = ativ.equipes.map((e) => e.equipeId);
-    try {
-      tecnicos = await resolverTecnicos(empresaId, { tecnicoIds: nova.tecnicoIds, responsavelId: nova.responsavelId, equipeId: ativ.equipeId, equipeIds }, ativ.tipoOsId, {
-        exigir: true, vinculosAtuais: { tecnicoIds: atuais, equipeId: ativ.equipeId, equipeIds },
-      });
-    } catch (e) {
-      if (e instanceof ErroTecnicos) return NextResponse.json({ erro: e.message }, { status: 400 });
-      throw e;
-    }
+  const r = await moverAtividade({ empresaId, usuarioId }, { atividadeId, dia, hora, troca: { de, para }, confirmarConflito, origem: "na Linha do tempo" });
+  if (!r.ok) {
+    if (r.resposta) return r.resposta;
+    return NextResponse.json(r.conflitos ? { erro: r.erro, conflitos: r.conflitos } : { erro: r.erro }, { status: r.status });
   }
-
-  // Conflito: as outras visitas marcadas de quem vai executar, naquele dia
-  const [a, m, d] = dia.split("-").map(Number);
-  const quando = instanteBR(a, m - 1, d, hh, mm);
-  const executores = tecnicos ? [tecnicos.responsavel, ...tecnicos.outros].filter((x): x is string => !!x) : nova.tecnicoIds;
-  const outras = await visitasDosTecnicosNoDia(prisma, empresaId, executores, limitesDoDia(dia), ativ.id);
-  const conflitos = conflitosNoHorario(
-    outras.filter((o) => o.dataAgendada).map((o) => { const p = partesBR(o.dataAgendada!); return { id: o.id, inicioMin: p.hora * 60 + p.minuto, duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.ordemServico.numero) }; }),
-    hh * 60 + mm, ativ.duracaoMin,
-  );
-  if (conflitos.length && !confirmarConflito) {
-    return NextResponse.json({ erro: `Conflito de horário: ${conflitos.map(textoDoConflito).join(", ")}.`, conflitos: conflitos.map(textoDoConflito) }, { status: 409 });
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: false } });
-    if (tecnicos) await gravarTecnicos(tx, ativ.id, tecnicos);
-  });
-  const nomes = trocaTecnico ? await prisma.tecnico.findMany({ where: { id: { in: [de, para].filter((x): x is string => !!x) }, empresaId }, select: { id: true, nome: true } }) : [];
-  const nome = (id: string | null) => nomes.find((t) => t.id === id)?.nome ?? "sem técnico";
-  const detalhes = `Movida para ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${a} às ${hora} na Linha do tempo`
-    + (trocaTecnico ? ` (de ${nome(de)} para ${nome(para)})` : "")
-    + (conflitos.length ? `, com conflito confirmado: ${conflitos.map(textoDoConflito).join(", ")}` : "");
-  await aposReagendarVisita({ empresaId, usuarioId, osId: os.id, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes });
   return NextResponse.json({ ok: true });
 }
