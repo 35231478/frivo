@@ -310,8 +310,8 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
                     <>
                       <span className="flex items-center gap-2 text-xs text-ink-muted"><Banco c={c} /><span>{tipoNaLista(c.tipo) || "—"}</span></span>
                       <span className="flex items-center justify-between gap-2">
-                        <span className="min-w-0"><Nome c={c} /></span>
-                        <span className={cn("tabular-nums font-semibold", saldoCls(c.saldo))}>{formatarMoeda(c.saldo)}</span>
+                        <span className="min-w-0 flex"><Nome c={c} /></span>
+                        <span className={cn("tabular-nums font-semibold shrink-0", saldoCls(c.saldo))}>{formatarMoeda(c.saldo)}</span>
                       </span>
                     </>
                   );

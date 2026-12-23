@@ -68,14 +68,15 @@ function AcaoSimples({ l }: { l: LinhaHistorico }) {
   const n = l.mudancas?.length ?? 0;
   return (
     <span className="block min-w-0">
-      <span className="flex items-center gap-2 min-w-0">
-        <span className="min-w-0 truncate text-ink" title={l.acao} data-acao>{l.acao}</span>
+      {/* No celular, a ação inteira e o detalhe embaixo; na tabela, uma linha só */}
+      <span className="flex max-sm:flex-wrap items-center gap-x-2 min-w-0">
+        <span className="min-w-0 sm:truncate text-ink" title={l.acao} data-acao>{l.acao}</span>
         {n > 0 ? (
           <button type="button" aria-expanded={aberta} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAberta(!aberta); }} data-ver-mudancas
             className="shrink-0 inline-flex items-center gap-0.5 text-xs font-medium text-primary-600 hover:underline">
             {n} {n === 1 ? "mudança" : "mudanças"}<ChevronDown className={cn("w-3 h-3 transition-transform", aberta && "rotate-180")} aria-hidden />
           </button>
-        ) : l.detalhe && <span className="min-w-0 truncate text-xs text-ink-muted" title={l.detalhe} data-detalhe>{l.detalhe}</span>}
+        ) : l.detalhe && <span className="min-w-0 max-sm:w-full sm:shrink-[999] truncate text-xs text-ink-muted" title={l.detalhe} data-detalhe>{l.detalhe}</span>}
       </span>
       {aberta && <Mudancas itens={l.mudancas!} />}
     </span>

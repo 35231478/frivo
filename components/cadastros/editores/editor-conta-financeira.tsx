@@ -231,7 +231,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
               {TIPOS_DESTAQUE.map((t) => <OpcaoTipo key={t} tipo={t} marcado={tipo === t} onEscolher={escolherTipo} grande />)}
             </div>
             <p className="text-sm font-medium text-ink">Outras opções:</p>
-            <div className="grid gap-3 grid-cols-2 sm:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {TIPOS_OUTRAS.map((t) => <OpcaoTipo key={t} tipo={t} marcado={tipo === t} onEscolher={escolherTipo} />)}
             </div>
             {erros.tipo && <p className="text-sm text-atrasado-texto" role="alert">{erros.tipo}</p>}
