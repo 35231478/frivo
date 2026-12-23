@@ -61,7 +61,7 @@ export function WhatsappModelos() {
       const r = await fetch("/api/configuracoes/whatsapp/modelos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErros({ [j.campo ?? "geral"]: j.erro ?? "Não foi possível salvar. Tente de novo." }); return; }
-      toast(id ? "Modelo salvo." : "Modelo cadastrado."); setForm(null); await carregar();
+      toast(form.id ? "Modelo salvo." : "Modelo cadastrado."); setForm(null); await carregar();
     } catch { setErros({ geral: "Sem conexão. Tente de novo." }); } finally { setSalvando(false); }
   }
 

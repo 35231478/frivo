@@ -38,9 +38,6 @@ export const TABELAS_FORA: Record<string, string> = {
   RotinaMarca: TECNICO,
   RotinaTrava: TECNICO,
   TentativaAcesso: TECNICO,
-  PlanoFrivo: "planos do próprio Frivo",
-  CupomFrivo: "cupons do próprio Frivo",
-  AvisoAsaas: TECNICO,
   Municipio: "tabela pública de municípios",
   // Assinatura do Frivo (#1346): a da empresa, as cobranças e os eventos dela vão; o catálogo do Frivo, não
   PlanoFrivo: "catálogo de planos do Frivo",
