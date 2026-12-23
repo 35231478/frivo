@@ -9,6 +9,7 @@ import { ErroCobrancaMedicao, desfazerContasDaMedicao } from "@/lib/financeiro-s
 import { acertarVendaDaFatura } from "@/lib/estoque/venda-server";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
 import { motivoNaoEnviar, motivoNaoRegistrarPagamento, numeroFatura, referenciaNota, rotuloMedicao } from "@/lib/faturamento/fatura";
+import { desfazerPasso } from "@/lib/faturamento/desfazer-passo-server";
 import { z } from "zod";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { MEDICAO_APROVADA } from "@/lib/faturamento/rotina-contratos";
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   switch (a.acao) {
     case "ENVIAR": {
       if (medicao.status !== "RASCUNHO" && medicao.status !== "AGUARDANDO_APROVACAO") {
-        return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 400 });
+        return NextResponse.json({ erro: "A medição não pode ser enviada nesta situação" }, { status: 400 });
       }
       const doc = medicao.avulsa ? "fatura" : "medição";
       // Tudo conferido antes de marcar enviada: um envio recusado deixa o rascunho como estava
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       if (canal === "whatsapp" && !whatsappDestino) {
         return NextResponse.json({ erro: "Cliente sem WhatsApp de faturamento. Preencha no cadastro do cliente para enviar a medição." }, { status: 400 });
       }
-      if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 409 });
+      if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "A medição não pode ser enviada nesta situação" }, { status: 409 });
       const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
       const assunto = `${referenciaNota(medicao)} — ${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       const corpo =
@@ -222,7 +223,7 @@ export async function POST(req: NextRequest, { params }: Params) {
           }
           return true;
         }, { timeout: 30_000 });
-        if (!pagou) return NextResponse.json({ erro: "A medição mudou de status. Atualize a página." }, { status: 409 });
+        if (!pagou) return NextResponse.json({ erro: "A medição mudou de situação. Atualize a página." }, { status: 409 });
       } catch (e) {
         if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
         throw e;
@@ -261,6 +262,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       }, { timeout: 20_000 });
       if (recusa) return NextResponse.json(recusa, { status: 409 });
       return NextResponse.json({ ok: true, status: "CANCELADA" });
+    }
+
+    case "VOLTAR_RASCUNHO":
+    case "DESFAZER_NF":
+    case "DESFAZER_BOLETO": {
+      const r = await desfazerPasso(empresaId, id, a.acao);
+      return "erro" in r ? NextResponse.json(r, { status: 409 }) : NextResponse.json({ ok: true, ...r });
     }
 
     default:

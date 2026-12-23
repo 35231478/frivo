@@ -1,3 +1,4 @@
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import Link from "next/link";
 import { rotuloDiaCurto } from "@/lib/orcamentos/recorrencia";
 import { categoriaDoContrato, textoCategoriaDoContrato } from "@/lib/contratos/categoria";
@@ -61,7 +62,7 @@ export interface ContratoParaVer {
   faturamentoAutomatico: boolean; aprovacaoAutomatica: boolean; emitirNfseAuto: boolean; emitirBoletoAuto: boolean; reembolsaDespesas: boolean;
   nfseSoQuandoPago?: boolean; emailDetalhesDia?: number | null;
   reajusteAtivo: boolean; reajusteIndice: string | null; reajustePercentual: number | null; reajusteMesAniversario: number | null;
-  reajusteAdiadoAte: Data | null; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
+  reajusteAdiadoAte: Data | null; reajusteExigeAceite?: boolean; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
   /** D5: a multa de rescisão (opcionais: dados antigos não têm) */
   multaRescisaoTipo?: string | null; multaRescisao?: number | null;
   responsavelTecnico: { id: string; nome: string; crea: string | null; formacao?: string | null; registroUf?: string | null; rnp?: string | null } | null; exibirRTPDF: boolean;
@@ -198,6 +199,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
                   <Pencil className="w-4 h-4" aria-hidden /> Editar
                 </Link>
               )}
+              <ExcluirRegistro tipo="contrato" id={c.id} nome={`Contrato ${c.numero}`} variante="botao" voltarPara="/contratos" />
             </div>
           </div>
         </header>
@@ -230,9 +232,9 @@ function PainelContrato({ contrato: c, veClientes, diasAviso, podeEditar }: Cont
         ["Valor total da vigência", c.valorTotal != null ? formatarMoeda(c.valorTotal) : null],
       ]} />
       <Secao id="vigencia" titulo="Vigência" icone={<CalendarDays className="w-3.5 h-3.5" />} linhas={[
-        ["Início", formatarData(c.dataInicio)],
-        ["Fim", c.dataFim ? formatarData(c.dataFim) : "Indeterminado"],
-        ["Duração", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
+        ["Data de início", formatarData(c.dataInicio)],
+        ["Data de término", c.dataFim ? formatarData(c.dataFim) : "Indeterminado"],
+        ["Vigência total", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
         ["Situação", vigencia(c, diasAviso).texto],
       ]} />
       <FormSection title="Reajuste anual" icon={<TrendingUp className="w-3.5 h-3.5" />}>
@@ -244,11 +246,12 @@ function PainelContrato({ contrato: c, veClientes, diasAviso, podeEditar }: Cont
               ["Índice", c.reajusteIndice ? LABELS_INDICE_REAJUSTE[c.reajusteIndice] ?? c.reajusteIndice : null],
               ["Percentual ao ano", c.reajusteIndice === "PERCENTUAL_FIXO" && c.reajustePercentual != null ? `${c.reajustePercentual.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}%` : null],
               ["Mês de aniversário", c.reajusteMesAniversario ? LABELS_MES[c.reajusteMesAniversario] : "O mês do início"],
+              ...(c.reajusteExigeAceite ? [["Pede o aceite do cliente", "Sim"] as [string, string]] : []),
               ["Avisar antes do aniversário", c.reajusteNotificar ? `Sim${c.reajusteNotificarDias != null ? `, ${c.reajusteNotificarDias} dias antes` : ""}` : "Não"],
               ["Último reajuste", textoUltimoReajuste(c.reajustes) ?? "Nenhum aplicado ainda"],
             ]} />
             <ProximoReajuste
-              c={c} comSugestao podeDecidir={podeEditar}
+              c={{ ...c, itens: c.itens?.map((i) => ({ ...i, servicoId: null })), desconto: { tipo: c.descontoTipo ?? null, valor: c.desconto ?? null } }} comSugestao podeDecidir={podeEditar}
               decididos={c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
             />
           </div>
@@ -480,11 +483,11 @@ function PainelHistorico({ contrato: c, podeEditar, anoReajusteDesfazivel }: Con
     <>
       <FormSection
         title="Aditivos e reajustes" icon={<TrendingUp className="w-3.5 h-3.5" />}
-        dica="Aditivo não é um registro à parte: o termo assinado fica nos anexos (RT, ART e documentos), as mudanças de valor nos reajustes e as de situação no histórico de status."
+        dica="Aditivo não é um registro à parte: o termo assinado fica nos anexos (RT, ART e documentos), as mudanças de valor nos reajustes e as de situação no histórico de situação."
       >
         <div className="space-y-3">
           {c.reajustes.length > 0
-            ? <HistoricoReajustes reajustes={c.reajustes} desfazer={podeEditar && anoReajusteDesfazivel ? { contratoId: c.id, ano: anoReajusteDesfazivel } : null} />
+            ? <HistoricoReajustes reajustes={c.reajustes} desfazer={podeEditar && anoReajusteDesfazivel ? { contratoId: c.id, ano: anoReajusteDesfazivel } : null} dispensaDe={podeEditar ? c.id : null} />
             : <p className="text-sm text-ink-muted" data-sem-reajustes>Nenhum reajuste decidido.</p>}
           {/* Não existe "aditivo de contrato" como registro: o termo assinado vai nos anexos; valor e situação ficam aqui */}
           <p className="text-xs text-ink-muted" data-nota-aditivos>O termo aditivo assinado fica nos anexos, em “RT, ART e documentos”.</p>

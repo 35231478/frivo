@@ -17,6 +17,7 @@ import { decodificarDataUrl, respostaAnexo } from "@/lib/anexos-server";
 import { armazenamento } from "@/lib/arquivos/armazenamento";
 import { chaveDaEmpresa, dataUrlDe, novaChave, sha256Hex, type TipoArquivo } from "@/lib/arquivos/chave";
 import { fotoDaChave } from "@/lib/arquivos/foto-equipamento-ref";
+import { reduzirMiniatura } from "@/lib/arquivos/foto-reduzir";
 
 /** Validade do endereço assinado: poucos minutos */
 export const VALIDADE_ENDERECO_MS = 5 * 60_000;
@@ -26,6 +27,8 @@ export const CACHE_MINIATURA_SEGUNDOS = 365 * 24 * 3600;
 export const CACHE_ARQUIVO_FIXO_SEGUNDOS = 30 * 24 * 3600;
 /** Acima disto a rota não repassa o arquivo (limite de resposta da hospedagem): manda ao endereço assinado */
 export const LIMITE_REPASSAR_BYTES = 4 * 1024 * 1024;
+/** Foto até este peso vai inteira para a grade: reduzir não compensa */
+const PESO_SEM_MINIATURA = 40 * 1024;
 
 export type Guardado = { chave: string; sha256: string; tamanho: number };
 export type ResultadoGuardar = ({ ok: true } & Guardado) | { ok: false; motivo: "desligado" | "falhou" };
@@ -50,7 +53,7 @@ export async function guardar(empresaId: string, tipo: TipoArquivo, bytes: Uint8
 
 /** Alguma linha aponta para esta chave? */
 async function chaveReferenciada(chave: string): Promise<boolean> {
-  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, pdfsRelatorioOs, assinaturasHistorico, assinaturasAtuais, documentosEmpresa, editais, documentosIaOrcamento, documentosFila] = await Promise.all([
+  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, pdfsRelatorioOs, assinaturasHistorico, assinaturasAtuais, documentosEmpresa, editais, documentosIaOrcamento, documentosFila, excluidos] = await Promise.all([
     prisma.osAnexo.count({ where: { chaveArquivo: chave } }),
     prisma.osComentarioFoto.count({ where: { OR: [{ chaveArquivo: chave }, { chaveMiniatura: chave }] } }),
     // PMOC PR C: o arquivo do laudo da qualidade do ar
@@ -83,8 +86,10 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     prisma.orcamentoIaDocumento.count({ where: { chaveArquivo: chave } }),
     // Importações: o arquivo da fila (o mesmo vira o anexo da conta a pagar). Antes do SQL rodar, a tabela não existe
     prisma.documentoImportado.count({ where: { chaveArquivo: chave } }).catch(() => 0),
+    // Anexo excluído que ainda pode ser recuperado. Antes do SQL rodar, a tabela não existe: nada aponta para a chave
+    prisma.anexoExcluido.count({ where: { chaveArquivo: chave } }).catch((e) => { if (e?.code === "P2021") return 0; throw e; }),
   ]);
-  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + pdfsRelatorioOs + assinaturasHistorico + assinaturasAtuais + documentosEmpresa + editais + documentosIaOrcamento + documentosFila > 0;
+  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + pdfsRelatorioOs + assinaturasHistorico + assinaturasAtuais + documentosEmpresa + editais + documentosIaOrcamento + documentosFila + excluidos > 0;
 }
 
 /** Apaga o arquivo SÓ se nenhuma linha do banco aponta para ele (o que já foi referenciado nunca se apaga aqui) */
@@ -177,7 +182,18 @@ export const MSG_INDISPONIVEL = "Arquivo indisponível no momento. Tente de novo
  * arquivo com os mesmos cabeçalhos de segurança (tipo pelos bytes, nosniff, sandbox) — e, se passar do limite de
  * resposta, manda ao endereço assinado de poucos minutos. Chave de outra empresa: 404.
  */
-export async function respostaDoArquivo(empresaId: string, l: LinhaArquivo & { nome: string; tamanho?: number | null }, inline: boolean, op?: { cacheSegundos?: number }): Promise<Response> {
+export async function respostaDoArquivo(empresaId: string, l: LinhaArquivo & { nome: string; tamanho?: number | null }, inline: boolean, op?: { cacheSegundos?: number; miniatura?: boolean }): Promise<Response> {
+  // A grade pede a miniatura (~320 px): 30 fotos de 4 MB pesavam 120 MB na abertura da tela
+  if (op?.miniatura && l.tipo?.startsWith("image/") && (l.tamanho ?? 0) > PESO_SEM_MINIATURA && (!l.chaveArquivo || chaveDaEmpresa(l.chaveArquivo, empresaId))) {
+    const bytes = await lerBytes(l);
+    const mini = bytes && await reduzirMiniatura(bytes);
+    if (mini) {
+      return new Response(Buffer.from(mini), { headers: {
+        "Content-Type": "image/jpeg", "Content-Length": String(mini.length), "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff",
+        "Cache-Control": `private, max-age=${CACHE_ARQUIVO_FIXO_SEGUNDOS}, immutable`, "Content-Security-Policy": "default-src 'none'; sandbox",
+      } });
+    }
+  }
   if (!l.chaveArquivo) {
     // Arquivo ainda no banco: o conteúdo de um id não muda, então o navegador também guarda (antes, cada visita relia
     // a foto inteira do banco)

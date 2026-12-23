@@ -17,7 +17,7 @@ import { FATURAS_EMITIDAS, whereMedicaoAguardando, whereOrcamentoAguardando, whe
 export { whereOrcamentoAguardando, whereOsAguardando };
 import { chaveHojeBR } from "@/lib/fuso";
 import { MSG_FORA_DO_ESCOPO } from "@/lib/escopo/proprios-server";
-import { MSG_MOTIVO_RECUSA, MSG_PEDIDO_RESOLVIDO } from "@/lib/pedido-cliente/lembretes";
+import { MSG_MOTIVO_RECUSA, MSG_PEDIDO_RESOLVIDO, MSG_PEDIDO_RETIRADO } from "@/lib/pedido-cliente/lembretes";
 import { avisarRecusaPorEmail } from "@/lib/pedido-cliente/recusa-email-server";
 import {
   aguardandoPedido, alertaValorPedido, inicioDaEspera, limparMotivo, limparNumeroPedido, modoEfetivo, MSG_MOTIVO, textoPedidoNaNota,
@@ -271,6 +271,7 @@ export async function confirmarPedidoDoPortal(quem: Quem, pedidoId: string) {
   });
   if (!p) return falha(404, "Pedido do cliente não encontrado.");
   if (p.situacao === "RESOLVIDO") return falha(409, MSG_PEDIDO_RESOLVIDO);
+  if (p.situacao === "RETIRADO") return falha(409, MSG_PEDIDO_RETIRADO);
   if (p.situacao !== "CONFERIR") return falha(409, "Este pedido já foi conferido.");
   const { oss, orcs } = await alvos(quem.empresaId, p.osPropostas, p.orcamentosPropostos);
   // Só os do mesmo cliente que ainda não têm pedido (outro cliente nunca entra, mesmo que o id venha errado)
@@ -297,6 +298,7 @@ export async function recusarPedidoDoPortal(quem: Quem, pedidoId: string, motivo
   const p = await prisma.pedidoCliente.findFirst({ where: { id: pedidoId, empresaId: quem.empresaId }, select: { id: true, numero: true, situacao: true, clienteId: true, osPropostas: true, orcamentosPropostos: true } });
   if (!p) return falha(404, "Pedido do cliente não encontrado.");
   if (p.situacao === "RESOLVIDO") return falha(409, MSG_PEDIDO_RESOLVIDO);
+  if (p.situacao === "RETIRADO") return falha(409, MSG_PEDIDO_RETIRADO);
   if (p.situacao !== "CONFERIR") return falha(409, "Este pedido já foi conferido.");
   const { oss, orcs } = await alvos(quem.empresaId, p.osPropostas, p.orcamentosPropostos);
   const recusou = await prisma.$transaction(async (tx) => {
@@ -420,7 +422,7 @@ export async function contarPedidosAtrasados(empresaId: string, agora: Date = ne
     prisma.ordemServico.findMany({
       where: Object.keys(escopoOs).length ? { AND: [{ empresaId, ...whereOsAguardando() }, escopoOs] } : { empresaId, ...whereOsAguardando() },
       select: { id: true, criadoEm: true, dataConclusao: true, ...SELECT_MODO, orcamentoOrigem: { select: { assinadoEm: true } } },
-      orderBy: { criadoEm: "asc" }, take: 2000,
+      orderBy: { criadoEm: "asc" },
     }),
   ]);
   const dias = cfg?.pedidoClienteDiasAlerta ?? DIAS_ALERTA_PEDIDO_PADRAO;

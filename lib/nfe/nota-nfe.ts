@@ -21,7 +21,7 @@ export const STATUS_NFE = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO", "REJEITADO", 
 export type StatusNfe = (typeof STATUS_NFE)[number];
 export const LABEL_STATUS_NFE: Record<StatusNfe, string> = {
   ENVIANDO: "Em transmissão", PROCESSANDO: "Em transmissão", CONCLUIDO: "Emitida",
-  REJEITADO: "Com falha", DENEGADO: "Denegada", CANCELADO: "Cancelada",
+  REJEITADO: "Falha na emissão", DENEGADO: "Denegada", CANCELADO: "Cancelada",
 };
 /** Ainda esperando a SEFAZ: a tela consulta de novo */
 export const aguardandoNfe = (s: string) => s === "ENVIANDO" || s === "PROCESSANDO";
@@ -72,7 +72,7 @@ export const rotuloSerieNf = (serie: number, numero: number) => `${formatarSerie
 /* ───────── Destinatário ───────── */
 
 export interface DestinatarioNfe {
-  id: string; nome: string; cpfCnpj: string;
+  id: string; nome: string; cpfCnpj: string | null;
   inscricaoEstadual?: string | null;
   /** CONTRIBUINTE | ISENTO | NAO_CONTRIBUINTE (cadastro do cliente); vazio = decide pela IE */
   indicadorInscricaoEstadual?: string | null;
@@ -99,7 +99,8 @@ export function pendenciasDestinatario(d: DestinatarioNfe): Pendencia[] {
   const p: Pendencia[] = [];
   const add = (texto: string) => p.push({ area: "tomador", texto, link: LINK_CLIENTE(d.id), rotuloLink: "Editar o cliente" });
   const doc = digitos(d.cpfCnpj ?? "");
-  if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) add("CPF/CNPJ do cliente inválido.");
+  if (!doc) add("CPF ou CNPJ do cliente.");
+  else if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) add("CPF/CNPJ do cliente inválido.");
   if (!d.nome?.trim()) add("Nome / razão social do cliente.");
   const falta = ([[d.endereco, "logradouro"], [d.numero, "número"], [d.bairro, "bairro"], [d.cidade, "cidade"]] as const)
     .filter(([v]) => !v?.toString().trim()).map(([, n]) => n as string);
@@ -352,7 +353,7 @@ export function corpoNfePlugNotas(n: DadosNfe) {
     presencial: n.finalidade === 4 ? "0" : "9",
     emitente: { cpfCnpj: digitos(n.emitenteCnpj) },
     destinatario: {
-      cpfCnpj: digitos(d.cpfCnpj),
+      cpfCnpj: digitos(d.cpfCnpj ?? ""),
       razaoSocial: d.nome.trim(),
       ...(email ? { email } : {}),
       indicadorInscricaoEstadual: ind,

@@ -229,7 +229,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     avisosChegadaDaOs(empresaId, os.id).catch(() => []),
     pode(u.permissoes, "financeiro", "medicoes", u.role) ? temModulo(empresaId, "financeiro") : false,
     // Lote 8: a garantia no topo da OS (OS de garantia, serviço anterior em garantia, equipamento e peças). Tolerante
-    osJaFaturada(os.id).then((f) => garantiaNaOs(empresaId, os, { verCusto: usuarioVeCustoDeCompra(u), temFatura: !!f })).catch(() => null),
+    osJaFaturada(os.id).then((f) => garantiaNaOs(empresaId, os, { verCusto: usuarioVeCustoDeCompra(u), temFatura: !!f, podeCortesia: pode(u.permissoes, "ordens", "garantiaCortesia", u.role) })).catch(() => null),
   ]);
   const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;
   // A19: o "Em andamento" ao vivo no cabeçalho (a atividade correndo sem pausa; chave da empresa, padrão ligada)

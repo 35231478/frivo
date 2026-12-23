@@ -151,8 +151,7 @@ describe("D10: quem vê o estorno", () => {
   it("no ⋮ da lista: quitada mostra 'estornar' logo depois do histórico; parcial também", async () => {
     await montar(permissoesTotais(), { conta: QUITADA });
     await clicar($("button[aria-label^='Ações']"));
-    // quitada também tem o recibo do pagamento (prova 22/12)
-    expect(itensDoMenu()).toEqual(["detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente"]);
+    expect(itensDoMenu()).toEqual(["detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "editar", "cancelar"]);
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await montar(permissoesTotais(), { conta: { ...CONTA, valorPago: 400, saldoRestante: 600, status: "PAGO_PARCIAL" } });
     await clicar($("button[aria-label^='Ações']"));

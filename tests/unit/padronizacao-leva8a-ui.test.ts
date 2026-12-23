@@ -99,11 +99,15 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
     expect(onPainel).toHaveBeenCalledWith("editar");
   });
 
-  it("conta já paga: nem com permissão aparece pagar ou editar", async () => {
+  it("conta já paga: nem com permissão se paga ou edita; Editar e Cancelar dizem o motivo", async () => {
     await montar(permissoesTotais(), { conta: { ...CONTA, status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 } });
     // paga: o estorno é de quem pode mexer (D10), e repetir o lançamento continua valendo
-    // e o recibo do pagamento (prova 22/12)
-    expect(await maisAcoes()).toEqual(["detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente"]);
+    expect(await maisAcoes()).toEqual(["detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "editar", "cancelar"]);
+    // CE-06: antes sumiam, sem dizer por quê
+    for (const id of ["editar", "cancelar"]) {
+      expect(itemDoMenu(id)!.getAttribute("aria-disabled"), id).toBe("true");
+      expect(itemDoMenu(id)!.getAttribute("title"), id).toMatch(/[Ee]storn/);
+    }
   });
 });
 

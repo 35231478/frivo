@@ -173,7 +173,8 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
       ? { id: `pedido-${p.id}`, tipo: "portal", titulo: `Cliente enviou o pedido ${p.numero} pelo portal`, quando: p.criadoEm }
       : { id: `pedido-${p.id}`, tipo: "pedido", titulo: `Pedido do cliente ${p.numero} registrado`, quando: p.criadoEm });
     const conferido = p.situacao === "RECUSADO" ? `Pedido ${p.numero} recusado na conferência`
-      : p.situacao === "RESOLVIDO" ? `Pedido ${p.numero}: ${ROTULO_SITUACAO_PORTAL.RESOLVIDO.toLowerCase()}` : `Pedido ${p.numero} conferido`;
+      : p.situacao === "RESOLVIDO" ? `Pedido ${p.numero}: ${ROTULO_SITUACAO_PORTAL.RESOLVIDO.toLowerCase()}`
+      : p.situacao === "RETIRADO" ? `Pedido ${p.numero} retirado pelo cliente` : `Pedido ${p.numero} conferido`;
     if (p.conferidoEm) ev.push({ id: `pedido-conf-${p.id}`, tipo: "pedido", titulo: conferido, detalhe: p.situacao === "RECUSADO" ? p.motivoRecusa : null, quando: p.conferidoEm });
   }
   for (const l of lembretes) ev.push({ id: `lembrete-${l.id}`, tipo: "comunicacao", titulo: "Lembrete do pedido de compra enviado", detalhe: l.para, quando: l.enviadoEm });

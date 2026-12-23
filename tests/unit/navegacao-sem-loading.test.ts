@@ -17,7 +17,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const DASH = path.resolve(__dirname, "../../app/(dashboard)");
-const ROTAS = ["orcamentos", "clientes", "equipamentos", "estoque", "calendario", "dashboard"];
+// Obras (VO-31, varredura de 22/12): 10 de 10 cliques no cabeçalho perdidos no build da master, com o loading.tsx
+const ROTAS = ["orcamentos", "clientes", "equipamentos", "estoque", "calendario", "dashboard", "projetos"];
 
 describe("rotas que navegam por parâmetro da URL não têm loading.tsx (VO-07)", () => {
   for (const r of ROTAS) {

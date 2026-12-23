@@ -43,6 +43,64 @@ export function validadeSugerida(dataColeta: string, meses = MESES_VALIDADE_SUGE
   return alvo.toISOString().slice(0, 10);
 }
 
+/* ───────── D-25: os valores medidos, com o limite da RE ANVISA 9/2003 ao lado (opcionais) ───────── */
+
+/**
+ * Os padrões referenciais da RE 9/2003 que o laudo costuma trazer. `fora` diz se o valor passa do limite (a tela marca;
+ * o resultado do laudo continua o que o laboratório concluiu). Temperatura e umidade: a faixa de verão e a de inverno.
+ */
+export const PARAMETROS_RE9 = [
+  { chave: "co2", rotulo: "CO₂", unidade: "ppm", limite: "até 1.000 ppm", fora: (v: number) => v > 1000 },
+  { chave: "temperatura", rotulo: "Temperatura", unidade: "°C", limite: "23 a 26 °C no verão; 20 a 22 °C no inverno", fora: (v: number) => v < 20 || v > 26 },
+  { chave: "umidade", rotulo: "Umidade relativa", unidade: "%", limite: "40 a 65% no verão; 35 a 65% no inverno", fora: (v: number) => v < 35 || v > 65 },
+  { chave: "velocidade", rotulo: "Velocidade do ar", unidade: "m/s", limite: "até 0,25 m/s", fora: (v: number) => v > 0.25 },
+  { chave: "aerodispersoides", rotulo: "Aerodispersoides", unidade: "µg/m³", limite: "até 80 µg/m³", fora: (v: number) => v > 80 },
+  { chave: "fungos", rotulo: "Fungos", unidade: "ufc/m³", limite: "até 750 ufc/m³", fora: (v: number) => v > 750 },
+  { chave: "relacaoIE", rotulo: "Relação interno/externo (fungos)", unidade: "", limite: "até 1,5", fora: (v: number) => v > 1.5 },
+] as const;
+export type ChaveParametro = (typeof PARAMETROS_RE9)[number]["chave"];
+export type ParametrosLaudo = Partial<Record<ChaveParametro, number>>;
+
+/** "1.000,5" / "0,25" / "820" → número; vazio → null; outra coisa → NaN (a validação recusa) */
+export function numeroDoCampo(v: unknown): number | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "number") return v;
+  const t = String(v).trim();
+  if (!t) return null;
+  // "1.000,5" (vírgula decimal) e "1.000" (ponto de milhar) são do Brasil; "0.25" e "820" passam como estão
+  const br = t.includes(",") || /^[1-9]\d{0,2}(\.\d{3})+$/.test(t);
+  const n = Number(br ? t.replace(/\./g, "").replace(",", ".") : t);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+const parametrosSchema = z.record(z.unknown()).optional().nullable().transform((obj, ctx) => {
+  const r: ParametrosLaudo = {};
+  for (const p of PARAMETROS_RE9) {
+    const n = numeroDoCampo(obj?.[p.chave]);
+    if (n === null) continue;
+    if (Number.isNaN(n) || n < 0 || n > 1_000_000) { ctx.addIssue({ code: "custom", path: [p.chave], message: `${p.rotulo}: informe um número válido ou deixe vazio.` }); continue; }
+    r[p.chave] = n;
+  }
+  return Object.keys(r).length ? r : null;
+});
+
+/** Os valores gravados, lidos com segurança (o JSON do banco) */
+export function parametrosDoBanco(v: unknown): ParametrosLaudo | null {
+  if (!v || typeof v !== "object") return null;
+  const r: ParametrosLaudo = {};
+  for (const p of PARAMETROS_RE9) { const n = (v as Record<string, unknown>)[p.chave]; if (typeof n === "number" && Number.isFinite(n)) r[p.chave] = n; }
+  return Object.keys(r).length ? r : null;
+}
+
+const numeroBR = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+/** Para a tela e o portal: um item por valor informado, com o limite e se passou dele */
+export function linhasDosParametros(p: ParametrosLaudo | null | undefined): { chave: ChaveParametro; rotulo: string; valor: string; limite: string; fora: boolean }[] {
+  if (!p) return [];
+  return PARAMETROS_RE9.filter((d) => typeof p[d.chave] === "number").map((d) => ({
+    chave: d.chave, rotulo: d.rotulo, valor: [numeroBR(p[d.chave]!), d.unidade].filter(Boolean).join(" "), limite: d.limite, fora: d.fora(p[d.chave]!),
+  }));
+}
+
 /** O que a tela manda (o arquivo vai à parte). `agora` decide "a coleta não pode ser no futuro". */
 export function laudoSchema(agora = new Date()) {
   const hoje = hojeISO(agora);
@@ -56,6 +114,8 @@ export function laudoSchema(agora = new Date()) {
     resultado: z.enum(RESULTADOS_LAUDO, { errorMap: () => ({ message: "Escolha o resultado: conforme ou não conforme." }) }),
     observacao: z.string().max(OBSERVACAO_MAX, `A observação vai até ${OBSERVACAO_MAX} caracteres.`).optional().nullable()
       .transform((v) => (v && v.trim() ? v.trim() : null)),
+    /** D-25: os valores medidos (opcionais) */
+    parametros: parametrosSchema,
   }).refine((d) => !dataValida(d.dataColeta) || !dataValida(d.validade) || d.validade > d.dataColeta,
     { path: ["validade"], message: "A validade deve ser depois da data da coleta." });
 }
@@ -114,12 +174,14 @@ const br = (iso: string) => { const [a, m, d] = iso.split("-"); return `${d}/${m
  * aparece como incluída, alterada ou removida. Vazio: nada mudou (a gravação não acontece).
  */
 export function diferencasDoLaudo(
-  antes: { dataColeta: Date | string; laboratorio: string; validade: Date | string; resultado: string; observacao: string | null },
-  depois: { dataColeta: string; laboratorio: string; validade: string; resultado: ResultadoLaudo; observacao: string | null },
+  antes: { dataColeta: Date | string; laboratorio: string; validade: Date | string; resultado: string; observacao: string | null; parametros?: unknown },
+  depois: { dataColeta: string; laboratorio: string; validade: string; resultado: ResultadoLaudo; observacao: string | null; parametros?: ParametrosLaudo | null },
 ): string[] {
   const d: string[] = [];
   const coletaAntes = dataISO(antes.dataColeta)!, validadeAntes = dataISO(antes.validade)!;
   if (coletaAntes !== depois.dataColeta) d.push(`Data da coleta: ${br(coletaAntes)} → ${br(depois.dataColeta)}`);
+  // D-25: os valores medidos, numa linha só
+  if (JSON.stringify(parametrosDoBanco(antes.parametros)) !== JSON.stringify(parametrosDoBanco(depois.parametros))) d.push("Valores medidos alterados");
   if (antes.laboratorio !== depois.laboratorio) d.push(`Laboratório: ${antes.laboratorio} → ${depois.laboratorio}`);
   if (validadeAntes !== depois.validade) d.push(`Validade: ${br(validadeAntes)} → ${br(depois.validade)}`);
   if (antes.resultado !== depois.resultado) d.push(`Resultado: ${LABEL_RESULTADO[antes.resultado as ResultadoLaudo] ?? antes.resultado} → ${LABEL_RESULTADO[depois.resultado]}`);

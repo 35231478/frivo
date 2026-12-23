@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ITENS_SEM_CARTAO, itemConfig } from "@/lib/navegacao/configuracoes";
+import { ITENS_CONFIGURACOES, itemConfig } from "@/lib/navegacao/configuracoes";
 import { PRESETS, permissoesVazias, type Permissoes } from "@/lib/permissoes";
 
 const fonte = (arq: string) => readFileSync(join(process.cwd(), arq), "utf8");
@@ -82,8 +82,8 @@ describe("C12: Modelos de e-mail, um nome só", () => {
     expect(fonte("lib/navegacao/configuracoes.ts")).not.toContain("Templates de e-mail");
   });
 
-  it("C13: a tela sem cartão diz de onde se chega (para o link de volta na gaveta)", () => {
-    expect(ITENS_SEM_CARTAO.find((i) => i.id === "email-templates")?.origem).toBe("email");
-    for (const i of ITENS_SEM_CARTAO) expect(itemConfig(i.origem), i.id).not.toBeNull();
+  it("C13: divide o cartão com E-mails automáticos (a troca fica na gaveta)", () => {
+    expect(itemConfig("email-templates")?.juntoDe).toBe("email");
+    for (const i of ITENS_CONFIGURACOES) if (i.juntoDe) expect(itemConfig(i.juntoDe)?.cartao, i.id).toBeTruthy();
   });
 });

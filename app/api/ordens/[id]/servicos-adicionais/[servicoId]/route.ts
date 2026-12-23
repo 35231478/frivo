@@ -8,6 +8,10 @@ import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 type Params = { params: Promise<{ id: string; servicoId: string }> };
 
+/** CE-14: o escritório corrige a descrição ou exclui, como no app: só enquanto a cobrança está "A avaliar" */
+const MSG_AVALIADO = "Volte a cobrança para A avaliar antes de corrigir ou excluir.";
+const textoSchema = z.object({ descricao: z.string().trim().min(1, "Informe a descrição.").max(2000) }).strict();
+
 const schema = z.object({
   statusCobranca: z.enum(["A_AVALIAR", "COBRAR", "NAO_COBRAR"]),
   // Preço do adicional: obrigatório (> 0) ao marcar COBRAR — é o que vira item da medição da OS
@@ -27,7 +31,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id, servicoId } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
-  const parsed = schema.safeParse(await req.json().catch(() => null));
+  const corpo = await req.json().catch(() => null);
+  const texto = textoSchema.safeParse(corpo);
+  if (texto.success) return corrigirOuExcluir(guard.session.user, id, servicoId, texto.data.descricao);
+  const parsed = schema.safeParse(corpo);
   if (!parsed.success) return NextResponse.json({ erro: "Situação de cobrança inválida." }, { status: 400 });
   const s = await prisma.servicoAdicional.findFirst({ where: { id: servicoId, ordemServicoId: id, empresaId: guard.session.user.empresaId }, select: { id: true, descricao: true, statusCobranca: true, valor: true } });
   if (!s) return NextResponse.json({ erro: "Serviço adicional não encontrado" }, { status: 404 });
@@ -45,4 +52,34 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
   }
   return NextResponse.json({ id: s.id, statusCobranca, valor: valor ?? (s.valor ? Number(s.valor) : null) });
+}
+
+/** Exclui o serviço adicional registrado por engano (as fotos dele vão junto) */
+export async function DELETE(_: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("ordens", "editar");
+  if (guard.erro) return guard.resposta;
+  if (ehTecnicoPuro(guard.session.user.role, guard.session.user.permissoes))
+    return NextResponse.json({ erro: "Pelo painel, o serviço adicional é do escritório." }, { status: 403 });
+  const { id, servicoId } = await params;
+  const foraDoEscopo = await escopoBarra("ordem", id);
+  if (foraDoEscopo) return foraDoEscopo;
+  return corrigirOuExcluir(guard.session.user, id, servicoId, null);
+}
+
+/** descricao = corrige; null = exclui. A situação da cobrança é conferida na própria gravação */
+async function corrigirOuExcluir(u: { id: string; empresaId: string }, osId: string, servicoId: string, descricao: string | null) {
+  const onde = { id: servicoId, ordemServicoId: osId, empresaId: u.empresaId };
+  const s = await prisma.servicoAdicional.findFirst({ where: onde, select: { descricao: true, statusCobranca: true } });
+  if (!s) return NextResponse.json({ erro: "Serviço adicional não encontrado" }, { status: 404 });
+  const n = await prisma.$transaction(async (tx) => {
+    const livre = { ...onde, statusCobranca: "A_AVALIAR" as const };
+    const { count } = descricao === null ? await tx.servicoAdicional.deleteMany({ where: livre }) : await tx.servicoAdicional.updateMany({ where: livre, data: { descricao } });
+    if (count) await tx.osHistorico.create({ data: {
+      ordemServicoId: osId, usuarioId: u.id, acao: descricao === null ? "Serviço adicional excluído" : "Serviço adicional corrigido",
+      detalhes: descricao === null ? `"${s.descricao.slice(0, 200)}"` : `"${s.descricao.slice(0, 100)}" → "${descricao.slice(0, 100)}"`,
+    } });
+    return count;
+  });
+  if (!n) return NextResponse.json({ erro: MSG_AVALIADO }, { status: 409 });
+  return NextResponse.json({ ok: true, ...(descricao !== null && { descricao }) });
 }

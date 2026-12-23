@@ -1,5 +1,7 @@
 "use client";
 
+import { TIPOS_IMAGEM } from "@/lib/anexos";
+import { prepararDataUrl } from "@/lib/anexos-enviar";
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { toast } from "@/components/ui/avisos";
 import { useCallback, useEffect, useState, useRef, type ReactNode } from "react";
@@ -10,7 +12,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
-import { Copy, DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX, Receipt } from "lucide-react";
+import { Copy, RotateCcw, DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX, Receipt } from "lucide-react";
 import { motivoNaoEstornarPagamento, motivoTextoInvalido, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
@@ -18,7 +20,8 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/recorrencia-da-conta";
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
-import { motivoNaoCancelarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { reabrirCancelada } from "@/components/financeiro/reabrir-cancelada";
+import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
 import { PainelDetalhe } from "@/components/financeiro/detalhe/painel-detalhe";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
@@ -28,7 +31,6 @@ import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import type { ControlePainel } from "@/components/financeiro/conta-receber-acoes";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
 import { hrefReciboPagar, MSG_RECIBO_PAGAR, motivoReciboNoPagamento } from "@/lib/financeiro/recibo-pagamento";
-import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 
 export interface ContaPagarAcao {
   id: string; numero: string; fornecedor: string;
@@ -111,6 +113,9 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
     } finally { setAgendando(false); }
   };
 
+  // CE-04: cancelada por engano volta a valer (a origem que impede vem do servidor, com o motivo)
+  const reabrir = () => reabrirCancelada(`/api/contas-pagar/${conta.id}/reabrir`, conta.numero, pronto);
+
   function abrir(acao: AcaoPagar, opcoes?: { pagamentoId?: string }) {
     if (acao === "pagar") { if (onPainel) onPainel("pagar"); else ctlPainel.abrir("pagar"); return; }
     // PR E: Editar (e Adicionar boleto, que é o Editar na linha digitável) empilhado por cima do detalhe
@@ -143,6 +148,14 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
       {/* Despesa que se repete: a conta avulsa vira a primeira ocorrência (sem recriar nada) */}
       {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
         <ItemMenu icone={Repeat} onClick={() => { f(); abrir("recorrente"); }} id="tornar-recorrente">Repetir lançamento</ItemMenu>
+      )}
+      {podeMexer && conta.status === "CANCELADO" && <ItemMenu icone={RotateCcw} onClick={() => { f(); void reabrir(); }} id="reabrir">Reabrir lançamento</ItemMenu>}
+      {/* CE-06: a paga mostra por que não edita nem cancela (antes as ações sumiam) */}
+      {podeMexer && conta.status === "PAGO_TOTAL" && (
+        <>
+          <ItemMenu icone={Pencil} desabilitado motivo={motivoNaoEditarContaPagar(conta)} id="editar">Editar lançamento</ItemMenu>
+          <ItemMenu icone={Ban} desabilitado motivo={naoCancelar} perigo id="cancelar">Cancelar lançamento</ItemMenu>
+        </>
       )}
       {/* Paga não cancela (o servidor também recusa): o dinheiro já saiu. Paga em parte: estorna antes */}
       {podeMexer && !finalizada && (
@@ -353,15 +366,13 @@ function InformarPagamento({ conta, contaPadraoId, aberto, blocos, onCancelar, o
 function CampoComprovante({ valor, onChange }: { valor: { nome: string; dados: string } | null; onChange: (v: { nome: string; dados: string } | null) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const [erro, setErro] = useState("");
-  function escolher(e: React.ChangeEvent<HTMLInputElement>) {
+  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (ref.current) ref.current.value = "";
     if (!file) return;
-    if (file.size > 3 * 1024 * 1024) { setErro("Comprovante muito grande (máx 3 MB)."); return; }
-    setErro("");
-    const reader = new FileReader();
-    reader.onload = () => { if (typeof reader.result === "string") onChange({ nome: file.name, dados: reader.result }); };
-    reader.readAsDataURL(file);
+    const p = await prepararDataUrl(file, { tipos: ["application/pdf", ...TIPOS_IMAGEM], mensagemTipo: "Envie um PDF ou uma imagem." });
+    if (!p.ok) { setErro(p.erro); return; }
+    setErro(""); onChange({ nome: p.nome, dados: p.dataUrl });
   }
   return (
     <div className="space-y-2" data-comprovante-informar>

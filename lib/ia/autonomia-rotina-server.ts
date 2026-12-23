@@ -34,7 +34,7 @@ export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRo
       resumo.empresas++;
       const planos = await prisma.pmoc.findMany({
         where: { empresaId, status: "PUBLICADO", dataExpiracao: { gte: new Date(`${chaveDiaBR(agora)}T00:00:00Z`) } },
-        select: { id: true, nome: true }, take: 200,
+        select: { id: true, nome: true }, orderBy: { id: "asc" },
       });
       const feitos: string[] = [];
       let criadas = 0;

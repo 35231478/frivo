@@ -1,5 +1,6 @@
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { NextRequest, NextResponse } from "next/server";
+import { idsManter } from "@/lib/cadastros/manter";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { contatoDoCliente } from "@/lib/clientes/local-server";
 import { prisma } from "@/lib/prisma";
@@ -18,11 +19,13 @@ export async function GET(req: NextRequest) {
   const empresaId = session.user!.empresaId;
   const { searchParams } = new URL(req.url);
   const clienteId = searchParams.get("clienteId");
+  const manter = idsManter(searchParams);
 
   const unidades = await prisma.unidade.findMany({
     where: {
       empresaId,
-      ativo: true,
+      // manter=: o local que o registro em edição já usa vem junto, mesmo inativo
+      ...(manter.length ? { OR: [{ ativo: true }, { id: { in: manter } }] } : { ativo: true }),
       ...(clienteId && { clienteId }),
     },
     orderBy: { nome: "asc" },

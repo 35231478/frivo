@@ -300,7 +300,7 @@ describe("Contas a Pagar", () => {
     await telaCP();
     await marcar("[data-cartoes-pagar]", ["cp1", "cp2", "cp3", "cp4", "cp5"]); // pelos cartões do celular
     await abrirAcao("cancelar");
-    expect(txt($("[data-resumo-lote] > p"))).toBe("2 serão canceladas, 3 ignoradas (1 paga não pode ser cancelada · 1 já tem pagamento lançado: estorne o pagamento antes de cancelar · 1 já está cancelada)");
+    expect(txt($("[data-resumo-lote] > p"))).toBe("2 serão canceladas, 3 ignoradas (1 paga: estorne o pagamento antes de cancelar · 1 já tem pagamento lançado: estorne o pagamento antes de cancelar · 1 já está cancelada)");
     await digitar($("[data-motivo-lote]"), "Fornecedor cancelou");
     await clicar($("[data-confirmar-lote]"));
     expect(posts()[0].corpo).toMatchObject({ acao: "cancelar", motivo: "Fornecedor cancelou" });

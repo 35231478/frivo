@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
   const existente = parsed.data.cpfCnpj && await cadastroComMesmoDocumento(empresaId, parsed.data.cpfCnpj, idFornecedor ? { tipo: "fornecedor", id: idFornecedor } : undefined);
   if (existente) return NextResponse.json({ erro: msgCadastroExistente(existente), campos: { cpfCnpj: msgCadastroExistente(existente) }, existente }, { status: 409 });
 
-  // CF-01: os campos que a empresa exige (Configurações › Preferências) e o "exigir endereço" — a regra é esta, a tela só antecipa
+  // CF-01: os campos que a empresa exige (Configurações › Cadastro de clientes) e o "exigir endereço" — a regra é esta, a tela só antecipa
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true, ...SELECT_PREFERENCIAS_CLIENTE } });
   const faltando = faltandoNoCliente(cfg, parsed.data);
   if (Object.keys(faltando).length) return errosNosCampos(faltando, resumoFaltando(faltando) ?? undefined);

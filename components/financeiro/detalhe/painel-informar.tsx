@@ -73,7 +73,7 @@ interface PropsInformar {
   encargos?: readonly (keyof Encargos)[];
   /** PR C: o título da seção de anexos ("Anexos"; no pagar, "Comprovante") */
   rotuloAnexos?: string;
-  /** Cobrança C1: o vencimento ("AAAA-MM-DD") e a multa e os juros padrão de cada meio (Configurar cobranças). Com os
+  /** Cobrança C1: o vencimento ("AAAA-MM-DD") e a multa e os juros padrão de cada meio (Multa e juros). Com os
    * dois, a receita paga depois do vencimento por boleto ou Pix mostra o que o padrão cobra e o botão de aplicar */
   vencimento?: string | null;
   encargosPadrao?: EncargosPorMeio | null;

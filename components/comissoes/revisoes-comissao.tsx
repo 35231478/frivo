@@ -7,11 +7,12 @@ import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
-import { cn, formatarData, formatarMoeda } from "@/lib/utils";
+import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { MOTIVO_REVISAO_MIN } from "@/lib/comissoes/executor";
 import type { RevisaoNaTela } from "@/lib/comissoes/executor-server";
 
-const DICA = "Outra OS de retorno no mesmo equipamento, dentro dos dias da configuração: a comissão do técnico daquele serviço fica parada até alguém decidir. Estornar zera a comissão (o que já foi pago desconta no mês seguinte). Manter libera normalmente. Ninguém decide a própria.";
+const DICA = "Outra OS de retorno no mesmo equipamento, dentro dos dias da configuração: a comissão do técnico daquele serviço fica parada até alguém decidir. Estornar zera a comissão (o que já foi pago desconta no mês seguinte). Manter libera normalmente. Ninguém decide a própria. A decisão pode ser trocada até o fechamento do mês.";
 const ROTULO: Record<RevisaoNaTela["situacao"], string> = { A_REVISAR: "A revisar", ESTORNAR: "Estornada", MANTER: "Mantida" };
 
 /**
@@ -24,6 +25,8 @@ export function RevisoesDeComissao() {
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+
+  const { visiveis, rodape } = useAosPoucos(lista ?? []);
 
   const carregar = useCallback(async () => {
     const r = await fetch("/api/comissoes/revisoes").catch(() => null);
@@ -55,7 +58,7 @@ export function RevisoesDeComissao() {
         {abertas > 0 && <span className="ml-1 rounded-full bg-atencao-claro px-2 py-0.5 text-xs font-semibold text-atencao-texto" data-revisoes-abertas>{abertas}</span>}
       </div>
       <ul className="divide-y divide-surface-border">
-        {lista.map((r) => (
+        {visiveis.map((r) => (
           <li key={r.id} className="py-3 flex flex-col sm:flex-row sm:items-center gap-2" data-revisao={r.id} data-situacao={r.situacao}>
             <div className="flex-1 min-w-0">
               <p className="text-sm text-ink"><span className="font-medium">{r.beneficiario}</span> · {formatarMoeda(r.valor)}</p>
@@ -66,7 +69,16 @@ export function RevisoesDeComissao() {
                   {r.decididoPorNome ? ` por ${r.decididoPorNome}` : ""}{r.decididoEm ? ` em ${formatarData(r.decididoEm)}` : ""}{r.motivo ? `: ${r.motivo}` : ""}
                 </p>
               )}
+              {r.trocas.map((t) => (
+                <p key={t.em} className="text-xs text-ink-muted" data-troca-revisao>
+                  Trocada de {ROTULO[t.de].toLowerCase()} para {ROTULO[t.para].toLowerCase()} por {t.por} em {formatarDataHora(t.em)}{t.motivoAnterior ? `. Motivo anterior: ${t.motivoAnterior}` : ""}
+                </p>
+              ))}
             </div>
+            {r.podeTrocar && r.situacao !== "A_REVISAR" && (
+              <Button type="button" variant="secondary" size="sm" className="shrink-0 min-h-[44px]" data-trocar-decisao
+                onClick={() => { setErro(null); setMotivo(""); setDecidindo({ r, decisao: r.situacao === "ESTORNAR" ? "MANTER" : "ESTORNAR" }); }}>Trocar decisão</Button>
+            )}
             {r.situacao === "A_REVISAR" && (
               <div className="flex gap-2 shrink-0">
                 <Button type="button" variant="secondary" onClick={() => { setErro(null); setMotivo(""); setDecidindo({ r, decisao: "MANTER" }); }} data-manter>Manter</Button>
@@ -76,6 +88,7 @@ export function RevisoesDeComissao() {
           </li>
         ))}
       </ul>
+      {rodape}
 
       <Modal aberto={!!decidindo} onFechar={() => setDecidindo(null)} titulo={decidindo?.decisao === "ESTORNAR" ? "Estornar a comissão" : "Manter a comissão"} tamanho="sm">
         {decidindo && (

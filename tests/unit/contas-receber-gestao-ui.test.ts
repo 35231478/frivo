@@ -199,6 +199,17 @@ describe("menu ⋮ por situação", () => {
     expect(itemMenu("boleto-conferir")).toBeNull();
   });
 
+  it("Clonar lançamento: a conta avulsa copia a si mesma", async () => {
+    await menu();
+    expect(itemMenu("clonar-lancamento")!.getAttribute("href")).toBe("/financeiro/contas-receber/nova?clonar=cr1");
+  });
+
+  it("Clonar lançamento: a parcela copia o lançamento inteiro, não só o valor dela", async () => {
+    await menu({ lancamentoId: "cr9", parcelaNumero: 2, parcelaTotal: 3 });
+    expect($$("[data-menu-acoes] [data-item='clonar-lancamento']")).toHaveLength(1);
+    expect(itemMenu("clonar-lancamento")!.getAttribute("href")).toBe("/financeiro/contas-receber/nova?clonar=cr9");
+  });
+
   it("recebida: sem receber/cobrar/cancelar; recibo liberado (abre em nova aba)", async () => {
     await menu({ status: "RECEBIDO" });
     const ids = $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"));
