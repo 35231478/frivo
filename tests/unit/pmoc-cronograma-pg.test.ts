@@ -178,7 +178,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     const id = await rascunho();
     const casos: [Record<string, unknown>, string][] = [
       [{ tipoOsId: "" }, "Selecione o tipo de OS."],
-      [{ tipoOsId: "toE2" }, "Tipo de OS inválido. Escolha outro."],
+      [{ tipoOsId: "toE2" }, "Tipo de OS inválido."],
       [{ tipoOsId: "toInativo" }, "Este tipo de OS está inativo. Escolha outro."],
       [{ diaExecucao: 29 }, "O dia de execução vai de 1 a 28."],
       [{ diaExecucao: 0 }, "O dia de execução vai de 1 a 28."],

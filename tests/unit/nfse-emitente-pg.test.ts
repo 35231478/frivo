@@ -153,7 +153,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
 
   it("validação dos campos: IBGE com 7 dígitos, UF, regime e ambiente válidos", async () => {
     expect(await salvar({ codigoMunicipio: "35503" })).toMatchObject({ status: 400, json: { erro: "O código IBGE do município tem 7 dígitos." } });
-    expect(await salvar({ municipioUf: "S1" })).toMatchObject({ status: 400, json: { erro: "UF inválida. Confira o campo." } });
+    expect(await salvar({ municipioUf: "S1" })).toMatchObject({ status: 400, json: { erro: "UF inválida." } });
     expect((await salvar({ regimeTributario: "OUTRO" })).status).toBe(400);
     expect((await salvar({ ambiente: "TESTE" })).status).toBe(400);
     expect((await salvar({ inscricaoMunicipal: "9".repeat(31) })).json.erro).toBe("Inscrição municipal longa demais.");

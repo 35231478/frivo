@@ -142,7 +142,7 @@ describe.skipIf(!URL_PG)("Portal rodada 2 — aceitar na gaveta (PostgreSQL real
     for (const tipoOsId of ["to-e2", "to-velho"]) {
       const ruim = await aceitar(id, { prioridade: "NORMAL", tipoOsId });
       expect(ruim.status).toBe(400);
-      expect(JSON.stringify(ruim.json)).toContain("Tipo de OS inválido. Escolha outro.");
+      expect(JSON.stringify(ruim.json)).toContain("Tipo de OS inválido.");
     }
     const bom = await aceitar(id, { prioridade: "NORMAL", tipoOsId: "to-corr", contratoId: "ctG" });
     expect(bom.status, JSON.stringify(bom.json)).toBeLessThan(300);

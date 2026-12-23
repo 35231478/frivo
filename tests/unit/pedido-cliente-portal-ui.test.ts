@@ -277,10 +277,10 @@ describe("escritório: conferir o pedido do portal", () => {
     expect(txt($("[data-gaveta-conferir]"))).toContain(MSG_MOTIVO_RECUSA);
     expect(chamadas.filter((c) => c.metodo === "POST")).toEqual([]);
     await digitar($("[data-motivo-recusa]"), "O valor não confere com a OS-1410.");
-    respostas["POST /api/pedidos-cliente/p1/conferir"] = { status: 409, corpo: { erro: "Este pedido já foi conferido. Atualize a página." } };
+    respostas["POST /api/pedidos-cliente/p1/conferir"] = { status: 409, corpo: { erro: "Este pedido já foi conferido." } };
     await clicar($("[data-confirmar-recusa]"));
     expect(chamadas.at(-1)!.corpo).toEqual({ acao: "recusar", motivo: "O valor não confere com a OS-1410." });
-    expect(txt($("[data-erro-conferir]"))).toBe("Este pedido já foi conferido. Atualize a página.");
+    expect(txt($("[data-erro-conferir]"))).toBe("Este pedido já foi conferido.");
     expect(nav.refresh).not.toHaveBeenCalled();
     respostas["POST /api/pedidos-cliente/p1/conferir"] = { status: 200, corpo: { ok: true } };
     await clicar($("[data-confirmar-recusa]"));
