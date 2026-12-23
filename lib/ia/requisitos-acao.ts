@@ -13,4 +13,11 @@ export const REQUISITOS_ACAO: Record<TipoAcao, { exige: Requisito[]; mostraValor
   renovar_contrato: { exige: [["contratos", "editar"]], mostraValores: true },
   lembrete_cobranca: { exige: [["financeiro", "contasReceber"]], mostraValores: true },
   faturar_mes: { exige: [["financeiro", "medicoes"]], mostraValores: true },
+  criar_despesa: { exige: [["financeiro", "fluxoCaixa"]], mostraValores: true },
+  baixar_pagar: { exige: [["financeiro", "fluxoCaixa"]], mostraValores: true },
+  baixar_receber: { exige: [["financeiro", "contasReceber"]], mostraValores: true },
+  estornar_pagar: { exige: [["financeiro", "fluxoCaixa"]], mostraValores: true },
+  estornar_receber: { exige: [["financeiro", "contasReceber"]], mostraValores: true },
+  vencimento_pagar: { exige: [["financeiro", "fluxoCaixa"]], mostraValores: true },
+  vencimento_receber: { exige: [["financeiro", "contasReceber"]], mostraValores: true },
 };

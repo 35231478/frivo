@@ -23,7 +23,8 @@ describe("trilha dos Relatórios do Financeiro", () => {
     for (const seg of relatorios) {
       const ultimo = gerarBreadcrumb(`/financeiro/relatorios/${seg}`).at(-1)!;
       const cru = seg.charAt(0).toUpperCase() + seg.slice(1);
-      expect(ultimo.label, seg).not.toBe(cru);
+      // "Inadimplentes" é o nome da tela (como no Conta Azul), igual ao segmento e sem acento a perder
+      if (seg !== "inadimplentes") expect(ultimo.label, seg).not.toBe(cru);
       expect(ultimo.label, seg).not.toMatch(/-/);
     }
   });

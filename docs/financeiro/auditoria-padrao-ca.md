@@ -189,10 +189,10 @@ Editar, Informar recebimento) já estão nele. Nada novo aqui.
 
 | Tela | Dona | Diferenças |
 |---|---|---|
-| Notas fiscais de serviço | Portal | Sem botões no topo (CA: Nova venda, Exportar, Imprimir, Mais ações ▾); cartões com ícone (G3: CA "Em aberto (0)", "Emitidas (30)", com a contagem no rótulo); sem barra "0 registro(s) selecionado(s)" com Emitir notas fiscais (G5); ⋮ em vez de "Ações ▾" (G4); caminho "Notas-fiscais" (G7, já corrigido) |
+| Notas fiscais de serviço | Portal | Sem botões no topo (CA: Nova venda, Exportar, Imprimir, Mais ações ▾); cartões com ícone (G3: CA "Em aberto (0)", "Emitidas (30)", com a contagem no rótulo); sem barra "0 registro(s) selecionado(s)" com Emitir notas fiscais (G5); ⋮ em vez de "Ações ▾" (G4); caminho "Notas-fiscais" (G7, já corrigido) **Corrigido em 23/12:** topo com Nova venda, Exportar, Imprimir e Mais ações; faixa com a quantidade no rótulo; barra com Emitir notas fiscais (só as com falha voltam a sair); borda vermelha na linha com falha; botão Ações |
 | Orçamentos e vendas | Auditoria de padrão Field (#1261 mexe na lista) | CA: Nova venda de produto, Nova venda de serviço, Novo orçamento, Imprimir; filtro Tipo de negociação (Todos, Vendas, Orçamentos); faixa Cancelados, Previstos, Aprovados, Total; barra com Gerar notas fiscais de serviço, Imprimir, Excluir; colunas Data, Número, Cliente, Valor, Situação, Nota fiscal. O Frivo tem resumo em linha, ícones na linha e não tem a barra nem a coluna Número |
-| Contratos | Portal | Faixa igual (Encerrados, Vencidos, Vencendo, Ativos, Todos). Falta Imprimir no topo, a coluna Data de início e a barra "0 registro(s) selecionado(s)"; "Filtros" (G2) |
-| Clientes | Portal | CA: Cadastrar cliente, Importar ▾, Imprimir, Exportar ▾; faixa Ativo, Inativo, Todos; barra com Inativar e Excluir; colunas Nome, CPF/CNPJ, E-mail, Telefone, Situação; "Ações ▾". O Frivo tem visitas e avaliação (do Frivo, ficam) e ícones na linha |
+| Contratos | Portal | Faixa igual (Encerrados, Vencidos, Vencendo, Ativos, Todos). Falta Imprimir no topo, a coluna Data de início e a barra "0 registro(s) selecionado(s)"; "Filtros" (G2) **Corrigido em 23/12:** Imprimir, Mais filtros, Data de início, Data de término com o selo do tempo que resta, barra com Atualizar contratos e Outras ações no contrato aberto. Progresso foi para Colunas |
+| Clientes | Portal | CA: Cadastrar cliente, Importar ▾, Imprimir, Exportar ▾; faixa Ativo, Inativo, Todos; barra com Inativar e Excluir; colunas Nome, CPF/CNPJ, E-mail, Telefone, Situação; "Ações ▾". O Frivo tem visitas e avaliação (do Frivo, ficam) e ícones na linha **Corrigido em 23/12:** os botões do topo, a faixa, a barra, as colunas e Ações na linha, na tela única Clientes e fornecedores. O Tipo é uma coluna só; visitas e avaliação foram para Colunas |
 | Produtos | Linha do tempo | CA: Novo produto, Novo kit, Importar ▾, Exportar ▾, Imprimir; faixa Ativo, Inativo, Todos; Ações em lote ▾; colunas Produto, SKU, Formato, Valor, Estoque disponível, Situação. O print do Frivo não abriu no servidor local (tempo esgotado); conferir na sessão dona |
 | Situação de estoque | Linha do tempo | CA: Novo inventário, Nova movimentação ▾, Cadastro de produto, Exportar ▾; faixa Disponível, Reservado, Esgotado, Todos; colunas com SKU, Reservado, Disponível, Custo total, Preço de venda; "Ações ▾" com Adicionar entrada, Adicionar saída, Ajuste de custo médio, Ver histórico. O Frivo tem o botão "Lançar" na linha e não tem a faixa |
 | Relatórios | Contratos | CA: Novo relatório personalizado, Agendador de relatórios; abas Favoritos, Padrão, Personalizados, Antigos; largura até o limite (o Frivo usa 1024 px) |
@@ -441,3 +441,133 @@ fictícios da demonstração.
 - **Frivo IA, Elaborar com IA e Ler documento.** São conversas e prévias com rolagem própria; o rodapé fixo atrapalharia.
 - **Seletor de equipamento, lightbox, grade do calendário, solicitações, relação de contas e impressão de QR.** Já
   seguem o modo deles (lista que abre no campo, foto em tela cheia, prévia de impressão); mudar fica para outro PR.
+
+## A lista completa das diferenças (23/12, pedido do Edione)
+
+`docs/financeiro/diferencas-conta-azul.csv` é a lista de tudo o que o Frivo faz diferente do Conta Azul, tela por tela: uma
+linha numerada por diferença (separador `;`, abre no Excel).
+
+- **Base da comparação:** a master com o #1435, e os pacotes #1440 e #1444 juntados numa cópia local. O que esses pacotes já
+  resolvem não entrou.
+- **De onde vem o lado do Conta Azul:** os prints enviados pelo Edione e, onde não há print, os artigos da central de ajuda.
+  A imagem da ajuda pode ser de uma versão antiga: as telas nessa situação estão em "Falta print".
+- **Peso:** muda o trabalho da pessoa, incomoda ou detalhe.
+- **Situação:** corrigir, em PR com o número, ou fica por decisão do Edione, com a decisão. Escolha feita por uma sessão, sem
+  decisão escrita dele, está como corrigir.
+- **O número não muda.** Diferença nova entra no fim; a resolvida troca só a situação.
+
+### Decisões do Edione que resolvem muitas linhas (23/12)
+
+1. **Botões do topo:** ninguém muda ainda. Há uma prévia de Contas a receber para o Edione escolher.
+2. **Ações da linha:** botão Ações, com no máximo dois ícones ao lado, em todas as telas que seguem o Conta Azul.
+3. **Barra "0 registros selecionados":** sempre à vista em todas as telas que seguem o Conta Azul. O Operacional segue o Field.
+4. **Conta vencida:** barra vermelha à esquerda, sem fundo rosa, "Em aberto" e "venceu há N dias" embaixo do vencimento.
+5. **Clientes e fornecedores:** segue o Conta Azul.
+6. **Inventário:** Concluir já ajusta o saldo. A aprovação por outra pessoa vira opção nas Configurações, desligada.
+
+### Falta print
+
+O que falta ver no Conta Azul. Sem o print, a tela não foi comparada ou foi comparada só pela ajuda.
+
+**Contas a receber, contas a pagar e extrato**
+
+- Contas a pagar: Ações da linha aberto, Ações em lote aberto e Mais filtros aberto.
+- Extrato: Ações da linha, Ações em lote, colunas e Nova aberto.
+- Informar pagamento: a tela inteira.
+- Editar parcela de uma receita e Editar lançamento, inteiros, e a seta do Salvar aberta.
+- Clonar lançamento: o que vem preenchido.
+- Marcar como perda: a pergunta, e a conta depois de marcada, com Ações aberto.
+- Renegociar: os quatro passos.
+- Transferência: a gaveta inteira e o aviso de data futura.
+- Aviso que aparece depois de salvar uma receita, uma despesa e um recebimento.
+- Lista sem resultado e tela com erro.
+- Inadimplentes: as abas Em andamento e Resolvidas, e a renegociação aberta daqui.
+
+**Relatórios, contas, conciliação, importações, categorias, painel e configurações**
+- **Relatórios, página inicial:** os sete grupos da aba Padrão abertos; as abas Personalizados e Antigos.
+- **Configurar DRE e Configurar Visão de caixa:** a tela inteira, aberta pela engrenagem do grupo.
+- **Novo relatório personalizado:** a primeira etapa e a barra Editar aberta (Editar campos, Formatar, Configurar).
+- **Relatório aberto:** o menu Exportar ▾ aberto; a janela da engrenagem de uma pílula; a janela que abre ao clicar num valor; um relatório de Vendas, um de Compras e um de Estoque.
+- **Agendador de relatórios:** a lista e o formulário novo, na versão de hoje.
+- **Fluxo de caixa diário:** Acessar relatório avançado ▾ e Exportar ▾ abertos; um mês sem movimento.
+- **Fluxo de caixa mensal:** a tela inteira, com a tabela até o fim.
+- **Contas financeiras:** o terceiro passo de Nova conta financeira (Defina a forma de cadastro); a janela de Excluir com lançamentos.
+- **Página da conta:** Ações da conta ▾ aberto; a aba Movimentações com dias abertos e um dia com diferença.
+- **Conciliação:** Selecionar ▾ e Ordenar ▾ abertos; Ver lançamentos arquivados; Editar em lote; Buscar lançamento; a aba Automações com uma regra e a janela da regra.
+- **Importações:** as abas Pendentes, Automações e Integrações; o que a engrenagem abre; um documento aberto com Criar despesa; a tela de importar planilha.
+- **Histórico:** Nova ▾ aberto; uma linha de edição; uma busca sem resultado.
+- **Categorias financeiras:** Cadastrar ▾ aberto; Excluir uma categoria em uso.
+- **Centros de custo:** Novo centro de custo; Ações ▾ aberto; a pergunta do Excluir.
+- **Visão Geral:** A receber e a pagar ▾ aberto; os menus ··· do Fluxo de caixa diário e do Gráfico de vendas; o fim da tela.
+- **Configurações e plano:** a gaveta aberta; Mais configurações; Dados da empresa; Marca da empresa; Meus usuários; Convidar Usuário e Editar usuário; Certificado digital; Configurações de notas fiscais; Séries de notas; Modelo de e-mail de venda; Configurações do estoque.
+- **Tela com erro e tela vazia:** nenhum print destas telas mostra esses dois casos.
+
+**Vendas, contratos, notas, clientes e fornecedores**
+
+- Orçamentos e vendas: Mais filtros aberto; lista com Vendas marcado; menu Ações de uma venda aprovada e de uma venda faturada.
+- Orçamento e venda abertos (detalhe): o que aparece, o menu Ações da venda e o botão Criar venda.
+- Nova venda: Salvar com a seta aberta; Detalhar itens ligado; Editar parcelas; Informações fiscais aberta; Nova venda de produto com frete; Novo orçamento inteiro.
+- Depois de salvar: qual tela abre depois de salvar venda, orçamento, contrato e cliente.
+- Contratos: gaveta Atualizar contratos na versão de hoje; Novo contrato da metade para baixo (itens, pagamento, lembretes, envio automático); janela Encerrar.
+- Notas fiscais de serviço: Mais ações aberto; menu Ações de cada situação na versão de hoje; Visualizar NFS-e inteira.
+- Notas fiscais de produto: lista na versão de hoje. As linhas usam a imagem da ajuda, com o desenho antigo.
+- Notas de compra: NF-e recebidas e NFS-e tomadas (lista, abas, ações da linha e ações em lote). Só duas linhas puderam ser conferidas, pelo texto da ajuda.
+- Clientes: Mais filtros, Importar e Exportar abertos na versão de hoje; Novo cadastro inteiro, com as seções abertas; cadastro aberto para consulta.
+- Fornecedores: lista na versão de hoje. As linhas usam a imagem da ajuda.
+- Tela com erro (falha ao carregar) de todas estas telas.
+- Teclas Esc e Enter nas listas e nos formulários destas telas.
+
+**Produtos, serviços, estoque e compras**
+
+Produtos:
+
+- Mais filtros aberto na lista de Produtos (todos os campos).
+- Ações em lote aberto, com produtos marcados (itens e ordem).
+- Ações de uma linha aberto na versão atual (itens e ordem).
+- Importar e Exportar abertos.
+- Modo de edição em lote ligado: quais colunas ficam editáveis.
+- Novo produto inteiro, de cima a baixo, e o aviso de descartar.
+- Produto salvo: a tela que aparece depois e o texto do aviso.
+- Lista com erro ao carregar.
+
+Kit:
+
+- Novo kit de produtos inteiro, com um item preenchido.
+
+Serviços:
+
+- Lista atual, com Exportar e Ações abertos, e Ações de uma linha.
+- Salvar aberto na seta, no cadastro do serviço.
+
+Tabelas de preços:
+
+- Nova tabela de preços, todas as etapas (a pergunta de como escolher os itens, o ajuste e o arredondamento).
+- Detalhes da tabela com Outras ações aberto.
+- Ações de uma linha.
+
+Estoque:
+
+- Mais filtros aberto em Situação de estoque.
+- Exportar e Nova movimentação abertos.
+- Nova movimentação: entrada, saída, transferência e ajuste de custo médio, a tela inteira de cada uma.
+- Ver histórico de movimentações de um produto (colunas, filtros e botões).
+- Movimentações manuais: lista e Ações de uma linha.
+- Configurar estoque.
+- Unidades de medida: lista e cadastro novo.
+- Marcas: a versão atual da lista (a imagem da ajuda é antiga).
+
+Inventários:
+
+- Lista com Ações aberto em um em andamento e em um concluído.
+- Novo inventário: a etapa de digitar as quantidades e o que o Concluir pergunta.
+
+Compras:
+
+- Lista de Compras: cabeçalho inteiro (dá para ver o que ordena), Mais filtros, Gerar compra pela nota e Ações abertos.
+- Nova compra de produto e Nova compra de serviço inteiras, com as parcelas abertas.
+- Detalhes da compra, com os botões do alto.
+- Notas fiscais de compra na versão nova: abas, Informar à receita e Ações.
+
+Transportadoras:
+
+- Só a lista tem print. Falta Cadastrar transportadora, se a tela voltar a interessar.

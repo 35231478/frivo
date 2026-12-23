@@ -48,9 +48,9 @@ export function Sugestao({ oQue, nome, vezes, escondida, onUsar, atributo }: {
   if (escondida || dispensada) return null;
   return (
     <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-muted" data-sugestao={atributo}>
-      <Lightbulb className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden />
       <span>
-        Sugestão: <span className="font-medium text-ink">{nome}</span>. {notaDaSugestao(vezes, oQue)}
+        {/* Dentro do texto: solta, a lâmpada ficava sozinha numa linha quando a sugestão quebra */}
+        <Lightbulb className="inline w-3.5 h-3.5 mr-1 -mt-0.5 text-ink-subtle" aria-hidden />Sugestão: <span className="font-medium text-ink">{nome}</span>. {notaDaSugestao(vezes, oQue)}
       </span>
       <button type="button" onClick={onUsar} className="font-semibold text-primary-600 hover:text-primary-700" data-usar-sugestao={atributo}>Usar</button>
       <button type="button" onClick={() => setDispensada(true)} className="text-ink-subtle hover:text-ink-muted" data-dispensar-sugestao={atributo}>Dispensar</button>

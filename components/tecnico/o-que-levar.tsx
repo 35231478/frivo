@@ -126,7 +126,7 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
       {/* Varredura g1-52: sem o ícone de enfeite; o dia e, à direita, "3 materiais · 2 OS" */}
       <header className="space-y-1">
         <h1 className="text-2xl font-bold text-ink inline-flex items-center gap-2">O que levar
-          <span className="inline-flex" data-nota-previsao><Dica rotulo="O que levar" texto="Previsão pelo que foi lançado nas OS. O “separei” fica só neste aparelho; o que for usado é registrado na OS." /></span></h1>
+          <span className="inline-flex" data-nota-previsao><Dica rotulo="O que levar" texto="Previsão pelo que foi lançado nas OS. O “separei” fica só neste celular; o que for usado é registrado na OS." /></span></h1>
         <p className="flex items-baseline justify-between gap-3 text-sm text-ink-muted" data-resumo-levar>
           <span className="first-letter:uppercase" data-dia-resumo-levar>{lido.hoje ? "Hoje" : formatarData(diaCivilDeChave(lido.dia), "EEEE, d 'de' MMM")}</span>
           {itens.length > 0 && <span className="tabular-nums" data-contagem-levar>{resumoDoQueLevar(itens.length, os)}</span>}

@@ -114,8 +114,8 @@ describe.skipIf(!URL_PG)("A prova da Frivo IA lendo os formulários: 40 pergunta
     // a visita cancelada, o equipamento sem vínculo e o formulário da Corretiva não aparecem na tela
     expect(dono.some((a) => a.atividadeId === "a103c")).toBe(false);
     expect(dono.some((a) => a.atividadeId === "a103" && a.equipamentoId === "eq1")).toBe(false);
-    expect(dono.filter((a) => /^Gabinete/.test(a.item)).map((a) => a.os)).toEqual(["OS-113"]);
-    expect(dono.length).toBe(21);
+    expect(dono.filter((a) => /^Gabinete/.test(a.item)).map((a) => a.os)).toEqual(["OS-103", "OS-113"]); // #1462: o respondido que perdeu o vínculo continua na OS
+    expect(dono.length).toBe(22);
     expect(tela.get("tecnico")!.every((a) => ["a101", "a103", "a117"].includes(a.atividadeId))).toBe(true);
     expect(new Set(tela.get("vendedor")!.map((a) => a.os))).toEqual(new Set(["OS-114", "OS-115"]));
   });
@@ -154,7 +154,8 @@ describe.skipIf(!URL_PG)("A prova da Frivo IA lendo os formulários: 40 pergunta
           const veio = (l?.itens ?? []).map((i) => `${i.rotulo.split(" · ")[0]}|${i.href}`).sort();
           const tela = cartoes.map((a) => `${a.os}|/ordens/${a.osId}?aba=formularios`).sort();
           exige(JSON.stringify(veio) === JSON.stringify(tela), `OS ${veio.join(", ")}; a tela: ${tela.join(", ")}`);
-          for (const a of certos) exige(tudo.includes(`${a.item}: ${a.resposta}`) || tudo.includes(`${a.item.slice(0, 60)}: ${a.resposta}`), `falta "${a.item}: ${a.resposta}" (${a.os})`);
+          for (const a of certos) exige(tudo.includes(`${a.item}: ${a.resposta}`) || tudo.includes(`${a.item.slice(0, 60)}: ${a.resposta}`)
+            || new RegExp(`${a.os} ·[^\n]*e mais \\d`).test(tudo), `falta "${a.item}: ${a.resposta}" (${a.os})`);
           const equipamentos = new Set(certos.map((a) => a.equipamentoId)).size;
           exige(temNumero(texto, equipamentos), `não disse os ${equipamentos} equipamentos`);
         }

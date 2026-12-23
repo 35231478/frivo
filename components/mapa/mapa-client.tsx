@@ -4,16 +4,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Filter, Maximize, Maximize2, MapPinOff, Minimize, Plus, RefreshCw } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Building2, ChevronLeft, ChevronRight, Filter, Maximize, Maximize2, MapPinOff, Minimize, Plus, RefreshCw, Route } from "lucide-react";
+import { cn, iniciais } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
+import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { AndamentoDoTecnico, LinhaOs } from "@/components/mapa/cartao-posicao";
-import type { AtividadeNoMapa, TecnicoComPosicao } from "@/components/mapa/mapa-leaflet";
+import type { AtividadeNoMapa, EmpresaNoMapa, TecnicoComPosicao } from "@/components/mapa/mapa-leaflet";
 import { horaBR, instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
-import { frescor, iniciais, ordenarParaLista, textoBateria, textoVisto, type Frescor, type RespostaMapa } from "@/lib/tecnico/posicao";
+import { frescor, ordenarParaLista, textoBateria, textoVisto, type Frescor, type RespostaMapa } from "@/lib/tecnico/posicao";
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 import { ordenarPorDistancia, textoDistancia, type PontoDaOs } from "@/lib/operacao/mais-perto";
@@ -70,7 +71,7 @@ const temCoordenada = (a: AtividadeDoDia) => {
  * localização"; a atividade sem coordenadas, em "Sem endereço no mapa". Rastreamento desligado: sem técnicos no mapa
  * (as atividades continuam: são endereços de clientes, não posição de pessoas).
  */
-export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [], perto = null }: {
+export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [], perto = null, empresa = null }: {
   inicial: RespostaMapa;
   /** Pode abrir Equipes › App do colaborador */ podeConfigurar: boolean;
   /** Pode abrir uma OS nova (o "+ Nova atividade") */ podeCriar?: boolean;
@@ -81,6 +82,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   equipes?: EquipeDaOperacao[];
   tiposOs?: { id: string; nome: string }[];
   /** Lote 7 (auditoria Field): aberto pelo "Técnicos mais perto" da OS — a lista vai do mais perto ao mais longe */
+  /** O endereço da empresa no mapa (sem coordenadas no cadastro, não aparece) */ empresa?: EmpresaNoMapa | null;
   perto?: PontoDaOs | { osId: string; rotulo: string; semPosicao: true } | null;
 }) {
   const router = useRouter();
@@ -93,6 +95,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   const [enquadrar, setEnquadrar] = useState(0);
   const [filtros, setFiltros] = useState<Filtros>(SEM_FILTRO);
   const [verFiltros, setVerFiltros] = useState(false);
+  const [otimizador, setOtimizador] = useState(false);
   const [telaCheia, setTelaCheia] = useState(false);
   const [tamanho, setTamanho] = useState(0);
   const areaMapa = useRef<HTMLDivElement>(null);
@@ -173,6 +176,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
         </div>
         <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
           <span className="text-xs text-ink-muted w-full sm:w-auto" data-atualizado-as>{falhou ? "Sem conexão · " : ""}Atualizado às {horaBR(dados.geradoEm)}</span>
+          {dia && <Button variant="outline" size="sm" onClick={() => setOtimizador(true)} title="Otimizador de rotas" data-otimizador><Route className="w-4 h-4" aria-hidden /> Otimizador</Button>}
           <Button variant="outline" size="sm" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} data-abrir-filtros>
             <Filter className="w-4 h-4" /> Filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
           </Button>
@@ -185,6 +189,8 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
           )}
         </div>
       </header>
+
+      {dia && <OtimizadorRotas colaboradores={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} aberto={otimizador} onFechar={() => setOtimizador(false)} diaInicial={dia} />}
 
       {!dados.rastreio && (
         <div className="rounded-card bg-white border border-surface-border p-4 flex items-start gap-3" data-rastreio-desligado>
@@ -228,13 +234,14 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
           )}
           {/* `isolate`: as camadas do Leaflet (z-index alto) não passam por cima do menu e dos avisos do sistema */}
           <div ref={areaMapa} className={cn("relative isolate min-w-0 scroll-mt-4 bg-white", telaCheia ? "h-screen" : "h-[55vh] min-h-[20rem] max-h-[34rem] lg:max-h-none lg:h-[calc(100vh-17rem)]")} data-area-mapa>
-            <MapaLeaflet tecnicos={noMapa} atividades={pinos} fotos={fotos} nomes={nomes} agora={agora} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} onSelecionar={setSelecionado} />
+            <MapaLeaflet tecnicos={noMapa} atividades={pinos} empresa={empresa} fotos={fotos} nomes={nomes} agora={agora} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} onSelecionar={setSelecionado} />
             <button type="button" onClick={alternarTelaCheia} className="absolute top-2.5 right-2.5 z-[1000] inline-flex items-center gap-1.5 rounded-lg bg-white/95 border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-ink shadow-sm hover:bg-white" data-tela-cheia aria-pressed={telaCheia}>
               {telaCheia ? <Minimize className="w-4 h-4" aria-hidden /> : <Maximize className="w-4 h-4" aria-hidden />} {telaCheia ? "Sair da tela cheia" : "Tela cheia"}
             </button>
           </div>
           {/* A legenda das situações: as mesmas cores da Linha do tempo */}
           <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-2 border-t border-surface-border text-xs text-ink-muted" data-legenda-situacoes>
+            {empresa && <span className="inline-flex items-center gap-1.5" data-legenda-empresa><Building2 className="w-3.5 h-3.5 text-ink" aria-hidden />Empresa</span>}
             {SITUACOES.map((s) => (
               <span key={s} className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={estiloSituacao(s)} aria-hidden />{ROTULO_SITUACAO[s]}</span>
             ))}

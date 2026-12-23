@@ -233,7 +233,7 @@ export function ModalPausar({ r, x, registrar, onFechar, aoPausar }: {
           {foto ? <Miniatura src={foto} alt="foto da pausa" pendente onRemover={() => setFoto(null)} /> : <BotaoFoto onde="pausa" rotulo="Foto (opcional)" onFoto={setFoto} />}
         </div>
         {/* g2-31: o botão principal padrão, fixo no rodapé da folha (antes, preto e abaixo da dobra) */}
-        <div className="sticky bottom-0 -mx-1 px-1 pt-2 pb-1 bg-white space-y-1" data-rodape-pausar>
+        <div className="sticky bottom-0 -mx-1 px-1 pt-2 pb-1 bg-white space-y-1 after:absolute after:inset-x-0 after:top-full after:h-5 after:bg-white after:content-['']" data-rodape-pausar>
           <button type="button" disabled={!!problema || gravando} onClick={pausar} data-confirmar-pausa
             className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold active:bg-primary-700 disabled:opacity-40 touch-target">Pausar</button>
           {problema && <p className="text-sm text-ink-muted text-center" data-falta-pausa>{problema}</p>}

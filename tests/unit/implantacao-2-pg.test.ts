@@ -17,6 +17,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { gerarCsv, gerarXlsx, lerXlsx } from "@/lib/folha/planilha";
+import { corrigindoErros } from "../util/importacao-corrigida";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_implantacao2_${process.pid}`;
@@ -38,7 +39,7 @@ type Planilha = (string | number | null)[][];
 const csv = (linhas: Planilha) => new File([gerarCsv(linhas.map((l) => l.map((c) => (c == null ? "" : String(c)))))], "dados.csv", { type: "text/csv" });
 const xlsx = (linhas: string[][]) => new File([new Uint8Array(gerarXlsx([{ nome: "Dados", linhas }]))], "dados.xlsx");
 
-async function importar(arquivo: File, etapa: "previa" | "confirmar", ligacoes?: unknown, entidade = "equipamentos") {
+async function enviarPlanilha(arquivo: File, etapa: "previa" | "confirmar", ligacoes?: unknown, entidade = "equipamentos") {
   const fd = new FormData();
   fd.append("arquivo", arquivo);
   fd.append("etapa", etapa);
@@ -47,6 +48,7 @@ async function importar(arquivo: File, etapa: "previa" | "confirmar", ligacoes?:
   const res: Response = await mod.POST(new NextRequest(`http://localhost/api/importacao/${entidade}`, { method: "POST", body: fd }), { params: Promise.resolve({ entidade }) });
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
+const importar = corrigindoErros(enviarPlanilha);
 const previa = (a: File, l?: unknown) => importar(a, "previa", l);
 const confirmar = (a: File, l?: unknown) => importar(a, "confirmar", l);
 async function baixar(tipo: "exportar" | "modelo") {
@@ -247,7 +249,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     logar(montarPermissoes({ equipamentos: ["visualizar", "criar"] }));
     const r = await previa(csv([CAB, [CNPJ_A, "", "", "LG", "S4", "", "", "", "", "LGX-0001", "", ""], [CNPJ_A, "", "", "LG", "S4", "", "", "", "", "NOVA-1", "", ""]]));
     expect(r.status).toBe(200);
-    expect(erroDa(r, 2)).toMatch(/Já existe equipamento com este nº de série e o perfil não tem permissão para editar/);
+    expect(erroDa(r, 2)).toMatch(/Já existe equipamento com este nº de série e falta a permissão de editar/);
     expect(linhaDa(r, 3).status).toBe("criar");
 
     logar(montarPermissoes({ clientes: ["visualizar", "criar", "editar"] }));
@@ -306,9 +308,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
   it("a gravação confere a unidade de novo no cliente e na empresa", async () => {
     const { gravarImportacao } = await import("@/lib/importacao/servidor");
     const linha = (n: number, unidadeId: string) => ({ linha: n, status: "criar", rotulo: "X", erros: [], valores: {}, dados: { clienteId: "c1", unidadeId, marca: "Z", modelo: "Z", tipoRef: "e:OUTRO" } });
-    const r = await gravarImportacao("equipamentos", { linhas: [linha(2, "u2p"), linha(3, "uB")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1");
-    expect(r.criados).toBe(0);
-    expect(r.erros.map((e) => e.erros.join())).toEqual(["A unidade desta linha não foi encontrada no cliente (na sua empresa).", "A unidade desta linha não foi encontrada no cliente (na sua empresa)."]);
+    await expect(gravarImportacao("equipamentos", { linhas: [linha(2, "u2p"), linha(3, "uB")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1")).rejects.toThrow("Linha 2 (X): A unidade desta linha não foi encontrada no cliente (na sua empresa). Nada foi gravado.");
     expect(await prisma.equipamento.count({ where: { marca: "Z" } })).toBe(0);
   });
 });

@@ -144,7 +144,7 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
     await montar(createElement(NovaOrdemPage), permissoes);
   };
   // SelectCadastroRapido é um combobox de botões: abre pelo botão e escolhe a opção
-  const botaoTipo = () => $$("button").find((b) => /Sem tipo definido|Preventiva|Higienização|Instalação/.test(b.textContent ?? "") && !b.closest("[data-seletor-tecnicos]") && b.querySelector("svg")) as HTMLButtonElement;
+  const botaoTipo = () => $$("button").find((b) => /Selecione o tipo de OS|Preventiva|Higienização|Instalação/.test(b.textContent ?? "") && !b.closest("[data-seletor-tecnicos]") && b.querySelector("svg")) as HTMLButtonElement;
   const escolherTipo = async (nome: string) => {
     await clicar(botaoTipo());
     await clicar($$("button").find((b) => b.textContent?.trim() === nome));
@@ -202,7 +202,7 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
   });
 
   it("QA-44: nada de 'Obrigatório' antes de tentar salvar; o local único vem escolhido", async () => {
-    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&descricao=Visita");
+    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&tipoOsId=to1&descricao=Visita");
     await montarNova();
     const local = () => $("[data-campo-nome='unidadeId']")?.textContent ?? "";
     expect(local()).toContain("Matriz");

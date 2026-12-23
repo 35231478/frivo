@@ -8,6 +8,7 @@
  * travas de sempre (RT, ART, equipamento, um plano vigente por equipamento).
  */
 import type { Periodicidade } from "@prisma/client";
+import type { AssinaturaDoPlano } from "@/lib/pmoc-assinatura";
 import { umAnoDepois, type Vigencia } from "@/lib/pmoc-renovacao";
 
 /**
@@ -55,12 +56,43 @@ export function nomeDoRascunho(local: string, dataInicio: string): string {
   return `PMOC ${dataInicio.slice(0, 4)} — ${local.trim() || "Local"}`.slice(0, 150);
 }
 
+/** "PMOC 2026 — Loja 01" na linha da Loja 01 vira "PMOC 2026". O nome que não termina com o local fica inteiro */
+export function nomeSemOLocal(nome: string, local: string): string {
+  const fim = ` — ${local.trim()}`;
+  return local.trim() && nome.trim().endsWith(fim) ? nome.trim().slice(0, -fim.length).trim() || nome : nome;
+}
+
 /** Um local coberto pelo contrato: com ou sem plano ligado a este contrato */
 export interface LocalDoContrato {
   unidadeId: string;
   nome: string;
   /** O plano ATIVO ligado a este contrato neste local (o mais recente); null = o local está sem plano */
-  plano: { id: string; nome: string } | null;
+  plano: PlanoDoLocal | null;
+}
+
+export interface PlanoDoLocal {
+  id: string; nome: string;
+  status?: "RASCUNHO" | "PUBLICADO";
+  equipamentos?: number;
+  /** O que falta para publicar o rascunho, já contando o RT e a ART que o contrato tem (lib/pmoc › pendenciasPublicacao) */
+  falta?: string[];
+  /** A assinatura do cliente no sistema (lib/pmoc-assinatura) */
+  assinatura?: AssinaturaDoPlano;
+}
+
+/** Os três passos da proposta convertida até o plano assinado: o que ainda falta em cada um */
+export function andamentoDosPlanos(locais: LocalDoContrato[]) {
+  const planos = locais.flatMap((l) => (l.plano ? [l.plano] : []));
+  const rascunhos = planos.filter((p) => p.status === "RASCUNHO");
+  const publicados = planos.filter((p) => p.status === "PUBLICADO");
+  return {
+    rascunhos, publicados,
+    /** Falta a ART ou o RT em algum rascunho: a tela pede uma vez, para todos */
+    faltaArt: rascunhos.some((p) => p.falta?.some((f) => f.includes("ART"))),
+    faltaRt: rascunhos.some((p) => p.falta?.some((f) => f.includes("Responsável Técnico"))),
+    /** Publicados sem a assinatura do cliente (ou alterados depois dela) */
+    semAssinatura: publicados.filter((p) => p.assinatura && p.assinatura.situacao !== "ASSINADO"),
+  };
 }
 
 export const locaisSemPlano = (locais: LocalDoContrato[]) => locais.filter((l) => !l.plano);

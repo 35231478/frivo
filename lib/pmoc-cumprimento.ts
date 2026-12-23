@@ -4,10 +4,10 @@
  * Cada execução que o cronograma gerou (lib/pmoc-cronograma › ExecucaoExistente: item × equipamento × competência,
  * com a OS) tem UMA situação:
  *  - REALIZADA: o técnico marcou o equipamento como atendido na OS, ou a OS foi concluída com ele;
- *  - ATRASADA: a OS segue aberta e a data (a da agenda; sem ela, a prevista) já passou;
+ *  - ATRASADA: a OS segue aberta, a data (a da agenda; sem ela, a prevista) já passou e a visita não começou;
  *  - NAO_REALIZADA: a data passou e a OS foi cancelada, apagada ou concluída sem este equipamento;
  *  - CANCELADA: OS cancelada (ou apagada) com data que ainda não chegou — não conta para nada;
- *  - PREVISTA: ainda não chegou a data.
+ *  - PREVISTA: ainda não chegou a data, ou a visita está em andamento (lib/os/comecou).
  *
  * O percentual cumprido é REALIZADAS ÷ DEVIDAS, e devida é a que já venceu (ou que já foi feita, mesmo adiantada).
  * Pendências = atrasadas + não realizadas. O documento, a lista de PMOC e o Painel de Pendências usam esta regra.
@@ -38,7 +38,7 @@ export function situacaoDaExecucao(x: Pick<ExecucaoExistente, "equipamentoId" | 
   const semOs = !x.os || x.os.status === "CANCELADA";
   if (semOs) return venceu ? "NAO_REALIZADA" : "CANCELADA";
   if (x.os!.status === "CONCLUIDA") return "NAO_REALIZADA"; // concluída sem este equipamento
-  return venceu ? "ATRASADA" : "PREVISTA";
+  return venceu && !x.os!.comecou ? "ATRASADA" : "PREVISTA";
 }
 
 export interface ContagemCumprimento {

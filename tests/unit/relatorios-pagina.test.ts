@@ -40,7 +40,9 @@ describe("O catálogo", () => {
     expect(r).toMatchObject({ nome: "Cumprimento de prazos", href: "/ordens/cumprimento?voltar=relatorios", modo: "pagina" });
     expect(r.exige).toEqual({ modulo: "relatorios", permissao: ["relatorios", "visualizar"], entrar: "ordens" });
     const pagina = ler("app/(dashboard)/ordens/cumprimento/page.tsx");
-    expect(pagina).toMatch(/href=\{sp\.voltar === "relatorios" \? URL_RELATORIOS : "\/ordens"\}/);
+    expect(pagina).toMatch(/sp\.voltar === "relatorios" \? \{ href: URL_RELATORIOS, rotulo: "Relatórios" \}/);
+    // E a dos Relatórios do Operacional, que também abrem esta tela
+    expect(pagina).toMatch(/sp\.voltar === "operacional" \? \{ href: URL_RELATORIOS_OPERACIONAIS, rotulo: "Relatórios" \}/);
     expect(modulosDoCatalogo()).toContain("relatorios");
   });
 

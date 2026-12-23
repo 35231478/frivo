@@ -224,14 +224,14 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Financeiro (PostgreSQL real)", ()
       expect(await previsoes("ctA")).toBe(0);
       await religarTudo(prisma);
       expect(await gerarPrevisaoContratoContasReceber("ctA")).toBeGreaterThan(0);
-      const hoje = new Date();
+      const hoje = hojeDiaCivil(); // o mês de Brasília: na última noite do mês, o universal já é o seguinte
       const antigas = await prisma.contaReceber.count({ where: { contratoId: "ctA", OR: [{ refAno: { lt: hoje.getUTCFullYear() } }, { refAno: hoje.getUTCFullYear(), refMes: { lt: hoje.getUTCMonth() } }] } });
       expect(antigas).toBe(0);
     });
 
     it("contas a pagar recorrentes: a rodada pula a empresa desligada (a vizinha segue) e religada gera de hoje em diante", async () => {
       const { rolarHorizonteDeRecorrentes } = await import("@/lib/financeiro/conta-pagar-recorrencia-server");
-      const agora = new Date();
+      const agora = hojeDiaCivil();
       const regra = (id: string, empresaId: string) => prisma.contaPagarRecorrencia.create({ data: {
         id, empresaId, descricao: "Aluguel (fictício)", favorecidoNome: "Imobiliária Fictícia", diaVencimento: 10, valor: 1000,
         inicioAno: agora.getUTCFullYear() - 1, inicioMes: 1,
@@ -252,7 +252,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Financeiro (PostgreSQL real)", ()
     it("faturamento automático: a execução que já estava aberta PAUSA (fica como estava) e segue ao religar", async () => {
       const { rodarFaturamentoContratos } = await import("@/lib/faturamento/rotina-contratos-server");
       await contrato("ctX", "e1", "c1");
-      const agora = new Date();
+      const agora = hojeDiaCivil();
       const exec = await prisma.faturamentoContratoExecucao.create({ data: { empresaId: "e1", contratoId: "ctX", refAno: agora.getUTCFullYear(), refMes: agora.getUTCMonth() + 1 } });
       const antes = await prisma.faturamentoContratoExecucao.findUnique({ where: { id: exec.id } });
       await desligar(prisma, "e1", "financeiro");

@@ -20,11 +20,12 @@ import type { FiltrosListagem, OrdemListagem } from "@/lib/equipamento-listagem"
 import { FILTROS_SITUACAO, ROTULO_FILTRO_SITUACAO } from "@/lib/equipamento/situacao-filtro";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
-import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
@@ -167,6 +168,8 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
             {/* Celular: lista compacta (sempre) */}
             <div className="md:hidden bg-white border border-surface-border rounded-card overflow-hidden">
               <BarraDaLista esquerda={contadoresUi} />
+              <BarraCartoes colunas={[...(massa ? [{ id: "sel", titulo: "Selecionar a página", cabecalho: <CheckboxPagina /> }] : []), ...COLUNAS]}
+                ordenacao={{ ativa: f.ordem, dir: f.dir, onOrdenar: (k) => ordenar(k as OrdemListagem) }} />
               <div className="divide-y divide-surface-border">
                 {itens.map((e) => (
                   <div key={e.id} className="flex items-stretch">

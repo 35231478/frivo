@@ -12,6 +12,10 @@
 import { z } from "zod";
 import { diaIsoExiste } from "@/lib/datas/dia-existe";
 
+/** A descrição que a transferência nova escreve sozinha ao escolher as contas, como no Conta Azul (até 200 caracteres) */
+export const descricaoDaTransferencia = (origem?: string | null, destino?: string | null) =>
+  [origem && `Origem: ${origem}`, destino && `Destino: ${destino}`].filter(Boolean).join(" / ").slice(0, 200);
+
 export const MSG_ORIGEM = "Escolha a conta de origem.";
 export const MSG_DESTINO = "Escolha a conta de destino.";
 export const MSG_MESMA_CONTA = "A conta de destino precisa ser outra.";

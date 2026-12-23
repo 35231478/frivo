@@ -96,7 +96,7 @@ describe("a aba Anexos", () => {
   };
   it("o contador conta fotos, documentos e a assinatura; não trava em 20", () => {
     expect(tituloAnexos(3)).toBe("Lista de anexos (3/20)");
-    expect(tituloAnexos(25)).toBe("Lista de anexos (25/20)");
+    expect(tituloAnexos(25)).toBe("Lista de anexos (25)"); // passou de 20 (fotos da execução): só o total
     expect(totalDeAnexos(galeria, { assinatura: "data:image/png;base64,AA" })).toBe(4);
     expect(totalDeAnexos(galeria, null)).toBe(3);
     expect(totalDeAnexos(null, null)).toBe(0);

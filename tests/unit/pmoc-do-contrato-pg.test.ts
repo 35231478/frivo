@@ -240,11 +240,15 @@ describe.skipIf(!URL_PG)("Proposta vira plano: os planos de manutenção do cont
 
   it("a proposta sem equipamento escolhido: o contrato sem local usa o local da proposta", async () => {
     const k = await propostaConvertida({ equipamentosCobertos: [], unidadeId: "u2" });
-    expect(await prisma.contratoUnidade.count({ where: { contratoId: k } })).toBe(0);
+    // PMOC do zero: o contrato já nasce com o local da proposta; o contrato antigo, sem local, continua usando o dela
+    expect(await prisma.contratoUnidade.findMany({ where: { contratoId: k }, select: { unidadeId: true } })).toEqual([{ unidadeId: "u2" }]);
+    await prisma.contratoUnidade.deleteMany({ where: { contratoId: k } });
     const r = await chamar("doContrato", "POST", { corpo: { contratoId: k } });
     expect(r.json.criados.map((c: any) => [c.local, c.equipamentos])).toEqual([["Anexo Norte", 2]]);
     const { locaisDoContrato } = await import("@/lib/pmoc-do-contrato-server");
-    expect(await locaisDoContrato("e1", k)).toEqual([{ unidadeId: "u2", nome: "Anexo Norte", plano: { id: r.json.criados[0].id, nome: "PMOC 2027 — Anexo Norte" } }]);
+    expect(await locaisDoContrato("e1", k)).toEqual([{ unidadeId: "u2", nome: "Anexo Norte", plano: {
+      id: r.json.criados[0].id, nome: "PMOC 2027 — Anexo Norte", status: "RASCUNHO", equipamentos: 2, falta: [], assinatura: { situacao: "SEM", nome: null, em: null },
+    } }]);
     expect(await locaisDoContrato("e2", k)).toBeNull();
   });
 });

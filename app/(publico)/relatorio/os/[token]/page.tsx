@@ -11,6 +11,7 @@ import { RelatorioEnvio } from "@/components/relatorio/relatorio-envio";
 import { SeletorIdioma } from "@/components/relatorio/seletor-idioma";
 import { idiomaDoEndereco, linkNoIdioma, textosRelatorio } from "@/lib/relatorio-os/idioma";
 import { getPortalBranding } from "@/lib/portal-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { abertaPeloPortal, ROTULO_IMPRIMIR_PORTAL } from "@/lib/portal/paginas-publicas";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { LogIn, Printer } from "lucide-react";
@@ -58,7 +59,7 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
     peloPortal ? null : entradaDoPortalNoLink(r.osId, r.empresaId),
     peloPortal ? false : escritorioLogado(r.empresaId),
   ]);
-  const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
+  const empresaNome = nomeExibido(dados.empresa);
 
   return (
     <div className="min-h-screen flex flex-col print:block print:min-h-0">

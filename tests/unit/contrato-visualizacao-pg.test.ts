@@ -257,7 +257,8 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(h).not.toContain("data-novo-item");
     // ações do cabeçalho
     expect(h).toContain("data-pausar-contrato");
-    expect(h).toContain('href="/contratos/novo?duplicar=ct1"');
+    // Duplicar, Encerrar e Atualizar ficam em Outras ações (23/12, como no Conta Azul): o menu fechado não vai no HTML
+    expect(h).toContain("data-outras-acoes-contrato");
   });
 
   it("Item 5: sem ver OS, sem Acompanhamento e sem OS do contrato; \"Ver só os próprios\" vale nas OS do contrato; só ver: sem Pausar e sem Duplicar", async () => {

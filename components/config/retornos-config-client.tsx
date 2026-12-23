@@ -8,18 +8,24 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { SomenteLeitura } from "@/components/config/permissao-config";
+import { BotaoVariaveis, Contador, GavetaVariaveis, eventosDoCursor, useInserirNoCursor } from "@/components/config/variaveis-mensagem";
 import {
   CAMPOS_MENSAGEM_RETORNO, MENSAGEM_RETORNO_PADRAO, RETORNO_AVISO_DIAS_MAX, RETORNO_AVISO_DIAS_PADRAO, RETORNO_MENSAGEM_MAX,
   configRetornoSchema, montarMensagemRetorno,
 } from "@/lib/retornos/regras";
 
-/** Os campos da mensagem com o nome que a tela mostra */
-const ROTULO_CAMPO: Record<(typeof CAMPOS_MENSAGEM_RETORNO)[number], string> = {
-  "{contato}": "Contato", "{cliente}": "Cliente", "{local}": "Local", "{servico}": "Serviço", "{data}": "Data prevista", "{empresa}": "Empresa",
-};
-
 /** Exemplo fictício da prévia */
 const EXEMPLO = { contato: "Marina", cliente: "Marina Souza", local: "Rua das Acácias, 120", servico: "Manutenção preventiva", data: "08/01/2027", empresa: "Sua empresa" };
+
+/** Cada campo com o exemplo e de onde ele vem (a gaveta "Variáveis disponíveis") */
+const VARIAVEL: Record<(typeof CAMPOS_MENSAGEM_RETORNO)[number], { exemplo: string; origem: string }> = {
+  "{contato}": { exemplo: EXEMPLO.contato, origem: "Nome do contato que recebe, no cadastro do cliente" },
+  "{cliente}": { exemplo: EXEMPLO.cliente, origem: "Nome fantasia ou nome, no cadastro do cliente" },
+  "{local}": { exemplo: EXEMPLO.local, origem: "Local do retorno" },
+  "{servico}": { exemplo: EXEMPLO.servico, origem: "Serviço do retorno" },
+  "{data}": { exemplo: EXEMPLO.data, origem: "Data prevista do retorno" },
+  "{empresa}": { exemplo: EXEMPLO.empresa, origem: "Nome fantasia ou nome, em Configurações › Dados da empresa" },
+};
 
 interface Config { avisoDias: number; mensagem: string | null }
 
@@ -32,21 +38,16 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
   const [mensagem, setMensagem] = useState(inicial.mensagem ?? MENSAGEM_RETORNO_PADRAO);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [gaveta, setGaveta] = useState(false);
   const campo = useRef<HTMLTextAreaElement>(null);
+  const cursor = useInserirNoCursor();
 
   const diasNum = dias.trim() === "" ? Number.NaN : Number(dias);
   const textoGravar = mensagem.trim() === MENSAGEM_RETORNO_PADRAO ? null : mensagem;
   const lido = configRetornoSchema.safeParse({ avisoDias: diasNum, mensagem: textoGravar });
   const previa = montarMensagemRetorno(mensagem.trim() || MENSAGEM_RETORNO_PADRAO, EXEMPLO);
 
-  function inserir(marca: string) {
-    const t = campo.current;
-    if (!t) { setMensagem((m) => m + marca); return; }
-    const ini = t.selectionStart ?? mensagem.length, fim = t.selectionEnd ?? mensagem.length;
-    setMensagem(mensagem.slice(0, ini) + marca + mensagem.slice(fim));
-    requestAnimationFrame(() => { t.focus(); t.setSelectionRange(ini + marca.length, ini + marca.length); });
-    setErro(null);
-  }
+  const inserir = (marca: string) => { setGaveta(false); cursor.inserir(marca, campo, (_, texto) => { setMensagem(texto); setErro(null); }); };
 
   async function salvar() {
     if (!lido.success) { setErro(lido.error.issues[0]?.message ?? "Configuração inválida."); return; }
@@ -82,19 +83,11 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
           <div className="space-y-2 min-w-0">
             <h3 className="section-title flex items-center gap-1.5">
               Mensagem ao cliente
-              <Dica texto="Sai pronta em Confirmar manutenção, para o WhatsApp ou o e-mail do contato do cliente. Toque num campo para inserir." rotulo="Mensagem ao cliente" lado="direita" />
+              <Dica texto="Sai pronta em Confirmar manutenção, para o WhatsApp ou o e-mail do contato do cliente." rotulo="Mensagem ao cliente" lado="direita" />
             </h3>
             <Textarea ref={campo} value={mensagem} onChange={(e) => { setMensagem(e.target.value); setErro(null); }} rows={6} maxLength={RETORNO_MENSAGEM_MAX}
-              aria-label="Mensagem ao cliente" data-retorno-mensagem />
-            <div>
-              <p className="text-xs text-ink-muted mb-1.5">Campos automáticos</p>
-              <div className="flex flex-wrap gap-1.5">
-                {CAMPOS_MENSAGEM_RETORNO.map((c) => (
-                  <button key={c} type="button" onClick={() => inserir(c)} data-campo={c}
-                    className="text-xs bg-surface-alt hover:bg-surface-border text-ink-muted px-2 py-1 rounded transition-colors">{ROTULO_CAMPO[c]}</button>
-                ))}
-              </div>
-            </div>
+              {...eventosDoCursor(cursor.guardar)} aria-label="Mensagem ao cliente" data-retorno-mensagem />
+            <div className="text-right"><Contador tamanho={mensagem.length} limite={RETORNO_MENSAGEM_MAX} /></div>
           </div>
           <div className="space-y-2 min-w-0">
             <h3 className="section-title">Prévia</h3>
@@ -102,6 +95,9 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
           </div>
         </section>
       </fieldset>
+      <BotaoVariaveis onClick={() => setGaveta(true)} />
+      <GavetaVariaveis aberta={gaveta} onFechar={() => setGaveta(false)} onInserir={podeEditar ? inserir : undefined}
+        variaveis={CAMPOS_MENSAGEM_RETORNO.map((marca) => ({ marca, ...VARIAVEL[marca] }))} />
 
       {erro && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-retorno-config>{erro}</p>}
       {podeEditar ? (

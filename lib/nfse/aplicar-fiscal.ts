@@ -47,37 +47,11 @@ export const rotulosCampos = (chaves: string[]) =>
   CAMPOS_NFSE_SERVICO.filter((c) => chaves.includes(c.key)).map((c) => c.label).join(", ");
 
 /* ───────── Formulário da tela ───────── */
-export type ModoCnae = "manter" | "empresa" | "proprio";
-export interface FormAplicarFiscal {
-  codigoLc116: string;
-  codigoMunicipal: string;
-  cnaeModo: ModoCnae;
-  cnae: string;
-  /** "" = não alterar */
-  nfseTributacao: string;
-  aliquotaISS: string;
-  /** "" = não alterar */
-  issRetido: "" | "true" | "false";
-  discriminacaoPadrao: string;
-}
-
-export const FORM_VAZIO: FormAplicarFiscal = {
-  codigoLc116: "", codigoMunicipal: "", cnaeModo: "manter", cnae: "", nfseTributacao: "", aliquotaISS: "", issRetido: "", discriminacaoPadrao: "",
-};
-
-/** O corpo que vai para o servidor: só o que foi preenchido */
-export function dadosDoForm(f: FormAplicarFiscal): Record<string, string | null> {
-  const d: Record<string, string | null> = {};
-  for (const k of ["codigoLc116", "codigoMunicipal", "nfseTributacao", "aliquotaISS", "issRetido", "discriminacaoPadrao"] as const) {
-    if (f[k].trim()) d[k] = f[k].trim();
-  }
-  if (f.cnaeModo === "empresa") d.cnae = null;
-  if (f.cnaeModo === "proprio" && f.cnae.trim()) d.cnae = f.cnae.trim();
-  return d;
-}
-
-/** Quantos campos vão ser aplicados (0 = nada a fazer) */
-export const totalCampos = (f: FormAplicarFiscal) => Object.keys(dadosDoForm(f)).length;
+// Em lib/nfse/aplicar-fiscal-form (sem o registro de cadastros): a barra de ações em massa de TODAS as listas usa o
+// formulário vazio e a contagem, e não precisa levar para o navegador o cadastro inteiro (tabelas da NFS-e, bancos...)
+export { FORM_VAZIO, dadosDoForm, totalCampos } from "@/lib/nfse/aplicar-fiscal-form";
+export type { FormAplicarFiscal, ModoCnae } from "@/lib/nfse/aplicar-fiscal-form";
+import type { FormAplicarFiscal } from "@/lib/nfse/aplicar-fiscal-form";
 
 /** Pré-preenche a partir de um serviço já configurado ("copiar de um serviço modelo"): tudo vem preenchido */
 export function formDoModelo(s: Record<string, unknown>): FormAplicarFiscal {
