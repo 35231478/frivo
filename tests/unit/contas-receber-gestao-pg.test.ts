@@ -128,9 +128,9 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
 
   it("vínculos: de outra empresa = 400; escolha NOVA inativa = 400; manter a inativa que já tinha = 200", async () => {
     const c = await conta({ contaBancariaId: "cbI" });
-    expect((await item("PUT", c.id, { contaBancariaId: "cbX" })).json.erro).toBe("Conta bancária inválido(a).");
-    expect((await item("PUT", c.id, { centroCustoId: "ccX" })).json.erro).toBe("Centro de custo inválido(a).");
-    expect((await item("PUT", c.id, { categoriaId: "catI" })).json.erro).toBe("Categoria financeira inativo(a): escolha um(a) ativo(a).");
+    expect((await item("PUT", c.id, { contaBancariaId: "cbX" })).json.erro).toBe("Conta bancária: opção inválida. Escolha de novo.");
+    expect((await item("PUT", c.id, { centroCustoId: "ccX" })).json.erro).toBe("Centro de custo: opção inválida. Escolha de novo.");
+    expect((await item("PUT", c.id, { categoriaId: "catI" })).json.erro).toBe("Categoria financeira: opção inativa. Escolha uma ativa.");
     const outra = await conta();
     expect((await item("PUT", outra.id, { contaBancariaId: "cbI" })).status).toBe(400);
     expect((await item("PUT", c.id, { contaBancariaId: "cbI", descricao: "Mantém a conta antiga" })).status).toBe(200);
@@ -138,7 +138,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
 
   it("cliente: troca só na conta manual (cnpj acompanha); de orçamento = 409; de outra empresa = 400", async () => {
     const c = await conta();
-    expect((await item("PUT", c.id, { clienteId: "cX" })).json.erro).toBe("Cliente inválido(a).");
+    expect((await item("PUT", c.id, { clienteId: "cX" })).json.erro).toBe("Cliente: opção inválida. Escolha de novo.");
     expect((await item("PUT", c.id, { clienteId: "c2" })).status).toBe(200);
     expect(await prisma.contaReceber.findUnique({ where: { id: c.id } })).toMatchObject({ clienteId: "c2", clienteCnpj: "11222333000262" });
     expect((await eventos(c.id)).at(-1)?.[1]).toContain("Cliente: Hospital Santa Luzia → Padaria Pão Dourado");

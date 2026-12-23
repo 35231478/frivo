@@ -15,6 +15,7 @@
  * novo só ao que ainda é previsão, da competência corrente em diante.
  */
 import { chaveDiaCivil } from "@/lib/fuso";
+import { round2 } from "@/lib/orcamentos/calculo";
 import { formatarMoeda, LABELS_INDICE_REAJUSTE } from "@/lib/utils";
 import { contratoCobraNaCompetencia, passoCobranca, somarMeses } from "@/lib/financeiro/contrato-previsao";
 import { reajustarItens, type DescontoContrato, type ItemContrato } from "@/lib/contratos/itens";
@@ -129,7 +130,7 @@ export function percentualDe(c: Pick<ContratoReajuste, "reajusteIndice" | "reaju
 }
 
 /** Valor reajustado, em centavos inteiros (sem erro de ponto flutuante) */
-export const valorReajustado = (valor: number, percentual: number) => Math.round(valor * (100 + percentual)) / 100;
+export const valorReajustado = (valor: number, percentual: number) => round2((Math.round(valor * 100) * (100 + percentual)) / 10_000);
 
 /** O limite do percentual (o mesmo do CA) */
 export const PERCENTUAL_MAXIMO = 99.99;
