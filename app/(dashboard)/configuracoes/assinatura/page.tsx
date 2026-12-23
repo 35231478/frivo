@@ -6,9 +6,9 @@ import { PlanoEAssinatura } from "@/components/assinatura/plano-e-assinatura";
 import { assinaturaDaEmpresaAparece, telaDaAssinatura } from "@/lib/assinatura/servidor";
 import { ehAdminDaEmpresa } from "@/lib/assinatura/rotas";
 
-export const metadata: Metadata = { title: "Plano e assinatura" };
+export const metadata: Metadata = { title: "Plano e faturamento" };
 
-/** Configurações › Plano e assinatura: só o administrador da empresa (a API confere de novo). */
+/** Configurações › Plano e faturamento: só o administrador da empresa (a API confere de novo). */
 export default async function PlanoEAssinaturaPage({ searchParams }: { searchParams: Promise<{ cupom?: string | string[] }> }) {
   const session = await exigirSessao();
   if (!ehAdminDaEmpresa(session.user.role)) redirect("/sem-permissao");
@@ -20,7 +20,7 @@ export default async function PlanoEAssinaturaPage({ searchParams }: { searchPar
   const cupomInicial = (Array.isArray(cupom) ? cupom[0] : cupom)?.replace(/\s+/g, "").toUpperCase().slice(0, 30) || undefined;
   return (
     <div>
-      <PageHeader title="Plano e assinatura" description="O plano do Frivo, a forma de pagamento e as faturas" backHref="/configuracoes" />
+      <PageHeader title="Plano e faturamento" description="O plano do Frivo, a forma de pagamento e as faturas" backHref="/configuracoes" />
       <PlanoEAssinatura inicial={tela} cupomInicial={cupomInicial} />
     </div>
   );

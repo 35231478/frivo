@@ -7,7 +7,7 @@ página de pagamento do Asaas (o Frivo nunca recebe dado de cartão), aviso do A
 
 | Variáveis na Vercel                         | Modo          | O que acontece                                                   |
 |---------------------------------------------|---------------|------------------------------------------------------------------|
-| nenhuma (produção)                          | desligado     | Plano e assinatura não existe para nenhuma empresa. Sem trava.    |
+| nenhuma (produção)                          | desligado     | Plano e faturamento não existe para nenhuma empresa. Sem trava.    |
 | nenhuma (desenvolvimento e QA)              | simulado      | Faturas e página de pagamento simuladas, nada sai para a rede.    |
 | `ASAAS_API_KEY` (+ `ASAAS_WEBHOOK_TOKEN`)   | sandbox       | Asaas de teste (api-sandbox).                                      |
 | as duas + `ASAAS_AMBIENTE=producao`         | produção      | Asaas de verdade.                                                  |
@@ -17,11 +17,11 @@ pelo PR.
 
 **Quem vê a assinatura** (`lib/assinatura/ligada.ts`):
 
-- Sem a chave em produção, "Plano e assinatura" não existe para a empresa cliente: some de Configurações, a página dá
+- Sem a chave em produção, "Plano e faturamento" não existe para a empresa cliente: some de Configurações, a página dá
   404 e as rotas de ver, começar teste, assinar e cupom também. Sem faixa, sem limite de plano, sem aviso por e-mail e
   ninguém em somente leitura. Só o dono do Frivo abre Admin › Assinaturas.
 - Com a chave, quem já usa o Frivo (sem linha em `assinaturas_frivo`) e a isenta (Termofrio) continuam com uso livre,
-  sem a tela, sem teste, sem aviso e sem trava. A empresa passa a ver "Plano e assinatura" quando o dono liga a
+  sem a tela, sem teste, sem aviso e sem trava. A empresa passa a ver "Plano e faturamento" quando o dono liga a
   cobrança dela no painel: "Ligar cobrança" (escolhe o plano e assina, sem teste) ou "Dar teste grátis".
 - Teste: `tests/unit/assinatura-cobranca-desligada-pg.test.ts`.
 
@@ -61,7 +61,7 @@ Os valores do PR são os da base aprovada pelo Edione. O SQL os grava uma única
     (que tem as 2 vagas próprias) não contam.
   - No limite, o cadastro novo e a reativação são recusados com o aviso de mudar de plano.
   - Quem já está cadastrado continua, e as OS em andamento seguem.
-  - A tela "Plano e assinatura" mostra "X de N".
+  - A tela "Plano e faturamento" mostra "X de N".
 - **Uso livre (sem assinatura) ou isenta:** a empresa segue como hoje. A que já usa o Frivo e não tem linha em
   `assinaturas_frivo` não vê faixa nem aviso, não é travada, não tem limite de vagas nem de recursos e não recebe e-mail
   nem cobrança, mesmo com o Asaas ligado (`tests/unit/assinatura-empresa-existente-pg.test.ts`). A empresa da casa (Termofrio) é isentada pelo
@@ -107,7 +107,7 @@ garantido por 12 meses, 10 empresas, uma vez por CNPJ.
 - **Cupom que não vale explica o motivo:** não encontrado, pausado, vencido em dd/mm/aaaa, esgotado (com o limite),
   outro plano, já usado neste CNPJ, só para a 1ª contratação.
 
-### Cliente (Configurações › Plano e assinatura)
+### Cliente (Configurações › Plano e faturamento)
 
 - "Tenho um cupom" no teste e na assinatura. Antes de confirmar, cada cartão de plano mostra o preço cheio, o desconto,
   o valor por mês e até quando vale (ou o motivo de não valer naquele plano).
@@ -134,7 +134,7 @@ pede confirmação e entra no histórico da empresa, com data e quem fez:
   - O valor muda no Asaas 7 dias antes, só nas faturas que vencem a partir da data. As anteriores não mudam.
   - Cancelado depois do aviso, os administradores recebem o cancelamento. Trocar de plano cancela o reajuste marcado.
   - Se o Asaas recusar, o cron tenta de novo no dia seguinte.
-- **Ligar cobrança:** para quem usa livre. A empresa passa a ver "Plano e assinatura" e escolhe o plano; sem teste
+- **Ligar cobrança:** para quem usa livre. A empresa passa a ver "Plano e faturamento" e escolhe o plano; sem teste
   grátis, sem fatura e sem trava até assinar.
 - **Dar teste grátis, Isentar e Tirar isenção.**
 - **Cancelar assinatura:** a cobrança para no Asaas e as faturas em aberto são canceladas. A empresa usa normalmente
@@ -147,7 +147,7 @@ pede confirmação e entra no histórico da empresa, com data e quem fez:
   - Assinatura removida no painel do Asaas também cancela, pelo aviso `SUBSCRIPTION_DELETED` (o Frivo relê a
     assinatura no Asaas antes) ou pelo cron diário. Assinatura não encontrada no Asaas (404) nunca cancela.
 
-**Cancelamento pela empresa** (Configurações › Plano e assinatura, só o administrador da empresa): o botão
+**Cancelamento pela empresa** (Configurações › Plano e faturamento, só o administrador da empresa): o botão
 "Cancelar assinatura" fica à vista na Situação. A janela diz até quando a empresa usa, que nada é apagado e que pode
 assinar de novo a qualquer hora. O motivo é opcional (até 300 caracteres), sem segunda pergunta.
 
@@ -158,6 +158,18 @@ assinar de novo a qualquer hora. O motivo é opcional (até 300 caracteres), sem
 - O dono do Frivo recebe um e-mail (empresa, plano, quem cancelou e motivo) e vê no painel o aviso "N empresas
   cancelaram pela própria tela nos últimos 30 dias" e, na linha, "pela empresa em …. Motivo: …".
 - O histórico da empresa guarda o cancelamento com o motivo. Assinar de novo limpa o motivo da linha.
+- Sem mês pago em vigor, a janela diz que o sistema fica somente leitura a partir de hoje.
+- Empresa só com a cobrança ligada, sem assinar, não vê o botão: não há o que cancelar.
+
+**Reativar assinatura:** o botão aparece na Situação enquanto a empresa cancelada ainda tem acesso. Passado o "uso até",
+some, e a volta é por "Assinar".
+
+- Volta o mesmo plano e a mesma forma de pagamento, pelo preço do plano no dia. A confirmação mostra o valor e o
+  vencimento.
+- A próxima fatura vence no dia seguinte ao período já pago, sem cobrar esse período de novo.
+- No teste sem forma de pagamento escolhida, o teste continua até o fim, sem cobrança. Com a forma escolhida, a 1ª
+  fatura volta ao último dia do teste.
+- O benefício do cupom perdido no cancelamento não volta. A tela mostra "Cupom X encerrado".
 
 **Estorno e contestação** não travam o acesso. A empresa aparece por 90 dias com o selo "Estorno" ou "Contestação",
 o valor e a data, e o resumo avisa quantas são. Se a contestação volta a paga, o selo da fatura some.
@@ -187,11 +199,9 @@ Corrigido com a prova:
 ## O que o Edione precisa fazer
 
 1. Aplicar `prisma/sql/2027-07-04_assinatura_cancelamento_pela_empresa.sql` (aditivo, idempotente: 2 colunas
-   novas em `assinaturas_frivo`, `cancelada_por` e `cancelamento_motivo`), antes do deploy deste PR. O
-   `2027-07-03_assinatura_cancelamento.sql` já está aplicado.
-1. Aplicar `prisma/sql/2027-07-03_assinatura_cancelamento.sql` (aditivo, idempotente: 2 colunas novas em
-   `assinaturas_frivo`, `cancelada_em` e `acesso_ate`), antes do deploy. O do item 2 já está aplicado.
-2. Aplicar `prisma/sql/2027-07-01_assinatura_frivo_asaas.sql` no banco de produção **antes** do deploy. Ele é aditivo
+   novas em `assinaturas_frivo`, `cancelada_por` e `cancelamento_motivo`), antes do deploy.
+   Os arquivos `2027-07-01_assinatura_frivo_asaas.sql` e `2027-07-03_assinatura_cancelamento.sql` já estão aplicados.
+2. Já aplicado: `prisma/sql/2027-07-01_assinatura_frivo_asaas.sql`, no banco de produção. Ele é aditivo
    e pode rodar mais de uma vez: cria 7 tabelas novas (planos, assinaturas, faturas, avisos do Asaas, cupons, usos dos
    cupons e histórico) e grava os 2 planos iniciais. Quem rodou uma versão anterior recebe só as colunas novas
    (`ADD COLUMN IF NOT EXISTS`). Nenhum cupom entra pelo SQL.
@@ -242,5 +252,7 @@ Cancelamento pela empresa (`depois-empresa-*`):
 - `cancelar-botao`: o botão "Cancelar assinatura" na Situação;
 - `cancelar-janela`: a janela com o motivo preenchido, "Voltar" e "Cancelar assinatura" em vermelho;
 - `cancelar-fundador`: no teste com o FUNDADOR, "nada é cobrado" e o aviso do preço garantido;
-- `cancelada`: a tela depois de cancelar;
+- `cancelada`: a tela depois de cancelar, com "Reativar assinatura";
+- `reativar`: a confirmação com o valor e o próximo vencimento;
+- `reativada`: a tela depois de reativar;
 - `cancelada-painel`: o aviso no resumo do dono e a linha com "pela empresa" e o motivo.

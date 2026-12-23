@@ -22,6 +22,7 @@ import { ErroAsaas, gatewayAsaas, linkDaSimulacao, modoAsaas, type ModoAsaas } f
 import {
   MSG_CNPJ_JA_TESTOU, cnpjJaTestou, historicoDaEmpresa, listarCupons, registrarEvento, termosDaAssinatura, usarCupom,
 } from "@/lib/assinatura/cupons-servidor";
+import type { TermosDaAssinatura } from "@/lib/assinatura/cupons-servidor";
 import { MSG_FATURA_MINIMA, VALOR_MINIMO_FATURA_CENTAVOS, resumoDoCupom, somarDias, somarMeses, temDescontoNaFatura, valorComDesconto } from "@/lib/assinatura/cupons";
 import {
   BILLING_TYPE, EVENTOS_DE_COBRANCA, EVENTOS_DE_FIM_DA_ASSINATURA, FORMAS_PAGAMENTO, assinaturaEncerradaNoAsaas, MAX_DIAS_TESTE, MAX_PLANOS, ROTULO_FORMA, dataBR, emAberto, estadoDoAcesso,
@@ -80,13 +81,15 @@ export interface TelaAssinatura {
     testeAte: string | null;
     assinou: boolean;
     /** O cupom em uso: o que dá, o preço cheio e até quando vale o desconto (ou o preço garantido). */
-    cupom: { codigo: string; resumo: string; valorCheioCentavos: number | null; descontoAte: string | null; precoGarantidoAte: string | null } | null;
+    cupom: { codigo: string; resumo: string; valorCheioCentavos: number | null; descontoAte: string | null; precoGarantidoAte: string | null; encerrado?: boolean } | null;
     /** O reajuste marcado pelo dono: o valor novo (preço cheio) e a 1ª fatura com ele. */
     reajuste: { data: string; valorCentavos: number } | null;
     /** Cancelada: o último dia de uso normal (depois, somente leitura até assinar de novo). */
     acessoAte?: string | null;
     /** A prévia de cancelar agora (só para quem pode cancelar): até quando usa, se está no teste e o cupom que perde. */
-    cancelar?: { ate: string; noTeste: boolean; perdeCupom: string | null; garantia: boolean } | null;
+    cancelar?: { ate: string; semMesPago?: boolean; noTeste: boolean; perdeCupom: string | null; garantia: boolean } | null;
+    /** Cancelada e ainda com acesso: o que volta ao reativar (o valor e a 1ª fatura; no teste sem forma, sem cobrança). */
+    reativar?: { valorCentavos: number; vencimento: string | null } | null;
   } | null;
   planos: PlanoTela[];
   cobrancas: CobrancaTela[];
@@ -112,7 +115,7 @@ function estadoDe(a: { situacao: string; testeAte: Date | null; primeiroPagament
     cobrancas.filter((c) => emAberto(c.situacao)).map((c) => c.vencimento), agora);
 }
 
-/** A empresa vê "Plano e assinatura" (menu, página e rotas)? Ver lib/assinatura/ligada. */
+/** A empresa vê "Plano e faturamento" (menu, página e rotas)? Ver lib/assinatura/ligada. */
 export async function assinaturaDaEmpresaAparece(empresaId: string): Promise<boolean> {
   if (!cobrancaLigada()) return false;
   const a = await prisma.assinaturaFrivo.findUnique({ where: { empresaId }, select: { situacao: true } });
@@ -148,7 +151,7 @@ export async function telaDaAssinatura(empresaId: string, agora: Date = new Date
   const [a, planos, vagas, ia] = await Promise.all([
     prisma.assinaturaFrivo.findUnique({
       where: { empresaId },
-      include: { plano: { select: { nome: true } }, cobrancas: { orderBy: { vencimento: "desc" }, take: 24 } },
+      include: { plano: true, cobrancas: { orderBy: { vencimento: "desc" }, take: 24 } },
     }),
     listarPlanos(),
     vagasDaEmpresa(empresaId),
@@ -157,6 +160,9 @@ export async function telaDaAssinatura(empresaId: string, agora: Date = new Date
   const abertas = a ? await prisma.cobrancaFrivo.findMany({ where: { assinaturaId: a.id, situacao: { in: ["PENDENTE", "VENCIDA"] } }, select: { situacao: true, vencimento: true } }) : [];
   const estado = estadoDe(a, abertas, agora);
   const termos = a ? await termosDaAssinatura(prisma, a) : null;
+  const hoje = chaveDiaCivil(hojeDiaCivil(agora));
+  const ate = a && temOQueCancelar(a, hoje) ? await fimDoUsoAoCancelar(a, agora) : null;
+  const cupomEncerrado = !!a && !!termos && beneficioEncerrado(a, termos, hoje);
   return {
     modo: modoAsaas(),
     estado,
@@ -170,21 +176,51 @@ export async function telaDaAssinatura(empresaId: string, agora: Date = new Date
         // O desconto vale nas faturas que vencem ANTES de descontoAte: a tela mostra o último dia
         descontoAte: a.descontoAte ? somarDias(chaveDiaCivil(a.descontoAte), -1) : null,
         precoGarantidoAte: a.precoGarantidoAte ? chaveDiaCivil(a.precoGarantidoAte) : null,
+        encerrado: cupomEncerrado,
       } : null,
       reajuste: reajusteDe(a),
       acessoAte: a.situacao === "CANCELADA" && a.acessoAte ? chaveDiaCivil(a.acessoAte) : null,
-      cancelar: a.situacao === "CANCELADA" || a.situacao === "ISENTA" ? null : {
-        ate: await fimDoUsoAoCancelar(a, agora),
+      cancelar: !ate ? null : {
+        ate, semMesPago: ate < hoje,
         noTeste: estado.fase === "TESTE",
-        perdeCupom: termos && (termos.tipoDesconto === "PRECO_GARANTIDO" || temDescontoNaFatura(termos)) ? termos.codigo : null,
+        perdeCupom: termos && !cupomEncerrado && (termos.tipoDesconto === "PRECO_GARANTIDO" || temDescontoNaFatura(termos)) ? termos.codigo : null,
         garantia: termos?.tipoDesconto === "PRECO_GARANTIDO",
       },
+      reativar: podeReativar(a, hoje) && a.plano && planoContratavel(a.plano)
+        ? { valorCentavos: a.plano.valorCentavos!, vencimento: a.formaPagamento ? primeiroVencimentoDe(a, hoje) : null } : null,
     } : null,
     planos: planos.filter((p) => p.ativo),
     cobrancas: (a?.cobrancas ?? []).map(paraCobranca),
     vagas,
     iaNoTeste: ia,
   };
+}
+
+/** O benefício do cupom já acabou (perdido ao cancelar, ou o prazo passou)? Os dias de teste não contam aqui. */
+function beneficioEncerrado(a: { precoGarantidoAte: Date | null; descontoAte: Date | null; descontoEncerradoEm: Date | null }, termos: TermosDaAssinatura, hoje: string): boolean {
+  if (termos.tipoDesconto === "PRECO_GARANTIDO") return !!a.precoGarantidoAte && chaveDiaCivil(a.precoGarantidoAte) < hoje;
+  if (temDescontoNaFatura(termos)) return !!a.descontoEncerradoEm || (!!a.descontoAte && chaveDiaCivil(a.descontoAte) <= hoje);
+  return false;
+}
+
+/** Há o que cancelar: assinou, ou ainda está no teste. Só com a cobrança ligada (sem assinar), nada: cancelar travaria a empresa. */
+const temOQueCancelar = (a: { situacao: string; asaasAssinaturaId: string | null; testeAte: Date | null }, hoje: string) =>
+  a.situacao !== "CANCELADA" && a.situacao !== "ISENTA"
+  && (!!a.asaasAssinaturaId || (a.situacao === "TESTE" && !!a.testeAte && chaveDiaCivil(a.testeAte) >= hoje));
+
+/** Cancelada e ainda com acesso (hoje conta). */
+const podeReativar = (a: { situacao: string; acessoAte: Date | null }, hoje: string) =>
+  a.situacao === "CANCELADA" && !!a.acessoAte && chaveDiaCivil(a.acessoAte) >= hoje;
+
+/**
+ * O vencimento da 1ª fatura de quem assina (ou reativa) agora: no teste que ainda corre, o último dia dele; cancelada com
+ * o mês pago ainda correndo, o dia seguinte ao fim dele (sem pagar o mesmo período duas vezes); senão, hoje.
+ */
+function primeiroVencimentoDe(a: { situacao: string; testeAte: Date | null; acessoAte: Date | null; primeiroPagamentoEm: Date | null }, hoje: string): string {
+  const cancelada = a.situacao === "CANCELADA";
+  if (a.testeAte && chaveDiaCivil(a.testeAte) >= hoje && (!cancelada || !a.primeiroPagamentoEm)) return chaveDiaCivil(a.testeAte);
+  if (podeReativar(a, hoje)) return somarDias(chaveDiaCivil(a.acessoAte!), 1);
+  return hoje;
 }
 
 async function planoParaContratar(planoId: unknown) {
@@ -240,6 +276,7 @@ export async function assinar(
   corpo: { planoId?: unknown; forma?: unknown; cupom?: unknown },
   agora: Date = new Date(),
   autorNome: string | null = null,
+  reativando = false,
 ): Promise<TelaAssinatura> {
   const gw = gatewayAsaas();
   if (!gw) throw new ErroAssinatura(MSG_DESLIGADA, 409);
@@ -312,11 +349,7 @@ export async function assinar(
       const proxima = await prisma.cobrancaFrivo.findFirst({ where: { assinaturaId: a.id, situacao: { in: ["PENDENTE", "VENCIDA"] } }, orderBy: { vencimento: "asc" }, select: { vencimento: true } });
       primeiraFatura = proxima ? chaveDiaCivil(proxima.vencimento) : hoje;
     } else {
-      const noTeste = a.situacao !== "CANCELADA" && a.testeAte && (diasAteDiaCivil(a.testeAte, agora) ?? -1) >= 0;
-      // Cancelada com o mês pago ainda correndo: a 1ª fatura nova vence no dia seguinte ao fim dele (sem pagar o mesmo
-      // período duas vezes)
-      const pagoAte = a.situacao === "CANCELADA" && a.acessoAte && chaveDiaCivil(a.acessoAte) >= hoje ? chaveDiaCivil(a.acessoAte) : null;
-      const primeiroVencimento = noTeste ? chaveDiaCivil(a.testeAte!) : pagoAte ? somarDias(pagoAte, 1) : hoje;
+      const primeiroVencimento = primeiroVencimentoDe(a, hoje);
       // Contra cobrança em dobro: a assinatura que o Asaas já tem ativa para a empresa (criada num clique cuja resposta se
       // perdeu) é usada, com o valor e a forma de agora, em vez de criar outra
       const existente = await gw.assinaturaAtivaDaEmpresa(empresaId);
@@ -353,7 +386,8 @@ export async function assinar(
     });
     for (const c of cobrancas) await aplicarCobranca({ id: a.id, empresaId }, c);
     const porMes = `${reais(valorCentavos)} por mês${valorCentavos !== base ? ` (cheio ${reais(base)})` : ""}`;
-    if (!jaAssinada) await registrarEvento(prisma, empresaId, "ASSINATURA", `Assinou o plano ${plano.nome}: ${porMes}, ${ROTULO_FORMA[forma]}.`, autorNome);
+    if (reativando) await registrarEvento(prisma, empresaId, "ASSINATURA", `Assinatura reativada no plano ${plano.nome}: ${porMes}, ${ROTULO_FORMA[forma]}. A 1ª fatura vence em ${dataBR(primeiraFatura)}.`, autorNome);
+    else if (!jaAssinada) await registrarEvento(prisma, empresaId, "ASSINATURA", `Assinou o plano ${plano.nome}: ${porMes}, ${ROTULO_FORMA[forma]}.`, autorNome);
     else if (antes.planoId !== plano.id) await registrarEvento(prisma, empresaId, "TROCA_PLANO", `Plano trocado para ${plano.nome}: ${porMes}.${reajusteSai ? " O reajuste marcado foi cancelado." : ""}`, autorNome);
     else if (antes.forma !== forma) await registrarEvento(prisma, empresaId, "FORMA", `Forma de pagamento: ${ROTULO_FORMA[forma]}.`, autorNome);
   } catch (e) {
@@ -550,6 +584,7 @@ export async function cancelarAssinatura(
   if (!a) throw new ErroAssinatura("A empresa ainda não tem assinatura.", 409);
   if (a.situacao === "ISENTA") throw new ErroAssinatura("A empresa é isenta: não há cobrança a cancelar.", 409);
   if (a.situacao === "CANCELADA") throw new ErroAssinatura("A assinatura já está cancelada.", 409);
+  if (origem === "EMPRESA" && !temOQueCancelar(a, chaveDiaCivil(hojeDiaCivil(agora)))) throw new ErroAssinatura("Não há assinatura a cancelar.", 409);
   const motivo = origem === "EMPRESA" && typeof opcoes.motivo === "string" && opcoes.motivo.trim()
     ? opcoes.motivo.trim().replace(/\s+/g, " ").slice(0, MAX_MOTIVO) : null;
   if (origem !== "ASAAS" && a.asaasAssinaturaId) {
@@ -590,6 +625,28 @@ export async function cancelarAssinatura(
     await avisarDonoDoCancelamento({ empresaId, plano: a.plano?.nome ?? null, motivo, ate, autorNome }, opcoes.enviar ?? enviarEmailDoFrivo)
       .catch((e) => console.error("[assinatura] aviso do cancelamento ao dono", e instanceof Error ? e.message : e));
   }
+}
+
+/**
+ * Reativa a assinatura cancelada enquanto a empresa ainda tem acesso: o mesmo plano e a mesma forma de pagamento, pelo
+ * preço do plano no dia; a 1ª fatura só vence depois do período já pago. No teste sem forma de pagamento escolhida, o
+ * teste continua até o fim, sem cobrança. O benefício do cupom perdido no cancelamento não volta. Passado o acesso, é
+ * assinar de novo.
+ */
+export async function reativarAssinatura(empresaId: string, autorNome: string | null = null, agora: Date = new Date()): Promise<TelaAssinatura> {
+  if (modoAsaas() === "desligado") throw new ErroAssinatura(MSG_DESLIGADA, 409);
+  const a = await prisma.assinaturaFrivo.findUnique({ where: { empresaId } });
+  if (a?.situacao !== "CANCELADA") throw new ErroAssinatura("A assinatura não está cancelada.", 409);
+  if (!podeReativar(a, chaveDiaCivil(hojeDiaCivil(agora)))) throw new ErroAssinatura("O acesso já terminou. Assine um plano para voltar a usar.", 409);
+  if (a.formaPagamento) return assinar(empresaId, { planoId: a.planoId, forma: a.formaPagamento }, agora, autorNome, true);
+  const plano = await planoParaContratar(a.planoId);
+  const voltou = await prisma.assinaturaFrivo.updateMany({
+    where: { id: a.id, situacao: "CANCELADA" },
+    data: { situacao: "TESTE", valorCentavos: plano.valorCentavos, canceladaEm: null, acessoAte: null, canceladaPor: null, cancelamentoMotivo: null },
+  });
+  if (!voltou.count) throw new ErroAssinatura("A assinatura não está cancelada.", 409);
+  await registrarEvento(prisma, empresaId, "TESTE", `Teste grátis reativado no plano ${plano.nome}, até ${dataBR(chaveDiaCivil(a.testeAte!))}.`, autorNome);
+  return telaDaAssinatura(empresaId, agora);
 }
 
 /** O e-mail ao dono do Frivo (cada SUPER_ADMIN ativo) quando a empresa cancela pela própria tela. */
@@ -773,11 +830,11 @@ export async function acaoDoDono(
     await prisma.assinaturaFrivo.update({ where: { empresaId }, data: { situacao: "ATIVA" } });
     await registrarEvento(prisma, empresaId, "ISENCAO", "Isenção retirada: a assinatura volta a ser cobrada.", autorNome);
   } else if (acao === "ligar-cobranca") {
-    // Quem já usa o Frivo fica com uso livre até aqui: a empresa passa a ver "Plano e assinatura" e escolhe o plano.
+    // Quem já usa o Frivo fica com uso livre até aqui: a empresa passa a ver "Plano e faturamento" e escolhe o plano.
     // Sem teste grátis, sem fatura e sem trava até assinar
     if (a) throw new ErroAssinatura(a.situacao === "ISENTA" ? "A empresa é isenta: tire a isenção para cobrar." : "A cobrança desta empresa já está ligada.", 409);
     await prisma.assinaturaFrivo.create({ data: { empresaId, situacao: "ATIVA" } });
-    await registrarEvento(prisma, empresaId, "ASSINATURA", "Cobrança ligada pelo Frivo: a empresa escolhe o plano em Plano e assinatura.", autorNome);
+    await registrarEvento(prisma, empresaId, "ASSINATURA", "Cobrança ligada pelo Frivo: a empresa escolhe o plano em Plano e faturamento.", autorNome);
   } else if (acao === "iniciar-teste") {
     if (a?.asaasAssinaturaId) throw new ErroAssinatura("A empresa já assinou.", 409);
     if (a?.situacao === "ISENTA") throw new ErroAssinatura("Tire a isenção antes.", 409);

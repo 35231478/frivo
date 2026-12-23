@@ -26,7 +26,7 @@ export function emailDoReajuste(empresa: string, valorAtual: number, valorNovo: 
   const html = [
     `<p>O valor da assinatura do Frivo da ${escaparHtml(empresa)} passa de ${reais(valorAtual)} para ${reais(valorNovo)} por mês.</p>`,
     `<p>Vale nas faturas que vencem a partir de ${dataBR(data)}. As faturas anteriores não mudam.</p>`,
-    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e assinatura</a></p>` : "",
+    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e faturamento</a></p>` : "",
   ].join("");
   return { assunto, html };
 }
@@ -36,7 +36,7 @@ export function emailDoReajusteCancelado(empresa: string, valorAtual: number, da
   const html = [
     `<p>O reajuste da assinatura do Frivo da ${escaparHtml(empresa)} marcado para ${dataBR(data)} foi cancelado.</p>`,
     `<p>O valor continua ${reais(valorAtual)} por mês.</p>`,
-    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e assinatura</a></p>` : "",
+    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e faturamento</a></p>` : "",
   ].join("");
   return { assunto, html };
 }

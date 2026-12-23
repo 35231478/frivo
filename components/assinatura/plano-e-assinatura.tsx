@@ -110,7 +110,7 @@ function UsoDoPlano({ vagas, ia }: { vagas: TelaAssinatura["vagas"]; ia: TelaAss
 }
 
 /**
- * Configurações › Plano e assinatura (só o administrador da empresa): a situação, os planos (teste grátis, assinar,
+ * Configurações › Plano e faturamento (só o administrador da empresa): a situação, os planos (teste grátis, assinar,
  * trocar), a forma de pagamento e as faturas com o link de pagamento do Asaas. O cartão é digitado na página do Asaas.
  */
 export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
@@ -197,6 +197,19 @@ export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
     setMotivo("");
   }
 
+  async function reativar() {
+    const r = assinatura?.reativar;
+    if (!r) return;
+    const ok = await confirmar({
+      titulo: "Reativar a assinatura?",
+      mensagem: r.vencimento
+        ? `Plano ${assinatura!.planoNome}: ${reais(r.valorCentavos)} por mês${assinatura!.formaPagamento ? `, ${ROTULO_FORMA[assinatura!.formaPagamento]}` : ""}. A próxima fatura vence em ${dataBR(r.vencimento)}.`
+        : `O teste grátis continua até ${dataBR(assinatura!.testeAte)}, sem cobrança.`,
+      confirmarTexto: "Reativar assinatura", cancelarTexto: "Voltar",
+    });
+    if (ok) await pedir({ acao: "reativar" }, "Assinatura reativada.");
+  }
+
   async function comecarTeste(p: PlanoTela) {
     const x = cupomVale(p) ? previaDe(p) : null;
     const ok = await confirmar({
@@ -230,6 +243,9 @@ export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
             {assinatura.formaPagamento && <> · {ROTULO_FORMA[assinatura.formaPagamento]}</>}
           </p>
         )}
+        {assinatura?.reativar && !desligada && (
+          <button type="button" className="btn-primary mt-3" disabled={enviando} onClick={reativar} data-reativar>Reativar assinatura</button>
+        )}
         {aPagar.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
             {aPagar.slice(0, 1).map((c) => (
@@ -242,9 +258,9 @@ export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
         {cupomAtual && (
           <p className="mt-1 flex items-center gap-1.5 text-sm text-ink" data-cupom-atual={cupomAtual.codigo}>
             <Ticket className="w-3.5 h-3.5 text-acento shrink-0" aria-hidden />
-            Cupom {cupomAtual.codigo}: {cupomAtual.resumo}
-            {cupomAtual.descontoAte ? `. Desconto até ${dataBR(cupomAtual.descontoAte)}` : ""}
-            {cupomAtual.precoGarantidoAte ? `. Preço garantido até ${dataBR(cupomAtual.precoGarantidoAte)}` : ""}
+            {cupomAtual.encerrado ? `Cupom ${cupomAtual.codigo} encerrado` : <>Cupom {cupomAtual.codigo}: {cupomAtual.resumo}
+              {cupomAtual.descontoAte ? `. Desconto até ${dataBR(cupomAtual.descontoAte)}` : ""}
+              {cupomAtual.precoGarantidoAte ? `. Preço garantido até ${dataBR(cupomAtual.precoGarantidoAte)}` : ""}</>}
           </p>
         )}
         {assinatura?.reajuste && (
@@ -302,7 +318,7 @@ export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
           <div className="space-y-3 text-sm text-ink" data-janela-cancelar>
             <p data-cancelar-ate>
               {assinatura.cancelar.noTeste ? "No teste grátis nada é cobrado. " : "A cobrança para. "}
-              Uso normal até {dataBR(assinatura.cancelar.ate)}; depois, somente leitura.
+              {assinatura.cancelar.semMesPago ? "Sem mês pago em vigor, o sistema fica somente leitura a partir de hoje." : `Uso normal até ${dataBR(assinatura.cancelar.ate)}; depois, somente leitura.`}
             </p>
             <p>Nada é apagado. É possível assinar de novo a qualquer hora.</p>
             {assinatura.cancelar.perdeCupom && (

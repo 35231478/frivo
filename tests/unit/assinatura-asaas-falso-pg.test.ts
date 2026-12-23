@@ -416,7 +416,7 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     // A tela mostra a prévia: até quando usa
     como(`u_${e}`, e);
     const t = await json(await rota.GET());
-    expect(t.d.assinatura.cancelar).toEqual({ ate: "2028-06-30", noTeste: false, perdeCupom: null, garantia: false });
+    expect(t.d.assinatura.cancelar).toEqual({ ate: "2028-06-30", semMesPago: false, noTeste: false, perdeCupom: null, garantia: false });
 
     const r = await cliente(e, { acao: "cancelar", motivo: "  Preço   alto para o momento  " });
     expect(r.status).toBe(200);
@@ -456,7 +456,7 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     expect(asaas.cobrancasDa(sub)).toMatchObject([{ dueDate: "2028-07-30" }]);
     como(`u_${e}`, e);
     const t = await json(await rota.GET());
-    expect(t.d.assinatura.cancelar).toEqual({ ate: "2028-07-30", noTeste: true, perdeCupom: "FUNDADOR2", garantia: true });
+    expect(t.d.assinatura.cancelar).toEqual({ ate: "2028-07-30", semMesPago: false, noTeste: true, perdeCupom: "FUNDADOR2", garantia: true });
 
     const enviados: { para: string; assunto: string; html: string }[] = [];
     await srv.cancelarAssinatura(e, "EMPRESA", "Adm eFundSai", new Date(), {
@@ -485,6 +485,86 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     expect((await cliente(e, { acao: "assinar", planoId: PC, forma: "PIX" })).status).toBe(200);
     expect(asaas.cobrancasDa(await subDa(e)).filter((c) => !c.deleted).map((c) => c.value)).toEqual([797]);
     await prisma.planoFrivo.update({ where: { id: PC }, data: { valorCentavos: 69700 } });
+  });
+
+  it("reativar com o mês pago correndo: volta no mesmo plano e forma, sem cobrar o período já pago; depois do acesso, só assinando", async () => {
+    dia("2028-06-01");
+    const e = await empresa("eVolta");
+    // Só com a cobrança ligada (sem assinar) não há o que cancelar: cancelar deixaria a empresa em somente leitura
+    expect((await dono(e, { acao: "ligar-cobranca" })).status).toBe(200);
+    expect(await cliente(e, { acao: "cancelar" })).toMatchObject({ status: 409, d: { erro: "Não há assinatura a cancelar." } });
+    expect((await json(await rota.GET())).d.assinatura).toMatchObject({ cancelar: null, reativar: null });
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+
+    expect((await cliente(e, { acao: "assinar", planoId: PE, forma: "PIX" })).status).toBe(200);
+    // Ainda sem pagar nada: a prévia avisa que não há mês pago
+    expect((await json(await rota.GET())).d.assinatura.cancelar).toMatchObject({ ate: "2028-05-31", semMesPago: true });
+    expect(await cliente(e, { acao: "reativar" })).toMatchObject({ status: 409, d: { erro: "A assinatura não está cancelada." } });
+    const antiga = await subDa(e);
+    const [jun] = asaas.cobrancasDa(antiga);
+    asaas.pagar(jun.id, "2028-06-01", "RECEIVED");
+    await aviso(asaas.aviso("PAYMENT_RECEIVED", jun.id));
+    dia("2028-06-10");
+    const c = await cliente(e, { acao: "cancelar", motivo: "Engano" });
+    expect(c.d.assinatura.reativar).toEqual({ valorCentavos: 39700, vencimento: "2028-07-01" });
+
+    // Só o administrador
+    como("uTec", e, "TECNICO");
+    expect((await json(await rota.POST(new NextRequest("http://localhost/api/assinatura", { method: "POST", body: JSON.stringify({ acao: "reativar" }) })))).status).toBe(403);
+    dia("2028-06-30"); // o último dia de acesso ainda vale
+    const r = await cliente(e, { acao: "reativar" });
+    expect(r.status).toBe(200);
+    expect(r.d.assinatura).toMatchObject({ situacao: "ATIVA", planoId: PE, formaPagamento: "PIX", acessoAte: null, reativar: null });
+    expect(await ass(e)).toMatchObject({ canceladaEm: null, canceladaPor: null, cancelamentoMotivo: null });
+    const nova = await subDa(e);
+    expect(nova).not.toBe(antiga);
+    expect(asaas.ativasDa(e)).toHaveLength(1);
+    expect(asaas.cobrancasDa(nova)).toMatchObject([{ value: 397, dueDate: "2028-07-01", billingType: "PIX" }]);
+    expect((await prisma.assinaturaFrivoEvento.findMany({ where: { empresaId: e } })).map((x: any) => x.descricao).join(" ")).toContain("Assinatura reativada no plano Essencial");
+    expect((await srv.painelDoDono(new Date())).linhas.find((l: any) => l.empresaId === e)!.cancelamento).toBeNull();
+    dia("2028-07-01");
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+
+    // Outra que deixa o acesso terminar: reativar não vale mais
+    dia("2028-07-02");
+    asaas.pagar(asaas.cobrancasDa(nova)[0].id, "2028-07-02", "RECEIVED");
+    await aviso(asaas.aviso("PAYMENT_RECEIVED", asaas.cobrancasDa(nova)[0].id));
+    expect((await cliente(e, { acao: "cancelar" })).status).toBe(200);
+    dia("2028-08-01");
+    expect(await fase(e)).toEqual({ fase: "LEITURA", bloqueada: true });
+    expect((await json(await rota.GET())).d.assinatura.reativar).toBeNull();
+    expect(await cliente(e, { acao: "reativar" })).toMatchObject({ status: 409, d: { erro: "O acesso já terminou. Assine um plano para voltar a usar." } });
+    expect(asaas.ativasDa(e)).toHaveLength(0);
+  });
+
+  it("reativar no teste grátis: sem forma escolhida, o teste continua sem cobrança; com boleto, a fatura volta ao fim do teste; o preço garantido perdido não volta", async () => {
+    dia("2028-06-01");
+    const e = await empresa("eTesteVolta");
+    await srv.comecarTeste(e, PC, new Date(), "FUNDADOR2");
+    dia("2028-06-05");
+    const c = await cliente(e, { acao: "cancelar" });
+    expect(c.d.assinatura).toMatchObject({ reativar: { valorCentavos: 69700, vencimento: null }, cupom: { codigo: "FUNDADOR2", encerrado: true } });
+    const pedidos = asaas.pedidos.length;
+    const r = await cliente(e, { acao: "reativar" });
+    expect(r.status).toBe(200);
+    expect(r.d.assinatura).toMatchObject({ situacao: "TESTE", testeAte: "2028-07-30", assinou: false, cancelar: { ate: "2028-07-30", noTeste: true, perdeCupom: null } });
+    expect(asaas.pedidos.length).toBe(pedidos); // nada foi ao Asaas
+    expect(await faturas(e)).toHaveLength(0);
+    expect(await fase(e)).toEqual({ fase: "TESTE", bloqueada: false });
+
+    // Com o boleto escolhido no teste: a 1ª fatura volta ao último dia do teste, pelo preço do plano no dia
+    expect((await cliente(e, { acao: "assinar", planoId: PC, forma: "BOLETO" })).status).toBe(200);
+    expect((await cliente(e, { acao: "cancelar" })).status).toBe(200);
+    await prisma.planoFrivo.update({ where: { id: PC }, data: { valorCentavos: 79700 } });
+    try {
+      expect((await json(await rota.GET())).d.assinatura.reativar).toEqual({ valorCentavos: 79700, vencimento: "2028-07-30" });
+      expect((await cliente(e, { acao: "reativar" })).status).toBe(200);
+      expect(asaas.cobrancasDa(await subDa(e))).toMatchObject([{ value: 797, dueDate: "2028-07-30", billingType: "BOLETO" }]);
+    } finally {
+      await prisma.planoFrivo.update({ where: { id: PC }, data: { valorCentavos: 69700 } });
+    }
+    expect(await fase(e)).toEqual({ fase: "TESTE", bloqueada: false });
+    expect(asaas.ativasDa(e)).toHaveLength(1);
   });
 
   it("a resposta do Asaas se perde depois de criar a assinatura (ou a lista falha): o novo clique não cria outra", async () => {

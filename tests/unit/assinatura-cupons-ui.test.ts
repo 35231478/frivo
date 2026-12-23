@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Cupons da assinatura do Frivo, as telas num DOM de verdade (API simulada):
- *  - Plano e assinatura: "Tenho um cupom", conferir (o código vai em maiúsculas), a prévia no cartão do plano com o preço
+ *  - Plano e faturamento: "Tenho um cupom", conferir (o código vai em maiúsculas), a prévia no cartão do plano com o preço
  *    cheio, o desconto e até quando vale, ANTES de confirmar; o teste e a assinatura levam o cupom; o motivo da recusa;
  *    o link com o cupom confere sozinho; já no teste, "Aplicar cupom"; com a chave do Asaas, sem a palavra "Simulação";
  *  - o painel do dono: o resumo (teste acabando, recebido por mês), novo cupom, pausar, excluir só sem uso, prorrogar o
@@ -79,7 +79,7 @@ const PREVIA_FUNDADOR = {
   ],
 };
 
-describe("Plano e assinatura: o cupom", () => {
+describe("Plano e faturamento: o cupom", () => {
   it("Tenho um cupom: confere, mostra a prévia no cartão e o teste leva o cupom", async () => {
     const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
     const div = await montar(createElement(PlanoEAssinatura, { inicial: tela() }));

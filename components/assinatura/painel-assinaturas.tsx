@@ -191,7 +191,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
       },
       "ligar-cobranca": {
         titulo: `Ligar a cobrança de ${l.nome}?`,
-        mensagem: "A empresa passa a ver Plano e assinatura e escolhe o plano. Nada é cobrado antes de assinar.",
+        mensagem: "A empresa passa a ver Plano e faturamento e escolhe o plano. Nada é cobrado antes de assinar.",
         confirmarTexto: "Ligar cobrança", ok: "Cobrança ligada.",
       },
       "cancelar-reajuste": {

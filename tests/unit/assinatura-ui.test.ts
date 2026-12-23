@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Assinatura do Frivo, as telas num DOM de verdade (API simulada):
- *  - Plano e assinatura: sem assinatura, "Começar teste grátis" (confirma) e "Assinar" escolhendo Cartão, Pix ou
+ *  - Plano e faturamento: sem assinatura, "Começar teste grátis" (confirma) e "Assinar" escolhendo Cartão, Pix ou
  *    boleto (o POST leva o plano e a forma; nada de dado de cartão na tela); a fatura em aberto com "Pagar" para o
  *    link do Asaas; em atraso, a frase da carência; plano sem valor não é contratável; desligada não oferece nada;
  *    a recusa da API aparece e a tela não muda;
@@ -61,7 +61,7 @@ const tela = (o: Partial<TelaAssinatura> = {}): TelaAssinatura => ({
   modo: "simulado", estado: estado() as any, rotulo: "Sem assinatura", assinatura: null, planos: [P1, P2], cobrancas: [], vagas: VAGAS, iaNoTeste: null, ...o,
 });
 
-describe("Plano e assinatura", () => {
+describe("Plano e faturamento", () => {
   it("sem assinatura: teste grátis (confirma) e Assinar com a forma escolhida; nenhum campo de cartão", async () => {
     const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
     const div = await montar(createElement(PlanoEAssinatura, { inicial: tela() }));
@@ -172,6 +172,28 @@ describe("Plano e assinatura", () => {
     resposta = { status: 200, corpo: tela() };
     await clicar(j.querySelector("[data-confirmar-cancelar]"));
     expect(chamadas).toEqual([{ url: "/api/assinatura", metodo: "POST", corpo: { acao: "cancelar" } }]);
+  });
+
+  it("cancelada e ainda com acesso: Reativar assinatura confirma o valor e o vencimento; sem mês pago, a janela de cancelar avisa", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const cancelada = { situacao: "CANCELADA", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: "PIX" as const, testeAte: null, assinou: false, cupom: null, reajuste: null,
+      acessoAte: "2027-02-28", cancelar: null, reativar: { valorCentavos: 14990, vencimento: "2027-03-01" } };
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: tela({ rotulo: "Cancelada", estado: estado({ fase: "EM_DIA" }) as any, assinatura: cancelada }) }));
+    // Voltar: nada é pedido
+    avisos.confirmar.mockResolvedValueOnce(false);
+    await clicar(div.querySelector("[data-reativar]"));
+    expect(chamadas).toHaveLength(0);
+    const pedido = (avisos.confirmar.mock.calls.at(-1) as any)[0];
+    expect(pedido).toMatchObject({ titulo: "Reativar a assinatura?", confirmarTexto: "Reativar assinatura", cancelarTexto: "Voltar" });
+    expect(pedido.mensagem.replace(/\u00a0/g, " ")).toBe("Plano Essencial: R$ 149,90 por mês, Pix. A próxima fatura vence em 01/03/2027.");
+    resposta = { status: 200, corpo: tela({ rotulo: "Em dia", estado: estado({ fase: "EM_DIA" }) as any,
+      assinatura: { ...cancelada, situacao: "ATIVA", assinou: true, acessoAte: null, reativar: null, cancelar: { ate: "2026-01-01", semMesPago: true, noTeste: false, perdeCupom: null, garantia: false } } }) };
+    await clicar(div.querySelector("[data-reativar]"));
+    expect(chamadas).toEqual([{ url: "/api/assinatura", metodo: "POST", corpo: { acao: "reativar" } }]);
+    expect(avisos.toast).toHaveBeenCalledWith("Assinatura reativada.");
+    expect(div.querySelector("[data-reativar]")).toBeNull();
+    await clicar(div.querySelector("[data-abrir-cancelar]"));
+    expect(document.querySelector("[data-cancelar-ate]")?.textContent).toBe("A cobrança para. Sem mês pago em vigor, o sistema fica somente leitura a partir de hoje.");
   });
 
   it("a recusa da API aparece e a tela não muda; desligada não oferece nada; isenta não mostra planos", async () => {
