@@ -44,7 +44,10 @@ describe("SQL do perfil Administrativo: o que cada arquivo faz (leitura)", () =>
     expect(corpo).not.toMatch(/\b(UPDATE|DELETE|DROP|TRUNCATE|ALTER)\b/i);
     expect(corpo.match(/INSERT INTO/g)).toHaveLength(1);
     const json = corpo.match(/'(\{"dashboard".*\})'::jsonb/)?.[1];
-    expect(JSON.parse(json!)).toEqual(administrativo().permissoes);
+    // A garantia de cortesia (23/12) nasce desligada: no perfil gravado antes dela, a ausência vale desligada
+    const { garantiaCortesia, ...ordens } = administrativo().permissoes.ordens as Record<string, boolean>;
+    expect(garantiaCortesia).toBe(false);
+    expect(JSON.parse(json!)).toEqual({ ...administrativo().permissoes, ordens });
     expect(corpo).toContain(`'${DESCRICAO_ADMINISTRATIVO}'`);
     expect(corpo).toContain(`'${CORES_PERFIL.ADMINISTRATIVO}'`);
   });

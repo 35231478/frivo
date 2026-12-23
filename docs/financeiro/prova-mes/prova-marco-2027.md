@@ -72,9 +72,9 @@ Todas as linhas abaixo bateram, linha a linha.
 | Saldo das contas | Contas | Banco 24.415,00; Caixa 4.050,00; Cartão -450,00; total 28.015,00 |
 | Extrato, baixas a baixa | Caixa | Entraram 15.095,00 e saíram 7.780,00, em 12 baixas |
 | Visão de caixa (DRE pelo caixa) | DRE | Receita 15.095,00; custos -3.040,00; despesas -4.740,00; resultado 7.315,00 |
-| DRE por competência | DRE | Receita bruta 22.900,00; retenções -650,00; custos -4.040,00; despesas -6.390,00 (com a perda de 800,00); resultado 11.820,00 |
-| DRE por centro de custo | DRE por centro | Campo 17.410,00; Sede -5.590,00 |
-| Competência, conta a conta | Competência | Receitas 22.250,00; despesas -9.630,00; total 12.620,00 |
+| DRE por competência | DRE e Encargos | Receita bruta 22.900,00; retenções -650,00; custos -4.100,00; despesas -6.350,00 (com a perda de 800,00); receitas financeiras 105,00; despesas financeiras -140,00; resultado 11.765,00 |
+| DRE por centro de custo | DRE por centro | Campo 17.355,00; Sede -5.590,00 |
+| Competência, conta a conta | Competência e Encargos | Receitas 22.355,00; despesas -9.790,00; total 12.565,00 |
 | Fluxo de caixa diário, dia a dia | Fluxo diário | Começa em -300,00; termina em 30.065,00 com o que ainda vence até 31/03 |
 | Fluxo de caixa mensal | Fluxo mensal | Previsto: recebe 20.750,00 e paga 10.330,00. Realizado: recebe 15.095,00 e paga 7.780,00 |
 | Contas por vencimento (relação de contas) | Por vencimento | Em aberto 3.050,00; a vencer 1.600,00; hoje 450,00; vencido 1.000,00; baixado 7.315,00; perda 800,00 |
@@ -86,12 +86,14 @@ Todas as linhas abaixo bateram, linha a linha.
 
 ### Por que caixa e competência dão resultados diferentes
 
-A aba Ponte explica, conta a conta, a diferença de -4.505,00 entre os 11.820,00 da competência e os 7.315,00 do caixa:
+A aba Ponte explica, conta a conta, a diferença de -4.450,00 entre os 11.765,00 da competência e os 7.315,00 do caixa:
 
 - O que é de março mas não entrou: R5, R6 (parte), R7, R8 e R10.
 - O que é de fevereiro e entrou ou saiu em março: R9 e P8.
-- Juros, multa e desconto da receita: mudam só o caixa.
 - O que é de março mas não saiu: P4 (parte), P5, P7 e P10.
+
+Juros, multa e desconto não mudam o resultado: entram nos dois na data da baixa. Na competência, cada um na categoria
+dele; no caixa, com a própria conta.
 
 A retenção não muda o resultado: o caixa recebe o líquido, e a competência mostra o bruto menos a retenção.
 
@@ -108,12 +110,11 @@ teste: o formato da tabela da DRE, e o -0 contra o 0 no fluxo diário.
 
 Nenhuma é defeito: todas seguem decisões já tomadas. A planilha deixa claro onde cada uma pesa.
 
-- **Juros, multa e desconto (D-03).**
-  - Na receita, eles não entram na competência. No caixa, entram na categoria da própria conta (Manutenção,
-    Instalação), e não em Receitas financeiras nem em Despesas financeiras.
-  - Em março, a DRE por competência não mostra os 45,00 de juros e multa nem os 100,00 de desconto da receita.
-  - Na despesa, eles entram no valor da conta, também na categoria dela.
-- **Previsto do fluxo mensal.** É uma consequência do D-03:
+- **Juros, multa e desconto (decisão de 22/12, no lugar do D-03).**
+  - Na competência, cada um entra na data da baixa, na categoria padrão dele: em março, 105,00 em Receitas financeiras
+    e 140,00 em Despesas financeiras (aba Encargos).
+  - No caixa, seguem com a própria conta (Manutenção, Instalação, Material), e não em linha à parte.
+- **Previsto do fluxo mensal.**
   - a receita entra pelo valor da conta, de 20.750,00;
   - a despesa entra pelo que foi pago, de 10.330,00, já com os encargos;
   - o diário só projeta o que ainda vai vencer;

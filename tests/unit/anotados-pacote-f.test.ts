@@ -148,7 +148,7 @@ describe("O3: perfil de Técnico sem ficha de técnico", () => {
     expect(tecnicoSemFicha(consulta)).toBe(false);
   });
   it("o app mostra o aviso de quem não está ligado a um técnico", () => {
-    expect(ler("lib/tecnico/sessao.ts")).toContain("não está ligado a um técnico ativo");
+    expect(ler("lib/tecnico/sessao.ts")).toContain("não está ligado a um colaborador ativo");
     // o guia do primeiro acesso não cobre o aviso: só abre com a ficha ligada
     expect(ler("app/tecnico/page.tsx")).toContain("configApp.primeiroAcesso.ativo && tecnico");
   });
