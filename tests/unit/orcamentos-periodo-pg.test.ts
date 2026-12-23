@@ -163,7 +163,7 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
   it("busca no período; todo o período acha o antigo; vazio oferece 'Ver todo o período'; sino acha respostas de outro mês", async () => {
     const vazio = await tela({ busca: "Proposta antiga" });
     expect(vazio.linhas).toEqual([]);
-    expect(vazio.h).toContain("Nenhum orçamento em novembro de 2026");
+    expect(vazio.h).toContain("Nenhum resultado para “Proposta antiga”.");
     expect(vazio.h).toContain("data-ver-todo-periodo");
     expect((await tela({ busca: "Proposta antiga", periodo: "todos" })).linhas).toEqual(["oOut"]);
     expect((await tela({ busca: "Proposta antiga", periodo: "todos" })).h).not.toContain("data-ver-todo-periodo");
