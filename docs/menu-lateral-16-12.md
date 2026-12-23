@@ -72,13 +72,14 @@ As junções:
 
 ## 23/12: comparação com o Field
 
-O menu continua o de 16/12. Mudou só o que a comparação pediu (linhas 1 a 5 e 7):
+O menu continua o de 16/12. Mudou só o que a comparação pediu (linhas 1 a 5, 7 e 107):
 
 | Grupo | O que mudou |
 |---|---|
 | Início | "Painel" virou "Início", o mesmo nome no menu, no título e na barra do celular |
 | Clientes | Entrou Localizações: a lista de todos os locais |
 | Operações | Entrou Atividades do dia |
+| Equipes | Entrou Equipes, com a lista; montar continua na gaveta |
 | Frota | Entrou Histórico de viagens |
 | Relatórios | Página própria do operacional; Cumprimento de prazos fica dentro dela |
 
