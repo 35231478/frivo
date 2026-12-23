@@ -10,6 +10,7 @@
  * Multiempresa: toda consulta filtra pelo `empresaId` de quem pede; os pagamentos e recebimentos pela empresa da conta.
  */
 
+import type { EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { prisma } from "@/lib/prisma";
 import type { ArquivoZip } from "@/lib/zip";
 import { lerBytes } from "@/lib/arquivos/servidor";
@@ -27,7 +28,7 @@ import { gerarXlsx } from "@/lib/folha/planilha";
 import { chaveDiaCivil, chaveHojeBR, periodoInstanteBR } from "@/lib/fuso";
 import { nomeDeArquivo, nomeDoComprovante, type ContagensFechamento } from "@/lib/contador/fechamento";
 
-export interface CtxFechamento { empresa: string; logo: string | null; geradoEm: string }
+export interface CtxFechamento { empresa: EmpresaDoTimbre; geradoEm: string }
 
 /** A conta financeira que não é cartão de crédito (o tipo é opcional: nulo é conta comum) */
 const SEM_CARTAO = [{ tipo: null }, { tipo: { not: "CARTAO_CREDITO" } }];
@@ -120,7 +121,7 @@ export async function arquivosDoFechamento(empresaId: string, mes: string, agora
   // As contas pagas e recebidas no mês, pela data da baixa
   const params: ParamsRelacao = { mes, filtro: "baixa", lados: ["receber", "pagar"], ...chipsDaUrl({}), ...niveisDaUrl({}) };
   const relacao = await relacaoContasDaEmpresa(empresaId, params, agora, semFolha);
-  const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: ctx.empresa, logo: ctx.logo, geradoEm: ctx.geradoEm });
+  const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: ctx.empresa, geradoEm: ctx.geradoEm });
   arquivos.push({ nome: `relatorios/contas-pagas-e-recebidas-${mes}.pdf`, bytes: pdf });
   const planilha = gerarXlsx([{ nome: "Pagas e recebidas", linhas: [titulosPlanilha(params), ...linhasPlanilha(relacao)], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }]);
   arquivos.push({ nome: `relatorios/contas-pagas-e-recebidas-${mes}.xlsx`, bytes: new Uint8Array(planilha) });
@@ -129,7 +130,7 @@ export async function arquivosDoFechamento(empresaId: string, mes: string, agora
   const contas = await contasDoMes(empresaId, instante);
   for (const c of contas) {
     const { relatorio } = await extratoDaConta(empresaId, c, mes, agora, semFolha);
-    const { pdf: p } = await desenharTabela({ relatorio, empresa: ctx.empresa, logo: ctx.logo, geradoEm: ctx.geradoEm });
+    const { pdf: p } = await desenharTabela({ relatorio, empresa: ctx.empresa, geradoEm: ctx.geradoEm });
     arquivos.push({ nome: `extratos/${relatorio.arquivo}.pdf`, bytes: p });
     arquivos.push({ nome: `extratos/${relatorio.arquivo}.xlsx`, bytes: new Uint8Array(planilhaDaTabela(relatorio, ctx.geradoEm)) });
   }

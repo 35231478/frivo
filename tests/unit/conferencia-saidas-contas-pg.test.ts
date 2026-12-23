@@ -71,17 +71,8 @@ const FATURA = { bruto: 1000.02, desconto: 50, nota: 950.02, base: 760.01, iss: 
 
 /** O texto escrito no PDF (os nossos saem com o texto em hexadecimal, um trecho por célula) */
 async function textoDoPdf(bytes: Uint8Array): Promise<string> {
-  const { PDFDocument, PDFRawStream } = await import("pdf-lib");
-  const { inflateSync } = await import("node:zlib");
-  const doc = await PDFDocument.load(bytes);
-  let out = "";
-  for (const [, o] of doc.context.enumerateIndirectObjects()) {
-    if (!(o instanceof PDFRawStream)) continue;
-    let t = "";
-    try { t = inflateSync(o.contents).toString("latin1"); } catch { continue; }
-    out += (t.match(/<[0-9A-Fa-f]+>\s*Tj/g) ?? []).map((x) => Buffer.from(x.slice(1, x.indexOf(">")), "hex").toString("latin1")).join(" ") + " ";
-  }
-  return out;
+  const { trechosDoPdf } = await import("./pdf-texto-util");
+  return (await trechosDoPdf(bytes)).join(" ");
 }
 
 const banco = bancoDeTeste("teste_saidas_contas");

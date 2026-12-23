@@ -13,8 +13,9 @@
  * do PMOC.
  */
 
-import { PDFDocument, StandardFonts } from "pdf-lib";
-import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
+import { PDFDocument } from "pdf-lib";
+import { C, MARGEM, type Desenho } from "@/lib/pdf/desenho";
+import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { embutirFoto } from "@/lib/pdf/imagem";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
 
@@ -37,7 +38,7 @@ export interface DependenteFicha {
 
 export interface DadosFicha {
   /** Cabeçalho: quem emite */
-  empresa: { nome: string; cnpj: string; cidade: string };
+  empresa: EmpresaDoTimbre;
   colaborador: { nome: string; cpf: string };
   /** "Emitido em …" do rodapé */
   geradoEm: string;
@@ -56,45 +57,30 @@ export interface DadosFicha {
 
 /* ───────────────────────── o desenho ───────────────────────── */
 
-function capaDaFicha(d: Desenho, dados: DadosFicha) {
-  d.novaPagina();
-  // Faixa do topo, por cima do cabeçalho corrido
-  d.caixa(0, 0, d.largura, 92, C.acentoClaro);
-  d.escrever(d.caber(dados.empresa.nome, d.util, 9, d.negrito), MARGEM, 22, { tamanho: 9, fonte: d.negrito, cor: C.acento });
-  d.escrever("Ficha de Admissão", MARGEM, 40, { tamanho: 20, fonte: d.negrito });
-  d.escrever("Dados para o eSocial — evento S-2200", MARGEM, 66, { tamanho: 9, cor: C.apoio });
-  d.y = 112;
-
-  d.tituloGrande(dados.colaborador.nome, 15, 22);
-  d.escrever(`CPF ${ou(dados.colaborador.cpf)}`, MARGEM, d.y, { tamanho: 10, cor: C.apoio });
-  d.y += 26;
-}
-
-/** Uma seção com título numerado e os campos dela. Seção vazia não aparece. */
-function bloco(d: Desenho, numero: number, titulo: string, linhas: LinhaFicha[]) {
+/** Uma seção com o título e os campos dela. Seção vazia não aparece. */
+function bloco(d: Desenho, titulo: string, linhas: LinhaFicha[]) {
   if (!linhas.length) return;
-  d.secao(numero, titulo);
+  d.titulo(titulo);
   d.campos(linhas);
 }
 
 /**
  * As colunas da tabela de dependentes. Exportada porque cada CABEÇALHO precisa caber na sua
- * coluna: o título sai em maiúsculas e, se não couber, vaza por cima da coluna vizinha (ou da
- * margem, na última). Um teste mede isso com a fonte de verdade.
+ * coluna. Um teste mede isso com a fonte de verdade.
  */
 export const colunasDependentes = (util: number) => [
-  { titulo: "Nome", largura: 158, negrito: true },
+  { titulo: "Nome", largura: util - 384, negrito: true },
   { titulo: "Parentesco", largura: 84 },
-  { titulo: "Nascimento", largura: 70 },
-  { titulo: "CPF", largura: 86 },
-  { titulo: "IRRF", largura: 34 },
-  { titulo: "Sal. família", largura: util - 432 },
+  { titulo: "Nascimento", largura: 66 },
+  { titulo: "CPF", largura: 84 },
+  { titulo: "Imposto de renda", largura: 68 },
+  { titulo: "Salário-família", largura: 82 },
 ];
 
-function blocoDependentes(d: Desenho, numero: number, dependentes: DependenteFicha[]) {
-  d.secao(numero, "Dependentes");
+function blocoDependentes(d: Desenho, dependentes: DependenteFicha[]) {
+  d.titulo("Dependentes");
   if (!dependentes.length) {
-    d.paragrafo("Nenhum dependente declarado.", { cor: C.apoio, depois: 8 });
+    d.paragrafo("Nenhum dependente declarado.", { tamanho: 9, cor: C.apoio, depois: 8 });
     return;
   }
   d.tabela(
@@ -113,31 +99,24 @@ async function desenharFicha(dados: DadosFicha): Promise<{ bytes: Uint8Array; pa
   doc.setSubject("Ficha de Admissão (eSocial S-2200)");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
 
-  const d = new Desenho(
-    doc,
-    await doc.embedFont(StandardFonts.Helvetica),
-    await doc.embedFont(StandardFonts.HelveticaBold),
-    { empresa: dados.empresa.nome, titulo: `Ficha de Admissão — ${dados.colaborador.nome}`, geradoEm: dados.geradoEm },
-  );
+  const padrao = await documentoPadrao(doc, dados.empresa, `Ficha de admissão de ${dados.colaborador.nome}`, dados.geradoEm), { d } = padrao;
+  d.novaPagina();
+  timbre(padrao, "Ficha de admissão", { linhas: [["eSocial", "Evento S-2200"]] });
+  d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
+  bloco(d, "Identificação", dados.identificacao);
+  bloco(d, "Documentos", dados.documentos);
+  bloco(d, "Endereço", dados.endereco);
+  bloco(d, "Contrato de trabalho", dados.contrato);
+  blocoDependentes(d, dados.dependentes);
+  bloco(d, "Dados bancários", dados.bancarios);
 
-  capaDaFicha(d, dados);
-  bloco(d, 1, "Identificação", dados.identificacao);
-  bloco(d, 2, "Documentos", dados.documentos);
-  bloco(d, 3, "Endereço", dados.endereco);
-  bloco(d, 4, "Contrato de trabalho", dados.contrato);
-  blocoDependentes(d, 5, dados.dependentes);
-  bloco(d, 6, "Dados bancários", dados.bancarios);
-  bloco(d, 7, "Assinatura do colaborador", dados.prova);
-
-  if (dados.pendencias.length) {
-    d.garantir(60);
-    d.y += 6;
-    d.escrever("Campos sem resposta", MARGEM, d.y, { tamanho: 10, fonte: d.negrito, cor: C.atrasado });
-    d.y += 18;
-    d.paragrafo(
-      `O colaborador não preencheu: ${dados.pendencias.join(", ")}. Estes campos aparecem como ${VAZIO} na ficha.`,
-      { tamanho: 9, cor: C.apoio },
-    );
+  // Os campos sem resposta vão com a assinatura: a folha final nunca tem só o aviso
+  const aviso = dados.pendencias.length ? `O colaborador não preencheu: ${dados.pendencias.join(", ")}. Estes campos aparecem como ${VAZIO} na ficha.` : "";
+  d.manterJunto(23 + d.alturaCampos(dados.prova) + (aviso ? 23 + d.linhas(aviso, d.util, 9).length * 13.05 : 0));
+  bloco(d, "Assinatura do colaborador", dados.prova);
+  if (aviso) {
+    d.titulo("Campos sem resposta", 0);
+    d.paragrafo(aviso, { tamanho: 9, cor: C.apoio });
   }
 
   d.rodapes(d.paginas.length);
@@ -156,7 +135,7 @@ export async function gerarFichaPdf(dados: DadosFicha): Promise<ArquivoGerado & 
 /* ───────────────────────── o contrato assinado ───────────────────────── */
 
 export interface DadosContratoPdf {
-  empresa: { nome: string };
+  empresa: EmpresaDoTimbre;
   colaborador: { nome: string; cpf: string };
   geradoEm: string;
   /** O texto congelado no momento da assinatura — nunca o modelo de agora */
@@ -183,47 +162,35 @@ export async function gerarContratoPdf(dados: DadosContratoPdf): Promise<Arquivo
   doc.setSubject("Contrato de trabalho assinado eletronicamente");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
 
-  const d = new Desenho(
-    doc,
-    await doc.embedFont(StandardFonts.Helvetica),
-    await doc.embedFont(StandardFonts.HelveticaBold),
-    { empresa: dados.empresa.nome, titulo: `Contrato assinado — ${dados.colaborador.nome}`, geradoEm: dados.geradoEm },
-  );
-
+  const padrao = await documentoPadrao(doc, dados.empresa, `Contrato de trabalho de ${dados.colaborador.nome}`, dados.geradoEm), { d } = padrao;
   d.novaPagina();
-  d.escrever("Contrato de trabalho", MARGEM, d.y, { tamanho: 18, fonte: d.negrito });
-  d.y += 26;
-  d.escrever(`${d.caber(dados.colaborador.nome, d.util - 110, 10)} · CPF ${ou(dados.colaborador.cpf)}`, MARGEM, d.y, { tamanho: 10, cor: C.apoio });
-  d.y += 28;
+  timbre(padrao, "Contrato de trabalho", { linhas: [["Situação", "Assinado"]] });
+  d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
 
-  // O texto congelado, como foi aceito. Parágrafo a parágrafo, preservando as linhas em branco.
-  for (const paragrafo of String(dados.texto ?? "").split(/\n{2,}/)) {
-    d.paragrafo(paragrafo, { tamanho: 10, entrelinha: 15, depois: 10 });
-  }
+  // O texto congelado, como foi aceito, com as linhas em branco
+  d.paragrafo(String(dados.texto ?? "").trim(), { tamanho: 9.5, depois: 8 });
 
-  d.y += 10;
-  d.secao(1, "Prova da assinatura");
-  d.campos([
+  // A prova inteira na mesma folha: os dados da assinatura, a foto e a nota
+  const prova = [
     { rotulo: "Assinado por", valor: ou(dados.assinatura.nome) },
     { rotulo: "Data e hora", valor: ou(dados.assinatura.em) },
     { rotulo: "Endereço de IP", valor: ou(dados.assinatura.ip) },
     { rotulo: "Navegador", valor: ou(dados.assinatura.navegador) },
-  ]);
-
+  ];
   const selfie = await embutirFoto(doc, dados.selfie);
+  const escala = selfie ? Math.min(190 / selfie.width, 250 / selfie.height) : 0, larguraFoto = (selfie?.width ?? 0) * escala, alturaFoto = (selfie?.height ?? 0) * escala;
+  d.manterJunto(23 + d.alturaCampos(prova) + (selfie ? alturaFoto + 26 : 0) + 30);
+  d.titulo("Prova da assinatura");
+  d.campos(prova);
   if (selfie) {
-    const largura = Math.min(190, d.util);
-    const altura = (selfie.height / selfie.width) * largura;
-    d.garantir(altura + 26);
-    d.escrever("FOTO TIRADA NA ASSINATURA", MARGEM, d.y, { tamanho: 7, fonte: d.negrito, cor: C.apoio });
+    d.escrever("Foto tirada na assinatura", MARGEM, d.y, { tamanho: 8.25, cor: C.apoio });
     d.y += 14;
-    d.pagina.drawImage(selfie, { x: MARGEM, y: d.altura - d.y - altura, width: largura, height: altura });
-    d.y += altura + 12;
+    d.pagina.drawImage(selfie, { x: MARGEM, y: d.altura - d.y - alturaFoto, width: larguraFoto, height: alturaFoto });
+    d.y += alturaFoto + 12;
   }
-
   d.paragrafo(
     "Documento assinado eletronicamente pelo colaborador, por link próprio, com registro de data, hora e endereço de IP.",
-    { tamanho: 8, cor: C.apoio },
+    { tamanho: 8.25, cor: C.apoio },
   );
 
   d.rodapes(d.paginas.length);

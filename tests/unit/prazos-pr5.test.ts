@@ -435,7 +435,7 @@ describe("Uma conta só: ninguém refaz o cumprimento nem o percentual por fora"
 
   it("o percentual sai de uma função só — a tela e o PDF não dividem nada por conta própria", () => {
     expect(quemTem("percentualCumprimento(")).toEqual([REGRAS]);
-    expect(quemTem("medidos(")).toEqual([PDF, REGRAS, TELA].sort()); // só para dizer "nada medido", nunca para contar
+    expect(quemTem("medidos(")).toEqual([REGRAS, TELA].sort()); // só para dizer "nada medido", nunca para contar
     for (const arq of [TELA, PDF, SERVIDOR, PAGINA, ROTA]) {
       // nenhuma divisão, nenhum arredondamento de percentual e nenhuma soma de parcelas fora das regras
       expect(ler(arq), arq).not.toMatch(/Math\.round|\/\s*(total|base|medidos|linhas)\b|\*\s*100\b/);
@@ -478,7 +478,8 @@ describe("Uma conta só: ninguém refaz o cumprimento nem o percentual por fora"
   });
 
   it("o PDF usa o motor de desenho da casa (pdf-lib via lib/pdf/desenho), não um caminho novo", () => {
-    expect(ler(PDF)).toMatch(/import \{ C, Desenho, MARGEM \} from "@\/lib\/pdf\/desenho";/);
+    expect(ler(PDF)).toMatch(/from "@\/lib\/pdf\/desenho";/);
+    expect(ler(PDF)).toMatch(/await documentoPadrao\(/);
     expect(ler(ROTA)).toMatch(/respostaPdfArquivo\(/);
     expect(quemTem("gerarCumprimentoPdf(")).toEqual([PDF, ROTA].sort());
     // nenhum desenho à mão: a página, a fonte e o rodapé são do motor

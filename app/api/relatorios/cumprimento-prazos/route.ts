@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { empresaDoTimbre } from "@/lib/pdf/timbre-server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
-import { prisma } from "@/lib/prisma";
 import { respostaPdfArquivo } from "@/lib/pdf/resposta";
 import { lerPeriodo } from "@/lib/periodo";
 import { formatarCpfCnpj, formatarData, formatarDataHora } from "@/lib/utils";
@@ -37,11 +37,11 @@ export async function GET(req: NextRequest) {
   const [{ linhas, resumo }, { cliente, contrato }, empresa] = await Promise.all([
     relatorioCumprimento(empresaId, { gte: periodo.gte ?? undefined, lt: periodo.lt ?? undefined, clienteId, contratoId }, agora, guard.session.user),
     alvoDoRelatorio(empresaId, { clienteId, contratoId }),
-    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
+    empresaDoTimbre(empresaId),
   ]);
 
   const arquivo = await gerarCumprimentoPdf({
-    empresa: { nome: empresa?.nomeFantasia || empresa?.nome || "", cnpj: formatarCpfCnpj(empresa?.cnpj ?? "") },
+    empresa: empresa ?? { nome: "", cnpj: "" },
     cliente: cliente ? { nome: cliente.nomeFantasia || cliente.nome, documento: formatarCpfCnpj(cliente.cpfCnpj ?? "") } : null,
     contratoNumero: contrato?.numero ?? null,
     periodo: periodo.rotulo,

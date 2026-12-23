@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { empresaDaListaImpressa } from "@/lib/financeiro/lista-impressa-server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
@@ -116,6 +117,7 @@ export default async function ContasPagarPage({
 
   return (
     <ContasPagarView
+      empresaImpressao={await empresaDaListaImpressa(empresaId)}
       contas={contas.map((c) => ({
         id: c.id, numero: c.numero, descricao: c.descricao,
         valorTotal: Number(c.valorTotal), valorPago: Number(c.valorPago), saldoRestante: Number(c.saldoRestante),
