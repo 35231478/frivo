@@ -8,7 +8,7 @@ import {
   CheckCircle2, ChevronRight, ClipboardCheck, ClipboardX, Eye, FileUp, FileWarning, FileX, Fuel, Pencil,
   Sheet, Truck, UserCog, Users, Wrench, Ban,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatarData } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
@@ -21,8 +21,8 @@ import { PLANILHA } from "@/lib/planilha";
 import { ChecklistSelo, DocumentoSelo, RevisaoSelo, VeiculoStatusSelo } from "@/components/veiculos/selos";
 import type { FiltrosVeiculos, OrdemVeiculos } from "@/lib/veiculo-listagem";
 import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
-import { GavetaImportacao } from "@/components/importacao/importar-planilha";
-import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
+import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
+import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 export type VeiculoLinha = {
@@ -35,6 +35,7 @@ export type VeiculoLinha = {
   documento: { situacao: "vencido" | "vencendo"; nome: string; data: string } | null;
   revisao: { situacao: "vencida" | "proxima"; data: string | null; km: number | null } | null;
   checklistHoje: string | null;
+  criadoEm?: string | null;
 };
 
 interface Props {
@@ -237,6 +238,12 @@ const COLUNAS: ColunaPro[] = [
   { id: "responsavel", titulo: "Responsável e equipe", largura: 190 },
   { id: "avisos", titulo: "Avisos", largura: 190 },
   { id: "status", titulo: "Status", largura: 124 },
+  // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
+  { id: "placa", titulo: "Placa", largura: 96, classe: "truncate", oculta: true },
+  { id: "marca", titulo: "Marca", largura: 120, classe: "truncate", oculta: true },
+  { id: "modelo", titulo: "Modelo", largura: 150, classe: "truncate", oculta: true },
+  { id: "km", titulo: "Quilometragem", largura: 120, alinhar: "direita", oculta: true },
+  { id: "criadoEm", titulo: "Cadastrado em", largura: 112, oculta: true },
   // 3 ícones de 28px + respiro
   { id: "acoes", titulo: "Editar", fixa: true, largura: 84, alinhar: "direita", classe: "py-0.5" },
 ];
@@ -283,6 +290,11 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barr
             ) : <span className="text-ink-subtle">—</span>,
             avisos: <Avisos v={v} vazio={<span className="text-xs text-ink-subtle">—</span>} />,
             status: <VeiculoStatusSelo status={v.status} />,
+            placa: <span className={PLANILHA.codigo}>{v.placa}</span>,
+            marca: v.marca || <span className="text-ink-subtle">—</span>,
+            modelo: v.modelo || <span className="text-ink-subtle">—</span>,
+            km: v.km != null ? <span className="tabular-nums">{v.km.toLocaleString("pt-BR")} km</span> : <span className="text-ink-subtle">—</span>,
+            criadoEm: v.criadoEm ? <span className={PLANILHA.data}>{formatarData(v.criadoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: (
               <span className="inline-flex items-center justify-end gap-0.5" data-acoes-veiculo={v.id}>
                 {podeChecklist && v.status !== "INATIVO" && (

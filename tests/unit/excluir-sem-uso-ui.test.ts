@@ -13,6 +13,7 @@ vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<obje
 vi.mock("@/components/providers/permissoes-provider", () => ({ usePermissoes: () => ({ pode: perm.pode, permissoes: {}, role: "OPERADOR" }) }));
 
 import { ExcluirSemUso } from "@/components/cadastros/excluir-sem-uso";
+import { CADASTROS } from "@/lib/cadastros/registro";
 
 let raiz: Root; let el: HTMLDivElement;
 const chamadas: [string, string][] = [];
@@ -71,5 +72,9 @@ describe("D-09: Excluir sem uso", () => {
   it("as três telas ligam o botão pelo acoesLinha", () => {
     for (const [t, e] of [["fornecedores", "fornecedores"], ["centros-custo", "centros-custo"], ["modelos-encargos", "modelos-encargos"]])
       expect(readFileSync(path.resolve(__dirname, `../../components/cadastros/telas/${t}.tsx`), "utf8")).toContain(`<ExcluirSemUso entidade="${e}" item={item} recarregar={recarregar} />`);
+  });
+
+  it("uma lixeira só por linha: quem usa o botão da tela não tem também a do cadastro padrão", () => {
+    for (const e of ["fornecedores", "centros-custo", "modelos-encargos"] as const) expect(CADASTROS[e].excluivel).toBeFalsy();
   });
 });

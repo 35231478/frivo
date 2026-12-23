@@ -403,7 +403,9 @@ describe("Modelos de e-mail", () => {
     expect($<HTMLFieldSetElement>("[data-editor-modelo] fieldset")!.disabled).toBe(true);
     expect($("[data-salvar-modelo-email]")).toBeNull();
     expect($("[data-editor-modelo] iframe")!.getAttribute("title")).toBe("Prévia do e-mail");
-    expect(botao("Fechar", $("[data-editor-modelo]")!)).not.toBeNull();
+    expect(botao("Fechar", $("[data-rodape-acoes]")!)).not.toBeNull();
+    expect($("[data-enviar-teste]")).toBeNull();
+    expect($("[data-voltar-ao-padrao]")).toBeNull();
     expect(gravacoes()).toEqual([]);
   });
 
@@ -425,9 +427,9 @@ describe("Modelos de e-mail", () => {
     expect(txt($("[data-modelo-email='et1']"))).toContain("Editar");
     await clicar($("[data-modelo-email='et1']"));
     respostas["PUT /api/email/templates/et1"] = { status: 200, corpo: { ...T1, assunto: "Seu orçamento chegou" } };
-    await digitar($("[data-editor-modelo] input"), "Seu orçamento chegou");
+    await digitar($("[data-assunto-modelo]"), "Seu orçamento chegou");
     await clicar($("[data-salvar-modelo-email]"));
-    expect(gravacoes()).toEqual([{ url: "/api/email/templates/et1", metodo: "PUT", corpo: { assunto: "Seu orçamento chegou", corpo: "<p>Olá</p>", ativo: true } }]);
+    expect(gravacoes()).toEqual([{ url: "/api/email/templates/et1", metodo: "PUT", corpo: { assunto: "Seu orçamento chegou", corpo: "<p>Olá</p>", ativo: true, remetenteEmail: null } }]);
     expect((await toasts()).at(-1)).toEqual(["Modelo de e-mail salvo.", "sucesso"]);
   });
 
