@@ -22,7 +22,7 @@ export interface GraficoMensalProps {
   titulo: string;
 }
 
-const L = 76, R = 12, T = 12, B = 28, H = 260, MINIMO = 560;
+const L = 76, R = 12, T = 12, B = 28, H = 260, MINIMO = 560, MAX_ROTULO = 16;
 
 export function GraficoMensal({ meses, series, tipo, titulo, numero }: GraficoMensalProps) {
   const porExtenso = (v: number) => (numero ? v.toLocaleString("pt-BR") : formatarMoeda(v));
@@ -44,8 +44,9 @@ export function GraficoMensal({ meses, series, tipo, titulo, numero }: GraficoMe
   const larg = (W - L - R) / n;
   const x = (i: number) => L + larg * i + larg / 2;
   const y = (v: number) => T + (H - T - B) * (1 - (v - eixo.piso) / (eixo.topo - eixo.piso || 1));
-  // Com muitos meses, o rótulo vai a cada dois ou três
-  const passoRotulo = n > 18 ? 3 : n > 12 ? 2 : 1;
+  // O rótulo que não cabe na largura do ponto vai a cada dois, três…; o nome comprido é cortado (inteiro ao passar o mouse)
+  const curto = (t: string) => (t.length > MAX_ROTULO ? `${t.slice(0, MAX_ROTULO - 1).trimEnd()}…` : t);
+  const passoRotulo = Math.max(1, Math.ceil((Math.max(0, ...meses.map((m) => curto(m.rotulo).length)) * 6 + 6) / larg));
 
   if (series.length === 0) return <p className="px-3 py-8 text-center text-sm text-ink-muted" data-grafico-vazio>Nenhum valor no período.</p>;
 
@@ -60,7 +61,7 @@ export function GraficoMensal({ meses, series, tipo, titulo, numero }: GraficoMe
             </g>
           ))}
           {meses.map((m, i) => (i % passoRotulo === 0 ? (
-            <text key={m.mes} x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill={neutro.secundario}>{m.rotulo}</text>
+            <text key={m.mes} x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill={neutro.secundario}>{curto(m.rotulo)}</text>
           ) : null))}
 
           {tipo === "empilhadas" && meses.map((m, i) => {
