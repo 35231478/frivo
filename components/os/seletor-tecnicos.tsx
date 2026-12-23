@@ -217,7 +217,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       {ocultosCompetencia > 0 && (
         <p>
           {ocultosCompetencia} colaborador{ocultosCompetencia > 1 ? "es" : ""} sem competência neste tipo de OS não aparece{ocultosCompetencia > 1 ? "m" : ""} na lista.
-          Habilite em <a href="/colaboradores" target="_blank" rel="noreferrer" className="font-semibold text-primary-600 hover:underline">Colaboradores › Competências</a> ou deixe o tipo de OS em branco.
+          Habilite em <a href="/colaboradores" target="_blank" rel="noreferrer" className="font-semibold text-primary-600 hover:underline">Colaboradores › Competências</a> ou troque o tipo de OS.
         </p>
       )}
       {/* Y6: saída INLINE — habilita a competência sem abandonar o formulário (quem pode gerenciar colaboradores).

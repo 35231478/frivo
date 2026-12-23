@@ -87,6 +87,9 @@ export const whereSemAgendamento = () => ({
  */
 const SEM_RECORTE_OS = ["busca", "numero", "criadoDe", "criadoAte", "chamadoDe", "chamadoAte", "prazoDe", "prazoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento"];
 
+/** Com qualquer um dos marcadores escolhidos ("m1,m2") */
+const comMarcador = (ids: string) => ({ some: { marcadorId: { in: ids.split(",").filter(Boolean) } } });
+
 /** Sem período no endereço, a lista de OS abre como a do Field: as criadas nos últimos 3 meses (linha 20, decisão do Edione) */
 export function periodoOrdens(sp: SP, agora = new Date()) {
   const semPeriodo = !sp.periodo && !sp.de && !sp.ate && !sp.mes;
@@ -120,7 +123,8 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.numero) where.numero = { contains: sp.numero, mode: "insensitive" };
   // Os filtros da gaveta que vieram do Field: descrição, marcador (etiqueta), data de abertura, estado, localização e CEP
   if (sp.descricao) where.descricao = { contains: sp.descricao, mode: "insensitive" };
-  if (sp.marcadorId) where.marcadores = { some: { marcadorId: { in: sp.marcadorId.split(",").filter(Boolean) } } };
+  if (sp.marcadorId) where.marcadores = comMarcador(sp.marcadorId);
+  if (sp.marcadorClienteId) where.cliente = { marcadores: comMarcador(sp.marcadorClienteId) };
   const abertura = periodoInstanteBR(sp.criadoDe, sp.criadoAte);
   if (abertura) where.criadoEm = abertura;
   const unidade: any = {};
@@ -219,8 +223,9 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
     ];
   }
   if (sp.segmento) where.segmento = sp.segmento;
-  // Etiqueta do cliente (Geral › Adicionar etiquetas): a grafia é a da empresa (a rota de gravar unifica)
-  if (sp.etiqueta?.trim()) where.etiquetas = { has: sp.etiqueta.trim() };
+  // Os marcadores do cliente (com qualquer um dos escolhidos). O link antigo por nome (`?etiqueta=`) continua achando
+  if (sp.marcadorId) where.marcadores = comMarcador(sp.marcadorId);
+  else if (sp.etiqueta?.trim()) where.marcadores = { some: { marcador: { nome: { equals: sp.etiqueta.trim(), mode: "insensitive" } } } };
   // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
   where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };

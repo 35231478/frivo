@@ -29,6 +29,7 @@ import { formatoDoDocumento, MSG_FORMATO, type ErrosDeCampo } from "@/lib/forms/
 import { camposExigidos, faltandoNoCliente } from "@/lib/clientes/campos-obrigatorios";
 import { UnidadesManager } from "@/components/forms/unidades-manager";
 import { DadosDoClienteField } from "@/components/clientes/dados-cliente-field";
+import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os";
 import { HistoricoCadastroCliente } from "@/components/clientes/historico-cadastro";
 import { abrirFichaCriada, usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { RodapeTelaCheia, SairDaTela, useTelaCheia } from "@/components/ui/tela-cheia";
@@ -93,6 +94,7 @@ interface ClienteFormProps {
     obrasEntregues?: ObraEntregueFicha[];
     /** Frente F, item 5: o fornecedor ligado (etiqueta Fornecedor do cadastro único) */
     fornecedor?: { id: string; nome: string; perfilFornecedor?: boolean } | null;
+    marcadores?: { marcador: Marcador }[] | null;
   };
   /**
    * Tela única (22/12): o cadastro de quem existe só como fornecedor (sem cliente ligado) abre neste mesmo formulário.
@@ -175,6 +177,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   });
   const perfilFornecedor = perfis.fornecedor;
   const [erroPerfis, setErroPerfis] = useState("");
+  const [marcadores, setMarcadores] = useState<Marcador[]>([]);
   const soFornecedor = !initialData && !perfis.cliente;
   const podeCliente = pode("clientes", isEditing ? "editar" : "criar");
   const podeSalvar = soFornecedor ? podeFornecedor : podeCliente;
@@ -405,6 +408,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       pais: data.tipoPessoa === "ESTRANGEIRA" ? data.pais || null : null,
     };
     if (!isEditing) {
+      if (marcadores.length) payload.marcadorIds = marcadores.map((m) => m.id);
       payload.unidades = unidadesNovas.map(({ _tempId, ...u }) => u);
       payload.anexos = anexosNovos.map(({ _tempId, ...a }) => a);
       payload.contatos = contatosNovos.map(({ _tempId, ...c }) => c);
@@ -724,6 +728,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               {erroPerfis && <p className="text-xs text-atrasado" role="alert" data-erro-perfis>{erroPerfis}</p>}
             </fieldset>
           </div>
+          {/* Os marcadores do cliente (a lista da OS e do orçamento): na edição gravam na hora; no cadastro novo, junto com ele */}
+          {perfis.cliente && (
+            <MarcadoresOs osId={null} rota={isEditing ? `/api/clientes/${initialData!.id}/marcadores` : null} className=""
+              iniciais={isEditing ? (initialData!.marcadores ?? []).map((v) => v.marcador) : marcadores} podeEditar={podeSalvar} podeCadastrar={pode("clientes", "editar") || pode("ordens", "editar")} onMudar={setMarcadores} />
+          )}
           {achado && <AvisoCadastroAchado achado={achado} perfis={perfis} />}
           {tipoPessoa === "ESTRANGEIRA" && (
             <FormGrid>

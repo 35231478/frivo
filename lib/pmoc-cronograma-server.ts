@@ -211,7 +211,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
         data: {
           empresaId: c.empresaId, numero: numeros[i], clienteId: c.clienteId, unidadeId: nova.unidadeId, criadoPorId: ator.usuarioId,
           // O plano ligado a um contrato passa o contrato para a OS (anotação do dono, 30/11 — decisão C.2)
-          contratoId: c.contratoId,
+          contratoId: c.contratoId, tipoOsId,
           status: "AGENDADA", origem: "RECORRENTE", periodoRecorrencia: periodoDaOs(nova.periodo), prioridade: "NORMAL",
           descricao: descricaoDaOs(titulo, c.nome, nova.periodo), previsaoConclusao: previsto,
           prazoExecucao: prazoPadrao(previsto, c.tipoOsPrazo.get(tipoOsId)),

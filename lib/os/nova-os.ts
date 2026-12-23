@@ -7,6 +7,9 @@ import { horaPadraoAgenda } from "@/lib/calendario/hora-padrao";
 
 /** Quantas atividades a OS pode ter já na abertura */
 export const MAX_ATIVIDADES_ABERTURA = 20;
+
+/** O tipo é obrigatório na Nova OS do escritório, como no Field; no app do colaborador continua opcional */
+export const MSG_SEM_TIPO_OS = "Selecione o tipo de OS.";
 /** O tamanho da descrição da OS na tela (o contador) */
 export const DESCRICAO_OS_MAX = 10_000;
 

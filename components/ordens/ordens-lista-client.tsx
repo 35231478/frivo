@@ -40,6 +40,7 @@ import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/
 import { FILTRO_AGUARDANDO_PEDIDO, FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-cliente/where";
 import { DICA_FILTRO_AGUARDANDO, DICA_FILTRO_CONFERIR } from "@/lib/pedido-cliente/regra";
 import { PLANILHA } from "@/lib/planilha";
+import { FiltroMarcadores, MarcadoresNaLista, nomesEscolhidos } from "@/components/listagem/marcadores-lista";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { duracaoCurta } from "@/lib/pausas/regras";
@@ -85,20 +86,6 @@ interface Opcoes {
   marcadores?: (OpcaoBusca & { cor?: string })[];
 }
 
-/** Os marcadores (etiquetas) da OS: a cor e o nome; mais de dois, os dois primeiros e "+N" (todos no título) */
-function MarcadoresDaOs({ marcadores }: { marcadores: { nome: string; cor: string }[] }) {
-  if (!marcadores.length) return <span className={PLANILHA.apagado}>—</span>;
-  const [a, b, ...resto] = marcadores;
-  return (
-    <span className="inline-flex items-center gap-1 min-w-0" title={marcadores.map((m) => m.nome).join(", ")} data-marcadores-lista={marcadores.length}>
-      {[a, b].filter(Boolean).map((m) => (
-        <span key={m.nome} className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full truncate max-w-[110px]" style={{ backgroundColor: `${m.cor}22`, color: m.cor }}>{m.nome}</span>
-      ))}
-      {resto.length > 0 && <span className="text-[11px] font-semibold text-ink-muted">+{resto.length}</span>}
-    </span>
-  );
-}
-
 const Tempo = ({ ms }: { ms?: number }) => <span className={cn(PLANILHA.apagado, "tabular-nums whitespace-nowrap")}>{ms ? duracaoCurta(ms) : "—"}</span>;
 const Total = ({ valor }: { valor?: number }) => <span className="tabular-nums whitespace-nowrap">{valor != null ? formatarMoeda(valor) : "—"}</span>;
 
@@ -139,9 +126,9 @@ const CLASSE_PRIORIDADE: Record<string, string> = {
 
 /** Os filtros do painel "Mais filtros" (o período e a busca ficam fora) */
 const PARAMS_FILTROS_OS = ["status", "prioridade", "prazo", "atendimento", "origem", "clienteId", "responsavelId", "tecnico", "tipoOsId", "contratoId", "numero", "projetoId",
-  "descricao", "marcadorId", "criadoDe", "criadoAte", "uf", "localizacao", "cep", "chamadoDe", "chamadoAte", "bairro", "cidade", "prazoDe", "prazoAte", "criadorId", "colaboradorId"];
+  "descricao", "marcadorId", "marcadorClienteId", "criadoDe", "criadoAte", "uf", "localizacao", "cep", "chamadoDe", "chamadoAte", "bairro", "cidade", "prazoDe", "prazoAte", "criadorId", "colaboradorId"];
 /** A ordem dos filtros na gaveta: primeiro os do Field, na ordem dele; depois os que só o Frivo tem */
-const ORDEM_FILTROS_OS = ["numero", "descricao", "tipoOsId", "marcadorId", "abertura", "solicitacao", "status", "clienteId", "localizacao", "cep", "bairro", "cidade", "prazoData", "criadorId", "uf", "contratoId",
+const ORDEM_FILTROS_OS = ["numero", "descricao", "tipoOsId", "marcadorId", "abertura", "solicitacao", "status", "clienteId", "marcadorClienteId", "localizacao", "cep", "bairro", "cidade", "prazoData", "criadorId", "uf", "contratoId",
   "atendimento", "prazo", "colaboradorId"];
 /** Os filtros rápidos que recortam a lista (o "Sem agendamento" troca o período e tem o seu próprio vazio) */
 const PARAMS_RAPIDOS_OS = ["pedido", "material", "conferencia", "faturar", "orcamento"];
@@ -328,16 +315,11 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
           ) },
           // As etiquetas da OS (Marcadores, na ficha): mais de uma vale "qualquer uma delas". Sem marcador cadastrado, o
           // filtro não aparece (só se o endereço já trouxer um, para dar para tirar)
-          ...(opcoes.marcadores?.length || get("marcadorId") ? [{ id: "marcadorId", label: "Marcador", params: ["marcadorId"], largo: true, etiqueta: () => `Marcador: ${get("marcadorId").split(",").filter(Boolean).map((v) => rotuloDe(opcoes.marcadores, v)).join(", ")}`, render: () => (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(opcoes.marcadores ?? []).map((m) => (
-                <button key={m.value} type="button" onClick={() => toggleLista("marcadorId", m.value)} aria-pressed={naLista("marcadorId", m.value)} data-filtro-marcador={m.label}
-                  className={cn(chip(naLista("marcadorId", m.value)), "inline-flex items-center gap-1.5")}>
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: m.cor }} aria-hidden />{m.label}
-                </button>
-              ))}
-            </div>
-          ) }] : []),
+          ...(opcoes.marcadores?.length || get("marcadorId") ? [{ id: "marcadorId", label: "Marcador", params: ["marcadorId"], largo: true, etiqueta: () => `Marcador: ${nomesEscolhidos(opcoes.marcadores ?? [], get("marcadorId"))}`,
+            render: () => <FiltroMarcadores opcoes={opcoes.marcadores ?? []} valor={get("marcadorId")} onChange={(v) => setParams({ marcadorId: v })} /> }] : []),
+          // Os marcadores do cadastro do cliente (a mesma lista), como a etiqueta do cliente no Field
+          ...(opcoes.marcadores?.length || get("marcadorClienteId") ? [{ id: "marcadorClienteId", label: "Marcador do cliente", params: ["marcadorClienteId"], largo: true, etiqueta: () => `Marcador do cliente: ${nomesEscolhidos(opcoes.marcadores ?? [], get("marcadorClienteId"))}`,
+            render: () => <FiltroMarcadores opcoes={opcoes.marcadores ?? []} valor={get("marcadorClienteId")} onChange={(v) => setParams({ marcadorClienteId: v })} dado="marcador-cliente" /> }] : []),
           { id: "abertura", label: "Data de abertura", params: ["criadoDe", "criadoAte"], etiqueta: () => `Abertura: ${[get("criadoDe") && `de ${dataCurta(get("criadoDe"))}`, get("criadoAte") && `até ${dataCurta(get("criadoAte"))}`].filter(Boolean).join(" ")}`, render: () => (
             <div className="grid grid-cols-2 gap-2">
               <label className="flex flex-col gap-1 text-xs text-ink-muted">De<InputData value={abertaDe} onChange={(v) => setParams(v ? { criadoDe: v } : { criadoDe: null, ...(!get("criadoAte") && urlDoAtalho("todos")) })} aria-label="Aberta de" /></label>
@@ -612,7 +594,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                 localizacao: <span className={cn(PLANILHA.apagado, "line-clamp-2 break-words")} data-localizacao-os>{os.unidade ?? "—"}</span>,
                 endereco: <span className={PLANILHA.apagado} data-endereco-os>{os.endereco ?? "—"}</span>,
                 descricao: <span className={PLANILHA.apagado} data-descricao-os>{os.descricao ?? "—"}</span>,
-                marcadores: <MarcadoresDaOs marcadores={os.marcadores ?? []} />,
+                marcadores: <MarcadoresNaLista marcadores={os.marcadores ?? []} />,
                 ultimaSituacao: <span className={PLANILHA.apagado} data-ultima-situacao>{os.ultimaSituacao ? ROTULO_SITUACAO_ATIVIDADE[os.ultimaSituacao as SituacaoAtividadeLista] ?? os.ultimaSituacao : "—"}</span>,
                 tempoAtividade: <Tempo ms={os.tempoAtividadeMs} />,
                 tempoPausado: <Tempo ms={os.tempoPausadoMs} />,

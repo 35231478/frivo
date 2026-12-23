@@ -37,7 +37,7 @@ import { CartaoVisita, DETALHES_VAZIOS, DetalhesDaVisita, corpoDetalhes, corpoVi
 import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoContador } from "@/lib/os/ficha/editar-atividade";
-import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, agendaDeHoje } from "@/lib/os/nova-os";
+import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS, agendaDeHoje } from "@/lib/os/nova-os";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
@@ -248,6 +248,8 @@ export default function NovaOrdemPage() {
     if (criada) { router.push(`/ordens/${criada.id}`); return; }
     const faltando: ErrosDeCampo = {};
     if (!escolhaCliente) faltando.clienteId = "Selecione o cliente.";
+    // Como no Field (decisão do Edione, 23/12): a OS aberta no escritório tem tipo
+    if (!tipoOsId) faltando.tipoOsId = MSG_SEM_TIPO_OS;
     if (horaRuim) faltando.agendarPara = horaRuim;
     if (!temExecutor(execucao)) { setFaltaExecutor(true); faltando.execucao = MSG_SEM_EXECUTOR_TELA; }
     // QA-36: quem está na atividade sem a competência no tipo trava aqui mesmo (antes ia ao servidor e voltava 400)
@@ -385,12 +387,12 @@ export default function NovaOrdemPage() {
             )}
           </FormGrid>
           <FormGrid>
-            <FormField label="Tipo de OS" dica="Filtra os colaboradores pela competência no tipo de serviço.">
+            <FormField label="Tipo de OS" required name="tipoOsId" valor={tipoOsId} dica="Filtra os colaboradores pela competência no tipo de serviço.">
               {/* UX-8 (Y3): tipo novo nasce aqui mesmo, sem abandonar a OS */}
               <SelectCadastroRapido
                 value={tipoOsId} onChange={setTipoOsId}
                 opcoes={tiposOs.filter((t) => t.ativo !== false).map((t) => ({ value: t.id, label: t.nome }))}
-                entidade={TIPO_OS.entidade} placeholder="Sem tipo definido"
+                entidade={TIPO_OS.entidade} placeholder="Selecione o tipo de OS"
                 campos={TIPO_OS.campos} campoBusca="nome" permissao={TIPO_OS.permissao} linkCadastroCompleto={TIPO_OS.link}
                 criar={async (v) => {
                   const t = await TIPO_OS.criar(v);
