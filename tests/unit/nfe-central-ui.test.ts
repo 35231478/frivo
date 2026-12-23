@@ -220,10 +220,10 @@ describe("aba NF-e", () => {
     expect(itens(await abrirMenu("nP")).some(([i]) => i === "atualizar")).toBe(true);
   });
 
-  it("devolução: abre com o que dá para devolver, recusa acima, envia as quantidades; a de entrada cita a nota e não tem Devolver", async () => {
+  it("devolução: abre com o que dá para devolver, pede o CFOP, recusa acima, envia as quantidades; a de entrada cita a nota e não tem Devolver", async () => {
     rotas["GET /api/fiscal/nfe/nA/devolucao"] = { status: 200, corpo: { nota: { id: "nA", rotulo: "001 - 12", cliente: "Escola (fictícia)" }, pendencias: [], itens: [
-      { ordem: 1, descricao: "Compressor", quantidade: 3, devolvida: 1, disponivel: 2, valorUnitario: 500, cfop: "1202", motivo: null },
-      { ordem: 2, descricao: "Brinde", quantidade: 1, devolvida: 0, disponivel: 1, valorUnitario: 10, cfop: null, motivo: "O CFOP 5910 não tem devolução de venda. Fale com o contador." },
+      { ordem: 1, descricao: "Compressor", quantidade: 3, devolvida: 1, disponivel: 2, valorUnitario: 500, cfopVenda: "5102", cfopUsual: "1202" },
+      { ordem: 2, descricao: "Brinde", quantidade: 1, devolvida: 0, disponivel: 1, valorUnitario: 10, cfopVenda: "5910", cfopUsual: null },
     ] } };
     rotas["POST /api/fiscal/nfe/nA/devolucao"] = { status: 200, corpo: { nota: { id: "nZ", status: "CONCLUIDO", motivo: null } } };
     await tela(DADOS({ notas: [...NOTAS, linha({ id: "nE", status: "CONCLUIDO", numero: 20, origem: null, origemTipo: "DEVOLUCAO", tipo: "Entrada", entrada: true, finalidade: 4, naturezaNome: "Devolução de venda", devolve: "001 - 12" })] }));
@@ -232,15 +232,20 @@ describe("aba NF-e", () => {
     expect(itens(await abrirMenu("nE")).some(([i]) => i === "devolver")).toBe(false);
     await clicar($('[data-acao="menu"]', linhaTabela("nE")));
     await clicar($('[data-item="devolver"]', await abrirMenu("nA")));
-    const [q1, q2] = $$("[data-devolver-nfe] input") as HTMLInputElement[];
-    expect([q1.value, q2.value, q2.disabled]).toEqual(["2", "0", true]);
-    expect(txt($("[data-total-devolucao]"))).toBe("R$ 1.000,00");
+    const [q1, q2] = $$("[data-devolver-nfe] [data-qtd]") as HTMLInputElement[], [c1, c2] = $$("[data-devolver-nfe] [data-cfop]") as HTMLInputElement[];
+    expect([q1.value, q2.value, c1.value, c2.value]).toEqual(["2", "1", "", ""]);
+    expect($$("[data-cfop-usual]").map((e) => txt(e))).toEqual(["Venda 5102, usual 1202", "Venda 5910"]);
+    expect(txt($("[data-total-devolucao]"))).toBe("R$ 1.010,00");
+    // O CFOP a tela pede: vazio não emite
+    expect(($("[data-acao=emitir-devolucao]") as HTMLButtonElement).disabled).toBe(true);
+    await digitar(c1, "1202"); await digitar(q2, "0");
+    expect(($("[data-acao=emitir-devolucao]") as HTMLButtonElement).disabled).toBe(false);
     await digitar(q1, "2,5");
     expect(txt($("[data-item-devolucao='1']"))).toMatch(/Até 2/);
     expect(($("[data-acao=emitir-devolucao]") as HTMLButtonElement).disabled).toBe(true);
     await digitar(q1, "1");
     await clicar($("[data-acao=emitir-devolucao]"));
-    expect(pedidos.find((p) => p.metodo === "POST")?.corpo).toEqual({ itens: [{ ordem: 1, quantidade: 1 }] });
+    expect(pedidos.find((p) => p.metodo === "POST")?.corpo).toEqual({ itens: [{ ordem: 1, quantidade: 1, cfop: "1202" }] });
     expect(avisos.toasts).toEqual(["NF-e de devolução emitida."]);
     expect($("[data-devolver-nfe]")).toBeNull();
   });
