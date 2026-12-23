@@ -558,7 +558,7 @@ export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" 
         </Modal>
       )}
 
-      <Modal aberto={alterandoForma} onFechar={() => setAlterandoForma(false)} titulo="Editar a forma de pagamento">
+      <Modal aberto={alterandoForma} onFechar={() => setAlterandoForma(false)} titulo="Editar forma de pagamento">
         <div className="space-y-4" data-janela-forma>
           <EscolhaDaForma nome="atual" forma={forma} onForma={setForma} />
           {forma === "CARTAO" && assinatura?.formaPagamento === "CARTAO" && (
