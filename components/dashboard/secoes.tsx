@@ -61,16 +61,18 @@ function LinhaAFaturar({ a, verLista }: { a: { valor: number; quantidade: number
   );
 }
 
-export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos = false, lado }: {
+export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos = false, lado, relatorio }: {
   d: DadosBloco["receber-pagar"]; novaReceita: Acao; novaDespesa: Acao;
   /** Abre a lista do A faturar (Orçamentos › visualizar, com o módulo ligado) */
   verOrcamentos?: boolean;
   /** O lado que a pessoa escolheu ver (guardado na conta) */
   lado?: LadoPainel;
+  /** À direita, na linha do seletor (a Relação de contas) */
+  relatorio?: React.ReactNode;
 }) {
   const rodape = d.aFaturar && d.aFaturar.quantidade > 0 ? <LinhaAFaturar a={d.aFaturar} verLista={verOrcamentos} /> : null;
   return (
-    <LadosReceberPagar inicial={ladoVisivel(lado, !!d.receber)}
+    <LadosReceberPagar inicial={ladoVisivel(lado, !!d.receber)} acao={relatorio}
       receber={d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} rodape={rodape} />}
       pagar={<LadoReceberPagar id="pagar" titulo="A pagar" lado={d.pagar} acao={novaDespesa} tom="saida" href={hrefPagar} />} />
   );

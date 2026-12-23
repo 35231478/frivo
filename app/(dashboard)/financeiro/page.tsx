@@ -79,16 +79,14 @@ export default async function FinanceiroDashboardPage() {
     if (!d || "erro" in d) return <BlocoComErro id={id} titulo={titulo} />;
     switch (id) {
       case "receber-pagar": return (
-        <>
-          {/* Como no Conta Azul: o relatório das duas listas, à direita, acima de A receber e A pagar */}
-          <div className="flex justify-end mb-2">
+        <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} lado={escolhas.lado}
+          // Como no Conta Azul: o relatório das duas listas, à direita, acima de A receber e A pagar
+          relatorio={
             <Link href="/financeiro/relatorios/relacao-contas" data-relacao-contas
               className="inline-flex items-center px-3 py-1.5 rounded-lg border border-surface-border bg-white text-sm text-ink hover:bg-surface-alt transition-colors">
               Relação de contas a receber/pagar
             </Link>
-          </div>
-          <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} lado={escolhas.lado} />
-        </>
+          } />
       );
       case "saldo": return <SecaoSaldo d={d as DadosBloco["saldo"]} verExtrato={podeVer("financeiro", "fluxoCaixa")} />;
       case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} menu={relatorios.fluxo} />;

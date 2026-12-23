@@ -59,8 +59,10 @@ export function Painel({ id, titulo, children, className, link, menu = [] }: {
       className={cn("bg-white rounded-card border border-surface-border flex flex-col min-w-0", className)}>
       <header className="px-5 py-3.5 border-b border-surface-linha flex items-center justify-between gap-3">
         <h2 id={`secao-${id}`} className="text-[15px] font-medium text-ink">{titulo}</h2>
-        {link && <Link href={link.href} className="text-[13px] text-acento hover:underline shrink-0" data-link-secao={id}>{link.rotulo}</Link>}
-        <MenuPainel id={id} titulo={titulo} itens={menu} />
+        <div className="flex items-center gap-2 shrink-0">
+          {link && <Link href={link.href} className="text-[13px] text-acento hover:underline" data-link-secao={id}>{link.rotulo}</Link>}
+          <MenuPainel id={id} titulo={titulo} itens={menu} />
+        </div>
       </header>
       <div className="p-5 flex-1 min-w-0">{children}</div>
     </section>
