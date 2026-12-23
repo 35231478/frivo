@@ -30,7 +30,6 @@ import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import type { ControlePainel } from "@/components/financeiro/conta-receber-acoes";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
 import { hrefReciboPagar, MSG_RECIBO_PAGAR, motivoReciboNoPagamento } from "@/lib/financeiro/recibo-pagamento";
-import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 
 export interface ContaPagarAcao {
   id: string; numero: string; fornecedor: string;
