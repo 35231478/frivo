@@ -7,6 +7,7 @@ import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PARAMS_PERIODO } from "@/lib/periodo";
+import { MSG_LOTE_VAZIO } from "@/lib/nfse/lote";
 
 /** Os parâmetros de período da URL da tela (o lote é do mesmo período que a lista mostra) */
 export function paramsDoPeriodo(sp: Pick<URLSearchParams, "get">): Record<string, string> {
@@ -56,7 +57,7 @@ export function LoteNotas({ vazio = false }: { vazio?: boolean } = {}) {
         classeGatilho={BOTAO_MAIS} dadosGatilho={{ "data-mais-acoes-notas": "" }}>
         {(fechar) => (
           <>
-            <ItemMenu id="baixar-periodo" icone={Download} dados={{ "data-lote-baixar": "" }} desabilitado={baixando || vazio} motivo={baixando ? "Montando o zip…" : vazio ? "O período não tem nota." : null}
+            <ItemMenu id="baixar-periodo" icone={Download} dados={{ "data-lote-baixar": "" }} desabilitado={baixando || vazio} motivo={baixando ? "Montando o zip…" : vazio ? MSG_LOTE_VAZIO : null}
               onClick={() => { fechar(); void baixar(); }}>
               Baixar as NFS-e do período
             </ItemMenu>
