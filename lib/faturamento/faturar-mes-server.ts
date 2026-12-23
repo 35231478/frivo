@@ -97,7 +97,8 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
 
   // ── OS concluídas até o fim da competência, ainda não cobradas ──
   const oss = await prisma.ordemServico.findMany({
-    where: { empresaId, status: "CONCLUIDA", dataConclusao: { gte: desde, lte: fimMes } },
+    // Lote 8: a OS de garantia não gera cobrança
+    where: { empresaId, status: "CONCLUIDA", emGarantia: false, dataConclusao: { gte: desde, lte: fimMes } },
     select: {
       id: true, numero: true, clienteId: true, contratoId: true, descricao: true, dataConclusao: true, orcamentoOrigemId: true,
       orcamentoOrigem: { select: { tipo: true, status: true } },

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { contatoDeVendas } from "@/components/marketing/conteudo";
+import { anoBR } from "@/lib/fuso";
 
 // Rodapé das páginas públicas institucionais (Privacidade · FAQ · Termos · Teste grátis).
 // O contato é o mesmo da home de vendas: e-mail sempre; WhatsApp só com número configurado.
@@ -13,7 +14,7 @@ const paginas = [
 
 export function InstitucionalRodape() {
   const contato = contatoDeVendas();
-  const ano = new Date().getFullYear();
+  const ano = anoBR();
   return (
     <footer className="mt-16 border-t border-surface-border bg-white">
       <div /* largura-propria: página pública (lib/layout/largura-conteudo.ts) */ className="mx-auto max-w-5xl px-5 py-10">

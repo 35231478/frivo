@@ -35,6 +35,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_INATIVO, desempenhoAtivo, painelAoVivo, premiacoesDoMes } from "./servidor";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { hojeDiaCivil } from "@/lib/fuso";
 
 export const MSG_FECHAMENTO_NAO_ENCONTRADO = "Fechamento não encontrado.";
 export const MSG_JA_REABERTO = "Este fechamento já foi reaberto.";
@@ -174,7 +175,7 @@ export async function previaDoFechamento(empresaId: string, competencia: string,
  */
 export function vencimentoDoFechamento(competencia: string, agora: Date, v: VencimentoFechamento = VENCIMENTO_PADRAO): Date {
   const dia = dataDoVencimento(competencia, v);
-  const hoje = hojeDiaCivil(agora);
+  const hoje = hojeDiaCivil(agora); // o dia de Brasília: às 21h de 31/12 ainda não é 01/01
   return dia < hoje ? hoje : dia;
 }
 

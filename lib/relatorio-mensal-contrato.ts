@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { inicioDiaBR } from "@/lib/fuso";
+import { inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { mensalidadesDaFatura } from "@/lib/contratos/itens";
 import { round2 } from "@/lib/orcamentos/calculo";
 import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
@@ -106,7 +106,7 @@ export async function dadosRelatorioMensalContrato(medicaoId: string): Promise<R
       where: {
         ordemServico: { empresaId: med.empresaId, contratoId: med.contratoId, status: { in: ["AGENDADA", "EM_ANDAMENTO"] } },
         status: "AGENDADA",
-        dataAgendada: { gte: new Date() },
+        dataAgendada: { gte: inicioHojeBR() }, // a visita de hoje continua sendo a próxima, mesmo depois da hora
       },
       orderBy: { dataAgendada: "asc" },
       select: { dataAgendada: true, tipoOs: { select: { nome: true } } },

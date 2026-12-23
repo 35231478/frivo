@@ -109,7 +109,7 @@ export function ResumoCustoMargem({ resumo }: { resumo: ResumoMargem }) {
     <section className="space-y-2 pt-3 border-t border-surface-border" aria-label="Custo e margem" data-resumo-margem>
       <h4 className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
         Custo e margem
-        <Dica rotulo="Custo e margem" lado="direita" texto="Só para quem tem permissão; nunca vai ao cliente. Custo = custo médio dos produtos, peças e materiais inclusos. Lucro bruto = total do orçamento sem o ISS − esse custo. Mão de obra e impostos não entram. Margem sobre a venda, como no Estoque." />
+        <Dica rotulo="Custo e margem" lado="direita" texto="Visível só com permissão, nunca ao cliente. Lucro bruto é o total sem o ISS menos o custo médio dos produtos, sem mão de obra nem impostos." />
       </h4>
       <div className="flex justify-between gap-3 text-sm"><span className="text-ink-muted">Custo (produtos e materiais)</span><span className="tabular-nums" data-valor="custo-total">{formatarMoeda(resumo.custo)}</span></div>
       <div className="flex justify-between gap-3 text-sm"><span className="text-ink-muted">Lucro bruto</span><span className={cn("tabular-nums font-semibold", COR_TOM[tom])} data-valor="lucro-total">{formatarMoeda(resumo.lucro)}</span></div>

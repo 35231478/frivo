@@ -1,0 +1,108 @@
+/**
+ * GARANTIA E RETORNO (lote 8 da auditoria de padrão Field) — regra PURA, servidor e tela.
+ *
+ *  - Garantia do SERVIÇO: N dias (Configurações, padrão 90) contados do DIA da conclusão da OS, em Brasília. O último
+ *    dia vale inteiro (vencida só no dia seguinte), como a garantia do equipamento (lib/equipamento-garantia).
+ *  - Garantia da PEÇA: os meses de garantia do fabricante do produto, contados do dia da conclusão da OS em que a peça
+ *    foi usada.
+ *  - OS de GARANTIA: volta de um serviço ainda em garantia. Não gera cobrança e mostra o custo. Fora do prazo, a OS é
+ *    cobrada como qualquer outra.
+ */
+import { diaCivilUTC, diasAteDiaCivil, partesBR } from "@/lib/fuso";
+import { rotuloDaOs } from "@/lib/os/rotulo";
+import { formatarData } from "@/lib/utils";
+
+export const GARANTIA_SERVICO_DIAS_PADRAO = 90;
+export const GARANTIA_SERVICO_DIAS_MAX = 3650;
+export const GARANTIA_PECA_MESES_MAX = 120;
+
+export type SituacaoGarantiaServico = "vigente" | "vencida";
+
+/** O último dia (civil) da garantia do serviço: o dia da conclusão em Brasília + N dias. */
+export function fimGarantiaServico(concluidaEm: Date | string, dias: number): Date {
+  const { ano, mes, dia } = partesBR(concluidaEm);
+  return diaCivilUTC(ano, mes, dia + dias);
+}
+
+/** O último dia (civil) da garantia do fabricante da peça: o dia da conclusão em Brasília + N meses. */
+export function fimGarantiaPeca(concluidaEm: Date | string, meses: number): Date {
+  const { ano, mes, dia } = partesBR(concluidaEm);
+  return diaCivilUTC(ano, mes + meses, dia);
+}
+
+export function situacaoDoFim(fim: Date | string, hoje: Date = new Date()): SituacaoGarantiaServico {
+  return (diasAteDiaCivil(fim, hoje) ?? -1) >= 0 ? "vigente" : "vencida";
+}
+
+export interface PecaEmGarantia { nome: string; fim: string; situacao: SituacaoGarantiaServico }
+
+/** O serviço anterior de onde a OS nova "volta" (o último concluído no mesmo equipamento ou, sem equipamento, no local). */
+export interface ServicoAnterior {
+  osId: string;
+  rotulo: string;
+  concluidaEm: string;
+  fim: string;
+  situacao: SituacaoGarantiaServico;
+  /** Achado pelo local (a OS não tinha equipamento em comum) */
+  porLocal: boolean;
+  equipamento: string | null;
+  tecnicos: { id: string; nome: string }[];
+  pecas: PecaEmGarantia[];
+}
+
+export const rotuloDaOsDe = (os: { numero: string; chamadoNumero?: string | null }) => rotuloDaOs(os.chamadoNumero ?? os.numero);
+
+/** "Serviço da OS 1200 em garantia até 10/01/2027." · "Garantia do serviço da OS 1200 venceu em 10/12/2026. A OS é cobrada." */
+export function textoServicoAnterior(s: Pick<ServicoAnterior, "rotulo" | "fim" | "situacao">): string {
+  return s.situacao === "vigente"
+    ? `Serviço da ${s.rotulo} em garantia até ${formatarData(s.fim)}.`
+    : `Garantia do serviço da ${s.rotulo} venceu em ${formatarData(s.fim)}. A OS é cobrada.`;
+}
+
+/** "Carlos" · "Carlos e Ana" · "Carlos, Ana e Bia" */
+export function nomesDosTecnicos(tecnicos: { nome: string }[]): string {
+  const n = tecnicos.map((t) => t.nome.trim().split(/\s+/)[0]).filter(Boolean);
+  return n.length <= 1 ? (n[0] ?? "") : `${n.slice(0, -1).join(", ")} e ${n.at(-1)}`;
+}
+
+/** "Compressor em garantia do fabricante até 10/04/2027" */
+export function textoPeca(p: PecaEmGarantia): string {
+  return p.situacao === "vigente"
+    ? `${p.nome} em garantia do fabricante até ${formatarData(p.fim)}`
+    : `${p.nome}: garantia do fabricante venceu em ${formatarData(p.fim)}`;
+}
+
+export const MSG_OS_GARANTIA_NAO_COBRA = "OS de garantia não gera cobrança.";
+export const MSG_GARANTIA_COM_FATURA = "A OS já tem fatura. Cancele a fatura antes de marcar como garantia.";
+export const MSG_GARANTIA_SEM_SERVICO = "Nenhum serviço concluído neste equipamento ou local para dar garantia.";
+export const MSG_GARANTIA_CANCELADA = "OS cancelada não pode ser marcada como garantia.";
+export const msgGarantiaVencida = (s: Pick<ServicoAnterior, "rotulo" | "fim">) =>
+  `A garantia do serviço da ${s.rotulo} venceu em ${formatarData(s.fim)}. A OS é cobrada.`;
+
+/**
+ * Pode marcar esta OS como garantia? Só com serviço anterior AINDA em garantia (na data de abertura da OS), sem fatura e
+ * não cancelada. Devolve a mensagem do motivo, ou null quando pode.
+ */
+export function motivoNaoMarcarGarantia(ctx: { servico: Pick<ServicoAnterior, "rotulo" | "fim" | "situacao"> | null; temFatura: boolean; cancelada: boolean }): string | null {
+  if (ctx.cancelada) return MSG_GARANTIA_CANCELADA;
+  if (ctx.temFatura) return MSG_GARANTIA_COM_FATURA;
+  if (!ctx.servico) return MSG_GARANTIA_SEM_SERVICO;
+  if (ctx.servico.situacao !== "vigente") return msgGarantiaVencida(ctx.servico);
+  return null;
+}
+
+/**
+ * A garantia do serviço anterior que venceu há pouco (até 30 dias antes da abertura da OS) aparece no topo, para o
+ * escritório saber de cara que a OS é cobrada. Vencida há mais tempo não aparece (seria ruído em toda OS).
+ */
+export const DIAS_MOSTRAR_VENCIDA = 30;
+export function mostrarServicoAnterior(s: Pick<ServicoAnterior, "fim" | "situacao"> | null, referencia: Date = new Date()): boolean {
+  if (!s) return false;
+  if (s.situacao === "vigente") return true;
+  return -(diasAteDiaCivil(s.fim, referencia) ?? -Infinity) <= DIAS_MOSTRAR_VENCIDA;
+}
+
+/** Depois do número da OS original no topo: "serviço em garantia até 10/01/2027." · "garantia do serviço venceu em 10/12/2026. A OS é cobrada." */
+export function textoDepoisDaOsOriginal(s: Pick<ServicoAnterior, "fim" | "situacao">): string {
+  return s.situacao === "vigente" ? `serviço em garantia até ${formatarData(s.fim)}.` : `garantia do serviço venceu em ${formatarData(s.fim)}. A OS é cobrada.`;
+}

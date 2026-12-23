@@ -6,6 +6,9 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { mapaDoEscritorio } from "@/lib/os/andamento-ao-vivo-server";
 import { atividadesDoDia, lerDia, tecnicosDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 import { MapaClient } from "@/components/mapa/mapa-client";
+import { prisma } from "@/lib/prisma";
+import { rotuloDaOs } from "@/lib/os/rotulo";
+import type { PontoDaOs } from "@/lib/operacao/mais-perto";
 
 export const metadata: Metadata = { title: "Mapa" };
 export const dynamic = "force-dynamic";
@@ -27,6 +30,8 @@ export default async function MapaPage({ searchParams }: { searchParams?: Promis
   // A19: o "Em andamento há 1h12" só com a chave da empresa ligada
   const [inicial, atividades] = await Promise.all([mapaDoEscritorio(u.empresaId), atividadesDoDia(u.empresaId, u, dia, agora)]);
   const { tecnicos, equipes } = await tecnicosDaOperacao(u.empresaId, [...new Set(atividades.flatMap((a) => a.tecnicoIds))]);
+  // Lote 7 (auditoria Field): "Técnicos mais perto" da OS — o local dela, só da própria empresa
+  const perto = sp.perto ? await pontoDaOs(u.empresaId, sp.perto) : null;
   const tiposOs = [...new Map(atividades.filter((a) => a.tipoOs).map((a) => [a.tipoOs!.id, a.tipoOs!])).values()].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
   return (
     <MapaClient
@@ -40,6 +45,19 @@ export default async function MapaPage({ searchParams }: { searchParams?: Promis
       tecnicos={tecnicos}
       equipes={equipes}
       tiposOs={tiposOs}
+      perto={perto}
     />
   );
+}
+
+/** O local da OS para o "Técnicos mais perto": a posição do cadastro do local. Sem posição, a tela avisa. */
+async function pontoDaOs(empresaId: string, osId: string): Promise<PontoDaOs | { osId: string; rotulo: string; semPosicao: true } | null> {
+  const os = await prisma.ordemServico.findFirst({
+    where: { id: osId, empresaId },
+    select: { id: true, numero: true, chamadoNumero: true, unidade: { select: { latitude: true, longitude: true } } },
+  });
+  if (!os) return null;
+  const rotulo = rotuloDaOs(os.chamadoNumero ?? os.numero);
+  const lat = os.unidade?.latitude, lng = os.unidade?.longitude;
+  return typeof lat === "number" && typeof lng === "number" ? { osId: os.id, rotulo, lat, lng } : { osId: os.id, rotulo, semPosicao: true };
 }

@@ -2,6 +2,7 @@
  * Importação por planilha — lado do servidor: permissões, contexto (o que já existe NA EMPRESA DA
  * SESSÃO) e gravação em lotes. Só cria e atualiza: nunca apaga, nunca inativa, nunca reativa.
  */
+import { encerrarConvitesAbertos } from "@/lib/acesso/convite-acesso";
 import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
 import { itensDaCobranca } from "@/lib/contratos/itens";
 import type { Prisma } from "@prisma/client";
@@ -28,6 +29,8 @@ import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { carregarContextoReceitas, gravarReceita } from "@/lib/importacao/receitas-server";
 import { carregarContextoDespesas, gravarDespesa } from "@/lib/importacao/despesas-server";
 import { BANCOS } from "@/lib/financeiro/bancos";
+import { registrarPrecos } from "@/lib/auditoria/trilha-server";
+import { mudou } from "@/lib/auditoria/trilha";
 
 export { PERMISSOES_IMPORTACAO };
 export { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
@@ -658,7 +661,11 @@ async function gravarColaborador(l: LinhaAnalisada, dados: Record<string, unknow
     const { login } = atual && emailMudou(atual.email, resto.email) ? await loginDoAppDoColaborador(tx, empresaId, l.existenteId!, atual.email) : { login: null };
     if (login && (await emailDeLoginEmUso(String(resto.email), login.id))) throw new ErroLinha(`email: ${MSG_EMAIL_LOGIN_EM_USO}`);
     await atualizar(tx.tecnico as unknown as Delegate, { id: l.existenteId, empresaId }, resto);
-    if (login) await tx.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: String(resto.email).trim() } });
+    if (login) {
+      await tx.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: String(resto.email).trim() } });
+      // O convite que foi ao e-mail antigo deixa de valer
+      await encerrarConvitesAbertos(login.id, "CANCELADO", tx as typeof prisma);
+    }
     return { r: "atualizado", id: l.existenteId } as Feito;
   });
 }
@@ -815,7 +822,13 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
   }
   // Casou pelo nome: o nome é a chave — "gas r410a" na planilha não renomeia o "Gás R410A" do cadastro
   if (l.chave?.startsWith("nome:")) delete dados.nome;
+  const comPreco = (entidade === "produtos" || entidade === "servicos") && dados.valorPadrao !== undefined;
+  const antes = comPreco ? await (tabela(entidade) as unknown as { findFirst(a: unknown): Promise<{ nome: string; valorPadrao: unknown } | null> })
+    .findFirst({ where: { id: l.existenteId, empresaId }, select: { nome: true, valorPadrao: true } }) : null;
   await atualizar(tabela(entidade), { id: l.existenteId, empresaId }, dados);
+  // O lote guarda quem e quando; o preço de antes só fica aqui
+  const m = antes && mudou("Valor padrão", antes.valorPadrao, dados.valorPadrao, "moeda");
+  if (m) await registrarPrecos({ empresaId, usuarioId, acao: "Alterou o preço", itens: [{ itemId: l.existenteId!, mudancas: [m, "Pela importação de planilha"] }] });
   return { r: "atualizado", id: l.existenteId };
 }
 

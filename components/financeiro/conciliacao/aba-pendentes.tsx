@@ -55,8 +55,8 @@ async function enviar(url: string, corpo: unknown): Promise<{ ok: boolean; erro?
   try {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     const d = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true } : { ok: false, erro: d.erro ?? "Não foi possível concluir.", campos: d.campos };
-  } catch { return { ok: false, erro: "Erro de conexão." }; }
+    return r.ok ? { ok: true } : { ok: false, erro: d.erro ?? "Não foi possível concluir. Tente de novo.", campos: d.campos };
+  } catch { return { ok: false, erro: "Sem conexão. Tente de novo." }; }
 }
 
 /**
@@ -142,7 +142,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
       if (n) toast(n === 1 ? "1 lançamento conciliado." : `${n} lançamentos conciliados.`);
       if (f) toast(`${f === 1 ? "1 lançamento não foi conciliado" : `${f} lançamentos não foram conciliados`}: ${d.falhas[0].erro}`, "erro");
       atualizar();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setLote(""); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setLote(""); }
   }
   function desvincularLote() {
     setDispensados((d) => new Set([...d, ...comPar.map((p) => p.linha.id)]));
@@ -153,7 +153,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     setLote("arquivar");
     const r = await enviar("/api/financeiro/conciliacao/itens", { acao: "arquivar", ids: marcados.map((p) => p.linha.id) });
     setLote("");
-    if (!r.ok) { toast(r.erro ?? "Não foi possível arquivar.", "erro"); return; }
+    if (!r.ok) { toast(r.erro ?? "Não foi possível arquivar. Tente de novo.", "erro"); return; }
     toast(marcados.length === 1 ? "Lançamento do banco arquivado." : `${marcados.length} lançamentos do banco arquivados.`);
     atualizar();
   }
@@ -308,7 +308,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
     setOcupado("arquivar");
     const r = await enviar("/api/financeiro/conciliacao/itens", { acao: "arquivar", ids: [linha.id] });
     setOcupado("");
-    if (!r.ok) { toast(r.erro ?? "Não foi possível arquivar.", "erro"); return; }
+    if (!r.ok) { toast(r.erro ?? "Não foi possível arquivar. Tente de novo.", "erro"); return; }
     toast("Lançamento do banco arquivado.");
     aoMudar();
   }

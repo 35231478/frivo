@@ -62,13 +62,36 @@ describe("regras (NT 009 v1.02)", () => {
 
 describe("aviso fino do topo", () => {
   it("texto curto, link 'Preencher agora' para a seção, e some na impressão", async () => {
-    const { AvisoIbsCbs } = await import("@/components/fiscal/aviso-ibscbs");
-    const html = renderToStaticMarkup(createElement(AvisoIbsCbs));
+    const { FaixaIbsCbs } = await import("@/components/fiscal/faixa-ibscbs");
+    const html = renderToStaticMarkup(createElement(FaixaIbsCbs));
     expect(html).toContain("data-aviso-ibscbs");
     expect(html).toContain("a partir de janeiro de 2027, a NFS-e pede dois dados novos da empresa");
     expect(html).toContain(`href="${hrefDadosIbsCbs().replace(/&/g, "&amp;")}"`);
-    expect(html).toContain(">Preencher agora</a>");
+    expect(html).toContain('<span class="hidden sm:inline">Preencher agora</span>');
     expect(html).toContain("print:hidden");
+  });
+  it("no celular: uma linha só, com 'Ver'; o texto longo fica escondido abaixo de sm", async () => {
+    const { FaixaIbsCbs, TEXTO_AVISO_IBSCBS_CURTO } = await import("@/components/fiscal/faixa-ibscbs");
+    const html = renderToStaticMarkup(createElement(FaixaIbsCbs));
+    expect(html).toContain(`<span class="min-w-0 flex-1 truncate sm:hidden"`);
+    expect(html).toContain(`>${TEXTO_AVISO_IBSCBS_CURTO}</span>`);
+    expect(TEXTO_AVISO_IBSCBS_CURTO.length).toBeLessThanOrEqual(44); // cabe numa linha a 390 com o ícone, Ver e fechar
+    expect(html).toContain('<span class="sm:hidden">Ver</span>');
+    expect(html).toContain('<span class="hidden min-w-0 flex-1 sm:inline">Reforma tributária: a partir de janeiro de 2027');
+    expect(html).toContain('aria-label="Fechar por 7 dias"');
+  });
+  it("fechar: cookie de 7 dias; com o cookie, o aviso não aparece; sem ele, aparece", async () => {
+    const { cookieAvisoIbsCbsFechado, COOKIE_AVISO_IBSCBS } = await import("@/lib/nfse/aviso-ibscbs-fechado");
+    expect(cookieAvisoIbsCbsFechado(true)).toBe(`${COOKIE_AVISO_IBSCBS}=1; Max-Age=604800; Path=/; SameSite=Lax; Secure`);
+    expect(cookieAvisoIbsCbsFechado(false)).not.toContain("Secure");
+    const jar = { valor: undefined as string | undefined };
+    vi.doMock("next/headers", () => ({ cookies: async () => ({ get: (n: string) => (n === COOKIE_AVISO_IBSCBS && jar.valor ? { value: jar.valor } : undefined) }) }));
+    vi.resetModules();
+    const { AvisoIbsCbs } = await import("@/components/fiscal/aviso-ibscbs");
+    expect(await AvisoIbsCbs()).not.toBeNull();
+    jar.valor = "1";
+    expect(await AvisoIbsCbs()).toBeNull();
+    vi.doUnmock("next/headers");
   });
   it("o layout só consulta e mostra para quem pode preencher os Dados fiscais (Financeiro › Fiscal), abaixo do cabeçalho", () => {
     const layout = readFileSync(path.resolve(__dirname, "../../app/(dashboard)/layout.tsx"), "utf8");

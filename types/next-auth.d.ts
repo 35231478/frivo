@@ -18,6 +18,8 @@ declare module "next-auth" {
       tecnicoId?: string | null;
       /** O cookie desta requisição trazia papel/permissões diferentes do cadastro atual */
       acessoMudou?: boolean;
+      /** Quando este login entrou (ms): o app do técnico sem contato há 7 dias pede um login mais novo */
+      entrouEm?: number | null;
       /** Senha definida por outra pessoa: só a tela de troca abre até trocar (lib/acesso/troca-obrigatoria) */
       trocarSenha?: boolean;
       /** O perfil exige o 2FA e a pessoa não ligou: só a tela de ativação abre (lib/acesso/dois-fatores-obrigatorio) */

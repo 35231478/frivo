@@ -4,6 +4,7 @@
  *
  *  - orçamento: status CANCELADO;
  *  - medição (fatura): status CANCELADA;
+ *  - medição da obra: situação CANCELADA;
  *  - pedido de compra: status CANCELADO;
  *  - relatório da OS e aceite: a OS cancelada (o relatório e o aceite não têm "cancelado" próprio);
  *  - relatório de uma atividade: a OS ou a própria atividade cancelada.

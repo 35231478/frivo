@@ -142,7 +142,7 @@ export function CadastroPorFoto() {
   async function criarTipo(v: Record<string, string>): Promise<OpcaoCadastro> {
     const res = await fetch("/api/tipos-equipamento", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: v.nome }) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.erro ?? "Erro ao cadastrar o tipo.");
+    if (!res.ok) throw new Error(data.erro ?? "Não foi possível cadastrar o tipo. Tente de novo.");
     setTiposCustom((l) => [...l, data]);
     return { value: `${PREFIXO_CUSTOM}${data.id}`, label: data.nome };
   }

@@ -204,7 +204,7 @@ describe.skipIf(!URL_PG)("NFS-e: aplicar dados fiscais em massa (PostgreSQL real
   it("dados num formato que não é objeto: 400 (requisição inválida)", async () => {
     const r = await aplicar(["s1"], undefined, { dados: ["codigoLc116"] });
     expect(r.status).toBe(400);
-    expect(r.json.erro).toBe("Requisição inválida");
+    expect(r.json.erro).toBe("Pedido inválido. Atualize a página e tente de novo.");
   });
 
   it("o log registra quem, a ação, os campos aplicados (sem os valores) e o resumo", async () => {

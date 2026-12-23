@@ -73,7 +73,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
           <h2 id="titulo-anexos-proposta" className="card-title flex items-center gap-2">
             <Paperclip className="w-4 h-4 text-primary-600" aria-hidden /> Anexos do orçamento
             <span className="text-xs font-normal text-ink-muted tabular-nums" data-contagem-anexos>{anexos?.length ?? 0}/{MAX}</span>
-            <Dica rotulo="Anexos do orçamento" texto={`Fotos saem no registro fotográfico do documento; arquivos (datasheet, catálogo) saem como anexos para baixar. Até ${MAX}. Os anexos só mudam com o orçamento em rascunho: o documento enviado fica como foi enviado.`} />
+            <Dica rotulo="Anexos do orçamento" texto={`Fotos saem no registro fotográfico do documento; arquivos (datasheet, catálogo) saem como anexos para baixar. Até ${MAX}. Os anexos só mudam com o orçamento em rascunho.`} />
           </h2>
         </div>
         {editavel && (

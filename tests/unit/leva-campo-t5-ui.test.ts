@@ -217,13 +217,13 @@ describe("T5: a pergunta com o que existe", () => {
     desvinculo: MEU, feito: true, fotos: fotos(7), respostas: { i1: resp("OK"), i2: resp("ATENCAO"), i3: resp("OK") }, ...extra,
   });
 
-  it("três saídas: Voltar não grava; Desvincular e apagar grava o apagar", async () => {
+  it("três saídas: Voltar não grava; Desvincular e excluir grava a exclusão", async () => {
     await abrirLista(retrato([comRegistros(), equipTela("q2", "Split hall", { desvinculo: PREVISTO })]));
     await arrastar("q1", -150);
     await clicar($('[data-acao-arraste="q1"]'));
     expect(texto($("[data-o-que-existe]"))).toBe("7 fotos e 3 respostas neste equipamento");
     expect([$("[data-mover-equipamento]"), $("[data-desvincular-apagar]"), $("[data-voltar-desvincular]")].map((b) => texto(b)))
-      .toEqual(["Mover para outro equipamento", "Desvincular e apagar", "Voltar"]);
+      .toEqual(["Mover para outro equipamento", "Desvincular e excluir", "Voltar"]);
     await clicar($("[data-voltar-desvincular]"));
     expect($("[data-pergunta-desvincular]")).toBeNull();
     expect(await naFila()).toEqual([]);

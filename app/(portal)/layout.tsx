@@ -5,5 +5,5 @@ import { METADATA_NEUTRA } from "@/lib/publico/previa";
 export const metadata: Metadata = { ...METADATA_NEUTRA, title: { default: "Portal do cliente", template: "%s" } };
 
 export default function PortalRootLayout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen bg-surface-page">{children}</div>;
+  return <div className="tela-do-cliente min-h-screen bg-surface-page">{children}</div>;
 }

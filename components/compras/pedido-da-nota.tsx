@@ -86,7 +86,7 @@ export function PedidoDaNota({ notaId, vinculos, sugestoes, podeGerenciar }: {
       if (!r.ok) { toast(d.erro ?? "Não foi possível vincular.", "erro"); return; }
       toast(d.criados ? `NF vinculada ao pedido ${s.numero}: ${LABEL_STATUS_PEDIDO[d.status as StatusPedido] ?? d.status}.` : `Já estava vinculada ao pedido ${s.numero}.`);
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   async function desvincular(v: VinculoNotaTela) {
@@ -102,7 +102,7 @@ export function PedidoDaNota({ notaId, vinculos, sugestoes, podeGerenciar }: {
       if (!r.ok) { toast(d.erro ?? "Não foi possível desvincular.", "erro"); return; }
       toast(`NF desvinculada do pedido ${v.numero}.`);
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   return (

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, MapPin, Send, UserPlus, Users } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { Input } from "@/components/ui/input";
 import { WhatsAppInput } from "@/components/ui/whatsapp-input";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -75,7 +76,7 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErroLinha({ id, erro: d.erro ?? "Não foi possível concluir." }); return; }
       aoTerminar(d);
-    } catch { setErroLinha({ id, erro: "Erro de conexão." }); } finally { setOcupado(null); }
+    } catch { setErroLinha({ id, erro: MSG_SEM_CONEXAO }); } finally { setOcupado(null); }
   }
 
   const reenviar = (p: PessoaTela) => acao(p.id, `/api/portal/pessoas/${p.id}/convite`, { method: "POST" }, (d: Convite) => {
@@ -242,7 +243,7 @@ function FormConvite({ locais, onCancelar, onConvidado }: { locais: Local[]; onC
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { erros.erroDaApi(d, "Não foi possível enviar o convite."); return; }
       onConvidado(d);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setEnviando(false); }
+    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setEnviando(false); }
   }
 
   return (
@@ -292,7 +293,7 @@ function EditarLocais({ pessoa, locais, onCancelar, onSalvo }: { pessoa: PessoaT
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
       onSalvo(d.pessoa);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro(MSG_SEM_CONEXAO); } finally { setSalvando(false); }
   }
 
   // Ao abrir, o bloco inteiro (com os botões) fica à vista, acima da barra de baixo no celular

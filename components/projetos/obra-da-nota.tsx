@@ -80,7 +80,7 @@ export function ObraDaNota({ notaId, itens, obras, podeEditar }: {
           </ul>
         )}
         <div className="flex justify-end">
-          <Button size="sm" onClick={salvar} loading={ocupado} data-salvar-obra-nota>Gravar obra</Button>
+          <Button size="sm" onClick={salvar} loading={ocupado} data-salvar-obra-nota>Salvar obra</Button>
         </div>
       </div>
     </ErrosDoFormulario>

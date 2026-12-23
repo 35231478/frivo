@@ -378,6 +378,12 @@ html:has(.app-tecnico-rolagem) body {
   @media (max-width: 1023.98px) {
     .sticky[data-barra-acoes] { bottom: 0; }
   }
+  /* Ajuda (ⓘ) da faixa de totais no celular: a área de toque invisível de 44 px desce para dentro do card. Em volta do
+     ícone (no canto de cima, à direita) ela passava 7 px acima do card e 5 px à direita do último, e a faixa (que rola
+     para o lado) cortava essa parte. O ícone fica no mesmo lugar; no lg, igual. */
+  @media (max-width: 1023.98px) {
+    [data-faixa-resumo] [data-dica]::before { inset: -6px -8px -20px -18px; }
+  }
   /* Alvos de toque mínimos 44x44 (acessibilidade mobile) */
   .touch-target {
     min-width: 44px;
@@ -403,6 +409,11 @@ html:has(.app-tecnico-rolagem) body {
       font-size: 0.875rem;
       color: theme("colors.ink.DEFAULT");
     }
+  }
+  /* Portal e páginas do link do cliente no celular: o iPhone dá zoom na página ao tocar num campo com letra menor que
+     16px, e a tela fica cortada. No celular, todo campo tem 16px. */
+  @media (max-width: 639px) {
+    .tela-do-cliente input, .tela-do-cliente select, .tela-do-cliente textarea { font-size: 1rem; }
   }
   /* App do técnico no SOL (classe na raiz do app): a mesma paleta, um tom mais escura onde se lê na rua.
      Texto de apoio 8:1, alerta 8:1, botões principais com texto branco ≥ 7:1 (WCAG AAA). Só dentro do app. */
@@ -636,3 +647,11 @@ html:has(.app-tecnico-rolagem) body {
 }
 /* Com o rodapé, o conteúdo não tem respiro embaixo: o rodapé encosta na borda da janela */
 [data-corpo-janela]:has([data-rodape-janela]) { padding-bottom: 0; }
+/* O Safari do iOS 17 e anteriores só aplica o desfoque com o prefixo, que o autoprefixer não gera para o
+   browserslist padrão: sem ele, o cabeçalho fixo dos formulários (bg-surface-page/90 backdrop-blur, Novo contrato)
+   deixa os campos de baixo aparecerem por trás do Salvar. Os navegadores que já aplicam backdrop-filter ignoram. */
+.backdrop-blur { -webkit-backdrop-filter: blur(8px); }
+
+/* Splash do app instalado (components/pwa/splash-screen.tsx): no navegador comum não aparece nem antes de hidratar */
+.splash-app { display: none; }
+@media (display-mode: standalone) { .splash-app { display: flex; } }

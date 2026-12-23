@@ -8,7 +8,7 @@
  * uma vez por pessoa por dia.
  */
 import { prisma } from "@/lib/prisma";
-import { enviarPush } from "@/lib/push/servidor";
+import { comResumoDePush, enviarPush } from "@/lib/push/servidor";
 import { agendarPush } from "@/lib/push/eventos";
 import { msgOcorrencia } from "@/lib/push/tipos";
 import { baseUrl, enviarEmailInterno, type ResultadoEmail } from "@/lib/email";
@@ -73,7 +73,8 @@ export async function processarEmpresa(empresaId: string, agora = new Date()): P
     where: { empresaId, ...ABERTA },
     select: { id: true, tipo: true, etapa: true, etapaEm: true, lembreteEm: true, criadoEm: true, escalonadaEm: true, clienteId: true, atividade: { select: { tecnicoId: true } } },
   });
-  for (const o of abertas) {
+  // Escalonamentos e lembretes da mesma rodada saem juntos: muitos, um resumo por pessoa
+  await comResumoDePush(async () => { for (const o of abertas) {
     const tipo = o.tipo as TipoOcorrencia;
     const regra = regras[tipo];
 
@@ -100,7 +101,7 @@ export async function processarEmpresa(empresaId: string, agora = new Date()): P
         if (regra.avisoPush) await semDerrubarOcorrencias("push do lembrete", () => pushDa(o.id, `${rotulo} há ${parada} dias`, `ocorrencia-lembrete:${o.id}:${o.etapa}:${o.etapaEm?.toISOString() ?? ""}`));
       }
     }
-  }
+  } });
 
   r.resumos = await enviarResumos(empresaId, regras, agora);
   return r;

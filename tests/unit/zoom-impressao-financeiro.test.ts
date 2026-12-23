@@ -56,7 +56,7 @@ describe("faixa de resumo e listas no zoom", () => {
   it("o topo de Contas a receber e a pagar desce os botões para a linha de baixo em vez de empurrar a página", () => {
     for (const arq of ["components/financeiro/contas-receber-view.tsx", "components/financeiro/contas-pagar-view.tsx"]) {
       const v = ler(arq);
-      expect(v).toMatch(/<div className="flex flex-wrap items-center justify-between gap-3">/);
+      expect(v).toMatch(/<div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>/);
       expect(v).toMatch(/className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes/);
       expect(v).toMatch(/className="hidden md:flex flex-wrap items-center justify-end gap-2" data-botoes-topo/);
     }

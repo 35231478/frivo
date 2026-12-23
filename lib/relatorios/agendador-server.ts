@@ -93,6 +93,19 @@ async function agendamentoDaEmpresa(empresaId: string, id: string) {
   return a;
 }
 
+/** Os e-mails que são só de usuário ou colaborador INATIVO da empresa (o de fora, do contador por exemplo, segue recebendo) */
+async function quemSaiu(empresaId: string, emails: string[]): Promise<Set<string>> {
+  const onde = { empresaId, email: { in: emails.map((e) => e.trim()), mode: "insensitive" as const } };
+  const [usuarios, tecnicos] = await Promise.all([
+    prisma.usuario.findMany({ where: onde, select: { email: true, ativo: true } }),
+    prisma.tecnico.findMany({ where: onde, select: { email: true, ativo: true } }),
+  ]);
+  const chave = (x: { email: string | null }) => (x.email ?? "").trim().toLowerCase();
+  // O login decide; sem login, a ficha do colaborador
+  const ativos = new Set([...usuarios.filter((u) => u.ativo), ...tecnicos.filter((t) => t.ativo && !usuarios.some((u) => chave(u) === chave(t)))].map(chave));
+  return new Set([...usuarios, ...tecnicos].map(chave).filter((e) => !ativos.has(e)));
+}
+
 /** Só mexe quem vê todos os relatórios do agendamento (ninguém altera o que não pode abrir) */
 function conferirQuemMexe(relatorios: string[], ator: Quem, ligado: (m: string) => boolean) {
   if (!relatorios.every((r) => podeAbrirRelatorio(r, ator, ligado))) throw new ErroAgendador(MSG_SEM_PERMISSAO, 403);
@@ -281,9 +294,15 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
       return await concluir("FALHOU", { arquivos: nomes, tamanho, pendencias, erro: `Os arquivos somam ${tamanhoLegivel(tamanho)}, acima dos 10 MB do e-mail. Tire algum relatório do agendamento.` });
     }
 
+    // Quem saiu da empresa (usuário ou colaborador inativo) não recebe mais, mesmo que o e-mail tenha ficado na lista
+    const sairam = await quemSaiu(p.empresaId, a.destinatarios);
+    const destinatarios = a.destinatarios.filter((d) => !sairam.has(d.trim().toLowerCase()));
+    for (const d of a.destinatarios) if (!destinatarios.includes(d)) pendencias.push(`${d}: não tem mais acesso ao sistema e não recebeu`);
+    if (!destinatarios.length) return await concluir("FALHOU", { arquivos: nomes, tamanho, pendencias, erro: "Nenhum destinatário com acesso ao sistema. Revise os e-mails do agendamento." });
+
     const erros: string[] = [];
     let ok = 0;
-    for (const para of a.destinatarios) {
+    for (const para of destinatarios) {
       const r = await enviarEmail(p.empresaId, {
         tipo: "RELATORIO_AGENDADO", para,
         variaveis: { agendamento_nome: a.nome, periodo: periodo.rotulo, mensagem_relatorio: listaDoEmail(nomes, pendencias) },
@@ -293,7 +312,7 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
       if (r.ok) ok++;
       else erros.push(`${para}: ${r.erro ?? "não saiu"}`);
     }
-    const porEmail = situacaoDosEnvios(ok, a.destinatarios.length);
+    const porEmail = situacaoDosEnvios(ok, destinatarios.length);
     const situacao: SituacaoEnvioAgendado = porEmail === "ENVIADO" && pendencias.length ? "PARCIAL" : porEmail;
     return await concluir(situacao, { arquivos: nomes, tamanho, pendencias, erro: erros.join("; ") || null });
   } catch (e) {

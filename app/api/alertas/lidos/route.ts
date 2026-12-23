@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { CHAVE_SINO_LIDOS, ehAvisoDoNumero, lerLidos, marcarLido, type AvisoDoNumero } from "@/lib/alertas/lidos";
+import { mudarLidos } from "@/lib/alertas/lidos-server";
+import { ehAvisoDoNumero, marcarLido, type AvisoDoNumero } from "@/lib/alertas/lidos";
 import { chaveHojeBR } from "@/lib/fuso";
 
 /**
@@ -20,9 +20,6 @@ export async function POST(req: NextRequest) {
 
   const usuarioId = session.user!.id;
   const hoje = chaveHojeBR();
-  const chave = { usuarioId_chave: { usuarioId, chave: CHAVE_SINO_LIDOS } };
-  const atual = await prisma.preferenciaUsuario.findUnique({ where: chave, select: { valor: true } });
-  const valor = marcarLido(lerLidos(atual?.valor, hoje), parsed.data.campo as AvisoDoNumero, parsed.data.assinatura, hoje);
-  await prisma.preferenciaUsuario.upsert({ where: chave, create: { usuarioId, chave: CHAVE_SINO_LIDOS, valor }, update: { valor } });
+  await mudarLidos(usuarioId, hoje, (lidos) => marcarLido(lidos, parsed.data.campo as AvisoDoNumero, parsed.data.assinatura, hoje));
   return NextResponse.json({ ok: true });
 }

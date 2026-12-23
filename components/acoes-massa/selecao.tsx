@@ -110,7 +110,7 @@ export function SelecaoMassaProvider({ entidade, idsPagina, total, children }: {
       setSelecionados(new Set(d.ids as string[]));
       setTodosDoFiltro(true);
     } catch {
-      setErroFiltro("Erro de conexão.");
+      setErroFiltro("Sem conexão. Tente de novo.");
     } finally {
       setCarregandoFiltro(false);
     }

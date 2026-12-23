@@ -329,8 +329,8 @@ function ContasPagarCorpo({
       {/* Impressão (P8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
       <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
       {/* Sem espaço (zoom de 125% com o menu fixo), os botões descem para a linha de baixo em vez de cortar o título */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="page-title min-w-0 sm:truncate">Contas a pagar</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>
+        <h1 className="page-title min-w-0 lg:truncate">Contas a pagar</h1>
         <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>
           {/* Criar conta mexe em dinheiro: só quem tem Financeiro › fluxo de caixa (a tela /nova barra igual) */}
           {podeLote && (

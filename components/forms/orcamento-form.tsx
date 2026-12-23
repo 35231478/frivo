@@ -538,7 +538,7 @@ export function OrcamentoForm({
       // Parte 3: o kit com comprimento traz os metros de linha (padrão = o comprimento do kit)
       const metros = d.metros ? { metrosLinha: d.metros.metrosPadrao, metrosPadrao: d.metros.metrosPadrao, valorMetroAdicional: d.metros.valorMetroAdicional } : { metrosLinha: null, metrosPadrao: null, valorMetroAdicional: null };
       setServicos((prev) => prev.map((s) => (s.id === item.id ? { ...s, materiais, ...metros } : s)));
-    } catch { toast("Erro de conexão ao carregar os materiais do serviço.", "erro"); }
+    } catch { toast("Sem conexão: os materiais do serviço não foram carregados. Tente de novo.", "erro"); }
   }
   // R5: o serviço sugerido pela OS que tem composição traz os materiais dele, como quando é escolhido na busca (uma vez)
   const materializouSugeridos = useRef(false);
@@ -582,7 +582,7 @@ export function OrcamentoForm({
         setSugestaoIa(d.descricao);
       }
     } catch {
-      toast("Erro de conexão ao gerar a descrição.", "erro");
+      toast("Sem conexão: a descrição não foi gerada. Tente de novo.", "erro");
     } finally {
       setGerandoIa(false);
     }
@@ -731,14 +731,14 @@ export function OrcamentoForm({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        const e = lerErroDaApi(err, "Erro ao salvar.");
+        const e = lerErroDaApi(err, "Não foi possível salvar. Tente de novo.");
         const campos: ErrosDeCampo = {};
         for (const [k, v] of Object.entries(e.campos)) {
           const m = /^(servicos|produtos)\.(\d+)\.(.+)$/.exec(k);
           const i = m ? linhaDaTela[m[1] as "servicos" | "produtos"][Number(m[2])] : undefined;
           campos[m && i !== undefined ? `${m[1]}.${i}.${m[3]}` : k] = v;
         }
-        erros.erroDaApi({ erro: e.geral ?? "", campos }, "Erro ao salvar.");
+        erros.erroDaApi({ erro: e.geral ?? "", campos }, "Não foi possível salvar. Tente de novo.");
         if (err.precoTabela && res.status === 400) setServidorPediuMotivo(true);
         return;
       }
@@ -780,7 +780,7 @@ export function OrcamentoForm({
       if (mode === "novo") abrirFichaCriada(`/orcamentos/${saved.id}`, { substituir: true });
       else { router.replace(`/orcamentos/${saved.id}`); router.refresh(); }
     } catch {
-      erros.definirGeral("Erro de conexão.");
+      erros.definirGeral("Sem conexão. Tente de novo.");
       erros.focar();
     } finally {
       setSalvando(false);
@@ -1046,7 +1046,7 @@ export function OrcamentoForm({
               <FormField label="Forma de pagamento">
                 <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={setFormaPagamento} />
               </FormField>
-              <FormField label="Condição de pagamento" name="parcelas" dica="Na aprovação, a cobrança sai à vista (uma conta) ou já dividida em parcelas mensais, cada uma com o seu número (ex.: 2/6) em Contas a receber.">
+              <FormField label="Condição de pagamento" name="parcelas" dica="Na aprovação, a cobrança sai à vista (uma conta) ou já dividida em parcelas mensais, cada uma com número próprio (ex.: 2/6) em Contas a receber.">
                 <Select value={String(parcelas)} onChange={(e) => setParcelas(Number(e.target.value))} data-parcelas-orcamento>
                   <option value="1">À vista</option>
                   {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n} parcelas mensais</option>)}
@@ -1069,7 +1069,7 @@ export function OrcamentoForm({
 
           <FormSection title="Responsável técnico e normas">
             <FormGrid cols={2}>
-              <FormField label="Responsável técnico" dica="Da lista de responsáveis técnicos da empresa; o orçamento novo já vem com o principal. Nome, formação e registro impressos no documento. Em branco, o bloco não é exibido.">
+              <FormField label="Responsável técnico" dica="O orçamento novo já vem com o principal, e nome, formação e registro saem no documento. Em branco, o bloco não aparece.">
                 <Select value={proposta.responsavelTecnicoId} onChange={(e) => patchProposta({ responsavelTecnicoId: e.target.value })} placeholder="Sem responsável técnico" data-rt-orcamento>
                   {tecnicos.map((t) => <option key={t.id} value={t.id}>{rotuloRt(t)}</option>)}
                 </Select>
