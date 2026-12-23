@@ -14,6 +14,8 @@ import { FormField } from "@/components/ui/form-field";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { CaixaOsFuturas, textoAplicarExecutor, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
 import { cn } from "@/lib/utils";
 import {
@@ -152,6 +154,14 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
   const erros = useErrosDoFormulario();
   useEffect(() => { if (aberto) { setF(formDe(existente)); setAlterado(false); erros.limparTudo(); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [etapa]);
   const mudar = <K extends keyof EtapaForm>(k: K, v: EtapaForm[K]) => { setF((a) => ({ ...a, [k]: v })); setAlterado(true); };
+  // D-23: trocou quem executa? A caixa marcada aplica o novo às OS futuras não iniciadas da etapa (pede OS › Editar)
+  const { pode } = usePermissoes();
+  const executorSalvo = existente ? formDe(existente).executor : "";
+  const exNovo = { tecnicoId: f.executor.startsWith("t:") ? f.executor.slice(2) : "", equipeId: f.executor.startsWith("e:") ? f.executor.slice(2) : "" };
+  const nFuturas = useContagemFuturas(aberto && existente && pode("ordens", "editar") && f.executor && f.executor !== executorSalvo
+    ? `/api/projetos/${projetoId}/etapas/${existente.id}/executor?tecnicoId=${exNovo.tecnicoId}&equipeId=${exNovo.equipeId}` : null);
+  const [aplicarFuturas, setAplicarFuturas] = useState(true);
+  useEffect(() => { setAplicarFuturas(true); }, [f.executor]);
 
   async function salvar() {
     const faltando: ErrosDeCampo = {};
@@ -172,6 +182,7 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
       tecnicoId: f.executor.startsWith("t:") ? f.executor.slice(2) : null, equipeId: f.executor.startsWith("e:") ? f.executor.slice(2) : null,
       tipoOsId: f.tipoOsId || null, quantidadePrevista: qtd, unidadeQuantidade: f.unidadeQuantidade || null, frequenciaOs: f.frequenciaOs, valor,
       avancoManual: av, avancoManualMotivo: f.avancoManualMotivo || null,
+      ...(nFuturas && aplicarFuturas ? { aplicarNasFuturas: true } : {}),
     };
     setSalvando(true);
     try {
@@ -184,7 +195,7 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
         if (d?.campos && (d.campos.tecnicoId || d.campos.equipeId)) d.campos.executor = d.campos.tecnicoId ?? d.campos.equipeId ?? MSG_TECNICO_E_EQUIPE;
         erros.erroDaApi(d ?? {}, "Não foi possível salvar a etapa."); return;
       }
-      toast(existente ? (d?.mudou === false ? "Nada mudou." : "Etapa salva.") : "Etapa criada.");
+      toast(existente ? (d?.mudou === false ? "Nada mudou." : `Etapa salva.${d?.osExecutor ?? ""}`) : "Etapa criada.");
       onFechar(); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
@@ -218,6 +229,8 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
               {opcoes.equipes.length > 0 && <optgroup label="Equipes">{opcoes.equipes.map((x) => <option key={x.id} value={`e:${x.id}`}>{x.nome}</option>)}</optgroup>}
               {opcoes.tecnicos.length > 0 && <optgroup label="Técnicos">{opcoes.tecnicos.map((x) => <option key={x.id} value={`t:${x.id}`}>{x.nome}</option>)}</optgroup>}
             </Select>
+            <CaixaOsFuturas id="executor-etapa" n={nFuturas} marcado={aplicarFuturas} onChange={setAplicarFuturas} texto={textoAplicarExecutor}
+              detalhe="Só as que estão com o executor anterior ou sem ninguém." />
           </FormField>
           <FormField label="Tipo de OS" name="tipoOsId">
             <Select value={f.tipoOsId} onChange={(e) => mudar("tipoOsId", e.target.value)} aria-label="Tipo de OS" data-campo-tipo-os>
