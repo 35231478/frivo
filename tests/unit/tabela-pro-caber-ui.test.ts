@@ -80,7 +80,7 @@ describe("TabelaPro: as colunas que não cabem saem (saiSemEspaco)", () => {
     expect(item?.getAttribute("aria-checked")).toBe("false");
   });
 
-  it("falta mais: saem na ordem até caber; a coluna sem prioridade fica", async () => {
+  it("falta mais: saem na ordem até caber; a que cabe fica", async () => {
     larguraArea = 350;
     await tabela();
     expect(cabecalhos()).toEqual(["sel", "cliente", "status"]);
@@ -90,6 +90,25 @@ describe("TabelaPro: as colunas que não cabem saem (saiSemEspaco)", () => {
     larguraArea = 1366;
     await tabela();
     expect(cabecalhos()).toEqual(["sel", "cliente", "responsavel", "local", "status"]);
+  });
+
+  it("lista sem ordem declarada: o corte é automático, texto da direita para a esquerda, valor por último", async () => {
+    const { TabelaPro } = await import("@/components/listagem/tabela-pro");
+    // 40 + 160 + 200 + 200 + 140 (valor) = 740; o piso de Obra e Conta é 110, o do Saldo 112
+    larguraArea = 430;
+    await montar(createElement(TabelaPro, {
+      tela: "teste-corte-automatico",
+      colunas: [
+        { id: "sel", titulo: "Sel", fixa: true, largura: 40 },
+        { id: "nome", titulo: "Nome" },
+        { id: "obra", titulo: "Obra", largura: 200 },
+        { id: "conta", titulo: "Conta", largura: 200 },
+        { id: "saldo", titulo: "Saldo", largura: 140, alinhar: "direita" },
+      ],
+      linhas: [{ id: "a", celulas: { sel: null, nome: "Escola", obra: "Bloco A", conta: "Inter", saldo: "10,00" } }],
+    } as any));
+    // Sai a Conta (texto mais à direita); a Obra, o Saldo e o Nome (a 1ª coluna) ficam
+    expect(cabecalhos()).toEqual(["sel", "nome", "obra", "saldo"]);
   });
 
   it("a pessoa liga a coluna no menu: ela aparece, mesmo sem caber", async () => {

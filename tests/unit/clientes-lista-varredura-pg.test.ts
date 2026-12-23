@@ -152,7 +152,11 @@ describe.skipIf(!URL_PG)("lista de clientes (PostgreSQL real)", () => {
     try {
       expect(await lista("")).toContain("data-vazio-novo-cliente");
       expect(await lista("busca=zzz")).not.toContain("data-vazio-novo-cliente");
+      // Tela única (22/12): quem não cria cliente mas grava fornecedor ainda cria um cadastro (só de fornecedor)
       logar({ ...permissoesTotais(), clientes: { ...permissoesTotais().clientes, criar: false } } as Permissoes);
+      expect(await lista("")).toContain("data-vazio-novo-cliente");
+      const t = permissoesTotais();
+      logar({ ...t, clientes: { ...t.clientes, criar: false }, financeiro: { ...t.financeiro, fluxoCaixa: false }, configuracoes: { ...t.configuracoes, gerenciar: false } } as Permissoes);
       expect(await lista("")).not.toContain("data-vazio-novo-cliente");
     } finally {
       logar();

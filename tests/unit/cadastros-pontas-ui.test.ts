@@ -80,6 +80,11 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
   }
   // Leva H (mudança intencional): "Ativo" é o normal e não ocupa espaço; só o cliente inativo ganha o selo "Inativo"
   const status = () => ($('[data-sinal="inativo"]') ? "Inativo" : "Ativo");
+  // Tela única (22/12): Inativar e Reativar ficam em "Mais ações" do cadastro aberto
+  const itemMais = async (rotulo: string) => {
+    await clicar(document.querySelector("[data-mais-acoes-cliente]"));
+    return [...document.querySelectorAll<HTMLElement>("[data-inativar-cliente]")].find((b) => b.textContent?.trim() === rotulo) ?? null;
+  };
 
   it("edição: o cabeçalho é só Cancelar / Salvar — Inativar e Reativar ficam na ficha", async () => {
     await ficha(false, permissoesTotais());
@@ -94,7 +99,7 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
       expect(status()).toBe("Ativo");
       // o antigo seletor de status (com o texto próprio) saiu
       expect($('button[title="Mudar status do cliente"]')).toBeNull();
-      await clicar($('[data-inativar-registro="inativar"]'));
+      await clicar(await itemMais("Inativar"));
       const d = $('[role="dialog"]')!;
       // IN-20 (decisão do Edione, 17/12): o cliente se inativa, como os locais e os contatos (volta pelo filtro Inativos)
       expect(txt(d)).toContain("Inativar cliente Mercado do Zé?");
@@ -110,8 +115,8 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
       expect(await toasts()).toEqual([["Cliente inativado.", "sucesso"]]);
       expect(status()).toBe("Inativo");
       expect(nav.refresh).toHaveBeenCalled();
-      // e o mesmo botão agora reativa
-      expect($('[data-inativar-registro="reativar"]')).toBeTruthy();
+      // e o mesmo menu agora reativa
+      expect(await itemMais("Reativar")).toBeTruthy();
     });
   }
 
@@ -124,21 +129,21 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
   it("cliente inativo: Reativar com editar; sem editar, nada", async () => {
     await ficha(true, montarPermissoes({ clientes: ["visualizar", "editar"] }), { ...CLIENTE, ativo: false });
     expect(status()).toBe("Inativo");
-    await clicar($('[data-inativar-registro="reativar"]'));
+    await clicar(await itemMais("Reativar"));
     expect(txt($('[role="dialog"]'))).toContain("Reativar cliente Mercado do Zé?");
     await clicar(botao("Reativar", $('[role="dialog"]')!));
     expect(gravacoes()).toEqual([{ url: "/api/clientes/cl1", metodo: "PATCH", corpo: { ativo: true } }]);
     expect(status()).toBe("Ativo");
     await act(async () => root?.unmount()); caixa.remove();
     await ficha(true, montarPermissoes({ clientes: ["visualizar", "excluir"] }), { ...CLIENTE, ativo: false });
-    expect($("[data-inativar-registro]")).toBeNull();
+    expect(await itemMais("Reativar")).toBeNull();
   });
 
   it("recusado pelo servidor: o selo não muda e o motivo aparece", async () => {
     respostas["GET /api/clientes/cl1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } };
     respostas["DELETE /api/clientes/cl1"] = { status: 403, corpo: { erro: "Sem permissão" } };
     await ficha(true, permissoesTotais());
-    await clicar($('[data-inativar-registro="inativar"]'));
+    await clicar(await itemMais("Inativar"));
     await clicar(botao("Sim, inativar"));
     expect(txt($('[role="dialog"]'))).toContain("Sem permissão");
     expect(status()).toBe("Ativo");

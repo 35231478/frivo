@@ -247,7 +247,8 @@ const SUG_COMPLETA = {
   executor: { tipo: "tecnico", id: "t1", nome: "João Silva", vezes: 2 },
 };
 const dadosDaAbertura = (sug: unknown) => {
-  respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara", nomeFantasia: null }] };
+  // Cadastro único, fase 2: o cliente da OS é o campo único, que busca em todos os cadastros
+  respostas["GET /api/escolha-cadastro"] = { status: 200, corpo: [{ valor: "c1", nome: "Hospital Santa Clara", nomeFantasia: null, cpfCnpj: null, tipo: "Cliente", falta: false }] };
   respostas["GET /api/tipos-os"] = { status: 200, corpo: [{ id: "tp1", nome: "Preventiva", ativo: true }, { id: "tp2", nome: "Corretiva", ativo: true }] };
   respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }, { id: "tp2" }], veiculoId: null }] };
   respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eq1", nome: "Equipe Azul", cor: "#1d4ed8", liderId: "t1", membroIds: ["t1"] }] };
@@ -255,13 +256,18 @@ const dadosDaAbertura = (sug: unknown) => {
   respostas["GET /api/ordens/sugestoes?clienteId=c1"] = { status: 200, corpo: sug };
 };
 
+/** Escolhe o cliente no campo único: digita o nome e clica na opção (é o que dispara a sugestão) */
+async function escolherCliente() {
+  await digitar($('input[aria-label="Pesquisar cliente"]'), "Hospital");
+  await clicar($('[data-opcao-cadastro="c1"]'));
+}
+
 async function abrirNovaOs(sug: unknown) {
   dadosDaAbertura(sug);
   const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");
   await montar(createElement(NovaOrdemPage));
   // escolhe o cliente: é o que dispara a sugestão
-  await clicar(botao(/Selecione o cliente|Hospital/));
-  await clicar(botao("Hospital Santa Clara"));
+  await escolherCliente();
 }
 
 describe("Leva 5 — sugestões da abertura da OS (sugere, não preenche no escuro)", () => {
@@ -319,8 +325,7 @@ describe("Leva 5 — sugestões da abertura da OS (sugere, não preenche no escu
     respostas["GET /api/ordens/sugestoes?clienteId=c1"] = { status: 500, corpo: { erro: "ops", janelaMeses: 6, tipoOs: { id: "tpX", nome: "NAO DEVIA APARECER", vezes: 9 }, executor: null } };
     const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");
     await montar(createElement(NovaOrdemPage));
-    await clicar(botao(/Selecione o cliente|Hospital/));
-    await clicar(botao("Hospital Santa Clara"));
+    await escolherCliente();
     expect($$("[data-sugestao]")).toEqual([]);
     expect(txt(document.body)).not.toContain("NAO DEVIA APARECER");
     expect(await toasts()).toEqual([]); // nem toast de erro: não é problema de quem está abrindo a OS

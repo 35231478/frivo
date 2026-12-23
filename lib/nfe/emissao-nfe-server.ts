@@ -14,7 +14,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroNfe } from "@/lib/nfe/erro-nfe";
 import { atualizarEventosPendentes } from "@/lib/nfe/eventos-nfe-server";
-import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { hrefAbaNfeProduto, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { digitos } from "@/lib/documento";
 import { formatarMoeda } from "@/lib/utils";
 import type { Pendencia } from "@/lib/nfse/nota";
@@ -212,7 +212,7 @@ async function itensDaNota(empresaId: string, linhas: { produtoId: string | null
     const t = tributacaoDoItem(regras, { id: p.id, nome: p.nome, ncm: p.ncm }, natureza, dentroDoEstado);
     if (!t.ok) {
       // O produto abre na lista de Configurações › Produtos, já buscado pelo nome
-      const link = t.corrigir === "produto" ? `${hrefSecaoConfig("produtos")}&q=${encodeURIComponent(p.nome)}` : `${LINK_NFE_PRODUTO}?aba=regras`;
+      const link = t.corrigir === "produto" ? `${hrefSecaoConfig("produtos")}&q=${encodeURIComponent(p.nome)}` : hrefAbaNfeProduto("regras");
       proposta.push({ ...base, ncm: p.ncm, cfop: null, csosn: null, regra: null,
         pendencia: { area: "item", texto: t.motivo, link, rotuloLink: t.corrigir === "produto" ? "Abrir o produto" : "Abrir as regras fiscais", chave: t.corrigir } });
       continue;
@@ -271,7 +271,7 @@ async function montar(empresaId: string, e: EntradaNfe) {
     ...emitente.pendencias,
     ...pendenciasDestinatario(destinatario),
     ...(!natureza ? [{ area: "nota" as const, texto: "Nenhuma natureza de operação ativa. Crie uma em NF-e de produto.", link: LINK_NFE_PRODUTO, rotuloLink: "Abrir NF-e de produto" }] : []),
-    ...(!escolhaSerie.ok ? [{ area: "nota" as const, texto: escolhaSerie.motivo, link: `${LINK_NFE_PRODUTO}?aba=series`, rotuloLink: "Abrir Série e numeração" }] : []),
+    ...(!escolhaSerie.ok ? [{ area: "nota" as const, texto: escolhaSerie.motivo, link: hrefAbaNfeProduto("series"), rotuloLink: "Abrir Série e numeração" }] : []),
     ...(!linhas.length ? [{ area: "item" as const, texto: carga.linhasDaOrigem ? "Sem produtos para a nota." : "Informe os produtos da nota.", chave: "sem-itens" }] : []),
     ...proposta.flatMap((p) => (p.pendencia ? [p.pendencia] : [])),
     ...errosTransporte(transporte, valores.valorFrete).map((texto) => ({ area: "nota" as const, texto })),
@@ -524,7 +524,7 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
     informacoesComplementares: e.informacoesComplementares,
   });
   // a série já está escolhida (o número é desta nota): a falta de série padrão não impede
-  const pendencias = m.pendencias.filter((p) => !(p.area === "nota" && p.link?.includes("aba=series")));
+  const pendencias = m.pendencias.filter((p) => !(p.area === "nota" && p.link === hrefAbaNfeProduto("series")));
   if (pendencias.length) throw new ErroNfe("Corrija o que falta antes de enviar de novo.", 422, pendencias);
   const natureza = m.natureza!;
   const d = m.destinatario;

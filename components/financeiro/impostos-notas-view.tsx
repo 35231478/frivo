@@ -5,8 +5,8 @@ import { Landmark } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  AJUDA_IMPOSTOS_NOTAS, FEDERAIS, FILTROS_ISS, ROTULO_FILTRO_ISS, SUB_IMPOSTOS_NOTAS, TITULO_IMPOSTOS_NOTAS, URL_IMPOSTOS_NOTAS,
-  dataBr, hrefImpostosNotas, rotuloNota, type FiltroIss, type LinhaImpostos, type TotaisImpostos,
+  AJUDA_IMPOSTOS_NOTAS, FEDERAIS, FILTROS_ISS, ROTULO_FILTRO_ISS, ROTULO_SITUACAO_NOTA, SITUACOES_NOTA, SUB_IMPOSTOS_NOTAS, TITULO_IMPOSTOS_NOTAS,
+  URL_IMPOSTOS_NOTAS, dataBr, hrefImpostosNotas, rotuloNota, type FiltroIss, type LinhaImpostos, type SituacaoNota, type TotaisImpostos,
 } from "@/lib/financeiro/impostos-notas";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
@@ -17,6 +17,9 @@ import { Dica } from "@/components/ui/dica";
 export interface ImpostosNotasViewProps {
   periodo: PeriodoTela;
   filtro: FiltroIss | null;
+  situacao: SituacaoNota;
+  clientes: { id: string; nome: string }[];
+  cliente: { id: string; nome: string } | null;
   linhas: LinhaImpostos[];
   total: TotaisImpostos;
 }
@@ -32,7 +35,9 @@ const th = "text-right font-semibold px-3 py-2 border-l border-surface-border wh
  */
 export function ImpostosNotasView(p: ImpostosNotasViewProps) {
   const navegar = useNavegarRelatorio(URL_IMPOSTOS_NOTAS);
-  const params = { iss: p.filtro, ...paramsDoPeriodo(p.periodo) };
+  const params = { iss: p.filtro, situacao: p.situacao, cliente: p.cliente?.id ?? null, ...paramsDoPeriodo(p.periodo) };
+  const canceladas = p.situacao === "canceladas";
+  const selectCls = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink";
   const t = p.total;
 
   return (
@@ -49,18 +54,33 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
             {FILTROS_ISS.map((f) => <option key={f} value={f}>{ROTULO_FILTRO_ISS[f]}</option>)}
           </select>
         </label>
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
+          Situação da nota fiscal
+          <select value={p.situacao} onChange={(e) => navegar({ situacao: e.target.value === "canceladas" ? "canceladas" : null, cliente: null })} data-filtro-situacao-nota
+            className={cn(selectCls, "w-44")}>
+            {SITUACOES_NOTA.map((s) => <option key={s} value={s}>{ROTULO_SITUACAO_NOTA[s]}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
+          Cliente
+          <select value={p.cliente?.id ?? ""} onChange={(e) => navegar({ cliente: e.target.value || null })} data-filtro-cliente
+            className={cn(selectCls, "w-72 max-w-full")}>
+            <option value="">Todos os clientes</option>
+            {p.clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+        </label>
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefImpostosNotas(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-impostos-notas>
-        <CartaoResumo rotulo="Notas autorizadas" valor={String(t.notas)} sub={`${valorSemMoeda(t.valorServicos)} em serviços`} data-cartao-impostos="notas" />
-        <CartaoResumo rotulo="ISS a recolher" valor={valorSemMoeda(t.issRecolher)} forte data-cartao-impostos="iss-recolher" />
+        <CartaoResumo rotulo={canceladas ? "Notas canceladas" : "Notas autorizadas"} valor={String(t.notas)} sub={`${valorSemMoeda(t.valorServicos)} em serviços`} data-cartao-impostos="notas" />
+        <CartaoResumo rotulo={canceladas ? "ISS das notas canceladas" : "ISS a recolher"} valor={valorSemMoeda(t.issRecolher)} forte data-cartao-impostos="iss-recolher" />
         <CartaoResumo rotulo="ISS retido pelo tomador" valor={valorSemMoeda(t.issRetido)} data-cartao-impostos="iss-retido" />
         <CartaoResumo rotulo="Retenções federais" valor={valorSemMoeda(t.totalFederais)} sub="PIS, COFINS, IRRF, CSLL e INSS" data-cartao-impostos="federais" />
       </div>
 
       {p.linhas.length === 0 ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhuma nota autorizada no período.</div>
+        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>{canceladas ? "Nenhuma nota cancelada no período." : "Nenhuma nota autorizada no período."}</div>
       ) : (
         <div className="card overflow-hidden" data-tabela-impostos-notas>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">

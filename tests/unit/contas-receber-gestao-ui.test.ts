@@ -51,6 +51,7 @@ beforeEach(() => {
     "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: [] },
     // FIN-23: a troca de cliente pesquisa no cadastro (ClienteCombobox), não numa lista vinda da página
     "GET /api/clientes": { status: 200, corpo: CLIENTES },
+    "GET /api/escolha-cadastro?papel=cliente": { status: 200, corpo: CLIENTES.map((c) => ({ valor: c.id, nome: c.nome, tipo: "Cliente", falta: false })) },
     "PUT /api/contas-receber/": { status: 200, corpo: { ok: true } },
     "DELETE /api/contas-receber/": { status: 200, corpo: { ok: true } },
   };
@@ -564,7 +565,8 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect(tabela.className).toContain("table-fixed"); // colunas cabem na tela: Valor nunca some para a direita
     // FIN-30: Categoria nasce oculta (a pessoa liga em "Colunas"); o resto cabe sem cortar Valor
     // PR 6: as colunas do Conta Azul; Nº, Categoria, Centro, Competência e Previsão ficam no "Colunas"
-    expect($$("[data-tabela-receber] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Recebimento", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de recebimento", "Ações"]);
+    // 22/12: a Parcela (3/12, ou só o número sem fim definido) fica à vista, antes do resumo
+    expect($$("[data-tabela-receber] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Recebimento", "Parcela", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de recebimento", "Ações"]);
     // a categoria vem embaixo do resumo do lançamento (como no Conta Azul); a coluna própria fica desligada
     expect($("[data-linha-conta=cr2] [data-resumo-lancamento] [data-categoria]")).not.toBeNull();
     expect($$("[data-linha-conta=cr2] [data-categoria]")).toHaveLength(1);

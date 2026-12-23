@@ -21,7 +21,8 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { hrefContaPagar, noPeriodo, type DiasPeriodo } from "@/lib/financeiro/movimentos";
 import { ladoDoEncargo, rotuloEncargo, type OperacaoEncargo } from "@/lib/financeiro/encargos-baixa";
-import { juntarFolhaDaCompetencia } from "@/lib/financeiro/sigilo-folha";
+import { juntarFolhaDaCompetencia, separarParteDaFolha } from "@/lib/financeiro/sigilo-folha";
+import type { LinhaRateio } from "@/lib/financeiro/rateio";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const reais = (c: number) => c / 100;
@@ -274,13 +275,18 @@ export function montarCompetencia(p: {
   receitas: ReceitaCompetencia[]; despesas: DespesaCompetencia[]; encargos?: EncargoCompetencia[]; dias: DiasPeriodo;
   /** A parte da linha no filtro de categoria e centro (a conta com rateio); sem ela, o valor inteiro */
   parte?: (l: LinhaCompetencia) => number;
+  /** O rateio da conta da linha (para a folha juntada trazer só a parte do filtro) */
+  rateioDaLinha?: (l: LinhaCompetencia) => readonly LinhaRateio[] | undefined;
   filtros: FiltrosCompetencia; ordem?: OrdemCompetencia; dir?: "asc" | "desc";
   /** As contas de folha que a pessoa não pode ver: viram uma linha por categoria */
   folha?: ReadonlySet<string>;
 }): Competencia {
-  // A folha que a pessoa não pode ver vira uma linha por categoria; o encargo da baixa dela também (sem o nome)
-  const todas = juntarFolhaDaCompetencia([...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa),
-    ...(p.encargos ?? []).map(linhaDoEncargo)].filter((l) => noPeriodo(l.dia, p.dias)), p.folha ?? new Set());
+  // A folha que a pessoa não pode ver: a parte do filtro sai de cada conta antes de juntar (depois, não há mais a conta)
+  const folha = p.folha ?? new Set<string>();
+  const todas = juntarFolhaDaCompetencia(separarParteDaFolha([
+    ...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa),
+    ...(p.encargos ?? []).map(linhaDoEncargo),
+  ].filter((l) => noPeriodo(l.dia, p.dias)), (l) => l.lista === "pagar" && folha.has(l.contaId), (l) => p.rateioDaLinha?.(l), p.filtros), folha, !!p.filtros.centro);
   // A faixa soma o que passa nos filtros; a parte escolhida nela (card) só filtra a lista, como no Contas a receber
   const filtradas = todas.filter((l) => linhaPassaCompetencia(l, p.filtros)).flatMap((l) => {
     const valor = p.parte?.(l) ?? l.valor;

@@ -75,7 +75,9 @@ describe("pré-validação", () => {
     expect(pendenciasTomador(tomador)).toEqual([]);
     expect(pendenciasTomador({ ...tomador, cpfCnpj: "529.982.247-25" })).toEqual([]);
     expect(pendenciasTomador({ ...tomador, cpfCnpj: "11.222.333/0001-82" })).toEqual([{ area: "tomador", texto: "CPF/CNPJ do cliente inválido.", link: "/clientes/c1/editar", rotuloLink: "Editar o cliente" }]);
-    for (const doc of ["529.982.247-24", "123", "", "111.111.111-11"]) expect(textos(pendenciasTomador({ ...tomador, cpfCnpj: doc }))).toEqual(["CPF/CNPJ do cliente inválido."]);
+    for (const doc of ["529.982.247-24", "123", "111.111.111-11"]) expect(textos(pendenciasTomador({ ...tomador, cpfCnpj: doc }))).toEqual(["CPF/CNPJ do cliente inválido."]);
+    // CPF/CNPJ não é obrigatório no cadastro (tela única, 22/12): sem documento, a nota pede na hora de emitir
+    expect(textos(pendenciasTomador({ ...tomador, cpfCnpj: "" }))).toEqual(["CPF/CNPJ do cliente: informe para emitir a nota."]);
     expect(textos(pendenciasTomador({ ...tomador, nome: " " }))).toEqual(["Nome / razão social do cliente."]);
     expect(textos(pendenciasTomador({ ...tomador, endereco: null, numero: "", bairro: " ", cidade: undefined, estado: "G", cep: "7400" })))
       .toEqual(["Endereço do cliente: logradouro, número, bairro, cidade, UF, CEP."]);

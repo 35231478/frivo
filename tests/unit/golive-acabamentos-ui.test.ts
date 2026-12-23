@@ -114,7 +114,8 @@ describe("c) sino: nota baixa do aceite", () => {
   it("aparece para quem vê OS, com o número e o link para a OS", async () => {
     respostas["/api/alertas"] = { avaliacoesBaixas: 2, avaliacaoBaixaOsId: "osRuim", aceitesConfirmados: 1, aceiteConfirmadoOsId: "osBoa", total: 3 };
     await header(montarPermissoes({ ordens: ["visualizar"] }));
-    await act(async () => { (caixa.querySelector('button[title="Alertas"]') as HTMLButtonElement).click(); }); await esperar();
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-botao-sino]")!.click(); }); await esperar();
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-aba-sino=pendencias]")!.click(); }); await esperar(); // os totais ficam na aba Pendências
     const link = [...caixa.querySelectorAll("a")].find((a) => txt(a).includes("Avaliações baixas do cliente"))!;
     expect(link).toBeTruthy();
     expect(link.getAttribute("href")).toBe("/ordens/osRuim");
@@ -124,7 +125,8 @@ describe("c) sino: nota baixa do aceite", () => {
   it("zero, ou sem ver OS: não aparece", async () => {
     respostas["/api/alertas"] = { avaliacoesBaixas: 2, avaliacaoBaixaOsId: "osRuim", total: 2 };
     await header(montarPermissoes({ financeiro: ["visualizar"] }));
-    await act(async () => { (caixa.querySelector('button[title="Alertas"]') as HTMLButtonElement).click(); }); await esperar();
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-botao-sino]")!.click(); }); await esperar();
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-aba-sino=pendencias]")!.click(); }); await esperar(); // os totais ficam na aba Pendências
     expect(txt(caixa)).not.toContain("Avaliações baixas");
   });
 });
@@ -138,7 +140,7 @@ describe("f) trilha do topo: o nome do registro", () => {
     nav.pathname = `/clientes/${ID}/editar`;
     const { NomeNaTrilha } = await import("@/components/layout/nome-na-trilha");
     await header(permissoesTotais(), createElement(NomeNaTrilha, { id: ID, nome: "Clínica Vida Plena" }));
-    expect(itensDaTrilha()).toEqual(["Clima Total", "Clientes", "Clínica Vida Plena", "Editar"]);
+    expect(itensDaTrilha()).toEqual(["Clima Total", "Clientes e fornecedores", "Clínica Vida Plena", "Editar"]);
     expect([...caixa.querySelectorAll("header nav a")].map((a) => a.getAttribute("href"))).toContain(`/clientes/${ID}`);
   });
 

@@ -13,7 +13,7 @@ describe("cliente por cima da lista (como no Field)", () => {
     expect(ehIdDeCliente("novo")).toBe(false);
     expect(ehIdDeCliente("ckx123")).toBe(true);
     expect(ehIdDeCliente("")).toBe(false);
-    expect(fonte(`${D}/@camada/(.)[id]/page.tsx`)).toMatch(/PaginaFixaNoLugarDaLista><NovoClientePage \/>/);
+    expect(fonte(`${D}/@camada/(.)[id]/page.tsx`)).toMatch(/PaginaFixaNoLugarDaLista><NovoClientePage searchParams=\{props\.searchParams\} \/>/);
   });
 
   it("as rotas da camada: interceptada (ficha e edição), lista por baixo no link direto, vazia no resto", () => {
@@ -35,17 +35,19 @@ describe("cliente por cima da lista (como no Field)", () => {
     expect(destinoDoX("/clientes", "/ordens")).toBe("/clientes");
   });
 
-  it("topo: Atualizado, Imprimir, Inativar (sem apagar) e o X dentro do painel", () => {
+  // Tela única (22/12): Imprimir e Inativar foram para "Mais ações" do cadastro aberto (com Orçar, Vender e Excluir)
+  it("topo: Atualizado, Mais ações (Imprimir, Inativar sem apagar) e o X dentro do painel", () => {
     const cab = fonte("components/clientes/cabecalho-cliente.tsx");
     expect(cab).toMatch(/Atualizado \{formatarData\(atualizadoEm, "dd\/MM\/yyyy HH:mm"\)\}/);
-    expect(cab).toMatch(/onClick=\{\(\) => window\.print\(\)\}[^>]*data-exportar-cliente/);
-    // IN-17: a ficha imprime ("Exportar" na lista baixa xlsx)
-    expect(cab).toMatch(/<Printer [^>]*\/> Imprimir/);
     expect(cab).toMatch(/onClick=\{painel\.fechar\}[^>]*data-fechar-cliente/);
-    const form = fonte("components/forms/cliente-form.tsx");
+    const mais = fonte("components/clientes/mais-acoes-cliente.tsx");
+    // IN-17: a ficha imprime ("Exportar" na lista baixa xlsx)
+    expect(mais).toMatch(/window\.print\(\)/);
+    expect(mais).toMatch(/Imprimir/);
     // IN-20 (decisão do Edione, 17/12): o cliente se inativa, como os locais e os contatos (rótulos padrão do botão)
-    expect(form).not.toMatch(/rotuloInativar=|rotuloReativar=|rquivad/);
-    expect(form).toMatch(/textoInativar=\{TEXTO_INATIVAR_CLIENTE\}/);
+    expect(mais).not.toMatch(/rotuloInativar=|rotuloReativar=|rquivad/);
+    expect(mais).toMatch(/textoInativar=\{TEXTO_INATIVAR_CLIENTE\}/);
+    expect(fonte("components/forms/cliente-form.tsx")).toMatch(/<MaisAcoesCliente /);
     expect(fonte("lib/clientes/cabecalho.ts")).toMatch(/TEXTO_INATIVAR_CLIENTE = "O cliente sai da lista e volta pelo filtro Inativos\. Nada é apagado/);
   });
 
