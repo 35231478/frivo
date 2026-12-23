@@ -41,12 +41,9 @@ export type EntidadeImportacao = (typeof ENTIDADES_IMPORTACAO)[number];
 export const ehEntidadeImportacao = (v: string): v is EntidadeImportacao => (ENTIDADES_IMPORTACAO as readonly string[]).includes(v);
 /**
  * As planilhas da IMPLANTAÇÃO (os cadastros que vão também no pacote de exportação). As receitas (Contas a receber,
- * PR 9) usam o mesmo motor, mas entram pela lista de Contas a receber (Importar ▾), não pela Implantação. As do
- * financeiro do sistema anterior (contas com saldo, categorias e centros de custo) entram pela etapa opcional
- * Financeiro e não estão no pacote de cadastros.
+ * PR 9) usam o mesmo motor, mas entram pela lista de Contas a receber (Importar ▾), não pela Implantação.
  */
-const FORA_DO_PACOTE: readonly EntidadeImportacao[] = ["receitas", "despesas", "categorias-financeiras", "centros-custo", "contas-bancarias"];
-export const ENTIDADES_DA_IMPLANTACAO = ENTIDADES_IMPORTACAO.filter((e) => !FORA_DO_PACOTE.includes(e));
+export const ENTIDADES_DA_IMPLANTACAO = ENTIDADES_IMPORTACAO.filter((e) => e !== "receitas" && e !== "despesas");
 
 /**
  * Planilhas da mesma família, ligadas pelo CNPJ/CPF do cliente — importadas nesta ordem
