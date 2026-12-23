@@ -113,7 +113,7 @@ describe("DRE: a tela", () => {
     await clicar($("[data-ano-seguinte]"));
     expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2027");
     await mudar($('[data-escolha="por"]'), "vencimento");
-    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2026&por=vencimento");
+    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2026&filtro=vencimento");
     await mudar($('[data-escolha="periodicidade"]'), "trimestral");
     expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/dre?ano=2026&periodicidade=trimestral");
     await clicar($("[data-atualizar-relatorio]"));

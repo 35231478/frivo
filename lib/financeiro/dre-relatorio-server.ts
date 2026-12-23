@@ -48,7 +48,7 @@ export interface RelatorioDre {
 
 async function fonte(empresaId: string, base: BaseDre, sp: ParamsUrl, o: OpcoesDre, agora: Date, db: Db) {
   const params: ParamsDre = {
-    ano: lerAnoDre(um(sp.ano), anoBR(agora)), periodicidade: periodicidadeDaUrl(um(sp.periodicidade)), por: porDaUrl(base, um(sp.por)), ...filtrosDreDaUrl(sp),
+    ano: lerAnoDre(um(sp.ano), anoBR(agora)), periodicidade: periodicidadeDaUrl(um(sp.periodicidade)), por: porDaUrl(base, um(sp.filtro)), ...filtrosDreDaUrl(sp),
   };
   const { ano, por } = params;
   const [doAno, plano, centros, gruposDre, folha] = await Promise.all([

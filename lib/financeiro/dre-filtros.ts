@@ -102,7 +102,7 @@ export const API_DRE = "/api/financeiro/relatorios/dre";
 
 function parametros(base: BaseDre, p: ParamsDre): URLSearchParams {
   const q = new URLSearchParams({ ano: String(p.ano) });
-  if (base === "competencia" && p.por !== "competencia") q.set("por", p.por);
+  if (base === "competencia" && p.por !== "competencia") q.set("filtro", p.por);
   if (p.periodicidade !== "mensal") q.set("periodicidade", p.periodicidade);
   if (p.grupos?.length) q.set("grupo", p.grupos.join(","));
   if (p.centros?.length) q.set("centro", p.centros.join(","));

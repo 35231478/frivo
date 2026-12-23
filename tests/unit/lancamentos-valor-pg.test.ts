@@ -142,9 +142,9 @@ describe.skipIf(!URL_PG)("O valor abre os lançamentos que o formam (PostgreSQL 
   });
 
   it("DRE por vencimento e por baixa, e a Visão de caixa", async () => {
-    const v = await conferirDre("competencia", { ano: "2026", por: "vencimento" });
+    const v = await conferirDre("competencia", { ano: "2026", filtro: "vencimento" });
     expect(v.r.colunas.map((c) => c.rotulo)).toEqual(["jan/2026", "fev/2026", "abr/2026", "mai/2026", "jul/2026"]);
-    const b = await conferirDre("competencia", { ano: "2026", por: "baixa" });
+    const b = await conferirDre("competencia", { ano: "2026", filtro: "baixa" });
     const c = await conferirDre("caixa", { ano: "2026" });
     // A mesma conta: a DRE por baixa é a Visão de caixa. A transferência entre contas não entra
     expect(b.r.linhas).toEqual(c.r.linhas);
