@@ -73,6 +73,7 @@ import { AcoesDaBarraOs, FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs
 import { AtividadeConcluida } from "@/components/tecnico/atividade-concluida";
 import { destinoDoProximo, ordemNoApp, rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
+import { MedidasDaVistoria } from "@/components/tecnico/medidas-vistoria";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
 import { guardarDesmarcouOrcamento } from "@/lib/tecnico/orcamento-situacao";
 import { AcompanhanteNaConclusao } from "@/components/tecnico/acompanhante-concluir";
@@ -485,6 +486,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         </section>
       ) : (
         <>
+          {/* Vistoria: as medidas e a observação que o orçamento já recebe prontas */}
+          <MedidasDaVistoria x={x} so={so} registrar={registrar} />
           <AbasOs ativa={aba} onTrocar={setAba} abas={abas} contadores={contadoresDaOs({
             completos: andamentoEq.completos, equipamentos: x.equipamentos.length, materiais: x.materiais?.length ?? 0,
             fotos: x.fotosServico?.length ?? 0, extras: x.adicionais.length,

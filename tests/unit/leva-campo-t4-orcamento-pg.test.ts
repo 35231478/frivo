@@ -14,7 +14,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS } from "@/lib/permissoes";
-import { MSG_ORCAMENTO_DO_TIPO } from "@/lib/tecnico/precisa-orcamento";
+import { MSG_ORCAMENTO_DO_TIPO, OBS_ORCAMENTO_MAX } from "@/lib/tecnico/precisa-orcamento";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_orcamento_${process.pid}`;
@@ -138,9 +138,9 @@ describe.skipIf(!URL_PG)("Precisa de orçamento no servidor (PostgreSQL real)", 
     expect((await historico("osB")).map((x: any) => x.acao)).toEqual(["Precisa de orçamento"]);
   });
 
-  it("tipo que pede orçamento ao concluir (R5 pedirOrcamento = Sim): a marca é recusada (o app nem mostra o botão)", async () => {
+  it("tipo que pede orçamento ao concluir (R5 pedirOrcamento = Sim): a marca sem nada escrito nem medido é recusada (o app nem mostra o botão)", async () => {
     comoTecnico();
-    const [r] = await sync([orc("aC", true, "x")]);
+    const [r] = await sync([orc("aC", true)]);
     expect(r).toMatchObject({ ok: false, status: 409, erro: MSG_ORCAMENTO_DO_TIPO });
     expect(await ativ("aC")).toMatchObject({ precisaOrcamento: false });
     expect(await historico("osC")).toHaveLength(0);
@@ -160,7 +160,7 @@ describe.skipIf(!URL_PG)("Precisa de orçamento no servidor (PostgreSQL real)", 
 
   it("observação maior que o limite: recusada pela validação (nada gravado)", async () => {
     comoTecnico();
-    const [r] = await sync([orc("aA", true, "x".repeat(281))]);
+    const [r] = await sync([orc("aA", true, "x".repeat(OBS_ORCAMENTO_MAX + 1))]);
     expect(r.ok).toBe(false);
     expect(await ativ("aA")).toMatchObject({ precisaOrcamento: false });
   });
@@ -170,8 +170,8 @@ describe.skipIf(!URL_PG)("Precisa de orçamento no servidor (PostgreSQL real)", 
     const mod = await import("@/app/api/tecnico/atividades/[atividadeId]/route");
     const ler = async (id: string) => (await (await mod.GET(new NextRequest(`http://localhost/api/tecnico/atividades/${id}`), { params: Promise.resolve({ atividadeId: id }) })).json()).execucao.orcamento;
     // Item 4: o retrato leva também "orçamento pela situação" do tipo (padrão de fábrica ligado)
-    expect(await ler("aB")).toEqual({ precisa: true, observacao: "Isolamento", aoConcluir: false, pelaSituacao: true });
-    expect(await ler("aC")).toEqual({ precisa: false, observacao: null, aoConcluir: true, pelaSituacao: true });
+    expect(await ler("aB")).toEqual({ precisa: true, observacao: "Isolamento", medidas: [], aoConcluir: false, pelaSituacao: true });
+    expect(await ler("aC")).toEqual({ precisa: false, observacao: null, medidas: [], aoConcluir: true, pelaSituacao: true });
   });
 
   it("a OS do tipo que pede, concluída pelo app: a pendência do R5 nasce pela conclusão (origem CONCLUSAO)", async () => {

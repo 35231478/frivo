@@ -3597,6 +3597,9 @@ model AtividadeOs {
   precisaOrcamento    Boolean   @default(false) @map("precisa_orcamento")
   precisaOrcamentoObs String?   @map("precisa_orcamento_obs") @db.Text
   precisaOrcamentoEm  DateTime? @map("precisa_orcamento_em")
+  /// Medidas da vistoria: os ambientes que o técnico mediu no app (ambiente, m², BTU/h, metros de tubulação, aparelhos).
+  /// O orçamento que nasce da OS abre com elas (lib/tecnico/medidas, lib/orcamentos/vistoria). Vazio = nada medido
+  medidasOrcamento    Json?     @map("medidas_orcamento")
   /// A17 (materiais no Concluir): o técnico tocou "Não usei material" no app — quem (usuário) e quando. Vazio = não
   /// marcou. Lançar material na atividade desmarca. Regra: lib/tecnico/materiais-concluir.ts
   semMaterialPorId    String?   @map("sem_material_por_id")

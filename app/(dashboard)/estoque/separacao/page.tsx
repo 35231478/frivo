@@ -59,7 +59,7 @@ export default async function FilaSeparacaoPage() {
                           <StatusPill tom="atencao" tamanho="sm">{o.aSeparar} de {o.total} a separar</StatusPill>
                           {o.previsaoConclusao && <span className="text-ink-subtle">previsão {formatarData(o.previsaoConclusao)}</span>}
                         </div>
-                        <p className="text-xs text-ink-muted mt-1 truncate" data-faltam>{o.faltam.map((f) => `${f.descricao} ${formatarQtd(f.falta)} ${f.unidade}`).join(" · ")}{o.aSeparar > o.faltam.length ? " · …" : ""}</p>
+                        <p className="text-xs text-ink-muted mt-1 truncate" data-faltam>{o.faltam.map((f) => `${f.descricao} ${formatarQtd(f.falta)} ${f.unidade}`).join(" · ")}{o.maisFaltam ? " · …" : ""}</p>
                       </div>
                       <ChevronRight className="w-4 h-4 text-ink-subtle shrink-0 mt-1" />
                     </Link>
@@ -93,7 +93,7 @@ export default async function FilaSeparacaoPage() {
                   </span>
                 ),
                 aseparar: <StatusPill tom="atencao" tamanho="sm">{o.aSeparar} de {o.total}{o.parciais > 0 ? ` · ${o.parciais} em parte` : ""}</StatusPill>,
-                falta: <span className="text-xs text-ink-muted" data-faltam>{o.faltam.map((f) => `${f.descricao} ${formatarQtd(f.falta)} ${f.unidade}`).join(" · ")}{o.aSeparar > o.faltam.length ? " · …" : ""}</span>,
+                falta: <span className="text-xs text-ink-muted" data-faltam>{o.faltam.map((f) => `${f.descricao} ${formatarQtd(f.falta)} ${f.unidade}`).join(" · ")}{o.maisFaltam ? " · …" : ""}</span>,
               },
             }))}
           />
