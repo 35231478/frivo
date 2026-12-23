@@ -6,7 +6,6 @@
  */
 import { cardEmAbertoReceber, statusVisualPagar } from "@/lib/financeiro-status";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
-import { diaCivilPassou } from "@/lib/fuso";
 
 export interface Soma { v: number; q: number }
 export type Totais<K extends string> = Record<K, Soma>;
@@ -69,20 +68,15 @@ export function totaisPagar(contas: ContaPagarSoma[], agora = new Date()): Totai
 }
 
 /* ───────── Orçamentos: Em aberto · Aprovados · Recusados · Vencidos · Total ───────── */
-export const CHAVES_ORCAMENTOS = ["EM_ABERTO", "APROVADO", "RECUSADO", "VENCIDO", "TOTAL"] as const;
+export const CHAVES_ORCAMENTOS = ["CANCELADO", "PREVISTO", "APROVADO", "TOTAL"] as const;
 export type ChaveOrcamentos = (typeof CHAVES_ORCAMENTOS)[number];
 export interface OrcamentoSoma { status: string; validadeEm: string | null; totalGeral: number }
-/** Como os cards de funil: enviado na validade = em aberto; enviado vencido = vencido; aprovado inclui convertido; total sem cancelados. */
-// (a validade é dia civil de Brasília: lib/fuso.diaCivilPassou, a mesma regra do ciclo)
-export function totaisOrcamentos(itens: OrcamentoSoma[], agora = new Date()): Totais<ChaveOrcamentos> {
+/** Como os quadros da lista: aprovado inclui convertido; cancelado inclui recusado; o total é previstos + aprovados */
+export function totaisOrcamentos(itens: OrcamentoSoma[]): Totais<ChaveOrcamentos> {
   return somar(CHAVES_ORCAMENTOS, itens.map((o) => {
-    const chaves: ChaveOrcamentos[] = [];
+    const chaves: ChaveOrcamentos[] = o.status === "CANCELADO" || o.status === "REPROVADO" ? ["CANCELADO"]
+      : [o.status === "APROVADO" || o.status === "CONVERTIDA" ? "APROVADO" : "PREVISTO", "TOTAL"];
     const valores: Partial<Record<ChaveOrcamentos, number>> = {};
-    const venceu = diaCivilPassou(o.validadeEm, agora); // dia civil de Brasília, como o ciclo e os cards
-    if (o.status === "ENVIADO") chaves.push(venceu ? "VENCIDO" : "EM_ABERTO");
-    else if (o.status === "APROVADO" || o.status === "CONVERTIDA") chaves.push("APROVADO");
-    else if (o.status === "REPROVADO") chaves.push("RECUSADO");
-    if (o.status !== "CANCELADO") chaves.push("TOTAL");
     for (const k of chaves) valores[k] = o.totalGeral;
     return { chaves, valores };
   }));

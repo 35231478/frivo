@@ -5485,6 +5485,8 @@ model OrcamentoDespesa {
   valorTotal    Decimal  @map("valor_total") @db.Decimal(12, 2)
   observacao    String?
   ordem         Int      @default(0)
+  /// O frete da venda, digitado no formulário (no máximo um por orçamento)
+  frete         Boolean  @default(false)
   criadoEm      DateTime @default(now()) @map("criado_em")
 
   orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)

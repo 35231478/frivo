@@ -824,6 +824,11 @@ export const orcamentoSchema = z.object({
   observacaoNota: z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable().optional(),
   /** Só ao criar, com Orçamentos › Trocar vendedor; sem ele, o vendedor é quem cria */
   vendedorId: z.string().max(40).nullable().optional(),
+  /** Frete da venda: ausente = mantém o gravado; vazio ou zero = tira */
+  frete: z.preprocess((v) => (v === "" ? null : v), z.coerce.number().nonnegative("Frete não pode ser negativo.").max(9_999_999.99, "Frete muito alto.").nullable()).optional(),
+  /** O número trocado à mão (só no novo e no rascunho); ausente = o automático ou o gravado */
+  codigo: z.preprocess((v) => (typeof v === "string" && !v.trim() ? undefined : v),
+    z.string().trim().max(30, "Número: até 30 caracteres.").regex(/^[\p{L}\d][\p{L}\d./-]*$/u, "Número: letras, números, ponto, barra e hífen.").optional()),
 });
 
 export const termoTemplateSchema = z.object({

@@ -7,7 +7,7 @@ import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/compon
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
-import { CARDS_ORCAMENTOS } from "@/components/orcamento/orcamentos-periodo";
+import { ROTULO_CARD_ORCAMENTOS } from "@/components/orcamento/orcamentos-periodo";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { escreverLista, lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
 import { FILTRO_A_FATURAR, FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
@@ -107,7 +107,7 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
 
   const card = sp.get("card") ?? "";
   const extras: EtiquetaFiltro[] = [
-    ...(card ? [{ id: "card", texto: CARDS_ORCAMENTOS.find((c) => c.key === card)?.rotulo ?? card, remover: () => navegar({ card: null }) }] : []),
+    ...(card ? [{ id: "card", texto: ROTULO_CARD_ORCAMENTOS[card] ?? card, remover: () => navegar({ card: null }) }] : []),
     ...(sp.get("pedido") === FILTRO_AGUARDANDO_PEDIDO ? [{ id: "pedido", texto: "Aguardando pedido", remover: () => navegar({ pedido: null }) }] : []),
     ...(sp.get("resposta") === "nova" ? [{ id: "resposta", texto: "Respostas novas do cliente", remover: () => navegar({ resposta: null }) }] : []),
     ...(sp.get("validade") === FILTRO_VENCENDO ? [{ id: "vencendo", texto: diasVencendo != null ? `Vencem em até ${diasVencendo} dias` : "Vencendo", remover: () => navegar({ validade: null }) }] : []),

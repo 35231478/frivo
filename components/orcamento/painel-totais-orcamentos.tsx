@@ -9,8 +9,8 @@ import type { ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo
 
 /** Uma linha do painel de totais com o rótulo e a cor do card de funil correspondente */
 const ROTULO_TOTAL: Record<string, { rotulo: string; cor?: string }> = {
-  EM_ABERTO: { rotulo: "Em aberto", cor: "text-acento" }, APROVADO: { rotulo: "Aprovados", cor: "text-success-600" },
-  RECUSADO: { rotulo: "Recusados", cor: "text-atrasado" }, VENCIDO: { rotulo: "Vencidos", cor: "text-atencao-texto" }, TOTAL: { rotulo: "Total" },
+  CANCELADO: { rotulo: "Cancelados", cor: "text-atrasado" }, PREVISTO: { rotulo: "Previstos", cor: "text-atencao-texto" },
+  APROVADO: { rotulo: "Aprovados", cor: "text-success-600" }, TOTAL: { rotulo: "Total" },
 };
 const linhaTotal = (chave: string, s: { v: number; q: number }): LinhaTotal => ({ chave, ...ROTULO_TOTAL[chave], v: s.v, q: s.q });
 

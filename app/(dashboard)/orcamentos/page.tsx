@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { CARDS_PERIODO_ORCAMENTOS, condCardPeriodoOrcamentos, condNegociacao, condPeriodoOrcamentos, whereListaOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { FaixaOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
+import { FaixaOrcamentos, QuadrosOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
 import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orcamentos";
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
 import { tiposDaListaOrcamentos } from "@/lib/orcamentos/tipos-lista-server";
@@ -35,6 +35,7 @@ import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } fro
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { AcoesDaNegociacao } from "@/components/orcamento/linha-da-lista";
 import { AcaoMassaPedido } from "@/components/pedido-cliente/acao-massa-pedido";
+import { AcaoMassaImprimir } from "@/components/orcamento/acao-massa-imprimir";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
 
@@ -88,7 +89,7 @@ export default async function OrcamentosPage({
   const aFaturar = await condListaAFaturar(empresaId, sp, agora);
   const lista = comEscopo(whereListaOrcamentos(empresaId, sp, periodo, agora, diasVencendo ?? undefined), escopo);
   const where = aFaturar ? { AND: [lista, aFaturar] } : lista;
-  // Cards de funil: o período, o tipo de negociação e o tipo de item (busca e demais filtros mexem só na lista)
+  // Quadros da lista: o período, o tipo de negociação e o tipo de item (busca e demais filtros mexem só na lista)
   const noPeriodo = condPeriodoOrcamentos(periodo);
   const soma = (c: string) => prisma.orcamento.aggregate({
     where: { empresaId, AND: [noPeriodo ?? {}, ...condNegociacao(sp), condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] },
@@ -145,11 +146,11 @@ export default async function OrcamentosPage({
   const verNotas = pode(u.permissoes, "financeiro", "visualizar", u.role) && (await temModulo(empresaId, "financeiro"));
   const podeNfe = verNotas && pode(u.permissoes, "financeiro", "emitirNfe", u.role);
   const notas = verNotas ? await notasDosOrcamentos(empresaId, orcamentos.map((o) => o.id)) : null;
-  // A faixa da lista: o período (pela data), Todos/Vendas/Orçamentos e os contadores do funil do período
-  const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumo={resumo} resumoPedido={resumoPedido} />;
+  // A faixa da lista: o período (pela data) e Todos/Vendas/Orçamentos; os quatro quadros do período embaixo
+  const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumoPedido={resumoPedido} />;
   // A barra da seleção, sempre à vista no computador (no celular ela só aparece com algo marcado)
-  const extra = usaPedido ? <AcaoMassaPedido /> : null;
-  const barraSelecao = massa ? <BarraAcoesMassa lugar="tabela" extra={extra} /> : undefined;
+  const extra = (celular?: boolean) => <><AcaoMassaImprimir celular={celular} />{usaPedido && <AcaoMassaPedido />}</>;
+  const barraSelecao = massa ? <BarraAcoesMassa lugar="tabela" extra={extra()} /> : undefined;
   const linhaDaAcao = (o: (typeof orcamentos)[number]) => ({
     id: o.id, codigo: o.codigo, tokenPublico: o.tokenPublico, status: o.status, etapa: etapaCiclo(o, agora), venda: !!o.dataVenda, proposta: o.tipo !== "COMUM",
   });
@@ -174,19 +175,7 @@ export default async function OrcamentosPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
         <BarraDaLista esquerda={faixa} />
-        {orcamentos.length === 0 ? (
-          <>
-          {barraSelecao && <BarraDaLista esquerda={barraSelecao} className="hidden md:flex" />}
-          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">{periodo.tipo === "todos" ? "Nenhum orçamento encontrado" : `Nenhum orçamento em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`}</p>
-            {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
-            <LimparBuscaUrl />
-            {periodo.tipo !== "todos" && <VerTodoPeriodo />}
-            {!busca && podeCriar && <AcaoVazio rotulo={sp.negociacao === "VENDA" ? "Nova venda" : "Novo orçamento"} href={sp.negociacao === "VENDA" ? "/orcamentos/novo?venda=avulsa" : "/orcamentos/novo"} />}
-          </div>
-          </>
-        ) : (
-        <>
+        <QuadrosOrcamentos resumo={resumo} />
         {/* Celular: um cartão por orçamento */}
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {orcamentos.map((o) => (
@@ -285,7 +274,15 @@ export default async function OrcamentosPage({
             })}
           />
         </div>
-        </>
+        {/* Sem nenhum, o cabeçalho da tabela continua à vista, como no Conta Azul */}
+        {orcamentos.length === 0 && (
+          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
+            <p className="text-sm font-medium text-ink">Nenhum resultado encontrado</p>
+            {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
+            <LimparBuscaUrl />
+            {periodo.tipo !== "todos" && <VerTodoPeriodo />}
+            {!busca && podeCriar && <AcaoVazio rotulo={sp.negociacao === "VENDA" ? "Nova venda" : "Novo orçamento"} href={sp.negociacao === "VENDA" ? "/orcamentos/novo?venda=avulsa" : "/orcamentos/novo"} />}
+          </div>
         )}
         </ConteudoUrl>
         {orcamentos.length > 0 && (
@@ -300,7 +297,7 @@ export default async function OrcamentosPage({
       {vistorias && <IndicadorVistoriasOrcamento dados={vistorias} rotuloPeriodo={periodo.rotulo} />}
     </div>
     </ListaUrl>
-    <BarraAcoesMassa lugar="celular" extra={extra} />
+    <BarraAcoesMassa lugar="celular" extra={extra(true)} />
     </SelecaoMassaProvider>
   );
 }

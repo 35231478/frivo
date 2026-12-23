@@ -534,13 +534,14 @@ export function whereListaReceber(empresaId: string, sp: SP, periodo: Periodo, a
 /* ───────── Orçamentos: período + cards de funil (o mesmo padrão das telas financeiras) ───────── */
 
 /** Os cards de funil do período de Orçamentos, na ordem da tela */
-export const CARDS_PERIODO_ORCAMENTOS = ["EM_ABERTO", "APROVADO", "RECUSADO", "VENCIDO", "TOTAL"] as const;
+export const CARDS_PERIODO_ORCAMENTOS = ["CANCELADO", "PREVISTO", "APROVADO", "TOTAL"] as const;
 export type CardPeriodoOrcamentos = (typeof CARDS_PERIODO_ORCAMENTOS)[number];
 
 /**
  * where de um card de funil (a validade é dia civil de Brasília, como no ciclo):
- * Em aberto = enviado ainda na validade (visto ou não); Aprovados inclui os que já viraram contrato;
- * Vencidos = enviado com a validade vencida sem resposta; Total = todos menos os cancelados.
+ * Previstos = ainda sem resposta (rascunho e enviado, na validade ou não); Aprovados inclui os que já viraram contrato;
+ * Cancelados = cancelados e recusados; Total = previstos e aprovados, como no Conta Azul. Em aberto, Recusado e
+ * Vencido não têm mais quadro: continuam valendo nos links que já existem.
  */
 export function condCardPeriodoOrcamentos(card: string, agora = new Date()) {
   const hoje = hojeDiaCivil(agora);
@@ -549,7 +550,9 @@ export function condCardPeriodoOrcamentos(card: string, agora = new Date()) {
     case "APROVADO": return { status: { in: ["APROVADO", "CONVERTIDA"] } };
     case "RECUSADO": return { status: "REPROVADO" };
     case "VENCIDO": return { status: "ENVIADO", validadeEm: { lt: hoje } };
-    case "TOTAL": return { status: { not: "CANCELADO" } };
+    case "CANCELADO": return { status: { in: ["CANCELADO", "REPROVADO"] } };
+    case "PREVISTO": return { status: { in: ["RASCUNHO", "ENVIADO"] } };
+    case "TOTAL": return { status: { notIn: ["CANCELADO", "REPROVADO"] } };
     default: return null;
   }
 }

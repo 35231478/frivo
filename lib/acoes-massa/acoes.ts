@@ -117,6 +117,10 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
         impacto: "Os orçamentos passam para Cancelado (o link público mostra \"cancelado\" e os lembretes param). Orçamentos convertidos em contrato, no financeiro ou aprovados em execução não são cancelados e aparecem no resultado com o motivo.",
       },
       reativar: { rotulo: "Reabrir", feito: "reabertos", permissao: [["orcamentos", "editar"]], impacto: "Orçamentos cancelados voltam para Rascunho e podem ser editados. Os que não estão cancelados ficam como estão." },
+      excluir: {
+        rotulo: "Excluir", feito: "excluídos", permissao: [["orcamentos", "excluir"]], perigo: true, irreversivel: true, resultado: ["excluído", "excluídos"],
+        impacto: "Só sai o rascunho que nunca foi enviado. Os demais aparecem no resultado com o motivo: para eles, use Cancelar.",
+      },
     },
   },
   contratos: {
