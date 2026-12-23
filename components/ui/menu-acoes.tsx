@@ -100,7 +100,8 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
       {aberto && pos && createPortal(
         <>
           <div className={cn("fixed inset-0", CAMADA.flutuante)} onClick={fechar} />
-          <div ref={menu} role="menu" style={pos} className={cn("fixed w-max max-w-[calc(100vw-1rem)] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left", CAMADA.flutuante, largura)} data-menu-acoes>
+          {/* Link que troca de tela sem recarregar (o Next segura o clique): fecha, senão o menu fica por cima da tela nova */}
+          <div ref={menu} role="menu" style={pos} onClick={(e) => { if (e.defaultPrevented && (e.target as HTMLElement).closest("a[href]")) fechar(); }} className={cn("fixed w-max max-w-[calc(100vw-1rem)] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left", CAMADA.flutuante, largura)} data-menu-acoes>
             {children(fechar)}
           </div>
         </>,

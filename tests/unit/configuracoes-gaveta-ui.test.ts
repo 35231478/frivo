@@ -71,7 +71,7 @@ describe("abas e cartões", () => {
     expect(grupos()).toEqual([["Empresa", "true"], ["Usuários e acesso", "false"], ["Equipe de campo", "false"], ["Operação", "false"], ["Comercial e financeiro", "false"], ["Clientes e comunicação", "false"]]);
     expect(cartoes()).toEqual(["empresa"]);
     await clicar($("[data-aba-config='operacao']"));
-    expect(cartoes()).toEqual(["tipos-os", "formularios", "preferencias", "impressao-os", "prazos", "servicos", "produtos", "tabelas-preco", "tipos-equipamento"]);
+    expect(cartoes()).toEqual(["tipos-os", "formularios", "preferencias", "impressao-os", "servicos", "produtos", "tabelas-preco", "tipos-equipamento"]);
     expect(replaceState).toHaveBeenLastCalledWith(null, "", "/configuracoes?aba=operacao");
     await clicar($("[data-aba-config='comercial']"));
     expect(cartoes()).toEqual(["categorias-financeiras", "centros-custo", "banco-inter"]);
@@ -129,7 +129,8 @@ describe("abas e cartões", () => {
       await esperar();
     };
     await digitar("aliquota");
-    expect(cartoes()).toEqual(["orcamento"]);
+    expect(cartoes()).toEqual(["orcamento", "servicos"]);
+    expect($("[data-cartao-config='orcamento'] [data-opcao-do-achado]")!.textContent).toBe("Alíquota de ISS sobre serviços (%)");
     expect($("[data-grupo-do-achado]")!.textContent).toBe("Comercial e financeiro");
     expect($("[role='tablist']")).toBeNull();
     await digitar("numero");
@@ -138,6 +139,23 @@ describe("abas e cartões", () => {
     expect($("[data-busca-vazia]")).toBeTruthy();
     await clicar($("[data-limpar-busca-config]"));
     expect($("[role='tablist']")).toBeTruthy();
+  });
+
+  it("22/12: telas juntas num cartão: um cartão só; na gaveta, a troca entre elas; quem só vê uma tem o cartão dela", async () => {
+    const render = await montar({ visiveis: ["cobrancas", "regua-cobranca", "portal"], abaInicial: "comercial" });
+    expect(cartoes()).toEqual(["cobrancas"]);
+    expect($("[data-cartao-config='cobrancas']")!.textContent).toContain("Cobrança");
+    await clicar($("[data-cartao-config='cobrancas']"));
+    await render({ visiveis: ["cobrancas", "regua-cobranca", "portal"], abaInicial: "comercial", secaoAberta: "cobrancas", children: createElement(TelaExemplo) });
+    expect($$("[data-tela-do-cartao]").map((t) => t.textContent)).toEqual(["Multa e juros", "Régua de cobrança"]);
+    expect($("[data-onde-vale='cobrancas']")!.textContent).toContain("Contas a receber");
+    await clicar($("[data-tela-do-cartao='regua-cobranca']"));
+    expect(nav.push).toHaveBeenLastCalledWith("/configuracoes?aba=comercial&secao=regua-cobranca", { scroll: false });
+  });
+
+  it("22/12: o perfil que só vê a segunda tela tem o cartão dela, sem a troca", async () => {
+    await montar({ visiveis: ["regua-cobranca"], abaInicial: "comercial" });
+    expect(cartoes()).toEqual(["regua-cobranca"]);
   });
 
   it("perfil sem nenhuma configuração: aviso, sem abas", async () => {
@@ -205,7 +223,7 @@ describe("gaveta com a tela completa", () => {
     expect($("[role='dialog']")).toBeNull();
     expect(document.activeElement).toBe($("[data-cartao-config='servicos']"));
     expect(document.body.style.overflow).toBe("");
-    expect(cartoes().length).toBe(9);
+    expect(cartoes().length).toBe(8);
   });
 
   it("deeplink/refresh: a gaveta já abre com a tela; o botão Fechar também volta aos cartões", async () => {
@@ -245,7 +263,7 @@ describe("gaveta com a tela completa", () => {
   it("clicar com Ctrl (nova aba) não abre a gaveta aqui: deixa o navegador seguir o link", async () => {
     await montar({ abaInicial: "operacao" });
     const ev = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
-    await act(async () => { $("[data-cartao-config='prazos']")!.dispatchEvent(ev); });
+    await act(async () => { $("[data-cartao-config='servicos']")!.dispatchEvent(ev); });
     expect(nav.push).not.toHaveBeenCalled();
     expect($("[role='dialog']")).toBeNull();
   });

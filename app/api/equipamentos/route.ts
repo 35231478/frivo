@@ -1,4 +1,5 @@
 import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
+import { idsManter } from "@/lib/cadastros/manter";
 import { criarComArquivo } from "@/lib/arquivos/servidor";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
@@ -35,10 +36,12 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const unidadeId = searchParams.get("unidadeId");
   const clienteId = searchParams.get("clienteId");
+  const manter = idsManter(searchParams);
 
   const where = {
     empresaId,
-    ativo: true,
+    // manter=: o equipamento que o registro em edição já usa vem junto, mesmo inativo
+    ...(manter.length ? { OR: [{ ativo: true }, { id: { in: manter } }] } : { ativo: true }),
     ...(unidadeId && { unidadeId }),
     ...(clienteId && { unidade: { clienteId } }),
   };

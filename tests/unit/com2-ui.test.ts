@@ -177,7 +177,7 @@ describe("Configurações › Comissões (COM-2)", () => {
 
 const REV = (x: Record<string, unknown>) => ({
   id: "rv1", situacao: "A_REVISAR", descricao: "OS-901 aberta 5 dias depois do serviço da OS-880 em Split 3 LG S4", beneficiario: "Carlos Técnico", usuarioId: "uC",
-  osNumero: "OS-880", valor: 15, motivo: null, decididoPorNome: null, decididoEm: null, criadoEm: "2027-02-10T12:00:00.000Z", ...x,
+  osNumero: "OS-880", valor: 15, motivo: null, decididoPorNome: null, decididoEm: null, criadoEm: "2027-02-10T12:00:00.000Z", podeTrocar: false, trocas: [], ...x,
 });
 
 describe("Desempenho › Fechamento: Estornos a revisar", () => {
@@ -204,6 +204,22 @@ describe("Desempenho › Fechamento: Estornos a revisar", () => {
     expect(texto($("[data-revisao='rv2'] [data-decisao-revisao]"))).toBe("Estornada por Gestora Fictícia em 11/02/2027: Mesmo vazamento");
   });
 
+  it("decidida com o mês aberto: troca a decisão com o motivo; quem trocou fica à vista; com o mês fechado, sem o botão", async () => {
+    const decidida = { situacao: "MANTER", motivo: "Outro defeito", decididoPorNome: "Gestora", decididoEm: "2027-02-11T12:00:00.000Z" };
+    respostas["GET /api/comissoes/revisoes"] = { status: 200, corpo: { revisoes: [
+      REV({ ...decidida, podeTrocar: true, trocas: [{ em: "2027-02-11T12:00:00.000Z", por: "Gestora", de: "ESTORNAR", para: "MANTER", motivo: "Outro defeito", motivoAnterior: "Mesmo vazamento" }] }),
+      REV({ ...decidida, id: "rv2" }),
+    ] } };
+    await abrir();
+    expect($("[data-revisao='rv2'] [data-trocar-decisao]")).toBeNull();
+    expect(texto($("[data-revisao='rv1'] [data-troca-revisao]"))).toMatch(/^Trocada de estornada para mantida por Gestora em .+ Motivo anterior: Mesmo vazamento$/);
+    await clicar($("[data-revisao='rv1'] [data-trocar-decisao]"));
+    await digitar($("[data-motivo-revisao]"), "Voltou pelo mesmo motivo");
+    respostas["POST /api/comissoes/revisoes/rv1"] = { status: 200, corpo: { ok: true } };
+    await clicar($("[data-confirmar-revisao]"));
+    expect(chamadas.filter((c) => c.metodo === "POST").at(-1)).toMatchObject({ url: "/api/comissoes/revisoes/rv1", corpo: { decisao: "ESTORNAR", motivo: "Voltou pelo mesmo motivo" } });
+  });
+
   it("decidir pede o motivo (mínimo 5); manda o POST; o erro do servidor aparece no diálogo; dá certo e recarrega", async () => {
     respostas["GET /api/comissoes/revisoes"] = { status: 200, corpo: { revisoes: [REV({})] } };
     await abrir();
@@ -213,10 +229,10 @@ describe("Desempenho › Fechamento: Estornos a revisar", () => {
     await digitar($("[data-motivo-revisao]"), "abc");
     expect(confirmar().disabled).toBe(true);
     await digitar($("[data-motivo-revisao]"), "Mesmo vazamento");
-    respostas["POST /api/comissoes/revisoes/rv1"] = { status: 403, corpo: { erro: "Você não pode decidir a revisão da sua própria comissão. Peça a outra pessoa." } };
+    respostas["POST /api/comissoes/revisoes/rv1"] = { status: 403, corpo: { erro: "A revisão da própria comissão é decidida por outra pessoa." } };
     await clicar(confirmar());
     expect(chamadas.find((c) => c.metodo === "POST")).toEqual({ url: "/api/comissoes/revisoes/rv1", metodo: "POST", corpo: { decisao: "ESTORNAR", motivo: "Mesmo vazamento" } });
-    expect(texto($("[data-erro-revisao]"))).toMatch(/sua própria comissão/);
+    expect(texto($("[data-erro-revisao]"))).toMatch(/própria comissão/);
     respostas["POST /api/comissoes/revisoes/rv1"] = { status: 200, corpo: { ok: true } };
     respostas["GET /api/comissoes/revisoes"] = { status: 200, corpo: { revisoes: [REV({ situacao: "ESTORNAR", motivo: "Mesmo vazamento", decididoPorNome: "Gestora", decididoEm: "2027-02-11T12:00:00.000Z" })] } };
     await clicar(confirmar());

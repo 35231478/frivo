@@ -247,7 +247,8 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
   for (const ct of o.contratos) {
     if (ct.faturamentoAdicionais !== "CONSOLIDADO") continue;
     const ossDoMes = await prisma.ordemServico.findMany({
-      where: { empresaId, contratoId: ct.id, status: "CONCLUIDA", dataConclusao: { gte: inicioMes, lte: fimMes } },
+      // Lote 8: a OS de garantia fica fora da medição por serviço (a mensalidade não muda)
+      where: { empresaId, contratoId: ct.id, status: "CONCLUIDA", emGarantia: false, dataConclusao: { gte: inicioMes, lte: fimMes } },
       select: { id: true, numero: true },
       orderBy: { dataConclusao: "asc" },
     });
@@ -308,7 +309,7 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
       const os = lida
         ? (pre!.os.get(osId)!.clienteId === cliente.id ? pre!.os.get(osId)! : null)
         : await prisma.ordemServico.findFirst({
-          where: { id: osId, empresaId, clienteId: cliente.id, status: "CONCLUIDA" },
+          where: { id: osId, empresaId, clienteId: cliente.id, status: "CONCLUIDA", emGarantia: false },
           select: { id: true, numero: true, contrato: { select: { materiaisCampo: true } } },
         });
       if (!os || (lida ? pre!.jaFaturadas.has(os.id) : await osJaFaturada(os.id))) continue;

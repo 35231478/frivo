@@ -5,7 +5,7 @@ import { criarEmpresa, listarEmpresas, novaEmpresaSchema } from "@/lib/empresa/c
 /**
  * Área de Empresas do dono do Frivo (role SUPER_ADMIN; ver lib/anotacoes/dono.ts):
  *  GET  — a lista mínima das empresas (nome, CNPJ, data, nº de usuários);
- *  POST — "Nova empresa": empresa + configuração + 5 perfis + 6 tipos de OS + 1º administrador.
+ *  POST — "Nova empresa": empresa + configuração + 6 perfis + 6 tipos de OS + 1º administrador.
  * Qualquer outro papel (inclusive o ADMIN de uma empresa-cliente) recebe 403.
  */
 export async function GET() {

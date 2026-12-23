@@ -63,7 +63,7 @@ describe("Contas a Pagar — elegibilidade", () => {
     expect(motivoNaoCancelarPagar(cp())).toBeNull();
     expect(motivoNaoCancelarPagar(cp({ status: "VENCIDO" }))).toBeNull();
     expect(motivoNaoCancelarPagar(cp({ status: "CANCELADO" }))).toBe("Esta conta já está cancelada.");
-    expect(motivoNaoCancelarPagar(cp({ status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 }))).toBe("Conta paga não pode ser cancelada.");
+    expect(motivoNaoCancelarPagar(cp({ status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 }))).toBe("Conta paga: estorne o pagamento antes de cancelar.");
     expect(motivoNaoCancelarPagar(cp({ status: "PAGO_PARCIAL", valorPago: 400, saldoRestante: 600 }))).toBe("Já tem pagamento lançado: estorne o pagamento antes de cancelar.");
     expect(motivoLotePagar("cancelar", cp({ valorPago: 400 }))).toBe(motivoNaoCancelarPagar(cp({ valorPago: 400 })));
   });

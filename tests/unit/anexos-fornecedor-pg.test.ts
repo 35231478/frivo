@@ -133,7 +133,7 @@ describe.skipIf(!URL_PG)("Anexos do fornecedor (PostgreSQL real)", () => {
     expect((await lista("GET", "f1")).status).toBe(403);
     // Configurações › gerenciar também edita o fornecedor
     logar("e1", "u1", so("configuracoes", "gerenciar"));
-    expect((await lista("POST", "f1", { bytes: PDF, nome: "tabela.pdf", tipo: "application/pdf" })).status).toBe(201);
+    expect((await lista("POST", "f1", { bytes: new Uint8Array([...PDF, 10]), nome: "tabela.pdf", tipo: "application/pdf" })).status).toBe(201);
     sessao.atual = null;
     expect((await lista("GET", "f1")).status).toBe(401);
   });
