@@ -14,9 +14,9 @@ import { enviarEmailDoFrivo, type EnviarEmail } from "@/lib/assinatura/avisos-te
 import { baseUrl } from "@/lib/email";
 import { escaparHtml } from "@/lib/email-templates";
 import { randomUUID } from "node:crypto";
-import { Prisma } from "@prisma/client";
+import { Prisma, type AssinaturaFrivo } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { digitos } from "@/lib/documento";
+import { CAMPOS_DE_FATURAMENTO, clienteDoAsaas } from "@/lib/assinatura/cliente-asaas";
 import { chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { ErroAsaas, gatewayAsaas, linkDaSimulacao, modoAsaas, type ModoAsaas } from "@/lib/assinatura/asaas";
 import {
@@ -27,7 +27,7 @@ import { MSG_FATURA_MINIMA, VALOR_MINIMO_FATURA_CENTAVOS, resumoDoCupom, somarDi
 import {
   BILLING_TYPE, EVENTOS_DE_COBRANCA, EVENTOS_DE_FIM_DA_ASSINATURA, FORMAS_PAGAMENTO, assinaturaEncerradaNoAsaas, MAX_DIAS_TESTE, MAX_PLANOS, ROTULO_FORMA, dataBR, emAberto, estadoDoAcesso,
   formaDoBillingType, lerPlano, planoContratavel, proximaSituacao, reais, rotuloDaFase, situacaoDoAviso,
-  type AvisoAsaasLido, type CobrancaAsaas, type EstadoDoAcesso, type FormaPagamento, type PlanoTela, type SituacaoCobranca,
+  cartaoDaCobranca, type AvisoAsaasLido, type CartaoDaFatura, type CobrancaAsaas, type EstadoDoAcesso, type FormaPagamento, type PlanoTela, type SituacaoCobranca,
 } from "@/lib/assinatura/regras";
 
 export { ErroAssinatura };
@@ -66,10 +66,42 @@ export interface CobrancaTela {
   forma: FormaPagamento | null;
   link: string | null;
   pagaEm: string | null;
+  /** O mês que a fatura cobre: do vencimento à véspera do vencimento seguinte. */
+  periodo: PeriodoTela;
+  planoNome: string | null;
+  /** O preço sem o desconto do cupom. */
+  valorCheioCentavos: number | null;
+  /** Só a bandeira e os 4 últimos dígitos. */
+  cartao: CartaoDaFatura | null;
+}
+
+export interface PeriodoTela { de: string | null; ate: string }
+
+/** O cartão "Plano atual" e a "Próxima renovação". */
+export interface ResumoDoPlano {
+  periodo: PeriodoTela | null;
+  /** O período é o do teste grátis (não há pagamento nele). */
+  noTeste: boolean;
+  /** O que foi pago pelo período; null = ainda não pago. */
+  valorPagoCentavos: number | null;
+  /** O preço do plano sem desconto. */
+  valorOriginalCentavos: number | null;
+  proxima: { data: string; valorCentavos: number } | null;
+  /** O último cartão que pagou (só com a forma Cartão). */
+  cartao: CartaoDaFatura | null;
+}
+
+export interface DadosDeFaturamento {
+  nome: string; cnpj: string; emailCobranca: string;
+  cep: string; endereco: string; numero: string; complemento: string; bairro: string; cidade: string; estado: string;
 }
 
 export interface TelaAssinatura {
   modo: ModoAsaas;
+  /** O dia de hoje em Brasília (AAAA-MM-DD). */
+  hoje: string;
+  resumo: ResumoDoPlano;
+  faturamento: DadosDeFaturamento;
   estado: EstadoDoAcesso;
   rotulo: string;
   assinatura: {
@@ -98,11 +130,60 @@ export interface TelaAssinatura {
   iaNoTeste: { usados: number; limite: number } | null;
 }
 
-const paraCobranca = (c: { id: string; valorCentavos: number; vencimento: Date; situacao: string; forma: string | null; linkPagamento: string | null; pagaEm: Date | null }): CobrancaTela => ({
+const periodoDe = (vencimento: string): PeriodoTela => ({ de: vencimento, ate: somarDias(somarMeses(vencimento, 1), -1) });
+
+const paraCobranca = (c: {
+  id: string; valorCentavos: number; vencimento: Date; situacao: string; forma: string | null; linkPagamento: string | null; pagaEm: Date | null;
+  planoNome: string | null; valorCheioCentavos: number | null; cartaoBandeira: string | null; cartaoFinal: string | null;
+}): CobrancaTela => ({
   id: c.id, valorCentavos: c.valorCentavos, vencimento: chaveDiaCivil(c.vencimento), situacao: c.situacao as SituacaoCobranca,
   forma: (FORMAS_PAGAMENTO as readonly string[]).includes(c.forma ?? "") ? (c.forma as FormaPagamento) : null,
   link: c.linkPagamento, pagaEm: c.pagaEm ? c.pagaEm.toISOString() : null,
+  periodo: periodoDe(chaveDiaCivil(c.vencimento)), planoNome: c.planoNome, valorCheioCentavos: c.valorCheioCentavos,
+  cartao: c.cartaoFinal ? { bandeira: c.cartaoBandeira, final: c.cartaoFinal } : null,
 });
+
+/** O preço cheio e o valor cobrado na fatura que vence em `data`, com o reajuste marcado e o fim do desconto já contados. */
+function valorEm(a: AssinaturaFrivo, termos: TermosDaAssinatura | null, data: string): number {
+  const r = reajusteDe(a);
+  const base = r && data >= r.data ? r.valorCentavos : (a.valorCheioCentavos ?? a.valorCentavos ?? 0);
+  const comDesconto = !!termos && (!termos.planoId || termos.planoId === a.planoId) && temDescontoNaFatura(termos)
+    && !a.descontoEncerradoEm && (!a.descontoAte || chaveDiaCivil(a.descontoAte) > data);
+  return comDesconto ? valorComDesconto(base, termos!) : base;
+}
+
+const RESUMO_VAZIO: ResumoDoPlano = { periodo: null, noTeste: false, valorPagoCentavos: null, valorOriginalCentavos: null, proxima: null, cartao: null };
+
+function resumoDe(a: AssinaturaFrivo & { plano: { valorCentavos: number | null } | null }, cobrancas: CobrancaTela[], termos: TermosDaAssinatura | null, hoje: string): ResumoDoPlano {
+  const testeAte = a.testeAte ? chaveDiaCivil(a.testeAte) : null;
+  const cancelada = a.situacao === "CANCELADA";
+  // As que valem (nem canceladas nem estornadas), da mais nova para a mais velha; cancelada, só as pagas
+  const validas = cobrancas.filter((c) => c.situacao === "PAGA" || (!cancelada && emAberto(c.situacao)));
+  const pagas = validas.filter((c) => c.situacao === "PAGA");
+  const vigente = validas.find((c) => c.vencimento <= hoje) ?? pagas.at(-1) ?? null;
+  const noTeste = !!testeAte && (testeAte >= hoje ? !pagas.length : !vigente);
+  const periodo = noTeste ? { de: a.testeDesde ? chaveDiaCivil(a.testeDesde) : null, ate: testeAte! } : vigente?.periodo ?? null;
+
+  let proxima: ResumoDoPlano["proxima"] = null;
+  if (!cancelada && a.asaasAssinaturaId && validas.length) {
+    // A fatura do período de agora não é "a próxima"; no teste, a 1ª fatura é (mesmo vencendo hoje)
+    const gerada = validas.filter((c) => emAberto(c.situacao) && (noTeste ? c.vencimento >= hoje : c.vencimento > hoje)).at(-1);
+    if (gerada) proxima = { data: gerada.vencimento, valorCentavos: gerada.valorCentavos };
+    else {
+      let n = 1;
+      const base = validas[0].vencimento;
+      while (somarMeses(base, n) <= hoje) n++;
+      const data = somarMeses(base, n);
+      proxima = { data, valorCentavos: valorEm(a, termos, data) };
+    }
+  }
+  return {
+    periodo, noTeste, proxima,
+    valorPagoCentavos: !noTeste && vigente?.situacao === "PAGA" ? vigente.valorCentavos : null,
+    valorOriginalCentavos: (noTeste ? null : vigente?.valorCheioCentavos) ?? a.valorCheioCentavos ?? a.plano?.valorCentavos ?? a.valorCentavos,
+    cartao: a.formaPagamento === "CARTAO" ? pagas.find((c) => c.cartao)?.cartao ?? null : null,
+  };
+}
 
 /** O reajuste marcado e ainda não aplicado no Asaas (depois de aplicado, o valor novo já é o da assinatura). */
 function reajusteDe(a: { reajusteEm: Date | null; reajusteCentavos: number | null; reajusteAplicadoEm: Date | null } | null | undefined) {
@@ -148,14 +229,15 @@ export async function estadoDaEmpresa(empresaId: string, agora: Date = new Date(
 }
 
 export async function telaDaAssinatura(empresaId: string, agora: Date = new Date()): Promise<TelaAssinatura> {
-  const [a, planos, vagas, ia] = await Promise.all([
+  const [a, planos, vagas, ia, empresa] = await Promise.all([
     prisma.assinaturaFrivo.findUnique({
       where: { empresaId },
-      include: { plano: true, cobrancas: { orderBy: { vencimento: "desc" }, take: 24 } },
+      include: { plano: true, cobrancas: { orderBy: { vencimento: "desc" }, take: 60 } },
     }),
     listarPlanos(),
     vagasDaEmpresa(empresaId),
     iaNoTeste(empresaId),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: CAMPOS_DE_FATURAMENTO }),
   ]);
   const abertas = a ? await prisma.cobrancaFrivo.findMany({ where: { assinaturaId: a.id, situacao: { in: ["PENDENTE", "VENCIDA"] } }, select: { situacao: true, vencimento: true } }) : [];
   const estado = estadoDe(a, abertas, agora);
@@ -163,8 +245,16 @@ export async function telaDaAssinatura(empresaId: string, agora: Date = new Date
   const hoje = chaveDiaCivil(hojeDiaCivil(agora));
   const ate = a && temOQueCancelar(a, hoje) ? await fimDoUsoAoCancelar(a, agora) : null;
   const cupomEncerrado = !!a && !!termos && beneficioEncerrado(a, termos, hoje);
+  const cobrancas = (a?.cobrancas ?? []).map(paraCobranca);
   return {
     modo: modoAsaas(),
+    hoje,
+    resumo: a ? resumoDe(a, cobrancas, termos, hoje) : RESUMO_VAZIO,
+    faturamento: {
+      nome: empresa?.nome ?? "", cnpj: empresa?.cnpj ?? "", emailCobranca: a?.emailCobranca ?? empresa?.email ?? "",
+      cep: empresa?.cep ?? "", endereco: empresa?.endereco ?? "", numero: empresa?.numero ?? "", complemento: empresa?.complemento ?? "",
+      bairro: empresa?.bairro ?? "", cidade: empresa?.cidade ?? "", estado: empresa?.estado ?? "",
+    },
     estado,
     rotulo: a?.situacao === "CANCELADA" ? ROTULO_CANCELADA : rotuloDaFase(estado.fase),
     assinatura: a ? {
@@ -190,7 +280,7 @@ export async function telaDaAssinatura(empresaId: string, agora: Date = new Date
         ? { valorCentavos: a.plano.valorCentavos!, vencimento: a.formaPagamento ? primeiroVencimentoDe(a, hoje) : null } : null,
     } : null,
     planos: planos.filter((p) => p.ativo),
-    cobrancas: (a?.cobrancas ?? []).map(paraCobranca),
+    cobrancas,
     vagas,
     iaNoTeste: ia,
   };
@@ -284,7 +374,7 @@ export async function assinar(
   const forma = String(corpo.forma ?? "") as FormaPagamento;
   if (!(FORMAS_PAGAMENTO as readonly string[]).includes(forma)) throw new ErroAssinatura("Escolha a forma de pagamento.", 400);
 
-  const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, cnpj: true, email: true } });
+  const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: CAMPOS_DE_FATURAMENTO });
   if (!empresa) throw new ErroAssinatura("Empresa não encontrada.", 404);
 
   // A trava: cria a linha já travada, ou trava a que existe (se ninguém travou nos últimos 2 minutos)
@@ -315,7 +405,7 @@ export async function assinar(
     if (!clienteId) {
       // O cliente que o Asaas já tem para a empresa (a resposta de um pedido anterior que se perdeu), ou um novo
       clienteId = (await gw.clienteDaEmpresa(empresaId))?.id
-        ?? (await gw.criarCliente({ nome: empresa.nome, cpfCnpj: digitos(empresa.cnpj), email: empresa.email, empresaId })).id;
+        ?? (await gw.criarCliente(clienteDoAsaas(empresaId, empresa, a.emailCobranca))).id;
       // Grava já: se a assinatura falhar depois, o próximo clique não cria outro cliente no Asaas
       await prisma.assinaturaFrivo.update({ where: { id: a.id }, data: { asaasClienteId: clienteId } });
     }
@@ -344,7 +434,7 @@ export async function assinar(
     if (asaasAssinaturaId) {
       cobrancas = (await gw.atualizarAssinatura(asaasAssinaturaId, { valorCentavos, billingType, descricao })).cobrancas;
       if (gw.modo === "simulado") {
-        await prisma.cobrancaFrivo.updateMany({ where: { assinaturaId: a.id, situacao: { in: ["PENDENTE", "VENCIDA"] } }, data: { valorCentavos, forma } });
+        await prisma.cobrancaFrivo.updateMany({ where: { assinaturaId: a.id, situacao: { in: ["PENDENTE", "VENCIDA"] } }, data: { valorCentavos, forma, planoNome: plano.nome, valorCheioCentavos: base } });
       }
       const proxima = await prisma.cobrancaFrivo.findFirst({ where: { assinaturaId: a.id, situacao: { in: ["PENDENTE", "VENCIDA"] } }, orderBy: { vencimento: "asc" }, select: { vencimento: true } });
       primeiraFatura = proxima ? chaveDiaCivil(proxima.vencimento) : hoje;
@@ -384,7 +474,7 @@ export async function assinar(
         ...(reajusteSai ? { reajusteCentavos: null, reajusteEm: null, reajusteAvisadoEm: null } : {}),
       },
     });
-    for (const c of cobrancas) await aplicarCobranca({ id: a.id, empresaId }, c);
+    for (const c of cobrancas) await aplicarCobranca({ id: a.id, empresaId }, c, "", true);
     const porMes = `${reais(valorCentavos)} por mês${valorCentavos !== base ? ` (cheio ${reais(base)})` : ""}`;
     if (reativando) await registrarEvento(prisma, empresaId, "ASSINATURA", `Assinatura reativada no plano ${plano.nome}: ${porMes}, ${ROTULO_FORMA[forma]}. A 1ª fatura vence em ${dataBR(primeiraFatura)}.`, autorNome);
     else if (!jaAssinada) await registrarEvento(prisma, empresaId, "ASSINATURA", `Assinou o plano ${plano.nome}: ${porMes}, ${ROTULO_FORMA[forma]}.`, autorNome);
@@ -420,7 +510,11 @@ const dataDoAsaas = (s: string | null | undefined) => (s ? diaCivilDeChave(s) : 
  * Grava a fatura como o Asaas diz que ela está (cria, se ainda não existe). `evento` = o aviso que trouxe (sem evento =
  * a conferência diária, só pelo status). A fatura paga não volta a "a vencer" por um aviso antigo (proximaSituacao).
  */
-export async function aplicarCobranca(a: { id: string; empresaId: string }, c: CobrancaAsaas, evento = ""): Promise<SituacaoCobranca | null> {
+export async function aplicarCobranca(
+  a: { id: string; empresaId: string }, c: CobrancaAsaas, evento = "",
+  /** Assinou ou trocou de plano agora: a fatura em aberto passa ao plano e ao preço cheio de agora */
+  termosNovos = false,
+): Promise<SituacaoCobranca | null> {
   const existente = await prisma.cobrancaFrivo.findUnique({ where: { asaasCobrancaId: c.id } });
   // Uma cobrança de outra assinatura nunca muda por aqui (o id do Asaas é a chave; a assinatura confere)
   if (existente && existente.assinaturaId !== a.id) return null;
@@ -428,8 +522,15 @@ export async function aplicarCobranca(a: { id: string; empresaId: string }, c: C
   const nova = doAviso ? (existente ? proximaSituacao(existente.situacao, doAviso) : doAviso) : ((existente?.situacao as SituacaoCobranca) ?? "PENDENTE");
   const vencimento = dataDoAsaas(c.dueDate) ?? existente?.vencimento ?? hojeDiaCivil();
   const pagaEm = nova === "PAGA" ? (existente?.pagaEm ?? dataDoAsaas(c.paymentDate) ?? dataDoAsaas(c.confirmedDate) ?? new Date()) : null;
+  const valorCentavos = Math.round((Number(c.value) || 0) * 100) || existente?.valorCentavos || 0;
+  // O plano e o preço cheio ficam na fatura como estavam quando ela nasceu: o histórico não muda com o plano
+  const contrato = !existente || (termosNovos && emAberto(nova))
+    ? await prisma.assinaturaFrivo.findUnique({ where: { id: a.id }, select: { valorCheioCentavos: true, plano: { select: { nome: true } } } }) : null;
+  const cartao = cartaoDaCobranca(c);
   const dados = {
-    valorCentavos: Math.round((Number(c.value) || 0) * 100) || existente?.valorCentavos || 0,
+    valorCentavos,
+    ...(contrato ? { planoNome: contrato.plano?.nome ?? null, valorCheioCentavos: Math.max(contrato.valorCheioCentavos ?? 0, valorCentavos) } : {}),
+    ...(cartao ? { cartaoBandeira: cartao.bandeira, cartaoFinal: cartao.final } : {}),
     vencimento, situacao: nova, pagaEm,
     forma: formaDoBillingType(c.billingType) ?? existente?.forma ?? null,
     linkPagamento: c.invoiceUrl ?? existente?.linkPagamento ?? null,
@@ -514,6 +615,7 @@ export async function simularAviso(empresaId: string, cobrancaId: string, result
       id: c.asaasCobrancaId, subscription: c.assinatura.asaasAssinaturaId, value: c.valorCentavos / 100, dueDate: chaveDiaCivil(c.vencimento),
       status: resultado === "PAGA" ? "RECEIVED" : "OVERDUE", billingType: BILLING_TYPE[forma], invoiceUrl: c.linkPagamento ?? linkDaSimulacao(c.asaasCobrancaId),
       paymentDate: resultado === "PAGA" ? chaveDiaCivil(hojeDiaCivil(agora)) : null,
+      ...(resultado === "PAGA" && forma === "CARTAO" ? { creditCard: { creditCardNumber: "1111", creditCardBrand: "VISA" } } : {}),
     },
   });
 }

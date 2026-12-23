@@ -69,7 +69,9 @@ const PC = { ...EXTRA, id: "pC", ordem: 2, nome: "Completo", valorCentavos: 6970
 const estado = (o: object = {}) => ({ fase: "SEM_ASSINATURA", pendenteDesde: null, diasAtraso: 0, diasDeTeste: 0, diasAteLeitura: 0, ...o });
 const tela = (o: Partial<TelaAssinatura> = {}): TelaAssinatura => ({
   modo: "simulado", estado: estado() as any, rotulo: "Sem assinatura", assinatura: null, planos: [PE, PC], cobrancas: [],
-  vagas: { tecnicos: { usados: 2, limite: null }, usuarios: { usados: 3, limite: null } }, iaNoTeste: null, ...o,
+  vagas: { tecnicos: { usados: 2, limite: null }, usuarios: { usados: 3, limite: null } }, iaNoTeste: null,
+  hoje: "2027-01-10", resumo: { periodo: null, noTeste: false, valorPagoCentavos: null, valorOriginalCentavos: 69700, proxima: null, cartao: null },
+  faturamento: { nome: "", cnpj: "", emailCobranca: "", cep: "", endereco: "", numero: "", complemento: "", bairro: "", cidade: "", estado: "" }, ...o,
 });
 const PREVIA_FUNDADOR = {
   codigo: "FUNDADOR", resumo: "60 dias de teste no total · preço garantido por 12 meses", aviso: null,
@@ -157,7 +159,7 @@ describe("Plano e faturamento: o cupom", () => {
         cupom: { codigo: "VINTE", resumo: "20% de desconto por 3 meses", valorCheioCentavos: 69700, descontoAte: "2027-04-09", precoGarantidoAte: null }, reajuste: null } }) }));
     expect(div.querySelector("[data-simulacao]")).toBeNull();
     expect(div.textContent).not.toContain("Simulação");
-    expect(div.querySelector("[data-cupom-atual]")?.textContent).toBe("Cupom VINTE: 20% de desconto por 3 meses. Desconto até 09/04/2027");
+    expect(div.querySelector("[data-cupom-atual]")?.textContent).toBe("Cupom VINTE: 20% de desconto por 3 meses. Válido até 09/04/2027");
   });
 });
 

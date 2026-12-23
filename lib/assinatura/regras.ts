@@ -261,6 +261,31 @@ export interface CobrancaAsaas {
   paymentDate?: string | null;
   confirmedDate?: string | null;
   deleted?: boolean;
+  /** O Asaas só devolve os 4 últimos dígitos e a bandeira. Ler sempre por `cartaoDaCobranca`. */
+  creditCard?: { creditCardNumber?: string | null; creditCardBrand?: string | null } | null;
+}
+
+export interface CartaoDaFatura { bandeira: string | null; final: string }
+
+const BANDEIRAS: Record<string, string> = {
+  VISA: "Visa", MASTERCARD: "Mastercard", ELO: "Elo", AMEX: "American Express", HIPERCARD: "Hipercard", DINERS: "Diners", DISCOVER: "Discover", CABAL: "Cabal",
+};
+
+/** A bandeira e os 4 últimos dígitos do cartão que pagou. Se um dia vier o número inteiro, só os 4 últimos saem daqui. */
+export function cartaoDaCobranca(c: Pick<CobrancaAsaas, "billingType" | "creditCard">): CartaoDaFatura | null {
+  if (c.billingType !== "CREDIT_CARD") return null;
+  const digitos = String(c.creditCard?.creditCardNumber ?? "").replace(/\D/g, "");
+  if (digitos.length < 4) return null;
+  const b = String(c.creditCard?.creditCardBrand ?? "").replace(/[^A-Za-z ]/g, "").trim().toUpperCase().slice(0, 20);
+  return { bandeira: b && b !== "UNKNOWN" ? (BANDEIRAS[b] ?? b.charAt(0) + b.slice(1).toLowerCase()) : null, final: digitos.slice(-4) };
+}
+
+export const rotuloDoCartao = (c: CartaoDaFatura) => `${c.bandeira ?? "Cartão"} final ${c.final}`;
+
+/** O desconto da fatura sobre o preço cheio, como texto ("20%"); null = sem desconto. */
+export function descontoDaFatura(valorCentavos: number, cheioCentavos: number | null): string | null {
+  if (!cheioCentavos || cheioCentavos <= valorCentavos) return null;
+  return `${(((cheioCentavos - valorCentavos) / cheioCentavos) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 }
 
 export interface AvisoAsaasLido {

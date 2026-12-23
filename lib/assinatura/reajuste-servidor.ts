@@ -149,7 +149,7 @@ export async function reajustesDoDia(agora: Date = new Date(), enviar: EnviarEma
         { valorCentavos: cobrado, billingType: BILLING_TYPE[forma], descricao: `Frivo - plano ${a.plano?.nome ?? ""}`.trim() },
         pendentes.map((c) => ({ id: c.asaasCobrancaId, vencimento: chaveDiaCivil(c.vencimento), billingType: BILLING_TYPE[(c.forma as FormaPagamento | null) ?? forma] })),
       );
-      if (pendentes.length) await prisma.cobrancaFrivo.updateMany({ where: { id: { in: pendentes.map((c) => c.id) } }, data: { valorCentavos: cobrado } });
+      if (pendentes.length) await prisma.cobrancaFrivo.updateMany({ where: { id: { in: pendentes.map((c) => c.id) } }, data: { valorCentavos: cobrado, valorCheioCentavos: novo } });
       await prisma.assinaturaFrivo.update({ where: { id: a.id }, data: { valorCentavos: cobrado, valorCheioCentavos: novo } });
       await registrarEvento(prisma, a.empresaId, "REAJUSTE", `Reajuste aplicado: ${reais(cobrado)} por mês a partir da fatura de ${dataBR(data)}.`);
       aplicados++;
