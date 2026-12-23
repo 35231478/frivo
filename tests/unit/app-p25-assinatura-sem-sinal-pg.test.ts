@@ -123,7 +123,7 @@ describe.skipIf(!URL_PG)("P-25: Minha assinatura pela fila (PostgreSQL real)", (
     const [invalida] = await sync([op("data:image/jpeg;base64,xxx")]);
     expect(invalida).toMatchObject({ ok: false, status: 400, erro: "Assine dentro do quadro." });
     const [comOs] = await sync([op(A, { atividadeId: "atv1" })]);
-    expect(comOs).toMatchObject({ ok: false, status: 400, erro: "A sua assinatura não é de uma OS." });
+    expect(comOs).toMatchObject({ ok: false, status: 400, erro: "A assinatura do colaborador não é de uma OS." });
     expect(await historico("t2")).toEqual([]);
   });
 
