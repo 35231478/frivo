@@ -28,7 +28,6 @@ import { conferirBloqueio, registrarTentativa } from "@/lib/acesso/limite";
 import { emailDeLoginEmUso } from "@/lib/acesso/email-unico";
 import { problemaSenha } from "@/lib/acesso/senha";
 import { criarEmpresa, formatarCnpj, MSG_CNPJ_EM_USO } from "@/lib/empresa/criar-empresa";
-import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { consultarCnpj, type DadosCnpj } from "@/lib/cnpj/consulta";
 import {
   LIMITE_PEDIDOS_DIA, MSG_CNPJ_JA_CADASTRADO, MSG_CNPJ_NAO_ATIVO, MSG_EMAIL_NAO_ENVIADO, MSG_FORMULARIO_VENCIDO, MSG_LIMITE_DIA,
@@ -40,8 +39,8 @@ import {
 export const cadastroPublicoLigado = (env: NodeJS.ProcessEnv = process.env) =>
   env.CADASTRO_PUBLICO?.trim().toLowerCase() === "ligado" && cobrancaLigada(env);
 
-/** Para onde a pessoa vai depois de entrar: o passo a passo da Implantação. */
-export const DESTINO_DEPOIS_DO_CADASTRO = hrefSecaoConfig("implantacao");
+/** Para onde a pessoa vai depois de entrar: a tela inicial decide (empresa nova: o Início, com os Primeiros passos). */
+export const DESTINO_DEPOIS_DO_CADASTRO = "/inicio";
 
 type Falha = { ok: false; status: number; erro: string; erros?: Record<string, string> };
 
