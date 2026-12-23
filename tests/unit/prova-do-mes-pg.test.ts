@@ -85,6 +85,14 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
     // Data de previsão em outro mês: vence em dezembro, prevista para janeiro
     await prisma.contaReceber.create({ data: { empresaId: E, clienteId: cliente, numero: "CR-PREV", descricao: "Prometida para janeiro", valor: 1111.11, status: "A_RECEBER", dataVencimento: dia("2026-12-28"), previsaoRecebimento: dia("2027-01-08"), dataCompetencia: dia("2026-12-28") } });
     await prisma.contaPagar.create({ data: { empresaId: E, numero: "CP-PREV", fornecedor: "Fornecedor Fictício", descricao: "Combinada para janeiro", valorTotal: 222.22, saldoRestante: 222.22, status: "PENDENTE", dataVencimento: dia("2026-12-29"), previsaoPagamento: dia("2027-01-09"), dataCompetencia: dia("2026-12-29") } });
+
+    // Novembro já foi para o contador: a cobrança de novembro renegociada agora fica na competência dela. A de outubro
+    // (R9, mês aberto) vai para a data da renegociação
+    await prisma.pacoteContadorEnvio.create({ data: { empresaId: E, competencia: "2026-11", situacao: "ENVIADO", criadoEm: new Date("2026-12-04T12:00:00Z") } });
+    await prisma.contaReceber.create({ data: { id: "cr-fechada", empresaId: E, clienteId: cliente, numero: "CR-FECHADA", descricao: "Renegociada de mês fechado", valor: 310.1, status: "A_RECEBER", dataVencimento: dia("2026-11-25"), dataCompetencia: dia("2026-11-25"), contaBancariaId: `${E}-banco`, categoriaId: `${E}-manutencao` } });
+    const { renegociar } = await import("@/lib/financeiro/renegociacao-server");
+    const reneg = await prisma.$transaction((tx: any) => renegociar(tx, { empresaId: E, contaIds: ["cr-fechada"], plano: [{ vencimento: "2027-01-20", valor: 310.1 }], usuarioId: U }));
+    expect(reneg.competencia.aviso).toBe("Mês 11/2026 já fechado: a competência original fica.");
   }, 300_000);
 
   afterAll(async () => {
@@ -142,6 +150,7 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
 
   it("o que vence no mês: em aberto, baixado e total", async () => {
     const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const { fluxoDiarioDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
     const { relacaoContasDaEmpresa } = await import("@/lib/financeiro/relacao-contas-server");
     const { posicaoDaEmpresa } = await import("@/lib/financeiro/posicao-contas-server");
     const { resumoFinanceiro } = await import("@/lib/financeiro-server");
@@ -155,6 +164,8 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
     const inicio: any = await dadosReceberPagar(E, { receber: true }, agora);
     for (const mes of MESES) for (const lado of LADOS) {
       const certo = await abertoSql[lado](doMes("data_vencimento", mes));
+      // O Extrato projeta pela data de previsão; as listas e a Posição, pelo vencimento
+      const projetado = await abertoSql[lado](doMes(`coalesce(previsao_${lado === "receber" ? "recebimento" : "pagamento"}, data_vencimento)`, mes));
       const rotulo = lado === "receber" ? "A receber em aberto" : "A pagar em aberto";
       const lista = await pagina(`contas-${lado}`, { mes });
       const e = await extratoDaEmpresa(E, { mes, tipo: lado === "receber" ? "RECEITA" : "DESPESA" }, agora);
@@ -162,9 +173,16 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
       const rel: any = await relacaoContasDaEmpresa(E, { mes, filtro: "vencimento", lados: [lado], ocultos: [] } as any, agora);
       const noExtrato = soma(e.visiveis.filter((l) => !l.realizada && l.contaId).map((l) => l.valor));
       conferir(mes, rotulo, certo, {
-        [`Contas a ${lado}`]: lista.resumo.VENCIDO.v + lista.resumo.VENCE_HOJE.v + lista.resumo.A_VENCER.v, "Extrato": noExtrato,
+        [`Contas a ${lado}`]: lista.resumo.VENCIDO.v + lista.resumo.VENCE_HOJE.v + lista.resumo.A_VENCER.v,
         "Posição de contas": p.emAberto, "Relação de contas": Math.abs(rel.total.emAberto) / 100,
         ...(mes === HOJE.slice(0, 7) && { "Painel financeiro": lado === "receber" ? painel.aReceberMes.contas : painel.aPagarMes.valor }),
+      });
+      const diario = (await fluxoDiarioDaEmpresa(E, { mes }, agora)).totais;
+      const realizado = (await extratoDaEmpresa(E, { mes }, agora)).totais;
+      const vencidas = soma(e.linhas.filter((l) => !l.movimentaSaldo && l.contaId && !l.realizada && l.tipo === (lado === "receber" ? "ENTRADA" : "SAIDA")).map((l) => l.valor));
+      conferir(mes, lado === "receber" ? "A receber pela previsão" : "A pagar pela previsão", projetado, {
+        Extrato: noExtrato,
+        "Fluxo diário": (lado === "receber" ? diario.recebimentos - realizado.receitasRealizadas.v : diario.pagamentos - realizado.despesasRealizadas.v) + vencidas,
       });
     }
     for (const lado of LADOS) {
@@ -209,9 +227,17 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
       const i = Number(mes.slice(5)) - 1;
       // O lançamento parcelado conta uma vez, no mês dele, pela soma das parcelas que valem; a renegociação não é venda
       const quando = "coalesce(c.data_competencia, CASE WHEN c.ref_ano IS NOT NULL AND c.ref_mes IS NOT NULL THEN make_date(c.ref_ano, c.ref_mes, 1) END, c.data_vencimento, c.criado_em)";
-      const receitas = await sql(`SELECT sum(c.valor - coalesce((SELECT sum(x.valor) FROM contas_receber x WHERE x.lancamento_id = c.id AND x.status = 'CANCELADO'), 0)) v
+      const vendido = await sql(`SELECT sum(c.valor - coalesce((SELECT sum(x.valor) FROM contas_receber x WHERE x.lancamento_id = c.id AND x.status = 'CANCELADO'), 0)) v
         FROM contas_receber c WHERE c.empresa_id = $1 AND c.excluida_em IS NULL AND c.status <> 'CANCELADO' AND c.lancamento_id IS NULL AND ${doMes(quando, mes)}
           AND NOT EXISTS (SELECT 1 FROM contas_receber o WHERE o.renegociada_em_id = c.id)`, E);
+      // A cobrança renegociada: na competência, o saldo sai do mês da venda e entra no da renegociação
+      const saiu = await sql(`SELECT sum(o.valor - o.valor_recebido) v FROM contas_receber o JOIN contas_receber c ON c.id = coalesce(o.lancamento_id, o.id)
+        WHERE o.empresa_id = $1 AND o.competencia_renegociacao IS NOT NULL AND ${doMes(quando, mes)}`, E);
+      const entrou = await sql(`SELECT sum(valor - valor_recebido) v FROM contas_receber WHERE empresa_id = $1 AND competencia_renegociacao IS NOT NULL AND ${doMes("competencia_renegociacao", mes)}`, E);
+      const receitas = r2(vendido - saiu + entrou);
+      if (mes === "2026-10") expect(saiu).toBe(800);
+      if (mes === "2026-11") expect([saiu, entrou]).toEqual([0, 0]); // mês fechado
+      if (mes === "2026-12") expect(entrou).toBe(800);
       // O juros e o desconto do pagamento já mudaram o total da conta: voltam para o valor do lançamento
       const despesas = await sql(`SELECT sum(c.valor_total - coalesce((SELECT sum(coalesce(p.juros_multa, 0) - p.desconto) FROM pagamentos_conta_pagar p WHERE p.conta_pagar_id = c.id AND p.estornado_em IS NULL), 0)) v
         FROM contas_pagar c LEFT JOIN contas_pagar l ON l.id = c.lancamento_id
@@ -223,7 +249,9 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
       const renegociacao = mes === "2026-12" ? 56 : 0;
       const c = await competenciaDaEmpresa(E, { mes }, agora);
       const lancado = (tipo: string) => soma(c.visiveis.filter((l) => !l.encargo && l.tipo === tipo).map((l) => l.valor));
-      conferir(mes, "Vendas do mês", receitas, { Competência: lancado("ENTRADA"), "Gráfico de vendas do painel": vendas.meses[i].valor });
+      conferir(mes, "Vendas do mês", vendido, { "Gráfico de vendas do painel": vendas.meses[i].valor });
+      conferir(mes, "Receitas na competência", receitas, { Competência: lancado("ENTRADA") });
+      conferir(mes, "Perdas do mês", perda, { "DRE (Outras despesas)": -soma((linhas.find((l) => l.secao?.id === "OUTRAS_DESPESAS")?.secao.grupos ?? []).filter((g: any) => g.id.endsWith("perdas-receber")).map((g: any) => g.valores[i])) });
       conferir(mes, "Despesas do mês", despesas, { Competência: lancado("SAIDA") });
       const resultado = r2(receitas - despesas + encargos + renegociacao);
       conferir(mes, "Resultado antes das perdas", resultado, { Competência: c.totais.receitas.v + c.totais.despesas.v });
