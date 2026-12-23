@@ -124,7 +124,7 @@ export default function NovaOrdemPage() {
         const q = new URLSearchParams({ resumo: "1", clienteId: d.clienteId, ...(d.unidadeId ? { unidadeId: d.unidadeId } : {}) });
         const lista: EquipamentoResumo[] = await fetch(`/api/equipamentos?${q}`).then((x) => (x.ok ? x.json() : [])).catch(() => []);
         setAtendidos(Array.isArray(lista) ? lista.filter((e) => d.equipamentoIds.includes(e.id)) : []);
-      }).catch(() => erros.definirGeral("Erro de conexão."));
+      }).catch(() => erros.definirGeral("Sem conexão. Tente de novo."));
       return;
     }
     const cli = sp.get("clienteId");
@@ -234,7 +234,7 @@ export default function NovaOrdemPage() {
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao criar OS."); return; }
       const os = await res.json();
       router.push(`/ordens/${os.id}`);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o título na barra, o X, o Cancelar e o Esc voltam

@@ -297,7 +297,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         setSugestaoContato(contato.email || contato.telefone ? contato : null);
         setConsultaNonce((n) => n + 1);
       }
-    } catch { noCnpj("Falha na consulta do CNPJ. Tente novamente."); } finally { setBuscandoCnpj(false); }
+    } catch { noCnpj("Não foi possível consultar o CNPJ. Tente de novo ou preencha à mão."); } finally { setBuscandoCnpj(false); }
   }
 
   // Valida regras dinâmicas da empresa (o servidor confere de novo): os campos exigidos (CF-01) e o "exigir endereço"
@@ -385,7 +385,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         const destino = aba === "geral" ? fichaHref : `${fichaHref}?aba=${aba}`;
         if (painel) { router.push(destino); router.refresh(); } else window.location.assign(destino);
       }
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
   }
 
   const qtdAnexos = isEditing ? (initialData!.anexos?.length ?? 0) : anexosNovos.length;

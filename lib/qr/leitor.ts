@@ -248,7 +248,7 @@ export function causaSemCamera(erro: unknown): string {
 
 export const MSG_SEM_API_CAMERA = "Este navegador não abre a câmera aqui. Tire uma foto do QR ou digite o código.";
 export const MSG_FOTO_SEM_QR = "Nenhum QR encontrado nesta foto. Enquadre o código inteiro, de perto, e tente de novo.";
-export const MSG_FOTO_INVALIDA = "Não consegui abrir essa foto. Tire outra ou digite o código.";
+export const MSG_FOTO_INVALIDA = "Não foi possível abrir a foto. Tire outra ou digite o código.";
 
 /**
  * Pede a câmera traseira (getUserMedia). Se o aparelho não tiver "traseira" (notebook, alguns

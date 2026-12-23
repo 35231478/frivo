@@ -84,7 +84,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
     // O JSON também no erro: a mensagem da API ({ erro }) aparece na aba Datas
     const d = r ? await r.json().catch(() => null) : null;
     if (aba === "datas") {
-      if (!r) { setErroLista("Erro de conexão: as datas não foram carregadas."); return; }
+      if (!r) { setErroLista("Sem conexão: as datas não foram carregadas. Tente de novo."); return; }
       if (!r.ok || !Array.isArray(d?.itens)) { setErroLista(d?.erro ?? "Não foi possível carregar as datas. Tente de novo."); return; }
       setTodasDatas(d);
     } else setProximas(r?.ok && Array.isArray(d?.itens) ? d.itens : []);
@@ -96,7 +96,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
     void carregarDatas();
     const r = await fetch(`/api/licitacoes${encerradas ? "?encerradas=1" : ""}`).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r) { setDados(null); setErroLista("Erro de conexão: as licitações não foram carregadas."); return; }
+    if (!r) { setDados(null); setErroLista("Sem conexão: as licitações não foram carregadas. Tente de novo."); return; }
     if (!r.ok || !Array.isArray(d?.licitacoes)) { setDados(null); setErroLista(d?.erro ?? "Não foi possível carregar as licitações. Tente de novo."); return; }
     setDados(d);
   }, [aba, encerradas, carregarDatas]);

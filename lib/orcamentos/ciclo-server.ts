@@ -106,7 +106,7 @@ export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO
     const html = montarEmailHtml({ empresa, corpoHtml: corpo, ...botao });
     return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Orçamento Nº ${numero} ${aprovou ? "aprovado" : "recusado"} · ${cliente}`, html);
   } catch {
-    return { ok: false, erro: "Falha ao avisar o responsável." };
+    return { ok: false, erro: "Não foi possível avisar o responsável." };
   }
 }
 

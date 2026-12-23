@@ -110,7 +110,7 @@ export async function salvarCadastro(entidade: EntidadeCadastro, id: string | nu
     // `campos` (ERRO NO CAMPO): o editor próprio marca o campo certo (e-mail de login em uso, nome repetido…)
     if (!res.ok || !d?.id) return { ok: false, erro: d?.erro ?? "Não foi possível salvar. Tente de novo.", ...(d?.campos ? { campos: d.campos } : {}) };
     return { ok: true, item: d };
-  } catch { return { ok: false, erro: "Erro de conexão: nada foi salvo." }; }
+  } catch { return { ok: false, erro: "Sem conexão: nada foi salvo. Tente de novo." }; }
 }
 type Aba = "ativos" | "inativos" | "todos";
 const ABAS: { id: Aba; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Inativos" }, { id: "todos", label: "Todos" }];
@@ -223,7 +223,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
       if (meu !== pedido.current) return; // chegou uma resposta antiga: ignora
       if (!r.ok || !Array.isArray(d?.itens)) { setErroLista(d?.erro ?? `Não foi possível carregar ${def.plural}.`); return; }
       setDados(d);
-    } catch { if (meu === pedido.current) setErroLista("Erro de conexão ao carregar a lista."); }
+    } catch { if (meu === pedido.current) setErroLista("Sem conexão para carregar a lista. Tente de novo."); }
     finally { if (meu === pedido.current) setCarregando(false); }
   }, [entidade, def.plural, chaveConsulta]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -316,7 +316,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   async function excluir(item: Item) {
     const o = def.feminino ? "a" : "o";
     const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { bloqueio?: string | null; usos?: { rotulo: string }[]; vinculos?: { rotulo: string }[] } | null;
-    if (!imp) { toast("Não deu para conferir o uso agora. Tente de novo.", "erro"); return; }
+    if (!imp) { toast("Não foi possível conferir o uso. Tente de novo.", "erro"); return; }
     // O que não se pode inativar (perfil padrão, modelo padrão) também não se exclui: a mesma frase do servidor
     if (imp.bloqueio) { toast(imp.bloqueio.replace("ser inativado", "ser excluído").replace("antes de inativar", "antes de excluir"), "erro"); return; }
     const ligados = imp.vinculos ?? imp.usos;
@@ -329,7 +329,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
     if (!ok) return;
     const r = await fetch(`/api/cadastros/${entidade}/${item.id}/excluir`, { method: "POST" }).catch(() => null);
     const j = await r?.json().catch(() => null) as { erro?: string } | null;
-    if (!r?.ok) { toast(j?.erro ?? "Não deu para excluir agora.", "erro"); return false; }
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return false; }
     toast(`${Titulo} excluíd${o}.`);
     void carregar();
     return true;
@@ -780,7 +780,7 @@ function FormularioCadastro({
         return;
       }
       onSalvo(d);
-    } catch { erros.definirGeral("Erro de conexão: nada foi salvo."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão: nada foi salvo. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   // Campo com permissão própria (ex.: dados fiscais da NFS-e): sem ela fica só leitura e não é enviado

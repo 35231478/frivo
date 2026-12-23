@@ -80,7 +80,7 @@ const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompa
 /** Lê uma lista da API; falha (rede, status ou resposta que não é lista) vira erro com a mensagem a mostrar (C4) */
 async function lerLista<T>(url: string, reserva: string): Promise<T[]> {
   const r = await fetch(url).catch(() => null);
-  if (!r) throw new Error("Erro de conexão ao carregar. Tente de novo.");
+  if (!r) throw new Error("Sem conexão. Tente de novo.");
   if (!r.ok) throw new Error(await erroDaResposta(r, reserva));
   const d = await r.json().catch(() => null);
   if (!Array.isArray(d)) throw new Error(reserva);
@@ -185,7 +185,7 @@ export function TelaFormularios() {
     setExportandoExcel(true);
     const r = await fetch(`/api/formularios/${f.id}/excel`).catch(() => null);
     setExportandoExcel(false);
-    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível exportar.") : "Erro de conexão. Tente de novo.", "erro"); return; }
+    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível exportar.") : "Sem conexão. Tente de novo.", "erro"); return; }
     baixar(await r.blob(), nomeDoArquivo(f.nome, "xlsx"));
   }
 

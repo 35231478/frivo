@@ -66,7 +66,7 @@ export function BarraRelatorioPersonalizado() {
       encerrar();
       toast(novo ? MSG_PERSONALIZADO.salvo : MSG_PERSONALIZADO.atualizado);
       router.push(`${URL_RELATORIOS}?aba=personalizados`);
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setSalvando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
   return (

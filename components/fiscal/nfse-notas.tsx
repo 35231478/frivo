@@ -295,7 +295,7 @@ export function EnviarNotaPorEmailModal({ notaId, onFechar }: { notaId: string; 
       if (!r.ok) { setErro(d?.erro ?? "Não foi possível enviar o e-mail. Tente de novo."); return; }
       toast(`Nota enviada para ${emails.length === 1 ? emails[0] : `${emails.length} e-mails`}.`);
       onFechar();
-    } catch { setErro("Erro de conexão: o e-mail não saiu."); } finally { setEnviando(false); }
+    } catch { setErro("Sem conexão: o e-mail não saiu. Tente de novo."); } finally { setEnviando(false); }
   }
 
   return (
@@ -378,7 +378,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar o rascunho. Tente de novo."); return; }
       setRascunho(d.rascunho ?? null);
       toast("Rascunho salvo. A nota só vai à prefeitura no Emitir.");
-    } catch { setErro("Erro de conexão: o rascunho não foi salvo."); } finally { setSalvandoRascunho(false); }
+    } catch { setErro("Sem conexão: o rascunho não foi salvo. Tente de novo."); } finally { setSalvandoRascunho(false); }
   }
 
   async function descartarRascunho() {

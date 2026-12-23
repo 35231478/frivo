@@ -185,7 +185,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
       toast(teto.id ? "Teto atualizado." : "Teto criado.");
       setTeto(null);
       await recarregar().catch(() => {});
-    } catch { setErroTeto("Erro de conexão: nada foi salvo."); } finally { setSalvandoTeto(false); }
+    } catch { setErroTeto("Sem conexão: nada foi salvo. Tente de novo."); } finally { setSalvandoTeto(false); }
   }
   async function excluirTeto(t: TetoNaTela) {
     // auditoria 05/12, C8: confirma antes (grava na hora) e a falha de rede também avisa
@@ -201,7 +201,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
       toast("Teto excluído.");
       if (teto?.id === t.id) setTeto(null);
       await recarregar().catch(() => {});
-    } catch { toast("Erro de conexão: o teto não foi excluído.", "erro"); }
+    } catch { toast("Sem conexão: o teto não foi excluído. Tente de novo.", "erro"); }
   }
   const editarTeto = (t: TetoNaTela) => {
     setErroTeto(null);

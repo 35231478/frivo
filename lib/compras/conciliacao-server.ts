@@ -290,7 +290,7 @@ export async function avisarSolicitanteNf(pedidoId: string, notaId: string) {
     });
     return await enviarEmailAoUsuario(p.empresaId, { id: p.solicitante.id, email: p.solicitante.email }, "PEDIDO_NF", `Pedido ${p.numero}: chegou a NF ${n.numero}, ${status}`, html);
   } catch {
-    return { ok: false, erro: "Falha ao avisar o solicitante." };
+    return { ok: false, erro: "Não foi possível avisar o solicitante." };
   }
 }
 

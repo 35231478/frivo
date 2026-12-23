@@ -263,7 +263,7 @@ describe("C8 — Comissões › Teto mensal", () => {
     await abrirTetos();
     respostas["DELETE /api/comissoes/tetos/t1"] = "rede";
     await clicar($("[data-teto='t1'] [data-excluir-teto]"));
-    expect((await avisos()).toast).toHaveBeenCalledWith("Erro de conexão: o teto não foi excluído.", "erro");
+    expect((await avisos()).toast).toHaveBeenCalledWith("Sem conexão: o teto não foi excluído. Tente de novo.", "erro");
   });
 
   it("excluir com recusa do servidor mostra o motivo", async () => {
