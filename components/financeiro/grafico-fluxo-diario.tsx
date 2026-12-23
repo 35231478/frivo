@@ -58,7 +58,8 @@ export function GraficoFluxoDiario({ dias, contasParam }: { dias: DiaFluxo[]; co
         <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded" style={{ background: LINHA_SALDO }} aria-hidden /> Saldo</span>
       </div>
 
-      <div className="overflow-x-auto -mx-1 px-1">
+      {/* pt-2: o rótulo do topo do eixo sobe meia linha e a rolagem lateral corta o que passa da caixa */}
+      <div className="overflow-x-auto -mx-1 px-1 pt-2">
         <div className="flex gap-2 min-w-[640px]">
           <div className="relative h-56 w-14 sm:w-16 shrink-0" aria-hidden="true" data-eixo-y>
             {marcas.map((m) => (
