@@ -42,8 +42,8 @@ it("fora da tabela vale a regra; adicionado vale o preço próprio; a margem aco
   expect(txt(linha("s1").querySelector("[data-valor-final]"))).toBe("R$ 100,00"); // a regra é só de produtos
   clicar('[data-adicionar-item="s1"]');
   const campo = linha("s1").querySelector<HTMLInputElement>("[data-preco-item]")!;
-  expect(campo.value).toBe("100");
-  act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, "80"); campo.dispatchEvent(new Event("input", { bubbles: true })); });
+  expect(campo.value).toBe("100,00");
+  act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, "80,00"); campo.dispatchEvent(new Event("input", { bubbles: true })); });
   expect(txt(linha("s1").querySelector("[data-margem-item]"))).toContain("50,0%");
   clicar("[data-remover-todos]");
   expect(caixa.querySelectorAll("[data-adicionado]")).toHaveLength(0);

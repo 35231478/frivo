@@ -1,5 +1,6 @@
 "use client";
 
+import { numeroDigitado } from "@/lib/forms/erros";
 import { useMemo, useState } from "react";
 import { Minus, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,8 @@ export interface ItemEdit {
 const uid = () => Math.random().toString(36).slice(2);
 
 /** Itens gravados → edição (o serviço/produto vem junto, mesmo inativo no catálogo). */
+/** O valor como se digita: 331,20 */
+const comCentavos = (n: number) => n.toFixed(2).replace(".", ",");
 export function itensParaEdicao(itens: unknown): ItemEdit[] {
   return (Array.isArray(itens) ? itens : []).map((it: any) => {
     const cat = it.servico ?? it.produto;
@@ -28,15 +31,15 @@ export function itensParaEdicao(itens: unknown): ItemEdit[] {
       _id: uid(), dbId: it.id, catalogoId: it.servicoId ?? it.produtoId ?? "", kind: it.servicoId ? "SERVICO" : "PRODUTO",
       nome: cat?.nome ?? "(item removido)", valorPadrao: cat?.valorPadrao ? Number(cat.valorPadrao) : 0, inativo: cat?.ativo === false,
       tipoPreco: it.tipoPreco,
-      valorFixo: it.valorFixo != null ? String(Number(it.valorFixo)) : "",
-      descontoPercent: it.descontoPercent != null ? String(Number(it.descontoPercent)) : "",
+      valorFixo: it.valorFixo != null ? comCentavos(Number(it.valorFixo)) : "",
+      descontoPercent: it.descontoPercent != null ? String(Number(it.descontoPercent)).replace(".", ",") : "",
     };
   });
 }
 /** Do catálogo para a tabela: entra com o preço cadastrado como valor fixo inicial */
 export const itemDoCatalogo = (c: CatalogoItem): ItemEdit => ({
   _id: uid(), catalogoId: c.id, kind: c.kind, nome: c.nome, valorPadrao: c.valorPadrao, inativo: false,
-  tipoPreco: "VALOR_FIXO", valorFixo: String(c.valorPadrao || ""), descontoPercent: "",
+  tipoPreco: "VALOR_FIXO", valorFixo: c.valorPadrao ? comCentavos(c.valorPadrao) : "", descontoPercent: "",
 });
 
 /** Serviços e produtos ativos, com o código e, para quem vê custo, o custo (médio do produto, de cadastro do serviço) */
@@ -130,7 +133,7 @@ export function ItensTabelaPreco({ catalogo, erroCatalogo = false, itens, onMuda
               {visiveis.slice(0, mostrar).map((c) => {
                 const it = porId.get(c.id);
                 const final = it
-                  ? calcularValorFinalTabela(it.tipoPreco, Number(it.valorFixo) || 0, Number(it.descontoPercent) || 0, it.valorPadrao)
+                  ? calcularValorFinalTabela(it.tipoPreco, numeroDigitado(it.valorFixo) ?? 0, numeroDigitado(it.descontoPercent) ?? 0, it.valorPadrao)
                   : precoNaTabela({ tipo: c.kind, valorCatalogo: c.valorPadrao }, null, regra)?.valorFinal ?? c.valorPadrao;
                 const margem = margemSobreVenda(final, c.custo ?? null);
                 const desconto = it?.tipoPreco === "DESCONTO_PERCENTUAL";
@@ -156,7 +159,7 @@ export function ItensTabelaPreco({ catalogo, erroCatalogo = false, itens, onMuda
                               <option value="VALOR_FIXO">Valor (R$)</option>
                               <option value="DESCONTO_PERCENTUAL">Desconto (%)</option>
                             </Select>
-                            <Input type="number" min="0" max={desconto ? 100 : undefined} step="0.01" inputMode="decimal" className="w-28 text-right" aria-label={`${desconto ? "Desconto" : "Preço"} de ${c.nome} nesta tabela`} data-preco-item
+                            <Input inputMode="decimal" autoComplete="off" className="w-28 text-right" aria-label={`${desconto ? "Desconto" : "Preço"} de ${c.nome} nesta tabela`} data-preco-item
                               value={desconto ? it.descontoPercent : it.valorFixo} onChange={(e) => patch(it._id, desconto ? { descontoPercent: e.target.value } : { valorFixo: e.target.value })} />
                           </span>
                           {desconto && <span className="text-xs text-ink-muted tabular-nums" data-valor-final>{formatarMoeda(final)}</span>}
