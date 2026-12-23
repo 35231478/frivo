@@ -53,7 +53,7 @@ export function ViagensLista({ viagens, total, pagina, porPagina, veiculos, peri
     <ListaUrl chave="viagens" qAtual="">
       <div className="space-y-3" data-pagina-viagens>
         <Topo exportar={exportar} total={total} periodo={periodo} veiculos={veiculos} />
-        {limite && <p className="text-sm text-atencao-texto" data-limite-viagens>{`Só as ${limite.toLocaleString("pt-BR")} viagens mais recentes do período. Reduza o período para ver as demais.`}</p>}
+        {limite && <p className="text-sm text-atencao-texto" data-limite-viagens>{`Limite de ${limite.toLocaleString("pt-BR")} viagens. Reduza o período.`}</p>}
         <div className="card overflow-hidden">
           <ConteudoUrl>
             {viagens.length === 0 ? <p className="py-12 text-center text-sm text-ink-muted" data-lista-vazia>Nenhuma viagem no período.</p> : (
