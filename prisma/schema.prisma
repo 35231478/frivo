@@ -5819,6 +5819,9 @@ model ContaReceber {
   perdaPorId         String?   @map("perda_por_id")
   /// Renegociada: a conta nova (a renegociação) para onde foi o saldo desta
   renegociadaEmId    String?   @map("renegociada_em_id")
+  /// Renegociada: o dia em que o saldo passa a contar na competência (a data da renegociação). Vazia = conta na
+  /// competência original: renegociação de antes da regra ou mês original já fechado
+  competenciaRenegociacao DateTime? @map("competencia_renegociacao") @db.Date
   /// Na conta da renegociação: encargos (receita financeira) e desconto concedido. O valor dela é
   /// soma dos saldos renegociados + juros + multa − desconto.
   renegJuros         Decimal?  @map("renegociacao_juros") @db.Decimal(12, 2)
