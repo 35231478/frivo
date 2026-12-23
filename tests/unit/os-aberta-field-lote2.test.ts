@@ -47,11 +47,6 @@ describe("OS aberta igual ao Field, lote 2", () => {
     expect(mesclarConfigRelatorio(CONFIG_RELATORIO_EMPRESA_NOVA).tempos).toEqual({ ativo: true, cliente: true });
     expect(ler("lib/empresa/criar-empresa.ts")).toContain("relatorioOsConfig: { tempos: { ...CONFIG_RELATORIO_EMPRESA_NOVA.tempos } }");
   });
-  it("120: as cinco listas mostram o esqueleto pelo layout", () => {
-    for (const r of ["atividades", "orcamentos", "equipamentos", "colaboradores", "clientes"]) {
-      expect(ler(`app/(dashboard)/${r}/layout.tsx`), r).toContain("<CarregandoLista>{children}</CarregandoLista>");
-    }
-  });
   it("37 e 41: Imprimir no Mais opções; o selo de garantia com linha própria no celular", () => {
     const f = ler("components/os/ficha/cabecalho-ficha.tsx");
     expect(f).toContain("/relatorio?imprimir=1");

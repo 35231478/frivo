@@ -118,5 +118,5 @@
 117,Mapa,Iniciais no marcador,Foto ou iniciais certas,"Nome com apelido entre parênteses virava ""C(""; no resto do sistema sai certo",detalhe,"aprovado no #1450, entra pelo pacote"
 118,Mapa,Tempo parado,A conferir (falta print),"Mostra ""há 303h"" em vez de dias",detalhe,corrigir
 119,Relatório da OS para o cliente,Informações de atendimento,"O cliente vê Data, Início, Fim e Duração de cada visita","Os quadros existem, mas vêm desligados para o cliente em Configurações do relatório",incomoda,corrigir: ligado por padrão só para empresa nova
-120,Telas carregando,Todas,A conferir (falta print),"Só OS, Veículos, Pendências e Mapa mostram o esqueleto da tela; Atividades, Orçamentos, Equipamentos, Colaboradores e Clientes ficam parados na tela anterior",incomoda,corrigir
+120,Telas carregando,Todas,A conferir (falta print),"Só OS, Veículos, Pendências e Mapa mostram o esqueleto da tela; Atividades, Orçamentos, Equipamentos, Colaboradores e Clientes ficam parados na tela anterior",incomoda,"volta seguinte: com o esqueleto, parte dos cliques de ordenar se perdia"
 121,Telas com erro,Registro que não existe,A conferir (falta print),"""Página não encontrada""; o caminho no alto mostra o código do endereço como nome",detalhe,corrigir
