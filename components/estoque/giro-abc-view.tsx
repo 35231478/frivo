@@ -20,7 +20,7 @@ export interface GiroAbcViewProps extends Giro {
   classe: ClasseAbc | null;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const qtd = (v: number) => (v ? v.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : "–");
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const vezes = (v: number | null) => (v == null ? "–" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×`);

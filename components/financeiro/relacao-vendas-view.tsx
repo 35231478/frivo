@@ -32,7 +32,7 @@ export interface RelacaoVendasViewProps {
   porSituacao: Record<SituacaoVenda, { vendas: number; valor: number }>;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 const th = "text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
 const thE = "text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";

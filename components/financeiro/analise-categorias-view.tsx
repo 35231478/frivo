@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Download, PieChart } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, PieChart } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { serieGrafico } from "@/lib/ui/tokens";
 import { LADOS_ANALISE, ROTULO_LADO, hrefCategoriaNoExtrato, type ItemCategoria, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 
 export interface AnaliseCategoriasViewProps {
@@ -39,8 +40,8 @@ export function AnaliseCategoriasView(p: AnaliseCategoriasViewProps) {
     const s = q.toString();
     router.push(`/financeiro/fluxo-caixa/categorias${s ? `?${s}` : ""}`);
   };
-  const exportar = () => { window.location.href = `/api/financeiro/fluxo-caixa/exportar?visao=categorias&${new URLSearchParams(window.location.search)}`; };
-  const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
+  const consulta = useSearchParams();
+  const exportar = (formato: string) => `/api/financeiro/fluxo-caixa/exportar?${new URLSearchParams({ ...Object.fromEntries(consulta ?? []), visao: "categorias", formato })}`;
 
   return (
     <div className="space-y-3">
@@ -49,7 +50,7 @@ export function AnaliseCategoriasView(p: AnaliseCategoriasViewProps) {
           <Link href={p.hrefVoltar} className="p-2 bg-surface-alt rounded-lg text-ink-muted hover:text-ink" aria-label="Voltar ao fluxo de caixa" data-voltar-fluxo><ArrowLeft className="w-5 h-5" /></Link>
           <h1 className="page-title">Análise por categorias</h1>
         </div>
-        <button type="button" onClick={exportar} className={botao} data-exportar-analise><Download className="w-4 h-4" /> Exportar</button>
+        <ExportarRelatorio href={exportar} />
       </div>
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-analise>

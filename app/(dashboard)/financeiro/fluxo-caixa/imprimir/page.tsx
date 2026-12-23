@@ -25,7 +25,7 @@ export default async function ImprimirFluxoPage({ searchParams }: { searchParams
   ]);
   const th = "px-2 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wide text-ink-muted border-b border-surface-border";
   const td = "px-2 py-1 text-right tabular-nums border-b border-surface-border";
-  const num = (v: number, saida = false) => (v ? (saida ? "-" : "") + valorSemMoeda(v) : "");
+  const num = (v: number, saida = false) => (v && saida ? "-" : "") + valorSemMoeda(v);
 
   return (
     <FolhaImpressao titulo="Fluxo de caixa diário" empresa={empresa} dados={[["Mês", f.periodo.rotulo], ["Conta", nomesDasContas(f.contas, f.escolhidas)]]} data-imprimir-fluxo>

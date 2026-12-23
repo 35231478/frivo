@@ -23,7 +23,7 @@ export interface SituacaoContratosViewProps {
   porSituacao: SituacaoContratos["porSituacao"];
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 /** A pílula da situação (texto e ícone de cor, nunca só a cor: o rótulo vai escrito) */
 const PILULA: Record<SituacaoContrato, string> = {

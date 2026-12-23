@@ -26,7 +26,7 @@ export interface VendasClientesViewProps {
   minimo: number | null;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const qtd = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";

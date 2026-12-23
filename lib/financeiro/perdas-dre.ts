@@ -23,7 +23,11 @@ export function categoriasDePerda(): CategoriaDre[] {
   ];
 }
 
-export interface PerdaDaConta { contaId: string; dia: string; valor: number; centroCustoId: string | null }
+export interface PerdaDaConta {
+  contaId: string; dia: string; valor: number; centroCustoId: string | null;
+  /** A conta, para a lista dos lançamentos do valor */
+  numero?: string; descricao?: string; cliente?: string;
+}
 
 /** Uma despesa por conta em perda (sem valor, nada) */
 export function movimentosDePerda(perdas: readonly PerdaDaConta[]): MovimentoDre[] {

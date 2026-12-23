@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, PieChart, TrendingUp } from "lucide-react";
+import { BarChart3, ChevronDown, PieChart, TrendingUp } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { rotuloMes, type PeriodoTela } from "@/lib/periodo";
@@ -11,6 +11,7 @@ import { hrefDiaNoExtrato, hrefFluxoDiario, type DiaFluxo, type TotaisFluxo } fr
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { GraficoFluxoDiario } from "@/components/financeiro/grafico-fluxo-diario";
 import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento";
@@ -92,15 +93,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
           gatilho={<><BarChart3 className="w-4 h-4" /> Acessar relatório avançado <ChevronDown className="w-4 h-4" /></>}>
           {() => <ItemMenu id="analise-categorias" icone={PieChart} href={hrefAnalise({ mes: p.mes, contas: p.contasParam || null })}>Análise por categorias</ItemMenu>}
         </MenuAcoes>
-        <MenuAcoes rotulo="Exportar" largura="min-w-48" dadosGatilho={{ "data-exportar": "menu" }} classeGatilho={botao}
-          gatilho={<><Download className="w-4 h-4" /> Exportar <ChevronDown className="w-4 h-4" /></>}>
-          {(fechar) => (
-            <>
-              <ItemMenu id="exportar-planilha" icone={FileSpreadsheet} href={`/api/financeiro/fluxo-caixa/exportar${query()}`}>Planilha</ItemMenu>
-              <ItemMenu id="exportar-pdf" icone={FileText} onClick={() => { fechar(); window.open(`/financeiro/fluxo-caixa/imprimir${query()}`, "_blank", "noopener"); }}>PDF</ItemMenu>
-            </>
-          )}
-        </MenuAcoes>
+        <ExportarRelatorio href={(formato) => `/api/financeiro/fluxo-caixa/exportar${query()}&formato=${formato}`} />
         </div>
       </div>
 

@@ -11,6 +11,10 @@ import type { ContaDoExtrato } from "@/lib/financeiro/extrato";
 import { CLASSIFICACAO_RECEBER, saldosDaEmpresa, type Db } from "@/lib/financeiro/movimentos-server";
 import { somaSaldos } from "@/lib/financeiro/movimentos";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
+import { origemDaLinhaDoExtrato, type MovimentoComOrigem } from "@/lib/financeiro/centros-lancamentos";
+import { dividirPelosRateios } from "@/lib/financeiro/dre-centros-server";
+import { origensDasContas } from "@/lib/financeiro/origem-contas-server";
+import { SEM_VALOR, listaDaUrl, type OpcaoChip } from "@/lib/financeiro/relacao-contas";
 import { dividirPorCategoria, type ContaDoValor } from "@/lib/financeiro/rateio-categorias-server";
 import { mesDoFluxo, montarFluxoDiario, type FluxoDiario } from "@/lib/financeiro/fluxo-diario";
 import { CONTA_EM_BRANCO, foraDosTotais } from "@/lib/financeiro/extrato";
@@ -56,7 +60,41 @@ export interface FluxoMensalDaEmpresa extends FluxoMensal {
   contasParam: string;
   /** "AAAA" de hoje (o seletor de ano) */
   anoAtual: number;
+  /** Os centros de custo do filtro (null = todos): com ele, não há linhas de saldo */
+  centros: string[] | null;
+  opcoesCentro: OpcaoChip[];
 }
+
+/** Um valor do mensal, já dividido pelo rateio da conta, com o centro de custo e a conta de onde veio */
+export type MovimentoMensal = MovimentoComOrigem & { linha: string; categoria?: string | null };
+
+/**
+ * Os valores do mensal: a mesma fonte para a tabela, o Exportar e os lançamentos de cada célula
+ * (lancamentos-fluxo-server). O realizado são as linhas do extrato que já aconteceram e mexem no saldo.
+ */
+export async function movimentosDoMensal(empresaId: string, ano: number, contasParam: string, agora: Date, db: Db) {
+  const dias = { de: `${ano}-01-01`, ate: `${ano}-12-31` };
+  const [e, todosPrevistos] = await Promise.all([
+    extratoDaEmpresa(empresaId, { ...dias, contas: contasParam || undefined }, agora, db), previstosDaEmpresa(empresaId, dias, db),
+  ]);
+  const previstos = daContas(todosPrevistos, e.escolhidas);
+  const origens = await origensDasContas(empresaId, previstos.map((l) => l.conta), db);
+  const dividir = async (itens: { m: MovimentoMensal; conta: ContaDoValor | null }[]) => (await dividirPelosRateios(empresaId, itens, db)).movimentos as MovimentoMensal[];
+  const [realizados, abertos] = await Promise.all([
+    dividir(e.linhas.filter((l) => l.realizada && l.movimentaSaldo).map((l) => ({
+      m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, linha: l.origem, origem: origemDaLinhaDoExtrato(l) },
+      conta: contaDaLinha(l),
+    }))),
+    dividir(previstos.map((l) => {
+      const o = origens.get(`${l.conta.lista}:${l.conta.id}`);
+      return { m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId ?? null, categoria: l.categoria, centroCustoId: o?.centroCustoId ?? null, linha: "PREVISTO", origem: o?.origem }, conta: l.conta };
+    })),
+  ]);
+  return { extrato: e, realizados, previstos: abertos };
+}
+/** Só os valores dos centros marcados; a transferência e o saldo inicial, que não têm centro, saem */
+export const dosCentros = <T extends { centroCustoId?: string | null; linha: string }>(lista: readonly T[], centros: string[] | null): T[] =>
+  centros ? lista.filter((m) => m.linha !== "TRANSFERENCIA" && m.linha !== "SALDO_INICIAL" && centros.includes(m.centroCustoId || SEM_VALOR)) : [...lista];
 
 /**
  * O fluxo mensal do ano da URL (`ano=AAAA`, `contas=`, `ver=`), Parte 4.2. O realizado e o saldo saem do extrato do ano
@@ -67,21 +105,26 @@ export async function fluxoMensalDaEmpresa(empresaId: string, sp: ParamsUrl, ago
   const anoAtual = Number(hojeBR(agora).slice(0, 4));
   const ano = anoDoFluxo({ ano: um(sp.ano) }, anoAtual);
   const contasParam = um(sp.contas);
-  const [e, previstos, categorias] = await Promise.all([
-    extratoDaEmpresa(empresaId, { de: `${ano}-01-01`, ate: `${ano}-12-31`, contas: contasParam || undefined }, agora, db),
-    previstosDaEmpresa(empresaId, { de: `${ano}-01-01`, ate: `${ano}-12-31` }, db),
+  const centros = listaDaUrl(um(sp.centro));
+  const [{ extrato: e, realizados, previstos }, categorias, centrosDb] = await Promise.all([
+    movimentosDoMensal(empresaId, ano, contasParam, agora, db),
     categoriasDaEmpresa(empresaId, db),
+    db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
   ]);
-  // O realizado: as linhas do extrato que já aconteceram e mexem no saldo (as mesmas do diário)
-  const realizados = e.linhas.filter((l) => l.realizada && l.movimentaSaldo)
-    .map((l) => ({ dia: l.dia, tipo: l.tipo, valor: l.valor, origem: l.origem, categoriaId: l.categoriaId, categoria: l.categoria, conta: contaDaLinha(l) }));
-  const [realizadosPorCategoria, previstosPorCategoria, saldoAnteriorRealizado] = await Promise.all([
-    dividirPorCategoria(empresaId, realizados, db), dividirPorCategoria(empresaId, daContas(previstos, e.escolhidas), db),
-    // Ano que ainda não começou: o saldo do extrato em 31/12 já traz o que está em aberto; o realizado é o saldo de hoje
-    ano > anoAtual ? saldoDeHoje(empresaId, e.escolhidas, agora, db) : e.saldoAnterior,
-  ]);
-  const fluxo = montarFluxoMensal({ ano, saldoAnterior: e.saldoAnterior, saldoAnteriorRealizado, realizados: realizadosPorCategoria, previstos: previstosPorCategoria, categorias });
-  return { ...fluxo, ver: lerVer(um(sp.ver)), contas: e.contas, escolhidas: e.escolhidas, contasParam, anoAtual };
+  // Ano que ainda não começou: o saldo do extrato em 31/12 já traz o que está em aberto; o realizado é o saldo de hoje
+  const saldoAnteriorRealizado = ano > anoAtual ? await saldoDeHoje(empresaId, e.escolhidas, agora, db) : e.saldoAnterior;
+  const fluxo = montarFluxoMensal({
+    ano, saldoAnterior: centros ? 0 : e.saldoAnterior, saldoAnteriorRealizado: centros ? 0 : saldoAnteriorRealizado, categorias,
+    realizados: dosCentros(realizados, centros).map(({ origem: _, linha, ...m }) => ({ ...m, origem: linha })),
+    previstos: dosCentros(previstos, centros),
+  });
+  return {
+    ...fluxo, ver: lerVer(um(sp.ver)), contas: e.contas, escolhidas: e.escolhidas, contasParam, anoAtual, centros,
+    opcoesCentro: [
+      ...centrosDb.filter((c) => c.ativo || centros?.includes(c.id)).map((c) => ({ valor: c.id, rotulo: c.nome })),
+      { valor: SEM_VALOR, rotulo: "(Sem centro de custo)" },
+    ],
+  };
 }
 
 async function saldoDeHoje(empresaId: string, escolhidas: ReadonlySet<string>, agora: Date, db: Db) {

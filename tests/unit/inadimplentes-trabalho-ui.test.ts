@@ -87,17 +87,11 @@ describe("Inadimplentes: as abas", () => {
     expect(window.location.search).toBe("?faixa=ate30");
   });
 
-  it("abre na aba do endereço; Exportar da aba Resolvidas baixa a planilha dela", async () => {
-    const blobs: Blob[] = [];
-    const criar = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => { blobs.push(b as Blob); return "blob:x"; });
-    const soltar = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  it("abre na aba do endereço; Exportar leva a aba Resolvidas", async () => {
     await montar({ abaInicial: "resolvidas" });
     expect($("[data-tabela-resolvidas]")).toBeTruthy();
-    await clicar($("[data-exportar-inadimplentes]"));
-    const csv = await blobs[0].text();
-    expect(csv).toContain("Resolvida em;Como");
-    expect(csv).toContain("Alfa Hospital;CR-9;Contrato;01/11/2026;21/11/2026;Recebida;20;700,00");
-    criar.mockRestore(); soltar.mockRestore();
+    await clicar($("[data-exportar-relatorio]"));
+    expect($("[data-exportar='xlsx']")!.getAttribute("href")).toBe("/api/financeiro/relatorios/inadimplentes?aba=resolvidas&formato=xlsx");
   });
 
   it("sem nada em andamento nem resolvido: os avisos de cada aba", async () => {
@@ -106,7 +100,7 @@ describe("Inadimplentes: as abas", () => {
     expect(txt($("[data-sem-inadimplentes]"))).toBe("Nenhuma cobrança em andamento.");
     await clicar($("[data-aba=resolvidas]"));
     expect(txt($("[data-sem-resolvidas]"))).toBe("Nada resolvido nos últimos 90 dias.");
-    expect($<HTMLButtonElement>("[data-exportar-inadimplentes]")!.disabled).toBe(true);
+    expect($<HTMLButtonElement>("[data-exportar-relatorio]")!.disabled).toBe(true);
   });
 });
 

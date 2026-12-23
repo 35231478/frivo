@@ -24,7 +24,7 @@ export type SecaoDre =
 /**
  * A numeração da DRE gerencial do Conta Azul: cada seção tem um número ("02 Deduções da receita bruta"), os grupos
  * dentro dela seguem o número da seção ("02.1 Impostos sobre vendas", "02.2 Retenções na fonte…") e cada total leva
- * o número da última seção que ele soma com um "T" ("02T Receita líquida"). Investimentos e financiamentos ficam
+ * o número da última seção que ele soma com um "T" (de "01T Receita bruta" a "08T Resultado líquido"), sem sinal no nome. Investimentos e financiamentos ficam
  * fora do resultado e sem número, como lá.
  */
 export const NUMERO_SECAO_DRE: Record<SecaoDre, string | null> = {
@@ -33,31 +33,33 @@ export const NUMERO_SECAO_DRE: Record<SecaoDre, string | null> = {
 };
 
 export const ROTULO_SECAO_DRE: Record<SecaoDre, string> = {
-  RECEITA_BRUTA: "01 (+) Receita bruta",
-  DEDUCOES: "02 (−) Deduções da receita bruta",
-  CUSTOS: "03 (−) Custos dos serviços e das vendas",
-  DESPESAS_OPERACIONAIS: "04 (−) Despesas operacionais",
-  RECEITAS_FINANCEIRAS: "05 (+) Receitas financeiras",
-  DESPESAS_FINANCEIRAS: "06 (−) Despesas financeiras",
-  OUTRAS_RECEITAS: "07 (+) Outras receitas",
-  OUTRAS_DESPESAS: "08 (−) Outras despesas",
+  RECEITA_BRUTA: "01 Receitas operacionais",
+  DEDUCOES: "02 Deduções da receita bruta",
+  CUSTOS: "03 Custos dos serviços e das vendas",
+  DESPESAS_OPERACIONAIS: "04 Despesas operacionais",
+  RECEITAS_FINANCEIRAS: "05 Receitas financeiras",
+  DESPESAS_FINANCEIRAS: "06 Despesas financeiras",
+  OUTRAS_RECEITAS: "07 Outras receitas não operacionais",
+  OUTRAS_DESPESAS: "08 Outras despesas não operacionais",
   FORA: "Investimentos e financiamentos (fora do resultado)",
 };
 
-export type ResultadoDre = "RECEITA_LIQUIDA" | "LUCRO_BRUTO" | "RESULTADO_OPERACIONAL" | "RESULTADO_LIQUIDO";
+export type ResultadoDre = "RECEITA_BRUTA_TOTAL" | "RECEITA_LIQUIDA" | "LUCRO_BRUTO" | "RESULTADO_OPERACIONAL" | "RESULTADO_FINANCEIRO" | "RESULTADO_LIQUIDO";
 export const ROTULO_RESULTADO_DRE: Record<ResultadoDre, string> = {
-  RECEITA_LIQUIDA: "02T (=) Receita líquida",
-  LUCRO_BRUTO: "03T (=) Lucro bruto",
-  RESULTADO_OPERACIONAL: "04T (=) Resultado operacional",
-  RESULTADO_LIQUIDO: "08T (=) Resultado líquido",
+  RECEITA_BRUTA_TOTAL: "01T Receita bruta",
+  RECEITA_LIQUIDA: "02T Receita líquida",
+  LUCRO_BRUTO: "03T Lucro bruto",
+  RESULTADO_OPERACIONAL: "04T Resultado operacional",
+  RESULTADO_FINANCEIRO: "06T Resultado antes das não operacionais",
+  RESULTADO_LIQUIDO: "08T Resultado líquido",
 };
 
 /** A ordem da DRE: seções e, entre elas, os resultados (cada resultado soma as seções de cima, com o sinal) */
 export const ESTRUTURA_DRE: readonly ({ secao: SecaoDre } | { resultado: ResultadoDre })[] = [
-  { secao: "RECEITA_BRUTA" }, { secao: "DEDUCOES" }, { resultado: "RECEITA_LIQUIDA" },
+  { secao: "RECEITA_BRUTA" }, { resultado: "RECEITA_BRUTA_TOTAL" }, { secao: "DEDUCOES" }, { resultado: "RECEITA_LIQUIDA" },
   { secao: "CUSTOS" }, { resultado: "LUCRO_BRUTO" },
   { secao: "DESPESAS_OPERACIONAIS" }, { resultado: "RESULTADO_OPERACIONAL" },
-  { secao: "RECEITAS_FINANCEIRAS" }, { secao: "DESPESAS_FINANCEIRAS" },
+  { secao: "RECEITAS_FINANCEIRAS" }, { secao: "DESPESAS_FINANCEIRAS" }, { resultado: "RESULTADO_FINANCEIRO" },
   { secao: "OUTRAS_RECEITAS" }, { secao: "OUTRAS_DESPESAS" }, { resultado: "RESULTADO_LIQUIDO" },
   { secao: "FORA" },
 ];
@@ -169,6 +171,24 @@ export function rotuloGrupoDre(secao: SecaoDre, posicao: number, grupo: Categori
   return numero ? `${numero}.${posicao + 1} ${nome}` : rotuloGrupo({ codigo: grupo.codigo ?? null, nome: grupo.nome });
 }
 
+/** O id de cada linha da tabela: a seção, o grupo dentro dela e a categoria dentro do grupo */
+const idLinhaGrupo = (secao: SecaoDre, grupo: CategoriaDre | null) => `${secao}:${grupo?.id ?? "sem-grupo"}`;
+const idLinhaCategoria = (secao: SecaoDre, grupo: CategoriaDre | null, cat: CategoriaDre | null) => `${idLinhaGrupo(secao, grupo)}:${cat?.id ?? "sem-categoria"}`;
+
+/**
+ * Onde um valor entra: a seção, o grupo e a categoria, com o id de cada linha. Uma regra só para a tabela, as pílulas e
+ * os lançamentos que formam o valor (lib/financeiro/dre-filtros). `porId`: as categorias e os grupos por id.
+ */
+export function classificarMovimentoDre(m: Pick<MovimentoDre, "tipo" | "categoriaId">, porId: ReadonlyMap<string, CategoriaDre>) {
+  const cat = m.categoriaId ? porId.get(m.categoriaId) ?? null : null;
+  // DRE gerencial: a categoria num grupo próprio da DRE aparece nele, na linha dele
+  const grupoDre = cat?.dreGrupoId ? porId.get(idGrupoDre(cat.dreGrupoId)) ?? null : null;
+  const proprio = !!grupoDre && ehSecaoDre(grupoDre.linhaDre);
+  const grupo = proprio ? grupoDre : cat?.grupoId ? porId.get(cat.grupoId) ?? null : null;
+  const secao = proprio ? (grupoDre!.linhaDre as SecaoDre) : secaoDaCategoria(cat, grupo, m.tipo);
+  return { cat, grupo, secao, idGrupo: idLinhaGrupo(secao, grupo), idCategoria: idLinhaCategoria(secao, grupo, cat) };
+}
+
 /**
  * A DRE em colunas quaisquer (os meses do ano, os centros de custo…): `coluna` diz em que coluna cada valor entra (null
  * = fora), e a última coluna é o total das outras. A estrutura (seções, grupos, categorias e resultados) é a mesma.
@@ -188,11 +208,7 @@ export function montarDreColunas(p: {
   for (const m of p.movimentos) {
     const col = p.coluna(m);
     if (col === null || !(col >= 0 && col < p.colunas)) continue;
-    const cat = m.categoriaId ? porId.get(m.categoriaId) ?? null : null;
-    // DRE gerencial: a categoria num grupo próprio da DRE aparece nele, na linha dele
-    const grupoDre = cat?.dreGrupoId ? porId.get(idGrupoDre(cat.dreGrupoId)) ?? null : null;
-    const grupo = grupoDre && ehSecaoDre(grupoDre.linhaDre) ? grupoDre : cat?.grupoId ? porId.get(cat.grupoId) ?? null : null;
-    const secao = grupo === grupoDre && grupoDre ? (grupoDre.linhaDre as SecaoDre) : secaoDaCategoria(cat, grupo, m.tipo);
+    const { cat, grupo, secao } = classificarMovimentoDre(m, porId);
     const centavos = Math.round(Number(m.valor) * 100) * (m.tipo === "ENTRADA" ? 1 : -1);
     if (!arvore.has(secao)) arvore.set(secao, new Map());
     const grupos = arvore.get(secao)!;
@@ -218,10 +234,10 @@ export function montarDreColunas(p: {
         return {
           centavos,
           grupo: {
-            id: `${secao}:${g.grupo?.id ?? "sem-grupo"}`,
+            id: idLinhaGrupo(secao, g.grupo),
             rotulo: rotuloGrupoDre(secao, k, g.grupo),
             valores: reais(centavos),
-            categorias: cats.map((c) => ({ id: `${secao}:${g.grupo?.id ?? "sem-grupo"}:${c.cat?.id ?? "sem-categoria"}`, rotulo: c.cat?.nome ?? SEM_CATEGORIA_DRE, valores: reais(c.v) })),
+            categorias: cats.map((c) => ({ id: idLinhaCategoria(secao, g.grupo, c.cat), rotulo: c.cat?.nome ?? SEM_CATEGORIA_DRE, valores: reais(c.v) })),
           } satisfies GrupoDre,
         };
       });

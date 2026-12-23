@@ -24,7 +24,7 @@ export interface RelatorioAgendavel {
 }
 
 export const RELATORIOS_AGENDAVEIS: readonly RelatorioAgendavel[] = [
-  { id: "dre", nome: "DRE", grupo: "DRE" },
+  { id: "dre", nome: "DRE Gerencial", grupo: "DRE" },
   { id: "dre-centro-custo", nome: "DRE por centro de custo", grupo: "DRE" },
   { id: "visao-de-caixa", nome: "Visão de caixa", grupo: "Visão de caixa" },
   { id: "baixas", nome: "Análise de pagamentos e recebimentos", grupo: "Análise financeira" },
@@ -256,7 +256,7 @@ export function tabelaDre(dre: Dre, base: "competencia" | "caixa", ate: string):
       for (const c of g.categorias) if (tem(c.valores)) linhas.push({ celulas: [c.rotulo, ...linha(c.valores)], nivel: 2 });
     }
   }
-  const nome = base === "caixa" ? "Visão de caixa" : "DRE";
+  const nome = base === "caixa" ? "Visão de caixa" : "DRE Gerencial";
   const periodo = ultimo === 1 ? `Janeiro de ${dre.ano}` : `Janeiro a ${rotuloMes(ate.slice(0, 7)).toLowerCase()}`;
   return {
     titulo: nome,

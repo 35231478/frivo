@@ -77,7 +77,7 @@ describe("Relatórios › Agendador de relatórios", () => {
     await tela({ inicial: [AG] });
     const c = $("[data-agendamento='a1']")!;
     expect(c.querySelector("[data-frequencia]")?.textContent).toBe("Todo mês, no dia 1 · PDF · 2 destinatários");
-    expect(c.querySelector("[data-relatorios]")?.textContent).toBe("DRE, Análise de pagamentos e recebimentos");
+    expect(c.querySelector("[data-relatorios]")?.textContent).toBe("DRE Gerencial, Análise de pagamentos e recebimentos");
     expect(c.querySelector("[data-proximo]")?.textContent).toBe("Próximo envio: 01/01/2027, com o mês anterior · Último: 01/12/2026, enviado em parte");
     expect($("[data-historico]")).toBeNull();
     await clicar($("[data-abrir-historico='a1']"));

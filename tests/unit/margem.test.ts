@@ -146,7 +146,7 @@ describe("a tela", () => {
     nav.busca = "periodo=ano&item=os2";
     await montar("os2");
     expect(txt($("[data-item-margem]"))).toBe("OS 0002");
-    expect($$("[data-mes-margem]").map((r) => txt(r.querySelector("[data-margem='lucro']")))).toEqual(["–", "-24,00", "4.000,00"]);
+    expect($$("[data-mes-margem]").map((r) => txt(r.querySelector("[data-margem='lucro']")))).toEqual(["0,00", "-24,00", "4.000,00"]);
     await act(async () => { $("[data-limpar-item]")!.click(); });
     expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/margem?periodo=ano");
     await act(async () => { $("[data-exportar-relatorio]")!.click(); });

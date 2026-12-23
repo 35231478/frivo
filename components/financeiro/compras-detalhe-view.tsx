@@ -39,7 +39,7 @@ export interface ComprasDetalheViewProps {
   itens: (Pagina<ItemCompra> & { total: { itens: number; valor: number; notas: number }; comprado: number }) | null;
 }
 
-const valor = (v: number | null) => (v ? valorSemMoeda(v) : "–");
+const valor = (v: number | null) => (v === null ? "–" : valorSemMoeda(v));
 const qtd = (v: number, un: string) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${un}`;
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";

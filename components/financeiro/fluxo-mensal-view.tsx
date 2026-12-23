@@ -1,36 +1,37 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Filter, TrendingUp } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { hrefFluxoDiario } from "@/lib/financeiro/fluxo-diario";
-import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import {
-  LINHAS_MENSAL, ROTULO_VER, VER_MENSAL, hrefFluxoMensal, parDaLinha, parDoGrupo, rotuloMesCurto,
-  type GrupoMensal, type MesFluxo, type Par, type VerMensal,
+  ROTULO_LADO_MENSAL, ROTULO_VER, VER_MENSAL, hrefCelulaMensal, hrefFluxoMensal, ladosDoVer, linhasDoMensal, parDaLinha, parDoGrupo, rotuloMesCurto, valorDoLado,
+  type CelulaMensal, type GrupoMensal, type MesFluxo, type Par, type VerMensal,
 } from "@/lib/financeiro/fluxo-mensal";
-import { Button } from "@/components/ui/button";
-import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import type { OpcaoChip } from "@/lib/financeiro/relacao-contas";
+import { CABECALHO_PRESO, MolduraRelatorio, PRIMEIRA_PRESA, PilulaRelatorio, TOTAL_PRESO } from "@/components/relatorios/moldura-relatorio";
+import { AnoComSetas, BotaoAtualizar, EscolhaRelatorio } from "@/components/relatorios/periodo-ano";
+import { GavetaLancamentosDoValor, ValorClicavel } from "@/components/relatorios/lancamentos-valor";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { GraficoFluxoMensal } from "@/components/financeiro/grafico-fluxo-mensal";
 import { AlternarVisaoFluxo } from "@/components/financeiro/alternar-visao-fluxo";
 
 export interface FluxoMensalViewProps {
   ano: number;
-  anos: number[];
   ver: VerMensal;
   meses: MesFluxo[];
   total: Omit<MesFluxo, "mes">;
-  categoriasRecebimento: string[];
-  categoriasPagamento: string[];
   /** As categorias nos grupos do plano (3.01…, 4.01…): o que abre embaixo de cada total */
   gruposRecebimento: GrupoMensal[];
   gruposPagamento: GrupoMensal[];
   contas: { id: string; nome: string }[];
   escolhidas: string[];
   contasParam: string;
+  /** Os centros de custo do filtro (null = todos) */
+  centros: string[] | null;
+  opcoesCentro: OpcaoChip[];
   /** O mês que o Diário abre ("AAAA-MM"): o de hoje no ano de hoje; senão, janeiro */
   mesDoDiario: string;
 }
@@ -38,155 +39,120 @@ export interface FluxoMensalViewProps {
 type Grupo = "recebimentos" | "pagamentos";
 
 /**
- * Fluxo de caixa mensal (docs/fluxo-extrato/proposta.md, Parte 4.2), como o do Conta Azul: o ano, o filtro de conta e
- * Previsto e Realizado; o gráfico dos doze meses e a tabela por categoria, com cada mês em duas colunas (previsto e
- * realizado). Os totais de recebimentos e pagamentos abrem as categorias.
+ * Fluxo de caixa mensal (docs/fluxo-extrato/proposta.md, Parte 4.2): o ano, a conta, o centro de custo e o que mostrar, que
+ * valem ao escolher; o gráfico dos doze meses e a tabela por categoria. Cada valor abre os lançamentos que o formam.
  */
 export function FluxoMensalView(p: FluxoMensalViewProps) {
   const router = useRouter();
+  const [carregando, iniciar] = useTransition();
   // Abertos: os totais ("recebimentos", "pagamentos") e os grupos do plano ("recebimentos:3.01 …")
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
-  const lados: (keyof Par)[] = p.ver === "ambos" ? ["previsto", "realizado"] : [p.ver];
-  // Como no Conta Azul: ano, conta e "Previsto e Realizado" ficam escolhidos e só valem no "Filtrar relatório"
-  const [rascunho, setRascunho] = useState({ ano: p.ano, contas: p.contasParam || null as string | null, ver: p.ver });
-  // As marcadas no seletor: as da tela até escolher outras; null = todas (com "(Em branco)"); "nenhuma" = nenhuma
-  const escolhidasRascunho = (rascunho.contas ?? "") === (p.contasParam ?? "") ? p.escolhidas
-    : !rascunho.contas ? [CONTA_EM_BRANCO, ...p.contas.map((c) => c.id)]
-    : rascunho.contas === "nenhuma" ? [] : rascunho.contas.split(",").filter(Boolean);
-  const mudouFiltro = rascunho.ano !== p.ano || (rascunho.contas ?? "") !== (p.contasParam ?? "") || rascunho.ver !== p.ver;
-  const filtrar = () => router.push(hrefFluxoMensal(rascunho.ano, rascunho.contas, rascunho.ver));
-  const navegar = (m: Record<string, string | null>) => { if (m.contas !== undefined) setRascunho((r) => ({ ...r, contas: m.contas })); };
+  const [celula, setCelula] = useState<string | null>(null);
+  const contas = p.contasParam || null;
+  const ir = (m: { ano?: number; contas?: string | null; ver?: VerMensal; centros?: string[] | null }) => {
+    const n = { ano: p.ano, contas, ver: p.ver, centros: p.centros, ...m };
+    iniciar(() => router.push(hrefFluxoMensal(n.ano, n.contas, n.ver, n.centros)));
+  };
   const gruposDe = (g: Grupo) => (g === "recebimentos" ? p.gruposRecebimento : p.gruposPagamento);
   const alternar = (k: string) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
-  const tudo = () => new Set<string>(["recebimentos", "pagamentos",
-    ...p.gruposRecebimento.map((g) => `recebimentos:${g.rotulo}`), ...p.gruposPagamento.map((g) => `pagamentos:${g.rotulo}`)]);
-  const exportar = `/api/financeiro/fluxo-caixa/exportar?${new URLSearchParams({ visao: "mensal", ano: String(p.ano), ...(p.contasParam && { contas: p.contasParam }), ...(p.ver !== "ambos" && { ver: p.ver }) })}`;
-  const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
-  const campo = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink";
+  const queAbrem = (["recebimentos", "pagamentos"] as const).flatMap((g) => (gruposDe(g).length ? [g, ...gruposDe(g).filter((x) => x.rotulo).map((x) => `${g}:${x.rotulo}`)] : []));
+  const tudoAberto = queAbrem.length > 0 && queAbrem.every((k) => abertos.has(k));
+  const exportar = (formato: string) => `/api/financeiro/fluxo-caixa/exportar${hrefFluxoMensal(p.ano, contas, p.ver, p.centros).replace(/^[^?]*/, "")}&formato=${formato}`;
+
+  const lados = ladosDoVer(p.ver);
   const colunas: { chave: string; rotulo: string; dados: Omit<MesFluxo, "mes"> }[] = [
     ...p.meses.map((m) => ({ chave: m.mes, rotulo: rotuloMesCurto(m.mes), dados: m })),
     { chave: "total", rotulo: `Total ${p.ano}`, dados: p.total },
   ];
-  const numero = (v: number, saida?: boolean) => (v ? (saida ? "-" : "") + valorSemMoeda(v) : "");
-  const celulas = (par: Par, saida: boolean | undefined, chave: string, destaque?: boolean) => lados.map((lado) => (
-    <td key={`${chave}-${lado}`} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap", lado === "previsto" && p.ver === "ambos" ? "text-ink-muted" : "text-ink",
-      destaque && par[lado] < 0 && "text-atrasado", chave === "total" && "bg-surface-alt/60")} data-mes={chave} data-lado={lado}>
-      {destaque ? valorSemMoeda(par[lado]) : numero(par[lado], saida)}
-    </td>
-  ));
+  /** `abre`: a linha tem lançamentos (o saldo e a diferença são conta de outras linhas) */
+  const celulas = (par: Par, chave: string, l: { rotulo: string; saida?: boolean; destaque?: boolean }, abre?: Omit<CelulaMensal, "lado" | "mes">) => lados.map((lado) => {
+    const v = valorDoLado(par, lado, l.saida), texto = valorSemMoeda(v);
+    return (
+      <td key={`${chave}-${lado}`} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap", lado === "previsto" && lados.length > 1 ? "text-ink-muted" : "text-ink",
+        l.destaque && v < 0 && "text-atrasado", lado === lados[0] && "border-l border-surface-border", chave === "total" && (lados.length === 1 ? TOTAL_PRESO : "bg-surface-alt"))} data-mes={chave} data-lado={lado}>
+        {abre && lado !== "diferenca"
+          ? <ValorClicavel valor={v} texto={texto} rotulo={`${l.rotulo}, ${chave === "total" ? `total ${p.ano}` : rotuloMesCurto(chave)}, ${ROTULO_LADO_MENSAL[lado]}`} onAbrir={() => setCelula(hrefCelulaMensal({ ano: p.ano, contas, centros: p.centros }, { ...abre, lado, mes: chave }))} />
+          : texto}
+      </td>
+    );
+  });
+  const nome = (fundo: string, recuo: string) => cn(PRIMEIRA_PRESA, fundo, recuo, "text-left pr-3 font-[inherit] max-sm:w-40 max-sm:max-w-40 max-sm:text-xs sm:whitespace-nowrap");
+  const botaoNivel = (chave: string, rotulo: string, dado: Record<string, string>) => (
+    <button type="button" onClick={() => alternar(chave)} className="inline-flex items-center gap-1.5 text-left text-ink hover:text-acento" aria-expanded={abertos.has(chave)} {...dado}>
+      {abertos.has(chave) ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />} {rotulo}
+    </button>
+  );
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><TrendingUp className="w-5 h-5 text-ink-muted" /></div>
-          <h1 className="page-title">Fluxo de caixa mensal</h1>
-        </div>
+      <div className="flex flex-wrap items-end gap-3 print:hidden" data-barra-fluxo>
+        <AnoComSetas ano={p.ano} ir={(ano) => ir({ ano })} />
+        <AlternarVisaoFluxo visao="mensal" hrefDiario={hrefFluxoDiario(p.mesDoDiario, contas)} hrefMensal={hrefFluxoMensal(p.ano, contas, p.ver, p.centros)} />
+        <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={(m) => { if (m.contas !== undefined) ir({ contas: m.contas }); }} titulo="Filtrar por conta" />
+        <EscolhaRelatorio rotulo="Mostrar" dado="ver" valor={p.ver} aoEscolher={(ver) => ir({ ver })} opcoes={VER_MENSAL.map((valor) => ({ valor, rotulo: ROTULO_VER[valor] }))} />
+        <BotaoAtualizar atualizar={() => iniciar(() => router.refresh())} carregando={carregando} />
       </div>
 
-      {/* A barra do Conta Azul (d02): Diário|Mensal, o ano, "Filtrar por conta", "Previsto e Realizado" ▾,
-          "Filtrar relatório" e Exportar */}
-      <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-fluxo>
-        <AlternarVisaoFluxo visao="mensal" hrefDiario={hrefFluxoDiario(p.mesDoDiario, p.contasParam || null)} hrefMensal={hrefFluxoMensal(p.ano, p.contasParam || null, p.ver)} />
-        <label className="flex flex-col gap-1 text-xs text-ink-muted">
-          Ano
-          <select value={rascunho.ano} onChange={(e) => setRascunho((r) => ({ ...r, ano: Number(e.target.value) }))} className={campo} data-filtro-ano>
-            {p.anos.map((a) => <option key={a} value={a}>{a}</option>)}
-          </select>
-        </label>
-        <SeletorContas contas={p.contas} escolhidas={escolhidasRascunho} navegar={navegar} titulo="Filtrar por conta" />
-        <label className="flex flex-col gap-1 text-xs text-ink-muted">
-          Mostrar
-          <select value={rascunho.ver} onChange={(e) => setRascunho((r) => ({ ...r, ver: e.target.value as VerMensal }))} className={campo} data-filtro-ver>
-            {VER_MENSAL.map((v) => <option key={v} value={v}>{ROTULO_VER[v]}</option>)}
-          </select>
-        </label>
-        <Button onClick={filtrar} variant={mudouFiltro ? "primary" : "secondary"} data-filtrar-relatorio><Filter className="w-4 h-4" /> Filtrar relatório</Button>
-        <a href={exportar} className={cn(botao, "sm:ml-auto")} data-exportar-mensal><Download className="w-4 h-4" /> Exportar</a>
-      </div>
-
-      <div className="card-padded">
-        <GraficoFluxoMensal meses={p.meses} ver={p.ver} contasParam={p.contasParam} />
-      </div>
-
-      <div className="card overflow-hidden">
-        <div className="flex items-center justify-end px-3 py-2 border-b border-surface-border">
-          <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={botao}
-            gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
-            {(fechar) => (
-              <>
-                <ItemMenu id="expandir-tudo" icone={ChevronsUpDown} onClick={() => { fechar(); setAbertos(tudo()); }}>Expandir tudo</ItemMenu>
-                <ItemMenu id="recolher-tudo" icone={ChevronsDownUp} onClick={() => { fechar(); setAbertos(new Set()); }}>Recolher tudo</ItemMenu>
-              </>
-            )}
-          </MenuAcoes>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm" data-tabela-mensal>
-            <thead className="bg-surface-alt/60 text-xs text-ink-muted">
+      <MolduraRelatorio id="fluxo-mensal" titulo="Fluxo de caixa mensal" grupo="Fluxo de caixa" carregando={carregando} exportar={exportar}
+        sub={p.centros ? "Com filtro de centro de custo, a tabela mostra o resultado do mês, sem o saldo das contas." : undefined}
+        grafico={<GraficoFluxoMensal meses={p.meses} ver={p.ver} contasParam={p.contasParam} semSaldo={!!p.centros} />}
+        niveis={{ tudoAberto, alternar: () => setAbertos(tudoAberto ? new Set() : new Set(queAbrem)), vazio: !queAbrem.length }}
+        pilulas={<PilulaRelatorio id="centros" titulo="Centro de custo" opcoes={p.opcoesCentro} marcados={p.centros} aoMudar={(centros) => ir({ centros })} />}>
+        <table className="min-w-full text-sm" data-tabela-mensal>
+          <thead className={CABECALHO_PRESO}>
+            <tr>
+              <th rowSpan={lados.length > 1 ? 2 : 1} className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:w-40 sm:min-w-[220px]">Categoria</th>
+              {colunas.map((c) => (
+                <th key={c.chave} colSpan={lados.length} className={cn("px-3 py-2 border-l border-surface-border whitespace-nowrap", lados.length > 1 ? "text-center" : "text-right", c.chave === "total" && lados.length === 1 && TOTAL_PRESO)} data-coluna-mes={c.chave}>{c.rotulo}</th>
+              ))}
+            </tr>
+            {lados.length > 1 && (
               <tr>
-                <th rowSpan={lados.length > 1 ? 2 : 1} className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 min-w-[220px]">Categoria</th>
-                {colunas.map((c) => (
-                  <th key={c.chave} colSpan={lados.length} className="text-center font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap" data-coluna-mes={c.chave}>{c.rotulo}</th>
-                ))}
+                {colunas.map((c) => lados.map((lado) => (
+                  <th key={`${c.chave}-${lado}`} className={cn("text-right font-medium px-3 py-1.5 whitespace-nowrap", lado === "previsto" && "border-l border-surface-border")}>{ROTULO_LADO_MENSAL[lado]}</th>
+                )))}
               </tr>
-              {lados.length > 1 && (
-                <tr>
-                  {colunas.map((c) => lados.map((lado) => (
-                    <th key={`${c.chave}-${lado}`} className={cn("text-right font-medium px-3 py-1.5 whitespace-nowrap", lado === "previsto" && "border-l border-surface-border")}>{ROTULO_VER[lado]}</th>
-                  )))}
+            )}
+          </thead>
+          <tbody className="divide-y divide-surface-border">
+            {linhasDoMensal(!!p.centros).map((l) => {
+              const grupo = l.grupo;
+              const porCat = (d: Omit<MesFluxo, "mes">) => (grupo === "recebimentos" ? d.recebimentosPorCategoria : d.pagamentosPorCategoria);
+              const linhaCategoria = (categoria: string, recuo: string) => (
+                <tr key={`${grupo}-${categoria}`} data-categoria-mensal={categoria} data-grupo={grupo}>
+                  <th scope="row" className={nome("bg-white font-normal text-ink-muted", cn(recuo, "py-1.5"))}>{categoria}</th>
+                  {colunas.map((c) => celulas(porCat(c.dados)[categoria] ?? { previsto: 0, realizado: 0 }, c.chave, { rotulo: categoria, saida: l.saida }, { tipo: grupo!, categoria }))}
                 </tr>
-              )}
-            </thead>
-            <tbody className="divide-y divide-surface-border">
-              {LINHAS_MENSAL.map((l) => {
-                const grupo = l.grupo;
-                const aberto = grupo ? abertos.has(grupo) : false;
-                const porCat = (d: Omit<MesFluxo, "mes">) => (grupo === "recebimentos" ? d.recebimentosPorCategoria : d.pagamentosPorCategoria);
-                const linhaCategoria = (nome: string, recuo: string) => (
-                  <tr key={`${grupo}-${nome}`} data-categoria-mensal={nome} data-grupo={grupo}>
-                    <th scope="row" className={cn("sticky left-0 z-10 bg-white text-left font-normal text-ink-muted pr-3 py-1.5 whitespace-nowrap", recuo)}>{nome}</th>
-                    {colunas.map((c) => celulas(porCat(c.dados)[nome] ?? { previsto: 0, realizado: 0 }, l.saida, c.chave))}
+              );
+              return (
+                <Fragment key={l.chave}>
+                  <tr className={cn(l.destaque ? "bg-surface-alt font-semibold" : grupo ? "font-semibold" : "")} data-linha-mensal={l.chave}>
+                    <th scope="row" className={nome(l.destaque ? "bg-surface-alt" : "bg-white", "pl-3 py-2")}>
+                      {grupo && gruposDe(grupo).length ? botaoNivel(grupo, l.rotulo, { "data-abrir-grupo": grupo }) : <span className="text-ink">{l.rotulo}</span>}
+                    </th>
+                    {colunas.map((c) => celulas(parDaLinha(c.dados, l.chave), c.chave, l, grupo && { tipo: grupo }))}
                   </tr>
-                );
-                return (
-                  <Fragment key={l.chave}>
-                    <tr className={cn(l.destaque ? "bg-surface-alt/40 font-semibold" : grupo ? "font-semibold" : "")} data-linha-mensal={l.chave}>
-                      <th scope="row" className={cn("sticky left-0 z-10 text-left px-3 py-2 font-[inherit] whitespace-nowrap", l.destaque ? "bg-surface-alt" : "bg-white")}>
-                        {grupo ? (
-                          <button type="button" onClick={() => alternar(grupo)} className="inline-flex items-center gap-1.5 text-ink hover:text-acento" aria-expanded={aberto} data-abrir-grupo={grupo}>
-                            {aberto ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />} {l.rotulo}
-                          </button>
-                        ) : <span className="text-ink">{l.rotulo}</span>}
-                      </th>
-                      {colunas.map((c) => celulas(parDaLinha(c.dados, l.chave), l.saida, c.chave, l.destaque))}
-                    </tr>
-                    {/* Total › grupo do plano (3.01…, como o CA) › categoria. Plano sem grupos: as categorias direto */}
-                    {grupo && aberto && gruposDe(grupo).map((g) => {
-                      if (!g.rotulo) return g.categorias.map((nome) => linhaCategoria(nome, "pl-9"));
-                      const chave = `${grupo}:${g.rotulo}`;
-                      const gAberto = abertos.has(chave);
-                      return (
-                        <Fragment key={chave}>
-                          <tr className="font-medium" data-grupo-mensal={g.rotulo} data-grupo={grupo}>
-                            <th scope="row" className="sticky left-0 z-10 bg-white text-left font-[inherit] pl-7 pr-3 py-1.5 whitespace-nowrap">
-                              <button type="button" onClick={() => alternar(chave)} className="inline-flex items-center gap-1.5 text-ink hover:text-acento" aria-expanded={gAberto} data-abrir-grupo-plano={g.rotulo}>
-                                {gAberto ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />} {g.rotulo}
-                              </button>
-                            </th>
-                            {colunas.map((c) => celulas(parDoGrupo(porCat(c.dados), g), l.saida, c.chave))}
-                          </tr>
-                          {gAberto && g.categorias.map((nome) => linhaCategoria(nome, "pl-[3.75rem]"))}
-                        </Fragment>
-                      );
-                    })}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                  {/* Total › grupo do plano (3.01…) › categoria. Plano sem grupos: as categorias direto */}
+                  {grupo && abertos.has(grupo) && gruposDe(grupo).map((g) => {
+                    if (!g.rotulo) return g.categorias.map((c) => linhaCategoria(c, "pl-9"));
+                    const chave = `${grupo}:${g.rotulo}`;
+                    return (
+                      <Fragment key={chave}>
+                        <tr className="font-medium" data-grupo-mensal={g.rotulo} data-grupo={grupo}>
+                          <th scope="row" className={nome("bg-white", "pl-4 sm:pl-7 py-1.5")}>{botaoNivel(chave, g.rotulo, { "data-abrir-grupo-plano": g.rotulo })}</th>
+                          {colunas.map((c) => celulas(parDoGrupo(porCat(c.dados), g), c.chave, { rotulo: g.rotulo, saida: l.saida }, { tipo: grupo, grupo: g.rotulo }))}
+                        </tr>
+                        {abertos.has(chave) && g.categorias.map((c) => linhaCategoria(c, "pl-8 sm:pl-[3.75rem]"))}
+                      </Fragment>
+                    );
+                  })}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </MolduraRelatorio>
+      <GavetaLancamentosDoValor url={celula} onFechar={() => setCelula(null)} />
     </div>
   );
 }

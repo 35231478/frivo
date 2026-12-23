@@ -40,7 +40,7 @@ export interface CentrosLancamentosViewProps extends Omit<LancamentosCentros, "l
   porPagina: number;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const select = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink";
 const td = "px-3 py-2 border-l border-surface-border whitespace-nowrap";
 const tdNum = cn(td, "text-right tabular-nums");
@@ -143,7 +143,7 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
                       </td>
                       <td className={cn(tdNum, "text-ink-muted")}>{g.lancamentos}</td>
                       <td className={tdNum}>{valor(g.receitas)}</td>
-                      <td className={cn(tdNum, "text-ink-muted")}>{g.despesas ? valorSemMoeda(-g.despesas) : "–"}</td>
+                      <td className={cn(tdNum, "text-ink-muted")}>{valorSemMoeda(-g.despesas || 0)}</td>
                       <td className={cn(tdNum, "font-semibold", g.saldo < 0 && "text-atrasado")}>{valor(g.saldo)}</td>
                     </tr>
                   ))}
@@ -153,7 +153,7 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
                       <td className={td} />
                       <td className={tdNum}>{t.lancamentos}</td>
                       <td className={tdNum}>{valor(t.receitas)}</td>
-                      <td className={tdNum}>{t.despesas ? valorSemMoeda(-t.despesas) : "–"}</td>
+                      <td className={tdNum}>{valorSemMoeda(-t.despesas || 0)}</td>
                       <td className={cn(tdNum, t.saldo < 0 && "text-atrasado")}>{valor(t.saldo)}</td>
                     </tr>
                   )}

@@ -24,7 +24,7 @@ export interface SituacaoOrcamentosViewProps extends Omit<SituacaoOrcamentos, "e
   etapa: EtapaCiclo | null;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const pct = (v: number | null) => (v == null ? "–" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 const plural = (n: number) => `${n} ${n === 1 ? "orçamento" : "orçamentos"}`;

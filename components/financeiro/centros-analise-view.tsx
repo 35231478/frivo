@@ -29,7 +29,7 @@ export interface CentrosAnaliseViewProps {
 }
 
 const pct = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 
 /**
  * Análise por centros de custo (lib/financeiro/centros-analise.ts), no visual dos relatórios: o período (o ano sem
@@ -180,7 +180,7 @@ function Celulas({ v }: { v: ValoresCentro }) {
   return (
     <>
       <td className={td} data-valor="receitas">{valor(v.receitas)}</td>
-      <td className={cn(td, "text-ink-muted")} data-valor="despesas">{v.despesas ? valorSemMoeda(-v.despesas) : "–"}</td>
+      <td className={cn(td, "text-ink-muted")} data-valor="despesas">{valorSemMoeda(-v.despesas || 0)}</td>
       <td className={cn(td, "font-semibold", v.saldo < 0 && "text-atrasado")} data-valor="saldo">{valor(v.saldo)}</td>
       <td className={cn(td, (v.margem ?? 0) < 0 && "text-atrasado")} data-valor="margem">{pct(v.margem)}</td>
     </>

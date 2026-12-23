@@ -134,8 +134,8 @@ describe.skipIf(!URL_PG)("F6: o fluxo de caixa mensal (PostgreSQL real)", () => 
     const h = await pagina({ visao: "mensal", ano: "2026" });
     expect(h).toContain("Fluxo de caixa mensal");
     expect(h).toMatch(/data-linha-mensal="recebimentos"/);
-    expect(h).toMatch(/data-mes="2026-12" data-lado="previsto">900,00</);
-    expect(h).toMatch(/data-mes="total" data-lado="realizado">300,00</);
+    expect(h).toMatch(/data-mes="2026-12" data-lado="previsto"><button[^>]*>900,00</);
+    expect(h).toMatch(/data-mes="total" data-lado="realizado"><button[^>]*>300,00</);
     expect(h).not.toContain("7.777");
     expect(await pagina({ mes: "2026-12" })).toContain('data-visao="mensal"');
 
@@ -144,10 +144,10 @@ describe.skipIf(!URL_PG)("F6: o fluxo de caixa mensal (PostgreSQL real)", () => 
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toContain("fluxo-de-caixa-mensal-2026.csv");
     const csv = await res.text();
-    expect(csv).toContain('"Categoria";"jan/2026 Previsto";"jan/2026 Realizado"');
-    expect(csv).toMatch(/"Total de recebimentos";"300,00";"300,00";/);
-    expect(csv).toMatch(/"  Serviços";"300,00";"300,00";/);
-    expect(csv).toMatch(/"Total de pagamentos";"0,00";"0,00";"-250,00";"-250,00";/);
+    expect(csv).toContain("Categoria;jan/2026 Previsto;jan/2026 Realizado");
+    expect(csv).toMatch(/Total de recebimentos;300,00;300,00;/);
+    expect(csv).toMatch(/  Serviços;300,00;300,00;/);
+    expect(csv).toMatch(/Total de pagamentos;0,00;0,00;-250,00;-250,00;/);
     expect(csv).not.toContain("7777");
   });
 

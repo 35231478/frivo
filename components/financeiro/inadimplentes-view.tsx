@@ -4,12 +4,12 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, Bell, ChevronDown, ChevronRight, Download, HandCoins, History, Mail, MessageCircle, Repeat, Search, TrendingDown, X,
+  ArrowLeft, Bell, ChevronDown, ChevronRight, HandCoins, History, Mail, MessageCircle, Repeat, Search, TrendingDown, X,
 } from "lucide-react";
 import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
-  ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, csvInadimplentes, csvResolvidas, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
+  ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, hrefExportarInadimplentes, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
   hrefVencidasDoCliente, mensagemLembreteCliente, MSG_INADIMPLENTES, ROTULO_RESOLVEU, URL_INADIMPLENTES,
   type AbaInadimplentes, type AnaliseInadimplentes, type ClienteInadimplente, type ContaResolvida, type EventoCobranca, type FaixaAtraso,
   type ParcelaVencida,
@@ -22,6 +22,7 @@ import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { toast } from "@/components/ui/avisos";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
+import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 
 export interface InadimplentesViewProps {
@@ -45,7 +46,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * Análise de inadimplentes (docs/financeiro/relatorios.md): o resumo (total vencido, clientes, contas e o atraso médio),
  * as faixas de atraso (cada uma filtra a tabela; clicar de novo tira o filtro), a busca e a tabela por cliente, que
  * abre as contas dele. O nome do cliente leva às vencidas dele no Contas a receber; a conta abre o detalhe dela.
- * Exportar baixa a planilha do que está na tela.
+ * Exportar leva o que está na tela em PDF, planilha ou CSV.
  *
  * C4 (tela de trabalho): as abas Atrasadas (vencidas sem cobrança depois do vencimento), Em andamento (cobradas ou com
  * promessa de pagamento) e Resolvidas (lib/financeiro/inadimplentes.ts). No ⋮ do cliente: Enviar lembrete, Renegociar
@@ -116,14 +117,6 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
   const limpar = () => { setFaixa(null); setBusca(""); guardar(null, ""); };
   const alternar = (id: string) => setAbertos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
-  const exportar = () => {
-    const blob = new Blob(["﻿" + (emResolvidas ? csvResolvidas(resolvidasNaTela) : csvInadimplentes(clientes))], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `${emResolvidas ? "inadimplentes-resolvidas" : "inadimplentes"}-${hoje}.csv`;
-    document.body.appendChild(a); a.click(); a.remove();
-    URL.revokeObjectURL(url);
-  };
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors disabled:opacity-50 disabled:pointer-events-none";
 
   return (
@@ -138,7 +131,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
             <p className="text-sm text-ink-muted" data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</p>
           </div>
         </div>
-        <button type="button" onClick={exportar} disabled={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} className={botao} data-exportar-inadimplentes><Download className="w-4 h-4" /> Exportar</button>
+        <ExportarRelatorio href={(formato) => hrefExportarInadimplentes({ aba, faixa, busca }, formato)} desabilitado={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} />
       </div>
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4" data-resumo-inadimplentes>

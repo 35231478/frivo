@@ -312,7 +312,7 @@ function PainelLista({ id, titulo, opcoes, marcados: iniciais, pesquisar = true,
           </div>
         )}
         <div className="max-h-60 overflow-auto">
-          {opcoes.length === 0 && <p className="px-3 py-2 text-ink-muted" data-chip-vazio>Nenhum valor neste mês.</p>}
+          {opcoes.length === 0 && <p className="px-3 py-2 text-ink-muted" data-chip-vazio>Nenhum valor no período.</p>}
           {opcoes.length > 0 && visiveis.length === 0 && <p className="px-3 py-2 text-ink-muted">Nada encontrado.</p>}
           {visiveis.map((o) => (
             <label key={o.valor} className="flex items-center gap-2 px-3 py-2 hover:bg-surface-alt/60">
@@ -331,7 +331,7 @@ function PainelLista({ id, titulo, opcoes, marcados: iniciais, pesquisar = true,
  * Um chip do CA (print r06): o título, o que está escolhido e a engrenagem; abre a lista (PainelLista). Usado pelo "A
  * pagar ou a receber" (sem o Pesquisar: são dois) e pelos chips Origem do lançamento, Categoria e Centro de custo.
  */
-function ChipLista({ id, titulo, opcoes, marcados, rotulo, pesquisar = true, aoAplicar }: {
+export function ChipLista({ id, titulo, opcoes, marcados, rotulo, pesquisar = true, aoAplicar }: {
   id: string; titulo: string; opcoes: OpcaoChip[]; marcados: string[]; rotulo: string; pesquisar?: boolean;
   aoAplicar: (valores: string[]) => void;
 }) {

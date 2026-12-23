@@ -114,7 +114,7 @@ describe.skipIf(!URL_PG)("relatório personalizado pelas rotas (PostgreSQL real)
       .toEqual({ empresaId: "e1", criadoPorId: "uA", nome: "DRE da obra Centro", url: `${DRE}?centro=c1`, periodoAtual: true });
     const l = await listar();
     expect(l.map((x) => [x.nome, x.relatorioNome, x.grupo, x.criadoPor, x.podeAlterar, x.resumo]))
-      .toEqual([["DRE da obra Centro", "DRE", "DRE", "Ana", true, "Período: o atual · mais 1 filtro"]]);
+      .toEqual([["DRE da obra Centro", "DRE Gerencial", "DRE", "Ana", true, "Período: o atual · mais 1 filtro"]]);
     // o relatório de base sai do endereço
     expect(l[0].relatorioId).toBe("dre");
     // Bruno também abre a DRE: vê, mas não altera

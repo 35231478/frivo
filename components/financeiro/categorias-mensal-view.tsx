@@ -30,7 +30,7 @@ export interface CategoriasMensalViewProps {
   contasParam: string;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 function Alternar<T extends string>({ itens, atual, rotulo, aoEscolher, dado }: { itens: readonly T[]; atual: T; rotulo: (v: T) => string; aoEscolher: (v: T) => void; dado: string }) {

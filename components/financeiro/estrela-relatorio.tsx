@@ -28,7 +28,7 @@ export function EstrelaRelatorio({ id, nome, favorito, alternar }: { id: string;
 export function TituloComEstrela({ id, nome, children }: { id: string; nome: string; children: ReactNode }) {
   const { favoritos, alternar } = useFiltrosFavoritos(TELA_FAVORITOS_RELATORIOS);
   return (
-    <div className="flex items-center gap-1.5 min-w-0" data-titulo-relatorio={id}>
+    <div className="flex items-center gap-1.5 min-w-0 max-sm:flex-wrap" data-titulo-relatorio={id}>
       {children}
       <EstrelaRelatorio id={id} nome={nome} favorito={favoritos.includes(id)} alternar={alternar} />
       <span className="ml-1.5"><SalvarPersonalizado nome={nome} /></span>

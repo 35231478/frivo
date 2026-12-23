@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { lerPeriodo, periodoTela, type Periodo, type PeriodoTela } from "@/lib/periodo";
 import type { ParamsUrl } from "@/lib/listagem";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
-import { categoriasDePerda, movimentosDePerda } from "@/lib/financeiro/perdas-dre";
+import { categoriasDePerda, movimentosDePerda, type PerdaDaConta } from "@/lib/financeiro/perdas-dre";
 import { perdasDoPeriodo } from "@/lib/financeiro/perdas-dre-server";
 import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import { gruposDreDaEmpresa } from "@/lib/financeiro/grupos-dre-server";
@@ -19,7 +19,7 @@ import { categoriasDeEncargo } from "@/lib/financeiro/encargos-baixa";
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
 import type { MovimentoDre } from "@/lib/financeiro/dre";
 import { dividirPeloRateio, montarDreCentros, type DreCentros } from "@/lib/financeiro/dre-centros";
-import type { MovimentoComOrigem } from "@/lib/financeiro/centros-lancamentos";
+import type { MovimentoComOrigem, OrigemLancamento } from "@/lib/financeiro/centros-lancamentos";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 
 export interface DreCentrosDaEmpresa extends DreCentros {
@@ -85,6 +85,10 @@ export async function dividirPelosRateios(empresaId: string, itens: readonly Mov
   return { movimentos, comRateio: divididas.size };
 }
 
+const origemDaPerda = (p: PerdaDaConta): OrigemLancamento => ({
+  lista: "receber", contaId: p.contaId, numero: p.numero ?? "", descricao: `Perda: ${p.descricao ?? ""}`, nome: p.cliente ?? "", href: hrefContaReceber(p.contaId), valorConta: p.valor,
+});
+
 /** Os valores da DRE de competência dos dias (as linhas da Visão de competência e as retenções), divididos pelo rateio */
 export async function movimentosCompetencia(empresaId: string, dias: { de: string; ate: string }, agora: Date, db: Db = prisma) {
   const [c, retencoes, perdas] = await Promise.all([
@@ -113,7 +117,7 @@ export async function movimentosCompetencia(empresaId: string, dias: { de: strin
       conta: { lista: "receber" as const, id: r.contaId }, soCentros: true,
     }))),
     // D-13: a perda, como despesa em linha própria, dividida pelos centros da conta (a categoria é a da perda)
-    ...perdas.flatMap((p) => movimentosDePerda([p]).map((m) => ({ m, conta: { lista: "receber" as const, id: p.contaId }, soCentros: true }))),
+    ...perdas.flatMap((p) => movimentosDePerda([p]).map((m) => ({ m: { ...m, origem: origemDaPerda(p) } as MovimentoComOrigem, conta: { lista: "receber" as const, id: p.contaId }, soCentros: true }))),
   ];
   return dividirPelosRateios(empresaId, itens, db);
 }

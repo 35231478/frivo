@@ -22,6 +22,7 @@ import { categoriasDePerda } from "@/lib/financeiro/perdas-dre";
 import { categoriasDeEncargo } from "@/lib/financeiro/encargos-baixa";
 import { dividirPelosRateios, movimentosCompetencia } from "@/lib/financeiro/dre-centros-server";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
+import { origemDaLinhaDoExtrato, type MovimentoComOrigem } from "@/lib/financeiro/centros-lancamentos";
 import { gruposDreDaEmpresa } from "@/lib/financeiro/grupos-dre-server";
 import { categoriasDosGruposDre, type GrupoDreProprio } from "@/lib/financeiro/grupos-dre";
 
@@ -52,7 +53,7 @@ export async function movimentosDoAno(empresaId: string, base: BaseDre, ano: num
   // (como na DRE de competência e na Análise de pagamentos e recebimentos; caçada de relatórios RL2-1)
   const e = await extratoDaEmpresa(empresaId, faixa, agora, db, { todasAsContas: true });
   const itens = e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
-    .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId }, conta: contaDaLinha(l) }));
+    .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId, origem: origemDaLinhaDoExtrato(l) } as MovimentoComOrigem, conta: contaDaLinha(l) }));
   return (await dividirPelosRateios(empresaId, itens, db)).movimentos;
 }
 

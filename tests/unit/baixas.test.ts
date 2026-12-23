@@ -105,7 +105,7 @@ describe("a tela", () => {
       "Valor das parcelas | 1.200,30 | 4 baixas", "Juros e multa | 32,00", "Descontos e tarifas | 12,50", "Recebido | 1.219,80",
     ]);
     expect($$("[data-conta-baixas]").map((e) => e.getAttribute("data-conta-baixas"))).toEqual(["A", "B", "sem", "total"]);
-    expect([...$('[data-baixa="a"]')!.children].map(txt)).toEqual(["05/11/2026", "Cliente aParcela a", "Conta A", "PIX", "1.000,00", "12,00", "20,00", "–", "2,50", "1.029,50"]);
+    expect([...$('[data-baixa="a"]')!.children].map(txt)).toEqual(["05/11/2026", "Cliente aParcela a", "Conta A", "PIX", "1.000,00", "12,00", "20,00", "0,00", "2,50", "1.029,50"]);
     expect($('[data-baixa="a"] [data-abrir-baixa]')?.getAttribute("href")).toBe("/x/a");
     expect(txt($('[data-baixa="total"]'))).toContain("4 baixas");
   });

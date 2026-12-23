@@ -235,7 +235,7 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
     await prisma.perfilAcesso.update({ where: { id: "pMix" }, data: { permissoes: SO_RECEBER } });
     const agora = new Date("2026-12-03T09:51:00Z");
     const e = await servidor.enviarAgendamento({ empresaId: "e1", agendamentoId: mix.d.agendamento.id, agora });
-    expect(e).toMatchObject({ situacao: "PARCIAL", periodo: "02/12/2026", pendencias: ["DRE: Lia não tem acesso a este relatório"] });
+    expect(e).toMatchObject({ situacao: "PARCIAL", periodo: "02/12/2026", pendencias: ["DRE Gerencial: Lia não tem acesso a este relatório"] });
     expect(e!.arquivos).toEqual(["recebimentos-2026-12-02-a-2026-12-02.pdf"]);
     expect(correio.enviados.at(-1).variaveis.mensagem_relatorio).toContain("Ficou de fora");
 

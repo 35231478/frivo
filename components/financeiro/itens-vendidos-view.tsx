@@ -23,7 +23,7 @@ export interface ItensVendidosViewProps {
   semItens: { vendas: number; valor: number };
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const qtd = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";

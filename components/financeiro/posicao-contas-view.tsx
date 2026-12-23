@@ -26,7 +26,7 @@ export interface PosicaoContasViewProps {
   total: ValoresPosicao;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 
 /**

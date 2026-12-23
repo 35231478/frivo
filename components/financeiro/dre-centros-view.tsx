@@ -59,7 +59,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
     <Fragment key={`${chave}-${c.i}`}>
       <td className={cn("px-3 py-1.5 text-right tabular-nums whitespace-nowrap border-l border-surface-border", destaque && valores[c.i] < 0 && "text-atrasado", c.i === total && "bg-surface-alt/60")}
         data-coluna={c.i} data-valor-dre>
-        {valores[c.i] ? valorSemMoeda(valores[c.i]) : "–"}
+        {valorSemMoeda(valores[c.i])}
       </td>
       {av && <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-av>{pct(analiseVertical(valores[c.i], p.receitaBruta[c.i]))}</td>}
     </Fragment>
@@ -124,7 +124,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                         return (
                           <td key={c.chave} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", typeof v === "number" && v < 0 && (c.chave === "lucroBruto" || c.chave === "resultadoLiquido" || c.tipo === "percentual") && "text-atrasado")}
                             data-resumo={c.chave}>
-                            {c.tipo === "percentual" ? pct(v) : v ? valorSemMoeda(v) : "–"}
+                            {c.tipo === "percentual" ? pct(v) : v === null ? "–" : valorSemMoeda(v)}
                           </td>
                         );
                       })}

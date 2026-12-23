@@ -111,10 +111,9 @@ describe("F4: a tela do fluxo diário", () => {
     expect($("[data-tabela-fluxo]")).toBeNull();
   });
 
-  it("Exportar ▾ com Planilha e PDF, do mês e da conta da tela", async () => {
+  it("Exportar ▾ com PDF, Excel e CSV, do mês e da conta da tela", async () => {
     await montar(base);
-    await act(async () => { ($("[data-exportar='menu']") as HTMLElement).click(); });
-    expect($("[data-item='exportar-planilha']")?.getAttribute("href")).toBe("/api/financeiro/fluxo-caixa/exportar?mes=2026-12&contas=inter");
-    expect($("[data-item='exportar-pdf']")).not.toBeNull();
+    await act(async () => { ($("[data-exportar-relatorio]") as HTMLElement).click(); });
+    for (const f of ["pdf", "xlsx", "csv"]) expect($(`[data-exportar='${f}']`)?.getAttribute("href")).toBe(`/api/financeiro/fluxo-caixa/exportar?mes=2026-12&contas=inter&formato=${f}`);
   });
 });

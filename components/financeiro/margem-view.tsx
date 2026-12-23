@@ -38,7 +38,7 @@ function Celula({ c, v, forte }: { c: ColunaMargem; v: ValoresMargem; forte?: bo
   return (
     <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", negativo && "text-atrasado", c.custo && "text-ink-muted", forte && "font-semibold", c.chave === "lucro" && "bg-surface-alt/40")}
       data-margem={c.chave}>
-      {c.tipo === "percentual" ? pct(x) : x ? valorSemMoeda(c.custo ? -x : x) : "–"}
+      {c.tipo === "percentual" ? pct(x) : x === null ? "–" : valorSemMoeda(c.custo ? -x || 0 : x)}
     </td>
   );
 }
@@ -102,7 +102,7 @@ export function MargemView(p: MargemViewProps) {
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-margem>
         {[
           { k: "receita", rotulo: "Receita", v: valorSemMoeda(p.total.receita) },
-          { k: "custo", rotulo: "Custo total", v: p.total.custo ? valorSemMoeda(-p.total.custo) : "–" },
+          { k: "custo", rotulo: "Custo total", v: valorSemMoeda(-p.total.custo || 0) },
           { k: "lucro", rotulo: "Lucro bruto", v: valorSemMoeda(p.total.lucro), neg: p.total.lucro < 0 },
           { k: "margem", rotulo: "Margem", v: pct(p.total.margem), neg: (p.total.margem ?? 0) < 0 },
         ].map((c) => (

@@ -31,7 +31,7 @@ export interface BaixasViewProps {
   pagina?: { pagina: number; porPagina: number; total: number };
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 
 /**

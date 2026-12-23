@@ -87,12 +87,13 @@ describe("2. a estrela dentro do relatório", () => {
     const casos: [string, string[]][] = [
       ["baixas-view.tsx", ['"baixas"']], ["margem-view.tsx", ['"margem"']], ["retencoes-view.tsx", ['"retencoes"']],
       ["inadimplentes-view.tsx", ['"inadimplentes"']], ["relacao-contas-view.tsx", ['"relacao-contas"']],
-      ["dre-centros-view.tsx", ['"dre-centro-custo"']], ["dre-view.tsx", ['"dre"', '"visao-de-caixa"']],
+      ["dre-centros-view.tsx", ['"dre-centro-custo"']], ["dre-view.tsx", ['"dre"', '"visao-de-caixa"']], ["fluxo-mensal-view.tsx", ['"fluxo-mensal"']],
     ];
     const lista = ler("lib/financeiro/relatorios.ts");
     for (const [arq, ids] of casos) {
       const fonte = ler(`components/financeiro/${arq}`);
-      expect(fonte, arq).toContain("<TituloComEstrela id=");
+      // Na moldura dos relatórios, a estrela vem dela
+      expect(fonte.includes("<MolduraRelatorio id=") ? ler("components/relatorios/moldura-relatorio.tsx") : fonte, arq).toContain("<TituloComEstrela id=");
       for (const id of ids) {
         expect(fonte, `${arq} usa ${id}`).toContain(id);
         expect(lista, `${id} existe na lista de Relatórios`).toContain(`id: ${id}`);
