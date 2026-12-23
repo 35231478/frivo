@@ -45,6 +45,8 @@ describe.skipIf(!URL_PG)("Contrato por 14 meses com o relógio simulado (Postgre
   const corpo: Record<string, unknown> = {
     numero: "CT-0001", clienteId: "c1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 1000,
     dataInicio: "2027-01-01", dataFim: "2027-12-31", reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO", reajustePercentual: 10,
+    // D5: a multa de rescisão cadastrada (20% do que falta da vigência); o Encerrar só sugere
+    multaRescisaoTipo: "PERCENTUAL", multaRescisao: 20,
   };
 
   beforeAll(async () => {
@@ -209,35 +211,43 @@ describe.skipIf(!URL_PG)("Contrato por 14 meses com o relógio simulado (Postgre
     await mesNormal("2028-01");
   });
 
-  it("encerrado em 14/02/2028: fevereiro proporcional só nesta parcela, os meses seguintes saem, multa à parte", async () => {
+  it("encerrado em 14/02/2028 (D5): o Frivo sugere o proporcional e a multa; viram cobrança só no Confirmar", async () => {
     await dia("2028-02-14");
-    // 1) como no Conta Azul ("editar apenas a venda prevista"): o valor proporcional só na parcela de fevereiro
-    const ed = await chamarRota("contratos/[id]", "PUT", { ...corpo, valorMensal: PROPORCIONAL, dataFim: "2028-12-31", aplicarValor: "PROXIMA" }, { id });
-    expect(ed.status, JSON.stringify(ed.json)).toBe(200);
-    expect((await cobrancas())["2028-02"].valor).toBe(PROPORCIONAL);
-    expect((await cobrancas())["2028-03"].valor).toBe(1320);
-
-    // 2) encerrar: o impacto diz o que sai e o que fica
+    // 1) o impacto diz o que sai e o que fica, e SUGERE (nada é gravado)
     const imp = await chamarRota("contratos/[id]/impacto", "GET", undefined, { id }, "?status=ENCERRADO");
     expect(semNbsp(imp.json.avisos)).toEqual([
       "Cancela 10 previsões de cobrança em aberto (R$ 13.200,00): o que já foi faturado ou recebido não muda.",
-      "Fica 1 cobrança deste mês ou de antes (R$ 637,24), ainda não faturada: sai no Faturar o mês.",
-      "Para cobrar só a parte usada do mês, edite o valor só desta parcela antes de faturar.",
+      "Fica 1 cobrança deste mês ou de antes (R$ 1.320,00), ainda não faturada: sai no Faturar o mês.",
     ]);
-    expect((await mudarStatus("ENCERRADO", "Rescisão pelo cliente")).status).toBe(200);
+    const s = imp.json.sugestao;
+    expect(s.proporcional).toMatchObject({ refAno: 2028, refMes: 2, valor: 1320, dias: 14, diasNoMes: 29, proporcional: PROPORCIONAL });
+    expect(semNbsp([s.proporcional.conta])).toEqual(["R$ 1.320,00 × 14 de 29 dias de 02/2028 = R$ 637,24"]);
+    expect(s.multa).toMatchObject({ tipo: "PERCENTUAL", taxa: 20, base: 13200, cobrancas: 10, valor: MULTA, vencimento: "2028-02-24" });
+    expect(semNbsp([s.multa.conta])).toEqual(["20% de R$ 13.200,00 (10 cobranças que saem) = R$ 2.640,00"]);
+    // só olhar não muda nada
+    expect((await cobrancas())["2028-02"].valor).toBe(1320);
+    expect(await prisma.contaReceber.count({ where: { empresaId: "e1", descricao: { contains: "Multa de rescisão" } } })).toBe(0);
+
+    // 2) a pessoa confirma o que o modal sugeriu
+    const r0 = await chamarRota("contratos/[id]/status", "PATCH", {
+      status: "ENCERRADO", motivo: "Rescisão pelo cliente",
+      proporcional: { contaId: s.proporcional.contaId, valor: s.proporcional.proporcional },
+      multa: { valor: s.multa.valor, vencimento: s.multa.vencimento },
+    }, { id });
+    expect(r0.status, JSON.stringify(r0.json)).toBe(200);
     const c = await cobrancas();
     expect(c["2028-02"]).toEqual({ status: "PREVISTO", valor: PROPORCIONAL, n: 1 });
     expect(Object.keys(c).filter((k) => k > "2028-02")).toEqual([]);
+    // o "só esta parcela" fica na linha do tempo da cobrança de fevereiro
+    const ev = await prisma.contaReceberEvento.findFirst({ where: { contaReceberId: s.proporcional.contaId, tipo: "EDITADA" }, orderBy: { criadoEm: "desc" } });
+    expect(semNbsp([ev.detalhe])[0]).toContain("R$ 1.320,00 → R$ 637,24");
 
-    // 3) a multa de rescisão: receita avulsa (Multas recebidas), como uma venda avulsa no Conta Azul
-    const cat = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", nome: "Multas recebidas" } });
-    const multa = await chamarRota("contas-receber", "POST", {
-      clienteId: "c1", descricao: "Multa de rescisão do contrato CT-0001", categoriaId: cat.id, valor: MULTA,
-      dataVencimento: "2028-02-24", dataCompetencia: "2028-02-14", contaBancariaId: "cb1",
-    });
-    expect(multa.status, JSON.stringify(multa.json)).toBe(201);
+    // 3) a multa: receita avulsa do cliente (Multas recebidas), competência no dia do encerramento
+    const multa = await prisma.contaReceber.findUnique({ where: { id: r0.json.multa.id } });
+    expect([multa.descricao, Number(multa.valor), multa.status, multa.categoria, multa.clienteId]).toEqual(["Multa de rescisão do contrato CT-0001", MULTA, "A_RECEBER", "Multas recebidas", "c1"]);
+    expect([multa.dataCompetencia.toISOString().slice(0, 10), multa.dataVencimento.toISOString().slice(0, 10)]).toEqual(["2028-02-14", "2028-02-24"]);
     await dia("2028-02-24");
-    const r = await chamarRota("contas-receber/[id]/recebimentos", "POST", { data: "2028-02-24", contaBancariaId: "cb1", formaPagamento: "PIX" }, { id: multa.json.id });
+    const r = await chamarRota("contas-receber/[id]/recebimentos", "POST", { data: "2028-02-24", contaBancariaId: "cb1", formaPagamento: "PIX" }, { id: multa.id });
     expect(r.status).toBe(201);
 
     // 4) em março, o Faturar o mês cobra fevereiro (proporcional) uma vez só; março não aparece

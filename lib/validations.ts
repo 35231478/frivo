@@ -419,6 +419,10 @@ export const contratoSchema = z.object({
   reajusteNotificar: z.boolean().default(false),
   reajusteNotificarDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(null),
 
+  // D5: a multa de rescisão (só a sugestão do Encerrar a usa). Ausente = não mexe; vazio = sem multa
+  multaRescisaoTipo: z.preprocess((v) => (v === "" ? null : v), z.enum(["VALOR", "PERCENTUAL"]).nullable()).optional(),
+  multaRescisao: z.preprocess((v) => (v === "" ? null : v == null ? v : Number(v)), z.number().nonnegative("A multa não pode ser negativa.").max(99999999, "Multa muito alta.").nullable()).optional(),
+
   // Alertas e renovação
   alertaDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(30),
   renovacaoAutomatica: z.boolean().default(false),
