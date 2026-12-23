@@ -41,6 +41,9 @@ const num = (s: string) => {
 };
 const txt = (n: number | null | undefined) => (n == null ? "" : String(Math.round(n * 10_000) / 10_000).replace(".", ","));
 
+/** Preço no campo: "18,50" (mais casas só quando o preço tem mais) */
+const preco = (n: number | null | undefined) => (n == null ? "" : Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? n.toFixed(2).replace(".", ",") : txt(n));
+
 interface LinhaForm { pedidoItemId: string; descricao: string; unidade: string; temProduto: boolean; falta: number; quantidade: string; preco: string }
 
 /** O custo combinado no pedido menos o que os recebimentos anteriores já levaram (0 = campo vazio) */
@@ -58,7 +61,7 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
     const falta = Math.max(0, Math.round((i.quantidade - i.recebido) * 10_000) / 10_000);
     return {
       pedidoItemId: i.id, descricao: i.descricao, unidade: i.unidade, temProduto: !!i.produtoId || servico, falta,
-      quantidade: i.produtoId || servico ? txt(falta) : "", preco: txt(i.valorReal ?? i.valorEstimado),
+      quantidade: i.produtoId || servico ? txt(falta) : "", preco: preco(i.valorReal ?? i.valorEstimado),
     };
   });
   const [linhas, setLinhas] = useState<LinhaForm[]>(inicial);
@@ -151,7 +154,7 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo={`Receber ${pedido.numero}`} tamanho="xl">
       <div className="p-4 sm:p-5 space-y-4" data-modal-receber-compra>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:grid-cols-3 gap-3">
           <FormField label="Data de recebimento" required><InputData value={data} onChange={(v) => { setData(v); setErro(""); }} aria-label="Data de recebimento" /></FormField>
           <FormField label="Hora de recebimento"><InputHora value={hora} onChange={setHora} aria-label="Hora de recebimento" /></FormField>
         </div>

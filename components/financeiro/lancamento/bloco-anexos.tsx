@@ -193,7 +193,8 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
 
   async function remover(id: string) {
     const a = anexos?.find((x) => x.id === id);
-    if (!a || !(await confirmar({ titulo: "Remover o anexo?", mensagem: `“${a.nome}” sai ${rota === "/api/pedidos-compra" ? "desta compra" : "desta conta"} e pode ser recuperado por ${DIAS_ANEXO_EXCLUIDO} dias.`, confirmarTexto: "Remover", perigo: true }))) return;
+    const deOnde = rota === "/api/pedidos-compra" ? "desta compra" : "desta conta";
+    if (!a || !(await confirmar({ titulo: "Remover o anexo?", mensagem: `“${a.nome}” sai ${deOnde} e pode ser recuperado por ${DIAS_ANEXO_EXCLUIDO} dias.`, confirmarTexto: "Remover", perigo: true }))) return;
     setRemovendo(id);
     try {
       const res = await fetch(hrefAnexo(rota, contaId, id), { method: "DELETE" });

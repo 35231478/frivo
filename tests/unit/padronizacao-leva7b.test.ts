@@ -45,8 +45,10 @@ const ROTA_CANCELAR = "app/api/pedidos-compra/[id]/cancelar/route.ts";
 const ROTA_SUGESTOES = "app/api/compras/sugestoes/route.ts";
 
 describe("o ⓘ e o vocabulário", () => {
-  it("as cinco telas explicam no ⓘ, não em parágrafo de instrução", () => {
-    for (const arq of TELAS) {
+  it("as telas explicam no ⓘ, não em parágrafo de instrução; na Nova compra, o ⓘ fica em cada campo", () => {
+    const form = ler("components/compras/form-compra.tsx");
+    for (const d of ["DICA_MOVIMENTO", "DICA_DATA"]) expect(form, d).toMatch(new RegExp(`<Dica texto=\\{${d}\\}|dica=\\{${d}\\}`));
+    for (const arq of TELAS.filter((t) => t !== NOVO)) {
       const src = ler(arq);
       expect(src, arq).toMatch(/^const AJUDA =/m);
       // ou o ⓘ ao lado do <h1>, ou o do PageHeader — os dois são o mesmo componente
