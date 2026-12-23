@@ -73,6 +73,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
       tipo: d.tipo, nome: d.nome, arquivoUrl: d.arquivoUrl,
       dataVencimento: d.dataVencimento ? d.dataVencimento.toISOString() : null,
       valor: d.valor != null ? Number(d.valor) : null, contaPagarId: d.contaPagarId,
+      dataInicioValidade: d.dataInicioValidade ? d.dataInicioValidade.toISOString() : null,
     })),
     checklists: veiculo.checklists.map((c) => ({
       id: c.id, status: c.status, criadoEm: c.criadoEm.toISOString(),

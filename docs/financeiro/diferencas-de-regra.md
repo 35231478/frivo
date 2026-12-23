@@ -44,6 +44,7 @@ Prints de antes e depois em [docs/prints/numeros-ghi](../prints/numeros-ghi).
 | Comissão | Não calcula ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/44620528060301)) | Calcula na proporção do que foi recebido | Comissão de 50,00, com 1/3 da venda recebido em novembro: 16,67 | Sem comparação |
 | Margem por OS, obra e contrato | Margem por item de venda ([artigo](https://ajuda.contaazul.com/hc/pt-br/articles/28520725431565)) | Receita menos material, horas e despesas de campo | OS de 999,99: 320,00 de material, 50,00 de horas e 85,40 de campo; lucro 544,59 | Sem comparação |
 | Folha, custo de pessoal e portal do cliente | Não comparado: fora do material consultado | Folha pelo custo do mês; portal pelo que falta pagar | Folha de dezembro: 4.400,00 | Conferido só entre as telas do Frivo |
+| Comissão, medição de obra e documento de veículo na DRE por competência | Data de competência do lançamento | Antes: o mês do vencimento | Comissão de novembro, de 150,00, que vence em 07/12: contava em dezembro | **Decidido em 23/12:** mês do fechamento, da aprovação e do início da validade. Só contas novas |
 
 ### 2.1 Conta renegociada
 

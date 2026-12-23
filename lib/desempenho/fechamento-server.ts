@@ -34,6 +34,7 @@ import { sincronizarPenalidades } from "./penalidades-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_INATIVO, desempenhoAtivo, painelAoVivo, premiacoesDoMes } from "./servidor";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { diasDoMes } from "@/lib/financeiro/relacao-contas";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { comMesAberto, exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
@@ -180,6 +181,12 @@ export function vencimentoDoFechamento(competencia: string, agora: Date, v: Venc
   return dia < hoje ? hoje : dia;
 }
 
+/**
+ * A competência da conta (D-36, decisão de 23/12): o mês do FECHAMENTO, e não o do vencimento. A comissão de novembro que
+ * vence em 05/12 entra na DRE de novembro. É o último dia do mês, como na folha lançada no financeiro.
+ */
+export const competenciaDaConta = (competencia: string): Date => new Date(`${diasDoMes(competencia).ate}T00:00:00.000Z`);
+
 /** A descrição da conta a pagar da pessoa: o que entrou nela (bônus, comissão ou os dois) e o mês */
 export function descricaoDaConta(l: Pick<LinhaFolha, "valor" | "comissao">, competencia: string): string {
   const mes = competenciaCurta(competencia);
@@ -240,10 +247,11 @@ async function fecharMesSemTrava(autor: Autor, d: z.infer<typeof fecharSchema>, 
       // Uma linha da folha e UMA conta a pagar por pessoa (bônus + comissão)
       const cfgVenc = await tx.configuracao.findUnique({ where: { empresaId }, select: { comissaoVencimentoTipo: true, comissaoVencimentoDia: true } });
       const vencimento = vencimentoDoFechamento(competencia, agora, lerVencimento(cfgVenc?.comissaoVencimentoTipo, cfgVenc?.comissaoVencimentoDia));
+      const dataCompetencia = competenciaDaConta(competencia);
       const contaBancariaId = temFinanceiro ? await contaPadraoDaEmpresa(empresaId, tx) : null;
       // P2 do contas a pagar: a categoria padrão "Fechamento de comissão" (sem configuração, sem categoria, como antes)
       const categoriaId = temFinanceiro ? await categoriaPadraoId(tx, empresaId, "COMISSAO") : null;
-      if (temFinanceiro && folha.linhas.some((l) => totalDaLinha(l) > 0)) await exigirMesAberto(tx, empresaId, [vencimento]);
+      if (temFinanceiro && folha.linhas.some((l) => totalDaLinha(l) > 0)) await exigirMesAberto(tx, empresaId, [dataCompetencia]);
       for (const l of folha.linhas) {
         const linha = await tx.desempenhoFechamentoLinha.create({
           data: { fechamentoId: f.id, empresaId, tecnicoId: l.tecnicoId, nome: l.nome, perfil: l.perfil, posicao: l.posicao, escore: l.escore, faixa: l.faixa, valor: l.valor, usuarioId: l.usuarioId ?? null, comissao: l.comissao ?? 0 },
@@ -254,7 +262,7 @@ async function fecharMesSemTrava(autor: Autor, d: z.infer<typeof fecharSchema>, 
         const conta = await tx.contaPagar.create({
           data: {
             empresaId, numero: await proximoNumeroContaPagar(empresaId, tx), fornecedor: l.nome, tecnicoId: l.tecnicoId, descricao: descricaoDaConta(l, competencia),
-            valorTotal: total, valorPago: 0, saldoRestante: total, status: "PENDENTE", dataVencimento: vencimento, contaBancariaId, categoriaId,
+            valorTotal: total, valorPago: 0, saldoRestante: total, status: "PENDENTE", dataVencimento: vencimento, dataCompetencia, contaBancariaId, categoriaId,
           },
           select: { id: true },
         });

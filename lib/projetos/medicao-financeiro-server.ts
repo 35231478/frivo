@@ -74,15 +74,17 @@ async function faturarMedicaoSemTrava(tx: Tx, empresaId: string, medicaoId: stri
     await eventoMedicao(tx, empresaId, m.id, quem, "Recebida", "Nada a faturar: o desconto da entrada cobriu a medição.");
     return { contas: [] as { id: string; numero: string; valor: number; documento: string | null }[], vencimento: null };
   }
-  const vencimento = vencimentoDaMedicao(chaveDiaBR(m.aprovadaEm ?? agora), o.medicaoDiasVencimento);
+  // D-36 (decisão de 23/12): a receita entra na DRE no mês da APROVAÇÃO; o vencimento só diz quando se recebe
+  const aprovacao = chaveDiaBR(m.aprovadaEm ?? agora);
+  const vencimento = vencimentoDaMedicao(aprovacao, o.medicaoDiasVencimento);
   const docs = documentosDaCobranca(valor, forma(o), o.valorFechado === null ? null : Number(o.valorFechado));
-  await exigirMesAberto(tx, empresaId, [vencimento]);
+  await exigirMesAberto(tx, empresaId, [aprovacao]);
   const contas: { id: string; numero: string; valor: number; documento: string | null }[] = [];
   for (const d of docs) {
     const numero = await proximoNumeroContaReceber(empresaId, tx);
     const c = await tx.contaReceber.create({
       data: {
-        empresaId, clienteId: o.clienteId, clienteCnpj: o.cliente.cpfCnpj ?? null, numero, status: "A_RECEBER", valor: d.valor, dataVencimento: paraData(vencimento),
+        empresaId, clienteId: o.clienteId, clienteCnpj: o.cliente.cpfCnpj ?? null, numero, status: "A_RECEBER", valor: d.valor, dataVencimento: paraData(vencimento), dataCompetencia: paraData(aprovacao),
         descricao: descricaoContaMedicao(m.numero, d.documento, o), projetoId: m.projetoId, projetoMedicaoId: m.id, projetoDocumento: d.documento,
         categoriaId: await categoriaPadraoId(tx, empresaId, "OBRA"),
       },

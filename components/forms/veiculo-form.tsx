@@ -59,8 +59,8 @@ const TIPOS_MANUT = [
 
 interface Opt { id: string; nome: string; ativo?: boolean }
 /** `valor` e `contaPagarId`: a despesa do documento (seguro, IPVA, licenciamento) e a conta a pagar já gerada (PR 6) */
-interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null }
-const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null };
+interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null; dataInicioValidade: string | null }
+const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null, dataInicioValidade: null };
 /** A conta a pagar do documento, para o link (só de quem vê o Financeiro) */
 export interface ContaDaDespesa { numero: string; status: string }
 
@@ -131,6 +131,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     (initialData?.documentos ?? []).map((d: any) => ({
       tipo: d.tipo, nome: d.nome, arquivoUrl: d.arquivoUrl ?? null,
       dataVencimento: d.dataVencimento ? String(d.dataVencimento).slice(0, 10) : null,
+      dataInicioValidade: d.dataInicioValidade ? String(d.dataInicioValidade).slice(0, 10) : null,
       valor: d.valor != null ? String(Number(d.valor)) : "", contaPagarId: d.contaPagarId ?? null,
     })),
   );
@@ -297,13 +298,18 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
             const conta = doc.contaPagarId ? contasDespesa[doc.contaPagarId] : undefined;
             return (
               <div key={i} className="border border-surface-border rounded-lg p-3 space-y-3" data-documento-veiculo={doc.tipo}>
-                <div className={cn("grid grid-cols-1 gap-3", despesa ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3")}>
+                <div className={cn("grid grid-cols-1 gap-3", despesa ? "sm:grid-cols-2 lg:grid-cols-5" : "sm:grid-cols-3")}>
                   <FormField label="Tipo">
                     <Select value={doc.tipo} onChange={(e) => updDoc(i, "tipo", e.target.value)}>
                       {TIPOS_DOC_VEICULO.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
                     </Select>
                   </FormField>
                   <FormField label="Nome / descrição"><Input value={doc.nome} onChange={(e) => updDoc(i, "nome", e.target.value)} placeholder="Ex: CRLV 2026" /></FormField>
+                  {despesa && (
+                    <FormField label="Início da validade" dica="A despesa entra na DRE neste mês. Sem a data, entra no mês do vencimento.">
+                      <InputData value={doc.dataInicioValidade ?? ""} onChange={(v) => updDoc(i, "dataInicioValidade", v || null)} />
+                    </FormField>
+                  )}
                   <FormField label="Vencimento"><InputData value={doc.dataVencimento ?? ""} onChange={(v) => updDoc(i, "dataVencimento", v || null)} /></FormField>
                   {despesa && (
                     <FormField label="Valor" dica="Com valor e vencimento, vira conta a pagar ao salvar.">
