@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
+import { useDestravarNavegacao } from "@/components/listagem/use-destravar-navegacao";
 
 export type Visao = "lista" | "cards";
 const SEM_NAVEGACAO: readonly string[] = [];
@@ -44,6 +45,7 @@ export function useListagemUrl({ chave, qAtual, paramBusca = "q", lembrarFiltros
   const pathname = usePathname();
   const sp = useSearchParams();
   const [pendente, startTransition] = useTransition();
+  useDestravarNavegacao(pendente);
   const chaveVisao = `frivo:${chave}:visao`;
 
   const [visao, setVisao] = useState<Visao>("lista");

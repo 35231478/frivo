@@ -25,6 +25,7 @@ import {
   PARAMS_FILTROS_ATIVIDADES, ROTULO_SITUACAO_ATIVIDADE, SITUACOES_ATIVIDADE, textoAgendamento,
   type LinhaAtividade, type SituacaoAtividadeLista,
 } from "@/lib/atividades/lista";
+import { useDestravarNavegacao } from "@/components/listagem/use-destravar-navegacao";
 
 /** O endereço da lista (debaixo do painel da OS o endereço é o da OS: a lista navega sempre para cá) */
 const ROTA_ATIVIDADES = "/atividades";
@@ -93,6 +94,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   const { pode } = usePermissoes();
   const get = (k: string) => sp.get(k) ?? "";
   const [pendente, startTransition] = useTransition();
+  useDestravarNavegacao(pendente);
   const [otimizador, setOtimizador] = useState(false);
 
   function setParams(updates: Record<string, string | null>, manterPagina = false) {
