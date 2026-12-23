@@ -2,6 +2,7 @@
  * Caçada do financeiro, 6ª volta (docs/varredura/cacada-financeiro6.md): PostgreSQL real, rotas de verdade.
  *  - F6-1: a despesa paga em parte com juros abre no detalhe e no Editar com o rateio fechando no total.
  *  - F6-2: clonar e tornar recorrente usam o valor lançado, sem os juros nem o desconto do pagamento.
+ *  - F6-3: o Editar da despesa paga em parte não aceita valor menor que o já pago.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/cacada-financeiro6-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -114,5 +115,21 @@ describe.skipIf(!URL_PG)("Caçada do financeiro 6 (PostgreSQL real)", () => {
       const ocorrencias = await prisma.contaPagar.findMany({ where: { recorrenciaId: regra.id }, orderBy: { dataVencimento: "asc" } });
       expect(ocorrencias.map((c: any) => Number(c.valorTotal))).toEqual([total, 1000, 1000]);
     });
+  });
+
+  it("F6-3: o valor não fica abaixo do que já foi pago", async () => {
+    const id = await despesa({ rateio: undefined, categoriaId: "catA" });
+    expect((await pagar(id, { valor: 700 })).status).toBe(201);
+    const editar = (valorTotal: number) => chamar("contas-pagar/[id]", "PUT", { valorTotal }, { id });
+    const r = await editar(500);
+    expect(r.status).toBe(409);
+    expect(r.json.campos.valorTotal.replace(/\u00a0/g, " ")).toBe("Já foram pagos R$ 700,00: o valor não pode ser menor. Para corrigir, estorne o pagamento.");
+    const conta = () => prisma.contaPagar.findUnique({ where: { id } }).then((c: any) => [Number(c.valorTotal), Number(c.saldoRestante), c.status]);
+    expect(await conta()).toEqual([1000, 300, "PAGO_PARCIAL"]);
+    // Igual ao já pago quita; acima, fica o que falta
+    expect((await editar(900)).status).toBe(200);
+    expect(await conta()).toEqual([900, 200, "PAGO_PARCIAL"]);
+    expect((await editar(700)).status).toBe(200);
+    expect(await conta()).toEqual([700, 0, "PAGO_TOTAL"]);
   });
 });
