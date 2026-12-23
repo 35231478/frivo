@@ -13,13 +13,15 @@ interface OsItem {
 
 interface OsVinculadasProps {
   clienteId: string | null;
+  /** Há um cadastro escolhido que ainda é só Fornecedor (sem OS) */
+  semCadastroCliente?: boolean;
   selecionadas: string[];
   onChange: (ids: string[]) => void;
   /** OSs já incluídas no formulário (mesmo se o cliente não estiver selecionado ainda) */
   osPreCarregadas?: OsItem[];
 }
 
-export function OsVinculadas({ clienteId, selecionadas, onChange, osPreCarregadas }: OsVinculadasProps) {
+export function OsVinculadas({ clienteId, semCadastroCliente, selecionadas, onChange, osPreCarregadas }: OsVinculadasProps) {
   const [ordens, setOrdens] = useState<OsItem[]>(osPreCarregadas ?? []);
   const [loading, setLoading] = useState(false);
 
@@ -58,7 +60,7 @@ export function OsVinculadas({ clienteId, selecionadas, onChange, osPreCarregada
   return (
     <div className="space-y-2">
       {!clienteId && (
-        <p className="text-sm text-ink-subtle italic">Selecione um cliente para listar as OS disponíveis.</p>
+        <p className="text-sm text-ink-subtle italic">{semCadastroCliente ? "Nenhuma OS deste cadastro." : "Selecione um cliente para listar as OS disponíveis."}</p>
       )}
       {clienteId && loading && (
         <p className="text-sm text-ink-subtle">Carregando ordens de serviço...</p>

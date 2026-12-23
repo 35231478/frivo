@@ -35,6 +35,10 @@ beforeEach(() => {
   nav.push.mockClear();
   respostas = {
     "/api/clientes": { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Luzia" }, { id: "c2", nome: "Padaria Pão Dourado" }] },
+    // Fase 2 do cadastro único: o campo de cliente lê /api/escolha-cadastro
+    "/api/escolha-cadastro": { status: 200, corpo: [
+      { valor: "c1", nome: "Hospital Santa Luzia", tipo: "Cliente", falta: false }, { valor: "c2", nome: "Padaria Pão Dourado", tipo: "Cliente", falta: false },
+    ] },
     "/api/unidades": { status: 200, corpo: [{ id: "un1", nome: "Matriz" }, { id: "un2", nome: "Anexo — Bloco B" }] },
     "/api/equipamentos": { status: 200, corpo: EQUIPAMENTOS },
     "/api/contratos": { status: 200, corpo: [] },
@@ -115,6 +119,18 @@ const campo = (rotulo: string) => [...caixa.querySelectorAll("label")].find((l) 
 /** A seção (FormSection) de um título. */
 const secao = (titulo: string) => [...caixa.querySelectorAll("h3")].find((h) => txt(h) === titulo)?.parentElement ?? null;
 async function escolherNoSelect(rotulo: string, opcao: string) {
+  // Fase 2 do cadastro único: o Cliente é o campo único (vazio, a busca; preenchido, o botão que reabre a busca)
+  const cc = campo(rotulo)!.querySelector<HTMLElement>("[data-campo-cadastro]");
+  if (cc) {
+    const reabrir = cc.querySelector<HTMLElement>(":scope > button");
+    if (reabrir) await clicar(reabrir);
+    else {
+      const busca = cc.querySelector<HTMLInputElement>("input[role=combobox]")!;
+      await act(async () => { busca.focus(); busca.dispatchEvent(new FocusEvent("focusin", { bubbles: true })); });
+    }
+    await clicar([...cc.querySelectorAll<HTMLElement>("[data-cliente-opcao]")].find((b) => txt(b).includes(opcao)) ?? null);
+    return;
+  }
   await clicar(campo(rotulo)!.querySelector("button"));
   await clicar([...campo(rotulo)!.querySelectorAll("button")].find((b) => txt(b) === opcao) ?? null);
 }
