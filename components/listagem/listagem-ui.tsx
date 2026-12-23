@@ -259,8 +259,10 @@ export function lerTamanhoPreferido(): number | null {
  * Rodapé da lista: "Mostrando 26–50 de 312 clientes" + itens por página (25/50/100, lembrado) +
  * anterior / números / próxima. A página fica na URL (ou no estado, para quem passa `onNavegar` próprio).
  */
-export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo, padrao = TAMANHO_PADRAO }: {
+export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo, padrao = TAMANHO_PADRAO, irPara }: {
   total: number; pagina: number; porPagina: number; rotulo?: string;
+  /** O campo "Ir para página", como no Conta Azul (só com mais de uma página) */
+  irPara?: boolean;
   /** O tamanho com que a lista abre (sem ?por= na URL): 25 no operacional, 50 no resto. */
   padrao?: number;
   onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
@@ -303,8 +305,26 @@ export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo,
         <button type="button" disabled={pagina >= totalPaginas} onClick={() => ir(pagina + 1)} className={cn(btn, "border-surface-border bg-white text-ink-muted hover:text-primary-600")} title="Próxima página" aria-label="Próxima página" data-pagina-proxima>
           <ChevronRight className="w-4 h-4 mx-auto" />
         </button>
+        {irPara && totalPaginas > 1 && <IrParaPagina totalPaginas={totalPaginas} ir={ir} />}
       </div>
     </div>
+  );
+}
+
+function IrParaPagina({ totalPaginas, ir }: { totalPaginas: number; ir: (p: number) => void }) {
+  return (
+    <form className="flex items-center gap-2 sm:ml-2" onSubmit={(e) => {
+      e.preventDefault();
+      const campo = e.currentTarget.elements.namedItem("irPara") as HTMLInputElement;
+      const n = Math.trunc(Number(campo.value));
+      if (n >= 1) ir(Math.min(n, totalPaginas));
+      campo.value = "";
+    }} data-ir-para data-sem-aviso>
+      <label className="flex items-center gap-2 text-ink-muted whitespace-nowrap">Ir para página
+        <input name="irPara" inputMode="numeric" autoComplete="off" maxLength={6} className="w-14 h-9 px-2 rounded-lg border border-surface-border bg-white text-sm text-ink text-center tabular-nums focus:outline-none focus:border-primary-500" />
+      </label>
+      <button type="submit" className="h-9 px-2.5 rounded-lg border border-surface-border bg-white text-sm text-ink hover:border-primary-300">Ir</button>
+    </form>
   );
 }
 

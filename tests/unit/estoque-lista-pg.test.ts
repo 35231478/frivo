@@ -198,20 +198,18 @@ describe.skipIf(!URL_PG)("Estoque — lista com uma informação por coluna (Pos
   it("tela: as colunas visíveis e as escondidas por padrão; uma informação por célula; custo médio formatado", async () => {
     const h = await tela();
     expect(h).toContain('data-tabela-estoque');
-    // Lacunas de Compras e Estoque: Disponível (o saldo), Reservado, Custo total e Preço, como no Conta Azul
-    expect(attrs(h, "data-coluna")).toEqual(["codigo", "nome", "categoria", "unidade", "saldo", "reservado", "custoMedio", "custoTotal", "preco", "local", "situacao", "acoes"]);
+    // A ordem e os nomes do Conta Azul; Categoria, Mínimo, Uso, Descrição e Cód. origem no menu Colunas
+    expect(attrs(h, "data-coluna")).toEqual(["sel", "nome", "codigo", "local", "unidade", "reservado", "saldo", "custoMedio", "custoTotal", "preco", "situacao", "acoes"]);
     expect(h).toContain(">Custo médio (R$)<");
     expect(h).toMatch(/data-coluna="custoMedio"[^>]*title="Custo médio ponderado/);
     // célula do nome: só o nome (a descrição vai para o hover); o código na sua coluna
     expect(h).toMatch(/title="Gás R410A — Cilindro 11 kg" data-celula="nome"[^>]*><a [^>]*data-nome-produto="true"[^>]*>Gás R410A<\/a><\/td>/);
     expect(h).toMatch(/data-celula="codigo"[^>]*><span [^>]*data-codigo="true">1<\/span>/);
-    expect(h).toMatch(/data-celula="categoria"[^>]*><span [^>]*data-categoria="true">Gases<\/span>/);
     expect(h).toMatch(/data-celula="local"[^>]*><span [^>]*data-local="true">Almoxarifado · prateleira B3<\/span>/);
     expect(attrs(h, "data-custo-medio")).toEqual(["9.5", "11.25", "", "22"]);
     expect(h).toMatch(/data-custo-medio="9.5">9,50</);
     expect(h).toMatch(/title="R\$ 11,25 por un" data-celula="custoMedio"/);
-    // Cód. origem, Descrição, Uso e Mínimo: escondidas por padrão
-    for (const c of ["origem", "descricao", "uso", "minimo"]) expect(h).not.toContain(`data-coluna="${c}"`);
+    for (const c of ["categoria", "origem", "descricao", "uso", "minimo"]) expect(h).not.toContain(`data-coluna="${c}"`);
     expect(h).not.toContain("FLD-0042");
     // cartões do celular: código, saldo, custo médio, categoria · local
     expect([...h.matchAll(/data-codigo-cartao="true">(\d+)</g)].map((m) => m[1])).toEqual(["3", "12", "2", "1"]);

@@ -6,7 +6,7 @@
  * saldo ("vai ficar negativo") ao escolher o material. Desligado: o material fica registrado na OS (quem, quanto, em
  * qual equipamento), mas nada baixa, nada é reservado/consumido pela separação e o app não mostra saldo nem aviso.
  *
- * Onde se configura: Configurações › Conferência e estoque do veículo › "Controlar estoque do veículo" (configuracoes.controlar_estoque_veiculo,
+ * Onde se configura: Configurações › Conferência e estoque › "Controlar estoque do veículo" (configuracoes.controlar_estoque_veiculo,
  * lida em lib/estoque/veiculo). Padrão de fábrica: DESLIGADO. A baixa (lib/execucao/materiais-campo), o catálogo do app
  * (saldo) e o separado da OS (aviso) só perguntam para esta função.
  */

@@ -443,7 +443,8 @@ describe("GET extrato / lista / alertas", () => {
 
   it("listar e consultar não gravam nada", async () => {
     await listaApi(); await extratoApi("p1"); await alertasApi();
-    expect(db.escritas).toEqual([]);
+    // Só o Almoxarifado, que nasce na primeira leitura da empresa (lib/estoque/locais-server)
+    expect(db.escritas.filter((e: string) => !e.startsWith("localEstoque.createMany"))).toEqual([]);
   });
 });
 
@@ -555,9 +556,9 @@ describe("complemento da E1", () => {
 
   it("lista no padrão da casa: cabeçalho de lista (busca, Filtros) + TabelaPro; linha negativa em vermelho; cartões no celular", async () => {
     await mov("p2", "SAIDA", 1);
-    const h = await lista();
+    const h = await lista("aba=todos");
     expect(h).toContain("data-cabecalho-lista");
-    expect(h).toContain("data-busca-lista");
+    expect(h).toContain('placeholder="Pesquisar produtos"');
     expect(h).toContain("data-abrir-filtros");
     expect(h).toContain("data-tabela-estoque");
     expect(h).toContain("data-tabela-planilha");
@@ -599,7 +600,7 @@ describe("telas", () => {
   it("lista: saldo com destaque (negativo/mínimo), contadores na faixa da tabela, Nova movimentação só para quem gerencia", async () => {
     await mov("p1", "ENTRADA", 8);
     await mov("p2", "SAIDA", 1.5);
-    const h = await lista();
+    const h = await lista("aba=todos");
     expect(attrs(h, "data-cartao")).toEqual(["p3", "p2", "p1"]);
     expect(attrs(h, "data-situacao")).toEqual(expect.arrayContaining(["negativo", "zerado", "ok"]));
     expect(h).toMatch(/data-saldo="-1.5" class="[^"]*text-atrasado(?!-)/);
@@ -614,7 +615,7 @@ describe("telas", () => {
     expect(h).toContain("data-nova-movimentacao");
     expect(h).toContain('href="/estoque/p1"');
     logar(so({ visualizar: true }));
-    const v = await lista();
+    const v = await lista("aba=todos");
     // Quem só vê continua com o menu, só com o histórico
     expect(v).not.toContain("data-nova-movimentacao");
     expect(attrs(v, "data-cartao")).toEqual(["p3", "p2", "p1"]);

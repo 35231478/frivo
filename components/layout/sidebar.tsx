@@ -128,7 +128,7 @@ const OPERACIONAL: Secao[] = [
       },
       {
         tipo: "grupo", label: "Estoque", icone: Package, itens: [
-          { href: "/estoque", icone: Package, label: "Saldos e extrato" },
+          { href: "/estoque", icone: Package, label: "Situação de estoque" },
           // Como no Conta Azul, o cadastro de produtos (e kits) abre pelo Estoque; o atalho das Configurações continua
           { href: "/estoque/produtos", icone: Boxes, label: "Produtos", modulo: "configuracoes" },
           { href: "/estoque/tabelas-preco", icone: Tags, label: "Tabelas de preços", modulo: "configuracoes" },
@@ -147,6 +147,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
           // Como no Conta Azul, o cadastro de Fornecedores junto das compras: a mesma lista única, já na aba Fornecedores
           { href: "/clientes?perfil=fornecedores", icone: Truck, label: "Fornecedores", modulo: "compras" },
+          // Como no Conta Azul, as opções do estoque abertas pelo menu (Configurações › Operação)
+          { href: "/configuracoes?aba=operacao&secao=materiais-campo", icone: Settings, label: "Configurar estoque", modulo: "configuracoes" },
         ],
       },
       {

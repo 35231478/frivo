@@ -25,7 +25,7 @@ export interface AtorManual { id: string; empresaId: string }
 export const MANUAL_NO_RAZAO = { refId: null, origem: { in: ["ENTRADA_MANUAL", "AJUSTE", "COMPRA"] } } satisfies Prisma.MovimentacaoEstoqueWhereInput;
 
 /** Trava a linha do produto (os lançamentos do mesmo produto entram em fila) e confere que ele é da empresa */
-async function travarProduto(tx: Tx, empresaId: string, produtoId: string) {
+export async function travarProduto(tx: Tx, empresaId: string, produtoId: string) {
   return tx.produto.update({
     where: { id: produtoId, empresaId }, data: { saldo: { increment: 0 } },
     select: { id: true, nome: true, unidade: true, saldo: true, ativo: true, controlaEstoque: true },
@@ -50,13 +50,13 @@ async function recusarAntesDaConferencia(tx: Tx, empresaId: string, p: { id: str
   if (em) throw new ErroEstoque(`${p.nome}: o saldo foi conferido em ${formatarDataHora(em)}. A movimentação precisa ser depois disso.`);
 }
 
-function achar(locais: readonly LocalDaEmpresa[], id: string | null | undefined): LocalDaEmpresa {
+export function acharLocal(locais: readonly LocalDaEmpresa[], id: string | null | undefined): LocalDaEmpresa {
   const l = id ? locais.find((x) => x.id === id) : localPadrao(locais);
   if (!l) throw new ErroEstoque("Local não encontrado. Escolha de novo.");
   return l;
 }
 /** O local como o razão grava: o principal é vazio */
-const gravado = (l: LocalDaEmpresa) => (l.principal ? null : l.id);
+export const localGravado = (l: LocalDaEmpresa) => (l.principal ? null : l.id);
 
 /** Quem tem a quantidade no local? Veículo sem contagem tem saldo desconhecido: passa */
 async function exigirSaldo(tx: Tx, empresaId: string, p: { id: string; nome: string; unidade: string }, l: LocalDaEmpresa, quantidade: number) {
@@ -72,8 +72,8 @@ async function transferir(tx: Tx, ator: AtorManual, o: { produtoId: string; de: 
   }
   const noVeiculo = { ...comum, origem: ORIGEM_MANUAL, criadoEm: o.data };
   // De um veículo para outro: sai de um e entra no outro, passando pelo local principal
-  if (o.de.tipo === "VEICULO") await tx.estoqueTransferencia.create({ data: { ...noVeiculo, veiculoId: o.de.id, quantidade: -o.quantidade, localId: o.para.tipo === "LOCAL" ? gravado(o.para) : null } });
-  if (o.para.tipo === "VEICULO") await tx.estoqueTransferencia.create({ data: { ...noVeiculo, veiculoId: o.para.id, quantidade: o.quantidade, localId: o.de.tipo === "LOCAL" ? gravado(o.de) : null } });
+  if (o.de.tipo === "VEICULO") await tx.estoqueTransferencia.create({ data: { ...noVeiculo, veiculoId: o.de.id, quantidade: -o.quantidade, localId: o.para.tipo === "LOCAL" ? localGravado(o.para) : null } });
+  if (o.para.tipo === "VEICULO") await tx.estoqueTransferencia.create({ data: { ...noVeiculo, veiculoId: o.para.id, quantidade: o.quantidade, localId: o.de.tipo === "LOCAL" ? localGravado(o.de) : null } });
 }
 
 /** Lança a movimentação com todos os produtos dela. Devolve os avisos (saldo que ficou negativo) */
@@ -82,8 +82,8 @@ export async function lancarManual(ator: AtorManual, d: MovimentacaoManual, agor
   if (quando.erro) throw new ErroEstoque(quando.erro);
   if (d.tipo === "AJUSTE" && quando.data) throw new ErroEstoque("O ajuste de saldo vale para agora. Deixe a data de hoje.");
   const [locais, bloqueia] = await Promise.all([locaisDaEmpresa(ator.empresaId), bloqueiaSaidaSemEstoque(ator.empresaId)]);
-  const local = achar(locais, d.localId);
-  const para = d.tipo === "TRANSFERENCIA" ? achar(locais, d.paraLocalId) : null;
+  const local = acharLocal(locais, d.localId);
+  const para = d.tipo === "TRANSFERENCIA" ? acharLocal(locais, d.paraLocalId) : null;
   const observacao = d.observacao?.trim() || null;
   const avisos: string[] = [];
 
@@ -93,7 +93,7 @@ export async function lancarManual(ator: AtorManual, d: MovimentacaoManual, agor
       const p = await travarProduto(tx, ator.empresaId, i.produtoId);
       if (!p.controlaEstoque) throw new ErroEstoque(`${p.nome} não controla estoque.`);
       if (quando.data) await recusarAntesDaConferencia(tx, ator.empresaId, p, quando.data);
-      const comum = { empresaId: ator.empresaId, produtoId: p.id, usuarioId: ator.id, localId: gravado(local), data: quando.data };
+      const comum = { empresaId: ator.empresaId, produtoId: p.id, usuarioId: ator.id, localId: localGravado(local), data: quando.data };
       try {
         if (d.tipo === "TRANSFERENCIA") {
           await exigirSaldo(tx, ator.empresaId, p, local, i.quantidade!);
@@ -227,13 +227,13 @@ export async function editarManual(ator: AtorManual, idTela: string, d: EdicaoMa
     if (data < m.data) await recusarAntesDaConferencia(tx, ator.empresaId, p, data, m.fonte === "mov" ? m.id : undefined);
     // Sem o campo na tela (empresa com um local só), o local gravado continua
     const atual = (id: string | null) => locais.find((l) => (id ? l.id === id : l.principal));
-    const de = d.localId ? achar(locais, d.localId) : atual(m.localId) ?? achar(locais, null);
+    const de = d.localId ? acharLocal(locais, d.localId) : atual(m.localId) ?? acharLocal(locais, null);
     const inativoNovo = (l: LocalDaEmpresa, antes: string | null) => !l.ativo && l.id !== antes;
     if (inativoNovo(de, m.localId)) throw new ErroEstoque("Este local está inativo.");
     const observacao = d.observacao?.trim() || null;
 
     if (m.tipo === "TRANSFERENCIA") {
-      const para = achar(locais, d.paraLocalId);
+      const para = acharLocal(locais, d.paraLocalId);
       if (inativoNovo(para, m.paraLocalId)) throw new ErroEstoque("Este local está inativo.");
       await apagar(tx, ator.empresaId, m);
       await exigirSaldo(tx, ator.empresaId, p, de, d.quantidade!);
@@ -244,14 +244,14 @@ export async function editarManual(ator: AtorManual, idTela: string, d: EdicaoMa
       await tx.movimentacaoEstoque.update({
         where: { id: m.id },
         data: {
-          quantidade, data, localId: m.tipo === "CUSTO_MEDIO" ? m.localId : gravado(de),
+          quantidade, data, localId: m.tipo === "CUSTO_MEDIO" ? m.localId : localGravado(de),
           ...(m.tipo !== "SAIDA" && d.custo !== undefined && { custoUnitario: d.custo }),
           observacao: m.tipo === "CUSTO_MEDIO" ? `${PREFIXO_CUSTO}${observacao}` : observacao,
         },
       });
       await tx.produto.update({ where: { id: p.id, empresaId: ator.empresaId }, data: { saldo: { increment: arred(quantidade - m.quantidade) } } });
       await refazerSaldos(tx, ator.empresaId, p.id, data < m.data ? data : m.data);
-      if (bloqueia && m.tipo !== "CUSTO_MEDIO") await conferirDestinoDepois(tx, ator.empresaId, p, locais, [m.localId, gravado(de)]);
+      if (bloqueia && m.tipo !== "CUSTO_MEDIO") await conferirDestinoDepois(tx, ator.empresaId, p, locais, [m.localId, localGravado(de)]);
     }
     const nomes = await nomesDosLocais(ator.empresaId, tx);
     const depois = { quantidade: d.quantidade ?? m.quantidade, custo: d.custo === undefined ? m.custo : d.custo, data };

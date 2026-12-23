@@ -67,7 +67,7 @@ export type ParteConfig = "empresa" | "clientes" | "os" | "materiais";
 const PREFERENCIAS = {
   clientes: { titulo: "Cadastro de clientes", padrao: PADRAO_CADASTRO_CLIENTES },
   os: { titulo: "Regras da OS", padrao: PADRAO_REGRAS_OS },
-  materiais: { titulo: "Conferência e estoque do veículo", padrao: PADRAO_MATERIAIS_CAMPO },
+  materiais: { titulo: "Conferência e estoque", padrao: PADRAO_MATERIAIS_CAMPO },
 } as const;
 const DICA_OBRIGATORIO = "Ligado: o cadastro do cliente, no formulário e na planilha, só é salvo com este campo. Os clientes já cadastrados não mudam até a próxima edição.";
 

@@ -6,7 +6,7 @@
 export const OPCOES_CONFIG: Record<string, readonly string[]> = {
   empresa: ["Logomarca", "Razão social", "Nome fantasia", "CNPJ", "Inscrição estadual", "CNAE principal", "Endereço", "Dados bancários", "Chave PIX", "Responsáveis técnicos"],
   preferencias: ["Mostrar o andamento ao vivo", "Pedir avaliação do cliente", "Exigir prestação de contas de material para concluir a OS", "Preencher os equipamentos previstos pelo orçamento"],
-  "materiais-campo": ["Conferir materiais das OS concluídas", "Quais OS passam pela conferência", "Faturar espera a conferência", "Controlar estoque do veículo"],
+  "materiais-campo": ["Conferir materiais das OS concluídas", "Quais OS passam pela conferência", "Faturar espera a conferência", "Controlar estoque do veículo", "Bloquear saída sem estoque"],
   "cadastro-clientes": ["E-mail obrigatório", "Celular (WhatsApp) obrigatório", "Telefone obrigatório", "CEP obrigatório", "Exigir pelo menos um endereço no cadastro de cliente"],
   "app-colaborador": [
     "Exibir dados do cliente no app", "Esconder valor de produtos e serviços", "Marca d'água nas fotos", "Foto somente pela câmera", "Limite de fotos gerais por OS",

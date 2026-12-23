@@ -44,7 +44,7 @@ export const OPCOES_TELA_INICIAL: Record<ContextoInicio, readonly OpcaoTelaInici
     { id: "dashboard", rotulo: "Painel", descricao: "Os números e os blocos do dia", rota: "/dashboard", modulo: "dashboard" },
     { id: "pendencias", rotulo: "Pendências", descricao: "O que precisa de ação hoje", rota: "/pendencias" },
     { id: "ordens", rotulo: "Ordens de serviço", descricao: "A lista de OS", rota: "/ordens", permissao: ["ordens", "visualizar"], modulo: "ordens" },
-    { id: "estoque", rotulo: "Estoque", descricao: "Saldos e extrato do material", rota: "/estoque", permissao: ["estoque", "visualizar"], modulo: "estoque" },
+    { id: "estoque", rotulo: "Situação de estoque", descricao: "Saldo e custo de cada produto", rota: "/estoque", permissao: ["estoque", "visualizar"], modulo: "estoque" },
     { id: "financeiro", rotulo: "Financeiro", descricao: "A visão geral do financeiro", rota: "/financeiro", permissao: ["financeiro", "visualizar"], modulo: "financeiro" },
     // Fase 1 do Frivo IA: só com o módulo ligado na empresa e algum assunto que a IA consulta para o perfil (os mesmos
     // módulos que as ferramentas pedem, lib/ia/ferramentas › exige; o teste frivo-ia confere que batem)
