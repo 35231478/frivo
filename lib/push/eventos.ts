@@ -539,7 +539,7 @@ export async function notificarFaturaAprovada(empresaId: string, medicaoId: stri
 export async function notificarRelatorioAprovado(empresaId: string, relatorioId: string) {
   const r = await prisma.relatorioOs.findFirst({ where: { id: relatorioId, empresaId, status: "APROVADO" }, select: { id: true, assinadoPor: true, ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } } } });
   if (!r) return null;
-  return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `relatorio-aprovado:${r.id}`,
+  return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", registro: { tipo: "ordem", id: r.ordemServico.id }, usuarios: await usuariosComAparelho(empresaId), chave: `relatorio-aprovado:${r.id}`,
     mensagem: msgRelatorioAprovado({ osId: r.ordemServico.id, osNumero: r.ordemServico.numero, cliente: nomeCliente(r.ordemServico.cliente), quem: r.assinadoPor }) });
 }
 
