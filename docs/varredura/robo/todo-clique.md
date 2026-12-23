@@ -74,7 +74,7 @@ O robô roda também com a empresa vazia, com os módulos opcionais desligados e
 | Cenário | Telas | Cliques | Achados | Fora a hidratação |
 | --- | --- | --- | --- | --- |
 | Empresa vazia | 1043 | 5417 | 47 | 16 |
-| Módulos desligados | ver relatório | ver relatório | 12 | 4 |
+| Módulos desligados | 1006 | 2150 | 12 | 4 |
 | Internet lenta | rodando | rodando | | |
 
 ### Corrigidos no sistema
