@@ -11,6 +11,7 @@
  */
 import { useMemo, useState } from "react";
 import { PackageCheck, Undo2 } from "lucide-react";
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -91,15 +92,12 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
     if (falta) { setErro(falta); return; }
     setEnviando(true);
     try {
-      const res = await fetch(`/api/pedidos-compra/${pedido.id}/recebimentos`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const res = await enviarConferindoRepetida(`/api/pedidos-compra/${pedido.id}/recebimentos`, {
           itens: calc.ativos.map((x) => ({ pedidoItemId: x.l.pedidoItemId, quantidade: x.q, valorUnitario: x.p })),
           frete: num(frete) || 0, seguro: num(seguro) || 0, impostos: num(impostos) || 0, outrasDespesas: num(outras) || 0,
           ...(descontoTipo === "%" ? { descontoPercentual: num(desconto) || 0 } : { desconto: num(desconto) || 0 }),
           parcelas: calc.n, primeiroVencimento: primeiro, intervalo: intervalo === "mensal" ? "mensal" : Number(intervalo),
           ...(observacao.trim() && { observacao: observacao.trim() }),
-        }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível receber."); return; }
