@@ -5,8 +5,6 @@ import { prisma } from "@/lib/prisma";
 import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { contaPagarSchema, diaDoCalendario } from "@/lib/validations";
-import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
-import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
@@ -23,6 +21,8 @@ import { conferirRateioDespesa, gravarRateioPagar, rateioDasParcelas } from "@/l
 import { motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
 import { criarRepeticaoPagar } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { condicoesDaFolha, recusaVirarFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
+import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 
 /**
  * O corpo + o rateio (P3): a conta dividida entre categorias (e cada linha entre centros). Com ele, a categoria e o
@@ -38,13 +38,13 @@ const schema = contaPagarSchema.extend({
   repeticao: repeticaoSchema.optional().nullable(),
   /** Valor a confirmar (energia, água, cartão): só com a repetição; cada conta nasce "a confirmar" */
   valorEstimado: z.boolean().optional(),
+  /** "Pago", como no Conta Azul: o dia do pagamento do valor inteiro, gravado junto com a conta (só à vista) */
+  baixaEm: z.string().refine(diaDoCalendario, "Data do pagamento inválida").optional().nullable(),
   /**
    * Frivo IA, Fase 2 (Ler documento): a chave da NF-e lida, gravada em cada conta (a nota parcelada leva a mesma chave
    * em todas as parcelas). Conferida pelo dígito verificador; não vai na repetição (uma nota não se repete).
    */
   chaveNfe: z.string().trim().optional().nullable(),
-  /** "Pago", como no Conta Azul: o dia do pagamento do valor inteiro, gravado junto com a conta (só à vista) */
-  baixaEm: z.string().refine(diaDoCalendario, "Data do pagamento inválida").optional().nullable(),
 });
 
 export async function GET() {
