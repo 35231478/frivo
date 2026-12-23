@@ -936,17 +936,20 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Igual às categorias financeiras (a outra classificação da despesa): qualquer usuário logado lê
     // (seletor da conta a pagar e da nota de compra); gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/financeiro/centros-custo",
-    busca: ["nome", "codigo"], detalheSugestao: "codigo", criarOutro: true,
-    incluir: { _count: { select: { contasPagar: true } } },
+    busca: ["codigo", "nome"], detalheSugestao: "codigo", criarOutro: true,
     campos: [
-      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Obra Shopping Norte, Frota, Administrativo" },
-      { key: "codigo", label: "Código", placeholder: "Ex.: 10.01", ajuda: "Opcional. O código usado pela contabilidade ou pelo sistema anterior; não se repete na empresa." },
+      { key: "codigo", label: "Código", placeholder: "Opcional", grupo: "Informações gerais" },
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Obra Shopping Norte, Frota, Administrativo", grupo: "Informações gerais" },
     ],
-    // Como no Conta Azul: Código, Nome e Situação; o uso nas contas é do Frivo
-    colunas: [{ key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" }, { key: "nome", label: "Centro de custo", ordenar: "nome", larga: true }, { key: "situacao", label: "Situação", ordenar: "ativo", largura: 96 }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
-    // Excluir, como no CA: só o centro que nada usa, pelo ExcluirSemUso da tela (aqui, a lixeira sairia repetida na linha)
+    // Código, Nome e Situação, como no Conta Azul; "Usado em" é do Frivo (receitas, despesas e contratos)
+    colunas: [
+      { key: "codigo", label: "Código", formato: "codigo", ordenar: (dir) => ({ codigo: { sort: dir, nulls: "last" } }), largura: 120 },
+      { key: "nome", label: "Nome", ordenar: "nome" }, { key: "situacao", label: "Situação", ordenar: "ativo", largura: 110 },
+      { key: "uso", label: "Usado em", largura: 260 },
+    ],
+    // Excluir, como no CA: só o centro que nada usa, pelo menu Ações da tela (excluirSemUso)
     // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts
-    ...schemas({ nome: nome.max(120), codigo: textoOpcional(20) }, { codigo: null }),
+    ...schemas({ codigo: textoOpcional(20), nome: nome.max(120) }, { codigo: null }),
   },
   "categorias-produto": {
     entidade: "categorias-produto", modelo: "categoriaProduto", massa: true, singular: "categoria de produto", plural: "categorias de produto", feminino: true,

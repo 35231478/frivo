@@ -43,3 +43,6 @@ export const classificarSchema = z.object({
 }).strict();
 
 export const padraoSchema = z.object({ padroes: z.record(z.string().max(60), id.nullable()) }).strict();
+
+/** Alterar e excluir categoria: para onde vão os lançamentos e contratos */
+export const alterarEExcluirSchema = z.object({ novaId: id }).strict();

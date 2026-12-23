@@ -61,6 +61,7 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "lib/ia/semana-server.ts": [1, "avisa"],
   "lib/ia/uso-server.ts": [1, "recentes"],
   "lib/importacoes/servidor.ts": [1, "recentes"],
+  "lib/importacoes/parecidos-server.ts": [2, "busca"],
   "lib/listas/sugestoes.ts": [13, "busca"],
   "lib/nfe/emissao-nfe-server.ts": [1, "recentes"],
   "lib/nfse/lote-server.ts": [1, "avisa"],

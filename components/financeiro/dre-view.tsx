@@ -32,6 +32,8 @@ export interface DreViewProps {
   linhas: LinhaEstruturaDre[];
   receitaBruta: ValoresDre;
   quantidade: number;
+  /** ?linhas=1: abre direto a janela Linhas da DRE (o atalho das categorias padrão) */
+  abrirLinhas?: boolean;
   /** DRE configurável: o plano para a tela Linhas da DRE (só para quem edita o plano de categorias) */
   configurar?: { categorias: CategoriaFinanceiraOpcao[]; gruposDre: GrupoDreProprio[] } | null;
 }
@@ -54,7 +56,7 @@ export function DreView(p: DreViewProps) {
   const [av, setAv] = useState(false);
   const [ah, setAh] = useState(false);
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
-  const [linhasDre, setLinhasDre] = useState(false);
+  const [linhasDre, setLinhasDre] = useState(!!p.abrirLinhas);
   const [gruposDre, setGruposDre] = useState(false);
   const mudouFiltro = rascunho.ano !== p.ano || rascunho.centro !== (p.centro ?? "");
   const alternar = (k: string) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });

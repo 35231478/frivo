@@ -6,6 +6,7 @@ import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, re
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
+import { comDocumento } from "@/lib/importacoes/vincular-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { diaDoCalendario, temCentavo } from "@/lib/validations";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
@@ -58,6 +59,11 @@ const schema = z.object({
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
+  // Salvo a partir de um documento de Importações (documentoImportadoId): o arquivo vira o anexo da conta
+  return comDocumento(req, "RECEITA", guard.session.user, () => criarConta(req, guard));
+}
+
+async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<typeof exigirPermissao>>, { session: unknown }>) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json());
@@ -82,10 +88,9 @@ export async function POST(req: NextRequest) {
   // Cliente só é marcada depois das demais conferências, logo antes de gravar a conta
   const escolha = await prepararEscolha(guard.session.user, "cliente", d.clienteId, "clienteId");
   if (!escolha.ok) return escolha.resposta;
-  let cliente = !d.clienteId ? null
-    : escolha.paraConferir || !escolha.marca
-      ? await prisma.cliente.findFirst({ where: { id: escolha.paraConferir ?? d.clienteId, empresaId }, select: { cpfCnpj: true } })
-      : { cpfCnpj: null };
+  let cliente = !d.clienteId ? null : escolha.paraConferir || !escolha.marca
+    ? await prisma.cliente.findFirst({ where: { id: escolha.paraConferir ?? d.clienteId, empresaId }, select: { cpfCnpj: true } })
+    : { cpfCnpj: null };
   if (d.clienteId && !cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
 
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;

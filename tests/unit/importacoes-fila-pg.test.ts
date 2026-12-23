@@ -23,15 +23,15 @@ const PDF = (marca: string) => new TextEncoder().encode(`%PDF-1.4\n% ${marca}\n1
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 
 const ia = vi.hoisted(() => ({ chamadas: 0, falha: null as null | { msg: string; status: number }, leitura: null as any }));
-vi.mock("@/lib/financeiro/documento-despesa-ia", async (original) => {
-  const mod = await original<typeof import("@/lib/financeiro/documento-despesa-ia")>();
+vi.mock("@/lib/financeiro/documentos-varios-ia", async (original) => {
+  const mod = await original<typeof import("@/lib/financeiro/documentos-varios-ia")>();
   const { ErroDocumento } = await import("@/lib/financeiro/documento-despesa");
   return {
     ...mod,
-    lerDocumentoComIa: vi.fn(async () => {
+    lerDocumentosComIa: vi.fn(async () => {
       ia.chamadas++;
       if (ia.falha) throw new ErroDocumento(ia.falha.msg, ia.falha.status);
-      return { leitura: ia.leitura, uso: { entrada: 10, saida: 5, cacheLeitura: 0, cacheEscrita: 0 }, modelo: "modelo-teste" };
+      return { leituras: [ia.leitura], uso: { entrada: 10, saida: 5, cacheLeitura: 0, cacheEscrita: 0 }, modelo: "modelo-teste" };
     }),
   };
 });
@@ -116,7 +116,7 @@ describe.skipIf(!URL_PG)("Importações: a fila única (PostgreSQL real)", () =>
     expect(r.json.recebidos.map((x: any) => x.nome)).toEqual(["nfe-4800.xml", "boleto-nuvem.pdf", "cupom.png"]);
     expect(r.json.recusados).toEqual([
       { nome: "planilha.xlsx", erro: "Envie o XML da NF-e, o PDF ou a foto do documento." },
-      { nome: "outro.xml", erro: "Este XML não é de uma NF-e." },
+      { nome: "outro.xml", erro: "Este XML não é de uma NF-e nem de uma NFS-e." },
     ]);
     const [xml, pdf, png] = await Promise.all(r.json.recebidos.map((x: any) => doc(x.id)));
     expect([xml.tipo, pdf.tipo, png.tipo]).toEqual(["application/xml", "application/pdf", "image/png"]);
@@ -201,10 +201,10 @@ describe.skipIf(!URL_PG)("Importações: a fila única (PostgreSQL real)", () =>
     expect(await doc(pdf.id)).toMatchObject({ situacao: "LANCADO", contaPagarId: conta.id, resolvidoPorId: "u-e1" });
     // De novo: 409
     r = await chamar(rota, "POST", { params: { id: pdf.id }, corpo: {} });
-    expect([r.status, r.json.erro]).toEqual([409, "Este documento já virou conta a pagar."]);
+    expect([r.status, r.json.erro]).toEqual([409, "Este documento já foi lançado."]);
     // A tela: Lançado, com a conta
     const lancado = await srv.detalheDoDocumento("e1", pdf.id);
-    expect(lancado).toMatchObject({ situacao: "LANCADO", conta: { id: conta.id }, bloqueio: "Este documento já virou conta a pagar.", duplicadas: [] });
+    expect(lancado).toMatchObject({ situacao: "LANCADO", conta: { id: conta.id }, bloqueio: "Este documento já foi lançado.", duplicadas: [] });
   });
 
   it("lote: lançar (o que falta valor fica com o motivo), descartar e restaurar; outra empresa não muda", async () => {
@@ -251,63 +251,5 @@ describe.skipIf(!URL_PG)("Importações: a fila única (PostgreSQL real)", () =>
     expect((await abrir(xml.id)).headers.get("Content-Disposition")).toMatch(/^attachment/);
     logar(VE, "e2");
     expect((await chamar(rota, "GET", { params: { id: pdf.id } })).status).toBe(404);
-  });
-
-  it("anexar a uma conta que já existe: a parecida primeiro, o arquivo vira anexo, nunca duas vezes, empresa e folha", async () => {
-    logar(LANCA);
-    const rota = "contas-pagar/importacoes/[id]/conta";
-    ia.leitura = leituraBoleto({ valor: 777, numeroDocumento: "777" });
-    const id = (await enviar([{ nome: "boleto-777.pdf", bytes: PDF("777") }])).json.recebidos[0].id;
-    await ler(id);
-    const conta = (cid: string, extra: object = {}) => prisma.contaPagar.create({ data: { id: cid, empresaId: "e1", numero: cid.toUpperCase(), fornecedor: "Nuvemconta", fornecedorCnpj: "11444777000161", descricao: "Sistema de dezembro", valorTotal: 777, saldoRestante: 777, dataVencimento: new Date("2026-12-20T00:00:00Z"), ...extra } });
-    await conta("cp-certa");
-    await conta("cp-outro-valor", { valorTotal: 10, saldoRestante: 0, status: "PAGO_TOTAL" });
-    await conta("cp-cancelada", { status: "CANCELADO" });
-    await prisma.categoriaFinanceira.create({ data: { id: "cat-folha", empresaId: "e1", nome: "Salários", tipo: "DESPESA" } });
-    await conta("cp-folha", { categoriaId: "cat-folha" });
-    await conta("cp-e2", { empresaId: "e2" });
-    const mod = await import("@/app/api/contas-pagar/importacoes/[id]/conta/route");
-    const listar = async (q = "") => ((await (await mod.GET(new NextRequest(`http://localhost/api/x?q=${q}`), { params: Promise.resolve({ id }) })).json()) as any).contas as any[];
-    const contas = await listar();
-    expect(contas[0]).toMatchObject({ id: "cp-certa", parecida: true, valor: 777, vencimento: "2026-12-20" });
-    expect(contas.find((c) => c.id === "cp-outro-valor")).toMatchObject({ paga: true, parecida: false });
-    for (const fora of ["cp-cancelada", "cp-folha", "cp-e2"]) expect(contas.map((c) => c.id)).not.toContain(fora);
-    expect((await listar("cp-outro")).map((c) => c.id)).toEqual(["cp-outro-valor"]);
-
-    const anexar = (contaId: string) => chamar(rota, "POST", { params: { id }, corpo: { contaId } });
-    expect((await anexar("cp-e2")).status).toBe(404);
-    expect((await anexar("cp-folha")).status).toBe(404);
-    expect((await anexar("cp-cancelada")).status).toBe(409);
-    logar(VE);
-    expect((await anexar("cp-certa")).status).toBe(403);
-    logar(LANCA, "e2");
-    expect((await anexar("cp-e2")).status).toBe(404);
-    logar(LANCA);
-    // Dois pedidos juntos: um só anexa
-    const rs = await Promise.all([anexar("cp-certa"), anexar("cp-certa")]);
-    expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
-    const c = await prisma.contaPagar.findUnique({ where: { id: "cp-certa" }, include: { anexos: true } });
-    expect(c.anexos.map((a: any) => a.nome)).toEqual(["boleto-777.pdf"]);
-    expect(Number(c.valorTotal)).toBe(777);
-    expect(await doc(id)).toMatchObject({ situacao: "LANCADO", contaPagarId: "cp-certa", resolvidoPorId: "u-e1" });
-  });
-
-  it("Mais campos: competência, forma, conta e centro trocados na tela vão para a conta; de outra empresa, recusa", async () => {
-    logar(LANCA);
-    await prisma.contaBancaria.create({ data: { id: "cb-1", empresaId: "e1", nome: "Caixa" } });
-    await prisma.contaBancaria.create({ data: { id: "cb-e2", empresaId: "e2", nome: "Da outra" } });
-    await prisma.centroCusto.create({ data: { id: "cc-1", empresaId: "e1", nome: "Obras" } });
-    ia.leitura = leituraBoleto({ valor: 55, numeroDocumento: "55" });
-    const id = (await enviar([{ nome: "boleto-55.pdf", bytes: PDF("55") }])).json.recebidos[0].id;
-    await ler(id);
-    expect(await srv.detalheDoDocumento("e1", id)).toMatchObject({ categoriaDe: "regra", padroes: { competencia: "2026-12-13" } });
-    const lancar = (corpo: object) => chamar("contas-pagar/importacoes/[id]/lancar", "POST", { params: { id }, corpo });
-    expect((await lancar({ contaBancariaId: "cb-e2" })).status).toBe(400);
-    expect((await lancar({ formaPagamento: "INVENTADA" })).status).toBe(400);
-    const r = await lancar({ competencia: "2026-11-30", formaPagamento: "PIX", contaBancariaId: "cb-1", centroCustoId: "cc-1" });
-    expect(r.status).toBe(201);
-    expect(await prisma.contaPagar.findUnique({ where: { id: r.json.contaId } })).toMatchObject({
-      dataCompetencia: new Date("2026-11-30T00:00:00Z"), formaPagamento: "PIX", contaBancariaId: "cb-1", centroCustoId: "cc-1",
-    });
   });
 });

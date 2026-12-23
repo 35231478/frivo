@@ -1,24 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
-import { Banknote, Check, ChevronDown, ChevronUp, CircleCheck, CreditCard, Database, DollarSign, Landmark, LineChart, PiggyBank, Wallet } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Banknote, Check, ChevronDown, ChevronUp, CircleCheck, CreditCard, Database, DollarSign, FileUp, Landmark, LineChart, PiggyBank, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { FormField } from "@/components/ui/form-field";
-import { Drawer } from "@/components/ui/drawer";
+import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
+import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { BANCOS, CODIGO_INTER, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
 import {
-  BANDEIRAS, MODALIDADES, ROTULO_BANDEIRA, ROTULO_MODALIDADE, ROTULO_TIPO, TIPOS_DESTAQUE, TIPOS_OUTRAS,
+  BANDEIRAS, FRASE_TIPO, inicioPeloExtrato, MODALIDADES, podeComecarPeloExtrato, ROTULO_BANDEIRA, ROTULO_MODALIDADE, ROTULO_TIPO, TIPOS_DESTAQUE, TIPOS_OUTRAS,
   AGENCIA_MAX, errosDoSaldo, errosDosDados, limparAgencia, limparParaTipo, resumoDosDados, rotuloNome, tipoSugerido, type TipoConta,
 } from "@/lib/financeiro/contas-financeiras";
+import { lerOfx, MAX_BYTES_OFX, MSG_OFX, textoDoOfx } from "@/lib/financeiro/ofx";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
@@ -59,6 +62,9 @@ const numeroOuNulo = (v: unknown) => (v == null || v === "" ? null : Number(v));
 export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudarFora, contas, hoje, foco }: EditorContaFinanceiraProps) {
   const { pode } = usePermissoes();
   const podeConfigurarBanco = pode("configuracoes", "gerenciar");
+  const podeImportar = pode("financeiro", "conciliar");
+  const router = useRouter();
+  const inputOfx = useRef<HTMLInputElement>(null);
   const [tipo, setTipo] = useState<TipoConta | null>(null);
   const [nome, setNome] = useState("");
   const [codigoBanco, setCodigoBanco] = useState("");
@@ -80,12 +86,16 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
   const [ligando, setLigando] = useState(false);
+  // Passo 3 da conta nova em banco: começar pelo extrato (.OFX) ou sem extrato
+  const [forma, setForma] = useState<"IMPORTAR" | "SEM_EXTRATO" | null>(null);
+  const [extrato, setExtrato] = useState<{ arquivo: File; linhas: number; comSaldo: boolean } | null>(null);
+  const escolheForma = !item && podeImportar && podeComecarPeloExtrato(tipo);
 
   useEffect(() => {
     if (!aberto) return;
     // conta antiga sem tipo: já vem com o tipo sugerido (corrente se tem banco, senão outras)
     const t = item ? tipoSugerido({ tipo: item.tipo, codigoBanco: item.codigoBanco }) : null;
-    setErro(""); setErros({});
+    setErro(""); setErros({}); setForma(null); setExtrato(null);
     setTipo(t); setNome(texto(item?.nome)); setCodigoBanco(texto(item?.codigoBanco));
     setAgencia(limparAgencia(texto(item?.agencia))); // conta antiga com "1234-5" ou letras: abre já limpa
     setConta(texto(item?.conta));
@@ -119,7 +129,23 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
     contaPagamentoId: contaPagamentoId || null, diaFechamento: numeroOuNulo(diaFechamento.trim()), diaVencimento: numeroOuNulo(diaVencimento.trim()),
   });
   const saldoOk = Object.keys(errosDoSaldo({ saldoInicial, saldoInicialEm }, hoje)).length === 0;
-  const podeSalvar = feitos.has(1) && feitos.has(2) && saldoOk && !salvando;
+  const formaOk = !escolheForma || forma === "SEM_EXTRATO" || (forma === "IMPORTAR" && !!extrato);
+  const podeSalvar = feitos.has(1) && feitos.has(2) && formaOk && saldoOk && !salvando;
+
+  /** Lê o extrato aqui mesmo, só para sugerir a data e o saldo; quem grava as linhas é o importar, depois de salvar */
+  async function escolherExtrato(arquivo: File | null) {
+    if (!arquivo) return;
+    setErro(""); setExtrato(null);
+    if (arquivo.size > MAX_BYTES_OFX) { setErro(MSG_OFX.grande); return; }
+    const r = lerOfx(textoDoOfx(new Uint8Array(await arquivo.arrayBuffer())));
+    if (!r.ok) { setErro(r.erro); return; }
+    if (!r.extrato.linhas.length) { setErro(MSG_OFX.vazio); return; }
+    const inicio = inicioPeloExtrato(r.extrato);
+    setExtrato({ arquivo, linhas: r.extrato.linhas.length, comSaldo: inicio.saldo !== null });
+    if (inicio.dia) setSaldoInicialEm(inicio.dia);
+    setSaldoInicial(inicio.saldo);
+    setFeitos((f) => new Set([...f, 3]));
+  }
 
   function marcarFeito(p: Passo, proximo: Passo | null) {
     setFeitos((f) => new Set([...f, p]));
@@ -154,6 +180,19 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
     setSalvando(true); setErro("");
     const corpo = limparParaTipo(tipo, { ...dados(), saldoInicial, saldoInicialEm });
     const r = await salvarCadastro("contas-bancarias", item?.id ?? null, corpo);
+    if (r.ok && escolheForma && forma === "IMPORTAR" && extrato) {
+      // A conta já existe: se o extrato não entrar, a pessoa cai na conta com a janela de importar aberta
+      const envio = new FormData();
+      envio.set("contaId", String(r.item.id)); envio.set("arquivo", extrato.arquivo);
+      const imp = await fetch("/api/financeiro/conciliacao/importar", { method: "POST", body: envio }).catch(() => null);
+      const d = await imp?.json().catch(() => null);
+      if (!imp?.ok) toast(d?.erro ?? "A conta foi criada, mas o extrato não entrou. Importe de novo.", "erro");
+      setSalvando(false);
+      onSalvo(r.item);
+      const mes = imp?.ok && typeof d?.fim === "string" ? `&mes=${d.fim.slice(0, 7)}` : "";
+      router.push(`/financeiro/contas-financeiras/${encodeURIComponent(String(r.item.id))}?aba=pendentes${imp?.ok ? mes : "&importar=1"}`);
+      return;
+    }
     setSalvando(false);
     if (!r.ok) {
       setErro(r.erro); setErros(r.campos ?? {});
@@ -181,15 +220,8 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
   const resumo3 = saldoInicialEm && saldoInicial != null ? `Início em ${formatarData(saldoInicialEm)} · Saldo ${formatarMoeda(saldoInicial)}` : "";
 
   return (
-    <Drawer
-      aberto={aberto} onFechar={onFechar} largura="w-full sm:w-[88vw] sm:max-w-[1080px]"
-      titulo={item ? `Editar ${item.nome}` : "Cadastrar conta financeira"}
-      rodape={<>
-        <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
-        <Button type="button" disabled={!podeSalvar} loading={salvando} onClick={salvar} data-salvar-conta><Check className="w-4 h-4" /> Salvar</Button>
-      </>}
-    >
-      <div className="space-y-4" data-editor-conta-financeira>
+    <Modal aberto={aberto} onFechar={onFechar} titulo={item ? `Editar ${item.nome}` : "Cadastrar conta financeira"} telaCheia="larga">
+      <div className="space-y-4 pb-5" data-editor-conta-financeira>
         {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
         {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Conta inativa: não aparece nos lançamentos novos até ser reativada.</p>}
 
@@ -199,7 +231,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
               {TIPOS_DESTAQUE.map((t) => <OpcaoTipo key={t} tipo={t} marcado={tipo === t} onEscolher={escolherTipo} grande />)}
             </div>
             <p className="text-sm font-medium text-ink">Outras opções:</p>
-            <div className="grid gap-3 grid-cols-2 sm:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {TIPOS_OUTRAS.map((t) => <OpcaoTipo key={t} tipo={t} marcado={tipo === t} onEscolher={escolherTipo} />)}
             </div>
             {erros.tipo && <p className="text-sm text-atrasado-texto" role="alert">{erros.tipo}</p>}
@@ -293,15 +325,34 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
           <Continuar onClick={continuar2} />
         </PassoCartao>
 
-        <PassoCartao n={3} titulo="Informe o saldo" aberto={aberto1 === 3 && feitos.has(2)} feito={feitos.has(3) && saldoOk} resumo={resumo3} onEditar={() => feitos.has(2) && editarPasso(3)} bloqueado={!feitos.has(2)}>
-          <div className="grid gap-4 sm:grid-cols-3" data-passo-saldo>
+        <PassoCartao n={3} titulo={escolheForma ? "Defina a forma de cadastro" : "Informe o saldo"} aberto={aberto1 === 3 && feitos.has(2)} feito={feitos.has(3) && saldoOk} resumo={resumo3} onEditar={() => feitos.has(2) && editarPasso(3)} bloqueado={!feitos.has(2)}>
+          {escolheForma && (
+            <div role="radiogroup" aria-label="Forma de cadastro" className="grid gap-3 sm:grid-cols-2" data-forma-cadastro>
+              {([["IMPORTAR", "Importar extrato", "Leia o arquivo .OFX do banco: o Frivo sugere o saldo e abre a conciliação."], ["SEM_EXTRATO", "Cadastrar sem extrato", "Informe a data e o saldo. O extrato pode entrar depois."]] as const).map(([v, titulo, frase]) => (
+                <label key={v} data-forma={v} className={cn("flex items-start gap-2 rounded-lg border px-3 py-3 cursor-pointer transition-colors",
+                  forma === v ? "border-primary-500 bg-primary-50 ring-1 ring-primary-500" : "border-surface-border hover:bg-surface-alt")}>
+                  <input type="radio" name="forma-cadastro" value={v} checked={forma === v} onChange={() => setForma(v)} className="accent-primary-600 mt-1" />
+                  <span><span className="block text-base font-medium text-ink">{titulo}</span><span className="block text-xs text-ink-muted">{frase}</span></span>
+                </label>
+              ))}
+            </div>
+          )}
+          {escolheForma && forma === "IMPORTAR" && (
+            <div className="flex flex-wrap items-center gap-3" data-extrato-inicial>
+              <Button type="button" variant="secondary" onClick={() => inputOfx.current?.click()}><FileUp className="w-4 h-4" /> {extrato ? "Trocar arquivo" : "Escolher arquivo OFX"}</Button>
+              <input ref={inputOfx} type="file" accept=".ofx,.OFX,application/x-ofx" className="hidden" data-arquivo-ofx
+                onChange={(e) => { void escolherExtrato(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+              {extrato && <span className="text-sm text-ink" data-extrato-lido>{extrato.arquivo.name}: {extrato.linhas} {extrato.linhas === 1 ? "lançamento" : "lançamentos"}{extrato.comSaldo ? "" : ". O arquivo não traz o saldo: informe abaixo"}</span>}
+            </div>
+          )}
+          {formaOk && <div className="grid gap-4 sm:grid-cols-3" data-passo-saldo>
             <FormField label="Início dos lançamentos no Frivo" required error={erros.saldoInicialEm} hint={`Informe uma data até ${formatarData(hoje)}`}>
               <InputData value={saldoInicialEm} onChange={(v) => { setSaldoInicialEm(v); setFeitos((f) => new Set([...f, 3])); }} aria-label="Início dos lançamentos no Frivo" />
             </FormField>
             <FormField label="Saldo final da conta no dia anterior" required error={erros.saldoInicial}>
               <InputDinheiro valor={saldoInicial} onChange={(v) => { setSaldoInicial(v); setFeitos((f) => new Set([...f, 3])); }} aria-label="Saldo final da conta no dia anterior" data-campo="saldoInicial" />
             </FormField>
-          </div>
+          </div>}
         </PassoCartao>
 
         {item && (
@@ -321,7 +372,11 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
           </div>
         )}
       </div>
-    </Drawer>
+      <RodapeJanela>
+        <Button type="button" variant="secondary" onClick={onFechar} data-cancelar-janela>Cancelar</Button>
+        <Button type="button" disabled={!podeSalvar} loading={salvando} onClick={salvar} data-salvar-conta><Check className="w-4 h-4" /> Salvar</Button>
+      </RodapeJanela>
+    </Modal>
   );
 }
 
@@ -352,7 +407,10 @@ function OpcaoTipo({ tipo, marcado, onEscolher, grande }: { tipo: TipoConta; mar
       marcado ? "border-primary-500 bg-primary-50 ring-1 ring-primary-500" : "border-surface-border hover:bg-surface-alt",
     )} data-tipo-conta={tipo}>
       <input type="radio" name="tipo-conta" value={tipo} checked={marcado} onChange={() => onEscolher(tipo)} className="accent-primary-600" />
-      <span className={cn("flex-1 text-ink", grande ? "text-base font-medium" : "text-sm font-medium")}>{ROTULO_TIPO[tipo]}</span>
+      <span className="flex-1 min-w-0">
+        <span className={cn("block text-ink font-medium", grande ? "text-base" : "text-sm")}>{ROTULO_TIPO[tipo]}</span>
+        <span className="block text-xs text-ink-muted" data-frase-tipo>{FRASE_TIPO[tipo]}</span>
+      </span>
       <Icone className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
     </label>
   );

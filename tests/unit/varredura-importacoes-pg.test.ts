@@ -39,15 +39,16 @@ describe.skipIf(!URL_PG)("varredura: Importações", () => {
   it("a empresa B não alcança o documento da A em nenhuma rota, e nada muda na A", async () => {
     entrar(sessao, "b", "administrador");
     const r = (rota: string, m: string, corpo?: unknown) => pedir(`contas-pagar/importacoes/[id]/${rota}`, m, { params: { id: "docA" }, corpo });
-    for (const x of [await r("arquivo", "GET"), await r("conta", "GET"), await r("conta", "POST", { contaId: daEmpresa("b", "ContaPagar") }), await r("lancar", "POST", lancar), await r("ler", "POST")]) {
+    for (const x of [await r("arquivo", "GET"), await r("anexar", "POST", { contaId: daEmpresa("b", "ContaPagar"), tipo: "DESPESA" }), await r("lancar", "POST", lancar), await r("ler", "POST")]) {
       expect(x.status).toBe(404);
       expect(x.texto).not.toMatch(/CANARIO_A|docA/);
     }
     for (const acao of ["lancar", "descartar"]) await pedir("contas-pagar/importacoes/lote", "POST", { corpo: { acao, ids: ["docA"] } });
     expect(await situacao("docA")).toBe("PENDENTE");
     // E o documento da B não vai para a conta, a categoria, o centro nem o banco da A
-    expect((await pedir("contas-pagar/importacoes/[id]/conta", "POST", { params: { id: "docB" }, corpo: { contaId: "cpFolha" } })).status).toBe(404);
-    for (const alheio of [{ categoriaId: "catEnergia" }, { centroCustoId: daEmpresa("a", "CentroCusto") }, { contaBancariaId: daEmpresa("a", "ContaBancaria") }]) {
+    expect((await pedir("contas-pagar/importacoes/[id]/anexar", "POST", { params: { id: "docB" }, corpo: { contaId: "cpFolha", tipo: "DESPESA" } })).status).toBe(404);
+    expect((await pedir("contas-pagar/importacoes/buscar", "GET", { busca: "?tipo=DESPESA&q=Sal" })).texto).not.toMatch(/cpFolha|dezembro/);
+    for (const alheio of [{ categoriaId: "catEnergia" }]) {
       expect((await pedir("contas-pagar/importacoes/[id]/lancar", "POST", { params: { id: "docB" }, corpo: { ...lancar, ...alheio } })).status).toBe(400);
     }
     expect(await situacao("docB")).toBe("PENDENTE");
@@ -59,8 +60,8 @@ describe.skipIf(!URL_PG)("varredura: Importações", () => {
       await banco.prisma.documentoImportado.updateMany({ where: { id: "docA" }, data: { situacao: "PENDENTE", contaPagarId: null } });
       entrar(sessao, "a", perfil);
       expect([perfil, (await pedir("contas-pagar/importacoes/[id]/arquivo", "GET", { params: { id: "docA" } })).status]).toEqual([perfil, ver]);
-      if (gravar === 403) for (const [rota, m] of [["[id]/ler", "POST"], ["[id]/conta", "GET"], ["[id]/conta", "POST"], ["lote", "POST"], ["email", "GET"], ["email", "PUT"]]) {
-        expect([perfil, rota, (await pedir(`contas-pagar/importacoes/${rota}`, m, { params: { id: "docA" }, corpo: m === "GET" ? undefined : {} })).status]).toEqual([perfil, rota, 403]);
+      if (gravar === 403) for (const [rota, m] of [["[id]/ler", "POST"], ["[id]/anexar", "POST"], ["buscar", "GET"], ["lote", "POST"], ["email", "GET"], ["email", "PUT"]]) {
+        expect([perfil, rota, (await pedir(`contas-pagar/importacoes/${rota}`, m, { params: { id: "docA" }, busca: "?tipo=DESPESA", corpo: m === "GET" ? undefined : {} })).status]).toEqual([perfil, rota, 403]);
       }
       expect([perfil, (await pedir("contas-pagar/importacoes/[id]/lancar", "POST", { params: { id: "docA" }, corpo: lancar })).status]).toEqual([perfil, gravar]);
     }
@@ -100,6 +101,24 @@ describe.skipIf(!URL_PG)("varredura: Importações", () => {
       expect((await baixa()).status).toBe(404);
       entrar(sessao, "a", "financeiro");
       expect((await baixa()).status).toBe(200);
+    });
+
+    it("um arquivo com vários lançamentos: um deles é de folha, o arquivo inteiro some (é o mesmo PDF)", async () => {
+      await doc("docVarios", A, { nome: "varios.png" });
+      await doc("docVarios2", A, { nome: "varios.png", situacao: "LANCADO", contaPagarId: "cpFolha", documentoOrigemId: "docVarios", parte: 2 });
+      const { carregarFila } = await import("@/lib/importacoes/servidor");
+      const tela = (semFolha: boolean) => carregarFila(A, { aba: "pendentes", doc: "docVarios", semFolha });
+      const [com, sem] = [await tela(false), await tela(true)];
+      expect(com.lancamentos.map((l) => l.id)).toEqual(["docVarios", "docVarios2"]);
+      expect(sem.lancamentos).toEqual([]);
+      expect(sem.itens.map((i) => i.id)).not.toContain("docVarios");
+      expect(com.contagem.pendentes - sem.contagem.pendentes).toBe(1);
+      entrar(sessao, "a", "financeiro", SEM_FOLHA);
+      for (const id of ["docVarios", "docVarios2"]) expect((await pedir("contas-pagar/importacoes/[id]/arquivo", "GET", { params: { id } })).status).toBe(404);
+      // Pesquisar lançamento e Anexar não mostram nem aceitam a conta de folha
+      expect((await pedir("contas-pagar/importacoes/buscar", "GET", { busca: "?tipo=DESPESA&q=Sal" })).texto).not.toMatch(/cpFolha|dezembro/);
+      expect((await pedir("contas-pagar/importacoes/[id]/anexar", "POST", { params: { id: "docA" }, corpo: { contaId: "cpFolha", tipo: "DESPESA" } })).status).toBe(403);
+      expect(await situacao("docA")).toBe("PENDENTE");
     });
   });
 

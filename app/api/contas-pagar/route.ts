@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { contaPagarSchema, diaDoCalendario } from "@/lib/validations";
+import { comDocumento } from "@/lib/importacoes/vincular-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { marcarFornecedorAoLancar } from "@/lib/clientes/perfis-server";
 import { podePerfilFornecedor } from "@/lib/clientes/perfis";
@@ -79,6 +80,11 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
+  // Salvo a partir de um documento de Importações (documentoImportadoId): o arquivo vira o anexo da conta
+  return comDocumento(req, "DESPESA", guard.session.user, () => criarConta(req, guard));
+}
+
+async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<typeof exigirPermissao>>, { session: unknown }>) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json());

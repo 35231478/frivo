@@ -1,11 +1,13 @@
+import { EncerrarConta } from "@/components/financeiro/encerrar-conta";
 import { TransferirSaldo } from "@/components/financeiro/transferir-saldo";
 
-/** D-15: a gaveta que transfere o saldo antes de inativar, na lista e na página de cada conta */
+/** Na lista e na página de cada conta: a gaveta que transfere o saldo (D-15) e a janela de excluir a conta em uso */
 export default function ContasFinanceirasLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
       <TransferirSaldo />
+      <EncerrarConta />
     </>
   );
 }

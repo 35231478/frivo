@@ -12,6 +12,8 @@ import path from "node:path";
 const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-05-22_conciliacao_automacoes.sql");
+/** Lote 2: nome, ordem, condições e conciliar (e as colunas da conciliação automática nas outras tabelas) */
+const AUTOMATICA = path.join(RAIZ, "prisma/sql/2027-07-06_conciliacao_automatica.sql");
 const SCHEMA = `teste_conc_aut_sql_${process.pid}`;
 const PRISMA = `teste_conc_aut_sql_prisma_${process.pid}`;
 const TABELA = "conciliacao_automacoes";
@@ -40,7 +42,7 @@ describe.skipIf(!URL)("SQL de produção: automações da conciliação (Postgre
     // O banco de antes: o schema inteiro do Prisma sem a tabela nova (só aqui, num banco descartável)
     push(SCHEMA);
     sql(`DROP TABLE "${TABELA}" CASCADE`);
-    for (let i = 0; i < 3; i++) psql(["-f", ARQUIVO]); // 3×: idempotente
+    for (let i = 0; i < 3; i++) for (const f of [ARQUIVO, AUTOMATICA]) psql(["-f", f]); // 3×: idempotente
     sql(`INSERT INTO "empresas" ("id", "nome", "cnpj", "email", "atualizado_em") VALUES ('e1', 'E', '1', 'e@x', now())`);
   }, 240_000);
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" }); });
@@ -60,8 +62,12 @@ describe.skipIf(!URL)("SQL de produção: automações da conciliação (Postgre
     expect(() => sql(`INSERT INTO "${TABELA}" ("id", "empresa_id", "tipo", "texto", "atualizado_em") VALUES ('a2', 'e1', 'OUTRO', 'X', now())`)).toThrow(/conciliacao_automacoes_tipo_check/);
   });
 
-  it("o SQL é só aditivo: nenhum UPDATE, DELETE, DROP nem INSERT", () => {
-    const corpo = readFileSync(ARQUIVO, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n").replace(/ON (DELETE|UPDATE) (RESTRICT|CASCADE|SET NULL)/g, "");
+  it("a regra que já existia continua como era: sem nome, sem condições, sem conciliar sozinha", () => {
+    expect(sql(`SELECT coalesce("nome", '-') || ' ' || "ordem" || ' ' || coalesce("condicoes"::text, '-') || ' ' || "conciliar" FROM "${TABELA}" WHERE "id" = 'a1'`)).toBe("- 0 - false");
+  });
+
+  it.each([ARQUIVO, AUTOMATICA])("o SQL é só aditivo: nenhum UPDATE, DELETE, DROP nem INSERT (%s)", (arquivo) => {
+    const corpo = readFileSync(arquivo, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n").replace(/ON (DELETE|UPDATE) (RESTRICT|CASCADE|SET NULL)/g, "");
     expect(corpo).not.toMatch(/\b(UPDATE|DELETE|DROP|INSERT|TRUNCATE)\b/);
   });
 });

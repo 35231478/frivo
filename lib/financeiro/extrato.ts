@@ -93,6 +93,8 @@ export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   movimentaSaldo?: boolean;
   /** Conciliada com uma linha do extrato do banco (Parte 7; o servidor marca) */
   conciliada?: boolean;
+  /** Se foi uma pessoa ou o Frivo, ao importar o extrato */
+  conciliacao?: "MANUAL" | "AUTOMATICA";
   /** O pagamento tem comprovante anexado (o servidor marca; "Ver comprovante" nas Ações da linha) */
   comprovante?: boolean;
   /** O que vem da conta a receber ou a pagar da linha (o servidor preenche; a transferência e o saldo inicial não têm) */

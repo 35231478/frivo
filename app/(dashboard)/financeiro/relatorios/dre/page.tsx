@@ -20,7 +20,7 @@ export default async function DrePage({ searchParams }: { searchParams: Promise<
   const d = await dreDaEmpresa(u.empresaId, "competencia", sp);
   return (
     <DreView base="competencia" ano={d.ano} anos={d.anos} centro={d.centro} centros={d.centros}
-      linhas={d.linhas} receitaBruta={d.receitaBruta} quantidade={d.quantidade}
+      linhas={d.linhas} receitaBruta={d.receitaBruta} quantidade={d.quantidade} abrirLinhas={sp.linhas === "1"}
       configurar={podeConfigurarDre(u) ? { categorias: d.categorias, gruposDre: d.gruposDre } : null} />
   );
 }

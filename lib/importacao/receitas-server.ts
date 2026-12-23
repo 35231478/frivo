@@ -77,6 +77,11 @@ export async function carregarContextoReceitas(
   mapas.fornecedoresPorDoc = new Map(fornecedores.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
   mapas.clientes = mapaDeClientes(clientes);
   mapas.nomesClientes = new Map(clientes.map((c) => [c.id, c.nome]));
+  // Pelo nome (a planilha única, lib/importacao/lancamentos): só o nome que é de um cliente só
+  const docsDoNome = new Map<string, Set<string>>();
+  for (const c of clientes) docsDoNome.set(chaveNome(c.nome), (docsDoNome.get(chaveNome(c.nome)) ?? new Set()).add((c.cpfCnpj ?? "").replace(/\D/g, "")));
+  mapas.clientesNome = new Map([...docsDoNome].filter(([, ds]) => ds.size === 1 && [...ds][0]).map(([k, ds]) => [k, [...ds][0]]));
+  mapas.clientesNomeAmbiguos = new Map([...docsDoNome].filter(([, ds]) => ds.size > 1).map(([k, ds]) => [k, String(ds.size)]));
   // Cadastro único, fase 2: o CPF/CNPJ de quem é só Fornecedor também casa; a linha avisa e, ao gravar, o cadastro
   // ganha a etiqueta Cliente. Só para quem pode criar cliente (conferido de novo ao gravar)
   if (permitido?.("clientes", "criar")) {
