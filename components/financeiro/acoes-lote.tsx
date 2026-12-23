@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Ban, Barcode, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, Handshake, Landmark, Layers, Loader2, Pencil, Trash2, Undo2, XCircle } from "lucide-react";
+import { Ban, Barcode, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, FileText, Handshake, Landmark, Layers, Loader2, Pencil, Trash2, Undo2, XCircle } from "lucide-react";
 import { cn, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { Modal } from "@/components/ui/modal";
@@ -14,7 +14,7 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
-import { ItemMenu } from "@/components/ui/menu-acoes";
+import { ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import { EditarEmLote } from "@/components/financeiro/editar-lote";
 import {
@@ -49,7 +49,7 @@ const DICA_VALOR_LOTE: Record<TipoLista, string> = {
   pagar: "Só entra a conta em aberto e sem pagamento. Na que se repete, muda só ela. Com rateio, as categorias acompanham o valor novo, na proporção.",
 };
 
-export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = null, onRenegociar, onEditar }: {
+export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = null, onRenegociar, onEditar, onEmitirNfe }: {
   lista: Lista; onConcluido: () => void;
   /**
    * O "Editar" do Conta Azul, o penúltimo item (antes do Excluir). Com uma conta marcada, abre o Editar dela (isto);
@@ -61,6 +61,8 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
    * renegociação do botão ao lado (não é uma ação do lote no servidor). Sem ele (sem a permissão), o item não aparece
    */
   onRenegociar?: () => void;
+  /** Contas a receber: a NF-e de produto das marcadas, que só o Frivo tem: no fim do menu, com o Emitir boletos */
+  onEmitirNfe?: () => void;
   /** Na faixa de cima da tabela (contas a receber, PR 6): "Ações em lote ▾", o menu abre para baixo */
   emCima?: boolean;
   /** A conta bancária padrão da empresa: vem marcada no "Definir como recebido" (como no Informar recebimento da linha) */
@@ -108,6 +110,8 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
             const apagada = motivoAcaoApagada(lista, a);
             return (
               <Fragment key={a}>
+                {/* Os que só o Frivo tem ficam no fim, depois dos do Conta Azul */}
+                {a === "boletos" && <SeparadorMenu />}
                 <ItemMenu id={a} dados={{ "data-acao-lote": a }} icone={Icone} perigo={a === "cancelar" || a === "excluir"} desabilitado={!!apagada} motivo={apagada}
                   onClick={() => { setAberto(false); setAcao(a); }}>{rotuloLote(lista.tipo, a).rotulo}</ItemMenu>
                 {/* O "Editar" do Conta Azul, o penúltimo (antes do Excluir, que no Frivo é Cancelar). Com 1 conta marcada,
@@ -128,6 +132,9 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
               </Fragment>
             );
           })}
+          {onEmitirNfe && (
+            <ItemMenu id="nfe" dados={{ "data-abrir-nfe-lote": "" }} icone={FileText} onClick={() => { setAberto(false); onEmitirNfe(); }}>Emitir NF-e</ItemMenu>
+          )}
         </div>
       )}
       <Modal aberto={editando} onFechar={() => setEditando(false)} titulo={`Editar ${n} ${unidade(lista.tipo, n)}`}>

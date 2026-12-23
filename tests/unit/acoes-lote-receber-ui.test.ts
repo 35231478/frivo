@@ -112,8 +112,10 @@ describe("Ações em lote do receber (PR 7)", () => {
     await marcar(["cr1"]);
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map(txt)).toEqual([
-      "Download de cobrança", "Renegociar", "Emitir boletos", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Editar", "Cancelar", "Excluir",
+      "Download de cobrança", "Renegociar", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Editar", "Cancelar", "Excluir", "Emitir boletos",
     ]);
+    // Emitir NF-e saiu da faixa e fecha o menu, com o Emitir boletos (os que só o Frivo tem)
+    expect(txt($("[data-menu-lote] [data-abrir-nfe-lote]"))).toBe("Emitir NF-e");
     // Como no Conta Azul, o que não serve para as marcadas fica apagado, com o motivo
     expect($("[data-acao-lote=cobranca]")!.hasAttribute("data-desabilitado")).toBe(true);
     expect($("[data-acao-lote=cobranca]")!.getAttribute("title")).toBe("Sem boleto emitido.");

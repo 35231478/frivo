@@ -84,14 +84,11 @@ async function form(tipo: "receita" | "despesa", props: Record<string, unknown> 
 }
 
 describe("o desenho do Conta Azul (a11 e a12)", () => {
-  it.each(["receita", "despesa"] as const)("%s: a contraparte sozinha na 1ª linha; competência, descrição e valor na 2ª; a chave Habilitar rateio abre a 3ª, antes de Categoria", async (tipo) => {
+  it.each(["receita", "despesa"] as const)("%s: contraparte, competência, descrição e valor na 1ª linha; a chave Habilitar rateio abre a 2ª, antes de Categoria", async (tipo) => {
     await form(tipo);
     const linha1 = $("[data-linha-contraparte]")!;
-    expect([...linha1.children].map((c) => c.getAttribute("data-campo-nome"))).toEqual([tipo === "receita" ? "clienteId" : "fornecedorId"]);
-    const linha2 = linha1.nextElementSibling!;
-    expect(linha2.matches("[data-linha-descricao]")).toBe(true);
-    expect([...linha2.children].map((c) => c.getAttribute("data-campo-nome"))).toEqual(["dataCompetencia", "descricao", "valor"]);
-    expect(linha2.nextElementSibling!.querySelector("[data-habilitar-rateio]")).not.toBeNull();
+    expect([...linha1.children].map((c) => c.getAttribute("data-campo-nome"))).toEqual([tipo === "receita" ? "clienteId" : "fornecedorId", "dataCompetencia", "descricao", "valor"]);
+    expect(linha1.nextElementSibling!.querySelector("[data-habilitar-rateio]")).not.toBeNull();
     const rateio = $("[data-habilitar-rateio]")!;
     expect(rateio.querySelector("input")!.getAttribute("role")).toBe("switch");
     expect(txt(rateio)).toBe("Habilitar rateio");
@@ -155,11 +152,10 @@ describe("os encaixes da despesa", () => {
     });
     const informacoes = $('[data-bloco="informacoes"]')!;
     const condicao = $('[data-bloco="condicao"]')!;
-    // Pedido de compra: logo abaixo das linhas do CA (o fornecedor sozinho; competência, descrição e valor)
+    // Pedido de compra: logo abaixo da linha do CA (fornecedor, competência, descrição e valor)
     const linhaContraparte = $('[data-campo-nome="fornecedorId"]')!.parentElement!;
     expect(linhaContraparte.matches("[data-linha-contraparte]")).toBe(true);
-    expect(linhaContraparte.nextElementSibling!.matches("[data-linha-descricao]")).toBe(true);
-    expect(linhaContraparte.nextElementSibling!.nextElementSibling!.querySelector("[data-encaixe=contraparte] [data-campo-pedido]")).not.toBeNull();
+    expect(linhaContraparte.nextElementSibling!.querySelector("[data-encaixe=contraparte] [data-campo-pedido]")).not.toBeNull();
     // Obra: o último item de Informações do lançamento
     expect(informacoes.lastElementChild!.matches("[data-encaixe=informacoes]")).toBe(true);
     expect(informacoes.querySelector("[data-campo-obra]")).not.toBeNull();

@@ -49,7 +49,7 @@ const $ = <T extends Element = HTMLElement>(s: string) => (document.body.querySe
 const $$ = (s: string) => [...document.body.querySelectorAll(s)] as HTMLElement[];
 const texto = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 /** Os avisos (toasts) ficam na pilha global entre os testes: vale o último */
-const ultimoToast = (tipo = "sucesso") => { const l = document.querySelectorAll(`[data-toast='${tipo}']`); return texto(l[l.length - 1] ?? null); };
+const ultimoToast = (tipo = "sucesso") => { const l = document.querySelectorAll(`[data-toast='${tipo}'] [data-toast-texto]`); return texto(l[l.length - 1] ?? null); };
 const esperar = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise((r) => setTimeout(r, 2)); }); };
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const escolher = async (el: Element | null, valor: string) => {
@@ -150,7 +150,7 @@ describe("Identificação: quem executa as OS e o contrato", () => {
     respostas[`PUT ${URL_P}`] = { status: 200, corpo: { ...plano(), avisos: ["Já há o PMOC Sistema 2 vigente neste local (até 11/11/2027). Os dois valem: confira se cada um cobre um sistema."] } };
     await abrirEditor({ inicial: plano({ status: "RASCUNHO" }) });
     await clicar($("[data-acao-principal='publicar']"));
-    expect($$("[data-toast='info']").map((t) => texto(t))).toContain("Já há o PMOC Sistema 2 vigente neste local (até 11/11/2027). Os dois valem: confira se cada um cobre um sistema.");
+    expect($$("[data-toast='info'] [data-toast-texto]").map((t) => texto(t))).toContain("Já há o PMOC Sistema 2 vigente neste local (até 11/11/2027). Os dois valem: confira se cada um cobre um sistema.");
   });
 });
 

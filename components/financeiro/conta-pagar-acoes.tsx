@@ -209,7 +209,7 @@ export function ContaPagarAcoes({ conta, contaPadraoId, onDetalhes, onPainel }: 
   return (
     <>
       <div className="flex items-center justify-end">
-        <MenuAcoes rotulo={`Ações da conta ${conta.numero}`}>
+        <MenuAcoes rotulo={`Ações da conta ${conta.numero}`} semIcones>
           {(f) => acoes.itens(f, { comPagar: true, onDetalhes: onDetalhes ?? (() => router.push(hrefDetalhePagar(conta.id))) })}
         </MenuAcoes>
       </div>

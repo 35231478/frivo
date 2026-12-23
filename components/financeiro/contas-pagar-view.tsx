@@ -318,7 +318,7 @@ function ContasPagarCorpo({
 
   // O período, a pesquisa e as páginas: na barra de filtros e, ao rolar, na barra presa no alto (como no Conta Azul)
   const barraPeriodo = (dica?: string) => <BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica={dica} />;
-  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar contas a pagar" carregando={pendente} atalho={atalho} />;
+  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar contas a pagar" carregando={pendente} atalho={atalho} aoConfirmar />;
   const paginas = (alta = false) => <PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} alta={alta} />;
 
   // A faixa da seleção, em cima da tabela (como no Conta Azul): sem barra flutuante
@@ -335,7 +335,8 @@ function ContasPagarCorpo({
             <Layers className="w-4 h-4" /> Ações em lote <ChevronDown className="w-3.5 h-3.5" />
           </button>
         ))}
-      {n > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
+      {/* Sem a tabela (celular) não há a caixa da página para desmarcar tudo */}
+      {celular && n > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
     </div>
   );
 
@@ -436,7 +437,7 @@ function ContasPagarCorpo({
               preferenciaAntiga={{ tela: TELA_TABELA_PAGAR_ANTIGA, migrar: migrarPreferenciaPagar }}
               barra={comSelecao ? barraSelecao() : null}
               barraDireita={paginas()}
-              cabecalhoPreso
+              cabecalhoPreso colunasNoCabecalho
               ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
               colunas={[
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote

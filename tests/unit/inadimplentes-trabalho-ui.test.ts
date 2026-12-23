@@ -225,9 +225,8 @@ describe("Inadimplentes: as ações", () => {
     await montar({ analise: analisarInadimplentes([conta("cr-5", { valorRecebido: 400 })], AGORA) });
     await menuParcela("a", "cr-5");
     await clicar($("[data-marcar-perda=cr-5]"));
-    const modal = txt($("[data-valor-perda-modal]")!.closest("dl") ?? document.body);
     expect(txt($("[data-valor-perda-modal]"))).toBe("R$ 600,00");
-    expect(modal).toContain("Já recebido (continua)R$ 400,00");
+    expect(txt($("[data-texto-perda]"))).toContain("O valor já recebido, R$ 400,00, continua recebido.");
   });
 
   it("Informar recebimento leva ao painel da conta; Marcar como perda abre o modal e grava; com boleto emitido, apagado", async () => {

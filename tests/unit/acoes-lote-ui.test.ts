@@ -137,11 +137,13 @@ describe("Contas a Receber", () => {
     expect($("[data-menu-lote]")).toBeNull();
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map((b) => [b.getAttribute("data-acao-lote"), txt(b)])).toEqual([
-      ["cobranca", "Download de cobrança"], ["renegociar", "Renegociar"], ["boletos", "Emitir boletos"], ["baixar", "Definir como recebido"], ["emAberto", "Definir como em aberto"],
-      ["vencimento", "Alterar vencimento e/ou previsão"], ["valor", "Alterar valor"], ["conta", "Alterar conta"], ["editar", "Editar"], ["cancelar", "Cancelar"], ["excluir", "Excluir"],
+      ["cobranca", "Download de cobrança"], ["renegociar", "Renegociar"], ["baixar", "Definir como recebido"], ["emAberto", "Definir como em aberto"],
+      ["vencimento", "Alterar vencimento e/ou previsão"], ["valor", "Alterar valor"], ["conta", "Alterar conta"], ["editar", "Editar"], ["cancelar", "Cancelar"], ["excluir", "Excluir"], ["boletos", "Emitir boletos"],
     ]);
     expect($("[data-acoes-lote]")!.getAttribute("aria-expanded")).toBe("true");
-    await clicar($("[data-limpar-escolha]"));
+    // Como no Conta Azul, a faixa da tabela não tem "Limpar": desmarca-se na caixa de cada linha ou na do cabeçalho
+    expect($("[data-barra-selecao] [data-limpar-escolha]")).toBeNull();
+    await marcar("[data-tabela-receber]", ["cr1", "cr2"]);
     expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados");
     expect($("[data-limpar-escolha]")).toBeNull();
     expect($$("[data-selecionada]")).toHaveLength(0);

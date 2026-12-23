@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, Copy, FilePlus2 } from "lucide-react";
 import { LABELS_FORMA_PAGAMENTO, cn } from "@/lib/utils";
@@ -36,6 +36,7 @@ import { GradeRetencoes, alvoDasLinhas, detalheDasLinhas, linhasCompletas, linha
 import { motivoRetencaoInvalida } from "@/lib/financeiro/retencoes";
 import { avisoRegraDesligada, sugestaoAvulsaComRegra } from "@/lib/financeiro/retencao-avulsa";
 import type { RegimeCliente, RegraRetencao } from "@/lib/financeiro/regra-retencao";
+import { CampoLapis } from "@/components/financeiro/lancamento/campo-lapis";
 import { BlocoRateio, ChaveRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta, EscolherAnexos, ListaAnexos, conferirArquivos, enviarAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
 import { avisoAnexosNaoEnviados } from "@/lib/financeiro/anexos-receber";
@@ -224,6 +225,9 @@ export interface EdicaoLancamento {
   contraparteTravada?: string | null;
   /** O bloco do alto do Conta Azul: "Recorrente" (Sim ou Não) e o "Valor total" grande */
   recorrente?: boolean;
+  /** Os nomes da categoria e do centro de custo: no Editar aparecem como texto, com o lápis (CampoLapis) */
+  categoriaNome?: string | null;
+  centroCustoNome?: string | null;
   /** O colaborador da conta: entra no grupo mesmo inativo */
   colaborador?: { id: string; nome: string } | null;
   /** O aviso de salvo, a partir da resposta da rota */
@@ -551,6 +555,58 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
+  // ── Os campos do primeiro bloco: a Nova e o Editar os arrumam em linhas diferentes (como no Conta Azul) ──
+  const noLapis = (rotulo: string, texto: string | null | undefined, nome: string, campo: ReactElement<{ id?: string }>) =>
+    (edicao ? <CampoLapis rotulo={rotulo} texto={texto} forcar={!!erros.erroDe(nome)}>{campo}</CampoLapis> : campo);
+  const campoContraparte = (className?: string) => (
+    <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
+      hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={cn(className, destaque("contraparte").className)}>
+      {tipo === "receita"
+        ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} initialLabel={comDocumento ? documento?.rotuloContraparte : undefined} />
+        // Cadastro único, fase 2: o campo único busca em todos os cadastros; quem é só Cliente ganha a etiqueta
+        // Fornecedor ao salvar (o aviso aparece ao escolher). Os colaboradores ficam num grupo no fim
+        : <CampoCadastro papel="fornecedor" value={f.contraparteId} placeholder="Opcional" disabled={!!edicao?.contraparteTravada}
+            semCriar={!!edicao} adicionais={opcoesColaboradores(colaboradores, f.contraparteId).map((o) => ({ valor: o.value, nome: o.label, grupo: o.secao }))}
+            onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
+            sugestaoCriar={!edicao && comDocumento ? cadastroContraparte ?? null : null} editavel={!edicao?.contraparteTravada} />}
+    </FormField>
+  );
+  const campoCompetencia = () => (
+    <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}
+      {...destaque("dataCompetencia")}>
+      <InputData value={f.competencia} onChange={(v) => upd("competencia", v)} aria-label="Data de competência" />
+    </FormField>
+  );
+  const campoDescricao = (className?: string) => (
+    <FormField label="Descrição" name="descricao" required hint={destaque("descricao").hint} className={cn(className, destaque("descricao").className)}>
+      {noLapis("Descrição", edicao?.conta.descricao, "descricao", <Input value={f.descricao} onChange={(e) => upd("descricao", e.target.value)} maxLength={500} />)}
+    </FormField>
+  );
+  const campoValor = () => (
+    <FormField label={repetir ? "Valor de cada ocorrência" : comRetencao ? "Valor da nota" : "Valor"} name="valor" valor={f.valor} required {...destaque("valor")}>
+      <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} />
+    </FormField>
+  );
+  const campoCategoria = (className?: string) => (
+    <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} hint={destaque("categoria").hint}
+      className={cn(className, destaque("categoria").className)}>
+      {noLapis("Categoria", edicao?.conta.categoriaId ? edicao.categoriaNome : null, "categoriaId",
+        <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />)}
+    </FormField>
+  );
+  const campoCentro = () => (
+    <FormField label="Centro de custo">
+      {noLapis("Centro de custo", edicao?.centroCustoNome, "centroCustoId",
+        <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />)}
+    </FormField>
+  );
+  const campoCodigo = (className?: string | false) => (
+    <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo} hint={destaque("codigoReferencia").hint}
+      className={cn(className, destaque("codigoReferencia").className)}>
+      <Input value={f.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={MAX_CODIGO_REFERENCIA} placeholder="Opcional" />
+    </FormField>
+  );
+
   const botoesDoRodape = (
     <>
             <Button type="button" variant="secondary" onClick={() => (edicao?.noPainel ? edicao.noPainel.onVoltar() : telaCheia ? telaCheia.voltar() : router.back())} disabled={salvando && !!edicao?.noPainel} data-voltar>Voltar</Button>
@@ -604,63 +660,47 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
         <section className={CARD} aria-labelledby="titulo-info-lancamento" data-bloco="informacoes">
           <h2 id="titulo-info-lancamento" className={TITULO}>Informações do lançamento</h2>
-          {/* Como no CA (Nova receita, 22/12): a contraparte sozinha na 1ª linha; na 2ª, competência, descrição e valor.
-              No celular, como antes: a contraparte em cima, competência e valor lado a lado e a descrição embaixo */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-linha-contraparte>
-            <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
-              hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={destaque("contraparte").className}>
-              {tipo === "receita"
-                ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} initialLabel={comDocumento ? documento?.rotuloContraparte : undefined} />
-                // Cadastro único, fase 2: o campo único busca em todos os cadastros; quem é só Cliente ganha a etiqueta
-                // Fornecedor ao salvar (o aviso aparece ao escolher). Os colaboradores ficam num grupo no fim
-                : <CampoCadastro papel="fornecedor" value={f.contraparteId} placeholder="Opcional" disabled={!!edicao?.contraparteTravada}
-                    semCriar={!!edicao} adicionais={opcoesColaboradores(colaboradores, f.contraparteId).map((o) => ({ valor: o.value, nome: o.label, grupo: o.secao }))}
-                    onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
-                    sugestaoCriar={!edicao && comDocumento ? cadastroContraparte ?? null : null} editavel={!edicao?.contraparteTravada} />}
-            </FormField>
-            {edicao?.recorrente !== undefined && (
-              <div className="flex items-start justify-between gap-4 lg:col-span-2">
-                <FormField label="Recorrente"><p className="text-sm text-ink py-2" data-campo-recorrente>{edicao.recorrente ? "Sim" : "Não"}</p></FormField>
-                <ValorGrande rotulo="Valor total" valor={valorConta ?? 0} />
+          {edicao ? (
+            // Como no Editar do Conta Azul: contraparte, código e competência na mesma linha, com a categoria ao lado; a
+            // categoria, o centro de custo e a descrição como texto, com o lápis que abre o campo
+            <div className="flex flex-col-reverse md:flex-row md:items-start gap-4">
+              <div className="flex-1 min-w-0 grid grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,1fr))] gap-4" data-linhas-editar>
+                {campoContraparte("col-span-2 lg:col-span-1")}
+                {campoCodigo()}
+                {campoCompetencia()}
+                {!comRateio && campoCategoria("col-span-2 lg:col-span-1")}
+                {campoDescricao("col-span-2 lg:col-span-1")}
+                {!comRateio && campoCentro()}
+                {campoValor()}
+                {edicao.recorrente !== undefined && <FormField label="Recorrente"><p className="text-sm text-ink py-2" data-campo-recorrente>{edicao.recorrente ? "Sim" : "Não"}</p></FormField>}
+                {aceitaRateio && <ChaveRateio ligada={f.rateio} onChange={ligarRateio} />}
               </div>
-            )}
-          </div>
-          <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[210px_minmax(0,1fr)_200px] gap-4" data-linha-descricao>
-            <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}
-              {...destaque("dataCompetencia")}>
-              <InputData value={f.competencia} onChange={(v) => upd("competencia", v)} aria-label="Data de competência" />
-            </FormField>
-            <FormField label="Descrição" name="descricao" required hint={destaque("descricao").hint} className={cn("col-span-2 lg:col-span-1", destaque("descricao").className)}>
-              <Input value={f.descricao} onChange={(e) => upd("descricao", e.target.value)} maxLength={500} />
-            </FormField>
-            <FormField label={repetir ? "Valor de cada ocorrência" : comRetencao ? "Valor da nota" : "Valor"} name="valor" valor={f.valor} required {...destaque("valor")}>
-              <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} />
-            </FormField>
-          </div>
+              {edicao.recorrente !== undefined && <ValorGrande rotulo="Valor total" valor={valorConta ?? 0} />}
+            </div>
+          ) : (
+            // Como na Nova do Conta Azul: contraparte, competência, descrição e valor na mesma linha. No celular, a
+            // contraparte em cima, competência e valor lado a lado e a descrição embaixo
+            <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[minmax(0,1.2fr)_180px_minmax(0,1.5fr)_190px] gap-4" data-linha-contraparte>
+              {campoContraparte("col-span-2 lg:col-span-1")}
+              {campoCompetencia()}
+              {campoDescricao("col-span-2 lg:col-span-1")}
+              {campoValor()}
+            </div>
+          )}
           {mostrar(encaixes.aoLadoDaContraparte, estado) && (
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)] gap-4">
               <div data-encaixe="contraparte">{mostrar(encaixes.aoLadoDaContraparte, estado)}</div>
             </div>
           )}
           {/* Como no CA: a chave "Habilitar rateio" abre a linha, antes de Categoria, Centro de custo e Código */}
-          <div className={cn("grid grid-cols-2 gap-4", aceitaRateio ? "lg:grid-cols-[auto_1fr_1fr_200px]" : "lg:grid-cols-[1fr_1fr_200px]")}>
-            {aceitaRateio && (
-              <ChaveRateio ligada={f.rateio} onChange={ligarRateio} />
-            )}
-            {!comRateio && <>
-              <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} hint={destaque("categoria").hint}
-                className={cn("col-span-2 lg:col-span-1", destaque("categoria").className)}>
-                <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />
-              </FormField>
-              <FormField label="Centro de custo">
-                <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />
-              </FormField>
-            </>}
-            <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo} hint={destaque("codigoReferencia").hint}
-              className={cn(comRateio && (aceitaRateio ? "col-span-2 lg:col-span-1 lg:col-start-4" : "col-span-2 lg:col-span-1 lg:col-start-3"), destaque("codigoReferencia").className)}>
-              <Input value={f.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={MAX_CODIGO_REFERENCIA} placeholder="Opcional" />
-            </FormField>
-          </div>
+          {!edicao && (
+            <div className={cn("grid grid-cols-2 gap-4", aceitaRateio ? "lg:grid-cols-[auto_1fr_1fr_200px]" : "lg:grid-cols-[1fr_1fr_200px]")}>
+              {aceitaRateio && <ChaveRateio ligada={f.rateio} onChange={ligarRateio} />}
+              {!comRateio && campoCategoria("col-span-2 lg:col-span-1")}
+              {!comRateio && campoCentro()}
+              {campoCodigo(comRateio && (aceitaRateio ? "col-span-2 lg:col-span-1 lg:col-start-4" : "col-span-2 lg:col-span-1 lg:col-start-3"))}
+            </div>
+          )}
           {comRateio && (
             <BlocoRateio tipoCategoria={cfg.tipoCategoria} total={valorConta ?? 0} linhas={linhasRateio}
               onChange={(ls) => upd("rateioBase", { linhas: ls, total: valorConta ?? 0 })} onDesligar={desligarCom} />

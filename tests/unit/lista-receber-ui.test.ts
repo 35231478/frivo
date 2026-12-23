@@ -180,7 +180,7 @@ describe("seleção, colunas e ordem", () => {
     expect($(".fixed [data-barra-contagem]")).toBeNull();
     await clicar(barra.querySelector("[data-acoes-lote]"));
     // As ações do Conta Azul, na ordem dele, com o Renegociar em 2º (o link da faixa continua)
-    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["cobranca", "renegociar", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "editar", "cancelar", "excluir"]);
+    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["cobranca", "renegociar", "baixar", "emAberto", "vencimento", "valor", "conta", "editar", "cancelar", "excluir", "boletos"]);
   });
 
   it("colunas do Conta Azul, todas ordenáveis; as do Frivo no 'Colunas' (desligadas); a Previsão ligada mostra a data", async () => {
@@ -288,18 +288,16 @@ describe("menu ⋮ e detalhes", () => {
     await clicar($("[data-acao=menu]"));
   }
 
-  it("na ordem do Conta Azul, com os nomes da parcela; os extras do Frivo depois do separador; itens numa linha, à esquerda", async () => {
+  it("na ordem do Conta Azul, com os nomes da parcela; Parcelar, Conferir, recibo e NF-e só no detalhe; itens numa linha, à esquerda", async () => {
     const onAbrirConta = vi.fn();
     await menu(PARCELA, { onAbrirConta });
     const itens = $$("[data-menu-acoes] [data-item]");
     expect(itens.map(txt)).toEqual([
-      "Acessar cobrança", "Download do boleto", "Enviar cobrança por WhatsApp", "Enviar cobrança por e-mail", "Cancelar cobrança",
+      "Acessar cobrança", "Download do boleto", "Enviar cobrança", "Cancelar cobrança",
       "Informar recebimento", "Editar parcela", "Marcar como perda", "Ver detalhes da parcela", "Ver detalhes do lançamento",
       "Clonar lançamento", "Excluir parcela", "Renegociar",
-      "Parcelar", "Conferir boleto no banco", "Emitir recibo (PDF)",
     ]);
     for (const i of itens) { expect(i.className).toContain("whitespace-nowrap"); expect(i.className).toContain("text-left"); }
-    expect($("[data-menu-acoes] [role=separator], [data-menu-acoes] hr, [data-menu-acoes] [data-separador]")).not.toBeNull();
     await clicar($('[data-menu-acoes] [data-item="detalhes-lancamento"]'));
     expect(onAbrirConta).toHaveBeenCalledWith("L1");
   });

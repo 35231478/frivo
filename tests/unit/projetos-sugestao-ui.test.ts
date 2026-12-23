@@ -127,7 +127,7 @@ describe("o cartão da sugestão", () => {
     await abrirObra();
     await clicar($("[data-dispensar-sugestao]"));
     expect($("[data-sugestao-obra]")).toBeTruthy();
-    expect(texto($$("[data-toast='erro']").at(-1) ?? null)).toBe("Não há sugestão para esta obra.");
+    expect(texto($$("[data-toast='erro'] [data-toast-texto]").at(-1) ?? null)).toBe("Não há sugestão para esta obra.");
   });
 });
 
@@ -244,7 +244,7 @@ describe("o PMOC novo pela sugestão", () => {
     respostas["POST /api/pmocs/pNovo/equipamentos"] = { status: 400, corpo: { erro: "A seleção tem equipamento inativo ou de outro cliente." } };
     await abrirPmoc(DA_OBRA);
     await clicar(botao("Criar PMOC"));
-    expect(texto($$("[data-toast='erro']").at(-1) ?? null)).toBe("A seleção tem equipamento inativo ou de outro cliente.");
+    expect(texto($$("[data-toast='erro'] [data-toast-texto]").at(-1) ?? null)).toBe("A seleção tem equipamento inativo ou de outro cliente.");
     expect(nav.push).toHaveBeenCalledWith("/pmoc/pNovo?aba=equipamentos&criado=1");
   });
 

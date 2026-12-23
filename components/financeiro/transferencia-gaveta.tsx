@@ -129,7 +129,7 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
   return (
     <ErrosDoFormulario valor={erros}>
       <Drawer
-        aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={alterado} largura="w-full sm:max-w-xl"
+        aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={alterado} largura="w-full sm:max-w-xl" setaVoltar
         titulo={editando ? "Editar transferência" : "Nova transferência entre contas"}
         rodape={
           <div className="flex justify-end gap-2">

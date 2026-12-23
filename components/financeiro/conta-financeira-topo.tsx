@@ -38,7 +38,7 @@ export interface ContaFinanceiraTopoProps {
 /**
  * O topo do detalhe da conta (docs/fluxo-extrato/proposta.md, Parte 6), como no Conta Azul: o título "Contas
  * financeiras / (nome)", o seletor de conta, Ações da conta ▾ (Editar conta e integração, Editar saldo inicial da
- * conta, Importar extrato (.OFX), Configurar conciliação, Ver lançamentos arquivados e, na conta que emite boleto,
+ * conta, Importar extrato (.OFX), Configurar conciliação, Ver lançamentos ignorados e, na conta que emite boleto,
  * Configurar boletos), Análise por categorias (a do Fluxo de caixa, já nesta conta e neste mês), o mês, a última
  * importação, o Saldo atual no Frivo e o Valor pendente de conciliação.
  */
@@ -113,7 +113,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
                         <ItemMenu id="importar-extrato" icone={FileUp} onClick={() => { fechar(); janelas.abrir("importar"); }}
                           desabilitado={!conta.ativo || !podeConc} motivo={!podeConc ? SEM_PERMISSAO_CONCILIAR : conta.ativo ? null : "Conta inativa: reative para importar."}>Importar extrato (.OFX)</ItemMenu>
                         <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); janelas.abrir("configurar"); }}>Configurar conciliação</ItemMenu>
-                        <ItemMenu id="ver-arquivados" icone={Archive} onClick={() => { fechar(); janelas.abrir("arquivados"); }}>Ver lançamentos arquivados</ItemMenu>
+                        <ItemMenu id="ver-arquivados" icone={Archive} onClick={() => { fechar(); janelas.abrir("arquivados"); }}>Ver lançamentos ignorados</ItemMenu>
                       </>
                     )}
                     {podeEditar && !!conta.boleto && <ItemMenu id="configurar-boletos" icone={FileText} href={hrefSecaoConfig("banco-inter")}>Configurar boletos</ItemMenu>}

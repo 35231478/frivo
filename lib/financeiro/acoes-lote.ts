@@ -33,7 +33,7 @@ export type TipoLista = "receber" | "pagar";
 
 /** As ações de cada lista, na ordem do menu do Conta Azul (a peça é comum; o tipo diz quais entram) */
 export const ACOES_DA_LISTA: Record<TipoLista, readonly AcaoLote[]> = {
-  receber: ["cobranca", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar", "excluir"],
+  receber: ["cobranca", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar", "excluir", "boletos"],
   pagar: ["baixar", "emAberto", "agendar", "desagendar", "vencimento", "valor", "conta", "cancelar"],
 };
 
