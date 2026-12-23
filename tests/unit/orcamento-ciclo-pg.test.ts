@@ -217,7 +217,7 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       // Orçamentos 18d (de fábrica ligado): a aprovação no link gera a OS sozinha e anota o que fez. Este orçamento
       // não tem item com valor, então a cobrança não nasce e o motivo fica no evento (sem conta a receber)
       expect(ev.at(-1)).toMatchObject({ tipo: "APROVADO_AUTOMATICO", usuarioId: null });
-      expect(ev.at(-1).detalhe).toMatch(/^OS OS-\d+ gerada · Cobrança não gerada: /);
+      expect(ev.at(-1).detalhe).toMatch(/^OS-\d+ gerada · Cobrança não gerada: /);
       expect(await prisma.ordemServico.count({ where: { orcamentoOrigemId: o.id } })).toBe(1);
       expect(await prisma.contaReceber.count({ where: { orcamentoId: o.id } })).toBe(0);
       // E-mail ao responsável (quem criou), pelo Resend da empresa
