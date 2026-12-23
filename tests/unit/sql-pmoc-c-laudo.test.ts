@@ -23,6 +23,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-10_pmoc_c_laudo_qualidade_ar.sql");
 const TRILHA = path.join(RAIZ, "prisma/sql/2027-03-11_pmoc_c_laudo_trilha.sql");
 const ARQUIVO_ANTIGO = path.join(RAIZ, "prisma/sql/2027-03-12_pmoc_c_laudo_trilha_arquivo.sql");
+/** D-25: a coluna "parametros" (os valores medidos), por cima da tabela que já existe */
+const VALORES = path.join(RAIZ, "prisma/sql/2027-07-04_pmoc_laudo_valores_e_aprovacao_mes.sql");
 const SCHEMA = `teste_laudo_sql_${process.pid}`;
 const PRISMA = `teste_laudo_sql_prisma_${process.pid}`;
 const T = "laudos_qualidade_ar";
@@ -149,6 +151,8 @@ describe.skipIf(!URL)("SQL de produção: PMOC PR C — laudo da qualidade do ar
   });
 
   it("o resultado é EXATAMENTE o que o Prisma espera: a tabela nova e a coluna da configuração", () => {
+    sql(`CREATE TABLE "pmocs" ("id" TEXT PRIMARY KEY)`); // a aprovação do mês, no mesmo arquivo, aponta para o plano
+    psql(["-f", VALORES]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
     for (const f of [colunas, indices, chaves]) for (const t of [T, H]) expect(f(SCHEMA, t), t).toBe(f(PRISMA, t));
