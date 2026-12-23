@@ -588,7 +588,7 @@ async function gravarEquipamento(l: LinhaAnalisada, dados: Record<string, unknow
   if (tipoRef && !tipo) throw new ErroLinha("Tipo de equipamento não encontrado (ou inativo).");
   if (l.status === "criar") {
     const t = tipo ?? tipos.get("e:OUTRO");
-    if (!t) throw new ErroLinha("Tipo de equipamento não encontrado.");
+    if (!t) throw new ErroLinha("Tipo de equipamento não encontrado. Atualize a página.");
     const novo = await prisma.equipamento.create({ data: { ...(campos as Prisma.EquipamentoUncheckedCreateInput), tipo: t.tipo as Prisma.EquipamentoUncheckedCreateInput["tipo"], tipoEquipamentoId: t.tipoEquipamentoId, empresaId, ativo: true, fotos: [] }, select: { id: true } });
     return { r: "criado", id: novo.id };
   }
@@ -1012,7 +1012,7 @@ export async function gravarImportacao(
           ? "Este código já é de outro cadastro (ou foi usado enquanto você importava). Gere a prévia de novo."
         : e?.code === "P2002" ? `Já existe um registro com ${entidade === "veiculos" ? "esta placa" : entidade === "colaboradores" ? "este CPF" : entidade === "contratos" ? "este número de contrato" : "este documento"} (cadastrado enquanto você importava). Gere a prévia de novo.`
         : e?.message?.includes("não foi encontrado") ? e.message
-        : "Não foi possível gravar esta linha.";
+        : "Não foi possível gravar esta linha. Tente de novo.";
       res.erros.push({ ...lote[k], erros: [motivo] });
     });
     await registrarNoLote();

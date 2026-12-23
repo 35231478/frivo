@@ -76,7 +76,7 @@ export function DadosPagamento({ colaboradorId }: { colaboradorId: string }) {
       const corpo = { ...form, pixTipo: form.pixTipo || null, contaTipo: form.contaTipo || null };
       const r = await fetch(`/api/tecnicos/${colaboradorId}/pagamento`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar os dados de pagamento."); return; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar os dados de pagamento. Tente de novo."); return; }
       toast(d?.pixTrocado ? "Dados de pagamento salvos. A troca da chave PIX foi registrada e avisada." : d?.mudou === false ? "Nada mudou." : "Dados de pagamento salvos.");
       await carregar();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }

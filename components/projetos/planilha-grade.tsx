@@ -290,7 +290,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
     if (!caps?.length) return;
     if (!(await confirmar({ titulo: "Salvar os capítulos como padrão da empresa?", mensagem: "As próximas planilhas de custo começam com estes capítulos e grupos. As obras que já começaram não mudam.", confirmarTexto: "Salvar" }))) return;
     const res = await fetch("/api/projetos/capitulos-padrao", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ capitulos: caps.filter((c) => c.nome.trim()).map((c) => ({ nome: c.nome.trim(), grupo: grupoDe(c.grupo) })) }) }).catch(() => null);
-    if (!res?.ok) { toast("Não foi possível salvar os capítulos padrão.", "erro"); return; }
+    if (!res?.ok) { toast("Não foi possível salvar os capítulos padrão. Tente de novo.", "erro"); return; }
     toast("Capítulos padrão da empresa salvos."); void apoio.recarregar();
   }
 

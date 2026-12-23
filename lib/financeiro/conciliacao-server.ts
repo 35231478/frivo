@@ -548,7 +548,7 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
     centro = await centroCustoParaGravar(d.centroCustoId || null, p.empresaId);
     if (entrada) {
       cliente = await db.cliente.findFirst({ where: { id: d.contraparteId!, empresaId: p.empresaId }, select: { cpfCnpj: true } });
-      if (!cliente) return falha(400, "Cliente não encontrado. Atualize a página.", { clienteId: "Cliente não encontrado." });
+      if (!cliente) return falha(400, "Cliente não encontrado. Atualize a página.", { clienteId: "Cliente não encontrado. Atualize a página." });
     } else fornecedor = await fornecedorParaGravar(d.contraparteId || null, p.empresaId);
   } catch (e) {
     if (e instanceof ErroRefEmpresa) return falha(400, e.message);
@@ -762,7 +762,7 @@ export async function salvarAutomacao(p: { empresaId: string; usuarioId: string 
     if (d.contraparteId) {
       if (tipo === "RECEITA") {
         const c = await db.cliente.findFirst({ where: { id: d.contraparteId, empresaId: p.empresaId }, select: { id: true } });
-        if (!c) return falha(400, "Cliente não encontrado. Atualize a página.", { contraparteId: "Cliente não encontrado." });
+        if (!c) return falha(400, "Cliente não encontrado. Atualize a página.", { contraparteId: "Cliente não encontrado. Atualize a página." });
         clienteId = c.id;
       } else fornecedorId = (await fornecedorParaGravar(d.contraparteId, p.empresaId)).fornecedorId ?? null;
     }

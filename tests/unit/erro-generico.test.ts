@@ -8,7 +8,7 @@ import { textoDeErroParaTela } from "@/lib/ui/erro-generico";
 describe("textoDeErroParaTela", () => {
   it("troca os genéricos, com ou sem ponto final e em qualquer caixa", () => {
     expect(textoDeErroParaTela("Acesso não autorizado. Entre de novo.")).toBe("Sessão encerrada. Entre de novo.");
-    expect(textoDeErroParaTela("Sem permissão para esta ação. Fale com o administrador.")).toBe("Sem permissão para esta ação.");
+    expect(textoDeErroParaTela("Sem permissão para esta ação. Fale com o administrador.")).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(textoDeErroParaTela("Módulo desativado")).toBe("Módulo inativo nesta empresa (Configurações › Módulos).");
     expect(textoDeErroParaTela("E-mail não enviado. Tente de novo.")).toBe("Não foi possível enviar. Tente de novo.");
     expect(textoDeErroParaTela("erro inesperado")).toBe("Erro inesperado. Tente de novo.");

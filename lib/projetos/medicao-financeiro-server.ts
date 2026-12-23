@@ -58,7 +58,7 @@ export async function faturarMedicao(tx: Tx, empresaId: string, medicaoId: strin
       contas: { where: { status: { not: "CANCELADO" }, excluidaEm: null }, select: { id: true } },
     },
   });
-  if (!m) throw new ErroProjeto(null, "Medição não encontrada.", 404);
+  if (!m) throw new ErroProjeto(null, "Medição não encontrada. Atualize a página.", 404);
   if (!podeFaturarMedicao(m.situacao) || m.contas.length) throw new ErroProjeto(null, MSG_NAO_FATURA, 409);
   const o = m.projeto;
   const valor = Number(m.valorLiquido);
@@ -96,7 +96,7 @@ export async function faturarMedicao(tx: Tx, empresaId: string, medicaoId: strin
 export async function faturarAprovada(empresaId: string, projetoId: string, medicaoId: string, quem: Quem) {
   return prisma.$transaction(async (tx) => {
     const m = await tx.projetoMedicao.findFirst({ where: { id: medicaoId, projetoId, empresaId }, select: { id: true, projeto: { select: { ativo: true } } } });
-    if (!m) throw new ErroProjeto(null, "Medição não encontrada.", 404);
+    if (!m) throw new ErroProjeto(null, "Medição não encontrada. Atualize a página.", 404);
     if (!m.projeto.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO);
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-medicao:${projetoId}`}))`;
     return faturarMedicao(tx, empresaId, medicaoId, quem);

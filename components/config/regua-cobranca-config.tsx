@@ -112,7 +112,7 @@ export function ReguaCobrancaConfig() {
     setMexendo(id);
     try {
       const r = await fetch("/api/configuracoes/regua-cobranca/clientes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clienteId: id, ativa: ficaNaRegua }) });
-      if (!r.ok) { toast(await erroDaResposta(r, "Não foi possível mudar o cliente."), "erro"); return; }
+      if (!r.ok) { toast(await erroDaResposta(r, "Não foi possível mudar o cliente. Tente de novo."), "erro"); return; }
       setFora((await r.json()).clientesFora ?? []);
       setClienteId("");
       toast(ficaNaRegua ? MSG_REGUA.clienteVolta : MSG_REGUA.clienteFora);

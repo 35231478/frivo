@@ -29,7 +29,7 @@ const ACCEPT_DOCUMENTO = ".pdf,.doc,.docx,.xls,.xlsx";
 function tamanhoLegivel(b: number) {
   if (b < 1024) return `${b} B`;
   if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
-  return `${(b / 1024 / 1024).toFixed(1)} MB`;
+  return `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
 }
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 

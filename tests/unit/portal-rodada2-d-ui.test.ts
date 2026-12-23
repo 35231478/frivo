@@ -197,7 +197,7 @@ describe("aceitar na gaveta de Solicitações", () => {
 
   it("sem contrato vigente: 'Sem contrato'; o servidor recusa (já tratada por outra pessoa): o erro fica no painel", async () => {
     respostas["/api/solicitacoes/s1/aceite"] = { status: 200, corpo: { ...ACEITE_S1, contrato: { modo: "sem-contrato", contratoId: null, opcoes: [] } } };
-    respostas["POST /api/solicitacoes/s1/aceitar"] = { status: 409, corpo: { erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." } };
+    respostas["POST /api/solicitacoes/s1/aceitar"] = { status: 409, corpo: { erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página." } };
     await montarGaveta();
     await aceitarDe("s1");
     expect(txt($("[data-sem-contrato]"))).toBe("Sem contrato");
@@ -206,7 +206,7 @@ describe("aceitar na gaveta de Solicitações", () => {
     await escolherEquipe();
     await clicar($("[data-aceitar-e-agendar]"));
     expect(post()!.corpo.contratoId).toBeNull();
-    expect(txt($("[data-aceite-gaveta]"))).toContain("Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa.");
+    expect(txt($("[data-aceite-gaveta]"))).toContain("Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página.");
     expect($("[data-gaveta]")!.getAttribute("data-gaveta-aceitando")).toBe("s1");
     expect(avisos.toast).not.toHaveBeenCalled();
   });

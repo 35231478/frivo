@@ -92,7 +92,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
       if (!res.ok) {
         // CNPJ ou e-mail de login já em uso: o servidor aponta o campo
         const campo = d.campo ?? (/CNPJ/.test(d.erro ?? "") ? "cnpj" : /login|e-mail/i.test(d.erro ?? "") ? "admin.email" : null);
-        erros.erroDaApi(d.campos ? d : campo ? { campos: { [campo]: d.erro } } : d, "Não foi possível criar a empresa.");
+        erros.erroDaApi(d.campos ? d : campo ? { campos: { [campo]: d.erro } } : d, "Não foi possível criar a empresa. Tente de novo.");
         return;
       }
       setCriada({ nome: f.nomeFantasia || f.razaoSocial, adminEmail: d.adminEmail, perfis: d.perfis, tiposOs: d.tiposOs });

@@ -94,7 +94,7 @@ export const chaveValida = (chave: string) => /^\d{44}$/.test(chave) && dvChave(
 
 /** Lê o XML. Erro (ErroNfe) com mensagem para o usuário quando não é uma NF-e 4.00 válida. */
 export function lerNfe(xml: string): NotaNfe {
-  if (!xml || !xml.trim()) throw new ErroNfe("Arquivo vazio.");
+  if (!xml || !xml.trim()) throw new ErroNfe("Arquivo vazio. Envie outro.");
   if (Buffer.byteLength(xml, "utf8") > TAMANHO_MAX_XML) throw new ErroNfe("Arquivo grande demais para uma NF-e (máx. 2 MB).");
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new ErroNfe("XML com DOCTYPE/ENTITY não é aceito.");
   let raiz: Record<string, any>;

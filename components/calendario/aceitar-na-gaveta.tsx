@@ -101,7 +101,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
         }),
       });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d, "Não foi possível aceitar a solicitação."); return; }
+      if (!res.ok) { erros.erroDaApi(d, "Não foi possível aceitar a solicitação. Tente de novo."); return; }
       toast(`Solicitação ${dados.numero} aceita e agendada para ${isoParaBr(dia)} às ${hora}.`);
       onAceito(dados.id);
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }

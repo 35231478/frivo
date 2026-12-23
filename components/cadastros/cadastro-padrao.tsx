@@ -770,7 +770,7 @@ function FormularioCadastro({
       });
       const d = await res.json().catch(() => null);
       // O erro do servidor cai no campo certo ({ erro, campos }: nome/código repetido, validação…)
-      if (!res.ok || !d?.id) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!res.ok || !d?.id) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       if (continuar && onSalvoContinuar) {
         onSalvoContinuar(d);
         erros.limparTudo();

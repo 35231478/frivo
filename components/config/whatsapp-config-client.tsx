@@ -54,7 +54,7 @@ export function WhatsappConfigClient() {
       setEs(d.embeddedSignup ?? null);
       aplicar(d.conta ?? null);
       if (!d.conta) setUsarAppDoFrivo(false);
-    }).catch(() => setMsg("Não foi possível carregar.")).finally(() => setCarregando(false));
+    }).catch(() => setMsg("Não foi possível carregar. Tente de novo.")).finally(() => setCarregando(false));
   }, []);
 
   async function salvar(gerarVerifyToken = false) {
@@ -94,7 +94,7 @@ export function WhatsappConfigClient() {
     }))) return;
     const res = await fetch("/api/configuracoes/whatsapp", { method: "DELETE" });
     if (res.ok) { setConta((c) => (c ? { ...c, ativo: false } : c)); toast("WhatsApp desconectado."); }
-    else setMsg(await erroDaResposta(res, "Não foi possível desconectar."));
+    else setMsg(await erroDaResposta(res, "Não foi possível desconectar. Tente de novo."));
   }
 
   async function enviarTeste() {

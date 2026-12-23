@@ -152,7 +152,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
     // A foto se salva na aba Dados (o "Salvar" é dela): escolhida de outra aba, a tela vai para Dados
     if (aba !== "dados") trocarAba("dados");
     try { setPreview(await redimensionar(file)); }
-    catch { falhaFoto("Não foi possível processar a imagem."); }
+    catch { falhaFoto("Não foi possível processar a imagem. Tente de novo."); }
   }
 
   async function enviarFoto(): Promise<boolean> {

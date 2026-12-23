@@ -53,13 +53,13 @@ function lerZip(buf: Buffer): Map<string, Buffer> {
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65_557); i--) {
     if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new ErroPlanilha("Arquivo Excel inválido ou corrompido.");
+  if (eocd < 0) throw new ErroPlanilha("Arquivo Excel inválido ou corrompido. Envie outro.");
   const total = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
   const arquivos = new Map<string, Buffer>();
   let soma = 0;
   for (let k = 0; k < total; k++) {
-    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw new ErroPlanilha("Arquivo Excel inválido ou corrompido.");
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw new ErroPlanilha("Arquivo Excel inválido ou corrompido. Envie outro.");
     const metodo = buf.readUInt16LE(p + 10);
     const tamComp = buf.readUInt32LE(p + 20);
     const tamReal = buf.readUInt32LE(p + 24);
@@ -71,7 +71,7 @@ function lerZip(buf: Buffer): Map<string, Buffer> {
     if (!/^(xl\/workbook\.xml|xl\/_rels\/workbook\.xml\.rels|xl\/sharedStrings\.xml|xl\/worksheets\/[^/]+\.xml)$/.test(nome)) continue;
     soma += tamReal;
     if (soma > MAX_DESCOMPACTADO) throw new ErroPlanilha("Planilha grande demais.");
-    if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) throw new ErroPlanilha("Arquivo Excel inválido ou corrompido.");
+    if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) throw new ErroPlanilha("Arquivo Excel inválido ou corrompido. Envie outro.");
     const ini = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const dados = buf.subarray(ini, ini + tamComp);
     if (metodo === 0) arquivos.set(nome, Buffer.from(dados));

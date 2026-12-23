@@ -59,9 +59,9 @@ describe("D10: estorno", () => {
     expect(motivoNaoEstornarPagamento({ status: "PAGO_PARCIAL" }, {})).toBeNull();
   });
   it("não pode: já estornado, conta cancelada, pagamento inexistente", () => {
-    expect(motivoNaoEstornarPagamento({ status: "PAGO_TOTAL" }, { estornadoEm: new Date() })).toBe("Este pagamento já foi estornado.");
+    expect(motivoNaoEstornarPagamento({ status: "PAGO_TOTAL" }, { estornadoEm: new Date() })).toBe("Este pagamento já foi estornado. Atualize a página.");
     expect(motivoNaoEstornarPagamento({ status: "CANCELADO" }, {})).toBe("Conta cancelada: o estorno não se aplica.");
-    expect(motivoNaoEstornarPagamento({ status: "PAGO_TOTAL" }, null)).toBe("Pagamento não encontrado.");
+    expect(motivoNaoEstornarPagamento({ status: "PAGO_TOTAL" }, null)).toBe("Pagamento não encontrado. Atualize a página.");
   });
   it("a linha do histórico: quem, quando (hora de Brasília) e o motivo", () => {
     expect(textoDoEstorno({ estornadoEm: "2026-11-06T13:30:00.000Z", estornadoPor: "Ana Souza", motivoEstorno: "Lançado em dobro" }))

@@ -120,7 +120,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
             body: JSON.stringify(novo ? { rt: true, crea, formacao, ...extras } : { nome: form.nome, crea, formacao, ...extras }),
           });
       if (!res.ok) {
-        const { erro, campos } = await lerErro(res, "Não foi possível salvar o responsável técnico.");
+        const { erro, campos } = await lerErro(res, "Não foi possível salvar o responsável técnico. Tente de novo.");
         setErros({
           ...(campos.crea && { numero: campos.crea }), ...(campos.cpf && { cpf: campos.cpf }), ...(campos.nome && { nome: campos.nome }),
           ...(campos.telefone && { telefone: campos.telefone }), ...(campos.email && { email: campos.email }), geral: erro,
@@ -151,7 +151,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
     const res = await fetch("/api/empresa", {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ responsavelTecnicoId: id }),
     }).catch(() => null);
-    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível tornar este o principal.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
+    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível tornar este o principal. Tente de novo.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
     setLista((l) => ordenarRts(l.map((x) => ({ ...x, principal: x.id === id }))));
     if (!silencioso) toast("Responsável técnico principal alterado.");
   }
@@ -167,7 +167,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
     const res = await fetch(`/api/tecnicos/${t.id}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rt: false }),
     }).catch(() => null);
-    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível remover.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
+    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível remover. Tente de novo.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
     setLista((l) => l.filter((x) => x.id !== t.id));
     toast("Responsável técnico removido da lista.");
   }

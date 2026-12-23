@@ -211,7 +211,7 @@ function DevolverSobras({ projetoId, sobras, etapas, onFechar, onDevolvido }: {
     try {
       const r = await fetch(`/api/projetos/${projetoId}/materiais/sobras`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ materiais: [...marcados] }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível devolver."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível devolver. Tente de novo."); return; }
       toast(d.devolvidos === 1 ? "1 sobra devolvida ao estoque." : `${d.devolvidos} sobras devolvidas ao estoque.`);
       for (const a of d.avisos ?? []) toast(a, "info");
       onDevolvido();
@@ -292,7 +292,7 @@ function Reservar({ projetoId, linha, etapa, osAbertas, etapas, onFechar, onRese
     try {
       const r = await fetch(`/api/projetos/${projetoId}/materiais/reserva`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ produtoId: linha.produtoId, ordemServicoId: osId, quantidade }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível reservar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível reservar. Tente de novo."); return; }
       toast(`Reservado para a OS ${d.os.numero}.`);
       for (const a of d.avisos ?? []) toast(a, "info");
       onReservado();

@@ -512,7 +512,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     });
     if (!reservada.count) {
       const existe = await tx.notaCompra.findFirst({ where: { id: notaId, empresaId }, select: { id: true } });
-      throw existe ? new ErroNota("Esta nota já foi lançada: o estoque e as contas não são lançados de novo.", 409) : new ErroNota("Nota não encontrada.", 404);
+      throw existe ? new ErroNota("Esta nota já foi lançada: o estoque e as contas não são lançados de novo.", 409) : new ErroNota("Nota não encontrada. Atualize a página.", 404);
     }
     if (escolhas.length) await aplicarEscolhas(tx, empresaId, notaId, escolhas, poderes);
     if (financeiro && temFinanceiroAqui) {

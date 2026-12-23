@@ -263,7 +263,7 @@ export async function gerarOsStartup(empresaId: string, projetoId: string, d: { 
   const ids = [...new Set(d.equipamentoIds)];
   if (!ids.length) throw new ErroProjeto("equipamentoIds", MSG_EQUIPAMENTOS_STARTUP);
   const tipo = await prisma.tipoOs.findFirst({ where: { id: d.tipoOsId, empresaId }, select: { id: true, nome: true } });
-  if (!tipo) throw new ErroProjeto("tipoOsId", "Tipo de OS não encontrado.", 404);
+  if (!tipo) throw new ErroProjeto("tipoOsId", "Tipo de OS não encontrado. Atualize a página.", 404);
   const equipamentos = await prisma.equipamento.findMany({ where: { id: { in: ids }, empresaId, projetoId, ativo: true }, select: { id: true } });
   if (equipamentos.length !== ids.length) throw new ErroProjeto("equipamentoIds", MSG_EQUIPAMENTO_NAO_ENCONTRADO, 404);
   const prep = await prepararExecucao(empresaId, {
@@ -297,7 +297,7 @@ export async function gerarOsStartup(empresaId: string, projetoId: string, d: { 
 async function validarResponsavel(empresaId: string, id: string | null) {
   if (!id) return null;
   const u = await prisma.usuario.findFirst({ where: { id, empresaId }, select: { nome: true } });
-  if (!u) throw new ErroProjeto("responsavelId", "Responsável não encontrado.", 404);
+  if (!u) throw new ErroProjeto("responsavelId", "Responsável não encontrado. Atualize a página.", 404);
   return u.nome;
 }
 async function pendencia(db: Db, empresaId: string, projetoId: string, id: string) {

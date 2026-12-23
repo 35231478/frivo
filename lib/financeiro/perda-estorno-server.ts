@@ -174,7 +174,7 @@ export async function estornarRecebimento(tx: Tx, p: { empresaId: string; contaI
       where: { id: r.id, estornadoEm: null },
       data: { estornadoEm: agora, motivoEstorno: motivo, estornadoPorId: p.usuarioId ?? null },
     });
-    if (ok.count !== 1) throw new ErroConta(409, "Este recebimento já foi estornado.");
+    if (ok.count !== 1) throw new ErroConta(409, "Este recebimento já foi estornado. Atualize a página.");
     valor = Number(r.valor);
     dataRecebida = r.data;
   } else {

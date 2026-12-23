@@ -138,7 +138,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
     if (!ok) return;
     const r = await fetch(`/api/categorias-financeiras/plano/${c.id}`, { method: "DELETE" });
     const d = await r.json().catch(() => null);
-    if (!r.ok) { toast(d?.erro ?? (inativa ? "Não foi possível inativar." : "Não foi possível excluir. Tente de novo."), "erro"); return; }
+    if (!r.ok) { toast(d?.erro ?? (inativa ? "Não foi possível inativar. Tente de novo." : "Não foi possível excluir. Tente de novo."), "erro"); return; }
     toast(d.resultado === "inativada" ? "Categoria inativada: ela já tinha uso." : c.grupo ? "Grupo excluído." : "Categoria excluída.");
     await carregar();
   };

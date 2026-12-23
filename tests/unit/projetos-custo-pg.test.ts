@@ -183,7 +183,7 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR B — a planilha de custo (PostgreSQL
       const r1 = await salvar([{ nome: "Equipamentos", itens: [item("Split", 1, 1), item("Da outra", 1, 1, { produtoId: "pOutra" })] }]);
       expect([r1.status, r1.json.campos]).toEqual([404, { "capitulos.0.itens.1.descricao": "Produto não encontrado. Atualize a página." }]);
       const r2 = await salvar([{ nome: "Mão de obra", grupo: "MAO_DE_OBRA", itens: [mo("cgOutra", 1, 2, 100)] }]);
-      expect([r2.status, r2.json.campos]).toEqual([404, { "capitulos.0.itens.0.cargoId": "Função não encontrada." }]);
+      expect([r2.status, r2.json.campos]).toEqual([404, { "capitulos.0.itens.0.cargoId": "Função não encontrada. Atualize a página." }]);
       await prisma.projeto.update({ where: { id: obra }, data: { dataInicio: null, dataFim: null } });
       const r3 = await salvar([{ nome: "Mão de obra", grupo: "MAO_DE_OBRA", itens: [mo("cgInst", 2, null, 190.91)] }]);
       expect([r3.status, r3.json.campos]).toEqual([400, { "capitulos.0.itens.0.dias": "Informe os dias: a obra não tem início e fim previstos." }]);

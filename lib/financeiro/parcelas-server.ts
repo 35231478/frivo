@@ -341,7 +341,7 @@ export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParce
  */
 export async function reajustarParcelas(tx: Prisma.TransactionClient, p: { empresaId: string; lancamentoId: string; novoTotal: number; usuarioId?: string | null; motivo: string }): Promise<string | null> {
   const lanc = await tx.contaReceber.findFirst({ where: { id: p.lancamentoId, empresaId: p.empresaId, status: "PARCELADO" }, select: { id: true, valor: true } });
-  if (!lanc) return "Conta parcelada não encontrada.";
+  if (!lanc) return "Conta parcelada não encontrada. Atualize a página.";
   const parcelas = await tx.contaReceber.findMany({ where: { lancamentoId: lanc.id, excluidaEm: null }, orderBy: { parcelaNumero: "asc" } });
   if (parcelas.some((x) => x.status === "RECEBIDO" || Number(x.valorRecebido) > 0)) return "Parcela com recebimento: o valor das parcelas não muda mais.";
   if (parcelas.some((x) => x.boletoStatus === "EMITIDO")) return "Parcela com boleto emitido: cancele o boleto antes.";

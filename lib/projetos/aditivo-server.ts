@@ -149,7 +149,7 @@ async function resolverLinhas(db: Db, empresaId: string, projetoId: string, linh
     // Sem Ver custo e margem, o custo que já estava gravado fica (a tela nem mostra a coluna)
     const custoUnitario = verCusto ? l.custoUnitario : custoAntes.get(i) ?? null;
     if (l.tipo === "NOVO") {
-      if (l.etapaId && !etapaOk.has(l.etapaId)) erros[`linhas.${i}.etapaId`] = "Etapa não encontrada.";
+      if (l.etapaId && !etapaOk.has(l.etapaId)) erros[`linhas.${i}.etapaId`] = "Etapa não encontrada. Atualize a página.";
       const linha = { tipo: "NOVO" as const, itemId: null, capitulo: l.capitulo, codigo: l.codigo, descricao: l.descricao ?? "", unidade: l.unidade, quantidadeAnterior: 0, quantidade: l.quantidade, valorUnitario: l.valorUnitario, custoUnitario, etapaId: l.etapaId };
       return { ...linha, valor: valorLinhaAditivo(linha) };
     }

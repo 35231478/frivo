@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   const u = guard.session.user!;
   const ctx: ContextoIA = { empresaId: u.empresaId, usuarioId: u.id, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role };
 
-  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "IA não configurada." }, { status: 503 });
+  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "IA não configurada. Fale com o administrador." }, { status: 503 });
 
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });

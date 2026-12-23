@@ -183,7 +183,7 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   let para: string | null = null;
   const decisao = decidirAviso({ ligado: config.avisarCliente, atrasoMs, evento: d.evento, chegadaRegistrada: !!chegada, osCancelada: os?.status === "CANCELADA" });
   if (!decisao.enviar) ({ status, detalhe } = decisao);
-  else if (!os) { status = "INDISPONIVEL"; detalhe = "OS não encontrada"; }
+  else if (!os) { status = "INDISPONIVEL"; detalhe = "OS não encontrada. Atualize a página."; }
   else {
     const dest = await destinatariosDaOs(os);
     if ("motivo" in dest) { status = "SEM_DESTINO"; detalhe = dest.motivo; }

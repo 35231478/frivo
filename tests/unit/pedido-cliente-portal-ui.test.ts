@@ -104,7 +104,7 @@ describe("portal: Pedido de compra", () => {
     await digitar($("[data-pc-numero]"), "4500123");
     await digitar($("[data-pc-valor]"), "abc");
     await enviar();
-    expect(txt($("[data-form-pedido-compra]"))).toContain("Valor inválido. Confira o campo.");
+    expect(txt($("[data-form-pedido-compra]"))).toContain("Valor inválido.");
     await digitar($("[data-pc-valor]"), "1.800,00");
     await enviar();
     expect(txt($("[data-erro-pc]"))).toBe("Anexe o pedido de compra (PDF ou foto).");
@@ -277,10 +277,10 @@ describe("escritório: conferir o pedido do portal", () => {
     expect(txt($("[data-gaveta-conferir]"))).toContain(MSG_MOTIVO_RECUSA);
     expect(chamadas.filter((c) => c.metodo === "POST")).toEqual([]);
     await digitar($("[data-motivo-recusa]"), "O valor não confere com a OS-1410.");
-    respostas["POST /api/pedidos-cliente/p1/conferir"] = { status: 409, corpo: { erro: "Este pedido já foi conferido." } };
+    respostas["POST /api/pedidos-cliente/p1/conferir"] = { status: 409, corpo: { erro: "Este pedido já foi conferido. Atualize a página." } };
     await clicar($("[data-confirmar-recusa]"));
     expect(chamadas.at(-1)!.corpo).toEqual({ acao: "recusar", motivo: "O valor não confere com a OS-1410." });
-    expect(txt($("[data-erro-conferir]"))).toBe("Este pedido já foi conferido.");
+    expect(txt($("[data-erro-conferir]"))).toBe("Este pedido já foi conferido. Atualize a página.");
     expect(nav.refresh).not.toHaveBeenCalled();
     respostas["POST /api/pedidos-cliente/p1/conferir"] = { status: 200, corpo: { ok: true } };
     await clicar($("[data-confirmar-recusa]"));

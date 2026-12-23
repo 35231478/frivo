@@ -150,7 +150,7 @@ function EnviarDocumento({ base, onFechar }: { base: string; onFechar: () => voi
     try {
       const res = await fetch(base, { method: "POST", body: fd });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível enviar o documento."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível enviar o documento. Tente de novo."); return; }
       toast("Documento enviado."); onFechar(); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }

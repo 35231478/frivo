@@ -128,7 +128,7 @@ export function TelaFormularios() {
   const [erroLista, setErroLista] = useState("");
   async function carregarLista() {
     setErroLista(""); setFormularios(null); setInativos(null);
-    const reserva = "Não foi possível carregar os formulários.";
+    const reserva = "Não foi possível carregar os formulários. Tente de novo.";
     try {
       const [at, inat] = await Promise.all([lerLista<Formulario>("/api/formularios", reserva), lerLista<Formulario>("/api/formularios?inativos=1", reserva)]);
       setFormularios(at); setInativos(inat);
@@ -185,7 +185,7 @@ export function TelaFormularios() {
     setExportandoExcel(true);
     const r = await fetch(`/api/formularios/${f.id}/excel`).catch(() => null);
     setExportandoExcel(false);
-    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível exportar.") : "Sem conexão. Tente de novo.", "erro"); return; }
+    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível exportar. Tente de novo.") : "Sem conexão. Tente de novo.", "erro"); return; }
     baixar(await r.blob(), nomeDoArquivo(f.nome, "xlsx"));
   }
 
@@ -234,7 +234,7 @@ export function TelaFormularios() {
       const res = await fetch(novo ? "/api/formularios" : `/api/formularios/${editando}`, {
         method: novo ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
-      if (!res.ok) { setErro(await erroDaResposta(res, novo ? "Não foi possível criar o formulário." : "Não foi possível salvar o formulário.")); return; }
+      if (!res.ok) { setErro(await erroDaResposta(res, novo ? "Não foi possível criar o formulário. Tente de novo." : "Não foi possível salvar o formulário. Tente de novo.")); return; }
       const salvo: Formulario = await res.json();
       setFormularios((p) => (novo ? [...(p ?? []), salvo] : (p ?? []).map((f) => (f.id === salvo.id ? salvo : f))).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
       setEditando(null);

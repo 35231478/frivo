@@ -75,7 +75,7 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
       const r = await faturarOrcamento({ empresaId, usuarioId, orcamentoId, parcelamento });
       if (r.tipo === "criada") cobranca = { feito: "criada", numero: r.fatura.numero, id: r.fatura.id };
       else if (r.tipo === "existente") cobranca = { feito: "existente", numero: r.fatura.numero, id: r.fatura.id };
-      else cobranca = { feito: "nao", motivo: r.tipo === "nao-encontrado" ? "Orçamento não encontrado." : r.erro };
+      else cobranca = { feito: "nao", motivo: r.tipo === "nao-encontrado" ? "Orçamento não encontrado. Atualize a página." : r.erro };
     }
   } catch (e) {
     console.error("[orcamento aprovado] cobrança automática", orcamentoId, e);

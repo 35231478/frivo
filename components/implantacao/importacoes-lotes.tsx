@@ -48,10 +48,10 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
     try {
       const r = await fetch(`/api/importacao/lotes/${l.id}`);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.erro || "Não foi possível carregar a prévia.");
+      if (!r.ok) throw new Error(j.erro || "Não foi possível carregar a prévia. Tente de novo.");
       setPrevia(j);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível carregar a prévia.");
+      setErro(e instanceof Error ? e.message : "Não foi possível carregar a prévia. Tente de novo.");
     } finally {
       setCarregando(false);
     }

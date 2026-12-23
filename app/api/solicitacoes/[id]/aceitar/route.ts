@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   });
   if (!os || !ehOrigemSolicitacao(os.origem)) return NextResponse.json({ erro: "Solicitação não encontrada. Atualize a página." }, { status: 404 });
   if (os.status !== SOLICITACAO_PENDENTE.status)
-    return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
+    return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página." }, { status: 409 });
 
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (mudou) await tx.osHistorico.create({ data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Urgência reclassificada", detalhes: mudou } });
     return true;
   });
-  if (!atualizado) return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
+  if (!atualizado) return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página." }, { status: 409 });
 
   return NextResponse.json({ ok: true, id, numero: os.chamadoNumero ?? os.numero, data: `${y}-${String(mo).padStart(2, "0")}-${String(di).padStart(2, "0")}` });
 }

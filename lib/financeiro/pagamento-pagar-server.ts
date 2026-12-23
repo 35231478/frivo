@@ -98,7 +98,7 @@ export async function estornarPagamentoPagar(tx: Tx, p: { empresaId: string; con
     where: { id: pg!.id, estornadoEm: null },
     data: { estornadoEm: new Date(), motivoEstorno: motivo, estornadoPorId: p.usuarioId ?? null },
   });
-  if (ok.count !== 1) throw new ErroConta(409, "Este pagamento já foi estornado.");
+  if (ok.count !== 1) throw new ErroConta(409, "Este pagamento já foi estornado. Atualize a página.");
   const juros = Number(pg!.jurosMulta ?? 0);
   const ajuste = ajusteDoTotal(pg!);
   if (ajuste !== 0) {

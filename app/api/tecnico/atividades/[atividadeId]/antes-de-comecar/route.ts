@@ -59,7 +59,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "A IA não está ligada nesta instalação.", fallback: true }, { status: 503, headers: SEM_CACHE });
   const usuarioId = guard.session.user.id;
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) {
-    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido.`, fallback: true }, { status: 429, headers: SEM_CACHE });
+    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.`, fallback: true }, { status: 429, headers: SEM_CACHE });
   }
   const uso = { empresaId, usuarioId, permissoes: permissoes as Permissoes, role };
   const pergunta = "[app] antes de começar IA";

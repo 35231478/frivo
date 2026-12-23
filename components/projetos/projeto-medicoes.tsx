@@ -174,7 +174,7 @@ function NovaMedicao({ base, sugerido, onFechar, onCriada }: { base: string; sug
     try {
       const res = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ periodoInicio: inicio, periodoFim: fim }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível criar a medição."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível criar a medição. Tente de novo."); return; }
       toast(`Medição ${d.numero} criada.`);
       onCriada(d.id);
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -618,7 +618,7 @@ export function AprovarMedicao({ url, titulo, sucesso, aviso, onFechar, onAprova
     try {
       const res = await fetch(`${url}/aprovar`, { method: "POST", body: f });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível aprovar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível aprovar. Tente de novo."); return; }
       toast(sucesso ?? `${titulo} aprovada.`);
       onAprovada();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -695,7 +695,7 @@ function LiberarRetencao({ base, valor, diasVencimento, onFechar, onLiberada }: 
     try {
       const res = await fetch(`${base}/retencao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vencimento }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível liberar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível liberar. Tente de novo."); return; }
       toast(`Retenção liberada: ${(d.contas as string[]).join(", ")}.`);
       onLiberada();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }

@@ -148,7 +148,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
       mensagem: `Fica livre para outro equipamento. ${item.equipamento?.nome ?? "O equipamento"} e o histórico não mudam.`,
       perigo: true, confirmarTexto: "Desvincular",
     }))) return;
-    await gravar(item, { equipamentoId: null }, `Etiqueta ${item.codigo} desvinculada.`, "Não foi possível desvincular a etiqueta.");
+    await gravar(item, { equipamentoId: null }, `Etiqueta ${item.codigo} desvinculada.`, "Não foi possível desvincular a etiqueta. Tente de novo.");
   }
 
   const selo = (x: QrItem) => (
@@ -311,7 +311,7 @@ function ModalGerar({ aberto, onFechar, onPronto, proximoCodigo }: { aberto: boo
     setErro(""); setGerando(true);
     try {
       const res = await fetch("/api/qrcodes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantidade }) });
-      if (!res.ok) { setErro(await erroDa(res, "Não foi possível gerar os QR Codes.")); return; }
+      if (!res.ok) { setErro(await erroDa(res, "Não foi possível gerar os QR Codes. Tente de novo.")); return; }
       onPronto(quantidade);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
   }
@@ -356,7 +356,7 @@ function ModalVincular({ item, equipamentos, onFechar, onPronto }: { item: QrIte
     setErro(""); setSalvando(true);
     try {
       const res = await fetch(`/api/qrcodes/${item.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoId }) });
-      if (!res.ok) { setErro(await erroDa(res, "Não foi possível vincular a etiqueta.")); return; }
+      if (!res.ok) { setErro(await erroDa(res, "Não foi possível vincular a etiqueta. Tente de novo.")); return; }
       limpar();
       onPronto(item.codigo);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

@@ -193,7 +193,7 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
       if (!res.ok) {
         // Técnico e equipe são um campo só na tela
         if (d?.campos && (d.campos.tecnicoId || d.campos.equipeId)) d.campos.executor = d.campos.tecnicoId ?? d.campos.equipeId ?? MSG_TECNICO_E_EQUIPE;
-        erros.erroDaApi(d ?? {}, "Não foi possível salvar a etapa."); return;
+        erros.erroDaApi(d ?? {}, "Não foi possível salvar a etapa. Tente de novo."); return;
       }
       toast(existente ? (d?.mudou === false ? "Nada mudou." : `Etapa salva.${d?.osExecutor ?? ""}`) : "Etapa criada.");
       onFechar(); router.refresh();
@@ -291,7 +291,7 @@ function AplicarModelo({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: 
     const sim = await confirmar({ titulo: `Excluir o modelo ${m.nome}?`, mensagem: "As obras que já usaram o modelo não mudam.", confirmarTexto: "Excluir", perigo: true });
     if (!sim) return;
     const res = await fetch(`/api/projetos/modelos/${m.id}`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) { toast("Não foi possível excluir o modelo.", "erro"); return; }
+    if (!res?.ok) { toast("Não foi possível excluir o modelo. Tente de novo.", "erro"); return; }
     toast("Modelo excluído."); if (escolhido === m.id) setEscolhido(""); void carregar();
   }
 
@@ -346,7 +346,7 @@ function SalvarModelo({ projetoId, onFechar }: { projetoId: string; onFechar: ()
         if (sim) { setSalvando(false); return salvar(true); }
         erros.erroDaApi(d, MSG_MODELO_EXISTE); return;
       }
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o modelo."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o modelo. Tente de novo."); return; }
       toast(d.substituiu ? "Modelo substituído." : "Modelo salvo.");
       onFechar();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }

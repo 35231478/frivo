@@ -62,7 +62,7 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
     const ok = await confirmar({ titulo: "Remover vínculo?", mensagem: `${nome} deixa de aparecer nos vínculos desta OS (e esta OS, nos dela).`, confirmarTexto: "Remover", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/ordens/${osId}/vinculos?vinculoId=${encodeURIComponent(vinculoId)}`, { method: "DELETE" });
-    if (!r.ok) { toast("Não foi possível remover o vínculo.", "erro"); return; }
+    if (!r.ok) { toast("Não foi possível remover o vínculo. Tente de novo.", "erro"); return; }
     setLigadas((l) => l.filter((x) => x.vinculoId !== vinculoId));
   }
 

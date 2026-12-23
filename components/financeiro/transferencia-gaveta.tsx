@@ -95,7 +95,7 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
         method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a transferência."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a transferência. Tente de novo."); return; }
       onFechar();
       toast(editando ? "Transferência salva." : "Transferência criada.");
       router.refresh();

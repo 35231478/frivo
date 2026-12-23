@@ -42,7 +42,7 @@ export function EmailTemplatesClient() {
     setCarregando(true); setErroCarga("");
     try {
       const r = await fetch("/api/email/templates");
-      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar os modelos de e-mail.")); return; }
+      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar os modelos de e-mail. Tente de novo.")); return; }
       const d = await r.json().catch(() => null);
       if (!Array.isArray(d)) { setErroCarga("Não foi possível carregar os modelos de e-mail. Tente de novo."); return; }
       setTemplates(d);
@@ -54,7 +54,7 @@ export function EmailTemplatesClient() {
     setCarregando(true);
     try {
       const res = await fetch("/api/email/templates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurarPadroes: true }) });
-      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível carregar os modelos padrão."), "erro"); return; }
+      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível carregar os modelos padrão. Tente de novo."), "erro"); return; }
       const d = await res.json();
       const lista = Array.isArray(d) ? d : [];
       const novos = lista.length - templates.length;
@@ -77,7 +77,7 @@ export function EmailTemplatesClient() {
         toast("Modelo de e-mail salvo.");
       } else {
         // Gravação nunca falha em silêncio (UX-3)
-        toast(await erroDaResposta(res, "Não foi possível salvar o modelo."), "erro");
+        toast(await erroDaResposta(res, "Não foi possível salvar o modelo. Tente de novo."), "erro");
       }
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }

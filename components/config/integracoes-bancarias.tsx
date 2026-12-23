@@ -34,7 +34,7 @@ export function IntegracoesBancarias() {
     setErroCarga("");
     try {
       const r = await fetch("/api/integracoes/bancos");
-      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar as integrações bancárias.")); return; }
+      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar as integrações bancárias. Tente de novo.")); return; }
       setBancos((await r.json()).bancos ?? []);
     } catch { setErroCarga("Sem conexão ao carregar as integrações bancárias."); }
   }

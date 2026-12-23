@@ -19,7 +19,7 @@ export const maxDuration = 60;
  * de lá falam de IA e da chave da Anthropic; aqui a pessoa só precisa saber o que fazer (regra: sem cara de IA na tela).
  */
 const MSG_TELA: Record<number, string> = {
-  400: "Não foi possível abrir este arquivo.",
+  400: "Não foi possível abrir este arquivo. Tente de novo.",
   413: "Arquivo grande demais para ler.",
   422: "Não foi possível ler este documento. Tente outra foto ou preencha à mão.",
   429: "Muitas leituras ao mesmo tempo. Tente de novo em instantes.",
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     const conhecido = e instanceof ErroOcr || e instanceof ErroDocumento;
     if (!conhecido) console.error("[ler-documento] leitura com IA falhou:", e);
-    const mensagem = conhecido ? e.message : "Não foi possível ler o documento agora.";
+    const mensagem = conhecido ? e.message : "Não foi possível ler o documento agora. Tente de novo.";
     const status = conhecido ? e.status : 502;
     // Em ia_uso fica o motivo técnico; na tela, o texto da leitura (sem falar de IA nem de chave)
     await registrarUso({ ctx, pergunta, erro: mensagem, duracaoMs: Date.now() - inicio });

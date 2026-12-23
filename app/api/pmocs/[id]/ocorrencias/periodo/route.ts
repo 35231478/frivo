@@ -26,7 +26,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   const user = guard.session.user!;
   return responder(async () => {
     const r = await trazerDoPeriodo(id, user.empresaId, user.id);
-    if (!r) throw new (await import("@/lib/pmoc-ocorrencias-server")).ErroOcorrencia("PMOC não encontrado", 404);
+    if (!r) throw new (await import("@/lib/pmoc-ocorrencias-server")).ErroOcorrencia("PMOC não encontrado. Atualize a página.", 404);
     return r;
   });
 }

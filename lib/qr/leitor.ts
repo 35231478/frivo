@@ -243,7 +243,7 @@ export function causaSemCamera(erro: unknown): string {
   if (nome === "NotFoundError" || nome === "OverconstrainedError") return "Nenhuma câmera encontrada.";
   if (nome === "NotReadableError" || nome === "AbortError") return "A câmera está em uso por outro app.";
   if (nome === "SemApiCamera") return "Este navegador não abre a câmera aqui.";
-  return "Não foi possível abrir a câmera.";
+  return "Não foi possível abrir a câmera. Tente de novo.";
 }
 
 export const MSG_SEM_API_CAMERA = "Este navegador não abre a câmera aqui. Tire uma foto do QR ou digite o código.";

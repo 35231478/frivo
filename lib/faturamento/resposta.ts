@@ -31,7 +31,7 @@ export async function lerParcelamento(req: Request): Promise<ParcelamentoFaturar
 
 /** Resposta HTTP do "Faturar" (orçamento e OS usam a mesma) */
 export function respostaFaturar(r: ResultadoFaturar, rotuloOrigem: "Orçamento" | "OS") {
-  if (r.tipo === "nao-encontrado") return NextResponse.json({ erro: rotuloOrigem === "OS" ? "OS não encontrada." : "Orçamento não encontrado." }, { status: 404 });
+  if (r.tipo === "nao-encontrado") return NextResponse.json({ erro: rotuloOrigem === "OS" ? "OS não encontrada. Atualize a página." : "Orçamento não encontrado. Atualize a página." }, { status: 404 });
   if (r.tipo === "bloqueado") return NextResponse.json({ erro: r.erro }, { status: 409 });
   if (r.tipo === "vazio") return NextResponse.json({ erro: r.erro }, { status: 400 });
   const parcial = r.tipo === "criada" ? r.parcial : undefined;

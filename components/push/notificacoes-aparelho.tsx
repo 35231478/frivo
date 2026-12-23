@@ -78,7 +78,7 @@ export function NotificacoesAparelho({ modo }: { modo: "app" | "escritorio" }) {
   async function trocarTipo(id: string, ligado: boolean) {
     setTipos((ts) => ts?.map((t) => (t.id === id ? { ...t, ligado } : t)) ?? ts);
     const r = await fetch("/api/push/preferencias", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [id]: ligado }) }).catch(() => null);
-    if (!r?.ok) { setTipos((ts) => ts?.map((t) => (t.id === id ? { ...t, ligado: !ligado } : t)) ?? ts); toast("Não foi possível salvar a preferência.", "erro"); }
+    if (!r?.ok) { setTipos((ts) => ts?.map((t) => (t.id === id ? { ...t, ligado: !ligado } : t)) ?? ts); toast("Não foi possível salvar a preferência. Tente de novo.", "erro"); }
   }
   async function revogar(a: Aparelho) {
     // auditoria 05/12, N10: confirmação da casa antes de revogar (o aparelho deixa de receber; se for este, desliga aqui)
@@ -91,7 +91,7 @@ export function NotificacoesAparelho({ modo }: { modo: "app" | "escritorio" }) {
     });
     if (!ok) return;
     const r = await fetch(`/api/push/aparelhos/${encodeURIComponent(a.id)}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível revogar o aparelho.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível revogar o aparelho. Tente de novo.", "erro"); return; }
     toast(`${a.aparelho}: não recebe mais notificações.`);
     if (este) await desativarNesteAparelho();
     await carregar();

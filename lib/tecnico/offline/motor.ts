@@ -137,7 +137,7 @@ const definitiva = (status: number) => status >= 400 && status < 500 && ![401, 4
  */
 export function motivoRecusaEnvio(status: number, erroServidor?: string | null): string | null {
   const motivo = erroServidor?.trim().replace(/\.$/, "");
-  if (status === 403) return `${motivo || "Sem permissão"}: o seu acesso não permite enviar o que foi gravado. Nada foi perdido; fale com o escritório.`;
+  if (status === 403) return `${motivo || "Sem permissão para esta ação. Fale com o administrador."}: o seu acesso não permite enviar o que foi gravado. Nada foi perdido; fale com o escritório.`;
   if (status === 413) return "Envio grande demais: o app tenta de novo, uma gravação por vez. Nada foi perdido.";
   if (definitiva(status)) return `O servidor recusou o envio${motivo ? ` (${motivo})` : ""}. Nada foi perdido; o app tenta de novo.`;
   if (status >= 500 && status < 600) return `O servidor está com problema agora (erro ${status}). Nada foi perdido; o app tenta de novo sozinho.`;

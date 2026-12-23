@@ -32,7 +32,7 @@ export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
       setNiveis(j.niveis);
     } catch (e) {
       setNiveis(antes);
-      setErro({ tipo, texto: e instanceof Error ? e.message : "Não foi possível gravar agora." });
+      setErro({ tipo, texto: e instanceof Error ? e.message : "Não foi possível gravar agora. Tente de novo." });
     } finally {
       setGravando(null);
     }

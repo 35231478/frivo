@@ -39,7 +39,7 @@ export function TrocarSenhaObrigatoriaForm({ nome, email, destino }: { nome: str
         body: JSON.stringify({ senhaAtual: atual, novaSenha: nova, confirmar }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível trocar a senha."); return; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível trocar a senha. Tente de novo."); return; }
       // Carga completa: o cookie da sessão já volta regravado (sem a troca pendente)
       window.location.assign(destino);
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }

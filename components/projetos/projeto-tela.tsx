@@ -410,7 +410,7 @@ function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto;
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/situacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ situacao: para, motivo: motivo.trim() || null }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível mudar a situação."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível mudar a situação. Tente de novo."); return; }
       if (encerra && nFuturas && cancelarOs) {
         const rotulo = para === "CANCELADO" ? "cancelada" : "entregue";
         const r = await cancelarFuturasDaObra(projeto.id, `Obra ${projeto.numero} ${rotulo}${motivo.trim() ? `: ${motivo.trim()}` : "."}`);
@@ -458,7 +458,7 @@ function AjustarAvanco({ projeto, onFechar }: { projeto: Projeto; onFechar: () =
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/avanco`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avancoManual: n, motivo: motivo.trim() || null }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível ajustar o avanço."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível ajustar o avanço. Tente de novo."); return; }
       toast(n === null ? "Avanço calculado pelas etapas." : "Avanço ajustado.");
       onFechar(); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }

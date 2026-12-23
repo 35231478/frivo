@@ -199,7 +199,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
       await navigator.clipboard.writeText(publicUrl());
       toast(`Link copiado. A ${doc.toLowerCase()} segue em rascunho.`);
     } catch {
-      setFeedback({ tipo: "erro", msg: "Não foi possível copiar o link." });
+      setFeedback({ tipo: "erro", msg: "Não foi possível copiar o link. Tente de novo." });
     }
   }
 

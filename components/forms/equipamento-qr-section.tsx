@@ -72,7 +72,7 @@ export function EquipamentoQrSection({
       const res = await fetch(`/api/equipamentos/${equipamentoId}/qrcode`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
       });
-      if (!res.ok) { setErro(await erroDa(res, "Não foi possível gerar o QR Code.")); return; }
+      if (!res.ok) { setErro(await erroDa(res, "Não foi possível gerar o QR Code. Tente de novo.")); return; }
       const d = await res.json();
       setQr({ id: d.id, codigo: d.codigo });
       toast(`QR Code ${d.codigo} gerado.`);
@@ -87,7 +87,7 @@ export function EquipamentoQrSection({
       const res = await fetch(`/api/equipamentos/${equipamentoId}/qrcode`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ qrcodeId: selecionado }),
       });
-      if (!res.ok) { setErro(await erroDa(res, "Não foi possível vincular o QR Code.")); return; }
+      if (!res.ok) { setErro(await erroDa(res, "Não foi possível vincular o QR Code. Tente de novo.")); return; }
       const d = await res.json();
       setQr({ id: d.id, codigo: d.codigo });
       toast(`QR Code ${d.codigo} vinculado.`);
@@ -105,7 +105,7 @@ export function EquipamentoQrSection({
     setErro(""); setCarregando(true);
     try {
       const res = await fetch(`/api/equipamentos/${equipamentoId}/qrcode`, { method: "DELETE" });
-      if (!res.ok) { setErro(await erroDa(res, "Não foi possível desvincular o QR Code.")); return; }
+      if (!res.ok) { setErro(await erroDa(res, "Não foi possível desvincular o QR Code. Tente de novo.")); return; }
       toast(`Etiqueta ${qr.codigo} desvinculada.`);
       setQr(null); setImagem(""); setUrlPublica(""); setSelecionado("");
       onMudou?.();

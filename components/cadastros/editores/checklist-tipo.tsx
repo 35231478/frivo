@@ -75,7 +75,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
         const r = await fetch(`/api/tipos-equipamento/${tipoId}/checklist${modeloId ? `?modelo=${modeloId}` : ""}`);
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !d || !Array.isArray(d.itens)) { setErroLeitura((d && typeof d.erro === "string" && d.erro) || "Não foi possível carregar o checklist."); return; }
+        if (!r.ok || !d || !Array.isArray(d.itens)) { setErroLeitura((d && typeof d.erro === "string" && d.erro) || "Não foi possível carregar o checklist. Tente de novo."); return; }
         setItens(d.itens.map(daApi));
         setSugestao(Array.isArray(d.sugestao) ? d.sugestao : []);
         setModelos(Array.isArray(d.modelos) ? d.modelos : []);

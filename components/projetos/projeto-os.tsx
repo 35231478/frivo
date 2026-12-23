@@ -275,7 +275,7 @@ function Reagendar({ projetoId, onFechar }: { projetoId: string; onFechar: () =>
     try {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmar: true, motivo: motivo.trim() || undefined }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível reagendar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível reagendar. Tente de novo."); return; }
       const f = d.feito;
       toast(`Agenda atualizada: ${contarOs(f.movidas, "movida", "movidas")}, ${contarOs(f.criadas, "criada", "criadas")}, ${contarOs(f.canceladas.length, "cancelada", "canceladas")}.${f.travadas.length ? ` Ficaram: ${f.travadas.map((t: { numero: string }) => t.numero).join(", ")}.` : ""}`);
       onFechar(); router.refresh();
@@ -333,7 +333,7 @@ export function CancelarFuturas({ projeto, onFechar, motivoSugerido }: { projeto
     try {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ etapaId: etapaId || null, motivo: motivo.trim(), confirmar: true }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível cancelar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível cancelar. Tente de novo."); return; }
       const f = d.feito;
       toast(`${contarOs(f.canceladas.length, "cancelada", "canceladas")}.${f.travadas.length ? ` Ficaram: ${f.travadas.map((t: { numero: string; motivo: string }) => `${t.numero} (${t.motivo})`).join(", ")}.` : ""}`);
       onFechar(); router.refresh();
@@ -399,7 +399,7 @@ function LigarOs({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: () => 
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/os`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ numero, etapaId: etapaId || null }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível adicionar a OS."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível adicionar a OS. Tente de novo."); return; }
       toast(`${d.numero} adicionada à obra.`); onFechar(); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }
   }

@@ -51,7 +51,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const placa = parsed.data.placa.toUpperCase().trim();
   if (placa !== existente.placa) {
     const dup = await veiculoComPlaca(empresaId, placa, id);
-    if (dup) return NextResponse.json({ erro: "Placa já cadastrada" }, { status: 409 });
+    if (dup) return NextResponse.json({ erro: "Placa já cadastrada. Confira a placa." }, { status: 409 });
   }
 
   const { documentos, responsavelId, equipeId, proximaRevisaoData, seguroVencimento, fotos: fotosBrutas, fotosRotulos: rotulosBrutos, ...rest } = parsed.data;

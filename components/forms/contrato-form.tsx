@@ -509,7 +509,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         if (!unidadeIds.includes(id)) unidadeIds = [id, ...unidadeIds];
         setLocalPendente(null);
         setValue("unidadeIds", unidadeIds);
-      } catch (e) { erros.validar({ unidadeIds: e instanceof Error ? e.message : "Não foi possível cadastrar o local do cliente." }); return; }
+      } catch (e) { erros.validar({ unidadeIds: e instanceof Error ? e.message : "Não foi possível cadastrar o local do cliente. Tente de novo." }); return; }
     }
     const payload: any = {
       // CT-08: os padrões do schema (renovação automática e alertas) não vão; a rota também os ignora

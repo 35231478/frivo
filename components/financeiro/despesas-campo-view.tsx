@@ -108,7 +108,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
     try {
       const r = await fetch(`/api/despesas-campo?${consulta}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
-      if (!r.ok || !j) { setErroLista((j && typeof j.erro === "string" && j.erro) || "Não foi possível carregar as despesas."); return; }
+      if (!r.ok || !j) { setErroLista((j && typeof j.erro === "string" && j.erro) || "Não foi possível carregar as despesas. Tente de novo."); return; }
       setExcluidas(j.excluidas ?? []);
       if (j.situacoes) setSituacoes(j.situacoes);
       if (typeof j.qtdExcluidas === "number") setQtdExcluidas(j.qtdExcluidas);
@@ -138,7 +138,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
     try {
       const r = await fetch("/api/despesas-campo/lote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...marcadas], acao, ...(motivo && { motivo }) }) });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { toast(j?.erro ?? "Não foi possível.", "erro"); return; }
+      if (!r.ok) { toast(j?.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       const feitas = j.feitas.length, puladas = j.puladas.length;
       toast(`${feitas} ${acao === "aprovar" ? (feitas === 1 ? "aprovada" : "aprovadas") : (feitas === 1 ? "recusada" : "recusadas")}${puladas ? ` · ${puladas} ficaram de fora (${j.puladas[0].motivo})` : ""}.`, puladas ? "info" : undefined);
       setRecusaEmMassa(false);

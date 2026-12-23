@@ -419,7 +419,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   // vale enquanto a solicitação está pendente — evita "recusar" algo já aceito.
   const recusa = body?.recusa === true;
   if (recusa && !ehSolicitacaoPendente(os))
-    return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
+    return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página." }, { status: 409 });
 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
   const r = await cancelarOs(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo, role: session.user!.role, permissoes: session.user!.permissoes }, { recusa });

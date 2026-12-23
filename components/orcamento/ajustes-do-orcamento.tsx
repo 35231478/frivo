@@ -154,7 +154,7 @@ export function AjustesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
       setEstado({ disponivel: !!d.disponivel, rascunho: !!d.rascunho, ajustes: d.ajustes ?? [], versoes: d.versoes ?? [], margemQueFecha: d.margemQueFecha ?? null });
       setErroCarga(null);
     } catch (e) {
-      setErroCarga(e instanceof Error ? e.message : "Não foi possível abrir.");
+      setErroCarga(e instanceof Error ? e.message : "Não foi possível abrir. Tente de novo.");
     }
   }, [orcamentoId]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -170,7 +170,7 @@ export function AjustesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
       setEstado((s) => (s ? { ...s, ajustes: [d.ajuste, ...s.ajustes] } : s));
       setPedido("");
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora.");
+      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora. Tente de novo.");
     } finally {
       setPensando(null);
     }
@@ -191,7 +191,7 @@ export function AjustesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
       await carregar();
       return "ok";
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora.");
+      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora. Tente de novo.");
       return (e as { precoTabela?: boolean }).precoTabela ? "motivo" : "erro";
     } finally {
       setOcupado(false);
@@ -210,7 +210,7 @@ export function AjustesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
       toast("Versão guardada.");
       await carregar();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora.");
+      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora. Tente de novo.");
     } finally {
       setOcupado(false);
     }
@@ -225,7 +225,7 @@ export function AjustesDoOrcamento({ orcamentoId, podeEditar }: { orcamentoId: s
       router.refresh();
       await carregar();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora.");
+      setErro(e instanceof Error ? e.message : "Não foi possível concluir agora. Tente de novo.");
     } finally {
       setOcupado(false);
     }

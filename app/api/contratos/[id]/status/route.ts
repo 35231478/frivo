@@ -36,7 +36,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts): troca o status e grava o histórico
   const r = await mudarStatusContrato(id, novoStatus as StatusContrato, { empresaId, usuarioId, usuarioNome: session.user!.name ?? "usuário", motivo: motivo ?? undefined });
-  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Contrato não encontrado" : r.motivo }, { status: statusHttp(r) });
+  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Contrato não encontrado. Atualize a página." : r.motivo }, { status: statusHttp(r) });
   const historico = r.dados!.historico as any;
 
   return NextResponse.json({

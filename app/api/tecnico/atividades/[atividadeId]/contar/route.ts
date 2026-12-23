@@ -44,7 +44,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const ctx = await carregarContexto(atorDaSessao(guard.session), atividadeId, corpo.data.equipamentoId ? { equipamentoId: corpo.data.equipamentoId } : {});
   if (!ctx.ok) return ctx.resposta;
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
-    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido.` }, { status: 429, headers: SEM_CACHE });
+    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.` }, { status: 429, headers: SEM_CACHE });
   }
 
   const osId = ctx.atividade.ordemServico.id;

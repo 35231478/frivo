@@ -72,7 +72,7 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
     }).catch(() => null);
     setOcupado(null);
-    if (!r?.ok) { toast("Não foi possível mudar a situação da anotação.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível mudar a situação da anotação. Tente de novo.", "erro"); return; }
     toast(`Anotação marcada como ${ROTULO_STATUS[status].toLowerCase()}.`);
     router.refresh();
   }
@@ -92,7 +92,7 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
     setOcupado(a.id);
     const r = await fetch(urlDaImagem(a.id, imagemId), { method: "DELETE" }).catch(() => null);
     setOcupado(null);
-    if (!r?.ok) { toast("Não foi possível tirar a imagem.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível tirar a imagem. Tente de novo.", "erro"); return; }
     toast("Imagem tirada.");
     router.refresh();
   }

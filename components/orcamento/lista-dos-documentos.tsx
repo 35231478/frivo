@@ -60,7 +60,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
       setItens(d.itens ?? []);
       setResumo(d.preco ?? null);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível abrir a lista.");
+      setErro(e instanceof Error ? e.message : "Não foi possível abrir a lista. Tente de novo.");
     }
   }, [orcamentoId]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -75,7 +75,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
       setResumo(d.preco ?? null);
       setCortada(!!d.cortada);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível montar a lista.");
+      setErro(e instanceof Error ? e.message : "Não foi possível montar a lista. Tente de novo.");
     } finally {
       setMontando(false);
     }
@@ -89,7 +89,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
       }));
       setItens((prev) => (prev ?? []).map((i) => (i.id === item.id ? d.item : i)));
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível salvar a linha.");
+      setErro(e instanceof Error ? e.message : "Não foi possível salvar a linha. Tente de novo.");
     } finally {
       setMexendo(null);
     }
@@ -101,7 +101,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
       const d = await lerJson(await fetch(`/api/orcamentos/${orcamentoId}/ia/itens/deslocamento`, { method: "POST" }));
       setItens((prev) => [...(prev ?? []).filter((i) => i.id !== d.item.id), d.item]);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível criar a linha.");
+      setErro(e instanceof Error ? e.message : "Não foi possível criar a linha. Tente de novo.");
     } finally {
       setMexendo(null);
     }

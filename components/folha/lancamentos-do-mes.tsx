@@ -99,7 +99,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
         body: JSON.stringify(editando ? c : { colaboradorId, ...c }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar o lançamento."); if (res.status === 409) void carregar(); return; }
+      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar o lançamento. Tente de novo."); if (res.status === 409) void carregar(); return; }
       toast(editando ? "Lançamento alterado." : LANCADO[r.tipo]);
       setEditando(null); setR(novo()); erros.limparTudo();
       await carregar(); aoMudar?.();

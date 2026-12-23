@@ -215,7 +215,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   // Locais (07/12): copiar e compartilhar levam o nome, o endereço numa linha e o link do mapa
   async function copiarEndereco(u: Unidade) {
     try { await navigator.clipboard.writeText(textoDoLocal(u)); toast("Endereço copiado."); }
-    catch { toast("Não foi possível copiar o endereço.", "erro"); }
+    catch { toast("Não foi possível copiar o endereço. Tente de novo.", "erro"); }
   }
   async function compartilharEndereco(u: Unidade) {
     const texto = textoDoLocal(u);

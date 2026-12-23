@@ -242,7 +242,7 @@ describe("QR Codes (lista)", () => {
     await abrir(GERENCIA);
     await clicar(naLinha("q1", "[data-desvincular-qr]"));
     await clicar($("[data-confirmar-sim]"));
-    expect(await toasts()).toEqual([["Não foi possível desvincular a etiqueta.", "erro"]]);
+    expect(await toasts()).toEqual([["Não foi possível desvincular a etiqueta. Tente de novo.", "erro"]]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 
@@ -655,7 +655,7 @@ describe("Equipamentos", () => {
       respostas["POST /api/equipamentos/eq1/qrcode"] = { status: 502, corpo: null, texto: "<html>Bad Gateway</html>" };
       await abrir(null);
       await clicar($("[data-gerar-qr]"));
-      expect(txt($("[data-erro-qr]"))).toBe("Não foi possível gerar o QR Code.");
+      expect(txt($("[data-erro-qr]"))).toBe("Não foi possível gerar o QR Code. Tente de novo.");
       expect($("[data-gerar-qr]")).toBeTruthy();
     });
   });

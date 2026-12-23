@@ -200,7 +200,7 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
     try {
       const res = await fetch(url ?? base, { method: url ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...corpo, versao: a?.versao ?? null }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o aditivo."); return null; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o aditivo. Tente de novo."); return null; }
       if (!url) { toast(`${tituloAditivo(d.numero)} criado.`); router.refresh(); onCriado(d.id); return d.id; }
       toast("Aditivo salvo."); await carregar(); onMudou(); return aditivoId;
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); return null; } finally { setSalvando(false); }

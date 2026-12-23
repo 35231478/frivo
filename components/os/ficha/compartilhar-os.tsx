@@ -31,7 +31,7 @@ export function CompartilharOs({ osId, aberto, onFechar, podeEnviar, pedidoAceit
     if (!aberto) return;
     let vivo = true;
     fetch(`/api/ordens/${osId}/compartilhar`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
-      if (vivo) setLink(d ?? { link: null, tipo: null, motivo: "Não foi possível ler o link da OS." });
+      if (vivo) setLink(d ?? { link: null, tipo: null, motivo: "Não foi possível ler o link da OS. Tente de novo." });
     }).catch(() => { if (vivo) setLink({ link: null, tipo: null, motivo: "Sem conexão." }); });
     return () => { vivo = false; };
   }, [aberto, osId]);

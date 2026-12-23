@@ -20,7 +20,7 @@ export const DICA_A_CONFERIR = "Lançado pelo técnico no app. Com materiais cob
 export const MSG_TRAVA_FATURAR_CAMPO = "Há material de campo a conferir nesta OS: confirme ou exclua da cobrança cada item em Comercial › Itens da OS antes de faturar.";
 export const MSG_PRECO_CAMPO = "Informe o preço de venda (maior que zero).";
 export const MSG_QTD_CAMPO = "Informe a quantidade (maior que zero).";
-export const MSG_JA_CONFERIDO = "Este material de campo já foi conferido.";
+export const MSG_JA_CONFERIDO = "Este material de campo já foi conferido. Atualize a página.";
 export const MSG_USE_CONFERENCIA = "Material de campo a conferir: use Confirmar ou Excluir da cobrança.";
 
 /** O uso em campo entra na cobrança? Só no "Cobrado à parte", e nunca o que consome um material já cobrado na OS. */

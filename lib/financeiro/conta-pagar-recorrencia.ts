@@ -285,7 +285,7 @@ export function regraDoEscopo(regra: RegraRecorrencia, alvo: Competencia, mudanc
 /* ───────── mensagens ───────── */
 
 export const MSG_SEM_PERMISSAO = "Sem permissão para esta ação. Fale com o administrador.";
-export const MSG_ENCERRADA = "Esta despesa recorrente já foi encerrada.";
+export const MSG_ENCERRADA = "Esta despesa recorrente já foi encerrada. Atualize a página.";
 export const MSG_JA_RECORRENTE = "Esta conta já faz parte de uma despesa recorrente.";
 export const MSG_CONTA_PAGA = "Conta já paga não muda: lance um estorno ou um ajuste.";
 

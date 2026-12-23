@@ -32,7 +32,7 @@ export async function emitirBoletosDoLote(empresaId: string, ids: string[], usua
   const r: ResultadoBoletosLote = { feitas: [], ignoradas: [], total: 0 };
   for (const id of unicos) {
     const c = porId.get(id);
-    if (!c) { r.ignoradas.push({ id, numero: "—", motivo: "Conta não encontrada." }); continue; }
+    if (!c) { r.ignoradas.push({ id, numero: "—", motivo: "Conta não encontrada. Atualize a página." }); continue; }
     const motivo = motivoNaoEmitirBoleto(c);
     if (motivo) { r.ignoradas.push({ id, numero: c.numero, motivo }); continue; }
     try {

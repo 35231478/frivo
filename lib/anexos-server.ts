@@ -18,7 +18,7 @@ const erroTamanho = (max: number): ResultadoValidacao =>
 
 function validarBytes(bytes: Uint8Array, nomeOriginal: string, op: Opcoes): ResultadoValidacao {
   const tamanhoMax = op.tamanhoMax ?? TAMANHO_MAX_ANEXO;
-  if (bytes.length === 0) return { ok: false, erro: "Arquivo vazio." };
+  if (bytes.length === 0) return { ok: false, erro: "Arquivo vazio. Envie outro." };
   if (bytes.length > tamanhoMax) return erroTamanho(tamanhoMax);
   const nome = nomeSeguro(nomeOriginal);
   const tipo = identificarTipo(bytes, nome);

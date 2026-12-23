@@ -138,7 +138,7 @@ export async function POST(req: NextRequest) {
       r = { ok: false, codigo: "nao_encontrado", motivo: "Não encontrado (ou de outra empresa)" };
     } else if (!podeAcao(permissoes, user.role, entidade, acao)) {
       // Mesma permissão da ação individual, conferida por item
-      r = { ok: false, codigo: "sem_permissao", motivo: "Sem permissão para esta ação" };
+      r = { ok: false, codigo: "sem_permissao", motivo: "Sem permissão para esta ação. Fale com o administrador." };
     } else {
       try {
         r = await executar(itemId, ctx);

@@ -189,7 +189,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
         // Faltou coluna obrigatória: em vez de só recusar, abre o "Ligar colunas" com a planilha dela
         if (d.ligar) { setLigar(d.ligar); setAnalise(null); setEtapa("escolher"); return; }
         setXmlRecusados(d.xmlRecusados ?? []);
-        setErro(d.erro ?? "Não foi possível ler a planilha."); setEtapa(confirmar ? "previa" : "escolher"); return;
+        setErro(d.erro ?? "Não foi possível ler a planilha. Tente de novo."); setEtapa(confirmar ? "previa" : "escolher"); return;
       }
       // "Gravar o que falta": soma com a ida anterior; o que ela gravou volta como "Já lançada" e não é "de fora"
       if (confirmar) { setResultado(anterior ? somarIdas(anterior, d) : d); setEtapa("feito"); onConcluido?.(); }

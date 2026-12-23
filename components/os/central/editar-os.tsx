@@ -209,7 +209,7 @@ export function EditarOs({
         const res = await fetch(`/api/ordens/${os.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
         const d = await res.json().catch(() => null);
         // Recusado (sem permissão, registro fechado): a gaveta fica aberta com o que foi digitado
-        if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar a OS."); return; }
+        if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar a OS. Tente de novo."); return; }
         atualizada = d;
       }
       const salvouCampos = alterados.length > 0 || limparAgenda;
@@ -229,7 +229,7 @@ export function EditarOs({
           setConflitoAvisado(conflito ? `${dia}|${hora}` : null);
           const motivo = conflito
             ? `${d.erro} Para mover mesmo assim, clique em Salvar de novo.`
-            : (d && typeof d.erro === "string" && d.erro) || (visita ? "Não foi possível reagendar a visita." : "Não foi possível reagendar a OS.");
+            : (d && typeof d.erro === "string" && d.erro) || (visita ? "Não foi possível reagendar a visita. Tente de novo." : "Não foi possível reagendar a OS. Tente de novo.");
           // O erro vai para o campo (dia/hora) quando o servidor diz qual; senão, para a faixa
           erros.erroDaApi({ ...(d ?? {}), erro: salvouCampos ? `Os campos da OS foram salvos, mas o dia não: ${motivo}` : motivo }, motivo);
           if (salvouCampos) onAtualizado(atualizada);

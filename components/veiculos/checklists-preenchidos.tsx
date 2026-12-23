@@ -116,7 +116,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
       if (soAlertas) p.set("alertas", "1");
       if (limite !== PAGINA_CHECKLISTS) p.set("limite", String(limite));
       const res = await fetch(`/api/checklists?${p}`, { cache: "no-store" });
-      if (!res.ok) { setErroLista(await erroDa(res, "Não foi possível carregar os checklists.")); setLista([]); setTotal(null); return; }
+      if (!res.ok) { setErroLista(await erroDa(res, "Não foi possível carregar os checklists. Tente de novo.")); setLista([]); setTotal(null); return; }
       const d = await res.json();
       const linhas = Array.isArray(d) ? d : [];
       setLista(linhas);
@@ -147,7 +147,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
     setOcupado(c.id);
     try {
       const res = await fetch(`/api/checklists/${c.id}`, { method: "DELETE" });
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível inativar o checklist."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível inativar o checklist. Tente de novo."), "erro"); return; }
       toast("Checklist inativado. Está na aba Inativos.");
       await carregar(aba); onMudou?.();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
@@ -157,7 +157,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
     setOcupado(c.id);
     try {
       const res = await fetch(`/api/checklists/${c.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: true }) });
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível reativar o checklist."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível reativar o checklist. Tente de novo."), "erro"); return; }
       toast("Checklist reativado.");
       await carregar(aba); onMudou?.();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
@@ -288,7 +288,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
       try {
         const res = await fetch(`/api/checklists/${id}`, { cache: "no-store" });
         if (!vivo) return;
-        if (!res.ok) { setErro(await erroDa(res, "Não foi possível abrir o checklist.")); return; }
+        if (!res.ok) { setErro(await erroDa(res, "Não foi possível abrir o checklist. Tente de novo.")); return; }
         const c: Detalhe = await res.json();
         if (!vivo) return;
         setD(c);
@@ -319,7 +319,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
         }),
       };
       const res = await fetch(`/api/checklists/${d.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-      if (!res.ok) { setErro(await erroDa(res, "Não foi possível salvar o checklist.")); return; }
+      if (!res.ok) { setErro(await erroDa(res, "Não foi possível salvar o checklist. Tente de novo.")); return; }
       toast("Checklist atualizado.");
       onSalvo?.();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
