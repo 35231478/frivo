@@ -13,7 +13,7 @@ import { rotuloMedicao } from "@/lib/faturamento/fatura";
 const SELECT_LINHA = {
   id: true, status: true, numero: true, autorizadaEm: true, criadoEm: true, tomadorNome: true, tomadorCpfCnpj: true,
   origem: true, medicaoId: true, ordemServicoId: true, valorServicos: true, ambiente: true, motivo: true,
-  plugnotasId: true, pdfUrl: true, xmlUrl: true,
+  plugnotasId: true, pdfUrl: true, xmlUrl: true, cancelamentoStatus: true,
   medicao: { select: { numero: true, avulsa: true } },
   ordemServico: { select: { numero: true } },
 } as const;
@@ -46,6 +46,8 @@ function paraTela(n: Linha) {
     ordemServicoId: n.ordemServicoId, osNumero: n.ordemServico?.numero ?? null,
     valorServicos: Number(n.valorServicos), ambiente: n.ambiente, motivo: n.motivo,
     temPdf: !!n.plugnotasId && !!n.pdfUrl, temXml: !!n.plugnotasId && !!n.xmlUrl,
+    /** O pedido de cancelamento (lib/nfse/cancelamento): "Cancelamento em análise" etc. abaixo da situação */
+    cancelamentoStatus: n.cancelamentoStatus,
   };
 }
 export type NotaLinha = ReturnType<typeof paraTela>;
@@ -113,7 +115,7 @@ export async function detalheNota(empresaId: string, id: string, agora = new Dat
     where: { id, empresaId },
     include: {
       itens: { select: { descricao: true, quantidade: true, valorTotal: true, valorDesconto: true } },
-      eventos: { orderBy: { criadoEm: "desc" }, take: 100, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
+      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
       emitidaPor: { select: { nome: true } },
       medicao: { select: { id: true, numero: true, avulsa: true } },
       ordemServico: { select: { id: true, numero: true } },

@@ -26,6 +26,7 @@ import { comNumero } from "@/lib/numeracao-server";
 import { gravarItensOrcamento, validarMateriaisDoOrcamento } from "@/lib/orcamentos/materiais-server";
 import { fixarCustosDosMateriais } from "@/lib/orcamentos/estoque-margem-server";
 import { fecharPendenciasPeloOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
+import { levarFotosDaVistoria } from "@/lib/orcamentos/fotos-vistoria-server";
 import type { Permissoes } from "@/lib/permissoes";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { semDerrubarOcorrencias } from "@/lib/ocorrencias/servidor";
@@ -263,6 +264,10 @@ export async function POST(req: NextRequest) {
   if (data.conversaWhatsappId) await vincularOrcamentoCriado(session.user!, empresaId, data.conversaWhatsappId, { id: orcamento.id, codigo: orcamento.codigo, clienteId: orcamento.clienteId });
   // R5: o orçamento nasceu da OS (origem ou vinculada): a pendência "Orçamento a fazer" dela fecha (nunca derruba o orçamento)
   await semDerrubarPendencia(() => fecharPendenciasPeloOrcamento(empresaId, orcamento, [data.osOrigemId, ...data.ordensServicoIds], usuarioId!));
+  // Vistoria: as fotos dela entram na proposta (rascunho: dá para tirar); quem não vê OS cria sem elas
+  if (data.osOrigemId && pode(session.user!.permissoes as Permissoes, "ordens", "visualizar", session.user!.role)) {
+    await semDerrubarPendencia(() => levarFotosDaVistoria(empresaId, orcamento.id, data.osOrigemId!, usuarioId!));
+  }
   // A34: as ocorrências escolhidas ficam ligadas ao orçamento (nunca derruba o orçamento)
   if (tiposOcorrencia.length) {
     await semDerrubarOcorrencias("orçamento", () => ligarOcorrenciasAoOrcamento(empresaId, data.ocorrenciaIds!, orcamento, usuarioId!, tiposOcorrencia));

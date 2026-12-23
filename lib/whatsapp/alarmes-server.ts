@@ -18,8 +18,6 @@ import { contaDaEmpresa } from "./conta-server";
 import { lerPreferencias, type PreferenciasAtendimento } from "./preferencias";
 import { formatarTelefone } from "./telefone";
 
-/** O máximo de conversas olhadas por vez (o corte grosso do banco já deixa só as candidatas) */
-export const LIMITE_CANDIDATAS = 500;
 
 export interface AlarmeConversa {
   conversaId: string;
@@ -63,7 +61,6 @@ export async function alarmesAbertos(empresaId: string, agora: Date = new Date()
       vinculos: { select: { criadoEm: true }, orderBy: { criadoEm: "desc" }, take: 1 },
     },
     orderBy: { abertaEm: "asc" },
-    take: LIMITE_CANDIDATAS,
   });
   const out: AlarmeConversa[] = [];
   for (const c of linhas) {

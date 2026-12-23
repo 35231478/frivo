@@ -46,6 +46,8 @@ export interface ItemTabela {
   custoUnit?: number | null;
   /** R5: a linha entrou sugerida pelo que foi visto na OS de origem; o motivo (não é gravado) */
   sugeridaDaOs?: string;
+  /** Vistoria: os metros medidos, que valem no lugar do padrão quando os materiais do kit chegam (não é gravado) */
+  metrosMedidos?: number | null;
   /** A linha veio da lista lida dos documentos do orçamento (lib/ia/orcamento/itens); salvar a marca como levada (não é gravada) */
   daLista?: DaLista;
   /** Tabela única (components/orcamento/itens-unicos): de qual lista a linha é (não é gravado) */
@@ -613,6 +615,7 @@ function BuscaCatalogo({
   const mostrarTabela = daTabela.slice(0, LIMITE);
   const mostrarGeral = geral.slice(0, LIMITE);
   const filtrados = [...mostrarTabela, ...mostrarGeral];
+  const restantes = daTabela.length + geral.length - filtrados.length;
   const comGrupos = !!tabelaDoClienteId && daTabela.length > 0;
 
   return (
@@ -663,6 +666,11 @@ function BuscaCatalogo({
             {mostrarTabela.map((c) => <OpcaoCatalogo key={c.id} c={c} tabela={tabela} onClick={() => { onSelect(c); setQuery(""); setAberto(false); }} />)}
             {comGrupos && mostrarGeral.length > 0 && <CabecalhoGrupo data-grupo-busca="geral">Catálogo geral</CabecalhoGrupo>}
             {mostrarGeral.map((c) => <OpcaoCatalogo key={c.id} c={c} tabela={tabela} onClick={() => { onSelect(c); setQuery(""); setAberto(false); }} />)}
+            {restantes > 0 && (
+              <p className="px-3 py-2 text-xs text-ink-subtle border-t border-surface-border" data-catalogo-restantes>
+                {`Mais ${restantes}. ${q ? "Continue digitando" : "Digite o nome ou o código"} para achar.`}
+              </p>
+            )}
             {/* Cadastro rápido no rodapé do dropdown */}
             {cadastros.length > 0 && (
               <div className="sticky bottom-0 divide-y divide-surface-border border-t border-surface-border bg-surface-alt">
