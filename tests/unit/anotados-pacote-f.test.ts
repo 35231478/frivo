@@ -106,6 +106,8 @@ describe("O10: vencimento da cobrança do contrato", () => {
     expect(PRAZO_PADRAO_DIAS).toBe(30);
     expect(ymd(vencimentoDaCompetencia(c, 2027, 1))).toBe("2027-01-31");
     expect(ymd(vencimentoDaCompetencia(c, 2027, 1, 1))).toBe("2027-01-31");
+    // faturar no dia 1 não é vencer no dia 1
+    expect(ymd(vencimentoDaCompetencia({ ...c, diaFaturamento: 1 }, 2027, 1))).toBe("2027-01-31");
   });
   it("o dia do contrato ou o do cliente, sem dias: vence nesse dia, como sempre (nada muda para quem já cobra)", () => {
     expect(ymd(vencimentoDaCompetencia({ ...c, diaFaturamento: 10 }, 2027, 1))).toBe("2027-01-10");
@@ -147,5 +149,7 @@ describe("O3: perfil de Técnico sem ficha de técnico", () => {
   });
   it("o app mostra o aviso de quem não está ligado a um técnico", () => {
     expect(ler("lib/tecnico/sessao.ts")).toContain("não está ligado a um técnico ativo");
+    // o guia do primeiro acesso não cobre o aviso: só abre com a ficha ligada
+    expect(ler("app/tecnico/page.tsx")).toContain("configApp.primeiroAcesso.ativo && tecnico");
   });
 });

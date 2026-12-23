@@ -160,13 +160,16 @@ export const diaFaturamentoDe = (c: Pick<CobrancaContrato, "diaFaturamento" | "d
   c.diaFaturamento ?? c.diaFixoMes ?? c.diaVencimento ?? diaCliente ?? 1;
 
 /**
- * Os dias depois do dia de faturamento. Os dias informados valem (até 0). Sem dias, vence no dia próprio do contrato
- * (faturamento, dia fixo ou vencimento) ou no dia do cliente que não é o 1 de fábrica, como sempre. Sem nenhum dos
- * dois, 30 dias depois do dia 1: antes vencia no 1º dia da competência (padrão Conta Azul: o prazo, não o dia 1).
+ * Os dias depois do dia de faturamento. Os dias informados valem (até 0). Sem dias, vence no próprio dia, como sempre:
+ * o de faturamento do contrato, o dia fixo ou de vencimento dele, ou o do cliente. Só o dia de faturamento 1 (o de
+ * fábrica no cliente) não é prazo: 30 dias depois, e não o 1º dia da competência (padrão Conta Azul).
  */
 export const PRAZO_PADRAO_DIAS = 30;
-export const diasDoPrazo = (c: Pick<CobrancaContrato, "diasAposVencimento" | "diaFaturamento" | "diaFixoMes" | "diaVencimento">, diaCliente?: number | null) =>
-  c.diasAposVencimento ?? ((c.diaFaturamento ?? c.diaFixoMes ?? c.diaVencimento) != null || (diaCliente ?? 1) > 1 ? 0 : PRAZO_PADRAO_DIAS);
+export function diasDoPrazo(c: Pick<CobrancaContrato, "diasAposVencimento" | "diaFaturamento" | "diaFixoMes" | "diaVencimento">, diaCliente?: number | null): number {
+  if (c.diasAposVencimento != null) return c.diasAposVencimento;
+  if (c.diaFaturamento == null && (c.diaFixoMes ?? c.diaVencimento) != null) return 0;
+  return (c.diaFaturamento ?? diaCliente ?? 1) > 1 ? 0 : PRAZO_PADRAO_DIAS;
+}
 
 /** Vencimento da previsão de uma competência (mes 1–12): dia de faturamento + regra de vencimento + dia não útil */
 export function vencimentoDaCompetencia(
