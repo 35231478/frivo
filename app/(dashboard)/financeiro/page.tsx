@@ -7,7 +7,7 @@ import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, larguraNaGrade, lerPreferencia, type BlocoId } from "@/lib/dashboard/blocos";
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
-import { COOKIE_OCULTAR_VALORES, HREF_NOVO, NOVO_DO_PAINEL, valoresOcultos, type ItemNovo } from "@/lib/dashboard/visao-geral";
+import { COOKIE_OCULTAR_VALORES, HREF_NOVO, NOVO_DO_PAINEL, valoresOcultos, type ItemDoPainel, type ItemNovo } from "@/lib/dashboard/visao-geral";
 import { PersonalizarDashboard } from "@/components/dashboard/personalizar-dashboard";
 import { BlocoComErro } from "@/components/dashboard/ui";
 import { BotaoOcultarValores, ValoresDoPainel } from "@/components/dashboard/valores";
@@ -40,12 +40,15 @@ export default async function FinanceiroDashboardPage() {
   // O que o perfil pode criar (as mesmas exigências das telas de cadastro). O perfil somente leitura
   // (Contador) não cria nada: o Novo e os atalhos somem.
   const gravaAqui = !user.somenteLeitura;
-  const podeCriar: Partial<Record<ItemNovo, boolean>> = {
+  const podeCriar: Partial<Record<ItemDoPainel, boolean>> = {
     receber: podeVer("financeiro", "contasReceber") && gravaAqui,
     pagar: podeVer("financeiro", "fluxoCaixa") && gravaAqui,
+    transferencia: podeVer("financeiro", "fluxoCaixa") && gravaAqui,
   };
   const itensNovo = NOVO_DO_PAINEL.financeiro.filter((k) => podeCriar[k]);
   const acao = (k: ItemNovo, rotulo: string) => (podeCriar[k] ? { rotulo, href: HREF_NOVO[k] } : null);
+  // Como o "+ Nova venda" do Conta Azul, em cima do gráfico de vendas (a mesma permissão da tela da Nova fatura)
+  const novaFatura = podeVer("financeiro", "medicoes") && gravaAqui ? { rotulo: "Nova fatura", href: "/financeiro/faturas/nova" } : null;
   const largura = larguraNaGrade(visiveis);
   // O A faturar abre a lista de orçamentos: só com a permissão dela e o módulo ligado
   const verOrcamentos = podeVer("orcamentos") && empresaTemModulo(desligados, "orcamentos");
@@ -58,7 +61,7 @@ export default async function FinanceiroDashboardPage() {
       case "receber-pagar": return <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} />;
       case "saldo": return <SecaoSaldo d={d as DadosBloco["saldo"]} verExtrato={podeVer("financeiro", "fluxoCaixa")} />;
       case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} />;
-      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} />;
+      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} novaFatura={novaFatura} />;
       default: return null;
     }
   }

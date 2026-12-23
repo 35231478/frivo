@@ -55,8 +55,10 @@ export const HREF_NOVO: Record<ItemNovo, string> = {
   receber: "/financeiro/contas-receber/nova",
   pagar: "/financeiro/contas-pagar/nova",
 };
-/** O operacional cria OS, orçamento, cliente e contrato (como o "Novo registro" do Conta Azul); o financeiro, receita e despesa */
-export const NOVO_DO_PAINEL = { operacional: ["os", "orcamento", "cliente", "contrato"], financeiro: ["receber", "pagar"] } as const satisfies Record<string, readonly ItemNovo[]>;
+/** A transferência entre contas abre a gaveta ali mesmo, sem sair do painel (como no "Novo registro" do Conta Azul): não tem tela própria */
+export type ItemDoPainel = ItemNovo | "transferencia";
+/** O operacional cria OS, orçamento, cliente e contrato (como o "Novo registro" do Conta Azul); o financeiro, receita, despesa e transferência */
+export const NOVO_DO_PAINEL = { operacional: ["os", "orcamento", "cliente", "contrato"], financeiro: ["receber", "pagar", "transferencia"] } as const satisfies Record<string, readonly ItemDoPainel[]>;
 
 /**
  * O extrato só dos lançamentos sem conta financeira (o "(Em branco)" do extrato, `contas=branco`, CONTA_EM_BRANCO de

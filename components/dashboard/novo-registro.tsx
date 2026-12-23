@@ -1,8 +1,12 @@
 "use client";
 
-import { ArrowDownCircle, ArrowUpCircle, Calculator, ChevronDown, ClipboardList, FileSignature, Plus, UserPlus } from "lucide-react";
+import { useState } from "react";
+import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, Calculator, ChevronDown, ClipboardList, FileSignature, Plus, UserPlus } from "lucide-react";
+import { TransferenciaGaveta, type ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
+import { toast } from "@/components/ui/avisos";
+import { chaveHojeBR } from "@/lib/fuso";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
-import { HREF_NOVO, type ItemNovo } from "@/lib/dashboard/visao-geral";
+import { HREF_NOVO, type ItemDoPainel, type ItemNovo } from "@/lib/dashboard/visao-geral";
 import { textoAtalho } from "@/lib/atalhos/novo";
 
 const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus }> = {
@@ -15,18 +19,34 @@ const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus
 };
 
 /** O botão primário "Novo" com o menu (como o "+ Novo registro" do Conta Azul); cada item mostra o atalho de teclado (Alt+letra) */
-export function NovoRegistro({ itens }: { itens: ItemNovo[] }) {
+export function NovoRegistro({ itens }: { itens: ItemDoPainel[] }) {
+  // A transferência abre aqui mesmo: as contas (com o saldo) só são lidas quando alguém pede
+  const [contas, setContas] = useState<ContaTransferencia[] | null>(null);
+  async function transferir() {
+    try {
+      const r = await fetch("/api/financeiro/transferencias");
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !Array.isArray(d?.contas)) { toast(d?.erro ?? "Não foi possível abrir a transferência. Tente de novo.", "erro"); return; }
+      setContas(d.contas as ContaTransferencia[]);
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); }
+  }
   if (!itens.length) return null;
-  return (
+  return (<>
     <MenuAcoes rotulo="Novo" largura="min-w-48" dadosGatilho={{ "data-acao": "novo-painel" }}
       classeGatilho="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-acento text-white text-sm font-medium hover:bg-acento-hover"
       gatilho={<><Plus className="w-4 h-4" aria-hidden /> Novo <ChevronDown className="w-4 h-4" aria-hidden /></>}>
-      {(fechar) => itens.map((id) => (
+      {(fechar) => itens.map((id) => (id === "transferencia" ? (
+        <ItemMenu key={id} id="novo-transferencia" icone={ArrowLeftRight} onClick={() => { fechar(); void transferir(); }}>Transferência</ItemMenu>
+      ) : (
         <ItemMenu key={id} id={`novo-${id}`} icone={ITENS[id].icone} href={ITENS[id].href} onClick={fechar} dados={{ "data-atalho": textoAtalho(id) }}>
           <span className="flex-1">{ITENS[id].rotulo}</span>
           <kbd className="hidden md:inline-block ml-4 text-[10px] font-medium text-ink-subtle border border-surface-border rounded px-1.5 py-0.5" aria-label={`Atalho: ${textoAtalho(id)}`}>{textoAtalho(id)}</kbd>
         </ItemMenu>
-      ))}
+      )))}
     </MenuAcoes>
+    {itens.includes("transferencia") && (
+      <TransferenciaGaveta aberto={!!contas} onFechar={() => setContas(null)} contas={contas ?? []} hoje={chaveHojeBR()} />
+    )}
+  </>
   );
 }
