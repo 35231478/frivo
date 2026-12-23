@@ -43,6 +43,7 @@ import {
 } from "@/lib/nfse/central";
 import type { DadosCentral, DetalheNota, NotaLinha } from "@/lib/nfse/central-server";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { EmAbertoNfseLista } from "@/components/fiscal/em-aberto-nfse";
 import { BotoesTopoNotas, LoteNotas } from "@/components/fiscal/lote-notas";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { SituacaoEmissao } from "@/components/fiscal/situacao-emissao";
@@ -61,7 +62,7 @@ export function NotasCentralView({ dados, emissao = null }: { dados: DadosCentra
 }
 
 /**
- * Link do card "Em aberto" (auditoria 05/12, F10): a lista de medições aprovadas no MESMO período da
+ * Link das faturas em aberto (auditoria 05/12, F10): a lista de medições aprovadas no MESMO período da
  * central. As duas telas leem o período da URL com lerPeriodo e filtram a medição pela data de criação;
  * só o padrão muda (a central abre no mês corrente, as medições em "todo o período"). Por isso os
  * parâmetros de período da URL vão como estão e, sem nenhum, vai o mês que a central está mostrando.
@@ -100,7 +101,7 @@ export function totalDoPeriodo(r: DadosCentral["resumo"]) {
 function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: SituacaoEmissaoTela | null }) {
   const router = useRouter();
   const { filtros, resumo } = dados;
-  // O perfil somente leitura (Contador) não abre as medições: o card Em aberto fica sem o link
+  // O perfil somente leitura (Contador) não emite: o "Em aberto" fica só com o número
   const { somenteLeitura, pode } = usePermissoes();
   const { selecionados, ativa: comSelecao, limpar } = useSelecaoLinhas();
   const selecionadas = useMemo(() => dados.notas.filter((n) => selecionados.has(n.id)), [dados.notas, selecionados]);
@@ -138,10 +139,11 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
   }, [router]);
 
   const totalPeriodo = useMemo(() => totalDoPeriodo(resumo), [resumo]);
+  const situacao = dados.emAberto ? "aberto" : filtros.situacao;
   // A faixa filtra a situação; a parte marcada de novo (ou o Total do período) volta para todas
   const escolherParte = (id: string) => {
-    if (id !== "periodo") navegar({ situacao: filtros.situacao === id ? null : id });
-    else if (filtros.situacao) navegar({ situacao: null });
+    if (id !== "periodo") navegar({ situacao: situacao === id ? null : id });
+    else if (situacao) navegar({ situacao: null });
   };
   // Ordenar por Data ou Valor (como no Conta Azul): a coluna de novo inverte; trocar de coluna começa do maior
   const ordenar = (k: string) => {
@@ -198,8 +200,9 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         paramBusca="q" navegar={navegar}
         filtros={[
           { id: "situacao", label: "Situação", params: ["situacao"], render: () => (
-            <select value={filtros.situacao ?? ""} onChange={(e) => navegar({ situacao: e.target.value || null })} aria-label="Situação" className={inputFiltro(filtros.situacao)} data-filtro-situacao>
+            <select value={situacao} onChange={(e) => navegar({ situacao: e.target.value || null })} aria-label="Situação" className={inputFiltro(situacao)} data-filtro-situacao>
               <option value="">Todas as situações</option>
+              {!somenteLeitura && <option value="aberto">Em aberto</option>}
               {(Object.keys(GRUPOS_SITUACAO) as GrupoSituacao[]).map((g) => <option key={g} value={g}>{GRUPOS_SITUACAO[g].rotulo}</option>)}
             </select>
           ) },
@@ -215,11 +218,11 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       </div>
 
       {/* A faixa do período (e do ambiente escolhido), na ordem e no jeito do Conta Azul: a quantidade no rótulo e o valor
-          embaixo. "Em aberto" conta faturas (ainda sem nota) e leva a elas. O total soma o que o período tem para virar
+          embaixo. "Em aberto" conta faturas (ainda sem nota) e abre a lista delas aqui mesmo. O total soma o que o período tem para virar
           nota: as com falha e as canceladas ficam de fora (totalDoPeriodo) */}
-      <FaixaQuantidade rotuloAcessivel="Notas do período" ativa={filtros.situacao || "periodo"} onEscolher={escolherParte} partes={[
+      <FaixaQuantidade rotuloAcessivel="Notas do período" ativa={situacao || "periodo"} onEscolher={escolherParte} partes={[
         { id: "aberto", rotulo: "Em aberto", cor: "text-previsto-texto", q: resumo.aberto.q, v: resumo.aberto.v, dica: DICA_EM_ABERTO,
-          ...(somenteLeitura ? { parada: true } : { href: hrefMedicoesEmAberto(searchParams, filtros.periodo.mes) }) },
+          ...(somenteLeitura && { parada: true }) },
         { id: "transmissao", rotulo: "Em transmissão", cor: "text-atencao-texto", ...resumo.transmissao, dica: DICAS_PARTES.transmissao },
         { id: "emitidas", rotulo: "Emitidas", cor: "text-ok-texto", ...resumo.emitidas, dica: DICAS_PARTES.emitidas },
         { id: "falha", rotulo: "Com falha", cor: "text-atrasado-texto", ...resumo.falha, dica: DICAS_PARTES.falha },
@@ -228,7 +231,9 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       ]} />
 
       <div className="card overflow-hidden">
-        {dados.notas.length === 0 ? (
+        {dados.emAberto ? (
+          <EmAbertoNfseLista dados={dados.emAberto} hrefFaturas={hrefMedicoesEmAberto(searchParams, filtros.periodo.mes)} onVoltar={() => navegar({ situacao: null })} />
+        ) : dados.notas.length === 0 ? (
           <ListaVazia mensagem={`Nenhuma nota em ${filtros.periodo.tipo === "mes" ? filtros.periodo.rotulo.toLowerCase() : "o período"}`} busca={filtros.q || undefined} onLimpar={() => { setBusca(""); navegar({ q: null }); }} />
         ) : (
           <>
@@ -304,7 +309,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
           </>
         )}
 
-        {dados.notas.length > 0 && (
+        {!dados.emAberto && dados.notas.length > 0 && (
           <PainelTotais unidade={["nota", "notas"]}
             periodo={{
               rotulo: filtros.periodo.rotulo, subtitulo: filtros.periodo.rotulo,
@@ -314,9 +319,9 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
             selecao={{ n: selecionados.size, naPagina: selecionadas.length, total: linhaTotal("total", totaisSelecao.total), linhas: CHAVES_NOTAS.filter((k) => k !== "total").map((k) => linhaTotal(k, totaisSelecao[k])) }}
           />
         )}
-        <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 print:hidden">
+        {!dados.emAberto && <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 print:hidden">
           <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} onNavegar={navegar} rotulo={dados.total === 1 ? "nota" : "notas"} />
-        </div>
+        </div>}
       </div>
 
       <GavetaNota id={detalheId} versao={versaoDetalhe} onFechar={() => setDetalheId(null)}

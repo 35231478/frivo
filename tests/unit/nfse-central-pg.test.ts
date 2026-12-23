@@ -135,6 +135,16 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     expect(semFiltro.map((m: any) => m.id).sort()).toEqual(["m2", "m3", "m4", "m8"]);
   });
 
+  it("situacao=aberto: a lista traz exatamente as faturas que o card conta, com a pesquisa; sem ela, não vem", async () => {
+    expect((await carregar()).emAberto).toBeUndefined();
+    const { emAberto, resumo } = await carregar({ situacao: "aberto" });
+    expect(emAberto!.linhas.map((m) => m.id)).toEqual(["m8", "m2"]);
+    expect([emAberto!.total, emAberto!.linhas.reduce((s, m) => s + m.valor, 0)]).toEqual([resumo.aberto.q, resumo.aberto.v]);
+    expect((await carregar({ situacao: "aberto", q: "0010" })).emAberto!.linhas.map((m) => m.id)).toEqual(["m2"]);
+    expect((await carregar({ situacao: "aberto", q: "%" })).emAberto!.linhas).toEqual([]);
+    expect((await carregar({ situacao: "aberto", mes: "2026-09" })).emAberto!.linhas.map((m) => m.id)).toEqual(["m6"]);
+  });
+
   it("‹ mês anterior / seguinte ›: setembro e novembro", async () => {
     expect(ids(await carregar({ mes: "2026-09" }))).toEqual(["nI"]);
     expect(ids(await carregar({ mes: "2026-11" }))).toEqual(["nH"]);
