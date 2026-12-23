@@ -231,6 +231,8 @@ export interface EdicaoLancamento {
   semRateio?: boolean;
   /** A contraparte não troca (a conta da nota, do reembolso, da comissão): o motivo, abaixo do campo */
   contraparteTravada?: string | null;
+  /** Por que o valor não muda aqui (a despesa de campo manda nele); null = muda */
+  valorTravado?: string | null;
   /** O bloco do alto do Conta Azul: "Recorrente" (Sim ou Não) e o "Valor total" grande */
   recorrente?: boolean;
   /** Os nomes da categoria e do centro de custo: no Editar aparecem como texto, com o lápis (CampoLapis) */
@@ -629,8 +631,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     </FormField>
   );
   const campoValor = () => (
-    <FormField label={repetir ? "Valor de cada ocorrência" : comRetencao ? "Valor da nota" : "Valor"} name="valor" valor={f.valor} required {...destaque("valor")}>
-      <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} />
+    <FormField label={repetir ? "Valor de cada ocorrência" : comRetencao ? "Valor da nota" : "Valor"} name="valor" valor={f.valor} required {...destaque("valor")}
+      hint={edicao?.valorTravado ?? destaque("valor").hint}>
+      <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} disabled={!!edicao?.valorTravado} />
     </FormField>
   );
   const campoCategoria = (className?: string) => (

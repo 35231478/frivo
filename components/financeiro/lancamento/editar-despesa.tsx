@@ -50,6 +50,8 @@ export interface ContaDoEditar {
   recorrenciaSemFim: boolean;
   /** A conta da nota, do reembolso ou da comissão não troca a contraparte */
   contraparteTravada: string | null;
+  /** A conta da despesa de campo não troca o valor (muda na OS) */
+  valorTravado?: string | null;
   /** Obra: com o módulo e a permissão, e só na conta lançada à mão (a da nota, do reembolso e do colaborador não leva) */
   aceitaObra: boolean;
   /** "AAAA-MM": o mês fechado em que a conta conta na competência (avisa antes de preencher) */
@@ -105,7 +107,7 @@ export function EditarDespesa({ conta, noPainel, focoBoleto = false }: {
   return (
     <FormLancamento tipo="despesa"
       edicao={{
-        id: conta.id, conta: campos, semRateio: daRecorrencia, recorrente: daRecorrencia, contraparteTravada: conta.contraparteTravada,
+        id: conta.id, conta: campos, semRateio: daRecorrencia, recorrente: daRecorrencia, contraparteTravada: conta.contraparteTravada, valorTravado: conta.valorTravado,
         categoriaNome: conta.categoriaNome, centroCustoNome: conta.centroCustoNome,
         colaborador: conta.colaborador, aviso: (r) => avisoDoEditar(r, conta.numero), noPainel,
       }}

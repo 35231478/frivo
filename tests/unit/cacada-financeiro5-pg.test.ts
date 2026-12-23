@@ -4,6 +4,7 @@
  *  - F5-2: devolver ao fornecedor abate a parcela e leva o rateio dela junto.
  *  - F5-3: renegociar leva o rateio (ou as categorias diferentes) das originais para a conta nova.
  *  - F5-4: o Editar avisa que o mês está fechado antes de a pessoa preencher.
+ *  - F5-5: a conta da despesa de campo abre com o valor travado (o servidor já recusava).
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/cacada-financeiro5-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -199,5 +200,16 @@ describe.skipIf(!URL_PG)("Caçada do financeiro 5 (PostgreSQL real)", () => {
     vi.setSystemTime(new Date(AGORA.getTime() + 60_000));
     await mudarFechamento({ empresaId: "e1", mes: "2026-11", acao: "REABRIR", motivo: "Ajuste", usuarioId: "uA", usuarioNome: "Ana" });
     expect(await mes()).toBeNull();
+  });
+
+  it("F5-5: a conta da despesa de campo abre com o valor travado; a comum, não", async () => {
+    const { dadosDoEditarPagar } = await import("@/lib/financeiro/conta-pagar-editar-server");
+    const trava = async (id: string) => { const r = await dadosDoEditarPagar("e1", id, { permissoes: permissoesTotais() }); return "conta" in r ? r.conta.valorTravado : r.erro; };
+    const conta = (id: string) => prisma.contaPagar.create({ data: { id, empresaId: "e1", numero: id, fornecedor: "Posto", descricao: "Combustível", valorTotal: 80, saldoRestante: 80, status: "PENDENTE", dataVencimento: new Date("2027-02-20") } });
+    await conta("CAMPO"); await conta("COMUM");
+    await prisma.tecnico.create({ data: { id: "tec", empresaId: "e1", nome: "Rafael Lima", cpf: "00000000191", telefone: "83999990000" } });
+    await prisma.despesaCampo.create({ data: { empresaId: "e1", tecnicoId: "tec", usuarioId: "uA", clientId: "c1", categoria: "COMBUSTIVEL", pagamento: "EMPRESA", descricao: "Combustível", valor: 80, data: new Date("2027-01-20"), status: "APROVADA", contaPagarId: "CAMPO" } as any });
+    expect(await trava("CAMPO")).toContain("O valor vem da despesa de campo");
+    expect(await trava("COMUM")).toBeNull();
   });
 });

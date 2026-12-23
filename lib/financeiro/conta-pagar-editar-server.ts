@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { ContaDoEditar } from "@/components/financeiro/lancamento/editar-despesa";
-import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { MSG_VALOR_DESPESA_CAMPO, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { regraSemFim } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { aceitaObraNoEditar, contraparteDaConta, motivoContraparteTravada, ehReembolsoDeCampo } from "@/lib/financeiro/lancamento";
@@ -75,7 +75,7 @@ export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { 
       rateio,
       recorrenciaId: conta.recorrenciaId,
       recorrenciaSemFim: !!regra && regraSemFim(regra),
-      contraparteTravada: travada,
+      contraparteTravada: travada, valorTravado: temDespesaDeCampo(conta) ? MSG_VALOR_DESPESA_CAMPO : null,
       aceitaObra: aceitaObraNoEditar(conta, comProjetos, pode(quem.permissoes ?? null, "projetos", "visualizar", quem.role)),
       mesFechado: fechados.get(conta.id) ?? null,
     },
