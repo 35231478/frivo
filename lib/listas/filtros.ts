@@ -218,8 +218,8 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   const porEtapa = etapa ? whereEtapa(etapa, hojeDiaCivil(agora)) : null;
   // Cancelado = orçamento inativado: fica fora da lista padrão (filtre o status ou marque "Mostrar cancelados")
   if (porEtapa) e.push(porEtapa);
-  // Com o chip Situações ligado, ele decide (escolher "Cancelado" traz os cancelados)
-  else if (!mostrarCancelados(sp) && !lerLista(sp.situacoes).length) where.status = { not: "CANCELADO" };
+  // Com o chip Situações ou o quadro Cancelados ligado, ele decide (escolher "Cancelado" traz os cancelados)
+  else if (!mostrarCancelados(sp) && sp.card !== "CANCELADO" && !lerLista(sp.situacoes).length) where.status = { not: "CANCELADO" };
   // Os chips da lista (Field, op04): Situações, Moeda, Cliente e Criado por (lib/orcamentos/filtros-chips.ts)
   e.push(...condicoesChips(sp, hojeDiaCivil(agora)));
   // Sino: respostas do cliente (aprovou/recusou) que ninguém abriu ainda

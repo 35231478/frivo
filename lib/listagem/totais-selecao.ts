@@ -67,7 +67,7 @@ export function totaisPagar(contas: ContaPagarSoma[], agora = new Date()): Totai
   }));
 }
 
-/* ───────── Orçamentos: Em aberto · Aprovados · Recusados · Vencidos · Total ───────── */
+/* ───────── Orçamentos: Cancelados · Previstos · Aprovados · Total ───────── */
 export const CHAVES_ORCAMENTOS = ["CANCELADO", "PREVISTO", "APROVADO", "TOTAL"] as const;
 export type ChaveOrcamentos = (typeof CHAVES_ORCAMENTOS)[number];
 export interface OrcamentoSoma { status: string; validadeEm: string | null; totalGeral: number }

@@ -31,7 +31,8 @@ describe("abas e rota", () => {
 
   it("CO-01: salvar troca o formulário pelo orçamento no histórico (replace, não push)", () => {
     const f = ler("components/forms/orcamento-form.tsx");
-    expect(f).toMatch(/abrirFichaCriada\(`\/orcamentos\/\$\{saved\.id\}`, \{ substituir: true \}\)/);
+    expect(f).toContain("abrirFichaCriada(registro, { substituir: true })");
+    expect(f).toContain("seguir(`/orcamentos/${saved.id}`");
     expect(f).not.toMatch(/router\.push\(`\/orcamentos\/\$\{saved\.id\}`\)/);
   });
 

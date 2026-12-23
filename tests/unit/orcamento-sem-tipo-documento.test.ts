@@ -94,7 +94,7 @@ async function digitar(el: Element | null | undefined, v: string) {
 }
 /** O formulário só envia com item: um serviço do catálogo basta. */
 async function comUmItem() {
-  await digitar($("input[placeholder='Pesquisar serviço por nome ou código...']"), "Limpe");
+  await digitar($("input[placeholder='Pesquisar serviço ou produto por nome ou código...']"), "Limpe");
   await clicar($$("button").find((b) => b.textContent?.includes("Limpeza de split")));
 }
 async function enviar() {
@@ -114,7 +114,7 @@ describe("a tela não escolhe tipo de documento (o Tipo de venda é outra coisa:
     // (novo = COMUM, proposta gravada continua proposta) e dentro da OS é sempre COMUM
     // (novo = COMUM, ou o que o link pediu em ?venda=; proposta gravada continua proposta)
     expect(src).toMatch(/useState<TipoOrcamento>\(embutido \? "COMUM" : vendaPedida \? \(vendaPedida === "RECORRENTE" \? "PROPOSTA_CONTRATO" : "COMUM"\) : inicial\?\.tipo \?\? "COMUM"\)/);
-    expect(src).toContain('aria-label="Tipo da venda"');
+    expect(readFileSync("components/orcamento/tipo-da-venda.tsx", "utf8")).toContain('aria-label="Tipo da venda"');
   });
 
   it("no Comercial: nenhum cartão de escolha na tela", async () => {

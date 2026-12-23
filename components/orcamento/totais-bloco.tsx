@@ -3,20 +3,24 @@
 import { useEffect, useRef, useState } from "react";
 import { formatarMoeda, cn } from "@/lib/utils";
 import type { TipoDesconto } from "@prisma/client";
-import { Landmark } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
-import type { TotaisOrcamento } from "@/lib/orcamentos/calculo";
-import { lerNumeroBR } from "@/components/orcamento/itens-tabela";
+import { FormField, FormSection } from "@/components/ui/form-field";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { round2, type TotaisOrcamento } from "@/lib/orcamentos/calculo";
+import type { Desconto } from "@/lib/orcamentos/desconto-unico";
+import { lerComMilhar, lerNumeroBR } from "@/components/orcamento/itens-tabela";
 
-export interface DescontoGrupoState { valor: number; tipo: TipoDesconto }
+export type { Desconto } from "@/lib/orcamentos/desconto-unico";
 
 interface TotaisBlocoProps {
   /** Totais pelo cálculo único (lib/orcamentos/calculo.ts) — os mesmos que o servidor grava */
   totais: TotaisOrcamento;
-  descontoServicos: DescontoGrupoState;
-  descontoProdutos: DescontoGrupoState;
-  onDescontoServicos: (d: DescontoGrupoState) => void;
-  onDescontoProdutos: (d: DescontoGrupoState) => void;
+  /** O desconto da venda inteira; null = registro antigo com um desconto em cada grupo (vale como está até digitar outro) */
+  desconto: Desconto | null;
+  onDesconto: (d: Desconto) => void;
+  /** Com o campo de frete (venda ou orçamento com produto) */
+  frete?: { valor: number; onChange: (v: number) => void };
   /** Alíquota de hoje pela regra da cidade (edição): quando difere da congelada neste orçamento, oferece atualizar */
   issAliquotaEmpresa?: number;
   onUsarIssEmpresa?: () => void;
@@ -31,34 +35,31 @@ interface TotaisBlocoProps {
 const pct = (v: number) => `${String(v).replace(".", ",")}%`;
 
 /**
- * Totais do orçamento, na ordem do cálculo:
- * Serviços: subtotal → desconto → ISS (em destaque) → total com ISS; Produtos: subtotal → desconto → total;
- * TOTAL GERAL. O ISS aparece aqui (tela interna); no documento do cliente vem embutido nos preços.
+ * O Valor (como no Conta Azul): um desconto só, em R$ ou %, o frete e a conta inteira numa linha, itens − desconto = total
+ * líquido. A conta por grupo (serviços com ISS, produtos) abre em "Ver a conta por grupo". O ISS aparece aqui (tela
+ * interna); no documento do cliente vem embutido nos preços.
  */
 export function TotaisBloco({
-  totais: t, descontoServicos, descontoProdutos, onDescontoServicos, onDescontoProdutos, issAliquotaEmpresa, onUsarIssEmpresa, issFrase, rotuloTotal = "Total do orçamento", margem,
+  totais: t, desconto, onDesconto, frete, issAliquotaEmpresa, onUsarIssEmpresa, issFrase, rotuloTotal = "Total do orçamento", margem,
 }: TotaisBlocoProps) {
   const issDiferente = issAliquotaEmpresa != null && issAliquotaEmpresa !== t.issAliquota;
+  const outrasDespesas = round2(t.totalDespesas - (frete?.valor ?? 0));
   return (
-    <div className="bg-surface-alt border border-surface-border rounded-card p-4 sm:p-5 space-y-4" data-totais-orcamento>
-      <section className="space-y-2" aria-label="Serviços">
-        <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Serviços</h4>
-        <Linha label="Subtotal serviços" valor={t.subtotalServicos} dado="subtotal-servicos" />
-        <DescontoGrupo rotulo="Desconto serviços" estado={descontoServicos} onChange={onDescontoServicos} aplicado={t.descontoServicos} dado="desconto-servicos" />
-        {t.issAliquota > 0 ? (
-          <>
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2" data-linha-iss>
-              <span className="flex items-center gap-1.5 text-sm font-semibold text-primary-700">
-                <Landmark className="w-4 h-4" aria-hidden /> ISS ({pct(t.issAliquota)})
-                <Dica rotulo="ISS" lado="direita" texto="No documento do cliente, o ISS vem embutido nos preços dos serviços, sem linha própria." />
-              </span>
-              <span className="font-mono font-bold text-primary-700 tabular-nums" data-valor="iss">+ {formatarMoeda(t.valorIss)}</span>
+    <div className="card-padded" data-totais-orcamento>
+      <FormSection title="Valor">
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
+          <CampoDesconto valor={desconto} onChange={onDesconto} />
+          {frete && (
+            <div className="w-full sm:w-44">
+              <FormField label="Frete" name="frete" valor={frete.valor} dica="Cobrado do cliente: entra no total, sem desconto e sem ISS, e vai preenchido na NF-e.">
+                <InputDinheiro valor={frete.valor || null} onChange={(v) => frete.onChange(v ?? 0)} aria-label="Frete" data-frete />
+              </FormField>
             </div>
-            {issFrase && <p className="text-xs text-ink-subtle" data-iss-incidencia>{issFrase}</p>}
-          </>
-        ) : (
-          <p className="flex items-center gap-1 text-xs text-ink-subtle" data-sem-iss>
-            Sem ISS <Dica rotulo="ISS" lado="direita" texto="A alíquota de ISS da empresa está em 0% (Configurações › Orçamentos). Com alíquota, o ISS entra aqui e vem embutido nos preços dos serviços no documento do cliente." />
+          )}
+        </div>
+        {!desconto && (
+          <p className="text-xs text-ink-muted" data-descontos-diferentes>
+            Serviços com desconto de {formatarMoeda(t.descontoServicos)} e produtos de {formatarMoeda(t.descontoProdutos)}. Um novo desconto vale para os dois.
           </p>
         )}
         {issDiferente && onUsarIssEmpresa && (
@@ -67,30 +68,60 @@ export function TotaisBloco({
             <button type="button" onClick={onUsarIssEmpresa} className="font-semibold underline underline-offset-2 hover:text-ink">Usar {pct(issAliquotaEmpresa!)}</button>
           </p>
         )}
-        <Linha label={t.issAliquota > 0 ? "Total serviços (com ISS)" : "Total serviços"} valor={t.totalServicos} bold dado="total-servicos" />
-      </section>
 
-      <section className="space-y-2 pt-3 border-t border-surface-border" aria-label="Produtos">
-        <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Produtos</h4>
-        <Linha label="Subtotal produtos" valor={t.subtotalProdutos} dado="subtotal-produtos" />
-        <DescontoGrupo rotulo="Desconto produtos" estado={descontoProdutos} onChange={onDescontoProdutos} aplicado={t.descontoProdutos} dado="desconto-produtos" />
-        <Linha label="Total produtos" valor={t.totalProdutos} bold dado="total-produtos" />
-      </section>
+        {/* A conta inteira numa linha, como no Conta Azul: Itens − Desconto (+ Frete + ISS) = Total líquido */}
+        <div className="rounded-lg border border-surface-border bg-surface-alt px-4 py-3" data-conta-total>
+          <p className="mb-2 text-sm font-bold text-ink">{rotuloTotal}</p>
+          <dl className="flex flex-wrap items-end gap-x-6 gap-y-2">
+            <Parte rotulo="Itens (R$)" valor={round2(t.subtotalServicos + t.subtotalProdutos)} dado="itens" />
+            <Parte sinal="−" rotulo="Desconto (R$)" valor={t.descontoTotal} dado="desconto" />
+            {frete && <Parte sinal="+" rotulo="Frete (R$)" valor={frete.valor} dado="frete" />}
+            {outrasDespesas > 0 && <Parte sinal="+" rotulo="Despesas (R$)" valor={outrasDespesas} dado="despesas" />}
+            {t.valorIss > 0 && <Parte sinal="+" rotulo="ISS (R$)" valor={t.valorIss} dado="iss-total" />}
+            <div className="ml-auto text-right">
+              <dt className="text-xs text-ink-muted">Total líquido (R$)</dt>
+              <dd className="text-2xl font-bold text-success-700 tabular-nums" data-valor="total-geral">{formatarMoeda(t.totalGeral)}</dd>
+            </div>
+          </dl>
+        </div>
 
-      {/* A conta inteira numa linha, como no Conta Azul: Itens − Desconto (+ ISS) = Total líquido */}
-      <div className="pt-3 border-t-2 border-success-500/40 space-y-2" data-conta-total>
-        <p className="text-sm font-bold text-ink">{rotuloTotal}</p>
-        <dl className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <Parte rotulo="Itens (R$)" valor={t.subtotalServicos + t.subtotalProdutos + t.totalDespesas} dado="itens" />
-          <Parte sinal="−" rotulo="Desconto (R$)" valor={t.descontoTotal} dado="desconto" />
-          {t.valorIss > 0 && <Parte sinal="+" rotulo="ISS (R$)" valor={t.valorIss} dado="iss-total" />}
-          <div className="ml-auto text-right">
-            <dt className="text-xs text-ink-muted">Total líquido (R$)</dt>
-            <dd className="text-2xl font-bold text-success-700 tabular-nums" data-valor="total-geral">{formatarMoeda(t.totalGeral)}</dd>
+        <details className="group text-sm" data-conta-por-grupo>
+          <summary className="inline-flex min-h-[32px] cursor-pointer list-none items-center gap-1 font-medium text-acento hover:underline [&::-webkit-details-marker]:hidden">
+            Ver a conta por grupo <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="mt-3 grid gap-x-10 gap-y-4 sm:grid-cols-2">
+            <section className="space-y-2" aria-label="Serviços">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Serviços</h4>
+              <Linha label="Subtotal serviços" valor={t.subtotalServicos} dado="subtotal-servicos" />
+              {t.descontoServicos > 0 && <Linha label="Desconto" valor={-t.descontoServicos} dado="desconto-servicos" />}
+              {t.issAliquota > 0 ? (
+                <>
+                  <div className="flex items-center justify-between gap-3" data-linha-iss>
+                    <span className="flex items-center gap-1.5 text-ink-muted">
+                      ISS ({pct(t.issAliquota)})
+                      <Dica rotulo="ISS" lado="direita" texto="No documento do cliente, o ISS vem embutido nos preços dos serviços, sem linha própria." />
+                    </span>
+                    <span className="font-mono text-ink tabular-nums" data-valor="iss">+ {formatarMoeda(t.valorIss)}</span>
+                  </div>
+                  {issFrase && <p className="text-xs text-ink-subtle" data-iss-incidencia>{issFrase}</p>}
+                </>
+              ) : (
+                <p className="flex items-center gap-1 text-xs text-ink-subtle" data-sem-iss>
+                  Sem ISS <Dica rotulo="ISS" lado="direita" texto="A alíquota de ISS da empresa está em 0% (Configurações › Orçamentos). Com alíquota, o ISS entra aqui e vem embutido nos preços dos serviços no documento do cliente." />
+                </p>
+              )}
+              <Linha label={t.issAliquota > 0 ? "Total serviços (com ISS)" : "Total serviços"} valor={t.totalServicos} bold dado="total-servicos" />
+            </section>
+            <section className="space-y-2" aria-label="Produtos">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Produtos</h4>
+              <Linha label="Subtotal produtos" valor={t.subtotalProdutos} dado="subtotal-produtos" />
+              {t.descontoProdutos > 0 && <Linha label="Desconto" valor={-t.descontoProdutos} dado="desconto-produtos" />}
+              <Linha label="Total produtos" valor={t.totalProdutos} bold dado="total-produtos" />
+            </section>
           </div>
-        </dl>
-      </div>
-      {margem}
+        </details>
+        {margem}
+      </FormSection>
     </div>
   );
 }
@@ -108,58 +139,45 @@ function Parte({ rotulo, valor, sinal, dado }: { rotulo: string; valor: number; 
 const textoDesconto = (v: number, tipo: TipoDesconto = "VALOR") =>
   (!v ? "" : v.toLocaleString("pt-BR", tipo === "PERCENTUAL" ? { maximumFractionDigits: 2 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-function DescontoGrupo({ rotulo, estado, onChange, aplicado, dado }: {
-  rotulo: string; estado: DescontoGrupoState; onChange: (d: DescontoGrupoState) => void; aplicado: number; dado: string;
-}) {
+/** O desconto da venda inteira: R$ ou %, e o número. Em branco sem desconto (ou com um desconto em cada grupo) */
+function CampoDesconto({ valor, onChange }: { valor: Desconto | null; onChange: (d: Desconto) => void }) {
+  const estado: Desconto = valor ?? { valor: 0, tipo: "VALOR" };
   const [texto, setTexto] = useState(textoDesconto(estado.valor, estado.tipo));
   const focado = useRef(false);
   useEffect(() => { if (!focado.current) setTexto(textoDesconto(estado.valor, estado.tipo)); }, [estado.valor, estado.tipo]);
-  const limitado = estado.tipo === "PERCENTUAL" ? estado.valor > 100 : false;
+  const limitado = estado.tipo === "PERCENTUAL" && estado.valor > 100;
   return (
-    <div className="space-y-1" data-desconto-grupo={dado}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm text-ink-muted" id={`rot-${dado}`}>{rotulo}</span>
-        <div className="flex items-center gap-2">
+    <div className="w-full sm:w-56" data-desconto-venda>
+      <FormField label="Desconto" name="descontoServicos" valor={estado.valor} dica="Vale para a venda inteira, serviços e produtos.">
+        <div className="flex">
+          <div className="flex shrink-0 overflow-hidden rounded-l-lg border border-r-0 border-surface-border bg-white" role="group" aria-label="Tipo do desconto">
+            {(["VALOR", "PERCENTUAL"] as TipoDesconto[]).map((tipo) => (
+              <button key={tipo} type="button" aria-pressed={estado.tipo === tipo} onClick={() => onChange({ ...estado, tipo })} data-desconto-tipo={tipo}
+                className={cn("w-10 text-xs font-semibold transition-colors", tipo === "PERCENTUAL" && "border-l border-surface-border",
+                  estado.tipo === tipo ? "bg-acento text-white" : "text-ink-muted hover:bg-surface-alt")}>
+                {tipo === "VALOR" ? "R$" : "%"}
+              </button>
+            ))}
+          </div>
           <input
             type="text"
             inputMode="decimal"
             value={texto}
-            placeholder="0"
-            aria-labelledby={`rot-${dado}`}
+            placeholder={estado.tipo === "PERCENTUAL" ? "0" : "0,00"}
+            aria-label="Desconto"
             onFocus={() => { focado.current = true; }}
             onBlur={() => { focado.current = false; setTexto(textoDesconto(estado.valor, estado.tipo)); }}
             onChange={(e) => {
               const v = e.target.value.replace(/[^\d.,]/g, "");
               setTexto(v);
-              onChange({ ...estado, valor: Math.max(0, lerNumeroBR(v)) });
+              onChange({ ...estado, valor: Math.max(0, estado.tipo === "VALOR" ? lerComMilhar(v) : lerNumeroBR(v)) });
             }}
-            className="w-24 bg-white border border-surface-border rounded-lg px-2.5 py-1.5 text-sm text-right text-ink tabular-nums focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15"
+            data-desconto-valor
+            className="h-10 w-full min-w-0 rounded-r-lg border border-surface-border bg-white px-3 text-right text-sm text-ink tabular-nums focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15"
           />
-          <div className="flex rounded-lg border border-surface-border overflow-hidden bg-white" role="group" aria-label={`Tipo do ${rotulo.toLowerCase()}`}>
-            {(["VALOR", "PERCENTUAL"] as TipoDesconto[]).map((tipo) => (
-              <button
-                key={tipo}
-                type="button"
-                aria-pressed={estado.tipo === tipo}
-                onClick={() => onChange({ ...estado, tipo })}
-                className={cn(
-                  "px-2.5 py-1.5 text-xs font-semibold transition-colors",
-                  tipo === "PERCENTUAL" && "border-l border-surface-border",
-                  estado.tipo === tipo ? "bg-primary-500 text-white" : "text-ink-muted hover:bg-surface-alt",
-                )}
-              >
-                {tipo === "VALOR" ? "R$" : "%"}
-              </button>
-            ))}
-          </div>
         </div>
-      </div>
-      {aplicado > 0 && (
-        <div className="flex items-center justify-end text-sm">
-          <span className="font-mono text-atrasado tabular-nums" data-valor={dado}>− {formatarMoeda(aplicado)}</span>
-        </div>
-      )}
-      {limitado && <p className="text-xs text-atencao-texto">O desconto vai até 100%.</p>}
+      </FormField>
+      {limitado && <p className="mt-1 text-xs text-atencao-texto">O desconto vai até 100%.</p>}
     </div>
   );
 }
@@ -169,7 +187,7 @@ function Linha({ label, valor, bold, dado }: { label: string; valor: number; bol
     <div className="flex items-center justify-between gap-3 text-sm">
       <span className={cn("text-ink-muted", bold && "font-semibold text-ink")}>{label}</span>
       <span className={cn("font-mono tabular-nums", bold ? "font-bold text-ink" : "text-ink")} data-valor={dado}>
-        {formatarMoeda(valor)}
+        {valor < 0 ? `− ${formatarMoeda(-valor)}` : formatarMoeda(valor)}
       </span>
     </div>
   );

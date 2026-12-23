@@ -1,7 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { metrosDoMaterialParaTela, metrosParaTela } from "@/lib/orcamentos/metros-linha";
 import { vendaInicial } from "@/lib/orcamentos/venda-server";
+import { round2 } from "@/lib/orcamentos/calculo";
 import { semCustoNosServicos } from "@/lib/orcamentos/estoque-margem";
+
+const somaDespesas = (l: { valorTotal: unknown; frete: boolean }[], frete: boolean) => round2(l.filter((d) => d.frete === frete).reduce((s, d) => s + Number(d.valorTotal), 0));
 
 /**
  * O orçamento gravado no formato com que o construtor (components/forms/orcamento-form.tsx) abre: UMA fonte para o
@@ -14,6 +17,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
     include: {
       servicos: { orderBy: { ordem: "asc" }, include: { materiais: { orderBy: { ordem: "asc" } } } },
       produtos: { orderBy: { ordem: "asc" } },
+      despesas: { select: { valorTotal: true, frete: true } },
       ordensServico: {
         include: {
           ordemServico: { select: { id: true, numero: true, descricao: true, status: true } },
@@ -39,6 +43,9 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
     prazoExecucao: orcamento.prazoExecucao,
     formaPagamento: orcamento.formaPagamento,
     parcelas: orcamento.parcelas,
+    // O frete é editado no formulário; as outras despesas ficam no orçamento e só entram na soma do total
+    frete: somaDespesas(orcamento.despesas, true),
+    outrasDespesas: somaDespesas(orcamento.despesas, false),
     ...vendaInicial(orcamento),
     garantiaServico: orcamento.garantiaServico,
     garantiaPecas: orcamento.garantiaPecas,

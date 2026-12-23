@@ -25,7 +25,7 @@ describe("atalhos do Novo", () => {
     }
     expect(lerTecla({ key: "®", code: "KeyR", altKey: true }, null, 1000, TODOS).acao).toMatchObject({ item: "receber" });
     expect(Object.fromEntries(ATALHOS_NOVO.map((a) => [a.item, textoAtalho(a.item)]))).toEqual({
-      os: "Alt+S", orcamento: "Alt+O", cliente: "Alt+L", contrato: "Alt+B", receber: "Alt+R", pagar: "Alt+D",
+      os: "Alt+S", orcamento: "Alt+O", venda: "Alt+V", cliente: "Alt+L", contrato: "Alt+B", receber: "Alt+R", pagar: "Alt+D",
     });
     // Alt + letra sem atalho, ou sem permissão, não faz nada (e não segura a tecla do navegador)
     expect(lerTecla({ key: "f", code: "KeyF", altKey: true }, null, 1000, TODOS).acao).toBeNull();

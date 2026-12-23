@@ -71,7 +71,7 @@ function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: s
  * O alto da lista de Orçamentos no cabeçalho padrão das listas: título, total, busca, Filtros (os seis filtros do
  * Field, Tipo só com proposta de contrato, e Cancelados), Imprimir, Mais ações, Nova venda ▾ e Novo orçamento. Logo abaixo, as etiquetas dos
  * filtros aplicados, os atalhos inclusive (cartão do funil, Aguardando pedido, links do sino e das pendências).
- * O período e os contadores do funil ficam na faixa da tabela (FaixaOrcamentos).
+ * O período fica na faixa da tabela (FaixaOrcamentos) e os totais nos quadros (QuadrosOrcamentos).
  */
 export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, diasVencendo = null }: {
   total: number; podeCriar: boolean; chips: ChipDef[];

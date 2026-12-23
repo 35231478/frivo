@@ -21,6 +21,7 @@ export interface OrcamentoParaCopiar {
   dataVenda?: string | null;
   dataOrcamento?: string | null;
   parcelasPlano?: unknown;
+  outrasDespesas?: number;
   issAliquota: number;
   cobrancaMateriais?: string | null;
   servicos: Linha[];
@@ -59,6 +60,8 @@ export function copiaDoOrcamento<T extends OrcamentoParaCopiar>(
     dataVenda: original.dataVenda ? hoje ?? original.dataVenda : null,
     dataOrcamento: hoje ?? null,
     parcelasPlano: null,
+    // As despesas não são copiadas (o frete sim)
+    outrasDespesas: 0,
     cobrancaMateriais: cobrancaMateriais ?? null,
     proposta: proposta
       ? { ...proposta, artId: null, artNumero: null, responsavelTecnicoId: rt && responsaveisTecnicos.includes(rt) ? rt : responsavelPadrao ?? null }
