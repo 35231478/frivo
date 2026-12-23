@@ -28,6 +28,26 @@ O botão que começa só aparece para quem pode criar.
 
 O teste `tests/unit/telas-sem-dado.test.ts` reprova a lista fora da tabela, a célula com "?" e o "sim" que o código não confirma.
 
+## Prints
+
+Com dados de demonstração. O app do colaborador só existe no celular.
+
+| Tela | Caso | 1440 | 390 |
+|---|---|---|---|
+| Sistema · Clientes e fornecedores | Primeira vez | [abrir](prints/telas-sem-dado/primeira-vez-clientes-1440.jpg) | [abrir](prints/telas-sem-dado/primeira-vez-clientes-390.jpg) |
+| Sistema · Contratos | Primeira vez | [abrir](prints/telas-sem-dado/primeira-vez-contratos-1440.jpg) | [abrir](prints/telas-sem-dado/primeira-vez-contratos-390.jpg) |
+| Sistema · Contas a receber, período vazio | Primeira vez | [abrir](prints/telas-sem-dado/primeira-vez-contas-receber-1440.jpg) | [abrir](prints/telas-sem-dado/primeira-vez-contas-receber-390.jpg) |
+| Sistema · Ordens de serviço | Sem resultado | [abrir](prints/telas-sem-dado/sem-resultado-os-1440.jpg) | [abrir](prints/telas-sem-dado/sem-resultado-os-390.jpg) |
+| Sistema · Contas a receber | Sem resultado | [abrir](prints/telas-sem-dado/sem-resultado-contas-receber-1440.jpg) | [abrir](prints/telas-sem-dado/sem-resultado-contas-receber-390.jpg) |
+| Portal · Equipamentos | Sem resultado | [abrir](prints/telas-sem-dado/portal-sem-resultado-1440.jpg) | [abrir](prints/telas-sem-dado/portal-sem-resultado-390.jpg) |
+| Portal · Equipamentos | Primeira vez | [abrir](prints/telas-sem-dado/portal-primeira-vez-1440.jpg) | [abrir](prints/telas-sem-dado/portal-primeira-vez-390.jpg) |
+| Sistema · Desempenho | Sem permissão | [abrir](prints/telas-sem-dado/sem-permissao-desempenho-1440.jpg) | [abrir](prints/telas-sem-dado/sem-permissao-desempenho-390.jpg) |
+| Sistema · Desempenho | Erro do servidor | [abrir](prints/telas-sem-dado/erro-desempenho-1440.jpg) | [abrir](prints/telas-sem-dado/erro-desempenho-390.jpg) |
+| Sistema · Desempenho | Sem internet | [abrir](prints/telas-sem-dado/sem-internet-desempenho-1440.jpg) | [abrir](prints/telas-sem-dado/sem-internet-desempenho-390.jpg) |
+| App · Minhas despesas | Primeira vez | só no celular | [abrir](prints/telas-sem-dado/app-despesas-390.jpg) |
+| App · Desempenho | Sem sinal | só no celular | [abrir](prints/telas-sem-dado/app-desempenho-sem-sinal-390.jpg) |
+| App · Minha assinatura | Sem sinal | só no celular | [abrir](prints/telas-sem-dado/app-assinatura-sem-sinal-390.jpg) |
+
 <!-- tabela: npm run sem-dado:tabela -->
 
 ## App do colaborador
