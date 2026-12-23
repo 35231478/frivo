@@ -89,8 +89,8 @@ describe("a conta da conferência", () => {
 
 describe("formulários, local e o app do técnico", () => {
   it("veículo exige o veículo; quantidade aceita vírgula; lote até 200", () => {
-    expect(abrirContagemSchema.safeParse({ localTipo: "VEICULO", responsavelId: "u" }).success).toBe(false);
-    expect(abrirContagemSchema.safeParse({ localTipo: "VEICULO", veiculoId: "v", responsavelId: "u" }).success).toBe(true);
+    expect(abrirContagemSchema.safeParse({ localTipo: "VEICULO", responsavelId: "u", descricao: "Geral" }).success).toBe(false);
+    expect(abrirContagemSchema.safeParse({ localTipo: "VEICULO", veiculoId: "v", responsavelId: "u", descricao: "Geral" }).success).toBe(true);
     expect(registrarContagemSchema.parse({ itens: [{ produtoId: "p", quantidade: "2,5" }] }).itens[0].quantidade).toBe(2.5);
     expect(registrarContagemSchema.safeParse({ itens: [{ produtoId: "p", quantidade: -1 }] }).success).toBe(false);
     expect(registrarContagemSchema.safeParse({ itens: Array.from({ length: 201 }, () => ({ produtoId: "p", quantidade: 1 })) }).success).toBe(false);

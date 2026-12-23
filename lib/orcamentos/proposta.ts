@@ -115,9 +115,12 @@ export function quantidadesAlinhadas(qtds: readonly number[]): string[] {
   return qtds.map((q) => (Number(q) || 0).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }));
 }
 
+// Um formatador só: montar um a cada valor custava ~290 ms por letra digitada na busca do Extrato, no celular simples
+const DUAS_CASAS = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 /** Valor em reais sem o "R$" (a coluna diz "(R$)"), sempre com 2 casas: alinha pela vírgula. */
 export const valorSemMoeda = (v: number) =>
-  (Math.abs(Number(v) || 0) < 0.005 ? 0 : Number(v)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  DUAS_CASAS.format(Math.abs(Number(v) || 0) < 0.005 ? 0 : Number(v));
 
 // ───────────────────────── Item do documento ─────────────────────────
 

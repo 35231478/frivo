@@ -145,6 +145,42 @@ export interface AFaturar {
   clientes: ClienteAFaturar[];
 }
 
+const ROTA_ORIGEM: Record<TipoOrigem, string> = { contrato: "contratos", os: "ordens", orcamento: "orcamentos" };
+const TIPOS_ORIGEM: TipoOrigem[] = ["contrato", "os", "orcamento"];
+type LinhaCompacta = [tipo: number, id: string, titulo: string, detalhe: string, valor: number, retencoes?: number, bloqueio?: string | null, dentroDe?: string, chave?: string, href?: string];
+
+/**
+ * O "A faturar" para viajar até o aparelho: a mesma informação, sem os nomes dos campos em cada linha e sem a chave e o
+ * endereço, que saem do tipo e do id (fora do padrão, vão por extenso). Com mil clientes, a página cai para menos da metade.
+ */
+export function compactarAFaturar(d: AFaturar): string {
+  const linha = (l: LinhaAFaturar): LinhaCompacta => {
+    const x: LinhaCompacta = [TIPOS_ORIGEM.indexOf(l.tipo), l.id, l.titulo, l.detalhe, l.valor];
+    const chave = l.chave === `${l.tipo}:${l.id}` ? undefined : l.chave, href = l.href === `/${ROTA_ORIGEM[l.tipo]}/${l.id}` ? undefined : l.href;
+    if (l.retencoes || l.bloqueio != null || l.dentroDe || chave || href) x.push(l.retencoes);
+    if (l.bloqueio != null || l.dentroDe || chave || href) x.push(l.bloqueio);
+    if (l.dentroDe || chave || href) x.push(l.dentroDe ?? "");
+    if (chave || href) x.push(chave ?? "", href ?? "");
+    return x;
+  };
+  return JSON.stringify([d.competencia.ano, d.competencia.mes, d.clientes.map((c) => [c.id, c.nome, (c.comAprovacao ? 1 : 0) + (c.porContrato ? 2 : 0), c.linhas.map(linha)])]);
+}
+
+/** O caminho de volta: exatamente o que `aFaturarDoMes` devolveu */
+export function abrirAFaturar(texto: string): AFaturar {
+  const [ano, mes, clientes] = JSON.parse(texto) as [number, number, [string, string, number, LinhaCompacta[]][]];
+  return {
+    competencia: { ano, mes },
+    clientes: clientes.map(([id, nome, marcas, linhas]) => ({
+      id, nome, comAprovacao: !!(marcas & 1), porContrato: !!(marcas & 2),
+      linhas: linhas.map(([t, idLinha, titulo, detalhe, valor, retencoes = 0, bloqueio = null, dentroDe, chave, href]) => {
+        const tipo = TIPOS_ORIGEM[t];
+        return { chave: chave || `${tipo}:${idLinha}`, tipo, id: idLinha, titulo, detalhe, valor, retencoes, bloqueio, href: href || `/${ROTA_ORIGEM[tipo]}/${idLinha}`, ...(dentroDe ? { dentroDe } : {}) };
+      }),
+    })),
+  };
+}
+
 /** O que entra na fatura de cada cliente (o "Gerar faturas") */
 export interface SelecaoCliente { clienteId: string; chaves: string[] }
 

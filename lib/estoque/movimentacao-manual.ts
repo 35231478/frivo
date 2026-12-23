@@ -46,8 +46,8 @@ export function instanteManual(data: string | null | undefined, hora: string | n
 }
 
 const MAX = 1_000_000_000;
-const quantidade = numeroBr("Informe a quantidade.").refine((n) => n >= 0, "A quantidade não pode ser negativa.").refine((n) => n < MAX, "Quantidade grande demais.").refine(temAteTresCasas, "A quantidade tem até 3 casas decimais.");
-const custo = numeroBr("Custo inválido.").refine((n) => n >= 0, "O custo não pode ser negativo.").refine((n) => n < MAX, "Valor grande demais.");
+export const quantidadeEstoque = numeroBr("Informe a quantidade.").refine((n) => n >= 0, "A quantidade não pode ser negativa.").refine((n) => n < MAX, "Quantidade grande demais.").refine(temAteTresCasas, "A quantidade tem até 3 casas decimais.");
+export const custoEstoque = numeroBr("Custo inválido.").refine((n) => n >= 0, "O custo não pode ser negativo.").refine((n) => n < MAX, "Valor grande demais.");
 const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.");
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida.");
 const id = z.string().min(1).max(64);
@@ -77,7 +77,7 @@ function conferir(d: Cabeca, itens: readonly Item[], ctx: z.RefinementCtx) {
 }
 
 export const movimentacaoManualSchema = base.extend({
-  itens: z.array(z.object({ produtoId: id, quantidade: quantidade.optional(), custo: custo.optional() }).strict()).min(1, "Adicione um produto.").max(200, "Uma movimentação tem até 200 produtos."),
+  itens: z.array(z.object({ produtoId: id, quantidade: quantidadeEstoque.optional(), custo: custoEstoque.optional() }).strict()).min(1, "Adicione um produto.").max(200, "Uma movimentação tem até 200 produtos."),
 }).superRefine((d, ctx) => {
   conferir(d, d.itens, ctx);
   if (new Set(d.itens.map((i) => i.produtoId)).size < d.itens.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "O mesmo produto está em mais de uma linha.", path: ["itens"] });
@@ -85,7 +85,7 @@ export const movimentacaoManualSchema = base.extend({
 export type MovimentacaoManual = z.infer<typeof movimentacaoManualSchema>;
 
 /** A edição mexe numa movimentação (um produto): o tipo e o produto não mudam */
-export const edicaoManualSchema = base.extend({ quantidade: quantidade.optional(), custo: z.union([z.null(), custo]).optional() }).superRefine((d, ctx) => conferir(d, [d], ctx));
+export const edicaoManualSchema = base.extend({ quantidade: quantidadeEstoque.optional(), custo: z.union([z.null(), custoEstoque]).optional() }).superRefine((d, ctx) => conferir(d, [d], ctx));
 export type EdicaoManual = z.infer<typeof edicaoManualSchema>;
 
 export const mensagemManual = (e: z.ZodError) => {

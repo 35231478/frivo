@@ -35,11 +35,18 @@ import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia
 import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
 import { faturaSemValor, orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
+import { osPronta } from "@/lib/os/os-antes-da-lista";
 import { whereToquesDaVisita } from "@/lib/os/comecou";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
-export default async function OsDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; conferir?: string }> }) {
+type PropsOs = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; conferir?: string }> };
+
+export default async function OsDetalhePage(props: PropsOs) {
+  try { return await paginaDaOs(props); } finally { osPronta(); }
+}
+
+async function paginaDaOs({ params, searchParams }: PropsOs) {
   const { id } = await params;
   const { aba, conferir } = await searchParams;
   const session = await exigirSessao();

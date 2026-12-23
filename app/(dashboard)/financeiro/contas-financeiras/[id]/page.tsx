@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { pode, type Acao } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
-import { hojeBR, periodoTela } from "@/lib/periodo";
+import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
 import { lerPaginacao, paginaValida, um } from "@/lib/listagem";
 import { extratoDaEmpresa, filtrosDaTela } from "@/lib/financeiro/extrato-server";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
@@ -52,12 +52,26 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const empresaId = u.empresaId;
   const agora = new Date();
 
-  const [d, e, categorias, centros, conc] = await Promise.all([
+  // Conciliação (Parte 7): o mês da tela (sem mês, o de hoje). Sai junto com o extrato, sem esperar por ele
+  const hoje = hojeBR(agora);
+  const daUrl = lerPeriodo(sp, agora);
+  const mes = daUrl.mes ?? (daUrl.dias?.de ?? hoje).slice(0, 7);
+  const dias = daUrl.tipo === "mes" && daUrl.dias?.de && daUrl.dias.ate
+    ? { de: daUrl.dias.de, ate: daUrl.dias.ate }
+    : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
+  const lerConciliacao = async () => {
+    const resumo = (await resumoConciliacaoDasContas(empresaId)).get(id);
+    if (!resumo) return [null, null, null] as const;
+    const [tela, saldo] = await Promise.all([conciliacaoDaConta(empresaId, id, dias, undefined, semFolhaPara(u)), saldoDoBancoDaConta(empresaId, id, dias, agora)]);
+    return [resumo, tela, saldo] as const;
+  };
+
+  const [d, e, categorias, centros, [resumoConc, tela, saldoBanco]] = await Promise.all([
     contasFinanceirasDaEmpresa(empresaId, agora),
     extratoDaEmpresa(empresaId, sp, agora, undefined, { contaTravada: id, semFolha: semFolhaPara(u) }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
-    resumoConciliacaoDasContas(empresaId),
+    lerConciliacao(),
   ]);
   const conta = d.contas.find((c) => c.id === id);
   if (!conta) notFound();
@@ -68,18 +82,8 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const linhas = e.visiveis.slice((pagina - 1) * porPagina, pagina * porPagina);
   // Origem, Recorrência e Forma de pagamento (colunas do CA): só das linhas da página
   await marcarDadosDoLancamento(empresaId, linhas);
-  const hoje = hojeBR(agora);
   const periodo = periodoTela(e.periodo);
 
-  // Conciliação (Parte 7): o mês da tela (sem mês, o de hoje)
-  const resumoConc = conc.get(id) ?? null;
-  const mes = e.periodo.mes ?? (e.periodo.dias?.de ?? hoje).slice(0, 7);
-  const dias = e.periodo.tipo === "mes" && e.periodo.dias?.de && e.periodo.dias.ate
-    ? { de: e.periodo.dias.de, ate: e.periodo.dias.ate }
-    : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
-  const [tela, saldoBanco] = resumoConc
-    ? await Promise.all([conciliacaoDaConta(empresaId, id, dias, undefined, semFolhaPara(u)), saldoDoBancoDaConta(empresaId, id, dias, agora)])
-    : [null, null];
   const preferencias = tela?.preferencias ?? await preferenciasDaEmpresa(empresaId);
   // O perfil somente leitura (Contador) vê as Movimentações (e as Faturas do cartão); as Conciliações pendentes são
   // trabalho de conciliar

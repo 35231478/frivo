@@ -18,7 +18,7 @@ import { Paginacao } from "@/components/listagem/listagem-ui";
 import { plural } from "@/lib/texto/plural";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import {
-  chaveCompetencia, chavesValidas, clientesDaPagina, competenciaVizinha, marcacaoInicial, podeMarcar, POR_PAGINA_FATURAR, rotuloCompetencia,
+  abrirAFaturar, chaveCompetencia, chavesValidas, clientesDaPagina, competenciaVizinha, marcacaoInicial, podeMarcar, POR_PAGINA_FATURAR, rotuloCompetencia,
   selecaoDaPagina, totaisDeTudo, totaisDoCliente, totaisGerais,
   type AFaturar, type ClienteAFaturar, type FaturaGerada, type LinhaAFaturar, type ResumoFaturamento,
 } from "@/lib/faturamento/faturar-mes";
@@ -197,7 +197,16 @@ function ResumoGerado({ resumo, onFechar }: { resumo: ResumoFaturamento; onFecha
 /** "1.248 clientes": a contagem com o ponto de milhar (a tela em páginas mostra o total de todas) */
 const qtd = (n: number, um: string, varios: string) => plural(n, um, varios).replace(/^\d+/, n.toLocaleString("pt-BR"));
 
-export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar; /** "Gerar faturas" também emite a NFS-e (módulo fiscal e permissão) */ notaJunto?: boolean }) {
+/** "Gerar faturas" também emite a NFS-e (módulo fiscal e permissão) */
+interface OpcoesFaturar { notaJunto?: boolean }
+
+/** A página manda os dados compactos (lib/faturamento/faturar-mes › compactarAFaturar); a tela é a de sempre */
+export function FaturarMesTela({ compacto, ...opcoes }: { compacto: string } & OpcoesFaturar) {
+  const dados = useMemo(() => abrirAFaturar(compacto), [compacto]);
+  return <FaturarMesView dados={dados} {...opcoes} />;
+}
+
+export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar } & OpcoesFaturar) {
   const router = useRouter();
   const [marcadas, setMarcadas] = useState<Set<string>>(() => marcacaoInicial(dados));
   // Depois do "Gerar faturas" (ou outra competência) a lista é outra: tudo o que pode ser cobrado volta marcado

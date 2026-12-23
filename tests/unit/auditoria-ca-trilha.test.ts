@@ -20,6 +20,12 @@ describe("caminho do topo", () => {
     expect(gerarBreadcrumb("/financeiro/notas-recebidas").at(-1)!.label).toBe("Notas recebidas");
   });
 
+  it("Inventários e QR Code: o nome da tela, não o do endereço", () => {
+    expect(gerarBreadcrumb("/estoque/contagens").map((i) => i.label)).toEqual(["Estoque", "Inventários"]);
+    expect(gerarBreadcrumb("/veiculos/qrcode").map((i) => i.label)).toEqual(["Veículos", "QR Code"]);
+    expect(gerarBreadcrumb("/configuracoes/qr-code").at(-1)!.label).toBe("QR Code");
+  });
+
   it("nenhuma pasta do painel com hífen aparece crua no caminho", () => {
     const comHifen = [...new Set(pastas("app/(dashboard)"))].filter((n) => n.includes("-") && !/^[[(@]/.test(n));
     const cru = (seg: string) => seg.charAt(0).toUpperCase() + seg.slice(1);

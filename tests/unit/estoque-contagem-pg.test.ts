@@ -47,7 +47,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
   const saldo = async (id: string) => Number((await prisma.produto.findUnique({ where: { id } })).saldo);
   const abrir = async (corpo: Record<string, unknown> = {}) => {
     gestor();
-    const r = await chamar("estoque/contagens", "POST", {}, { localTipo: "ALMOXARIFADO", responsavelId: "u-conta", ...corpo });
+    const r = await chamar("estoque/contagens", "POST", {}, { descricao: "Contagem geral", localTipo: "ALMOXARIFADO", responsavelId: "u-conta", ...corpo });
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     return r.json.id as string;
   };
@@ -67,11 +67,13 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
   });
 
   beforeEach(async () => {
-    for (const t of ["contagemEstoqueItem", "contagemEstoque", "movimentacaoEstoque", "produto", "categoriaProduto", "veiculo", "usuario", "perfilAcesso", "empresa"]) await prisma[t].deleteMany({});
+    for (const t of ["contagemEstoqueItem", "contagemEstoque", "movimentacaoEstoque", "produto", "categoriaProduto", "localEstoque", "veiculo", "usuario", "perfilAcesso", "configuracao", "empresa"]) await prisma[t].deleteMany({});
     await prisma.empresa.createMany({ data: [
       { id: "e1", nome: "Clima Fictícia", cnpj: "12345678000190", email: "e@clima.ficticio" },
       { id: "e2", nome: "Outra Fictícia", cnpj: "98765432000110", email: "o@outra.ficticio" },
     ] });
+    // Estes casos são da aprovação por outra pessoa, que é opção nas Configurações (desligada por padrão)
+    await prisma.configuracao.create({ data: { empresaId: "e1", aprovarInventario: true } });
     await prisma.perfilAcesso.createMany({ data: [
       { id: "pConta", empresaId: "e1", nome: "Contador", tipo: "PERSONALIZADO", permissoes: PERM_CONTAR },
       { id: "pGestor", empresaId: "e1", nome: "Gestor de estoque", tipo: "PERSONALIZADO", permissoes: PERM_GESTOR },
@@ -101,13 +103,13 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
 
   it("permissões: só quem aprova abre; o escolhido precisa ter Estoque › Contar; sem nenhuma das duas, 403", async () => {
     contador();
-    expect((await chamar("estoque/contagens", "POST", {}, { localTipo: "ALMOXARIFADO", responsavelId: "u-conta" })).status).toBe(403);
+    expect((await chamar("estoque/contagens", "POST", {}, { descricao: "Contagem geral", localTipo: "ALMOXARIFADO", responsavelId: "u-conta" })).status).toBe(403);
     gestor();
-    const semContar = await chamar("estoque/contagens", "POST", {}, { localTipo: "ALMOXARIFADO", responsavelId: "u-outro" });
+    const semContar = await chamar("estoque/contagens", "POST", {}, { descricao: "Contagem geral", localTipo: "ALMOXARIFADO", responsavelId: "u-outro" });
     expect(semContar).toMatchObject({ status: 400, json: { campos: { responsavelId: expect.stringMatching(/Estoque › Contar/) } } });
-    expect((await chamar("estoque/contagens", "POST", {}, { localTipo: "VEICULO", responsavelId: "u-conta" })).json.campos).toEqual({ veiculoId: "Escolha o veículo." });
+    expect((await chamar("estoque/contagens", "POST", {}, { descricao: "Furgão", localTipo: "VEICULO", responsavelId: "u-conta" })).json.campos).toEqual({ veiculoId: "Escolha o veículo." });
     como("u-x", montarPermissoes({ estoque: ["visualizar"] }));
-    expect((await chamar("estoque/contagens", "POST", {}, { localTipo: "ALMOXARIFADO", responsavelId: "u-conta" })).status).toBe(403);
+    expect((await chamar("estoque/contagens", "POST", {}, { descricao: "Contagem geral", localTipo: "ALMOXARIFADO", responsavelId: "u-conta" })).status).toBe(403);
     expect(await prisma.contagemEstoque.count()).toBe(0);
   });
 
@@ -202,7 +204,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect(movs.map((m: any) => [m.produtoId, m.tipo, m.origem, Number(m.quantidade), m.usuarioId])).toEqual([
       ["p-cap", "AJUSTE", "INVENTARIO", 2, "u-gestor"], ["p-tubo", "AJUSTE", "INVENTARIO", -2.5, "u-gestor"],
     ]);
-    expect(movs[0].observacao).toBe("Contagem CNT-1 · contou Caio Contador · aprovou Gina Gestora");
+    expect(movs[0].observacao).toBe("Inventário CNT-1 · contou Caio Contador · aprovou Gina Gestora");
     const final = await prisma.contagemEstoque.findUnique({ where: { id } });
     expect(final).toMatchObject({ situacao: "APROVADA", aprovadoPorId: "u-gestor" });
     expect(final.aprovadaEm).toBeInstanceOf(Date);
@@ -239,7 +241,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect((await chamar("estoque/contagens/[id]/cancelar", "POST", { id }, { motivo: "" })).status).toBe(400);
     expect((await chamar("estoque/contagens/[id]/cancelar", "POST", { id }, { motivo: "Contagem errada" })).status).toBe(200);
     expect(await prisma.contagemEstoque.findUnique({ where: { id } })).toMatchObject({ situacao: "CANCELADA", canceladoPorId: "u-gestor", cancelamentoMotivo: "Contagem errada" });
-    expect((await contar(id, [{ produtoId: "p-tubo", quantidade: 2 }])).json.erro).toBe("A contagem foi cancelada.");
+    expect((await contar(id, [{ produtoId: "p-tubo", quantidade: 2 }])).json.erro).toBe("O inventário foi cancelado.");
     expect(await saldo("p-tubo")).toBe(10);
   });
 
@@ -259,7 +261,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     gestor();
     const r = await chamar("estoque/contagens/[id]", "DELETE", { id: contada });
     expect(r.status).toBe(409);
-    expect(r.json.erro).toMatch(/Cancelar contagem/);
+    expect(r.json.erro).toMatch(/Cancelar inventário/);
     expect(await prisma.contagemEstoque.count({ where: { id: contada } })).toBe(1);
   });
 
@@ -302,7 +304,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect((await chamar("estoque/contagens/[id]/concluir", "POST", { id })).status).toBe(200);
     // Em conferência (ou encerrada) não troca mais
     gestor();
-    expect(await trocar("u-conta")).toMatchObject({ status: 409, json: { erro: "Só a contagem aberta troca quem conta." } });
+    expect(await trocar("u-conta")).toMatchObject({ status: 409, json: { erro: "Só o inventário em andamento troca quem conta." } });
     expect((await prisma.contagemEstoque.findUnique({ where: { id } })).responsavelId).toBe("u-conta2");
   });
 

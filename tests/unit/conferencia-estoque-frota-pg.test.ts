@@ -78,7 +78,7 @@ describe.skipIf(!URL_PG)("conferência do estoque e da frota (PostgreSQL real)",
       await prisma.empresa.create({ data: { id: e, nome: `Clima Fictícia ${e}`, cnpj: i ? "98765432000110" : "12345678000190", email: `${e}@ficticio.test` } });
       await prisma.usuario.create({ data: { id: `u-${e}`, empresaId: e, nome: "Ana", email: `u@${e}.test`, senha: "x", role: "ADMIN" } });
       await prisma.cliente.create({ data: { id: `c-${e}`, empresaId: e, nome: "Cliente fictício", cpfCnpj: String(i + 1) } });
-      await prisma.configuracao.create({ data: { empresaId: e } });
+      await prisma.configuracao.create({ data: { empresaId: e, aprovarInventario: true } });
     }
   }, 180_000);
   afterAll(async () => {

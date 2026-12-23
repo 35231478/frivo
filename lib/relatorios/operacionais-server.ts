@@ -74,11 +74,12 @@ export const OPERACIONAIS: Readonly<Record<string, Operacional>> = {
     modulo: "estoque", abre: (u) => pode(u.permissoes, "estoque", "visualizar", u.role) && temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role),
     async tabela(u, sp, agora) {
       const custo = usuarioVeCustoDeCompra(u);
-      const { itens, aba, situacao, busca, inativos } = await listarEstoque(u.empresaId, sp, { comCusto: custo, todos: true });
+      // A mesma aba da tela aberta sem nada no endereço
+      const { itens, aba, situacao, busca, inativos, local } = await listarEstoque(u.empresaId, sp, { comCusto: custo, abaPadrao: "disponivel", todos: true });
       const totalDe = (p: (typeof itens)[number]) => (p.custoMedio == null ? null : Math.round(Math.max(0, p.saldo + p.reservado) * p.custoMedio * 100) / 100);
       return {
         titulo: "Posição de estoque", arquivo: `posicao-estoque-${agora.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })}`,
-        filtros: [`Posição em ${formatarData(agora)}`, `Mostrar: ${ABAS_ESTOQUE.find((a) => a.id === aba)!.label}`, ...(situacao ? [`Situação: ${FILTROS_SITUACAO[situacao]}`] : []), ...(busca ? [`Busca: ${busca}`] : []), ...(inativos ? ["Com os inativos"] : [])],
+        filtros: [`Posição em ${formatarData(agora)}`, `Mostrar: ${ABAS_ESTOQUE.find((a) => a.id === aba)!.label}`, ...(situacao ? [`Situação: ${FILTROS_SITUACAO[situacao]}`] : []), ...(local ? [`Local: ${local.nome}`] : []), ...(busca ? [`Busca: ${busca}`] : []), ...(inativos ? ["Com os inativos"] : [])],
         secoes: [{
           titulo: "Produtos", vazio: "Nenhum produto encontrado.",
           colunas: [texto("Produto", 36), texto("Código", 10), texto("Un.", 7), { titulo: "Disponível", tipo: "numero", largura: 12 }, { titulo: "Reservado", tipo: "numero", largura: 12 }, { titulo: "Mínimo", tipo: "numero", largura: 10 },

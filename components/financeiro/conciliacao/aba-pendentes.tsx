@@ -15,6 +15,9 @@ import { EditarEmLote } from "@/components/financeiro/conciliacao/editar-em-lote
 import { EditarEncontrado, NovoLancamentoNoPainel } from "@/components/financeiro/conciliacao/lancamento-no-painel";
 import { enviar, ParConciliacao, type ContaOpcao, type ParTela } from "@/components/financeiro/conciliacao/par-conciliacao";
 import { plural } from "@/lib/texto/plural";
+import { useTextoNaHora } from "@/lib/ui/texto-na-hora";
+import { useAosPoucos } from "@/lib/ui/aos-poucos";
+import { CadastrosCompartilhados } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SEM_PERMISSAO_CONCILIAR, SO_VER_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import {
@@ -96,6 +99,8 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     const porId = new Map(pares.map((p) => [p.linha.id, p]));
     return ordenarPendentes(filtrarPendentes(pares.map((p) => p.linha), tipo, q), ordem).map((l) => porId.get(l.id)!);
   }, [pares, tipo, q, ordem]);
+  // Os primeiros já na abertura; os demais entram sozinhos em seguida (marcar todos e os contadores valem para todos)
+  const desenhar = useAosPoucos(visiveis.length);
 
   const iniciais = useMemo(() => new Map(pares.map((p) => [p.linha.id, rascunhoInicial(p.linha, sugestoes[p.linha.id])])), [pares, sugestoes]);
   const mudarRascunho = useCallback((id: string, m: Partial<RascunhoLinha>) => setRascunhos((r) => ({ ...r, [id]: { ...(r[id] ?? iniciais.get(id)!), ...m } })), [iniciais]);
@@ -216,8 +221,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
               <span className="block text-sm font-medium text-ink mb-1">Pesquise o lançamento do banco</span>
               <span className="relative block">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle" aria-hidden />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Descrição ou valor" data-busca-banco
-                  className="w-full h-10 pl-9 pr-3 rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                <BuscaDoBanco valor={q} onChange={setQ} />
               </span>
             </label>
             {(q || tipo !== "TODOS") && <button type="button" onClick={() => { setQ(""); setTipo("TODOS"); }} className="h-10 text-sm text-primary-600 hover:underline">Limpar filtros</button>}
@@ -276,12 +280,15 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] gap-4 text-sm font-semibold text-ink">
               <span>Lançamentos do banco</span><span /><span>Lançamentos do Frivo</span>
             </div>
-            {visiveis.map((p) => (
+            <CadastrosCompartilhados>
+            {visiveis.slice(0, desenhar).map((p) => (
               <ParConciliacao key={p.linha.id} conta={conta} linha={p.linha} achado={parDe(p)} hoje={hoje} outras={outras}
                 categorias={categorias.itens} centros={centros.itens} sugestao={sugestoes[p.linha.id] ?? null}
                 rascunho={rascunhoDe(p)} descricaoInicial={iniciais.get(p.linha.id)!.descricao} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)}
                 onRascunho={mudarRascunho} onSelecionar={alternar} onBuscar={buscar} onDesvincular={desvincular} onEditar={setEditando} onCompletar={setCompletando} aoMudar={atualizar} />
             ))}
+            </CadastrosCompartilhados>
+            {desenhar < visiveis.length && <p className="py-2 text-center text-sm text-ink-muted" role="status" data-completando>Carregando mais {visiveis.length - desenhar}…</p>}
           </div>
         )}
       </div>
@@ -293,5 +300,14 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
       <NovoLancamentoNoPainel entrada={!!completando && tipoDaLinha(completando) === "ENTRADA"} campos={completando && camposDoRascunho(completando, rascunhos[completando.id] ?? iniciais.get(completando.id)!, conta.id)}
         onVoltar={() => setCompletando(null)} onCriada={(id) => { if (completando) void conciliarCriada(completando, id); }} />
     </div>
+  );
+}
+
+/** O texto fica no próprio campo: a letra não espera os formulários da lista, que pode ter centenas */
+function BuscaDoBanco({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
+  const [texto, mudar] = useTextoNaHora(valor, onChange);
+  return (
+    <input value={texto} onChange={(e) => mudar(e.target.value)} placeholder="Descrição ou valor" data-busca-banco
+      className="w-full h-10 pl-9 pr-3 rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500" />
   );
 }

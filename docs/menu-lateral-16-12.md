@@ -9,7 +9,7 @@ Aprovado pelo Edione em 16/12. Nenhuma tela foi apagada; só mudaram de lugar. O
 | Início | Painel, Pendências, Atendimento, Clientes |
 | Operações | Ordens de serviço, Atividades, Agenda, Linha do tempo, Mapa, Obras |
 | Equipamentos | Equipamentos, PMOC, ARTs, QR Codes |
-| Estoque | Saldos e extrato, Notas de compra, Separar e devolver, Contagens, Pedidos de compra |
+| Estoque | Situação de estoque, Notas de compra, Separar e devolver, Contagens, Pedidos de compra |
 | Comercial | Orçamentos, Contratos, Reajustes, Leads do site, Licitações |
 | Equipes | Colaboradores, Admissões, Documentação da equipe, Desempenho |
 | Frota | Veículos |

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useCampo } from "@/components/ui/campo-contexto";
 import { Search, X, ChevronDown, Plus } from "lucide-react";
@@ -44,6 +44,8 @@ interface BuscaSelectProps {
   atributos?: Record<string, string | boolean | undefined>;
   id?: string;
   nome?: string;
+  /** As opções ainda estão vindo: a lista aberta diz isso em vez de "Nenhum resultado" */
+  carregando?: boolean;
   /** Algo dentro do campo, antes do × (o raio da sugestão, a seta que traz a sugestão de volta) */
   selo?: ReactNode;
 }
@@ -68,7 +70,7 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
  */
 export function BuscaSelect({
   value, onChange, options, placeholder = "Selecione…", className, disabled,
-  rotulo, acao, atributos, id, nome, selo,
+  rotulo, acao, atributos, id, nome, carregando, selo,
 }: BuscaSelectProps) {
   const [aberto, setAberto] = useState(false);
   const [query, setQuery] = useState("");
@@ -93,7 +95,10 @@ export function BuscaSelect({
 
   const selecionada = options.find((o) => o.value === value);
   const q = semAcento(query.trim());
-  const filtradas = q ? options.filter((o) => semAcento(o.busca ? `${o.label} ${o.busca}` : o.label).includes(q)) : options;
+  // Cadastro de milhares: o texto sem acento é feito uma vez, ao pesquisar, e não a cada letra
+  const pesquisando = aberto && !!q;
+  const semAcentos = useMemo(() => (pesquisando ? options.map((o) => semAcento(o.busca ? `${o.label} ${o.busca}` : o.label)) : null), [options, pesquisando]);
+  const filtradas = useMemo(() => (q && semAcentos ? options.filter((_, i) => semAcentos[i].includes(q)) : options), [options, semAcentos, q]);
   const visiveis = filtradas.slice(0, TETO);
   const escondidas = filtradas.length - visiveis.length;
 
@@ -175,7 +180,8 @@ export function BuscaSelect({
           </div>
           <div className="max-h-56 overflow-y-auto" role="listbox" id={idLista} aria-label={rotulo} ref={listaRef}>
             {/* Diz o que foi procurado: sem isso, "Nenhum resultado" não ajuda a corrigir o termo */}
-            {visiveis.length === 0 && (
+            {carregando && <p className="px-3 py-3 text-xs text-ink-subtle italic" role="status" data-busca-carregando>Carregando…</p>}
+            {visiveis.length === 0 && !carregando && (
               <p className="px-3 py-3 text-xs text-ink-subtle italic" data-busca-vazia>
                 Nenhum resultado{query.trim() ? ` para “${query.trim()}”` : ""}.
               </p>
