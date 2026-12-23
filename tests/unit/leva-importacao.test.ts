@@ -19,7 +19,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
 import { gerarCsv, gerarXlsx, lerCsv, lerXlsx } from "@/lib/folha/planilha";
 import { analisar, chaveNome, mapearCabecalho, MAX_LINHAS_IMPORTACAO, numero, opcao, type ContextoImportacao } from "@/lib/importacao/motor";
-import { IMPORTACOES } from "@/lib/importacao/entidades";
+import { defPara, IMPORTACOES } from "@/lib/importacao/entidades";
 import { cnpjValido, cpfValido, formatarDocumento, tipoDocumento } from "@/lib/documento";
 import type { Banco } from "./helpers/banco-memoria";
 
@@ -231,6 +231,16 @@ describe("serviços e produtos (dedup pelo nome; números validados)", () => {
     expect(linha("servico", "s-prev")).toMatchObject({ nome: "Manutenção Preventiva", descricao: "Limpeza", unidade: "un", valorPadrao: 1250.5, aliquotaISS: 5, codigoLc116: "14.01" });
     expect(porNome("servico", "Carga de gás")).toMatchObject({ empresaId: "e1", ativo: true, unidade: "un", valorPadrao: 350 });
     expect(linha("servico", "s-B").valorPadrao).toBe(999);
+  });
+
+  it("serviço: tipo e valor de custo entram e saem na planilha; tipo desconhecido é erro com as opções; sem ver custo, a coluna nem existe", async () => {
+    const c = await confirmar("servicos", xlsx([["nome", "tipo", "valor_custo"], ["Içamento com guindaste", "tomado", "1.200,00"], ["Laudo elétrico", "ambos", ""], ["Outro", "qualquer", ""]]));
+    expect(c.json).toMatchObject({ criados: 2, comErro: 1 });
+    expect(c.json.erros[0].erros?.[0] ?? JSON.stringify(c.json.erros[0])).toMatch(/Prestado, Tomado, Prestado e tomado/);
+    expect(porNome("servico", "Içamento com guindaste")).toMatchObject({ tipo: "TOMADO", valorCusto: 1200 });
+    expect(porNome("servico", "Laudo elétrico")).toMatchObject({ tipo: "AMBOS" });
+    expect(IMPORTACOES.servicos.exportar!({ nome: "X", tipo: "TOMADO", valorCusto: 1200 }, {} as never)).toMatchObject({ tipo: "Tomado" });
+    expect(defPara("servicos", (m, a) => !(m === "estoque" || (m === "configuracoes" && a !== "visualizar") || m === "financeiro"), "TECNICO").colunas.some((x) => x.chave === "valor_custo")).toBe(false);
   });
 
   it("produto: número inválido, estoque não inteiro e unidade inexistente são erro (com as opções); as outras linhas entram", async () => {
