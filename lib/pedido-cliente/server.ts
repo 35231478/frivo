@@ -399,6 +399,17 @@ export async function travaFaturarOrcamento(empresaId: string, orcamentoId: stri
   return o ? travaFaturar([situacaoDoOrcamento(o)]) : null;
 }
 
+/** O mesmo de `travaFaturarOrcamento` para muitos orçamentos de uma vez (o "A faturar") */
+export async function travasFaturarOrcamentos(empresaId: string, orcamentoIds: string[]): Promise<Map<string, string | null>> {
+  const saida = new Map<string, string | null>();
+  const unicos = [...new Set(orcamentoIds)];
+  for (let i = 0; i < unicos.length; i += 5000) {
+    const orcs = await prisma.orcamento.findMany({ where: { id: { in: unicos.slice(i, i + 5000) }, empresaId }, select: SELECT_PEDIDO_ORCAMENTO });
+    for (const o of orcs) saida.set(o.id, travaFaturar([situacaoDoOrcamento(o)]));
+  }
+  return saida;
+}
+
 /** O início da execução (escritório, "Cheguei" e iniciar no app): só no modo "para executar e faturar" */
 export async function travaIniciarAtividade(empresaId: string, atividadeId: string): Promise<string | null> {
   const a = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { ordemServico: { select: SELECT_PEDIDO_OS } } });

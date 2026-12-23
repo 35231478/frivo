@@ -1,5 +1,6 @@
 "use client";
 
+import { FiltroCliente } from "@/components/clientes/filtro-cliente";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
@@ -18,7 +19,7 @@ import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { BarChart3, TrendingUp } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
-import { FiltroBusca, FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
@@ -349,7 +350,8 @@ function filtrosContratos({ get, navegar, diasAviso, opcoesClientes }: {
     },
     {
       id: "cliente", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoesClientes, get("clienteId"))}`,
-      render: () => <FiltroBusca valor={get("clienteId")} onChange={(v) => navegar({ clienteId: v || null })} opcoes={opcoesClientes} rotulo="Cliente" vazio="Todos os clientes" param="clienteId" />,
+      render: () => <FiltroCliente valor={get("clienteId")} onChange={(v) => navegar({ clienteId: v || null })} escolhidos={opcoesClientes} vazio="Todos os clientes" param="clienteId"
+        className={cn("[&>button]:px-2.5 [&>button]:py-1.5", get("clienteId") && "[&>button]:border-primary-300 [&>button]:bg-primary-50/50")} />,
     },
     {
       id: "vigencia", label: "Início da vigência", params: ["vigenciaInicio", "vigenciaFim"],

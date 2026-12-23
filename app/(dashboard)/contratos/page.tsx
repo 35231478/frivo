@@ -15,7 +15,7 @@ import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { condContratoAtivo, condContratoVencendo, condContratoVencido, contratoVencido } from "@/lib/contratos/vigencia";
 import { situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
-import { opcoesDeClientes } from "@/lib/clientes/opcoes";
+import { opcoesDosClientesEscolhidos } from "@/lib/clientes/opcoes-server";
 
 export const metadata: Metadata = { title: "Contratos" };
 
@@ -88,7 +88,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     somaDe({ status: "ENCERRADO" }),
     // Todos: a lista padrão (sem os cancelados, como em OS e orçamentos)
     somaDe({ status: { not: "CANCELADO" } }),
-    prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
+    opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
   ]);
 
   // D1: o valor é o de cada cobrança; no total, o equivalente por mês (trimestral R$ 900 = R$ 300/mês)
@@ -142,7 +142,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       }}
       hoje={hojeChave}
       veCobrancas={veCobrancas}
-      opcoesClientes={opcoesDeClientes(clientes)}
+      opcoesClientes={clientes}
     />
     <BarraAcoesMassa />
     </SelecaoMassaProvider>

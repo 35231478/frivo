@@ -7,7 +7,7 @@
  * - OS e orçamentos consolidados trancados (`travarParaFaturar`);
  * - número da medição sob trava por empresa+ano (sem colisão entre os dois caminhos).
  */
-import { Prisma, type Cliente, type Contrato } from "@prisma/client";
+import { Prisma, type Cliente, type Contrato, type ContratoItem } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
@@ -95,6 +95,32 @@ export async function contaLancadaDoContrato(db: Db, contratoId: string, ano: nu
 }
 
 /**
+ * Os contratos cuja competência já está cobrada: os que `cobrancaDoContrato` ou `contaLancadaDoContrato` achariam um
+ * a um, em três consultas no lugar de até três por contrato (o "A faturar" de quem tem centenas de contratos).
+ */
+export async function contratosJaCobrados(db: Db, contratoIds: string[], ano: number, mes: number): Promise<Set<string>> {
+  if (!contratoIds.length) return new Set();
+  const daCompetencia = { contratoId: { in: contratoIds }, refAno: ano, refMes: mes };
+  const achados = await Promise.all([
+    db.medicao.findMany({ where: { contratoId: { in: contratoIds }, mes, ano, tipo: { in: ["MENSAL_FIXO", "FATURA_UNICA"] }, status: { not: "CANCELADA" } }, select: { contratoId: true } }),
+    db.contaReceber.findMany({ where: { ...daCompetencia, medicaoId: { not: null }, medicao: { status: { not: "CANCELADA" } } }, select: { contratoId: true } }),
+    db.contaReceber.findMany({
+      where: { ...daCompetencia, excluidaEm: null, status: { notIn: ["PREVISTO", "CANCELADO"] }, OR: [{ medicaoId: null }, { medicao: { status: "CANCELADA" } }] },
+      select: { contratoId: true },
+    }),
+  ]);
+  return new Set(achados.flat().map((x) => x.contratoId!));
+}
+
+/** Os itens de muitos contratos, na ordem de cada um (para `PreCargaFatura`) */
+export async function itensDosContratos(contratoIds: string[]): Promise<Map<string, ContratoItem[]>> {
+  const saida = new Map<string, ContratoItem[]>(contratoIds.map((id) => [id, []]));
+  if (!contratoIds.length) return saida;
+  for (const i of await prisma.contratoItem.findMany({ where: { contratoId: { in: contratoIds } }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] })) saida.get(i.contratoId)?.push(i);
+  return saida;
+}
+
+/**
  * D2 + QA-34: vencimento da cobrança da competência. Um contrato: a regra dele (a mesma da previsão).
  * Vários (medição do cliente): o vencimento mais tarde entre os contratos, para nenhuma previsão passar
  * a vencer antes do que vencia. Sem contrato: o dia do cliente. Nunca antes de hoje.
@@ -153,9 +179,14 @@ type EntradaFatura = {
  * a OS (concluída, da empresa), se já está faturada e os itens a cobrar. OS fora do mapa: lida uma a uma, como sempre.
  */
 export interface PreCargaFatura {
-  os: Map<string, { id: string; numero: string; clienteId: string; contrato: { materiaisCampo: Contrato["materiaisCampo"] } | null }>;
+  os: Map<string, { id: string; numero: string; clienteId: string; contratoId: string | null; dataConclusao: Date | null; contrato: { materiaisCampo: Contrato["materiaisCampo"] } | null }>;
   jaFaturadas: ReadonlySet<string>;
   itens: Map<string, Awaited<ReturnType<typeof itensFaturaveisDaOs>>>;
+  /** Os itens gravados de cada contrato e a parcela prevista da competência (a que não tem fica fora do mapa) */
+  itensContratos: Map<string, ContratoItem[]>;
+  previstos: Map<string, number>;
+  /** Os orçamentos aprovados (tipo comum, da empresa) ainda não faturados */
+  orcamentos: Map<string, Prisma.OrcamentoGetPayload<{ select: typeof SELECT_ORC }> & { clienteId: string }>;
 }
 
 /**
@@ -174,12 +205,13 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
   // Contratos (itens, 15/12): cada item do contrato é uma linha (com o serviço dele: NFS-e sem pendência e retenções
   // do serviço); o desconto do contrato vai para o desconto da medição (a NFS-e rateia pelos itens). Contrato sem item
   // (de antes do SQL) sai com o item único de sempre ("Contrato N — mensalidade", o valor e o serviço da nota).
-  const itensGravados = o.contratos.length ? await prisma.contratoItem.findMany({
+  const lidos = !!pre && o.contratos.every((c) => pre.itensContratos.has(c.id));
+  const itensGravados = lidos ? o.contratos.flatMap((c) => pre!.itensContratos.get(c.id)!) : o.contratos.length ? await prisma.contratoItem.findMany({
     where: { contratoId: { in: o.contratos.map((c) => c.id) } }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
   }) : [];
   let descontoContratos = 0;
   // FX-11: a fatura cobra a parcela prevista. O valor combinado só para ela vale aqui, com os itens na proporção
-  const previstos = await valoresPrevistos(prisma, o.contratos.map((c) => c.id), ano, mes);
+  const previstos = lidos ? pre!.previstos : await valoresPrevistos(prisma, o.contratos.map((c) => c.id), ano, mes);
   for (const ct of o.contratos) {
     if (valorMensalDe(ct) <= 0) continue;
     const doContrato = itensDaCobranca({ ...ct, itens: itensGravados.filter((i) => i.contratoId === ct.id) });
@@ -208,15 +240,22 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
   const fimMes = new Date(inicioDiaBR(ano, mes, 1).getTime() - 1);
   for (const ct of o.contratos) {
     if (ct.faturamentoAdicionais !== "CONSOLIDADO") continue;
-    const ossDoMes = await prisma.ordemServico.findMany({
+    // Pré-carregadas: só as da seleção entram mesmo, e todas estão no mapa, da concluída primeiro para a última
+    const osLidas = !!pre && !!selecao && selecao.osIds.every((id) => pre.os.has(id) && pre.itens.has(id));
+    const ossDoMes = osLidas ? selecao!.osIds.map((id) => pre!.os.get(id)!)
+      .filter((os) => os.contratoId === ct.id && !!os.dataConclusao && os.dataConclusao >= inicioMes && os.dataConclusao <= fimMes)
+      .sort((a, b) => a.dataConclusao!.getTime() - b.dataConclusao!.getTime()) : await prisma.ordemServico.findMany({
       where: { empresaId, contratoId: ct.id, status: "CONCLUIDA", dataConclusao: { gte: inicioMes, lte: fimMes } },
       select: { id: true, numero: true },
       orderBy: { dataConclusao: "asc" },
     });
     for (const os of ossDoMes) {
       if (selecao && !selecao.osIds.includes(os.id)) continue; // desmarcada no "A faturar": fica para o próximo
-      if (await osJaFaturada(os.id)) continue;
-      const { itens: execucao, adicionais } = await itensFaturaveisDaOs(os.id, { semMaterialCampo: materialTemCaminhoProprio(ct.materiaisCampo) });
+      if (osLidas ? pre!.jaFaturadas.has(os.id) : await osJaFaturada(os.id)) continue;
+      const semMaterialCampo = materialTemCaminhoProprio(ct.materiaisCampo);
+      const { itens: execucao, adicionais } = osLidas
+        ? { ...pre!.itens.get(os.id)!, itens: pre!.itens.get(os.id)!.itens.filter((i) => !semMaterialCampo || i.materialCampoId === null) }
+        : await itensFaturaveisDaOs(os.id, { semMaterialCampo });
       for (const it of execucao) {
         itens.push({
           tipo: "SERVICO", descricao: `${rotuloDaOs(os.numero)} — ${it.descricao}`, quantidade: Number(it.quantidade),
@@ -289,8 +328,9 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
       }
     }
     for (const orcamentoId of selecao.orcamentoIds) {
-      const orc = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId, clienteId: cliente.id, status: "APROVADO", tipo: "COMUM" }, select: SELECT_ORC });
-      if (!orc || (await orcamentoJaFaturado(orc.id))) continue;
+      const lido = pre?.orcamentos.get(orcamentoId);
+      const orc = lido ? (lido.clienteId === cliente.id ? lido : null) : await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId, clienteId: cliente.id, status: "APROVADO", tipo: "COMUM" }, select: SELECT_ORC });
+      if (!orc || (!lido && (await orcamentoJaFaturado(orc.id)))) continue;
       const f = faturaDoOrcamento(orc);
       if (f.valorLiquido <= 0) continue;
       for (const l of f.linhas) {

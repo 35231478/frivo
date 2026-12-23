@@ -37,8 +37,13 @@ export async function servicoAnterior(
     ...(opts.excetoOsId && { id: { not: opts.excetoOsId } }),
   };
   // `osId`: a OS original já gravada na OS de garantia (não procura outra)
+  // As OS que atenderam o equipamento numa atividade concluída vêm antes, pelo índice do equipamento: num OU só, o banco
+  // conferia as atividades de cada uma das OS concluídas da empresa (40 mil OS = meio segundo na OS aberta)
+  const pelaAtividade = !opts.osId && ids.length
+    ? await prisma.atividadeOs.findMany({ where: { status: "CONCLUIDA", ordemServico: { empresaId }, equipamentos: { some: { equipamentoId: { in: ids } } } }, select: { ordemServicoId: true }, distinct: ["ordemServicoId"] })
+    : [];
   const where: Prisma.OrdemServicoWhereInput = opts.osId ? { empresaId, id: opts.osId } : ids.length
-    ? { ...base, OR: [{ equipamentoId: { in: ids } }, { atividades: { some: { status: "CONCLUIDA", equipamentos: { some: { equipamentoId: { in: ids } } } } } }] }
+    ? { ...base, OR: [{ equipamentoId: { in: ids } }, { id: { in: pelaAtividade.map((a) => a.ordemServicoId) } }] }
     : { ...base, unidadeId: alvo.unidadeId! };
   const os = await prisma.ordemServico.findFirst({
     where, orderBy: [{ dataConclusao: "desc" }, { id: "desc" }],

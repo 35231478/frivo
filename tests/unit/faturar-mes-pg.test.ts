@@ -262,4 +262,30 @@ describe.skipIf(!URL_PG)("Faturar o mês: A faturar + Gerar faturas (PostgreSQL 
     expect((await aFaturar("2026-13")).status).toBe(400);
     expect((await gerar("2026-11", [{ clienteId: "c1", chaves: [] }])).status).toBe(400);
   });
+
+  // Velocidade (23/12): o "A faturar" lê tudo em lote; a resposta tem de ser a das travas uma a uma, que a gravação usa
+  it("em lote dá o mesmo que uma a uma: contratos já cobrados e orçamentos já faturados", async () => {
+    const { cobrancaDoContrato, contaLancadaDoContrato, contratosJaCobrados } = await import("@/lib/faturamento/medicao-contrato-server");
+    const { orcamentoJaFaturado, orcamentosJaFaturadosEmLote } = await import("@/lib/faturamento-os");
+    const lancada = await novoContrato("c1", 300);
+    await prisma.contaReceber.updateMany({ where: { contratoId: lancada.id, refAno: 2026, refMes: 12 }, data: { status: "A_RECEBER" } });
+    const contratos: string[] = (await prisma.contrato.findMany({ select: { id: true } })).map((c: any) => c.id);
+    let cobrados = 0;
+    for (const mes of [11, 12]) {
+      const lote = await contratosJaCobrados(prisma, contratos, 2026, mes);
+      for (const id of contratos) {
+        const um = !!(await cobrancaDoContrato(prisma, id, 2026, mes)) || !!(await contaLancadaDoContrato(prisma, id, 2026, mes));
+        expect(lote.has(id), `${id} ${mes}`).toBe(um);
+        if (um) cobrados++;
+      }
+      if (mes === 12) expect(lote.has(lancada.id)).toBe(true);
+    }
+    expect(cobrados).toBeGreaterThan(1);
+    await novoOrcamentoExecutado("c1", 90);
+    const orcs: string[] = (await prisma.orcamento.findMany({ select: { id: true } })).map((o: any) => o.id);
+    const faturados = await orcamentosJaFaturadosEmLote(orcs);
+    for (const id of orcs) expect(faturados.has(id), id).toBe(!!(await orcamentoJaFaturado(id)));
+    expect(faturados.size).toBeGreaterThan(0);
+    expect(faturados.size).toBeLessThan(orcs.length);
+  });
 });

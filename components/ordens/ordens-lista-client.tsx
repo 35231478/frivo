@@ -1,5 +1,6 @@
 "use client";
 
+import { FiltroCliente } from "@/components/clientes/filtro-cliente";
 import { TextoPausada } from "@/components/os/texto-pausada";
 import { DICA_SEM_AGENDAMENTO, FILTRO_SEM_AGENDAMENTO } from "@/lib/listas/filtros";
 import { FILTRO_SEM_TECNICO } from "@/lib/os/sem-tecnico";
@@ -323,7 +324,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               </div>
             ) : <p className="text-xs text-ink-muted">Nenhum local com o estado preenchido.</p>
           ) },
-          { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
+          { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <FiltroCliente valor={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} escolhidos={opcoes.clientes} /> },
           { id: "localizacao", label: "Localização", params: ["localizacao"], etiqueta: () => `Localização: ${get("localizacao")}`, render: () => <FiltroTextoUrl param="localizacao" navegar={(m) => setParams(m)} placeholder="O nome do local" rotulo="Localização" /> },
           { id: "cep", label: "CEP", params: ["cep"], etiqueta: () => `CEP: ${get("cep")}`, render: () => <FiltroTextoUrl param="cep" navegar={(m) => setParams(m)} placeholder="O CEP ou o começo dele" rotulo="CEP" /> },
           { id: "status", label: "Status", params: ["status"], largo: true, etiqueta: () => `Status: ${rotulosDe("status", LABELS_STATUS_OS)}`, render: () => (

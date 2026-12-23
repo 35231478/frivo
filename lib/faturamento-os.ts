@@ -71,6 +71,23 @@ export async function orcamentoJaFaturado(orcamentoId: string, db: Db = prisma, 
   return os ? osJaFaturada(os.id, db, ignorar) : null;
 }
 
+/** Quais destes orçamentos já estão faturados (o mesmo critério de `orcamentoJaFaturado`), em lote */
+export async function orcamentosJaFaturadosEmLote(orcamentoIds: string[], db: Db = prisma): Promise<Set<string>> {
+  const saida = new Set<string>();
+  const unicos = [...new Set(orcamentoIds)];
+  for (let i = 0; i < unicos.length; i += LOTE_OS) {
+    const lote = unicos.slice(i, i + LOTE_OS);
+    const [diretos, oss] = await Promise.all([
+      db.medicaoItem.findMany({ where: { orcamentoId: { in: lote }, medicao: viva() }, select: { orcamentoId: true } }),
+      db.ordemServico.findMany({ where: { orcamentoOrigemId: { in: lote } }, select: { id: true, orcamentoOrigemId: true } }),
+    ]);
+    for (const x of diretos) if (x.orcamentoId) saida.add(x.orcamentoId);
+    const pelaOs = await osJaFaturadasEmLote(oss.map((o) => o.id), db);
+    for (const o of oss) if (o.orcamentoOrigemId && pelaOs.has(o.id)) saida.add(o.orcamentoOrigemId);
+  }
+  return saida;
+}
+
 /**
  * Trava (a): dentro de uma transação, tranca as OS e os orçamentos que vão para uma medição (dois
  * cliques/duas abas/dois caminhos ao mesmo tempo esperam na fila) e devolve os que JÁ estão numa

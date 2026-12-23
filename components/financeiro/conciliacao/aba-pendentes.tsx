@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowDownUp, Archive, Check, FileUp, Search, Unlink } from "lucide-react";
@@ -17,6 +17,7 @@ import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janel
 import { BuscarLancamento } from "@/components/financeiro/conciliacao/buscar-lancamento";
 import { AvisoBoletoConciliar } from "@/components/financeiro/conciliacao/aviso-boleto";
 import { plural } from "@/lib/texto/plural";
+import { useAosPoucos } from "@/lib/ui/aos-poucos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SEM_PERMISSAO_CONCILIAR, SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO, SO_VER_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import {
@@ -90,10 +91,14 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const [buscando, setBuscando] = useState<LinhaBanco | null>(null);
   const [lote, setLote] = useState<"" | "conciliar" | "arquivar">("");
 
+  // A letra aparece na hora no campo; a lista, que pode ter centenas de formulários, acompanha logo depois
+  const qDaLista = useDeferredValue(q);
   const visiveis = useMemo(() => {
     const porId = new Map(pares.map((p) => [p.linha.id, p]));
-    return ordenarPendentes(filtrarPendentes(pares.map((p) => p.linha), tipo, q), ordem).map((l) => porId.get(l.id)!);
-  }, [pares, tipo, q, ordem]);
+    return ordenarPendentes(filtrarPendentes(pares.map((p) => p.linha), tipo, qDaLista), ordem).map((l) => porId.get(l.id)!);
+  }, [pares, tipo, qDaLista, ordem]);
+  // Os primeiros já na abertura; os demais entram sozinhos em seguida (marcar todos e os contadores valem para todos)
+  const desenhar = useAosPoucos(visiveis.length);
 
   const hrefAviso = (mes: string) => {
     const p = new URLSearchParams(sp.toString());
@@ -226,12 +231,13 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] gap-4 text-sm font-semibold text-ink">
               <span>Lançamentos do banco</span><span /><span>Lançamentos do Frivo</span>
             </div>
-            {visiveis.map((p) => (
+            {visiveis.slice(0, desenhar).map((p) => (
               <ParConciliacao key={p.linha.id} conta={conta} par={{ linha: p.linha, par: parDe(p) }} hoje={hoje} outras={outras}
                 categorias={categorias.itens} fornecedores={fornecedores.itens} centros={centros.itens} aoMudar={atualizar}
                 sugestao={sugestoes[p.linha.id] ?? null} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)} onSelecionar={() => alternar(p.linha.id)}
                 onBuscar={() => setBuscando(p.linha)} onDesvincular={() => setDispensados((d) => new Set(d).add(p.linha.id))} />
             ))}
+            {desenhar < visiveis.length && <p className="py-2 text-center text-sm text-ink-muted" role="status" data-completando>Carregando mais {visiveis.length - desenhar}…</p>}
           </div>
         )}
       </div>
