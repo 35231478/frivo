@@ -163,6 +163,11 @@ const vazioParaForm = (def: DefCadastro, c: CampoCadastro) => (c.tipo === "cor" 
 const NUMERICOS: readonly CampoCadastro["tipo"][] = ["moeda", "numero", "inteiro"];
 export const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "")
   : c.formatar ? c.formatar(String(v)) : NUMERICOS.includes(c.tipo) ? String(v).replace(".", ",") : String(v));
+/** Na edição da lista o dinheiro sai com os centavos (60,80), como na coluna que ele substitui */
+const valorDaCelula = (c: CampoCadastro, v: unknown) => {
+  const texto = valorParaForm(c, v);
+  return c.tipo === "moeda" && /^-?\d+(,\d)?$/.test(texto) ? Number(texto.replace(",", ".")).toFixed(2).replace(".", ",") : texto;
+};
 
 /** Seleção em massa: só cadastros registrados nas ações em massa e com alguma ação permitida. */
 function useMassa(def: DefCadastro) {
@@ -429,7 +434,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const podeEditarNaLista = contaAzul && !!def.editarNaLista && podeCad("editar");
   const mudadas = Object.entries(edicao ?? {}).flatMap(([id, campos]) => {
     const item = itens.find((x) => x.id === id);
-    const novos = Object.entries(campos).filter(([k, v]) => item && v !== valorParaForm(def.campos.find((x) => x.key === k)!, item[k]));
+    const novos = Object.entries(campos).filter(([k, v]) => item && v !== valorDaCelula(def.campos.find((x) => x.key === k)!, item[k]));
     return novos.length ? [{ id, corpo: Object.fromEntries(novos) }] : [];
   });
   const sairDaEdicao = () => { setEdicao(null); setErrosEdicao({}); };
@@ -470,7 +475,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     if (!campo) return filhos.has(item.id) && i === 0 ? <span className="pl-7">{valorLido(col, item, i)}</span> : valor(col, item, i);
     return (
       <span className="block">
-        <Input value={edicao![item.id]?.[campo.key] ?? valorParaForm(campo, item[campo.key])} disabled={salvandoEdicao} aria-label={`${campo.label} de ${item.nome}`} data-editar-celula={`${item.id}:${campo.key}`}
+        <Input value={edicao![item.id]?.[campo.key] ?? valorDaCelula(campo, item[campo.key])} disabled={salvandoEdicao} aria-label={`${campo.label} de ${item.nome}`} data-editar-celula={`${item.id}:${campo.key}`}
           inputMode={campo.tipo === "moeda" ? "decimal" : undefined} placeholder={col.formato === "codigo" && item[col.key] != null ? String(item[col.key]) : campo.tipo === "moeda" ? "0,00" : undefined}
           className={cn("h-8 px-2 text-sm", campo.tipo === "moeda" && "text-right")}
           onChange={(e) => setEdicao((x) => ({ ...x, [item.id]: { ...x?.[item.id], [campo.key]: e.target.value } }))} />
