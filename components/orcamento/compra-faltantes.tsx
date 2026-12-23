@@ -44,7 +44,7 @@ export function CompraFaltantes({ orcamentoId, versao = 0, onMudou, onAbrirPedid
     try {
       const r = await fetch(`/api/orcamentos/${orcamentoId}/compra-faltantes`, { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível solicitar a compra.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível solicitar a compra. Tente de novo.", "erro"); return; }
       const numero = d.pedido?.numero ?? "";
       toast(d.acao === "criado" ? `Pedido ${numero} criado com ${d.itens} ${d.itens === 1 ? "item" : "itens"}.`
         : d.acao === "acrescentado" ? `Faltantes acrescentados ao pedido ${numero}.`

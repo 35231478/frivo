@@ -80,7 +80,7 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ entidade: sel.entidade, acao: "exportar", ids: [...sel.selecionados] }),
       });
-      if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível exportar."); return; }
+      if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível exportar. Tente de novo."); return; }
       const blob = await r.blob();
       const nome = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? `${sel.entidade}.csv`;
       const url = URL.createObjectURL(blob);
@@ -88,7 +88,7 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch {
-      setErro("Erro de conexão ao exportar.");
+      setErro("Sem conexão: a exportação não foi feita. Tente de novo.");
     } finally {
       setExportando(false);
     }
@@ -227,7 +227,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
             if (r.status === 401 || r.status === 403) parar = msg; // não adianta continuar
           }
         } catch {
-          acumulado.push(...parte.map((id) => ({ id, rotulo: id, ok: false, codigo: "erro", motivo: "Erro de conexão nesta parte" })));
+          acumulado.push(...parte.map((id) => ({ id, rotulo: id, ok: false, codigo: "erro", motivo: "Sem conexão nesta parte. Tente de novo." })));
         }
       }
       setFeitos(acumulado.length);
@@ -276,7 +276,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
               {reforcada && (
                 <div className="rounded-lg border border-atencao/20 bg-atencao-claro p-3 space-y-2" data-confirmacao-reforcada>
                   <p className="flex gap-2 text-sm text-atencao-texto"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                    {def.irreversivel ? <span><strong>Não dá para desfazer.</strong> {fmt(total)} {total === 1 ? ent.singular : ent.plural} de uma vez.</span> : <>Lote grande: {fmt(total)} registros de uma vez.</>}
+                    {def.irreversivel ? <span><strong>Esta ação não pode ser desfeita.</strong> {fmt(total)} {total === 1 ? ent.singular : ent.plural} de uma vez.</span> : <>Lote grande: {fmt(total)} registros de uma vez.</>}
                   </p>
                   <label className="block text-sm text-atencao-texto">
                     Para confirmar, digite <strong>{total}</strong>:

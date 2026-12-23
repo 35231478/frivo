@@ -55,10 +55,10 @@ export function MarcadoresOrcamento({ orcamentoId, iniciais, opcoes, podeEditar 
     try {
       const r = await fetch(`/api/orcamentos/${orcamentoId}/marcadores`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: novos.map((m) => m.id) }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar os marcadores.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar os marcadores. Tente de novo.", "erro"); return; }
       setMarcados(Array.isArray(d.marcadores) ? d.marcadores : novos);
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
   }
 
   const alternar = (m: MarcadorOrc) => void gravar(marcados.some((x) => x.id === m.id) ? marcados.filter((x) => x.id !== m.id) : [...marcados, m]);
@@ -121,12 +121,12 @@ export function ContratanteOrcamento({ orcamentoId, clienteId, inicial, podeEdit
     try {
       const r = await fetch(`/api/orcamentos/${orcamentoId}/contratante`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratanteId }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar o contratante.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar o contratante. Tente de novo.", "erro"); return; }
       setContratante(d.contratante ?? null);
       setEscolhendo(false);
       toast(d.contratante ? "Contratante definido." : "Contratante retirado.");
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
   }
 
   if (escolhendo) {

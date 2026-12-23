@@ -191,15 +191,15 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   const [consultandoCnpj, setConsultandoCnpj] = useState(false);
   const cnpjConsultado = useRef("");
   async function consultarCnpj(digitos = form.cnpj.replace(/\D/g, "")) {
-    if (!cnpjValido(digitos)) { setErro("CNPJ inválido."); return; }
+    if (!cnpjValido(digitos)) { setErro("CNPJ inválido. Confira o campo."); return; }
     cnpjConsultado.current = digitos;
     setConsultandoCnpj(true); setErro("");
     try {
       const res = await fetch(`/api/cnpj/${digitos}`);
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Erro ao consultar o CNPJ."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível consultar o CNPJ. Tente de novo."); return; }
       setForm((f) => ({ ...aplicarConsultaNoLocal(f, d), cnpj: formatarDocumento(digitos) }));
-    } catch { setErro("Falha na consulta do CNPJ. Tente novamente."); } finally { setConsultandoCnpj(false); }
+    } catch { setErro("Falha na consulta do CNPJ. Tente de novo."); } finally { setConsultandoCnpj(false); }
   }
 
   // Anotação 07/12 (C6): com 14 dígitos de um CNPJ válido, consulta sozinho (uma vez por CNPJ, depois de parar de
@@ -215,7 +215,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   // Locais (07/12): copiar e compartilhar levam o nome, o endereço numa linha e o link do mapa
   async function copiarEndereco(u: Unidade) {
     try { await navigator.clipboard.writeText(textoDoLocal(u)); toast("Endereço copiado."); }
-    catch { toast("Não foi possível copiar o endereço.", "erro"); }
+    catch { toast("Não foi possível copiar o endereço. Tente de novo.", "erro"); }
   }
   async function compartilharEndereco(u: Unidade) {
     const texto = textoDoLocal(u);
@@ -254,7 +254,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao criar o local."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível criar o local. Tente de novo."); return; }
         const nova = await res.json();
         setUnidades((prev) => [...prev, nova]);
       } else {
@@ -266,13 +266,13 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           method: "PUT", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...payload, ...(junto && { atualizarEnderecoCliente: true }) }),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao atualizar."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível atualizar. Tente de novo."); return; }
         const atualizada = await res.json();
         setUnidades((prev) => prev.map((u) => (u.id === editando ? atualizada : u)));
         if (junto) onEnderecoClienteAtualizado?.(enderecoDoLocal(atualizada));
       }
       setEditando(null);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   async function marcarPrincipal(id: string) {
@@ -282,9 +282,9 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ _marcarPrincipal: true }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este local o principal."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este local o principal. Tente de novo."); return; }
       setUnidades((prev) => prev.map((u) => ({ ...u, principal: u.id === id })));
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }
 
   // Inativar e reativar pelo botão padrão dos cadastros (InativarRegistro): o mesmo texto, o impacto

@@ -48,7 +48,7 @@ export function LinhasDreModal(p: LinhasDreModalProps) {
     try {
       const r = await fetch(API_LINHAS_DRE, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itens: mudancas }) });
       const corpo = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(corpo.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(corpo.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast(mudancas.length === 1 ? "Linha da DRE salva." : `${mudancas.length} linhas da DRE salvas.`);
       fechar();
       router.refresh();
@@ -88,7 +88,7 @@ export function LinhasDreModal(p: LinhasDreModalProps) {
       <div className="space-y-4" data-linhas-dre>
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-ajuda-linhas>
           A linha da DRE de cada grupo do plano e, se quiser, de uma categoria sozinha.
-          <Dica rotulo="Como funciona" texto="Sem escolha, o grupo segue o código dele (4.02 = Custos) e a categoria segue o grupo. A escolha vale para a DRE, a Visão de caixa e a DRE por centro de custo, em todos os anos. Só muda a linha em que o valor aparece: o resultado líquido é o mesmo." />
+          <Dica rotulo="Como funciona" texto="Sem escolha, o grupo segue o código dele (4.02 = Custos) e a categoria segue o grupo. A escolha muda só a linha do valor na DRE e na Visão de caixa; o resultado líquido é o mesmo." />
         </p>
         {lados.map((l) => (
           <section key={l.tipo} data-lado-linhas={l.tipo}>

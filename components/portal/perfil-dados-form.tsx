@@ -33,10 +33,10 @@ export function PerfilDadosForm({ inicial }: { inicial: DadosIniciais }) {
         body: JSON.stringify({ nome, cargo, telefone, whatsapp }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar."); return; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar. Tente de novo."); return; }
       setSalvo(true);
       router.refresh();
-    } catch { erros.definirGeral("Erro de conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   return (

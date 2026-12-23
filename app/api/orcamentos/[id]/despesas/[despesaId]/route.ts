@@ -20,7 +20,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const g = await guarda(id);
   if (!g.empresaId) return g.resposta!;
   const parsed = despesaSchema.partial().safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (!Object.values(parsed.data).some((v) => v !== undefined)) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
   const r = await alterarDespesa(g.empresaId, id, { tipo: "editar", despesaId, dados: parsed.data });
   return r.ok ? NextResponse.json(r) : NextResponse.json({ erro: r.erro }, { status: r.status });

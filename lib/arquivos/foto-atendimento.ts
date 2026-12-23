@@ -160,7 +160,7 @@ export async function respostaFotoAtendimento(empresaId: string, l: LinhaFotoAte
   if (!r.ok) {
     return r.motivo === "indisponivel"
       ? Response.json({ erro: MSG_INDISPONIVEL }, { status: 503, headers: { "Cache-Control": "no-store" } })
-      : Response.json({ erro: "Foto não encontrada" }, { status: 404 });
+      : Response.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });
   }
   return new Response(Buffer.from(r.bytes), {
     headers: {

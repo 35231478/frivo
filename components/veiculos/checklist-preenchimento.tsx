@@ -59,7 +59,7 @@ export function ChecklistPreenchimento({ veiculos, templates, colaboradores, vei
         body: JSON.stringify({ veiculoId, templateId, colaboradorId, observacaoGeral, itens }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) { setErro((data && typeof data.erro === "string" && data.erro) || "Não foi possível enviar o checklist."); return; }
+      if (!res.ok) { setErro((data && typeof data.erro === "string" && data.erro) || "Não foi possível enviar o checklist. Tente de novo."); return; }
       toast("Checklist enviado.");
       setConcluido(data?.temAlerta ? "COM_ALERTAS" : "CONCLUIDO");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

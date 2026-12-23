@@ -333,7 +333,7 @@ describe("editar a legenda (Leva F)", () => {
     expect(roteador.refresh).toHaveBeenCalledTimes(1);
   });
   it("anexo antigo sem legenda abre vazio; legenda inválida não chama o servidor; o erro do servidor aparece no modal", async () => {
-    respostas["PATCH /api/ordens/os1/fotos/an1?origem=ANEXO"] = { status: 403, corpo: { erro: "Sem permissão para editar a OS." } };
+    respostas["PATCH /api/ordens/os1/fotos/an1?origem=ANEXO"] = { status: 403, corpo: { erro: "Sem permissão para editar a OS. Fale com o administrador." } };
     await montar();
     await clicar(lapis("ANEXO:an0"));
     expect($<HTMLInputElement>("[data-legenda-nova]")!.value).toBe("");
@@ -344,7 +344,7 @@ describe("editar a legenda (Leva F)", () => {
     await clicar(lapis("ANEXO:an1"));
     await digitar($("[data-legenda-nova]"), "Fachada da loja");
     await clicar($("[data-salvar-legenda]"));
-    expect(txt($("[data-erro-legenda]"))).toBe("Sem permissão para editar a OS.");
+    expect(txt($("[data-erro-legenda]"))).toBe("Sem permissão para editar a OS. Fale com o administrador.");
     expect(txt($('[data-foto="ANEXO:an1"] [data-legenda]'))).toBe("Fachada do prédio");
   });
   it("a mesma legenda: fecha sem chamar o servidor", async () => {
@@ -388,11 +388,11 @@ describe("restaurar a legenda do sistema (Leva I.2)", () => {
     expect(roteador.refresh).toHaveBeenCalledTimes(1);
   });
   it("o servidor recusa: o motivo aparece no modal e a legenda fica", async () => {
-    respostas["PATCH /api/ordens/os1/fotos/f1?origem=EXECUCAO"] = { status: 403, corpo: { erro: "Sem permissão para editar a OS." } };
+    respostas["PATCH /api/ordens/os1/fotos/f1?origem=EXECUCAO"] = { status: 403, corpo: { erro: "Sem permissão para editar a OS. Fale com o administrador." } };
     await montar(galeria());
     await clicar(lapis("EXECUCAO:f1"));
     await clicar($("[data-restaurar-legenda]"));
-    expect(txt($("[data-erro-legenda]"))).toBe("Sem permissão para editar a OS.");
+    expect(txt($("[data-erro-legenda]"))).toBe("Sem permissão para editar a OS. Fale com o administrador.");
     expect(txt($('[data-foto="EXECUCAO:f1"] [data-legenda]'))).toBe("Evaporadora suja");
   });
 });

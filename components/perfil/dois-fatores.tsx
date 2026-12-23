@@ -77,14 +77,14 @@ export function DoisFatores({ aoConcluir }: { aoConcluir?: () => void } = {}) {
     setEnviando(true);
     try {
       const { ok, dados } = await postar({ acao, senha });
-      if (!ok) { erros.erroDaApi(dados, "Não foi possível continuar."); return; }
+      if (!ok) { erros.erroDaApi(dados, "Não foi possível continuar. Tente de novo."); return; }
       setSenha("");
       if (acao === "iniciar") { setEtapa({ tipo: "qr", qrCode: dados.qrCode, segredo: dados.segredo }); return; }
       setEstado(dados.estado);
       if (acao === "codigos") { setEtapa({ tipo: "codigos", codigos: dados.codigos }); return; }
       setEtapa(null);
       toast("Verificação em duas etapas desativada. O login volta a pedir só a senha.");
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
     finally { setEnviando(false); }
   }
 
@@ -93,11 +93,11 @@ export function DoisFatores({ aoConcluir }: { aoConcluir?: () => void } = {}) {
     setEnviando(true);
     try {
       const { ok, dados } = await postar({ acao: "confirmar", codigo });
-      if (!ok) { erros.erroDaApi(dados, "Não foi possível ativar."); return; }
+      if (!ok) { erros.erroDaApi(dados, "Não foi possível ativar. Tente de novo."); return; }
       setEstado(dados.estado);
       setCodigo("");
       setEtapa({ tipo: "codigos", codigos: dados.codigos });
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
     finally { setEnviando(false); }
   }
 

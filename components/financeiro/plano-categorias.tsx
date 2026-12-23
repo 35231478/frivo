@@ -93,11 +93,11 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
     try {
       const r = await fetch("/api/categorias-financeiras/plano", { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !Array.isArray(d?.itens)) { setErro(d?.erro ?? "Não foi possível carregar as categorias."); return; }
+      if (!r.ok || !Array.isArray(d?.itens)) { setErro(d?.erro ?? "Não foi possível carregar as categorias. Tente de novo."); return; }
       setItens(d.itens);
       setUso(d.uso ?? {});
       setUsadas(new Set(Array.isArray(d.usadas) ? d.usadas : []));
-    } catch { setErro("Erro de conexão."); } finally { setCarregando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -111,7 +111,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
     try {
       const r = await fetch("/api/categorias-financeiras/plano-padrao", { method: "POST" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível criar o plano padrão.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível criar o plano padrão. Tente de novo.", "erro"); return; }
       toast(d.grupos || d.categorias ? `Plano padrão criado: ${pl(d.grupos, "grupo", "grupos")} e ${pl(d.categorias, "categoria", "categorias")}.` : "O plano padrão já estava completo.");
       await carregar();
     } finally { setCriandoPlano(false); }
@@ -138,7 +138,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
     if (!ok) return;
     const r = await fetch(`/api/categorias-financeiras/plano/${c.id}`, { method: "DELETE" });
     const d = await r.json().catch(() => null);
-    if (!r.ok) { toast(d?.erro ?? (inativa ? "Não foi possível inativar." : "Não foi possível excluir."), "erro"); return; }
+    if (!r.ok) { toast(d?.erro ?? (inativa ? "Não foi possível inativar. Tente de novo." : "Não foi possível excluir. Tente de novo."), "erro"); return; }
     toast(d.resultado === "inativada" ? "Categoria inativada: ela já tinha uso." : c.grupo ? "Grupo excluído." : "Categoria excluída.");
     await carregar();
   };
@@ -146,7 +146,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
   const reativar = async (c: Item) => {
     const r = await fetch(`/api/cadastros/categorias-financeiras/${c.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: true }) });
     const d = await r.json().catch(() => null);
-    if (!r.ok) { toast(d?.erro ?? "Não foi possível reativar.", "erro"); return; }
+    if (!r.ok) { toast(d?.erro ?? "Não foi possível reativar. Tente de novo.", "erro"); return; }
     toast("Categoria reativada.");
     await carregar();
   };
@@ -366,7 +366,7 @@ function AbaClassificar({ itens, pendentes, uso, busca, podeEditar, aoAplicar }:
         body: JSON.stringify({ itens: marcadas.map((c) => ({ id: c.id, tipo: de(c).tipo, grupoId: de(c).grupoId || null })) }),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível classificar.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível classificar. Tente de novo.", "erro"); return; }
       toast(`${pl(d.classificadas, "categoria classificada", "categorias classificadas")}.`);
       setEscolhas({});
       await aoAplicar();
@@ -462,7 +462,7 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar }: { form: For
       const d = await r.json().catch(() => null);
       if (!r.ok) {
         if (d?.campos) setErros(d.campos);
-        toast(d?.erro ?? "Não foi possível salvar.", "erro");
+        toast(d?.erro ?? "Não foi possível salvar. Tente de novo.", "erro");
         return;
       }
       toast(f.id ? "Alterações salvas." : f.grupo ? "Grupo criado." : "Categoria criada.");

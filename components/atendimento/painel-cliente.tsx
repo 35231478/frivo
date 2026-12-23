@@ -53,7 +53,7 @@ export function PainelDoCliente({ conversaId, clienteId, aoMudar }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pedido),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.erro ?? "Não foi possível mudar o cliente.", "erro"); return; }
+      if (!r.ok) { toast(j.erro ?? "Não foi possível mudar o cliente. Tente de novo.", "erro"); return; }
       setPainel(j); setEscolhendo(false); toast(aviso);
       await aoMudar();
     } finally { setEnviando(null); }

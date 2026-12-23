@@ -8,6 +8,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (g.erro) return g.resposta;
   const { id } = await params;
   const d = await detalheDaConversa(g.empresaId, g.papel, id);
-  if (!d) return NextResponse.json({ erro: "Conversa não encontrada." }, { status: 404 });
+  if (!d) return NextResponse.json({ erro: "Conversa não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(d, { headers: { "Cache-Control": "no-store" } });
 }

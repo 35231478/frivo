@@ -39,7 +39,7 @@ function topo(d: Desenho, a: DocumentoAditivo, logo: PDFImage | null) {
   d.escrever(situacao, d.largura - MARGEM - d.normal.widthOfTextAtSize(situacao, 9.5), 50, { tamanho: 9.5, cor: C.branco });
   d.y = 122;
   d.campos([
-    { rotulo: "Obra", valor: `${a.obra.numero} — ${a.obra.titulo}` },
+    { rotulo: "Obra", valor: `${a.obra.numero} · ${a.obra.titulo}` },
     { rotulo: "Cliente", valor: [a.obra.cliente, a.obra.cpfCnpj].filter(Boolean).join(" · ") },
     ...(a.obra.local ? [{ rotulo: "Local", valor: a.obra.local }] : []),
     { rotulo: "Data", valor: dataBR(a.aditivo.data) },
@@ -51,7 +51,7 @@ function topo(d: Desenho, a: DocumentoAditivo, logo: PDFImage | null) {
 
 export async function gerarPdfAditivo(a: DocumentoAditivo): Promise<AditivoPdf> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`${a.obra.numero} — ${a.aditivo.titulo}`); doc.setAuthor(a.empresa.nome); doc.setSubject("Aditivo ao contrato da obra");
+  doc.setTitle(`${a.obra.numero} · ${a.aditivo.titulo}`); doc.setAuthor(a.empresa.nome); doc.setSubject("Aditivo ao contrato da obra");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
   const d = new Desenho(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold),
     { empresa: a.empresa.nome, titulo: `${a.obra.numero} · ${a.aditivo.titulo}`, geradoEm: dataBR(a.emitidoEm) });

@@ -68,13 +68,13 @@ export function useAceiteOs({ osId, statusOs, aoMudar }: {
     try {
       const res = await fetch(`/api/ordens/${osId}/aceite/enviar${canal ? `?canal=${canal}` : ""}`, { method: "POST" });
       const d: PedidoDeAceite & { erro?: string } = await res.json().catch(() => ({}));
-      if (!res.ok) { aba.fechar(); setErro(d.erro ?? "Não foi possível enviar."); return; }
+      if (!res.ok) { aba.fechar(); setErro(d.erro ?? "Não foi possível enviar. Tente de novo."); return; }
       if (d.whatsappUrl) aba.ir(d.whatsappUrl); else aba.fechar();
       if (d.canal === "LINK") { try { await navigator.clipboard.writeText(d.publicUrl); } catch { setErro(`Copie o link: ${d.publicUrl}`); } }
       const recado = recadoDoPedido({ whatsapp: !!d.whatsappUrl, emailEnviado: d.emailEnviado, emailPara: d.emailPara, erroEmail: d.erroEmail });
       toast(recado.texto, recado.tipo);
       await carregar();
-    } catch { aba.fechar(); setErro("Erro de conexão."); } finally { setEnviando(false); }
+    } catch { aba.fechar(); setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
   async function copiar() {
     if (!dados?.caminhoPublico) return;
@@ -84,7 +84,7 @@ export function useAceiteOs({ osId, statusOs, aoMudar }: {
   async function assinar(d: AceiteLocal): Promise<string | null> {
     const res = await fetch(`/api/ordens/${osId}/aceite`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
     const r = await res.json().catch(() => ({}));
-    if (!res.ok) return r.erro ?? "Não foi possível registrar o aceite.";
+    if (!res.ok) return r.erro ?? "Não foi possível registrar o aceite. Tente de novo.";
     setAssinando(false);
     toast("Aceite do cliente registrado.");
     await carregar();

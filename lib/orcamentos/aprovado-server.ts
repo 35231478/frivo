@@ -58,11 +58,11 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
         await sincronizarStatusOs(r.os.id, empresaId, usuarioId);
         os = { feito: "criada", numero: r.os.numero, id: r.os.id };
       } else if (r.tipo === "existente") os = { feito: "existente", numero: r.os.numero, id: r.os.id };
-      else os = { feito: "nao", motivo: r.tipo === "bloqueado" ? r.erro : "Orçamento não encontrado." };
+      else os = { feito: "nao", motivo: r.tipo === "bloqueado" ? r.erro : "Orçamento não encontrado. Atualize a página." };
     }
   } catch (e) {
     console.error("[orcamento aprovado] OS automática", orcamentoId, e);
-    os = { feito: "nao", motivo: "Erro ao gerar a OS. Use Gerar OS." };
+    os = { feito: "nao", motivo: "Não foi possível gerar a OS. Use Gerar OS." };
   }
 
   let cobranca: PassoAutomatico;
@@ -75,11 +75,11 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
       const r = await faturarOrcamento({ empresaId, usuarioId, orcamentoId, parcelamento });
       if (r.tipo === "criada") cobranca = { feito: "criada", numero: r.fatura.numero, id: r.fatura.id };
       else if (r.tipo === "existente") cobranca = { feito: "existente", numero: r.fatura.numero, id: r.fatura.id };
-      else cobranca = { feito: "nao", motivo: r.tipo === "nao-encontrado" ? "Orçamento não encontrado." : r.erro };
+      else cobranca = { feito: "nao", motivo: r.tipo === "nao-encontrado" ? "Orçamento não encontrado. Atualize a página." : r.erro };
     }
   } catch (e) {
     console.error("[orcamento aprovado] cobrança automática", orcamentoId, e);
-    cobranca = { feito: "nao", motivo: "Erro ao gerar a cobrança. Use Faturar." };
+    cobranca = { feito: "nao", motivo: "Não foi possível gerar a cobrança. Use Faturar." };
   }
 
   // O que a aprovação fez (ou por que não fez), na linha do tempo do orçamento

@@ -54,9 +54,9 @@ export interface LinhaComMateriais {
  * O que a orientação "Interno: o cliente vê só a linha do serviço…" dizia em uma linha inteira, agora
  * no ⓘ ao lado de "Materiais e peças" (economiza a linha em cada serviço do orçamento).
  */
-const DICA_MATERIAIS = "Só para a equipe. Cópia da composição do serviço feita na hora de orçar (mudar o cadastro depois não altera este orçamento). O material vai dentro do serviço: o cliente vê a lista, sem valor, e o serviço se ajusta pela diferença do padrão ((quantidade − padrão) × venda: exceder soma, usar menos abate, avulso entra inteiro). Peça não entra aqui: adicione na lista de Produtos (a peça que já vem na composição do serviço vai para lá sozinha). O custo é só interno (margem); não entra no preço. Sem baixa de estoque aqui.";
+const DICA_MATERIAIS = "Só para a equipe: o material vai dentro do serviço, e o serviço se ajusta pela diferença do padrão. Peça entra na lista de Produtos, e o custo não entra no preço.";
 // "Orçamento E2": a mesma ajuda para a empresa que cobra os materiais à parte
-const DICA_MATERIAIS_A_PARTE = "Só para a equipe. Cópia da composição do serviço feita na hora de orçar (mudar o cadastro depois não altera este orçamento). Esta empresa cobra os materiais à parte: o material vai em linha própria, com valor, e o serviço fica na base. Peça não entra aqui: adicione na lista de Produtos. O custo é só interno (margem); não entra no preço. Sem baixa de estoque aqui.";
+const DICA_MATERIAIS_A_PARTE = "Só para a equipe: esta empresa cobra os materiais à parte, em linha própria com valor. Peça entra na lista de Produtos, e o custo não entra no preço.";
 
 /** Colunas da planilha (computador): Material | Disp. | Qtd | Venda (un.) | No serviço | Custo | ações */
 const COLUNAS_COM_CUSTO = "sm:grid-cols-[minmax(0,1fr)_5.5rem_6rem_6rem_6rem_5.5rem_3.25rem]";
@@ -111,10 +111,10 @@ export function MateriaisLinha({ item, clienteId, tabelaDoClienteId = null, cata
     if (!produtoId) return;
     setCarregando(true); setErro("");
     try {
-      const d = buscarAvulso ? await buscarAvulso(produtoId) : await fetch(`/api/orcamentos/materiais-padrao?produtoId=${encodeURIComponent(produtoId)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" }).then(async (r) => (await r.json().catch(() => null)) ?? { erro: "Não foi possível adicionar o material." });
-      if (!d?.material) { setErro(d?.erro ?? "Não foi possível adicionar o material."); return; }
+      const d = buscarAvulso ? await buscarAvulso(produtoId) : await fetch(`/api/orcamentos/materiais-padrao?produtoId=${encodeURIComponent(produtoId)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" }).then(async (r) => (await r.json().catch(() => null)) ?? { erro: "Não foi possível adicionar o material. Tente de novo." });
+      if (!d?.material) { setErro(d?.erro ?? "Não foi possível adicionar o material. Tente de novo."); return; }
       onChange({ materiais: [...ms, { ...d.material, id: uid() }] });
-    } catch { setErro("Erro de conexão."); } finally { setCarregando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }
 
   return (

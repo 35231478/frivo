@@ -30,10 +30,10 @@ export function CriarPlanosDosLocais({ contratoId, nomes }: { contratoId: string
     try {
       const res = await fetch("/api/pmocs/do-contrato", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoId }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível criar os planos."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível criar os planos. Tente de novo."); return; }
       toast(resumoDosRascunhos(d as ResultadoRascunhos));
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setCriando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCriando(false); }
   }
 
   return (

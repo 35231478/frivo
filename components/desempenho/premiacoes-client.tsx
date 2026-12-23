@@ -18,7 +18,7 @@ import { CabecalhoDesempenho, Erro, JSON_HEADERS, SeletorDeMes, type PodeDesempe
 
 interface PerfilOpcao { id: string; nome: string }
 
-const AJUDA_PREMIACAO = "O brinde em disputa no mês: todo mundo que vê o Desempenho vê a premiação, e ela também aparece no modo TV. Ganha quem tiver o maior escore na disputa escolhida; empate divide o prêmio. Cadastrar, editar e excluir é de quem tem Desempenho › Gerenciar.";
+const AJUDA_PREMIACAO = "O brinde do mês, visível no Desempenho e no modo TV. Ganha o maior escore na disputa escolhida; empate divide o prêmio.";
 
 /**
  * Premiação do mês: o brinde em disputa (texto + imagem). Todos que veem o Desempenho veem a
@@ -37,9 +37,9 @@ export function PremiacoesDesempenho({ mesAtual, pode, perfis }: { mesAtual: str
     try {
       const r = await fetch(`/api/desempenho/premiacoes?mes=${competencia}`);
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as premiações."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as premiações. Tente de novo."); return; }
       setLista(Array.isArray(d) ? d : []);
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }, []);
   useEffect(() => { setLista(null); void carregar(mes); }, [carregar, mes]);
   const aposMudar = () => { setFormulario(null); setVersao((v) => v + 1); void carregar(mes); };
@@ -56,10 +56,10 @@ export function PremiacoesDesempenho({ mesAtual, pode, perfis }: { mesAtual: str
     try {
       const r = await fetch(`/api/desempenho/premiacoes/${p.id}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível excluir a premiação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível excluir a premiação. Tente de novo."); return; }
       toast("Premiação excluída.");
       aposMudar();
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }
 
   return (
@@ -147,10 +147,10 @@ function Formulario({ premiacao, mes, perfis, versao, aoFechar, aoSalvar }: Prop
         method: premiacao ? "PUT" : "POST", headers: JSON_HEADERS, body: JSON.stringify(corpo),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a premiação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a premiação. Tente de novo."); return; }
       toast(premiacao ? "Premiação salva." : "Premiação cadastrada.");
       aoSalvar();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

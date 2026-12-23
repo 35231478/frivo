@@ -558,7 +558,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
     soComCusto: ["margemVenda"],
     campos: [
-      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Gás R410A", caixa: "nome" },
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Fluido R410A cilindro 11 kg", caixa: "nome" },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
       { key: "unidade", label: "Unidade", tipo: "select", opcoes: UNIDADES_PRODUTO },
       // ESTOQUE-CONTAGEM (parte 2): opcional — estoca numa unidade, usa em outra (lib/estoque/unidade-uso)
@@ -897,7 +897,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "email", label: "E-mail", tipo: "email", placeholder: "contato@fornecedor.com.br" },
       { key: "observacoes", label: "Observações", tipo: "textarea" },
     ],
-    colunas: [{ key: "nome", label: "Fornecedor", ordenar: "nome" }, { key: "documento", label: "CNPJ / CPF", ordenar: "documento" }, { key: "contato", label: "Contato" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
+    colunas: [{ key: "nome", label: "Nome", ordenar: "nome" }, { key: "documento", label: "CNPJ / CPF", ordenar: "documento" }, { key: "contato", label: "Contato" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
     ...schemas({
       nome: nome.transform(padronizarNome), documento: documentoSchema, telefone: textoOpcional(30), email: emailOpcional, observacoes: textoOpcional(2000),
     }, { documento: null, telefone: null, email: null, observacoes: null }),
@@ -912,7 +912,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Obra Shopping Norte, Frota, Administrativo" },
     ],
-    colunas: [{ key: "nome", label: "Centro de custo", ordenar: "nome" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
+    colunas: [{ key: "nome", label: "Nome", ordenar: "nome" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
     // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts
     ...schemas({ nome: nome.max(120) }),
   },
@@ -1452,7 +1452,7 @@ export function camposValidacao(e: z.ZodError, def: DefCadastro): Record<string,
 /** Mensagem legível do erro de validação (campo desconhecido incluso). */
 export function mensagemValidacao(e: z.ZodError, def: DefCadastro): string {
   const i = e.issues[0];
-  if (!i) return "Dados inválidos.";
+  if (!i) return "Dados inválidos. Confira os campos e tente de novo.";
   if (i.code === "unrecognized_keys") return `Campo não permitido: ${i.keys.join(", ")}.`;
   const campo = def.campos.find((c) => c.key === i.path[0])?.label;
   return campo ? `${campo}: ${i.message}` : i.message;

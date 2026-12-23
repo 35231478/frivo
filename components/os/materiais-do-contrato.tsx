@@ -33,11 +33,11 @@ export function MateriaisDoContrato({ osId, modo, aConferir, aFaturar, podeFatur
     try {
       const r = await fetch(`/api/ordens/${osId}/materiais-campo/faturar`, { method: "POST" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível faturar os materiais.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível faturar os materiais. Tente de novo.", "erro"); return; }
       setFatura(d.fatura);
       toast(`Fatura ${d.fatura.numero} criada com ${d.itens} ${d.itens === 1 ? "material" : "materiais"}.`);
       router.refresh();
-    } catch { toast("Erro de conexão. Tente novamente.", "erro"); } finally { setEnviando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
 
   return (

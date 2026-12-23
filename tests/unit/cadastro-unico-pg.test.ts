@@ -155,7 +155,7 @@ describe.skipIf(!URL_PG)("Cadastro único com etiquetas e Excluir (PostgreSQL re
     const r = await chamar("cadastros-perfis", "POST", {}, { itens: [{ tipo: "cliente", id: "kLote" }, { tipo: "fornecedor", id: "fLote" }, { tipo: "fornecedor", id: "fE2" }], perfil: "cliente", marcar: true });
     expect(r.status).toBe(200);
     expect(r.json.feitos).toBe(1);
-    expect(r.json.recusados).toEqual([{ nome: "Cadastro", motivo: "Cadastro não encontrado." }]);
+    expect(r.json.recusados).toEqual([{ nome: "Cadastro", motivo: "Cadastro não encontrado. Atualize a página." }]);
     const lig = await prisma.fornecedor.findUnique({ where: { id: "fLote" }, include: { cliente: true } });
     expect(lig.cliente).toMatchObject({ empresaId: "e1", nome: "Fornecedor Lote", perfilCliente: true });
     expect((await prisma.fornecedor.findUnique({ where: { id: "fE2" } })).clienteId).toBeNull();

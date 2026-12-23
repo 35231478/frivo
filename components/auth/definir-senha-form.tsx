@@ -37,7 +37,7 @@ export function DefinirSenhaForm() {
         if (r.ok) setUsuario(d);
         else { setErroLink(d.erro ?? "Link inválido."); if (d.finalidade === "recuperacao") setFinalidadeErro("recuperacao"); }
       })
-      .catch(() => setErroLink("Erro de conexão."))
+      .catch(() => setErroLink("Sem conexão. Tente de novo."))
       .finally(() => setConferindo(false));
   }, [token]);
 
@@ -49,13 +49,13 @@ export function DefinirSenhaForm() {
     try {
       const r = await fetch("/api/publico/definir-senha", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, senha, confirmar }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível definir a senha."); return; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível definir a senha. Tente de novo."); return; }
       // Já entra com a senha que acabou de criar: /inicio leva cada um à sua tela (o técnico ao "Meu dia").
       // Se o login não passar (ex.: limite de tentativas), vai para a tela de login com o aviso de sempre.
       const entrou = await signIn("credentials", { email: d.email ?? "", senha, lembrar: "false", redirect: false }).catch(() => null);
       if (entrou && !entrou.error) { router.push(ROTA_INICIO); router.refresh(); return; }
       router.push(`/login?senha=definida&email=${encodeURIComponent(d.email ?? "")}`);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   if (conferindo) return <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Conferindo o link…</p>;

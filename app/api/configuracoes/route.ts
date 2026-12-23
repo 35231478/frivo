@@ -200,7 +200,7 @@ const semCampoMorto = <T extends { osExigirAssinatura?: unknown; corrigirDigitac
 
 export async function GET() {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
 
   const empresaId = session.user!.empresaId;
 
@@ -221,11 +221,11 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
 
   // Permissão, não role: quem tem "Configurações > Gerenciar" no perfil também pode (I5)
   if (!pode(session.user!.permissoes, "configuracoes", "gerenciar", session.user!.role)) {
-    return NextResponse.json({ erro: "Sem permissão para alterar configurações." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para alterar configurações. Fale com o administrador." }, { status: 403 });
   }
 
   const empresaId = session.user!.empresaId;
@@ -303,7 +303,7 @@ export async function PUT(req: NextRequest) {
   if (!parsed.success) {
     const campos = parsed.error.flatten().fieldErrors;
     const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.orcamentoPendenciaDias?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0] ?? campos.preventivaToleranciaDias?.[0] ?? campos.materiaisToleranciaPct?.[0];
-    return erroDeValidacao(parsed.error, msg ?? "Dados inválidos");
+    return erroDeValidacao(parsed.error, msg ?? "Dados inválidos. Confira os campos e tente de novo.");
   }
   const dados: typeof parsed.data & { conferenciaDesde?: Date } = parsed.data;
   delete dados.orcamentoMostrarValoresMateriais;

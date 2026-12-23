@@ -78,7 +78,7 @@ export function ProjetoMedicoes({ projeto, medicaoInicial = null }: { projeto: P
 
   const carregar = useCallback(async () => {
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
-    if (r?.ok) { setDados(await r.json()); setErroCarga(""); } else setErroCarga("Não foi possível carregar as medições.");
+    if (r?.ok) { setDados(await r.json()); setErroCarga(""); } else setErroCarga("Não foi possível carregar as medições. Tente de novo.");
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -174,7 +174,7 @@ function NovaMedicao({ base, sugerido, onFechar, onCriada }: { base: string; sug
     try {
       const res = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ periodoInicio: inicio, periodoFim: fim }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível criar a medição."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível criar a medição. Tente de novo."); return; }
       toast(`Medição ${d.numero} criada.`);
       onCriada(d.id);
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -223,7 +223,7 @@ function ConfigMedicoes({ base, inicial, onFechar, onSalvo }: { base: string; in
     try {
       const res = await fetch(`${base}/config`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ periodicidade, diasVencimento: dias.trim() || null, retencao, retencaoPercentual: retencao ? retPct : null, assinatura, diasAlerta: alerta.trim() }) });
       const r = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(r ?? {}, "Não foi possível salvar."); return; }
+      if (!res.ok) { erros.erroDaApi(r ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       toast("Configuração das medições salva.");
       onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -289,7 +289,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
   }, []);
   const carregar = useCallback(async (modoAtual?: Modo) => {
     const r = await fetch(url, { cache: "no-store" }).catch(() => null);
-    if (r?.ok) { aplicar(await r.json(), modoAtual); setErroCarga(""); } else setErroCarga("Não foi possível abrir a medição.");
+    if (r?.ok) { aplicar(await r.json(), modoAtual); setErroCarga(""); } else setErroCarga("Não foi possível abrir a medição. Tente de novo.");
   }, [url, aplicar]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -330,7 +330,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
     try {
       const res = await fetch(caminho, init);
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível concluir."); return false; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível concluir. Tente de novo."); return false; }
       if (sucesso) toast(sucesso);
       return true;
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); return false; } finally { setOcupado(null); }
@@ -545,7 +545,7 @@ function EnviarMedicao({ url, pdf, reenvio, onFechar, onEnviado }: { url: string
     try {
       const res = await fetch(`${url}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal, ...(diario ? { diario: true, anotacoes } : {}) }) });
       const d: RespostaEnvio = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar."); return null; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar. Tente de novo."); return null; }
       return d;
     } catch { setErro("Sem conexão. Tente de novo."); return null; } finally { setEnviando(null); }
   }
@@ -618,7 +618,7 @@ export function AprovarMedicao({ url, titulo, sucesso, aviso, onFechar, onAprova
     try {
       const res = await fetch(`${url}/aprovar`, { method: "POST", body: f });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível aprovar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível aprovar. Tente de novo."); return; }
       toast(sucesso ?? `${titulo} aprovada.`);
       onAprovada();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -659,7 +659,7 @@ export function MotivoMedicao({ url, titulo, botao, rotulo, sucesso, perigo, onF
     try {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível concluir."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível concluir. Tente de novo."); return; }
       toast(sucesso);
       onFeito();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -695,7 +695,7 @@ function LiberarRetencao({ base, valor, diasVencimento, onFechar, onLiberada }: 
     try {
       const res = await fetch(`${base}/retencao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vencimento }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível liberar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível liberar. Tente de novo."); return; }
       toast(`Retenção liberada: ${(d.contas as string[]).join(", ")}.`);
       onLiberada();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }

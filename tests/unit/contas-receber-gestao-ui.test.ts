@@ -431,10 +431,10 @@ describe("painel do detalhe (PR A; era a gaveta) e a lista", () => {
   });
 
   it("conta excluída/inexistente: a gaveta avisa em vez de quebrar", async () => {
-    respostas["GET /api/contas-receber/cr1"] = { status: 404, corpo: { erro: "Não encontrado" } };
+    respostas["GET /api/contas-receber/cr1"] = { status: 404, corpo: { erro: "Registro não encontrado. Atualize a página." } };
     const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
     await montar(createElement(ContasReceberView, { ...props, filtros: { ...props.filtros, conta: "cr1" } } as any));
-    expect(txt($("[data-detalhes-conta] [role=alert]"))).toBe("Conta não encontrada (ou excluída).");
+    expect(txt($("[data-detalhes-conta] [role=alert]"))).toBe("Conta não encontrada ou excluída. Atualize a página.");
   });
 });
 
@@ -527,7 +527,7 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
   it("\"Mais filtros\" tem \"Mostrar cancelados\" (padrão da casa): marca liga ?cancelados=1, desmarca tira", async () => {
     await montarTela();
     await clicar($("[data-mais-filtros]"));
-    expect($$("[data-filtro-opcao]").map((o) => o.getAttribute("data-filtro-opcao"))).toContain("cancelados");
+    expect($$("[data-filtro-caixa]").map((o) => o.getAttribute("data-filtro-caixa"))).toContain("cancelados");
     await clicar($("[data-filtro-opcao=cancelados]"));
     const check = $<HTMLInputElement>("[data-check-cancelados]")!;
     expect(check.checked).toBe(false);

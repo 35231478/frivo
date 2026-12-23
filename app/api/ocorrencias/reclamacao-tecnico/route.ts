@@ -18,12 +18,12 @@ const schema = reclamacaoSchema.extend({ ordemServicoId: z.string().trim().min(1
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user?.empresaId || !session.user.id) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user?.empresaId || !session.user.id) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const empresaId = session.user.empresaId;
   const tecnico = await tecnicoDaSessao(session);
   if (!tecnico) return NextResponse.json({ erro: MSG_SEM_TECNICO }, { status: 403 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Pedido inválido." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   const d = parsed.data;
   const os = await prisma.ordemServico.findFirst({
     where: {

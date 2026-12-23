@@ -68,7 +68,7 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
   try { nfe = lerNfe(xml); } catch (e) { if (e instanceof ErroNfe) throw new ErroNota(e.message); throw e; }
 
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnpj: true } });
-  if (!empresa) throw new ErroNota("Empresa não encontrada.", 404);
+  if (!empresa) throw new ErroNota("Empresa não encontrada. Atualize a página.", 404);
   if (!mesmaRaizCnpj(nfe.destinatario.documento, empresa.cnpj))
     throw new ErroNota(`Esta NF foi emitida para ${nfe.destinatario.documento ? `o CNPJ/CPF ${formatarCpfCnpj(nfe.destinatario.documento)}` : "outro destinatário"}${nfe.destinatario.nome ? ` (${nfe.destinatario.nome})` : ""}, não para a sua empresa.`);
 
@@ -112,7 +112,7 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
   const avisos: string[] = [];
   const somaDup = arred(nfe.duplicatas.reduce((t, d) => t + d.valor, 0));
   if (nfe.duplicatas.length && Math.abs(somaDup - nfe.totais.nota) > 0.01)
-    avisos.push(`As duplicatas somam ${somaDup.toFixed(2)} e a nota ${nfe.totais.nota.toFixed(2)}: as contas a pagar seguem as duplicatas.`);
+    avisos.push(`As duplicatas somam R$ ${somaDup.toFixed(2)} e a nota R$ ${nfe.totais.nota.toFixed(2)}: as contas a pagar seguem as duplicatas.`);
   if (!nfe.status) avisos.push("XML sem protocolo de autorização da SEFAZ (veio só a NF-e).");
 
   try {
@@ -286,7 +286,7 @@ export async function impactoDescarteNota(empresaId: string, id: string) {
 export async function descartarNota({ empresaId, usuarioId, id, motivo }: { empresaId: string; usuarioId: string | null; id: string; motivo: string }) {
   return prisma.$transaction(async (tx) => {
     const n = await tx.notaCompra.findFirst({ where: { id, empresaId }, include: { _count: { select: { contasPagar: true } } } });
-    if (!n) throw new ErroNota("Nota não encontrada.", 404);
+    if (!n) throw new ErroNota("Nota não encontrada. Atualize a página.", 404);
     const bloqueio = motivoNaoDescartarNota({ status: n.status, contasPagar: n._count.contasPagar });
     if (bloqueio) throw new ErroNota(bloqueio, 409);
     const registro = await tx.notaCompraDescarte.create({ data: {
@@ -337,7 +337,7 @@ export async function restaurarNotaDescartada({ empresaId, usuarioId, descarteId
   const d = await prisma.notaCompraDescarte.findFirst({
     where: { id: descarteId, empresaId }, select: { id: true, xml: true, restauradaEm: true, chaveAcesso: true, numero: true, serie: true },
   });
-  if (!d) throw new ErroNota("Nota descartada não encontrada.", 404);
+  if (!d) throw new ErroNota("Nota descartada não encontrada. Atualize a página.", 404);
   const motivo = motivoNaoRestaurarNota({ temXml: !!d.xml, restauradaEm: d.restauradaEm });
   if (motivo) throw new ErroNota(motivo, 409);
   const deNovo = await prisma.notaCompra.findFirst({ where: { empresaId, chaveAcesso: d.chaveAcesso }, select: { id: true, numero: true, serie: true, criadoEm: true } });
@@ -383,7 +383,7 @@ function precoDoItem(preco: PrecoLinha | null, item: { quantidade: Prisma.Decima
   if (preco.modo === "preco") return { precoVenda: arred2(preco.preco), margemVenda: null };
   const custo = converterItem(Number(item.quantidade), Number(item.valorUnitario), fator).custoUnitario;
   const valor = precoPorMargem(custo, preco.margem);
-  if (valor == null) throw new ErroNota(`${item.descricaoFornecedor}: sem custo nesta nota não dá para calcular pela margem — defina um preço fixo.`);
+  if (valor == null) throw new ErroNota(`${item.descricaoFornecedor}: sem custo nesta nota, o cálculo pela margem não é possível. Defina um preço fixo.`);
   return { precoVenda: valor, margemVenda: arred2(preco.margem) };
 }
 
@@ -462,7 +462,7 @@ export async function conciliar({ empresaId, notaId, escolhas, financeiro, ...po
     // Trava a nota: um lançamento em curso termina antes, e o rascunho não a devolve para "Conciliada" (lançaria de novo)
     await tx.$queryRaw`SELECT id FROM notas_compra WHERE id = ${notaId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const nota = await tx.notaCompra.findFirst({ where: { id: notaId, empresaId }, select: { id: true, status: true, categoriaId: true, centroCustoId: true } });
-    if (!nota) throw new ErroNota("Nota não encontrada.", 404);
+    if (!nota) throw new ErroNota("Nota não encontrada. Atualize a página.", 404);
     if (nota.status === "LANCADA") throw new ErroNota("Nota já lançada: os vínculos não mudam mais.", 409);
     const faltam = await aplicarEscolhas(tx, empresaId, notaId, escolhas, poderes);
     if (financeiro) await salvarFinanceiro(tx, empresaId, nota, financeiro, poderes);
@@ -521,7 +521,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     });
     if (!reservada.count) {
       const existe = await tx.notaCompra.findFirst({ where: { id: notaId, empresaId }, select: { id: true } });
-      throw existe ? new ErroNota("Esta nota já foi lançada: o estoque e as contas não são lançados de novo.", 409) : new ErroNota("Nota não encontrada.", 404);
+      throw existe ? new ErroNota("Esta nota já foi lançada: o estoque e as contas não são lançados de novo.", 409) : new ErroNota("Nota não encontrada. Atualize a página.", 404);
     }
     if (escolhas.length) await aplicarEscolhas(tx, empresaId, notaId, escolhas, poderes);
     if (financeiro && temFinanceiroAqui) {
@@ -634,7 +634,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     for (const it of comPreco) {
       const margem = it.margemVenda == null ? null : Number(it.margemVenda);
       const preco = margem != null ? precoPorMargem(custoDoItem.get(it.id), margem) : Number(it.precoVenda);
-      if (preco == null || !(preco > 0)) throw new ErroNota(`${it.produto!.nome}: sem custo nesta nota não dá para calcular pela margem — defina um preço fixo.`);
+      if (preco == null || !(preco > 0)) throw new ErroNota(`${it.produto!.nome}: sem custo nesta nota, o cálculo pela margem não é possível. Defina um preço fixo.`);
       const ja = precosAplicados.find((p) => p.produtoId === it.produtoId);
       if (ja) {
         if (ja.preco !== preco || ja.margem !== margem) throw new ErroNota(`${it.produto!.nome} aparece em mais de um item com preços diferentes: deixe o preço de venda em um só.`);

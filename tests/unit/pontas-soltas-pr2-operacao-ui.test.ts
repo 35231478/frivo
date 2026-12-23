@@ -80,7 +80,7 @@ describe("O2: Avançar / Cancelar etapas com mensagem na falha", () => {
     await abrir();
     respostas["POST /api/os-prazos/pz-1/avancar"] = "rede";
     await clicar(botao("Avançar etapa"));
-    expect(avisos.toast).toHaveBeenCalledWith(expect.stringContaining("Erro de conexão"), "erro");
+    expect(avisos.toast).toHaveBeenCalledWith(expect.stringContaining("Sem conexão"), "erro");
     avisos.toast.mockClear();
     responder("POST /api/os-prazos/pz-1/avancar", { ok: true });
     const antes = pedidos.filter((p) => p.url === "/api/ordens/os-1/prazos").length;
@@ -91,13 +91,13 @@ describe("O2: Avançar / Cancelar etapas com mensagem na falha", () => {
 
   it("cancelar recusado pela API: mensagem de erro (antes, nada acontecia)", async () => {
     await abrir();
-    responder("DELETE /api/os-prazos/pz-1", { erro: "Sem permissão" }, 403);
+    responder("DELETE /api/os-prazos/pz-1", { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await clicar(botao("Cancelar etapas"));
     expect(pedidos.some((p) => p.metodo === "DELETE")).toBe(true);
-    expect(avisos.toast).toHaveBeenCalledWith("Sem permissão", "erro");
+    expect(avisos.toast).toHaveBeenCalledWith("Sem permissão para esta ação. Fale com o administrador.", "erro");
     respostas["DELETE /api/os-prazos/pz-1"] = "rede";
     await clicar(botao("Cancelar etapas"));
-    expect(avisos.toast).toHaveBeenCalledWith(expect.stringContaining("Erro de conexão"), "erro");
+    expect(avisos.toast).toHaveBeenCalledWith(expect.stringContaining("Sem conexão"), "erro");
   });
 });
 
@@ -131,9 +131,9 @@ describe("O6: ficha do cliente › Atendimento", () => {
   const linkNova = () => $('a[href="/ordens/nova?clienteId=cli-1"]');
 
   it("sem OS › Visualizar (403): erro com Tentar de novo, não 'Nenhuma ordem de serviço'; tentar de novo busca outra vez", async () => {
-    responder(URL_OS, { erro: "Sem permissão" }, 403);
+    responder(URL_OS, { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await abrir();
-    expect(texto()).toContain("Sem permissão");
+    expect(texto()).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect(texto()).not.toContain("Nenhuma ordem de serviço");
     expect($("[data-erro-lista]")).toBeTruthy();
     responder(URL_OS, [OS]);
@@ -146,7 +146,7 @@ describe("O6: ficha do cliente › Atendimento", () => {
   it("rede fora: erro de conexão, não lista vazia", async () => {
     respostas[URL_OS] = "rede";
     await abrir();
-    expect(texto()).toContain("Erro de conexão");
+    expect(texto()).toContain("Sem conexão");
     expect(texto()).not.toContain("Nenhuma ordem de serviço");
   });
 
@@ -196,7 +196,7 @@ describe("O12: ARTs, erro separado do vazio", () => {
   it("rede fora: erro de conexão", async () => {
     respostas[URL_ARTS] = "rede";
     await abrir();
-    expect(texto()).toContain("Erro de conexão");
+    expect(texto()).toContain("Sem conexão");
     expect($("[data-sem-arts]")).toBeNull();
   });
   it("leitura certa e vazia: o vazio de sempre", async () => {

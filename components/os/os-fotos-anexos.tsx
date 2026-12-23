@@ -92,7 +92,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     if (!res?.ok) {
       const data = await res?.json().catch(() => null);
       setGaleria((g) => ({ ...g, fotos: g.fotos.map((x) => (x.chave === f.chave ? { ...x, noRelatorio: f.noRelatorio } : x)) }));
-      toast(data?.erro ?? "Não foi possível mudar a foto no relatório.", "erro");
+      toast(data?.erro ?? "Não foi possível mudar a foto no relatório. Tente de novo.", "erro");
     }
   }
 
@@ -106,7 +106,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     const url = f.origem === "ANEXO" ? `/api/ordens/${osId}/anexos/${f.id}` : `/api/ordens/${osId}/fotos/${f.id}?origem=${f.origem}`;
     const res = await fetch(url, { method: "DELETE" }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
-    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir a foto.", "erro"); return; }
+    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir a foto. Tente de novo.", "erro"); return; }
     setGaleria((g) => ({ ...g, fotos: g.fotos.filter((x) => x.chave !== f.chave) }));
     setLightbox(null);
     toast("Foto excluída.");
@@ -121,7 +121,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     if (!ok) return;
     const res = await fetch(`/api/ordens/${osId}/anexos/${d.id}`, { method: "DELETE" }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
-    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir o documento.", "erro"); return; }
+    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir o documento. Tente de novo.", "erro"); return; }
     setGaleria((g) => ({ ...g, documentos: g.documentos.filter((x) => x.id !== d.id) }));
     router.refresh();
     toast("Anexo excluído.");
@@ -137,10 +137,10 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     try {
       const res = await fetch(`/api/ordens/${osId}/anexos`, { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(data.erro ?? "Não foi possível enviar o documento.", "erro"); return; }
+      if (!res.ok) { toast(data.erro ?? "Não foi possível enviar o documento. Tente de novo.", "erro"); return; }
       if (data.tipo === "documento") setGaleria((g) => ({ ...g, documentos: [data.documento, ...g.documentos] }));
       toast(`Documento “${file.name}” adicionado.`);
-    } catch { toast("Erro de conexão. Tente de novo.", "erro"); } finally { setEnviandoDoc(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviandoDoc(false); }
   }
 
   const cabecalho = (
@@ -349,7 +349,7 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
                 {podeEditar && (
                   <button
                     type="button" onClick={() => !trava && onExcluir(f)} disabled={!!trava} title={trava ?? "Excluir foto"}
-                    aria-label={trava ? `Não dá para excluir “${f.legenda}”: ${trava}` : `Excluir foto: ${f.legenda}`} data-excluir-foto
+                    aria-label={trava ? `Exclusão de “${f.legenda}”: ${trava}` : `Excluir foto: ${f.legenda}`} data-excluir-foto
                     className="absolute right-1.5 top-1.5 rounded-full bg-white/90 p-1.5 text-ink-muted shadow-sm hover:text-atrasado hover:bg-white disabled:opacity-50 disabled:hover:text-ink-muted"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -423,10 +423,10 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
       fd.append("legenda", legenda.trim());
       const res = await fetch(`/api/ordens/${osId}/anexos`, { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.tipo !== "foto") { setErro(data.erro ?? "Não foi possível enviar a foto."); toast(data.erro ?? "Não foi possível enviar a foto.", "erro"); return; }
+      if (!res.ok || data.tipo !== "foto") { setErro(data.erro ?? "Não foi possível enviar a foto. Tente de novo."); toast(data.erro ?? "Não foi possível enviar a foto. Tente de novo.", "erro"); return; }
       onEnviada(data.foto);
     } catch {
-      setErro("Erro de conexão. Tente de novo.");
+      setErro("Sem conexão. Tente de novo.");
     } finally { setEnviando(false); }
   }
 
@@ -503,7 +503,7 @@ function ModalLegenda({ osId, foto, onFechar, onSalva }: { osId: string; foto: F
     }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     setSalvando(null);
-    if (!res?.ok) { setErro(data?.erro ?? "Não foi possível salvar a legenda."); return; }
+    if (!res?.ok) { setErro(data?.erro ?? "Não foi possível salvar a legenda. Tente de novo."); return; }
     onSalva(data.legenda);
     toast(qual === "restaurar" ? "Legenda do sistema restaurada." : "Legenda atualizada.");
   }

@@ -55,12 +55,12 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        setErro(err.erro ?? "Não foi possível registrar a aprovação.");
+        setErro(err.erro ?? "Não foi possível registrar a aprovação. Tente de novo.");
         return;
       }
       router.refresh();
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setEnviando(false);
     }

@@ -31,15 +31,15 @@ async function chamar(url: string, metodo: string, corpo?: unknown): Promise<str
     const r = await fetch(url, { method: metodo, ...(corpo !== undefined && { headers: JSON_HEADERS, body: JSON.stringify(corpo) }) });
     if (r.ok) return null;
     const d = await r.json().catch(() => ({}));
-    return (d as { erro?: string }).erro ?? "Não foi possível salvar.";
-  } catch { return "Erro de conexão."; }
+    return (d as { erro?: string }).erro ?? "Não foi possível salvar. Tente de novo.";
+  } catch { return "Sem conexão. Tente de novo."; }
 }
 
 /**
  * Configuração do Desempenho: perfis (com a regra de cada um e quem participa), ajustes gerais e o
  * link do modo TV. A regra é travada no mês: a primeira vale já; mudança depois vale no mês seguinte.
  */
-const AJUDA_PERFIS = "Cada grupo do ranking tem a sua regra: pesos, meta mínima, faixas e bônus. Quem não está em nenhum grupo fica fora do ranking, e a mudança na regra vale a partir do mês seguinte.";
+const AJUDA_PERFIS = "Cada grupo do ranking tem regra própria: pesos, meta mínima, faixas e bônus. Quem não está em nenhum grupo fica fora do ranking, e a mudança na regra vale a partir do mês seguinte.";
 const AJUDA_TV = "O ranking numa tela da empresa, sem login e sem valores em reais. Trocar o link desativa o anterior.";
 
 export function ConfiguracaoDesempenho({ pode }: { pode: PodeDesempenho }) {
@@ -50,9 +50,9 @@ export function ConfiguracaoDesempenho({ pode }: { pode: PodeDesempenho }) {
     try {
       const r = await fetch("/api/desempenho/configuracao");
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a configuração."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a configuração. Tente de novo."); return; }
       setCfg(d); setErro("");
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -84,7 +84,7 @@ function Perfis({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
   async function excluir(perfil: PerfilNaConfiguracao) {
     const ok = await confirmar({
       titulo: "Excluir grupo do ranking",
-      mensagem: `O grupo ${perfil.nome} e as regras dele são excluídos. Só dá para excluir um grupo sem colaboradores.`,
+      mensagem: `O grupo ${perfil.nome} e as regras dele são excluídos. Esta ação não pode ser desfeita.`,
       confirmarTexto: "Excluir", perigo: true,
     });
     if (!ok) return;
@@ -106,7 +106,7 @@ function Perfis({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
       <Erro texto={erroPerfil} data-erro-excluir-perfil="" />
       {cfg.perfis.length === 0 && (
         <div className="bg-white border border-surface-border rounded-xl" data-sem-perfis>
-          <ListaVazia mensagem="Nenhum grupo do ranking cadastrado." />
+          <ListaVazia mensagem="Nenhum grupo do ranking. Use Novo grupo do ranking para começar." />
         </div>
       )}
       <div className="grid gap-3 lg:grid-cols-2">

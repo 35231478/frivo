@@ -40,9 +40,9 @@ export function PerfilSenhaForm() {
         body: JSON.stringify({ senhaAtual: atual, novaSenha: nova, confirmar }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível trocar a senha."); return; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível trocar a senha. Tente de novo."); return; }
       setAtual(""); setNova(""); setConfirmar(""); setTrocada(true);
-    } catch { erros.definirGeral("Erro de conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   const cls = "min-h-[44px]";

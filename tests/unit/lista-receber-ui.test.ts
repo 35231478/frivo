@@ -253,7 +253,7 @@ describe("barra e Mais filtros", () => {
   it("Mais filtros na ordem do Conta Azul, depois os do Frivo; sem 'Banco'; origem, data do lançamento e previsão vão para a URL", async () => {
     await tela();
     await clicar($("[data-mais-filtros]"));
-    expect($$("[data-filtro-opcao]").map((o) => o.getAttribute("data-filtro-opcao"))).toEqual([
+    expect($$("[data-filtro-opcao]").map((o) => o.getAttribute("data-filtro-caixa"))).toEqual([
       "clienteId", "categoria", "centro", "lancamento", "forma", "origem", "previsao", "recebimento", "recorrencia", "status", "valor", "cadastro", "aviso", "boleto", "cancelados",
     ]);
     // Os nomes dos 12 do Conta Azul (prints de 11/12), na ordem dele

@@ -112,7 +112,7 @@ export function PrecoVenda({ produtoId, unidade, custo, rotuloCusto = "Custo mé
       const corpo = modo === "margem" ? { modo, margem: margemDigitada, custoBase: custo } : { modo, preco: precoNovo };
       const r = await fetch(`/api/estoque/${produtoId}/preco`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setMsg({ tipo: "erro", texto: j.erro ?? "Não foi possível salvar o preço." }); return; }
+      if (!r.ok) { setMsg({ tipo: "erro", texto: j.erro ?? "Não foi possível salvar o preço. Tente de novo." }); return; }
       setSalvo({ preco: j.preco, margemVenda: j.margemVenda });
       setEditado(false);
       // Sucesso é toast (padrão da casa); o que fica na tela é erro de validação
@@ -142,7 +142,7 @@ export function PrecoVenda({ produtoId, unidade, custo, rotuloCusto = "Custo mé
           <div className="inline-flex rounded-lg border border-surface-border p-0.5 bg-surface-alt" role="radiogroup" aria-label="Definir o preço por">
             {(["margem", "preco"] as const).map((m) => (
               <button key={m} type="button" role="radio" aria-checked={modo === m} data-modo={m}
-                disabled={m === "margem" && semCusto} title={m === "margem" && semCusto ? "Sem custo de compra não dá para calcular pela margem" : undefined}
+                disabled={m === "margem" && semCusto} title={m === "margem" && semCusto ? "Sem custo de compra, o cálculo pela margem não é possível. Defina um preço fixo." : undefined}
                 onClick={() => { setModo(m); mexer(); if (m === "preco" && precoNovo != null && !precoTxt) setPrecoTxt(precoBr(precoNovo)); }}
                 className={cn("px-3 py-1.5 text-xs font-semibold rounded-md transition-colors disabled:opacity-40", modo === m ? "bg-white text-primary-700 shadow-sm" : "text-ink-muted hover:text-ink")}>
                 {m === "margem" ? "Por margem" : "Preço fixo"}

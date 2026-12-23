@@ -13,7 +13,7 @@ import { conferirConfigPreco, precoPeloCusto, type ConfigPreco } from "@/lib/ia/
  * pode ver custo de compra; sem Configurações › gerenciar, só leitura.
  */
 
-const DICA = "Na lista de materiais e serviços lida dos documentos do orçamento, o preço de cada linha sai do custo: preço = custo ÷ (1 − margem − impostos). Material pelo custo médio do estoque (sem entrada, a última nota de compra); serviço pelas horas × o custo-hora médio da equipe de campo. Sem custo, o preço fica em branco. O preço entra como rascunho: a pessoa confere e salva.";
+const DICA = "Preço = custo ÷ (1 − margem − impostos), com o custo médio do material e o custo-hora da equipe. Sem custo, o preço fica em branco; o preço entra como rascunho para conferir.";
 
 const paraTexto = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
 const lerNumero = (s: string): number | null => {
@@ -42,7 +42,7 @@ export function PrecoCustoConfig({ inicial, podeEditar }: { inicial: ConfigPreco
     try {
       const r = await fetch("/api/configuracoes/preco-custo", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setMsg(typeof d?.erro === "string" ? d.erro : "Não foi possível salvar."); return; }
+      if (!r.ok) { setMsg(typeof d?.erro === "string" ? d.erro : "Não foi possível salvar. Tente de novo."); return; }
       toast("Preço pelo custo salvo.");
     } catch {
       setMsg("Sem conexão. Tente de novo.");

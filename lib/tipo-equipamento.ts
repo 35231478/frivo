@@ -45,7 +45,7 @@ export async function resolverTipoEquipamento(
       where: { id: tipoEquipamentoId, empresaId },
       select: { id: true, chaveEnum: true, ativo: true },
     });
-    if (!custom) return { erro: "Tipo de equipamento não encontrado" };
+    if (!custom) return { erro: "Tipo de equipamento não encontrado. Atualize a página." };
     if (inativoNovo(custom)) return ERRO_INATIVO;
     return { tipo: custom.chaveEnum ?? "OUTRO", tipoEquipamentoId: custom.id };
   }

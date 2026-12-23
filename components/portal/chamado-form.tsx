@@ -116,7 +116,7 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
       foi = true;
       router.push(`/portal/chamados/${data.id}`);
       router.refresh();
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { if (!foi) { gravando.current = false; setEnviando(false); } }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { if (!foi) { gravando.current = false; setEnviando(false); } }
   }
 
 

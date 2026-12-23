@@ -31,7 +31,7 @@ export function PortalDefinirSenhaForm({ erroDoLink, convite }: { erroDoLink?: s
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a nova senha."); return; }
       setOk(true);
       setTimeout(() => router.push("/portal/login"), 2500);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   // Sem token, ou o link conferido ao abrir não vale (PC-21): o motivo e o caminho para um link novo, sem o formulário

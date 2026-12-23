@@ -180,7 +180,7 @@ export default async function OrcamentoDetalhePage({
         <section className="card-padded" data-dados-orcamento>
           <h3 className="card-title mb-4">Dados do orçamento</h3>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
-            <Campo rotulo="Código"><span className="font-mono">{orcamento.codigo}</span></Campo>
+            <Campo rotulo="Número"><span className="font-mono">{orcamento.codigo}</span></Campo>
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
             <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} /></Campo>
             <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>

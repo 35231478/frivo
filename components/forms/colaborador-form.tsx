@@ -249,7 +249,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
         }),
       });
       // O erro do servidor cai no campo certo ({ erro, campos }: CPF já cadastrado, e-mail em uso, CREA…)
-      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao salvar colaborador."); return; }
+      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar o colaborador. Tente de novo."); return; }
       // Salvou, com aviso (e-mail repetido entre colaboradores, login do painel que não mudou): o toast vai junto
       const salvo = await res.json().catch(() => ({}));
       // QA-48: voltava para a lista calado
@@ -260,7 +260,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
       if (painel) painel.fechar(); else router.push("/colaboradores");
       router.refresh();
     } catch {
-      erros.definirGeral("Erro de conexão. Tente novamente.");
+      erros.definirGeral("Sem conexão. Tente de novo.");
       erros.focar();
     }
   }
@@ -455,9 +455,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                 <FormField label="Data de admissão" name="dataAdmissao" formato="data">
                   <Controller name="dataAdmissao" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de admissão" />} />
                 </FormField>
-                <FormField label="Status" name="statusColaborador">
+                <FormField label="Situação" name="statusColaborador">
                   {/* Já inativo: o valor fica INATIVO (defaultValues) e a tela só mostra; um select travado mandaria vazio */}
-                  {jaInativo ? <Input value="Inativo" readOnly disabled aria-label="Status" data-status-inativo /> : (
+                  {jaInativo ? <Input value="Inativo" readOnly disabled aria-label="Situação" data-status-inativo /> : (
                   <Select {...register("statusColaborador")} data-status-colaborador>
                     <option value="ATIVO">Ativo</option>
                     <option value="FERIAS">Férias</option>
@@ -467,7 +467,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
               </FormGrid>
             </FormSection>
 
-            <FormSection title="Jornada de trabalho" dica="Uma faixa por grupo de dias com o mesmo horário (ex.: Seg–Qui 07:30–17:30 e Sex 07:30–16:30). Saída antes da entrada (22:00–06:00) termina no dia seguinte. O intervalo é descontado das horas. Para 12x36 e outros revezamentos, use Escala. Vai para o contrato e os documentos.">
+            <FormSection title="Jornada de trabalho" dica="Uma faixa por grupo de dias com o mesmo horário (ex.: Seg–Qui 07:30–17:30); o intervalo é descontado. Para 12x36 e outros revezamentos, use Escala.">
               {/* A jornada é um campo do formulário (jornadaFaixas): o erro dela leva até aqui; cada faixa diz o seu problema */}
               <div data-campo-nome="jornadaFaixas" data-campo-com-erro={erros.erroDe("jornadaFaixas") ? "" : undefined}>
                 <JornadaDoColaborador faixas={faixas} onChange={setFaixas} escala={escala} onEscala={setEscala} disabled={somenteLeitura} />

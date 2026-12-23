@@ -226,12 +226,12 @@ describe("QR Codes (lista)", () => {
   });
 
   it("o servidor recusa (403): a tela não muda — sem atualizar a lista, sem aviso de sucesso, com o motivo", async () => {
-    respostas["PATCH /api/qrcodes/q1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["PATCH /api/qrcodes/q1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrir(GERENCIA);
     const antes = $("[data-qrcodes]")!.innerHTML;
     await clicar(naLinha("q1", "[data-desvincular-qr]"));
     await clicar($("[data-confirmar-sim]"));
-    expect(await toasts()).toEqual([["Sem permissão para esta ação", "erro"]]);
+    expect(await toasts()).toEqual([["Sem permissão para esta ação. Fale com o administrador.", "erro"]]);
     expect(nav.refresh).not.toHaveBeenCalled();
     expect($("[data-qrcodes]")!.innerHTML).toBe(antes);
   });
@@ -241,7 +241,7 @@ describe("QR Codes (lista)", () => {
     await abrir(GERENCIA);
     await clicar(naLinha("q1", "[data-desvincular-qr]"));
     await clicar($("[data-confirmar-sim]"));
-    expect(await toasts()).toEqual([["Não foi possível desvincular a etiqueta.", "erro"]]);
+    expect(await toasts()).toEqual([["Não foi possível desvincular a etiqueta. Tente de novo.", "erro"]]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 
@@ -258,11 +258,11 @@ describe("QR Codes (lista)", () => {
   });
 
   it("gerar recusado: o erro aparece no próprio diálogo, que continua aberto, e a lista não atualiza", async () => {
-    respostas["POST /api/qrcodes"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["POST /api/qrcodes"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrir(GERENCIA);
     await clicar($("[data-gerar-qr]"));
     await clicar($("[data-confirmar-gerar]"));
-    expect(txt($("[data-erro-gerar]"))).toBe("Sem permissão para esta ação");
+    expect(txt($("[data-erro-gerar]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect($("[data-modal-gerar]")).toBeTruthy();
     expect(await toasts()).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
@@ -450,11 +450,11 @@ describe("Clientes: ações da linha e Mais ações do cadastro aberto", () => {
   });
 
   it("o servidor recusa (403): a lista não atualiza e o motivo aparece", async () => {
-    respostas["DELETE /api/clientes/c1"] = { status: 403, corpo: { erro: "Sem permissão" } };
+    respostas["DELETE /api/clientes/c1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrir(P(["visualizar", "editar", "excluir"]));
     await clicar(inativarBtn());
     await clicar(botao("Sim, inativar"));
-    expect(txt(dialogo())).toContain("Sem permissão");
+    expect(txt(dialogo())).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect(await toasts()).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });
@@ -470,11 +470,11 @@ describe("Clientes: ações da linha e Mais ações do cadastro aberto", () => {
     expect(nav.refresh).toHaveBeenCalledTimes(1);
     act(() => root.unmount());
     nav.refresh.mockClear();
-    respostas["PATCH /api/clientes/c1"] = { status: 403, corpo: { erro: "Sem permissão" } };
+    respostas["PATCH /api/clientes/c1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrir(P(["visualizar", "editar"]), false);
     await clicar(reativarBtn());
     await clicar(botao("Reativar", dialogo()!));
-    expect(txt(dialogo())).toContain("Sem permissão");
+    expect(txt(dialogo())).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 });
@@ -567,10 +567,10 @@ describe("Equipamentos", () => {
     expect(await toasts()).toEqual([["Equipamento reativado.", "sucesso"]]);
     act(() => root.unmount());
     nav.refresh.mockClear();
-    respostas["PATCH /api/equipamentos/eq2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["PATCH /api/equipamentos/eq2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await montar(createElement(EquipamentoAtivoBotao, { id: "eq2", nome: "Split antigo", ativo: false }), E(["visualizar", "editar"]));
     await clicar($("[data-alternar-equipamento]"));
-    expect((await toasts()).at(-1)).toEqual(["Sem permissão para esta ação", "erro"]);
+    expect((await toasts()).at(-1)).toEqual(["Sem permissão para esta ação. Fale com o administrador.", "erro"]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 
@@ -624,7 +624,7 @@ describe("Equipamentos", () => {
 
     it("a lista de etiquetas livres recusada (403) deixa o seletor vazio, sem quebrar a seção", async () => {
       const { EquipamentoQrSection } = await import("@/components/forms/equipamento-qr-section");
-      respostas["GET /api/qrcodes"] = { status: 403, corpo: { erro: "Sem permissão." } };
+      respostas["GET /api/qrcodes"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
       await montar(createElement(EquipamentoQrSection, { equipamentoId: "eq1", qrInicial: null }), E(["visualizar", "criar"]));
       expect($("[data-gerar-qr]")).toBeTruthy();
       expect($$("select option").filter((o) => (o as HTMLOptionElement).value)).toHaveLength(0);
@@ -644,11 +644,11 @@ describe("Equipamentos", () => {
     });
 
     it("desvincular recusado (403): a etiqueta continua na aba, com o motivo, e sem aviso de sucesso", async () => {
-      respostas["DELETE /api/equipamentos/eq1/qrcode"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+      respostas["DELETE /api/equipamentos/eq1/qrcode"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
       await abrir({ id: "q1", codigo: "QR-101" });
       await clicar($("[data-desvincular-qr]"));
       await clicar($("[data-confirmar-sim]"));
-      expect(txt($("[data-erro-qr]"))).toBe("Sem permissão para esta ação");
+      expect(txt($("[data-erro-qr]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
       expect($("[data-desvincular-qr]")).toBeTruthy();
       expect(await toasts()).toEqual([]);
     });
@@ -663,7 +663,7 @@ describe("Equipamentos", () => {
       respostas["POST /api/equipamentos/eq1/qrcode"] = { status: 502, corpo: null, texto: "<html>Bad Gateway</html>" };
       await abrir(null);
       await clicar($("[data-gerar-qr]"));
-      expect(txt($("[data-erro-qr]"))).toBe("Não foi possível gerar o QR Code.");
+      expect(txt($("[data-erro-qr]"))).toBe("Não foi possível gerar o QR Code. Tente de novo.");
       expect($("[data-gerar-qr]")).toBeTruthy();
     });
   });

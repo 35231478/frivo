@@ -214,7 +214,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
     // Obra de outra empresa
     const obraB = await prisma.projeto.create({ data: { empresaId: "e2", numero: "OBR-1", titulo: "B (fictícia)", clienteId: "c2" } });
     const r = await chamar("contas", "POST", { corpo: { fornecedorId: "f1", descricao: "X", valorTotal: 10, projetoId: obraB.id } });
-    expect([r.status, r.json.campos]).toEqual([404, { projetoId: "Obra não encontrada." }]);
+    expect([r.status, r.json.campos]).toEqual([404, { projetoId: "Obra não encontrada. Atualize a página." }]);
     // A conta da nota de compra não leva obra (a nota já conta)
     const daNota = await prisma.contaPagar.findFirst({ where: { numero: "CP-NF-1" } });
     await prisma.contaPagar.update({ where: { id: daNota.id }, data: { projetoId: null } });

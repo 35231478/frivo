@@ -34,11 +34,11 @@ export function DevolucaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
     try {
       const res = await fetch(`/api/ordens/${os.id}/devolucao`, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar. Tente de novo."); return; }
       setDados(d.separacao);
       setMarcados(new Set((d.separacao.materiais as MaterialSeparacaoTela[]).filter((m) => m.aDevolver > 0).map((m) => m.id)));
       toast(d.avisos?.length ? `${rotulo}. ${d.avisos.join(" ")}` : rotulo, d.avisos?.length ? "info" : "sucesso");
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   async function confirmarDevolucao() {

@@ -102,26 +102,26 @@ async function editor(item: Record<string, unknown> | null, permissoes: Permisso
 }
 const TB1 = { id: "tb1", nome: "Hospital", descricao: null, ativo: true, rascunho: false, regraPercentual: "-20.00", regraAplicaEm: "TODOS", vigenciaInicio: null, vigenciaFim: "2027-12-31T00:00:00.000Z" };
 
-describe("Regra automática, vigência e rascunho", () => {
+describe("Regra de ajuste de preços, vigência e rascunho", () => {
   it("tabela nova com regra de 20% de desconto em serviços: o exemplo e o POST com −20, as datas e rascunho", async () => {
     await editor(null);
-    expect(botao("Salvar rascunho")).toBeTruthy();
+    expect(botao("Salvar como rascunho")).toBeTruthy();
     expect(botao("Salvar e ativar")).toBeTruthy();
     expect(botao("Criar")).toBeNull();
-    await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Clínicas");
+    await digitar($("input[placeholder='Ex.: Contrato, Varejo']"), "Clínicas");
     await escolher("[data-regra-sentido]", "DESCONTO");
     await digitar($("[data-regra-percentual]"), "20");
     await escolher("[data-regra-aplica]", "SERVICOS");
     expect(texto($("[data-regra-exemplo]"))).toMatch(/Um serviço de R\$\s?100,00 no catálogo sai por R\$\s?80,00/);
     await digitar($("[data-vigencia-inicio] input[data-input-data]"), "01/01/2027");
-    await clicar(botao("Salvar rascunho"));
+    await clicar(botao("Salvar como rascunho"));
     const [post] = enviados("POST", "/api/cadastros/tabelas-preco");
     expect(post.corpo).toMatchObject({ nome: "Clínicas", regraPercentual: -20, regraAplicaEm: "SERVICOS", vigenciaInicio: "2027-01-01", vigenciaFim: null, rascunho: true });
   });
 
   it("Salvar e ativar manda rascunho: false; acréscimo vai positivo; sem regra vai null", async () => {
     await editor(null);
-    await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Acima");
+    await digitar($("input[placeholder='Ex.: Contrato, Varejo']"), "Acima");
     await escolher("[data-regra-sentido]", "ACRESCIMO");
     await digitar($("[data-regra-percentual]"), "7,5");
     await clicar(botao("Salvar e ativar"));
@@ -129,7 +129,7 @@ describe("Regra automática, vigência e rascunho", () => {
 
     act(() => root.unmount()); caixa.remove(); chamadas.length = 0;
     await editor(null);
-    await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Sem regra");
+    await digitar($("input[placeholder='Ex.: Contrato, Varejo']"), "Sem regra");
     await clicar(botao("Salvar e ativar"));
     expect(enviados("POST", "/api/cadastros/tabelas-preco")[0].corpo).toMatchObject({ regraPercentual: null, regraAplicaEm: null, vigenciaInicio: null, vigenciaFim: null });
   });
@@ -162,7 +162,7 @@ describe("Regra automática, vigência e rascunho", () => {
 
   it("fim da vigência antes do início: erro e nada é enviado", async () => {
     await editor(null);
-    await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Datas");
+    await digitar($("input[placeholder='Ex.: Contrato, Varejo']"), "Datas");
     await digitar($("[data-vigencia-inicio] input[data-input-data]"), "02/05/2027");
     await digitar($("[data-vigencia-fim] input[data-input-data]"), "01/05/2027");
     await clicar(botao("Salvar e ativar"));

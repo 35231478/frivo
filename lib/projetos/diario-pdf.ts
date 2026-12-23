@@ -88,7 +88,7 @@ export async function secaoDiarioPdf(d: Desenho, numero: number, dias: DiaClient
     }
     for (const i of dia.itens) {
       d.garantir(30);
-      const titulo = [`${i.osNumero} — ${i.titulo}`, i.etapa, i.situacao].filter(Boolean).join(" · ");
+      const titulo = [`${i.osNumero} · ${i.titulo}`, i.etapa, i.situacao].filter(Boolean).join(" · ");
       d.paragrafo(titulo, { tamanho: 9, fonte: d.negrito, x: MARGEM + 8 });
       if (i.feito) d.paragrafo(i.feito, { tamanho: 9, x: MARGEM + 8 });
       if (i.quantidade !== null) d.paragrafo(`Executado: ${textoNumero(i.quantidade)}${i.unidade ? ` ${i.unidade}` : ""}`, { tamanho: 9, x: MARGEM + 8 });

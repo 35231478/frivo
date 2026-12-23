@@ -135,13 +135,13 @@ export function DocumentosColaborador({
       const r = await fetch(`/api/tecnicos/${colaboradorId}/documentos/${d.id}`, { method: "DELETE" });
       if (!r.ok) {
         const e = await r.json().catch(() => ({}));
-        toast(e?.erro ?? "Não foi possível excluir o documento.", "erro");
+        toast(e?.erro ?? "Não foi possível excluir o documento. Tente de novo.", "erro");
         return;
       }
       aplicar(docs.filter((x) => x.id !== d.id));
       toast("Documento excluído.");
     } catch {
-      toast("Erro de conexão. Tente novamente.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setOcupado(null);
     }
@@ -524,7 +524,7 @@ function ModalAnexar({ colaboradorId, podeDisciplinar, onFechar, onPronto }: {
       setArquivo({ nome: f.name, dataUrl: await lerArquivo(f) });
       if (!nome.trim()) setNome(f.name.slice(0, NOME_MAX));
     } catch {
-      setErro("Não foi possível ler o arquivo.");
+      setErro("Não foi possível ler o arquivo. Tente de novo.");
     }
   }
 
@@ -543,7 +543,7 @@ function ModalAnexar({ colaboradorId, podeDisciplinar, onFechar, onPronto }: {
       toast("Documento anexado.");
       onPronto(d.documento as DocumentoLinha);
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setSalvando(false);
     }
@@ -617,7 +617,7 @@ function ModalAlterar({ colaboradorId, doc, podeDisciplinar, onFechar, onPronto 
       toast("Documento salvo.");
       onPronto(d.documento as DocumentoLinha);
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setSalvando(false);
     }

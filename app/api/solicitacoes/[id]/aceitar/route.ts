@@ -50,14 +50,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     where: comEscopo({ id, empresaId }, filtroOrdens(session.user)), // "Ver só os próprios": a mesma lista da gaveta
     select: { id: true, status: true, origem: true, clienteId: true, equipamentoId: true, chamadoNumero: true, numero: true, urgenciaCliente: true, motivoUrgenciaCliente: true },
   });
-  if (!os || !ehOrigemSolicitacao(os.origem)) return NextResponse.json({ erro: "Solicitação não encontrada" }, { status: 404 });
+  if (!os || !ehOrigemSolicitacao(os.origem)) return NextResponse.json({ erro: "Solicitação não encontrada. Atualize a página." }, { status: 404 });
   if (os.status !== SOLICITACAO_PENDENTE.status)
-    return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
+    return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página." }, { status: 409 });
 
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     const msg = Object.values(parsed.error.flatten().fieldErrors).flat()[0];
-    return erroDeValidacao(parsed.error, msg ?? "Dados inválidos");
+    return erroDeValidacao(parsed.error, msg ?? "Dados inválidos. Confira os campos e tente de novo.");
   }
   const d = parsed.data;
   const [y, mo, di, h, mi] = d.dataHora.split(/[-T:]/).map(Number);
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (mudou) await tx.osHistorico.create({ data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Urgência reclassificada", detalhes: mudou } });
     return true;
   });
-  if (!atualizado) return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
+  if (!atualizado) return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa. Atualize a página." }, { status: 409 });
 
   return NextResponse.json({ ok: true, id, numero: os.chamadoNumero ?? os.numero, data: `${y}-${String(mo).padStart(2, "0")}-${String(di).padStart(2, "0")}` });
 }

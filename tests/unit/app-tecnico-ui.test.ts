@@ -440,13 +440,13 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
 
   it("Varredura g1-50: sem técnico ligado, a frase curta e o porquê no (i)", async () => {
     const { Agenda, PORQUE_SEM_TECNICO } = await import("@/components/tecnico/meu-dia");
-    agenda = { tecnico: null, aviso: "Seu usuário não está ligado a um técnico ativo. Fale com o escritório.", dias: [] };
+    agenda = { tecnico: null, aviso: "Seu usuário não está ligado a um colaborador ativo. Fale com o escritório.", dias: [] };
     await montar(createElement(Agenda));
     await esperarAte(() => !!$("[data-aviso-agenda]"), "o aviso");
-    expect($("[data-aviso-agenda]")!.textContent!.trim()).toBe("Seu usuário não está ligado a um técnico ativo. Fale com o escritório.");
+    expect($("[data-aviso-agenda]")!.textContent!.trim()).toBe("Seu usuário não está ligado a um colaborador ativo. Fale com o escritório.");
     const dica = $("[data-aviso-agenda] [data-dica]")!;
     expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe(PORQUE_SEM_TECNICO);
-    expect(PORQUE_SEM_TECNICO).toBe("O app liga o login ao técnico pelo mesmo e-mail no cadastro de Colaboradores. O escritório confere esse cadastro.");
+    expect(PORQUE_SEM_TECNICO).toBe("O app liga o login ao colaborador pelo mesmo e-mail do cadastro de Colaboradores. O escritório confere esse cadastro.");
     expect($("[data-agenda-vazia]")).toBeNull();
   });
 
@@ -1478,7 +1478,7 @@ describe("escritório: adicional na OS e no relatório", () => {
     let ok = true;
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
       chamadas.push({ url, corpo: JSON.parse(String(init.body)) });
-      return new Response(JSON.stringify(ok ? {} : { erro: "Sem permissão para esta ação" }), { status: ok ? 200 : 403, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify(ok ? {} : { erro: "Sem permissão para esta ação. Fale com o administrador." }), { status: ok ? 200 : 403, headers: { "content-type": "application/json" } });
     }));
     try {
       await montarSimples(createElement(OsAdicionais, { osId: "osA", adicionais: [ADICIONAL] }));
@@ -1504,7 +1504,7 @@ describe("escritório: adicional na OS e no relatório", () => {
       await clicar($("[data-cobranca=NAO_COBRAR]"));
       await esperar();
       expect($("[data-cobranca=COBRAR]")!.getAttribute("aria-pressed")).toBe("true"); // desfeito
-      expect($("[data-os-adicionais]")!.textContent).toContain("Sem permissão para esta ação");
+      expect($("[data-os-adicionais]")!.textContent).toContain("Sem permissão para esta ação. Fale com o administrador.");
       act(() => root.unmount()); caixa.remove();
       // técnico (mesmo com "editar OS"): só a situação, sem botões
       await montarSimples(createElement(OsAdicionais, { osId: "osA", adicionais: [ADICIONAL] }), "TECNICO", PRESETS.TECNICO);

@@ -19,7 +19,7 @@ import { MSG_FOTO_DE_ITEM, MSG_SO_QUEM_TIROU_MOVE, type FotoMomento, type Moment
 export async function moverFotoDeGrupo(ctx: ContextoExecucao, d: FotoMomento): Promise<ResultadoAcao<{ id: string; momento: MomentoFoto; movida: boolean }>> {
   const onde = { atividadeId: ctx.atividade.id, empresaId: ctx.empresaId, ...(d.id ? { id: d.id } : { clientId: d.clientId }) };
   const f = await prisma.fotoAtendimento.findFirst({ where: onde, select: { id: true, itemId: true, momento: true, criadoPorId: true } });
-  if (!f) return { ok: false, status: 404, erro: "Foto não encontrada." };
+  if (!f) return { ok: false, status: 404, erro: "Foto não encontrada. Atualize a página." };
   if (f.itemId) return { ok: false, status: 400, erro: MSG_FOTO_DE_ITEM };
   if (!podeApagarFotoEquipamentoNoApp(ctx, f.criadoPorId)) return { ok: false, status: 403, erro: MSG_SO_QUEM_TIROU_MOVE };
   if (f.momento === d.momento) return { ok: true, status: 200, dados: { id: f.id, momento: d.momento, movida: false } };

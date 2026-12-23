@@ -77,11 +77,11 @@ function RenomearModal({ linha, onFechar }: { linha: LinhaPersonalizado; onFecha
     try {
       const r = await fetch(`/api/financeiro/relatorios/personalizados/${linha.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível renomear."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível renomear. Tente de novo."); return; }
       toast(MSG_PERSONALIZADO.renomeado);
       onFechar();
       router.refresh();
-    } catch { setErro("Sem conexão. Tente novamente."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
   return (
     <Modal aberto onFechar={onFechar} titulo="Renomear relatório" tamanho="sm">
@@ -108,10 +108,10 @@ export function ListaPersonalizados({ linhas, grupos, somenteLeitura }: { linhas
     try {
       const r = await fetch(`/api/financeiro/relatorios/personalizados/${l.id}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
       toast(MSG_PERSONALIZADO.excluido);
       router.refresh();
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
 
   function alterarFiltros(l: LinhaPersonalizado) {

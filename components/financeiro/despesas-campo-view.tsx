@@ -107,7 +107,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
     try {
       const r = await fetch(`/api/despesas-campo?${consulta}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
-      if (!r.ok || !j) { setErroLista((j && typeof j.erro === "string" && j.erro) || "Não foi possível carregar as despesas."); return; }
+      if (!r.ok || !j) { setErroLista((j && typeof j.erro === "string" && j.erro) || "Não foi possível carregar as despesas. Tente de novo."); return; }
       setExcluidas(j.excluidas ?? []);
       if (j.situacoes) setSituacoes(j.situacoes);
       if (typeof j.qtdExcluidas === "number") setQtdExcluidas(j.qtdExcluidas);
@@ -137,7 +137,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
     try {
       const r = await fetch("/api/despesas-campo/lote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...marcadas], acao, ...(motivo && { motivo }) }) });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { toast(j?.erro ?? "Não foi possível.", "erro"); return; }
+      if (!r.ok) { toast(j?.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       const feitas = j.feitas.length, puladas = j.puladas.length;
       toast(`${feitas} ${acao === "aprovar" ? (feitas === 1 ? "aprovada" : "aprovadas") : (feitas === 1 ? "recusada" : "recusadas")}${puladas ? ` · ${puladas} ficaram de fora (${j.puladas[0].motivo})` : ""}.`, puladas ? "info" : undefined);
       setRecusaEmMassa(false);
@@ -178,7 +178,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
   return (
     <div data-tela="despesas-campo" className="space-y-3">
       <PageHeader title="Despesas de campo" backHref="/financeiro"
-        dica="Despesas que os técnicos lançaram pelo app, com a foto do cupom. Aprovar a paga do bolso do colaborador põe o reembolso na conta a pagar dele (no dia de reembolso da empresa); a paga pela empresa vira conta a pagar já paga na conta ou no cartão que pagou, com o comprovante (o custo da OS e a conta são o mesmo registro). Os alertas pedem um segundo olhar e tiram a despesa da aprovação em massa. Até a decisão, o colaborador pode corrigir ou excluir pelo app."
+        dica="Aprovada, a despesa paga pelo colaborador vira reembolso na conta a pagar dele; a paga pela empresa vira conta a pagar já paga. Despesa com alerta fica fora da aprovação em massa."
         // FIN-91 e FIN-93: os dois atalhos num ⋮ (no celular alargavam a página), cada um com o seu ícone
         // VF-20: o Exportar leva o recorte da tela inteiro (não só a página); quem só visualiza também exporta
         actions={(
@@ -449,7 +449,7 @@ export async function enviar(url: string, corpo: unknown, method = "POST"): Prom
   try {
     const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     if (r.ok) return null;
-    return (await r.json().catch(() => null))?.erro ?? "Não foi possível salvar.";
+    return (await r.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo.";
   } catch { return "Sem conexão. Tente de novo."; }
 }
 
@@ -670,7 +670,7 @@ function ModalDesfazer({ acao, d, onFechar, onFeito }: { acao: "desaprovar" | "e
   useEffect(() => {
     let vivo = true;
     fetch(`/api/despesas-campo/${d.id}/${acao}`)
-      .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok && j) setInfo({ aviso: j.aviso, efeito: j.efeito }); else setFalhou(j?.erro ?? "Não foi possível ver a conta desta despesa."); })
+      .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok && j) setInfo({ aviso: j.aviso, efeito: j.efeito }); else setFalhou(j?.erro ?? "Não foi possível ver a conta desta despesa. Tente de novo."); })
       .catch(() => { if (vivo) setFalhou("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [d.id, acao]);

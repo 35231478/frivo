@@ -830,7 +830,7 @@ export const msgComissaoPaga = (competencia: string) =>
 export async function trocarVendedor(o: { empresaId: string; orcamentoId: string; vendedorId: string; motivo: string; quem: { id: string; nome: string } }):
   Promise<{ ok: true; vendedor: { id: string; nome: string } } | { ok: false; status: number; erro: string }> {
   const orc = await prisma.orcamento.findFirst({ where: { id: o.orcamentoId, empresaId: o.empresaId }, select: { id: true, status: true, vendedorId: true, vendedor: { select: { nome: true } } } });
-  if (!orc) return { ok: false, status: 404, erro: "Orçamento não encontrado" };
+  if (!orc) return { ok: false, status: 404, erro: "Orçamento não encontrado. Atualize a página." };
   const novo = await prisma.usuario.findFirst({ where: { id: o.vendedorId, empresaId: o.empresaId, ativo: true }, select: { id: true, nome: true } });
   if (!novo) return { ok: false, status: 400, erro: MSG_VENDEDOR_INVALIDO };
   if (orc.vendedorId === novo.id) return { ok: false, status: 400, erro: MSG_MESMO_VENDEDOR };
@@ -926,7 +926,7 @@ export async function telaDeComissoes(empresaId: string) {
 export async function salvarRegra(empresaId: string, dados: ReturnType<typeof normalizarRegra>, o: { id?: string; criadoPorId?: string; manterAtivo?: boolean } = {}):
   Promise<{ ok: true; id: string } | { ok: false; status: number; erro: string }> {
   const atual = o.id ? await prisma.comissaoRegra.findFirst({ where: { id: o.id, empresaId }, select: { id: true, ativo: true, base: true, meses: true } }) : null;
-  if (o.id && !atual) return { ok: false, status: 404, erro: "Regra não encontrada" };
+  if (o.id && !atual) return { ok: false, status: 404, erro: "Regra não encontrada. Atualize a página." };
   // PJ4: editar uma regra desativada sem mandar "ativo" não a reativa sozinha
   if (atual && o.manterAtivo) dados = { ...dados, ativo: atual.ativo };
   const [u, c, s] = await Promise.all([

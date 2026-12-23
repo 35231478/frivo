@@ -70,7 +70,7 @@ export function RenovarContrato({ dados, variante }: { dados: DadosRenovacao; va
       <CalendarClock className={cn("w-5 h-5 shrink-0", vencido ? "text-atrasado-texto" : "text-atencao-texto")} aria-hidden />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm font-semibold", vencido ? "text-atrasado-texto" : "text-atencao-texto")}>{quando}</p>
-        <p className="text-xs text-ink-muted">A renovação não é automática: renove ou mude o status do contrato.</p>
+        <p className="text-xs text-ink-muted">A renovação não é automática: renove ou mude a situação do contrato.</p>
       </div>
       <Button type="button" variant="primary" className="min-h-[44px]" onClick={abrir} data-renovar-faixa>
         <RefreshCw className="w-4 h-4" aria-hidden /> Renovar
@@ -111,14 +111,14 @@ function DialogoRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; 
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível renovar o contrato.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível renovar o contrato. Tente de novo.", "erro"); return; }
       toast(`Contrato renovado até ${dataDaChave(fimNovo)}.`);
       if (d?.reajuste?.texto) toast(d.reajuste.texto);
       if (d?.reajuste?.erro) toast(`Renovado, mas o reajuste não foi aplicado: ${d.reajuste.erro}`, "erro");
       onFechar();
       router.refresh();
     } catch {
-      toast("Erro de conexão: o contrato não foi renovado.", "erro");
+      toast("Sem conexão: o contrato não foi renovado. Tente de novo.", "erro");
     } finally {
       setSalvando(false);
     }
@@ -127,7 +127,7 @@ function DialogoRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; 
   return (
     <Modal aberto={aberto} onFechar={() => { if (!salvando) onFechar(); }} tamanho="sm" titulo={`Renovar o contrato ${dados.numero}`}>
       <div className="space-y-4" data-dialogo-renovacao>
-        <p className="text-sm text-ink-muted">Fim atual da vigência: <span className="font-medium text-ink">{dataDaChave(dados.fimAtual)}</span></p>
+        <p className="text-sm text-ink-muted">Data de término atual: <span className="font-medium text-ink">{dataDaChave(dados.fimAtual)}</span></p>
         <div>
           <div className="flex items-end gap-3">
             <div className="w-28 shrink-0">
@@ -136,8 +136,8 @@ function DialogoRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; 
                 value={mesesDigitados ?? (meses != null ? String(meses) : "")} onChange={(e) => mudarMeses(e.target.value)} onBlur={() => setMesesDigitados(null)} />
             </div>
             <div className="flex-1 min-w-0">
-              <label className="text-xs font-semibold text-ink" htmlFor="renovacao-fim">Novo fim da vigência</label>
-              <InputData id="renovacao-fim" value={fimNovo} onChange={(v) => { setMesesDigitados(null); setFimNovo(v); }} aria-label="Novo fim da vigência" />
+              <label className="text-xs font-semibold text-ink" htmlFor="renovacao-fim">Nova data de término</label>
+              <InputData id="renovacao-fim" value={fimNovo} onChange={(v) => { setMesesDigitados(null); setFimNovo(v); }} aria-label="Nova data de término" />
             </div>
           </div>
           {tentou && erro && <p className="text-xs text-atrasado-texto mt-1" data-erro-fim-novo>{erro}</p>}

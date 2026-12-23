@@ -218,7 +218,7 @@ describe("telas: onde a pausa aparece", () => {
     expect(lerArq("components/tecnico/equipamento.tsx")).toContain("<FaixaPausa x={x} registrar={registrar} />");
     expect(lerArq("components/tecnico/meu-dia.tsx")).toContain("pausaDoCartao(c.atividadeId, c.pausa, fila)");
   });
-  it("escritório: OS e lista mostram 'Pausada — motivo — há X'; Pendências e sino; relatório só na versão interna", () => {
+  it("escritório: OS e lista mostram 'Pausada: motivo, há X'; Pendências e sino; relatório só na versão interna", () => {
     // QA-09: o "há X" vem do relógio do navegador (components/os/texto-pausada), não de new Date() na renderização
     expect(lerArq("components/os/os-atividades.tsx")).toContain("<TextoPausada pausa={p} />");
     expect(lerArq("components/ordens/ordens-lista-client.tsx")).toContain("{os.pausa && <StatusPill");

@@ -120,7 +120,7 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
     if (!arq) return;
     if (!arq.type.startsWith("image/")) { setErro("Anexe a foto do cupom (JPG, PNG, WEBP ou HEIC)."); return; }
     if (arq.size > TAMANHO_MAX_COMPROVANTE) { setErro("O comprovante passa de 5 MB: tire uma foto menor."); return; }
-    try { muda("foto", await lerArquivo(arq)); setNomeArquivo(arq.name); setErro(null); } catch { setErro("Não foi possível ler o arquivo."); }
+    try { muda("foto", await lerArquivo(arq)); setNomeArquivo(arq.name); setErro(null); } catch { setErro("Não foi possível ler o arquivo. Tente de novo."); }
   }
 
   const falta = faltaNaDespesaDoEscritorio(f, exigeFoto, !!contas?.length);
@@ -139,7 +139,7 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
       toast("Despesa lançada. Ela aguarda aprovação em Despesas de campo.");
       onLancada();
       onFechar();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const colaboradoresDaLista = colaboradores ?? [];

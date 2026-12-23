@@ -100,24 +100,24 @@ export function ReguaCobrancaConfig() {
     setErro(""); setSalvando(true);
     try {
       const r = await fetch("/api/configuracoes/regua-cobranca", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-      if (!r.ok) { setErro(await erroDaResposta(r, "Não foi possível salvar.")); return; }
+      if (!r.ok) { setErro(await erroDaResposta(r, "Não foi possível salvar. Tente de novo.")); return; }
       const d = await r.json();
       setDias(d.dias); setMaxEnvios(String(d.maxEnvios)); setAtiva(d.ativa); if (d.whatsapp) setWa(d.whatsapp);
       toast(MSG_REGUA.salvo);
       void carregarPrevia();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   async function mudarCliente(id: string, ficaNaRegua: boolean) {
     setMexendo(id);
     try {
       const r = await fetch("/api/configuracoes/regua-cobranca/clientes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clienteId: id, ativa: ficaNaRegua }) });
-      if (!r.ok) { toast(await erroDaResposta(r, "Não foi possível mudar o cliente."), "erro"); return; }
+      if (!r.ok) { toast(await erroDaResposta(r, "Não foi possível mudar o cliente. Tente de novo."), "erro"); return; }
       setFora((await r.json()).clientesFora ?? []);
       setClienteId("");
       toast(ficaNaRegua ? MSG_REGUA.clienteVolta : MSG_REGUA.clienteFora);
       void carregarPrevia();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setMexendo(""); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setMexendo(""); }
   }
 
   const modeloAntes = situacao.modelos.find((m) => m.id === wa.modeloAntesId) ?? null;

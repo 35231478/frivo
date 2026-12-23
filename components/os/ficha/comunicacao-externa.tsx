@@ -61,13 +61,13 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
       for (const f of arquivos) corpo.append("anexos", f, f.name);
       const r = await fetch(`/api/ordens/${osId}/comentarios-externos`, { method: "POST", body: corpo });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível enviar o comentário.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível enviar o comentário. Tente de novo.", "erro"); return; }
       if (d?.comentario) setComentarios((l) => [...l, d.comentario]);
       setTexto(""); setArquivos([]);
       if (d?.email?.enviado) toast("Comentário enviado ao cliente.");
       else toast(`Comentário gravado; o cliente vê no portal. O e-mail não saiu${d?.email?.erro ? `: ${d.email.erro}` : "."}`, "erro");
     } catch {
-      toast("Erro de conexão. Tente novamente.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setEnviando(false);
     }

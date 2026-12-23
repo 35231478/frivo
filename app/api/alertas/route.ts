@@ -14,7 +14,7 @@ import { chaveHojeBR } from "@/lib/fuso";
 
 export async function GET() {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const empresaId = session.user!.empresaId;
   const { permissoes, role } = session.user!;
 

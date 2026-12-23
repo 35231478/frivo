@@ -6,7 +6,7 @@ import { SELECT_ANEXO_FORNECEDOR, anexosDoFornecedor, exigirAnexosFornecedor, fo
 
 type Params = { params: Promise<{ id: string }> };
 
-const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Fornecedor não encontrado" }, { status: 404 });
+const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Fornecedor não encontrado. Atualize a página." }, { status: 404 });
 
 /** Os anexos do fornecedor (só os dados; o arquivo sai em /anexos/[anexoId]). Fornecedor de outra empresa: 404. */
 export async function GET(_: NextRequest, { params }: Params) {

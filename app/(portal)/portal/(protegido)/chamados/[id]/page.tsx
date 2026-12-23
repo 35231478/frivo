@@ -25,7 +25,7 @@ import { ResponderChamado } from "@/components/portal/responder-chamado";
 import { enderecoAnexoComentarioNoPortal, textoTamanho } from "@/lib/os/ficha/comentarios-externos";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
-export const metadata: Metadata = { title: "Portal — Chamado" };
+export const metadata: Metadata = { title: "Portal · Chamado" };
 export const dynamic = "force-dynamic";
 
 export default async function PortalChamadoDetalhe({ params }: { params: Promise<{ id: string }> }) {

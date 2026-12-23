@@ -197,9 +197,9 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (!vivo) return;
-        if (r.ok) { setD(normalizar(j)); carregado.current = id; } else setErro(j.erro === "Não encontrado" ? "Conta não encontrada (ou excluída)." : j.erro ?? "Não foi possível carregar.");
+        if (r.ok) { setD(normalizar(j)); carregado.current = id; } else setErro(j.erro === "Registro não encontrado. Atualize a página." ? "Conta não encontrada ou excluída. Atualize a página." : j.erro ?? "Não foi possível carregar. Tente de novo.");
       })
-      .catch(() => vivo && setErro("Sem conexão. Tente novamente."));
+      .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
   }, [id, versao]);
 
@@ -349,11 +349,11 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
     try {
       const res = await fetch(`/api/contas-receber/${d.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(campos) });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) return j.erro ?? "Não foi possível salvar.";
+      if (!res.ok) return j.erro ?? "Não foi possível salvar. Tente de novo.";
       toast(aviso, "sucesso");
       recarregar();
       return null;
-    } catch { return "Sem conexão. Tente novamente."; }
+    } catch { return "Sem conexão. Tente de novo."; }
   }
 
   const comRateio = temRateio(d.rateio);
@@ -449,7 +449,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
               <Campo rotulo="Data de competência">{data(d.dataCompetencia)}</Campo>
               <Campo rotulo="Categoria">{categoria}</Campo>
               <Campo rotulo="Centro de custo">{centro}</Campo>
-              <Campo rotulo="Código de referência" dica="Um código seu para achar a conta (o número do pedido, da nota ou do contrato do cliente). Entra na busca da lista." dados={{ "data-campo-codigo": "" }}>
+              <Campo rotulo="Código de referência" dica="Um código para achar a conta (o número do pedido, da nota ou do contrato do cliente). Entra na pesquisa da lista." dados={{ "data-campo-codigo": "" }}>
                 {d.codigoReferencia || "—"}
               </Campo>
               <Campo rotulo="Vencimento">{data(d.dataVencimento)}</Campo>

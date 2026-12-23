@@ -122,7 +122,7 @@ describe("lista de OS: filtro 'Atribuição › Sem técnico'", () => {
     await lista();
     // a gaveta Filtros (como no Field): cada filtro é um cartão aberto
     await clicar($("[data-abrir-filtros]"));
-    const sel = $<HTMLSelectElement>("[data-corpo-filtro=tecnico] select[aria-label='Atribuição']")!;
+    const sel = $<HTMLSelectElement>("[data-cartao-filtro=tecnico] select[aria-label='Atribuição']")!;
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todas"], ["sem", "Sem técnico"]]);
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "sem"); sel.dispatchEvent(new Event("change", { bubbles: true })); });
     await esperar();

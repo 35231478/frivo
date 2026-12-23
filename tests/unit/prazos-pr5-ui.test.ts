@@ -220,7 +220,7 @@ describe("Os filtros: período pela abertura, cliente e contrato", () => {
     expect(ultimaUrl()).toBe("/ordens/cumprimento?periodo=todos");
   });
 
-  it("cliente e contrato entram na URL sem derrubar o período (no painel de Filtros do cabeçalho, com etiquetas)", async () => {
+  it("cliente e contrato entram na URL sem derrubar o período (no painel Mais filtros do cabeçalho, com etiquetas)", async () => {
     nav.qs = "mes=2026-10";
     await montar();
     const topo = $("[data-cabecalho-lista]")!;

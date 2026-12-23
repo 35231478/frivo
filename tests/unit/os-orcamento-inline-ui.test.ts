@@ -107,7 +107,7 @@ describe("criar orçamento sem sair da OS", () => {
     const cliente = [...form!.querySelectorAll("button[disabled]")].find((b) => b.textContent?.includes("Hospital Santa Clara"));
     expect(cliente).toBeTruthy();
     expect(form?.textContent).toContain("OS-2026-0301");
-    expect(form?.querySelector<HTMLInputElement>("input[aria-label='Validade']")?.placeholder).toBe("dd/mm/aaaa"); // data no padrão da casa (UX-8)
+    expect(form?.querySelector<HTMLInputElement>("input[aria-label='Validade do orçamento']")?.placeholder).toBe("dd/mm/aaaa"); // data no padrão da casa (UX-8)
   });
 
   it("salvar: mesmo POST /api/orcamentos com a OS no vínculo; fecha, mostra na lista e recarrega a OS", async () => {
@@ -170,10 +170,10 @@ describe("criar orçamento sem sair da OS", () => {
   });
 
   it("falha ao abrir (sem permissão no servidor) mostra o erro na gaveta", async () => {
-    respostas["GET /api/orcamentos/form-dados"] = { status: 403, corpo: { erro: "Sem permissão" } };
+    respostas["GET /api/orcamentos/form-dados"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await montar();
     await clicar($("[data-criar-orcamento]"));
-    expect($("[data-gaveta-orcamento] [role='alert']")?.textContent).toBe("Sem permissão");
+    expect($("[data-gaveta-orcamento] [role='alert']")?.textContent).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect($("[data-orcamento-form]")).toBeNull();
   });
 

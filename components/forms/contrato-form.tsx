@@ -486,7 +486,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     // Prazo de atendimento: confere antes de enviar (a mesma regra que o servidor aplica)
     const prazos = regrasAtendimentoSchema.safeParse(prazosDoFormulario(prazosAtendimento));
     if (!prazos.success) {
-      const msg = prazos.error.issues[0]?.message ?? "Prazo de atendimento inválido.";
+      const msg = prazos.error.issues[0]?.message ?? "Prazo de atendimento inválido. Confira o campo.";
       setErroPrazos(msg);
       erros.validar({ prazosAtendimento: msg });
       return;
@@ -508,7 +508,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         if (!unidadeIds.includes(id)) unidadeIds = [id, ...unidadeIds];
         setLocalPendente(null);
         setValue("unidadeIds", unidadeIds);
-      } catch (e) { erros.validar({ unidadeIds: e instanceof Error ? e.message : "Não foi possível cadastrar o local do cliente." }); return; }
+      } catch (e) { erros.validar({ unidadeIds: e instanceof Error ? e.message : "Não foi possível cadastrar o local do cliente. Tente de novo." }); return; }
     }
     const payload: any = {
       // CT-08: os padrões do schema (renovação automática e alertas) não vão; a rota também os ignora
@@ -542,7 +542,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
       });
       // O erro do servidor cai no campo certo ({ erro, campos }: número repetido, cliente, prazos…)
       if (!res.ok) {
-        const e = erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao salvar contrato.");
+        const e = erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar o contrato. Tente de novo.");
         const doPrazo = Object.entries(e.campos).find(([k]) => k === "prazosAtendimento" || k.startsWith("prazosAtendimento."));
         if (doPrazo) setErroPrazos(doPrazo[1]);
         setPerguntaValor(null);
@@ -570,7 +570,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         if (!soNaParcela) toast(isEditing ? "Contrato salvo." : "Contrato criado.");
         router.push(id ? `/contratos/${id}` : "/contratos"); router.refresh();
       }
-    } catch { erros.definirGeral("Erro de conexão. Tente novamente."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
   }
 
 
@@ -729,8 +729,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             </FormField>
           </FormGrid>
           <FormGrid cols={3}>
-            <FormField label="Status" required name="status"
-              hint={isEditing ? "Mude o status na visualização do contrato" : statusVal === "AGUARDANDO_ASSINATURA" ? "As cobranças começam quando o contrato for ativado" : undefined}>
+            <FormField label="Situação" required name="status"
+              hint={isEditing ? "Mude a situação na visualização do contrato" : statusVal === "AGUARDANDO_ASSINATURA" ? "As cobranças começam quando o contrato for ativado" : undefined}>
               {isEditing ? (
                 <div className="flex h-10 items-center">
                   <PilulaStatusContrato status={statusVal} />
@@ -741,15 +741,15 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                 </Select>
               )}
             </FormField>
-            <FormField label="Início da vigência" required name="dataInicio" formato="data">
-              <Controller name="dataInicio" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Início da vigência" />} />
+            <FormField label="Data de início" required name="dataInicio" formato="data">
+              <Controller name="dataInicio" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de início" />} />
             </FormField>
-            <FormField label="Fim da vigência" hint="Em branco = indeterminado" name="dataFim" formato="data">
-              <Controller name="dataFim" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Fim da vigência" />} />
+            <FormField label="Data de término" hint="Em branco = indeterminado" name="dataFim" formato="data">
+              <Controller name="dataFim" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de término" />} />
             </FormField>
           </FormGrid>
           <p className="flex items-center gap-1.5 text-xs text-ink-muted -mt-2">
-            <CalendarDays className="w-3.5 h-3.5" /> Duração da vigência: <span className="font-semibold text-ink">{duracaoTexto}</span>
+            <CalendarDays className="w-3.5 h-3.5" /> Vigência total: <span className="font-semibold text-ink">{duracaoTexto}</span>
           </p>
         </FormSection>
 
@@ -828,7 +828,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                 )} />
               </FormField>
             </FormGrid>
-            {vendedor && <p className="text-xs text-ink-muted" data-vendedor-classificacao>O vendedor do contrato fica no alto da tela, ao lado do status (com o Trocar vendedor).</p>}
+            {vendedor && <p className="text-xs text-ink-muted" data-vendedor-classificacao>O vendedor do contrato fica no alto da tela, ao lado da situação (com o Trocar vendedor).</p>}
           </div>
 
           {/* PR2 (como no CA): informações de pagamento que cada cobrança leva para o Contas a Receber */}
@@ -887,7 +887,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             <ToggleSwitch
               label="Faturamento automático"
               description={faturamentoAutomaticoVal ? `A medição sai sozinha no dia de faturamento, ${textoFrequencia(passo)}.` : undefined}
-              dica="Todo dia de manhã a rotina confere os contratos com esta chave: no dia de faturamento cria a medição e segue para a aprovação. Se falhar, tenta de novo nos 2 dias seguintes e depois avisa no sino. Acompanhe em Financeiro › Faturamento de contratos."
+              dica="No dia de faturamento, a rotina da manhã cria a medição e segue para a aprovação; se falhar, tenta por 2 dias e avisa no sino. Acompanhe em Financeiro › Faturamento de contratos."
               checked={faturamentoAutomaticoVal}
               onChange={(v) => {
                 setValue("faturamentoAutomatico", v, { shouldDirty: true });
@@ -910,7 +910,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             <ToggleSwitch
               label="Emitir a NFS-e sozinha"
               description={emitirNfseAutoVal && !servicoIdVal ? "Escolha o serviço do catálogo nos itens: sem ele, a NFS-e fica pendente." : undefined}
-              dica="Após a aprovação, a NFS-e da medição é emitida pela empresa (Dados fiscais), no ambiente configurado. Faltando dado (serviço, cliente, emitente), não emite e avisa no sino o que falta. Pede também a permissão Financeiro › Fiscal."
+              dica="Após a aprovação, a NFS-e da medição é emitida no ambiente de Dados fiscais. Faltando dado, não emite e avisa no sino o que falta; pede a permissão Financeiro › Fiscal."
               checked={emitirNfseAutoVal}
               onChange={(v) => setValue("emitirNfseAuto", v, { shouldDirty: true })}
               disabled={!podeNfseAuto || !faturamentoAutomaticoVal}
@@ -937,7 +937,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             )}
             <ToggleSwitch
               label="Emitir e enviar o boleto sozinho"
-              dica="Com a NF autorizada (automática ou manual), o boleto de cada cobrança da medição é emitido no banco ligado e enviado por e-mail ao cliente. Cobrança com boleto não ganha outro. Pede também a permissão Financeiro › Contas a receber."
+              dica="Com a NF autorizada, o boleto de cada cobrança da medição é emitido no banco ligado e enviado por e-mail ao cliente. Pede a permissão Financeiro › Contas a receber."
               checked={emitirBoletoAutoVal}
               onChange={(v) => setValue("emitirBoletoAuto", v, { shouldDirty: true })}
               disabled={!podeBoletoAuto || !faturamentoAutomaticoVal}
@@ -945,7 +945,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             {/* Contratos PR2b (como no CA): os detalhes da cobrança em aberto por e-mail, no dia escolhido */}
             <div className="py-2" data-email-detalhes>
               <FormField label="Enviar os detalhes da cobrança por e-mail no dia" hint="1 a 31" name="emailDetalhesDia"
-                dica="No dia escolhido, todo mês, o cliente recebe por e-mail a cobrança em aberto do contrato que vence primeiro: com boleto, o e-mail do boleto; sem boleto, o lembrete com valor e vencimento. Em branco, não envia. Dia 29 a 31 em mês mais curto: no último dia do mês.">
+                dica="No dia escolhido, todo mês, o cliente recebe por e-mail a cobrança em aberto que vence primeiro, com o boleto ou o lembrete. Em branco, não envia; dia 29 a 31 em mês curto vai no último dia.">
                 <Input {...register("emailDetalhesDia")} type="number" min={1} max={31} placeholder="Não enviar" disabled={!podeAutomatizar} className="max-w-[8rem]" />
               </FormField>
             </div>
@@ -1041,7 +1041,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                       {Object.entries(LABELS_TIPO_CONTRATO).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
                     </Select>
                   </FormField>
-                  <FormField label="Período na nota" dica="O período que a nota e a cobrança descrevem (Ref.). Corrente: o próprio período da cobrança. Anterior: o período que acabou de passar (quem cobra o serviço já prestado).">
+                  <FormField label="Período na nota" dica="O período que a nota e a cobrança descrevem (Ref.). Corrente é o da própria cobrança; Anterior, o que acabou de passar.">
                     <Select {...register("nfseReferencia")} data-nfse-referencia>
                       <option value="CORRENTE">Período corrente</option>
                       <option value="ANTERIOR">Período anterior</option>
@@ -1231,7 +1231,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           <ToggleSwitch
             label="Reajuste anual"
             description="No aniversário, o sistema sugere o valor novo; a aplicação é manual."
-            dica="No mês de aniversário o contrato entra em Contratos › Reajustes (e no sino) com o valor novo; aplicar, adiar ou dispensar é manual. Aplicado, vale só para as cobranças futuras; o já cobrado não muda. O 1º reajuste vem após 12 meses."
+            dica="A cada 12 meses, o contrato entra em Contratos › Reajustes e no sino com o valor novo; aplicar, adiar ou dispensar é manual. Aplicado, vale só para as cobranças futuras; o já cobrado não muda."
             checked={!!reajusteAtivo}
             onChange={(v) => setValue("reajusteAtivo", v, { shouldDirty: true })}
           />
@@ -1276,7 +1276,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           </FormField>
         </FormSection>
 
-        <FormSection title="Histórico de status" icon={<History className="w-3.5 h-3.5" />}>
+        <FormSection title="Histórico de situação" icon={<History className="w-3.5 h-3.5" />}>
           <HistoricoStatusContrato historico={isEditing ? historicoStatus : []} />
         </FormSection>
       </Painel>

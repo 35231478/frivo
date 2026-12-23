@@ -125,9 +125,9 @@ export function EmitirNfeLote({ origens, aberto, onFechar, onConcluido }: {
     try {
       const res = await fetch("/api/fiscal/nfe/lote/conferir", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origens: origensDaChave(chaves) }) });
       const d = await lerJson(res);
-      if (!res.ok || !Array.isArray(d?.origens)) { setErro(d?.erro ?? "Não foi possível conferir as receitas."); setConferencia(null); return; }
+      if (!res.ok || !Array.isArray(d?.origens)) { setErro(d?.erro ?? "Não foi possível conferir as receitas. Tente de novo."); setConferencia(null); return; }
       setConferencia(d);
-    } catch { setErro("Sem conexão. Tente novamente."); } finally { setConferindo(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setConferindo(false); }
   }, [chaves]);
 
   useEffect(() => {
@@ -143,7 +143,7 @@ export function EmitirNfeLote({ origens, aberto, onFechar, onConcluido }: {
     try {
       const res = await fetch("/api/fiscal/nfe/lote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origens: prontas.map((c) => c.origem) }) });
       const d = await lerJson(res);
-      if (!res.ok || !Array.isArray(d?.resultados)) { setErro(d?.erro ?? "Não foi possível emitir o lote."); return; }
+      if (!res.ok || !Array.isArray(d?.resultados)) { setErro(d?.erro ?? "Não foi possível emitir o lote. Tente de novo."); return; }
       setResultados(d.resultados);
       const enviadas = d.resultados.filter((r: Resultado) => r.nota).length;
       toast(enviadas === 1 ? "1 NF-e enviada." : `${enviadas} NF-e enviadas.`);

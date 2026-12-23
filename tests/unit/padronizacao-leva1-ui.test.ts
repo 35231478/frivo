@@ -401,12 +401,12 @@ describe("editar no contexto — Tipo de OS de dentro da OS (TIPO_OS.edicao)", (
   });
 
   it("recusa do servidor: a mensagem da API aparece no painel e a tela não é avisada", async () => {
-    respostas["PATCH /api/cadastros/tipos-os/t1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["PATCH /api/cadastros/tipos-os/t1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     const aoSalvar = await montarTipo();
     await clicar(lapis());
     await digitar(campo("Nome do tipo"), "Outro nome");
     await clicar(botao("SalvarSalvar", painel()!));
-    expect(txt(painel())).toContain("Sem permissão para esta ação");
+    expect(txt(painel())).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect(aoSalvar).not.toHaveBeenCalled();
     expect(await toasts()).toEqual([]);
   });
@@ -540,7 +540,7 @@ describe("Tipos de OS no padrão", () => {
     expect($("[role='tab'][aria-selected='true']")!.getAttribute("data-aba")).toBe("ativos");
     expect($("input[placeholder='Pesquisar tipos de OS…']")).not.toBeNull();
     // a explicação fica no ⓘ, não solta na tela
-    expect(dica("Sobre tipos de OS")).toContain("Inativar um tipo o retira das novas escolhas");
+    expect(dica("Sobre tipos de OS")).toContain("Inativar retira o tipo das novas escolhas");
     const naTela = txt(tela);
     expect(naTela).not.toContain("retira das novas escolhas");
     for (const p of tela.querySelectorAll("p")) if (!p.closest("[role='tooltip']")) expect(txt(p).length, txt(p)).toBeLessThan(110);
@@ -643,9 +643,9 @@ describe("Tipos de OS no padrão", () => {
     await abrir();
     await clicar($("table button[aria-label='Editar Visita técnica']"));
     await digitar(painel()!.querySelector("textarea"), "Qualquer");
-    respostas["PATCH /api/cadastros/tipos-os/t2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["PATCH /api/cadastros/tipos-os/t2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar(botao("Salvar"));
-    expect(txt(painel()!.querySelector("[role='alert']"))).toBe("Sem permissão para esta ação");
+    expect(txt(painel()!.querySelector("[role='alert']"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(await toasts()).toEqual([]);
   });
 
@@ -704,7 +704,7 @@ describe("Tipos de problema (portal) no padrão", () => {
     // Rodada 2 (B): a urgência pelo rótulo e o tipo de OS sugerido pelo NOME (a relação vem inteira do servidor)
     expect(linhas().map((l) => [...l.querySelectorAll("td")].slice(1, 3).map(txt))).toEqual([["—", "—"], ["Urgente", "Corretiva"]]);
     expect($$("[role='tab']").map(txt)).toEqual(["Ativos (2)", "Inativos (0)", "Todos (2)"]);
-    expect(dica("Sobre tipos de problema")).toContain("As opções que o cliente escolhe ao abrir um chamado pelo portal");
+    expect(dica("Sobre tipos de problema")).toContain("Opções que o cliente escolhe ao abrir um chamado no portal");
     expect(txt($("[data-acao='novo-cadastro']"))).toBe("Novo tipo de problema");
     expect($$("table button[aria-label^='Editar ']")).toHaveLength(2);
     expect($$("table button[aria-label^='Inativar tipo de problema ']")).toHaveLength(2);

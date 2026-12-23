@@ -63,12 +63,12 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
         const r = await fetch(`/api/ordens?clienteId=${clienteId}`);
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar as ordens de serviço deste cliente."); return; }
+        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar as ordens de serviço deste cliente. Tente de novo."); return; }
         const corte = Number(r.headers.get(CABECALHO_LISTA_CORTADA));
         setCortadaEm(corte > 0 ? corte : null);
         setOrdens(d);
       } catch {
-        if (vivo) setErro("Erro de conexão: as ordens de serviço não foram carregadas.");
+        if (vivo) setErro("Sem conexão: as ordens de serviço não foram carregadas. Tente de novo.");
       }
     })();
     return () => { vivo = false; };

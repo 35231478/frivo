@@ -129,12 +129,12 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
     try {
       const res = await fetch(`/api/medicoes/${medicaoId}/boleto`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setFeedback({ tipo: "erro", msg: d.erro ?? "Não foi possível emitir o boleto." }); return; }
+      if (!res.ok) { setFeedback({ tipo: "erro", msg: d.erro ?? "Não foi possível emitir o boleto. Tente de novo." }); return; }
       toast(textoBoletosDaFatura(d), d.emailNaoSaiu?.length ? "info" : "sucesso");
       setPainel(null);
       router.refresh();
     } catch {
-      setFeedback({ tipo: "erro", msg: "Sem conexão. Tente novamente." });
+      setFeedback({ tipo: "erro", msg: "Sem conexão. Tente de novo." });
     } finally {
       setCarregando(null);
     }
@@ -161,7 +161,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
           })) return executar("CANCELAR", { notaCancelada: true });
           return false;
         }
-        setFeedback({ tipo: "erro", msg: err.erro ?? "Erro ao processar ação." });
+        setFeedback({ tipo: "erro", msg: err.erro ?? "Não foi possível processar a ação. Tente de novo." });
         return false;
       }
       const data = await res.json();
@@ -185,7 +185,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
       router.refresh();
       return true;
     } catch {
-      setFeedback({ tipo: "erro", msg: "Erro de conexão." });
+      setFeedback({ tipo: "erro", msg: "Sem conexão. Tente de novo." });
       return false;
     } finally {
       setCarregando(null);
@@ -199,7 +199,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
       await navigator.clipboard.writeText(publicUrl());
       toast(`Link copiado. A ${doc.toLowerCase()} segue em rascunho.`);
     } catch {
-      setFeedback({ tipo: "erro", msg: "Não foi possível copiar o link." });
+      setFeedback({ tipo: "erro", msg: "Não foi possível copiar o link. Tente de novo." });
     }
   }
 
@@ -226,14 +226,14 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
       const res = await fetch(`/api/medicoes/${medicaoId}`, { method: "DELETE" });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        setFeedback({ tipo: "erro", msg: err.erro ?? "Erro ao excluir." });
+        setFeedback({ tipo: "erro", msg: err.erro ?? "Não foi possível excluir. Tente de novo." });
         return;
       }
       toast("Rascunho excluído.");
       router.push("/financeiro/faturas");
       router.refresh();
     } catch {
-      setFeedback({ tipo: "erro", msg: "Erro de conexão." });
+      setFeedback({ tipo: "erro", msg: "Sem conexão. Tente de novo." });
     } finally {
       setCarregando(null);
     }

@@ -38,7 +38,7 @@ const COR_FREQ: Record<string, string> = {
 };
 
 /** Princípio 7: o que a tela mostra fica no ⓘ do título, não num parágrafo acima da lista. */
-const AJUDA = "Uma linha por contrato com manutenção prevista no mês escolhido. O progresso é das atividades da OS do mês. Atrasado é previsão vencida sem conclusão. A OS do mês vem do plano de manutenção (PMOC) ligado ao contrato.";
+const AJUDA = "Uma linha por contrato com manutenção prevista no mês, com o progresso das atividades da OS do plano. Atrasado é previsão vencida sem conclusão.";
 
 /**
  * `deRelatorios`: aberto pela página Relatórios (`?voltar=relatorios`): a seta volta para ela, e a troca de mês guarda a
@@ -139,12 +139,12 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
       {/* Filtros */}
       <div className="card p-4 flex flex-wrap gap-2">
         <select aria-label="Situação" value={fStatus} onChange={(e) => setFStatus(e.target.value)} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm">
-          <option value="">Todos status do mês</option>
+          <option value="">Todas as situações do mês</option>
           {Object.entries(LABEL_STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         {/* Colaboradores e clientes crescem: filtro com busca (digitar filtra) */}
-        <FiltroBusca valor={fTecnico} onChange={setFTecnico} opcoes={tecnicos} param="tecnico" rotulo="Colaborador" vazio="Todos técnicos" />
-        <FiltroBusca valor={fCliente} onChange={setFCliente} opcoes={clientes} param="cliente" rotulo="Cliente" vazio="Todos clientes" />
+        <FiltroBusca valor={fTecnico} onChange={setFTecnico} opcoes={tecnicos} param="tecnico" rotulo="Colaborador" vazio="Todos os colaboradores" />
+        <FiltroBusca valor={fCliente} onChange={setFCliente} opcoes={clientes} param="cliente" rotulo="Cliente" vazio="Todos os clientes" />
         <span className="ml-auto self-center text-sm text-ink-muted">{filtrados.length} de {total === 1 ? "1 contrato" : `${total} contratos`}</span>
       </div>
 

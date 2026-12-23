@@ -30,7 +30,7 @@ function servidor() {
     online: true,
     /** O envio inteiro volta com este status (403, 500…); null = responde normal */
     statusEnvio: null as number | null,
-    erroEnvio: "Sem permissão para esta ação",
+    erroEnvio: "Sem permissão para esta ação. Fale com o administrador.",
     aplicadas: [] as { tipo: string; atividadeId: string; itemId?: string }[],
     envios: 0,
     /** Recusa uma operação (por tipo ou item) */
@@ -80,7 +80,7 @@ describe("B3: o servidor recusou o envio inteiro — não é 'Offline'", () => {
     await motor.registrar([{ tipo: "despesa", atividadeId: SEM_OS, dados: { clientId: "d1" } } as NovaOperacao]);
     await motor.aguardar();
     expect(motor.atual.situacao).toBe("recusado");
-    expect(motor.atual.recusaEnvio).toContain("Sem permissão para esta ação");
+    expect(motor.atual.recusaEnvio).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect(motor.atual.recusaEnvio).toContain("fale com o escritório");
     const r = rotuloSync(motor.atual);
     expect(r.texto).toBe("Não enviado (1)"); // g4-34: sem a corrente com "·"
@@ -106,9 +106,9 @@ describe("B3: o servidor recusou o envio inteiro — não é 'Offline'", () => {
   });
 
   it("os textos: 403 com o motivo do servidor; 413 uma por vez; 4xx; 5xx; o resto segue como rede", () => {
-    expect(motivoRecusaEnvio(403, "Sem permissão para esta ação.")).toBe("Sem permissão para esta ação: o seu acesso não permite enviar o que foi gravado. Nada foi perdido; fale com o escritório.");
+    expect(motivoRecusaEnvio(403, "Sem permissão para esta ação. Fale com o administrador.")).toBe("Sem permissão para esta ação: o seu acesso não permite enviar o que foi gravado. Nada foi perdido; fale com o escritório.");
     expect(motivoRecusaEnvio(413)).toContain("uma gravação por vez");
-    expect(motivoRecusaEnvio(400, "Dados inválidos")).toContain("(Dados inválidos)");
+    expect(motivoRecusaEnvio(400, "Dados inválidos. Confira os campos e tente de novo.")).toContain("(Dados inválidos)");
     expect(motivoRecusaEnvio(503)).toContain("erro 503");
     for (const st of [401, 408, 429, 302, 200]) expect(motivoRecusaEnvio(st)).toBeNull();
   });

@@ -19,4 +19,4 @@ export async function tecnicoDaSessao(session: Session) {
  * Varredura g1-50: a frase curta; o porquê (o e-mail no cadastro) vai no (i) ao lado, no Meu dia e na Agenda
  * (PORQUE_SEM_TECNICO em components/tecnico/meu-dia: este arquivo é do servidor)
  */
-export const MSG_SEM_TECNICO = "Seu usuário não está ligado a um técnico ativo. Fale com o escritório.";
+export const MSG_SEM_TECNICO = "Seu usuário não está ligado a um colaborador ativo. Fale com o escritório.";

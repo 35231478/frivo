@@ -105,7 +105,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
     }).catch(() => null);
     const j = await res?.json().catch(() => ({}));
     setEnviando(false);
-    if (!res?.ok) { setErro(erroDoEnvio(res?.status, j, "Não foi possível salvar o pedido.")); return; }
+    if (!res?.ok) { setErro(erroDoEnvio(res?.status, j, "Não foi possível salvar o pedido. Tente de novo.")); return; }
     concluir(editando ? "Pedido do cliente corrigido." : "Pedido do cliente informado.", j?.alerta);
   }
 
@@ -119,7 +119,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
     }).catch(() => null);
     const j = await res?.json().catch(() => ({}));
     setEnviando(false);
-    if (!res?.ok) { setErro(j?.erro ?? "Não foi possível liberar."); return; }
+    if (!res?.ok) { setErro(j?.erro ?? "Não foi possível liberar. Tente de novo."); return; }
     concluir(j?.liberadas > 1 ? `${j.liberadas} liberados sem pedido do cliente.` : "Liberado sem pedido do cliente.");
   }
 
@@ -163,7 +163,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
               </p>
             )}
             {liberando ? (
-              <FormField label="Motivo da liberação" hint="Fica no histórico, com o seu nome." error={tentou && !limparMotivo(motivo) ? MSG_MOTIVO : undefined}>
+              <FormField label="Motivo da liberação" hint="Fica no histórico, com o nome de quem liberou." error={tentou && !limparMotivo(motivo) ? MSG_MOTIVO : undefined}>
                 <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={300} data-motivo-liberacao placeholder="Ex.: atendimento emergencial autorizado pelo gerente do cliente" />
               </FormField>
             ) : (

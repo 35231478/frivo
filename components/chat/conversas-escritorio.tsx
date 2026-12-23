@@ -28,10 +28,10 @@ type SetorDaLista = { id: string; nome: string; ativo: boolean; naoLidas: number
 type Destino = { id: string; nome: string };
 const MOTIVO_MAX = 200;
 const NOME_PRINCIPAL = "Escritório";
-const AJUDA_TRANSFERIR = "Passa a conversa desta pessoa para outro setor (ou de volta para o escritório). As mensagens antigas ficam onde estão; as duas conversas mostram o aviso, e quem atende o setor de destino é avisado no celular. O motivo aparece só para o escritório.";
+const AJUDA_TRANSFERIR = "Passa a conversa para outro setor ou de volta ao escritório; as mensagens antigas ficam onde estão. Quem atende o setor de destino é avisado no celular.";
 const AJUDA_SETORES = "Escritório: a conversa de sempre. Cada setor (Financeiro, RH…) é uma fila à parte, que só quem atende o setor e o administrador veem.";
 
-const AJUDA = "Pessoas: a conversa com cada técnico, com e sem OS; cada mensagem leva a OS dela, e dentro da OS aparecem só as daquela OS. OS: uma conversa por OS, com todos os envolvidos. O cliente não vê. Atualiza sozinha enquanto esta tela está aberta.";
+const AJUDA = "Pessoas: a conversa com cada técnico, com e sem OS. OS: uma conversa por OS, com todos os envolvidos; o cliente não vê.";
 
 /**
  * CHAT-1 — a tela Conversas do escritório (estilo WhatsApp Web), com a chave "Pessoas | OS":
@@ -105,13 +105,13 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
       const j = await r.json().catch(() => null);
       const a = abertaRef.current;
       if (v === "pessoas") {
-        if (!r.ok || !Array.isArray(j?.pessoas)) { setErro(j?.erro ?? "Não foi possível carregar as conversas."); setPessoas((c) => c ?? []); return; }
+        if (!r.ok || !Array.isArray(j?.pessoas)) { setErro(j?.erro ?? "Não foi possível carregar as conversas. Tente de novo."); setPessoas((c) => c ?? []); return; }
         setPessoas((j.pessoas as PessoaResumo[]).map((p) => (a?.tipo === "pessoa" && a.usuarioId === p.usuarioId && (a.setorId ?? null) === s ? { ...p, naoLidas: 0 } : p)));
         setSetores(Array.isArray(j.setores) ? j.setores : []);
         setDestinos(Array.isArray(j.destinos) ? j.destinos : []);
         if (typeof j.principal === "string" && j.principal.trim()) setNomePrincipal(j.principal);
       } else {
-        if (!r.ok || !Array.isArray(j?.conversas)) { setErro(j?.erro ?? "Não foi possível carregar as conversas."); setConversas((c) => c ?? []); return; }
+        if (!r.ok || !Array.isArray(j?.conversas)) { setErro(j?.erro ?? "Não foi possível carregar as conversas. Tente de novo."); setConversas((c) => c ?? []); return; }
         setConversas((j.conversas as ConversaResumo[]).map((c) => (a?.tipo === "os" && a.osId === c.osId ? { ...c, naoLidas: 0 } : c)));
         setSemConversa(j.semConversa ?? []);
       }
@@ -419,7 +419,7 @@ function TransferirConversa({ aberto, onFechar, usuarioId, deSetorId, opcoes, ao
         body: JSON.stringify({ deSetorId, paraSetorId: destino || null, ...(motivo.trim() && { motivo: motivo.trim() }) }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErro(j?.erro ?? "Não foi possível transferir."); return; }
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível transferir. Tente de novo."); return; }
       aoTransferir();
     } catch {
       setErro("Sem conexão: a conversa não foi transferida.");

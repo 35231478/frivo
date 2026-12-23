@@ -47,7 +47,7 @@ export function camposRegraVigencia(r: RegraVigenciaEdit) {
 export function erroRegraVigencia(r: RegraVigenciaEdit): string | null {
   if (r.sentido) {
     const n = Number(r.percentual.replace(",", "."));
-    if (r.percentual.trim() === "" || !Number.isFinite(n) || n <= 0) return "Informe o percentual da regra automática.";
+    if (r.percentual.trim() === "" || !Number.isFinite(n) || n <= 0) return "Informe o percentual da regra de ajuste.";
     if (r.sentido === "DESCONTO" && n > 100) return "O desconto da regra vai até 100%.";
     if (r.sentido === "ACRESCIMO" && n > 1000) return "O acréscimo da regra vai até 1000%.";
   }
@@ -65,9 +65,9 @@ export function RegraVigenciaTabela({ valor, onMudar }: { valor: RegraVigenciaEd
   return (
     <section className="space-y-3" data-regra-vigencia>
       <div>
-        <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Regra automática</h5>
+        <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Regra de ajuste de preços</h5>
         <FormGrid cols={3}>
-          <FormField label="Sobre o catálogo">
+          <FormField label="Operação">
             <Select value={valor.sentido} onChange={(e) => set({ sentido: e.target.value as SentidoRegra })} data-regra-sentido>
               <option value="">Sem regra</option>
               <option value="DESCONTO">Desconto</option>
@@ -99,8 +99,8 @@ export function RegraVigenciaTabela({ valor, onMudar }: { valor: RegraVigenciaEd
       <div>
         <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Vigência</h5>
         <FormGrid cols={2}>
-          <FormField label="Vale a partir de"><span data-vigencia-inicio><InputData value={valor.inicio} onChange={(iso) => set({ inicio: iso })} /></span></FormField>
-          <FormField label="Vale até" error={erroDatas ?? undefined}><span data-vigencia-fim><InputData value={valor.fim} onChange={(iso) => set({ fim: iso })} /></span></FormField>
+          <FormField label="Data de início de vigência"><span data-vigencia-inicio><InputData value={valor.inicio} onChange={(iso) => set({ inicio: iso })} /></span></FormField>
+          <FormField label="Data de término de vigência" error={erroDatas ?? undefined}><span data-vigencia-fim><InputData value={valor.fim} onChange={(iso) => set({ fim: iso })} /></span></FormField>
         </FormGrid>
         <p className="text-xs text-ink-muted mt-1.5">Em branco, vale sem data. Fora da vigência valem os preços do catálogo.</p>
       </div>

@@ -55,7 +55,7 @@ const empresaUpdateSchema = z.object({
 
 export async function GET() {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
 
   // Os dados da empresa são de todos (o cadastro de locais usa o endereço); o banco, o PIX, as inscrições e o plano, só
   // de quem gerencia Configurações
@@ -81,18 +81,18 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
 
   // Permissão, não role: quem tem "Configurações > Gerenciar" no perfil também pode (I5)
   if (!pode(session.user!.permissoes, "configuracoes", "gerenciar", session.user!.role)) {
-    return NextResponse.json({ erro: "Sem permissão para alterar configurações." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para alterar configurações. Fale com o administrador." }, { status: 403 });
   }
 
   const body = await req.json();
   const parsed = empresaUpdateSchema.safeParse(body);
   if (!parsed.success) {
     const cnae = parsed.error.flatten().fieldErrors.cnaePrincipal?.[0];
-    return erroDeValidacao(parsed.error, cnae ?? "Dados inválidos");
+    return erroDeValidacao(parsed.error, cnae ?? "Dados inválidos. Confira os campos e tente de novo.");
   }
 
   // CNAE principal é dado fiscal (vai nas notas de todos os serviços sem CNAE próprio): mudar exige o Fiscal

@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     ...janela,
   }));
 
-  const cabecalho = ["Número", "Cliente", "Tipo", "Status", "Prioridade", "Técnico", "Data abertura", "Data prevista", "Prazo", "Situação do prazo", "Atraso justificado", "Causa do atraso", "Conclusão"];
+  const cabecalho = ["Identificador", "Cliente", "Tipo de OS", "Status", "Prioridade", "Responsável", "Data de abertura", "Data prevista", "Prazo", "Situação do prazo", "Atraso justificado", "Causa do atraso", "Data de conclusão"];
   const linhas = ordens.map((o) => {
     const tipos = [...new Set(o.atividades.map((a) => a.tipoOs?.nome).filter(Boolean))].join(" / ");
     return [

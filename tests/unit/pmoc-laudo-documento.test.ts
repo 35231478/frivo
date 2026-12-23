@@ -26,17 +26,17 @@ describe("as linhas do laudo", () => {
       { local: "Depósito", laudo: null },
     ] });
     expect(linhas).toEqual([
-      { local: "Sede Centro", coleta: "10/12/2026", laboratorio: "Lab Ar Puro (fictício)", validade: "10/06/2027", resultado: "Conforme", situacao: "Vigente — vence em 87 dias", observacao: "" },
-      { local: "Anexo Norte", coleta: "10/12/2026", laboratorio: "Lab Ar Puro (fictício)", validade: "25/03/2027", resultado: "Não conforme", situacao: "Vencendo — vence em 10 dias", observacao: "Fungos acima do limite na sala 2" },
-      { local: "Galpão", coleta: "12/09/2026", laboratorio: "Lab Ar Puro (fictício)", validade: "12/03/2027", resultado: "Conforme", situacao: "Vencido — venceu há 3 dias", observacao: "" },
-      { local: "Loja", coleta: "10/12/2026", laboratorio: "Lab Ar Puro (fictício)", validade: "15/03/2027", resultado: "Conforme", situacao: "Vencendo — vence hoje", observacao: "" },
+      { local: "Sede Centro", coleta: "10/12/2026", laboratorio: "Lab Ar Puro (fictício)", validade: "10/06/2027", resultado: "Conforme", situacao: "Vigente · vence em 87 dias", observacao: "" },
+      { local: "Anexo Norte", coleta: "10/12/2026", laboratorio: "Lab Ar Puro (fictício)", validade: "25/03/2027", resultado: "Não conforme", situacao: "Vencendo · vence em 10 dias", observacao: "Fungos acima do limite na sala 2" },
+      { local: "Galpão", coleta: "12/09/2026", laboratorio: "Lab Ar Puro (fictício)", validade: "12/03/2027", resultado: "Conforme", situacao: "Vencido · venceu há 3 dias", observacao: "" },
+      { local: "Loja", coleta: "10/12/2026", laboratorio: "Lab Ar Puro (fictício)", validade: "15/03/2027", resultado: "Conforme", situacao: "Vencendo · vence hoje", observacao: "" },
       { local: "Depósito", coleta: "—", laboratorio: "—", validade: "—", resultado: "—", situacao: "Nenhum laudo registrado", observacao: "" },
     ]);
   });
 
   it("a antecedência vem da empresa (sem ela, a padrão); sem a lista, nada", () => {
-    expect(linhasDosLaudos({ geradoEm: AGORA, diasAvisoLaudo: 5, laudos: [{ local: "A", laudo: laudo("2027-03-25") }] })[0].situacao).toBe("Vigente — vence em 10 dias");
-    expect(linhasDosLaudos({ geradoEm: AGORA, laudos: [{ local: "A", laudo: laudo("2027-04-10") }] })[0].situacao).toBe("Vencendo — vence em 26 dias"); // padrão: 30
+    expect(linhasDosLaudos({ geradoEm: AGORA, diasAvisoLaudo: 5, laudos: [{ local: "A", laudo: laudo("2027-03-25") }] })[0].situacao).toBe("Vigente · vence em 10 dias");
+    expect(linhasDosLaudos({ geradoEm: AGORA, laudos: [{ local: "A", laudo: laudo("2027-04-10") }] })[0].situacao).toBe("Vencendo · vence em 26 dias"); // padrão: 30
     expect(linhasDosLaudos({ geradoEm: AGORA })).toEqual([]);
   });
 });
@@ -53,7 +53,7 @@ function dados(laudos?: LaudoDoDocumento[]): DadosDocumento {
 describe("o laudo no PDF do documento", () => {
   it("a seção 7, depois das ocorrências, com a tabela e a observação", async () => {
     const m = montarDocumento(dados([{ local: "Sede Centro", laudo: laudo("2027-06-10", { resultado: "NAO_CONFORME", observacao: "Fungos acima do limite" }) }, { local: "Anexo Norte", laudo: null }]));
-    expect(m.laudos.map((l) => [l.local, l.resultado, l.situacao])).toEqual([["Sede Centro", "Não conforme", "Vigente — vence em 87 dias"], ["Anexo Norte", "—", "Nenhum laudo registrado"]]);
+    expect(m.laudos.map((l) => [l.local, l.resultado, l.situacao])).toEqual([["Sede Centro", "Não conforme", "Vigente · vence em 87 dias"], ["Anexo Norte", "—", "Nenhum laudo registrado"]]);
     const texto = await textoDoPdf((await gerarPdfDocumento(m)).bytes);
     for (const t of [
       "7. Qualidade do ar interior", "Resolução RE nº 09/2003 da Anvisa", "LOCAL", "COLETA", "LABORATÓRIO", "VALIDADE", "RESULTADO", "SITUAÇÃO",

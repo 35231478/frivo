@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   const opcoes = new URL(req.url).searchParams.get("opcoes") === "1";
   const r = opcoes ? await opcoesOs(g, id) : await painelOs(g, id);
-  return r ? NextResponse.json(r) : NextResponse.json({ erro: "Conversa não encontrada." }, { status: 404 });
+  return r ? NextResponse.json(r) : NextResponse.json({ erro: "Conversa não encontrada. Atualize a página." }, { status: 404 });
 }
 
 const id = z.string().min(1).max(40);
@@ -46,7 +46,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const g = await exigirAtendimento();
   if (g.erro) return g.resposta;
   const corpo = schema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Pedido inválido." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   const { id: conversaId } = await params;
   const d = corpo.data;
   const r =

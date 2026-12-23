@@ -47,12 +47,12 @@ export function AceitePublico({ token, rotulo, nomeSugerido, pedirAvaliacao = fa
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        setErro(d.erro ?? "Não foi possível registrar a confirmação.");
+        setErro(d.erro ?? "Não foi possível registrar a confirmação. Tente de novo.");
         if (res.status === 409) router.refresh(); // já confirmado (ou OS reaberta): a página mostra o que vale
         return;
       }
       router.refresh();
-    } catch { setErro("Erro de conexão. Tente novamente."); } finally { setEnviando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
 
   const campo = "mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10";

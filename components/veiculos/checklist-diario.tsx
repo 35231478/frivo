@@ -86,7 +86,7 @@ export function ChecklistDiario({ colaboradores }: { colaboradores: { id: string
     try {
       const r = await fetch(`/api/checklist-diario?de=${de}&ate=${ate}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível carregar o histórico."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível carregar o histórico. Tente de novo."); return; }
       setDados({ ativo: !!d.ativo, desde: typeof d.desde === "string" ? d.desde : null, linhas: d.linhas ?? [] });
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [de, ate]);
@@ -98,7 +98,7 @@ export function ChecklistDiario({ colaboradores }: { colaboradores: { id: string
       <div className="flex flex-wrap items-end gap-3">
         <label className="space-y-1 text-xs font-medium text-ink-muted">De <InputData value={de} onChange={(v) => v && setDe(v)} aria-label="De" /></label>
         <label className="space-y-1 text-xs font-medium text-ink-muted">Até <InputData value={ate} onChange={(v) => v && setAte(v)} aria-label="Até" /></label>
-        <Dica rotulo="Checklist obrigatório no app" texto="Nos dias de checklist, quem tem veículo padrão só usa o app depois do checklist do veículo (ou de “Hoje não vou usar o veículo”). “Sem registro” = dia de checklist que passou sem nada; “enviado sem sinal” = feito no aparelho sem internet e enviado depois. Configure em Frota › Checklists." />
+        <Dica rotulo="Checklist obrigatório no app" texto="Nos dias de checklist, quem tem veículo padrão só usa o app depois do checklist do veículo. “Sem registro” é dia que passou sem checklist; configure em Frota › Checklists." />
       </div>
       {dados && !dados.ativo && (
         <p className="rounded-lg bg-surface-alt px-3 py-2 text-sm text-ink-muted" data-diario-desligado>O checklist obrigatório no app está desligado. Ligue em Frota › Checklists.</p>

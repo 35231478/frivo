@@ -25,8 +25,8 @@ const ddmm = (chave: string) => chave.split("-").reverse().join("/");
 async function enviar(url: string, method: string, corpo?: unknown): Promise<{ ok: true } | { ok: false; erro: string; campos: Record<string, string> }> {
   const r = await fetch(url, { method, ...(corpo ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {}) }).catch(() => null);
   const d = await r?.json().catch(() => null);
-  if (!r) return { ok: false, erro: "Erro de conexão: nada foi salvo.", campos: {} };
-  if (!r.ok) return { ok: false, erro: d?.erro ?? "Não foi possível salvar.", campos: d?.campos ?? {} };
+  if (!r) return { ok: false, erro: "Sem conexão: nada foi salvo. Tente de novo.", campos: {} };
+  if (!r.ok) return { ok: false, erro: d?.erro ?? "Não foi possível salvar. Tente de novo.", campos: d?.campos ?? {} };
   return { ok: true };
 }
 
@@ -136,7 +136,7 @@ export function DatasDoCartao({ licitacaoId, podeEditar, onMudou }: { licitacaoI
     setErro(null);
     const r = await fetch(`/api/licitacoes/${licitacaoId}/datas`).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok || !Array.isArray(d?.datas)) { setErro(d?.erro ?? "Não foi possível carregar as datas."); return; }
+    if (!r?.ok || !Array.isArray(d?.datas)) { setErro(d?.erro ?? "Não foi possível carregar as datas. Tente de novo."); return; }
     setDados(d);
   }, [licitacaoId]);
   useEffect(() => { void carregar(); }, [carregar]);

@@ -114,7 +114,7 @@ function pendencias(d: Desenho, r: RelatorioMensal) {
 
 export async function gerarPdfRelatorioMensal(r: RelatorioMensal): Promise<RelatorioMensalPdf> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`${nomeComPmoc(r.nome)} — relatório de ${r.mesTitulo}`); doc.setAuthor(r.empresa.nome); doc.setSubject("Relatório mensal do PMOC");
+  doc.setTitle(`${nomeComPmoc(r.nome)}: relatório de ${r.mesTitulo}`); doc.setAuthor(r.empresa.nome); doc.setSubject("Relatório mensal do PMOC");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
   const d = new Desenho(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold),
     { empresa: r.empresa.nome, titulo: `${nomeComPmoc(r.nome)} · ${r.mesTitulo}`, geradoEm: r.geradoEm });

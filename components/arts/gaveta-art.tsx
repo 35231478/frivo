@@ -51,7 +51,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     setErro("");
     const r = await fetch(`/api/arts/${artId}`).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível abrir a ART."); return; }
+    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível abrir a ART. Tente de novo."); return; }
     setArt(d);
   }, [artId]);
   useEffect(() => { setArt(null); setEditando(false); setItem(null); if (artId) void carregar(); }, [artId, carregar]);
@@ -63,7 +63,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     const janela = window.open("about:blank", "_blank");
     const r = await fetch(`/api/arts/${artId}/whatsapp`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId }) }).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!r?.ok) { janela?.close(); toast(d?.erro ?? "Não foi possível montar a mensagem.", "erro"); return; }
+    if (!r?.ok) { janela?.close(); toast(d?.erro ?? "Não foi possível montar a mensagem. Tente de novo.", "erro"); return; }
     if (janela) janela.location.href = d.url; else window.location.href = d.url;
     if (!d.temTelefone) toast("O RT não tem WhatsApp cadastrado: escolha o contato na conversa.", "info");
     await carregar();
@@ -80,7 +80,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     const r = await fetch(item.id ? `/api/arts/${artId}/itens/${item.id}` : `/api/arts/${artId}/itens`, { method: item.id ? "PUT" : "POST", body: f }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setOcupado(false);
-    if (!r?.ok) { setErrosItem({ geral: d?.erro ?? "Não foi possível salvar.", ...(d?.campos ?? {}) }); return; }
+    if (!r?.ok) { setErrosItem({ geral: d?.erro ?? "Não foi possível salvar. Tente de novo.", ...(d?.campos ?? {}) }); return; }
     setItem(null); setArquivoItem(null);
     toast(item.id ? "Item salvo." : "Item incluído.");
     await recarregar();
@@ -89,7 +89,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
   async function tirarItem(i: ItemArtTela) {
     if (!(await confirmar({ titulo: "Tirar este item da ART?", mensagem: "Ele fica no histórico como encerrado. O contrato deixa de apontar para esta ART.", confirmarTexto: "Tirar", perigo: true }))) return;
     const r = await fetch(`/api/arts/${artId}/itens/${i.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível tirar.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível tirar. Tente de novo.", "erro"); return; }
     await recarregar();
   }
 
@@ -97,7 +97,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     if (!(await confirmar({ titulo: `Encerrar a ART ${art!.numero}?`, mensagem: MSG_ENCERRAR, confirmarTexto: "Encerrar", perigo: true }))) return;
     const f = new FormData(); f.set("acao", "encerrar");
     const r = await fetch(`/api/arts/${artId}`, { method: "PUT", body: f }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível encerrar.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível encerrar. Tente de novo.", "erro"); return; }
     toast("ART encerrada.");
     await recarregar();
   }
@@ -105,15 +105,15 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
   async function reabrir() {
     const f = new FormData(); f.set("acao", "reabrir");
     const r = await fetch(`/api/arts/${artId}`, { method: "PUT", body: f }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível reabrir.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível reabrir. Tente de novo.", "erro"); return; }
     toast("ART reaberta.");
     await recarregar();
   }
 
   async function excluir() {
-    if (!(await confirmar({ titulo: `Excluir a ART ${art!.numero}?`, mensagem: "Só a ART que ninguém usa pode ser excluída.", confirmarTexto: "Excluir", perigo: true }))) return;
+    if (!(await confirmar({ titulo: `Excluir a ART ${art!.numero}?`, mensagem: "A ART sai da lista e esta ação não pode ser desfeita. Só a ART sem uso pode ser excluída.", confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/arts/${artId}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast("ART excluída.");
     onAlterada(); onFechar();
   }

@@ -128,7 +128,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 160, classe: "truncate" },
             { id: "local", titulo: "Local", ordenar: "local", minimo: 180, classe: "truncate", oculta: true }, // B-2: dá lugar ao Cumprido e às OS atrasadas (volta em "Colunas")
             { id: "equipamentos", titulo: "Equip.", largura: 84, alinhar: "centro", ordenar: "equipamentos" }, // B-2: título curto para caberem o Cumprido e as OS atrasadas em 1366 px
-            { id: "status", titulo: "Status", largura: 150 },
+            { id: "status", titulo: "Situação", largura: 150 },
             { id: "cumprido", titulo: "Cumprido", largura: 92, alinhar: "centro" },
             { id: "atrasadas", titulo: "OS atrasadas", largura: 108, alinhar: "centro" },
             { id: "validade", titulo: "Validade", largura: 184, ordenar: "validade" },

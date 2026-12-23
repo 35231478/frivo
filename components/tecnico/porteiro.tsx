@@ -194,9 +194,9 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
         )}
         {(corrigir || trocando) && (
           <p className="pt-2 text-sm text-ink-muted" data-porteiro-texto>
-            {corrigir ? <><span className="block">Corrigindo o checklist de hoje: vale até o fim do dia e o gestor vê o que mudou.</span>
+            {corrigir ? <><span className="block">Correção do checklist de hoje</span>
               <span className="block">As fotos já enviadas continuam; tire outra só para trocar.</span></>
-              : "Vai usar o veículo, afinal? Faça o checklist: ele substitui o “não vou usar” de hoje."}
+              : "O checklist substitui o “não vou usar” de hoje."}
           </p>
         )}
       </header>
@@ -244,7 +244,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
         </div>
       ) : (
         <div className="bg-white rounded-card border border-surface-border p-4 space-y-3" data-porteiro-nao-vou-caixa>
-          <p className="text-sm text-ink">Sem o veículo hoje? O app libera e o gestor fica sabendo.</p>
+          <p className="text-sm text-ink">O app libera o dia e avisa o gestor.</p>
           <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={MAX_MOTIVO} placeholder="Motivo (opcional): carona, serviço a pé, veículo na oficina…" data-porteiro-motivo />
           <BotaoDitar valor={motivo} onChange={(t) => setMotivo(t.slice(0, MAX_MOTIVO))} rotulo="motivo" />
           <div className="grid grid-cols-2 gap-2">

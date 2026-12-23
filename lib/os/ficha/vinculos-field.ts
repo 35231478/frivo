@@ -66,7 +66,7 @@ export function vinculosDaOs(os: OsParaVinculos, ligadas: readonly OsLigada[] = 
   }
   if (os.obra) {
     const numero = os.obra.numero != null && os.obra.numero !== "" ? `Obra ${os.obra.numero}` : "Obra";
-    lista.push({ chave: `obra:${os.obra.projetoId}`, tipo: "obra", nome: juntar(numero, os.obra.titulo), detalhe: os.obra.etapa ? `Etapa: ${os.obra.etapa}` : "Projeto da OS", href: `/projetos/${os.obra.projetoId}`, vinculoId: null });
+    lista.push({ chave: `obra:${os.obra.projetoId}`, tipo: "obra", nome: juntar(numero, os.obra.titulo), detalhe: os.obra.etapa ? `Etapa: ${os.obra.etapa}` : "Obra da OS", href: `/projetos/${os.obra.projetoId}`, vinculoId: null });
   }
   const vistos = new Set<string>();
   if (os.orcamentoOrigem) {

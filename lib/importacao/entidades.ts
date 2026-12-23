@@ -563,7 +563,7 @@ const equipamentos: DefImportacao = {
     if (!id)
       for (const [k, valor] of digitado) {
         const n = ctx.mapas?.ambiguas?.get(k);
-        if (n) erros.push(`${k.startsWith("serie:") ? "numero_serie" : "patrimonio"}: “${valor}” já está em ${n} equipamentos desta empresa — não dá para saber qual atualizar. Baixe a planilha de equipamentos e use o id_sistema.`);
+        if (n) erros.push(`${k.startsWith("serie:") ? "numero_serie" : "patrimonio"}: “${valor}” já está em ${n} equipamentos desta empresa — não é possível saber qual atualizar. Baixe a planilha de equipamentos e use o id_sistema.`);
       }
     // Casou com um equipamento de OUTRO cliente: um equipamento não muda de cliente pela planilha
     if (clienteId)
@@ -1178,8 +1178,8 @@ const contratos: DefImportacao = {
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ/CPF do cliente (já cadastrado)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", ...APELIDOS_DOC_CLIENTE] },
     { chave: "tipo", titulo: "tipo", obrig: true, ajuda: "Manutenção Preventiva, Corretiva, Completa, Instalação, Locação ou Assistência Técnica", exemplo: "Manutenção Preventiva", opcoes: OPCOES_TIPO_CONTRATO.map((o) => o.rotulo), apelidos: ["tipo_contrato", "modalidade", "tipo_de_contrato", "tipo_do_contrato"] },
     { chave: "situacao", titulo: "situacao", ajuda: "Ativo (entra Suspenso até a revisão), Encerrado ou Cancelado. Vazio = Ativo", exemplo: "Ativo", opcoes: OPCOES_SITUACAO_CONTRATO.map((o) => o.rotulo), apelidos: ["status", "situação"] },
-    { chave: "data_inicio", titulo: "data_inicio", obrig: true, ajuda: "Início da vigência (dd/mm/aaaa)", exemplo: "01/02/2026", apelidos: ["inicio", "data_de_inicio", "vigencia_inicio", "início", "inicio_da_vigencia", "inicio_vigencia", "data_inicio_vigencia", "data_de_inicio_da_vigencia"] },
-    { chave: "data_fim", titulo: "data_fim", ajuda: "Fim da vigência (dd/mm/aaaa). Vazio = sem data de fim", exemplo: "31/01/2027", apelidos: ["fim", "termino", "data_termino", "vigencia_fim", "vencimento_contrato", "fim_da_vigencia", "fim_vigencia", "data_fim_vigencia", "data_de_fim", "data_de_termino"] },
+    { chave: "data_inicio", titulo: "data_inicio", obrig: true, ajuda: "Data de início (dd/mm/aaaa)", exemplo: "01/02/2026", apelidos: ["inicio", "data_de_inicio", "vigencia_inicio", "início", "inicio_da_vigencia", "inicio_vigencia", "data_inicio_vigencia", "data_de_inicio_da_vigencia"] },
+    { chave: "data_fim", titulo: "data_fim", ajuda: "Data de término (dd/mm/aaaa). Vazio = sem data de fim", exemplo: "31/01/2027", apelidos: ["fim", "termino", "data_termino", "vigencia_fim", "vencimento_contrato", "fim_da_vigencia", "fim_vigencia", "data_fim_vigencia", "data_de_fim", "data_de_termino"] },
     { chave: "valor_mensal", titulo: "valor_mensal", ajuda: "Valor mensal (fica gravado; a cobrança só começa quando o contrato for ativado)", exemplo: "1.250,00", apelidos: ["valor", "mensalidade", "valor_contrato"] },
     { chave: "periodicidade", titulo: "periodicidade", ajuda: "Mensal, Bimestral, Trimestral, Semestral, Anual… Vazio = Mensal", exemplo: "Mensal", opcoes: OPCOES_PERIODICIDADE.map((o) => o.rotulo), apelidos: ["periodicidade_cobranca", "frequencia_cobranca"] },
     { chave: "dia_vencimento", titulo: "dia_vencimento", ajuda: "Dia do vencimento da mensalidade (1 a 31)", exemplo: "10", apelidos: ["vencimento", "dia_pagamento", "dia_de_vencimento", "dia_do_vencimento", "dia_de_pagamento"] },

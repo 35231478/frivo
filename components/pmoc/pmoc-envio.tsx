@@ -41,10 +41,10 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, o
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(oQue ? { canal, mes: oQue } : { canal }) });
       const d: RespostaEnvio = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar."); return null; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar. Tente de novo."); return null; }
       aoEnviar?.();
       return d;
-    } catch { setErro("Erro de conexão."); return null; } finally { setEnviando(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); return null; } finally { setEnviando(null); }
   }
 
   async function whatsapp() {

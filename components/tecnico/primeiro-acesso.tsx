@@ -426,7 +426,7 @@ function PassoConferir({ item, situacao, aoFalhar }: { item: "DADOS" | "PIX"; si
       {item === "DADOS" ? (
         erro ? (
           <section className={cn(CARTAO, "p-4 space-y-1")} data-conferir-erro>
-            <p className="text-sm text-ink-muted">Sem conexão para mostrar agora.</p>
+            <p className="text-sm text-ink-muted">Sem sinal: os dados não carregaram.</p>
             <button type="button" onClick={() => setTentativa((n) => n + 1)} className="-ml-1 text-sm font-semibold text-primary-700 inline-flex items-center gap-1 px-1 touch-target">
               <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
             </button>
@@ -635,12 +635,12 @@ function PassoFoto({ aoFalhar }: { aoFalhar?: () => void }) {
     if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) { setMsg("Use uma imagem JPG ou PNG."); return; }
     if (arquivo.size > 2 * 1024 * 1024) { setMsg("Imagem muito grande. Máximo 2 MB."); return; }
     const imagem = await redimensionar(arquivo).catch(() => null);
-    if (!imagem) { setMsg("Não foi possível processar a imagem."); return; }
+    if (!imagem) { setMsg("Não foi possível processar a imagem. Tente de novo."); return; }
     setEnviando(true);
     try {
       const r = await fetch("/api/perfil/avatar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setMsg(d?.erro ?? "Não foi possível enviar a foto."); return; }
+      if (!r.ok) { setMsg(d?.erro ?? "Não foi possível enviar a foto. Tente de novo."); return; }
       definirAvatar(d.avatar);
       toast("Foto salva.");
     } catch {

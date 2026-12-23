@@ -95,11 +95,11 @@ export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, osCancelada
         body: JSON.stringify({ execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, ...corpoExecucao(execucao) } }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.os) { setErro(d.erro ?? "Não foi possível gerar a OS."); return; }
+      if (!r.ok || !d.os) { setErro(d.erro ?? "Não foi possível gerar a OS. Tente de novo."); return; }
       toast(d.jaExistia ? `Este orçamento já tem a ${rotuloDaOs(d.os.numero)}.` : `${rotuloDaOs(d.os.numero)} gerada.`, d.jaExistia ? "info" : "sucesso");
       setAberto(false);
       router.push(`/ordens/${d.os.id}`);
-    } catch { setErro("Sem conexão. Tente novamente."); } finally { setGerando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
   }
 
   return (
@@ -144,7 +144,7 @@ export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, osCancelada
             <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao}
               onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro(""); } }} erro={faltaExecutor} />
           </FormField>
-          <FormField label="Agendar para" dica="Opcional. Data e hora da primeira atividade, exibidas na agenda. A hora já vem com a padrão da empresa.">
+          <FormField label="Agendar para" dica="Opcional: data e hora da primeira atividade, na agenda. A hora vem com o padrão da empresa.">
             <InputDataHora aria-label="Agendar para" value={agendarPara} horaPadrao={horaPadrao} onChange={setAgendarPara}
               onProblema={(p) => { setHoraRuim(p); if (!p) setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
           </FormField>

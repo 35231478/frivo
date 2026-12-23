@@ -142,7 +142,7 @@ export function CadastroPorFoto() {
   async function criarTipo(v: Record<string, string>): Promise<OpcaoCadastro> {
     const res = await fetch("/api/tipos-equipamento", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: v.nome }) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.erro ?? "Erro ao cadastrar o tipo.");
+    if (!res.ok) throw new Error(data.erro ?? "Não foi possível cadastrar o tipo. Tente de novo.");
     setTiposCustom((l) => [...l, data]);
     return { value: `${PREFIXO_CUSTOM}${data.id}`, label: data.nome };
   }
@@ -190,7 +190,7 @@ export function CadastroPorFoto() {
     if (!r.ok) { irParaManual(`A leitura automática falhou: ${r.erro} Siga preenchendo os campos manualmente.`); return; }
     const d = r.dados;
     if (!d.legivel) {
-      setAviso({ tipo: "ruim", texto: `Não deu para ler a etiqueta${d.problema_imagem ? ` (${d.problema_imagem})` : ""}. Tire outra foto mais de perto, sem reflexo — ou preencha manualmente.` });
+      setAviso({ tipo: "ruim", texto: `Não foi possível ler a etiqueta${d.problema_imagem ? ` (${d.problema_imagem})` : ""}. Tire outra foto mais de perto, sem reflexo — ou preencha manualmente.` });
       return;
     }
     const novos: Valores = { ...VAZIO };
@@ -237,7 +237,7 @@ export function CadastroPorFoto() {
       const { imagem } = await reduzirImagem(file, 1280, 0.8);
       const r = await lerComIa("placa", imagem.dataUrl);
       if (!r.ok) setAvisoPlaca({ tipo: "erro", texto: `A leitura da placa falhou: ${r.erro} Digite o setor e o ambiente.` });
-      else if (!r.dados.legivel) setAvisoPlaca({ tipo: "erro", texto: `Não deu para ler a placa${r.dados.problema_imagem ? ` (${r.dados.problema_imagem})` : ""}. Digite o setor e o ambiente.` });
+      else if (!r.dados.legivel) setAvisoPlaca({ tipo: "erro", texto: `Não foi possível ler a placa${r.dados.problema_imagem ? ` (${r.dados.problema_imagem})` : ""}. Digite o setor e o ambiente.` });
       else {
         if (r.dados.setor) setSetor(r.dados.setor);
         if (r.dados.ambiente) setAmbiente(r.dados.ambiente);
@@ -290,7 +290,7 @@ export function CadastroPorFoto() {
       };
       const res = await fetch("/api/equipamentos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroEtapa(d.erro ?? "Não foi possível salvar o equipamento."); return; }
+      if (!res.ok) { setErroEtapa(d.erro ?? "Não foi possível salvar o equipamento. Tente de novo."); return; }
       setSalvo({ id: d.id, qr: d.qrcode?.codigo ?? null, avisoQr: d.avisoQr });
       toast("Equipamento cadastrado.");
       const serie = valores.numero_serie.trim();

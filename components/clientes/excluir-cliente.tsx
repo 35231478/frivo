@@ -50,7 +50,7 @@ export function useExcluirCliente(id: string, nome: string, aoExcluir?: () => vo
     const r = await fetch(`/api/clientes/${id}/excluir`, { method: "DELETE" }).catch(() => null);
     setOcupado(false);
     const j = await r?.json().catch(() => null);
-    if (!r?.ok) { toast(j?.erro ?? "Não foi possível excluir.", "erro"); return; }
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast(`${nome} excluído.`);
     if (aoExcluir) aoExcluir(); else router.refresh();
   }

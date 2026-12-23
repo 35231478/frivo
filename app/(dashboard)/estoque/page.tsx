@@ -23,7 +23,7 @@ import { controlaEstoqueVeiculo } from "@/lib/estoque/veiculo";
 
 export const metadata: Metadata = { title: "Estoque" };
 
-const DICA_CUSTO_MEDIO = "Custo médio ponderado de cada unidade, refeito a cada entrada com custo. Saídas e ajustes não mudam o custo médio; “—” quer dizer nenhuma entrada com custo.";
+const DICA_CUSTO_MEDIO = "Custo médio ponderado, refeito a cada entrada com custo; saídas e ajustes não mudam. “—” é produto sem entrada com custo.";
 const DICA_ORIGEM = "Código do produto no sistema anterior. Preencha no cadastro do produto ou pela planilha de produtos (coluna codigo_origem).";
 const DICA_LOCAL = "Onde o produto fica guardado (cadastro do produto ou planilha de produtos, coluna local_estoque).";
 const DICA_DISPONIVEL = "O que está na prateleira para usar ou vender. O separado para OS já saiu daqui e aparece em Reservado.";
@@ -74,7 +74,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
       { id: "custoMedio", titulo: "Custo médio (R$)", alinhar: "direita", largura: 130, dica: DICA_CUSTO_MEDIO } as ColunaPro,
       { id: "custoTotal", titulo: "Custo total (R$)", alinhar: "direita", largura: 130, dica: DICA_CUSTO_TOTAL } as ColunaPro,
     ] : []),
-    { id: "preco", titulo: "Preço (R$)", alinhar: "direita", largura: 110, dica: DICA_PRECO },
+    { id: "preco", titulo: "Preço de venda (R$)", alinhar: "direita", largura: 110, dica: DICA_PRECO },
     { id: "local", titulo: "Local", largura: 170, ordenar: "local", classe: "truncate", dica: DICA_LOCAL },
     { id: "situacao", titulo: "Situação", largura: 150 },
     // ES-10 (varredura 16/12): a linha e o nome já abrem o extrato; a coluna de ações fica só com o "Lançar"

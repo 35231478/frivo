@@ -185,7 +185,7 @@ export function lerDocumentoSemIa(entrada: { bytes?: Uint8Array | null; texto?: 
     if (!texto) return { ok: false, precisaIa: false, erro: "Envie o arquivo ou cole a linha digitável do boleto." };
     return { ok: true, leitura: lerBoletoDespesa(texto, hoje) };
   } catch (e) {
-    return { ok: false, precisaIa: false, erro: e instanceof ErroDocumento ? e.message : "Não foi possível ler o documento." };
+    return { ok: false, precisaIa: false, erro: e instanceof ErroDocumento ? e.message : "Não foi possível ler o documento. Tente de novo." };
   }
 }
 

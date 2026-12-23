@@ -81,10 +81,10 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível renegociar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível renegociar. Tente de novo."); return; }
       toast(`Renegociação ${d.numero} criada: ${formatarMoeda(d.total)}${planoFinal.length > 1 ? ` em ${planoFinal.length} parcelas` : ""}.`, "sucesso");
       onPronto();
-    } catch { setErro("Sem conexão. Tente novamente."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const linhaResumo = (rotulo: string, v: number, sinal = "", destaque = false, id?: string) => (
@@ -98,7 +98,7 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
       {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-conta>{erro}</div>}
       <p className="text-sm text-ink-muted">
         <strong className="text-ink">{clienteNome}</strong> · escolha as contas. Só o que falta de cada uma entra.
-        {" "}<Dica rotulo="Renegociar" texto="As contas escolhidas viram uma conta nova (à vista ou parcelada) e ficam como “Renegociada”. O que já foi recebido nelas continua recebido. Juros e multa são receita financeira; o desconto é desconto concedido — não entram no faturamento." />
+        {" "}<Dica rotulo="Renegociar" texto="As contas escolhidas viram uma conta nova (à vista ou parcelada) e ficam como “Renegociada”; o já recebido continua recebido. Juros, multa e desconto não entram no faturamento." />
       </p>
 
       {lista === null ? <p className="text-sm text-ink-muted" data-carregando-renegociaveis>Carregando contas…</p> : lista.length === 0 ? (

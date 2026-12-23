@@ -140,7 +140,7 @@ export function LaudosQualidadeAr({ unidadeId, unidadeNome, podeRegistrar, podeE
     try {
       const r = await fetch(`/api/pmocs/laudos?unidade=${encodeURIComponent(unidadeId)}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErro(j?.erro ?? "Não foi possível carregar os laudos."); return; }
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível carregar os laudos. Tente de novo."); return; }
       setLaudos(j.laudos);
     } catch { setErro("Sem conexão: os laudos não foram carregados. Tente de novo."); }
   }, [unidadeId]);
@@ -151,7 +151,7 @@ export function LaudosQualidadeAr({ unidadeId, unidadeNome, podeRegistrar, podeE
     try {
       const r = await fetch(`/api/pmocs/laudos/${encodeURIComponent(id)}`, { method: "DELETE" });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErro(j?.erro ?? "Não foi possível excluir o laudo."); return; }
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível excluir o laudo. Tente de novo."); return; }
       setExcluir(null);
       await carregar();
     } catch { setErro("Sem conexão: o laudo não foi excluído."); } finally { setExcluindo(false); }
@@ -163,7 +163,7 @@ export function LaudosQualidadeAr({ unidadeId, unidadeNome, podeRegistrar, podeE
         <h3 className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
           <Wind className="w-4 h-4 text-primary-600" aria-hidden /> Laudos da qualidade do ar
           {unidadeNome && <span className="font-normal text-ink-muted">· {unidadeNome}</span>}
-          <Dica rotulo="Sobre o laudo da qualidade do ar" texto="A análise da qualidade do ar do ambiente climatizado (RE ANVISA 09/2003), feita por laboratório. O laudo é do local: vale para todos os planos dele. O atual é o da coleta mais recente; ele aparece no plano, no portal do cliente e, perto da validade, no sino e nas Pendências (a antecedência fica em PMOC › Configurações)." />
+          <Dica rotulo="Sobre o laudo da qualidade do ar" texto="Análise da qualidade do ar feita por laboratório (RE ANVISA 09/2003); o laudo é do local e vale para todos os planos dele. Vale o da coleta mais recente, que avisa no sino perto da validade." />
         </h3>
         {podeRegistrar && (
           <Button type="button" variant="secondary" size="sm" onClick={() => setRegistrando(true)} data-registrar-laudo>
@@ -250,7 +250,7 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
         // os dados (a trilha diz o que mudou) e, se escolhido, o arquivo novo (a trilha guarda o nome do antigo)
         const r = await fetch(`/api/pmocs/laudos/${encodeURIComponent(laudo!.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) });
         const j = await r.json().catch(() => null);
-        if (!r.ok) { f.erroDaApi(j, "Não foi possível alterar o laudo."); f.focar(); return; }
+        if (!r.ok) { f.erroDaApi(j, "Não foi possível alterar o laudo. Tente de novo."); f.focar(); return; }
         if (arquivo) {
           const form = new FormData();
           form.set("arquivo", arquivo);
@@ -265,7 +265,7 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
         form.set("arquivo", arquivo!);
         const r = await fetch("/api/pmocs/laudos", { method: "POST", body: form });
         const j = await r.json().catch(() => null);
-        if (!r.ok) { f.erroDaApi(j, "Não foi possível registrar o laudo."); f.focar(); return; }
+        if (!r.ok) { f.erroDaApi(j, "Não foi possível registrar o laudo. Tente de novo."); f.focar(); return; }
       }
       aoSalvar();
     } catch {

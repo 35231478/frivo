@@ -87,7 +87,7 @@ export interface ResultadoImportacao { importacaoId: string; novos: number; repe
 /** Lê o OFX e grava as linhas novas na conta. A linha que a conta já tem (mesmo identificador) não entra de novo */
 export async function importarExtrato(p: { empresaId: string; contaId: string; usuarioId: string | null; arquivoNome: string; bytes: Uint8Array }, db: typeof prisma = prisma): Promise<Resultado<ResultadoImportacao>> {
   const conta = await db.contaBancaria.findFirst({ where: { id: p.contaId, empresaId: p.empresaId }, select: { id: true, ativo: true } });
-  if (!conta) return falha(404, "Conta não encontrada.");
+  if (!conta) return falha(404, "Conta não encontrada. Atualize a página.");
   if (!conta.ativo) return falha(409, MSG.contaInativa);
   if (p.bytes.byteLength > MAX_BYTES_OFX) return falha(400, MSG_OFX.grande);
   const leitura = lerOfx(textoDoOfx(p.bytes));
@@ -561,7 +561,7 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
       if (!r.ok) return falha(r.status, r.motivo, { [campoContraparte]: r.motivo });
     } else if (entrada) {
       cliente = await db.cliente.findFirst({ where: { id: d.contraparteId!, empresaId: p.empresaId }, select: { cpfCnpj: true } });
-      if (!cliente) return falha(400, "Cliente não encontrado.", { clienteId: "Cliente não encontrado." });
+      if (!cliente) return falha(400, "Cliente não encontrado. Atualize a página.", { clienteId: "Cliente não encontrado. Atualize a página." });
     } else fornecedor = await fornecedorParaGravar(d.contraparteId || null, p.empresaId);
   } catch (e) {
     if (e instanceof ErroRefEmpresa) return falha(400, e.message);
@@ -786,7 +786,7 @@ export async function salvarAutomacao(p: { empresaId: string; usuarioId: string 
     if (d.contraparteId) {
       if (tipo === "RECEITA") {
         const c = await db.cliente.findFirst({ where: { id: d.contraparteId, empresaId: p.empresaId }, select: { id: true } });
-        if (!c) return falha(400, "Cliente não encontrado.", { contraparteId: "Cliente não encontrado." });
+        if (!c) return falha(400, "Cliente não encontrado. Atualize a página.", { contraparteId: "Cliente não encontrado. Atualize a página." });
         clienteId = c.id;
       } else fornecedorId = (await fornecedorParaGravar(d.contraparteId, p.empresaId)).fornecedorId ?? null;
     }

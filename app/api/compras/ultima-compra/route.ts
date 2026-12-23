@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const u = guard.session.user!;
   const p = (m: string, a: Acao) => pode(u.permissoes as Permissoes, m, a, u.role);
   if (!p("compras", "visualizar") && !podeVerCustoDeCompra(p)) {
-    return NextResponse.json({ erro: "Sem permissão para ver custo de compra" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para ver custo de compra. Fale com o administrador." }, { status: 403 });
   }
   const ids = (new URL(req.url).searchParams.get("produtoIds") ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 200);
   return NextResponse.json(await ultimasCompras(guard.session.user!.empresaId, ids));

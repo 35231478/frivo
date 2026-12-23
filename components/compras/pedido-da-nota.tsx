@@ -83,10 +83,10 @@ export function PedidoDaNota({ notaId, vinculos, sugestoes, podeGerenciar }: {
     try {
       const r = await fetch(`/api/compras/notas/${notaId}/vinculos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pedidoId: s.pedidoId }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível vincular.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível vincular. Tente de novo.", "erro"); return; }
       toast(d.criados ? `NF vinculada ao pedido ${s.numero}: ${LABEL_STATUS_PEDIDO[d.status as StatusPedido] ?? d.status}.` : `Já estava vinculada ao pedido ${s.numero}.`);
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   async function desvincular(v: VinculoNotaTela) {
@@ -99,10 +99,10 @@ export function PedidoDaNota({ notaId, vinculos, sugestoes, podeGerenciar }: {
     try {
       const r = await fetch(`/api/compras/notas/${notaId}/vinculos?pedidoId=${encodeURIComponent(v.pedidoId)}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível desvincular.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível desvincular. Tente de novo.", "erro"); return; }
       toast(`NF desvinculada do pedido ${v.numero}.`);
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   return (

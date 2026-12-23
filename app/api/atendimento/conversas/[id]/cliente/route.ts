@@ -9,7 +9,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (g.erro) return g.resposta;
   const { id } = await params;
   const painel = await painelDoCliente(g.empresaId, g.papel, g.clientes, id);
-  return painel ? NextResponse.json(painel) : NextResponse.json({ erro: "Conversa não encontrada." }, { status: 404 });
+  return painel ? NextResponse.json(painel) : NextResponse.json({ erro: "Conversa não encontrada. Atualize a página." }, { status: 404 });
 }
 
 const schema = z.object({
@@ -23,7 +23,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const g = await exigirAtendimento();
   if (g.erro) return g.resposta;
   const corpo = schema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Pedido inválido." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   const { id } = await params;
   const r = await vincularCliente(g.empresaId, g.papel, g.clientes, id, corpo.data, g.nome);
   return r.ok ? NextResponse.json(r.painel) : NextResponse.json({ erro: r.erro }, { status: r.status });

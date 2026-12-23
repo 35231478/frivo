@@ -65,7 +65,7 @@ export async function corrigirEquipamentoEmCampo(
   if (modo === "NAO") return { ok: false, status: 403, erro: MSG_CORRECAO_DESLIGADA };
 
   const eq = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId }, select: { id: true, nome: true, ...SELECT_CAMPOS } });
-  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado." };
+  if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado. Atualize a página." };
   const mudancas = mudancasDaCorrecao(eq, d.campos);
   // Nada diferente do cadastro (reenvio, ou o escritório já corrigiu igual): nada a fazer
   if (!mudancas.length) return { ok: true, status: 200, dados: { equipamentoId, modo, aplicada: false, mudancas } };
@@ -232,7 +232,7 @@ export async function contarCadastrosAConferir(empresaId: string): Promise<typeo
  */
 export async function decidirAlteracao(empresaId: string, usuarioId: string, id: string, acao: AcaoAlteracao): Promise<ResultadoAcao<{ id: string; situacao: string }>> {
   const a = await prisma.equipamentoAlteracaoCampo.findFirst({ where: { id, empresaId }, select: { id: true, campo: true, valorAntes: true, valorDepois: true, aplicada: true, situacao: true, equipamentoId: true } });
-  if (!a) return { ok: false, status: 404, erro: "Alteração não encontrada." };
+  if (!a) return { ok: false, status: 404, erro: "Alteração não encontrada. Atualize a página." };
   if (!acoesDaAlteracao(a).includes(acao)) return { ok: false, status: 409, erro: MSG_JA_DECIDIDA };
   const campo = a.campo as CampoCorrigivel;
   const valor = valorDaDecisao(acao, a);
@@ -240,7 +240,7 @@ export async function decidirAlteracao(empresaId: string, usuarioId: string, id:
   if (valor !== undefined) {
     if (!LISTA_CAMPOS_CORRIGIVEIS.includes(campo)) return { ok: false, status: 400, erro: "Campo desconhecido." };
     const eq = await prisma.equipamento.findFirst({ where: { id: a.equipamentoId, empresaId }, select: { id: true, ...SELECT_CAMPOS } });
-    if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado." };
+    if (!eq) return { ok: false, status: 404, erro: "Equipamento não encontrado. Atualize a página." };
     const atual = valorLimpo((eq as Record<string, string | null>)[campo]);
     const recusa = conferirDecisao(acao, a, atual);
     if (recusa) return { ok: false, status: 409, erro: recusa };

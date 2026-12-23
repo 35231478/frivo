@@ -13,7 +13,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!form) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const parsed = licitacaoSchema.safeParse(textosDoForm(form));
   if (!parsed.success) return NextResponse.json(errosDoZod(parsed.error.issues), { status: 400 });
   return responderLicitacao(async () => {
@@ -32,7 +32,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const body = await req.json().catch(() => null);
-  if (!body || typeof body !== "object") return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!body || typeof body !== "object") return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (body.acao === "encerrar") {
     const parsed = encerrarSchema.safeParse(body);
     if (!parsed.success) return NextResponse.json(errosDoZod(parsed.error.issues), { status: 400 });
@@ -44,7 +44,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const fazer = body.acao === "mover" ? moverLicitacao : reabrirLicitacao;
     return responderLicitacao(async () => { await fazer(empresaId, id, parsed.data.etapa); return { ok: true }; });
   }
-  return NextResponse.json({ erro: "Ação inválida." }, { status: 400 });
+  return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
 }
 
 /** DELETE — exclui o cartão de vez. Pede Licitações › Excluir; só desta empresa. */

@@ -472,7 +472,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       ...(!comRateio && temRateio(e.conta.rateio ?? []) && { rateio: null }),
     };
     const res = await fetch(`${cfg.rota}/${e.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-    if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar a conta."); return; }
+    if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar a conta. Tente de novo."); return; }
     toast(e.aviso(await res.json().catch(() => null)));
     marcarFormularioSalvo();
     // Empilhado no detalhe: volta para ele (ou abre o Informar), sem sair da lista
@@ -492,7 +492,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     setSalvando(true);
     if (!edicao && confirmarAntesDeSalvar && !(await confirmarAntesDeSalvar().catch(() => false))) { setSalvando(false); return; }
     if (edicao) {
-      try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
+      try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
       return;
     }
     try {
@@ -519,7 +519,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       const contaDosAnexos: string | undefined = repetir ? criada?.contas?.[0]?.id : criada?.id;
       const falhas = !cfg.temAnexo || !anexos.length ? []
         : contaDosAnexos ? (await enviarAnexos(contaDosAnexos, anexos, cfg.rota)).falhas
-          : anexos.map((a) => ({ nome: a.name, erro: "Não foi possível anexar" }));
+          : anexos.map((a) => ({ nome: a.name, erro: "Não foi possível anexar. Tente de novo." }));
       if (repetir) {
         const aviso = avisoRepeticao(f.repeticao.ocorrencias, cfg.plural);
         if (falhas.length) toast(avisoAnexosNaoEnviados(aviso, falhas), "erro");
@@ -538,7 +538,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
-    } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const botoesDoRodape = (

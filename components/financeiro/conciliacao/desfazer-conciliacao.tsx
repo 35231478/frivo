@@ -40,7 +40,7 @@ export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string
       const r = await fetch(`/api/financeiro/conciliacao/desfazer?movimento=${encodeURIComponent(movimento)}`, { cache: "no-store" }).catch(() => null);
       const d = await r?.json().catch(() => null);
       if (!vivo) return;
-      if (!r?.ok) setErroPrevia(d?.erro ?? "Não foi possível abrir a conciliação.");
+      if (!r?.ok) setErroPrevia(d?.erro ?? "Não foi possível abrir a conciliação. Tente de novo.");
       else setPrevia(d as PreviaDesfazer);
     })();
     return () => { vivo = false; };
@@ -56,7 +56,7 @@ export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string
     }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setEnviando(false);
-    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível desfazer a conciliação."); return; }
+    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível desfazer a conciliação. Tente de novo."); return; }
     toast(FEITO[modo]);
     onFechar(true);
   }

@@ -48,7 +48,7 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
       }
       router.refresh();
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setEnviando(false);
     }
@@ -108,7 +108,7 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
       }
       router.refresh();
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setEnviando(false);
     }

@@ -55,7 +55,7 @@ export const IGNORADOS_LINGUAGEM = [
 ];
 // Escopo das categorias da linguagem: todo texto que sai do sistema (telas, mensagens do servidor, e-mails, WhatsApp, PDFs)
 export const ESCOPO_LINGUAGEM = ["components", "app", "lib"];
-export const GUIA = "docs/vocabulario.md";
+export const GUIA = "docs/glossario.md";
 /** As seis da despoluição: fechadas desde a Onda 7 (só exceções documentadas). */
 export const FECHADAS = ["emoji", "hex", "informal", "exclamacao", "titleCase", "textoLongo"] as const;
 /** As da guarda da linguagem: contam o que existia em 22/12/2026 e só descem. */
@@ -395,7 +395,7 @@ describe("detectores", () => {
     expect(um(`toast("Contrato salvo.");`).tom).toBe(0);
     expect(analisar(`throw new Error("Esta OS não está atribuída a você.");`, false).tom.length).toBe(1);
     expect(analisar(`throw new Error("Esta OS não está atribuída a você.");`, false).informal.length).toBe(0);
-    expect(analisar(`throw new Error("OS não encontrada.");`, false).tom.length).toBe(0);
+    expect(analisar(`throw new Error("OS não encontrada. Atualize a página.");`, false).tom.length).toBe(0);
   });
   it("frase com mais de 25 palavras, na tela ou na ⓘ; duas frases curtas passam", () => {
     const longa = "O sistema confere todo dia de manhã os contratos com a chave ligada e no dia do faturamento cria a medição do contrato com os itens do mês e manda ao cliente";
@@ -427,7 +427,7 @@ describe("detectores", () => {
 // ── O guia é a fonte dos termos proibidos ──
 describe("guia de linguagem", () => {
   const md = readFileSync(path.join(RAIZ, GUIA), "utf8");
-  it("é um guia só (o glossário antigo entrou nele)", () => {
+  it("um guia de tom e um glossário de termos (o glossário antigo entrou nele)", () => {
     expect(existsSync(path.join(RAIZ, "docs/glossario-frivo.md"))).toBe(false);
     for (const secao of ["## Tom", "## Limite de texto por tela", "## Nomes", "## Ações", "## Termos proibidos na tela"]) expect(md).toContain(secao);
   });

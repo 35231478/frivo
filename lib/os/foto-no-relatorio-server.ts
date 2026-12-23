@@ -23,7 +23,7 @@ export async function marcarNoRelatorio(
   } else {
     achou = (await prisma.osAnexo.updateMany({ where: { id: p.fotoId, ordemServicoId: osId, ordemServico: { empresaId } }, data: { noRelatorio: valor } })).count;
   }
-  if (!achou) return { ok: false, status: 404, erro: "Foto não encontrada" };
+  if (!achou) return { ok: false, status: 404, erro: "Foto não encontrada. Atualize a página." };
   await prisma.osHistorico.create({
     data: { ordemServicoId: osId, usuarioId, acao: valor ? "Foto incluída no relatório" : "Foto tirada do relatório", detalhes: `${p.origem}:${p.fotoId}` },
   });

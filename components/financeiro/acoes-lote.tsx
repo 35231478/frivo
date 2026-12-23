@@ -178,13 +178,13 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
       if (acao === "boletos") {
         const r = await fetch("/api/contas-receber/lote/boletos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) { setErro(d.erro ?? "Não foi possível emitir os boletos."); setEtapa("form"); return; }
+        if (!r.ok) { setErro(d.erro ?? "Não foi possível emitir os boletos. Tente de novo."); setEtapa("form"); return; }
         setResultado(d as Resultado); setEtapa("resultado");
         return;
       }
       if (acao === "cobranca") {
         const r = await fetch("/api/contas-receber/lote/cobranca", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
-        if (!r.ok) { const d = await r.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível baixar os boletos."); setEtapa("form"); return; }
+        if (!r.ok) { const d = await r.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível baixar os boletos. Tente de novo."); setEtapa("form"); return; }
         baixarArquivo(await r.blob(), "cobrancas.pdf");
         let res: Resultado = { feitas: [], ignoradas: [], total: 0 };
         try { res = JSON.parse(decodeURIComponent(r.headers.get("X-Lote-Resultado") ?? "")); } catch { /* o PDF veio; o resumo fica vazio */ }
@@ -203,10 +203,10 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível concluir."); setEtapa("form"); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível concluir. Tente de novo."); setEtapa("form"); return; }
       setResultado(d as Resultado); setEtapa("resultado");
     } catch {
-      setErro("Erro de conexão: nada foi alterado."); setEtapa("form");
+      setErro("Sem conexão: nada foi alterado. Tente de novo."); setEtapa("form");
     }
   }
 
@@ -253,7 +253,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
       {acao === "boletos" && (
         <p className="text-sm text-ink-muted">
           Um boleto por conta, no banco ligado.{" "}
-          <Dica rotulo="Emitir boletos" texto="Vale o vencimento de cada conta e a multa e os juros da empresa. O cliente recebe o boleto por e-mail, se tiver. A conta já com boleto, recebida, cancelada ou parcelada fica de fora, com o motivo." />
+          <Dica rotulo="Emitir boletos" texto="Vale o vencimento de cada conta, com a multa e os juros da empresa, e o cliente com e-mail recebe o boleto. Conta já com boleto, recebida, cancelada ou parcelada fica de fora, com o motivo." />
         </p>
       )}
 
@@ -307,7 +307,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
       {acao === "agendar" && (
         <p className="text-sm text-ink-muted">
           A situação mostra <strong className="text-ink">Agendado</strong> até o pagamento.{" "}
-          <Dica rotulo="Marcar como agendado" texto="Para o pagamento já agendado no banco. Guarda quando e quem marcou. Não mexe no saldo nem nos cards; pagas e canceladas ficam de fora." />
+          <Dica rotulo="Marcar como agendado" texto="Para o pagamento já agendado no banco; guarda quando e quem marcou. Não mexe no saldo nem nos cards." />
         </p>
       )}
       {acao === "desagendar" && (

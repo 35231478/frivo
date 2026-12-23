@@ -95,7 +95,7 @@ export async function registrarRecebimento(tx: Prisma.TransactionClient, p: Novo
     where: { id: p.contaId, empresaId: p.empresaId, excluidaEm: null },
     include: { contaBancaria: { select: { nome: true } } },
   });
-  if (!conta) throw new ErroConta(404, "Conta não encontrada.");
+  if (!conta) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   const m = motivoNaoReceber(conta);
   if (m) throw new ErroConta(409, m);
 
@@ -275,7 +275,7 @@ export interface PedidoParcelar { empresaId: string; contaId: string; parcelas: 
 export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParcelar) {
   await travarConta(tx, p.contaId);
   const conta = await tx.contaReceber.findFirst({ where: { id: p.contaId, empresaId: p.empresaId } });
-  if (!conta) throw new ErroConta(404, "Conta não encontrada.");
+  if (!conta) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   const m = motivoNaoParcelar(conta);
   if (m) throw new ErroConta(409, m);
   const total = Number(conta.valor);
@@ -341,7 +341,7 @@ export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParce
  */
 export async function reajustarParcelas(tx: Prisma.TransactionClient, p: { empresaId: string; lancamentoId: string; novoTotal: number; usuarioId?: string | null; motivo: string }): Promise<string | null> {
   const lanc = await tx.contaReceber.findFirst({ where: { id: p.lancamentoId, empresaId: p.empresaId, status: "PARCELADO" }, select: { id: true, valor: true } });
-  if (!lanc) return "Conta parcelada não encontrada.";
+  if (!lanc) return "Conta parcelada não encontrada. Atualize a página.";
   const parcelas = await tx.contaReceber.findMany({ where: { lancamentoId: lanc.id, excluidaEm: null }, orderBy: { parcelaNumero: "asc" } });
   if (parcelas.some((x) => x.status === "RECEBIDO" || Number(x.valorRecebido) > 0)) return "Parcela com recebimento: o valor das parcelas não muda mais.";
   if (parcelas.some((x) => x.boletoStatus === "EMITIDO")) return "Parcela com boleto emitido: cancele o boleto antes.";
@@ -350,7 +350,7 @@ export async function reajustarParcelas(tx: Prisma.TransactionClient, p: { empre
   if (parcelas.some((x) => x.status === "RENEGOCIADO")) return "Parcela renegociada: o valor das parcelas não muda mais.";
   if (Number(lanc.valor) === p.novoTotal) return null;
   const novos = reajustarValores(parcelas.map((x) => Number(x.valor)), p.novoTotal);
-  if (novos.some((v) => !(v > 0))) return "O valor novo não dá para dividir nas parcelas.";
+  if (novos.some((v) => !(v > 0))) return "O valor novo não pode ser dividido nas parcelas. Ajuste o valor ou o número de parcelas.";
   // Rateio (PR 3): cada parcela (e o lançamento) leva o rateio dela para o valor novo; confere tudo antes de gravar
   const contasComValor = [...parcelas.map((x, k) => ({ id: x.id, valor: novos[k] })), { id: lanc.id, valor: p.novoTotal }];
   for (const c of contasComValor) {

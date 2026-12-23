@@ -44,9 +44,9 @@ export function AcessosContador({ inicial, limiteInicial, empresaNome, exigeDois
     try {
       const res = await fetch(`/api/contadores/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroLinha({ id, erro: d.erro ?? "Não foi possível concluir." }); return null; }
+      if (!res.ok) { setErroLinha({ id, erro: d.erro ?? "Não foi possível concluir. Tente de novo." }); return null; }
       return d;
-    } catch { setErroLinha({ id, erro: "Erro de conexão." }); return null; } finally { setOcupado(null); }
+    } catch { setErroLinha({ id, erro: "Sem conexão. Tente de novo." }); return null; } finally { setOcupado(null); }
   }
 
   async function reenviar(c: ContadorTela) {
@@ -172,9 +172,9 @@ function FormConvite({ onCancelar, onConvidado }: { onCancelar: () => void; onCo
     try {
       const res = await fetch("/api/contadores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome, email }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErros(d.campos ?? {}); setErro(d.campos ? null : d.erro ?? "Não foi possível convidar."); return; }
+      if (!res.ok) { setErros(d.campos ?? {}); setErro(d.campos ? null : d.erro ?? "Não foi possível convidar. Tente de novo."); return; }
       onConvidado(d);
-    } catch { setErro("Erro de conexão."); } finally { setEnviando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
 
   return (
@@ -204,7 +204,7 @@ function AvisoDoConvite({ convite, empresaNome, onFechar }: { convite: Convite; 
   const texto = link && expiraEm ? mensagemDoConvite({ nome: contador.nome, empresa: empresaNome, link, expiraEm }) : null;
   async function copiar() {
     if (!texto) return;
-    try { await navigator.clipboard.writeText(texto); toast("Link copiado."); } catch { toast("Não foi possível copiar.", "erro"); }
+    try { await navigator.clipboard.writeText(texto); toast("Link copiado."); } catch { toast("Não foi possível copiar. Tente de novo.", "erro"); }
   }
   return (
     <div className="rounded-card border border-surface-border bg-surface-alt p-4 space-y-2" role="status" data-aviso-convite-contador>

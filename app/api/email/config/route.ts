@@ -32,7 +32,7 @@ export async function PUT(req: NextRequest) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json());
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { apiKey, ...resto } = parsed.data;
 
   const data: any = { ...resto };

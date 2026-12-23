@@ -20,7 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "projetos");
   if (semModulo) return semModulo;
   const parsed = loteSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { id } = await params;
   return tratarMedicao(async () => NextResponse.json(await cadastrarEquipamentos(guard.session.user!.empresaId, id, parsed.data, quemDa(guard.session)), { status: 201 }));
 }

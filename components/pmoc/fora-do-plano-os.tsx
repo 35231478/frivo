@@ -36,11 +36,11 @@ export function ForaDoPlanoOs({ osId, itens: iniciais }: { osId: string; itens: 
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoIds: [i.equipamentoId], osId }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErros((e) => ({ ...e, [i.equipamentoId]: d.erro ?? "Não foi possível incluir no plano." })); return; }
+      if (!res.ok) { setErros((e) => ({ ...e, [i.equipamentoId]: d.erro ?? "Não foi possível incluir no plano. Tente de novo." })); return; }
       setItens((l) => l.filter((x) => x.equipamentoId !== i.equipamentoId));
       toast(`${i.equipamento} incluído no ${i.plano.nome}.`);
       router.refresh();
-    } catch { setErros((e) => ({ ...e, [i.equipamentoId]: "Erro de conexão." })); } finally { setIncluindo(null); }
+    } catch { setErros((e) => ({ ...e, [i.equipamentoId]: "Sem conexão. Tente de novo." })); } finally { setIncluindo(null); }
   }
 
   return (

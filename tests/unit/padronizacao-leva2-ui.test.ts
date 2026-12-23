@@ -134,9 +134,9 @@ describe("painel de edição: valores buscados ao abrir, seção extra e ação 
     const fechar = vi.fn(), salvarFn = vi.fn();
     await montar(createElement(EdicaoNoContextoModal, {
       aberto: true, onFechar: fechar, escopo: "referencia", alvo: "do cliente", campos: CAMPOS, valores: {}, salvar: salvarFn, onSalvo: () => {},
-      carregar: () => Promise.reject(new Error("Sem permissão")),
+      carregar: () => Promise.reject(new Error("Sem permissão para esta ação. Fale com o administrador.")),
     }));
-    expect(txt($('[role="alert"]', painel()!))).toBe("Sem permissão");
+    expect(txt($('[role="alert"]', painel()!))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(painel()!.querySelectorAll("input")).toHaveLength(0);
     await clicar(botao("Fechar", painel()!));
     expect(fechar).toHaveBeenCalledTimes(1);
@@ -475,7 +475,7 @@ describe("uso: 'Editando este item da OS'", () => {
     await clicar(lapisDa("i3"));
     await digitar(campo("Valor unitário (R$)"), "1o0");
     await salvar();
-    expect(txt(painel())).toContain("Valor unitário inválido.");
+    expect(txt(painel())).toContain("Valor unitário inválido. Confira o campo.");
     await digitar(campo("Valor unitário (R$)"), "100,00");
     await digitar(campo("Quantidade"), "0");
     await salvar();

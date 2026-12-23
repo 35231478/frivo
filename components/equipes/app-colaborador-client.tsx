@@ -80,7 +80,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         body: JSON.stringify({ ...configAppParaPayload(cfg), ...(mudouConversaOs && { conversaOsAtiva: conversaOs.ativa, conversaOsDiasLeitura: conversaOs.diasLeitura }) }),
       });
       // Recusado: as chaves ficam como a pessoa deixou e a tela diz por quê
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar as preferências."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar as preferências. Tente de novo."); return; }
       setConversaOsSalva(conversaOs);
       if (conversa.nome !== conversaSalva.nome || conversa.imagem !== conversaSalva.imagem) {
         const rc = await fetch("/api/configuracoes/conversa", {
@@ -89,14 +89,14 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
           body: JSON.stringify({ nome: conversa.nome, ...(conversa.imagem !== conversaSalva.imagem && { imagem: conversa.imagem }) }),
         });
         const j = await rc.json().catch(() => ({}));
-        if (!rc.ok) { setErro(j.erro ?? "Não foi possível salvar o nome e a imagem da conversa."); return; }
+        if (!rc.ok) { setErro(j.erro ?? "Não foi possível salvar o nome e a imagem da conversa. Tente de novo."); return; }
         setConversa(j); setConversaSalva(j);
       }
       const corpoSetores = JSON.stringify(paraSalvar(setores));
       if (corpoSetores !== setoresSalvos) {
         const rs = await fetch("/api/configuracoes/conversa/setores", { method: "PUT", headers: { "Content-Type": "application/json" }, body: corpoSetores });
         const j = await rs.json().catch(() => ({}));
-        if (!rs.ok) { setErro(j.erro ?? "Não foi possível salvar os setores."); return; }
+        if (!rs.ok) { setErro(j.erro ?? "Não foi possível salvar os setores. Tente de novo."); return; }
         const novo = paraEdicao(j);
         setSetores(novo); setSetoresSalvos(JSON.stringify(paraSalvar(novo)));
       }
@@ -222,7 +222,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
           />
           <ToggleSwitch
             label="Perguntar quem está junto na atividade"
-            dica="Ligado: na atividade com duas pessoas ou mais, o app pergunta uma vez quem está junto, com a equipe já marcada. As horas, o Executado por, o desempenho e a comissão contam só os presentes. Desligado: a pergunta some e contam todos os da atividade."
+            dica="Ligado: com duas pessoas ou mais, o app pergunta quem está junto, e horas, desempenho e comissão contam só os presentes. Desligado: contam todos da atividade."
             checked={cfg.perguntarPresentes} onChange={set("perguntarPresentes")}
           />
         </ToggleGroup>
@@ -233,7 +233,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         <div className="flex items-center gap-2 mb-4">
           <Timer className="w-5 h-5 text-frivo-600" />
           <h2 className="text-lg font-semibold text-ink flex items-center gap-1.5">Atividade esquecida em andamento
-            <Dica texto="Passado este tempo com a atividade em andamento, o app avisa o técnico e o sino avisa o gestor. O app também avisa no fim do expediente e quando a atividade começou em outro dia. Ao concluir depois disso, o app sugere o horário real de término." rotulo="Atividade esquecida em andamento" lado="direita" />
+            <Dica texto="Passado este tempo, o app avisa o técnico e o sino avisa o gestor. Ao concluir depois disso, o app sugere o horário real de término." rotulo="Atividade esquecida em andamento" lado="direita" />
           </h2>
         </div>
         <label className="flex items-center gap-3 text-sm text-ink">
@@ -347,7 +347,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         <div className="flex items-center gap-2 mb-3">
           <BellRing className="w-5 h-5 text-frivo-600" aria-hidden />
           <h2 className="text-lg font-semibold text-ink flex items-center gap-1.5">Notificações no celular
-            <Dica rotulo="Notificações no celular" texto="Obrigatório: o colaborador vê ligado e travado (“Definido pela empresa”). Opcional: ele escolhe. Desligado: o aviso não existe para ninguém. Quem não recebe um obrigatório (nunca ativou, negou a permissão) aparece em Pendências e na ficha; o app mostra como ativar. Nada trava o trabalho." />
+            <Dica rotulo="Notificações no celular" texto="Obrigatório fica ligado e travado no app; Opcional, o colaborador escolhe; Desligado, o aviso não existe. Quem não recebe um obrigatório aparece em Pendências e na ficha, sem travar o trabalho." />
           </h2>
         </div>
         <ul className="divide-y divide-surface-border">
@@ -379,7 +379,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
           <ToggleGroup title="Conversa da OS">
             <ToggleSwitch
               label="Conversa entre as equipes da OS"
-              dica="Ligado: cada OS ganha uma conversa com todos que tiveram atividade nela e o escritório. Quem entra numa atividade da OS passa a participar. Desligado: a conversa some do app e da OS."
+              dica="Ligado: cada OS ganha uma conversa com o escritório e todos que tiveram atividade nela. Desligado: a conversa some do app e da OS."
               checked={conversaOs.ativa} onChange={(v) => setConversaOs((c) => ({ ...c, ativa: v }))}
             />
           </ToggleGroup>
@@ -387,7 +387,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             <div className="py-2">
               <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink">
                 <span className="font-medium inline-flex items-center gap-1.5">Só leitura depois de
-                  <Dica texto="Dias depois da OS concluída em que a conversa ainda aceita mensagem. Depois, fica só para leitura. Com 0, nunca fecha. OS cancelada: só leitura na hora." rotulo="Conversa da OS só leitura" />
+                  <Dica texto="Dias em que a conversa aceita mensagem depois da OS concluída; depois, fica só para leitura. Com 0, nunca fecha." rotulo="Conversa da OS só leitura" />
                 </span>
                 <input type="number" min={0} max={DIAS_LEITURA_MAX} step={1} inputMode="numeric" value={conversaOs.diasLeitura} data-input-dias-conversa-os
                   onChange={(e) => setConversaOs((c) => ({ ...c, diasLeitura: Number(e.target.value) }))} aria-label="Dias até a conversa da OS ficar só para leitura"

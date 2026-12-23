@@ -32,7 +32,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       contasReceber: true,
     },
   });
-  if (!medicao) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!medicao) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(medicao);
 }
 
@@ -44,7 +44,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.medicao.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   if (existente.status !== "RASCUNHO") {
     return NextResponse.json({ erro: "Só é possível editar medições em rascunho" }, { status: 400 });
   }
@@ -169,7 +169,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.medicao.findFirst({ where: { id, empresaId }, select: SELECT_EXCLUSAO_MEDICAO });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   // D9: excluir de verdade só o rascunho que não gerou conta nem nota; o resto é documento e se cancela
   const motivo = motivoNaoExcluirMedicao(exclusaoDaMedicao(existente));
@@ -186,7 +186,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   });
   if (r.count !== 1) {
     const agora = await prisma.medicao.findFirst({ where: { id, empresaId }, select: SELECT_EXCLUSAO_MEDICAO });
-    const erro = (agora && motivoNaoExcluirMedicao(exclusaoDaMedicao(agora))) || "A medição mudou de status. Atualize a página.";
+    const erro = (agora && motivoNaoExcluirMedicao(exclusaoDaMedicao(agora))) || "A medição mudou de situação. Atualize a página.";
     return NextResponse.json({ erro }, { status: 409 });
   }
   return NextResponse.json({ ok: true });

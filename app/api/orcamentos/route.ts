@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
   // COM-1: com "Ver só os próprios", a OS de outra pessoa não entra no orçamento
   const osPedidas = [...new Set([...data.ordensServicoIds, ...(data.osOrigemId ? [data.osOrigemId] : [])])];
   if ((await idsNoEscopo(session.user!, "ordens", osPedidas)).length !== osPedidas.length) {
-    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   }
 
   // Valida que as OS vinculadas pertencem ao mesmo tenant e cliente (evita vínculo cross-tenant)

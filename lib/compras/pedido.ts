@@ -213,7 +213,7 @@ export const ROTULO_EVENTO_PEDIDO: Record<string, string> = {
   BAIXADO: "PDF baixado",
   ENVIADO_EMAIL: "Enviado ao fornecedor por e-mail",
   ENVIADO_WHATSAPP: "Enviado ao fornecedor por WhatsApp",
-  STATUS: "Status alterado",
+  STATUS: "Situação alterada",
   CANCELADO: "Pedido cancelado",
   NF_VINCULADA: "NF vinculada",
   NF_DESVINCULADA: "NF desvinculada",
@@ -242,7 +242,7 @@ export const motivoSemNfValido = (s: string | null | undefined): boolean => {
 
 /** Por que o pedido não pode ser concluído sem NF (null = pode): só o pedido em aberto e sem NF vinculada. */
 export function impedimentoConcluirSemNf(p: { status: string; temNf: boolean }): string | null {
-  if (pedidoEncerrado(p.status)) return `Pedido em "${LABEL_STATUS_PEDIDO[p.status as StatusPedido] ?? p.status}": não dá para concluir sem NF.`;
+  if (pedidoEncerrado(p.status)) return `Pedido em "${LABEL_STATUS_PEDIDO[p.status as StatusPedido] ?? p.status}": só o pedido em aberto conclui sem NF.`;
   if (p.temNf) return "Este pedido tem NF vinculada. Ele conclui pela NF.";
   return null;
 }

@@ -77,11 +77,11 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
         body: corpo === undefined ? undefined : JSON.stringify(corpo),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(data?.erro ?? "Não foi possível concluir a ação.", "erro"); return null; }
+      if (!res.ok) { toast(data?.erro ?? "Não foi possível concluir a ação. Tente de novo.", "erro"); return null; }
       router.refresh();
       return data;
     } catch {
-      toast("Erro de conexão. Tente de novo.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
       return null;
     } finally { setOcupado(null); }
   };
@@ -155,9 +155,9 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
     try {
       const res = await fetch(`/api/admissoes/${admissao.id}`);
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(data?.erro ?? "Não foi possível abrir o progresso.", "erro"); return; }
+      if (!res.ok) { toast(data?.erro ?? "Não foi possível abrir o progresso. Tente de novo.", "erro"); return; }
       setProgresso(data as ProgressoAdmissao);
-    } catch { toast("Erro de conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   const temLink = podeReenviar(s);

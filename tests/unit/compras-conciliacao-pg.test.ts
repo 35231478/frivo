@@ -191,7 +191,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect(n.pedidoCompraId).toBe("pcA");
     expect(n.contasPagar.map((c: any) => c.pedidoCompraId)).toEqual(["pcA"]);
     expect(resend.enviados).toHaveLength(1);
-    expect(resend.enviados[0]).toMatchObject({ to: "sergio@ct.com.br", subject: `Pedido PCI-2026-0001: chegou a NF ${4600 + 1} — Concluído` });
+    expect(resend.enviados[0]).toMatchObject({ to: "sergio@ct.com.br", subject: `Pedido PCI-2026-0001: chegou a NF ${4600 + 1} · Concluído` });
     expect(resend.enviados[0].html).toContain("https://app.frivo.com.br/compras/pedidos/pcA");
     expect(resend.enviados[0].html).toContain("Gás R410A: 11,35 kg");
   });
@@ -276,7 +276,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect(r.json.vinculoPedido).toMatchObject({ pedidoId: "pcB", status: "PARCIAL", automatico: false, criados: 1, itens: [{ descricao: "Gás R410A", quantidade: 4, unidade: "kg" }] });
     expect((await pedido("pcB")).status).toBe("PARCIAL");
     expect(await valores("pcB")).toEqual([["Filtro secador", null], ["Gás R410A", 95]]);
-    expect(resend.enviados[0].subject).toBe(`Pedido PCI-2026-0002: chegou a NF ${4600 + 2} — Parcial`);
+    expect(resend.enviados[0].subject).toBe(`Pedido PCI-2026-0002: chegou a NF ${4600 + 2} · Parcial`);
 
     // 2ª NF: o resto (6 kg) + os filtros. Não é idêntica (o pedido já recebeu NF): só sugere
     const n3 = await nota([
@@ -320,10 +320,10 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     logar();
     // outra empresa: a NF daqui não existe para ela; o pedido de lá não existe para cá
     logar(permissoesTotais(), "uOutra", "e2");
-    expect(await vincular(n1, "pcE2")).toMatchObject({ status: 404, json: { erro: "Nota não encontrada." } });
+    expect(await vincular(n1, "pcE2")).toMatchObject({ status: 404, json: { erro: "Nota não encontrada. Atualize a página." } });
     expect((await desvincular(n1, "pcA")).status).toBe(404);
     logar();
-    expect(await vincular(n1, "pcE2")).toMatchObject({ status: 404, json: { erro: "Pedido de compra não encontrado." } });
+    expect(await vincular(n1, "pcE2")).toMatchObject({ status: 404, json: { erro: "Pedido de compra não encontrado. Atualize a página." } });
     expect(await vincular(n1, "pcFechado")).toMatchObject({ status: 409, json: { erro: "O pedido PCI-2026-0003 está Concluído: não recebe NF." } });
     // nada casa: recusa explicando (a NF 1 e o B não têm o que casar — o gás e o filtro dela já foram para o A)
     expect(await vincular(n1, "pcB")).toMatchObject({ status: 409, json: { erro: "Nenhum item desta NF casa com o que falta no pedido PCI-2026-0002." } });

@@ -813,7 +813,7 @@ describe.skipIf(!URL_PG)("Documentação da equipe para o cliente (PostgreSQL re
     expect(r.status).toBe(201);
     expect(r.json.resultados.map((x: any) => [x.clienteId, x.ok])).toEqual([["c1", true], ["c2", false], ["cX", false]]);
     expect(r.json.resultados[1].erro).toContain("vencido");
-    expect(r.json.resultados[2].erro).toBe("Cliente não encontrado.");
+    expect(r.json.resultados[2].erro).toBe("Cliente não encontrado. Atualize a página.");
     expect(await prisma.documentacaoEnvio.count()).toBe(1);
   });
 

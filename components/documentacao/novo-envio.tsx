@@ -50,7 +50,7 @@ const SAIDAS: { via: Via; rotulo: string; ajuda: string; icone: React.ComponentT
   { via: "EMAIL", rotulo: "Enviar e-mail", ajuda: "O e-mail leva o link, não os anexos.", icone: Mail },
 ];
 
-const AJUDA_LOTE = "Para a renovação anual: vários clientes de uma vez. Cada cliente recebe o link dele, com os documentos de quem atende a ele e os destinatários do cadastro dele. Nenhum cliente vê o link nem o e-mail de outro.";
+const AJUDA_LOTE = "Vários clientes de uma vez: cada um recebe o próprio link, com os documentos de quem o atende. Nenhum cliente vê o link nem o e-mail de outro.";
 
 const destinoNovo = (clienteId: string, clienteNome: string): Destino => ({
   clienteId, clienteNome, contratoId: "", contratos: [], pessoas: [], marcados: [], carregando: true, erro: "",
@@ -121,7 +121,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
       const q = new URLSearchParams({ clienteId, ...(contratoId ? { contratoId } : {}) });
       const res = await fetch(`/api/documentacao/sugestoes?${q}`);
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { mudar(clienteId, (d) => ({ ...d, carregando: false, erro: data?.erro ?? "Não foi possível buscar os colaboradores." })); return; }
+      if (!res.ok) { mudar(clienteId, (d) => ({ ...d, carregando: false, erro: data?.erro ?? "Não foi possível buscar os colaboradores. Tente de novo." })); return; }
       const sugeridos = (data.colaboradores ?? []) as ColaboradorSugerido[];
       mudar(clienteId, (d) => {
         // quem a pessoa já acrescentou à mão (ou por equipe) continua na lista ao trocar o contrato
@@ -134,7 +134,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
         };
       });
     } catch {
-      mudar(clienteId, (d) => ({ ...d, carregando: false, erro: "Erro de conexão. Tente de novo." }));
+      mudar(clienteId, (d) => ({ ...d, carregando: false, erro: "Sem conexão. Tente de novo." }));
     }
   }, [mudar]);
 
@@ -158,7 +158,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
   async function puxarEquipe(clienteId: string, equipeId: string) {
     const res = await fetch(`/api/documentacao/sugestoes?equipeId=${encodeURIComponent(equipeId)}`).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
-    if (!res?.ok) { toast(data?.erro ?? "Não foi possível puxar a equipe.", "erro"); return; }
+    if (!res?.ok) { toast(data?.erro ?? "Não foi possível puxar a equipe. Tente de novo.", "erro"); return; }
     const membros = (data.colaboradores ?? []) as ColaboradorSugerido[];
     if (!membros.length) { toast("Esta equipe não tem colaboradores ativos.", "erro"); return; }
     mudar(clienteId, (d) => {
@@ -198,10 +198,10 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(selecaoDe(d)),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { mudar(d.clienteId, (x) => ({ ...x, previaErro: data?.erro ?? "Não foi possível montar a prévia." })); return; }
+      if (!res.ok) { mudar(d.clienteId, (x) => ({ ...x, previaErro: data?.erro ?? "Não foi possível montar a prévia. Tente de novo." })); return; }
       mudar(d.clienteId, (x) => ({ ...x, previa: data as Previa, ciente: false }));
     } catch {
-      mudar(d.clienteId, (x) => ({ ...x, previaErro: "Erro de conexão. Tente de novo." }));
+      mudar(d.clienteId, (x) => ({ ...x, previaErro: "Sem conexão. Tente de novo." }));
     }
   }, [mudar, selecaoDe]);
 
@@ -237,7 +237,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           // A recusa do servidor vence: a razão dele aparece, a prévia é refeita e a tela não anda.
-          const msg = data?.erro ?? "Não foi possível gerar o pacote."; setErro(msg); toast(msg, "erro");
+          const msg = data?.erro ?? "Não foi possível gerar o pacote. Tente de novo."; setErro(msg); toast(msg, "erro");
           if (res.status === 409) void carregarPrevia(d);
           return;
         }
@@ -255,14 +255,14 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { const msg = data?.erro ?? "Não foi possível enviar o lote."; setErro(msg); toast(msg, "erro"); return; }
+      if (!res.ok) { const msg = data?.erro ?? "Não foi possível enviar o lote. Tente de novo."; setErro(msg); toast(msg, "erro"); return; }
       setResultado({
         tipo: "LOTE", via, lote: data as ResultadoDoLote,
         nomes: Object.fromEntries(destinos.map((d) => [d.clienteId, d.clienteNome])),
         deFora: destinos.filter((d) => !prontos.includes(d)).map((d) => ({ clienteNome: d.clienteNome, motivo: porQueNaoVai(d, via) })),
       });
     } catch {
-      setErro("Erro de conexão. Tente de novo."); toast("Erro de conexão. Tente de novo.", "erro");
+      setErro("Sem conexão. Tente de novo."); toast("Sem conexão. Tente de novo.", "erro");
     } finally { setEnviando(false); }
   }
 
@@ -370,7 +370,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
             <fieldset className="space-y-3" data-tipos>
               <legend className="text-sm font-semibold text-ink flex items-center gap-1.5">
                 Tipos de documento
-                <Dica rotulo="Tipos de documento" texto="ASO, NR-10, NR-35 e ficha de EPI já vêm marcados: é o que quase todo técnico tem e o cliente costuma exigir. NR-13, integração, contrato e documento pessoal só vão se alguém marcar. Advertência e dado bancário nunca saem por aqui." />
+                <Dica rotulo="Tipos de documento" texto="ASO, NR-10, NR-35 e ficha de EPI já vêm marcados; os demais só vão se marcados. Advertência e dado bancário nunca saem por aqui." />
               </legend>
               {categoriasEnviaveisPorGrupo().map((g) => (
                 <div key={g.grupo} data-grupo-tipos={g.grupo}>

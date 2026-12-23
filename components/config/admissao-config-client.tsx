@@ -44,9 +44,9 @@ export function AdmissaoConfigClient() {
     (async () => {
       try {
         const res = await fetch("/api/admissoes/config");
-        if (!res.ok) { setErro("Não foi possível carregar a configuração."); return; }
+        if (!res.ok) { setErro("Não foi possível carregar a configuração. Tente de novo."); return; }
         setCfg(await res.json());
-      } catch { setErro("Erro de conexão ao carregar."); }
+      } catch { setErro("Sem conexão. Tente de novo."); }
     })();
   }, []);
 
@@ -89,10 +89,10 @@ export function AdmissaoConfigClient() {
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { setErro(d?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setCfg(d);
       toast("Configuração da admissão salva.");
-    } catch { setErro("Erro de conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

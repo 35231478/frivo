@@ -187,7 +187,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         body: JSON.stringify(emp),
       });
       // O erro do servidor cai no campo certo (CNPJ inválido ou de outra empresa, RT, CNAE…)
-      if (!res.ok) { errosEmpresa.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar."); return; }
+      if (!res.ok) { errosEmpresa.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar. Tente de novo."); return; }
       toast("Dados da empresa salvos.");
       marcarFormularioSalvo();
       router.refresh();
@@ -204,7 +204,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(preferencias),
       });
-      if (!res.ok) { errosConfig.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar."); return; }
+      if (!res.ok) { errosConfig.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar. Tente de novo."); return; }
       toast("Preferências salvas.");
       marcarFormularioSalvo();
       router.refresh();

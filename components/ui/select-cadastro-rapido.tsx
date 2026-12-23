@@ -471,7 +471,7 @@ export function EdicaoNoContextoModal(props: {
     if (!aberto || !carregar || travado) return;
     let vivo = true;
     setBuscados(null); setErroBusca("");
-    carregar().then((v) => { if (vivo) setBuscados(v); }).catch((e) => { if (vivo) setErroBusca(e instanceof Error && e.message ? e.message : "Não foi possível carregar o cadastro."); });
+    carregar().then((v) => { if (vivo) setBuscados(v); }).catch((e) => { if (vivo) setErroBusca(e instanceof Error && e.message ? e.message : "Não foi possível carregar o cadastro. Tente de novo."); });
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);
@@ -623,7 +623,7 @@ function MiniCadastro({
       const limpos = Object.fromEntries(modo === "editar" ? campos.map((c) => [c.nome, (valores[c.nome] ?? "").trim()]) : aparados.filter(([, v]) => v));
       onCriado(await criar(limpos));
     } catch (e) {
-      setErro(e instanceof Error && e.message ? e.message : "Não foi possível salvar. Tente novamente.");
+      setErro(e instanceof Error && e.message ? e.message : "Não foi possível salvar. Tente de novo.");
     } finally {
       setSalvando(false);
     }

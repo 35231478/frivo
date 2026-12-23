@@ -35,7 +35,7 @@ export function ObraDaNota({ notaId, itens, obras, podeEditar }: {
     try {
       const r = await fetch(`/api/compras/notas/${notaId}/obra`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itens: corpo }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível ligar a nota à obra."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível ligar a nota à obra. Tente de novo."); return; }
       toast(d.mudou ? "Obra da nota gravada." : "Nada mudou.", d.mudou ? undefined : "info");
       router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }
@@ -80,7 +80,7 @@ export function ObraDaNota({ notaId, itens, obras, podeEditar }: {
           </ul>
         )}
         <div className="flex justify-end">
-          <Button size="sm" onClick={salvar} loading={ocupado} data-salvar-obra-nota>Gravar obra</Button>
+          <Button size="sm" onClick={salvar} loading={ocupado} data-salvar-obra-nota>Salvar obra</Button>
         </div>
       </div>
     </ErrosDoFormulario>

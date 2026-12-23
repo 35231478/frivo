@@ -75,7 +75,7 @@ export async function previaExcluir(entidade: EntidadeCadastro, id: string, empr
 /** Exclui de vez, só sem uso. Uma referência criada entre a conferência e o delete trava no banco (409, não 500). */
 export async function excluirSemUso(entidade: EntidadeCadastro, id: string, empresaId: string): Promise<{ ok: true } | { ok: false; status: number; erro: string }> {
   const p = await previaExcluir(entidade, id, empresaId);
-  if (!p) return { ok: false, status: 404, erro: "Não encontrado" };
+  if (!p) return { ok: false, status: 404, erro: "Registro não encontrado. Atualize a página." };
   if (!p.podeExcluir) return { ok: false, status: 409, erro: p.motivo ?? "Em uso." };
   const def = CADASTROS[entidade];
   try {

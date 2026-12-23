@@ -79,7 +79,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
     try {
       const r = await fetch(`/api/fiscal/nfe/${encodeURIComponent(n.id)}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível atualizar a situação.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível atualizar a situação. Tente de novo.", "erro"); return; }
       toast("Situação atualizada.");
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setAtualizando(null); }
@@ -98,7 +98,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
 
       <BarraFiltros
         periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar por cliente ou NF" rotulo="Pesquisar notas de produto" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
         filtros={[
           { id: "situacao", label: "Situação", params: ["situacao"], render: () => (

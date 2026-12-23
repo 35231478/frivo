@@ -59,7 +59,7 @@ export interface PropsPainel {
  * em aberto e a etapa, as ações em lote (gerar orçamento juntando o mesmo local, agendar corretiva, dispensar) e a
  * gaveta com o histórico, as fotos do problema e as ações de cada uma.
  */
-const AJUDA = "Equipamentos parados e em atenção, reclamações e impedimentos até a solução. Abre sozinha quando o técnico conclui a visita com o equipamento em Atenção ou Parado, ou não consegue concluir. Quem trata cada tipo fica em Configurações › Pendências técnicas.";
+const AJUDA = "Abre sozinha quando o técnico deixa o equipamento em Atenção ou Parado, ou não consegue concluir. Quem trata cada tipo fica em Configurações › Pendências técnicas.";
 
 export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrcar, podeCriarOs }: PropsPainel) {
   const router = useRouter();
@@ -89,7 +89,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
       const r = await fetch(`/api/ocorrencias?${qs}`);
       const j = await r.json().catch(() => ({}));
       if (pedido !== ultimoPedido.current) return;
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível carregar as pendências."); setLinhas([]); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível carregar as pendências. Tente de novo."); setLinhas([]); return; }
       setLinhas(j.linhas);
     } catch { if (pedido === ultimoPedido.current) { setErro("Sem conexão. Tente de novo."); setLinhas([]); } }
   }, [aba, situacao, etapa, busca, minhas]);
@@ -288,7 +288,7 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensa
     try {
       const r = await fetch(`/api/ocorrencias/${l.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(corpo) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setResolvendo(false); setTexto("");
       await aoMudar(msg);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -402,7 +402,7 @@ function ModalEditar({ linha: l, aoFechar, aoMudar }: { linha: LinhaPainel; aoFe
     try {
       const r = await fetch(`/api/ocorrencias/${l.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ acao: "editar", descricao, equipamentoId: equipamentoId || null }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       aoFechar();
       await aoMudar("Pendência salva.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -442,7 +442,7 @@ function ModalDispensar({ ids, aoFechar, aoMudar }: { ids: string[]; aoFechar: (
     try {
       const r = await fetch("/api/ocorrencias/lote", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ acao: "dispensar", ids, motivo }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.campos?.motivo ?? j.erro ?? "Não foi possível dispensar."); return; }
+      if (!r.ok) { setErro(j.campos?.motivo ?? j.erro ?? "Não foi possível dispensar. Tente de novo."); return; }
       await aoMudar(`${j.dispensadas} ${j.dispensadas === 1 ? "pendência dispensada" : "pendências dispensadas"}.`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -482,7 +482,7 @@ function ModalCorretiva({ linhas, aoFechar, aoMudar }: { linhas: LinhaPainel[]; 
         body: JSON.stringify({ acao: "corretiva", ids: linhas.map((l) => l.id), execucao: { dataAgendada: agendarPara || null, ...corpoExecucao(execucao) } }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível agendar."); if (j.campos?.execucao) setFaltaExecutor(true); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível agendar. Tente de novo."); if (j.campos?.execucao) setFaltaExecutor(true); return; }
       const ordens = (j.ordens ?? []) as { numero: string }[];
       await aoMudar(`Corretiva agendada: ${ordens.map((o) => o.numero).join(", ")}.`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -561,7 +561,7 @@ function ModalRegistrar({ tipos, aoFechar, aoMudar, aoRegistrar }: {
     try {
       const r = await fetch("/api/ocorrencias", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ tipo, clienteId, equipamentoId: equipamentoId || null, descricao }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível registrar."); return; }
+      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível registrar. Tente de novo."); return; }
       // Cobertura do operacional VO-19: a pendência nova aparece na aba do tipo dela (antes a lista ficava na aba
       // em que estava e, com uma reclamação registrada em "Equipamentos parados", mostrava 0).
       const rotulo = aoRegistrar?.(tipo) ?? null;

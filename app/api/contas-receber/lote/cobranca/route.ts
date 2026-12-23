@@ -21,10 +21,10 @@ export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "visualizar");
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!;
-  if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const empresaId = guard.session.user!.empresaId;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Requisição inválida" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
 
   const r = await cobrancasDoLote({ empresaId, ids: parsed.data.ids });
   const resultado = { feitas: r.feitas, ignoradas: r.ignoradas, total: 0, resumo: { pedidas: parsed.data.ids.length, feitas: r.feitas.length, ignoradas: r.ignoradas.length } };

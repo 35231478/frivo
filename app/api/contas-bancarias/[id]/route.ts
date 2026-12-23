@@ -16,7 +16,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   const { id } = await ctx.params;
 
   const conta = await prisma.contaBancaria.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!conta) return NextResponse.json({ erro: "Conta bancária não encontrada" }, { status: 404 });
+  if (!conta) return NextResponse.json({ erro: "Conta bancária não encontrada. Atualize a página." }, { status: 404 });
   const motivo = await motivoNaoExcluirConta(empresaId, id);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
 

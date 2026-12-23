@@ -469,7 +469,7 @@ function RespostaDocumento({ campo: c, nome, arquivoUrl, somenteLeitura, onSalva
         if (f.type !== "application/pdf" && !f.type.startsWith("image/")) { onErro("Envie um PDF ou uma imagem."); return; }
         const leitor = new FileReader();
         leitor.onload = () => { onErro(null); onSalvar({ resposta: f.name.slice(0, 200), arquivoUrl: String(leitor.result) }); };
-        leitor.onerror = () => onErro("Não foi possível ler o arquivo.");
+        leitor.onerror = () => onErro("Não foi possível ler o arquivo. Tente de novo.");
         leitor.readAsDataURL(f);
       }} />
     </div>

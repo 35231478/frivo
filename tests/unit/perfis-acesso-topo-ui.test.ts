@@ -89,7 +89,7 @@ describe("Perfis de acesso: o alto da lista em página inteira", () => {
     expect($("[role='dialog']")).toBeTruthy();
   });
 
-  it("Tipo vira etiqueta e o X tira; o painel tem o select do Tipo", async () => {
+  it("Tipo fica à vista, marcado, sem etiqueta repetindo", async () => {
     nav.qs = "tipo=SUPERVISOR";
     const { PerfisAcessoTela } = await import("@/components/cadastros/telas/perfis-acesso");
     await montar(createElement(PerfisAcessoTela, { titulo: "Perfis de acesso" }));

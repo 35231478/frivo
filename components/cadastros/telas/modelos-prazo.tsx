@@ -11,7 +11,7 @@ export function ModelosPrazoTela() {
     <CadastroPadrao
       entidade="modelos-prazo"
       Editor={EditorModeloPrazo}
-      ajuda="Sequências de etapas com responsável e prazo (por exemplo: cotar a peça, comprar, receber), usadas em “Adicionar etapas” na OS. Não é o prazo da OS nem o prazo de atendimento do contrato. Inativar um modelo o retira das novas seleções; as etapas em andamento continuam valendo."
+      ajuda="Etapas com responsável e prazo (ex.: cotar a peça, comprar, receber), usadas em “Adicionar etapas” na OS. Inativar retira o modelo das novas seleções; as etapas em andamento continuam."
       celula={(col, m) => {
         if (col === "etapas") {
           const n = Array.isArray(m.etapas) ? m.etapas.length : 0;

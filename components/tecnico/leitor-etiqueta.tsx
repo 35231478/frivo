@@ -27,7 +27,7 @@ const PRIMARIO = "w-full rounded-card bg-primary-600 text-white min-h-[52px] py-
 
 export { TITULO_LEITOR };
 const ROTULO_MANUAL = "Ou digite o código do QR ou o nº de série";
-const MSG_NAO_LEU = "Não deu para ler a etiqueta.";
+const MSG_NAO_LEU = "Não foi possível ler a etiqueta. Tente de novo.";
 const msgSemSerie = (serie: string) => `Etiqueta com nº de série ${serie}; o cadastro está sem série.`;
 
 /** O equipamento como na lista da unidade: a sala no título; tipo, capacidade, marca, TAG (e o setor) embaixo */
@@ -259,13 +259,13 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
           {serie && <p className="text-sm text-ink" data-leitor-serie-lida>{msgSemSerie(serie)}</p>}
           {fase.naOs ? (
             <>
-              <button type="button" onClick={() => gravarEAbrir(e, serie!)} data-leitor-gravar-serie className={PRIMARIO}>Gravar a série no cadastro</button>
-              <button type="button" onClick={() => abrirNaOs(e)} data-leitor-abrir className={SECUNDARIO}>Abrir sem gravar a série</button>
+              <button type="button" onClick={() => gravarEAbrir(e, serie!)} data-leitor-gravar-serie className={PRIMARIO}>Salvar a série no cadastro</button>
+              <button type="button" onClick={() => abrirNaOs(e)} data-leitor-abrir className={SECUNDARIO}>Abrir sem salvar a série</button>
             </>
           ) : (
             <>
               <button type="button" onClick={() => vincular(e as EquipamentoUnidade, fase.via, fase.valor)} data-leitor-vincular className={PRIMARIO}>Vincular a esta OS</button>
-              {serie && <button type="button" onClick={() => vincular(e as EquipamentoUnidade, fase.via, fase.valor, serie)} data-leitor-gravar-serie className={SECUNDARIO}>Vincular e gravar a série no cadastro</button>}
+              {serie && <button type="button" onClick={() => vincular(e as EquipamentoUnidade, fase.via, fase.valor, serie)} data-leitor-gravar-serie className={SECUNDARIO}>Vincular e salvar a série no cadastro</button>}
             </>
           )}
           <button type="button" onClick={onFechar} className={SECUNDARIO}>Cancelar</button>

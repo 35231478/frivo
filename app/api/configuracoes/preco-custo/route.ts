@@ -30,7 +30,7 @@ export async function PUT(req: NextRequest) {
   if (g.erro) return g.resposta;
   if (!usuarioVeCustoDeCompra(g.session.user)) return SEM_CUSTO;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const erro = conferirConfigPreco(parsed.data);
   if (erro) return NextResponse.json({ erro }, { status: 400 });
   const u = g.session.user;

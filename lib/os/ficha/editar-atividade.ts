@@ -38,8 +38,8 @@ function lerData(v: string | null | undefined): Date | null | undefined | "inval
 export function conferirHorarios(p: PedidoHorarios, agora: Date): ResultadoHorarios {
   const ini = lerData(p.iniciadaEm);
   const fim = lerData(p.concluidaEm);
-  if (ini === "invalida") return { ok: false, erro: "Data de início inválida." };
-  if (fim === "invalida") return { ok: false, erro: "Data de conclusão inválida." };
+  if (ini === "invalida") return { ok: false, erro: "Data de início inválida. Confira o campo." };
+  if (fim === "invalida") return { ok: false, erro: "Data de conclusão inválida. Confira o campo." };
   const iniciada = p.status === "EM_ANDAMENTO" || p.status === "CONCLUIDA";
   if (ini && !iniciada) return { ok: false, erro: "Só a atividade em execução ou concluída tem data de início." };
   if (fim && p.status !== "CONCLUIDA") return { ok: false, erro: "Só a atividade concluída tem data de conclusão." };

@@ -92,7 +92,7 @@ function RespostaIA({ m, orcamentoId }: { m: MensagemIA; orcamentoId: string }) 
 
 async function lerJson(r: Response) {
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora.");
+  if (!r.ok) throw new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora. Tente de novo.");
   return d;
 }
 
@@ -126,7 +126,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
       setEstado({ disponivel: !!d.disponivel, documentos: d.documentos ?? [], mensagens: d.mensagens ?? [] });
       setErroCarga(null);
     } catch (e) {
-      setErroCarga(e instanceof Error ? e.message : "Não foi possível abrir.");
+      setErroCarga(e instanceof Error ? e.message : "Não foi possível abrir. Tente de novo.");
     }
   }, [orcamentoId]);
 
@@ -187,7 +187,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
     try {
       await lerJson(await fetch(`/api/orcamentos/${orcamentoId}/ia/documentos/${d.id}`, { method: "DELETE" }));
     } catch (e) {
-      setAvisoArquivo(e instanceof Error ? e.message : "Não foi possível excluir.");
+      setAvisoArquivo(e instanceof Error ? e.message : "Não foi possível excluir. Tente de novo.");
     }
     await carregar();
   }
@@ -202,7 +202,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
       setEstado((e) => (e ? { ...e, mensagens: [...e.mensagens, d.pergunta, d.resposta] } : e));
       if ("pergunta" in corpo) setPergunta("");
     } catch (e) {
-      setErroPergunta(e instanceof Error ? e.message : "Não foi possível responder agora.");
+      setErroPergunta(e instanceof Error ? e.message : "Não foi possível responder agora. Tente de novo.");
     } finally {
       setPensando(null);
     }

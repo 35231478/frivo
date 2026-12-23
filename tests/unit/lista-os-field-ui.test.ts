@@ -174,7 +174,7 @@ describe("lista de OS igual ao Field", () => {
     } finally { papel = "ADMIN"; perms = null; }
   });
 
-  it("gaveta Filtros: sem aviso fixo (17/12, OP M8: a explicação fica no ⓘ do título), Pesquisar filtros, os filtros do Field primeiro, cada um vale na hora e sai pelo X", async () => {
+  it("painel Mais filtros: sem aviso fixo (17/12, OP M8: a explicação fica no ⓘ do título), os filtros do Field primeiro; as escolhas vão juntas no Aplicar", async () => {
     await montar();
     await clicar($("[data-abrir-filtros]"));
     expect($("[data-aviso-filtros]")).toBeNull();
@@ -183,12 +183,12 @@ describe("lista de OS igual ao Field", () => {
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "estado");
     expect($$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["uf"]);
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "nada disso");
-    expect(txt($("[data-sem-filtro]"))).toContain("Nenhum filtro");
+    expect(txt($("[data-filtro-uf=GO]"))).toContain("aria-pressed");
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "");
     await clicar($("[data-filtro-uf=GO]"));
-    expect(ultimaUrl()).toBe("/ordens?uf=GO");
-    await clicar($("[data-filtro-marcador=Garantia]"));
-    expect(ultimaUrl()).toBe("/ordens?marcadorId=m1");
+    expect(ultimaUrl()).toBe("true");
+    await clicar($("[data-aplicar-filtros]"));
+    expect(ultimaUrl()).toBe("/ordens?uf=GO&marcadorId=m1");
     // recolher e abrir o cartão
     await clicar($("[data-recolher-filtro=cep]"));
     expect($("[data-corpo-filtro=cep]")).toBeNull();

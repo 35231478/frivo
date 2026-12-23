@@ -24,7 +24,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 403 });
   const empresaId = guard.session.user!.empresaId;
   const execucao = await carregarExecucao(empresaId, id, atividadeId);
-  if (!execucao) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+  if (!execucao) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   // Quem marcou cada equipamento como atendido, e quando (o relato é dele)
   const feitos = await prisma.atividadeEquipamento.findMany({
     where: { atividadeId, atividade: { ordemServicoId: id, empresaId } },

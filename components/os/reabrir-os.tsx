@@ -60,11 +60,11 @@ function Conteudo({ osId, atividadeFixa, onFechar, onReaberto }: {
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!vivo) return;
-        if (!r.ok) { setErroCarga(d.erro ?? "Não foi possível abrir a reabertura."); return; }
+        if (!r.ok) { setErroCarga(d.erro ?? "Não foi possível abrir a reabertura. Tente de novo."); return; }
         setPrevia(d);
         if (!escolhida && d.atividade) setEscolhida(d.atividade.id);
       })
-      .catch(() => { if (vivo) setErroCarga("Erro de conexão."); });
+      .catch(() => { if (vivo) setErroCarga("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [osId, escolhida]);
 
@@ -81,14 +81,14 @@ function Conteudo({ osId, atividadeFixa, onFechar, onReaberto }: {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (Array.isArray(d.impedimentos) && previa) { setPrevia({ ...previa, impedimentos: d.impedimentos }); return; }
-        setErro(d.erro ?? "Não foi possível reabrir."); return;
+        setErro(d.erro ?? "Não foi possível reabrir. Tente de novo."); return;
       }
       if (d.atividade) window.dispatchEvent(new CustomEvent(EVENTO_ATIVIDADE_REABERTA, { detail: { osId, atividade: d.atividade } }));
       toast(escolhida ? "Atividade reaberta." : "OS reaberta.");
       onReaberto?.({ atividadeId: escolhida, status: d.status ?? null });
       onFechar();
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   if (erroCarga) {

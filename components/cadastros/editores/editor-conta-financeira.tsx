@@ -170,10 +170,10 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
     try {
       const res = await fetch(`/api/contas-bancarias/${item.id}/boleto`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ emite }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível mudar o boleto."); return; }
+      if (!res.ok) { setErro(d?.erro ?? "Não foi possível mudar o boleto. Tente de novo."); return; }
       setBoleto(d.boleto ?? null);
       aoMudarFora?.();
-    } catch { setErro("Erro de conexão: nada mudou."); } finally { setLigando(false); }
+    } catch { setErro("Sem conexão: nada mudou. Tente de novo."); } finally { setLigando(false); }
   }
 
   const nomeBanco = bancoDoCodigo(codigoBanco)?.nome ?? "";

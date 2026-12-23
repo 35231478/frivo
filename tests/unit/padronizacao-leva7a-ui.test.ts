@@ -95,7 +95,7 @@ describe("lançar movimento", () => {
     expect(avisos.lista).toEqual([["Entrada lançada. Saldo agora: 14 un.", "sucesso"]]);
     // o modal fica com o saldo e o atalho de lançar outro (o toast some sozinho)
     expect(txt($("[data-lancamento-feito]"))).toContain("Saldo agora: 14 un");
-    expect(txt($("[data-lancamento-feito]"))).toContain("Lançar outro");
+    expect(txt($("[data-lancamento-feito]"))).toContain("Nova movimentação");
   });
 
   it("ajuste diz o que foi no toast (ES-5: o Inventário virou o Ajuste)", async () => {
@@ -113,13 +113,13 @@ describe("lançar movimento", () => {
   });
 
   it("403: a tela NÃO muda — sem toast, sem saldo novo, com o motivo na tela", async () => {
-    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrir();
     await digitar($("input[name='valor']"), "10");
     await clicar($("button[type='submit']"));
     expect(avisos.lista).toEqual([]);
     expect($("[data-lancamento-feito]")).toBeNull();
-    expect(txt($("[role='alert']"))).toBe("Sem permissão para esta ação");
+    expect(txt($("[role='alert']"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     // o formulário continua como estava, com o que foi digitado
     expect($<HTMLInputElement>("input[name='valor']")!.value).toBe("10");
     expect(txt($("[data-previa]"))).toContain("saldo fica 14 un");
@@ -134,7 +134,7 @@ describe("separação da OS", () => {
   const linha = () => $('[data-tabela-separacao] [data-material-sep="m1"]');
 
   it("403: nada muda na tela (nem separado, nem situação) e o erro aparece", async () => {
-    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrir();
     expect(txt(linha()!.querySelector("[data-separado]"))).toBe("0");
     await clicar($$("button").find((b) => b.textContent?.includes("Confirmar separação")));
@@ -142,7 +142,7 @@ describe("separação da OS", () => {
     expect(txt(linha()!.querySelector("[data-separado]"))).toBe("0");
     expect(linha()!.getAttribute("data-situacao-material")).toBe("pendente");
     expect(avisos.lista).toEqual([]);
-    expect(document.body.textContent).toContain("Sem permissão para esta ação");
+    expect(document.body.textContent).toContain("Sem permissão para esta ação. Fale com o administrador.");
   });
 
   it("a planilha é a da casa (zebra e cabeçalho dos tokens), com a coluna Disponível explicada no ⓘ", async () => {

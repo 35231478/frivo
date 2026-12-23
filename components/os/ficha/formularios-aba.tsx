@@ -197,10 +197,10 @@ function Respostas({ osId, f, fotos, podeEditar, onMudou }: {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chave: f.chave, ...corpo }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar o formulário.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar o formulário. Tente de novo.", "erro"); return; }
       onMudou({ ...f, privado: d.privado, arquivado: d.arquivado });
       toast(qual === "salvar" ? "Formulário salvo." : d.arquivado ? "Formulário arquivado." : "Formulário desarquivado.");
-    } catch { toast("Erro de conexão. Tente de novo.", "erro"); } finally { setSalvando(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(null); }
   }
 
   return (

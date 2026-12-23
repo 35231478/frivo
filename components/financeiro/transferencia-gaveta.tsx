@@ -57,7 +57,7 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
     fetch(`/api/financeiro/transferencias/${encodeURIComponent(editarId)}`)
       .then(async (r) => {
         const d = await r.json().catch(() => null);
-        if (!r.ok || !d) { erros.definirGeral(d?.erro ?? "Não foi possível abrir a transferência."); return; }
+        if (!r.ok || !d) { erros.definirGeral(d?.erro ?? "Não foi possível abrir a transferência. Tente de novo."); return; }
         setF({ contaOrigemId: d.contaOrigemId, contaDestinoId: d.contaDestinoId, descricao: d.descricao, data: d.data, valor: d.valor });
         setAntes({ contaOrigemId: d.contaOrigemId, contaDestinoId: d.contaDestinoId });
         setValorTexto(valorParaTexto(d.valor));
@@ -95,7 +95,7 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
         method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a transferência."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a transferência. Tente de novo."); return; }
       onFechar();
       toast(editando ? "Transferência salva." : "Transferência criada.");
       router.refresh();

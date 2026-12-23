@@ -56,7 +56,7 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos, 
           {periodo && <p data-periodo-execucao><span className="text-ink-muted">Período de execução:</span> {periodo}</p>}
           {tecnicos.length > 0 && (
             <p data-equipe-relatorio>
-              <span className="text-ink-muted">Equipe:</span> {equipesUsadas.length ? `${equipesUsadas.join(", ")} — ` : ""}<span data-tecnicos-medicao>{textoTecnicos}</span>
+              <span className="text-ink-muted">Equipe:</span> {equipesUsadas.length ? `${equipesUsadas.join(", ")}: ` : ""}<span data-tecnicos-medicao>{textoTecnicos}</span>
             </p>
           )}
           <p><span className="text-ink-muted">OS:</span> <span className="font-mono">{os.numero}</span></p>

@@ -104,12 +104,12 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
     try {
       const res = await fetch(`/api/ordens/${osId}/consumo`, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar."); return false; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar. Tente de novo."); return false; }
       setMateriais(d.separacao.materiais); setResumo(d.separacao.resumo);
       toast(d.avisos?.length ? `${rotulo}. ${d.avisos.join(" ")}` : rotulo, d.avisos?.length ? "info" : "sucesso");
       onMudou?.();
       return true;
-    } catch { setErro("Erro de conexão."); return false; } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); return false; } finally { setSalvando(false); }
   }
 
   async function confirmarConsumo() {

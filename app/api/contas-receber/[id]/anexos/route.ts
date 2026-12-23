@@ -10,7 +10,7 @@ import { SELECT_ANEXO_RECEBER, anexoParaView, anexosDaConta, contaParaAnexos } f
 
 type Params = { params: Promise<{ id: string }> };
 
-const NAO_ENCONTRADA = () => NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+const NAO_ENCONTRADA = () => NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
 /** Os anexos da conta (só os dados; o arquivo sai em /anexos/[anexoId]). Conta de outra empresa (ou excluída): 404. */
 export async function GET(_: NextRequest, { params }: Params) {

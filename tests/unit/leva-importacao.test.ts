@@ -323,7 +323,7 @@ describe("permissão por cadastro", () => {
     const arq = xlsx([["nome", "cnpj_cpf"], ["Hospital Renomeado", CNPJ_A], ["Novo", CPF_A]]);
     const p = await previa("clientes", arq);
     expect(p.json.podeAtualizar).toBe(false);
-    expect(statusDa(p, 2).erros[0]).toBe("Já existe cliente com este CNPJ/CPF e você não tem permissão para editar — não dá para atualizar.");
+    expect(statusDa(p, 2).erros[0]).toBe("Já existe cliente com este CNPJ/CPF e o perfil não tem permissão para editar: a atualização não é possível. Peça a permissão ou importe só os novos.");
     const c = await confirmar("clientes", arq);
     expect(c.json).toMatchObject({ criados: 1, atualizados: 0, comErro: 1 });
     expect(linha("cliente", "c-hosp").nome).toBe("Hospital Antigo");
@@ -483,7 +483,7 @@ describe("motor", () => {
     const def = { ...IMPORTACOES.produtos, validar: (v: any) => { if (v.nome === "boom") throw new Error("x"); return IMPORTACOES.produtos.validar(v, { existentes: new Map(), refs: {}, podeAtualizar: true }); } };
     const a = analisar([["nome"], ["boom"], ["ok"]], def, { existentes: new Map(), refs: {}, podeAtualizar: true });
     expect(a.linhas.map((l) => l.status)).toEqual(["erro", "criar"]);
-    expect(a.linhas[0].erros).toEqual(["Não foi possível ler esta linha."]);
+    expect(a.linhas[0].erros).toEqual(["Não foi possível ler esta linha. Tente de novo."]);
   });
 
   it("chaveNome: sem acento, minúsculas, espaços simples", () => {

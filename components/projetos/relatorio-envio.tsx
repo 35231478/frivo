@@ -46,7 +46,7 @@ export function RelatorioEnvio({ projetoId, onFechar, onEnviado }: { projetoId: 
     try {
       const res = await fetch(`${base}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal, de: de || null, ate: ate || null, ...opcoesDiario }) });
       const d: RespostaEnvio = await res.json().catch(() => ({}));
-      if (!res.ok) { erros.erroDaApi(d, "Não foi possível enviar."); return null; }
+      if (!res.ok) { erros.erroDaApi(d, "Não foi possível enviar. Tente de novo."); return null; }
       setConfig((c) => (c ? { ...c, temLink: true } : c));
       return d;
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); return null; } finally { setEnviando(null); }
@@ -79,7 +79,7 @@ export function RelatorioEnvio({ projetoId, onFechar, onEnviado }: { projetoId: 
     try {
       const res = await fetch(base, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ financeiro: v }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       setConfig(d);
     } finally { setEnviando(null); }
   }
@@ -89,7 +89,7 @@ export function RelatorioEnvio({ projetoId, onFechar, onEnviado }: { projetoId: 
     try {
       const res = await fetch(base, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ novoLink: true }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar o link."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar o link. Tente de novo."); return; }
       setConfig(d);
       toast("Novo link gerado.");
     } finally { setEnviando(null); }

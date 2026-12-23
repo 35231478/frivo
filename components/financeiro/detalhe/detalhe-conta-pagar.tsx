@@ -34,7 +34,7 @@ import { ROTULOS_LANCAMENTO, movimentosDoPagar, quadroDeValores, tituloDoDetalhe
 
 const ROT = ROTULOS_LANCAMENTO.despesa;
 /** A regra do dinheiro, no ⓘ do valor (era o ⓘ da ficha antiga) */
-const AJUDA = "Pagamento parcial é aceito: a conta segue em aberto pelo que falta. Conta lançada não se apaga: cancelar deixa a conta no histórico como cancelada. Com pagamento lançado, estorne o pagamento antes.";
+const AJUDA = "Pagamento parcial deixa a conta em aberto pelo que falta. Conta lançada não se apaga: cancelar deixa no histórico; com pagamento, estorne antes.";
 const ABERTAS = new Set(["PENDENTE", "PAGO_PARCIAL", "VENCIDO"]);
 const forma = (f: string | null | undefined) => (f ? LABELS_FORMA_PAGAMENTO[f] ?? f : "—");
 const data = (d: string | null | undefined) => (d ? formatarData(d) : "—");
@@ -93,9 +93,9 @@ export function DetalheContaPagar({ id, onFechar, onAbrirConta, onAlterada, fund
         const j = await r.json().catch(() => ({}));
         if (!vivo) return;
         if (r.ok) { setD({ ...j, pagamentos: j.pagamentos ?? [], eventos: j.eventos ?? [], parcelas: j.parcelas ?? [], rateio: j.rateio ?? [], anexos: j.anexos ?? [] }); carregado.current = id; }
-        else setErro(j.erro === "Não encontrada" ? "Conta não encontrada." : j.erro ?? "Não foi possível carregar.");
+        else setErro(j.erro === "Registro não encontrado. Atualize a página." ? "Conta não encontrada. Atualize a página." : j.erro ?? "Não foi possível carregar. Tente de novo.");
       })
-      .catch(() => vivo && setErro("Sem conexão. Tente novamente."));
+      .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
   }, [id, versao]);
 
@@ -204,11 +204,11 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
     try {
       const res = await fetch(`/api/contas-pagar/${d.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(campos) });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) return j.erro ?? "Não foi possível salvar.";
+      if (!res.ok) return j.erro ?? "Não foi possível salvar. Tente de novo.";
       toast(aviso, "sucesso");
       recarregar();
       return null;
-    } catch { return "Sem conexão. Tente novamente."; }
+    } catch { return "Sem conexão. Tente de novo."; }
   }
 
   const cad = useCadastro("categorias-financeiras");
@@ -301,7 +301,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
               <Campo rotulo="Data de competência">{data(d.dataCompetencia)}</Campo>
               <Campo rotulo="Categoria">{categoria}</Campo>
               <Campo rotulo="Centro de custo">{centro}</Campo>
-              <Campo rotulo="Código de referência" dica="Um código seu para achar a conta (o número do pedido ou da nota do fornecedor). Entra na busca da lista." dados={{ "data-campo-codigo": "" }}>
+              <Campo rotulo="Código de referência" dica="Um código para achar a conta (o número do pedido ou da nota do fornecedor). Entra na pesquisa da lista." dados={{ "data-campo-codigo": "" }}>
                 {d.codigoReferencia || "—"}
               </Campo>
               <Campo rotulo="Vencimento">{data(d.dataVencimento)}</Campo>

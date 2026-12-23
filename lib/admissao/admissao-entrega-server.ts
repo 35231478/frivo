@@ -39,7 +39,7 @@ export class ErroEntrega extends Error {
   }
 }
 
-const MSG_NAO_ENCONTRADA = "Admissão não encontrada";
+const MSG_NAO_ENCONTRADA = "Admissão não encontrada. Atualize a página.";
 export const MSG_AINDA_NAO = "A ficha e os documentos ficam prontos quando o colaborador assinar o contrato.";
 
 
@@ -126,9 +126,9 @@ export function blocosDaFicha(a: LinhaEntrega, agora: Date): DadosFicha {
     { rotulo: "CPF", valor: obrigatorio("CPF", col.cpf ? formatarDocumento(col.cpf) : VAZIO) },
     { rotulo: "RG", valor: obrigatorio("RG", v(col.rg, form.rg)) },
     { rotulo: "PIS / NIS", valor: (col.pis || form.pis) ? formatarPis(col.pis || form.pis) : VAZIO },
-    { rotulo: "CTPS — número", valor: v(col.ctpsNumero, form.ctpsNumero) },
-    { rotulo: "CTPS — série", valor: v(col.ctpsSerie, form.ctpsSerie) },
-    { rotulo: "CTPS — UF", valor: v(col.ctpsUf, form.ctpsUf) },
+    { rotulo: "Número da CTPS", valor: v(col.ctpsNumero, form.ctpsNumero) },
+    { rotulo: "Série da CTPS", valor: v(col.ctpsSerie, form.ctpsSerie) },
+    { rotulo: "UF da CTPS", valor: v(col.ctpsUf, form.ctpsUf) },
     { rotulo: "Título de eleitor", valor: v(col.tituloEleitor, form.tituloEleitor) },
     { rotulo: "Certificado de reservista", valor: v(col.reservista, form.reservista) },
   ];

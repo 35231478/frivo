@@ -16,7 +16,7 @@ export function TiposProblemaTela() {
   return (
     <CadastroPadrao
       entidade="tipos-problema"
-      ajuda="As opções que o cliente escolhe ao abrir um chamado pelo portal, na ordem da lista. A urgência sugerida vem marcada no formulário (o cliente pode trocar); o tipo de OS sugerido entra no aceite do chamado. Inativar uma opção a retira do portal; os chamados já abertos não mudam."
+      ajuda="Opções que o cliente escolhe ao abrir um chamado no portal, com a urgência e o tipo de OS sugeridos. Inativar retira a opção do portal; os chamados abertos não mudam."
       aviso={pode("configuracoes", "gerenciar") ? (recarregar) => <CompletarPadrao aoCompletar={recarregar} /> : undefined}
       celula={(coluna, item) => (coluna === "tipoOs" ? <TipoOsSugerido tipo={item.tipoOs as { nome: string; cor?: string } | null} /> : undefined)}
     />
@@ -41,7 +41,7 @@ function CompletarPadrao({ aoCompletar }: { aoCompletar: () => void }) {
     try {
       const r = await fetch("/api/tipos-problema/padrao", { method: "POST" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível completar a lista.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível completar a lista. Tente de novo.", "erro"); return; }
       toast(d.criados ? `${plural(d.criados, "tipo da lista padrão acrescentado", "tipos da lista padrão acrescentados")}.` : "A lista já tem todos os tipos padrão.");
       aoCompletar();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }

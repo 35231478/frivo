@@ -11,7 +11,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const atual = await prisma.issMunicipio.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!atual) return NextResponse.json({ erro: "Cidade não encontrada." }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Cidade não encontrada. Atualize a página." }, { status: 404 });
   const validada = validarRegraIss(await req.json().catch(() => ({})));
   if (!validada.ok) return NextResponse.json({ erro: validada.erro }, { status: 400 });
   // A cidade sai da lista nacional (IBGE): nome oficial e código
@@ -29,6 +29,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params;
   // Tirar a cidade da tabela só volta ao padrão (o cadastro do serviço); nota e fatura já feitas não mudam
   const r = await prisma.issMunicipio.deleteMany({ where: { id, empresaId: guard.session.user!.empresaId } });
-  if (!r.count) return NextResponse.json({ erro: "Cidade não encontrada." }, { status: 404 });
+  if (!r.count) return NextResponse.json({ erro: "Cidade não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

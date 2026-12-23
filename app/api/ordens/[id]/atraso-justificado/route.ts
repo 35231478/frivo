@@ -40,7 +40,7 @@ async function entrar(id: string) {
       atividades: { select: { status: true, prazo: true, dataAgendada: true, concluidaEm: true } },
     },
   });
-  if (!os) return { resposta: NextResponse.json({ erro: "Não encontrado" }, { status: 404 }) };
+  if (!os) return { resposta: NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 }) };
   return { os, usuarioId: session.user!.id as string };
 }
 
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const parsed = atrasoJustificadoSchema.safeParse(await req.json().catch(() => null));
   // O mesmo `erro` de antes (a 1ª mensagem) + `campos` (motivo, responsavel, observacao: os nomes da gaveta)
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   // Nenhum prazo descumprido (nem atividade atrasada): não há o que justificar
   if (!haDescumprimentoParaJustificar(e.os)) return NextResponse.json({ erro: MSG_ATRASO_NAO_ATRASADA }, { status: 409 });
 

@@ -401,7 +401,7 @@ export async function removerFoto(ctx: ContextoExecucao, ref: { fotoId?: string;
     await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId: ctx.atividade.id, equipamentoId: f.equipamentoId, itemId: f.itemId!, usuarioId: ctx.usuarioId, canal: ctx.canal }));
   if (deItem.length) await espelharChecklistDaAtividade(prisma, ctx.empresaId, ctx.atividade.id);
   // Pelo id do aparelho, "não achei" = já foi tirada (repetir não é erro)
-  if (!count && ref.fotoId) return erro(404, "Foto não encontrada");
+  if (!count && ref.fotoId) return erro(404, "Foto não encontrada. Atualize a página.");
   return ok({ removidas: count });
 }
 
@@ -529,7 +529,7 @@ export async function removerFotoOs(ctx: ContextoExecucao, ref: { fotoId?: strin
   const where = { atividadeId: ctx.atividade.id, ordemServicoId: ctx.atividade.ordemServico.id, ...(ref.fotoId ? { id: ref.fotoId } : { clientId: ref.clientId }) };
   const foto = await prisma.osAnexo.findFirst({ where, select: { id: true, legenda: true, criadoPorId: true } });
   // Pelo id do aparelho, "não achei" = já foi tirada (repetir não é erro)
-  if (!foto) return ref.fotoId ? erro(404, "Foto não encontrada") : ok({ removidas: 0 });
+  if (!foto) return ref.fotoId ? erro(404, "Foto não encontrada. Atualize a página.") : ok({ removidas: 0 });
   if (!(await podeMexerNoApp(ctx, foto.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   // Só o id de volta: sem select, o delete devolve a linha inteira, com a foto (fotos fora do banco, parte b)
   await prisma.osAnexo.delete({ where: { id: foto.id }, select: { id: true } });
@@ -681,7 +681,7 @@ export async function salvarAdicional(ctx: ContextoExecucao, d: z.infer<typeof a
     if (msg) return erro(400, msg);
   }
   const existente = await acharAdicional(ctx, d);
-  if (d.id && !existente) return erro(404, "Serviço adicional não encontrado.");
+  if (d.id && !existente) return erro(404, "Serviço adicional não encontrado. Atualize a página.");
   if (d.clientId && !existente) {
     const deOutro = await prisma.servicoAdicional.findUnique({ where: { clientId: d.clientId }, select: { id: true } });
     if (deOutro) return erro(409, "Este serviço adicional já foi enviado para outra atividade.");
@@ -711,7 +711,7 @@ export async function salvarAdicional(ctx: ContextoExecucao, d: z.infer<typeof a
 /** Tira um serviço adicional lançado por engano (atividade aberta). As fotos dele vão junto. N10: pelo app, quem lançou ou o líder. */
 export async function removerAdicional(ctx: ContextoExecucao, ref: { id?: string; clientId?: string }) {
   const s = await acharAdicional(ctx, ref);
-  if (!s) return ref.id ? erro(404, "Serviço adicional não encontrado.") : ok({ removidos: 0 });
+  if (!s) return ref.id ? erro(404, "Serviço adicional não encontrado. Atualize a página.") : ok({ removidos: 0 });
   if (avaliado(s)) return erro(409, MSG_ADICIONAL_AVALIADO);
   if (!(await podeMexerNoApp(ctx, s.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   await prisma.servicoAdicional.delete({ where: { id: s.id } });
@@ -727,7 +727,7 @@ export const fotoAdicionalSchema = z.object({
 
 export async function fotoAdicional(ctx: ContextoExecucao, d: z.infer<typeof fotoAdicionalSchema>) {
   const s = await acharAdicional(ctx, { id: d.servicoId, clientId: d.servicoClientId });
-  if (!s) return erro(404, "Serviço adicional não encontrado.");
+  if (!s) return erro(404, "Serviço adicional não encontrado. Atualize a página.");
   const select = { id: true, clientId: true } as const;
   if (d.clientId) {
     const ja = await prisma.servicoAdicionalFoto.findUnique({ where: { clientId: d.clientId }, select: { ...select, servicoId: true } });
@@ -765,7 +765,7 @@ export async function removerFotoAdicional(ctx: ContextoExecucao, ref: { fotoId?
   if (foto && avaliado(foto.servico)) return erro(409, MSG_ADICIONAL_AVALIADO);
   if (foto && !(await podeMexerNoApp(ctx, foto.criadoPorId, foto.servico.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   const { count } = await prisma.servicoAdicionalFoto.deleteMany({ where: onde });
-  if (!count && ref.fotoId) return erro(404, "Foto não encontrada");
+  if (!count && ref.fotoId) return erro(404, "Foto não encontrada. Atualize a página.");
   return ok({ removidas: count });
 }
 

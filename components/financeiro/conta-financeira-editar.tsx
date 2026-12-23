@@ -202,7 +202,7 @@ function AcertarSaldo({ aberto, conta, onFechar, onSalvo, aoInformarInicial }: {
       body: JSON.stringify({ saldoInicial: novo, saldoInicialEm: conta.saldoInicialEm.slice(0, 10) }),
     }).catch(() => null);
     setSalvando(false);
-    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível acertar o saldo.", "erro"); return; }
+    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível acertar o saldo. Tente de novo.", "erro"); return; }
     toast("Saldo da conta acertado.");
     setSaldoHoje(null);
     onSalvo();

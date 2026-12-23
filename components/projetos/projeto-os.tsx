@@ -109,7 +109,7 @@ function LinhaOs({ o, projetoId, podeEditar, podeLigar }: { o: OsDaObraTela; pro
     try {
       const res = await fetch(`/api/projetos/os/${o.osId}/quantidade`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantidadeExecutada: n }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível salvar a quantidade.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível salvar a quantidade. Tente de novo.", "erro"); return; }
       toast("Quantidade salva."); router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
@@ -119,7 +119,7 @@ function LinhaOs({ o, projetoId, podeEditar, podeLigar }: { o: OsDaObraTela; pro
     if (!sim) return;
     const res = await fetch(`/api/projetos/${projetoId}/os/${o.vinculoId}`, { method: "DELETE" }).catch(() => null);
     const d = await res?.json().catch(() => null);
-    if (!res?.ok) { toast(d?.erro ?? "Não foi possível remover a OS.", "erro"); return; }
+    if (!res?.ok) { toast(d?.erro ?? "Não foi possível remover a OS. Tente de novo.", "erro"); return; }
     toast("OS removida da obra."); router.refresh();
   }
 
@@ -183,7 +183,7 @@ function GerarOs({ projeto, opcoes, onFechar }: { projeto: ProjetoTela; opcoes: 
       };
       const res = await fetch(`/api/projetos/${projeto.id}/os/gerar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível gerar as OS."); return; }
+      if (!res.ok) { setErro(d?.erro ?? "Não foi possível gerar as OS. Tente de novo."); return; }
       if (!confirmarGerar) { setPrevia({ previa: d.previa, total: d.total }); return; }
       toast(d.criadas.length ? `${d.criadas.length} ${d.criadas.length === 1 ? "OS gerada" : "OS geradas"}.` : "Nenhuma OS nova: as etapas já estão na agenda.");
       onFechar(); router.refresh();
@@ -275,7 +275,7 @@ function Reagendar({ projetoId, onFechar }: { projetoId: string; onFechar: () =>
     try {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmar: true, motivo: motivo.trim() || undefined }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível reagendar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível reagendar. Tente de novo."); return; }
       const f = d.feito;
       toast(`Agenda atualizada: ${contarOs(f.movidas, "movida", "movidas")}, ${contarOs(f.criadas, "criada", "criadas")}, ${contarOs(f.canceladas.length, "cancelada", "canceladas")}.${f.travadas.length ? ` Ficaram: ${f.travadas.map((t: { numero: string }) => t.numero).join(", ")}.` : ""}`);
       onFechar(); router.refresh();
@@ -333,7 +333,7 @@ export function CancelarFuturas({ projeto, onFechar, motivoSugerido }: { projeto
     try {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ etapaId: etapaId || null, motivo: motivo.trim(), confirmar: true }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível cancelar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível cancelar. Tente de novo."); return; }
       const f = d.feito;
       toast(`${contarOs(f.canceladas.length, "cancelada", "canceladas")}.${f.travadas.length ? ` Ficaram: ${f.travadas.map((t: { numero: string; motivo: string }) => `${t.numero} (${t.motivo})`).join(", ")}.` : ""}`);
       onFechar(); router.refresh();
@@ -399,7 +399,7 @@ function LigarOs({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: () => 
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/os`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ numero, etapaId: etapaId || null }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível adicionar a OS."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível adicionar a OS. Tente de novo."); return; }
       toast(`${d.numero} adicionada à obra.`); onFechar(); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }
   }

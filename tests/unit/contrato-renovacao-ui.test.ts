@@ -81,7 +81,7 @@ describe("faixa da ficha", () => {
     await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "faixa" }));
     const faixa = $("[data-faixa-renovacao='vencendo']")!;
     expect(txt(faixa)).toContain("Vigência termina em 31/12/2026 (em 23 dias).");
-    expect(txt(faixa)).toContain("A renovação não é automática: renove ou mude o status do contrato.");
+    expect(txt(faixa)).toContain("A renovação não é automática: renove ou mude a situação do contrato.");
     expect(faixa.className).toContain("atencao");
     expect($("[data-dialogo-renovacao]")).toBeNull();
     await clicar($("[data-renovar-faixa]"));
@@ -111,7 +111,7 @@ describe("diálogo Renovar", () => {
     await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "botao" }));
     await clicar($("[data-renovar-contrato]"));
     expect(($("#renovacao-fim") as HTMLInputElement).value).toBe("31/12/2027");
-    expect(txt($("[data-dialogo-renovacao]"))).toContain("Fim atual da vigência: 31/12/2026");
+    expect(txt($("[data-dialogo-renovacao]"))).toContain("Data de término atual: 31/12/2026");
     await clicar($("[data-confirmar-renovacao]"));
     expect(chamadas).toEqual([{ url: "/api/contratos/ct-1/renovacao", metodo: "POST", corpo: { fimNovo: "2027-12-31", fimEsperado: "2026-12-31", reajuste: null } }]);
     expect(ctx.toasts).toEqual([["Contrato renovado até 31/12/2027.", undefined]]);

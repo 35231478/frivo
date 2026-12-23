@@ -36,12 +36,12 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
   const lido = horarioComercialSchema.safeParse(paraHorario(linhas));
 
   async function salvar() {
-    if (!lido.success) { setMsg(lido.error.issues[0]?.message ?? "Horário comercial inválido."); return; }
+    if (!lido.success) { setMsg(lido.error.issues[0]?.message ?? "Horário comercial inválido. Confira o campo."); return; }
     setSalvando(true); setMsg(null);
     try {
       const r = await fetch("/api/configuracoes/horario-comercial", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lido.data) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Horário comercial salvo. Vale para os prazos de atendimento calculados daqui em diante.");
     } catch {
       setMsg("Sem conexão. Tente de novo.");

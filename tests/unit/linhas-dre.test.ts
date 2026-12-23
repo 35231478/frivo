@@ -144,7 +144,7 @@ describe("a tela Linhas da DRE", () => {
   });
 
   it("sem mudança, Salvar só fecha; erro da rota aparece e não fecha", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ erro: "Sem permissão." }), { status: 403 }));
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ erro: "Sem permissão para esta ação. Fale com o administrador." }), { status: 403 }));
     vi.stubGlobal("fetch", fetchMock);
     await montar();
     await act(async () => { $("[data-salvar-linhas]")!.click(); });
@@ -152,7 +152,7 @@ describe("a tela Linhas da DRE", () => {
     expect(fechar).toHaveBeenCalledTimes(1);
     await mudar($('[data-linha-dre="mat"]'), "DESPESAS_OPERACIONAIS");
     await act(async () => { $("[data-salvar-linhas]")!.click(); });
-    expect(txt($("[data-erro-linhas]"))).toBe("Sem permissão.");
+    expect(txt($("[data-erro-linhas]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(fechar).toHaveBeenCalledTimes(1);
     expect(nav.refresh).not.toHaveBeenCalled();
   });

@@ -82,7 +82,7 @@ export async function solicitarCompraDosFaltantes(empresaId: string, usuarioId: 
     // Trava por orçamento: dois cliques ao mesmo tempo esperam um pelo outro e o segundo vê o pedido do primeiro
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`compra-faltantes:${orcamentoId}`}))`;
     const s = await situacaoDosFaltantes(empresaId, orcamentoId, tx);
-    if (!s) return { ok: false, status: 404, erro: "Orçamento não encontrado" };
+    if (!s) return { ok: false, status: 404, erro: "Orçamento não encontrado. Atualize a página." };
     if (!orcamentoAceitaSolicitacao(s.orcamento.status)) return { ok: false, status: 400, erro: "A compra dos faltantes só é solicitada depois que o cliente aprova o orçamento." };
     const plano = planoDaSolicitacao(s.faltantes, s.abertos);
     if (plano.acao === "nada") {

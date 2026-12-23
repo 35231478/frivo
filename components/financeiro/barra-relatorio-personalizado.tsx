@@ -62,11 +62,11 @@ export function BarraRelatorioPersonalizado() {
         body: JSON.stringify(novo ? { nome: sessao.nome, relatorioId: sessao.relatorioId, url, periodoAtual: sessao.periodoAtual } : { url, periodoAtual: sessao.periodoAtual }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar o relatório.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar o relatório. Tente de novo.", "erro"); return; }
       encerrar();
       toast(novo ? MSG_PERSONALIZADO.salvo : MSG_PERSONALIZADO.atualizado);
       router.push(`${URL_RELATORIOS}?aba=personalizados`);
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setSalvando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
   return (

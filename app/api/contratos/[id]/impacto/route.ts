@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const contrato = await prisma.contrato.findFirst({ where: { id, empresaId: guard.session.user!.empresaId }, select: { id: true } });
-  if (!contrato) return NextResponse.json({ erro: "Contrato não encontrado" }, { status: 404 });
+  if (!contrato) return NextResponse.json({ erro: "Contrato não encontrado. Atualize a página." }, { status: 404 });
   const novo = req.nextUrl.searchParams.get("status") ?? "";
   if (contratoGeraFinanceiro(novo)) return NextResponse.json({ bloqueio: null, avisos: avisosVoltaContrato(await impactoVoltaDoContrato(id)) });
   return NextResponse.json({ bloqueio: null, avisos: avisosSaidaContrato(await impactoSaidaDoContrato(id)) });

@@ -20,9 +20,9 @@ const chaveValida = (chave: string) => CHAVE_PREFERENCIA.test(chave) || CHAVE_FI
 
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const { chave } = await params;
-  if (!chaveValida(chave)) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!chaveValida(chave)) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (chave === CHAVE_PREFERENCIA_INICIO) return NextResponse.json(await visaoPreferenciaInicio(session.user));
 
   const pref = await prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId: session.user!.id, chave } }, select: { valor: true } });
@@ -32,14 +32,14 @@ export async function GET(_: NextRequest, { params }: Params) {
 
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const { chave } = await params;
-  if (!chaveValida(chave)) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!chaveValida(chave)) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const corpo = await req.json().catch(() => null);
 
   if (chave === CHAVE_PREFERENCIA_INICIO) {
     const alt = alteracaoPreferenciaInicioSchema.safeParse(corpo);
-    if (!alt.success) return erroDeValidacao(alt.error, alt.error.issues[0]?.message ?? "Dados inválidos");
+    if (!alt.success) return erroDeValidacao(alt.error, alt.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
     const r = await gravarPreferenciaInicio(session.user, alt.data);
     if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: 400 });
     return NextResponse.json(await visaoPreferenciaInicio(session.user, r.valor));

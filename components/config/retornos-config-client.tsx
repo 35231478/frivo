@@ -48,12 +48,12 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
   }
 
   async function salvar() {
-    if (!lido.success) { setErro(lido.error.issues[0]?.message ?? "Configuração inválida."); return; }
+    if (!lido.success) { setErro(lido.error.issues[0]?.message ?? "Configuração inválida. Confira os campos e tente de novo."); return; }
     setSalvando(true); setErro(null);
     try {
       const r = await fetch("/api/configuracoes/retornos", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lido.data) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setDias(String(j.avisoDias));
       setMensagem(j.mensagem ?? MENSAGEM_RETORNO_PADRAO);
       toast("Retorno programado salvo.");

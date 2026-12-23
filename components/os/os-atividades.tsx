@@ -190,11 +190,11 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         body: JSON.stringify(corpoDaEdicao()),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setAtividades((p) => p.map((x) => (x.id === editando.id ? { ...x, ...data } : x)));
       setEditando(null);
       onMudou?.();
-    } catch { setErroModal("Erro de conexão."); } finally { setProcessando(false); }
+    } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
   }
 
   async function confirmarExclusao() {
@@ -203,11 +203,11 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     try {
       const res = await fetch(`/api/ordens/${osId}/atividades/${excluindo.id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível excluir."); return; }
+      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível excluir. Tente de novo."); return; }
       setAtividades((p) => p.filter((x) => x.id !== excluindo.id));
       setExcluindo(null);
       onMudou?.();
-    } catch { setErroModal("Erro de conexão."); } finally { setProcessando(false); }
+    } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
   }
 
   useEffect(() => {
@@ -239,10 +239,10 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     try {
       const res = await fetch(`/api/ordens/${osId}/atividades/${a.id}/arquivar`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ arquivar: sim }) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(data.erro ?? "Não foi possível arquivar.", "erro"); return; }
+      if (!res.ok) { toast(data.erro ?? "Não foi possível arquivar. Tente de novo.", "erro"); return; }
       setAtividades((p) => p.map((x) => (x.id === a.id ? { ...x, arquivadaEm: data.arquivadaEm ?? null } : x)));
       toast(sim ? "Atividade arquivada. Veja em Filtrar por: Arquivadas." : "Atividade de volta na lista.");
-    } catch { toast("Erro de conexão.", "erro"); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
 
   function toggleExpand(id: string) {
@@ -267,7 +267,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErroForm(d.erro ?? "Não foi possível adicionar a atividade.");
+        setErroForm(d.erro ?? "Não foi possível adicionar a atividade. Tente de novo.");
         if (res.status === 409 && Array.isArray(d.conflitos)) setConflitosNova(d.conflitos.map((c: { equipamentoId: string }) => c.equipamentoId));
         return;
       }
@@ -277,7 +277,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       setFaltaExecutor(false);
       setMostraForm(false);
       onMudou?.();
-    } catch { setErroForm("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErroForm("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   async function alterarStatusAtividade(atividadeId: string, novoStatus: string, proximaManutencao?: ProximaManutencao | null) {
@@ -295,7 +295,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         body: JSON.stringify({ status: novoStatus, ...(proximaManutencao && { proximaManutencao }) }),
       });
     } catch {
-      setErroStatus("Sem conexão: o status não mudou. Tente de novo.");
+      setErroStatus("Sem conexão: a situação não mudou. Tente de novo.");
       return;
     } finally { setConcluindoRetorno(false); setConcluirComRetorno(null); }
     if (res.ok) {
@@ -306,7 +306,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       onMudou?.();
     } else {
       const e = await res.json().catch(() => ({}));
-      setErroStatus(e?.erro ?? "Não foi possível alterar o status da atividade.");
+      setErroStatus(e?.erro ?? "Não foi possível mudar a situação da atividade. Tente de novo.");
       if (e?.semEquipamento) setTravadaSemEquip(atividadeId);
     }
   }
@@ -342,8 +342,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={form.tipoOsId} valor={tecnicosNova} onChange={(v) => { setTecnicosNova(v); if (temExecutor(v)) setErroForm((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
       </FormField>
       <FormGrid>
-        <FormField label="Data/hora agendada">
-          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
+        <FormField label="Data/hora do agendamento">
+          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao}
             onProblema={(p) => { setHoraRuimNova(p); if (!p) setErroForm((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
         </FormField>
         <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">
@@ -588,8 +588,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
           </FormField>
           <FormGrid>
-            <FormField label="Data/hora agendada">
-              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
+            <FormField label="Data/hora do agendamento">
+              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao}
                 onProblema={(p) => { setHoraRuimEdicao(p); if (!p) setErroModal((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
             </FormField>
             <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">

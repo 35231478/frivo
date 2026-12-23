@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     where: { id: sp.get("contratoId")!, empresaId },
     select: { id: true, numero: true, valorMensal: true, periodicidade: true, nfseReferencia: true, servicoId: true, dataInicio: true, dataFim: true },
   });
-  if (!ct) return NextResponse.json({ erro: "Contrato não encontrado." }, { status: 404 });
+  if (!ct) return NextResponse.json({ erro: "Contrato não encontrado. Atualize a página." }, { status: 404 });
 
   // A parcela prevista da competência manda (valor só dela, ou o mês anterior ao reajuste)
   const valor = (await valoresPrevistos(prisma, [ct.id], ano, mes)).get(ct.id) ?? valorMensalDe(ct);

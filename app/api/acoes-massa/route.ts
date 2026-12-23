@@ -54,19 +54,19 @@ function registrar(dados: Record<string, unknown>) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const user = session.user;
   const permissoes = user.permissoes as Permissoes;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Requisição inválida", detalhes: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   const { entidade, acao, motivo, lote } = parsed.data;
   const empresaId = user.empresaId;
   const quem = { usuarioId: user.id, usuario: user.name ?? user.email, empresaId };
 
   // ── Ids do filtro atual ──
   if (acao === "ids-do-filtro") {
-    if (!podeVerLista(permissoes, user.role, entidade)) return NextResponse.json({ erro: "Sem permissão para esta lista" }, { status: 403 });
+    if (!podeVerLista(permissoes, user.role, entidade)) return NextResponse.json({ erro: "Sem permissão para esta lista. Fale com o administrador." }, { status: 403 });
     return NextResponse.json(await idsDoFiltro(entidade, parsed.data.filtro ?? "", empresaId, user));
   }
 
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ erro: `No máximo ${MAX_POR_REQUISICAO} registros por vez (a tela envia em partes).` }, { status: 413 });
   if (!podeAcao(permissoes, user.role, entidade, acao)) {
     registrar({ ...quem, entidade, acao, total: ids.length, recusado: "sem_permissao", lote });
-    return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   }
   // Loja de Módulos: alterar em massa registros de um módulo desligado (cancelar orçamentos, suspender contratos…)
   // = 403 com o módulo, como na tela de cada um. Basta UMA permissão aceita QUE A PESSOA TEM fora de módulo
@@ -138,7 +138,7 @@ export async function POST(req: NextRequest) {
       r = { ok: false, codigo: "nao_encontrado", motivo: "Não encontrado (ou de outra empresa)" };
     } else if (!podeAcao(permissoes, user.role, entidade, acao)) {
       // Mesma permissão da ação individual, conferida por item
-      r = { ok: false, codigo: "sem_permissao", motivo: "Sem permissão para esta ação" };
+      r = { ok: false, codigo: "sem_permissao", motivo: "Sem permissão para esta ação. Fale com o administrador." };
     } else {
       try {
         r = await executar(itemId, ctx);

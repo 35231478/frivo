@@ -183,7 +183,7 @@ export async function respostaDoArquivo(empresaId: string, l: LinhaArquivo & { n
     if (op?.cacheSegundos) r.headers.set("Cache-Control", `private, max-age=${op.cacheSegundos}, immutable`);
     return r;
   }
-  if (!chaveDaEmpresa(l.chaveArquivo, empresaId)) return Response.json({ erro: "Arquivo não encontrado." }, { status: 404 });
+  if (!chaveDaEmpresa(l.chaveArquivo, empresaId)) return Response.json({ erro: "Arquivo não encontrado. Atualize a página." }, { status: 404 });
   if ((l.tamanho ?? 0) > LIMITE_REPASSAR_BYTES) {
     const url = await enderecoAssinado(empresaId, l.chaveArquivo);
     return url ? new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "private, no-store" } }) : Response.json({ erro: MSG_INDISPONIVEL }, { status: 503 });

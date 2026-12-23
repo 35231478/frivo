@@ -58,7 +58,7 @@ function FormCupom({ cupom, planos, aoSalvar, aoFechar }: { cupom: CupomTela | n
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(d.erros ?? {}); toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { setErros(d.erros ?? {}); toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       aoSalvar(d.cupom);
       toast("Cupom salvo.");
     } finally {
@@ -127,8 +127,8 @@ function UsosDoCupom({ cupom }: { cupom: CupomTela }) {
     fetch(`/api/admin/assinaturas/cupons/${cupom.id}`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar."); else setUsos(d.usos ?? []);
-    }).catch(() => { if (vivo) setErro("Não foi possível carregar."); });
+      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar. Tente de novo."); else setUsos(d.usos ?? []);
+    }).catch(() => { if (vivo) setErro("Não foi possível carregar. Tente de novo."); });
     return () => { vivo = false; };
   }, [cupom.id]);
   if (erro) return <p className="text-sm text-atrasado" data-usos-erro>{erro}</p>;
@@ -161,7 +161,7 @@ export function CuponsDono({ cupons, planos, aoMudar }: { cupons: CupomTela[]; p
   async function pausar(c: CupomTela) {
     const r = await fetch(`/api/admin/assinaturas/cupons/${c.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pausado: !c.pausado }) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
+    if (!r.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
     trocar(d.cupom);
     toast(d.cupom.pausado ? "Cupom pausado." : "Cupom retomado.");
   }
@@ -170,7 +170,7 @@ export function CuponsDono({ cupons, planos, aoMudar }: { cupons: CupomTela[]; p
     if (!(await confirmar({ titulo: `Excluir o cupom ${c.codigo}?`, mensagem: "Ninguém usou este cupom. Ele sai da lista de vez.", confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/admin/assinaturas/cupons/${c.id}`, { method: "DELETE" });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(d.erro ?? "Não foi possível excluir.", "erro"); return; }
+    if (!r.ok) { toast(d.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     aoMudar(cupons.filter((x) => x.id !== c.id));
     toast("Cupom excluído.");
   }

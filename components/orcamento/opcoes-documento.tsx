@@ -39,7 +39,7 @@ export function OpcoesDocumento({ orcamentoId, inicial, podeEditar, travado }: {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(efetiva),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setOp(antes); toast(d.erro ?? "Não foi possível salvar a opção.", "erro"); return; }
+      if (!r.ok) { setOp(antes); toast(d.erro ?? "Não foi possível salvar a opção. Tente de novo.", "erro"); return; }
       toast("Documento do cliente atualizado.");
       router.refresh();
     } catch {
@@ -52,7 +52,7 @@ export function OpcoesDocumento({ orcamentoId, inicial, podeEditar, travado }: {
     <section className="border-t border-surface-linha pt-3" aria-label="Documento do cliente" data-opcoes-documento>
       <h3 className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">
         Documento do cliente
-        <Dica rotulo="Documento do cliente" texto="O que o cliente vê no link, na impressão e no PDF deste orçamento. Os materiais aparecem dentro de cada serviço, sem valor (vão embutidos no preço do serviço); as peças têm linha própria, com valor. Desligado, o cliente vê só a linha de cada serviço. O custo nunca aparece. O padrão para os orçamentos novos fica em Configurações › Orçamentos." />
+        <Dica rotulo="Documento do cliente" texto="Ligado, os materiais aparecem dentro de cada serviço, sem valor; desligado, o cliente vê só a linha de cada serviço. O padrão dos orçamentos novos fica em Configurações › Orçamentos." />
       </h3>
       <div className="md:max-w-md" data-opcao-mostrar-materiais>
         <ToggleSwitch

@@ -298,7 +298,7 @@ describe("documento do PMOC: o PDF", () => {
 
     const comImagem = await gerarPdfDocumento(m, { nome: "art.png", bytes: PNG });
     expect(comImagem).toMatchObject({ art: "IMAGEM", artFora: null, paginas: sem.paginas + 1 });
-    expect(await textoDoPdf(comImagem.bytes)).toContain("Anexo — ART nº 28027230241234567");
+    expect(await textoDoPdf(comImagem.bytes)).toContain("Anexo: ART nº 28027230241234567");
   });
 
   it("ART que não cabe ou não pode ser lida: o documento sai mesmo assim e diz que o arquivo segue separado", async () => {

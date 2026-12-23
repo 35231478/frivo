@@ -140,7 +140,7 @@ describe("5 abas com os campos certos", () => {
   it("aba Contrato: cliente, número (+gerar), status, vigência, valores e o faturamento na ordem do CA; o resto em “Opções avançadas”", async () => {
     await montar();
     const t = painel("contrato").textContent!;
-    for (const campo of ["Cliente", "Número do contrato", "Gerar automático", "Status", "Início da vigência", "Fim da vigência", "Valor mensal", "Valor total",
+    for (const campo of ["Cliente", "Número do contrato", "Gerar automático", "Situação", "Data de início", "Data de término", "Valor mensal", "Valor total",
       "Repetir a cada", "Dia da geração das cobranças", "Classificação", "Categoria financeira", "Centro de custo", "Informações de pagamento",
       "Forma de pagamento", "Conta de recebimento", "1º vencimento", "Vencimento", "Observações de pagamento", "Observação da nota", "Envio automático", "Opções avançadas"])
       expect(t).toContain(campo);
@@ -191,7 +191,7 @@ describe("5 abas com os campos certos", () => {
     expect(rt).not.toContain("PDF/relatório da OS");
     await aba("gestao");
     const g = painel("gestao").textContent!;
-    for (const c of ["Reajuste anual", "Observações", "Histórico de status"]) expect(g).toContain(c);
+    for (const c of ["Reajuste anual", "Observações", "Histórico de situação"]) expect(g).toContain(c);
     for (const c of ["Alertas de vencimento", "Renovação automática"]) expect(g).not.toContain(c);
   });
 
@@ -231,7 +231,7 @@ describe("1º local coberto vem do cadastro do cliente", () => {
     expect(pend.textContent).toContain("Rua A, 10, Centro, Belo Horizonte, MG");
     expect($('[data-excluir-local="pendente"]')).toBeTruthy();
     // Salvar: cria o local (uma vez) e manda o id no contrato; nada de campo que saiu
-    await digitar($<HTMLInputElement>('input[aria-label="Início da vigência"]')!, "01/11/2026"); // campo pt-BR
+    await digitar($<HTMLInputElement>('input[aria-label="Data de início"]')!, "01/11/2026"); // campo pt-BR
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     const criarLocal = chamadas.filter((c) => c.metodo === "POST" && c.url === "/api/unidades");
     expect(criarLocal).toHaveLength(1);
@@ -248,7 +248,7 @@ describe("1º local coberto vem do cadastro do cliente", () => {
     await clicar($('[data-excluir-local="pendente"]'));
     expect($("[data-local-pendente]")).toBeNull();
     expect(painel("escopo").textContent).toContain("Nenhum local coberto ainda.");
-    await digitar($<HTMLInputElement>('input[aria-label="Início da vigência"]')!, "01/11/2026"); // campo pt-BR
+    await digitar($<HTMLInputElement>('input[aria-label="Data de início"]')!, "01/11/2026"); // campo pt-BR
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/unidades")).toBe(false);
     expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo.unidadeIds).toEqual([]);
@@ -340,7 +340,7 @@ describe("itens do contrato: valor e serviço da nota derivados; prévia cobran�
     expect(aviso.textContent).toContain("Sem serviço do catálogo nos itens, a nota da cobrança fica pendente até alguém escolher o serviço.");
     const dica = aviso.querySelector<HTMLButtonElement>('button[aria-label*="Serviço padrão"]')!;
     expect(dica.parentElement!.closest("button, a")).toBeNull();
-    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toContain("libera a emissão automática");
+    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toContain("a emissão automática fica liberada");
     expect(previas()).toHaveLength(0);
   });
 
@@ -363,7 +363,7 @@ describe("itens do contrato: valor e serviço da nota derivados; prévia cobran�
     // o serviço da nota é o do 1º item: a prévia usa ele e o valor líquido
     await esperar();
     expect(previas().at(-1)!.url).toBe("/api/contratos/previa-cobranca?servicoId=s1&valor=1350&clienteId=c1");
-    await digitar($<HTMLInputElement>('input[aria-label="Início da vigência"]')!, "01/11/2026");
+    await digitar($<HTMLInputElement>('input[aria-label="Data de início"]')!, "01/11/2026");
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo;
     expect(post.itens).toEqual([
@@ -479,7 +479,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
       expect(dica.parentElement!.closest("button, a")).toBeNull();
     }
     const dicaAuto = $<HTMLButtonElement>('[data-automacao] button[aria-label*="Faturamento automático"]')!;
-    expect(document.getElementById(dicaAuto.getAttribute("aria-describedby")!)!.textContent).toContain("tenta de novo nos 2 dias seguintes e depois avisa no sino");
+    expect(document.getElementById(dicaAuto.getAttribute("aria-describedby")!)!.textContent).toContain("tenta por 2 dias e avisa no sino");
     await clicar($("[data-mais-opcoes]"));
     const ref = $<HTMLSelectElement>('select[name="nfseReferencia"]')!;
     await act(async () => { ref.value = "ANTERIOR"; ref.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -623,7 +623,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
 describe("prazo de atendimento do contrato (aba Escopo e locais)", () => {
   const horas = (nome: string) => $<HTMLInputElement>(`input[aria-label="${nome}"]`)!;
   const salvar = async () => {
-    await digitar($<HTMLInputElement>('input[aria-label="Início da vigência"]')!, "01/11/2026");
+    await digitar($<HTMLInputElement>('input[aria-label="Data de início"]')!, "01/11/2026");
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
   };
   const enviado = () => chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")?.corpo;
@@ -709,11 +709,11 @@ describe("troca de status (visualização): cancelar pede Contratos › Excluir;
   }
   const opcoesMenu = () => $$("div.absolute button");
   const opcoesStatus = async () => {
-    await clicar($('button[title="Mudar status do contrato"]'));
+    await clicar($('button[title="Mudar situação do contrato"]'));
     return opcoesMenu().map((b) => b.querySelector("span span")?.textContent?.trim());
   };
   // A confirmação usa o Modal da casa (pontas soltas PR 3, N11): o título fica no cabeçalho do [data-modal]
-  const modal = () => [...document.querySelectorAll("h3")].find((h) => h.textContent?.startsWith("Mudar status para"))?.closest<HTMLElement>("[data-modal]") ?? null;
+  const modal = () => [...document.querySelectorAll("h3")].find((h) => h.textContent?.startsWith("Mudar a situação para"))?.closest<HTMLElement>("[data-modal]") ?? null;
   const confirmarBtn = () => [...modal()!.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Confirmar") as HTMLButtonElement;
 
   it("sem Contratos › Excluir, a opção Cancelado não aparece (as outras sim)", async () => {
@@ -724,7 +724,7 @@ describe("troca de status (visualização): cancelar pede Contratos › Excluir;
 
   it("sem Contratos › editar: só a pílula, sem menu", async () => {
     await montarStatus(true, "ATIVO", false);
-    expect($('button[title="Mudar status do contrato"]')).toBeNull();
+    expect($('button[title="Mudar situação do contrato"]')).toBeNull();
     expect($("[data-status-contrato='ATIVO']")?.textContent).toBe("Ativo");
   });
 
@@ -742,7 +742,7 @@ describe("troca de status (visualização): cancelar pede Contratos › Excluir;
     await digitar(modal()!.querySelector("textarea")!, "Distrato");
     await clicar(confirmarBtn());
     expect(chamadas.filter((c) => c.metodo === "PATCH")).toEqual([{ url: "/api/contratos/ct1/status", metodo: "PATCH", corpo: { status: "CANCELADO", motivo: "Distrato" } }]);
-    expect($('button[title="Mudar status do contrato"]')!.textContent).toContain("Cancelado");
+    expect($('button[title="Mudar situação do contrato"]')!.textContent).toContain("Cancelado");
   });
 
   it("voltar a Ativo: sem avisos (nada é cancelado) e o Confirmar liberado", async () => {
@@ -757,7 +757,7 @@ describe("troca de status (visualização): cancelar pede Contratos › Excluir;
   it("a edição não tem o menu: o status é informação (muda na visualização)", async () => {
     await montar(permissoesTotais(), { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "SUSPENSO", periodicidade: "MENSAL",
       dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [] });
-    expect($('button[title="Mudar status do contrato"]')).toBeNull();
+    expect($('button[title="Mudar situação do contrato"]')).toBeNull();
     expect($$("[data-status-contrato='SUSPENSO']").length).toBeGreaterThan(0);
   });
 });

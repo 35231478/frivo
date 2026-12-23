@@ -52,7 +52,7 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviado
     setLinkManual(null);
     try {
       const { ok, dados } = await pedirEnvio(orcamentoId, "LINK");
-      if (!ok) { toast(dados.erro ?? "Não foi possível gerar o link.", "erro"); return; }
+      if (!ok) { toast(dados.erro ?? "Não foi possível gerar o link. Tente de novo.", "erro"); return; }
       const final = dados.publicUrl || url;
       if ((await copia) && final === url) toast("Link copiado.");
       else {
@@ -61,7 +61,7 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviado
       }
       router.refresh();
     } catch {
-      toast("Erro de conexão.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setCarregando(null);
     }
@@ -74,7 +74,7 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviado
     const aba = canal === "WHATSAPP" ? abaPendente() : null;
     try {
       const { ok, dados: data } = await pedirEnvio(orcamentoId, canal);
-      if (!ok) { aba?.fechar(); setFeedback({ tipo: "erro", msg: data.erro ?? "Erro ao enviar." }); return; }
+      if (!ok) { aba?.fechar(); setFeedback({ tipo: "erro", msg: data.erro ?? "Não foi possível enviar. Tente de novo." }); return; }
 
       if (canal === "EMAIL") {
         const r = resultadoEmail(data);
@@ -87,7 +87,7 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviado
       router.refresh();
     } catch {
       aba?.fechar();
-      setFeedback({ tipo: "erro", msg: "Erro de conexão." });
+      setFeedback({ tipo: "erro", msg: "Sem conexão. Tente de novo." });
     } finally {
       setCarregando(null);
     }

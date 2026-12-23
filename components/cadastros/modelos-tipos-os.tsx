@@ -31,11 +31,11 @@ export function ModelosTiposOs({ onCriados }: { onCriados: () => void }) {
     try {
       const r = await fetch("/api/tipos-os/modelos", { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível criar os modelos.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível criar os modelos. Tente de novo.", "erro"); return; }
       toast(d.criados === 1 ? "1 tipo de OS criado." : `${d.criados} tipos de OS criados.`);
       setFaltam([]);
       onCriados();
-    } catch { toast("Erro de conexão. Tente novamente.", "erro"); } finally { setCriando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setCriando(false); }
   }
 
   return (

@@ -105,7 +105,7 @@ export async function pessoasDaEmpresa(empresaId: string): Promise<{ id: string;
 
 async function conferirResponsavel(tx: Tx, empresaId: string, responsavelId: string | null) {
   if (responsavelId && !(await tx.usuario.findFirst({ where: { id: responsavelId, empresaId, ativo: true }, select: { id: true } }))) {
-    throw new ErroDocumento("Responsável não encontrado.", 404, { responsavelId: "Escolha uma pessoa da empresa." });
+    throw new ErroDocumento("Responsável não encontrado. Atualize a página.", 404, { responsavelId: "Escolha uma pessoa da empresa." });
   }
 }
 
@@ -141,7 +141,7 @@ export async function criarDocumento(empresaId: string, usuarioId: string | null
 
 export async function editarDocumento(empresaId: string, id: string, d: DocumentoInput, arquivo?: ArquivoValidado | null): Promise<void> {
   const atual = await prisma.documentoEmpresa.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!atual) throw new ErroDocumento("Documento não encontrado.", 404);
+  if (!atual) throw new ErroDocumento("Documento não encontrado. Atualize a página.", 404);
   await conferirResponsavel(prisma, empresaId, d.responsavelId);
   const { g, campos } = await camposArquivo(empresaId, arquivo);
   await criarComArquivo([g], () => prisma.documentoEmpresa.update({ where: { id }, data: { ...dadosDocumento(d), ...campos } }));
@@ -150,7 +150,7 @@ export async function editarDocumento(empresaId: string, id: string, d: Document
 /** Exclui de vez. O anterior que este tinha renovado volta a ser o atual. */
 export async function excluirDocumento(empresaId: string, id: string): Promise<void> {
   const atual = await prisma.documentoEmpresa.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!atual) throw new ErroDocumento("Documento não encontrado.", 404);
+  if (!atual) throw new ErroDocumento("Documento não encontrado. Atualize a página.", 404);
   await prisma.$transaction([
     prisma.documentoEmpresa.updateMany({ where: { empresaId, substituidoPorId: id }, data: { substituidoPorId: null, substituidoEm: null } }),
     prisma.documentoEmpresa.delete({ where: { id } }),

@@ -25,7 +25,7 @@ export interface DespesaParaEditar { id: string; descricao: string; quantidade: 
 const enviar = async (url: string, method: string, corpo?: unknown) => {
   const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }) });
   const d = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(d?.erro ?? "Não foi possível salvar a despesa.");
+  if (!r.ok) throw new Error(d?.erro ?? "Não foi possível salvar a despesa. Tente de novo.");
   return d;
 };
 
@@ -110,7 +110,7 @@ export function EditarDespesaOrcamento({ orcamentoId, despesa, travado }: { orca
     acaoSecundaria: () => ({
       rotulo: "Remover despesa",
       onClick: async () => {
-        if (!(await confirmar({ titulo: "Remover despesa", mensagem: `Remover "${despesa.descricao}" do orçamento?`, confirmarTexto: "Remover", perigo: true }))) return;
+        if (!(await confirmar({ titulo: "Remover despesa", mensagem: `Remover "${despesa.descricao}"?`, confirmarTexto: "Remover", perigo: true }))) return;
         try { await enviar(url, "DELETE"); toast("Despesa removida."); router.refresh(); } catch (e) { toast((e as Error).message, "erro"); }
       },
     }),
@@ -118,7 +118,7 @@ export function EditarDespesaOrcamento({ orcamentoId, despesa, travado }: { orca
       const corpo: Record<string, unknown> = {};
       for (const k of alterados) corpo[k] = k === "descricao" ? valores[k] : k === "observacao" ? valores[k] || null : numeroDoCampo(valores[k]);
       if ("quantidade" in corpo && !(Number(corpo.quantidade) > 0)) throw new Error("A quantidade precisa ser maior que zero.");
-      if ("valorUnitario" in corpo && corpo.valorUnitario === null) throw new Error("Valor unitário inválido.");
+      if ("valorUnitario" in corpo && corpo.valorUnitario === null) throw new Error("Valor unitário inválido. Confira o campo.");
       await enviar(url, "PATCH", corpo);
       router.refresh();
     },

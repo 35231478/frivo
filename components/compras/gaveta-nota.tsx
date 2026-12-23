@@ -35,7 +35,7 @@ export function GavetaNota({ notaId, hrefNota, onFechar }: { notaId: string | nu
       .then(async (r) => {
         const j = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !j) setErro(j?.erro ?? "Não foi possível abrir a nota.");
+        if (!r.ok || !j) setErro(j?.erro ?? "Não foi possível abrir a nota. Tente de novo.");
         else setDados(j as Dados);
       })
       .catch(() => { if (vivo) setErro("Sem conexão: não foi possível abrir a nota."); });
@@ -48,7 +48,7 @@ export function GavetaNota({ notaId, hrefNota, onFechar }: { notaId: string | nu
   const [baixando, setBaixando] = useState<"pdf" | "xml" | null>(null);
   async function baixar(url: string, nome: string, qual: "pdf" | "xml") {
     setBaixando(qual);
-    const r = await baixarArquivo(url, nome, qual === "pdf" ? "Não foi possível gerar o PDF da nota." : "Não foi possível baixar o XML da nota.");
+    const r = await baixarArquivo(url, nome, qual === "pdf" ? "Não foi possível gerar o PDF da nota. Tente de novo." : "Não foi possível baixar o XML da nota. Tente de novo.");
     setBaixando(null);
     if (!r.ok) toast(r.erro, "erro");
   }

@@ -156,12 +156,12 @@ export class ErroPendencia extends Error { constructor(msg: string, public statu
 export async function dispensarPendencia(empresaId: string, osId: string, usuarioId: string, motivo: string, agora = new Date()) {
   const p = await prisma.osPendenciaOrcamento.findFirst({ where: { empresaId, ordemServicoId: osId }, select: { id: true, situacao: true } });
   if (!p) throw new ErroPendencia("Esta OS não tem orçamento a fazer.", 404);
-  if (p.situacao !== "ABERTA") throw new ErroPendencia("A pendência já foi resolvida.", 409);
+  if (p.situacao !== "ABERTA") throw new ErroPendencia("A pendência já foi resolvida. Atualize a página.", 409);
   const r = await prisma.osPendenciaOrcamento.updateMany({
     where: { id: p.id, situacao: "ABERTA" },
     data: { situacao: "DISPENSADA", dispensadaPorId: usuarioId, dispensaMotivo: motivo, resolvidaEm: agora },
   });
-  if (!r.count) throw new ErroPendencia("A pendência já foi resolvida.", 409);
+  if (!r.count) throw new ErroPendencia("A pendência já foi resolvida. Atualize a página.", 409);
   await prisma.osHistorico.create({ data: { ordemServicoId: osId, usuarioId, acao: "Orçamento dispensado", detalhes: motivo } });
 }
 

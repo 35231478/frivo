@@ -21,13 +21,13 @@ const subscriptionSchema = z.object({
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!chavesVapid()) return NextResponse.json({ erro: "As notificações ainda não foram ligadas no servidor." }, { status: 409 });
   const userId = session.user!.id;
   const empresaId = session.user!.empresaId;
 
   const parsed = subscriptionSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { endpoint, keys, userAgent, chave } = parsed.data;
   // Inscrição feita com outra chave VAPID nunca recebe (o serviço de push recusa com 403): o navegador refaz
   const servidor = impressaoDaChave(chavesVapid()!.publica);
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
 /** DELETE { endpoint }: desliga ESTE aparelho. Só o do próprio usuário (antes apagava o de qualquer um). */
 export async function DELETE(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const { endpoint } = await req.json().catch(() => ({ endpoint: null }));
   if (!endpoint || typeof endpoint !== "string") return NextResponse.json({ erro: "endpoint obrigatório" }, { status: 400 });
   await prisma.pushSubscription.deleteMany({ where: { endpoint, userId: session.user!.id } });

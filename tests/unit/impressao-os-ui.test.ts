@@ -75,9 +75,9 @@ describe("tela Impressão da OS", () => {
     await montar(true, { ...CONFIG_RELATORIO_PADRAO, fotos: { ativo: true, cliente: false } });
     expect(chave("fotos").getAttribute("aria-checked")).toBe("false");
     expect(conta()).toBe("10");
-    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar(botao("Salvar"));
-    expect($('[role="alert"]')!.textContent).toBe("Sem permissão para esta ação");
+    expect($('[role="alert"]')!.textContent).toBe("Sem permissão para esta ação. Fale com o administrador.");
     await clicar(botao("Restaurar padrão"));
     expect(conta()).toBe("11");
     expect($('[role="alert"]')).toBeNull();

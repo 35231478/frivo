@@ -103,7 +103,7 @@ export const MSG_AREA_ESCRITORIO = "Essa área é só do escritório.";
 function SemArmazenamento() {
   return (
     <div className="flex flex-col items-center text-center gap-3 py-16 px-4" data-sem-armazenamento>
-      <h2 className="text-lg font-bold text-ink">Não dá para usar o app neste navegador</h2>
+      <h2 className="text-lg font-bold text-ink">Este navegador não abre o app</h2>
       <p className="text-base text-ink-muted max-w-sm">{MSG_SEM_ARMAZENAMENTO}</p>
       <button type="button" onClick={() => window.location.reload()} className="mt-1 w-full max-w-sm rounded-card bg-acento text-white py-3 text-base font-semibold touch-target">
         Tentar de novo
@@ -223,7 +223,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
         <div className="flex items-center justify-between gap-2 px-4 h-14 max-w-2xl mx-auto">
           {/* Prints 05/12: a 390 px, "Frivo · Técnico" saía cortado ("Frivo · Téc…") ao lado da localização, da
               sincronização e do avatar. A marca fica só "Frivo" com o ícone, inteira (nada com reticências) */}
-          <button type="button" onClick={() => irPara({ ver: "dia" })} aria-label="Frivo Técnico, Meu dia"
+          <button type="button" onClick={() => irPara({ ver: "dia" })} aria-label="Frivo, Meu dia"
             className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg font-display font-bold text-ink touch-target" data-marca-topo>
             <FrivoMark size={28} /> <span>Frivo</span>
           </button>

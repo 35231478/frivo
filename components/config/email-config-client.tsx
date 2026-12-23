@@ -59,7 +59,7 @@ export function EmailConfigClient() {
     setCarregando(true); setErroLeitura("");
     try {
       const r = await fetch("/api/email/config");
-      if (!r.ok) { setErroLeitura(await erroDaResposta(r, "Não foi possível carregar a configuração de e-mail.")); return; }
+      if (!r.ok) { setErroLeitura(await erroDaResposta(r, "Não foi possível carregar a configuração de e-mail. Tente de novo.")); return; }
       const d = await r.json();
       setTemApiKey(!!d.temApiKey); setC((p) => ({ ...p, ...d }));
     } catch { setErroLeitura("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
@@ -74,7 +74,7 @@ export function EmailConfigClient() {
     if (apiKey) body.apiKey = apiKey;
     try {
       const res = await fetch("/api/email/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível salvar.")); return; }
+      if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast("Configuração de e-mail salva.");
       if (apiKey) { setTemApiKey(true); setApiKey(""); }
     } catch { setMsg("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

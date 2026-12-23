@@ -72,7 +72,7 @@ export async function aplicarReajuste(empresaId: string, usuarioId: string, d: D
 export async function desfazerReajuste(empresaId: string, usuarioId: string, reajusteId: string) {
   return prisma.$transaction(async (tx) => {
     const reg = await tx.produtoReajustePreco.findFirst({ where: { id: reajusteId, empresaId } });
-    if (!reg) throw new ErroReajuste(404, "Reajuste não encontrado.");
+    if (!reg) throw new ErroReajuste(404, "Reajuste não encontrado. Atualize a página.");
     if (reg.desfeitoEm) throw new ErroReajuste(409, "Este reajuste já foi desfeito.");
     const itens = itensDoReajuste(reg.itens);
     const atuais = await tx.produto.findMany({ where: { empresaId, id: { in: itens.map((i) => i.produtoId) } }, select: { id: true, valorPadrao: true } });

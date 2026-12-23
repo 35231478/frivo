@@ -140,7 +140,7 @@ export const LABELS_TIPO_SERVICO: Record<string, string> = {
   MANUTENCAO_PREVENTIVA: "Manutenção Preventiva",
   MANUTENCAO_CORRETIVA: "Manutenção Corretiva",
   LIMPEZA: "Limpeza",
-  RECARGA_GAS: "Recarga de Gás",
+  RECARGA_GAS: "Recarga de fluido refrigerante",
   VISITA_TECNICA: "Visita Técnica",
   GARANTIA: "Garantia",
   ORCAMENTO: "Orçamento",
@@ -526,7 +526,7 @@ export const LABELS_TIPO_RELATORIO: Record<string, string> = {
 };
 
 export const TITULO_RELATORIO: Record<string, string> = {
-  PMOC: "RELATÓRIO DE MANUTENÇÃO — PMOC",
+  PMOC: "RELATÓRIO DE MANUTENÇÃO DO PMOC",
   MANUTENCAO: "RELATÓRIO DE MANUTENÇÃO",
   MEDICAO: "RELATÓRIO DE MEDIÇÃO",
 };

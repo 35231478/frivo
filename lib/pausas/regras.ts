@@ -32,7 +32,7 @@ export const MSG_MOTIVO_OBRIGATORIO = "Escolha o motivo da pausa.";
 export const MSG_TEXTO_OBRIGATORIO = "Escreva o motivo (pelo menos 3 letras).";
 export const MSG_JA_PAUSADA = "A atividade já está pausada.";
 export const MSG_NAO_PAUSADA = "A atividade não está pausada.";
-export const MSG_NAO_EM_ANDAMENTO = "Só dá para pausar a atividade em andamento (toque em “Cheguei” antes).";
+export const MSG_NAO_EM_ANDAMENTO = "Só a atividade em andamento pode ser pausada. Toque em “Cheguei” antes.";
 export const MSG_SO_IMPEDIMENTO = "Só uma pausa por impedimento encerra a visita como não concluída.";
 
 /** Os dados da operação "pausar" (vêm do aparelho; o servidor confere o motivo no cadastro) */
@@ -94,9 +94,9 @@ export function duracaoCurta(msTotal: number): string {
  * a tela que nasce no servidor, antes de montar no navegador), só "Pausada — motivo" (QA-09: components/os/texto-pausada).
  */
 export function textoPausada(p: { motivo: string; inicio: Date | string }, agora: Date | string | number | null): string {
-  if (agora === null) return `Pausada — ${p.motivo}`;
+  if (agora === null) return `Pausada: ${p.motivo}`;
   const t = typeof agora === "number" ? agora : ms(agora);
-  return `Pausada — ${p.motivo} — há ${duracaoCurta(t - ms(p.inicio))}`;
+  return `Pausada: ${p.motivo}, há ${duracaoCurta(t - ms(p.inicio))}`;
 }
 
 /** A pausa aberta (fim nulo), se houver — a mais recente */

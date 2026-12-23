@@ -15,7 +15,7 @@ import type { ExecucaoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from 
 import type { PedidoDeAceite } from "@/lib/os/aceite-server";
 
 /** g2-50: o (i) e os avisos curtos */
-export const DICA_ACEITE = "Tem alguém do cliente no local? Peça a assinatura. Se não, envie o link para ele confirmar.";
+export const DICA_ACEITE = "Com alguém do cliente no local, peça a assinatura. Sem ninguém, envie o link para a confirmação.";
 export const MSG_ACEITE_SEM_SINAL = "Sem sinal: envie o link depois.";
 export const MSG_ACEITE_SEM_CANAL = "Cliente sem WhatsApp ou e-mail. Fica pendente no portal.";
 /** g2-49: o botão enquanto as gravações desta OS sobem (o link sai sozinho depois) */
@@ -115,14 +115,14 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
     try {
       const res = await fetch(`/api/ordens/${x.os.id}/aceite/enviar`, { method: "POST" });
       const d: PedidoDeAceite & { erro?: string } = await res.json().catch(() => ({}));
-      if (!res.ok) { aba.fechar(); toast(d.erro ?? "Não foi possível enviar o link.", "erro"); return; }
+      if (!res.ok) { aba.fechar(); toast(d.erro ?? "Não foi possível enviar o link. Tente de novo.", "erro"); return; }
       if (d.whatsappUrl) aba.ir(d.whatsappUrl); else aba.fechar();
       const recado = d.whatsappUrl || d.emailEnviado
         ? recadoDoPedido({ whatsapp: !!d.whatsappUrl, emailEnviado: d.emailEnviado, emailPara: d.emailPara, erroEmail: d.erroEmail })
         : { tipo: "info" as const, texto: MSG_ACEITE_SEM_CANAL };
       toast(recado.texto, recado.tipo);
       setPedido(recado.texto);
-    } catch { aba.fechar(); toast("Erro de conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
+    } catch { aba.fechar(); toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
 
   return (

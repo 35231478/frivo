@@ -43,7 +43,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json(r, { status: 201 });
   } catch (e) {
     const ref = respostaRefEmpresa(e);
-    if (ref) return NextResponse.json({ erro: "Produto não encontrado" }, { status: 404 });
+    if (ref) return NextResponse.json({ erro: "Produto não encontrado. Atualize a página." }, { status: 404 });
     if (e instanceof ErroEstoque) return NextResponse.json({ erro: e.message }, { status: 400 });
     throw e;
   }

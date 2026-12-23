@@ -63,7 +63,7 @@ const dica = (rotulo: string) => {
   const b = $(`[data-dica][aria-label="Ajuda: ${rotulo}"]`);
   return b ? txt(document.getElementById(b.getAttribute("aria-describedby") ?? "")) : null;
 };
-const RECUSA = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+const RECUSA = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
 
 beforeAll(async () => {
   // Avisos primeiro e sozinho: importar em paralelo cria duas cópias do módulo simulado
@@ -150,8 +150,8 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
       await abrirLista(permissoesTotais());
       const etiquetas = $$("[data-etiqueta-filtro]").map((e) => txt(e));
       expect(etiquetas).toEqual(expect.arrayContaining([
-        expect.stringContaining("Status: Vencido"), expect.stringContaining("Frequência: Trimestral"),
-        expect.stringContaining("Início da vigência: a partir de 01/01/2026"), expect.stringContaining("Valor: a partir de R$"),
+        expect.stringContaining("Situação: Vencido"), expect.stringContaining("Frequência: Trimestral"),
+        expect.stringContaining("Data de início: a partir de 01/01/2026"), expect.stringContaining("Valor: a partir de R$"),
         expect.stringContaining("Com os cancelados"),
       ]));
       await clicar($("[data-abrir-filtros]"));
@@ -306,7 +306,7 @@ describe("Leva 6A — /contratos/reajustes: a decisão é de quem edita contrato
     respostas["POST /api/contratos/ct1/reajuste"] = RECUSA;
     await abrirReajustes(montarPermissoes({ contratos: ["editar"] }));
     await clicar($("[data-adiar='ct1']"));
-    expect(await toasts()).toEqual([["Sem permissão para esta ação", "erro"]]);
+    expect(await toasts()).toEqual([["Sem permissão para esta ação. Fale com o administrador.", "erro"]]);
     expect(txt($("[data-situacao]"))).toBe("Para aplicar");
     expect(nav.refresh).not.toHaveBeenCalled();
   });
@@ -343,7 +343,7 @@ describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualiz
     await abrirFicha(permissoesTotais());
     expect(botao("Salvar")).toBeTruthy();
     // o status muda pela visualização (ação, como o inativar do cliente): aqui é só a pílula
-    expect($("[title='Mudar status do contrato']")).toBeNull();
+    expect($("[title='Mudar situação do contrato']")).toBeNull();
     expect($("[data-status-contrato='ATIVO']")).toBeTruthy();
     expect($("[data-somente-leitura]")).toBeNull();
     expect($("fieldset[disabled]")).toBeNull();

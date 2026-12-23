@@ -43,7 +43,7 @@ export async function marcarPrecisaOrcamento(ctx: ContextoExecucao, d: PrecisaOr
   const { empresaId, atividade } = ctx;
   if (atividade.status === "CONCLUIDA" || atividade.status === "CANCELADA") return { ok: false, status: 409, erro: MSG_ORCAMENTO_CONCLUIDA };
   const a = await prisma.atividadeOs.findFirst({ where: { id: atividade.id, empresaId }, select: SELECT_ORCAMENTO });
-  if (!a) return { ok: false, status: 404, erro: "Atividade não encontrada" };
+  if (!a) return { ok: false, status: 404, erro: "Atividade não encontrada. Atualize a página." };
   if (d.marcado && pedeOrcamento(a.tipoOs)) return { ok: false, status: 409, erro: MSG_ORCAMENTO_DO_TIPO };
   const observacao = d.marcado ? obsOrcamento(d.observacao) : null;
   if (a.precisaOrcamento === d.marcado && (a.precisaOrcamentoObs ?? null) === observacao) {

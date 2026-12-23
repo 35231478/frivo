@@ -7,7 +7,7 @@ import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
-const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
+const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Anexo não encontrado. Atualize a página." }, { status: 404 });
 
 /**
  * Baixa o anexo da despesa (?inline=1 abre no navegador — só imagem comum e PDF; o resto é sempre download). A conta e

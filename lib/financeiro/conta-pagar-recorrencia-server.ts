@@ -240,7 +240,7 @@ async function cancelarContas(ids: string[], motivo: string, motivoCancelamento?
 /** Pular UMA ocorrência: a conta é cancelada (status, nunca delete) e a regra continua valendo. */
 export async function pularOcorrencia(empresaId: string, contaId: string, motivoCancelamento?: string) {
   const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-  if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+  if (!conta) throw new ErroRecorrencia("Conta não encontrada. Atualize a página.", 404);
   if (!conta.recorrenciaId) throw new ErroRecorrencia("Esta conta não é de uma despesa recorrente.", 400);
   if (!ocorrenciaEditavel({ id: conta.id, refAno: conta.refAno, refMes: conta.refMes, status: conta.status, valorPago: Number(conta.valorPago) })) {
     throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
@@ -439,7 +439,7 @@ export async function encerrarRecorrencia(empresaId: string, id: string, motivo?
 
 async function buscarRegra(empresaId: string, id: string) {
   const regra = await prisma.contaPagarRecorrencia.findFirst({ where: { id, empresaId } });
-  if (!regra) throw new ErroRecorrencia("Despesa recorrente não encontrada.", 404);
+  if (!regra) throw new ErroRecorrencia("Despesa recorrente não encontrada. Atualize a página.", 404);
   return regra;
 }
 
@@ -534,7 +534,7 @@ export async function editarOcorrenciaComEscopo(
   empresaId: string, contaId: string, escopo: EscopoEdicao, mudanca: MudancaDaOcorrencia,
 ) {
   const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-  if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+  if (!conta) throw new ErroRecorrencia("Conta não encontrada. Atualize a página.", 404);
   if (!conta.recorrenciaId) throw new ErroRecorrencia("Esta conta não é de uma despesa recorrente.", 400);
   const alvo = { id: conta.id, refAno: conta.refAno, refMes: conta.refMes, recorrenciaNumero: conta.recorrenciaNumero, status: conta.status, valorPago: Number(conta.valorPago) };
   if (!ocorrenciaEditavel(alvo)) throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
@@ -617,7 +617,7 @@ async function rateioParaRegra(contaId: string, valor: number): Promise<LinhaRat
  */
 export async function tornarContaRecorrente(empresaId: string, contaId: string, d: Omit<DadosRecorrencia, "descricao" | "favorecidoNome" | "inicioAno" | "inicioMes"> & Partial<Pick<DadosRecorrencia, "descricao" | "favorecidoNome" | "inicioAno" | "inicioMes">>, usuarioId?: string | null) {
   const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-  if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+  if (!conta) throw new ErroRecorrencia("Conta não encontrada. Atualize a página.", 404);
   if (conta.recorrenciaId) throw new ErroRecorrencia(MSG_JA_RECORRENTE, 409);
   if (conta.status === "CANCELADO") throw new ErroRecorrencia("Conta cancelada não vira despesa recorrente.", 409);
 

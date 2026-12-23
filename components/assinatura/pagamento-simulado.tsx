@@ -24,7 +24,7 @@ export function PagamentoSimulado({ cobranca }: { cobranca: { asaasCobrancaId: s
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cobranca: cobranca.asaasCobrancaId, resultado }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível simular agora.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível simular agora. Tente de novo.", "erro"); return; }
       setSituacao(resultado);
       toast(resultado === "PAGA" ? "Pagamento simulado." : "Vencimento simulado.");
       router.refresh();

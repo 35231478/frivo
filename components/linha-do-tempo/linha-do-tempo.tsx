@@ -198,7 +198,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
       if (r.status === 409 && Array.isArray(d.conflitos)) { setPedido({ ...pedido, conflitos: d.conflitos, forcar: true, erro: "" }); return; }
       // VO-44: outra pessoa mudou a visita; a tela recarrega para mostrar onde ela está agora
       if (r.status === 409 && d.codigo === "MUDOU") { toast(d.erro, "erro"); setPedido(null); atualizar(); return; }
-      if (!r.ok) { setPedido({ ...pedido, erro: typeof d.erro === "string" ? d.erro : "Não foi possível mover a atividade." }); return; }
+      if (!r.ok) { setPedido({ ...pedido, erro: typeof d.erro === "string" ? d.erro : "Não foi possível mover a atividade. Tente de novo." }); return; }
       toast(`${rotuloDaOs(pedido.atividade.numero)} movida para ${horaDe(pedido.ini)}.`);
       setPedido(null);
       atualizar();

@@ -109,9 +109,9 @@ export function useNotaNfe(inicial: NotaNfeTela | null, aoMudar?: (n: NotaNfeTel
     try {
       const res = await fetch(`/api/fiscal/nfe/${nota.id}`);
       const d = await lerJson(res);
-      if (!res.ok) { if (!silencioso) toast(d.erro ?? "Não foi possível consultar a nota.", "erro"); return; }
+      if (!res.ok) { if (!silencioso) toast(d.erro ?? "Não foi possível consultar a nota. Tente de novo.", "erro"); return; }
       atualizar(d.nota);
-    } catch { if (!silencioso) toast("Sem conexão. Tente novamente.", "erro"); } finally { setConsultando(false); }
+    } catch { if (!silencioso) toast("Sem conexão. Tente de novo.", "erro"); } finally { setConsultando(false); }
   }, [nota, atualizar]);
 
   useEffect(() => {
@@ -126,10 +126,10 @@ export function useNotaNfe(inicial: NotaNfeTela | null, aoMudar?: (n: NotaNfeTel
     try {
       const res = await fetch(`/api/fiscal/nfe/${nota.id}/reenviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       const d = await lerJson(res);
-      if (!res.ok) { setPendencias(d.pendencias ?? []); toast(d.erro ?? "Não foi possível enviar de novo.", "erro"); return; }
+      if (!res.ok) { setPendencias(d.pendencias ?? []); toast(d.erro ?? "Não foi possível enviar de novo. Tente de novo.", "erro"); return; }
       tentativas.current = 0;
       atualizar(d.nota);
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setReenviando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setReenviando(false); }
   }, [nota, atualizar]);
 
   // depois de cancelar ou corrigir: a nota nova e a contagem das consultas automáticas recomeça
@@ -253,13 +253,13 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
         const res = await fetch("/api/fiscal/nfe/proposta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entrada()) });
         const d = await lerJson(res);
         if (n !== pedido.current) return;
-        if (!res.ok || !d?.origem) { setErro(d.erro ?? "Não foi possível montar a nota."); return; }
+        if (!res.ok || !d?.origem) { setErro(d.erro ?? "Não foi possível montar a nota. Tente de novo."); return; }
         setErro("");
         setProposta(d);
         setNaturezaId((v) => v ?? d.naturezaId);
         setSerieId((v) => v ?? d.serieId);
         setInfo((v) => (v === null ? d.informacoesComplementares ?? "" : v));
-      } catch { if (n === pedido.current) setErro("Sem conexão. Tente novamente."); } finally { if (n === pedido.current) setCarregando(false); }
+      } catch { if (n === pedido.current) setErro("Sem conexão. Tente de novo."); } finally { if (n === pedido.current) setCarregando(false); }
     }, proposta ? 450 : 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -272,12 +272,12 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
       const d = await lerJson(res);
       if (!res.ok) {
         if (d.pendencias?.length && proposta) setProposta({ ...proposta, pendencias: d.pendencias });
-        toast(d.erro ?? "Não foi possível emitir a nota.", "erro");
+        toast(d.erro ?? "Não foi possível emitir a nota. Tente de novo.", "erro");
         return;
       }
       setEnviada(d.nota);
       onEmitida?.(d.nota);
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setEmitindo(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEmitindo(false); }
   }
 
   const acompanhada = useMemo<NotaNfeTela | null>(() => {

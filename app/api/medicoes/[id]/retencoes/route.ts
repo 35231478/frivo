@@ -33,7 +33,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const novas: Retencoes = Object.fromEntries(RETENCOES.map((d) => [d.chave, parsed.data[d.chave] ?? null]));
 
   const medicao = await prisma.medicao.findFirst({
@@ -44,7 +44,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       notasFiscais: { select: { status: true } },
     },
   });
-  if (!medicao) return NextResponse.json({ erro: "Medição não encontrada" }, { status: 404 });
+  if (!medicao) return NextResponse.json({ erro: "Medição não encontrada. Atualize a página." }, { status: 404 });
   if (medicao.status === "PAGO" || medicao.status === "CANCELADA") {
     return NextResponse.json({ erro: medicao.status === "PAGO" ? "Medição paga: as retenções não mudam mais." : "Medição cancelada." }, { status: 409 });
   }

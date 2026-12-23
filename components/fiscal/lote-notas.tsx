@@ -36,7 +36,7 @@ export function LoteNotas() {
     setBaixando(true);
     try {
       const r = await fetch(`/api/fiscal/notas/lote?${qs}`);
-      if (!r.ok) { const d = await r.json().catch(() => ({})); toast(d.erro ?? "Não foi possível montar o zip.", "erro"); return; }
+      if (!r.ok) { const d = await r.json().catch(() => ({})); toast(d.erro ?? "Não foi possível montar o zip. Tente de novo.", "erro"); return; }
       const nome = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "notas-fiscais.zip";
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement("a");
@@ -46,7 +46,7 @@ export function LoteNotas() {
       const q = Number(r.headers.get("X-Notas") ?? 0);
       const faltando = Number(r.headers.get("X-Arquivos-Faltando") ?? 0);
       toast(faltando ? `${notas(q)} no zip. Faltou ${faltando === 1 ? "1 arquivo" : `${faltando} arquivos`}: veja o resumo.csv.` : `${notas(q)} no zip.`, faltando ? "info" : "sucesso");
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setBaixando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setBaixando(false); }
   }
 
   return (

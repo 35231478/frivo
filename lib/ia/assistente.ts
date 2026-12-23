@@ -177,7 +177,7 @@ export async function responderPergunta(opts: {
         .join("\n")
         .trim();
       return {
-        resposta: texto || (resp.stop_reason === "max_tokens" ? "A resposta ficou longa demais. Tente uma pergunta mais específica." : "Não consegui montar uma resposta."),
+        resposta: texto || (resp.stop_reason === "max_tokens" ? "A resposta ficou longa demais. Tente uma pergunta mais específica." : "Não foi possível montar uma resposta. Refaça a pergunta."),
         ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo), pistas,
         // sem inventar: o dinheiro e as contagens da resposta têm de ter vindo das ferramentas ou da pergunta
         semFonte: numerosSemFonte(texto, dados, pergunta),

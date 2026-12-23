@@ -21,7 +21,7 @@ async function enviar(url: string, init: RequestInit): Promise<{ ok: boolean; da
     const r = await fetch(url, init);
     return { ok: r.ok, dados: await r.json().catch(() => ({})) };
   } catch {
-    return { ok: false, dados: { erro: "Sem conexão. Tente novamente." } };
+    return { ok: false, dados: { erro: "Sem conexão. Tente de novo." } };
   }
 }
 
@@ -54,7 +54,7 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
     setOcupado(true);
     const { ok, dados } = await enviar(`/api/fiscal/recebidas/${n.id}/compra`, { method: "POST" });
     setOcupado(false);
-    if (!ok) { toast(String(dados.erro ?? "Não foi possível gerar a compra."), "erro"); router.refresh(); return; }
+    if (!ok) { toast(String(dados.erro ?? "Não foi possível gerar a compra. Tente de novo."), "erro"); router.refresh(); return; }
     toast(dados.nova ? "Nota de compra criada. Confira os itens e lance." : "Esta NF-e já estava em Notas de compra. As duas foram ligadas.");
     router.push(hrefCompra(String(dados.notaCompraId)));
   }
@@ -77,7 +77,7 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operacao }),
     });
     setOcupado(false);
-    if (!certo) { toast(String(dados.erro ?? "Não foi possível enviar a manifestação."), "erro"); router.refresh(); return; }
+    if (!certo) { toast(String(dados.erro ?? "Não foi possível enviar a manifestação. Tente de novo."), "erro"); router.refresh(); return; }
     toast("Manifestação enviada à SEFAZ.");
     router.refresh();
   }
@@ -95,7 +95,7 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
     setOcupado(true);
     const { ok, dados } = await enviar(`/api/fiscal/recebidas/${n.id}/gerar`, { method: "POST" });
     setOcupado(false);
-    if (!ok) { toast(String(dados.erro ?? "Não foi possível gerar a conta."), "erro"); router.refresh(); return; }
+    if (!ok) { toast(String(dados.erro ?? "Não foi possível gerar a conta. Tente de novo."), "erro"); router.refresh(); return; }
     toast(`Conta ${dados.numero} gerada${dados.fornecedorCriado ? " e fornecedor cadastrado" : ""}.`);
     router.refresh();
   }
@@ -110,7 +110,7 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
     setOcupado(true);
     const { ok: certo, dados } = await enviar(`/api/fiscal/recebidas/${n.id}/vincular`, { method: "DELETE" });
     setOcupado(false);
-    if (!certo) { toast(String(dados.erro ?? "Não foi possível desfazer o vínculo."), "erro"); return; }
+    if (!certo) { toast(String(dados.erro ?? "Não foi possível desfazer o vínculo. Tente de novo."), "erro"); return; }
     toast("Vínculo desfeito.");
     router.refresh();
   }
@@ -182,7 +182,7 @@ export function OperacaoNaoRealizada({ nota, onFechar }: { nota: NotaRecebidaLin
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operacao: "NAO_REALIZADA", justificativa: texto.trim() }),
     });
     setSalvando(false);
-    if (!ok) { setErro(String(dados.erro ?? "Não foi possível enviar a manifestação.")); return; }
+    if (!ok) { setErro(String(dados.erro ?? "Não foi possível enviar a manifestação. Tente de novo.")); return; }
     toast("Manifestação enviada à SEFAZ.");
     onFechar();
     router.refresh();
@@ -227,7 +227,7 @@ export function ReprocessarChaves({ onFechar }: { onFechar: () => void }) {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaves: texto }),
     });
     setEnviando(false);
-    if (!ok) { setErro(String(dados.erro ?? "Não foi possível pedir o reprocessamento.")); return; }
+    if (!ok) { setErro(String(dados.erro ?? "Não foi possível pedir o reprocessamento. Tente de novo.")); return; }
     const n = Number(dados.enviadas ?? validas.length);
     toast(`${n === 1 ? "Chave enviada" : `${n} chaves enviadas`} à SEFAZ. A nota entra na próxima atualização da lista.`);
     onFechar();
@@ -270,7 +270,7 @@ export function VincularConta({ nota, onFechar }: { nota: NotaRecebidaLinha; onF
     const t = setTimeout(async () => {
       const { ok, dados } = await enviar(`/api/fiscal/recebidas/${nota.id}/contas?q=${encodeURIComponent(q.trim())}`, { method: "GET" });
       if (!vivo) return;
-      if (!ok) { setErro(String(dados.erro ?? "Não foi possível carregar as contas.")); setContas([]); return; }
+      if (!ok) { setErro(String(dados.erro ?? "Não foi possível carregar as contas. Tente de novo.")); setContas([]); return; }
       setErro("");
       const lista = (dados.contas as ContaOpcao[]) ?? [];
       setContas(lista);
@@ -286,7 +286,7 @@ export function VincularConta({ nota, onFechar }: { nota: NotaRecebidaLinha; onF
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contaPagarId: escolhida }),
     });
     setSalvando(false);
-    if (!ok) { setErro(String(dados.erro ?? "Não foi possível vincular.")); return; }
+    if (!ok) { setErro(String(dados.erro ?? "Não foi possível vincular. Tente de novo.")); return; }
     toast(`Nota vinculada à conta ${dados.numero}.`);
     onFechar();
     router.refresh();

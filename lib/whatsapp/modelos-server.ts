@@ -54,7 +54,7 @@ async function doNumero(empresaId: string, id: string) {
 
 export async function editarModelo(empresaId: string, id: string, d: Partial<ModeloEntrada>): Promise<ResultadoCadastro> {
   const atual = await doNumero(empresaId, id);
-  if (!atual) return { ok: false, status: 404, erro: "Modelo não encontrado." };
+  if (!atual) return { ok: false, status: 404, erro: "Modelo não encontrado. Atualize a página." };
   try {
     const m = await prisma.whatsappModelo.update({ where: { id: atual.id }, data: d });
     return { ok: true, modelo: modeloParaTela(m) };

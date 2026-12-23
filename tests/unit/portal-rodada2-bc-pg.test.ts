@@ -146,7 +146,7 @@ describe.skipIf(!URL_PG)("Portal rodada 2 — tipo do problema e urgência (Post
     expect(await prisma.motivoUrgencia.count({ where: { empresaId: "e1" } })).toBe(MOTIVOS_URGENCIA_PADRAO.length);
   });
 
-  it("o chamado grava tipo, urgência e motivo do cliente; o escritório vê 'Urgente — motivo'", async () => {
+  it("o chamado grava tipo, urgência e motivo do cliente; o escritório vê 'Urgente: motivo'", async () => {
     const tipo = await prisma.tipoProblema.findFirst({ where: { empresaId: "e1", nome: "Vazando água / pingando" } });
     const motivo = await prisma.motivoUrgencia.findFirst({ where: { empresaId: "e1", nome: "Equipamento parado" } });
     const os = await osDe(await abrirChamado({ unidadeId: "un1", tipoProblemaId: tipo.id, urgencia: "URGENTE", motivoUrgenciaId: motivo.id }));
@@ -156,7 +156,7 @@ describe.skipIf(!URL_PG)("Portal rodada 2 — tipo do problema e urgência (Post
     logar("e1");
     const { GET } = await import("@/app/api/solicitacoes/route");
     const lista = await (await GET()).json();
-    expect(lista.find((s: any) => s.id === os.id).urgenciaCliente).toBe("Urgente — Equipamento parado");
+    expect(lista.find((s: any) => s.id === os.id).urgenciaCliente).toBe("Urgente: Equipamento parado");
   });
 
   it("tipo de outra empresa, motivo de outro nível ou motivo em Normal: ignorados, o chamado entra do mesmo jeito", async () => {
@@ -191,7 +191,7 @@ describe.skipIf(!URL_PG)("Portal rodada 2 — tipo do problema e urgência (Post
     const h = await hist(muda.id);
     expect(h).toHaveLength(1);
     expect(h[0].usuarioId).toBe("u1");
-    expect(h[0].detalhes).toBe("Cliente informou Urgente — Sala sem condição de uso; escritório classificou como Normal.");
+    expect(h[0].detalhes).toBe("Cliente informou Urgente: Sala sem condição de uso; escritório classificou como Normal.");
     expect(await hist(mantem.id)).toHaveLength(0);
     expect((await prisma.ordemServico.findUnique({ where: { id: muda.id } })).urgenciaCliente).toBe("URGENTE"); // o que o cliente disse fica
   });

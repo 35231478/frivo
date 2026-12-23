@@ -15,7 +15,7 @@ describe("resumo da faixa do topo", () => {
     expect(resumoDosErros({ geral: "  ", campos: { a: " " } })).toBeNull();
   });
   it("só o geral: o geral, sem contagem", () => {
-    expect(resumoDosErros({ geral: "Erro de conexão.", campos: {} })).toEqual({ texto: "Erro de conexão.", quantos: null, itens: [] });
+    expect(resumoDosErros({ geral: "Sem conexão. Tente de novo.", campos: {} })).toEqual({ texto: "Sem conexão. Tente de novo.", quantos: null, itens: [] });
   });
   it("um erro de campo sozinho: a faixa traz o mesmo texto do campo", () => {
     const r = resumoDosErros({ geral: null, campos: { cpfCnpj: "Informe os 14 dígitos do CNPJ." } })!;
@@ -29,8 +29,8 @@ describe("resumo da faixa do topo", () => {
     expect(r.itens.map((i) => i.campo)).toEqual(["nome", "cep", "email"]);
   });
   it("geral + campos: o geral em cima e a contagem embaixo", () => {
-    const r = resumoDosErros({ geral: "Não foi possível salvar.", campos: { nome: "Informe o nome." } })!;
-    expect(r.texto).toBe("Não foi possível salvar.");
+    const r = resumoDosErros({ geral: "Não foi possível salvar. Tente de novo.", campos: { nome: "Informe o nome." } })!;
+    expect(r.texto).toBe("Não foi possível salvar. Tente de novo.");
     expect(r.quantos).toBe("1 campo para corrigir");
   });
   it("o \"Dados inválidos\" genérico (ou a mesma frase do campo) não vira faixa à parte", () => {
@@ -53,9 +53,9 @@ describe("resposta de erro da API", () => {
     expect(e).toEqual({ geral: null, campos: { nome: "Nome curto" } });
   });
   it("só o `erro` de sempre: vai para a faixa", () => {
-    expect(lerErroDaApi({ erro: "Sem permissão" })).toEqual({ geral: "Sem permissão", campos: {} });
+    expect(lerErroDaApi({ erro: "Sem permissão para esta ação. Fale com o administrador." })).toEqual({ geral: "Sem permissão para esta ação. Fale com o administrador.", campos: {} });
     expect(lerErroDaApi({ error: "x" }).geral).toBe("x");
-    expect(lerErroDaApi(null, "Erro ao salvar.").geral).toBe("Erro ao salvar.");
+    expect(lerErroDaApi(null, "Não foi possível salvar. Tente de novo.").geral).toBe("Não foi possível salvar. Tente de novo.");
     expect(lerErroDaApi("texto").geral).toBe("texto");
   });
   it("erro geral diferente dos campos fica junto", () => {

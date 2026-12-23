@@ -70,13 +70,13 @@ describe("Cancelar contagem", () => {
   });
 
   it("o erro do servidor aparece no próprio pedido (e não sai da tela)", async () => {
-    resposta = { status: 409, corpo: { erro: "A contagem já foi aprovada." } };
+    resposta = { status: 409, corpo: { erro: "A contagem já foi aprovada. Atualize a página." } };
     const { CancelarContagem } = await import("@/components/estoque/contagem/acoes-contagem");
     await montar(createElement(CancelarContagem, { id: "c1", numero: "CNT-7" }));
     await clicar($('[data-cancelar="c1"]'));
     await digitar($("[data-motivo-cancelamento]"), "Duplicada");
     await clicar($("[data-confirmar-cancelamento]"));
-    expect(texto($('[role="alert"]'))).toBe("A contagem já foi aprovada.");
+    expect(texto($('[role="alert"]'))).toBe("A contagem já foi aprovada. Atualize a página.");
     expect(navegacao.refresh).not.toHaveBeenCalled();
   });
 });

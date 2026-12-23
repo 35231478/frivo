@@ -43,9 +43,9 @@ export function FichaDesempenho({ tecnicoId, mesInicial, mesAtual }: { tecnicoId
     fetch(`/api/desempenho/colaboradores/${tecnicoId}?mes=${mes}`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setFicha(null); setErro(d.erro ?? "Não foi possível carregar a ficha."); return; }
+      if (!r.ok) { setFicha(null); setErro(d.erro ?? "Não foi possível carregar a ficha. Tente de novo."); return; }
       setFicha(d);
-    }).catch(() => { if (vivo) setErro("Erro de conexão."); });
+    }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [tecnicoId, mes]);
 

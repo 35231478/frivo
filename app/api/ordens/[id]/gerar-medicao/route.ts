@@ -32,7 +32,7 @@ export async function POST(_: NextRequest, { params }: Params) {
     where: { id, empresaId },
     select: { id: true, numero: true, status: true, clienteId: true },
   });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   if (os.status !== "CONCLUIDA") {
     return NextResponse.json({ erro: "Só uma OS CONCLUÍDA pode ser faturada. Conclua a OS antes de gerar a medição." }, { status: 400 });
   }

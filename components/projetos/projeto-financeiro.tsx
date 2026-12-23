@@ -117,7 +117,7 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
         body: JSON.stringify({ plano, faturamento, divisaoTipo: forma.divisaoTipo, divisaoMateriais: faturamento === "SEPARADO" ? divisao : null, recebimentoObs: obs || null, linhas: linhas.map((l) => ({ id: l.id, tipo: l.tipo, vencimento: l.vencimento, valor: l.valor })) }),
       });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o plano."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o plano. Tente de novo."); return; }
       aplicar(d); toast("Plano de recebimento salvo."); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }

@@ -58,9 +58,9 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
       const u = new URLSearchParams({ de, ate, q });
       const r = await fetch(`/api/financeiro/conciliacao/${encodeURIComponent(linha.id)}/buscar?${u}`, { cache: "no-store" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível buscar."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível buscar. Tente de novo."); return; }
       setLista(d.candidatos);
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }, [linha, de, ate, q]);
   useEffect(() => {
     const t = setTimeout(() => void carregar(), 250);
@@ -83,12 +83,12 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaves: sel, ...(!contas?.fecha && ajusteValido && { ajuste }) }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar. Tente de novo.", "erro"); return; }
       // Alguma conta escolhida ainda tem boleto valendo no banco: o lembrete vai junto
       const boleto = escolhidos.some(temBoletoEmitido);
       toast(boleto ? `Lançamento conciliado. ${MSG_BOLETO_AO_CONCILIAR.depois}` : "Lançamento conciliado.", boleto ? "info" : "sucesso");
       onConciliado();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setEnviando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
 
   if (!linha) return null;

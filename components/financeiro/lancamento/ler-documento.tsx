@@ -143,10 +143,10 @@ export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta, arq
     try {
       const r = await fetch("/api/contas-pagar/ler-documento", { method: "POST", body: corpo });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento."); return; }
+      if (!r.ok) { setErro(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento. Tente de novo."); return; }
       setLinha(""); setColando(false); setAberto(false);
       onLido(d as LeituraCompleta, arquivo);
-    } catch { setErro("Erro de conexão."); } finally { setLendo(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setLendo(false); }
   }
   const lerArquivo = (f: File | undefined) => { if (!f) return; const fd = new FormData(); fd.append("arquivo", f); void ler(fd, f); };
   // Foto: reduzida aqui (1600 px, JPEG) antes de ir para a IA, como a foto da etiqueta; PDF vai como está

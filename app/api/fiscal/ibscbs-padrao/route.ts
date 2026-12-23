@@ -30,7 +30,7 @@ export async function PUT(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const v = corpo.safeParse(await req.json().catch(() => null));
-  if (!v.success) return NextResponse.json({ erro: v.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
+  if (!v.success) return NextResponse.json({ erro: v.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const data = { ibscbsClassTribPadrao: v.data.classTrib, ibscbsIndOpPadrao: v.data.indOp };
   const f = await prisma.empresaFiscal.upsert({ where: { empresaId }, update: data, create: { empresaId, ...data }, select: { ibscbsClassTribPadrao: true, ibscbsIndOpPadrao: true } });
   return NextResponse.json({ classTrib: f.ibscbsClassTribPadrao, indOp: f.ibscbsIndOpPadrao });

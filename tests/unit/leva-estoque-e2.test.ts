@@ -175,7 +175,7 @@ describe("leitura da NF-e (layout 4.00)", () => {
 
   it("recusa com motivo: não é NF-e, layout/modelo errado, chave inválida, não autorizada, DOCTYPE, sem itens", () => {
     const erro = (x: string) => { try { lerNfe(x); return null; } catch (e) { expect(e).toBeInstanceOf(ErroNfe); return (e as Error).message; } };
-    expect(erro("")).toBe("Arquivo vazio.");
+    expect(erro("")).toBe("Arquivo vazio. Envie outro.");
     expect(erro("<html><body>oi</body></html>")).toMatch(/não é uma NF-e/);
     expect(erro("isso não é xml <<<")).toMatch(/não é uma NF-e|não é um XML válido/);
     expect(erro(XML1.replace('versao="4.00">\n      <ide>', 'versao="3.10">\n      <ide>'))).toBe("Layout 3.10 não suportado: só NF-e 4.00.");
@@ -284,7 +284,7 @@ describe("importar o XML", () => {
 
   it("avisa quando as duplicatas não batem com o valor da nota", async () => {
     const r = await importar(XML1.replace("<vDup>583.10</vDup></dup>\n      </cobr>", "<vDup>500.00</vDup></dup>\n      </cobr>"));
-    expect(r.json.avisos).toEqual(["As duplicatas somam 1666.20 e a nota 1749.30: as contas a pagar seguem as duplicatas."]);
+    expect(r.json.avisos).toEqual(["As duplicatas somam R$ 1.666,20 e a nota R$ 1.749,30: as contas a pagar seguem as duplicatas."]);
   });
 });
 

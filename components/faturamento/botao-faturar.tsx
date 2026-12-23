@@ -73,12 +73,12 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
     try {
       const r = await fetch(url, corpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.id) { aoErro(d.erro ?? "Não foi possível faturar."); return false; }
+      if (!r.ok || !d.id) { aoErro(d.erro ?? "Não foi possível faturar. Tente de novo."); return false; }
       avisarFaturado(d);
       router.push(hrefEmitirFatura(d.id));
       return true;
     } catch {
-      aoErro("Sem conexão. Tente novamente.");
+      aoErro("Sem conexão. Tente de novo.");
       return false;
     } finally {
       setFaturando(false);
@@ -195,7 +195,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
       <p className="text-sm text-ink flex items-center gap-1">
         Pronto para faturar{valor != null && <> · <strong className="tabular-nums">{formatarMoeda(valor)}</strong></>}
         <Dica rotulo="Faturar" lado="direita"
-          texto="Cria a fatura com os itens e abre a emissão da NFS-e. Retenções vêm do cadastro dos serviços. Cada origem é faturada uma vez só. Parcelado: uma cobrança por mês, cada uma com seu boleto." />
+          texto="Cria a fatura com os itens e abre a emissão da NFS-e, com as retenções do cadastro dos serviços. Parcelado: uma cobrança por mês, cada uma com boleto próprio." />
       </p>
       <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
         <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} aria-label="Parcelas" className={CLASSE_SELECT} data-faturar-parcelas>
@@ -283,7 +283,7 @@ export function ModalFaturarParcial({ origem, faturamento: f, parcelasIniciais =
           </p>
         )}
 
-        <FormField label="Parcelas da conta" dica="A conta a receber desta parte pode sair à vista ou em parcelas mensais, cada uma com seu boleto.">
+        <FormField label="Parcelas da conta" dica="A conta a receber desta parte pode sair à vista ou em parcelas mensais, cada uma com boleto próprio.">
           <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} aria-label="Parcelas" className={`${CLASSE_SELECT} w-full`} data-parcial-parcelas>
             {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n === 1 ? "À vista" : `Em ${n}×`}</option>)}
           </select>

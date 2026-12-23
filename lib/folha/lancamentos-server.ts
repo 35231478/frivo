@@ -37,7 +37,7 @@ async function exigirAberta(empresaId: string, competencia: string) {
 
 async function exigirColaborador(empresaId: string, colaboradorId: string) {
   const c = await prisma.tecnico.findFirst({ where: { id: colaboradorId, empresaId }, select: { id: true, nome: true } });
-  if (!c) throw new ErroLancamento("Colaborador não encontrado", 404);
+  if (!c) throw new ErroLancamento("Colaborador não encontrado. Atualize a página.", 404);
   return c;
 }
 

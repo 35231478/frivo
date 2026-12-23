@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
   let cliente = escolha.paraConferir || !escolha.marca
     ? await prisma.cliente.findFirst({ where: { id: escolha.paraConferir ?? d.clienteId, empresaId }, select: { cpfCnpj: true } })
     : { cpfCnpj: null };
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
 
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
     if (!g.ok) return g.resposta;
     d.clienteId = g.id ?? "";
     cliente = await prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { cpfCnpj: true } });
-    if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+    if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   }
 
   if (regra) {

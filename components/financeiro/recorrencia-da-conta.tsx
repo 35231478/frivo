@@ -47,10 +47,10 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
       const res = await fetch(`/api/contas-pagar/${conta.id}/tornar-recorrente`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível repetir o lançamento."); return; }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível repetir o lançamento. Tente de novo."); return; }
       toast(`Conta ${conta.numero} agora se repete. As próximas já estão abertas.`);
       onPronto();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -105,7 +105,7 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ acao: "ENCERRAR", motivo: `Encerrada ao cancelar a conta ${conta.numero}.` }),
         });
-        if (!r.ok) { const d = await r.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível encerrar a repetição."); return; }
+        if (!r.ok) { const d = await r.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível encerrar a repetição. Tente de novo."); return; }
       }
       // …e em qualquer um dos dois esta conta sai do caminho (cancelada, nunca apagada)
       const res = await fetch(`/api/contas-pagar/${conta.id}/pular`, {
@@ -114,13 +114,13 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
         // a regra já foi encerrada: o caso comum aqui é a conta já estar paga
-        setErro(d.erro ?? "Não foi possível cancelar a conta."); return;
+        setErro(d.erro ?? "Não foi possível cancelar a conta. Tente de novo."); return;
       }
       toast(escopo === "ESTA_E_PROXIMAS"
         ? `Conta ${conta.numero} cancelada e repetição encerrada.`
         : `Conta ${conta.numero} cancelada. A repetição continua.`);
       onPronto();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

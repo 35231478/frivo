@@ -130,12 +130,12 @@ describe("Licitações: a ficha na tela", () => {
     expect($("[data-ler-edital]")).toBeNull();
     expect(txt($("[data-sem-ia]"))).toMatch(/Frivo IA/);
     await act(async () => root?.unmount()); caixa?.remove();
-    resposta = (url) => (url.endsWith("/edital/ler") ? { status: 422, corpo: { erro: "Não foi possível ler este edital." } } : { status: 200, corpo: url.endsWith("/ficha") ? FICHA({ achados: [] }) : {} });
+    resposta = (url) => (url.endsWith("/edital/ler") ? { status: 422, corpo: { erro: "Não foi possível ler este edital. Tente de novo." } } : { status: 200, corpo: url.endsWith("/ficha") ? FICHA({ achados: [] }) : {} });
     await montar({ abaInicial: "edital" });
     expect(txt($("[data-ler-edital]"))).toBe("Ler o edital");
     await clicar($("[data-ler-edital]"));
     expect(chamadas.some((c) => c.url === "/api/licitacoes/l1/edital/ler" && c.metodo === "POST")).toBe(true);
-    expect(document.body.textContent).toContain("Não foi possível ler este edital.");
+    expect(document.body.textContent).toContain("Não foi possível ler este edital. Tente de novo.");
     expect(document.body.textContent).not.toMatch(/Anthropic|chave/);
   });
 

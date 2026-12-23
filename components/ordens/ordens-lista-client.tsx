@@ -129,7 +129,7 @@ const PARAMS_RAPIDOS_OS = ["pedido", "material", "conferencia", "faturar", "orca
 
 /** Princípio 7: o que a lista mostra fica no ⓘ do título, não num parágrafo acima da tabela. É o único lugar
  * com essa explicação (17/12, OP M8: a gaveta Filtros e o ⓘ do período a repetiam). */
-const AJUDA = "As OS do período, pela data agendada ou de execução das atividades e pela data prevista (não pela abertura). OS sem data ficam em Sem agendamento. Status é o estágio da OS e avisa quando vence hoje ou atrasou. Canceladas ficam fora até o filtro de status pedir.";
+const AJUDA = "As OS do período, pela data agendada ou de execução e pela prevista, não pela abertura. Canceladas ficam fora até o filtro de status pedir.";
 
 
 /** A situação do prazo que merece destaque na lista: só o que pede ação (o resto não ganha selo) */
@@ -285,7 +285,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   const rotulosDe = (param: string, rotulos: Record<string, string>) => get(param).split(",").filter(Boolean).map((v) => rotulos[v] ?? v).join(", ");
   const dataCurta = (v: string) => (v ? formatarDiaCivil(v) : "");
   const filtrosOs: FiltroDef[] = [
-          { id: "numero", label: "Número da OS", params: ["numero"], etiqueta: () => `Número: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="Número ou parte dele" rotulo="Número da OS" /> },
+          { id: "numero", label: "Número da OS", params: ["numero"], etiqueta: () => `Identificador: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="Número ou parte dele" rotulo="Número da OS" /> },
           { id: "descricao", label: "Descrição", params: ["descricao"], etiqueta: () => `Descrição: ${get("descricao")}`, render: () => <FiltroTextoUrl param="descricao" navegar={(m) => setParams(m)} placeholder="Uma palavra da descrição" rotulo="Descrição" /> },
           { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${rotuloDe(opcoes.tiposOs, get("tipoOsId"))}`, render: () => (
             <select value={get("tipoOsId")} onChange={(e) => setParams({ tipoOsId: e.target.value || null })} className={inputFiltro(get("tipoOsId"))} aria-label="Tipo de OS">
@@ -358,7 +358,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               {ALERTAS_ATENDIMENTO.map((f) => <option key={f} value={f}>{ROTULO_FILTRO_ATENDIMENTO[f]}</option>)}
             </select>
           ) },
-          { id: "responsavelId", label: "Técnico responsável", params: ["responsavelId"], etiqueta: () => `Responsável: ${rotuloDe(opcoes.usuarios, get("responsavelId"))}`, render: () => <BuscaSelect value={get("responsavelId")} onChange={(v) => setParams({ responsavelId: v || null })} options={opcoes.usuarios} placeholder="Todos" /> },
+          { id: "responsavelId", label: "Responsável", params: ["responsavelId"], etiqueta: () => `Responsável: ${rotuloDe(opcoes.usuarios, get("responsavelId"))}`, render: () => <BuscaSelect value={get("responsavelId")} onChange={(v) => setParams({ responsavelId: v || null })} options={opcoes.usuarios} placeholder="Todos" /> },
           // Sem técnico (painel de pendências): OS em aberto que alguém precisa atribuir (lib/os/sem-tecnico.ts)
           { id: "tecnico", label: "Atribuição", params: ["tecnico"], etiqueta: () => (get("tecnico") === FILTRO_SEM_TECNICO ? "Sem técnico" : `Atribuição: ${get("tecnico")}`), render: () => (
             <select value={get("tecnico")} onChange={(e) => setParams({ tecnico: e.target.value || null })} className={inputFiltro(get("tecnico"))} aria-label="Atribuição">
@@ -498,7 +498,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-              { id: "numero", titulo: "Número", largura: 164, ordenar: "numero", obrigatoria: true },
+              { id: "numero", titulo: "Identificador", largura: 164, ordenar: "numero", obrigatoria: true },
               { id: "cliente", titulo: "Cliente", ordenar: "cliente", obrigatoria: true },
               // O estágio (e o aviso de prazo) logo depois do cliente: é o que se olha primeiro
               // O local de atendimento (a unidade do cliente), como no Field; o endereço dele e a descrição ligam em "Colunas"

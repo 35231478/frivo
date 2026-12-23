@@ -30,7 +30,7 @@ async function fecharNoServidor(competencia: string, rotulo: string, jaFechado: 
   try {
     const r = await fetch("/api/folha/fechar-mes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ competencia }) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) return { erro: d.erro ?? "Não foi possível fechar o mês.", feito: false };
+    if (!r.ok) return { erro: d.erro ?? "Não foi possível fechar o mês. Tente de novo.", feito: false };
     const n = Number(d.colaboradores ?? 0);
     const comDados = Number(d.comDados ?? n);
     const quantos = n === 1 ? "1 colaborador" : `${n} colaboradores`;
@@ -39,7 +39,7 @@ async function fecharNoServidor(competencia: string, rotulo: string, jaFechado: 
     toast(`${rotulo} fechado: ${quantos}${detalhe} na foto do mês.`);
     return { erro: null, feito: true };
   } catch {
-    return { erro: "Erro de conexão.", feito: false };
+    return { erro: "Sem conexão. Tente de novo.", feito: false };
   }
 }
 

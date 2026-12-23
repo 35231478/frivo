@@ -21,10 +21,10 @@ export interface PropsAba {
 export async function enviarAcao(id: string, corpo: Record<string, unknown>, msg: string | null | undefined, campos?: (c: Record<string, string>) => void): Promise<Record<string, unknown> | null> {
   const r = await fetch(`/api/licitacoes/${id}/ficha`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }).catch(() => null);
   const d = await r?.json().catch(() => null);
-  if (!r) { toast("Erro de conexão: nada foi salvo.", "erro"); return null; }
+  if (!r) { toast("Sem conexão: nada foi salvo. Tente de novo.", "erro"); return null; }
   if (!r.ok) {
-    if (campos && d?.campos) campos({ geral: d.erro ?? "Não foi possível salvar.", ...d.campos });
-    else toast(d?.erro ?? "Não foi possível salvar.", "erro");
+    if (campos && d?.campos) campos({ geral: d.erro ?? "Não foi possível salvar. Tente de novo.", ...d.campos });
+    else toast(d?.erro ?? "Não foi possível salvar. Tente de novo.", "erro");
     return null;
   }
   if (msg) toast(msg);

@@ -178,7 +178,7 @@ describe("o porteiro no app", () => {
 
   // PR B: o checklist saiu do Perfil; o motivo da recusa fica em Perfil › Sincronização, com as outras que não subiram
   it("servidor recusa (ex.: veículo inválido): o técnico segue liberado e o aviso aparece em Perfil › Sincronização", async () => {
-    respostaChecklist = { status: 400, corpo: { ok: false, erro: "Veículo não encontrado." } };
+    respostaChecklist = { status: 400, corpo: { ok: false, erro: "Veículo não encontrado. Atualize a página." } };
     await abrirApp(RESUMO());
     await responderTudo();
     await clicar($("[data-porteiro-enviar]"));
@@ -189,7 +189,7 @@ describe("o porteiro no app", () => {
     expect($("[data-erro-envio-checklist]")).toBeNull(); // nada de checklist na lista do Perfil
     await clicar($("[data-linha-perfil='sincronizacao']")); // P-24: pela linha Sincronização (a faixa não abre mais)
     await ate(() => !!$("[data-erro-envio-checklist]"), "aviso em Sincronização");
-    expect($("[data-erro-envio-checklist]")!.textContent).toContain("Veículo não encontrado.");
+    expect($("[data-erro-envio-checklist]")!.textContent).toContain("Veículo não encontrado. Atualize a página.");
   });
 
   it("sem porteiro: já feito hoje (servidor), fora dos dias, ou sem resumo (não obrigado / opção / Frota desligada)", async () => {
@@ -241,7 +241,7 @@ describe("a fila do aparelho (pura)", () => {
   it("envia na ordem; para no primeiro 'tente depois'; descarte guarda o erro", async () => {
     const respostas = [500, 200, 400];
     const corpos: string[] = [];
-    const f = vi.fn(async (_u: string, init: RequestInit) => { corpos.push(JSON.parse(String(init.body)).clientId); const s = respostas.shift() ?? 200; return new Response(JSON.stringify(s === 400 ? { erro: "Dia do checklist inválido." } : {}), { status: s }); });
+    const f = vi.fn(async (_u: string, init: RequestInit) => { corpos.push(JSON.parse(String(init.body)).clientId); const s = respostas.shift() ?? 200; return new Response(JSON.stringify(s === 400 ? { erro: "Dia do checklist inválido. Confira o campo." } : {}), { status: s }); });
     const fila = new FilaDiario(armazemNaMemoria(), { fetch: f as unknown as typeof fetch });
     await fila.registrar(envio("FEITO", "2027-01-01", "a"));
     await fila.enviar(); // 500: fica
@@ -250,7 +250,7 @@ describe("a fila do aparelho (pura)", () => {
     await fila.enviar(); // a: 200, b: 400 (descarta com erro)
     const g = await fila.ler();
     expect(g.pendentes).toEqual([]);
-    expect(g.erro).toBe("Dia do checklist inválido.");
+    expect(g.erro).toBe("Dia do checklist inválido. Confira o campo.");
     expect(g.registros.map((r) => r.dia)).toEqual(["2027-01-02", "2027-01-01"]); // o registro local fica (libera o dia)
     expect(corpos.slice(-2)).toEqual(["a", "b"]);
   });

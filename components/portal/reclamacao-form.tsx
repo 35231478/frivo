@@ -35,7 +35,7 @@ export function ReclamacaoForm({ unidades, equipamentos, inicial }: { unidades: 
       });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao registrar a reclamação."); return; }
       setEnviada(true);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setEnviando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(false); }
   }
 
   if (enviada) {

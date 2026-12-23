@@ -15,10 +15,10 @@ export const LINK_ENTRAR = "/login";
 
 /** Rótulos do CTA (os do briefing). */
 export const CTA = {
-  principal: "Teste grátis por 7 dias",
+  principal: "Começar teste grátis",
   curto: "Teste grátis",
   planos: "Testar grátis",
-  apoio: "Sem cartão de crédito. Cancele quando quiser.",
+  apoio: "Sem cartão de crédito. Nada é cobrado sem a escolha do plano.",
 } as const;
 
 /** Fora dos buscadores até o lançamento (decisão do dono do produto): no dia, `true`. */
@@ -51,7 +51,7 @@ export const URL_SITE = process.env.NEXT_PUBLIC_SITE_URL ?? process.env.NEXTAUTH
 export const SEO = {
   titulo: "Frivo — sistema de gestão para empresas de climatização",
   descricao:
-    "Ordens de serviço, PMOC, equipe em campo, estoque e financeiro num só lugar. Teste grátis por 7 dias, sem cartão de crédito.",
+    "Ordens de serviço, PMOC, equipe em campo, estoque e financeiro num só lugar. Teste grátis, sem cartão de crédito.",
 } as const;
 
 // ── Prints do sistema ───────────────────────────────────────────────────────────────────────────
@@ -70,8 +70,8 @@ export interface Print {
 
 // Numeração do dono do produto (01 a 14) + as telas extras de cada bloco. Todas da empresa de demonstração.
 export const PRINTS = {
-  dashboard: { arquivo: "01-dashboard", tela: "Dashboard", formato: "desktop", alt: "Painel do Frivo com as OS do dia, a agenda e os indicadores" },
-  calendario: { arquivo: "02-calendario-os", tela: "Calendário de OS", formato: "desktop", alt: "Calendário do mês com as ordens de serviço de cada técnico" },
+  dashboard: { arquivo: "01-dashboard", tela: "Painel", formato: "desktop", alt: "Painel do Frivo com as OS do dia, a agenda e os indicadores" },
+  calendario: { arquivo: "02-calendario-os", tela: "Agenda de OS", formato: "desktop", alt: "Agenda do mês com as ordens de serviço de cada técnico" },
   orcamentoAprovado: { arquivo: "03-orcamento-aprovado", tela: "Orçamento aprovado", formato: "desktop", alt: "Orçamento aprovado pelo cliente por link, com a OS gerada e a linha do tempo da proposta" },
   orcamentos: { arquivo: "04-orcamentos", tela: "Orçamentos", formato: "desktop", alt: "Lista de orçamentos com status e totais do período" },
   contratos: { arquivo: "05-contratos", tela: "Contratos", formato: "desktop", alt: "Contratos de manutenção com valor mensal e próxima OS" },
@@ -80,8 +80,8 @@ export const PRINTS = {
   desempenho: { arquivo: "08-desempenho", tela: "Desempenho", formato: "desktop", alt: "Ranking do mês por escore de qualidade, com faixas de bônus e o prêmio em disputa" },
   desempenhoTv: { arquivo: "08-desempenho-tv", tela: "Modo TV", formato: "desktop", alt: "Ranking do mês no modo TV, para a parede da empresa" },
   equipes: { arquivo: "09-equipes", tela: "Colaboradores", formato: "desktop", alt: "Colaboradores com cargo, equipe e atividades" },
-  financeiro: { arquivo: "10-financeiro-painel", tela: "Financeiro", formato: "desktop", alt: "Dashboard financeiro com a receber, a pagar e entradas e saídas dos últimos meses" },
-  appTecnico: { arquivo: "11-app-tecnico", tela: "App do técnico", formato: "celular", alt: "App do técnico com as OS do dia, o endereço e o botão Cheguei" },
+  financeiro: { arquivo: "10-financeiro-painel", tela: "Financeiro", formato: "desktop", alt: "Painel financeiro com a receber, a pagar e entradas e saídas dos últimos meses" },
+  appTecnico: { arquivo: "11-app-tecnico", tela: "App do colaborador", formato: "celular", alt: "App do colaborador com as OS do dia, o endereço e o botão Cheguei" },
   pmoc: { arquivo: "12-pmoc", tela: "PMOC", formato: "desktop", alt: "Cronograma do PMOC com as manutenções geradas para o ano" },
   aceite: { arquivo: "13-aceite", tela: "Aceite do cliente", formato: "celular", alt: "Cliente confirmando o serviço pelo link e avaliando com cinco estrelas" },
   equipamento: { arquivo: "14-equipamento-qr", tela: "Equipamento", formato: "desktop", alt: "Ficha do equipamento com foto, garantia, próxima manutenção e QR Code" },
@@ -94,21 +94,21 @@ export const PRINTS = {
 export const HERO = {
   titulo: "O sistema de gestão feito para empresas de climatização.",
   subtitulo:
-    "Ordens de serviço, PMOC, equipe em campo, estoque e financeiro num só lugar. Rápido, profissional e especializado no seu setor — não é mais um sistema genérico.",
+    "Ordens de serviço, PMOC, equipe em campo, estoque e financeiro num só lugar. O técnico usa o app no celular, mesmo sem sinal.",
 } as const;
 
 // ── 2. A dor ────────────────────────────────────────────────────────────────────────────────────
 
 export const DOR = {
-  titulo: "Gerir uma empresa de climatização não precisa ser um caos de papel e planilha.",
+  titulo: "Gestão de climatização sem papel e sem planilha solta.",
   itens: [
     { icone: "os", texto: "OS perdida e técnico sem saber o que levar." },
-    { icone: "pmoc", texto: "PMOC vencendo e você correndo atrás de documento." },
+    { icone: "pmoc", texto: "PMOC vencendo e documento atrasado." },
     { icone: "aceite", texto: "Nenhuma prova de que o cliente aceitou o serviço." },
     { icone: "equipe", texto: "Equipe sem meta nem ranking." },
     { icone: "financeiro", texto: "Financeiro, nota fiscal e cobrança espalhados." },
   ],
-  fecho: "O Frivo resolve tudo isso — num lugar só, do jeito do seu setor.",
+  fecho: "O Frivo junta tudo num lugar só, com as rotinas da climatização.",
 } as const;
 
 // ── 3. Módulos (zigue-zague) ────────────────────────────────────────────────────────────────────
@@ -134,10 +134,10 @@ export interface Modulo {
 export const MODULOS: Modulo[] = [
   {
     id: "ordens-de-servico",
-    rotulo: "Ordens de serviço + app do técnico",
-    titulo: "Da abertura da OS ao serviço na palma da mão do técnico.",
+    rotulo: "Ordens de serviço e app do colaborador",
+    titulo: "Da abertura da OS ao serviço no celular do técnico.",
     texto:
-      "Agende, distribua a equipe, acompanhe no calendário. O técnico recebe a agenda no celular, executa o checklist, tira fotos e registra medições — funciona até sem internet.",
+      "Agenda, equipe e acompanhamento num lugar só. O técnico recebe as OS no celular, faz o checklist, tira fotos e registra medições, mesmo sem sinal.",
     print: PRINTS.osAtividades,
     printCelular: PRINTS.appTecnico,
     printAbaixo: PRINTS.calendario,
@@ -146,26 +146,26 @@ export const MODULOS: Modulo[] = [
   {
     id: "pmoc",
     rotulo: "PMOC automático",
-    titulo: "PMOC que gera as manutenções sozinho. Exigência legal, resolvida.",
+    titulo: "PMOC com as manutenções geradas no cronograma.",
     texto:
-      "Monte o plano uma vez e o Frivo gera as OS de manutenção no cronograma certo (preventiva mensal, limpeza química semestral...). Emite o documento PMOC com ART, avisa antes de vencer e envia ao cliente. Renova o próximo ano em um clique.",
+      "O plano é montado uma vez, e o Frivo gera as OS de manutenção no cronograma (preventiva mensal, limpeza química semestral). O documento do PMOC sai com a ART, com aviso antes de vencer e envio ao cliente. O ano seguinte se renova em um clique.",
     print: PRINTS.pmoc,
     destaque: true,
   },
   {
     id: "aceite",
     rotulo: "Aceite e avaliação do cliente",
-    titulo: "A prova de que o serviço foi entregue — e a nota do cliente.",
+    titulo: "A prova de que o serviço foi entregue, com a nota do cliente.",
     texto:
-      "Ao concluir, o cliente assina na hora ou confirma por um link, com registro. E avalia com estrelas. Tudo no relatório da OS.",
+      "Ao concluir, o cliente assina na hora ou confirma por link e avalia com estrelas. Tudo fica no relatório da OS.",
     print: PRINTS.aceite,
   },
   {
     id: "desempenho",
     rotulo: "Desempenho da equipe",
-    titulo: "Sua equipe com meta, ranking e bônus — medidos pela qualidade.",
+    titulo: "Equipe com meta, ranking e bônus medidos pela qualidade.",
     texto:
-      "Escore de qualidade por técnico (no prazo, relatório completo, avaliação do cliente, sem retorno), ranking por função, bônus do mês e modo TV pra parede da empresa.",
+      "Escore de qualidade por técnico (prazo, relatório completo, avaliação do cliente, sem retorno), ranking por função, bônus do mês e modo TV para a parede da empresa.",
     print: PRINTS.desempenho,
     extras: [PRINTS.desempenhoTv, PRINTS.equipes],
   },
@@ -174,23 +174,23 @@ export const MODULOS: Modulo[] = [
     rotulo: "Equipamentos com QR",
     titulo: "Cada equipamento com ficha, histórico e QR Code.",
     texto:
-      "Cadastre pela foto da etiqueta, gere o QR, tenha todo o histórico. O técnico lê o QR em campo e já sabe tudo.",
+      "Cadastro pela foto da etiqueta, QR Code e histórico completo. Em campo, o técnico lê o QR e vê a ficha do equipamento.",
     print: PRINTS.equipamento,
     printCelular: PRINTS.qrCelular,
   },
   {
     id: "estoque",
     rotulo: "Estoque, compras e materiais",
-    titulo: "Controle o que entra, o que sai e o que vai pra cada serviço.",
+    titulo: "O que entra, o que sai e o que vai para cada serviço.",
     texto: "Estoque de peças, pedidos de compra, entrada de nota e material vinculado a cada OS.",
     print: PRINTS.estoque,
   },
   {
     id: "financeiro",
-    rotulo: "Financeiro + NFS-e + Boleto",
+    rotulo: "Financeiro, NFS-e e boleto",
     titulo: "Do orçamento à cobrança, sem sair do sistema.",
     texto:
-      "Orçamento com aprovação por link, contas a pagar/receber, nota fiscal de serviço e cobrança por boleto/Pix, integrados.",
+      "Orçamento com aprovação por link, contas a pagar e a receber, nota fiscal de serviço e cobrança por boleto ou Pix, tudo ligado.",
     print: PRINTS.orcamentoAprovado,
     printEmDestaque: true,
     extras: [PRINTS.orcamentos, PRINTS.contratos, PRINTS.financeiro],
@@ -198,8 +198,8 @@ export const MODULOS: Modulo[] = [
   {
     id: "mapa",
     rotulo: "Mapa da equipe",
-    titulo: "Veja onde sua equipe está.",
-    texto: "Acompanhe no mapa a posição dos técnicos em campo.",
+    titulo: "Onde a equipe está.",
+    texto: "A posição dos técnicos em campo, no mapa.",
     print: PRINTS.mapa,
     printEmDestaque: true,
   },
@@ -208,10 +208,10 @@ export const MODULOS: Modulo[] = [
 // ── 4. Por que Frivo ────────────────────────────────────────────────────────────────────────────
 
 export const POR_QUE = {
-  titulo: "Rápido como precisa ser. Especializado como o seu setor merece.",
+  titulo: "Feito para climatização, do campo ao financeiro.",
   colunas: [
-    { icone: "especializado", titulo: "Especializado em climatização", texto: "PMOC, equipamentos, cronogramas do seu jeito — não é genérico adaptado." },
-    { icone: "rapido", titulo: "Simples e rápido", texto: "Sem burocracia; qualquer um usa sem treinamento." },
+    { icone: "especializado", titulo: "Especializado em climatização", texto: "PMOC, equipamentos e cronogramas de manutenção desde a primeira tela." },
+    { icone: "rapido", titulo: "Simples e rápido", texto: "Telas curtas e o app do técnico em poucos toques." },
     { icone: "completo", titulo: "Completo", texto: "Campo, estoque, financeiro, fiscal e gestão de equipe num lugar só." },
   ],
 } as const;
@@ -221,9 +221,9 @@ export const POR_QUE = {
 export const ORIGEM = {
   titulo: "Feito por climatização. Para climatização.",
   paragrafos: [
-    "O Frivo não nasceu numa sala de programadores. Nasceu dentro de uma empresa de climatização de verdade — a Termofrio Engenharia e Clima — no meio da correria de ordem de serviço, PMOC, equipe em campo e cliente esperando.",
-    "Cada tela foi feita resolvendo um problema real do nosso próprio dia a dia — não é teoria de programador. Se existe no Frivo, é porque a gente precisou.",
-    "Por isso ele entende o seu negócio como um sistema genérico nunca vai entender: o PMOC que a lei cobra, o técnico que precisa trabalhar sem sinal, o equipamento com histórico, a prova de que o serviço foi aceito. A gente vive isso todo dia — e colocou tudo num sistema pra você viver melhor.",
+    "O Frivo nasceu dentro de uma empresa de climatização, a Termofrio Engenharia e Clima, no meio da rotina de OS, PMOC, equipe em campo e cliente esperando.",
+    "Cada tela nasceu de um problema real do dia a dia dessa empresa.",
+    "Por isso o Frivo trata o que a climatização exige: o PMOC da lei, o técnico sem sinal, o histórico de cada equipamento e a prova de que o serviço foi aceito.",
   ],
   // Depoimento do fundador (real, enviado por ele) — não é prova social de cliente
   depoimento: {
@@ -240,9 +240,9 @@ export const ORIGEM = {
 export const COMO_FUNCIONA = {
   titulo: "Como funciona",
   passos: [
-    { titulo: "Crie sua conta", texto: "Grátis, sem cartão." },
-    { titulo: "Cadastre clientes e equipe", texto: "Ajudamos a importar." },
-    { titulo: "Comece a abrir OS hoje mesmo", texto: "" },
+    { titulo: "Cadastro da empresa", texto: "Teste grátis, sem cartão." },
+    { titulo: "Equipe e clientes", texto: "Por planilha, na Implantação." },
+    { titulo: "Primeira OS", texto: "" },
   ],
 } as const;
 
@@ -261,8 +261,8 @@ export const PROVA_SOCIAL: { depoimentos: Depoimento[]; numeros: NumeroReal[]; l
 // ── 7. Planos (teaser) ──────────────────────────────────────────────────────────────────────────
 
 export const PLANOS = {
-  titulo: "Comece grátis. Escolha o plano quando decidir.",
-  itens: ["7 dias grátis, sem cartão.", "Planos conforme o tamanho da operação."],
+  titulo: "Teste grátis. Depois, plano mensal.",
+  itens: ["Teste sem cartão de crédito: nada é cobrado sem a escolha do plano.", "Planos conforme o tamanho da operação."],
 } as const;
 
 // ── 8. FAQ (respostas curtas; as completas ficam em /faq) ───────────────────────────────────────
@@ -274,35 +274,35 @@ export const FAQ: { pergunta: string; resposta: string }[] = [
       "Um sistema de gestão para empresas de climatização e refrigeração: ordens de serviço, PMOC, equipe de campo, equipamentos, estoque e financeiro num só lugar.",
   },
   {
-    pergunta: "Pra quem é?",
+    pergunta: "Para quem é?",
     resposta:
       "Para empresas de instalação e manutenção de climatização e refrigeração — de quem tem poucos técnicos a equipes maiores.",
   },
   {
-    pergunta: "Funciona offline no campo?",
+    pergunta: "Funciona sem sinal, no campo?",
     resposta:
-      "Sim. O técnico executa a OS, tira fotos e preenche tudo sem sinal; quando a internet volta, o app sincroniza sozinho.",
+      "Sim. O técnico executa a OS, tira fotos e preenche tudo sem sinal. Quando o sinal volta, o app sincroniza sozinho.",
   },
   {
     pergunta: "Emite nota fiscal e boleto?",
-    resposta: "Sim. Emite nota fiscal de serviço (NFS-e) e gera cobrança por boleto/Pix, integrados ao financeiro.",
+    resposta: "Sim. Emite nota fiscal de serviço (NFS-e) e cobrança por boleto ou Pix, ligadas ao financeiro.",
   },
   {
     pergunta: "Tem teste grátis?",
-    resposta: "Sim — 7 dias grátis, sem cartão de crédito.",
+    resposta: "Sim, sem cartão de crédito. No fim do teste, nada é cobrado sem a escolha do plano.",
   },
   {
     pergunta: "Meus dados estão seguros (LGPD)?",
     resposta:
-      "Sim. Acesso por senha e perfis de permissão, tráfego criptografado e backups. Os dados são tratados conforme a LGPD.",
+      "Sim. Acesso por senha e perfis de permissão, tráfego criptografado e cópias de segurança. Os dados são tratados conforme a LGPD.",
   },
 ];
 
 // ── 9. CTA final ────────────────────────────────────────────────────────────────────────────────
 
 export const CTA_FINAL = {
-  titulo: "Pare de perder tempo com papelada. Comece hoje.",
-  subtitulo: "7 dias grátis, sem cartão. Em minutos você abre sua primeira OS.",
+  titulo: "O teste grátis começa hoje.",
+  subtitulo: "Sem cartão de crédito. Clientes e equipe entram por planilha.",
 } as const;
 
 // ── Navegação ───────────────────────────────────────────────────────────────────────────────────

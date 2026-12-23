@@ -54,10 +54,10 @@ describe("A8: o checklist do veículo no estado do aparelho (puro)", () => {
     await fila.enviar();
     expect((await fila.ler()).erro).toBeNull();
     // "Entendi": o aviso sai sem mexer no resto
-    const outra = new FilaDiario(armazemNaMemoria(), { fetch: vi.fn(async () => json({ erro: "Sem permissão." }, 403)) as unknown as typeof fetch });
+    const outra = new FilaDiario(armazemNaMemoria(), { fetch: vi.fn(async () => json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, 403)) as unknown as typeof fetch });
     await outra.registrar(envio("2027-01-03", "c"));
     await outra.enviar();
-    expect((await outra.ler()).erro).toBe("Sem permissão.");
+    expect((await outra.ler()).erro).toBe("Sem permissão para esta ação. Fale com o administrador.");
     const g = await outra.dispensarErro();
     expect(g.erro).toBeNull();
     expect(g.registros.map((r) => r.dia)).toEqual(["2027-01-03"]);
@@ -243,8 +243,8 @@ describe("PR 1315: só consulta com fila de OS maior que um envio", () => {
       if (!String(url).includes("/sync")) return json({});
       const ops = JSON.parse(String(init!.body)).operacoes as { id: string; tipo: string }[];
       const pessoa = (o: { tipo: string }) => o.tipo === "primeiroAcesso" || o.tipo === "minhaAssinatura";
-      if (!ops.some(pessoa)) return json({ erro: "Sem permissão para esta ação" }, 403);
-      return json({ resultados: ops.map((o) => (pessoa(o) ? { id: o.id, ok: true, status: 201 } : { id: o.id, ok: false, status: 403, erro: "Sem permissão para esta ação" })) });
+      if (!ops.some(pessoa)) return json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
+      return json({ resultados: ops.map((o) => (pessoa(o) ? { id: o.id, ok: true, status: 201 } : { id: o.id, ok: false, status: 403, erro: "Sem permissão para esta ação. Fale com o administrador." })) });
     });
     let ligado = false;
     const motor = new MotorSync(banco, { fetch: servidor as unknown as typeof fetch, online: () => ligado });

@@ -152,30 +152,30 @@ describe("BarraFiltros", () => {
     expect($("[data-filtros-ativos]")).toBeNull();
     expect($<HTMLButtonElement>("[data-limpar-filtros]")!.disabled).toBe(true);
   });
-  it("'Mais filtros' lista os NOMES; escolher um mostra o campo dele (com ×); o × tira o campo e zera o parâmetro", async () => {
+  it("'Mais filtros' abre o painel com todos os campos em linha e, no fim, Limpar e Aplicar filtros; o botão de novo fecha", async () => {
     await barra("");
     await clicar($("[data-mais-filtros]"));
     expect($("[data-mais-filtros]")!.getAttribute("aria-expanded")).toBe("true");
-    expect($$("[data-filtro-opcao]").map(txt)).toEqual(["Status", "Cliente", "Valor (de / até)"]);
+    expect($$("[data-filtro-caixa] > span").map(txt)).toEqual(["Status", "Cliente", "Valor (de / até)"]);
     await clicar($("[data-filtro-opcao=clienteId]"));
-    expect($("[data-menu-filtros]")).toBeNull(); // escolher fecha o menu
+    expect($("[data-painel-filtros]")).toBeNull(); // escolher fecha o menu
     expect($$("[data-filtro-caixa]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["clienteId"]);
-    expect($("[data-filtro-caixa=clienteId] [data-filtro=clienteId]")).not.toBeNull();
+    expect($("[data-limpar-painel]")).not.toBeNull();
     expect($<HTMLButtonElement>("[data-limpar-filtros]")!.disabled).toBe(false); // há um campo aberto para tirar
     await clicar($("[data-mais-filtros]"));
     expect(txt($("[data-filtro-opcao=clienteId]"))).toBe("Cliente"); // marcado como visível (✓)
     await clicar($("[data-filtro-opcao=clienteId]")); // escolher de novo não duplica
     expect($$("[data-filtro-caixa]")).toHaveLength(1);
-    await clicar($("[data-fechar-filtro=clienteId]"));
+    await clicar($("[data-escolher]"));
     expect($("[data-painel-filtros]")).toBeNull();
     expect(navegar).not.toHaveBeenCalled(); // sem valor na URL, só fecha
   });
-  it("filtros com valor na URL aparecem sozinhos e marcados; o botão conta os ativos (busca e período não contam); × num ativo zera os parâmetros dele", async () => {
+  it("com um filtro só, ele fica à vista com o nome e vale na hora; o botão 'Mais filtros' não existe", async () => {
     await barra("mes=2026-10&status=ABERTA&valorMin=10&q=hospital&pagina=3");
     expect($$("[data-filtro-caixa]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["status", "valor"]);
-    expect($$("[data-filtro-caixa][data-filtro-ativo]")).toHaveLength(2);
+    expect($$("[data-mais-filtros]")).toHaveLength(2);
     expect(txt($("[data-filtros-ativos]"))).toBe("2");
-    await clicar($("[data-fechar-filtro=valor]"));
+    await clicar($("[data-escolher]"));
     expect(ultimo()).toEqual({ valorMin: null, valorMax: null });
   });
   it("'Limpar filtros' zera todos os filtros + a busca e deixa o período; só a busca ativa também libera; sem filtros não há 'Mais filtros'", async () => {

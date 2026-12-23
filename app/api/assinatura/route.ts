@@ -36,6 +36,6 @@ export async function POST(req: NextRequest) {
       await aplicarCupom(empresaId, corpo.cupom, "EMPRESA", autor);
       return telaDaAssinatura(empresaId);
     }
-    throw new ErroAssinatura("Ação inválida.", 400);
+    throw new ErroAssinatura("Ação inválida. Atualize a página e tente de novo.", 400);
   });
 }

@@ -29,7 +29,7 @@ export async function exigirImportacao(ctx: Ctx): Promise<
   if (!ehEntidadeImportacao(entidade)) return { ok: false, resposta: NextResponse.json({ erro: "Importação não disponível para este cadastro." }, { status: 404 }) };
   const session = await auth();
   const u = session?.user;
-  if (!u) return { ok: false, resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
+  if (!u) return { ok: false, resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   const doApp = bloqueioPainelTecnico(session);
   if (doApp) return { ok: false, resposta: doApp };
   const permissoes = (u.permissoes ?? {}) as Permissoes;
@@ -55,7 +55,7 @@ export async function exigirExportacao(ctx: Ctx): Promise<
   if (!ehEntidadeImportacao(entidade)) return { ok: false, resposta: NextResponse.json({ erro: "Exportação não disponível para este cadastro." }, { status: 404 }) };
   const session = await auth();
   const u = session?.user;
-  if (!u) return { ok: false, resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
+  if (!u) return { ok: false, resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   const doApp = bloqueioPainelTecnico(session);
   if (doApp) return { ok: false, resposta: doApp };
   if (!temRequisito(PERMISSOES_EXPORTACAO[entidade], (u.permissoes ?? {}) as Permissoes, u.role))

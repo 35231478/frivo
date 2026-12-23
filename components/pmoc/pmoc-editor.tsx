@@ -292,10 +292,10 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/aviso`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a ciência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a ciência. Tente de novo."); return; }
       setCiente(d.tipo); setHistoricoVersao((v) => v + 1);
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setDandoCiencia(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setDandoCiencia(false); }
   }
 
   async function salvar(statusDesejado?: "RASCUNHO" | "PUBLICADO") {
@@ -326,7 +326,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
         method: novo ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar."); return; }
+      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar. Tente de novo."); return; }
       if (novo) {
         // Projetos O-5 (PR D): os equipamentos da obra entram no plano recém-criado (o servidor confere o cliente)
         if (equipamentosDaObra.length) {
@@ -348,7 +348,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       if (antes.status === "PUBLICADO" && status === "RASCUNHO") setFuturas({ contexto: "rascunho" });
       else if (status === "PUBLICADO" && form.dataExpiracao < antes.dataExpiracao) setFuturas({ contexto: "encurtado", apos: form.dataExpiracao });
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(null); }
   }
 
   const titulo = novo ? "Novo PMOC" : pmoc!.nome;
@@ -710,9 +710,9 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoIds: ids }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { onErro(d.erro ?? "Não foi possível adicionar."); return; }
+      if (!res.ok) { onErro(d.erro ?? "Não foi possível adicionar. Tente de novo."); return; }
       onAtualizar(d); setSelecionados(new Set());
-    } catch { onErro("Erro de conexão."); } finally { setOcupado(false); }
+    } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
   async function remover(e: EquipamentoPmoc) {
     // auditoria 05/12, N10: confirmação da casa antes de excluir do plano
@@ -726,9 +726,9 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos?equipamentoId=${e.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { onErro(d.erro ?? "Não foi possível remover."); return; }
+      if (!res.ok) { onErro(d.erro ?? "Não foi possível remover. Tente de novo."); return; }
       onAtualizar(d);
-    } catch { onErro("Erro de conexão."); } finally { setOcupado(false); }
+    } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
   const alternar = (id: string) => setSelecionados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 

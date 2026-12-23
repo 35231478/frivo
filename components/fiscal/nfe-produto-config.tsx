@@ -53,7 +53,7 @@ export function NfeProdutoConfig({ podeEditar }: { podeEditar: boolean }) {
           {a === "regras" && (
             <CadastroPadrao
               entidade="regras-fiscais"
-              ajuda="A regra diz como o produto sai na nota: CFOP, CSOSN, PIS, COFINS e IBS/CBS. Vale para um produto, para um NCM ou para todos. Quando mais de uma serve, vale a de maior prioridade e, no empate, a mais específica."
+              ajuda="Define CFOP, CSOSN, PIS, COFINS e IBS/CBS do produto na nota, para um produto, um NCM ou todos. Quando mais de uma serve, vale a de maior prioridade e, no empate, a mais específica."
               celula={(col, r) => {
                 if (col === "produto") return <span data-vale-para>{valePara(r)}</span>;
                 if (col === "natureza") return <span>{nomeDe(r.natureza) || "Todas"}</span>;
@@ -80,7 +80,7 @@ function SeriesNfe() {
       </div>
       <CadastroPadrao
         entidade="series-nfe"
-        ajuda="Cada série tem a sua sequência. A emissão usa a série padrão. O número de teste não gasta o de produção. Série inativa não numera nota nova."
+        ajuda="Cada série tem sequência própria, e a emissão usa a série padrão. O número de teste não gasta o de produção."
         celula={(col, r) => {
           if (col === "proximoNumero") return <span className="tabular-nums" data-proximo-numero>{formatarNumeroNfe(Number(r.proximoNumero ?? 1))}</span>;
           // Na coluna, o nome curto (o aviso no alto da aba diz que é teste)
@@ -109,7 +109,7 @@ function ConferirRegra({ irParaRegras, podeEditar }: { irParaRegras: () => void;
       const q = new URLSearchParams({ produtoId, naturezaId, destino });
       const r = await fetch(`/api/fiscal/nfe-regra?${q}`);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) setErro({ texto: j.erro ?? "Não deu para conferir agora. Tente de novo.", corrigir: j.corrigir, produtoNome: j.produtoNome });
+      if (!r.ok) setErro({ texto: j.erro ?? "Não foi possível conferir. Tente de novo.", corrigir: j.corrigir, produtoNome: j.produtoNome });
       else setResultado(j as Resultado);
     } catch {
       setErro({ texto: "Sem conexão. Tente de novo." });

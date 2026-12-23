@@ -37,7 +37,7 @@ import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
 
 export const metadata: Metadata = { title: "Orçamentos" };
 
-const AJUDA = "Itens e valores, do rascunho à aprovação. Os contadores do período filtram a lista. Cancelar não apaga nada e o orçamento pode ser reaberto. Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Gerar contrato.";
+const AJUDA = "Cancelar não exclui nada, e o orçamento pode ser reaberto. Aprovado vira OS ou contrato em Gerar OS ou Gerar contrato.";
 
 export default async function OrcamentosPage({
   searchParams,
@@ -173,7 +173,7 @@ export default async function OrcamentosPage({
             tela="orcamentos" padrao="criado" barra={faixa}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-              { id: "codigo", titulo: "Código", largura: 120, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
+              { id: "codigo", titulo: "Número", largura: 120, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
               { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, classe: "truncate" },
               { id: "cliente", titulo: "Cliente", largura: 220, ordenar: "cliente", classe: "truncate" },
               ...(tipos.length ? [{ id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" }] : []),
@@ -183,7 +183,7 @@ export default async function OrcamentosPage({
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, ordenar: "valor", obrigatoria: true },
               { id: "validade", titulo: "Validade", largura: 92 },
               { id: "os", titulo: "OS", alinhar: "centro", largura: 48, oculta: true },
-              { id: "criado", titulo: "Criado", largura: 92, ordenar: "criado" },
+              { id: "criado", titulo: "Data", largura: 92, ordenar: "criado" },
               { id: "acoes", titulo: "Editar", fixa: true, largura: 52, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {

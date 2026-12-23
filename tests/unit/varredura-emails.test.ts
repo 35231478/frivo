@@ -89,7 +89,7 @@ describe("POR-14: sem artigo antes do nome da empresa", () => {
 describe("EML-06: a nova senha do portal tem modelo próprio", () => {
   it("o contato do cliente lê \"portal do cliente\", e a validade na mesma unidade da tela", () => {
     const t = TEMPLATES_PADRAO.find((x) => x.tipo === "PORTAL_RECUPERACAO_SENHA")!;
-    expect(t.assunto).toBe("Nova senha do portal do cliente — {{empresa_nome}}");
+    expect(t.assunto).toBe("Nova senha do portal do cliente · {{empresa_nome}}");
     expect(t.corpo).toContain("portal do cliente");
     expect(t.corpo).not.toContain("sistema");
     const s = ler("lib/portal/recuperacao.ts");
@@ -106,7 +106,7 @@ describe("EML-08: menos repetição", () => {
     expect(mensagemParaHtml(`Acesse: ${url}`, url)).toContain(`<a href="${url}">`);
   });
 
-  it("os assuntos usam \"—\", nunca \"·\"", () => {
+  it("os assuntos usam \"·\", nunca \"—\"", () => {
     for (const t of TEMPLATES_PADRAO) expect(t.assunto, t.tipo).not.toContain(" · ");
   });
 });
@@ -199,13 +199,13 @@ describe("ROBO-03: o assunto do PMOC não repete \"PMOC\"", () => {
   const vars = { pmoc_nome: "PMOC 2026/2027 — Clínica Vitta", empresa_nome: "Polar Climatização", mes_referencia: "maio de 2026" };
 
   it("o plano que já se chama \"PMOC …\" não ganha outro do modelo", () => {
-    expect(substituirVariaveis(modelo.assunto, vars)).toBe("PMOC 2026/2027 — Clínica Vitta — Polar Climatização");
-    expect(substituirVariaveis(mensal.assunto, vars)).toBe("Relatório de maio de 2026 — PMOC 2026/2027 — Clínica Vitta — Polar Climatização");
+    expect(substituirVariaveis(modelo.assunto, vars)).toBe("PMOC 2026/2027 — Clínica Vitta · Polar Climatização");
+    expect(substituirVariaveis(mensal.assunto, vars)).toBe("Relatório de maio de 2026 · PMOC 2026/2027 — Clínica Vitta · Polar Climatização");
     expect(substituirVariaveisHtml("<p>Segue o PMOC <strong>{{pmoc_nome}}</strong>.</p>", vars)).not.toMatch(/PMOC\s+<strong>PMOC/);
     expect(substituirVariaveisHtml("<p>Segue o PMOC {{pmoc_nome}}.</p>", vars)).toBe("<p>Segue o PMOC 2026/2027 — Clínica Vitta.</p>");
   });
 
   it("o plano com outro nome continua com o \"PMOC\" do modelo", () => {
-    expect(substituirVariaveis(modelo.assunto, { ...vars, pmoc_nome: "Matriz 2026" })).toBe("PMOC Matriz 2026 — Polar Climatização");
+    expect(substituirVariaveis(modelo.assunto, { ...vars, pmoc_nome: "Matriz 2026" })).toBe("PMOC Matriz 2026 · Polar Climatização");
   });
 });

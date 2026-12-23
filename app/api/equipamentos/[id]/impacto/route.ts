@@ -13,7 +13,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
-  if (!(await prisma.equipamento.findFirst({ where: { id, empresaId }, select: { id: true } }))) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!(await prisma.equipamento.findFirst({ where: { id, empresaId }, select: { id: true } }))) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const avisos = (await futurasComEquipamento(id, empresaId)).map((p) => {
     const futuras = `${plural(p.n, "OS futura", "OS futuras")} do ${p.nome}`;
     const iniciadas = p.n === 1 ? "iniciada" : "iniciadas";

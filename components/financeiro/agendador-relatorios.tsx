@@ -143,7 +143,7 @@ function Editor({ aberto, inicial, agendaveis, onFechar, onSalvo, editandoId }: 
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         if (j.campos) setErros(j.campos);
-        toast(j.erro ?? "Não foi possível salvar.", "erro");
+        toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro");
         return;
       }
       toast(editandoId ? "Agendamento salvo." : "Agendamento criado.");
@@ -243,7 +243,7 @@ export function AgendadorRelatorios({ inicial, agendaveis, somenteLeitura, email
     try {
       const r = await fetch(`/api/relatorios/agendamentos/${a.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "enviar" }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.erro ?? "Não foi possível enviar.", "erro"); return; }
+      if (!r.ok) { toast(j.erro ?? "Não foi possível enviar. Tente de novo.", "erro"); return; }
       const e = j.envio as EnvioAgendadoTela;
       setLista((l) => l.map((x) => (x.id === a.id ? { ...x, envios: [e, ...x.envios].slice(0, 10) } : x)));
       toast(e.situacao === "ENVIADO" ? "Relatórios enviados." : e.situacao === "PARCIAL" ? "Enviado em parte: veja o histórico." : e.erro ?? "Não enviado.", e.situacao === "FALHOU" ? "erro" : "sucesso");
@@ -253,7 +253,7 @@ export function AgendadorRelatorios({ inicial, agendaveis, somenteLeitura, email
   async function alternarAtivo(a: AgendamentoTela) {
     const r = await fetch(`/api/relatorios/agendamentos/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: !a.ativo }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.erro ?? "Não foi possível alterar.", "erro"); return; }
+    if (!r.ok) { toast(j.erro ?? "Não foi possível alterar. Tente de novo.", "erro"); return; }
     trocar(j.agendamento);
     toast(a.ativo ? "Agendamento pausado." : "Agendamento ativado.");
   }
@@ -262,7 +262,7 @@ export function AgendadorRelatorios({ inicial, agendaveis, somenteLeitura, email
     if (!(await confirmar({ titulo: "Excluir agendamento", mensagem: `Excluir "${a.nome}"? O histórico de envios vai junto.`, confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/relatorios/agendamentos/${a.id}`, { method: "DELETE" });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.erro ?? "Não foi possível excluir.", "erro"); return; }
+    if (!r.ok) { toast(j.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     setLista((l) => l.filter((x) => x.id !== a.id));
     toast("Agendamento excluído.");
   }

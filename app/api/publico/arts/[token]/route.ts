@@ -21,7 +21,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 export async function POST(req: NextRequest, { params }: Params) {
   const { token } = await params;
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!form) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   return responderPublicoArt(req, async () => {
     const parsed = renovacaoSchema.safeParse(textosDoForm(form));
     if (!parsed.success) { 

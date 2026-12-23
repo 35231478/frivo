@@ -53,7 +53,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const eu = guard.session.user!;
   const { id } = await params;
   const u = await carregar(id, eu);
-  if (!u) return NextResponse.json({ erro: "Usuário não encontrado" }, { status: 404 });
+  if (!u) return NextResponse.json({ erro: "Usuário não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ email: u.email, temLogin: true, acessoAtivo: u.ativo, role: u.role, ...(await estadoDoConvite(u)), doisFatores: await doisFatoresDe(u) });
 }
 
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
   if (id === eu.id) return NextResponse.json({ erro: "Para trocar a sua senha, use Meu perfil › Senha." }, { status: 400 });
   const u = await carregar(id, eu);
-  if (!u) return NextResponse.json({ erro: "Usuário não encontrado" }, { status: 404 });
+  if (!u) return NextResponse.json({ erro: "Usuário não encontrado. Atualize a página." }, { status: 404 });
   if (permissoesExcedentes(eu.permissoes as Permissoes, permissoesDoUsuario(u), eu.role).length > 0)
     return NextResponse.json({ erro: "Este usuário tem acessos além dos do usuário atual; só um administrador pode mexer no acesso dele (convite e verificação em duas etapas)." }, { status: 403 });
 
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const r = await cancelarConviteLogin(u, { podeInativar: trava(false) });
     return r.ok ? resposta() : NextResponse.json({ erro: r.erro }, { status: r.status });
   }
-  if (body?.acao !== "convidar") return NextResponse.json({ erro: "Ação inválida." }, { status: 400 });
+  if (body?.acao !== "convidar") return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
   // Quem já entrou e foi inativado volta pelo "Reativar" da lista (com a senha dele), não por convite
   const r = await convidarLogin(u, { enviadoPorId: eu.id, baseUrl: urlBasePublica(req.nextUrl.origin), porEmail: body?.canal !== "link", podeReativar: trava(true) });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

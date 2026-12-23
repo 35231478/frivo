@@ -163,7 +163,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
   const carregar = useCallback(async () => {
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!r?.ok) { setErroGeral(d?.erro ?? "Não foi possível abrir a planilha."); return; }
+    if (!r?.ok) { setErroGeral(d?.erro ?? "Não foi possível abrir a planilha. Tente de novo."); return; }
     setCaps(doServidor(d.capitulos)); setVersao(d.versao); setDiasPrazo(d.diasPrazo ?? null); setMedido(d.medido ?? null); setAditivos(d.aditivos ?? null); setSujo(false); setErros({}); setErroGeral(""); setMudouFora(false);
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -261,7 +261,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
       if (res.status === 409 && !d?.campos) { setMudouFora(true); setErroGeral(d?.erro ?? "A planilha mudou."); return; }
       if (!res.ok) {
         if (d?.campos) { const e2 = errosNaTela(caps, d.campos); setErros(e2); focarErro(Object.keys(e2)[0]); }
-        setErroGeral(d?.erro ?? "Não foi possível salvar a planilha.");
+        setErroGeral(d?.erro ?? "Não foi possível salvar a planilha. Tente de novo.");
         return;
       }
       marcarFormularioSalvo();
@@ -290,7 +290,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
     if (!caps?.length) return;
     if (!(await confirmar({ titulo: "Salvar os capítulos como padrão da empresa?", mensagem: "As próximas planilhas de custo começam com estes capítulos e grupos. As obras que já começaram não mudam.", confirmarTexto: "Salvar" }))) return;
     const res = await fetch("/api/projetos/capitulos-padrao", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ capitulos: caps.filter((c) => c.nome.trim()).map((c) => ({ nome: c.nome.trim(), grupo: grupoDe(c.grupo) })) }) }).catch(() => null);
-    if (!res?.ok) { toast("Não foi possível salvar os capítulos padrão.", "erro"); return; }
+    if (!res?.ok) { toast("Não foi possível salvar os capítulos padrão. Tente de novo.", "erro"); return; }
     toast("Capítulos padrão da empresa salvos."); void apoio.recarregar();
   }
 
@@ -617,7 +617,7 @@ function ImportarPlanilhaObra({ base, temItens, onFechar, onAplicar }: { base: s
       const fd = new FormData(); fd.append("arquivo", arquivo); if (ligadas) fd.append("ligadas", JSON.stringify(ligadas));
       const res = await fetch(`${base}/importar`, { method: "POST", body: fd });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível ler o arquivo."); return; }
+      if (!res.ok) { setErro(d?.erro ?? "Não foi possível ler o arquivo. Tente de novo."); return; }
       setPrevia(d); setLigando(d.colunas.faltando.length > 0);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
@@ -684,7 +684,7 @@ function CopiarPlanilha({ base, planilha, temItens, onFechar, onCopiado }: { bas
     try {
       const res = await fetch(`${base}/copiar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origemId: origem }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível copiar."); return; }
+      if (!res.ok) { setErro(d?.erro ?? "Não foi possível copiar. Tente de novo."); return; }
       toast(`${d.itens} itens copiados.`); onCopiado();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }

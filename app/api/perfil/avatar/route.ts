@@ -11,7 +11,7 @@ import { fotoDoUsuario } from "@/lib/usuario/foto-server";
  */
 export async function GET() {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   return respostaFoto(await fotoDoUsuario(session.user!.empresaId, session.user!.id));
 }
 
@@ -23,11 +23,11 @@ const schema = z.object({
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos" }, { status: 400 });
+    return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   }
   // O tipo é decidido pelos BYTES (HTML/SVG disfarçado é recusado); grava o data URL normalizado
   const foto = validarFoto(parsed.data.imagem);

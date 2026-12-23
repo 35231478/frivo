@@ -11,7 +11,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const parsed = modeloSchema.partial().safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    return NextResponse.json({ erro: issue?.message ?? "Dados inválidos", campo: issue?.path.join(".") }, { status: 400 });
+    return NextResponse.json({ erro: issue?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campo: issue?.path.join(".") }, { status: 400 });
   }
   const r = await editarModelo(guard.session.user.empresaId, id, parsed.data);
   if (!r.ok) return NextResponse.json({ erro: r.erro, campo: r.campo }, { status: r.status });
@@ -22,6 +22,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const guard = await exigirPermissao("atendimento", "gerenciar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  if (!(await excluirModelo(guard.session.user.empresaId, id))) return NextResponse.json({ erro: "Modelo não encontrado." }, { status: 404 });
+  if (!(await excluirModelo(guard.session.user.empresaId, id))) return NextResponse.json({ erro: "Modelo não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

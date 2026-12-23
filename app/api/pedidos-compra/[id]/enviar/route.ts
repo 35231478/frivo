@@ -18,19 +18,19 @@ import { saudacao } from "@/lib/mensagens/saudacao";
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return barrado;
   const { id } = await params;
   const u = session.user!;
   const empresaId = u.empresaId;
   const pedido = await carregarPedido(id, empresaId);
-  if (!pedido) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  if (!podeEnviarPedido(u, pedido)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  if (!pedido) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
+  if (!podeEnviarPedido(u, pedido)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const semModulo = await exigirModuloNaApi(empresaId, "compras");
   if (semModulo) return semModulo;
   const corpo = pedidoCompraEnvioSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Canal de envio inválido." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Canal de envio inválido. Atualize a página e tente de novo." }, { status: 400 });
   const { canal } = corpo.data;
   if (canal !== "BAIXAR" && pedidoEncerrado(pedido.status)) {
     return NextResponse.json({ erro: `Pedido ${LABEL_STATUS_PEDIDO[pedido.status as StatusPedido].toLowerCase()}: o envio ao fornecedor não é mais possível.` }, { status: 409 });
@@ -53,13 +53,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!f.email?.trim()) return NextResponse.json({ erro: `O fornecedor ${f.nome} não tem e-mail no cadastro.` }, { status: 400 });
     tipo = "ENVIADO_EMAIL";
     if (await emailConfigAtiva(empresaId)) {
-      const r = await enviarPedidoCompra(id).catch(() => ({ ok: false, erro: "Erro no envio." } as { ok: boolean; erro?: string }));
-      if (!r.ok) return NextResponse.json({ erro: r.erro ?? "Não foi possível enviar o e-mail." }, { status: 502 });
+      const r = await enviarPedidoCompra(id).catch(() => ({ ok: false, erro: "E-mail não enviado. Tente de novo." } as { ok: boolean; erro?: string }));
+      if (!r.ok) return NextResponse.json({ erro: r.erro ?? "Não foi possível enviar o e-mail. Tente de novo." }, { status: 502 });
       emailEnviado = true;
       detalhe = `${f.nome} · ${f.email}`;
     } else {
       // Sem o Resend configurado: abre o e-mail do usuário, já com o link do PC
-      const assunto = `Pedido de Compra ${pedido.numero} — ${await nomeDaEmpresa(empresaId)}`.trim();
+      const assunto = `Pedido de compra ${pedido.numero} · ${await nomeDaEmpresa(empresaId)}`.trim();
       const texto = `${saudacao(f.nome)}\n\nSegue o Pedido de Compra ${pedido.numero} para cotação${pedido.prazoNecessario ? ` (necessário até ${formatarData(pedido.prazoNecessario)})` : ""}:\n${publicUrl}\n\nInforme preço, validade e prazo de entrega de cada item.`;
       mailtoUrl = `mailto:${encodeURIComponent(f.email.trim())}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`;
       detalhe = `pelo e-mail do usuário, para ${f.email}`;

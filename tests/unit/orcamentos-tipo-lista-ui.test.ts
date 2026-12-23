@@ -56,7 +56,7 @@ describe("CO-21: o Tipo só com proposta de contrato", () => {
   it("empresa com proposta de contrato: o Tipo aparece como antes, com Proposta de Contrato", async () => {
     await montar(TIPOS);
     expect(cartoes()).toEqual(["situacoes", "tipo", "inativos"]);
-    expect([...document.querySelectorAll("[data-corpo-filtro='tipo'] option")].map((o) => o.textContent)).toContain("Proposta de Contrato");
+    expect([...document.querySelectorAll("[data-cartao-filtro='tipo'] option")].map((o) => o.textContent)).toContain("Proposta de Contrato");
   });
 
   it("endereço antigo com ?tipo= e sem proposta: o filtro fica para dar para tirar", async () => {

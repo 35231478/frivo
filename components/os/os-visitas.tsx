@@ -69,12 +69,12 @@ export function OsVisitas({ osId, onMudou }: { osId: string; onMudou?: () => voi
     try {
       const res = await fetch(`/api/ordens/${osId}/visitas`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar as visitas."); return false; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar as visitas. Tente de novo."); return false; }
       setEstado(d.estado); setDialogo(null); setMarcados(new Set()); setDestino("");
       toast(feito);
       onMudou?.();
       return true;
-    } catch { setErro("Erro de conexão."); return false; } finally { setEnviando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); return false; } finally { setEnviando(false); }
   }
   const abrir = (d: Dialogo) => { setErro(""); setDialogo(d); };
 

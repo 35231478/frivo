@@ -27,10 +27,10 @@ export function DesfazerReajuste({ contratoId, ano, valorAnterior }: { contratoI
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "DESFAZER", ano }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível desfazer o reajuste.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível desfazer o reajuste. Tente de novo.", "erro"); return; }
       toast(d.texto ?? "Reajuste desfeito.");
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
   }
 
   return (

@@ -51,7 +51,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
     fetch(`/api/estoque/contagens/${contagemId}?para=contar`, { cache: "no-store" })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) { if (r.status !== 0) setFalhaCarga(j.erro ?? "Não foi possível abrir a contagem."); return; }
+        if (!r.ok) { if (r.status !== 0) setFalhaCarga(j.erro ?? "Não foi possível abrir a contagem. Tente de novo."); return; }
         setDados(j); gravar(chaveDados(contagemId), j);
       })
       .catch(() => { if (!copia) setFalhaCarga("Sem sinal e sem cópia desta contagem no aparelho."); });
@@ -113,7 +113,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
     e.preventDefault();
     if (!atual) return;
     const q = lerQuantidade(valor);
-    if (q == null) { setErro("Quantidade inválida."); return; }
+    if (q == null) { setErro("Quantidade inválida. Confira o campo."); return; }
     const f = enfileirar(fila, { produtoId: atual.produtoId, quantidade: q, contadoEm: new Date().toISOString() });
     mudarFila(f);
     if (!itens.some((i) => i.produtoId === atual.produtoId)) setDados((d) => (d ? { ...d, itens: [...d.itens, atual] } : d));
@@ -200,7 +200,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
         <form onSubmit={(e) => { e.preventDefault(); void procurar(busca); }} className="flex gap-2">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2" />
-            <input value={busca} onChange={(e) => { setBusca(e.target.value); setParaIncluir(null); }} enterKeyHint="search" placeholder="Nome ou código" aria-label="Procurar produto" data-busca
+            <input value={busca} onChange={(e) => { setBusca(e.target.value); setParaIncluir(null); }} enterKeyHint="search" placeholder="Nome ou código" aria-label="Pesquisar produto" data-busca
               className="w-full h-12 rounded-lg border border-surface-campo pl-9 pr-3 text-base focus:outline-none focus:ring-4 focus:ring-acento/15" />
           </div>
           <button type="button" onClick={() => setLeitor(true)} aria-label="Ler código de barras" className="h-12 w-12 rounded-lg border border-surface-border inline-flex items-center justify-center" data-abrir-leitor>

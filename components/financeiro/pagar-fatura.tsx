@@ -55,11 +55,11 @@ export function PagarFatura({ cartaoId, mes, aPagar, contas, contaPadraoId, hoje
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mes, ...f }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(d.campos ?? {}); toast(d.erro ?? "Não foi possível registrar o pagamento.", "erro"); return; }
+      if (!r.ok) { setErros(d.campos ?? {}); toast(d.erro ?? "Não foi possível registrar o pagamento. Tente de novo.", "erro"); return; }
       toast(MSG_PAGAR_FATURA.pago(rotuloMesFatura(mes)));
       setAberto(false);
       router.refresh();
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setSalvando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
   return (

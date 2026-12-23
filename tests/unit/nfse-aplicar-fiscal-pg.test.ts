@@ -167,7 +167,7 @@ describe.skipIf(!URL_PG)("NFS-e: aplicar dados fiscais em massa (PostgreSQL real
       logar(p);
       const r = await aplicar(["s1", "s2"], { codigoLc116: "14.06" });
       expect(r.status).toBe(403);
-      expect(r.json.erro).toBe("Sem permissão para esta ação");
+      expect(r.json.erro).toBe("Sem permissão para esta ação. Fale com o administrador.");
     }
     expect(await todos()).toEqual(antes);
     expect(eventos().map((e: any) => e.recusado)).toEqual(["sem_permissao", "sem_permissao", "sem_permissao", "sem_permissao"]);
@@ -204,7 +204,7 @@ describe.skipIf(!URL_PG)("NFS-e: aplicar dados fiscais em massa (PostgreSQL real
   it("dados num formato que não é objeto: 400 (requisição inválida)", async () => {
     const r = await aplicar(["s1"], undefined, { dados: ["codigoLc116"] });
     expect(r.status).toBe(400);
-    expect(r.json.erro).toBe("Requisição inválida");
+    expect(r.json.erro).toBe("Pedido inválido. Atualize a página e tente de novo.");
   });
 
   it("o log registra quem, a ação, os campos aplicados (sem os valores) e o resumo", async () => {

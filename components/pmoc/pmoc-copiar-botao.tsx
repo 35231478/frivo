@@ -13,9 +13,9 @@ export async function copiarPmoc(id: string, ir: (url: string) => void): Promise
   try {
     const res = await fetch(`/api/pmocs/${id}/copia`, { method: "POST" });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) { toast(d.erro ?? "Não foi possível copiar o PMOC.", "erro"); return; }
+    if (!res.ok) { toast(d.erro ?? "Não foi possível copiar o PMOC. Tente de novo.", "erro"); return; }
     ir(`/pmoc/${d.id}?copia=1`);
-  } catch { toast("Erro de conexão.", "erro"); }
+  } catch { toast("Sem conexão. Tente de novo.", "erro"); }
 }
 
 /** "Criar cópia": duplica como Rascunho (sem a ART) e abre a cópia no editor. Exige pmoc.criar. */

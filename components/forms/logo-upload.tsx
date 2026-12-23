@@ -34,13 +34,13 @@ export function LogoUpload({ clienteId, logoInicial, compacto }: LogoUploadProps
       });
       if (!res.ok) {
         const err = await res.json();
-        setErro(err.erro ?? "Erro ao enviar logo.");
+        setErro(err.erro ?? "Não foi possível enviar a logo. Tente de novo.");
         return;
       }
       const data = await res.json();
       setLogo(data.logo);
     } catch {
-      setErro("Erro de conexão.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -54,10 +54,10 @@ export function LogoUpload({ clienteId, logoInicial, compacto }: LogoUploadProps
     setErro("");
     try {
       const res = await fetch(`/api/clientes/${clienteId}/logo`, { method: "DELETE" });
-      if (!res.ok) { setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível excluir o logo."); return; }
+      if (!res.ok) { setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível excluir o logo. Tente de novo."); return; }
       setLogo(null);
     } catch {
-      setErro("Erro de conexão.");
+      setErro("Sem conexão. Tente de novo.");
     }
   }
 

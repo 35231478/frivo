@@ -24,7 +24,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const aConferir = await respostaPortaoConferencia(empresaId, guard.session.user!, id);
   if (aConferir) return aConferir;
   const r = await faturarMateriaisDaOs({ empresaId, usuarioId: guard.session.user!.id, osId: id });
-  if (r.tipo === "nao-encontrado") return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (r.tipo === "nao-encontrado") return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   if (r.tipo === "bloqueado" || r.tipo === "vazio") return NextResponse.json({ erro: r.erro }, { status: 400 });
   return NextResponse.json({ fatura: r.fatura, total: r.total, itens: r.itens }, { status: 201 });
 }

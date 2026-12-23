@@ -110,19 +110,19 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
         const res = await fetch(`/api/clientes/${clienteId}/contatos`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao criar contato."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível criar o contato. Tente de novo."); return; }
         const novo = await res.json();
         setContatos((prev) => [...prev, novo]);
       } else {
         const res = await fetch(`/api/clientes/${clienteId}/contatos/${editando}`, {
           method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao atualizar."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível atualizar. Tente de novo."); return; }
         const atualizado = await res.json();
         setContatos((prev) => prev.map((c) => (c.id === editando ? atualizado : c)));
       }
       setEditando(null);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   // "Tornar principal" (como nos locais): o servidor tira o principal anterior na mesma transação
@@ -132,9 +132,9 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
       const res = await fetch(`/api/clientes/${clienteId}/contatos/${id}`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _marcarPrincipal: true }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este contato o principal."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este contato o principal. Tente de novo."); return; }
       setContatos((prev) => prev.map((c) => ({ ...c, principal: c.id === id })));
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }
 
   // Inativar e reativar pelo botão padrão dos cadastros (InativarRegistro): o mesmo texto e o impacto

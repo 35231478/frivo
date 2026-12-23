@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
   const parsed = medicaoSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { erro: "Dados inválidos", detalhes: parsed.error.flatten() },
+      { erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() },
       { status: 400 }
     );
   }
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
 
   // Garante que o cliente pertence ao tenant
   const cliente = await prisma.cliente.findFirst({ where: { id: data.clienteId, empresaId } });
-  if (!cliente) return NextResponse.json({ erro: "Cliente inválido" }, { status: 400 });
+  if (!cliente) return NextResponse.json({ erro: "Cliente inválido. Escolha outro." }, { status: 400 });
 
   // Serviços/produtos do catálogo precisam ser da mesma empresa
   try {

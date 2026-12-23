@@ -89,7 +89,7 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>
                   <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-36 sm:min-w-[260px]">Contrato</th>
-                  <th className="text-left font-semibold px-3 py-2">Status</th>
+                  <th className="text-left font-semibold px-3 py-2">Situação</th>
                   <th className="text-left font-semibold px-3 py-2">Situação</th>
                   <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">A faturar</th>
                   <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">A vencer</th>

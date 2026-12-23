@@ -41,7 +41,7 @@ async function montar(el: (m: typeof import("@/components/orcamento/topo-lista-l
 }
 
 describe("Leads do site: o alto da lista", () => {
-  it("título, total e Filtros; o Status vira etiqueta e o X tira", async () => {
+  it("título, total e a Situação à vista (um filtro só: sem botão nem etiqueta)", async () => {
     nav.qs = "status=descartados";
     await montar((m) => createElement(m.TopoListaLeads, { total: 4, status: STATUS }));
     const topo = $("[data-cabecalho-lista]")!;

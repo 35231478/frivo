@@ -105,7 +105,7 @@ export function PortalAcessoContato({
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
         if (e.administradorAtual) { setAdminAtual(e.administradorAtual); return; }
-        setFb({ t: "erro", m: e.erro ?? "Erro ao salvar." }); return;
+        setFb({ t: "erro", m: e.erro ?? "Não foi possível salvar. Tente de novo." }); return;
       }
       const papelMudou = mexeuNoPapel || !!administradorAnterior;
       setAdminAtual(null); setMexeuNoPapel(false);
@@ -118,7 +118,7 @@ export function PortalAcessoContato({
         : data.conviteEnviado ? { t: "ok", m: textoConviteEnviado(email, data.validadeConviteHoras) }
         : { t: "erro", m: `Acesso liberado, mas o convite por e-mail não saiu (${data.conviteErro ?? "erro no envio"}). Repasse a senha provisória abaixo ou pelo WhatsApp.` });
       onChange?.({ temAcesso: true, senhaProvisoria: data.conviteEnviado ? null : data.senhaProvisoria ?? null, acessoConcedidoEm: data.acessoConcedidoEm ?? null, papelMudou });
-    } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
+    } catch { setFb({ t: "erro", m: "Sem conexão. Tente de novo." }); } finally { setSalvando(false); setAcao(null); }
   }
 
   async function gerarNova() {
@@ -126,12 +126,12 @@ export function PortalAcessoContato({
     setFb(null); setSalvando(true); setAcao("gerar");
     try {
       const res = await fetch(`/api/clientes/${clienteId}/contatos/${contatoId}/acesso-portal`, { method: "POST" });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setFb({ t: "erro", m: e.erro ?? "Erro ao gerar a senha." }); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setFb({ t: "erro", m: e.erro ?? "Não foi possível gerar a senha. Tente de novo." }); return; }
       const data = await res.json();
       setTemAcesso(true); setSenhaProvisoria(data.senhaProvisoria ?? null); setCopiou(false);
       setFb({ t: "ok", m: "Senha provisória gerada. Repasse ao contato." });
       onChange?.({ temAcesso: true, senhaProvisoria: data.senhaProvisoria ?? null, acessoConcedidoEm: data.acessoConcedidoEm ?? null });
-    } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
+    } catch { setFb({ t: "erro", m: "Sem conexão. Tente de novo." }); } finally { setSalvando(false); setAcao(null); }
   }
 
   async function enviarConvite() {
@@ -141,7 +141,7 @@ export function PortalAcessoContato({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setFb({ t: "erro", m: data.erro ?? "Convite não enviado." }); return; }
       setFb({ t: "ok", m: textoConviteEnviado(data.email ?? email, data.validadeHoras) });
-    } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
+    } catch { setFb({ t: "erro", m: "Sem conexão. Tente de novo." }); } finally { setSalvando(false); setAcao(null); }
   }
 
   async function copiar() {
@@ -150,7 +150,7 @@ export function PortalAcessoContato({
   }
 
   async function revogar() {
-    if (!(await confirmar({ mensagem: "Revogar o acesso ao portal deste contato?", perigo: true, confirmarTexto: "Revogar acesso" }))) return;
+    if (!(await confirmar({ mensagem: "A senha do contato deixa de valer e ele não entra mais no portal. Um convite novo libera o acesso.", perigo: true, confirmarTexto: "Revogar acesso" }))) return;
     setSalvando(true); setAcao("revogar");
     try {
       const res = await fetch(`/api/clientes/${clienteId}/contatos/${contatoId}/acesso-portal`, { method: "DELETE" });
@@ -160,9 +160,9 @@ export function PortalAcessoContato({
         onChange?.({ temAcesso: false, senhaProvisoria: null, acessoConcedidoEm: null, acessoBloqueadoEm: null });
       } else {
         const e = await res.json().catch(() => ({}));
-        setFb({ t: "erro", m: e.erro ?? "Não foi possível revogar o acesso." });
+        setFb({ t: "erro", m: e.erro ?? "Não foi possível revogar o acesso. Tente de novo." });
       }
-    } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
+    } catch { setFb({ t: "erro", m: "Sem conexão. Tente de novo." }); } finally { setSalvando(false); setAcao(null); }
   }
 
   /**
@@ -178,11 +178,11 @@ export function PortalAcessoContato({
     try {
       const res = await fetch(`/api/clientes/${clienteId}/contatos/${contatoId}/acesso-portal/bloqueio`, { method: bloquear ? "POST" : "DELETE" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setFb({ t: "erro", m: data.erro ?? "Não foi possível salvar." }); return; }
+      if (!res.ok) { setFb({ t: "erro", m: data.erro ?? "Não foi possível salvar. Tente de novo." }); return; }
       setBloqueado(bloquear); setSenhaProvisoria(null);
       setFb({ t: "ok", m: bloquear ? "Acesso bloqueado." : "Acesso desbloqueado." });
       notificar({ acessoBloqueadoEm: data.acessoBloqueadoEm ?? null });
-    } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
+    } catch { setFb({ t: "erro", m: "Sem conexão. Tente de novo." }); } finally { setSalvando(false); setAcao(null); }
   }
 
   const msgConvite = mensagemDoAcesso({ contatoNome, link: linkPortal, email, senha: senhaProvisoria });

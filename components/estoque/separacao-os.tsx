@@ -61,13 +61,13 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
     try {
       const res = await fetch(`/api/ordens/${os.id}/separacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ materiais: alvos }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a separação."); return false; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a separação. Tente de novo."); return false; }
       setDados(d.separacao);
       setAgora(Object.fromEntries((d.separacao.materiais as MaterialSeparacaoTela[]).filter((m) => m.falta > 0).map((m) => [m.id, texto(m.falta)])));
       if (d.avisos?.length) toast(`${rotulo}. ${d.avisos.join(" ")}`, "info");
       else toast(rotulo);
       return true;
-    } catch { setErro("Erro de conexão."); return false; } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); return false; } finally { setSalvando(false); }
   }
 
   async function confirmarSeparacao() {

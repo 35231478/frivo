@@ -161,7 +161,7 @@ describe("QR Codes — ações em massa na tela", () => {
       "3 etiquetas selecionadas", "3 serão canceladas para sempre", "2 vinculadas: os equipamentos ficam sem etiqueta (pode receber uma nova)",
       "1 livre (sem equipamento)", "1 delas já estava inativa",
     ]);
-    expect(txt($("[data-confirmacao-reforcada]"))).toContain("Não dá para desfazer.");
+    expect(txt($("[data-confirmacao-reforcada]"))).toContain("Esta ação não pode ser desfeita.");
     expect(confirmar().disabled).toBe(true);
     await digitar($("[data-motivo-massa]"), "Lote danificado");
     expect(confirmar().disabled).toBe(true); // falta digitar a quantidade
@@ -203,7 +203,7 @@ describe("QR Codes — ações em massa na tela", () => {
     expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("4");
     expect(txt($('tr[data-qr="q3"] [data-motivo-qr]'))).toBe("Etiqueta riscada · Ana Gestora em 20/11/2026");
     await clicar($("[data-abrir-filtros]"));
-    await escolher($("[data-filtro-status]"), "cancelado");
+    await escolher($("status=cancelado"), "cancelado");
     expect($$("tr[data-qr]").map((l) => l.getAttribute("data-qr"))).toEqual(["q4"]);
     expect(txt($("[data-contagem-qr]"))).toBe("1 de 1");
     const q4 = $('tr[data-qr="q4"]')!;

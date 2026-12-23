@@ -81,9 +81,9 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
     try {
       const r = await fetch(regra ? `/api/compras/recorrentes/${regra.id}` : "/api/compras/recorrentes", { method: regra ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo(d);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

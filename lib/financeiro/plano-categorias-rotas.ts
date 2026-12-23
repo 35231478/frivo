@@ -20,7 +20,7 @@ export const json = (corpo: unknown, status = 200) => NextResponse.json(corpo, {
 /** Erro de regra vira 4xx com a mensagem; erro de validação, 400 com o primeiro motivo */
 export function respostaErro(e: unknown) {
   if (e instanceof ErroPlano) return json({ erro: e.message }, e.status);
-  if (e instanceof z.ZodError) return json({ erro: e.issues[0]?.message ?? "Dados inválidos.", campos: Object.fromEntries(e.issues.map((i) => [String(i.path[0] ?? ""), i.message])) }, 400);
+  if (e instanceof z.ZodError) return json({ erro: e.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campos: Object.fromEntries(e.issues.map((i) => [String(i.path[0] ?? ""), i.message])) }, 400);
   throw e;
 }
 

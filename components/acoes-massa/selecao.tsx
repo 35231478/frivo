@@ -106,11 +106,11 @@ export function SelecaoMassaProvider({ entidade, idsPagina, total, children }: {
         body: JSON.stringify({ entidade, acao: "ids-do-filtro", filtro }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErroFiltro(d.erro ?? "Não foi possível selecionar todos."); return; }
+      if (!r.ok) { setErroFiltro(d.erro ?? "Não foi possível selecionar todos. Tente de novo."); return; }
       setSelecionados(new Set(d.ids as string[]));
       setTodosDoFiltro(true);
     } catch {
-      setErroFiltro("Erro de conexão.");
+      setErroFiltro("Sem conexão. Tente de novo.");
     } finally {
       setCarregandoFiltro(false);
     }

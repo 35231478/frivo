@@ -334,7 +334,7 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
 
   it("os 5 filtros estão numa faixa só (sem rótulo em cima: o nome está no campo e no leitor de tela) e \"Mais filtros\" traz os outros 2", async () => {
     await abrir();
-    const nomes = () => $$("#filtros-calendario [aria-label], [data-filtros-extras] [aria-label]").map((e) => e.getAttribute("aria-label"));
+    const nomes = () => $$("#filtros-calendario [aria-label], [data-painel-filtros] [aria-label]").map((e) => e.getAttribute("aria-label"));
     expect(nomes()).toEqual(["Cliente", "Tipo de OS", "Número da OS", "Local", "Técnico"]);
     expect($$("[data-filtros-calendario] label")).toEqual([]);
     expect(txt($("[data-resumo-calendario]"))).toBe("5 ordens de serviço");
@@ -344,7 +344,7 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
     expect(nomes()).toEqual(["Cliente", "Tipo de OS", "Número da OS", "Local", "Técnico", "Status", "Prioridade"]);
   });
 
-  it("no celular a faixa começa recolhida e \"Filtros\" abre; no computador os campos estão sempre à vista", async () => {
+  it("no celular a faixa começa recolhida e \"Mais filtros\" abre; no computador os campos estão sempre à vista", async () => {
     await abrir();
     const b = $("[data-abrir-filtros]")!;
     expect(b.className).toContain("md:hidden"); // o botão só existe no celular

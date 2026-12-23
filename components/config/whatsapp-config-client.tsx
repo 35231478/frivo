@@ -54,7 +54,7 @@ export function WhatsappConfigClient() {
       setEs(d.embeddedSignup ?? null);
       aplicar(d.conta ?? null);
       if (!d.conta) setUsarAppDoFrivo(false);
-    }).catch(() => setMsg("Não foi possível carregar.")).finally(() => setCarregando(false));
+    }).catch(() => setMsg("Não foi possível carregar. Tente de novo.")).finally(() => setCarregando(false));
   }, []);
 
   async function salvar(gerarVerifyToken = false) {
@@ -66,7 +66,7 @@ export function WhatsappConfigClient() {
       const res = await fetch("/api/configuracoes/whatsapp", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (d.campo) setErros({ [d.campo]: d.erro }); else setMsg(d.erro ?? "Não foi possível salvar.");
+        if (d.campo) setErros({ [d.campo]: d.erro }); else setMsg(d.erro ?? "Não foi possível salvar. Tente de novo.");
         return;
       }
       aplicar(d.conta);
@@ -81,7 +81,7 @@ export function WhatsappConfigClient() {
     try {
       const res = await fetch("/api/configuracoes/whatsapp/testar", { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setMsg(d.erro ?? "Não foi possível testar."); return; }
+      if (!res.ok) { setMsg(d.erro ?? "Não foi possível testar. Tente de novo."); return; }
       setPassos(d.passos); aplicar(d.conta);
     } catch { setMsg("Sem conexão. Tente de novo."); } finally { setTestando(false); }
   }
@@ -94,7 +94,7 @@ export function WhatsappConfigClient() {
     }))) return;
     const res = await fetch("/api/configuracoes/whatsapp", { method: "DELETE" });
     if (res.ok) { setConta((c) => (c ? { ...c, ativo: false } : c)); toast("WhatsApp desconectado."); }
-    else setMsg(await erroDaResposta(res, "Não foi possível desconectar."));
+    else setMsg(await erroDaResposta(res, "Não foi possível desconectar. Tente de novo."));
   }
 
   async function enviarTeste() {
@@ -104,7 +104,7 @@ export function WhatsappConfigClient() {
       const d = await res.json().catch(() => ({}));
       if (res.ok) toast("Mensagem de teste enviada. Responda pelo celular para ver a conversa chegar.");
       else if (d.campo) setErros({ [d.campo]: d.erro });
-      else setMsg(d.erro ?? "Não foi possível enviar.");
+      else setMsg(d.erro ?? "Não foi possível enviar. Tente de novo.");
     } catch { setMsg("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
 

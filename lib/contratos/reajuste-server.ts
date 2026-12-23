@@ -93,7 +93,7 @@ type Acao =
 /** A sugestão do contrato agora, trancado; erro se o aniversário pedido não está mais em aberto */
 async function sugestaoTrancada(tx: Prisma.TransactionClient, empresaId: string, contratoId: string, ano: number, agora: Date) {
   const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
-  if (!trava) throw new ErroReajuste("Contrato não encontrado.", 404);
+  if (!trava) throw new ErroReajuste("Contrato não encontrado. Atualize a página.", 404);
   const c = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId }, select: CAMPOS });
   if (!reajusteSugerivel(c)) throw new ErroReajuste("Este contrato não tem reajuste anual por percentual fixo ligado (ou não está ativo).");
   const decisoes = await tx.reajusteContrato.findMany({ where: { contratoId, anoReferencia: { not: null } }, select: { anoReferencia: true } });
@@ -238,7 +238,7 @@ export const MSG_REAJUSTE_COM_COBRANCA = "Já saiu cobrança com o valor reajust
 export async function desfazerReajuste(empresaId: string, contratoId: string, ano: number, usuario: { id: string; nome: string | null }, agora = new Date()) {
   const feito = await prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
-    if (!trava) throw new ErroReajuste("Contrato não encontrado.", 404);
+    if (!trava) throw new ErroReajuste("Contrato não encontrado. Atualize a página.", 404);
     const r = await ultimoAplicado(tx, contratoId);
     if (!r || r.anoReferencia !== ano) throw new ErroReajuste(`Não há reajuste aplicado de ${ano} para desfazer (só o último aplicado se desfaz). Atualize a tela.`);
     const antes = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId } });

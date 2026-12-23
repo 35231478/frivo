@@ -86,7 +86,7 @@ describe("o e-mail", () => {
     expect(linhaItem(item("o", 1, { tipo: "orcamento", numero: "ORC-7", concluidoEm: conclusao, valor: 0 }))).toBe("Orçamento Nº 7 · aprovado em 18/11/2026 · há 1 dia");
     expect(linhaItem(item("x", 0, { numero: "OS-9", valor: 5 }))).toBe("OS-9 · R$ 5,00");
     const v = variaveisLembrete({ contatoNome: " ", clienteNome: "Indústria", link: "https://x/portal/pedidos-compra", itens: [item("a", 3, { numero: "<b>OS&1</b>", valor: 1800 }), item("b", 1, { valor: 950 })] });
-    expect(v).toMatchObject({ contato_nome: "comprador(a)", cliente_nome: "Indústria", quantidade_pendente: "2", total_pendente: "R$ 2.750,00", link_portal: "https://x/portal/pedidos-compra" });
+    expect(v).toMatchObject({ contato_nome: "Indústria", cliente_nome: "Indústria", quantidade_pendente: "2", total_pendente: "R$ 2.750,00", link_portal: "https://x/portal/pedidos-compra" });
     expect(v.lista_pendencias).toBe("<ul><li>&lt;b&gt;OS&amp;1&lt;/b&gt; · R$ 1.800,00 · há 3 dias</li><li>OS-b · R$ 950,00 · há 1 dia</li></ul>");
     expect(variaveisLembrete({ contatoNome: "Bruno", clienteNome: "c", link: "l", itens: [] }).contato_nome).toBe("Bruno");
   });
@@ -100,7 +100,7 @@ describe("o e-mail", () => {
     expect(t.assunto).toContain("Pedido de compra pendente");
     expect(t.corpo + t.assunto).not.toMatch(/pedido do cliente/i); // no lado do cliente, só "pedido de compra"
     for (const v of ["contato_nome", "quantidade_pendente", "total_pendente", "lista_pendencias", "link_portal"]) expect(VARIAVEIS_DISPONIVEIS).toContain(v);
-    expect(substituirVariaveis(t.assunto, { cliente_nome: "Indústria", empresa_nome: "Polar" })).toBe("Pedido de compra pendente — Indústria — Polar");
+    expect(substituirVariaveis(t.assunto, { cliente_nome: "Indústria", empresa_nome: "Polar" })).toBe("Pedido de compra pendente · Indústria · Polar");
   });
   it("a trilha da OS e o 'último lembrete' do escritório", () => {
     expect(textoTrilhaLembrete("c@x.test", 7)).toBe("Enviado a c@x.test (lembrete de 7 dias)");
@@ -123,9 +123,9 @@ describe("o portal e o escritório", () => {
     expect(podePedidoNoPortal({ permissoes: null, email: "" }, "")).toBe(false);
     expect(podePedidoNoPortal({ email: null }, null)).toBe(false);
   });
-  it("os termos: no portal 'Pedido de compra'; no escritório 'Pedido do cliente' / 'Pedido recebido — conferir'", () => {
-    expect(ETIQUETA_CONFERIR).toBe("Pedido recebido — conferir");
-    expect(ROTULO_SITUACAO_PORTAL).toEqual({ CONFERIR: "Recebido — em conferência", CONFIRMADO: "Confirmado", RECUSADO: "Recusado", RESOLVIDO: "Resolvido por outro meio" });
+  it("os termos: no portal 'Pedido de compra'; no escritório 'Pedido do cliente' / 'Pedido recebido, a conferir'", () => {
+    expect(ETIQUETA_CONFERIR).toBe("Pedido recebido, a conferir");
+    expect(ROTULO_SITUACAO_PORTAL).toEqual({ CONFERIR: "Recebido, em conferência", CONFIRMADO: "Confirmado", RECUSADO: "Recusado", RESOLVIDO: "Resolvido por outro meio" });
     expect(ROTA_PORTAL_PEDIDO).toBe("/portal/pedidos-compra");
     expect(ler("components/portal/portal-shell.tsx")).toContain('label: "Pedido de compra"');
     const portal = ler("components/portal/pedido-compra-portal.tsx") + ler("app/(portal)/portal/(protegido)/pedidos-compra/page.tsx");

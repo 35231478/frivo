@@ -81,9 +81,9 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
         setMostraVincular(false);
         router.refresh();
       } else {
-        setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível vincular o orçamento.");
+        setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível vincular o orçamento. Tente de novo.");
       }
-    } catch { setErro("Erro de conexão. Tente novamente."); } finally {
+    } catch { setErro("Sem conexão. Tente de novo."); } finally {
       setSalvando(null);
     }
   }
@@ -99,9 +99,9 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
         setVinculados((prev) => prev.filter((v) => v.orcamento.id !== orcamentoId));
         router.refresh();
       } else {
-        setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível remover o orçamento da OS.");
+        setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível remover o orçamento da OS. Tente de novo.");
       }
-    } catch { setErro("Erro de conexão. Tente novamente."); } finally {
+    } catch { setErro("Sem conexão. Tente de novo."); } finally {
       setSalvando(null);
     }
   }

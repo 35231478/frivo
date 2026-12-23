@@ -26,28 +26,28 @@ export function ExcluirSemUso({ entidade, item, recarregar }: { entidade: Entida
 
   async function excluir() {
     const p = await obter<Previa>(`${base}/excluir`);
-    if (!p) { toast("Não deu para conferir o uso agora. Tente de novo.", "erro"); return; }
+    if (!p) { toast("Não foi possível conferir o uso. Tente de novo.", "erro"); return; }
     if (p.podeExcluir) {
-      if (!(await confirmar({ titulo: `Excluir ${o} ${def.singular}?`, mensagem: `“${item.nome}” não está em uso e sai de vez da lista. Não dá para desfazer.`, confirmarTexto: "Excluir", cancelarTexto: "Voltar", perigo: true }))) return;
+      if (!(await confirmar({ titulo: `Excluir ${o} ${def.singular}?`, mensagem: `“${item.nome}” não está em uso e sai da lista. Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", cancelarTexto: "Voltar", perigo: true }))) return;
       const r = await fetch(`${base}/excluir`, { method: "POST" }).catch(() => null);
       const j = (await r?.json().catch(() => null)) as { erro?: string } | null;
-      if (!r?.ok) { toast(j?.erro ?? "Não deu para excluir agora.", "erro"); recarregar(); return; }
+      if (!r?.ok) { toast(j?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); recarregar(); return; }
       toast(`${Titulo} excluíd${o}.`);
       recarregar();
       return;
     }
     // Em uso: o caminho é inativar (já inativ{o}, ou modelo padrão: só o motivo)
-    if (!item.ativo || !p.usos.length) { toast(`Não dá para excluir. ${p.motivo ?? ""}`.trim(), "erro"); return; }
+    if (!item.ativo || !p.usos.length) { toast(`Não foi possível excluir. ${p.motivo ?? ""}`.trim(), "erro"); return; }
     const imp = await obter<Impacto>(`${base}/impacto`);
-    if (imp?.bloqueio) { toast(`Não dá para excluir. ${p.motivo} ${imp.bloqueio}`, "erro"); return; }
+    if (imp?.bloqueio) { toast(`Não foi possível excluir. ${p.motivo} ${imp.bloqueio}`, "erro"); return; }
     // Pouco texto: o motivo já diz onde está em uso. Só o modelo de encargos soma o aviso do Inativar (o custo de quem
     // usa passa a ser calculado pelo padrão do tipo de contrato).
     const avisos = entidade === "modelos-encargos" ? (imp?.avisos ?? []).filter((a) => a !== AVISO_SEM_USO) : [];
     const mensagem = [p.motivo, ...avisos].join(" ");
-    if (!(await confirmar({ titulo: "Não dá para excluir", mensagem, confirmarTexto: "Inativar", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ titulo: "Exclusão não permitida", mensagem, confirmarTexto: "Inativar", cancelarTexto: "Voltar" }))) return;
     const r = await fetch(base, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: false }) }).catch(() => null);
     const j = (await r?.json().catch(() => null)) as { erro?: string } | null;
-    if (!r?.ok) { toast(j?.erro ?? "Não deu para inativar agora.", "erro"); return; }
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível inativar. Tente de novo.", "erro"); return; }
     toast(`${Titulo} inativad${o}.`);
     recarregar();
   }

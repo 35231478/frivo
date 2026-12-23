@@ -334,7 +334,7 @@ describe("Lista 'A revisar'", () => {
     await clicar("[data-salvar-reclamacao]");
     expect(enviados("POST")[0].corpo).toMatchObject({ tecnicoId: "t3", descricao: "Cliente ligou: o aparelho voltou a pingar", osNumero: "OS-77" });
     expect(enviados("POST")[0].corpo.data).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(texto($("[data-erro-reclamacao]"))).toContain("OS não encontrada");
+    expect(texto($("[data-erro-reclamacao]"))).toContain("OS não encontrada. Confira o número ou deixe em branco.");
     await digitar("[data-campo-os]", "");
     responder("POST /api/desempenho/penalidades", {}, 201);
     await clicar("[data-salvar-reclamacao]");

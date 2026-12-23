@@ -38,7 +38,7 @@ export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inic
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(cfg),
       });
-      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar.")); return; }
+      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast("Configurações do QR Code salvas.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }

@@ -20,9 +20,9 @@ export function ReescreverDescricao({ osId, descricao, onAtualizado }: { osId: s
     try {
       const r = await fetch(`/api/ordens/${osId}/descricao-ia`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: descricao }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.texto) { setErro(d.erro ?? "Não foi possível reescrever o texto."); return; }
+      if (!r.ok || !d.texto) { setErro(d.erro ?? "Não foi possível reescrever o texto. Tente de novo."); return; }
       setSugestao(d.texto);
-    } catch { setErro("Erro de conexão."); } finally { setPedindo(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setPedindo(false); }
   }
 
   async function usar() {
@@ -31,10 +31,10 @@ export function ReescreverDescricao({ osId, descricao, onAtualizado }: { osId: s
     try {
       const r = await fetch(`/api/ordens/${osId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ descricao: sugestao }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a descrição."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a descrição. Tente de novo."); return; }
       onAtualizado?.({ descricao: sugestao });
       setSugestao(null);
-    } catch { setErro("Erro de conexão."); } finally { setGravando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setGravando(false); }
   }
 
   return (

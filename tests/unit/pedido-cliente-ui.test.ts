@@ -100,9 +100,9 @@ describe("a gaveta do pedido do cliente", () => {
   it("o servidor recusa: a mensagem aparece e a gaveta fica aberta; o alerta do servidor vira aviso", async () => {
     const { onFechar } = await gaveta();
     await digitar($("[data-pedido-numero]"), "4500");
-    respostas["POST /api/pedidos-cliente"] = { status: 403, corpo: { erro: "Sem permissão para informar o pedido do cliente." } };
+    respostas["POST /api/pedidos-cliente"] = { status: 403, corpo: { erro: "Sem permissão para informar o pedido do cliente. Fale com o administrador." } };
     await clicar($("[data-salvar-pedido]"));
-    expect(txt($("[data-erro-pedido]"))).toBe("Sem permissão para informar o pedido do cliente.");
+    expect(txt($("[data-erro-pedido]"))).toBe("Sem permissão para informar o pedido do cliente. Fale com o administrador.");
     expect(onFechar).not.toHaveBeenCalled();
     respostas["POST /api/pedidos-cliente"] = { status: 201, corpo: { ok: true, alerta: "O valor do pedido é menor." } };
     await clicar($("[data-salvar-pedido]"));

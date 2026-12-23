@@ -58,7 +58,7 @@ export function GruposDreModal(p: GruposDreModalProps) {
     try {
       const r = await fetch(url, { method: metodo, headers: { "Content-Type": "application/json" }, ...(corpo ? { body: JSON.stringify(corpo) } : {}) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar."); return false; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return false; }
       router.refresh();
       return true;
     } finally { setSalvando(false); }

@@ -20,7 +20,7 @@ const STATUS_OPCOES: { valor: string; label: string; descricao: string; icone: R
   { valor: "AGUARDANDO_ASSINATURA", label: "Aguardando assinatura", descricao: "Sem cobranças até ser assinado e ativado", icone: PenLine, cor: "text-acento" },
   { valor: "SUSPENSO", label: "Suspenso", descricao: "Suspenso temporariamente", icone: PauseCircle, cor: "text-atencao-texto" },
   { valor: "EM_RENOVACAO", label: "Em renovação", descricao: "Em processo de renovação", icone: RefreshCw, cor: "text-acento" },
-  { valor: "ENCERRADO", label: "Encerrado", descricao: "Encerrado naturalmente ao fim da vigência", icone: FileCheck, cor: "text-ink-muted" },
+  { valor: "ENCERRADO", label: "Encerrado", descricao: "Encerrado na data de término", icone: FileCheck, cor: "text-ink-muted" },
   { valor: "CANCELADO", label: "Cancelado", descricao: "Cancelado antes do prazo", icone: XCircle, cor: "text-atrasado" },
 ];
 
@@ -80,12 +80,12 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
         body: JSON.stringify({ status: alvo, motivo: motivo || undefined }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d?.erro ?? "Erro ao alterar status.", "erro"); setAlvo(null); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível mudar a situação.", "erro"); setAlvo(null); return; }
       setStatus(alvo);
       router.refresh();
-      toast(`Status alterado para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
+      toast(`Situação alterada para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
       setAlvo(null);
-    } catch { toast("Erro de conexão: o status não mudou.", "erro"); } finally { setSalvando(false); }
+    } catch { toast("Erro de conexão: a situação não mudou.", "erro"); } finally { setSalvando(false); }
   }
 
   return (
@@ -94,7 +94,7 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
         <button
           type="button"
           onClick={() => setMenuAberto((o) => !o)}
-          title="Mudar status do contrato"
+          title="Mudar situação do contrato"
           data-mudar-status-contrato
           className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-opacity hover:opacity-80", COR_STATUS_CONTRATO[status] ?? "bg-surface-linha text-ink-muted")}
         >
@@ -147,7 +147,7 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
 
       {/* Confirmação da mudança de status (Modal da casa: Esc, X, foco e voltar do aparelho; gravando, não fecha) */}
       <Modal aberto={!!alvo} onFechar={() => { if (!salvando) setAlvo(null); }} tamanho="sm"
-        titulo={alvo ? `Mudar status para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?` : ""}>
+        titulo={alvo ? `Mudar a situação para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?` : ""}>
         {alvo && (
           <div className="space-y-4" data-confirmar-status-contrato={alvo}>
             <p className="text-sm text-ink-muted">{STATUS_OPCOES.find((o) => o.valor === alvo)?.descricao}</p>

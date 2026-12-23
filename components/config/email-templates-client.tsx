@@ -17,7 +17,7 @@ import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 
 const EMPRESA_SAMPLE = { nome: "Sua Empresa", telefone: "(11) 99999-0000", email: "contato@empresa.com.br", site: "www.empresa.com.br", endereco: "Av. Exemplo, 100", cidade: "São Paulo", estado: "SP", logo: null };
 
-const AJUDA = "Assunto e corpo de cada e-mail automático. Sem modelo próprio, o sistema usa o texto padrão. Modelo inativo: aquele e-mail não é enviado.";
+const AJUDA = "Sem modelo próprio, vale o texto padrão. Modelo inativo: aquele e-mail não é enviado.";
 
 /**
  * Configurações › Modelos de e-mail: lista dos modelos e o editor com a prévia. Só quem tem
@@ -42,11 +42,11 @@ export function EmailTemplatesClient() {
     setCarregando(true); setErroCarga("");
     try {
       const r = await fetch("/api/email/templates");
-      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar os modelos de e-mail.")); return; }
+      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar os modelos de e-mail. Tente de novo.")); return; }
       const d = await r.json().catch(() => null);
-      if (!Array.isArray(d)) { setErroCarga("Não foi possível carregar os modelos de e-mail."); return; }
+      if (!Array.isArray(d)) { setErroCarga("Não foi possível carregar os modelos de e-mail. Tente de novo."); return; }
       setTemplates(d);
-    } catch { setErroCarga("Erro de conexão ao carregar os modelos de e-mail."); } finally { setCarregando(false); }
+    } catch { setErroCarga("Sem conexão: os modelos de e-mail não foram carregados. Tente de novo."); } finally { setCarregando(false); }
   }
 
   /** Cria os modelos padrão que ainda não existem (os já editados ficam como estão) */
@@ -54,7 +54,7 @@ export function EmailTemplatesClient() {
     setCarregando(true);
     try {
       const res = await fetch("/api/email/templates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurarPadroes: true }) });
-      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível carregar os modelos padrão."), "erro"); return; }
+      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível carregar os modelos padrão. Tente de novo."), "erro"); return; }
       const d = await res.json();
       const lista = Array.isArray(d) ? d : [];
       const novos = lista.length - templates.length;
@@ -77,7 +77,7 @@ export function EmailTemplatesClient() {
         toast("Modelo de e-mail salvo.");
       } else {
         // Gravação nunca falha em silêncio (UX-3)
-        toast(await erroDaResposta(res, "Não foi possível salvar o modelo."), "erro");
+        toast(await erroDaResposta(res, "Não foi possível salvar o modelo. Tente de novo."), "erro");
       }
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }

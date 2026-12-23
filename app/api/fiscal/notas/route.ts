@@ -39,11 +39,11 @@ export async function GET(req: NextRequest) {
 
   if (osId) {
     const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, status: true } });
-    if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
     medicaoId = (await osJaFaturada(os.id))?.id ?? null;
   } else {
     const existe = await prisma.medicao.count({ where: { id: medicaoId!, empresaId } });
-    if (!existe) return NextResponse.json({ erro: "Medição não encontrada" }, { status: 404 });
+    if (!existe) return NextResponse.json({ erro: "Medição não encontrada. Atualize a página." }, { status: 404 });
   }
   // Medição cancelada: a emissão recusa ("A medição … está cancelada."); a tela nem oferece o "Emitir NFS-e"
   const medicaoCancelada = !!medicaoId && (await prisma.medicao.count({ where: { id: medicaoId, empresaId, status: "CANCELADA" } })) > 0;
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const user = guard.session.user!;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Requisição inválida" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   const { medicaoId, ...opcoes } = parsed.data;
   try {
     const resultado = await emitirNotas({ id: user.id, empresaId: user.empresaId }, medicaoId, opcoes);

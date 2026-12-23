@@ -292,7 +292,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     expect(await prisma.contaPagarRecorrencia.count({ where: { id: regra.id } })).toBe(1);
     expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "GERAR" })).json.contas).toBe(0);
     const edicao = await chamar(R.regra, "PUT", { id: regra.id }, { valor: 3000 });
-    expect([edicao.status, edicao.json.erro]).toEqual([409, "Esta despesa recorrente já foi encerrada."]);
+    expect([edicao.status, edicao.json.erro]).toEqual([409, "Esta despesa recorrente já foi encerrada. Atualize a página."]);
   });
 
   it("VF-31: cancelar pela repetição não apaga a observação; o porquê do sistema vai depois dela", async () => {
@@ -353,7 +353,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
       ["editar a conta com escopo", () => chamar(R.conta, "PUT", { id: conta.id }, { valorTotal: 1, escopo: "ESTA_E_PROXIMAS" })],
     ] as const) {
       const r = await chamada();
-      expect([nome, r.status, r.json?.erro]).toEqual([nome, 403, "Sem permissão para esta ação"]);
+      expect([nome, r.status, r.json?.erro]).toEqual([nome, 403, "Sem permissão para esta ação. Fale com o administrador."]);
     }
     expect(await retrato()).toEqual(antes);
   });
