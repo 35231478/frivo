@@ -311,7 +311,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     ...(atividade.tipoOs.materiaisAoConcluir && { materiaisAoConcluir: atividade.tipoOs.materiaisAoConcluir }),
     // Item 16 (2ª rodada): as fotos mínimas por equipamento (o app conta e avisa sem sinal; a fila confere de novo)
     fotosMinimas: fotosMinimasDoTipo(atividade.tipoOs),
-    // Menos toques (22/12): a pergunta "Concluir com menos equipamentos?" (a escolha do tipo, ou o padrão pelo "exige equipamento")
+    // Menos toques (22/12): a pergunta "Concluir com menos equipamentos?" (a escolha do tipo, ou o padrão do cadastro)
     avisarNaoAtendidos: avisaNaoAtendidosDoTipo(atividade.tipoOs),
   } : null;
 

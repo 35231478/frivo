@@ -1065,7 +1065,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         // Menos toques (decisão do Edione, 22/12): a pergunta "Concluir com menos equipamentos?" (lib/tecnico/conferir-conclusao)
         key: "avisarNaoAtendidos", label: "Avisar equipamentos não atendidos", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
         opcoes: [{ value: "", label: "Padrão" }, { value: "true", label: "Avisar" }, { value: "false", label: "Não avisar" }],
-        ajuda: "Avisar: no Concluir do app, pergunta “Concluir com menos equipamentos?” quando há equipamento do local sem registro ou menos que o previsto (preventiva, PMOC, higienização). Não avisar: conclui direto (conserto). Padrão: avisa quando o tipo exige equipamento. Equipamento da OS ainda a fazer avisa sempre.",
+        ajuda: "Avisar: no Concluir do app, pergunta “Concluir com menos equipamentos?” quando há equipamento do local sem registro ou menos que o previsto (preventiva, PMOC, higienização). Não avisar: conclui direto (conserto). Padrão: avisa quando o tipo exige equipamento e usa o checklist geral. Equipamento da OS ainda a fazer avisa sempre.",
       },
     ],
     colunas: [
@@ -1087,7 +1087,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Item 4 (2ª rodada do app): vazio = o padrão de fábrica (Sugerido; ligado)
       acompanhanteAoConcluir: z.preprocess((v) => (vazio(v) ? MODO_ACOMPANHANTE_PADRAO : v), z.enum(MODOS_ACOMPANHANTE, { errorMap: () => ({ message: "Acompanhado por, ao concluir: opção inválida." }) })),
       orcamentoPelaSituacao: booleanoPadraoVerdadeiro,
-      // Menos toques (22/12): vazio = null (o padrão pelo "exige equipamento"); "true"/"false" = a escolha da empresa
+      // Menos toques (22/12): vazio = null (o padrão: exige equipamento e usa o checklist geral); "true"/"false" = a escolha da empresa
       avisarNaoAtendidos: z.preprocess((v) => (vazio(v) ? null : v === "true" ? true : v === "false" ? false : v), z.boolean({ invalid_type_error: "Avisar equipamentos não atendidos: opção inválida." }).nullable()),
       // Item 16 (2ª rodada do app): fotos mínimas de antes e de depois por equipamento (0 a 10; vazio = o padrão de
       // fábrica, 1). Só pela API por enquanto (sem campo no formulário: a edição pela tela não mexe neles)
