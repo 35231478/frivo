@@ -213,7 +213,7 @@ export const ROTULO_EVENTO_PEDIDO: Record<string, string> = {
   BAIXADO: "PDF baixado",
   ENVIADO_EMAIL: "Enviado ao fornecedor por e-mail",
   ENVIADO_WHATSAPP: "Enviado ao fornecedor por WhatsApp",
-  STATUS: "Status alterado",
+  STATUS: "Situação alterada",
   CANCELADO: "Pedido cancelado",
   NF_VINCULADA: "NF vinculada",
   NF_DESVINCULADA: "NF desvinculada",

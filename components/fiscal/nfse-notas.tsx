@@ -177,7 +177,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
       )}
       {dados.medicaoId && dados.notas.length === 0 && <p className="text-sm text-ink-muted">Nenhuma nota emitida ainda.</p>}
       {pendentes.length > 0 && rodadas >= MAX_RODADAS && (
-        <p className="text-xs text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2">A prefeitura ainda está processando. Use “Atualizar status” daqui a pouco.</p>
+        <p className="text-xs text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2">A prefeitura ainda está processando. Use “Atualizar situação” daqui a pouco.</p>
       )}
 
       <ul className="space-y-2.5">
@@ -233,7 +233,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
               {n.protocolo && <span>Protocolo {n.protocolo}</span>}
               {aguardandoResposta(n.status) && (
                 <button type="button" onClick={() => consultar(n.id, true)} disabled={atualizando === n.id} className="inline-flex items-center gap-1 text-acento hover:underline disabled:opacity-60" data-acao="atualizar-status">
-                  <RefreshCw className={cn("w-3 h-3", atualizando === n.id && "animate-spin")} /> Atualizar status
+                  <RefreshCw className={cn("w-3 h-3", atualizando === n.id && "animate-spin")} /> Atualizar situação
                 </button>
               )}
               <details className="w-full" data-historico>

@@ -98,7 +98,7 @@ describe("D14 na lista /contratos", () => {
     const b = $(`[data-dica][aria-label="Ajuda: Contratos"]`);
     expect(b).toBeTruthy();
     const ajuda = txt(document.getElementById(b!.getAttribute("aria-describedby") ?? ""));
-    expect(ajuda).toContain("Ativos são os contratos com status Ativo ou Em renovação");
+    expect(ajuda).toContain("ativos são os contratos com situação Ativo ou Em renovação");
     expect(ajuda).toContain("continua ativo e não encerra sozinho");
   });
 });

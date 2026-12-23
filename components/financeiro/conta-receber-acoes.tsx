@@ -757,10 +757,10 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="text-sm min-w-0">
                   <p className="font-medium text-ink">Conta em perda{conta.valorPerda ? ` · ${formatarMoeda(conta.valorPerda)}` : ""}</p>
-                  <p className="text-xs text-ink-muted">Saiu do a receber. Se o cliente pagar, registre em Desmarcar perda.</p>
+                  <p className="text-xs text-ink-muted">Saiu do a receber. Se o cliente pagar, registre em Reverter perda.</p>
                 </div>
                 <Button type="button" variant="secondary" onClick={onReverterPerda} disabled={!podePerdas} title={podePerdas ? undefined : SEM_PERMISSAO_PERDAS} data-reverter-perda-edicao>
-                  <RotateCcw className="w-4 h-4" /> Desmarcar perda
+                  <RotateCcw className="w-4 h-4" /> Reverter perda
                 </Button>
               </div>
             ) : (

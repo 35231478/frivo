@@ -20,7 +20,7 @@ export const STATUS_NFE = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO", "REJEITADO", 
 export type StatusNfe = (typeof STATUS_NFE)[number];
 export const LABEL_STATUS_NFE: Record<StatusNfe, string> = {
   ENVIANDO: "Em transmissão", PROCESSANDO: "Em transmissão", CONCLUIDO: "Emitida",
-  REJEITADO: "Com falha", DENEGADO: "Denegada", CANCELADO: "Cancelada",
+  REJEITADO: "Falha na emissão", DENEGADO: "Denegada", CANCELADO: "Cancelada",
 };
 /** Ainda esperando a SEFAZ: a tela consulta de novo */
 export const aguardandoNfe = (s: string) => s === "ENVIANDO" || s === "PROCESSANDO";

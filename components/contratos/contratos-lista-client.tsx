@@ -61,7 +61,7 @@ const STATUS_ATIVOS = "ATIVOS";
 
 /** Princípio 7: o que a tela mostra fica no ⓘ do título, não num parágrafo acima da lista. */
 // Os dias de aviso da empresa aparecem no atalho "Vencendo" do resumo (resumo.diasAviso); aqui o texto é fixo
-const AJUDA = "O valor é o de cada cobrança. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o ativo com a vigência já passada: continua ativo e não encerra sozinho. Os cartões do alto filtram a lista.";
+const AJUDA = "O valor é o de cada cobrança; ativos são os contratos com situação Ativo ou Em renovação. Vencido é o ativo com a vigência já passada: continua ativo e não encerra sozinho.";
 
 export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, resumo, opcoesClientes, hoje: hojeProp, veCobrancas = true }: {
   contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
@@ -116,7 +116,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
     ativos: { q: resumo.ativos, v: resumo.valorMensalTotal }, todos: { q: resumo.ativos, v: resumo.valorMensalTotal },
   };
   const faixa: ItemFaixa[] = [
-    { id: "encerrados", rotulo: "Encerrados (R$/mês)", v: c.encerrados.v, q: c.encerrados.q, cor: "text-ink-muted", dica: "Contratos com o status Encerrado." },
+    { id: "encerrados", rotulo: "Encerrados (R$/mês)", v: c.encerrados.v, q: c.encerrados.q, cor: "text-ink-muted", dica: "Contratos na situação Encerrado." },
     {
       id: "vencidos", rotulo: "Vencidos (R$/mês)", v: c.vencidos.v, q: c.vencidos.q, cor: c.vencidos.q > 0 ? "text-atrasado-texto" : "text-ink",
       dica: "Contratos ativos com o fim da vigência já passado: continuam ativos até alguém renovar ou encerrar.",
@@ -127,7 +127,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
     },
     {
       id: "ativos", rotulo: "Ativos (R$/mês)", v: c.ativos.v, q: c.ativos.q, cor: "text-ok-texto",
-      dica: `Contratos com status Ativo ou Em renovação: ${formatarMoeda(resumo.valorMensalTotal)} por mês, ${formatarMoeda(resumo.valorAnualTotal)} por ano.`,
+      dica: `Contratos em situação Ativo ou Em renovação: ${formatarMoeda(resumo.valorMensalTotal)} por mês, ${formatarMoeda(resumo.valorAnualTotal)} por ano.`,
     },
     { id: "todos", rotulo: "Todos (R$/mês)", v: c.todos.v, q: c.todos.q, cor: "text-ink", dica: "Todos os contratos, menos os cancelados. A soma é o equivalente por mês do valor de cada cobrança." },
   ];
@@ -213,7 +213,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "inicio", titulo: "Início", ordenar: "dataInicio", largura: 104, oculta: true },
             { id: "fim", titulo: "Término", ordenar: "dataFim", largura: 150 },
             { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120 },
-            { id: "status", titulo: "Status", ordenar: "status", largura: 140 },
+            { id: "status", titulo: "Situação", ordenar: "status", largura: 140 },
             { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate", oculta: true },
           ]}
           linhas={contratos.map((ct) => ({
@@ -340,8 +340,8 @@ function filtrosContratos({ get, navegar, diasAviso, opcoesClientes }: {
   const reais = (v: string) => formatarMoeda(Number(v));
   return [
     {
-      id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${rotuloDe(status, get("status"))}`,
-      render: () => <SelectFiltro valor={get("status")} onChange={(v) => navegar({ status: v || null })} vazio="Todos os status" rotulo="Status" className={largo} opcoes={status} />,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${rotuloDe(status, get("status"))}`,
+      render: () => <SelectFiltro valor={get("status")} onChange={(v) => navegar({ status: v || null })} vazio="Todas as situações" rotulo="Situação" className={largo} opcoes={status} />,
     },
     {
       id: "frequencia", label: "Frequência", params: ["frequencia"], etiqueta: () => `Frequência: ${rotuloDe(frequencias, get("frequencia"))}`,
@@ -352,12 +352,12 @@ function filtrosContratos({ get, navegar, diasAviso, opcoesClientes }: {
       render: () => <FiltroBusca valor={get("clienteId")} onChange={(v) => navegar({ clienteId: v || null })} opcoes={opcoesClientes} rotulo="Cliente" vazio="Todos os clientes" param="clienteId" />,
     },
     {
-      id: "vigencia", label: "Início da vigência", params: ["vigenciaInicio", "vigenciaFim"],
-      etiqueta: () => `Início da vigência: ${faixa(get("vigenciaInicio"), get("vigenciaFim"), (v) => formatarData(v))}`,
+      id: "vigencia", label: "Data de início", params: ["vigenciaInicio", "vigenciaFim"],
+      etiqueta: () => `Data de início: ${faixa(get("vigenciaInicio"), get("vigenciaFim"), (v) => formatarData(v))}`,
       render: () => (
         <div className="grid grid-cols-2 gap-2" data-filtro-vigencia>
-          <InputData value={get("vigenciaInicio")} onChange={(v) => navegar({ vigenciaInicio: v || null })} aria-label="Início da vigência: de" title="De" />
-          <InputData value={get("vigenciaFim")} onChange={(v) => navegar({ vigenciaFim: v || null })} aria-label="Início da vigência: até" title="Até" />
+          <InputData value={get("vigenciaInicio")} onChange={(v) => navegar({ vigenciaInicio: v || null })} aria-label="Data de início: de" title="De" />
+          <InputData value={get("vigenciaFim")} onChange={(v) => navegar({ vigenciaFim: v || null })} aria-label="Data de início: até" title="Até" />
         </div>
       ),
     },

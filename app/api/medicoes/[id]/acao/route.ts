@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   switch (a.acao) {
     case "ENVIAR": {
       if (medicao.status !== "RASCUNHO" && medicao.status !== "AGUARDANDO_APROVACAO") {
-        return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 400 });
+        return NextResponse.json({ erro: "A medição não pode ser enviada nesta situação" }, { status: 400 });
       }
       const doc = medicao.avulsa ? "fatura" : "medição";
       // Tudo conferido antes de marcar enviada: um envio recusado deixa o rascunho como estava
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       if (canal === "whatsapp" && !whatsappDestino) {
         return NextResponse.json({ erro: "Cliente sem WhatsApp de faturamento cadastrado. Nada foi enviado." }, { status: 400 });
       }
-      if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 409 });
+      if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "A medição não pode ser enviada nesta situação" }, { status: 409 });
       const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
       const assunto = `${referenciaNota(medicao)} — ${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       const corpo =
@@ -214,7 +214,7 @@ export async function POST(req: NextRequest, { params }: Params) {
           }
           return true;
         }, { timeout: 30_000 });
-        if (!pagou) return NextResponse.json({ erro: "A medição mudou de status. Atualize a página." }, { status: 409 });
+        if (!pagou) return NextResponse.json({ erro: "A medição mudou de situação. Atualize a página." }, { status: 409 });
       } catch (e) {
         if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
         throw e;

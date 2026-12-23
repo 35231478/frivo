@@ -139,7 +139,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
       {/* Filtros */}
       <div className="card p-4 flex flex-wrap gap-2">
         <select aria-label="Situação" value={fStatus} onChange={(e) => setFStatus(e.target.value)} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm">
-          <option value="">Todos status do mês</option>
+          <option value="">Todas as situações do mês</option>
           {Object.entries(LABEL_STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         {/* Colaboradores e clientes crescem: filtro com busca (digitar filtra) */}

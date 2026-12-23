@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { categoriaPadraoDoContrato } from "@/lib/financeiro/plano-categorias-server";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
@@ -36,7 +37,7 @@ export default async function NovoContratoPage({ searchParams }: { searchParams:
   ]);
   return (
     <Suspense>
-      <ProtegerSaida>
+      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
         <ContratoForm catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} regraMateriaisEmpresa={cfg?.orcamentoCobrancaMateriais ?? "INCLUSO"} doOrcamento={doOrcamento} modelo={modelo} categoriaPadrao={categoriaPadrao} />
       </ProtegerSaida>
     </Suspense>

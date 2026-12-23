@@ -70,7 +70,7 @@ export function RenovarContrato({ dados, variante }: { dados: DadosRenovacao; va
       <CalendarClock className={cn("w-5 h-5 shrink-0", vencido ? "text-atrasado-texto" : "text-atencao-texto")} aria-hidden />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm font-semibold", vencido ? "text-atrasado-texto" : "text-atencao-texto")}>{quando}</p>
-        <p className="text-xs text-ink-muted">A renovação não é automática: renove ou mude o status do contrato.</p>
+        <p className="text-xs text-ink-muted">A renovação não é automática: renove ou mude a situação do contrato.</p>
       </div>
       <Button type="button" variant="primary" className="min-h-[44px]" onClick={abrir} data-renovar-faixa>
         <RefreshCw className="w-4 h-4" aria-hidden /> Renovar

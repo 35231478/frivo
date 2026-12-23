@@ -845,7 +845,7 @@ export function OrcamentoForm({
 
 
       <div className="card-padded space-y-6">
-        <FormSection title="Identificação">
+        <FormSection title="Informações">
           {!embutido && <TipoDeVenda valor={modoVenda} onChange={(m) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); }}
             podeAprovar={podeAprovarVenda} podeContrato={podeCriarContrato}
             aguardarCliente={aguardarCliente || !podeCriarContrato || !podeAprovarVenda} onAguardarCliente={setAguardarCliente} />}
@@ -876,8 +876,8 @@ export function OrcamentoForm({
                 edicao={CLIENTE.edicao({ aoMudarContatos: recarregarDestinos })}
               />
             </FormField>
-            <FormField label="Validade" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
-              <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade" />
+            <FormField label="Validade do orçamento" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
+              <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade do orçamento" />
             </FormField>
           </FormGrid>
           {tipo !== "PROPOSTA_CONTRATO" && clienteId && (

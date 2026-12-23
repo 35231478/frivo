@@ -134,7 +134,7 @@ describe("D4: editor da tabela de preço sem o Tipo", () => {
     await editor(null);
     expect(rotulos()).not.toContain("Tipo");
     expect(texto()).not.toMatch(/Personalizada/);
-    await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Belma");
+    await digitar($("input[placeholder='Ex.: Contrato, Varejo']"), "Belma");
     await clicar(botao("Salvar e ativar"));
     const [post] = enviados("POST", "/api/cadastros/tabelas-preco");
     expect(post.corpo.nome).toBe("Belma");
@@ -143,7 +143,7 @@ describe("D4: editor da tabela de preço sem o Tipo", () => {
   it("tabela gravada como Contrato: editar não mostra nem manda o Tipo (o gravado fica)", async () => {
     await editor({ id: "tb1", nome: "Contrato Belma", descricao: null, tipo: "CONTRATO", ativo: true });
     expect(rotulos()).not.toContain("Tipo");
-    await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Contrato Belma 2027");
+    await digitar($("input[placeholder='Ex.: Contrato, Varejo']"), "Contrato Belma 2027");
     await clicar(botao("Salvar"));
     const [patch] = enviados("PATCH", "/api/cadastros/tabelas-preco/tb1");
     expect(patch.corpo.nome).toBe("Contrato Belma 2027");

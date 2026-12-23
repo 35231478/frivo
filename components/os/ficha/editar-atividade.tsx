@@ -180,7 +180,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
             <Input type="number" min={0} value={f.duracaoMin} onChange={(e) => mudar({ duracaoMin: e.target.value })} aria-label="Duração estimada" />
           </FormField>
           <FormField label="Data e hora do agendamento" required>
-            <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora agendada" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
+            <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
           </FormField>
         </div>
         <FormField label="Observação da atividade">

@@ -32,10 +32,10 @@ import { hrefIbsCbsPadrao, hrefSecaoConfig } from "@/lib/navegacao/configuracoes
 export const STATUS_NOTA = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO", "REJEITADO", "CANCELADO", "INTERROMPIDO"] as const;
 export type StatusNota = (typeof STATUS_NOTA)[number];
 export const LABEL_STATUS_NOTA: Record<StatusNota, string> = {
-  ENVIANDO: "Enviando",
-  PROCESSANDO: "Processando na prefeitura",
-  CONCLUIDO: "Autorizada",
-  REJEITADO: "Rejeitada",
+  ENVIANDO: "Em transmissão",
+  PROCESSANDO: "Em transmissão",
+  CONCLUIDO: "Emitida",
+  REJEITADO: "Falha na emissão",
   CANCELADO: "Cancelada",
   INTERROMPIDO: "Interrompida",
 };
