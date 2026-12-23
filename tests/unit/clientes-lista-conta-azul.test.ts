@@ -74,7 +74,7 @@ describe("ordem pelas colunas", () => {
 
 describe("Vender", () => {
   const com = (ok: string[]) => atalhosDaLinha("c 1", true, (m) => ok.includes(m), () => true).map((a) => a.href);
-  it("abre a venda nova com o cliente; quem só fatura abre a fatura avulsa; inativo não tem", () => {
+  it("abre a venda nova com o cliente; quem só fatura e o cliente inativo não têm", () => {
     expect(com(["orcamentos", "financeiro"])).toEqual(["/orcamentos/novo?clienteId=c%201", "/orcamentos/novo?clienteId=c%201&venda=avulsa"]);
     expect(com(["financeiro"])).toEqual([]);
     expect(atalhosDaLinha("c1", false, () => true, () => true)).toEqual([]);

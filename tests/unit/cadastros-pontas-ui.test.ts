@@ -103,7 +103,7 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
       const d = $('[role="dialog"]')!;
       // IN-20 (decisão do Edione, 17/12): o cliente se inativa, como os locais e os contatos (volta pelo filtro Inativos)
       expect(txt(d)).toContain("Inativar cliente Mercado do Zé?");
-      expect(txt(d)).toContain("O cliente sai da lista e volta pelo filtro Inativos. Nada é apagado: as OS, os contratos e o histórico continuam.");
+      expect(txt(d)).toContain("O cadastro sai da lista e fica na situação Inativo. Nada é apagado: as OS, os contratos e o histórico continuam.");
       expect(txt(d)).not.toMatch(/rquiv/);
       expect(txt($("[data-avisos]"))).toContain("Tem 1 contrato ativo (CT-L4-001)");
       // o modal vai para o <body> (portal): dentro do cabeçalho com desfoque da ficha, ele ficava preso
