@@ -27,6 +27,26 @@ export function faixaDaColuna(periodo: PeriodoDias) {
   return (coluna: string) => (faixas ? { OR: faixas.map((f) => ({ [coluna]: f })) } : {});
 }
 
+/**
+ * A busca larga da conta a receber pela competência (o dia exato é o de `diaDaReceita`): a data de competência; sem ela,
+ * o mês de referência da cobrança do contrato (refAno/refMes) — a mensalidade de janeiro é receita de janeiro, mesmo
+ * faturada em fevereiro, como a despesa recorrente já é (diaDaDespesa); sem nenhum dos dois, o vencimento e a criação.
+ */
+export function ondeCompetenciaDaReceita(periodo: PeriodoDias) {
+  const faixa = faixaDaColuna(periodo);
+  const dias = (periodo as Periodo).dias;
+  const anos = { ...(dias?.de && { gte: Number(dias.de.slice(0, 4)) }), ...(dias?.ate && { lte: Number(dias.ate.slice(0, 4)) }) };
+  const semRef = { OR: [{ refAno: null }, { refMes: null }] };
+  return {
+    OR: [
+      faixa("dataCompetencia"),
+      { AND: [{ dataCompetencia: null }, { refAno: { not: null, ...anos }, refMes: { not: null } }] },
+      { AND: [{ dataCompetencia: null }, semRef, faixa("dataVencimento")] },
+      { AND: [{ dataCompetencia: null }, semRef, { dataVencimento: null }, faixa("criadoEm")] },
+    ],
+  };
+}
+
 export const FORNECEDOR_DA_CONTA = {
   fornecedorId: true, fornecedor: true, fornecedorCnpj: true,
   fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },

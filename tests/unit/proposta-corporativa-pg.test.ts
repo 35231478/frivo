@@ -214,8 +214,9 @@ describe.skipIf(!URL_PG)("Proposta corporativa: numeração, padrões, destinat�
     expect(o.json.unidades.map((u: any) => u.nome)).toEqual(["Matriz"]);
     expect(o.json.contatos.map((c: any) => [c.nome, c.cargo, c.principal])).toEqual([["Juliana Ramos", "Compras", true]]);
     expect(Object.keys(o.json.contatos[0]).sort()).toEqual(["cargo", "email", "id", "nome", "principal"]); // sem dados do portal
-    // 17/12, item 4: a cidade do cadastro do cliente (o local do ISS sem unidade), e só ela
-    expect(Object.keys(o.json.cliente).sort()).toEqual(["cidade", "diaFaturamento", "estado"]);
+    // 17/12, item 4: a cidade do cadastro do cliente (o local do ISS sem unidade); do financeiro, só SE há atraso, sem valor
+    expect(Object.keys(o.json.cliente).sort()).toEqual(["cidade", "diaFaturamento", "estado", "inadimplente", "perfilNfe"]);
+    expect(typeof o.json.cliente.inadimplente).toBe("boolean");
     logar(permissoesTotais(), "e2", "u2");
     expect((await chamar("orcamentos/destinatario", "GET", undefined, {}, "?clienteId=c1")).json).toEqual({ unidades: [], contatos: [], cliente: null });
     logar(montarPermissoes({ clientes: ["visualizar"] }));

@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
     const csv = gerarCsv(linhas.map((l) => l.map((c, i) => (typeof c === "number" ? (i === COLUNA_VALOR ? c.toFixed(2).replace(".", ",") : String(c)) : c))));
     return respostaArquivo({ bytes: new TextEncoder().encode(csv), nomeArquivo: `${nome}.csv` }, "text/csv; charset=utf-8");
   }
-  const xlsx = gerarXlsx([{ nome: "NF-e de produto", linhas, larguras: [8, 10, 12, 40, 20, 8, 28, 16, 14, 48, 14] }]);
+  const xlsx = gerarXlsx([{ nome: "NF-e de produto", linhas, larguras: [8, 10, 12, 40, 20, 8, 28, 16, 14, 48, 14],
+    formatos: linhas[0].map((c) => (c === "Valor (R$)" ? "valor" : undefined)) }]); // o Valor como 1.234,56
   return respostaArquivo({ bytes: new Uint8Array(xlsx), nomeArquivo: `${nome}.xlsx` }, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }

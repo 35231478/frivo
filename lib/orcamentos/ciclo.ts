@@ -81,6 +81,9 @@ export function podeResponder(o: OrcamentoCiclo, agora: Date = new Date()): bool
 
 export const MSG_ENVIO_ENCERRADO = "Orçamento já encerrado, não é possível reenviar";
 export const MSG_ENVIO_VENCIDO = "A validade deste orçamento já venceu. Volte para rascunho, ajuste a validade e envie de novo.";
+/** Já em Rascunho (reaberto, ou nunca enviado): não manda "voltar para rascunho" */
+export const MSG_ENVIO_VENCIDO_RASCUNHO = "A validade deste orçamento já venceu. Ajuste a validade e envie de novo.";
+export const msgEnvioVencido = (status: string) => (status === "RASCUNHO" ? MSG_ENVIO_VENCIDO_RASCUNHO : MSG_ENVIO_VENCIDO);
 
 /**
  * Por que a proposta não pode ser enviada agora (null = pode): encerrado (aprovado, cancelado,
@@ -90,7 +93,7 @@ export const MSG_ENVIO_VENCIDO = "A validade deste orçamento já venceu. Volte 
 export function bloqueioEnvio(o: OrcamentoCiclo & { dataVenda?: Date | null }, agora: Date = new Date()): string | null {
   if (o.status === "APROVADO" && o.dataVenda) return null;
   if (o.status === "APROVADO" || o.status === "CANCELADO" || o.status === "CONVERTIDA") return MSG_ENVIO_ENCERRADO;
-  if (diaCivilPassou(o.validadeEm ?? null, agora)) return MSG_ENVIO_VENCIDO;
+  if (diaCivilPassou(o.validadeEm ?? null, agora)) return msgEnvioVencido(o.status);
   return null;
 }
 

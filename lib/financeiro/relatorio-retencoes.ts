@@ -185,7 +185,9 @@ export const rotuloLancamento = (it: Pick<ItemRetencao, "medicaoId" | "numero">)
 const dataBR = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 
 /** As abas da planilha: as notas (o formato do Conta Azul), por mês e por cliente (com os totais) */
-export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas: (string | number)[][]; larguras: number[] }[] {
+export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas: (string | number)[][]; larguras: number[]; formatos: ("valor" | undefined)[] }[] {
+  // R$ como 1.234,56: as colunas depois do texto (e da contagem de lançamentos)
+  const reais = (texto: number, total: number) => Array.from({ length: total }, (_, i) => (i < texto ? undefined : ("valor" as const)));
   const impostos = CHAVES_RETENCAO.map((k) => ROTULO_RETENCAO[k]);
   const valores = (l: LinhaResumo) => [l.base, ...CHAVES_RETENCAO.map((k) => l.valores[k]), l.total];
   const largImp = CHAVES_RETENCAO.map(() => 14);
@@ -199,6 +201,7 @@ export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas
           ...COLUNAS_IMPOSTO.map((c) => valorDoImposto(i, c.chave)), i.total, liquidoDoItem(i)]),
         ["Total", "", "", "", ...totaisNotas]],
       larguras: [12, 20, 20, 40, 16, 14, ...COLUNAS_IMPOSTO.map(() => 14), 18, 16],
+      formatos: reais(4, 8 + COLUNAS_IMPOSTO.length),
     },
     {
       nome: "Por mês",
@@ -206,6 +209,7 @@ export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas
         ...r.porMes.map((m) => [`${MESES_RETENCOES[m.mes - 1]}/${r.ano}`, m.faturas, ...valores(m)]),
         ["Total", r.totais.faturas, ...valores(r.totais)]],
       larguras: [18, 10, 18, ...largImp, 16],
+      formatos: reais(2, 4 + CHAVES_RETENCAO.length),
     },
     {
       nome: "Por cliente",
@@ -213,6 +217,7 @@ export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas
         ...r.porCliente.map((c) => [c.cliente, c.faturas, ...valores(c)]),
         ["Total", r.totais.faturas, ...valores(r.totais)]],
       larguras: [40, 10, 18, ...largImp, 16],
+      formatos: reais(2, 4 + CHAVES_RETENCAO.length),
     },
   ];
 }

@@ -208,7 +208,7 @@ describe.skipIf(!URL_PG)("Posição de contas e situação dos contratos e orça
       ["103", "aberto", 1, 0, 500, 0, 0, null, "ATIVO", "Condomínio Exemplo"],
       ["102", "pago", 1, 0, 0, 0, 300, null, "ENCERRADO", "Condomínio Exemplo"],
     ]);
-    expect(s.porSituacao).toEqual({ vencido: { contratos: 1, valor: 1000 }, aberto: { contratos: 1, valor: 500 }, pago: { contratos: 1, valor: 300 } });
+    expect(s.porSituacao).toEqual({ vencido: { contratos: 1, valor: 1000 }, aberto: { contratos: 1, valor: 500 }, perda: { contratos: 0, valor: 0 }, pago: { contratos: 1, valor: 300 } });
     expect(s.total).toMatchObject({ cobrancas: 5, aFaturar: 1000, aVencer: 500, vencido: 1000, recebido: 1300 });
 
     const pagos = await situacaoContratosDaEmpresa("e1", { situacao: "pago" }, AGORA);

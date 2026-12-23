@@ -60,7 +60,7 @@ export const AMOSTRA_EMAIL: Record<VariavelEmail, string> = {
   rt_nome: "Ana Souza", art_numero: "ART-1234567", art_termino: "31/07/2026", art_situacao: "vence em 30 dias",
   dados_art: "<ul><li>Contratante: João Silva</li><li>Término: 31/07/2026</li></ul>", link_renovacao: "#",
   mensagem_escritorio: "A ART vence em 30 dias.", mensagem_relatorio: "<p>O relatório da OS-9267 está disponível.</p>",
-  prazo_vencimento: "vence em 3 dias", pmoc_nome: "PMOC 2026/2027", vigencia: "01/07/2026 a 30/06/2027",
+  prazo_vencimento: "em 3 dias", pmoc_nome: "PMOC 2026/2027", vigencia: "01/07/2026 a 30/06/2027",
   obra: "Obra Edifício Exemplo", medicao: "Medição 2", periodo: "01/06/2026 a 30/06/2026", aditivo: "Aditivo 1",
   autor_comentario: "Maria Souza", mensagem_comentario: "A visita ficou para quinta-feira.", anexos_comentario: "",
   agendamento_nome: "Fechamento do mês", mensagem_pacote: "<p>O pacote tem 12 notas e 3 extratos.</p>", link_pacote: "#",
