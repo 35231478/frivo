@@ -12,6 +12,8 @@ import { prisma } from "@/lib/prisma";
 import { whereListaReceber } from "@/lib/listas/filtros";
 import { parteDaContaReceber, SELECT_RATEIO_PARTE, somaDasPartesReceber, temFiltroDeClassificacao, type FiltroClassificacao } from "@/lib/financeiro/rateio-parte";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
+import { posicaoNoConjunto } from "@/lib/financeiro/parcelas";
+import { SELECT_SERIE_RECEBER, serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
 import { ORDEM_NA_REGRA, lerOrdemReceber, ordemNoBanco, ordenarNaRegra, type Direcao, type OrdemReceber } from "@/lib/financeiro/lista-receber";
 
 type SP = Record<string, string | undefined>;
@@ -46,10 +48,13 @@ export async function consultaNaOrdemReceber(
   // Com a parte filtrada na tela, o Total e o A receber ordenam por ela
   const pelaParte = !!f.parte && temFiltroDeClassificacao(f.parte) && (f.ordem.chave === "total" || f.ordem.chave === "aReceber");
   if (!pelaParte && !ORDEM_NA_REGRA.has(f.ordem.chave)) return { where: f.where, orderBy: ordemNoBanco(f.ordem), skip: janela.skip, take: janela.take, ids: null };
-  const leves = await prisma.contaReceber.findMany({
+  const comSerie = f.ordem.chave === "parcela";
+  const doBanco = await prisma.contaReceber.findMany({
     where: f.where, orderBy: ordemNoBanco({ chave: "vencimento", dir: "asc" }),
-    select: { id: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, formaPagamento: true, rateios: { ...SELECT_RATEIO_PARTE, ...(!pelaParte && { take: 0 }) } },
+    select: { id: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, formaPagamento: true, rateios: { ...SELECT_RATEIO_PARTE, ...(!pelaParte && { take: 0 }) }, ...(comSerie ? SELECT_SERIE_RECEBER : {}) },
   });
+  // A coluna "Parcela": a posição na série, venha de onde vier (a do contrato sai da vigência e da competência)
+  const leves = comSerie ? doBanco.map((c) => ({ ...c, parcela: posicaoNoConjunto(serieDaConta(c as ContaDaSerie)) })) : doBanco;
   const linhas = leves.map((c) => ({ ...c, ...(pelaParte && parteDaContaReceber(c, c.rateios, f.parte!)) }));
   const ids = ordenarNaRegra(linhas, f.ordem, agora).slice(janela.skip, janela.skip + janela.take).map((c) => c.id);
   return { where: { AND: [f.where, { id: { in: ids } }] }, ids };

@@ -13,10 +13,10 @@
  * Uma linha CONCILIADO cujo lançamento do Frivo deixou de valer (recebimento ou pagamento estornado, conta cancelada
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
  */
+import { lotesDeIds } from "@/lib/lotes-ids";
 import { escolhaMarcaTipo } from "@/lib/clientes/escolha";
 import { conferirEscolhaSemGravar, resolverEscolha } from "@/lib/clientes/escolha-server";
 import type { Permite } from "@/lib/clientes/perfis-server";
-import { lotesDeIds } from "@/lib/lotes-ids";
 import { SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";

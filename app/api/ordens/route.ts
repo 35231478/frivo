@@ -1,7 +1,7 @@
 import { whereOrigemOs } from "@/lib/solicitacoes";
-import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { servicoAnterior } from "@/lib/garantia/servidor";
 import { motivoNaoMarcarGarantia, rotuloDaOsDe } from "@/lib/garantia/regras";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -156,7 +156,6 @@ export async function POST(req: NextRequest) {
     if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
     garantiaDeOsId = servico!.osId;
   }
-
   if (escolha.marca) {
     const g = await escolha.gravar();
     if (!g.ok) return g.resposta;

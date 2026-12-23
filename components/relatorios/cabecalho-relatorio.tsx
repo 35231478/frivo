@@ -6,8 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import type { PeriodoTela } from "@/lib/periodo";
+import { SalvarPersonalizado } from "@/components/financeiro/relatorios-personalizados";
 
-/** O topo dos relatórios do catálogo: o ícone, o título, a linha do que mostra e a volta para Relatórios */
+/** O topo dos relatórios do catálogo: o ícone, o título, a linha do que mostra, Salvar filtros (Personalizados) e a volta para Relatórios */
 export function CabecalhoRelatorio({ icone, titulo, sub }: { icone: ReactNode; titulo: string; sub: string }) {
   return (
     <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -18,10 +19,13 @@ export function CabecalhoRelatorio({ icone, titulo, sub }: { icone: ReactNode; t
           <p className="text-sm text-ink-muted">{sub}</p>
         </div>
       </div>
-      <Link href={URL_RELATORIOS} data-voltar-relatorios
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors">
-        <ArrowLeft className="w-4 h-4" /> Relatórios
-      </Link>
+      <div className="flex items-center gap-2">
+        <SalvarPersonalizado nome={titulo} />
+        <Link href={URL_RELATORIOS} data-voltar-relatorios
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors">
+          <ArrowLeft className="w-4 h-4" /> Relatórios
+        </Link>
+      </div>
     </div>
   );
 }
