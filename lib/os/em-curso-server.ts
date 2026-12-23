@@ -21,7 +21,6 @@ export async function chegadasAbertas(onde: Prisma.AtividadeOsWhereInput, agora:
       id: true, dataAgendada: true,
       avisosCliente: { where: { evento: "CHEGOU" }, orderBy: { registradoEm: "desc" }, take: 1, select: { registradoEm: true, avisoStatus: true } },
     },
-    take: 1000,
   });
   return new Map(linhas.flatMap((a) => {
     const c = a.avisosCliente[0];
@@ -38,7 +37,7 @@ export async function idsEmCursoDeOutroDia(empresaId: string, agora: Date = new 
         ...base, status: "EM_ANDAMENTO", pausas: { none: { fim: null } },
         OR: [{ dataAgendada: null }, { dataAgendada: { lt: inicioHojeBR(agora) } }, { dataAgendada: { gte: inicioHojeBR(agora, 1) } }],
       },
-      select: { id: true }, take: 1000,
+      select: { id: true },
     }),
     chegadasAbertas(base, agora),
   ]);
