@@ -20,8 +20,12 @@ const km = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 
  * de hoje (pelo horário), a ordem sugerida (a que anda menos, em linha reta) e quanto ela economiza — e abre a rota
  * sugerida no Google Maps. Só sugere: os horários das visitas não mudam por aqui (reagendar é no Calendário ou na OS).
  */
-export function OtimizadorRotas({ colaboradores, aberto, onFechar }: { colaboradores: OpcaoBusca[]; aberto: boolean; onFechar: () => void }) {
-  const [dia, setDia] = useState(() => chaveHojeBR());
+export function OtimizadorRotas({ colaboradores, aberto, onFechar, diaInicial }: {
+  colaboradores: OpcaoBusca[]; aberto: boolean; onFechar: () => void;
+  /** O dia que a tela mostra (Linha do tempo, Mapa, lista de um dia); sem ele, hoje */ diaInicial?: string;
+}) {
+  const [dia, setDia] = useState(() => diaInicial ?? chaveHojeBR());
+  useEffect(() => { if (diaInicial) setDia(diaInicial); }, [diaInicial]);
   const [tecnicoId, setTecnicoId] = useState("");
   const [rotas, setRotas] = useState<RotaColaborador[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);

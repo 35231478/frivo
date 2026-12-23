@@ -91,7 +91,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
     dataHora: "2026-11-25T09:00", descricao: "Split da recepção pingando água", tecnicoIds: ["t1"], responsavelId: "t1", ...corpo,
   });
   const novaOs = (corpo: Record<string, unknown> = {}) => chamar("ordens", "POST", {}, {
-    clienteId: "c1", descricao: "Atendimento de chamado por telefone", execucao: { dataAgendada: "2026-11-25T12:00:00.000Z", tecnicoIds: ["t1"], responsavelId: "t1" }, ...corpo,
+    clienteId: "c1", descricao: "Atendimento de chamado por telefone", execucao: { tipoOsId: "tp1", dataAgendada: "2026-11-25T12:00:00.000Z", tecnicoIds: ["t1"], responsavelId: "t1" }, ...corpo,
   });
 
   beforeAll(async () => {
@@ -113,6 +113,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
       { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x", role: "ADMIN" },
     ] });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "João Silva", cpf: "11122233344", telefone: "11999990000" } });
+    await prisma.tipoOs.create({ data: { id: "tp1", empresaId: "e1", nome: "Corretiva", colaboradoresCompetentes: { connect: [{ id: "t1" }] } } });
     await prisma.cliente.createMany({ data: [
       { id: "c1", empresaId: "e1", nome: "Hospital Santa Luzia", cpfCnpj: "11222333000181", portalAtivo: true },
       { id: "cX", empresaId: "e2", nome: "Cliente da outra", cpfCnpj: "11222333000343" },

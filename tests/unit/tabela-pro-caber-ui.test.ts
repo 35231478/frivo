@@ -49,11 +49,11 @@ const COLUNAS = [
   { id: "status", titulo: "Status", largura: 100 },
 ];
 
-async function tabela() {
+async function tabela(extra: Record<string, unknown> = {}, colunas: unknown[] = COLUNAS) {
   const { TabelaPro } = await import("@/components/listagem/tabela-pro");
   await montar(createElement(TabelaPro, {
     tela: "teste-caber",
-    colunas: COLUNAS,
+    colunas, ...extra,
     linhas: [{ id: "a", celulas: { sel: null, cliente: "Escola", responsavel: "Ana", local: "Bloco A", status: "Agendada" } }],
   } as any));
 }
@@ -69,6 +69,15 @@ describe("TabelaPro: as colunas que não cabem saem (saiSemEspaco)", () => {
     expect(larg("status")).toBeGreaterThanOrEqual(96); // texto também, mas nunca abaixo do piso
     expect(larg("sel")).toBe(40); // a fixa não encolhe
     expect(["sel", "cliente", "responsavel", "local", "status"].reduce((t, id) => t + larg(id), 0)).toBeLessThanOrEqual(600);
+  });
+
+  it("a elástica com reserva: as outras encolhem mais, e sobra para ela o espaço pedido (Clientes: nome, aviso e contrato)", async () => {
+    larguraArea = 640;
+    await tabela({}, COLUNAS.map((c) => (c.id === "cliente" ? { ...c, reserva: 250 } : c)));
+    const outras = ["sel", "responsavel", "local", "status"].reduce((t, id) => t + parseInt(($(`col[data-col="${id}"]`) as HTMLElement).style.width, 10), 0);
+    expect(cabecalhos()).toEqual(["sel", "cliente", "responsavel", "local", "status"]);
+    expect(($('col[data-col="cliente"]') as HTMLElement).style.width, "continua elástica").toBe("");
+    expect(640 - outras).toBeGreaterThanOrEqual(250);
   });
 
   it("nem encolhidas cabem: só a primeira da fila sai, e fica desmarcada no menu", async () => {
@@ -118,5 +127,32 @@ describe("TabelaPro: as colunas que não cabem saem (saiSemEspaco)", () => {
     const item = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((b) => /Responsável/.test(b.textContent ?? ""));
     await clicar(item);
     expect(cabecalhos()).toContain("responsavel");
+  });
+});
+
+describe("TabelaPro com larguraReal (lista de OS e Atividades, como no Field; Edione, 23/12)", () => {
+  const REAIS = COLUNAS.map((c) => (c.id === "cliente" ? { ...c, largura: 260, cresce: true } : c));
+  const larguras = () => Object.fromEntries([...document.querySelectorAll<HTMLElement>("col[data-col]")].map((c) => [c.dataset.col, c.style.width]));
+
+  it("não cabe: nenhuma encolhe nem some, a tabela fica mais larga que a área e rola", async () => {
+    larguraArea = 500;
+    await tabela({ larguraReal: true }, REAIS);
+    expect(cabecalhos()).toEqual(["sel", "cliente", "responsavel", "local", "status"]);
+    expect(larguras()).toEqual({ sel: "40px", cliente: "260px", responsavel: "200px", local: "200px", status: "100px" });
+    expect($("table")!.style.minWidth).toBe("800px");
+  });
+  it("sobra espaço: só o Cliente cresce; as outras ficam na largura delas", async () => {
+    larguraArea = 1000;
+    await tabela({ larguraReal: true }, REAIS);
+    expect(larguras()).toEqual({ sel: "40px", cliente: "460px", responsavel: "200px", local: "200px", status: "100px" });
+  });
+  it("as duas listas usam a largura real, com o Editar preso e o Cliente em 260", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const f of ["components/ordens/ordens-lista-client.tsx", "components/atividades/atividades-lista-client.tsx"]) {
+      const t = readFileSync(f, "utf8");
+      expect(t, f).toMatch(/^\s+larguraReal$/m);
+      expect(t, f).toContain('titulo: "Cliente", largura: 260, cresce: true');
+      expect(t, f).toMatch(/fixa: true, grudada: true, largura: \d+, alinhar: "direita"/);
+    }
   });
 });
