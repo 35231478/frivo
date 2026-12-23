@@ -185,8 +185,9 @@ export function limparParaTipo<T extends Record<string, unknown>>(tipo: TipoCont
   const out: Record<string, unknown> = { ...d };
   for (const k of todos) if (!vale.has(k)) out[k] = null;
   if (!vale.has("codigoBanco")) out.banco = null;
-  // "Use esta conta como padrão" só aparece na conta corrente: nos outros tipos não muda o que já estava
-  if (!vale.has("padrao")) delete out.padrao;
+  // "Use esta conta como padrão" é só da conta corrente. Caçada FI4-3: nos outros tipos grava "não" (antes ficava o
+  // que estava: a corrente padrão trocada para cartão seguia padrão, e Nova receita já vinha com o cartão escolhido)
+  if (!vale.has("padrao")) out.padrao = false;
   return out as T;
 }
 

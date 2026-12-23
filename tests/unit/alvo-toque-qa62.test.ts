@@ -36,7 +36,8 @@ describe("QA-62: alvo de toque dos ícones de linha", () => {
     expect(ENTRE_ALVOS).toContain("gap-1");
   });
 
-  it("Clientes: Visualização rápida e Editar com o alvo de 44 px, e espaço entre os ícones", async () => {
+  // Tela única (22/12): na linha do cadastro fica só Editar (o resto vai em Mais ações do cadastro aberto)
+  it("Clientes: Editar com o alvo de 44 px (o único ícone da linha)", async () => {
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     const { ClienteAcoes } = await import("@/components/clientes/cliente-acoes");
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
@@ -45,11 +46,9 @@ describe("QA-62: alvo de toque dos ícones de linha", () => {
         children: createElement(ClienteAcoes, { id: "c1", nome: "Cliente Fictício" }) }));
     });
     const linha = document.querySelector("[data-acoes-cliente='c1']")!;
-    for (const cls of ENTRE_ALVOS.split(" ")) expect(linha.className).toContain(cls);
-    for (const sel of ["[data-visualizacao-rapida]", "[data-abrir-cliente]"]) {
-      const el = document.querySelector(sel)!;
-      for (const cls of ALVO_TOQUE.split(" ")) expect(el.className, sel).toContain(cls);
-    }
+    expect(linha.querySelectorAll("a, button")).toHaveLength(1);
+    const el = document.querySelector("[data-abrir-cliente]")!;
+    for (const cls of ALVO_TOQUE.split(" ")) expect(el.className).toContain(cls);
   });
 
   it("PMOC, QR Codes e Orçamentos usam as mesmas classes (sem tamanho repetido)", () => {

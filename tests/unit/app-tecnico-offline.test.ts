@@ -281,6 +281,8 @@ describe("motor de sincronização + IndexedDB", () => {
     // descartar: só a recusada, por decisão do técnico
     s.recusar.set("adicional", { status: 400, erro: "Equipamento de outro cliente." });
     await motor.registrar([{ tipo: "adicional", atividadeId: "aA", dados: { clientId: "adicional01", descricao: "Limpeza", equipamentoId: "eqZ" } }, resposta("i2", { status: "OK" })]);
+    // A rodada disparada pelo registrar termina antes (a fila agora sai da memória: não há mais a demora do IndexedDB)
+    await motor.aguardar();
     ops = await fila();
     const pendente = ops.find((o) => o.tipo === "resposta")!;
     expect(await motor.descartar(pendente.seq!)).toBe(false); // pendente não se descarta

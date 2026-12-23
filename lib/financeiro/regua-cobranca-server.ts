@@ -14,6 +14,7 @@ import { emailConfigAtiva, enviarLembreteRegua, getEmailsCobranca } from "@/lib/
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import {
   chaveLembrete, decidirLembrete, detalheDoLembrete, lembreteDoVencimento, faixaDeVencimentos, lerMaxEnvios, lerRegua, type CanalRegua, type ConfigReguaWhatsapp,
+  MSG_REGUA,
 } from "@/lib/financeiro/regua-cobranca";
 import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaEtapaNoCanal } from "@/lib/financeiro/regua-whatsapp-server";
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
@@ -98,6 +99,15 @@ export interface ItemPrevia {
 }
 
 const MSG_SEM_WHATSAPP = "Sem WhatsApp de cobrança nem contato com o Financeiro por WhatsApp";
+/**
+ * Caçada FI-10: a tela promete "o que a rotina de hoje manda (ou mandou, se já rodou)", mas o que já saiu era tirado da
+ * lista, e depois das 9h30 ela ficava vazia. O lembrete da etapa já enviado continua na lista, com este aviso
+ */
+export const MSG_JA_ENVIADO = "Já enviado";
+const jaEnviado = (d: object) => "motivo" in d && d.motivo === "JA_ENVIADA";
+/** A etapa que a prévia mostra: a do lembrete de hoje ou a que já saiu hoje; null = não entra */
+const etapaNaPrevia = (d: { etapa: number } | { motivo: string; etapa?: number }) =>
+  ("motivo" in d && !jaEnviado(d)) || d.etapa === undefined ? null : d.etapa;
 
 /** O que a rotina mandaria hoje (a tela mostra antes de ligar e enquanto ligada): o e-mail e, se ligado, o WhatsApp */
 export async function previaDoDia(empresaId: string, agora = new Date()): Promise<ItemPrevia[]> {
@@ -108,22 +118,27 @@ export async function previaDoDia(empresaId: string, agora = new Date()): Promis
     vencimento: c.dataVencimento!.toISOString().slice(0, 10), saldo: saldoDaConta(c), etapa, canal,
   });
   for (const { conta: c, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL")) {
-    if (!("etapa" in decisao) || "motivo" in decisao) continue;
+    const etapa = etapaNaPrevia(decisao);
+    if (etapa === null) continue;
     const para = c.cliente.emailReceberLembretes ? await getEmailsCobranca(c.cliente) : [];
     itens.push({
-      ...base(c, decisao.etapa, "EMAIL"), para,
-      motivo: !c.cliente.emailReceberLembretes ? "O cliente não recebe lembretes por e-mail" : para.length ? null : "Sem e-mail de cobrança no cliente",
+      ...base(c, etapa, "EMAIL"), para,
+      // A prévia mostra o que sairia; com o e-mail da régua desligado, diz por que não sai (o WhatsApp liga à parte)
+      motivo: jaEnviado(decisao) ? MSG_JA_ENVIADO
+        : !cfg.ativa ? MSG_REGUA.emailDesligado
+        : !c.cliente.emailReceberLembretes ? "O cliente não recebe lembretes por e-mail" : para.length ? null : "Sem e-mail de cobrança no cliente",
     });
   }
   if (cfg.whatsapp.ativo) {
     const canal = await canalWhatsapp(empresaId, cfg.whatsapp);
     for (const { conta: c, decisao } of await candidatas(empresaId, cfg, agora, "WHATSAPP")) {
-      if (!("etapa" in decisao) || "motivo" in decisao) continue;
-      const modelo = canal.ok ? modeloDaEtapaNoCanal(canal, cfg.whatsapp, decisao.etapa) : canal.motivo;
+      const etapa = etapaNaPrevia(decisao);
+      if (etapa === null) continue;
+      const modelo = canal.ok ? modeloDaEtapaNoCanal(canal, cfg.whatsapp, etapa) : canal.motivo;
       const para = (await destinatariosWhatsapp(c.cliente)).map(formatarTelefone);
       itens.push({
-        ...base(c, decisao.etapa, "WHATSAPP"), para,
-        motivo: typeof modelo === "string" ? modelo : para.length ? null : MSG_SEM_WHATSAPP,
+        ...base(c, etapa, "WHATSAPP"), para,
+        motivo: jaEnviado(decisao) ? MSG_JA_ENVIADO : typeof modelo === "string" ? modelo : para.length ? null : MSG_SEM_WHATSAPP,
       });
     }
   }
@@ -212,7 +227,8 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
   const p = partesBR(agora);
   const inicioDoDia = new Date(Date.UTC(p.ano, p.mes, p.dia, 3)); // meia-noite em Brasília
   const ligadas = await prisma.configuracao.findMany({
-    where: { reguaCobrancaAtiva: true, ...(o.empresaId ? { empresaId: o.empresaId } : {}) }, select: { empresaId: true },
+    // E-mail e WhatsApp ligam cada um sozinho (como no Conta Azul): a empresa entra se um dos dois estiver ligado
+    where: { OR: [{ reguaCobrancaAtiva: true }, { reguaWhatsappAtivo: true }], ...(o.empresaId ? { empresaId: o.empresaId } : {}) }, select: { empresaId: true },
   });
   const comFinanceiro = await empresasComModulo(ligadas.map((c) => c.empresaId), "financeiro");
   const ultimoErro = new Map<string, string>();
@@ -239,7 +255,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
   async function reguaDaEmpresa(empresaId: string) {
     const cfg = await configRegua(empresaId);
 
-    if (await emailConfigAtiva(empresaId)) {
+    if (cfg.ativa && (await emailConfigAtiva(empresaId))) {
       resumo.empresas++;
       for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL")) {
         if ("motivo" in decisao) continue;

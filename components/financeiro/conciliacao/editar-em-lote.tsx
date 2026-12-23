@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Drawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { plural } from "@/lib/texto/plural";
@@ -15,13 +16,13 @@ import { EDICAO_VAZIA, edicaoTemAlgo, type EdicaoEmLote } from "@/lib/financeiro
  * ou Fornecedor e Centro de custo. Aplicar preenche as linhas de lançamento novo (nada grava aqui: o Conciliar grava).
  * Com entradas e saídas juntas, a categoria e a pessoa são de cada lado. O campo vazio não muda nada.
  */
-export function EditarEmLote({ aberto, entradas, saidas, comPar, categorias, fornecedores, centros, onFechar, onAplicar }: {
+export function EditarEmLote({ aberto, entradas, saidas, comPar, categorias, centros, onFechar, onAplicar }: {
   aberto: boolean;
   /** Quantas linhas de lançamento novo, de cada lado, recebem os campos */
   entradas: number; saidas: number;
   /** Quantas selecionadas têm lançamento encontrado: ficam como estão */
   comPar: number;
-  categorias: ItemCadastro[]; fornecedores: ItemCadastro[]; centros: ItemCadastro[];
+  categorias: ItemCadastro[]; centros: ItemCadastro[];
   onFechar: () => void;
   onAplicar: (e: EdicaoEmLote) => void;
 }) {
@@ -57,7 +58,7 @@ export function EditarEmLote({ aberto, entradas, saidas, comPar, categorias, for
               <span className={rotulo}>{l.chave === "entrada" ? "Cliente" : "Fornecedor"}</span>
               {l.chave === "entrada"
                 ? <ClienteCombobox value={e.entrada.contraparteId} onChange={(v) => doLado("entrada", { contraparteId: v })} />
-                : <SeletorCadastro entidade="fornecedores" valor={e.saida.contraparteId} itens={fornecedores} vazio="Não mudar" onChange={(v) => doLado("saida", { contraparteId: v })} nome="lote-fornecedor" />}
+                : <CampoCadastro papel="fornecedor" value={e.saida.contraparteId} onChange={(v) => doLado("saida", { contraparteId: v })} placeholder="Não mudar" nome="lote-fornecedor" />}
             </div>
           </fieldset>
         ))}

@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { toast } from "@/components/ui/avisos";
 import { InputData } from "@/components/ui/input-data";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
@@ -124,6 +125,8 @@ export interface PreenchimentoDocumento {
   dicas?: Partial<Record<CampoDestacavel, string>>;
   /** O arquivo lido (XML, foto ou PDF): já entra na aba Anexo e sobe com a conta, no Salvar */
   arquivo?: File;
+  /** O nome do cliente achado (a Nova receita mostra na hora, sem esperar a lista de clientes carregar) */
+  rotuloContraparte?: string;
 }
 const DICA_DESTAQUE: Record<DestaqueCampo, string> = {
   lido: "Lido do documento", conferir: "Lido do documento: confira", naoLido: "Não encontrado no documento",
@@ -251,6 +254,8 @@ export interface FormLancamentoProps {
   documento?: PreenchimentoDocumento;
   /** Depois de gravar (antes de sair ou de abrir a próxima): quem abriu pela leitura limpa o que leu */
   aoSalvar?: () => void;
+  /** Para onde o Salvar leva (padrão: a lista). O Importar com ajuda da IA volta para a fila de documentos */
+  voltarPara?: string;
   /** Despesa: o fornecedor lido e não cadastrado, num botão "Cadastrar fornecedor" no próprio campo (já preenchido) */
   cadastroContraparte?: { rotulo: string; valores: Record<string, string>; contexto?: string } | null;
   /** Os erros dos campos dos encaixes (campo → mensagem), conferidos junto com os da tela antes de gravar */
@@ -275,7 +280,7 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao, noPainelNova }: FormLancamentoProps) {
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, voltarPara, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao, noPainelNova }: FormLancamentoProps) {
   const cfg = noPainelNova ? { ...CONFIG_LANCAMENTO[tipo], contraparteObrigatoria: false } : CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
@@ -487,6 +492,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
   /** Salvo: a tela de onde a pessoa veio (na tela cheia) ou a lista, já com a conta nova */
   function sairDepoisDeSalvar() {
+    // A fila do Importar com ajuda da IA vive na memória da aba: só o push (o refresh logo depois venceria o push
+    // para uma página que não estava pré-carregada, e a tela ficava na Nova)
+    if (voltarPara) { router.push(voltarPara); return; }
     if (telaCheia) return telaCheia.voltar({ salvo: true });
     router.push(cfg.lista);
     router.refresh();
@@ -607,11 +615,13 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
               hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={destaque("contraparte").className}>
               {tipo === "receita"
-                ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} />
-                : <SeletorCadastro entidade="fornecedores" valor={f.contraparteId} vazio="Opcional" editavel={!edicao?.contraparteTravada}
-                    disabled={!!edicao?.contraparteTravada} adicionais={opcoesColaboradores(colaboradores, f.contraparteId)}
+                ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} initialLabel={comDocumento ? documento?.rotuloContraparte : undefined} />
+                // Cadastro único, fase 2: o campo único busca em todos os cadastros; quem é só Cliente ganha a etiqueta
+                // Fornecedor ao salvar (o aviso aparece ao escolher). Os colaboradores ficam num grupo no fim
+                : <CampoCadastro papel="fornecedor" value={f.contraparteId} placeholder="Opcional" disabled={!!edicao?.contraparteTravada}
+                    semCriar={!!edicao} adicionais={opcoesColaboradores(colaboradores, f.contraparteId).map((o) => ({ valor: o.value, nome: o.label, grupo: o.secao }))}
                     onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
-                    cadastroSugerido={!edicao && comDocumento ? cadastroContraparte : null} />}
+                    sugestaoCriar={!edicao && comDocumento ? cadastroContraparte ?? null : null} editavel={!edicao?.contraparteTravada} />}
             </FormField>
           </div>
           <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[210px_minmax(0,1fr)_200px] gap-4" data-linha-descricao>

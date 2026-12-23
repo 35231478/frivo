@@ -151,11 +151,11 @@ describe("D10: quem vê o estorno", () => {
   it("no ⋮ da lista: quitada mostra 'estornar' logo depois do histórico; parcial também", async () => {
     await montar(permissoesTotais(), { conta: QUITADA });
     await clicar($("button[aria-label^='Ações']"));
-    expect(itensDoMenu()).toEqual(["detalhes", "historico", "estornar", "tornar-recorrente"]);
+    expect(itensDoMenu()).toEqual(["detalhes", "historico", "recibo", "estornar", "tornar-recorrente", "clonar", "editar", "cancelar"]);
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await montar(permissoesTotais(), { conta: { ...CONTA, valorPago: 400, saldoRestante: 600, status: "PAGO_PARCIAL" } });
     await clicar($("button[aria-label^='Ações']"));
-    expect(itensDoMenu()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "estornar", "tornar-recorrente", "cancelar"]);
+    expect(itensDoMenu()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "estornar", "tornar-recorrente", "clonar", "cancelar"]);
     // O dinheiro saiu: cancelar só depois de estornar o pagamento
     const cancelar = $<HTMLButtonElement>("[data-menu-acoes] [data-item='cancelar']")!;
     expect(cancelar.disabled || cancelar.getAttribute("aria-disabled") === "true").toBe(true);

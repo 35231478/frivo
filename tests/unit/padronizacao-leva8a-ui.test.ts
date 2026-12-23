@@ -83,7 +83,7 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
     const onPainel = vi.fn();
     await montar(permissoesTotais(), { onPainel });
     // "tornar-recorrente" é da despesa recorrente e também mexe em dinheiro: entra na mesma guarda
-    expect(await maisAcoes()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "tornar-recorrente", "cancelar"]);
+    expect(await maisAcoes()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "tornar-recorrente", "clonar", "cancelar"]);
     // PR E: Editar não navega mais; abre o detalhe com o "Editar lançamento" empilhado
     expect(itemDoMenu("editar")!.getAttribute("href")).toBeNull();
     await clicar(itemDoMenu("editar"));
@@ -93,16 +93,21 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
   it("sem boleto: 'Adicionar boleto' no ⋮ abre o Editar empilhado, no campo do boleto (FIN-35, PR E)", async () => {
     const onPainel = vi.fn();
     await montar(permissoesTotais(), { conta: { ...CONTA, semBoleto: true }, onPainel });
-    expect(await maisAcoes()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "adicionar-boleto", "tornar-recorrente", "cancelar"]);
+    expect(await maisAcoes()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "adicionar-boleto", "tornar-recorrente", "clonar", "cancelar"]);
     expect(itemDoMenu("adicionar-boleto")!.getAttribute("href")).toBeNull();
     await clicar(itemDoMenu("adicionar-boleto"));
     expect(onPainel).toHaveBeenCalledWith("editar");
   });
 
-  it("conta já paga: nem com permissão aparece pagar ou editar", async () => {
+  it("conta já paga: nem com permissão se paga ou edita; Editar e Cancelar dizem o motivo", async () => {
     await montar(permissoesTotais(), { conta: { ...CONTA, status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 } });
     // paga: o estorno é de quem pode mexer (D10), e repetir o lançamento continua valendo
-    expect(await maisAcoes()).toEqual(["detalhes", "historico", "estornar", "tornar-recorrente"]);
+    expect(await maisAcoes()).toEqual(["detalhes", "historico", "recibo", "estornar", "tornar-recorrente", "clonar", "editar", "cancelar"]);
+    // CE-06: antes sumiam, sem dizer por quê
+    for (const id of ["editar", "cancelar"]) {
+      expect(itemDoMenu(id)!.getAttribute("aria-disabled"), id).toBe("true");
+      expect(itemDoMenu(id)!.getAttribute("title"), id).toMatch(/[Ee]storn/);
+    }
   });
 });
 

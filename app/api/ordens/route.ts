@@ -1,6 +1,7 @@
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { servicoAnterior } from "@/lib/garantia/servidor";
-import { motivoNaoMarcarGarantia, rotuloDaOsDe } from "@/lib/garantia/regras";
+import { historicoCortesia, lerMotivoCortesia, motivoNaoMarcarGarantia } from "@/lib/garantia/regras";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -46,6 +47,8 @@ const osCreateSchema = z.object({
   retornoId: z.string().min(1).max(40).optional().nullable(),
   /** Lote 8: "Abrir como garantia" — o servidor confere o último serviço no mesmo equipamento ou local */
   emGarantia: z.boolean().optional(),
+  /** Garantia por cortesia (fora do prazo): o motivo; pede a permissão "Dar garantia fora do prazo" */
+  garantiaCortesiaMotivo: z.string().max(2000).optional(),
 });
 
 /** Teto da lista do GET e o cabeçalho que avisa o corte (lido pela aba Atendimento da ficha do cliente) */
@@ -121,8 +124,13 @@ export async function POST(req: NextRequest) {
   // Quem executa é obrigatório ao abrir a OS: equipe OU colaboradores (+ veículo puxado/escolhido)
   const prep = await prepararExecucao(empresaId, body?.execucao);
   if ("erro" in prep) return erroNoCampo("execucao", prep.erro);
+  // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
+  // Cliente só é marcada logo antes de criar a OS. As conferências seguem com o cliente que já existe
+  const escolha = await prepararEscolha(session.user!, "cliente", parsed.data.clienteId, "clienteId");
+  if (!escolha.ok) return escolha.resposta;
+  parsed.data.clienteId = escolha.paraConferir ?? "";
   // Cliente/endereço/contrato da mesma empresa
-  if (!(await prisma.cliente.findFirst({ where: { id: parsed.data.clienteId, empresaId }, select: { id: true } })))
+  if (parsed.data.clienteId && !(await prisma.cliente.findFirst({ where: { id: parsed.data.clienteId, empresaId }, select: { id: true } })))
     return erroNoCampo("clienteId", "Cliente inválido.");
   // SEG-07: o local é do cliente da OS (e da empresa)
   const erroLocal = await erroDoLocalDaOs(empresaId, parsed.data.clienteId, parsed.data.unidadeId);
@@ -143,12 +151,28 @@ export async function POST(req: NextRequest) {
     && !(await exigirModuloNaApi(empresaId, "retornos")) ? parsed.data.retornoId : null;
 
   // Lote 8: OS de garantia — só com o último serviço no mesmo equipamento (ou local) ainda em garantia, hoje
+  // (fora do prazo, só por cortesia: com o motivo e a permissão "Dar garantia fora do prazo")
   let garantiaDeOsId: string | null = null;
+  let garantiaCortesiaMotivo: string | null = null;
+  let textoGarantia = "";
   if (parsed.data.emGarantia) {
     const servico = await servicoAnterior(empresaId, { equipamentoIds, unidadeId: parsed.data.unidadeId || null });
-    const motivo = motivoNaoMarcarGarantia({ servico, temFatura: false, cancelada: false });
+    const cortesia = {
+      pode: pode(session.user!.permissoes as Permissoes, "ordens", "garantiaCortesia", session.user!.role),
+      motivo: lerMotivoCortesia(parsed.data.garantiaCortesiaMotivo),
+    };
+    const motivo = motivoNaoMarcarGarantia({ servico, temFatura: false, cancelada: false, cortesia });
     if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
     garantiaDeOsId = servico!.osId;
+    garantiaCortesiaMotivo = servico!.situacao !== "vigente" ? cortesia.motivo : null;
+    textoGarantia = garantiaCortesiaMotivo
+      ? historicoCortesia(servico!, garantiaCortesiaMotivo)
+      : `Garantia do serviço da ${servico!.rotulo}. A OS não gera cobrança.`;
+  }
+  if (escolha.marca) {
+    const g = await escolha.gravar();
+    if (!g.ok) return g.resposta;
+    parsed.data.clienteId = g.id ?? "";
   }
 
   let os;
@@ -176,7 +200,7 @@ export async function POST(req: NextRequest) {
       observacoes: parsed.data.observacoes || null,
       // OS igual ao Field (parte 7): o Tipo de OS da OS é o escolhido para a 1ª atividade
       tipoOsId: prep.execucao.tipoOsId ?? null,
-      ...(garantiaDeOsId && { emGarantia: true, garantiaDeOsId }),
+      ...(garantiaDeOsId && { emGarantia: true, garantiaDeOsId, garantiaCortesiaMotivo }),
     },
    });
    // Chamado de cliente em contrato: fixa os limites do prazo de atendimento (comparecer e resolver)
@@ -187,9 +211,8 @@ export async function POST(req: NextRequest) {
     data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} criada.` },
    });
    if (garantiaDeOsId) {
-    const original = await tx.ordemServico.findUnique({ where: { id: garantiaDeOsId }, select: { numero: true, chamadoNumero: true } });
     await tx.osHistorico.create({
-     data: { ordemServicoId: criada.id, usuarioId, acao: "Marcada como garantia", detalhes: `Garantia do serviço da ${original ? rotuloDaOsDe(original) : "OS original"}. A OS não gera cobrança.` },
+     data: { ordemServicoId: criada.id, usuarioId, acao: garantiaCortesiaMotivo ? "Marcada como garantia por cortesia" : "Marcada como garantia", detalhes: textoGarantia },
     });
    }
    if (retornoId) await confirmarRetorno(empresaId, retornoId, { osId: criada.id, clienteId: criada.clienteId }, session.user!.name ?? "Usuário", tx);

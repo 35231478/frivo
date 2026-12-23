@@ -79,7 +79,7 @@ describe("Contas financeiras — gaveta e tela (docs/fluxo-extrato, Parte 6)", (
   it("a tela: saldo e o saldo de todas as contas; a cobrança nova vem com a conta padrão", () => {
     const tela = ler("components/financeiro/contas-financeiras-view.tsx");
     expect(tela).toMatch(/Saldo de todas as contas/);
-    expect(ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx")).toMatch(/<FormLancamento tipo="receita" contaPadraoId=\{await contaPadraoDaEmpresa\(u\.empresaId\)\}/);
+    expect(ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx")).toMatch(/<NovaReceita [^>]*contaPadraoId=\{await contaPadraoDaEmpresa\(u\.empresaId\)\}/);
     // Nova receita: a conta de recebimento nasce com a padrão (e volta a ela no "Salvar e nova em branco")
     expect(ler("components/financeiro/lancamento/form-lancamento.tsx")).toMatch(/contaBancariaId: contaPadraoId \?\? ""/);
     // (o Editar, P9 do pagar, abre com a conta; o Clonar do extrato, com a da original ou a padrão; a Nova, com a padrão;

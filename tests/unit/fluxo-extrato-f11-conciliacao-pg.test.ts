@@ -266,4 +266,29 @@ describe.skipIf(!URL_PG)("F11: Buscar, lote, desfazer, extrato e automações (P
     // A outra empresa: a linha não é dela
     expect(Object.keys(await srv.sugestoesDasLinhas("e2", tela.pares.map((p) => p.linha)))).toEqual([]);
   });
+
+  it("o que já tinha entrado antes da data do saldo inicial não é par da linha do banco (o histórico da virada)", async () => {
+    // Duas cobranças de R$ 300 de Maria: uma recebida em 28/11 (antes do saldo de 30/11: já está nele) e uma em 03/12
+    const { registrarRecebimento } = await import("@/lib/financeiro/parcelas-server");
+    const rec: Record<string, string> = {};
+    for (const [id, d] of [["crAntes", "2026-11-28"], ["crDepois", "2026-12-03"]] as const) {
+      await prisma.contaReceber.create({ data: {
+        id, empresaId: "e1", clienteId: "cli1", numero: id, descricao: "Mensalidade", valor: 300, status: "A_RECEBER", dataVencimento: dia(d), contaBancariaId: "c1",
+      } });
+      rec[id] = (await prisma.$transaction((tx: any) => registrarRecebimento(tx, {
+        empresaId: "e1", contaId: id, valor: 300, data: dia(d), contaBancariaId: "c1", origem: "MANUAL", observacao: null, usuarioId: "u1",
+      }))).recebimentoId;
+    }
+    // Buscar com o período largo: a de 28/11 não aparece; a de 03/12, sim
+    const chaves = (await buscar(item.B2, "?de=2026-11-01&ate=2026-12-08")).json.candidatos.map((c: any) => c.chave);
+    expect(chaves).toContain(`r:${rec.crDepois}`);
+    expect(chaves).not.toContain(`r:${rec.crAntes}`);
+    // A sugestão da tela (5 dias para trás de 01/12) também não olha para antes do saldo
+    const srv = await import("@/lib/financeiro/conciliacao-server");
+    const daTela = await srv.candidatosDaConta("e1", "c1", "2026-11-26", "2026-12-08", [30000], undefined, false, "2026-12-01");
+    expect(daTela.map((c) => c.chave)).not.toContain(`r:${rec.crAntes}`);
+    // A linha do banco de antes do saldo (extrato antigo) ainda acha o lançamento da mesma época
+    const antiga = await srv.candidatosDaConta("e1", "c1", "2026-11-26", "2026-12-08", [30000], undefined, false, "2026-11-28");
+    expect(antiga.map((c) => c.chave)).toContain(`r:${rec.crAntes}`);
+  });
 });

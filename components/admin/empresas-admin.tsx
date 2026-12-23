@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Building2, Check, CheckCircle2, Copy, KeyRound, Pencil, Plus, AlertCircle, X } from "lucide-react";
+import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ import { rotuloEventoEmpresa, type DadosEmpresa } from "@/lib/empresa/eventos";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
+import { perfisPadrao } from "@/lib/empresa/padroes";
 
 export interface EmpresaDaLista {
   id: string; nome: string; nomeFantasia: string | null; cnpj: string; ativo: boolean; criadoEm: string; usuarios: number;
@@ -156,7 +158,11 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
   return (
     <div  data-admin-empresas>
       <PageHeader title="Empresas" description="As empresas que usam o Frivo. Área só do dono do Frivo." backHref="/dashboard"
-        actions={<Button type="button" onClick={() => { setAberto(true); erros.limparTudo(); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>} />
+        actions={<div className="flex flex-wrap gap-2">
+          {/* Assinatura do Frivo: os planos e a situação de cada empresa */}
+          <Link href="/admin/assinaturas" className="btn-secondary" data-link-assinaturas>Assinaturas</Link>
+          <Button type="button" onClick={() => { setAberto(true); erros.limparTudo(); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>
+        </div>} />
 
       {/* Resumo: o que importa de relance, antes da lista */}
       <dl className="mb-4 grid grid-cols-3 gap-3" data-resumo-empresas>
@@ -229,7 +235,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
       <Modal aberto={aberto} onFechar={() => { if (!salvando) setAberto(false); }} titulo="Nova empresa" tamanho="lg">
         <ErrosDoFormulario valor={erros}>
         <form ref={erros.ref} onSubmit={salvar} noValidate className="space-y-5" data-form-nova-empresa>
-          <p className="text-sm text-ink-muted">Nasce com os 5 perfis de acesso, os tipos de OS de climatização e a configuração padrão.</p>
+          <p className="text-sm text-ink-muted">Nasce com os {perfisPadrao().length} perfis de acesso, os tipos de OS de climatização e a configuração padrão.</p>
           <ResumoDeErros />
           <fieldset className="space-y-3" disabled={salvando}>
             <legend className="text-sm font-semibold text-ink mb-1">Empresa</legend>

@@ -5,15 +5,17 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { faixaDiaCivil, lerPeriodo, hojeBR, diaMais } from "@/lib/periodo";
+import { lerPeriodo, hojeBR, diaMais } from "@/lib/periodo";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, hojeDiaCivil, horaBR, inicioHojeBR } from "@/lib/fuso";
 import { CARD_SO_COBRANCAS, condCardPeriodoPagar, condCardPeriodoReceber, condPeriodoVencimento } from "@/lib/listas/filtros";
 import { whereAtividades } from "@/lib/atividades/lista";
 import { atividadesDoDia } from "@/lib/operacao/atividades-do-dia-server";
+import { ondeDiaDeHoje } from "@/lib/os/em-curso-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import type { AtividadePainel } from "@/lib/dashboard/operacao-dia";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
+import { vendasNoPeriodo } from "@/lib/financeiro/vendas-periodo-server";
 import { resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
@@ -101,7 +103,7 @@ export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, 
  * situações e a mesma regra do dia) e, dos técnicos delas, o nome e a foto (para os rostos de "em paralelo").
  */
 export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined, dia: string, agora = new Date()) {
-  const lista = await atividadesDoDia(empresaId, quem ?? {}, dia, agora);
+  const lista = await atividadesDoDia(empresaId, quem ?? {}, dia, agora, { emCurso: true });
   const ids = [...new Set(lista.flatMap((a) => a.tecnicoIds))];
   const [tecnicos, fotos] = ids.length
     ? await Promise.all([
@@ -111,7 +113,7 @@ export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined,
     : [[], new Map<string, string>()];
   const atividades: AtividadePainel[] = lista.map((a) => ({
     id: a.id, osId: a.osId, numero: a.numero, cliente: a.cliente, titulo: a.titulo, inicio: a.inicio, semHorario: a.semHorario,
-    duracaoMin: a.duracaoMin, situacao: a.situacao, tecnicoIds: a.tecnicoIds,
+    duracaoMin: a.duracaoMin, situacao: a.situacao, tecnicoIds: a.tecnicoIds, desde: a.desde,
   }));
   return {
     dia, hoje: hojeBR(agora), atividades,
@@ -169,23 +171,14 @@ export async function dadosFluxo(empresaId: string, agora = new Date()): Promise
 /**
  * As VENDAS de cada mês do ano corrente (o "Gráfico de vendas" da Visão geral do Conta Azul; o "vendas por mês" do
  * Edione): as contas a receber pela data da venda, a competência (a mesma data da DRE); a conta sem competência vale
- * pelo vencimento. As mesmas contas do card "Total do período": só cobranças (sem o lançamento parcelado, que é o total
- * dividido), sem as canceladas e sem a renegociação (vale a cobrança original: o mesmo dinheiro não conta duas vezes).
+ * pelo vencimento. A conta é a da Visão de competência (lib/financeiro/vendas-periodo-server): o parcelado inteiro no
+ * dia do lançamento, sem as canceladas e sem a renegociação (vale a cobrança original).
  * Antes o gráfico somava pelo mês do VENCIMENTO, que é a cobrança, não a venda.
  */
 export async function dadosFaturamento(empresaId: string, agora = new Date()) {
   const ano = hojeBR(agora).slice(0, 4);
   const meses = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`);
-  const valores = await Promise.all(meses.map((mes) => {
-    const faixa = faixaDiaCivil(lerPeriodo({ mes }, agora))!;
-    return prisma.contaReceber.aggregate({
-      where: {
-        empresaId, excluidaEm: null,
-        AND: [CARD_SO_COBRANCAS, condCardPeriodoReceber("TOTAL", agora) ?? {}, { OR: [{ dataCompetencia: faixa }, { dataCompetencia: null, dataVencimento: faixa }] }] as object[],
-      },
-      _sum: { valor: true },
-    }).then((a) => Number(a._sum.valor ?? 0));
-  }));
+  const valores = await Promise.all(meses.map((mes) => vendasNoPeriodo(empresaId, lerPeriodo({ mes }, agora))));
   return { ano: Number(ano), mesAtual: hojeBR(agora).slice(0, 7), meses: meses.map((mes, i) => ({ mes, valor: valores[i] })) };
 }
 
@@ -199,7 +192,7 @@ export async function dadosEquipe(empresaId: string, agora = new Date(), eo: Esc
   const dia = await dadosOsDoDia(empresaId, agora, eo);
   const pendentes = dia.total ? await prisma.atividadeOs.findMany({
     where: {
-      empresaId, dataAgendada: { gte: inicioHojeBR(agora), lt: inicioHojeBR(agora, 1) }, status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
+      empresaId, AND: [await ondeDiaDeHoje(empresaId, agora)], status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
       ordemServico: comEscopo({ status: { not: "CANCELADA" } } as EscopoOs, eo),
     },
     orderBy: [{ dataAgendada: "asc" }, { id: "asc" }], take: 200,
@@ -287,8 +280,8 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
       return [
         ...docs.map((d): ItemVencimento => ({ fonte: "veiculos", data: chaveDiaCivil(d.dataVencimento!), titulo: `${d.nome} · ${d.veiculo.placa}`, detalhe: "Frota", href: `/veiculos/${d.veiculo.id}/editar?aba=documentos` })),
         ...veiculos.flatMap((v) => [
-          ...(dentro(v.seguroVencimento) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.seguroVencimento!), titulo: `Seguro · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar` }] : []),
-          ...(dentro(v.proximaRevisaoData) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.proximaRevisaoData!), titulo: `Revisão · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar` }] : []),
+          ...(dentro(v.seguroVencimento) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.seguroVencimento!), titulo: `Seguro · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar?aba=documentos` }] : []),
+          ...(dentro(v.proximaRevisaoData) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.proximaRevisaoData!), titulo: `Revisão · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar?aba=manutencoes` }] : []),
         ]),
       ];
     }) : [],

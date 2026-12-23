@@ -13,8 +13,8 @@ describe("Vendas por cliente e por vendedor (regras puras)", () => {
   it("soma em centavos, empata pelo nome e respeita o período", () => {
     const r = vendasPorCliente([v("b", "2026-01-01", 0.1), v("b", "2026-02-01", 0.2), v("a", "2026-03-01", 0.3), v("c", "2025-12-31", 99)], { de: "2026-01-01", ate: "2026-12-31" });
     expect(r.linhas.map((l) => [l.nome, l.valor, l.percentual, l.acumulado])).toEqual([["A", 0.3, 50, 50], ["B", 0.3, 50, 100]]);
-    expect(r.total).toEqual({ vendas: 3, valor: 0.6, clientes: 2, ticket: 0.2 });
-    expect(vendasPorCliente([], null)).toEqual({ linhas: [], total: { vendas: 0, valor: 0, clientes: 0, ticket: 0 } });
+    expect(r.total).toMatchObject({ vendas: 3, valor: 0.6, clientes: 2, ticket: 0.2 });
+    expect(vendasPorCliente([], null)).toEqual({ linhas: [], total: { vendas: 0, valor: 0, clientes: 0, ticket: 0, recebido: 0, aberto: 0, vencido: 0 } });
   });
 
   it("sem comprar: a futura não conta; nunca comprou no fim; a faixa", () => {
@@ -42,5 +42,54 @@ describe("Vendas por cliente e por vendedor (regras puras)", () => {
     const t = tabelaMaioresClientes(vendasPorCliente([v("a", "2026-01-01", 100)], null), { rotuloPeriodo: "2026", arquivo: "x" });
     expect(t.secoes[0].linhas.at(-1)!.estilo).toBe("total");
     expect(tabelaVendedores(vendasPorVendedor([], null), { rotuloPeriodo: "2026", arquivo: "y" }).secoes[0].linhas).toEqual([]);
+  });
+});
+
+describe("Relação de vendas e itens vendidos (regras puras, vendas-detalhe.ts)", () => {
+  it("repartir: centavos exatos, a sobra para os maiores restos; sem peso, em partes iguais", async () => {
+    const { repartir } = await import("@/lib/financeiro/vendas-detalhe");
+    expect(repartir(100, [1, 1, 1])).toEqual([34, 33, 33]);
+    expect(repartir(150000, [120000, 40000])).toEqual([112500, 37500]);
+    expect(repartir(1001, [0, 0])).toEqual([501, 500]);
+    expect(repartir(500, [])).toEqual([]);
+    expect(repartir(1000, [3, 3, 3]).reduce((s, x) => s + x, 0)).toBe(1000);
+  });
+
+  it("situação: vencida antes de em aberto, a perda, recebida; a relação filtra e soma por mês", async () => {
+    const { relacaoVendas, situacaoDaVenda, mesesEntre } = await import("@/lib/financeiro/vendas-detalhe");
+    expect(situacaoDaVenda({ recebido: 10, aberto: 5, vencido: 1, perda: 0 })).toBe("vencida");
+    expect(situacaoDaVenda({ recebido: 10, aberto: 5, vencido: 0, perda: 0 })).toBe("aberto");
+    expect(situacaoDaVenda({ recebido: 0, aberto: 0, vencido: 0, perda: 3 })).toBe("perda");
+    expect(situacaoDaVenda({ recebido: 0, aberto: 0, vencido: 0, perda: 0 })).toBe("recebida");
+    expect(mesesEntre("2025-11-15", "2026-02-01")).toEqual(["2025-11", "2025-12", "2026-01", "2026-02"]);
+    const vs: Venda[] = [
+      { ...v("a", "2026-01-05", 100, "x"), situacao: { recebido: 100, aberto: 0, vencido: 0, perda: 0 } },
+      { ...v("b", "2026-01-20", 50), situacao: { recebido: 0, aberto: 50, vencido: 50, perda: 0 } },
+      { ...v("a", "2026-03-01", 30, "x"), situacao: { recebido: 0, aberto: 30, vencido: 0, perda: 0 } },
+    ];
+    const r = relacaoVendas(vs, { de: "2026-01-01", ate: "2026-03-31" });
+    expect(r.meses.map((m) => [m.mes, m.vendas, m.valor])).toEqual([["2026-01", 2, 150], ["2026-02", 0, 0], ["2026-03", 1, 30]]);
+    expect(r.total).toEqual({ vendas: 3, valor: 180, recebido: 100, aberto: 80, vencido: 50 });
+    const x = relacaoVendas(vs, { de: "2026-01-01", ate: "2026-03-31" }, { vendedor: "x", situacao: "aberto" });
+    expect(x.linhas.map((l) => [l.dia, l.situacao])).toEqual([["2026-03-01", "aberto"]]);
+    expect(x.porSituacao).toEqual({ recebida: { vendas: 1, valor: 100 }, aberto: { vendas: 1, valor: 30 }, vencida: { vendas: 0, valor: 0 }, perda: { vendas: 0, valor: 0 } });
+    expect(relacaoVendas(vs, { de: "2026-01-01", ate: "2026-03-31" }, { vendedor: "sem" }).total.valor).toBe(50);
+  });
+
+  it("itens: a venda repartida pelos itens (valor e situação), por tipo, e as vendas sem itens à parte", async () => {
+    const { itensVendidos } = await import("@/lib/financeiro/vendas-detalhe");
+    const vs: Venda[] = [
+      { ...v("a", "2026-01-05", 100), contaId: "k1", situacao: { recebido: 100, aberto: 0, vencido: 0, perda: 0 } },
+      { ...v("b", "2026-02-05", 10), contaId: "k2", situacao: { recebido: 0, aberto: 10, vencido: 10, perda: 0 } },
+      { ...v("b", "2026-02-06", 7), contaId: "k3" },
+    ];
+    const itens = new Map([
+      ["k1", [{ tipo: "servico" as const, chave: "s1", nome: "Serviço", quantidade: 1, valorTotal: 1 }, { tipo: "servico" as const, chave: "s1", nome: "Serviço", quantidade: 1, valorTotal: 1 }, { tipo: "produto" as const, chave: "p1", nome: "Peça", quantidade: 3, valorTotal: 1 }]],
+      ["k2", [{ tipo: "servico" as const, chave: "s1", nome: "Serviço", quantidade: 2, valorTotal: 50 }]],
+    ]);
+    const s = itensVendidos(vs, itens, "servico", { de: "2026-01-01", ate: "2026-12-31" });
+    expect(s.linhas).toEqual([{ chave: "s1", nome: "Serviço", quantidade: 4, vendas: 2, clientes: 2, valor: 76.67, percentual: 100, recebido: 66.67, aberto: 10, vencido: 10 }]);
+    expect([s.outroTipo, s.semItens, s.vendido]).toEqual([33.33, { vendas: 1, valor: 7 }, 117]);
+    expect(Math.round((s.total.valor + s.outroTipo + s.semItens.valor) * 100)).toBe(11700);
   });
 });

@@ -4,13 +4,14 @@
  * gerarContaReceberDaMedicao).
  */
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
+import { emailDaEmpresaPronto } from "@/lib/financeiro/cobranca-email-server";
 import { adaptadorItau } from "@/lib/bancos/itau";
 import { cobrancasPorAno, parcelaDoContrato, textoParcela, type ResumoAno } from "@/lib/contratos/parcela";
 import { serieDoContrato } from "@/lib/financeiro/serie";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { origemDaConta } from "@/lib/financeiro/conta-receber-gestao";
-import { calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { calcularRetencoes, retencoesDaFatura, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -79,9 +80,9 @@ export function relatoriosDaOs(rs: { id: string; ordemServicoId: string; ordemSe
 const INCLUDE_ORIGEM = {
       medicao: {
         select: {
-          id: true, numero: true, status: true, avulsa: true, valorLiquido: true, valorRetencoes: true,
+          id: true, numero: true, status: true, avulsa: true, valorTotal: true, valorLiquido: true, valorRetencoes: true,
           retIssAliquota: true, retIrAliquota: true, retPisAliquota: true, retCofinsAliquota: true, retCsllAliquota: true, retInssAliquota: true,
-          itens: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordemServicoId: true, orcamentoId: true }, orderBy: { ordem: "asc" } },
+          itens: { select: { tipo: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordemServicoId: true, orcamentoId: true }, orderBy: { ordem: "asc" } },
           relatorios: { select: { id: true, numero: true, ordemServicoId: true, ordemServico: { select: { numero: true } } } },
         },
       },
@@ -98,7 +99,7 @@ const INCLUDE_ORIGEM = {
       contrato: { select: { id: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
       projeto: { select: { id: true, numero: true, titulo: true } },
       projetoMedicao: { select: { numero: true } },
-      notasFiscais: { select: { id: true, numero: true, status: true }, orderBy: { criadoEm: "asc" } },
+      notasFiscais: { select: { id: true, numero: true, status: true }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
 } satisfies Prisma.ContaReceberInclude;
 
 /** Detalhes para a gaveta: origem com links, OS ligadas, boleto, notas, parcelas, recebimentos e a linha do tempo. */
@@ -117,9 +118,9 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       categoriaFinanceira: { select: { id: true, nome: true, cor: true, ativo: true } },
       centroCusto: { select: { id: true, nome: true, ativo: true } },
       contaBancaria: { select: { id: true, nome: true, ativo: true } },
-      eventos: { orderBy: { criadoEm: "desc" }, take: 50, select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } } } },
+      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 50, select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } } } },
       recebimentos: {
-        orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
+        orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
         select: {
           id: true, valor: true, jurosMulta: true, desconto: true, multa: true, tarifa: true, data: true, formaPagamento: true, origem: true, observacao: true, contaBancaria: { select: { nome: true } }, usuario: { select: { nome: true } },
           estornadoEm: true, motivoEstorno: true, estornadoPor: { select: { nome: true } },
@@ -252,7 +253,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     faturamento,
     // Bruto, cada retenção e o líquido — quando a medição tem retenção marcada ou a receita avulsa (o lançamento, na
     // parcela) nasceu com retenção na fonte
-    retencoes: c.medicao && num(c.medicao.valorRetencoes) > 0 ? calcularRetencoes(num(c.medicao.valorLiquido), retencoesDaMedicao(c.medicao))
+    retencoes: c.medicao && num(c.medicao.valorRetencoes) > 0 ? retencoesDaFatura(c.medicao)
       : num((lanc ?? conta).valorRetencoes) > 0 && (lanc ?? conta).valorBruto != null ? calcularRetencoes(num((lanc ?? conta).valorBruto), retencoesDaMedicao(lanc ?? conta)) : null,
     orcamento: c.orcamento ? { id: c.orcamento.id, codigo: c.orcamento.codigo, nome: c.orcamento.nome } : null,
     contrato: c.contrato,
@@ -277,15 +278,17 @@ export async function detalhesDaConta(empresaId: string, id: string) {
  * padrão (vem marcada no Informar recebimento). A lista manda os mesmos pela página.
  */
 export async function contextoDasAcoes(empresaId: string) {
-  const [integracao, empresa, contaPadraoId] = await Promise.all([
+  const [integracao, empresa, contaPadraoId, emailAtivo] = await Promise.all([
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
     contaPadraoDaEmpresa(empresaId),
+    // O "Enviar" da cobrança por e-mail (prova 22/12): só com o e-mail da empresa configurado
+    emailDaEmpresaPronto(empresaId),
   ]);
   return {
     // O nome ficou do Inter: é "há banco de boleto ligado" (o Inter, como sempre, ou o Itaú)
     interAtivo: !!integracao?.ativo || await adaptadorItau.ativo(empresaId),
-    remetente: empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : null,
+    remetente: empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave, emailAtivo } : null,
     contaPadraoId,
   };
 }
@@ -342,8 +345,8 @@ export type CobrancasDoContrato = { proximas: ContaResumo[]; ultimas: ContaResum
 /** Contas a receber de um orçamento, de uma medição ou de uma OS (pela medição ou pelo orçamento ligado). */
 export async function contasVinculadas(empresaId: string, de: { orcamentoId?: string; medicaoId?: string; ordemServicoId?: string }): Promise<ContaResumo[]> {
   const base = { empresaId, excluidaEm: null };
-  if (de.orcamentoId) return await resumir(await prisma.contaReceber.findMany({ where: { ...base, orcamentoId: de.orcamentoId }, select: RESUMO, orderBy: { criadoEm: "asc" } }));
-  if (de.medicaoId) return await resumir(await prisma.contaReceber.findMany({ where: { ...base, medicaoId: de.medicaoId }, select: RESUMO, orderBy: { criadoEm: "asc" } }));
+  if (de.orcamentoId) return await resumir(await prisma.contaReceber.findMany({ where: { ...base, orcamentoId: de.orcamentoId }, select: RESUMO, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] }));
+  if (de.medicaoId) return await resumir(await prisma.contaReceber.findMany({ where: { ...base, medicaoId: de.medicaoId }, select: RESUMO, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] }));
   if (de.ordemServicoId) {
     const os = de.ordemServicoId;
     return await resumir(await prisma.contaReceber.findMany({
@@ -356,7 +359,7 @@ export async function contasVinculadas(empresaId: string, de: { orcamentoId?: st
           { orcamento: { osGerada: { id: os } } },
         ],
       },
-      select: RESUMO, orderBy: { criadoEm: "asc" },
+      select: RESUMO, orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     }));
   }
   return [];

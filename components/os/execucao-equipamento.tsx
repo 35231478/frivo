@@ -1,5 +1,7 @@
 "use client";
 
+import { nomeSeguro, TIPOS_IMAGEM } from "@/lib/anexos";
+import { prepararDataUrl } from "@/lib/anexos-enviar";
 import { useRef, useState } from "react";
 import { AlertTriangle, Camera, Check, CheckCheck, ChevronDown, CircleCheck, CircleDashed, FileText, ImagePlus, MessageSquareText, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -263,7 +265,7 @@ function Fotos({ fotos, somenteLeitura, onRemover, onAdicionar, dataAttr }: {
           {f.momento && <span className="absolute bottom-1 left-1 z-10 rounded bg-black/60 px-1 text-[10px] font-semibold text-white">{f.momento === "ANTES" ? "Antes" : "Depois"}</span>}
           <a href={`/api/fotos-atendimento/${f.id}`} target="_blank" rel="noreferrer">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/fotos-atendimento/${f.id}`} alt="Foto do atendimento" className="w-16 h-16 rounded-lg object-cover border border-surface-border" loading="lazy" />
+            <img src={`/api/fotos-atendimento/${f.id}?tam=mini`} alt="Foto do atendimento" className="w-16 h-16 rounded-lg object-cover border border-surface-border" loading="lazy" />
           </a>
           {!somenteLeitura && (
             <button type="button" onClick={() => onRemover(f.id)} aria-label="Excluir foto" className="absolute -top-1.5 -right-1.5 bg-white border border-surface-border rounded-full p-0.5 text-ink-muted hover:text-atrasado">
@@ -368,7 +370,7 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
       {c.tipo === "TELEFONE" && <Input key={v} type="tel" inputMode="tel" autoComplete="off" defaultValue={v} disabled={somenteLeitura} placeholder="(00) 00000-0000" onBlur={(e) => aoSairNormalizado(e.target.value)} aria-label={c.label} data-resposta-telefone />}
       {c.tipo === "EMAIL" && <Input key={v} type="email" inputMode="email" autoComplete="off" defaultValue={v} disabled={somenteLeitura} placeholder="nome@empresa.com.br" onBlur={(e) => aoSairNormalizado(e.target.value)} aria-label={c.label} data-resposta-email />}
       {c.tipo === "MOEDA" && <Input key={v} inputMode="decimal" defaultValue={v} disabled={somenteLeitura} placeholder="R$ 0,00" onBlur={(e) => aoSairNormalizado(e.target.value)} aria-label={c.label} className="w-40" data-resposta-moeda />}
-      {c.tipo === "MULTIPLAS_IMAGENS" && <RespostaImagens campo={c} arquivoUrl={valor?.arquivoUrl ?? null} somenteLeitura={somenteLeitura} onSalvar={onSalvar} />}
+      {c.tipo === "MULTIPLAS_IMAGENS" && <RespostaImagens campo={c} arquivoUrl={valor?.arquivoUrl ?? null} somenteLeitura={somenteLeitura} onSalvar={onSalvar} onErro={setErro} />}
       {c.tipo === "DOCUMENTO" && <RespostaDocumento campo={c} nome={v} arquivoUrl={valor?.arquivoUrl ?? null} somenteLeitura={somenteLeitura} onSalvar={onSalvar} onErro={setErro} />}
       {erro && <p className="text-xs text-atrasado" role="alert" data-erro-campo>{erro}</p>}
       {c.tipo === "FOTO" && (
@@ -389,8 +391,8 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
             try {
               const { reduzirImagem, FOTO_GALERIA } = await import("@/lib/imagem-cliente");
               const { imagem } = await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade);
-              onSalvar({ arquivoUrl: imagem.dataUrl });
-            } finally { setLendo(false); }
+              setErro(null); onSalvar({ arquivoUrl: imagem.dataUrl });
+            } catch (x) { setErro(await motivoDaFoto(x)); } finally { setLendo(false); }
           }} />
         </div>
       )}
@@ -398,9 +400,13 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
   );
 }
 
+/** Por que a foto não entrou: antes, a HEIC que o navegador não abre sumia sem aviso */
+const motivoDaFoto = async (e: unknown) => (await import("@/lib/imagem-cliente")).mensagemDaFoto(e, "Não foi possível ler a foto.");
+
 /** Múltiplas imagens: miniaturas, adicionar várias de uma vez (até o limite) e excluir uma */
-function RespostaImagens({ campo: c, arquivoUrl, somenteLeitura, onSalvar }: {
+function RespostaImagens({ campo: c, arquivoUrl, somenteLeitura, onSalvar, onErro }: {
   campo: CampoTela; arquivoUrl: string | null; somenteLeitura: boolean; onSalvar: (v: { resposta?: string | null; arquivoUrl?: string | null }) => void;
+  onErro: (e: string | null) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [lendo, setLendo] = useState(false);
@@ -426,14 +432,19 @@ function RespostaImagens({ campo: c, arquivoUrl, somenteLeitura, onSalvar }: {
       )}
       {somenteLeitura && imagens.length === 0 && <span className="text-xs text-ink-muted">Sem imagens.</span>}
       <input ref={ref} type="file" accept="image/*" multiple className="hidden" onChange={async (e) => {
-        const arquivos = [...(e.target.files ?? [])].slice(0, MAX_IMAGENS_PERGUNTA - imagens.length); e.target.value = "";
+        const escolhidos = [...(e.target.files ?? [])], arquivos = escolhidos.slice(0, MAX_IMAGENS_PERGUNTA - imagens.length); e.target.value = "";
         if (!arquivos.length) return;
         setLendo(true);
         try {
           const { reduzirImagem, FOTO_GALERIA } = await import("@/lib/imagem-cliente");
           const novas: string[] = [];
-          for (const f of arquivos) novas.push((await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade)).imagem.dataUrl);
-          gravar([...imagens, ...novas]);
+          const avisos = escolhidos.length > arquivos.length ? [`Máximo de ${MAX_IMAGENS_PERGUNTA} imagens: ${escolhidos.length - arquivos.length} de fora.`] : [];
+          for (const f of arquivos) {
+            try { novas.push((await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade)).imagem.dataUrl); }
+            catch (x) { avisos.push(`“${f.name}”: ${await motivoDaFoto(x)}`); }
+          }
+          onErro(avisos.join(" ") || null);
+          if (novas.length) gravar([...imagens, ...novas]);
         } finally { setLendo(false); }
       }} />
     </div>
@@ -465,12 +476,10 @@ function RespostaDocumento({ campo: c, nome, arquivoUrl, somenteLeitura, onSalva
       <input ref={ref} type="file" accept="application/pdf,image/*" className="hidden" aria-label={c.label} onChange={(e) => {
         const f = e.target.files?.[0]; e.target.value = "";
         if (!f) return;
-        if (f.size > MAX_DOCUMENTO_PERGUNTA) { onErro("O documento passa de 3 MB."); return; }
-        if (f.type !== "application/pdf" && !f.type.startsWith("image/")) { onErro("Envie um PDF ou uma imagem."); return; }
-        const leitor = new FileReader();
-        leitor.onload = () => { onErro(null); onSalvar({ resposta: f.name.slice(0, 200), arquivoUrl: String(leitor.result) }); };
-        leitor.onerror = () => onErro("Não foi possível ler o arquivo.");
-        leitor.readAsDataURL(f);
+        void prepararDataUrl(f, { limite: MAX_DOCUMENTO_PERGUNTA, tipos: ["application/pdf", ...TIPOS_IMAGEM], mensagemTipo: "Envie um PDF ou uma imagem." }).then((p) => {
+          if (!p.ok) { onErro(p.erro); return; }
+          onErro(null); onSalvar({ resposta: nomeSeguro(p.nome), arquivoUrl: p.dataUrl });
+        });
       }} />
     </div>
   );

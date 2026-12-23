@@ -4,6 +4,7 @@ import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { poderesDeLancar } from "@/lib/financeiro/conciliacao-permissao";
 import { conciliarLote, type LinhaDoLote } from "@/lib/financeiro/conciliacao-server";
 import { recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { permiteDoUsuario } from "@/lib/clientes/escolha-server";
 import { MSG_FOLHA } from "@/lib/financeiro/sigilo-folha";
 
 const id = z.string().max(40);
@@ -27,5 +28,5 @@ export async function POST(req: NextRequest) {
   const u = g.session.user!;
   // Folha: a mesma recusa do Novo lançamento de uma linha só, sem segurar as outras linhas
   const recusa = async (l: LinhaDoLote) => ("novo" in l && (await recusaVirarFolha(u, { categoriaId: l.novo.categoriaId })) ? MSG_FOLHA : null);
-  return NextResponse.json(await conciliarLote({ empresaId: u.empresaId, usuarioId: u.id ?? null, pares: parsed.data.pares, recusa, ...poderesDeLancar(u) }));
+  return NextResponse.json(await conciliarLote({ empresaId: u.empresaId, usuarioId: u.id ?? null, pares: parsed.data.pares, recusa, ...poderesDeLancar(u), marcarTipo: { usuarioNome: u.name || "Usuário", permite: permiteDoUsuario(u) } }));
 }

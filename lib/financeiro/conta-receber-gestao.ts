@@ -50,6 +50,14 @@ export const ROTULO_ORIGEM: Record<OrigemConta, string> = {
 const STATUS_NOTA_VALIDA = new Set(["ENVIANDO", "PROCESSANDO", "CONCLUIDO"]);
 export const temDocumentoFiscal = (notas: { status: string }[] = []) => notas.some((n) => STATUS_NOTA_VALIDA.has(n.status));
 
+/**
+ * O "NF N" da linha da lista, como o "Venda N / NF" das parcelas do Conta Azul: o número da nota que vale (emitindo ou
+ * autorizada). Sem nota válida com número: null (a rejeitada e a cancelada não aparecem na linha; ficam no detalhe).
+ */
+export function numeroNotaDaLista(notas: { status: string; numero?: string | null }[] = []): string | null {
+  return notas.find((n) => STATUS_NOTA_VALIDA.has(n.status) && n.numero)?.numero ?? null;
+}
+
 const quitada = (s: string) => s === "RECEBIDO" || s === "CANCELADO";
 const temRecebimento = (c: ContaGestao) => Number(c.valorRecebido ?? 0) > 0;
 const MSG_PARCELADA = "Conta parcelada: as ações ficam em cada parcela.";
@@ -200,7 +208,7 @@ export function descreverAlteracoes(antes: AlteracaoConta, depois: AlteracaoCont
 }
 
 export const ROTULO_EVENTO_CR: Record<string, string> = {
-  CRIADA: "Criada", EDITADA: "Editada", RECEBIDA: "Recebimento informado", CANCELADA: "Cancelada", EXCLUIDA: "Excluída",
+  CRIADA: "Criada", EDITADA: "Editada", RECEBIDA: "Recebimento informado", CANCELADA: "Cancelada", DESCANCELADA: "Reaberta", EXCLUIDA: "Excluída",
   BOLETO_EMITIDO: "Boleto emitido", BOLETO_CANCELADO: "Boleto cancelado", BOLETO_VENCIMENTO: "Vencimento do boleto alterado", COBRANCA_ENVIADA: "Cobrança enviada",
   FATURADA: "Faturada", REABERTA: "Voltou a ser previsão", RETENCOES: "Retenções",
   PARCELADA: "Parcelada", RECEBIMENTO_PARCIAL: "Recebimento parcial", REAJUSTADA: "Parcelas reajustadas",

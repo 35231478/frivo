@@ -15,6 +15,8 @@ import { AcoesTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { AvisoLeitura, BotaoLerDocumento, CampoChaveNfe, cadastroDoFornecedor, perguntaDuplicidade, preenchimentoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
 import { confirmar } from "@/components/ui/avisos";
 import { documentoPendente } from "@/components/financeiro/lancamento/documento-pendente";
+import { itemDaFila, marcarLancado } from "@/components/financeiro/lancamento/fila-importacao";
+import { URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 import { TAMANHO_MAX_ANEXO_RECEBER } from "@/lib/financeiro/anexos-receber";
 
@@ -70,11 +72,13 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
  * linha digitável abaixo da forma (Boleto, à vista, sem repetir). Repetir lançamento é o bloco comum (P4,
  * lib/financeiro/recorrencia.ts: sempre com fim, com o rateio e o código), o mesmo da receita.
  */
-export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId }: {
+export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, importacaoId = null }: {
   contaPadraoId?: string | null;
   copia?: CamposDaConta;
   /** O documento lido no chat da Frivo IA (?documento=): a tela abre preenchida com ele (documento-pendente) */
   documentoId?: string | null;
+  /** O documento da fila do Importar com ajuda da IA (?importacao=): abre preenchida e o Salvar volta para a fila */
+  importacaoId?: string | null;
   /** O cabeçalho da página (título, ⓘ e voltar): aqui, para levar o botão Ler documento ao lado do título */
   cabecalho?: { titulo: string; dica?: string; voltar: string };
 }) {
@@ -97,6 +101,10 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId }: {
     const d = documentoPendente(documentoId);
     if (d) aoLer(d.leitura, d.arquivo);
   }, [documentoId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const daFila = comLeitura ? itemDaFila(importacaoId) : null;
+  useEffect(() => {
+    if (daFila?.estado === "lido" && daFila.leitura) aoLer(daFila.leitura as LeituraCompleta, daFila.arquivo);
+  }, [importacaoId]); // eslint-disable-line react-hooks/exhaustive-deps
   // O PDF lido pode ter até 10 MB; os anexos, até 5 MB (o XML e a foto reduzida sempre cabem)
   const anexoGrande = !!arquivoLido && arquivoLido.size > TAMANHO_MAX_ANEXO_RECEBER;
   const avisoAnexo = anexoGrande ? `O arquivo tem mais de ${Math.round(TAMANHO_MAX_ANEXO_RECEBER / 1024 / 1024)} MB e não vai anexado na conta.` : null;
@@ -116,7 +124,8 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId }: {
     <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
       documento={leitura ? preenchimentoDaLeitura(leitura, anexoGrande ? null : arquivoLido) : undefined}
       cadastroContraparte={leitura ? cadastroDoFornecedor(leitura) : null}
-      aoSalvar={() => { setLeitura(null); setArquivoLido(null); }}
+      aoSalvar={() => { setLeitura(null); setArquivoLido(null); if (daFila) marcarLancado(daFila.id); }}
+      voltarPara={daFila ? URL_IMPORTAR_IA.despesa : undefined}
       encaixes={{
         antesDasInformacoes: leitura ? <AvisoLeitura leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} /> : null,
         // Pedido de compra é do fornecedor: com um colaborador escolhido, não há o que buscar

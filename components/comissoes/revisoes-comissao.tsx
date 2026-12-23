@@ -7,11 +7,11 @@ import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
-import { cn, formatarData, formatarMoeda } from "@/lib/utils";
+import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { MOTIVO_REVISAO_MIN } from "@/lib/comissoes/executor";
 import type { RevisaoNaTela } from "@/lib/comissoes/executor-server";
 
-const DICA = "Outra OS de retorno no mesmo equipamento, dentro dos dias da configuração: a comissão do técnico daquele serviço fica parada até alguém decidir. Estornar zera a comissão (o que já foi pago desconta no mês seguinte). Manter libera normalmente. Ninguém decide a própria.";
+const DICA = "Outra OS de retorno no mesmo equipamento, dentro dos dias da configuração: a comissão do técnico daquele serviço fica parada até alguém decidir. Estornar zera a comissão (o que já foi pago desconta no mês seguinte). Manter libera normalmente. Ninguém decide a própria. A decisão pode ser trocada até o fechamento do mês.";
 const ROTULO: Record<RevisaoNaTela["situacao"], string> = { A_REVISAR: "A revisar", ESTORNAR: "Estornada", MANTER: "Mantida" };
 
 /**
@@ -66,7 +66,16 @@ export function RevisoesDeComissao() {
                   {r.decididoPorNome ? ` por ${r.decididoPorNome}` : ""}{r.decididoEm ? ` em ${formatarData(r.decididoEm)}` : ""}{r.motivo ? `: ${r.motivo}` : ""}
                 </p>
               )}
+              {r.trocas.map((t) => (
+                <p key={t.em} className="text-xs text-ink-muted" data-troca-revisao>
+                  Trocada de {ROTULO[t.de].toLowerCase()} para {ROTULO[t.para].toLowerCase()} por {t.por} em {formatarDataHora(t.em)}{t.motivoAnterior ? `. Motivo anterior: ${t.motivoAnterior}` : ""}
+                </p>
+              ))}
             </div>
+            {r.podeTrocar && r.situacao !== "A_REVISAR" && (
+              <Button type="button" variant="secondary" size="sm" className="shrink-0 min-h-[44px]" data-trocar-decisao
+                onClick={() => { setErro(null); setMotivo(""); setDecidindo({ r, decisao: r.situacao === "ESTORNAR" ? "MANTER" : "ESTORNAR" }); }}>Trocar decisão</Button>
+            )}
             {r.situacao === "A_REVISAR" && (
               <div className="flex gap-2 shrink-0">
                 <Button type="button" variant="secondary" onClick={() => { setErro(null); setMotivo(""); setDecidindo({ r, decisao: "MANTER" }); }} data-manter>Manter</Button>

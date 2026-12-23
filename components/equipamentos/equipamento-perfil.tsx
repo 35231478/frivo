@@ -1,5 +1,6 @@
 "use client";
 
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
@@ -29,6 +30,7 @@ import { UnidadeExternaLigacao } from "@/components/equipamentos/unidade-externa
 import { ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { ehUnidadeInterna } from "@/lib/equipamento/alteracoes-campo";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
+import { miniaturaDaFoto } from "@/lib/arquivos/miniatura-url";
 
 interface Indicadores {
   ultimoAtendimento: string | null;
@@ -248,6 +250,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                 </Link>
               )}
               <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo={e.ativo} variante="botao" />
+              <ExcluirRegistro tipo="equipamento" id={e.id} nome={titulo} variante="botao" voltarPara="/equipamentos" />
             </div>
           </div>
         </div>
@@ -601,7 +604,7 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
                             {ev.fotos.slice(0, 8).map((url) => (
                               <a key={url} href={url} target="_blank" rel="noreferrer" className="shrink-0">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={url} alt="Foto do atendimento" loading="lazy" className="w-14 h-14 rounded-lg object-cover border border-surface-border" />
+                                <img src={miniaturaDaFoto(url)} alt="Foto do atendimento" loading="lazy" className="w-14 h-14 rounded-lg object-cover border border-surface-border" />
                               </a>
                             ))}
                             {ev.fotos.length > 8 && <span className="shrink-0 w-14 h-14 rounded-lg bg-surface-alt text-xs text-ink-muted flex items-center justify-center">+{ev.fotos.length - 8}</span>}

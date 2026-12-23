@@ -156,6 +156,20 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
     }
   }
 
+  /** Apagar a própria mensagem (até 15 minutos): ela volta do servidor como "Mensagem apagada" */
+  async function apagar(m: ComentarioTela): Promise<string | null> {
+    try {
+      const r = await fetch(`/api/conversas/mensagens/${encodeURIComponent(m.id!)}`, { method: "DELETE" });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) return j?.erro ?? "Não foi possível excluir.";
+      setServidor((s) => s.map((x) => (x.id === m.id ? j.mensagem : x)));
+      void carregar();
+      return null;
+    } catch {
+      return "Sem conexão: a mensagem não foi apagada.";
+    }
+  }
+
   /** Responder herda a OS da citada (conversa da pessoa; na da OS, a OS é a própria). Cancelar volta à de antes. */
   function aoCitar(m: ComentarioTela | null) {
     if (alvo.tipo !== "pessoa") return;
@@ -205,7 +219,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
       somenteLeitura={conversaOsFechada ? MSG_CONVERSA_OS_FECHADA : !daPessoa && somenteLeitura(status) ? MSG_OS_CANCELADA : setorInativo ? MSG_SETOR_INATIVO : null} podeEscrever={podeEscrever}
       avisos={avisos.map((a) => ({ id: a.id, criadoEm: a.criadoEm, ...comAbrir(textoDoAviso(a, setorId ? `setor:${setorId}` : "principal", true), abrirConversa, podeAbrirConversa) }))}
       semPermissao={semPermissao ?? "Para escrever nesta conversa é preciso poder editar a OS."}
-      onEnviar={enviar} onTentarDeNovo={tentarDeNovo} urlFoto={urlFotoEscritorio} urlFotoEquipamento={(id) => `/api/equipamentos/${encodeURIComponent(id)}/foto?i=0`}
+      onEnviar={enviar} onApagar={apagar} onTentarDeNovo={tentarDeNovo} urlFoto={urlFotoEscritorio} urlFotoEquipamento={(id) => `/api/equipamentos/${encodeURIComponent(id)}/foto?i=0`}
       mostrarOs={daPessoa} abrirOs={abrirOs} onCitar={aoCitar} carregarAte={carregarAte}
       origem="ESCRITORIO" osDaMensagem={alvo.tipo !== "pessoa" ? alvo.osId : osEscolhida?.id ?? null} equipamentosDaOs={(id) => equipamentos[id]}
       onCorrigirEquipamento={podeCorrigirFoto ? (m, equipamentoId) => mudarFoto(m, { equipamentoId }) : undefined}

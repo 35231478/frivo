@@ -65,7 +65,7 @@ export { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 /** Onde a conta já foi usada, com a contagem de cada lugar (vazio = nunca foi usada: pode sair de vez) */
 export async function usosDaConta(empresaId: string, id: string, db: Db = prisma): Promise<string[]> {
-  const [cobrancas, recebimentos, despesas, pagamentos, transferencias, cartoes, extratos] = await Promise.all([
+  const [cobrancas, recebimentos, despesas, pagamentos, transferencias, cartoes, extratos, contratos, recReceber, recPagar, despesasCampo] = await Promise.all([
     db.contaReceber.count({ where: { empresaId, contaBancariaId: id } }),
     db.contaReceberRecebimento.count({ where: { empresaId, contaBancariaId: id } }),
     db.contaPagar.count({ where: { empresaId, contaBancariaId: id } }),
@@ -76,7 +76,13 @@ export async function usosDaConta(empresaId: string, id: string, db: Db = prisma
     db.contaBancaria.count({ where: { empresaId, contaPagamentoId: id } }),
     // Conciliação bancária (Parte 7): as importações de extrato nela (uma por arquivo importado)
     db.extratoImportacao.count({ where: { empresaId, contaBancariaId: id } }),
+    // Caçada FI4-5: contrato, recorrência e despesa de campo guardam a conta (no banco, excluir a deixa em branco neles)
+    db.contrato.count({ where: { empresaId, contaBancariaId: id } }),
+    db.contaReceberRecorrencia.count({ where: { empresaId, contaBancariaId: id } }),
+    db.contaPagarRecorrencia.count({ where: { empresaId, contaBancariaId: id } }),
+    db.despesaCampo.count({ where: { empresaId, contaBancariaId: id } }),
   ]);
+  const recorrencias = recReceber + recPagar;
   return [
     cobrancas && `${cobrancas} ${cobrancas === 1 ? "cobrança usa" : "cobranças usam"} esta conta`,
     recebimentos && `${recebimentos} ${recebimentos === 1 ? "recebimento caiu" : "recebimentos caíram"} nela`,
@@ -85,6 +91,9 @@ export async function usosDaConta(empresaId: string, id: string, db: Db = prisma
     transferencias && `${transferencias} ${transferencias === 1 ? "transferência passa" : "transferências passam"} por ela`,
     cartoes && `${cartoes} ${cartoes === 1 ? "cartão tem a fatura paga" : "cartões têm a fatura paga"} por ela`,
     extratos && `${extratos} ${extratos === 1 ? "arquivo de extrato foi importado" : "arquivos de extrato foram importados"} nela`,
+    contratos && `${contratos} ${contratos === 1 ? "contrato recebe" : "contratos recebem"} nela`,
+    recorrencias && `${recorrencias} ${recorrencias === 1 ? "recorrência usa" : "recorrências usam"} esta conta`,
+    despesasCampo && `${despesasCampo} ${despesasCampo === 1 ? "despesa de campo foi paga" : "despesas de campo foram pagas"} por ela`,
   ].filter((x): x is string => !!x);
 }
 

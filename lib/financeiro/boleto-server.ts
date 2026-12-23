@@ -76,7 +76,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
     const cli = conta.cliente;
     if (!cli) throw new ErroBoleto(MSG_SEM_CLIENTE);
     // Nada de endereço inventado: faltando dado do pagador, o boleto não sai e a pessoa sabe o que completar
-    const faltas = faltasDoPagador({ nome: cli.nomeFantasia ?? cli.nome, cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj, cep: cli.cep, endereco: cli.endereco, cidade: cli.cidade, uf: cli.estado });
+    const faltas = faltasDoPagador({ nome: cli.nomeFantasia ?? cli.nome, cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj ?? "", cep: cli.cep, endereco: cli.endereco, cidade: cli.cidade, uf: cli.estado });
     if (faltas.length) throw new ErroBoleto(textoFaltasDoPagador(faltas));
     const vencimento = (o.vencimento || (conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : "")) || chaveHojeBR(7);
     let boleto;
@@ -94,7 +94,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
         jurosPercentualMes: enc.encargos.jurosPercentualMes,
         pagador: {
           nome: cli.nomeFantasia ?? cli.nome,
-          cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj,
+          cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj ?? "",
           tipoPessoa: cli.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA",
           cep: cli.cep ?? undefined,
           endereco: cli.endereco ?? undefined,

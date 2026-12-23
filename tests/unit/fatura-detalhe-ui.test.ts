@@ -125,10 +125,11 @@ describe("próximo passo: um botão só; o resto no Mais ações", () => {
     expect(await itensDoMenu()).toEqual(["Emitir nota", "Registrar NF emitida", "Informar recebimento", "Ver página do cliente", "Cancelar fatura"]);
   });
 
-  it("fatura paga: a página do cliente fica à vista, sem menu de uma ação só", async () => {
+  it("fatura paga: a página do cliente e o Cancelar desligado, com o motivo, no Mais ações", async () => {
     await montar(await acoes({ status: "PAGO", proximo: null }));
-    expect(caixa.querySelector("[data-mais-acoes]")).toBeNull();
-    expect(txt(caixa.querySelector("[data-pagina-cliente]"))).toBe("Ver página do cliente");
+    await act(async () => { caixa.querySelector<HTMLElement>("[data-mais-acoes]")!.click(); });
+    expect(txt(document.querySelector("[data-pagina-cliente]"))).toBe("Ver página do cliente");
+    expect(document.querySelector("[data-cancelar-medicao]")!.getAttribute("title")).toMatch(/Estorne o recebimento/);
   });
 });
 
@@ -169,15 +170,12 @@ describe("situação, linha do tempo e o que está dentro", () => {
     const feitos = [...caixa.querySelectorAll("[data-passo][data-feito]")].map((p) => p.getAttribute("data-passo"));
     expect(feitos).toEqual(["GERADA", "ENVIADA", "APROVADA"]);
     expect(caixa.querySelectorAll("[data-passo]").length).toBe(6);
-    // No celular (390 px) os seis nomes e datas não cabem: cada passo tem largura mínima, sem quebra, e a linha rola
-    // para o lado (antes, "Aprovada" e as datas ficavam por cima do passo vizinho); de sm para cima, dividem a linha
+    // No celular (390 px) os seis nomes e datas não cabem lado a lado (antes, "Aprovada" e as datas ficavam por cima do
+    // passo vizinho): um passo por linha, todos à vista (#1402); de sm para cima, dividem a linha
     const linha = $("[data-linha-do-tempo]")!;
-    expect(linha.className).toContain("overflow-x-auto");
-    for (const p of caixa.querySelectorAll("[data-passo]")) {
-      expect(p.className).toContain("min-w-[5.5rem]");
-      expect(p.className).toContain("sm:min-w-0");
-      for (const t of p.querySelectorAll("p")) expect(t.className).toContain("whitespace-nowrap");
-    }
+    expect(linha.className).toMatch(/\bflex-col\b.*\bsm:flex-row\b/);
+    expect(linha.getAttribute("aria-label")).toBe("Andamento");
+    for (const p of caixa.querySelectorAll("[data-passo]")) expect(p.className).toContain("sm:min-w-0");
     expect($("[data-fatura-situacao] [data-acoes]")).not.toBeNull();
     expect([...caixa.querySelectorAll("[data-item-conteudo]")].map((a) => [a.getAttribute("href"), txt(a)])).toEqual([
       ["/contratos/c1", "Contrato CT-40"], ["/ordens/o1", "OS-1215"],

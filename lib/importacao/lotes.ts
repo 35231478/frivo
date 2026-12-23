@@ -114,6 +114,9 @@ const ROTULOS: Record<string, { select: Record<string, unknown>; texto: (r: Reco
   pmocs: { select: { nome: true, cliente: { select: { nome: true } } }, texto: (r) => `${r.nome} — ${r.cliente?.nome ?? ""}` },
   receitas: { select: { numero: true, descricao: true, cliente: { select: { nome: true } } }, texto: (r) => `${r.numero} — ${r.descricao} — ${r.cliente?.nome ?? ""}`, onde: { excluidaEm: null } },
   despesas: { select: { numero: true, descricao: true, fornecedor: true }, texto: (r) => [r.numero, r.descricao, r.fornecedor].filter(Boolean).join(" — "), onde: { status: { not: "CANCELADO" } } },
+  "categorias-financeiras": { select: { nome: true, tipo: true }, texto: (r) => `${r.nome} (${r.tipo === "RECEITA" ? "receita" : r.tipo === "DESPESA" ? "despesa" : "a classificar"})` },
+  "centros-custo": { select: { nome: true }, texto: (r) => r.nome },
+  "contas-bancarias": { select: { nome: true }, texto: (r) => r.nome },
 };
 
 export interface ItemDesfazer { entidade: string; id: string; rotulo: string; linha: number | null }
@@ -225,7 +228,18 @@ export async function previaDesfazer(loteId: string, ctx: Ctx, db: Db = prisma):
   };
 }
 
-export interface ResultadoDesfazer { apagados: number; ficam: (ItemDesfazer & { motivos: string[] })[]; atualizados: number }
+export interface ResultadoDesfazer {
+  apagados: number; ficam: (ItemDesfazer & { motivos: string[] })[]; atualizados: number;
+  /** O que ainda falta apagar (a importação grande se desfaz em partes): chamar o desfazer de novo continua */
+  restantes: number;
+}
+
+/**
+ * Quanto tempo cada chamada do desfazer apaga antes de parar e gravar o que fez (a rota tem 60 s). Desfazer 3.000
+ * receitas (cada uma estornada e excluída como na tela) não cabe numa ida: a parte feita fica desfeita, o lote só é
+ * marcado desfeito quando não falta nada, e a tela chama de novo até terminar.
+ */
+export const ORCAMENTO_DESFAZER_MS = 30_000;
 
 /** Tabela de cada cadastro (para travar as linhas) */
 const tabelaDo = (entidade: string) => Prisma.dmmf.datamodel.models.find((m) => m.name === CADASTROS_DO_LOTE[entidade].model)?.dbName;
@@ -237,12 +251,13 @@ const tabelaDo = (entidade: string) => Prisma.dmmf.datamodel.models.find((m) => 
  *  2. recalcula a prévia DENTRO da transação (o que passou a ser usado depois da prévia que a pessoa viu, fica);
  *  3. apaga filhos antes dos pais. O que o lote só atualizou nunca é tocado.
  */
-export async function desfazerLote(loteId: string, ctx: Ctx & { usuarioId: string | null }): Promise<ResultadoDesfazer | null> {
+export async function desfazerLote(loteId: string, ctx: Ctx & { usuarioId: string | null; orcamentoMs?: number }): Promise<ResultadoDesfazer | null> {
   const existe = await prisma.importacaoLote.findFirst({ where: { id: loteId, empresaId: ctx.empresaId }, select: { id: true, entidade: true } });
   if (!existe) return null;
   if (existe.entidade === ENTIDADE_FOTOS) return desfazerLoteFotos(loteId, ctx);
   const usuarioId = ctx.usuarioId && (await prisma.usuario.count({ where: { id: ctx.usuarioId } })) ? ctx.usuarioId : null;
   return prisma.$transaction(async (tx) => {
+    const inicio = Date.now();
     const pendentes = await tx.importacaoLoteItem.findMany({ where: { loteId, empresaId: ctx.empresaId, acao: "CRIADO", desfeitoEm: null }, select: { entidade: true, registroId: true } });
     const grupos = new Map<string, string[]>();
     for (const it of pendentes) if (CADASTROS_DO_LOTE[it.entidade]) grupos.set(it.entidade, [...(grupos.get(it.entidade) ?? []), it.registroId]);
@@ -254,7 +269,11 @@ export async function desfazerLote(loteId: string, ctx: Ctx & { usuarioId: strin
     // Conta da importação com baixa conciliada: nada é desfeito (a transação volta atrás inteira)
     if (p.bloqueio) throw new ErroDesfazerConciliado(p.bloqueio);
     const agora = new Date();
+    const feitos: ItemDesfazer[] = [];
     for (const it of p.apagar) {
+      // Sem tempo para mais: grava o que fez; o resto sai na próxima chamada (filhos antes dos pais, a ordem continua)
+      if (feitos.length && Date.now() - inicio > (ctx.orcamentoMs ?? ORCAMENTO_DESFAZER_MS)) break;
+      feitos.push(it);
       // Conta lançada não se apaga: a receita e a despesa saem como no Excluir da linha (lib/importacao/*-server)
       if (CADASTROS_DO_LOTE[it.entidade].exclusaoLogica) {
         const excluir = it.entidade === "despesas" ? excluirDespesaImportada : excluirReceitaImportada;
@@ -264,12 +283,15 @@ export async function desfazerLote(loteId: string, ctx: Ctx & { usuarioId: strin
       const n = await delegate(tx, it.entidade).deleteMany({ where: { id: it.id, empresaId: ctx.empresaId } });
       if (n.count !== 1) throw new Error(`O registro ${it.rotulo} mudou durante o desfazer. Tente de novo.`);
     }
-    if (p.apagar.length)
+    if (feitos.length)
       await tx.importacaoLoteItem.updateMany({
-        where: { loteId, OR: p.apagar.map((it) => ({ entidade: it.entidade, registroId: it.id })) }, data: { desfeitoEm: agora },
+        where: { loteId, OR: feitos.map((it) => ({ entidade: it.entidade, registroId: it.id })) }, data: { desfeitoEm: agora },
       });
-    await tx.importacaoLote.update({ where: { id: loteId }, data: { desfeitoEm: agora, desfeitoPorId: usuarioId, apagados: { increment: p.apagar.length } } });
-    return { apagados: p.apagar.length, ficam: p.ficam, atualizados: p.atualizados.length };
+    const restantes = p.apagar.length - feitos.length;
+    await tx.importacaoLote.update({
+      where: { id: loteId }, data: { ...(!restantes && { desfeitoEm: agora, desfeitoPorId: usuarioId }), apagados: { increment: feitos.length } },
+    });
+    return { apagados: feitos.length, ficam: p.ficam, atualizados: p.atualizados.length, restantes };
   }, { timeout: 60_000, maxWait: 10_000 });
 }
 

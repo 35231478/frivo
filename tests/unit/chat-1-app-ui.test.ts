@@ -488,11 +488,15 @@ describe("tempo real e contador", () => {
     // Barra em cápsula (PR E): a pílula no canto do ícone, com um anel branco que a separa do vidro
     expect(chat.querySelector("[data-nao-lidas]")!.className).toMatch(/\babsolute\b.*\brounded-full\b|\brounded-full\b.*\babsolute\b/);
     expect(chat.querySelector("[data-nao-lidas]")!.className).toContain("ring-white");
-    // Chegou mensagem com o app no Meu dia: o contador acompanha sozinho
+    // Chegou mensagem com o app no Meu dia. Aparelho fraco (22/12): o contador pergunta com pausa (o rádio descansa),
+    // e acompanha na hora quando o técnico volta para o app (ou chega o push da mensagem)
     await esperar(6);
     naoLidas = 5;
     mudarServidor();
-    await esperarAte(() => chat.querySelector("[data-nao-lidas]")?.textContent === "5", "contador em tempo real");
+    await esperar(6);
+    expect(chat.querySelector("[data-nao-lidas]")?.textContent).toBe("2");
+    window.dispatchEvent(new Event("focus"));
+    await esperarAte(() => chat.querySelector("[data-nao-lidas]")?.textContent === "5", "contador ao voltar para o app");
     expect($("[data-vista]")!.getAttribute("data-vista")).toBe("dia");
     expect(pedidos).not.toContain("GET /api/tecnico/conversas");
     // Abrir o chat lê (marca como lidas): o contador apaga

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
@@ -57,7 +58,6 @@ export interface ParConciliacaoProps {
   hoje: string;
   outras: ContaOpcao[];
   categorias: ItemCadastro[];
-  fornecedores: ItemCadastro[];
   centros: ItemCadastro[];
   sugestao: SugestaoLancamento | null;
   /** O que está preenchido no Novo lançamento ou na Nova transferência (guardado na aba: o lote usa o mesmo) */
@@ -83,7 +83,7 @@ export interface ParConciliacaoProps {
  * rodapé) ou o Novo lançamento / Nova transferência (Completar informações no rodapé: o formulário inteiro).
  */
 export const ParConciliacao = memo(function ParConciliacao({
-  conta, linha, achado, hoje, outras, categorias, fornecedores, centros, sugestao, rascunho: r, descricaoInicial, podeConc, podeLancar, selecionado,
+  conta, linha, achado, hoje, outras, categorias, centros, sugestao, rascunho: r, descricaoInicial, podeConc, podeLancar, selecionado,
   onRascunho, onSelecionar, onBuscar, onDesvincular, onEditar, onCompletar, aoMudar,
 }: ParConciliacaoProps) {
   const entrada = tipoDaLinha(linha) === "ENTRADA";
@@ -139,7 +139,7 @@ export const ParConciliacao = memo(function ParConciliacao({
   const podeEditar = !!achado?.lancamentoId && lanca;
 
   return (
-    <div className="grid gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] lg:items-stretch" data-par={linha.id} data-grau={grau ?? undefined}>
+    <div className="grid grid-cols-1 gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] lg:items-stretch" data-par={linha.id} data-grau={grau ?? undefined}>
       {/* Linha do banco */}
       <div className={cn("rounded-card border bg-white flex flex-col", borda)} data-linha-banco>
         <div className="flex items-baseline justify-between gap-3 border-b border-surface-linha px-4 py-3">
@@ -220,7 +220,7 @@ export const ParConciliacao = memo(function ParConciliacao({
               {r.aba === "novo" && bloqueado ? (
                 <p className="rounded-lg bg-atencao-claro border border-atencao/20 px-3 py-2 text-sm text-atencao-texto" data-sem-lancar>{semLancar}</p>
               ) : r.aba === "novo" ? (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="block">
                     <span className="block text-sm font-medium text-ink mb-1">Descrição <span className="text-atrasado">*</span></span>
                     <span className="relative block">
@@ -241,7 +241,7 @@ export const ParConciliacao = memo(function ParConciliacao({
                     <span className="block text-sm font-medium text-ink mb-1">{entrada ? "Cliente" : "Fornecedor"}</span>
                     {entrada
                       ? <ClienteCombobox value={r.contraparteId} onChange={(v) => mudar({ contraparteId: v })} error={!!erros.clienteId} />
-                      : <SeletorCadastro entidade="fornecedores" valor={r.contraparteId} itens={fornecedores} vazio="Opcional" onChange={(v) => mudar({ contraparteId: v })} nome="fornecedorId" />}
+                      : <CampoCadastro papel="fornecedor" value={r.contraparteId} onChange={(v) => mudar({ contraparteId: v })} placeholder="Opcional" nome="fornecedorId" />}
                     {erro(entrada ? "clienteId" : "fornecedorId")}
                   </div>
                   <div>
@@ -250,7 +250,7 @@ export const ParConciliacao = memo(function ParConciliacao({
                   </div>
                 </div>
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="block">
                     <span className="block text-sm font-medium text-ink mb-1">{entrada ? "Conta de origem" : "Conta de destino"} <span className="text-atrasado">*</span></span>
                     <select value={r.outraContaId} onChange={(e) => mudar({ outraContaId: e.target.value })} className={campo} data-campo-conc="outraContaId">

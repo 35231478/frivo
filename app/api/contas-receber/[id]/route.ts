@@ -1,4 +1,5 @@
 import { contaConciliada } from "@/lib/financeiro/lancamento-conciliado-server";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { motivoEdicaoConciliada } from "@/lib/financeiro/lancamento-conciliado";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -9,7 +10,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { contaReceberUpdateSchema } from "@/lib/validations";
+import { contaReceberUpdateSchema, diaQueExiste } from "@/lib/validations";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import {
@@ -29,6 +30,8 @@ import { aplicarNasProximas, cancelarProximas, type MudancasDaOcorrencia } from 
  * regra; editar leva a mesma mudança, menos as datas, e cancelar cancela as próximas).
  */
 const schemaEdicao = contaReceberUpdateSchema.extend({ rateio: rateioSchema.optional().nullable(), alcance: z.enum(ALCANCES).optional() });
+const MSG_VALOR_E_BAIXA = "Salve primeiro o novo valor da conta e depois informe o recebimento.";
+const MSG_DATA_RECEBIMENTO = "Data do recebimento inválida.";
 const MSG_STATUS_PELA_ACAO = "Para marcar como perda, reabrir, renegociar ou parcelar, use a ação da conta.";
 const textoRateio = (ls: readonly LinhaRateio[]) => (temRateio(ls) ? rotuloCategorias(ls.length) : "sem rateio");
 
@@ -79,6 +82,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const d = parsed.data;
   // D-14: a baixa não tem data futura (como no Informar recebimento)
   if (d.status === "RECEBIDO" && baixaFutura(d.dataRecebimento)) return erroNoCampo("dataRecebimento", msgBaixaFutura("Data do recebimento"));
+  // Caçada do financeiro FI-5: "2026-02-30" virava 02/03 calado na baixa pela edição (o Informar recebimento já recusava)
+  if (d.dataRecebimento && !diaQueExiste(d.dataRecebimento)) return erroNoCampo("dataRecebimento", MSG_DATA_RECEBIMENTO);
   // Conciliada com o extrato do banco: só a descrição (e os anexos, pela rota deles), como no Conta Azul
   const travadaConciliada = motivoEdicaoConciliada(await contaConciliada(empresaId, "receber", id), d);
   if (travadaConciliada) return NextResponse.json({ erro: travadaConciliada }, { status: 409 });
@@ -101,6 +106,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (m) return NextResponse.json({ erro: m }, { status: 409 });
     if (!d.motivoCancelamento || d.motivoCancelamento.length < 3) return NextResponse.json({ erro: "Informe o motivo do cancelamento." }, { status: 400 });
   }
+  // Caçada do financeiro FI-4: a baixa registra o saldo de ANTES; com o valor trocado no mesmo PUT a conta ficava
+  // "Recebido" com saldo (R$ 1.000 recebido numa conta que passou a R$ 1.500). Primeiro o valor, depois a baixa
+  if (d.status === "RECEBIDO" && mudaStatus && d.valor !== undefined && Number(d.valor) !== Number(existente.valor)) {
+    return NextResponse.json({ erro: MSG_VALOR_E_BAIXA }, { status: 409 });
+  }
   // Valor e vencimento travados (recebida/cancelada, boleto emitido, nota fiscal emitida)
   const travas = travasDaConta(regra);
   if (d.valor !== undefined && Number(d.valor) !== Number(existente.valor) && travas.valor) return NextResponse.json({ erro: travas.valor }, { status: 409 });
@@ -108,12 +118,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: travas.vencimento }, { status: 409 });
 
   // Cliente: só na conta manual sem boleto/nota; precisa ser da empresa
-  let novoCliente: { id: string; cpfCnpj: string } | null = null;
+  let novoCliente: { id: string; cpfCnpj: string | null } | null = null;
+  let escolhaCliente: Extract<Awaited<ReturnType<typeof prepararEscolha>>, { ok: true }> | null = null;
   if (d.clienteId && d.clienteId !== existente.clienteId) {
     const m = motivoNaoTrocarCliente(regra);
     if (m) return NextResponse.json({ erro: m }, { status: 409 });
-    novoCliente = await prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { id: true, cpfCnpj: true } });
-    if (!novoCliente) return NextResponse.json({ erro: "Cliente inválido(a)." }, { status: 400 });
+    // Cadastro único, fase 2: trocar para quem ainda não é Cliente confere aqui (sem gravar) e marca a etiqueta
+    // Cliente depois das demais conferências, logo antes de gravar
+    const p = await prepararEscolha(session.user!, "cliente", d.clienteId, "clienteId");
+    if (!p.ok) return p.resposta;
+    escolhaCliente = p;
+    if (!p.marca || p.paraConferir) {
+      novoCliente = await prisma.cliente.findFirst({ where: { id: p.paraConferir ?? d.clienteId, empresaId }, select: { id: true, cpfCnpj: true } });
+      if (!novoCliente) return NextResponse.json({ erro: "Cliente: opção inválida. Escolha de novo." }, { status: 400 });
+    }
   }
 
   // Vínculos por ID, da empresa; escolha NOVA precisa estar ativa (manter a atual é aceito)
@@ -172,6 +190,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     ? (contaBancaria.contaBancariaId ? contaBancaria.banco : d.banco === undefined ? null : d.banco || null)
     : d.banco === undefined ? undefined : d.banco || null;
 
+  // Cadastro único, fase 2: tudo conferido; o cadastro ganha a etiqueta Cliente e a conta grava o cliente dele
+  if (escolhaCliente?.marca) {
+    const g = await escolhaCliente.gravar();
+    if (!g.ok) return g.resposta;
+    novoCliente = await prisma.cliente.findFirst({ where: { id: g.id ?? "", empresaId }, select: { id: true, cpfCnpj: true } });
+    if (!novoCliente) return NextResponse.json({ erro: "Cliente inválido(a)." }, { status: 400 });
+  }
   // Baixa total: o saldo que falta, com a conta trancada (dois cliques não recebem 2×); grava o
   // recebimento, o evento e quita a medição de origem
   const recebendo = mudaStatus && d.status === "RECEBIDO";

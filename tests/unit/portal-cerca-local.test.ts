@@ -50,6 +50,8 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   // ── APIs e arquivos ──
   "app/api/portal/chamados/route.ts": { usa: ["locaisDoContato(sessao.user)", "escopoDasOs(sessao.user)", "sessao.user.localPadrao"], por: "abre só nos locais do contato" },
   "app/api/portal/chamados/[id]/comentarios/route.ts": { usa: ["...escopoDasOs(sessao.user)"], por: "comenta só o chamado que vê" },
+  "app/api/portal/chamados/[id]/comentarios/[comentarioId]/route.ts": { usa: ["...escopoDasOs(sessao.user)"], por: "corrige só o próprio comentário, no chamado que vê" },
+  "app/api/portal/chamados/[id]/cancelar/route.ts": { usa: ["...escopoDasOs(sessao.user)"], por: "cancela só o chamado que abriu e que vê" },
   "app/api/portal/chamados/[id]/comentarios/anexos/[anexoId]/route.ts": { usa: ["...escopoDasOs(sessao.user)"], por: "o anexo do chamado que vê" },
   "app/api/portal/chamados/[id]/fotos/[anexoId]/route.ts": { usa: ["...escopoDasOs(sessao.user)"], por: "a foto do chamado que vê" },
   "app/api/portal/equipamentos/[id]/foto/route.ts": { usa: ["...dentroDoLocal(sessao.user)"], por: "a foto do equipamento de outro local é 404" },
@@ -65,6 +67,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/boletos/[id]/pdf/route.ts": { usa: ["permissoes?.verBoletos"], por: "só Administrador: o Usuário de local perde verBoletos" },
   "app/api/portal/notas-fiscais/[id]/arquivo/route.ts": { usa: ["permissoes?.verFinanceiro", "arquivoNotaDoCliente(sessao.user.empresaId, sessao.user.clienteId"], por: "só Administrador: o Usuário de local perde verFinanceiro (PC2-18)" },
   "app/api/portal/pedidos-compra/route.ts": { usa: ["podePedidoNoPortal(sessao.user"], por: "só Administrador: podePedidoNoPortal recusa o papel LOCAL" },
+  "app/api/portal/pedidos-compra/[id]/route.ts": { usa: ["podePedidoNoPortal(sessao.user"], por: "só Administrador: podePedidoNoPortal recusa o papel LOCAL" },
   "app/api/portal/pedidos-compra/[id]/anexo/route.ts": { usa: ['sessao.user.papel === "LOCAL"'], por: "só Administrador" },
   "app/api/portal/definir-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
   "app/api/portal/esqueci-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },

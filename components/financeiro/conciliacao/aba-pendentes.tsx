@@ -81,7 +81,6 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const [tipo, setTipo] = useState<FiltroTipoPendente>("TODOS");
   const [ordem, setOrdem] = useState<OrdemPendentes>("DATA_ASC");
   const categorias = useCadastro("categorias-financeiras");
-  const fornecedores = useCadastro("fornecedores");
   const centros = useCadastro("centros-custo");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [dispensados, setDispensados] = useState<Set<string>>(new Set());
@@ -279,7 +278,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             </div>
             {visiveis.map((p) => (
               <ParConciliacao key={p.linha.id} conta={conta} linha={p.linha} achado={parDe(p)} hoje={hoje} outras={outras}
-                categorias={categorias.itens} fornecedores={fornecedores.itens} centros={centros.itens} sugestao={sugestoes[p.linha.id] ?? null}
+                categorias={categorias.itens} centros={centros.itens} sugestao={sugestoes[p.linha.id] ?? null}
                 rascunho={rascunhoDe(p)} descricaoInicial={iniciais.get(p.linha.id)!.descricao} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)}
                 onRascunho={mudarRascunho} onSelecionar={alternar} onBuscar={buscar} onDesvincular={desvincular} onEditar={setEditando} onCompletar={setCompletando} aoMudar={atualizar} />
             ))}
@@ -289,7 +288,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
       <BuscarLancamento linha={buscando?.linha ?? null} escolher={buscando?.escolher} conta={conta} contas={contas} hoje={hoje} podeLancar={podeLancar}
         onFechar={() => { setBuscando(null); if (buscando?.escolher) router.refresh(); }} onConciliado={() => { setBuscando(null); atualizar(); }} />
       <EditarEmLote aberto={editarLote} entradas={semPar.filter((p) => tipoDaLinha(p.linha) === "ENTRADA").length} saidas={semPar.filter((p) => tipoDaLinha(p.linha) === "SAIDA").length} comPar={comPar.length}
-        categorias={categorias.itens} fornecedores={fornecedores.itens} centros={centros.itens} onFechar={() => setEditarLote(false)} onAplicar={aplicarEmLote} />
+        categorias={categorias.itens} centros={centros.itens} onFechar={() => setEditarLote(false)} onAplicar={aplicarEmLote} />
       <EditarEncontrado candidato={editando} onFechar={() => setEditando(null)} onAlterada={() => router.refresh()} />
       <NovoLancamentoNoPainel entrada={!!completando && tipoDaLinha(completando) === "ENTRADA"} campos={completando && camposDoRascunho(completando, rascunhos[completando.id] ?? iniciais.get(completando.id)!, conta.id)}
         onVoltar={() => setCompletando(null)} onCriada={(id) => { if (completando) void conciliarCriada(completando, id); }} />

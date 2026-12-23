@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Contas a receber, PR 9 — Importar ▾ num DOM de verdade:
- *  - topo: Importar ▾ abre com "Por planilha manualmente", que leva à tela de importação (sem o item de IA);
+ *  - topo: Importar ▾ abre com "Com ajuda da IA" (com o módulo Frivo IA) e "Por planilha manualmente";
  *  - sem a permissão de lançar conta a receber, o Importar some (do topo e do "Mais opções");
  *  - no celular, "Importar por planilha" fica no "Mais opções";
  *  - a tela (página real): sem a permissão vai para /sem-permissao; com ela, a planilha única de receitas e despesas em
@@ -79,16 +79,16 @@ async function lista(permissoes: Permissoes = permissoesTotais()) {
 const SO_VER = montarPermissoes({ financeiro: ["visualizar"] });
 
 describe("lista: Importar ▾", () => {
-  it("abre com 'Por planilha manualmente' (só esse item: sem o de IA), que leva à tela de importação", async () => {
+  it("abre com 'Com ajuda da IA' e 'Por planilha manualmente', como no Conta Azul (prova de 22/12, linha 61)", async () => {
     await lista();
     const botao = $("[data-botoes-topo] [data-importar]");
     expect(txt(botao)).toBe("Importar");
     await clicar(botao);
     const itens = $$("[data-menu-acoes] [data-item]");
-    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["importar-planilha", "Por planilha manualmente"]]);
-    expect(itens[0].tagName).toBe("A");
-    expect(itens[0].getAttribute("href")).toBe("/financeiro/contas-receber/importar");
-    expect(txt($("[data-menu-acoes]"))).not.toMatch(/IA/);
+    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["importar-ia", "Com ajuda da IA"], ["importar-planilha", "Por planilha manualmente"]]);
+    expect(itens[0].getAttribute("href")).toBe("/financeiro/contas-receber/importar?modo=ia");
+    expect(itens[1].tagName).toBe("A");
+    expect(itens[1].getAttribute("href")).toBe("/financeiro/contas-receber/importar");
   });
 
   it("sem a permissão de lançar conta a receber, o Importar some (topo e 'Mais opções')", async () => {

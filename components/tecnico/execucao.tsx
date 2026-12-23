@@ -167,7 +167,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   const { retrato, tela, fila, aEnviar, registrar, carregando } = useAtividade(atividadeId);
   // Equipamento no centro: depois do "Cheguei", a OS vai direto ao primeiro equipamento a fazer. A OS fica no
   // histórico (o "voltar" do celular volta a ela); sem equipamento a fazer, fica na OS.
-  const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos);
+  const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null);
   useEffect(() => {
     if (!primeiro || !tela || !pronta) return;
     const id = proximoEquipamento(tela, null);
@@ -188,9 +188,9 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
       </div>
     );
   }
-  // A porta da EXECUÇÃO é o "Cheguei": agendada e sem chegada hoje, a OS abre só para leitura (por qualquer
+  // A porta da EXECUÇÃO é o "Cheguei": agendada e sem chegada, a OS abre só para leitura (por qualquer
   // caminho: link direto, atalho da câmera, QR, voltar do navegador) e o botão principal é "A caminho"/"Cheguei".
-  if (!podeEntrar(tela.atividade.status, tela.avisos)) {
+  if (!podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null)) {
     return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} previa depoisDeChegar={{ e: equipamentoId, inc: incluir }} />;
   }
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
@@ -1222,8 +1222,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const resumoEquip = resumoDaVisita(x.equipamentos);
   const porEquipamento = !!conferencia && !x.dispensaEquipamento && !justificado && (x.equipamentos?.length ?? 0) > 0;
   const semRegistro = porEquipamento ? semRegistroNoLocal(conferencia!.idsDoLocal ?? null, x.equipamentos) : 0;
-  // Menos toques (decisão do Edione, 22/12): só no tipo com "Avisar equipamentos não atendidos" (padrão: o que exige
-  // equipamento); no conserto e nos demais, conclui direto
+  // Menos toques (decisão do Edione, 22/12): só no tipo com "Avisar equipamentos não atendidos" (preventiva,
+  // PMOC e higienização); no conserto e nos demais, conclui direto
   const menosQuePedido = motivoSegundaConfirmacao({ avisar: x.atividade.tipoOs?.avisarNaoAtendidos !== false, registrados, previsto: conferencia?.previsto, textos: conferencia?.textos, naUnidade: conferencia?.naUnidade, semRegistro });
   const [confirmandoMenos, setConfirmandoMenos] = useState(false);
   const irAoEquipamento = (id: string, nasFotos?: boolean) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: true }) }); };

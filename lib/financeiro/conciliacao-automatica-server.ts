@@ -50,7 +50,7 @@ export async function conciliarSozinho(p: QuemImporta & { importacaoId: string }
   const dias = linhas.map((l) => l.dia).sort();
   const candidatos = await candidatosDaConta(
     p.empresaId, conta, somarDias(dias[0], -DIAS_APROXIMADA), somarDias(dias.at(-1)!, DIAS_APROXIMADA),
-    [...new Set(linhas.map((l) => Math.abs(cent(l.valor))))], db, p.semFolha,
+    [...new Set(linhas.map((l) => Math.abs(cent(l.valor))))], db, p.semFolha, dias[0],
   );
   const quem = { empresaId: p.empresaId, usuarioId: p.usuarioId, podeReceber: p.podeReceber, podePagar: p.podePagar, automatica: true };
   let feitos = 0;

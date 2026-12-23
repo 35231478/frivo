@@ -12,8 +12,15 @@ import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { classificacaoDoRateio } from "@/lib/financeiro/rateio-filtro";
-import { faixaDaColuna, FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server";
-import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type FiltrosCompetencia, type OrdemCompetencia } from "@/lib/financeiro/competencia";
+import { linhasDoRateio, parteFiltrada, SELECT_RATEIO_PARTE } from "@/lib/financeiro/rateio-parte";
+import {
+  categoriasDosEncargos, encargosDaRenegociacao, encargosDoPagamento, encargosDoRecebimento, valorDoLancamentoPagar, type OperacaoEncargo, type ParteEncargo,
+} from "@/lib/financeiro/encargos-baixa";
+import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
+import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
+import type { LinhaRateio } from "@/lib/financeiro/rateio";
+import { faixaDaColuna, FORNECEDOR_DA_CONTA, ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
+import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type EncargoCompetencia, type FiltrosCompetencia, type OrdemCompetencia } from "@/lib/financeiro/competencia";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
@@ -23,6 +30,57 @@ export const filtrosCompetenciaDaUrl = (sp: ParamsUrl): FiltrosCompetencia => ({
   busca: um(sp.q), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), origem: um(sp.origem),
   card: cardCompetencia(um(sp.card)),
 });
+
+/** Os pagamentos que valem, com o que mudaram no total da conta */
+const BAIXAS_PAGAR = { where: PAGAMENTO_VALENDO, select: { jurosMulta: true, desconto: true } } as const;
+
+const TEM_ENCARGO_RECEBER = { OR: [{ jurosMulta: { gt: 0 } }, { desconto: { gt: 0 } }, { tarifa: { gt: 0 } }] };
+const TEM_ENCARGO_PAGAR = { OR: [{ jurosMulta: { gt: 0 } }, { desconto: { gt: 0 } }] };
+const TEM_ENCARGO_RENEGOCIACAO = { OR: [{ renegJuros: { gt: 0 } }, { renegMulta: { gt: 0 } }, { renegDesconto: { gt: 0 } }] };
+
+/**
+ * Os encargos das baixas do período (juros, multa, desconto e tarifa), na data da baixa e com a categoria padrão de
+ * cada um. As mesmas baixas do realizado (lib/financeiro/movimentos-server): sem estorno, sem conta cancelada ou excluída.
+ */
+async function encargosDasBaixas(empresaId: string, periodo: Periodo, db: Db): Promise<{ itens: EncargoCompetencia[]; rateios: Map<string, LinhaRateio[]> }> {
+  const faixa = faixaDaColuna(periodo);
+  const CONTA = { id: true, numero: true, descricao: true, centroCustoId: true, rateios: SELECT_RATEIO_PARTE } as const;
+  const DO_RECEBER = { ...CONTA, cliente: { select: { nome: true, nomeFantasia: true } } } as const;
+  const [recebimentos, pagamentos, renegociacoes, configuradas, plano] = await Promise.all([
+    db.contaReceberRecebimento.findMany({
+      where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, AND: [TEM_ENCARGO_RECEBER, faixa("data")] },
+      select: { id: true, data: true, jurosMulta: true, multa: true, desconto: true, tarifa: true, contaReceber: { select: DO_RECEBER } },
+    }),
+    db.pagamentoContaPagar.findMany({
+      where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" } }, AND: [TEM_ENCARGO_PAGAR, faixa("dataPagamento")] },
+      select: { id: true, dataPagamento: true, jurosMulta: true, multa: true, desconto: true, contaPagar: { select: { ...CONTA, ...FORNECEDOR_DA_CONTA } } },
+    }),
+    db.contaReceber.findMany({
+      where: { empresaId, excluidaEm: null, status: { not: "CANCELADO" }, renegociadas: { some: {} }, AND: [TEM_ENCARGO_RENEGOCIACAO, faixa("criadoEm")] },
+      select: { ...DO_RECEBER, criadoEm: true, renegJuros: true, renegMulta: true, renegDesconto: true },
+    }),
+    db.categoriaPadrao.findMany({ where: { empresaId }, select: { operacao: true, categoriaId: true } }),
+    db.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, tipo: true, grupo: true, ativo: true }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] }),
+  ]);
+  const categoria: Record<OperacaoEncargo, string> = categoriasDosEncargos(Object.fromEntries(configuradas.map((c) => [c.operacao, c.categoriaId])), plano);
+  const itens: EncargoCompetencia[] = [];
+  const rateios = new Map<string, LinhaRateio[]>();
+  type Conta = { id: string; numero: string; descricao: string; centroCustoId: string | null; rateios: Parameters<typeof linhasDoRateio>[0] };
+  const juntar = (lista: "receber" | "pagar", conta: Conta, nome: string, baixaId: string, dia: string, partes: ParteEncargo[]) => {
+    rateios.set(`${lista}:${conta.id}`, linhasDoRateio(conta.rateios));
+    for (const p of partes) {
+      itens.push({
+        baixaId, operacao: p.operacao, valor: p.valor, lista, contaId: conta.id, dia, numero: conta.numero, descricao: conta.descricao, nome,
+        categoriaId: categoria[p.operacao], centroCustoId: conta.centroCustoId, rateio: classificacaoDoRateio(conta.rateios),
+      });
+    }
+  };
+  const cliente = (c: { cliente: { nome: string; nomeFantasia: string | null } }) => c.cliente.nomeFantasia ?? c.cliente.nome;
+  for (const r of recebimentos) juntar("receber", r.contaReceber, cliente(r.contaReceber), r.id, chaveDiaCivil(r.data), encargosDoRecebimento(r));
+  for (const p of pagamentos) juntar("pagar", p.contaPagar, fornecedorDaConta(p.contaPagar).nome, p.id, chaveDiaCivil(p.dataPagamento), encargosDoPagamento(p));
+  for (const c of renegociacoes) juntar("receber", c, cliente(c), c.id, chaveDiaBR(c.criadoEm), encargosDaRenegociacao(c));
+  return { itens, rateios };
+}
 
 export interface CompetenciaDaEmpresa extends Competencia {
   periodo: Periodo;
@@ -37,16 +95,12 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
   const dias = periodo.dias;
   const anos = { ...(dias?.de && { gte: Number(dias.de.slice(0, 4)) }), ...(dias?.ate && { lte: Number(dias.ate.slice(0, 4)) }) };
 
-  const [receber, pagar] = await Promise.all([
+  const [receber, pagar, encargos] = await Promise.all([
     db.contaReceber.findMany({
       where: {
         // O OR da renegociação e o da data, cada um no seu AND
         empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null,
-        AND: [NAO_E_RENEGOCIACAO, { OR: [
-          faixa("dataCompetencia"),
-          { AND: [{ dataCompetencia: null }, faixa("dataVencimento")] },
-          { AND: [{ dataCompetencia: null }, { dataVencimento: null }, faixa("criadoEm")] },
-        ] }],
+        AND: [NAO_E_RENEGOCIACAO, ondeCompetenciaDaReceita(periodo)],
       },
       select: {
         id: true, numero: true, descricao: true, valor: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true,
@@ -55,7 +109,7 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
         cliente: { select: { nome: true, nomeFantasia: true } },
         medicao: { select: { numero: true, avulsa: true } }, orcamento: { select: { codigo: true } }, contrato: { select: { numero: true } },
         projeto: { select: { numero: true } }, projetoMedicao: { select: { numero: true } },
-        rateios: { select: { categoriaId: true, centros: { select: { centroCustoId: true } } } },
+        rateios: SELECT_RATEIO_PARTE,
         parcelas: { where: { excluidaEm: null, status: { not: "CANCELADO" } }, select: { valor: true } },
       },
     }),
@@ -82,17 +136,22 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
       },
       select: {
         id: true, numero: true, descricao: true, valorTotal: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true,
-        lancamentoId: true, parcelaTotal: true, parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true } },
+        lancamentoId: true, parcelaTotal: true, parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true, pagamentos: BAIXAS_PAGAR } }, pagamentos: BAIXAS_PAGAR,
         recorrenciaId: true, refAno: true, refMes: true, notaCompraId: true, pedidoCompraId: true, categoriaId: true, centroCustoId: true,
-        rateios: { select: { categoriaId: true, centros: { select: { centroCustoId: true } } } },
+        rateios: SELECT_RATEIO_PARTE,
         ...FORNECEDOR_DA_CONTA,
       },
     }),
+    encargosDasBaixas(empresaId, periodo, db),
   ]);
 
   const filtros = filtrosCompetenciaDaUrl(sp);
   const ordem = lerOrdem(um(sp.ordenar));
   const dir = um(sp.dir) === "desc" ? "desc" : "asc";
+  // O rateio de cada conta (com filtro de categoria ou centro, a linha mostra e soma só a parte filtrada)
+  const rateioDe = new Map<string, LinhaRateio[]>(encargos.rateios);
+  for (const r of receber) rateioDe.set(`receber:${r.id}`, linhasDoRateio(r.rateios));
+  for (const d of pagar) rateioDe.set(`pagar:${d.id}`, linhasDoRateio(d.rateios));
   const c = montarCompetencia({
     receitas: receber.filter((r) => r.status !== "PARCELADO" || r.parcelas.length > 0).map(({ parcelas, rateios, ...r }) => ({
       ...r, rateio: classificacaoDoRateio(rateios), nome: nomeDoCliente(r.cliente),
@@ -102,11 +161,15 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
       }),
       valorLancamento: r.status === "PARCELADO" ? somaCentavos(parcelas.map((p) => p.valor)) : null,
     })),
-    despesas: pagar.map(({ parcelas, rateios, ...d }) => ({
-      ...d, rateio: classificacaoDoRateio(rateios), nome: fornecedorDaConta(d).nome,
-      valorLancamento: parcelas.length ? somaCentavos(parcelas.map((p) => p.valorTotal)) : null,
+    // O pagamento com juros ou desconto muda o total da conta: a competência fica com o valor do lançamento
+    despesas: pagar.map(({ parcelas, pagamentos, rateios, ...d }) => ({
+      ...d, rateio: classificacaoDoRateio(rateios), nome: fornecedorDaConta(d).nome, valorTotal: valorDoLancamentoPagar({ valorTotal: d.valorTotal, pagamentos }),
+      valorLancamento: parcelas.length ? somaCentavos(parcelas.map(valorDoLancamentoPagar)) : null,
     })),
+    encargos: encargos.itens,
     dias, filtros, ordem, dir, folha: await folhaOculta(empresaId, opts.semFolha, db),
+    rateioDaLinha: (l) => rateioDe.get(`${l.lista}:${l.contaId}`),
+    parte: (l) => parteFiltrada(l.valor, rateioDe.get(`${l.lista}:${l.contaId}`), filtros, !!l.encargo),
   });
   return { ...c, periodo, filtros, ordem, dir };
 }

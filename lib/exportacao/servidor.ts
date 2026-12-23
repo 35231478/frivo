@@ -13,6 +13,7 @@
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
 import { prisma } from "@/lib/prisma";
+import { chaveDoClienteNaPlanilha } from "@/lib/clientes/sem-documento";
 import { defPara, OPCOES_PERIODICIDADE, OPCOES_TIPO_CONTRATO, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import type { OpcaoRef } from "@/lib/importacao/motor";
 import { carregarExportacao } from "@/lib/importacao/servidor";
@@ -118,13 +119,13 @@ function contratos(empresaId: string, conta: Contagem) {
     select: {
       id: true, numero: true, tipo: true, status: true, dataInicio: true, dataFim: true, valorMensal: true, periodicidade: true, diaVencimento: true,
       descricaoServicos: true, artNumero: true, observacoes: true,
-      cliente: { select: { cpfCnpj: true } },
+      cliente: { select: { cpfCnpj: true, nome: true } },
       unidades: { where: { unidade: { empresaId } }, select: { unidade: { select: { nome: true } } } },
     },
   }));
   return csvEmPedacos(def.colunas.map((c) => c.titulo), mapear(lotes, (cs) => cs.map((c) => {
     const v: Record<string, string> = {
-      numero: c.numero, cnpj_cpf: c.cliente?.cpfCnpj ?? "", tipo: rotuloOpcao(OPCOES_TIPO_CONTRATO, c.tipo), situacao: situacaoContratoImportacao(c.status),
+      numero: c.numero, cnpj_cpf: chaveDoClienteNaPlanilha(c.cliente), tipo: rotuloOpcao(OPCOES_TIPO_CONTRATO, c.tipo), situacao: situacaoContratoImportacao(c.status),
       data_inicio: dia(c.dataInicio), data_fim: dia(c.dataFim), valor_mensal: dinheiro(n(c.valorMensal)), periodicidade: rotuloOpcao(OPCOES_PERIODICIDADE, c.periodicidade),
       dia_vencimento: c.diaVencimento == null ? "" : String(c.diaVencimento), unidades: c.unidades.map((u) => u.unidade.nome).join("; "),
       descricao_servicos: c.descricaoServicos ?? "", art_numero: c.artNumero ?? "", observacoes: c.observacoes ?? "",
@@ -140,13 +141,13 @@ function pmocs(empresaId: string, conta: Contagem) {
     where: { empresaId, ativo: true, ...depois(depoisDe) }, orderBy: porId, take,
     select: {
       id: true, nome: true, dataInicio: true, dataExpiracao: true, rtNome: true, rtCrea: true, artNumero: true, descricao: true,
-      cliente: { select: { cpfCnpj: true } }, unidade: { select: { nome: true, principal: true } },
+      cliente: { select: { cpfCnpj: true, nome: true } }, unidade: { select: { nome: true, principal: true } },
       equipamentos: { where: { equipamento: { empresaId } }, select: { equipamento: { select: { numeroSerie: true } } } },
     },
   }));
   return csvEmPedacos(def.colunas.map((c) => c.titulo), mapear(lotes, (ps) => ps.map((p) => {
     const v: Record<string, string> = {
-      cnpj_cpf: p.cliente?.cpfCnpj ?? "", unidade: p.unidade?.principal ? "" : p.unidade?.nome ?? "", nome: p.nome,
+      cnpj_cpf: chaveDoClienteNaPlanilha(p.cliente), unidade: p.unidade?.principal ? "" : p.unidade?.nome ?? "", nome: p.nome,
       data_inicio: dia(p.dataInicio), data_expiracao: dia(p.dataExpiracao),
       equipamentos: p.equipamentos.map((e) => e.equipamento.numeroSerie?.trim()).filter(Boolean).join("; "),
       rt_nome: p.rtNome ?? "", rt_crea: p.rtCrea ?? "", art_numero: p.artNumero ?? "", descricao: p.descricao ?? "",
@@ -180,7 +181,7 @@ function ordensServico(empresaId: string, conta: Contagem) {
       const sv = soma(o.id, "SERVICO"), pr = soma(o.id, "PRODUTO");
       return [o.numero, o.cliente?.cpfCnpj ?? "", o.cliente?.nome ?? "", o.unidade?.nome ?? "", o.contrato?.numero ?? "", o.orcamentoOrigem?.codigo ?? "",
         o.descricao, rotulo(LABELS_PRIORIDADE, o.prioridade), rotulo(LABELS_STATUS_OS, o.status), rotulo(LABELS_ORIGEM_OS, o.origem), o.responsavel?.nome ?? "",
-        dia(o.previsaoConclusao), instante(o.prazoExecucao), instante(o.dataInicio), instante(o.dataConclusao),
+        dia(o.previsaoConclusao), dia(o.prazoExecucao), instante(o.dataInicio), instante(o.dataConclusao),
         dinheiro(sv), dinheiro(pr), dinheiro(sv + pr), o.observacoes ?? "", instante(o.criadoEm), o.id];
     });
   }), conta);
@@ -206,7 +207,7 @@ function atividadesOs(empresaId: string, conta: Contagem) {
     },
   }));
   return csvEmPedacos(COLUNAS.os_atividades, mapear(lotes, (as) => as.map((a) => [
-    a.ordemServico.numero, a.titulo, rotulo(STATUS_ATIVIDADE, a.status), a.tecnico?.nome ?? "", instante(a.dataAgendada), instante(a.prazo),
+    a.ordemServico.numero, a.titulo, rotulo(STATUS_ATIVIDADE, a.status), a.tecnico?.nome ?? "", instante(a.dataAgendada), dia(a.prazo),
     instante(a.iniciadaEm), instante(a.concluidaEm), a.duracaoMin ?? "", a.observacao ?? "", a.resumo ?? "", a.id,
   ])), conta);
 }
@@ -218,7 +219,7 @@ function orcamentos(empresaId: string, conta: Contagem) {
   const lotes = emLotes((depoisDe, take) => prisma.orcamento.findMany({
     where: { empresaId, ...depois(depoisDe) }, orderBy: porId, take,
     select: {
-      id: true, codigo: true, nome: true, tipo: true, status: true, validadeEm: true, totalServicos: true, totalProdutos: true, desconto: true, tipoDesconto: true,
+      id: true, codigo: true, nome: true, tipo: true, status: true, validadeEm: true, totalServicos: true, totalProdutos: true, totalDespesas: true, desconto: true, tipoDesconto: true,
       valorIss: true, totalGeral: true, formaPagamento: true, condicaoPagamento: true, garantiaServico: true, garantiaPecas: true, enviadoEm: true,
       assinadoEm: true, assinadoPor: true, criadoEm: true,
       cliente: { select: { cpfCnpj: true, nome: true } }, unidade: { select: { nome: true } },
@@ -226,13 +227,13 @@ function orcamentos(empresaId: string, conta: Contagem) {
   }));
   return csvEmPedacos(COLUNAS.orcamentos, mapear(lotes, (os) => os.map((o) => [
     o.codigo, o.nome, o.cliente?.cpfCnpj ?? "", o.cliente?.nome ?? "", o.unidade?.nome ?? "", rotulo(LABELS_TIPO_ORCAMENTO, o.tipo), rotulo(LABELS_STATUS_ORCAMENTO, o.status),
-    dia(o.validadeEm), dinheiro(n(o.totalServicos)), dinheiro(n(o.totalProdutos)), desconto(o.desconto, o.tipoDesconto), dinheiro(n(o.valorIss)), dinheiro(n(o.totalGeral)),
+    dia(o.validadeEm), dinheiro(n(o.totalServicos)), dinheiro(n(o.totalProdutos)), dinheiro(n(o.totalDespesas)), desconto(o.desconto, o.tipoDesconto), dinheiro(n(o.valorIss)), dinheiro(n(o.totalGeral)),
     o.formaPagamento ?? "", o.condicaoPagamento ?? "", o.garantiaServico ?? "", o.garantiaPecas ?? "", instante(o.enviadoEm), instante(o.assinadoEm), o.assinadoPor ?? "",
     instante(o.criadoEm), o.id,
   ])), conta);
 }
 
-/** Itens do orçamento: primeiro os serviços, depois os produtos (cada um com o seu tipo). */
+/** Itens do orçamento: os serviços, os produtos e as despesas (cada um com o seu tipo); a soma é a do cabeçalho. */
 async function* itensOrcamentoLotes(empresaId: string): Lotes {
   const sel = { id: true, ordem: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, orcamento: { select: { codigo: true } } } as const;
   type Item = { id: string; ordem: number; descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; observacao: string | null; orcamento: { codigo: string } };
@@ -243,6 +244,8 @@ async function* itensOrcamentoLotes(empresaId: string): Lotes {
     yield l.map(linha("Serviço"));
   for await (const l of emLotes((depoisDe, take) => prisma.orcamentoProduto.findMany({ where: { orcamento: { empresaId }, ...depois(depoisDe) }, orderBy: porId, take, select: sel })))
     yield l.map(linha("Produto"));
+  for await (const l of emLotes((depoisDe, take) => prisma.orcamentoDespesa.findMany({ where: { orcamento: { empresaId }, ...depois(depoisDe) }, orderBy: porId, take, select: sel })))
+    yield l.map(linha("Despesa"));
 }
 
 /* ───────── financeiro ───────── */

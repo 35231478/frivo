@@ -212,8 +212,8 @@ describe("B7: a conclusão recusada", () => {
     expect(faixaDaOs({ ...base, recusadas: 1 })).toBe("recusada");
     expect(faixaDaOs({ ...base, recusadas: 0 })).not.toBe("recusada");
     expect(faixaDaOs(base)).not.toBe("recusada");
-    expect(textoRecusada(1, "Preencha o resumo.", true)).toBe("A conclusão não foi aceita: Preencha o resumo. As próximas gravações desta OS esperam você resolver.");
-    expect(textoRecusada(2, null, false)).toBe("2 gravações desta OS não foram aceitas. As próximas gravações desta OS esperam você resolver.");
+    expect(textoRecusada(1, "Preencha o resumo.", true)).toBe("A conclusão não foi aceita: Preencha o resumo. As próximas gravações desta OS aguardam a solução.");
+    expect(textoRecusada(2, null, false)).toBe("2 gravações desta OS não foram aceitas. As próximas gravações desta OS aguardam a solução.");
   });
 });
 

@@ -7,6 +7,13 @@
  *   a pessoa ANTES de gastar uma chamada de IA. É só um aviso: ela pode seguir.
  */
 
+import { identificarTipo, MSG_FOTO_ILEGIVEL, MSG_HEIC_NAO_ABRE } from "@/lib/anexos";
+
+/** O navegador não abriu a foto: a mensagem já diz o motivo (HEIC tem saída; danificada, não) */
+export class ErroFoto extends Error { name = "ErroFoto"; }
+/** A mensagem para a tela: o motivo da foto, ou o texto da tela para qualquer outra falha */
+export const mensagemDaFoto = (e: unknown, padrao: string = MSG_FOTO_ILEGIVEL) => ((e as Error)?.name === "ErroFoto" ? (e as Error).message : padrao);
+
 export interface ImagemReduzida { dataUrl: string; largura: number; altura: number; bytes: number }
 export interface QualidadeImagem { escura: boolean; borrada: boolean; nitidez: number; brilho: number }
 
@@ -20,6 +27,9 @@ async function carregar(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
     img.src = url;
     await img.decode();
     return img;
+  } catch {
+    const inicio = await file.slice(0, 32).arrayBuffer().then((b) => new Uint8Array(b)).catch(() => new Uint8Array());
+    throw new ErroFoto(identificarTipo(inicio) === "image/heic" ? MSG_HEIC_NAO_ABRE : MSG_FOTO_ILEGIVEL);
   } finally {
     URL.revokeObjectURL(url);
   }

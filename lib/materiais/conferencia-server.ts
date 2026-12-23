@@ -68,28 +68,57 @@ export const ALGO_A_COBRAR: Prisma.OrdemServicoWhereInput[] = [
   { servicosAdicionais: { some: { statusCobranca: "COBRAR" } } },
 ];
 
-/** As OS que entram na fila (o filtro do banco; o "esperado" sem material é conferido depois, com o previsto) */
-function ondeDaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, cfg: ConfigConferencia, busca?: string): Prisma.OrdemServicoWhereInput {
+/**
+ * As OS que passam em `base` E em pelo menos um dos `ramos`, já cortadas perto do teto de leitura: a consulta final
+ * `findMany({ where: { id: { in: ids } }, orderBy: [{ dataConclusao: dir }, { id: "asc" }], take: LIMITE_LEITURA_FILA })`
+ * devolve exatamente o mesmo que `where: { AND: [base, { OR: ramos }] }` com a mesma ordem e o mesmo teto.
+ *
+ * Por quê: com vários "existe" dentro de um OU, o banco testa cada OS concluída da empresa uma a uma (dezenas de
+ * milhares depois de anos de uso) e a estimativa de custo dispara a compilação JIT do Postgres (mais de 1 s por
+ * consulta). Cada ramo sozinho vira uma junção barata. Da união (só id e data), ficam as OS até a data de conclusão
+ * da que cai no teto, empates incluídos (sem data: por último no "asc" e primeiro no "desc", como o banco ordena);
+ * o desempate pelo id e o teto exato ficam com o banco, na consulta final.
+ */
+export async function idsAteOTeto(base: Prisma.OrdemServicoWhereInput, ramos: Prisma.OrdemServicoWhereInput[], dir: "asc" | "desc"): Promise<string[]> {
+  const porRamo = await Promise.all(ramos.map((ramo) =>
+    prisma.ordemServico.findMany({ where: { AND: [base, ramo] }, select: { id: true, dataConclusao: true } })));
+  const uniao = new Map<string, Date | null>();
+  for (const lista of porRamo) for (const o of lista) uniao.set(o.id, o.dataConclusao);
+  const chave = (d: Date | null) => (d ? d.getTime() : Infinity);
+  const comparar = (a: number, b: number) => (a === b ? 0 : (a < b) !== (dir === "desc") ? -1 : 1);
+  const chaves = [...uniao.values()].map(chave).sort(comparar);
+  const corte = chaves.length > LIMITE_LEITURA_FILA ? chaves[LIMITE_LEITURA_FILA - 1] : null;
+  return [...uniao].filter(([, d]) => corte === null || comparar(chave(d), corte) <= 0).map(([id]) => id);
+}
+
+/** As OS que entram na fila, sem o "OU" dos motivos (ramosDaFila): empresa, concluída, situação, escopo e busca */
+function baseDaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, busca?: string): Prisma.OrdemServicoWhereInput {
   const t = (busca ?? "").trim();
   return {
     empresaId, status: "CONCLUIDA", ...filtroOrdens(quem),
     materiaisConferidosEm: situacao === "pendentes" ? null : { not: null },
     ...(t && { OR: [{ numero: { contains: t, mode: "insensitive" } }, { chamadoNumero: { contains: t, mode: "insensitive" } }, { cliente: { nome: { contains: t, mode: "insensitive" } } }] }),
-    AND: [{
-      OR: [
-        { materiaisCampo: { some: { removidoEm: null } } },
-        // sem material, com material esperado: tipo Obrigatório...
-        { atividades: { some: { status: { not: "CANCELADA" }, tipoOs: { materiaisAoConcluir: "OBRIGATORIO" } } } },
-        // ...ou tipo que usa (Opcional, o padrão) com serviço que tem material do campo (o previsto confirma abaixo)
-        {
-          atividades: { some: { status: { not: "CANCELADA" }, OR: [{ tipoOsId: null }, { tipoOs: { OR: [{ materiaisAoConcluir: null }, { materiaisAoConcluir: { not: "NAO_USA" } }] } }] } },
-          itensOrcamento: { some: { servico: { materiaisEquipamento: { some: {} } } } },
-        },
-        // parte 5, modo TODAS: a concluída com algo a cobrar, a partir de quando a etapa foi ligada
-        ...(cfg.quais === "TODAS" ? [{ dataConclusao: { gte: cfg.desde }, OR: ALGO_A_COBRAR }] : []),
-      ],
-    }],
   };
+}
+
+/**
+ * Os motivos para a OS entrar na fila (basta um; o "esperado" sem material é conferido depois, com o previsto). Cada
+ * motivo vira uma consulta própria: com os "existe" dentro de um OU, o banco testava cada OS concluída da empresa uma
+ * a uma (dezenas de milhares depois de anos de uso); sozinho, cada um vira uma junção.
+ */
+function ramosDaFila(cfg: ConfigConferencia): Prisma.OrdemServicoWhereInput[] {
+  return [
+    { materiaisCampo: { some: { removidoEm: null } } },
+    // sem material, com material esperado: tipo Obrigatório...
+    { atividades: { some: { status: { not: "CANCELADA" }, tipoOs: { materiaisAoConcluir: "OBRIGATORIO" } } } },
+    // ...ou tipo que usa (Opcional, o padrão) com serviço que tem material do campo (o previsto confirma abaixo)
+    {
+      atividades: { some: { status: { not: "CANCELADA" }, OR: [{ tipoOsId: null }, { tipoOs: { OR: [{ materiaisAoConcluir: null }, { materiaisAoConcluir: { not: "NAO_USA" } }] } }] } },
+      itensOrcamento: { some: { servico: { materiaisEquipamento: { some: {} } } } },
+    },
+    // parte 5, modo TODAS: a concluída com algo a cobrar, a partir de quando a etapa foi ligada (um ramo por "algo")
+    ...(cfg.quais === "TODAS" ? ALGO_A_COBRAR.map((algo) => ({ dataConclusao: { gte: cfg.desde }, ...algo })) : []),
+  ];
 }
 
 /** A fila, paginada, com os destaques de cada OS. `null` = a fila está desligada na empresa */
@@ -121,8 +150,11 @@ const materialEsperado = (modos: ReturnType<typeof modoMateriais>[], temPrevisto
  */
 async function idsNaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, cfg: ConfigConferencia, busca?: string, osId?: string): Promise<string[]> {
   const ordem: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ dataConclusao: situacao === "pendentes" ? "asc" : "desc" }, { id: "asc" }];
+  const base: Prisma.OrdemServicoWhereInput = { ...baseDaFila(empresaId, quem, situacao, busca), ...(osId && { id: osId }) };
+  const ids = await idsAteOTeto(base, ramosDaFila(cfg), situacao === "pendentes" ? "asc" : "desc");
+  if (!ids.length) return [];
   const candidatos = await prisma.ordemServico.findMany({
-    where: { ...ondeDaFila(empresaId, quem, situacao, cfg, busca), ...(osId && { id: osId }) }, orderBy: ordem, take: LIMITE_LEITURA_FILA,
+    where: { id: { in: ids } }, orderBy: ordem, take: LIMITE_LEITURA_FILA,
     select: {
       id: true, dataConclusao: true,
       _count: { select: {
@@ -237,7 +269,7 @@ export class ErroConferencia extends Error { constructor(readonly status: number
  */
 export async function aprovarConferencia(empresaId: string, quem: QuemVe & { id: string }, osIds: readonly string[], agora = new Date()) {
   const cfg = await configConferencia(empresaId);
-  if (!cfg.ligada) throw new ErroConferencia(409, "A conferência de materiais está desligada (Configurações › Preferências).");
+  if (!cfg.ligada) throw new ErroConferencia(409, "A conferência de materiais está desligada (Configurações › Conferência e estoque do veículo).");
   const ids = [...new Set(osIds)];
   if (!ids.length) throw new ErroConferencia(400, "Escolha ao menos uma OS.");
   return prisma.$transaction(async (tx) => {

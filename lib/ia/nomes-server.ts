@@ -1,0 +1,50 @@
+/**
+ * Frivo IA, Fase 7 — a busca de cliente e de técnico que as ferramentas usam. Primeiro o de sempre (o nome contém o
+ * termo, sem diferença de maiúscula; o documento só pelos dígitos); se nada bater, a busca tolerante de lib/ia/entender
+ * (sem acento, com um erro de digitação, nome parecido) sobre os nomes da empresa. Sempre na empresa da sessão.
+ * A busca tolerante nunca escolhe sozinha entre parecidos: devolve todos os empatados e a ferramenta pede para escolher.
+ */
+import { prisma } from "@/lib/prisma";
+import { melhores, nomesCitados, normalizarFala } from "@/lib/ia/entender";
+
+/** Quantos nomes a busca tolerante olha (os mais recentes); acima disso vale só a busca direta */
+const MAX_NOMES = 5000;
+
+export interface ClienteAchado { id: string; nome: string; nomeFantasia: string | null; cpfCnpj?: string | null }
+
+export async function acharClientesIA(termo: string, empresaId: string, o: { take?: number; ativos?: boolean; /** Só quem já tem o tipo Cliente */ soClientes?: boolean } = {}): Promise<ClienteAchado[]> {
+  const take = o.take ?? 6;
+  const base = { empresaId, ...(o.ativos && { ativo: true }), ...(o.soClientes && { perfilCliente: true }) };
+  const digitos = termo.replace(/\D/g, "");
+  const select = { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } as const;
+  const diretos = await prisma.cliente.findMany({
+    where: {
+      ...base,
+      OR: [
+        { nome: { contains: termo.trim(), mode: "insensitive" } },
+        { nomeFantasia: { contains: termo.trim(), mode: "insensitive" } },
+        { cpfCnpj: { contains: termo.trim() } },
+        ...(digitos.length >= 8 ? [{ cpfCnpj: { contains: digitos } }] : []),
+      ],
+    },
+    take, orderBy: { nome: "asc" }, select,
+  });
+  if (diretos.length) return diretos;
+  const todos = await prisma.cliente.findMany({ where: base, take: MAX_NOMES, orderBy: { atualizadoEm: "desc" }, select });
+  return melhores(nomesCitados(normalizarFala(termo), todos.map((c) => ({ ...c, nomes: [c.nomeFantasia, c.nome] }))))
+    .slice(0, take)
+    .map(({ item: { nomes: _n, ...c } }) => c);
+}
+
+export async function acharTecnicosIA(termo: string, empresaId: string, o: { take?: number; ativos?: boolean } = {}) {
+  const take = o.take ?? 6;
+  const base = { empresaId, ...(o.ativos && { ativo: true }) };
+  const diretos = await prisma.tecnico.findMany({
+    where: { ...base, nome: { contains: termo.trim(), mode: "insensitive" } }, take, orderBy: { nome: "asc" }, select: { id: true, nome: true },
+  });
+  if (diretos.length) return diretos;
+  const todos = await prisma.tecnico.findMany({ where: base, take: MAX_NOMES, orderBy: { nome: "asc" }, select: { id: true, nome: true } });
+  return melhores(nomesCitados(normalizarFala(termo), todos.map((x) => ({ ...x, nomes: [x.nome] })), { pessoa: true }))
+    .slice(0, take)
+    .map(({ item: { nomes: _n, ...x } }) => x);
+}

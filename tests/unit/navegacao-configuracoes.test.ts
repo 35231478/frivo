@@ -10,8 +10,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PRESETS, montarPermissoes, permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
 import {
-  ITENS_CONFIGURACOES, SECOES_CONFIGURACOES, grupoDaUrl, hrefAbaConfig, hrefSecaoConfig, itemCasaComBusca, itemConfig, secoesVisiveis,
+  ITENS_CONFIGURACOES, SECOES_CONFIGURACOES, grupoDaUrl, hrefAbaConfig, hrefSecaoConfig, itemConfig, secoesVisiveis,
 } from "@/lib/navegacao/configuracoes";
+import { buscarNoItem } from "@/lib/navegacao/busca-config";
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
@@ -57,7 +58,7 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
     // O cartão "NF-e de produto" tem o teste próprio logo abaixo
     const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, !!g.avancado, g.itens.filter((i) => i.id !== "nfe-produto").map((i) => i.label)]);
     expect(sub("empresa")).toEqual([
-      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Módulos", "Frivo IA", "Tela inicial", "Implantação"]],
+      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Módulos", "Frivo IA", "Tela inicial", "Plano e faturamento", "Implantação"]],
       // O que quase ninguém muda fica atrás de "Mostrar avançado"
       // A Padronização de digitação saiu (08/12): a correção é na hora, ligada em Preferências
       ["Avançado", true, ["Numeração de documentos", "Exportar dados"]],
@@ -68,15 +69,16 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
     expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso", "Contador", "Histórico"]]]);
     expect(sub("equipe")).toEqual([["", false, ["App do colaborador", "Cargos", "Admissão digital", "Modelos de documento"]]]);
     expect(sub("operacao")).toEqual([
-      ["Ordens de serviço", false, ["Tipos de OS", "Formulários", "Preferências", "Impressão da OS", "Envio do relatório", "Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Pendências técnicas", "Retorno programado"]],
-      ["Catálogo", false, ["Serviços", "Produtos", "Tabelas de preços", "Kits de material", "Categorias de produto"]],
+      ["Ordens de serviço", false, ["Tipos de OS", "Formulários", "Regras da OS", "Conferência e estoque do veículo", "Impressão da OS", "Envio do relatório", "Pendências técnicas", "Retorno programado"]],
+      ["Catálogo", false, ["Serviços", "Produtos", "Tabelas de preços"]],
       ["Equipamentos e frota", false, ["Tipos de equipamento", "Conferir cadastro", "Checklists de veículo"]],
+      ["Avançado", true, ["Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Kits de material", "Categorias de produto"]],
     ]);
     expect(sub("comercial")).toEqual([
       ["Comercial", false, ["Orçamentos e propostas", "Comissões"]], // Termos de referência saiu do menu (07/12)
-      ["Financeiro", false, ["Categorias financeiras", "Centros de custo", "Faturar o mês", "Configurar cobranças", "Integrações bancárias", "Dados fiscais (NFS-e)", "Régua de cobrança", "Despesas de campo e reembolso"]], // C2: Régua de cobrança
+      ["Financeiro", false, ["Categorias financeiras", "Centros de custo", "Faturar o mês", "Multa e juros", "Régua de cobrança", "Integrações bancárias", "Dados fiscais (NFS-e)", "Despesas de campo e reembolso"]], // C2: Régua de cobrança
     ]);
-    expect(sub("clientes")).toEqual([["", false, ["Portal do cliente", "E-mail transacional", "WhatsApp", "QR Code"]]]);
+    expect(sub("clientes")).toEqual([["", false, ["Cadastro de clientes", "Portal do cliente", "E-mails automáticos", "Modelos de e-mail", "WhatsApp", "QR Code"]]]);
   });
 
   it("NF-e de produto: no Financeiro, logo depois de Dados fiscais (NFS-e), com a permissão Fiscal", () => {
@@ -88,19 +90,19 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
   });
 
   it("busca: acha o cartão pelo rótulo, pela linha de ajuda e pelas opções de dentro, sem acento e sem caixa", () => {
-    const achar = (q: string) => ITENS_CONFIGURACOES.filter((i) => itemCasaComBusca(i, q)).map((i) => i.id);
+    const achar = (q: string) => ITENS_CONFIGURACOES.filter((i) => buscarNoItem(i, q)).map((i) => i.id);
     // CF-07: o ISS do orçamento saiu das Preferências e foi para o cartão Orçamentos
     expect(achar("ISS")).toEqual(expect.arrayContaining(["orcamento", "dados-fiscais"]));
     expect(achar("ISS")).not.toContain("preferencias");
     expect(achar("marca d'agua")).toEqual(["app-colaborador"]);
     expect(achar("RAIO")).toEqual(["app-colaborador"]);
     expect(achar("tipos de os")).toContain("tipos-os");
-    expect(achar("")).toHaveLength(ITENS_CONFIGURACOES.length);
+    expect(achar("")).toEqual([]);
     expect(achar("xyzzy")).toEqual([]);
   });
 
   it("busca (CF-05): cada opção acha o cartão onde ela se configura", () => {
-    const achar = (q: string) => ITENS_CONFIGURACOES.filter((i) => itemCasaComBusca(i, q)).map((i) => i.id);
+    const achar = (q: string) => ITENS_CONFIGURACOES.filter((i) => buscarNoItem(i, q)).map((i) => i.id);
     // A comissão por indicação do técnico é uma chave de Pendências técnicas, não de Comissões
     expect(achar("indicação")).toEqual(["ocorrencias"]);
     expect(achar("indicacao")).toEqual(["ocorrencias"]);
@@ -118,7 +120,7 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
     expect(new Set(ids).size).toBe(ids.length);
     // As telas que vieram do menu lateral (16/12) abrem a própria página, não a gaveta
     for (const i of ITENS_CONFIGURACOES) expect(temTelaConfig(i.id), i.id).toBe(!i.pagina);
-    expect(itemConfig("email-templates")).toMatchObject({ aba: "clientes", label: "Modelos de e-mail" }); // sem cartão: abre pelo link do E-mail
+    expect(itemConfig("email-templates")).toMatchObject({ aba: "clientes", label: "Modelos de e-mail" }); // no cartão de E-mails automáticos
   }, 60_000);
 
   it("deeplinks: o grupo e a gaveta do item ficam na URL; as abas de antes viram o grupo novo", () => {
@@ -175,7 +177,8 @@ describe("página /configuracoes: aba, gaveta e permissão conferida no servidor
     const semModuloDesligado = ITENS_CONFIGURACOES.filter((i) => i.id !== "whatsapp" && i.id !== "documentos-empresa" && i.id !== "frivo-ia");
     expect(el.props.visiveis).toEqual(semModuloDesligado.filter((i) => !i.soAdmin).map((i) => i.id));
     logar(permissoesTotais(), "ADMIN");
-    expect((await pagina({})).props.visiveis).toEqual(semModuloDesligado.map((i) => i.id));
+    // Plano e faturamento: só para a empresa cuja cobrança o Frivo ligou (aqui, sem linha de assinatura: não aparece)
+    expect((await pagina({})).props.visiveis).toEqual(semModuloDesligado.filter((i) => i.id !== "assinatura").map((i) => i.id));
   }, 60_000);
 
   it("?secao=… abre a tela daquele item na gaveta, na aba dele (refresh reabre)", async () => {

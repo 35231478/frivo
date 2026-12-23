@@ -13,6 +13,10 @@
  * Uma linha CONCILIADO cujo lançamento do Frivo deixou de valer (recebimento ou pagamento estornado, conta cancelada
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
  */
+import { lotesDeIds } from "@/lib/lotes-ids";
+import { escolhaMarcaTipo } from "@/lib/clientes/escolha";
+import { conferirEscolhaSemGravar, resolverEscolha } from "@/lib/clientes/escolha-server";
+import type { Permite } from "@/lib/clientes/perfis-server";
 import { SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -189,6 +193,12 @@ const nomeFornecedor = (c: Parameters<typeof fornecedorDaConta>[0]) => { const f
  * `busca.conta` (Buscar lançamento): null = os de todas as contas; um id = os daquela conta. As transferências são
  * sempre as que passam pela conta da linha.
  */
+/** A data do saldo inicial da conta ("AAAA-MM-DD"), ou null quando ela não tem */
+async function inicioDoSaldo(empresaId: string, contaId: string, db: Db): Promise<string | null> {
+  const c = await db.contaBancaria.findFirst({ where: { id: contaId, empresaId }, select: { saldoInicialEm: true } });
+  return c?.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null;
+}
+
 /** A conta a receber com boleto que ainda vale no banco (só lê o status; o boleto não muda aqui) */
 const boletoValendo = (c: { id: string; boletoStatus: string | null }) => (c.boletoStatus === "EMITIDO" ? c.id : null);
 
@@ -197,12 +207,22 @@ const CONTA_DO_CANDIDATO = { contaBancariaId: true, contaBancaria: { select: { n
 const CATEGORIA_DO_CANDIDATO = { categoriaFinanceira: { select: { nome: true } } } as const;
 const diaOuNada = (d: Date | null) => (d ? chaveDiaCivil(d) : null);
 
-export async function candidatosDaConta(empresaId: string, contaId: string, de: string, ate: string, quantias: number[] = [], db: Db = prisma, semFolha = false, busca?: { conta: string | null }): Promise<CandidatoFrivo[]> {
+export async function candidatosDaConta(
+  empresaId: string, contaId: string, de: string, ate: string, quantias: number[] = [], db: Db = prisma, semFolha = false,
+  /** O dia da linha do banco (ou o 1º dia das linhas): dali em diante, o que já tinha entrado ou saído antes da data do
+   *  saldo inicial da conta não é par (já está no saldo inicial: na virada, o histórico trazido do sistema anterior) */
+  linhasDesde?: string,
+  busca?: { conta: string | null },
+): Promise<CandidatoFrivo[]> {
   const daConta = busca ? (busca.conta ? { contaBancariaId: busca.conta } : {}) : { contaBancariaId: contaId };
   const abertaDaConta = busca ? daConta : { OR: [{ contaBancariaId: contaId }, { contaBancariaId: null }] };
   const faixa = { gte: diaGravado(somarDias(de, -1)), lt: diaGravado(somarDias(ate, 2)) };
   const serve = (valor: number) => !quantias.length || quantias.includes(cent(valor));
+  const inicio = linhasDesde ? await inicioDoSaldo(empresaId, contaId, db) : null;
+  const corte = inicio && linhasDesde! >= inicio ? inicio : null;
   const noDia = (d: Date) => { const k = chaveDiaCivil(d); return k >= de && k <= ate; };
+  // Só para o que já foi baixado (recebimento, pagamento, transferência); a conta em aberto pode ser baixada hoje
+  const realizadoNoDia = (d: Date) => noDia(d) && (!corte || chaveDiaCivil(d) >= corte);
   const [recebimentos, pagamentos, transferencias, receber, pagar] = await Promise.all([
     db.contaReceberRecebimento.findMany({
       where: {
@@ -250,7 +270,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
   const lista: CandidatoFrivo[] = [];
   for (const r of recebimentos) {
     const valor = reais(cent(dinheiroDoRecebimento(r)));
-    if (!noDia(r.data) || !serve(valor)) continue;
+    if (!realizadoNoDia(r.data) || !serve(valor)) continue;
     const c = r.contaReceber;
     lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: r.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
       contaNome: r.contaBancaria?.nome ?? null, vencimento: diaOuNada(c.dataVencimento), baixadoEm: chaveDiaCivil(r.data), categoria: c.categoriaFinanceira?.nome ?? null,
@@ -258,7 +278,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
   }
   for (const p of pagamentos) {
     const valor = reais(cent(p.valor));
-    if (!noDia(p.dataPagamento) || !serve(valor)) continue;
+    if (!realizadoNoDia(p.dataPagamento) || !serve(valor)) continue;
     const c = p.contaPagar;
     lista.push({ chave: `p:${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia: chaveDiaCivil(p.dataPagamento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: p.contaBancariaId,
       contaNome: p.contaBancaria?.nome ?? null, vencimento: diaOuNada(c.dataVencimento), baixadoEm: chaveDiaCivil(p.dataPagamento), categoria: c.categoriaFinanceira?.nome ?? null,
@@ -266,7 +286,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
   }
   for (const t of transferencias) {
     const valor = reais(cent(t.valor));
-    if (!noDia(t.data) || !serve(valor)) continue;
+    if (!realizadoNoDia(t.data) || !serve(valor)) continue;
     const entra = t.contaDestinoId === contaId;
     lista.push({
       chave: `t:${t.id}`, origem: "TRANSFERENCIA", tipo: entra ? "ENTRADA" : "SAIDA", dia: chaveDiaCivil(t.data), valor, descricao: t.descricao,
@@ -319,7 +339,7 @@ export async function conciliacaoDaConta(empresaId: string, contaId: string, dia
   const linhas = itens.map(linhaDaTela);
   const quantias = [...new Set(linhas.map((l) => Math.abs(cent(l.valor))))];
   const candidatos = linhas.length
-    ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db, semFolha)
+    ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db, semFolha, dias.de)
     : [];
   const pares = paresSugeridos(linhas, candidatos, preferencias);
   const sugestoes = await sugestoesDasLinhas(empresaId, linhas.filter((l) => !pares.has(l.id)), db);
@@ -596,7 +616,7 @@ export type LinhaDoLote = { itemId: string } & (
  * só; o que não der, volta com o motivo e não segura os outros. `recusa` (a rota): o que esta pessoa não pode, por linha.
  */
 export async function conciliarLote(
-  p: { empresaId: string; usuarioId: string | null; pares: LinhaDoLote[]; podeReceber?: boolean; podePagar?: boolean; recusa?: (l: LinhaDoLote) => Promise<string | null> },
+  p: { empresaId: string; usuarioId: string | null; pares: LinhaDoLote[]; podeReceber?: boolean; podePagar?: boolean; marcarTipo?: { usuarioNome: string; permite: Permite }; recusa?: (l: LinhaDoLote) => Promise<string | null> },
   agora = new Date(), db: typeof prisma = prisma,
 ) {
   const feitos: string[] = [];
@@ -606,7 +626,7 @@ export async function conciliarLote(
     const recusa = await p.recusa?.(l);
     if (recusa) { falhas.push({ itemId: l.itemId, erro: recusa }); continue; }
     const r = "chave" in l ? await conciliar({ ...quem, itemId: l.itemId, chave: l.chave }, agora, db)
-      : "novo" in l ? await novoLancamento({ ...quem, itemId: l.itemId, dados: l.novo }, agora, db)
+      : "novo" in l ? await novoLancamento({ ...quem, marcarTipo: p.marcarTipo, itemId: l.itemId, dados: l.novo }, agora, db)
       : await novaTransferencia({ empresaId: p.empresaId, usuarioId: p.usuarioId, itemId: l.itemId, ...l.transferencia }, agora, db);
     if (r.ok) feitos.push(l.itemId); else falhas.push({ itemId: l.itemId, erro: r.erro });
   }
@@ -627,8 +647,8 @@ export interface DadosNovoLancamento {
  * Novo lançamento a partir da linha do banco: a receita (com ou sem cliente) ou a despesa, já recebida ou paga na data,
  * no valor e na conta da linha, e já conciliada. Valor, data e conta nunca são digitados: vêm do banco.
  */
-export async function novoLancamento(p: { empresaId: string; usuarioId: string | null; automatica?: boolean; itemId: string; dados: DadosNovoLancamento; podeReceber?: boolean; podePagar?: boolean }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; contaId: string }>> {
-  const d = p.dados;
+export async function novoLancamento(p: { empresaId: string; usuarioId: string | null; automatica?: boolean; itemId: string; dados: DadosNovoLancamento; podeReceber?: boolean; podePagar?: boolean; marcarTipo?: { usuarioNome: string; permite: Permite } }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; contaId: string }>> {
+  let d = p.dados;
   const previa = await db.extratoItem.findFirst({ where: { id: p.itemId, empresaId: p.empresaId }, select: { valor: true } });
   if (!previa) return falha(404, MSG.itemNaoEncontrado);
   const entrada = cent(previa.valor) > 0;
@@ -643,10 +663,20 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>, centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>> = {};
   let cliente: { cpfCnpj: string | null } | null = null;
+  const papel = entrada ? "cliente" as const : "fornecedor" as const;
+  const campoContraparte = entrada ? "clienteId" : "fornecedorId";
+  const marca = escolhaMarcaTipo(papel, d.contraparteId);
   try {
     categoria = await categoriaParaGravar(d.categoriaId, p.empresaId, null, entrada ? "RECEITA" : "DESPESA");
     centro = await centroCustoParaGravar(d.centroCustoId || null, p.empresaId);
-    if (entrada) {
+    // Cadastro único, fase 2: a entrada ligada a quem é só Fornecedor ganha a etiqueta Cliente; a saída ligada a quem é
+    // só Cliente ganha a etiqueta Fornecedor (com a linha no Histórico do cadastro). Aqui só confere (permissão,
+    // empresa, inativo), sem gravar; a etiqueta é marcada na MESMA transação que cria a conta e a baixa
+    if (marca) {
+      if (!p.marcarTipo) return falha(403, "Sem permissão para marcar o tipo do cadastro.", { [campoContraparte]: "Sem permissão para marcar o tipo do cadastro." });
+      const r = await conferirEscolhaSemGravar(db, { empresaId: p.empresaId, usuarioId: p.usuarioId, usuarioNome: p.marcarTipo.usuarioNome }, papel, d.contraparteId, p.marcarTipo.permite);
+      if (!r.ok) return falha(r.status, r.motivo, { [campoContraparte]: r.motivo });
+    } else if (entrada) {
       cliente = d.contraparteId ? await db.cliente.findFirst({ where: { id: d.contraparteId, empresaId: p.empresaId }, select: { cpfCnpj: true } }) : null;
       if (d.contraparteId && !cliente) return falha(400, "Cliente não encontrado.", { clienteId: "Cliente não encontrado." });
     } else fornecedor = await fornecedorParaGravar(d.contraparteId || null, p.empresaId);
@@ -658,6 +688,17 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
   return emTransacao(async (tx) => {
     const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);
     const valor = reais(Math.abs(item.centavos));
+    if (marca && p.marcarTipo) {
+      // A etiqueta que falta, junto com a conta: se a linha já foi conciliada por outra pessoa, nada fica marcado
+      const r = await resolverEscolha(tx, { empresaId: p.empresaId, usuarioId: p.usuarioId, usuarioNome: p.marcarTipo.usuarioNome }, papel, d.contraparteId, p.marcarTipo.permite);
+      if (!r.ok || !r.id) throw new ErroConta(r.ok ? 400 : r.status, r.ok ? "Cadastro não encontrado." : r.motivo);
+      d = { ...d, contraparteId: r.id };
+      if (entrada) cliente = await tx.cliente.findFirst({ where: { id: r.id, empresaId: p.empresaId }, select: { cpfCnpj: true } });
+      else {
+        const f = await tx.fornecedor.findFirst({ where: { id: r.id, empresaId: p.empresaId }, select: { nome: true, documento: true } });
+        fornecedor = { fornecedorId: r.id, nome: f?.nome ?? "", documento: f?.documento ?? null };
+      }
+    }
     if (entrada) {
       const conta = await tx.contaReceber.create({
         data: {
@@ -767,7 +808,7 @@ export async function buscarLancamentos(empresaId: string, itemId: string, filtr
   const item = await db.extratoItem.findFirst({ where: { id: itemId, empresaId }, select: { id: true, data: true, valor: true, descricao: true, documento: true, contaBancariaId: true } });
   if (!item) return null;
   const linha = linhaDaTela(item);
-  const todos = await candidatosDaConta(empresaId, item.contaBancariaId, filtro.de || "1900-01-01", filtro.ate || "2999-12-31", [], db, semFolha, { conta: filtro.conta || null });
+  const todos = await candidatosDaConta(empresaId, item.contaBancariaId, filtro.de || "1900-01-01", filtro.ate || "2999-12-31", [], db, semFolha, chaveDiaCivil(item.data), { conta: filtro.conta || null });
   const servem = servirNaBusca(linha, todos, filtro);
   return { linha, contaId: item.contaBancariaId, total: servem.length, candidatos: servem.slice(0, TETO_BUSCA) };
 }
@@ -802,17 +843,16 @@ export async function movimentosConciliados(empresaId: string, ids: string[], db
     if (m?.recebimentoId) rec.push(m.recebimentoId); else if (m?.pagamentoId) pag.push(m.pagamentoId); else if (m?.transferenciaId) tra.push(m.transferenciaId);
   }
   if (!rec.length && !pag.length && !tra.length) return new Map();
-  const ligs = await db.conciliacao.findMany({
-    where: {
-      empresaId, ...LIGACAO_VALENDO,
-      OR: [
-        ...(rec.length ? [{ recebimentoId: { in: [...new Set(rec)] } }] : []),
-        ...(pag.length ? [{ pagamentoId: { in: [...new Set(pag)] } }] : []),
-        ...(tra.length ? [{ transferenciaId: { in: [...new Set(tra)] } }] : []),
-      ],
-    },
+  // Em lotes (lib/lotes-ids): com anos de extrato, a lista de ids passa do limite de parâmetros do PostgreSQL
+  const consultas = [
+    ...lotesDeIds([...new Set(rec)]).map((ids) => ({ recebimentoId: { in: ids } })),
+    ...lotesDeIds([...new Set(pag)]).map((ids) => ({ pagamentoId: { in: ids } })),
+    ...lotesDeIds([...new Set(tra)]).map((ids) => ({ transferenciaId: { in: ids } })),
+  ];
+  const ligs = (await Promise.all(consultas.map((ou) => db.conciliacao.findMany({
+    where: { empresaId, ...LIGACAO_VALENDO, OR: [ou] },
     select: { automatica: true, recebimentoId: true, pagamentoId: true, transferenciaId: true, extratoItem: { select: { contaBancariaId: true } }, transferencia: { select: { contaOrigemId: true, contaDestinoId: true } } },
-  });
+  })))).flat();
   const r = new Map<string, TipoConciliacao>();
   for (const l of ligs) {
     const tipo = l.automatica ? "AUTOMATICA" : "MANUAL";

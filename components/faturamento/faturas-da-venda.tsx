@@ -18,6 +18,7 @@ export const TOM_MEDICAO: Record<string, TomStatus> = { PAGO: "ok", NF_EMITIDA: 
  */
 export function ResumoFaturamento({ f }: { f: FaturamentoOrigem }) {
   const status = statusFaturamento(f);
+  // Faturado por inteiro mostra o que foi faturado: a OS cuja venda saiu pelo orçamento tem total 0 até executar
   return (
     <>
       <StatusPill tom={TOM_STATUS_FATURAMENTO[status]} data-pill-faturamento>{ROTULO_STATUS_FATURAMENTO[status]}</StatusPill>
@@ -25,7 +26,7 @@ export function ResumoFaturamento({ f }: { f: FaturamentoOrigem }) {
         {/* QA-18: a pílula já diz a situação; o texto ao lado traz só os valores ("Faturado | Faturado" saía repetido) */}
         {status === "PARCIAL"
           ? <><strong className="tabular-nums">{formatarMoeda(f.faturado)}</strong> de {formatarMoeda(f.total)} · a faturar <strong className="tabular-nums">{formatarMoeda(f.saldo)}</strong></>
-          : <>Total <strong className="tabular-nums">{formatarMoeda(f.total)}</strong></>}
+          : <>Total <strong className="tabular-nums">{formatarMoeda(Math.max(f.total, f.faturado))}</strong></>}
         <Dica rotulo="Faturamento" lado="direita"
           texto="Cada fatura tem número, nota e conta a receber próprios, com retenções proporcionais. Cancelar uma fatura devolve o valor dela ao saldo." />
       </p>

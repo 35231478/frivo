@@ -115,7 +115,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
     const cp = (id: string, status: string, valorPago = 0) => ({ id, empresaId: "e1", numero: id.toUpperCase(), fornecedor: "Refrigeração Sul", descricao: "Gás", valorTotal: 1000, valorPago, saldoRestante: 1000 - valorPago, status });
     await prisma.contaPagar.createMany({ data: [cp("cpPaga", "PAGO_TOTAL", 1000), cp("cpAberta", "PENDENTE"), cp("cpParcial", "PAGO_PARCIAL", 300), cp("cpCanc", "CANCELADO")] });
     como();
-    expect(await rota("api/contas-pagar/[id]", "DELETE", undefined, { id: "cpPaga" })).toEqual({ status: 409, json: { erro: "Conta paga não pode ser cancelada." } });
+    expect(await rota("api/contas-pagar/[id]", "DELETE", undefined, { id: "cpPaga" })).toEqual({ status: 409, json: { erro: "Conta paga: estorne o pagamento antes de cancelar." } });
     expect(await rota("api/contas-pagar/[id]", "DELETE", undefined, { id: "cpCanc" })).toEqual({ status: 409, json: { erro: "Esta conta já está cancelada." } });
     expect((await prisma.contaPagar.findUnique({ where: { id: "cpPaga" } })).status).toBe("PAGO_TOTAL");
 
@@ -137,8 +137,8 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
   it("veículo: responsável ou equipe de outra empresa → 400, nada gravado; os da empresa passam (criar e editar)", async () => {
     como();
     const base = { placa: "ABC1D23", modelo: "Fiorino", documentos: [] };
-    expect(await rota("api/veiculos", "POST", { ...base, responsavelId: "tE2" })).toEqual({ status: 400, json: { erro: "Responsável inválido(a)." } });
-    expect(await rota("api/veiculos", "POST", { ...base, equipeId: "eqE2" })).toEqual({ status: 400, json: { erro: "Equipe inválido(a)." } });
+    expect(await rota("api/veiculos", "POST", { ...base, responsavelId: "tE2" })).toEqual({ status: 400, json: { erro: "Responsável: opção inválida. Escolha de novo." } });
+    expect(await rota("api/veiculos", "POST", { ...base, equipeId: "eqE2" })).toEqual({ status: 400, json: { erro: "Equipe: opção inválida. Escolha de novo." } });
     expect(await prisma.veiculo.count({ where: { empresaId: "e1" } })).toBe(0);
 
     const ok = await rota("api/veiculos", "POST", { ...base, responsavelId: "t1", equipeId: "eq1" });

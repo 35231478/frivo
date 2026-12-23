@@ -12,6 +12,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -292,7 +293,6 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
 function FormularioAutomacao({ inicial, onVoltar, onSalva }: { inicial: FormAutomacao; onVoltar: () => void; onSalva: () => Promise<void> }) {
   const podeConc = usePermissoes().pode("financeiro", "conciliar");
   const categorias = useCadastro("categorias-financeiras");
-  const fornecedores = useCadastro("fornecedores");
   const centros = useCadastro("centros-custo");
   const [form, setForm] = useState(inicial);
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -396,8 +396,8 @@ function FormularioAutomacao({ inicial, onVoltar, onSalva }: { inicial: FormAuto
           <div>
             <span className={rotulo}>{receita ? "Cliente" : "Fornecedor"}</span>
             {receita
-              ? <ClienteCombobox value={form.contraparteId} onChange={(v) => mudar({ contraparteId: v })} />
-              : <SeletorCadastro entidade="fornecedores" valor={form.contraparteId} itens={fornecedores.itens} vazio="Opcional" onChange={(v) => mudar({ contraparteId: v })} nome="fornecedorId" />}
+              ? <ClienteCombobox value={form.contraparteId} onChange={(v) => mudar({ contraparteId: v })} soDoTipo />
+              : <CampoCadastro papel="fornecedor" value={form.contraparteId} onChange={(v) => mudar({ contraparteId: v })} placeholder="Opcional" soDoTipo nome="fornecedorId" />}
             {msg("contraparteId")}
           </div>
           <div>
