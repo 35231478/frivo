@@ -5,6 +5,9 @@ import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { formatarData, cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
+import { SituacaoDoEnvio, useEnvioAnexos } from "@/components/anexos/envio";
+import { AnexosExcluidos } from "@/components/anexos/excluidos";
+import { ACCEPT_ANEXO, DIAS_ANEXO_EXCLUIDO, podeVisualizarInline, ROTULO_LIMITE_ANEXO } from "@/lib/anexos";
 import { Upload, FileText, Image as ImageIcon, File, Trash2, Eye, FileCheck } from "lucide-react";
 
 interface Anexo {
@@ -41,43 +44,40 @@ export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura 
   const [anexos, setAnexos] = useState<Anexo[]>(anexosIniciais);
   const [uploading, setUploading] = useState<"ASSINADO" | "ANEXO" | null>(null);
   const [erro, setErro] = useState("");
+  const [excluidos, setExcluidos] = useState(0);
   const [preview, setPreview] = useState<{ url: string; ehImagem: boolean } | null>(null);
   const inputAssinado = useRef<HTMLInputElement>(null);
   const inputAnexo = useRef<HTMLInputElement>(null);
 
+  const envio = useEnvioAnexos<Anexo>({ url: `/api/contratos/${contratoId}/anexos`, aoEnviar: (novo) => setAnexos((prev) => [novo, ...prev]) });
+
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>, categoria: "ASSINADO" | "ANEXO") {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const arquivos = [...(e.target.files ?? [])];
+    e.target.value = "";
+    if (!arquivos.length) return;
     setErro(""); setUploading(categoria);
-    const formData = new FormData();
-    formData.append("arquivo", file);
-    formData.append("categoria", categoria);
-    try {
-      const res = await fetch(`/api/contratos/${contratoId}/anexos`, { method: "POST", body: formData });
-      if (!res.ok) { const err = await res.json(); setErro(err.erro ?? "Erro ao enviar arquivo."); return; }
-      const novo = await res.json();
-      setAnexos((prev) => [novo, ...prev]);
-    } catch { setErro("Erro de conexão ao enviar arquivo."); }
-    finally {
-      setUploading(null);
-      if (inputAssinado.current) inputAssinado.current.value = "";
-      if (inputAnexo.current) inputAnexo.current.value = "";
-    }
+    await envio.enviar(arquivos, { categoria });
+    setUploading(null);
+  }
+
+  async function recarregar() {
+    const r = await fetch(`/api/contratos/${contratoId}/anexos`).catch(() => null);
+    if (r?.ok) setAnexos(await r.json());
   }
 
   async function remover(id: string) {
-    if (!(await confirmar({ mensagem: "Excluir este anexo?", perigo: true, confirmarTexto: "Excluir" }))) return;
+    if (!(await confirmar({ titulo: "Excluir anexo?", mensagem: `O arquivo pode ser recuperado por ${DIAS_ANEXO_EXCLUIDO} dias.`, perigo: true, confirmarTexto: "Excluir" }))) return;
     try {
       const res = await fetch(`/api/contratos/${contratoId}/anexos/${id}`, { method: "DELETE" });
-      if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao remover."); return; }
-      setAnexos((prev) => prev.filter((a) => a.id !== id));
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Erro ao remover."); return; }
+      setErro(""); setAnexos((prev) => prev.filter((a) => a.id !== id)); setExcluidos((n) => n + 1);
     } catch { setErro("Erro de conexão."); }
   }
 
   // A rota serve o binário com o tipo real (nosniff): imagem/PDF abrem no modal; o resto baixa direto.
   function visualizar(id: string, tipo: string) {
     const url = `/api/contratos/${contratoId}/anexos/${id}`;
-    if (tipo.startsWith("image/") || tipo.includes("pdf")) {
+    if (podeVisualizarInline(tipo)) { // a HEIC não abre no navegador: baixa
       setPreview({ url: `${url}?inline=1`, ehImagem: tipo.startsWith("image/") });
     } else {
       window.location.assign(url); // Content-Disposition: attachment
@@ -89,18 +89,20 @@ export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura 
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
 
       {!somenteLeitura && <>
-      <input ref={inputAssinado} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" onChange={(e) => handleUpload(e, "ASSINADO")} className="hidden" />
-      <input ref={inputAnexo} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" onChange={(e) => handleUpload(e, "ANEXO")} className="hidden" />
+      <input ref={inputAssinado} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.heic" onChange={(e) => handleUpload(e, "ASSINADO")} className="hidden" />
+      <input ref={inputAnexo} type="file" multiple accept={ACCEPT_ANEXO} data-input-anexos onChange={(e) => handleUpload(e, "ANEXO")} className="hidden" />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Button type="button" variant="secondary" loading={uploading === "ASSINADO"} onClick={() => inputAssinado.current?.click()} className="justify-center border-dashed">
-          <FileCheck className="w-4 h-4" /> {uploading === "ASSINADO" ? "Enviando..." : "Contrato assinado (PDF)"}
+          <FileCheck className="w-4 h-4" /> {uploading === "ASSINADO" ? "Enviando…" : "Contrato assinado (PDF)"}
         </Button>
         <Button type="button" variant="secondary" loading={uploading === "ANEXO"} onClick={() => inputAnexo.current?.click()} className="justify-center border-dashed">
-          <Upload className="w-4 h-4" /> {uploading === "ANEXO" ? "Enviando..." : "Outros anexos"}
+          <Upload className="w-4 h-4" /> {uploading === "ANEXO" ? "Enviando…" : "Outros anexos"}
         </Button>
       </div>
-      <p className="text-xs text-ink-muted text-center -mt-1">PDF, DOC, XLS ou imagens — máx. 5 MB</p>
+      <p className="text-xs text-ink-muted text-center -mt-1">PDF, DOC, XLS ou imagem, até {ROTULO_LIMITE_ANEXO} cada</p>
+      <SituacaoDoEnvio envio={envio} />
+      <AnexosExcluidos origem="CONTRATO" donoId={contratoId} versao={excluidos} aoRecuperar={() => void recarregar()} />
       </>}
 
       {anexos.length === 0 ? (
@@ -119,12 +121,12 @@ export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura 
                 </div>
                 <p className="text-xs text-ink-muted">{formatarTamanho(a.tamanho)} — {formatarData(a.criadoEm)}</p>
               </div>
-              <div className={cn("flex items-center gap-1 transition-opacity", !somenteLeitura && "opacity-0 group-hover:opacity-100")}>
+              <div className={cn("flex items-center gap-1 transition-opacity", !somenteLeitura && "sm:opacity-0 group-hover:opacity-100 focus-within:opacity-100")}>
                 <button type="button" onClick={() => visualizar(a.id, a.tipo)} className="p-1 text-ink-muted hover:text-frivo-600 rounded" title="Visualizar/baixar" aria-label={`Visualizar ou baixar ${a.nome}`} data-ver-anexo={a.id}>
                   <Eye className="w-3.5 h-3.5" />
                 </button>
                 {!somenteLeitura && (
-                  <button type="button" onClick={() => remover(a.id)} className="p-1 text-ink-muted hover:text-atrasado rounded" title="Excluir">
+                  <button type="button" onClick={() => remover(a.id)} className="p-1 text-ink-muted hover:text-atrasado rounded" title="Excluir" aria-label={`Excluir ${a.nome}`}>
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}

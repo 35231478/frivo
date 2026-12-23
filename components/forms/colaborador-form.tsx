@@ -1,5 +1,6 @@
 "use client";
 
+import { ehFoto } from "@/lib/anexos-enviar";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { enderecoDoCep } from "@/lib/cep";
@@ -20,7 +21,7 @@ import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulari
 import { rotuloVeiculo, sufixoStatusVeiculo, type VeiculoResumo } from "@/lib/veiculo-sugestao";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
-import { reduzirImagem } from "@/lib/imagem-cliente";
+import { mensagemDaFoto, reduzirImagem } from "@/lib/imagem-cliente";
 import { FolhaColaborador } from "@/components/folha/folha-colaborador";
 import { AcessoAppColaborador } from "@/components/forms/acesso-app-colaborador";
 import type { EstadoAcesso } from "@/components/acesso/acesso-por-convite";
@@ -211,12 +212,12 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
     if (fotoRef.current) fotoRef.current.value = "";
     if (!file) return;
     setErroFoto("");
-    if (!file.type.startsWith("image/")) { setErroFoto("Envie uma imagem (PNG, JPG ou WEBP)."); return; }
+    if (!(await ehFoto(file))) { setErroFoto("Envie uma imagem (PNG, JPG ou WEBP)."); return; }
     // Foto de perfil: reduzida no navegador (lado maior 512px, JPEG) — fica leve na listagem
     try {
       const { imagem } = await reduzirImagem(file, 512, 0.85);
       setAvatar(imagem.dataUrl);
-    } catch { setErroFoto("Não foi possível abrir esta imagem."); }
+    } catch (x) { setErroFoto(mensagemDaFoto(x)); }
   }
 
   async function onSubmit(data: TecnicoInput) {

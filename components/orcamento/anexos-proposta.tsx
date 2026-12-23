@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, FileText, Paperclip, Trash2, Upload, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SituacaoDoEnvio, useEnvioAnexos } from "@/components/anexos/envio";
+import { AnexosExcluidos } from "@/components/anexos/excluidos";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { ACCEPT_ANEXO } from "@/lib/anexos";
@@ -25,7 +27,7 @@ const tamanho = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(
 export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { orcamentoId: string; editavel: boolean; temOs: boolean; podeVerOs: boolean }) {
   const router = useRouter();
   const [anexos, setAnexos] = useState<AnexoMeta[] | null>(null);
-  const [enviando, setEnviando] = useState(false);
+  const [excluidos, setExcluidos] = useState(0);
   const [escolhendo, setEscolhendo] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const base = `/api/orcamentos/${orcamentoId}/anexos`;
@@ -38,20 +40,14 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
 
   const depois = async () => { await carregar(); router.refresh(); };
 
-  async function enviar(e: React.ChangeEvent<HTMLInputElement>) {
+  const envio = useEnvioAnexos({
+    url: base, preparar: { imagemPrecisaAbrir: true }, vagas: { restam: MAX - (anexos?.length ?? 0), maximo: MAX },
+    aoEnviar: () => {}, aoTerminar: (n) => { if (n) void depois(); },
+  });
+  function enviar(e: React.ChangeEvent<HTMLInputElement>) {
     const arquivos = [...(e.target.files ?? [])];
     if (inputRef.current) inputRef.current.value = "";
-    if (!arquivos.length) return;
-    setEnviando(true);
-    try {
-      for (const f of arquivos) {
-        const fd = new FormData();
-        fd.append("arquivo", f);
-        const r = await fetch(base, { method: "POST", body: fd });
-        if (!r.ok) { const j = await r.json().catch(() => ({})); toast(`${f.name}: ${j.erro ?? "não foi possível enviar."}`, "erro"); break; }
-      }
-      await depois();
-    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
+    void envio.enviar(arquivos);
   }
 
   async function remover(a: AnexoMeta) {
@@ -59,6 +55,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
     if (!ok) return;
     const r = await fetch(`${base}/${a.id}`, { method: "DELETE" }).catch(() => null);
     if (!r?.ok) { const j = await r?.json().catch(() => ({})); toast(j?.erro ?? "Não foi possível tirar o anexo.", "erro"); return; }
+    setExcluidos((n) => n + 1);
     await depois();
   }
 
@@ -79,7 +76,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
         {editavel && (
           <div className="flex flex-wrap gap-2">
             <input ref={inputRef} type="file" accept={ACCEPT_ANEXO} multiple className="hidden" onChange={enviar} data-input-anexo-proposta />
-            <Button type="button" variant="secondary" size="sm" onClick={() => inputRef.current?.click()} loading={enviando} disabled={cheio} data-enviar-anexo>
+            <Button type="button" variant="secondary" size="sm" onClick={() => inputRef.current?.click()} loading={envio.enviando} disabled={cheio} data-enviar-anexo>
               <Upload className="w-3.5 h-3.5" aria-hidden /> Enviar arquivo
             </Button>
             {temOs && podeVerOs && (
@@ -91,6 +88,8 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
         )}
       </div>
 
+      {editavel && <SituacaoDoEnvio envio={envio} />}
+      {editavel && <AnexosExcluidos origem="ORCAMENTO" donoId={orcamentoId} versao={excluidos} aoRecuperar={() => void depois()} />}
 
       {anexos === null ? (
         <p className="text-sm text-ink-muted">Carregando…</p>
@@ -103,7 +102,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
               {fotos.map((f) => (
                 <li key={f.id} className="rounded-lg border border-surface-border overflow-hidden bg-white" data-anexo-foto={f.id}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`${base}/${f.id}?inline=1`} alt={f.legenda ?? f.nome} className="w-full aspect-[4/3] object-cover bg-surface-alt" loading="lazy" />
+                  <img src={`${base}/${f.id}?inline=1&tam=mini`} alt={f.legenda ?? f.nome} className="w-full aspect-[4/3] object-cover bg-surface-alt" loading="lazy" />
                   <div className="flex items-start justify-between gap-1 px-2 py-1.5">
                     <p className="text-[11px] leading-snug min-w-0">
                       <span className="block text-ink truncate" title={f.legenda ?? f.nome}>{f.legenda ?? f.nome}</span>

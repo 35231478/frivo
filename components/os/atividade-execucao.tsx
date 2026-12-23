@@ -146,8 +146,8 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
         try {
           const { reduzirImagem, FOTO_GALERIA } = await import("@/lib/imagem-cliente");
           dataUrl = (await reduzirImagem(arquivo, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade)).imagem.dataUrl;
-        } catch {
-          setMensagem({ tipo: "erro", texto: "Não foi possível ler a foto." }); return;
+        } catch (e) {
+          setMensagem({ tipo: "erro", texto: (await import("@/lib/imagem-cliente")).mensagemDaFoto(e, "Não foi possível ler a foto.") }); return;
         }
         const d = await enviar(`${urlEq}/fotos`, { method: "POST", body: JSON.stringify({ dataUrl, itemId }) });
         if (d) { mudarEquip(eq, (x) => ({ ...x, feito: true, fotos: [...x.fotos, { id: d.id, itemId: d.itemId, criadoEm: d.criadoEm }] })); setMensagem({ tipo: "ok", texto: "Foto salva." }); }
