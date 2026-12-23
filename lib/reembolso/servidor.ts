@@ -187,9 +187,12 @@ async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, con
     const cats = [...new Set(await Promise.all(ds.map((d) => categoriaDaDespesa(tx, empresaId, d.categoria as CategoriaDespesa))))];
     categoriaId = cats.length === 1 ? cats[0] : await categoriaDoGrupo(tx, empresaId);
   }
+  // Competência = o dia da despesa (a mais recente, no grupo), como a despesa paga pela empresa: sem ela, a DRE punha
+  // os gastos de fevereiro no mês do reembolso (o 5º dia útil de março)
+  const dataCompetencia = ds[ds.length - 1].data;
   await tx.contaPagar.update({
     where: { id: contaId },
-    data: { valorTotal: total, saldoRestante: total, descricao, categoriaId, observacao: `Despesas reembolsadas:\n${linhas.join("\n")}`.slice(0, 4000) },
+    data: { valorTotal: total, saldoRestante: total, descricao, categoriaId, dataCompetencia, observacao: `Despesas reembolsadas:\n${linhas.join("\n")}`.slice(0, 4000) },
   });
   // Rateio (P3): a conta que alguém rateou acompanha o valor novo, na proporção (e a categoria segue a maior linha)
   await acompanharValorNoRateioPagar(tx, { empresaId, contaId, novoTotal: total });

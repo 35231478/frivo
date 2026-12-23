@@ -22,7 +22,7 @@ const MAX_LINHAS = 20000;
  * ganhou nos PRs 1 a 6 entram no fim (PR 8).
  */
 const COLUNAS_CSV_RECEBER = [
-  "Número", "Cliente", "CNPJ", "Descrição", "Categoria", "Vencimento", "Valor", "Situação", "Parcela", "Recebido", "Em aberto",
+  "Número", "Cliente", "CPF/CNPJ", "Descrição", "Categoria", "Vencimento", "Valor", "Situação", "Parcela", "Recebido", "Em aberto",
   "Previsão de recebimento", "Data do recebimento", "Forma de recebimento", "Conta de recebimento", "Competência",
   "Código de referência", "Centro de custo", "Rateio", "Origem", "Documento de origem", "Data do lançamento", "NSU",
 ] as const;

@@ -5,6 +5,8 @@ import { estornarRecebimento } from "@/lib/financeiro/perda-estorno-server";
 import { estornarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { MSG_LOTE_CONCILIADA, baixasConciliadas, contasConciliadas } from "@/lib/financeiro/conciliacao-guarda";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
+import { BOLETO_PRENDE_CONTA } from "@/lib/financeiro/acoes-lote";
 import { executarLotePagar, executarLoteReceber, type ResultadoLote } from "@/lib/financeiro/lote-server";
 import { motivoForaDoLote, separarPorLista, type AcaoLoteExtrato } from "@/lib/financeiro/extrato-acoes";
 
@@ -42,6 +44,8 @@ export interface ResultadoLoteExtrato {
 const NAO_ENCONTRADO = "Não encontrado (ou de outra empresa).";
 const PRAZO_TX_MS = 55_000;
 const SUFIXO = " (ação em lote do extrato)";
+/** O recebimento que veio da liquidação do boleto fica na conta do boleto (caçada FI4-1) */
+export const MSG_RECEBIMENTO_BOLETO = "Recebido pelo boleto: a conta é a do boleto.";
 
 /** Junta o resultado de uma lista ao do extrato, devolvendo os ids de linha ("ar-…") */
 function juntar(r: ResultadoLoteExtrato, prefixo: string, de: ResultadoLote) {
@@ -144,13 +148,15 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
     const baixasNoBanco = g.recebimentos.length || g.pagamentos.length
       ? await baixasConciliadas(tx, p.empresaId, { recebimentos: g.recebimentos, pagamentos: g.pagamentos }) : new Set<string>();
     if (g.receber.length) {
-      const contas = await tx.contaReceber.findMany({ where: { id: { in: g.receber }, empresaId: p.empresaId, excluidaEm: null }, select: { id: true, numero: true, contaBancariaId: true, status: true } });
+      const contas = await tx.contaReceber.findMany({ where: { id: { in: g.receber }, empresaId: p.empresaId, excluidaEm: null }, select: { id: true, numero: true, contaBancariaId: true, status: true, boletoStatus: true } });
       const mapa = new Map(contas.map((c) => [c.id, c]));
       for (const id of g.receber) {
         const c = mapa.get(id);
         if (!c) { r.ignoradas.push({ id: `ar-${id}`, numero: "", motivo: NAO_ENCONTRADO }); continue; }
         if (c.status === "RECEBIDO" || c.status === "CANCELADO") { r.ignoradas.push({ id: `ar-${id}`, numero: c.numero, motivo: "A conta mudou: já não está em aberto." }); continue; }
         if (arConciliadas.has(id)) { r.ignoradas.push({ id: `ar-${id}`, numero: c.numero, motivo: MSG_LOTE_CONCILIADA }); continue; }
+        // Caçada FI4-1: com o boleto emitido, a conta é a do boleto (a baixa automática cai nela), como na lista
+        if (c.boletoStatus === "EMITIDO") { r.ignoradas.push({ id: `ar-${id}`, numero: c.numero, motivo: BOLETO_PRENDE_CONTA }); continue; }
         await tx.contaReceber.update({ where: { id }, data: { contaBancariaId: destino.id, banco: destino.nome } });
         await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: id, tipo: "EDITADA", detalhe: detalhe(c.contaBancariaId) + SUFIXO, usuarioId: p.usuarioId }, tx);
         r.feitas.push({ id: `ar-${id}`, numero: c.numero, detalhe: detalhe(c.contaBancariaId) });
@@ -165,17 +171,21 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
         if (c.status === "PAGO_TOTAL" || c.status === "CANCELADO") { r.ignoradas.push({ id: `ap-${id}`, numero: c.numero, motivo: "A conta mudou: já não está em aberto." }); continue; }
         if (apConciliadas.has(id)) { r.ignoradas.push({ id: `ap-${id}`, numero: c.numero, motivo: MSG_LOTE_CONCILIADA }); continue; }
         await tx.contaPagar.update({ where: { id }, data: { contaBancariaId: destino.id } });
+        // Caçada FI4-2: a troca fica na linha do tempo da despesa, como no receber e no lote da lista
+        await registrarEventoCP({ empresaId: p.empresaId, contaPagarId: id, tipo: "EDITADA", detalhe: detalhe(c.contaBancariaId) + SUFIXO, usuarioId: p.usuarioId }, tx);
         r.feitas.push({ id: `ap-${id}`, numero: c.numero, detalhe: detalhe(c.contaBancariaId) });
       }
     }
     if (g.recebimentos.length) {
-      const lista = await tx.contaReceberRecebimento.findMany({ where: { id: { in: g.recebimentos }, empresaId: p.empresaId }, select: { id: true, contaBancariaId: true, estornadoEm: true, data: true, contaReceberId: true, contaReceber: { select: { numero: true } } } });
+      const lista = await tx.contaReceberRecebimento.findMany({ where: { id: { in: g.recebimentos }, empresaId: p.empresaId }, select: { id: true, contaBancariaId: true, estornadoEm: true, data: true, origem: true, contaReceberId: true, contaReceber: { select: { numero: true } } } });
       const mapa = new Map(lista.map((x) => [x.id, x]));
       for (const id of g.recebimentos) {
         const x = mapa.get(id);
         if (!x) { r.ignoradas.push({ id: `r-${id}`, numero: "", motivo: NAO_ENCONTRADO }); continue; }
         if (x.estornadoEm) { r.ignoradas.push({ id: `r-${id}`, numero: x.contaReceber.numero, motivo: "Recebimento estornado." }); continue; }
         if (baixasNoBanco.has(id)) { r.ignoradas.push({ id: `r-${id}`, numero: x.contaReceber.numero, motivo: MSG_LOTE_CONCILIADA }); continue; }
+        // Caçada FI4-1: a liquidação do boleto entrou na conta do boleto (o banco movimentou essa); não se troca
+        if (x.origem === "BOLETO") { r.ignoradas.push({ id: `r-${id}`, numero: x.contaReceber.numero, motivo: MSG_RECEBIMENTO_BOLETO }); continue; }
         await tx.contaReceberRecebimento.update({ where: { id }, data: { contaBancariaId: destino.id } });
         const texto = `${detalhe(x.contaBancariaId)} (recebimento de ${formatarData(x.data)})`;
         await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: x.contaReceberId, tipo: "EDITADA", detalhe: texto + SUFIXO, usuarioId: p.usuarioId }, tx);
@@ -183,7 +193,7 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
       }
     }
     if (g.pagamentos.length) {
-      const lista = await tx.pagamentoContaPagar.findMany({ where: { id: { in: g.pagamentos }, contaPagar: { empresaId: p.empresaId } }, select: { id: true, contaBancariaId: true, estornadoEm: true, dataPagamento: true, contaPagar: { select: { numero: true } } } });
+      const lista = await tx.pagamentoContaPagar.findMany({ where: { id: { in: g.pagamentos }, contaPagar: { empresaId: p.empresaId } }, select: { id: true, contaBancariaId: true, estornadoEm: true, dataPagamento: true, contaPagarId: true, contaPagar: { select: { numero: true } } } });
       const mapa = new Map(lista.map((x) => [x.id, x]));
       for (const id of g.pagamentos) {
         const x = mapa.get(id);
@@ -191,7 +201,9 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
         if (x.estornadoEm) { r.ignoradas.push({ id: `p-${id}`, numero: x.contaPagar.numero, motivo: "Pagamento estornado." }); continue; }
         if (baixasNoBanco.has(id)) { r.ignoradas.push({ id: `p-${id}`, numero: x.contaPagar.numero, motivo: MSG_LOTE_CONCILIADA }); continue; }
         await tx.pagamentoContaPagar.update({ where: { id }, data: { contaBancariaId: destino.id, banco: destino.nome } });
-        r.feitas.push({ id: `p-${id}`, numero: x.contaPagar.numero, detalhe: `${detalhe(x.contaBancariaId)} (pagamento de ${formatarData(x.dataPagamento)})` });
+        const texto = `${detalhe(x.contaBancariaId)} (pagamento de ${formatarData(x.dataPagamento)})`;
+        await registrarEventoCP({ empresaId: p.empresaId, contaPagarId: x.contaPagarId, tipo: "EDITADA", detalhe: texto + SUFIXO, usuarioId: p.usuarioId }, tx);
+        r.feitas.push({ id: `p-${id}`, numero: x.contaPagar.numero, detalhe: texto });
       }
     }
   }, { timeout: PRAZO_TX_MS });

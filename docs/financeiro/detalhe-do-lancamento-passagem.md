@@ -89,7 +89,7 @@ Aceitas (ficam), com o motivo:
 - Período lembrado só no mesmo dia: regra da casa.
 - DDA: o Frivo não tem.
 - "Visualizar lançamento" no pagar: as parcelas do pagar não têm lançamento pai; a seção Parcelas lista as irmãs.
-- "Confirmar e emitir recibo" no Informar pagamento: recibo é de quem recebe.
+- "Confirmar e emitir recibo" no Informar pagamento: existe desde a prova de 22/12. O recibo do pagar é o que o fornecedor assina ("Recebi de [empresa]"), em `app/(impressao)/financeiro/contas-pagar/[id]/recibo`; também em Ações › Emitir recibo na conta paga.
 
 ## Decisões tomadas
 

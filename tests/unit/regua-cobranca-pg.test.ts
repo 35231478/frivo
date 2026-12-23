@@ -211,6 +211,19 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     expect(await eventos("crZ")).toHaveLength(1);
   });
 
+  it("cada canal liga sozinho: com o e-mail da régua desligado (e o WhatsApp ligado), nenhum e-mail sai e a prévia diz por quê", async () => {
+    await prisma.contaReceber.create({ data: { id: "crS", empresaId: "e1", clienteId: "k1", numero: "R-S", descricao: "Só WhatsApp", valor: 60, status: "A_RECEBER", dataVencimento: venc(-3) } });
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaCobrancaAtiva: false, reguaWhatsappAtivo: true } });
+    expect((await srv.previaDoDia("e1")).find((i) => i.contaId === "crS")?.motivo).toBe("O e-mail da régua está desligado");
+    const r = await srv.processarReguaCobranca();
+    expect(r.empresas).toBe(0);
+    expect(resend.enviados).toHaveLength(0);
+    expect(await lembretes("crS")).toEqual([]);
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaCobrancaAtiva: true, reguaWhatsappAtivo: false } });
+    await srv.processarReguaCobranca();
+    expect(await lembretes("crS")).toEqual(["-3 ENVIADO"]);
+  });
+
   it("caçada K-6: mudou o vencimento, a régua recomeça na data nova (o D-3 da data antiga não trava o da nova)", async () => {
     await prisma.contaReceber.create({ data: { id: "crV", empresaId: "e1", clienteId: "k1", numero: "R-V", descricao: "Prorrogada", valor: 80, status: "A_RECEBER", dataVencimento: venc(-3) } });
     await srv.processarReguaCobranca();

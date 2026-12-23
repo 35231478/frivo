@@ -172,6 +172,8 @@ export function planilhaDaTabela(r: RelatorioTabela, geradoEm: string): Buffer {
       nome: nomeDaAba(s.titulo),
       linhas: linhasDaPlanilha(s),
       larguras: s.colunas.map((c, i) => c.largura ?? (i === 0 ? 44 : 16)),
+      // R$ como 1.234,56 e percentual como 12,5, como na tela e no PDF
+      formatos: s.colunas.map((c) => (c.tipo === "valor" || c.tipo === "percentual" ? c.tipo : undefined)),
     })),
     { nome: "Filtros", linhas: linhasDosFiltros(r, geradoEm), larguras: [80] },
   ]);
