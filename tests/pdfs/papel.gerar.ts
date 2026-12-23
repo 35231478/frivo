@@ -12,6 +12,7 @@ import { comTabelas, sessao } from "./simulado";
 vi.mock("@/lib/prisma", async () => ({ prisma: (await import("./simulado")).prisma }));
 vi.mock("@/lib/auth", async () => ({ auth: async () => (await import("./simulado")).sessao }));
 vi.mock("@/lib/modulos/pagina", async () => ({ exigirModuloNaPagina: async () => (await import("./simulado")).sessao }));
+vi.mock("@/lib/licitacoes/ficha-servidor", async (orig) => ({ ...(await orig<object>()), fichaDaLicitacao: async () => (await import("./simulado")).tabela("ficha") }));
 vi.mock("@/lib/publico/validade-server", async (orig) => ({ ...(await orig<object>()), linkVencidoParaQuemAbre: async () => false, medicaoVencidaNoLink: async () => false }));
 
 const SAIDA = process.env.PDFS_SAIDA!, SO = (process.env.PDFS_SO ?? "").split(",").filter(Boolean);
@@ -34,6 +35,16 @@ const medicao = (c: Caso, x: object = {}) => {
     valorTotal: total, descontoValor: desconto, descontoPercent: 0, valorLiquido: Math.round((total - desconto) * 100) / 100, valorRetencoes: 0, itens, empresa: empresaDo(c), cliente: clienteDo(c), assinaturaUrl: null, nfNumero: null, ...x };
 };
 
+/** Uma ficha de licitação já calculada, com o BDI de exemplo */
+const licitacao = (c: Caso) => {
+  const itens = itensDo(c).map((i, n) => ({ ...i, lote: n < 20 ? "1" : "2", numero: String(n + 1), preco: i.valorUnitario, total: i.valorTotal }));
+  return { licitacao: { id: "l1", numero: "PE 90012/2026", modalidade: "PREGAO_ELETRONICO", orgao: c.longo ? clienteDo(c).nome : "Prefeitura Municipal de Exemplo", objeto: c.longo ? "Contratação de empresa especializada em manutenção preventiva e corretiva de sistemas de climatização, com fornecimento de peças, materiais e mão de obra, nos prédios da administração direta, das escolas e das unidades de saúde do município" : "Manutenção de aparelhos de ar-condicionado com fornecimento de peças" },
+    itens, totais: { semCusto: 0, proposta: somaDe(itens), bdi: 0.2845 }, bdi: { administracao: 4, seguro: 0.8, risco: 1.27, garantia: 0, despesasFinanceiras: 0.59, lucro: 7.4, pis: 0.65, cofins: 3, iss: 5, cprb: 0 },
+    proposta: { validadeDias: 60, prazo: "12 meses, a contar da ordem de início", condicoes: c.texto || "Pagamento em 30 dias após a liquidação da nota fiscal." } };
+};
+const recebida = D("2026-12-18T15:00:00Z");
+const servico = (c: Caso) => c.texto ? c.texto : c.longo ? itensDo(c)[0].descricao : "Troca do compressor";
+
 const DOCS: Record<string, { pagina: string; props?: object; tabelas: (c: Caso) => Record<string, unknown> }> = {
   orcamento: { pagina: "@/app/(publico)/orcamento/[token]/imprimir/page", tabelas: (c) => ({ orcamento: orcamento(c) }) },
   "proposta-contrato": {
@@ -51,6 +62,17 @@ const DOCS: Record<string, { pagina: string; props?: object; tabelas: (c: Caso) 
     tabelas: (c) => ({ pedidoCompraInterno: { id: "p1", empresaId: "e1", numero: "PC-0031", status: "ENVIADO", criadoEm: EMISSAO, prazoNecessario: D("2027-01-05T12:00:00Z"), observacao: c.texto || "Entregar no almoxarifado, em horário comercial.", motivo: "Reposição de estoque", empresa: empresaDo(c), itens: itensDo(c), envios: [],
       fornecedor: { nome: clienteDo(c).nome, documento: "12345678000195", email: clienteDo(c).email, telefone: "6532221111" }, comprador: { nome: "Pessoa Compradora", email: "compras@ficticia.example.com", telefone: "6533334444" }, ordemServico: null, orcamento: null, projeto: null } }),
   },
+  // "itens" do recibo são os recebimentos da mesma cobrança
+  "recibo-receber": {
+    pagina: "@/app/(impressao)/financeiro/contas-receber/[id]/recibo/page",
+    tabelas: (c) => ({ empresa: empresaDo(c), contaReceber: { id: "r1", empresaId: "e1", numero: "CR-2026-0318", status: "RECEBIDO", descricao: servico(c), valor: 1500, clienteCnpj: null, cliente: clienteDo(c), dataRecebimento: recebida, formaPagamento: "PIX", atualizadoEm: recebida, criadoEm: EMISSAO,
+      orcamento: { codigo: "ORC-2026-0042" }, orcamentoId: "o1", recebimentos: itensDo(c).map((i, n) => ({ valor: i.valorTotal, jurosMulta: n === 1 ? 12.5 : 0, desconto: n === 2 ? 5 : 0, data: recebida, formaPagamento: ["PIX", "BOLETO", "TRANSFERENCIA"][n % 3] })) } }),
+  },
+  "recibo-pagar": {
+    pagina: "@/app/(impressao)/financeiro/contas-pagar/[id]/recibo/page",
+    tabelas: (c) => ({ empresa: empresaDo(c), contaPagar: { id: "p1", empresaId: "e1", numero: "CP-2026-0107", descricao: servico(c), status: "PAGO_TOTAL", valorPago: 154320.77, valorTotal: 154320.77, dataPagamento: recebida, formaPagamento: "PIX", atualizadoEm: recebida, fornecedor: clienteDo(c).nome, fornecedorCnpj: "12345678000195", fornecedorCadastro: null } }),
+  },
+  "licitacao-proposta": { pagina: "@/app/(impressao)/licitacoes/[id]/proposta/page", tabelas: (c) => ({ empresa: empresaDo(c), ficha: licitacao(c) }) },
 };
 
 describe("gera o papel", () => {

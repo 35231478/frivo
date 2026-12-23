@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn, formatarCpfCnpj } from "@/lib/utils";
+import { rotuloDocumento } from "@/lib/documento";
 
 /**
  * O PADRÃO DOS DOCUMENTOS impressos (docs/varredura/pdfs.md): uma escala de letra, um título de seção, uma tabela e um
- * quadro de total para orçamento, proposta, medição, fatura e pedido de compra.
+ * quadro de total para todos os documentos que saem pela impressão do navegador.
  *  - o título de seção vai junto do conteúdo (nunca sozinho no pé da folha);
  *  - a linha da tabela não parte; o cabeçalho dela se repete em cada folha; os nomes das colunas por extenso;
  *  - o total sai na mesma folha da última linha (`CorpoTabela`);
@@ -63,6 +64,27 @@ export function LinhaTotal({ rotulo, valor, desconto, forte, ...attrs }: { rotul
     <div className="flex justify-between gap-3 px-3 py-0.5 text-[13px] print:text-[11px]" {...attrs}>
       <span className={forte ? "font-semibold text-ink" : "text-ink-muted"}>{rotulo}</span>
       <span className={cn("tabular-nums whitespace-nowrap", desconto ? "text-atrasado" : "text-ink", forte && "font-bold")}>{valor}</span>
+    </div>
+  );
+}
+
+/** Um dado do documento: o rótulo em cima, o valor embaixo */
+export function Dado({ rotulo, className, children }: { rotulo: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("min-w-0 [overflow-wrap:anywhere]", className)}>
+      <dt className="text-xs print:text-[11px] text-ink-muted">{rotulo}</dt>
+      <dd className="font-medium text-ink">{children}</dd>
+    </div>
+  );
+}
+
+/** Quem assina: a linha, o nome e o CPF ou CNPJ. Não parte e não fica sozinha numa folha */
+export function LinhaAssinatura({ nome, documento, ...attrs }: { nome: string; documento?: string | null } & Record<`data-${string}`, string | boolean | undefined>) {
+  return (
+    <div className="mx-auto w-80 max-w-full pt-14 print:pt-12 text-center text-sm print:text-xs break-inside-avoid break-before-avoid" {...attrs}>
+      <div className="border-t border-ink" />
+      <p className="font-semibold mt-1 text-ink [overflow-wrap:anywhere]">{nome}</p>
+      {documento && <p className="text-ink-muted">{rotuloDocumento(documento)} {formatarCpfCnpj(documento)}</p>}
     </div>
   );
 }

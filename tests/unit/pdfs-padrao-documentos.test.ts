@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CorpoTabela, DOC } from "@/components/documento/estilo-documento";
+import { CorpoTabela, DOC, LinhaAssinatura } from "@/components/documento/estilo-documento";
 import { EmPartes, TimbreEmpresa } from "@/components/documento/timbre-empresa";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 
@@ -55,4 +55,14 @@ describe("medição: a mesma tabela e o mesmo total do orçamento", () => {
   it("sem item nenhum, o total continua no documento", () => {
     expect(medicao([]).match(/data-totais-medicao/g)).toHaveLength(1);
   });
+});
+
+describe("LinhaAssinatura: o nome, CPF ou CNPJ, e nunca sozinha numa folha", () => {
+  const linha = (documento: string | null) => renderToStaticMarkup(createElement(LinhaAssinatura, { nome: "Pessoa Exemplo", documento }));
+  it("o rótulo é o do documento", () => {
+    expect(linha("12345678909")).toContain("CPF 123.456.789-09");
+    expect(linha("11222333000181")).toContain("CNPJ 11.222.333/0001-81");
+    expect(linha(null)).not.toMatch(/CPF|CNPJ/);
+  });
+  it("fica com o conteúdo de cima", () => expect(linha(null)).toMatch(/break-inside-avoid break-before-avoid/));
 });

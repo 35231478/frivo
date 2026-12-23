@@ -2,6 +2,7 @@
 type Linhas = Record<string, unknown>;
 let tabelas: Linhas = {};
 export const comTabelas = (t: Linhas) => { tabelas = t; };
+export const tabela = (nome: string) => tabelas[nome];
 const modelo = (nome: string) => new Proxy({}, {
   get: (_t, op: string) => async () => {
     const v = tabelas[nome];
