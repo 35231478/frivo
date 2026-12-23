@@ -9,6 +9,7 @@
  * (as abertas e os meses que entraram), o reajuste que já chegou vai junto se a pessoa marcou, e a comissão de
  * renovação segue a regra da empresa ("Renovação também gera", lib/comissoes).
  */
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { gerarPrevisaoContratoContasReceber, sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
@@ -50,7 +51,7 @@ export async function vigenciasDosContratos(empresaId: string, ids: string[]): P
     select: { id: true, numero: true, status: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true } } },
   });
   return contratos.map((c) => ({
-    contratoId: c.id, numero: c.numero, cliente: c.cliente.nomeFantasia ?? c.cliente.nome,
+    contratoId: c.id, numero: c.numero, cliente: nomeExibido(c.cliente),
     fim: c.dataFim ? chaveDiaCivil(c.dataFim) : null, renovavel: podeRenovar(c),
   }));
 }
