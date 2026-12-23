@@ -11,6 +11,7 @@ import { formatarCnpj, MSG_CNPJ_EM_USO } from "@/lib/empresa/criar-empresa";
 import { cnpjTravado, MSG_CNPJ_TRAVADO } from "@/lib/empresa/cnpj-travado";
 import { hojeBrasilia } from "@/lib/precos/tabela-vigente";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
+import { sincronizarClienteDoAsaas } from "@/lib/assinatura/faturamento";
 
 const textoBanco = (max: number) =>
   z.string().trim().max(max).transform((v) => v || null).optional().nullable();
@@ -146,6 +147,8 @@ export async function PUT(req: NextRequest) {
       where: { id: session.user!.empresaId },
       data: await comCodigoIbge(data, gravado),
     });
+    // Quem é cobrado pela assinatura do Frivo é este cadastro: o Asaas acompanha
+    if (["nome", "cnpj", "email", "cep", "endereco", "numero", "complemento", "bairro"].some((c) => c in data)) await sincronizarClienteDoAsaas(empresa.id);
     return NextResponse.json(empresa);
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return erroNoCampo("cnpj", MSG_CNPJ_EM_USO, 409);

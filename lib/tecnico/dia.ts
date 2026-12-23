@@ -13,6 +13,7 @@ import { enderecoEmLinha, horaMarcada, linkRota, localDoAtendimento, ordenarDoDi
 import type { LocalOs } from "@/lib/tecnico/simultaneas";
 import { temPosicao } from "@/lib/tecnico/chegada-gps";
 import { avisosDeHojePorAtividade } from "@/lib/execucao/aviso-cliente";
+import { chegadasAbertas } from "@/lib/os/em-curso-server";
 import type { AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import { numerosDasVisitas } from "@/lib/os/visitas-server";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
@@ -174,12 +175,13 @@ async function cartoesDe(atividades: AtividadeCartao[]): Promise<CartaoAtividade
 
 /**
  * Hoje: as atividades marcadas para hoje (Brasília) + as que ele começou (em outro dia, ou sem data) e ainda não
- * concluiu (precisa terminar). Em ordem de horário.
+ * concluiu (precisa terminar), e as que ele chegou e ainda não iniciou quando o dia virou. Em ordem de horário.
  */
 /** A atividade que o app mostra: nem ela nem a OS dela canceladas (a OS cancelada no escritório some do aparelho). */
 export const ATIVA_NO_APP = { status: { not: "CANCELADA" }, ordemServico: { status: { not: "CANCELADA" } } } satisfies Prisma.AtividadeOsWhereInput;
 
-export const ondeMeuDia = (empresaId: string, tecnicoId: string, agora = new Date()): Prisma.AtividadeOsWhereInput => {
+export const ondeMeuDia = async (empresaId: string, tecnicoId: string, agora = new Date()): Promise<Prisma.AtividadeOsWhereInput> => {
+  const chegou = [...(await chegadasAbertas({ empresaId, ...atividadesDoTecnico(tecnicoId) }, agora)).keys()];
   const inicio = inicioHojeBR(agora);
   const fim = inicioHojeBR(agora, 1);
   // AND explícito: o filtro do técnico já é um OR (responsável ou na equipe), e outro OR na mesma chave o apagaria
@@ -189,14 +191,14 @@ export const ondeMeuDia = (empresaId: string, tecnicoId: string, agora = new Dat
       atividadesDoTecnico(tecnicoId),
       // Em andamento entra com QUALQUER data — também sem data ou marcada para depois (começou e falta concluir); antes,
       // `dataAgendada < hoje` deixava a sem data fora do Meu dia (e o chat a oferecia)
-      { OR: [{ dataAgendada: { gte: inicio, lt: fim } }, { status: "EM_ANDAMENTO" }] },
+      { OR: [{ dataAgendada: { gte: inicio, lt: fim } }, { status: "EM_ANDAMENTO" }, ...(chegou.length ? [{ id: { in: chegou } }] : [])] },
     ],
   };
 };
 
 export async function meuDia(empresaId: string, tecnicoId: string, agora = new Date()) {
   const atividades = await prisma.atividadeOs.findMany({
-    where: ondeMeuDia(empresaId, tecnicoId, agora),
+    where: await ondeMeuDia(empresaId, tecnicoId, agora),
     select: SELECT_CARTAO,
     take: 100,
   });
@@ -231,12 +233,13 @@ export async function agenda(empresaId: string, tecnicoId: string, dias = 14, ag
  * mesmas do grupo do Meu dia que a Agenda não mostra em nenhum dia; a marcada para um dia da Agenda já está nele).
  */
 export async function comecadasAntes(empresaId: string, tecnicoId: string, agora = new Date()) {
+  const chegou = [...(await chegadasAbertas({ empresaId, ...atividadesDoTecnico(tecnicoId) }, agora)).keys()];
   const atividades = await prisma.atividadeOs.findMany({
     where: {
       AND: [
-        { empresaId, ...ATIVA_NO_APP, status: "EM_ANDAMENTO" },
+        { empresaId, ...ATIVA_NO_APP },
         atividadesDoTecnico(tecnicoId),
-        { OR: [{ dataAgendada: { lt: inicioHojeBR(agora) } }, { dataAgendada: null }] },
+        { OR: [{ status: "EM_ANDAMENTO", dataAgendada: { lt: inicioHojeBR(agora) } }, { status: "EM_ANDAMENTO", dataAgendada: null }, ...(chegou.length ? [{ id: { in: chegou } }] : [])] },
       ],
     },
     select: SELECT_CARTAO,
