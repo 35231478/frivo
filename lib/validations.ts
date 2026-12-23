@@ -21,6 +21,7 @@ import {
   TipoComunicacao, CanalComunicacao,
 } from "@/lib/prisma/enums"; // os mesmos do Prisma, sem o cliente inteiro no navegador (lib/prisma/enums.ts)
 import { anoBR, mesBR } from "@/lib/fuso";
+import { hojeBR } from "@/lib/periodo";
 import { assinaturaPngNoTeto, ehAssinaturaPng, MSG_ASSINATURA_GRANDE_PUBLICA } from "@/lib/assinatura-png";
 import { regrasAtendimentoSchema } from "@/lib/atendimento/prazo";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
@@ -147,6 +148,21 @@ export const comunicacaoPreferenciasSchema = z.object({
 /** VO-30: o teto do nome e do nome fantasia do cliente (a tela usa o mesmo número no campo). */
 export const NOME_CLIENTE_MAX = 200;
 
+/** O código do cadastro cabe na coluna da lista e na etiqueta */
+export const CODIGO_CADASTRO_MAX = 20;
+/** Texto curto opcional: vazio grava sem valor; sem o campo no corpo, nada muda */
+export const textoCurtoOpcional = (max: number) => z.string().trim().max(max, `Use até ${max} caracteres`).nullish().transform((v) => (v === undefined ? undefined : v || null));
+/** Data do dia (aaaa-mm-dd) opcional, gravada em coluna DATE: vazia grava sem valor; no futuro, é recusada */
+export const dataCivilOpcional = z.string().trim().nullish().transform((v, ctx) => {
+  if (v === undefined) return undefined;
+  if (!v) return null;
+  const dia = v.slice(0, 10);
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(dia) ? new Date(`${dia}T00:00:00.000Z`) : null;
+  if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== dia || dia < "1500-01-01") { ctx.addIssue({ code: "custom", message: "Data inválida" }); return z.NEVER; }
+  if (dia > hojeBR()) { ctx.addIssue({ code: "custom", message: "A data não pode ser no futuro" }); return z.NEVER; }
+  return d;
+});
+
 export const clienteSchema = z.object({
   tipoPessoa: z.nativeEnum(TipoPessoa),
   // VO-30: sem teto, a lista e os PDFs recebiam o texto inteiro (o robô cadastrou 5.000 letras)
@@ -158,6 +174,10 @@ export const clienteSchema = z.object({
   // Tela única (22/12): não é obrigatório; vazio grava sem documento (a nota e o boleto pedem na hora de emitir)
   cpfCnpj: z.string().trim().max(40, "Documento longo demais").nullish().transform((v) => v || null),
   pais: z.string().trim().max(60).optional().nullable(),
+  // Novo cadastro (23/12, como no Conta Azul). Sem o campo no corpo, a edição não toca no valor gravado
+  codigo: textoCurtoOpcional(CODIGO_CADASTRO_MAX),
+  rg: textoCurtoOpcional(20),
+  dataNascimento: dataCivilOpcional,
   /** Frente F, item 5: o perfil Transportadora do cadastro único (o Fornecedor vem à parte: `perfilFornecedor`) */
   perfilTransportadora: z.boolean().optional(),
   inscricaoEstadual: z.string().optional(),

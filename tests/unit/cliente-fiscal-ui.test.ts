@@ -36,8 +36,9 @@ async function montar(permissoes: Permissoes = permissoesTotais()) {
   await flush();
 }
 
-const toggleFiscal = () => $('[data-secao-fiscal-toggle]');
-const corpo = () => caixa.textContent ?? "";
+const toggleFiscal = () => $('button[data-aba="fiscais"]');
+const painel = () => $('[data-aba-painel="fiscais"]')!;
+const recolhida = () => painel().classList.contains("hidden");
 
 beforeEach(() => {
   nav.sp = new URLSearchParams();
@@ -53,13 +54,11 @@ describe("Informações fiscais no cadastro de cliente", () => {
   it("recolhida por padrão; abre e mostra os campos (IE migrou para cá)", async () => {
     await montar();
     expect(toggleFiscal()).toBeTruthy();
-    // recolhida: os campos não estão no DOM
-    expect($("[data-secao-fiscal]")).toBeFalsy();
-    expect(corpo()).not.toContain("Optante pelo Simples Nacional");
+    expect(recolhida()).toBe(true);
     // abre
     await clicar(toggleFiscal());
-    expect($("[data-secao-fiscal]")).toBeTruthy();
-    const c = corpo();
+    expect(recolhida()).toBe(false);
+    const c = painel().textContent ?? "";
     expect(c).toContain("Optante pelo Simples Nacional");
     expect(c).toContain("Indicador de Inscrição estadual");
     expect(c).toContain("Inscrição estadual");
@@ -72,11 +71,11 @@ describe("Informações fiscais no cadastro de cliente", () => {
   it("Consultar CNPJ com opção pelo Simples preenche o Optante e abre a seção", async () => {
     rotas = { "GET /api/cnpj/11222333000181": { nome: "Termofrio Ltda", optanteSimples: true } };
     await montar();
-    expect($("[data-secao-fiscal]")).toBeFalsy(); // começa recolhida
+    expect(recolhida()).toBe(true);
     await digitar($('input[name="cpfCnpj"]'), "11.222.333/0001-81");
-    await clicar($$("button").find((b) => b.textContent!.includes("Consultar")));
+    await clicar($("[data-consultar-cnpj]"));
     // a consulta abre a seção e marca "Sim"
-    expect($("[data-secao-fiscal]")).toBeTruthy();
+    expect(recolhida()).toBe(false);
     const sim = $$("[data-secao-fiscal] [role='radio']").find((b) => b.textContent!.trim() === "Sim");
     expect(sim?.getAttribute("aria-checked")).toBe("true");
   });

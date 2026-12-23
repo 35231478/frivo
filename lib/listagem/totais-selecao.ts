@@ -83,14 +83,15 @@ export function totaisOrcamentos(itens: OrcamentoSoma[]): Totais<ChaveOrcamentos
 }
 
 /* ───────── NFS-e: Em transmissão · Emitidas · Com falha · Canceladas · Total emitido ───────── */
-export const CHAVES_NOTAS = ["transmissao", "emitidas", "falha", "canceladas", "total"] as const;
+export const CHAVES_NOTAS = ["aberto", "transmissao", "emitidas", "falha", "canceladas", "total"] as const;
 export type ChaveNotas = (typeof CHAVES_NOTAS)[number];
 export interface NotaSoma { status: string; valorServicos: number }
-/** Como os cards da central (lib/nfse/central: GRUPOS_SITUACAO); "total" = o emitido (autorizadas). */
+/** Como os cards da central (lib/nfse/central: GRUPOS_SITUACAO e a fatura em aberto); "total" = o emitido (autorizadas). */
 export function totaisNotas(notas: NotaSoma[]): Totais<ChaveNotas> {
   return somar(CHAVES_NOTAS, notas.map((n) => {
     const grupo: ChaveNotas | null =
-      n.status === "ENVIANDO" || n.status === "PROCESSANDO" ? "transmissao"
+      n.status === "EM_ABERTO" ? "aberto"
+      : n.status === "ENVIANDO" || n.status === "PROCESSANDO" ? "transmissao"
       : n.status === "CONCLUIDO" ? "emitidas"
       : n.status === "REJEITADO" || n.status === "INTERROMPIDO" ? "falha"
       : n.status === "CANCELADO" ? "canceladas" : null;

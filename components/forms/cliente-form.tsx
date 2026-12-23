@@ -2,12 +2,15 @@
 
 import { useState, useEffect, useRef } from "react";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
-import { clienteSchema, NOME_CLIENTE_MAX, type ClienteInput } from "@/lib/validations";
+import { clienteSchema, CODIGO_CADASTRO_MAX, NOME_CLIENTE_MAX, type ClienteInput } from "@/lib/validations";
+import { ehPessoaFisica, nomesAoTrocarTipo, nomesNoFormulario, nomesParaGravar } from "@/lib/clientes/nomes-formulario";
+import { SecaoCadastro } from "@/components/clientes/secao-cadastro";
+import { InputData } from "@/components/ui/input-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -23,8 +26,8 @@ import { ConversasWhatsappCliente, type ConversaDoCliente } from "@/components/c
 import { PhoneInput } from "@/components/ui/phone-input";
 import { WhatsAppInput } from "@/components/ui/whatsapp-input";
 import { EmailsInput } from "@/components/ui/emails-input";
-import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
-import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
+import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { formatoDoDocumento, MSG_FORMATO, type ErrosDeCampo } from "@/lib/forms/erros";
 import { camposExigidos, faltandoNoCliente } from "@/lib/clientes/campos-obrigatorios";
 import { UnidadesManager } from "@/components/forms/unidades-manager";
@@ -58,8 +61,7 @@ import type { Cliente, Tecnico, Unidade, Configuracao, ContatoCliente } from "@p
 import type { ContatoSeguro } from "@/lib/contato-cliente";
 import {
   Search, FileCheck, Lock, Pencil, FileText, MapPin, Headset, History,
-  Building2, DollarSign, Users, Paperclip, Globe, Send, Receipt, ChevronDown, Wallet,
-  MessageCircle,
+  Building2, IdCard, Users, Paperclip, Globe, Send, Receipt, Wallet, StickyNote,
 } from "lucide-react";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 import { FichaCliente } from "@/components/clientes/ficha-cliente";
@@ -71,7 +73,10 @@ const DICA_PERFIS = "Cliente: OS, orçamentos, contratos e contas a receber. For
 const MOTIVO_SEM_PERFIL_FORNECEDOR = "Pede Financeiro › Fluxo de caixa ou Configurações › Gerenciar";
 
 type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea">;
-export interface FornecedorAvulsoForm { id: string; nome: string; documento: string | null; telefone: string | null; email: string | null; observacoes: string | null; perfilFornecedor: boolean }
+export interface FornecedorAvulsoForm { id: string; nome: string; documento: string | null; telefone: string | null; email: string | null; observacoes: string | null; perfilFornecedor: boolean;
+  razaoSocial?: string | null; codigo?: string | null; rg?: string | null; dataNascimento?: Date | string | null; celular?: string | null; pais?: string | null;
+  inscricaoEstadual?: string | null; indicadorInscricaoEstadual?: string | null; inscricaoMunicipal?: string | null;
+  cep?: string | null; endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null }
 /** O tipo de pessoa pelo documento gravado no fornecedor (11 dígitos: CPF; 14: CNPJ; outro texto: estrangeiro) */
 function tipoDoDocumento(doc: string | null): "FISICA" | "JURIDICA" | "ESTRANGEIRA" {
   const d = (doc ?? "").replace(/\D/g, "");
@@ -121,7 +126,10 @@ interface ClienteFormProps {
   conversasWhatsapp?: ConversaDoCliente[];
 }
 
+/** As abas da ficha em consulta */
 const IDS_ABAS = ["geral", "enderecos", "portal", "documentos", "historico", "comunicacao"];
+/** O formulário é uma página só, com seções que recolhem (23/12, como no Conta Azul); estas já chegam abertas */
+const SECOES_ABERTAS = ["geral", "endereco", "contatos", "observacoes"];
 /** Links antigos: ?aba=relacionamento virou o Histórico automático; ?aba=atendimento entrou no Histórico (IN-20) */
 const ABA_ANTIGA: Record<string, string> = { relacionamento: "historico", atendimento: "historico" };
 
@@ -132,23 +140,29 @@ const ESTADOS_BR = [
 const DICA_ENDERECO_PRINCIPAL ="O endereço de cobrança, que vai na nota fiscal. A consulta do CNPJ preenche os campos vazios; o CEP completa a rua, o bairro e a cidade.";
 const DICA_LOCAIS = "Onde o serviço acontece: cada local tem seus equipamentos, OS, contratos e PMOC. O Principal é o padrão das telas.";
 
-// Mapeia cada campo à aba onde ele está: o ponto vermelho da aba e o "abre a aba sozinha" (ERRO NO CAMPO)
-const CAMPO_ABA: Record<string, string> = {
-  tipoPessoa: "geral", cpfCnpj: "geral", pais: "geral", perfis: "geral", nome: "geral", nomeFantasia: "geral", inscricaoEstadual: "geral",
-  optanteSimples: "geral", orgaoPublico: "geral", indicadorInscricaoEstadual: "geral", inscricaoMunicipal: "geral", inscricaoSuframa: "geral",
-  statusFinanceiro: "geral", ativo: "geral", segmento: "geral",
-  email: "geral", telefone: "geral", celular: "geral", contato: "geral",
-  emailsFaturamento: "geral", whatsappFaturamento: "geral",
-  comprasNome: "geral", comprasEmail: "geral", comprasTelefone: "geral",
-  observacoes: "geral",
-  endereco: "geral", numero: "geral", complemento: "geral", bairro: "geral", cidade: "geral", estado: "geral", cep: "geral",
+// Cada campo na sua seção: o ponto vermelho no título e o "abre a seção sozinha" (ERRO NO CAMPO)
+const CAMPOS_DA_SECAO: Record<string, string[]> = {
+  geral: ["tipoPessoa", "cpfCnpj", "pais", "perfis", "nomeFantasia", "codigo", "email", "telefone", "celular", "contato", "statusFinanceiro", "ativo"],
+  adicionais: ["rg", "dataNascimento", "segmento"],
+  fiscais: ["razaoSocial", "inscricaoEstadual", "optanteSimples", "orgaoPublico", "indicadorInscricaoEstadual", "inscricaoMunicipal", "inscricaoSuframa"],
+  endereco: ["cep", "endereco", "numero", "complemento", "bairro", "cidade", "estado"],
+  cobranca: ["emailsFaturamento", "whatsappFaturamento", "comprasNome", "comprasEmail", "comprasTelefone"],
+  observacoes: ["observacoes"],
 };
+const CAMPO_SECAO: Record<string, string> = Object.fromEntries(Object.entries(CAMPOS_DA_SECAO).flatMap(([secao, campos]) => campos.map((c) => [c, secao])));
 
-// Painel de aba (componente estável no escopo do módulo para não remontar
-// os campos a cada render — abas inativas ficam apenas ocultas via CSS).
-function Painel({ ativo, id, children }: { ativo: boolean; id: string; children: React.ReactNode }) {
-  return <div className={cn("space-y-8", !ativo && "hidden")} data-aba-painel={id}>{children}</div>;
-}
+/** A data gravada (DATE) como aaaa-mm-dd para o campo */
+const diaDoCampo = (v: Date | string | null | undefined) => (v ? (v instanceof Date ? v.toISOString() : v).slice(0, 10) : "");
+
+/** Valida com os nomes que serão gravados; na empresa, o obrigatório é o nome fantasia (a razão social é opcional) */
+const validarCadastro: Resolver<ClienteInput> = async (valores, contexto, opcoes) => {
+  const empresa = !ehPessoaFisica(valores.tipoPessoa);
+  const r = await zodResolver(clienteSchema)({ ...valores, ...nomesParaGravar(valores.tipoPessoa, valores) }, contexto, opcoes) as { values: any; errors: any };
+  if (!empresa || (valores.nomeFantasia?.trim() && !(r.errors.nome && !valores.nome?.trim()))) return r;
+  // Sem razão social, o erro do nome é do campo que a pessoa vê primeiro
+  const { nome, ...outros } = r.errors;
+  return { values: {}, errors: { ...outros, nomeFantasia: valores.nomeFantasia?.trim() ? { type: "custom", message: nome?.message } : { type: "required", message: "Informe o nome fantasia." } } };
+};
 
 export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, excluivel, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [], fornecedorAvulso, perfilInicial }: ClienteFormProps) {
   const router = useRouter();
@@ -196,7 +210,17 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   // Na consulta (igual ao Field), os locais estão na Geral: o link antigo ?aba=enderecos abre a Geral
   const abaPedida0 = abaInicial ? ABA_ANTIGA[abaInicial] ?? abaInicial : "";
   const abaPedida = consulta && abaPedida0 === "enderecos" ? "geral" : abaPedida0;
-  const [aba, setAba] = useState(IDS_ABAS.includes(abaPedida) && (isEditing || !["historico", "comunicacao", "portal"].includes(abaPedida)) ? abaPedida : "geral");
+  const [aba, setAba] = useState(IDS_ABAS.includes(abaPedida) ? abaPedida : "geral");
+  // No formulário, ?aba= abre a seção pedida e rola até ela
+  const [abertas, setAbertas] = useState<ReadonlySet<string>>(() => new Set([...SECOES_ABERTAS, ...(abaPedida ? [abaPedida] : [])]));
+  const alternarSecao = (id: string) => setAbertas((a) => { const n = new Set(a); if (!n.delete(id)) n.add(id); return n; });
+  const abrirSecao = (id: string) => (consulta ? setAba(id) : setAbertas((a) => (a.has(id) ? a : new Set([...a, id]))));
+  const naTela = (id: string) => (consulta ? aba === id : abertas.has(id));
+  useEffect(() => {
+    if (consulta || !abaPedida || abaPedida === "geral") return;
+    document.querySelector(`[data-secao-cadastro="${abaPedida}"]`)?.scrollIntoView({ block: "start" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [cnpjInfo, setCnpjInfo] = useState<{ nome: string; cidade?: string; estado?: string } | null>(null);
 
   // UX-2/E5: salvar um cliente novo aterrissa NESTA ficha (?criado=1) — confirma e já oferece as ações (o "Novo ▾")
@@ -211,10 +235,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   }, [chegouCriado]);
 
   // QA-26: "Cadastrar contatos" (abas Portal e Comunicação) leva à parte de contatos. Na consulta a ficha é só leitura:
-  // o atalho é um link para a edição já em Dados gerais › Contatos; na edição, troca a aba e rola até lá.
-  const linkContatos = consulta ? `/clientes/${initialData!.id}/editar?aba=geral#contatos` : undefined;
+  // o atalho é um link para a edição já em Contatos; na edição, abre a seção e rola até lá.
+  const linkContatos = consulta ? `/clientes/${initialData!.id}/editar#contatos` : undefined;
   const irParaContatos = () => {
-    setAba("geral");
+    abrirSecao(consulta ? "geral" : "contatos");
     requestAnimationFrame(() => document.getElementById("contatos")?.scrollIntoView({ block: "start" }));
   };
   useEffect(() => {
@@ -258,13 +282,13 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     register, handleSubmit, setValue, watch, getValues,
     formState: { errors, isSubmitting },
   } = useForm<ClienteInput>({
-    resolver: zodResolver(clienteSchema),
+    resolver: validarCadastro,
     // O foco no 1º erro é do padrão do formulário (abre a aba certa antes de focar)
     shouldFocusError: false,
     defaultValues: initialData
       ? {
-          tipoPessoa: initialData.tipoPessoa, nome: initialData.nome,
-          nomeFantasia: initialData.nomeFantasia ?? "", cpfCnpj: initialData.cpfCnpj ?? "",
+          tipoPessoa: initialData.tipoPessoa, ...nomesNoFormulario(initialData.tipoPessoa, initialData), cpfCnpj: initialData.cpfCnpj ?? "",
+          codigo: initialData.codigo ?? "", rg: initialData.rg ?? "", dataNascimento: diaDoCampo(initialData.dataNascimento) as any,
           inscricaoEstadual: initialData.inscricaoEstadual ?? "",
           optanteSimples: initialData.optanteSimples ?? false,
           orgaoPublico: initialData.orgaoPublico ?? false,
@@ -290,7 +314,13 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       : avulso
         ? {
             // Quem é só fornecedor: o que o cadastro dele tem (o resto fica vazio até marcar Cliente)
-            tipoPessoa: tipoDoDocumento(avulso.documento), nome: avulso.nome,
+            tipoPessoa: tipoDoDocumento(avulso.documento),
+            ...(ehPessoaFisica(tipoDoDocumento(avulso.documento)) ? { nome: avulso.nome } : { nome: avulso.razaoSocial ?? "", nomeFantasia: avulso.nome }),
+            codigo: avulso.codigo ?? "", rg: avulso.rg ?? "", dataNascimento: diaDoCampo(avulso.dataNascimento) as any,
+            celular: avulso.celular ? formatarTelefone(avulso.celular) : "", pais: avulso.pais ?? "",
+            inscricaoEstadual: avulso.inscricaoEstadual ?? "", indicadorInscricaoEstadual: (avulso.indicadorInscricaoEstadual ?? "") as any, inscricaoMunicipal: avulso.inscricaoMunicipal ?? "",
+            cep: avulso.cep ?? "", endereco: avulso.endereco ?? "", numero: avulso.numero ?? "", complemento: avulso.complemento ?? "",
+            bairro: avulso.bairro ?? "", cidade: avulso.cidade ?? "", estado: avulso.estado ?? "",
             // o fornecedor grava só os dígitos: no formulário, com a máscara de sempre
             cpfCnpj: tipoDoDocumento(avulso.documento) === "ESTRANGEIRA" ? avulso.documento ?? "" : formatarCpfCnpj(avulso.documento ?? ""),
             telefone: avulso.telefone ? formatarTelefone(avulso.telefone) : "", email: avulso.email ?? "", observacoes: avulso.observacoes ?? "",
@@ -302,18 +332,25 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const tipoPessoa = watch("tipoPessoa");
   // ERRO NO CAMPO: os erros do zod + os da tela/servidor no mesmo lugar; o 1º erro abre a aba e recebe o foco
   const erros = useErrosDoFormulario({
-    rhf: errors, abaDoCampo: CAMPO_ABA, abrirAba: setAba,
-    abrirSecao: (s) => { if (["optanteSimples", "orgaoPublico", "indicadorInscricaoEstadual", "inscricaoEstadual", "inscricaoMunicipal", "inscricaoSuframa"].includes(s)) setFiscalAberto(true); },
+    // A razão social (nome) da empresa mora em Informações fiscais; o nome da pessoa física, nos Dados gerais
+    rhf: errors, abaDoCampo: (c) => (c === "nome" ? (ehPessoaFisica(tipoPessoa) ? "geral" : "fiscais") : CAMPO_SECAO[c]), abrirAba: abrirSecao,
   });
   // Trocou o tipo de pessoa (ex.: PJ → PF depois de consultar o CNPJ): o nome volta a ser editável
-  useEffect(() => { setRazaoSocialBloqueada(false); }, [tipoPessoa]);
+  // e o nome já digitado acompanha o campo obrigatório do novo tipo (nome completo ou nome fantasia)
+  const tipoAnterior = useRef(tipoPessoa);
+  useEffect(() => {
+    setRazaoSocialBloqueada(false);
+    if (tipoAnterior.current === tipoPessoa) return;
+    tipoAnterior.current = tipoPessoa;
+    const nomes = nomesAoTrocarTipo(tipoPessoa, { nome: getValues("nome"), nomeFantasia: getValues("nomeFantasia") });
+    if (nomes) { setValue("nome", nomes.nome); setValue("nomeFantasia", nomes.nomeFantasia); }
+  }, [tipoPessoa, getValues, setValue]);
   const telefoneVal = watch("telefone") ?? "";
   const celularVal = watch("celular") ?? "";
   const ativoVal = watch("ativo") ?? true;
   const optanteSimplesVal = watch("optanteSimples") ?? false;
   const orgaoPublicoVal = watch("orgaoPublico") ?? false;
-  // Informações fiscais: seção avançada, recolhida por padrão (só abre quem vai emitir nota).
-  const [fiscalAberto, setFiscalAberto] = useState(false);
+  const empresa = !ehPessoaFisica(tipoPessoa);
 
   async function buscarCnpj() {
     const cnpj = watch("cpfCnpj")?.replace(/\D/g, "") ?? "";
@@ -330,9 +367,15 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       if (data.nome) { setValue("nome", data.nome); setRazaoSocialBloqueada(true); }
       setCnpjInfo({ nome: data.nome ?? "", cidade: data.cidade, estado: data.estado });
       // Cliente que já existe: o fantasia e o Simples só se estiverem vazios (o que já está no cadastro fica)
-      if (data.nomeFantasia && (!isEditing || !(watch("nomeFantasia") ?? "").trim())) setValue("nomeFantasia", data.nomeFantasia);
+      const fantasia = data.nomeFantasia || data.nome;
+      // (o cadastro sem fantasia mostra a razão social no lugar dele: continua vazio)
+      const noCampo = (watch("nomeFantasia") ?? "").trim();
+      const semFantasia = !noCampo || (isEditing && !initialData!.nomeFantasia?.trim() && noCampo === initialData!.nome);
+      if (fantasia && ((data.nomeFantasia && !isEditing) || semFantasia)) setValue("nomeFantasia", fantasia);
+      if (data.dataAbertura && !watch("dataNascimento")) setValue("dataNascimento", data.dataAbertura as any, { shouldDirty: true });
+      if (data.nome) abrirSecao("fiscais");
       // A opção pelo Simples vem na consulta federal (quando disponível); IE/IM/Suframa não vêm (manuais).
-      if (typeof data.optanteSimples === "boolean" && (!isEditing || initialData!.optanteSimples == null)) { setValue("optanteSimples", data.optanteSimples); setFiscalAberto(true); }
+      if (typeof data.optanteSimples === "boolean" && (!isEditing || initialData!.optanteSimples == null)) setValue("optanteSimples", data.optanteSimples);
       // Leva H: o endereço da consulta vai para o ENDEREÇO PRINCIPAL (campos do cadastro), só se ainda não há
       // rua nem CEP (tudo ou nada: não mistura a rua digitada com o CEP/bairro/cidade da Receita)
       const atual = Object.fromEntries(CAMPOS_ENDERECO.map((c) => [c, watch(c) ?? ""]));
@@ -371,20 +414,22 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     erros.focar();
   }
 
-  // PJ4.2 (decisão 12): os locais como estão agora (a aba Endereços edita sem recarregar a página)
+  // PJ4.2 (decisão 12): os locais como estão agora (a seção Locais edita sem recarregar a página)
   const [enderecosLocais, setEnderecosLocais] = useState<{ principal?: boolean; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null }[] | null>(null);
   // Os contatos ativos como estão agora na ficha: o título "Contatos (N)" e o "Contato responsável" dos locais
   // acompanham o que se cria ou inativa ali, sem recarregar.
   const [contatosAtivos, setContatosAtivos] = useState<{ id: string; nome: string }[]>(() =>
     (initialData?.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome })));
 
-  async function onSubmit(data: ClienteInput, continuar = false) {
+  async function onSubmit(data: ClienteInput) {
     if (!podeSalvar) return;
     erros.limparTudo();
     if (!erros.validar(validarConfigDinamica())) return;
 
     const payload: any = {
       ...data,
+      ...nomesParaGravar(data.tipoPessoa, data, initialData),
+      rg: data.tipoPessoa === "FISICA" ? data.rg : null,
       // A Origem não é editável no formulário; preserva o valor já cadastrado (a edição zeraria o campo se ele
       // não viesse no payload). O Segmento voltou ao formulário (decisão de 07/12) e vem em `data`.
       origem: initialData?.origem ?? null,
@@ -443,23 +488,14 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       const saved = await res.json().catch(() => ({}));
       // Frente F, item 5: ligou ao fornecedor que já existia, criou, desligou ou recusou: a pessoa fica sabendo
       if (saved?.avisoPerfil) toast(saved.avisoPerfil, saved.perfilFornecedor?.acao === "recusado" ? "erro" : "info");
-      // Cliente NOVO: qualquer salvar aterrissa na ficha do criado (UX-2/E5) —
-      // o fluxo do balcão continua dali ("Nova OS", contatos, endereços…)
-      if (!isEditing && saved?.id) {
-        // Salvar: a ficha (com o "Novo ▾"); Salvar e continuar: segue na edição
-        abrirFichaCriada(continuar ? `/clientes/${saved.id}/editar?criado=1` : `/clientes/${saved.id}?criado=1`);
-      } else if (continuar) {
-        // Fica na mesma tela: o aviso de sair sem salvar não pergunta mais (até a próxima alteração)
-        marcarFormularioSalvo();
-        toast("Cliente salvo.");
-        router.refresh();
-      } else {
-        // Salvou a edição: volta para a ficha do cliente, em consulta, na aba em que estava
-        // Cadastros iguais ao Field: no painel (aberta pela lista), a ficha volta no mesmo painel. Aberta por um link (fora
-        // do painel), /clientes/<id> é interceptado pela camada da lista: a ficha carrega de novo, já no painel dela
-        const destino = aba === "geral" ? fichaHref : `${fichaHref}?aba=${aba}`;
-        if (painel) { router.push(destino); router.refresh(); } else window.location.assign(destino);
-      }
+      // Cadastro NOVO: aterrissa na ficha do criado (UX-2/E5): "Nova OS", contatos e locais seguem dali
+      if (!isEditing && saved?.id) return abrirFichaCriada(`/clientes/${saved.id}?criado=1`);
+      marcarFormularioSalvo();
+      // Em tela cheia, volta para onde a pessoa estava (a lista com os filtros ou a ficha)
+      if (telaCheia) { toast("Cadastro salvo."); telaCheia.voltar({ salvo: true, recarregar: fichaHref }); return; }
+      // Aberta por um link (fora do painel), /clientes/<id> é interceptado pela camada da lista: a ficha carrega de novo,
+      // já no painel dela
+      if (painel) { router.push(voltar.href); router.refresh(); } else window.location.assign(voltar.href);
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
   }
 
@@ -469,7 +505,6 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     if (!novo.cliente && !novo.fornecedor) { setErroPerfis(MSG_UM_PERFIL); return; }
     setErroPerfis("");
     setPerfis(novo);
-    if (id === "cliente" && !marcar) setAba("geral");
   }
   const idFornecedor = avulso?.id ?? initialData?.fornecedor?.id ?? null;
   const regDocumento = register("cpfCnpj");
@@ -484,58 +519,54 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       setAchado(j?.existente ?? null);
     } catch { /* sem rede: o salvar confere de novo */ }
   }
-  async function salvarFornecedor(continuar: boolean) {
+  async function salvarFornecedor() {
     if (!podeSalvar || enviandoFornecedor) return;
     erros.limparTudo();
     const v = getValues();
+    if (empresa && !(v.nomeFantasia ?? "").trim()) { erros.validar({ nomeFantasia: "Informe o nome fantasia." }); return; }
     setEnviandoFornecedor(true);
     try {
+      const { cpfCnpj, telefone, email, observacoes, codigo, rg, dataNascimento, celular, pais, inscricaoEstadual, indicadorInscricaoEstadual, inscricaoMunicipal, cep, endereco, numero, complemento, bairro, cidade, estado } = v;
       const res = await fetch(avulso ? `/api/cadastros-perfis/fornecedor/${avulso.id}` : "/api/cadastros-perfis/fornecedor", {
         method: avulso ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: v.nome, tipoPessoa: v.tipoPessoa, cpfCnpj: v.cpfCnpj ?? "", telefone: v.telefone, email: v.email, observacoes: v.observacoes }),
+        body: JSON.stringify({
+          tipoPessoa, cpfCnpj: cpfCnpj ?? "", telefone, email, observacoes, codigo, rg: empresa ? null : rg, dataNascimento, celular, pais,
+          inscricaoEstadual, indicadorInscricaoEstadual, inscricaoMunicipal, cep, endereco, numero, complemento, bairro, cidade, estado,
+          // No fornecedor, "nome" é o de exibição e a razão social tem a coluna dela
+          ...(empresa ? { nome: v.nomeFantasia, razaoSocial: v.nome } : { nome: v.nome, razaoSocial: null }),
+        }),
       });
       const r = await res.json().catch(() => ({}));
-      if (!res.ok) { if (r?.existente) setAchado(r.existente); erros.erroDaApi(r, "Erro ao salvar o cadastro."); return; }
+      if (!res.ok) {
+        if (r?.existente) setAchado(r.existente);
+        if (empresa && r?.campos?.nome) { r.campos.nomeFantasia = r.campos.nome; delete r.campos.nome; }
+        erros.erroDaApi(r, "Erro ao salvar o cadastro."); return;
+      }
       marcarFormularioSalvo();
       toast("Cadastro salvo.");
-      if (continuar) { if (avulso) router.refresh(); else window.location.assign(r.href); }
-      else window.location.assign("/clientes?perfil=fornecedores");
+      if (telaCheia) telaCheia.voltar({ salvo: true }); else window.location.assign("/clientes?perfil=fornecedores");
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
     finally { setEnviandoFornecedor(false); }
   }
 
   const qtdAnexos = isEditing ? (initialData!.anexos?.length ?? 0) : anexosNovos.length;
 
-  // Anotação do Edione: Dados · Locais · Portal · Anexos · Histórico · Comunicação (Histórico e Comunicação entre as
-  // últimas). IN-20 (decisão de 17/12): a aba "Atendimento" (que se confundia com a tela Atendimento) entrou no
-  // Histórico, que tem as atividades e as OS do cliente além do cadastro e de tudo o que aconteceu. O que só existe
-  // depois de salvar (histórico, comunicação, portal) não aparece no cliente novo. O id "enderecos" fica (?aba= dos
-  // links antigos); o rótulo segue o vocabulário (docs/vocabulario.md).
-  // Na consulta, a ordem do Field: Geral (com os locais e os contatos), Anexos e Histórico; depois os do Frivo (Portal
-  // e Comunicação). Modelos e Campos customizados do Field não têm par (docs/os-field/cliques-cadastros.md)
-  const ABAS = consulta ? [
+  // A ficha em consulta, na ordem do Field: Geral (com os locais e os contatos), Anexos e Histórico; depois os do Frivo
+  // (Portal e Comunicação). IN-20: a aba "Atendimento" entrou no Histórico. Modelos e Campos customizados do Field não têm
+  // par (docs/os-field/cliques-cadastros.md). O formulário (novo e editar) não tem abas: são seções da mesma página
+  const ABAS = [
     { id: "geral", label: "Geral", icone: FileText },
-    { id: "documentos", label: "Anexos", icone: Paperclip, badge: qtdAnexos, zero: true },
+    { id: "documentos", label: "Anexos", icone: Paperclip, badge: qtdAnexos },
     { id: "historico", label: "Histórico", icone: History },
     { id: "portal", label: "Portal", icone: Headset },
     { id: "comunicacao", label: "Comunicação", icone: Send },
-  ] : [
-    { id: "geral", label: "Dados", icone: FileText },
-    { id: "enderecos", label: "Locais", icone: MapPin },
-    // Portal: o acesso é por contato salvo; no cliente novo a aba ficaria vazia (IN-07)
-    ...(isEditing ? [{ id: "portal", label: "Portal", icone: Headset }] : []),
-    { id: "documentos", label: "Anexos", icone: Paperclip, badge: qtdAnexos },
-    ...(isEditing ? [
-      { id: "historico", label: "Histórico", icone: History },
-      { id: "comunicacao", label: "Comunicação", icone: Send },
-    ] : []),
-  ].filter((t) => perfis.cliente || t.id === "geral" || (isEditing && t.id === "historico"));
+  ];
+  /** O estado de cada bloco: aba na consulta, seção que recolhe no formulário */
+  const secao = (id: string) => ({ id, consulta, aberta: naTela(id), aoAlternar: () => alternarSecao(id), erros: erros.porAba[id] ?? 0 });
 
-  const salvarCliente = handleSubmit((d) => onSubmit(d, false), onError);
-  const salvarClienteEContinuar = handleSubmit((d) => onSubmit(d, true), onError);
+  const salvarCliente = handleSubmit((d) => onSubmit(d), onError);
   // Só fornecedor: grava em fornecedores (sem as regras do cliente); o resto, como sempre
-  const salvar = (e?: React.BaseSyntheticEvent) => { if (soFornecedor) { e?.preventDefault(); return salvarFornecedor(false); } return salvarCliente(e); };
-  const salvarEContinuar = (e?: React.BaseSyntheticEvent) => { if (soFornecedor) { e?.preventDefault(); return salvarFornecedor(true); } return salvarClienteEContinuar(e); };
+  const salvar = (e?: React.BaseSyntheticEvent) => { if (soFornecedor) { e?.preventDefault(); return salvarFornecedor(); } return salvarCliente(e); };
 
   // Cabeçalho: só o que importa (lib/clientes/cabecalho) e o botão único "Novo ▾" (na consulta, cliente ativo)
   const nomeExibido = isEditing ? (initialData!.nomeFantasia || initialData!.nome) : avulso ? avulso.nome : "Novo cadastro";
@@ -553,7 +584,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const editarHref = consulta && podeSalvar ? (aba === "geral" ? `${fichaHref}/editar` : `${fichaHref}/editar?aba=${aba}`) : null;
   const voltar = consulta || !isEditing
     ? { href: avulso || perfilInicial === "fornecedor" ? "/clientes?perfil=fornecedores" : "/clientes", rotulo: "Voltar para a lista" }
-    : { href: aba === "geral" ? fichaHref : `${fichaHref}?aba=${aba}`, rotulo: "Voltar para a ficha do cliente" };
+    : { href: ["documentos", "historico", "portal", "comunicacao"].includes(abaPedida) ? `${fichaHref}?aba=${abaPedida}` : fichaHref, rotulo: "Voltar para a ficha do cliente" };
 
   const acoesEdicao = consulta || !podeSalvar ? null : (
     <>
@@ -561,9 +592,6 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           cliente), o Cancelar dela: volta para onde a pessoa estava, com o mesmo aviso */}
       {telaCheia ? <SairDaTela aoSairFora={() => router.push(voltar.href)} className="min-h-[44px]" />
         : <Link href={voltar.href} className="btn-secondary min-h-[44px]" data-cancelar-cliente>Cancelar</Link>}
-      <Button type="button" variant="outline" className="min-h-[44px]" loading={isSubmitting || enviandoFornecedor} onClick={salvarEContinuar} data-salvar-continuar>
-        <span className="hidden sm:inline">Salvar e continuar</span><span className="sm:hidden">Continuar</span>
-      </Button>
       <Button type="button" variant="primary" className="min-h-[44px]" loading={isSubmitting || enviandoFornecedor} onClick={salvar} data-salvar-cliente>
         <FileCheck className="w-4 h-4" /> Salvar
       </Button>
@@ -584,9 +612,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     <form ref={erros.ref} onSubmit={salvar} className={telaCheia ? undefined : "min-h-full -m-6 bg-surface-page p-4 sm:p-6"} noValidate>
       {isEditing && <NomeNaTrilha id={initialData!.id} nome={initialData!.nomeFantasia || initialData!.nome} />}
       <div className="space-y-5">
-        {/* Na tela cheia (Novo cliente), o título fica na barra dela e os botões no rodapé fixo */}
+        {/* Na tela cheia (novo e editar), o título fica na barra dela; no rodapé fixo, Cancelar à esquerda e Salvar à direita */}
         {telaCheia ? (
-          <RodapeTelaCheia><div className="flex items-center justify-end gap-2" data-rodape-cliente="tela-cheia">{acoesEdicao}</div></RodapeTelaCheia>
+          <RodapeTelaCheia><div className="flex items-center justify-between gap-2" data-rodape-cliente="tela-cheia">{acoesEdicao}</div></RodapeTelaCheia>
         ) : (
           <CabecalhoCliente
             titulo={nomeExibido}
@@ -609,12 +637,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
         <ResumoDeErros />
 
-        <div className="bg-white rounded-card shadow-card border border-surface-border overflow-hidden">
+        <div className={consulta ? "bg-white rounded-card shadow-card border border-surface-border overflow-hidden" : undefined} data-uma-pagina={consulta ? undefined : ""}>
           {/* Abas: no celular rolam de lado (uma linha), sem quebrar em três */}
-          <nav className="flex gap-1 px-3 sm:px-4 pt-3 border-b border-surface-border overflow-x-auto" role="tablist" data-abas-cliente>
+          {consulta && <nav className="flex gap-1 px-3 sm:px-4 pt-3 border-b border-surface-border overflow-x-auto" role="tablist" data-abas-cliente>
             {ABAS.map((t) => {
               const ativa = aba === t.id;
-              const nErros = erros.porAba[t.id] ?? 0;
               return (
                 <button
                   key={t.id} type="button" role="tab" aria-selected={ativa} onClick={() => setAba(t.id)} data-aba={t.id}
@@ -625,16 +652,15 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                 >
                   <t.icone className="w-4 h-4" aria-hidden />
                   {t.label}
-                  {t.badge != null && (t.badge > 0 || ("zero" in t && t.zero)) && (
+                  {t.badge != null && (
                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary-500 text-white min-w-[1.25rem] text-center" data-selo-aba={t.id}>{t.badge}</span>
                   )}
-                  <IndicadorErroAba n={nErros} />
                 </button>
               );
             })}
-          </nav>
+          </nav>}
 
-          <div className="p-4 sm:p-6 lg:p-8">
+          <div className={consulta ? "p-4 sm:p-6 lg:p-8" : undefined}>
           {consulta && (
             <div className={cn("space-y-8", aba !== "geral" && "hidden")} data-ficha-cliente>
               {/* Como no Field: Dados do cliente e Dados da localização à esquerda; Contatos numa coluna à direita */}
@@ -669,12 +695,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               <FichaCliente cliente={initialData!} layoutField />
             </div>
           )}
-          <fieldset disabled={!podeSalvar && !consulta} className="min-w-0">
+          <fieldset disabled={!podeSalvar && !consulta} className={cn("min-w-0", !consulta && "space-y-4")}>
 
       {/* DADOS — na consulta é a ficha (acima): o formulário nem é montado */}
-      {!consulta && (
-      <Painel ativo={aba === "geral"} id="geral">
-        <FormSection title="Identificação" icon={<Building2 className="w-3.5 h-3.5" />}>
+      {!consulta && (<>
+        <SecaoCadastro {...secao("geral")} titulo="Dados gerais" icone={<Building2 className="w-4 h-4" />}>
           {isEditing && (
             <div className="flex items-center gap-3 pb-1">
               <LogoUpload compacto clienteId={initialData!.id} logoInicial={initialData!.logo} />
@@ -693,9 +718,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                 <Input {...regDocumento} onBlur={(e) => { void regDocumento.onBlur(e); void conferirExistente(e.target.value); }}
                   placeholder={tipoPessoa === "ESTRANGEIRA" ? "Passaporte ou identificação fiscal" : tipoPessoa === "FISICA" ? "000.000.000-00" : "00.000.000/0001-00"} valido={!erros.erroDe("cpfCnpj") && !!cnpjInfo} className="flex-1" />
                 {tipoPessoa === "JURIDICA" && (
-                  <Button type="button" variant="secondary" loading={buscandoCnpj} onClick={buscarCnpj} className="shrink-0" data-consultar-cnpj>
+                  <Button type="button" variant="secondary" loading={buscandoCnpj} onClick={buscarCnpj} aria-label="Consultar dados" className="shrink-0" data-consultar-cnpj>
                     {!buscandoCnpj && <Search className="w-4 h-4" />}
-                    <span className="hidden sm:inline ml-1">Consultar</span>
+                    <span className="ml-1">Consultar<span className="max-sm:hidden"> dados</span></span>
                   </Button>
                 )}
               </div>
@@ -732,8 +757,66 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               </FormField>
             </FormGrid>
           )}
-          <FormGrid>
-            <FormField label={tipoPessoa === "FISICA" ? "Nome completo" : "Razão social"} required name="nome">
+          {/* Na empresa, o nome fantasia vem primeiro e é obrigatório; a razão social fica em Informações fiscais (23/12) */}
+          <FormGrid cols={3}>
+            {empresa ? (
+              <FormField label={tipoPessoa === "ESTRANGEIRA" ? "Nome" : "Nome fantasia"} required name="nomeFantasia" className="sm:col-span-2">
+                <Input {...register("nomeFantasia")} maxLength={NOME_CLIENTE_MAX} caixa="nome" />
+              </FormField>
+            ) : (
+              <FormField label="Nome completo" required name="nome" className="sm:col-span-2">
+                <Input {...register("nome")} maxLength={NOME_CLIENTE_MAX} caixa="nome" />
+              </FormField>
+            )}
+            <FormField label="Código" name="codigo" dica="Código próprio da empresa para este cadastro. Opcional e sem repetir.">
+              <Input {...register("codigo")} maxLength={CODIGO_CADASTRO_MAX} data-campo-codigo />
+            </FormField>
+          </FormGrid>
+          {/* IN-10: o telefone, o celular e o e-mail do próprio cadastro (a lista e a OS já usam) */}
+          <div data-contato-do-cadastro>
+            <FormGrid cols={3}>
+              <FormField label="Telefone" name="telefone" formato="telefone" required={exigidos.has("telefone") && !soFornecedor}>
+                <PhoneInput {...register("telefone")} placeholder="(00) 0000-0000" />
+              </FormField>
+              <FormField label="Celular" name="celular" formato="telefone" required={exigidos.has("celular") && !soFornecedor}>
+                <PhoneInput {...register("celular")} placeholder="(00) 00000-0000" />
+              </FormField>
+              <FormField label="E-mail" name="email" formato="email" required={exigidos.has("email") && !soFornecedor}>
+                <Input {...register("email")} type="email" placeholder="contato@cliente.com.br" />
+              </FormField>
+            </FormGrid>
+          </div>
+        </SecaoCadastro>
+
+        <SecaoCadastro {...secao("adicionais")} titulo="Informações adicionais" icone={<IdCard className="w-4 h-4" />}
+          resumo={LABELS_SEGMENTO[watch("segmento") ?? ""]}>
+          <FormGrid cols={3}>
+            {!empresa && (
+              <FormField label="Apelido" name="nomeFantasia">
+                <Input {...register("nomeFantasia")} maxLength={NOME_CLIENTE_MAX} caixa="nome" />
+              </FormField>
+            )}
+            {!empresa && <FormField label="RG" name="rg"><Input {...register("rg")} maxLength={20} data-campo-rg /></FormField>}
+            <FormField label={empresa ? "Data de abertura" : "Data de nascimento"} name="dataNascimento">
+              <InputData value={(watch("dataNascimento") as unknown as string) || ""} aria-label={empresa ? "Data de abertura" : "Data de nascimento"}
+                onChange={(v) => setValue("dataNascimento", v as any, { shouldDirty: true })} />
+            </FormField>
+            {/* CLI-04 (decisão de 07/12): o Segmento volta ao formulário; a lista já filtra e mostra por ele */}
+            {perfis.cliente && (
+              <FormField label="Segmento" name="segmento">
+                <Select {...register("segmento")} placeholder="Sem segmento" data-segmento-cliente>
+                  {Object.entries(LABELS_SEGMENTO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+                </Select>
+              </FormField>
+            )}
+          </FormGrid>
+        </SecaoCadastro>
+
+        {/* Informações fiscais: recolhida por padrão, abre com a busca do CNPJ. A razão social fica aqui, como no Conta Azul */}
+        <SecaoCadastro {...secao("fiscais")} titulo="Informações fiscais" icone={<Receipt className="w-4 h-4" />} resumo={empresa ? watch("nome") : undefined}>
+          <div className="space-y-4" data-secao-fiscal>
+            {empresa && (
+              <FormField label="Razão social" name="nome" hint={(watch("nome") ?? "").trim() ? undefined : "Sem razão social, a nota fiscal sai com o nome fantasia."}>
               <div className="relative">
                 <Input {...register("nome")} maxLength={NOME_CLIENTE_MAX} caixa="nome" valido={!erros.erroDe("nome") && razaoSocialBloqueada} readOnly={razaoSocialBloqueada} className={razaoSocialBloqueada ? "bg-surface-linha text-ink-muted pr-20" : ""} />
                 {razaoSocialBloqueada && (
@@ -745,90 +828,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                   </div>
                 )}
               </div>
-            </FormField>
-            {!soFornecedor && (
-              <FormField label={tipoPessoa === "FISICA" ? "Apelido" : "Nome fantasia"} name="nomeFantasia">
-                <Input {...register("nomeFantasia")} maxLength={NOME_CLIENTE_MAX} caixa="nome" />
               </FormField>
             )}
-          </FormGrid>
-          {/* IN-10: o telefone, o celular e o e-mail do próprio cadastro (a lista e a OS já usam) */}
-          <div data-contato-do-cadastro>
-            <FormGrid cols={3}>
-              <FormField label="Telefone" name="telefone" formato="telefone" required={exigidos.has("telefone")}>
-                <PhoneInput {...register("telefone")} placeholder="(00) 0000-0000" />
-              </FormField>
-              {!soFornecedor && (
-                <FormField label="Celular" name="celular" formato="telefone" required={exigidos.has("celular")}>
-                  <PhoneInput {...register("celular")} placeholder="(00) 00000-0000" />
-                </FormField>
-              )}
-              <FormField label="E-mail" name="email" formato="email" required={exigidos.has("email")}>
-                <Input {...register("email")} type="email" placeholder="contato@cliente.com.br" />
-              </FormField>
-            </FormGrid>
-          </div>
-        </FormSection>
-
-        {/* Tela única: as seções do cliente só com a etiqueta Cliente (desmarcar esconde; nada é apagado) */}
-        {perfis.cliente && (<>
-        {/* Endereço principal (o de cobrança e da nota fiscal): campos do cadastro, preenchidos pela consulta do
-            CNPJ ou pelo CEP. Os locais de atendimento ficam na aba Endereços. */}
-        <FormSection title="Endereço principal" icon={<MapPin className="w-3.5 h-3.5" />} dica={DICA_ENDERECO_PRINCIPAL}>
-          <div className="space-y-4" data-endereco-principal>
-            <FormGrid cols={3}>
-              {/* O campo de CEP de todo formulário (lib/cep pelo CampoCep): completou, preenche rua, bairro, cidade e UF */}
-              <CampoCep nome="cep" required={exigidos.has("cep")} valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
-                onEndereco={(d) => {
-                  const novo = enderecoDoCep({ endereco: watch("endereco"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado") }, d, { logradouro: "endereco", bairro: "bairro", cidade: "cidade", estado: "estado" });
-                  for (const [k, v] of Object.entries(novo)) setValue(k as "endereco", (v as string) ?? "", { shouldDirty: true });
-                }} />
-              <FormField label="Logradouro" className="sm:col-span-2" name="endereco">
-                <Input {...register("endereco")} caixa="endereco" placeholder="Rua, avenida…" />
-              </FormField>
-            </FormGrid>
-            <FormGrid cols={3}>
-              <FormField label="Número" name="numero"><Input {...register("numero")} /></FormField>
-              <FormField label="Complemento"><Input {...register("complemento")} caixa="endereco" /></FormField>
-              <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
-            </FormGrid>
-            <FormGrid cols={3}>
-              {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
-              <FormField label="Cidade" className="sm:col-span-2" name="cidade">
-                <CampoMunicipio cidade={watch("cidade") ?? ""} uf={watch("estado") ?? ""}
-                  onChange={({ cidade, uf }) => { setValue("cidade", cidade, { shouldDirty: true }); setValue("estado", uf, { shouldDirty: true }); }} />
-              </FormField>
-              <FormField label="UF">
-                <Select {...register("estado")} placeholder="UF">
-                  {ESTADOS_BR.map((uf) => (<option key={uf} value={uf}>{uf}</option>))}
-                </Select>
-              </FormField>
-            </FormGrid>
-          </div>
-        </FormSection>
-
-        <div id="contatos" className="scroll-mt-24" data-secao-contatos>
-        <FormSection title="Contatos" icon={<Users className="w-3.5 h-3.5" />}>
-          {isEditing ? (
-            <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
-              sugestao={sugestaoContato ? { nome: watch("nome"), email: sugestaoContato.email, telefone: sugestaoContato.telefone } : null}
-              prefillNonce={consultaNonce} />
-          ) : (
-            <ContatosLocal contatos={contatosNovos} onChange={setContatosNovos} />
-          )}
-        </FormSection>
-        </div>
-
-        {/* Informações fiscais — recolhida por padrão: só abre quem vai emitir nota */}
-        <div className="space-y-4">
-          <button type="button" onClick={() => setFiscalAberto((v) => !v)} aria-expanded={fiscalAberto} data-secao-fiscal-toggle
-            className="flex items-center gap-2 w-full min-h-[44px] text-xs font-semibold text-ink-muted uppercase tracking-wider border-b border-surface-border">
-            <span className="text-acento"><Receipt className="w-3.5 h-3.5" /></span>
-            Informações fiscais
-            <ChevronDown className={cn("w-4 h-4 ml-auto text-ink-muted transition-transform", fiscalAberto && "rotate-180")} />
-          </button>
-          {fiscalAberto && (
-            <div className="space-y-4" data-secao-fiscal>
+            {perfis.cliente && (
               <FormGrid>
                 <FormField label="Optante pelo Simples Nacional?" dica="Ao marcar Sim, não há retenção de PIS, Cofins e CSLL nas notas de serviço deste cliente.">
                   <div className="flex gap-2" role="radiogroup" aria-label="Optante pelo Simples Nacional">
@@ -856,39 +858,107 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                   </div>
                 </FormField>
               </FormGrid>
-              <FormGrid>
-                <FormField label="Indicador de Inscrição estadual">
-                  <Select {...register("indicadorInscricaoEstadual")} placeholder="Selecione">
-                    <option value="CONTRIBUINTE">Contribuinte</option>
-                    <option value="ISENTO">Isento</option>
-                    <option value="NAO_CONTRIBUINTE">Não contribuinte</option>
-                  </Select>
-                </FormField>
-              </FormGrid>
-              <FormGrid>
-                <FormField label="Inscrição estadual"><Input {...register("inscricaoEstadual")} placeholder="Isento ou número" /></FormField>
-                <FormField label="Inscrição municipal"><Input {...register("inscricaoMunicipal")} placeholder="Número" /></FormField>
-              </FormGrid>
+            )}
+            <FormGrid>
+              <FormField label="Indicador de Inscrição estadual">
+                <Select {...register("indicadorInscricaoEstadual")} placeholder="Selecione">
+                  <option value="CONTRIBUINTE">Contribuinte</option>
+                  <option value="ISENTO">Isento</option>
+                  <option value="NAO_CONTRIBUINTE">Não contribuinte</option>
+                </Select>
+              </FormField>
+            </FormGrid>
+            <FormGrid>
+              <FormField label="Inscrição estadual"><Input {...register("inscricaoEstadual")} placeholder="Isento ou número" /></FormField>
+              <FormField label="Inscrição municipal"><Input {...register("inscricaoMunicipal")} placeholder="Número" /></FormField>
+            </FormGrid>
+            {perfis.cliente && (
               <FormGrid>
                 <FormField label="Inscrição SUFRAMA"><Input {...register("inscricaoSuframa")} placeholder="Número (Zona Franca)" /></FormField>
               </FormGrid>
-            </div>
+            )}
+          </div>
+        </SecaoCadastro>
+
+        {/* Endereço principal (o de cobrança e da nota fiscal): campos do cadastro, preenchidos pela consulta do
+            CNPJ ou pelo CEP. Os locais de atendimento ficam na aba Endereços. */}
+        <SecaoCadastro {...secao("endereco")} titulo={soFornecedor ? "Endereço" : "Endereço principal"} icone={<MapPin className="w-4 h-4" />} dica={soFornecedor ? undefined : DICA_ENDERECO_PRINCIPAL}
+          resumo={[watch("cidade"), watch("estado")].filter(Boolean).join(", ")}>
+          <div className="space-y-4" data-endereco-principal>
+            <FormGrid cols={3}>
+              {/* O campo de CEP de todo formulário (lib/cep pelo CampoCep): completou, preenche rua, bairro, cidade e UF */}
+              <CampoCep nome="cep" required={exigidos.has("cep") && !soFornecedor} valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
+                onEndereco={(d) => {
+                  const novo = enderecoDoCep({ endereco: watch("endereco"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado") }, d, { logradouro: "endereco", bairro: "bairro", cidade: "cidade", estado: "estado" });
+                  for (const [k, v] of Object.entries(novo)) setValue(k as "endereco", (v as string) ?? "", { shouldDirty: true });
+                }} />
+              <FormField label="Logradouro" className="sm:col-span-2" name="endereco">
+                <Input {...register("endereco")} caixa="endereco" placeholder="Rua, avenida…" />
+              </FormField>
+            </FormGrid>
+            <FormGrid cols={3}>
+              <FormField label="Número" name="numero"><Input {...register("numero")} /></FormField>
+              <FormField label="Complemento"><Input {...register("complemento")} caixa="endereco" /></FormField>
+              <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
+            </FormGrid>
+            <FormGrid cols={3}>
+              {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
+              <FormField label="Cidade" className="sm:col-span-2" name="cidade">
+                <CampoMunicipio cidade={watch("cidade") ?? ""} uf={watch("estado") ?? ""}
+                  onChange={({ cidade, uf }) => { setValue("cidade", cidade, { shouldDirty: true }); setValue("estado", uf, { shouldDirty: true }); }} />
+              </FormField>
+              <FormField label="UF">
+                <Select {...register("estado")} placeholder="UF">
+                  {ESTADOS_BR.map((uf) => (<option key={uf} value={uf}>{uf}</option>))}
+                </Select>
+              </FormField>
+            </FormGrid>
+          </div>
+        </SecaoCadastro>
+
+        {/* Tela única: as seções do cliente só com a etiqueta Cliente (desmarcar esconde; nada é apagado) */}
+        {perfis.cliente && (<>
+
+        <div id="contatos" className="scroll-mt-24" data-secao-contatos>
+        <SecaoCadastro {...secao("contatos")} titulo="Contatos" icone={<Users className="w-4 h-4" />} selo={isEditing ? contatosAtivos.length : contatosNovos.length}>
+          {isEditing ? (
+            <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
+              sugestao={sugestaoContato ? { nome: watch("nome"), email: sugestaoContato.email, telefone: sugestaoContato.telefone } : null}
+              prefillNonce={consultaNonce} />
+          ) : (
+            <ContatosLocal contatos={contatosNovos} onChange={setContatosNovos} />
           )}
+        </SecaoCadastro>
         </div>
 
-        <FormSection title="Comercial" icon={<DollarSign className="w-3.5 h-3.5" />}>
-          <FormGrid>
-            {/* CLI-04 (decisão de 07/12): o Segmento volta ao formulário; a lista já filtra e mostra por ele */}
-            <FormField label="Segmento" name="segmento">
-              <Select {...register("segmento")} placeholder="Sem segmento" data-segmento-cliente>
-                {Object.entries(LABELS_SEGMENTO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
-              </Select>
-            </FormField>
-          </FormGrid>
-        </FormSection>
+        {/* LOCAIS: os locais do cliente (unidades no banco), ligados às OS, aos equipamentos, aos contratos e ao PMOC.
+            Quem pode editar o cliente adiciona, edita e inativa daqui; na consulta, a lista está na aba Geral. */}
+        <SecaoCadastro {...secao("enderecos")} titulo="Locais" icone={<MapPin className="w-4 h-4" />} dica={DICA_LOCAIS}
+          selo={isEditing ? (enderecosLocais ?? initialData!.unidades ?? []).length : unidadesNovas.length}>
+          {isEditing ? (
+            <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
+              somenteLeitura={!pode("clientes", "editar")}
+              contatos={(initialData!.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
+              razaoSocialCliente={tipoPessoa === "FISICA" ? null : watch("nome")}
+              enderecoCliente={{ endereco: watch("endereco"), numero: watch("numero"), complemento: watch("complemento"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado"), cep: watch("cep"), telefone: initialData!.telefone }}
+              onLocais={setEnderecosLocais}
+              onEnderecoClienteAtualizado={(e) => {
+                // PJ4.2 (decisão 12): o local Principal levou junto o endereço principal (com o "sim"): o formulário
+                // passa a mostrar o novo — salvar depois não volta ao antigo
+                for (const c of CAMPOS_ENDERECO) setValue(c, e[c] ?? "");
+              }} />
+          ) : (
+            <div className="space-y-3">
+              {temEndereco(enderecoAtual) && (
+                <p className="text-sm text-ink-muted" data-principal-automatico>O endereço principal vira o local principal ao salvar, com o nome do cliente.</p>
+              )}
+              <UnidadesLocal unidades={unidadesNovas} onChange={setUnidadesNovas} principalNoCadastro={temEndereco(enderecoAtual)} />
+            </div>
+          )}
+        </SecaoCadastro>
 
         {/* Cobrança e faturamento: para onde vão as faturas/cobranças (sem e-mail/WhatsApp, vai ao contato principal) */}
-        <FormSection title="Cobrança e faturamento" icon={<Wallet className="w-3.5 h-3.5" />}>
+        <SecaoCadastro {...secao("cobranca")} titulo="Cobrança e faturamento" icone={<Wallet className="w-4 h-4" />} resumo={emailsFaturamento.join(", ")}>
           <FormGrid>
             <FormField label="E-mails de cobrança" name="emailsFaturamento" dica="Pode informar mais de um e-mail. Sem nenhum, a cobrança vai para o e-mail do contato principal do cliente.">
               <EmailsInput value={emailsFaturamento} onChange={setEmailsFaturamento} />
@@ -962,85 +1032,36 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               dica="No Faturar o mês, cada contrato do cliente sai numa fatura própria; as OS e os orçamentos avulsos, numa fatura à parte."
             />
           </ToggleGroup>
-        </FormSection>
+        </SecaoCadastro>
 
         </>)}
 
         {/* As do fornecedor só com a etiqueta Fornecedor (os anexos existem depois de gravado) */}
         {perfis.fornecedor && idFornecedor && (
-          // (o componente já traz o título "Anexos")
-          <div className="mb-8" data-secao-fornecedor><AnexosFornecedor fornecedorId={idFornecedor} somenteLeitura={!podeFornecedor} /></div>
+          <SecaoCadastro {...secao("anexos-fornecedor")} titulo={perfis.cliente ? "Anexos do fornecedor" : "Anexos"} icone={<Paperclip className="w-4 h-4" />}>
+            <div data-secao-fornecedor><AnexosFornecedor fornecedorId={idFornecedor} somenteLeitura={!podeFornecedor} semTitulo /></div>
+          </SecaoCadastro>
         )}
 
-        <FormSection title="Observações" icon={<FileText className="w-3.5 h-3.5" />}>
-          <FormField label="Observações internas">
+        <SecaoCadastro {...secao("observacoes")} titulo="Observações" icone={<StickyNote className="w-4 h-4" />}>
+          <FormField label="Observações internas" name="observacoes">
             <Textarea {...register("observacoes")} placeholder="Informações adicionais…" rows={3} />
           </FormField>
-        </FormSection>
-      </Painel>
-      )}
+        </SecaoCadastro>
+      </>)}
 
-      {/* LOCAIS — os locais do cliente (unidades no banco): ligados às OS, aos equipamentos, aos contratos e ao PMOC.
-          Na consulta também: a lista é a mesma, e quem pode editar o cliente adiciona, edita e inativa daqui. */}
-      {!consulta && <Painel ativo={aba === "enderecos"} id="enderecos">
-        <FormSection title="Locais" icon={<MapPin className="w-3.5 h-3.5" />} dica={DICA_LOCAIS}>
-          {isEditing ? (
-            <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
-              somenteLeitura={!pode("clientes", "editar")}
-              contatos={(initialData!.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
-              razaoSocialCliente={tipoPessoa === "FISICA" ? null : watch("nome")}
-              enderecoCliente={{ endereco: watch("endereco"), numero: watch("numero"), complemento: watch("complemento"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado"), cep: watch("cep"), telefone: initialData!.telefone }}
-              onLocais={setEnderecosLocais}
-              onEnderecoClienteAtualizado={(e) => {
-                // PJ4.2 (decisão 12): o local Principal levou junto o endereço principal (com o "sim"): o formulário
-                // passa a mostrar o novo — salvar depois não volta ao antigo
-                for (const c of CAMPOS_ENDERECO) setValue(c, e[c] ?? "");
-              }} />
-          ) : (
-            <div className="space-y-3">
-              {temEndereco(enderecoAtual) && (
-                <p className="text-sm text-ink-muted" data-principal-automatico>O endereço principal vira o local principal ao salvar, com o nome do cliente.</p>
-              )}
-              <UnidadesLocal unidades={unidadesNovas} onChange={setUnidadesNovas} principalNoCadastro={temEndereco(enderecoAtual)} />
-            </div>
-          )}
-        </FormSection>
-      </Painel>}
-
-      {/* HISTÓRICO — as atividades e as OS do cliente (a antiga aba Atendimento, IN-20), o cadastro de e para e o
-          automático (OS, orçamentos, faturas e pagamentos, pedidos, portal, e-mails, contratos e notas). Igual na
-          consulta e na edição */}
-      {isEditing && (
-        <Painel ativo={aba === "historico"} id="historico">
-          <FormSection title="Histórico do cliente" icon={<History className="w-3.5 h-3.5" />}>
-            <HistoricoCadastroCliente clienteId={initialData!.id} ativo={aba === "historico"} />
-          </FormSection>
-          {conversasWhatsapp.length > 0 && (
-            <FormSection title="Conversas do WhatsApp" icon={<MessageCircle className="w-3.5 h-3.5" />}>
-              <ConversasWhatsappCliente conversas={conversasWhatsapp} />
-            </FormSection>
-          )}
-        </Painel>
-      )}
-
-      {isEditing && (
-        <Painel ativo={aba === "comunicacao"} id="comunicacao">
-          <FormSection title="Preferências de comunicação" icon={<Send className="w-3.5 h-3.5" />} dica={`Quais contatos recebem cada tipo de comunicação e por qual canal. Os contatos ficam na aba ${consulta ? "Geral" : "Dados"}.`}>
-            <fieldset disabled={consulta} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={aba === "comunicacao"} onGerenciar={irParaContatos} linkContatos={linkContatos} /></fieldset>
-          </FormSection>
-        </Painel>
-      )}
-
-      <Painel ativo={aba === "documentos"} id="documentos">
-        <FormSection title="Anexos" icon={<Paperclip className="w-3.5 h-3.5" />}>
+      {/* Os anexos do cliente, o acesso ao portal, o histórico e a comunicação: abas na consulta, seções na edição. O que só
+          existe depois de salvar (portal, histórico, comunicação) não aparece no cadastro novo (IN-07). */}
+      {(consulta || perfis.cliente) && (
+        <SecaoCadastro {...secao("documentos")} titulo="Anexos" icone={<Paperclip className="w-4 h-4" />} selo={consulta ? undefined : qtdAnexos}>
           {isEditing
             ? <AnexosManager clienteId={initialData!.id} anexosIniciais={initialData!.anexos ?? []} somenteLeitura={consulta} />
             : <AnexosLocal anexos={anexosNovos} onChange={setAnexosNovos} />}
-        </FormSection>
-      </Painel>
+        </SecaoCadastro>
+      )}
 
-      <Painel ativo={aba === "portal"} id="portal">
-        <FormSection title="Portal do cliente" icon={<Globe className="w-3.5 h-3.5" />} dica="Acesso individual por contato: convite por e-mail, senha provisória e revogação. Sem contato com acesso, ninguém deste cliente entra no portal.">
+      {isEditing && (consulta || perfis.cliente) && (
+        <SecaoCadastro {...secao("portal")} titulo="Portal do cliente" icone={<Globe className="w-4 h-4" />} dica="Acesso individual por contato: convite por e-mail, senha provisória e revogação. Sem contato com acesso, ninguém deste cliente entra no portal.">
           {!temModulo("portal") ? (
             // Loja de Módulos: o módulo desligado guarda tudo (chave e acessos de cada contato) e volta igual ao religar
             <p className="text-sm text-ink-muted border border-dashed border-surface-border rounded-card p-4" data-portal-desligado-ficha>
@@ -1059,12 +1080,32 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               Portal desligado (cadastro antigo). Salvar o acesso de um contato ou enviar o convite religa.
             </p>
           )}
-          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={irParaContatos} linkContatos={linkContatos} onAcessoLiberado={() => setPortalAtivo(true)} />}
-          {isEditing && <PortalOrcamentoLocal clienteId={initialData!.id} ativo={aba === "portal"} />}
+          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={naTela("portal")} onGerenciar={irParaContatos} linkContatos={linkContatos} onAcessoLiberado={() => setPortalAtivo(true)} />}
+          {isEditing && <PortalOrcamentoLocal clienteId={initialData!.id} ativo={naTela("portal")} />}
           </fieldset>
           )}
-        </FormSection>
-      </Painel>
+        </SecaoCadastro>
+      )}
+
+      {/* HISTÓRICO: as atividades e as OS do cliente (a antiga aba Atendimento, IN-20), o cadastro de e para e o
+          automático (OS, orçamentos, faturas e pagamentos, pedidos, portal, e-mails, contratos e notas) */}
+      {isEditing && (
+        <SecaoCadastro {...secao("historico")} titulo="Histórico do cliente" icone={<History className="w-4 h-4" />}>
+          <HistoricoCadastroCliente clienteId={initialData!.id} ativo={naTela("historico")} />
+          {conversasWhatsapp.length > 0 && (
+            <FormSection title="Conversas do WhatsApp">
+              <ConversasWhatsappCliente conversas={conversasWhatsapp} />
+            </FormSection>
+          )}
+        </SecaoCadastro>
+      )}
+
+      {isEditing && (consulta || perfis.cliente) && (
+        <SecaoCadastro {...secao("comunicacao")} titulo="Preferências de comunicação" icone={<Send className="w-4 h-4" />}
+          dica={`Quais contatos recebem cada tipo de comunicação e por qual canal. Os contatos ficam em ${consulta ? "Geral" : "Contatos"}.`}>
+          <fieldset disabled={consulta} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={naTela("comunicacao")} onGerenciar={irParaContatos} linkContatos={linkContatos} /></fieldset>
+        </SecaoCadastro>
+      )}
           </fieldset>
           </div>{/* fim do conteúdo */}
         </div>{/* fim do card */}

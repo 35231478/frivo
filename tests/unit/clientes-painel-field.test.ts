@@ -48,12 +48,12 @@ describe("cliente por cima da lista (como no Field)", () => {
     expect(mais).not.toMatch(/rotuloInativar=|rotuloReativar=|rquivad/);
     expect(mais).toMatch(/textoInativar=\{TEXTO_INATIVAR_CLIENTE\}/);
     expect(fonte("components/forms/cliente-form.tsx")).toMatch(/<MaisAcoesCliente /);
-    expect(fonte("lib/clientes/cabecalho.ts")).toMatch(/TEXTO_INATIVAR_CLIENTE = "O cliente sai da lista e volta pelo filtro Inativos\. Nada é apagado/);
+    expect(fonte("lib/clientes/cabecalho.ts")).toMatch(/TEXTO_INATIVAR_CLIENTE = "O cadastro sai da lista e fica na situação Inativo\. Nada é apagado/);
   });
 
   it("abas na consulta: Geral, Anexos e Histórico (com o antigo Atendimento, IN-20); depois Portal e Comunicação", () => {
     const form = fonte("components/forms/cliente-form.tsx");
-    const bloco = form.slice(form.indexOf("const ABAS = consulta ? ["), form.indexOf("] : [", form.indexOf("const ABAS = consulta ? [")));
+    const bloco = form.slice(form.indexOf("const ABAS = ["), form.indexOf("];", form.indexOf("const ABAS = [")));
     const ids = [...bloco.matchAll(/id: "(\w+)"/g)].map((m) => m[1]);
     expect(ids).toEqual(["geral", "documentos", "historico", "portal", "comunicacao"]);
     // o link antigo ?aba=atendimento abre o Histórico

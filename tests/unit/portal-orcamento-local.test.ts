@@ -41,7 +41,7 @@ describe("Escritório: o histórico diz com que acesso do portal o orçamento fo
 
 describe("Aba Portal: a chave 'Aprovar orçamento do local'", () => {
   it("fica na ficha do cliente, numa rota só dela, desligada até a empresa ligar", () => {
-    expect(ler("components/forms/cliente-form.tsx")).toContain('<PortalOrcamentoLocal clienteId={initialData!.id} ativo={aba === "portal"} />');
+    expect(ler("components/forms/cliente-form.tsx")).toContain('<PortalOrcamentoLocal clienteId={initialData!.id} ativo={naTela("portal")} />');
     const chave = ler("components/forms/portal-orcamento-local.tsx");
     expect(chave).toContain("/api/clientes/${clienteId}/portal-orcamento-local");
     expect(chave).toContain('label="Aprovar orçamento do local"');

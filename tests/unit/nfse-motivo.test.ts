@@ -59,9 +59,10 @@ describe("atalhos do motivo", () => {
 
 describe("telas", () => {
   const ler = (f: string) => readFileSync(f, "utf8");
-  it("gaveta da central, cartão da fatura/OS e janela de emissão usam o mesmo motivo com atalhos", () => {
-    const central = ler("components/fiscal/notas-central.tsx");
-    expect(central).toContain("<MotivoFalha motivo={n.motivo} clienteId={n.clienteId}");
+  it("tela da nota, cartão da fatura/OS e janela de emissão usam o mesmo motivo com atalhos", () => {
+    // A nota da central abre em tela própria (23/12)
+    const nota = ler("components/fiscal/visualizar-nota.tsx");
+    expect(nota).toContain("<MotivoFalha motivo={n.motivo} clienteId={n.clienteId}");
     const cartao = ler("components/fiscal/nfse-notas.tsx");
     expect(cartao).toContain("<MotivoFalha motivo={n.motivo} clienteId={n.clienteId}");
     // O erro do envio subiu para o topo da janela (antes ficava ao lado dos botões)

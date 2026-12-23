@@ -7,6 +7,10 @@ import type { MapaOrdem } from "@/lib/listagem";
 export const ORDEM_CLIENTES: MapaOrdem = {
   nome: (d) => ({ nome: d }),
   documento: (d) => ({ cpfCnpj: d }),
+  email: (d) => ({ email: { sort: d, nulls: "last" } }),
+  situacao: (d) => ({ ativo: d }),
+  // O telefone da lista vem do contato principal ou do cadastro: a página ordena pelo que aparece (lib/clientes/lista)
+  telefone: () => ({ nome: "asc" }),
   segmento: (d) => ({ segmento: { sort: d, nulls: "last" } }),
   unidades: (d) => ({ unidades: { _count: d } }),
   os: (d) => ({ ordensServico: { _count: d } }),

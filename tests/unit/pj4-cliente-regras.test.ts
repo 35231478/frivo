@@ -43,7 +43,7 @@ describe("H01 — valores do financeiro no cabeçalho", () => {
     const args = { params: Promise.resolve({ id: "c1" }), searchParams: Promise.resolve({}) };
     const ficha$ = (await import("@/app/(dashboard)/clientes/[id]/page")).default;
     const editar$ = (await import("@/app/(dashboard)/clientes/[id]/editar/page")).default;
-    const propsDe = (el: any) => (el.props.initialData ? el.props : el.props.children.props);
+    const propsDe = (el: any): any => (el.props.initialData ? el.props : propsDe(el.props.children)); // a edição está dentro da tela cheia e do aviso de sair
 
     logar(montarPermissoes({ clientes: ["visualizar", "editar"] }));
     for (const pagina of [ficha$, editar$]) {

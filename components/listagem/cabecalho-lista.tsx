@@ -78,7 +78,7 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
         {carregando && <Loader2 className="w-4 h-4 text-primary-500 animate-spin" aria-label="Carregando" />}
       </div>
       {busca && <div className={cn("order-last basis-full sm:order-none sm:basis-auto min-w-0", larguraBusca)} data-busca-lista>{busca}</div>}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-2 print:hidden">
         {filtros}
         {maisAcoes}
         {novo}

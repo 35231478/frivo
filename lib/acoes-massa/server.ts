@@ -12,12 +12,12 @@ import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
 import { LABELS_STATUS_VEICULO, TIPOS_VEICULO, lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
 import { LABELS_FUNCAO, LABELS_STATUS_COLABORADOR, lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
-import { whereClientes, whereContratos, whereMedicoes, whereOrcamentos } from "@/lib/listas/filtros";
+import { whereClientes, whereContratos, whereFornecedoresAvulsos, whereMedicoes, whereOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo } from "@/lib/periodo";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
-import { ocultaDadosPessoais } from "@/lib/permissoes";
+import { ocultaDadosPessoais, pode, type Acao } from "@/lib/permissoes";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
@@ -30,10 +30,12 @@ import { emitirNfseDaFatura } from "@/lib/nfse/emitir-lote-server";
 import { emitirNfseDoOrcamento } from "@/lib/nfse/emitir-orcamento-server";
 import type { EntidadeCadastro } from "@/lib/cadastros/registro";
 import {
-  cancelarOrcamento, cancelarOs, excluirOrcamento, definirAtivoCadastro, definirAtivoCliente, definirAtivoEquipamento, gerarQrEquipamento, inativarColaborador,
+  cancelarOrcamento, cancelarOs, excluirOrcamento, definirAtivoCadastro, definirAtivoEquipamento, gerarQrEquipamento, inativarColaborador,
   inativarVeiculo, reativarColaborador, reativarContrato, reativarOrcamento, reativarVeiculo, suspenderContrato,
   type ContextoItem, type ResultadoItem,
 } from "@/lib/acoes-massa/regras";
+import { definirAtivoDoCadastro, excluirDoCadastro } from "@/lib/clientes/massa-server";
+import { abaPerfil, abaTemFornecedoresAvulsos, chaveDoAvulso, idDoAvulso, podeVerClientes, podeVerFornecedores } from "@/lib/clientes/perfis";
 import { cancelarQrcode, inativarQrcode, reativarQrcode } from "@/lib/qrcodes/regras";
 import { filtrarQrcodes, lerFiltroQr, paraLinhaQr, SELECT_LINHA_QR } from "@/lib/qrcodes/lista";
 
@@ -45,7 +47,7 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
     reativar: (id, ctx) => definirAtivoEquipamento(id, true, ctx),
     "gerar-qr": gerarQrEquipamento,
   },
-  clientes: { inativar: (id, ctx) => definirAtivoCliente(id, false, ctx), reativar: (id, ctx) => definirAtivoCliente(id, true, ctx) },
+  clientes: { inativar: (id, ctx) => definirAtivoDoCadastro(id, false, ctx), reativar: (id, ctx) => definirAtivoDoCadastro(id, true, ctx), excluir: excluirDoCadastro },
   orcamentos: { inativar: cancelarOrcamento, reativar: reativarOrcamento, "emitir-nfse": emitirNfseDoOrcamento, excluir: excluirOrcamento },
   contratos: { inativar: suspenderContrato, reativar: reativarContrato },
   veiculos: { inativar: inativarVeiculo, reativar: reativarVeiculo },
@@ -76,6 +78,13 @@ function cadastro(entidade: EntidadeCadastro) {
   };
 }
 
+/** Os cadastros só de fornecedor de uma seleção da tela única (os ids "f:<id>"), só da empresa da sessão */
+async function fornecedoresAvulsos(ids: readonly string[], empresaId: string) {
+  const deles = ids.map(idDoAvulso).filter((id): id is string => !!id);
+  if (!deles.length) return [];
+  return prisma.fornecedor.findMany({ where: { id: { in: deles }, empresaId, clienteId: null }, orderBy: { nome: "asc" }, select: { id: true, nome: true, documento: true, email: true, telefone: true, ativo: true, criadoEm: true } });
+}
+
 /** Nome legível de cada registro (para o resultado mostrar QUAL não pôde), só da empresa da sessão. */
 export async function rotulos(entidade: Entidade, ids: string[], empresaId: string): Promise<Map<string, string>> {
   const where = { id: { in: ids }, empresaId };
@@ -90,6 +99,7 @@ export async function rotulos(entidade: Entidade, ids: string[], empresaId: stri
       break;
     case "clientes":
       pares = (await prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true } })).map((r) => [r.id, r.nomeFantasia || r.nome]);
+      pares.push(...(await fornecedoresAvulsos(ids, empresaId)).map((f): [string, string] => [chaveDoAvulso(f.id), f.nome]));
       break;
     case "orcamentos":
       pares = (await prisma.orcamento.findMany({ where, select: { id: true, codigo: true, nome: true } })).map((r) => [r.id, `${r.codigo} · ${r.nome}`]);
@@ -145,8 +155,17 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     }
     case "clientes": {
       // O status financeiro também vai no where (lib/listas/filtros), como na página
-      const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : []);
-      return pegar(prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.cliente.count({ where }));
+      // Tela única: só o lado que a pessoa vê e, nas abas Todos e Fornecedores, também quem é só fornecedor ("f:<id>")
+      const p = (m: string, a: Acao) => !quem || pode(quem.permissoes, m, a, quem.role ?? undefined);
+      const ve = { clientes: podeVerClientes(p), fornecedores: podeVerFornecedores(p) };
+      const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : [], ve);
+      const dosClientes = await pegar(prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.cliente.count({ where }));
+      const whereAvulsos = abaTemFornecedoresAvulsos(abaPerfil(sp.perfil, ve), ve) ? whereFornecedoresAvulsos(empresaId, sp) : null;
+      if (!whereAvulsos) return dosClientes;
+      const [avulsos, nAvulsos] = await Promise.all([
+        prisma.fornecedor.findMany({ where: whereAvulsos, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.fornecedor.count({ where: whereAvulsos }),
+      ]);
+      return { ids: [...dosClientes.ids, ...avulsos.map((f) => chaveDoAvulso(f.id))].slice(0, MAX_SELECAO), total: dosClientes.total + nAvulsos };
     }
     case "orcamentos": {
       // "Vencendo" usa o prazo do aviso da empresa, como a lista e o painel de pendências
@@ -220,7 +239,8 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
       });
       return [["Nome / Razão social", "Nome fantasia", "CPF/CNPJ", "E-mail", "Telefone", "Celular", "Contato", "Segmento", "Cidade", "UF", "Situação", "Cadastrado em"],
         ...rs.map((r) => [r.nome, r.nomeFantasia ?? "", documentoCsv(r.cpfCnpj), r.email ?? "", r.telefone ?? "", r.celular ?? "", r.contato ?? "", r.segmento ? LABELS_SEGMENTO[r.segmento] ?? r.segmento : "",
-          r.cidade ?? "", r.estado ?? "", r.ativo ? "Ativo" : "Inativo", d(r.criadoEm)])];
+          r.cidade ?? "", r.estado ?? "", r.ativo ? "Ativo" : "Inativo", d(r.criadoEm)]),
+        ...(await fornecedoresAvulsos(ids, empresaId)).map((f) => [f.nome, "", documentoCsv(f.documento), f.email ?? "", f.telefone ?? "", "", "", "", "", "", f.ativo ? "Ativo" : "Inativo", d(f.criadoEm)])];
     }
     case "orcamentos": {
       const rs = await prisma.orcamento.findMany({
