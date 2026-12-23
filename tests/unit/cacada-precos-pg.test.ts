@@ -122,6 +122,14 @@ describe.skipIf(!URL_PG)("Caçada: tabelas de preço e retornos (PostgreSQL real
     expect(lista.map((c: { id: string }) => c.id)).toEqual(["c1"]);
   });
 
+  it("Localizações: acha o local pelo CNPJ com e sem pontuação, e conta só os equipamentos ativos", async () => {
+    await prisma.unidade.create({ data: { id: "l1", empresaId: "e1", clienteId: "c1", nome: "Filial", cnpj: "11.222.333/0002-62", equipamentos: { create: [
+      { empresaId: "e1", nome: "Split", marca: "LG", modelo: "X", tipo: "OUTRO" }, { empresaId: "e1", nome: "Baixado", marca: "LG", modelo: "X", tipo: "OUTRO", ativo: false },
+    ] } } });
+    const { carregarLocalizacoes } = await import("@/lib/localizacoes/lista-server");
+    for (const q of ["11.222.333/0002-62", "11222333000262"]) expect((await carregarLocalizacoes("e1", { q })).linhas).toMatchObject([{ id: "l1", equipamentos: 1 }]);
+  });
+
   it("desistir em dois cliques cria um só ciclo, e o fechado não volta a Adiado", async () => {
     const hoje = hojeISO();
     await prisma.retornoProgramado.create({ data: { id: "r1", empresaId: "e1", clienteId: "c1", dataPrevista: new Date(`${somarDias(hoje, 5)}T00:00:00Z`), criadoPorNome: "Ana" } });

@@ -149,7 +149,7 @@ export function ItensTabelaPreco({ catalogo, erroCatalogo = false, itens, onMuda
                       {it?.inativo && <span className="ml-1.5 text-[10px] font-semibold bg-atencao-claro text-atencao-texto px-1.5 py-0.5 rounded" title="Inativo no catálogo: o preço continua valendo nesta tabela">inativo</span>}
                       <span className="block text-xs text-ink-muted">{c.kind === "SERVICO" ? "Serviço" : "Produto"}{c.codigo != null && c.codigo !== "" ? ` · ${c.codigo}` : ""}</span>
                     </td>
-                    <td className={cn(TD, "sm:text-right tabular-nums whitespace-nowrap text-ink-muted")}><Rotulo>Preço cadastrado</Rotulo>{formatarMoeda(c.valorPadrao)}</td>
+                    <td className={cn(TD, "sm:text-right tabular-nums whitespace-nowrap text-ink-muted")}><Rotulo>Preço cadastrado</Rotulo>{c.valorPadrao > 0 ? formatarMoeda(c.valorPadrao) : "Sem preço"}</td>
                     <td className={cn(TD, "sm:text-right")}>
                       <Rotulo>Preço nesta tabela</Rotulo>
                       {it && onMudar ? (
@@ -164,7 +164,7 @@ export function ItensTabelaPreco({ catalogo, erroCatalogo = false, itens, onMuda
                           </span>
                           {desconto && <span className="text-xs text-ink-muted tabular-nums" data-valor-final>{it.valorPadrao > 0 ? formatarMoeda(final) : "Sem preço cadastrado: digita-se no orçamento"}</span>}
                         </span>
-                      ) : <span className={cn("tabular-nums whitespace-nowrap", it ? "font-semibold text-ink" : "text-ink-muted")} data-valor-final>{formatarMoeda(final)}</span>}
+                      ) : <span className={cn("tabular-nums whitespace-nowrap", it ? "font-semibold text-ink" : "text-ink-muted")} data-valor-final>{c.valorPadrao > 0 || final > 0 ? formatarMoeda(final) : "Sem preço"}</span>}
                     </td>
                     {veCusto && <td className={cn(TD, "sm:text-right tabular-nums whitespace-nowrap", margem != null && margem < 0 ? "text-atrasado-texto font-medium" : "text-ink-muted")} data-margem-item><Rotulo>Margem</Rotulo>{margem == null ? "—" : `${margem.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}</td>}
                     {onMudar && (

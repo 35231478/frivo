@@ -144,7 +144,7 @@ export function whereAbertas(empresaId: string, f: FiltrosDaLista) {
     e.push({ OR: [
       { numero: contem(f.q) }, { cliente: { nome: contem(f.q) } }, { cliente: { nomeFantasia: contem(f.q) } },
       { itens: { some: { ordemServico: { numero: contem(f.q) } } } },
-      ...variantesDocumento(f.q).map((d) => ({ cliente: { cpfCnpj: { contains: d } } })),
+      ...[literalNaBusca(f.q), ...variantesDocumento(f.q)].map((d) => ({ cliente: { cpfCnpj: { contains: d } } })),
     ] });
   }
   if (f.clienteId) e.push({ clienteId: f.clienteId });
