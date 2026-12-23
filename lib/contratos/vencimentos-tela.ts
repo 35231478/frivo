@@ -19,22 +19,22 @@ export interface CamposVencimento {
 }
 
 const DIA = /^(\d{4})-(\d{2})-(\d{2})/;
-/** O dia civil como a data local (a conta da previsão lê ano, mês e dia locais) */
-function local(d: string | null | undefined): Date | null {
+/** O dia civil à meia-noite UTC, como o banco guarda e a conta da previsão lê: igual no servidor e em qualquer fuso do navegador */
+function civil(d: string | null | undefined): Date | null {
   const m = DIA.exec(d ?? "");
-  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
 }
-const chave = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const chave = (d: Date) => d.toISOString().slice(0, 10);
 const numero = (v: unknown) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /** Os primeiros `quantidade` vencimentos (AAAA-MM-DD); com `aPartirDe`, só os desse dia em diante */
 export function vencimentosPrevistos(c: CamposVencimento, o: { hoje: string; quantidade?: number; diaCliente?: number | null; aPartirDe?: string | null }): string[] {
-  const inicio = local(c.inicio), hoje = local(o.hoje);
+  const inicio = civil(c.inicio), hoje = civil(o.hoje);
   if (!inicio || !hoje) return [];
   const passo = MESES_POR_PERIODICIDADE[c.periodicidade ?? ""] ?? 1;
-  const fim = local(c.fim);
+  const fim = civil(c.fim);
   const conta = {
-    dataInicio: inicio, primeiroVencimento: local(c.primeiroVencimento), diaFaturamento: numero(c.diaFaturamento), diaVencimento: c.diaVencimento ?? null,
+    dataInicio: inicio, primeiroVencimento: civil(c.primeiroVencimento), diaFaturamento: numero(c.diaFaturamento), diaVencimento: c.diaVencimento ?? null,
     tipoVencimento: c.tipoVencimento ?? null, diasAposVencimento: numero(c.diasAposVencimento), diaFixoMes: numero(c.diaFixoMes),
     ajusteFinsDeSemana: c.ajusteFinsDeSemana ?? null,
   };

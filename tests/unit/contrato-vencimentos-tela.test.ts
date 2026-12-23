@@ -1,14 +1,22 @@
 /**
  * Os vencimentos que o formulário do contrato mostra e o que a edição não muda (23/12, como no Conta Azul). Regras puras.
  */
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
 import { campoTravadoMudou } from "@/lib/contratos/edicao";
 
 const hoje = "2026-12-23";
 const base = { inicio: "2026-12-23", fim: "2027-12-22", periodicidade: "MENSAL", diaFaturamento: 23 };
 
-describe("vencimentos na tela: a conta da previsão", () => {
+// O servidor roda em UTC e o navegador, no fuso da pessoa: as datas têm de ser as mesmas nos dois
+describe.each(["UTC", "America/Sao_Paulo", "America/Manaus"])("vencimentos na tela: a conta da previsão (%s)", (fuso) => {
+  const antes = process.env.TZ;
+  beforeAll(() => { process.env.TZ = fuso; });
+  afterAll(() => { if (antes === undefined) delete process.env.TZ; else process.env.TZ = antes; });
+  it("início no dia 31: não pula fevereiro", () => {
+    const v = vencimentosPrevistos({ ...base, inicio: "2027-01-31", fim: "2028-01-30", diaFaturamento: 31, diasAposVencimento: 0 }, { hoje, quantidade: 3 });
+    expect(v).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
+  });
   it("dias depois da geração", () => {
     expect(vencimentosPrevistos({ ...base, tipoVencimento: "DIAS_APOS_FATURAMENTO", diasAposVencimento: 30 }, { hoje, quantidade: 3 })).toEqual(["2027-01-22", "2027-02-22", "2027-03-25"]);
   });
