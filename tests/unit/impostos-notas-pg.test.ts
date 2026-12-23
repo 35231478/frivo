@@ -113,6 +113,20 @@ describe.skipIf(!URL_PG)("Impostos por nota fiscal (PostgreSQL real)", () => {
     expect((await impostosNotasDaEmpresa("e1", { iss: "recolher", periodo: "todos" }, AGORA)).linhas.map((l) => l.numero)).toEqual(["95", "101"]);
   });
 
+  it("os filtros do Conta Azul: o cliente (só os com nota no período, só da empresa) e a situação da nota (canceladas)", async () => {
+    const { impostosNotasDaEmpresa } = await import("@/lib/financeiro/impostos-notas-server");
+    const todos = await impostosNotasDaEmpresa("e1", { periodo: "todos" }, AGORA);
+    expect(todos.clientes).toEqual([{ id: "c2", nome: "Hotel Fictício" }, { id: "c1", nome: "Indústria Exemplo" }]);
+    const hotel = await impostosNotasDaEmpresa("e1", { periodo: "todos", cliente: "c2" }, AGORA);
+    expect([hotel.cliente?.nome, hotel.linhas.map((l) => l.numero), hotel.total.iss]).toEqual(["Hotel Fictício", ["95"], 30]);
+    // O cliente de outra empresa não filtra nem vaza
+    const outra = await impostosNotasDaEmpresa("e1", { periodo: "todos", cliente: "c9" }, AGORA);
+    expect([outra.cliente, outra.linhas.length]).toEqual([null, 3]);
+    const canc = await impostosNotasDaEmpresa("e1", { situacao: "canceladas" }, AGORA);
+    expect([canc.situacao, canc.linhas.map((l) => [l.numero, l.iss]), canc.total.notas]).toEqual(["canceladas", [["99", 285]], 1]);
+    expect((await impostosNotasDaEmpresa("e1", { situacao: "x" }, AGORA)).situacao).toBe("autorizadas");
+  });
+
   it("a página e o Exportar: PDF, planilha e CSV; sem a permissão Fiscal, 403 e sem-permissão", async () => {
     entrar();
     const { default: Pagina } = await import("@/app/(dashboard)/financeiro/relatorios/impostos-notas/page");
@@ -132,6 +146,14 @@ describe.skipIf(!URL_PG)("Impostos por nota fiscal (PostgreSQL real)", () => {
     expect(texto).toContain("ISS a recolher");
     expect(texto).not.toContain("NFS-e 99");
     for (const f of ["pdf", "xlsx"]) expect((await GET(req(`formato=${f}&mes=2026-12`))).status).toBe(200);
+    // Os filtros novos: a tela e o "Filtro" do PDF/planilha
+    const hc = renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve({ periodo: "todos", cliente: "c2" }) }));
+    expect(hc).toContain("NFS-e 95");
+    expect(hc).not.toContain("NFS-e 101");
+    expect(hc).toContain("data-filtro-cliente");
+    const canc = await (await GET(req("formato=csv&mes=2026-12&situacao=canceladas"))).text();
+    expect(canc).toContain("NFS-e 99");
+    expect(canc).not.toContain("NFS-e 101");
 
     entrar(montarPermissoes({ financeiro: ["contasReceber"] }));
     expect((await GET(req("formato=csv"))).status).toBe(403);

@@ -6,7 +6,7 @@ import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  AJUDA_VENDAS, FAIXAS_SEM_COMPRAR, ROTULO_CURTO_VISAO_CLIENTES, ROTULO_VISAO_CLIENTES, SUB_VENDAS_CLIENTES, TITULO_VENDAS_CLIENTES, URL_VENDAS_CLIENTES, VISOES_CLIENTES,
+  AJUDA_VENDAS, FAIXAS_SEM_COMPRAR, ROTULO_CURTO_VISAO_CLIENTES, ROTULO_VISAO_CLIENTES, SUB_VENDAS_CLIENTES, TITULO_VENDAS_CLIENTES, URL_VENDAS_CLIENTES, VISOES_CLIENTES, type SituacaoGrupo,
   dataBr, hrefVendasClientes, type LinhaClienteVendas, type LinhaSemComprar, type VisaoClientes,
 } from "@/lib/financeiro/vendas-relatorios";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -19,7 +19,7 @@ export interface VendasClientesViewProps {
   visao: VisaoClientes;
   periodo: PeriodoTela;
   /** `maiorPct`: o maior percentual de todas as linhas (a barra de cada página fica na mesma escala) */
-  maiores: { linhas: LinhaClienteVendas[]; total: { vendas: number; valor: number; clientes: number; ticket: number }; maiorPct?: number } | null;
+  maiores: { linhas: LinhaClienteVendas[]; total: { vendas: number; valor: number; clientes: number; ticket: number } & SituacaoGrupo; maiorPct?: number } | null;
   semComprar: { linhas: LinhaSemComprar[]; resumo: { ativos: number; nunca: number; mais90: number; ate30: number } } | null;
   /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
   pagina?: { pagina: number; porPagina: number; total: number };
@@ -108,6 +108,9 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
                   <th className={th}>% acumulado</th>
                   <th className={th}>Ticket médio</th>
                   <th className={th}>Última venda</th>
+                  <th className={th}>Recebido</th>
+                  <th className={th}>Em aberto</th>
+                  <th className={th}>Vencido</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
@@ -130,6 +133,9 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
                     <td className={cn(celula, "text-ink-muted")}>{pct(l.acumulado)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.ticket)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{dataBr(l.ultima)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.recebido)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.aberto)}</td>
+                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{valor(l.vencido)}</td>
                   </tr>
                 ))}
                 <tr className="bg-surface-alt/40 font-semibold" data-cliente-vendas="total">
@@ -140,6 +146,9 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
                   <td className={celula} />
                   <td className={celula}>{valor(total.ticket)}</td>
                   <td className={celula} />
+                  <td className={celula}>{valor(total.recebido)}</td>
+                  <td className={celula}>{valor(total.aberto)}</td>
+                  <td className={cn(celula, total.vencido ? "text-atrasado" : "")}>{valor(total.vencido)}</td>
                 </tr>
               </tbody>
             </table>
