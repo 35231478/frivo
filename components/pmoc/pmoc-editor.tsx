@@ -27,6 +27,7 @@ import { Select } from "@/components/ui/select";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { camposDoZod } from "@/lib/forms/erros";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { SelectCadastroRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE, type OpcaoRt } from "@/components/cadastro-rapido/definicoes";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -386,7 +387,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <FileBadge className="w-5 h-5 text-primary-500 shrink-0" /> <span className="truncate">{titulo}</span>
               {pmoc && <PmocStatusSelo pmoc={pmoc} detalhe diasAviso={config?.diasAviso} />}
             </h1>
-            {pmoc && <p className="text-sm text-ink-muted">{pmoc.cliente.nomeFantasia ?? pmoc.cliente.nome} · {pmoc.unidade.nome}</p>}
+            {pmoc && <p className="text-sm text-ink-muted">{nomeExibido(pmoc.cliente)} · {pmoc.unidade.nome}</p>}
           </div>
         </div>
         {pmoc && (

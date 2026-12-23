@@ -8,6 +8,7 @@ import { TipoContato, TipoComunicacao, CanalComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, quadroDeValores, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
@@ -383,7 +384,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
     tipo: "BOLETO_EMITIDO", para: dest.para, cc: dest.cc,
     referenciaId: c.id, referenciaTipo: "ContaReceber",
     variaveis: {
-      cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, cliente_cnpj: formatarCpfCnpj(c.cliente.cpfCnpj), valor: formatarMoeda(saldoDaConta(c)),
+      cliente_nome: nomeExibido(c.cliente), cliente_cnpj: formatarCpfCnpj(c.cliente.cpfCnpj), valor: formatarMoeda(saldoDaConta(c)),
       vencimento: (c.boletoVencimento ?? c.dataVencimento) ? formatarData((c.boletoVencimento ?? c.dataVencimento)!) : "—",
       descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c), linha_digitavel: linha || "—",
       pix_boleto: blocoPixDoBoleto(c.boletoStatus === "EMITIDO" ? c.boletoPixCopiaECola : null),
@@ -404,7 +405,7 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
   return enviarEmail(c.empresaId, {
     tipo: faltam < 0 ? "COBRANCA_ATRASO" : "LEMBRETE_VENCIMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     // O que falta pagar (o boleto sai pelo saldo quando já houve recebimento parcial)
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_em_atraso: String(Math.max(0, -faltam)), dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c) },
+    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_em_atraso: String(Math.max(0, -faltam)), dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c) },
   });
 }
 
@@ -425,7 +426,7 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
     tipo: dias < 0 ? "COBRANCA_ATRASO" : modeloDaEtapa(etapa), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     ...(unico ? { chaveUnica: unico.chaveUnica, antesDeEnviar: () => unico.antesDeEnviar([dest.para, ...(dest.cc ?? [])].filter(Boolean).join(", ")) } : {}),
     variaveis: {
-      cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)),
+      cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)),
       vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
       dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), dias_em_atraso: String(Math.max(0, -dias)),
       descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c),
@@ -460,7 +461,7 @@ export async function enviarConfirmacaoPagamento(contaReceberId: string): Promis
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   return enviarEmail(c.empresaId, {
     tipo: "CONFIRMACAO_PAGAMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(valoresDoRecibo(c).total), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }) },
+    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(valoresDoRecibo(c).total), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }) },
   });
 }
 
@@ -475,7 +476,7 @@ export async function enviarMedicao(medicaoId: string): Promise<ResultadoEmail> 
   const pagar = aPagarDaFatura(m);
   const r = await enviarEmail(m.empresaId, {
     tipo: "MEDICAO_DISPONIVEL", para: dest.para, cc: dest.cc, referenciaId: m.id, referenciaTipo: "Medicao",
-    variaveis: { cliente_nome: m.cliente.nomeFantasia ?? m.cliente.nome, mes_referencia: ref, valor: formatarMoeda(Number(m.valorLiquido)), link_documento: link },
+    variaveis: { cliente_nome: nomeExibido(m.cliente), mes_referencia: ref, valor: formatarMoeda(Number(m.valorLiquido)), link_documento: link },
     valores: pagar ? [
       { rotulo: "Valor da fatura", valor: formatarMoeda(pagar.fatura) }, { rotulo: "Impostos retidos", valor: `- ${formatarMoeda(pagar.retido)}` },
       { rotulo: "Valor a pagar", valor: formatarMoeda(pagar.aPagar) },
@@ -496,7 +497,7 @@ export async function enviarOrcamento(orcamentoId: string): Promise<ResultadoEma
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const r = await enviarEmail(o.empresaId, {
     tipo: "ORCAMENTO_ENVIADO", para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
-    variaveis: { cliente_nome: o.cliente.nomeFantasia ?? o.cliente.nome, cliente_cnpj: formatarCpfCnpj(o.cliente.cpfCnpj), numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
+    variaveis: { cliente_nome: nomeExibido(o.cliente), cliente_cnpj: formatarCpfCnpj(o.cliente.cpfCnpj), numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
   });
   return { ...r, para: dest.para, cc: dest.cc };
 }
@@ -518,7 +519,7 @@ export async function enviarLembreteOrcamento(orcamentoId: string, tipo: TipoLem
   const dias = diasAteDiaCivil(o.validadeEm) ?? 0;
   return enviarEmail(o.empresaId, {
     tipo: TIPO_TPL_ORC[tipo], para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
-    variaveis: { cliente_nome: o.cliente.nomeFantasia ?? o.cliente.nome, numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), data_aprovacao: o.assinadoEm ? formatarData(o.assinadoEm) : "", link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
+    variaveis: { cliente_nome: nomeExibido(o.cliente), numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), data_aprovacao: o.assinadoEm ? formatarData(o.assinadoEm) : "", link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
   });
 }
 

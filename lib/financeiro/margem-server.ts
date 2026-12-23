@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela, type PeriodoTela } from "@/lib/periodo";
 import { um, type ParamsUrl } from "@/lib/listagem";
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
@@ -196,7 +197,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   }
 
   /* ── O que cada linha mostra ── */
-  const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? c.nomeFantasia ?? c.nome : "");
+  const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? nomeExibido(c) : "");
   const obraIds = [...new Set(lancamentos.flatMap((l) => (l.obra ? [l.obra] : [])))];
   const contratoIds = [...new Set(lancamentos.flatMap((l) => (l.contrato ? [l.contrato] : [])))];
   const [obras, contratos] = await Promise.all([

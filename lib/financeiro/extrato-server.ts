@@ -12,6 +12,7 @@ import { abrirContas, ehTransferencia, movimentosRealizados, type AberturaEmBran
 import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, movimentosSomadosPorDia, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
 import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rateiosPorConta } from "@/lib/financeiro/rateio-categorias-server";
 import { classificacaoDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
@@ -113,7 +114,7 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const realizados = juntar(movimentosRealizados(fontes, faixaDetalhe.dias));
   const abertos = [
     ...juntar(linhasEmAberto({
-      receber: receber.map((c) => ({ ...c, nome: c.cliente.nomeFantasia ?? c.cliente.nome })),
+      receber: receber.map((c) => ({ ...c, nome: nomeExibido(c.cliente) })),
       // A conta de onde a despesa vai sair (a conta de pagamento, P0 do contas a pagar); sem ela, "(Em branco)"
       pagar: pagar.map((c) => ({ ...c, nome: fornecedorDaConta(c).nome })),
     }, hoje)),

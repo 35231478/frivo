@@ -7,6 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
 import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
 import { ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
@@ -24,7 +25,7 @@ import {
 } from "@/lib/financeiro/vendas-relatorios";
 
 type Sp = Record<string, string | undefined>;
-const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => nomeExibido(c);
 const cent = (v: number) => Math.round(v * 100);
 /** Todo o histórico, para a última compra de cada cliente */
 const DESDE_SEMPRE = "2000-01-01";

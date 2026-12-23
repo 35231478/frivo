@@ -26,6 +26,7 @@ import { proximoNumeroContaPagar, proximoNumeroContaReceber } from "@/lib/financ
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { criarTransferencia } from "@/lib/financeiro/transferencias-server";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
@@ -152,7 +153,7 @@ export async function resumoConciliacaoDasContas(empresaId: string, db: Db = pri
 
 const STATUS_RECEBER_ABERTA = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
 const STATUS_PAGAR_ABERTA = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] as const;
-const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => nomeExibido(c);
 /** A despesa sem fornecedor (opcional, como no CA) fica sem nome: o "—" da lista saía como "— · Banco do Brasil" */
 const nomeFornecedor = (c: Parameters<typeof fornecedorDaConta>[0]) => { const f = fornecedorDaConta(c); return f.id || c.fornecedor ? f.nome : ""; };
 

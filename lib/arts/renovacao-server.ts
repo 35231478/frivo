@@ -16,6 +16,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enviarEmail } from "@/lib/email";
 import { decodificarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { camposDoArquivo, criarComArquivo, guardar, lerBytes } from "@/lib/arquivos/servidor";
 import { diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
 import { formatarCpfCnpj, formatarMoeda, LABELS_TIPO_EQUIPAMENTO, whatsappLink } from "@/lib/utils";
@@ -104,7 +105,7 @@ export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId
   }
 
   const base: Omit<DadosRenovacao, "link" | "validadeLink"> = {
-    empresaNome: empresa?.nomeFantasia ?? empresa?.nome ?? "",
+    empresaNome: empresa ? nomeExibido(empresa) : "",
     rtNome: rt?.nome ?? null,
     origem: item && art.tipo === "MULTIPLA" ? "ITEM_MULTIPLA" : "INDIVIDUAL",
     artNumero: art.numero, artInicio: brData(inicio), artTermino: brData(termino), dias: diasAteDiaCivil(termino, agora),

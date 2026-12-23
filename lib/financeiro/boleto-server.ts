@@ -11,6 +11,7 @@ import { adaptadorDoBoleto, bancoDeEmissao } from "@/lib/bancos";
 import type { AdaptadorBanco, BoletoEmitido, CodigosBoleto } from "@/lib/bancos/tipos";
 import { statusReceberPeloVencimento } from "@/lib/financeiro-server";
 import { enviarBoleto, type ResultadoEmail } from "@/lib/email";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
@@ -74,7 +75,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
 
     const cli = conta.cliente;
     // Nada de endereço inventado: faltando dado do pagador, o boleto não sai e a pessoa sabe o que completar
-    const faltas = faltasDoPagador({ nome: cli.nomeFantasia ?? cli.nome, cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj ?? "", cep: cli.cep, endereco: cli.endereco, cidade: cli.cidade, uf: cli.estado });
+    const faltas = faltasDoPagador({ nome: nomeExibido(cli), cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj ?? "", cep: cli.cep, endereco: cli.endereco, cidade: cli.cidade, uf: cli.estado });
     if (faltas.length) throw new ErroBoleto(textoFaltasDoPagador(faltas));
     const vencimento = (o.vencimento || (conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : "")) || chaveHojeBR(7);
     let boleto;
@@ -91,7 +92,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
         multaPercentual: enc.encargos.multaPercentual,
         jurosPercentualMes: enc.encargos.jurosPercentualMes,
         pagador: {
-          nome: cli.nomeFantasia ?? cli.nome,
+          nome: nomeExibido(cli),
           cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj ?? "",
           tipoPessoa: cli.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA",
           cep: cli.cep ?? undefined,

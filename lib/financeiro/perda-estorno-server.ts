@@ -6,6 +6,7 @@
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda } from "@/lib/utils";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { faturaTemBoletoVivo } from "@/lib/financeiro/fatura-boleto-server";
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
@@ -277,12 +278,12 @@ export async function relatorioPerdas(empresaId: string, faixa: { gte?: Date | n
     db.contaReceber.aggregate({ where, _sum: { valorPerda: true }, _count: true }),
   ]);
   const nomes = new Map((await db.cliente.findMany({ where: { id: { in: porCliente.map((g) => g.clienteId) }, empresaId }, select: { id: true, nome: true, nomeFantasia: true } }))
-    .map((c) => [c.id, c.nomeFantasia ?? c.nome]));
+    .map((c) => [c.id, nomeExibido(c)]));
   return {
     total: { valor: reais(Number(total._sum.valorPerda ?? 0)), qtd: total._count, clientes: porCliente.length },
     clientes: porCliente.map((g) => ({ clienteId: g.clienteId, nome: nomes.get(g.clienteId) ?? "—", qtd: g._count._all, valor: reais(Number(g._sum.valorPerda ?? 0)) })),
     linhas: linhas.map((l) => ({
-      id: l.id, numero: l.numero, descricao: l.descricao, cliente: l.cliente.nomeFantasia ?? l.cliente.nome, clienteId: l.clienteId,
+      id: l.id, numero: l.numero, descricao: l.descricao, cliente: nomeExibido(l.cliente), clienteId: l.clienteId,
       valor: Number(l.valor), recebido: Number(l.valorRecebido), valorPerda: Number(l.valorPerda ?? 0),
       perdaEm: l.perdaEm, motivo: l.motivoPerda, vencimento: l.dataVencimento, por: l.perdaPor?.nome ?? null,
     })),

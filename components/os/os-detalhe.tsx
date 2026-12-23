@@ -18,6 +18,7 @@ import { DadosDaOs, DadosDoCliente, RecolhidoFrivo, ResumoDaOs } from "@/compone
 import { EditarAtividadePagina, TrilhaEditarAtividade } from "@/components/os/ficha/editar-atividade";
 import { toast } from "@/components/ui/avisos";
 import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import type { DestinoAcao } from "@/lib/os/ficha/proxima-acao";
 import { AtendimentoOs, visitaComAtendimento } from "@/components/os/ficha/atendimento";
 import { FichaOs } from "@/components/os/ficha/ficha-os";
@@ -445,7 +446,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
             rodape={
               /* Aceite do cliente: a prova de quem confirmou fecha o atendimento. Aguardando, sem faixa: o status está na frase
                  do topo e enviar, copiar o link e colher a assinatura estão no botão "Pedir a confirmação do cliente" ou no Compartilhar */
-              <AceiteNaOs controle={pedidoAceite} numero={os.numero} cliente={os.cliente?.nomeFantasia ?? os.cliente?.nome ?? ""} />
+              <AceiteNaOs controle={pedidoAceite} numero={os.numero} cliente={os.cliente ? nomeExibido(os.cliente) : ""} />
             } />
 
           {/* Serviços adicionais pedidos na visita: os das visitas que já começaram aparecem no equipamento, dentro do

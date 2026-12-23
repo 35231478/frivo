@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { lerNaOrdem } from "@/lib/exportacao/lista-inteira";
 import { paramsDe } from "@/lib/listagem";
 import { statusVisualReceber } from "@/lib/financeiro-status";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
@@ -106,7 +107,7 @@ export async function GET(req: NextRequest) {
     });
     linhas.push([
       c.numero,
-      c.cliente.nomeFantasia ?? c.cliente.nome,
+      nomeExibido(c.cliente),
       documentoCsv(c.clienteCnpj ?? c.cliente.cpfCnpj),
       c.descricao,
       categoriaDaConta({ categoriaId: c.categoriaId, categoria: c.categoria }, categorias)?.nome ?? "",

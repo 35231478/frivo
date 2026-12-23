@@ -12,6 +12,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { origemDaConta } from "@/lib/financeiro/conta-receber-gestao";
 import { calcularRetencoes, retencoesDaFatura, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -245,7 +246,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: num(x.valor), percentual: num(x.percentual), nome: x.centroCusto.nome })),
     })),
     anexos,
-    cliente: { id: c.cliente.id, nome: c.cliente.nomeFantasia ?? c.cliente.nome, cpfCnpj: c.clienteCnpj ?? c.cliente.cpfCnpj },
+    cliente: { id: c.cliente.id, nome: nomeExibido(c.cliente), cpfCnpj: c.clienteCnpj ?? c.cliente.cpfCnpj },
     origem: origemDaConta(c),
     medicao: c.medicao ? { id: c.medicao.id, numero: c.medicao.numero, avulsa: c.medicao.avulsa, rotulo: rotuloMedicao(c.medicao), relatorios: relatoriosDaOs(c.medicao.relatorios) } : null,
     // Faturas da venda (origem faturada em partes); null quando é fatura única (sem consolidação a mostrar)
@@ -287,7 +288,7 @@ export async function contextoDasAcoes(empresaId: string) {
   return {
     // O nome ficou do Inter: é "há banco de boleto ligado" (o Inter, como sempre, ou o Itaú)
     interAtivo: !!integracao?.ativo || await adaptadorItau.ativo(empresaId),
-    remetente: empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave, emailAtivo } : null,
+    remetente: empresa ? { empresa: nomeExibido(empresa), pix: empresa.pixChave, emailAtivo } : null,
     contaPadraoId,
   };
 }

@@ -12,6 +12,7 @@ import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { classificacaoDoRateio } from "@/lib/financeiro/rateio-filtro";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { linhasDoRateio, parteFiltrada, SELECT_RATEIO_PARTE } from "@/lib/financeiro/rateio-parte";
 import {
   categoriasDosEncargos, encargosDaRenegociacao, encargosDoPagamento, encargosDoRecebimento, valorDoLancamentoPagar, type OperacaoEncargo, type ParteEncargo,
@@ -74,7 +75,7 @@ async function encargosDasBaixas(empresaId: string, periodo: Periodo, db: Db): P
       });
     }
   };
-  const cliente = (c: { cliente: { nome: string; nomeFantasia: string | null } }) => c.cliente.nomeFantasia ?? c.cliente.nome;
+  const cliente = (c: { cliente: { nome: string; nomeFantasia: string | null } }) => nomeExibido(c.cliente);
   for (const r of recebimentos) juntar("receber", r.contaReceber, cliente(r.contaReceber), r.id, chaveDiaCivil(r.data), encargosDoRecebimento(r));
   for (const p of pagamentos) juntar("pagar", p.contaPagar, fornecedorDaConta(p.contaPagar).nome, p.id, chaveDiaCivil(p.dataPagamento), encargosDoPagamento(p));
   for (const c of renegociacoes) juntar("receber", c, cliente(c), c.id, chaveDiaBR(c.criadoEm), encargosDaRenegociacao(c));
@@ -153,7 +154,7 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
   for (const d of pagar) rateioDe.set(`pagar:${d.id}`, linhasDoRateio(d.rateios));
   const c = montarCompetencia({
     receitas: receber.filter((r) => r.status !== "PARCELADO" || r.parcelas.length > 0).map(({ parcelas, rateios, ...r }) => ({
-      ...r, rateio: classificacaoDoRateio(rateios), nome: r.cliente.nomeFantasia ?? r.cliente.nome,
+      ...r, rateio: classificacaoDoRateio(rateios), nome: nomeExibido(r.cliente),
       origemFrivo: origemComLink({
         ...r, medicaoNumero: r.medicao?.numero, medicaoAvulsa: r.medicao?.avulsa, orcamentoCodigo: r.orcamento?.codigo,
         contratoNumero: r.contrato?.numero, projetoNumero: r.projeto?.numero, projetoMedicaoNumero: r.projetoMedicao?.numero ?? null,

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { marcarContasReceberVencidas } from "@/lib/financeiro-server";
 import { CAMPO_CARD_RECEBER, CARD_SO_COBRANCAS, CARDS_PERIODO_RECEBER, condCardPeriodoReceber, condPeriodoVencimento, valorCardRecebidos, valorCardTotal } from "@/lib/listas/filtros";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContasReceberView, type ContaView, type ResumoReceber } from "@/components/financeiro/contas-receber-view";
@@ -159,7 +160,7 @@ export default async function ContasReceberPage({
     dataRecebimento: c.dataRecebimento ? c.dataRecebimento.toISOString() : null,
     status: c.status, banco: c.banco, formaPagamento: c.formaPagamento,
     clienteId: c.cliente.id,
-    clienteNome: c.cliente.nomeFantasia ?? c.cliente.nome,
+    clienteNome: nomeExibido(c.cliente),
     clienteCnpj: c.clienteCnpj ?? c.cliente.cpfCnpj,
     clienteLogo: c.cliente.logo,
     whatsapp: c.cliente.whatsappFaturamento ?? c.cliente.celular ?? c.cliente.telefone ?? null,
@@ -193,12 +194,12 @@ export default async function ContasReceberPage({
   return (
     <ContasReceberView
       contas={view}
-      clientes={clientes.map((c) => ({ id: c.id, nome: c.nomeFantasia ?? c.nome }))}
+      clientes={clientes.map((c) => ({ id: c.id, nome: nomeExibido(c) }))}
       categorias={categorias}
       centros={centros}
       contasBancarias={contasBancarias}
       interAtivo={!!integracao?.ativo || await adaptadorItau.ativo(empresaId)}
-      remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave, emailAtivo } : undefined}
+      remetente={empresa ? { empresa: nomeExibido(empresa), pix: empresa.pixChave, emailAtivo } : undefined}
       contaPadraoId={contaPadraoId}
       resumo={resumo}
       total={total}
