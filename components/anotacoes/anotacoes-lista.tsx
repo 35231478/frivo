@@ -3,17 +3,19 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Download, ExternalLink, Image as Imagem, Trash2, Undo2 } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, Image as Imagem, Pencil, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import {
-  IMAGENS_MAX, ROTULO_STATUS, STATUS_ANOTACAO, exportarMarkdown, type StatusAnotacao,
+  IMAGENS_MAX, TEXTO_MAX, ROTULO_STATUS, STATUS_ANOTACAO, exportarMarkdown, type StatusAnotacao,
 } from "@/lib/anotacoes/regras";
 import { anexarNaAnotacao, urlDaImagem } from "@/lib/anotacoes/imagem-cliente";
 import { BotaoAnexarImagem, MiniaturasAnotacao } from "@/components/anotacoes/imagens";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 
 /**
  * MINHAS ANOTAÇÕES — a lista, agrupada por TELA (é a chave normalizada: /ordens/:id?aba=materiais,
@@ -54,15 +56,18 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
     [anotacoes, filtro],
   );
 
+  const { visiveis: naTela, rodape } = useAosPoucos(visiveis, filtro);
+
   const grupos = useMemo(() => {
     const mapa = new Map<string, AnotacaoLinha[]>();
-    for (const a of visiveis) {
+    for (const a of naTela) {
       const lista = mapa.get(a.tela) ?? [];
       lista.push(a);
       mapa.set(a.tela, lista);
     }
     return [...mapa.entries()];
-  }, [visiveis]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visiveis, naTela.length]);
 
   const contar = (s: StatusAnotacao) => anotacoes.filter((a) => a.status === s).length;
 
@@ -75,6 +80,17 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
     if (!r?.ok) { toast("Não foi possível mudar o status.", "erro"); return; }
     toast(`Anotação marcada como ${ROTULO_STATUS[status].toLowerCase()}.`);
     router.refresh();
+  }
+
+  // CE-15: o texto da anotação se corrige no lugar
+  const [editando, setEditando] = useState<{ id: string; texto: string } | null>(null);
+  async function salvarTexto() {
+    if (!editando?.texto.trim()) return;
+    setOcupado(editando.id);
+    const r = await fetch(`/api/anotacoes/${editando.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: editando.texto.trim() }) }).catch(() => null);
+    setOcupado(null);
+    if (!r?.ok) { toast("Não foi possível salvar a anotação.", "erro"); return; }
+    setEditando(null); toast("Anotação salva."); router.refresh();
   }
 
   async function anexar(a: AnotacaoLinha, arquivos: File[]) {
@@ -203,7 +219,15 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
                         </a>
                       )}
                     </div>
-                    <p className="text-sm text-ink whitespace-pre-wrap break-words">{a.texto}</p>
+                    {editando?.id === a.id ? (
+                      <div className="space-y-2" data-editar-texto>
+                        <Textarea value={editando.texto} onChange={(e) => setEditando({ id: a.id, texto: e.target.value })} rows={3} maxLength={TEXTO_MAX} aria-label="Texto da anotação" />
+                        <div className="flex gap-2">
+                          <Button type="button" size="sm" onClick={salvarTexto} loading={ocupado === a.id} disabled={!editando.texto.trim()}>Salvar</Button>
+                          <Button type="button" size="sm" variant="secondary" onClick={() => setEditando(null)}>Cancelar</Button>
+                        </div>
+                      </div>
+                    ) : <p className="text-sm text-ink whitespace-pre-wrap break-words">{a.texto}</p>}
                     {!!a.imagens?.length && (
                       <div className="mt-2">
                         <MiniaturasAnotacao
@@ -223,11 +247,13 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
                     >
                       <ExternalLink className="w-4 h-4" aria-hidden />
                     </Link>
+                    <button type="button" onClick={() => setEditando({ id: a.id, texto: a.texto })} title="Editar" aria-label="Editar o texto" data-editar-anotacao
+                      className="p-1.5 rounded text-ink-muted hover:text-ink hover:bg-surface-page"><Pencil className="w-4 h-4" aria-hidden /></button>
                     <BotaoAnexarImagem
                       compacto onArquivos={(fs) => anexar(a, fs)} ocupado={ocupado === a.id}
                       desabilitado={(a.imagens?.length ?? 0) >= IMAGENS_MAX}
                     />
-                    {a.status !== "feita" ? (
+                    {a.status === "aberta" ? (
                       <button type="button" onClick={() => mudar(a.id, "feita")} disabled={ocupado === a.id}
                         title="Marcar como feita" aria-label="Marcar como feita" data-marcar-feita
                         className="p-1.5 rounded text-ink-muted hover:text-ok-texto hover:bg-ok-claro disabled:opacity-50">
@@ -259,6 +285,7 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
           </section>
         ))
       )}
+      {rodape}
     </div>
   );
 }

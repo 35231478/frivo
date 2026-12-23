@@ -34,7 +34,7 @@ import { ErroLinhas } from "@/lib/projetos/medicao-server";
 import { fabricanteDistinto, nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import {
-  aplicarGarantiaDaObra, enviarDocumento, ErroProjeto, gravarGarantiaTx, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, mudarSituacaoTx, registrar,
+  aplicarGarantiaDaObra, enviarDocumento, ErroProjeto, gravarGarantiaTx, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, mudarSituacaoTx, registrar, retirarGarantiaDaObra,
   type Autor, type QuemFez,
 } from "@/lib/projetos/servidor";
 
@@ -251,6 +251,22 @@ export async function cadastrarEquipamentos(empresaId: string, projetoId: string
     if (qrcodes < criados.length) avisoQr = "Os equipamentos foram salvos, mas parte dos QR Codes não pôde ser gerada agora. Gere pela ficha do equipamento.";
   }
   return { criados: criados.length, vinculados: vincular.length, qrcodes, avisoQr };
+}
+
+/**
+ * CE-08: o equipamento ligado à obra errada sai dela. A ficha do cliente continua com ele; a garantia que a obra deu
+ * sai junto (a do fabricante fica).
+ */
+export async function removerEquipamentoDaObra(empresaId: string, projetoId: string, equipamentoId: string, quem: QuemFez) {
+  const p = await obra(prisma, empresaId, projetoId);
+  await prisma.$transaction(async (tx) => {
+    const e = await tx.equipamento.findFirst({ where: { id: equipamentoId, empresaId, projetoId }, select: { nome: true, marca: true, modelo: true } });
+    if (!e) throw new ErroProjeto(null, MSG_EQUIPAMENTO_NAO_ENCONTRADO, 404);
+    await retirarGarantiaDaObra(tx, empresaId, projetoId, p.dataEntrega ? dataISO(p.dataEntrega) : null, p.garantiaMeses, [equipamentoId]);
+    await tx.equipamento.updateMany({ where: { id: equipamentoId, empresaId, projetoId }, data: { projetoId: null } });
+    await registrar(tx, empresaId, projetoId, quem, "EQUIPAMENTOS", `Removeu da obra ${e.nome?.trim() || `${e.marca} ${e.modelo}`.trim()}.`);
+  });
+  return { ok: true };
 }
 
 /* ───────── a OS de start-up ───────── */
@@ -498,6 +514,29 @@ export async function anexarTermoAssinado(empresaId: string, projetoId: string, 
   return { ok: true, documentoId: doc.id };
 }
 
+export const MSG_TERMO_ASSINADO_NO_LINK = "O cliente assinou o termo pelo link. A assinatura não se remove.";
+
+/**
+ * CE-09: o termo anexado errado se remove. O documento sai da lista e o termo volta a pendente, para anexar ou enviar
+ * de novo. A situação da obra não muda. O que o cliente assinou pelo link fica.
+ */
+export async function removerTermoAnexado(empresaId: string, projetoId: string, quem: QuemFez) {
+  await obra(prisma, empresaId, projetoId);
+  await prisma.$transaction(async (tx) => {
+    const t = await tx.projetoTermoEntrega.findFirst({ where: { projetoId, empresaId }, select: { id: true, situacao: true, documentoId: true, nome: true } });
+    if (!t || t.situacao !== "ASSINADO") throw new ErroProjeto(null, "Não há termo assinado para remover.", 409);
+    if (!t.documentoId) throw new ErroProjeto(null, MSG_TERMO_ASSINADO_NO_LINK, 409);
+    const n = await tx.projetoTermoEntrega.updateMany({
+      where: { id: t.id, situacao: "ASSINADO", documentoId: t.documentoId },
+      data: { situacao: "PENDENTE", assinadoEm: null, nome: null, documento: null, assinaturaUrl: null, ip: null, documentoId: null },
+    });
+    if (!n.count) throw new ErroProjeto(null, "O termo mudou. Atualize a tela.", 409);
+    await tx.projetoDocumento.updateMany({ where: { id: t.documentoId, projetoId, empresaId }, data: { ativo: false } });
+    await registrar(tx, empresaId, projetoId, quem, "TERMO", `Removeu o termo de entrega anexado${t.nome ? ` (assinado por ${t.nome})` : ""}.`);
+  });
+  return { ok: true };
+}
+
 /* ───────── os dados do termo (o PDF e a página do link) ───────── */
 
 export type ReferenciaTermo = { token: string } | { empresaId: string; projetoId: string };
@@ -578,7 +617,7 @@ export type TermoEntrega = NonNullable<Awaited<ReturnType<typeof carregarTermo>>
 export async function obrasEntreguesDoCliente(empresaId: string, clienteId: string, agora = new Date()) {
   const l = await prisma.projeto.findMany({
     where: { empresaId, clienteId, ativo: true, situacao: { in: ["ENTREGUE", "ENCERRADO"] }, dataEntrega: { not: null } },
-    orderBy: [{ dataEntrega: "desc" }, { numero: "desc" }], take: 20,
+    orderBy: [{ dataEntrega: "desc" }, { numero: "desc" }],
     select: { id: true, numero: true, titulo: true, dataEntrega: true, garantiaMeses: true },
   });
   // GER-05: "vencendo" nos dias de aviso da garantia da obra da empresa

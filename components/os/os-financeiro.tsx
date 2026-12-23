@@ -171,7 +171,10 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
       {/* Ação única: itens executados + adicionais "Cobrar" viram UMA fatura/medição (trava no servidor) */}
       {!temFinanceiro ? (
         <p className="text-xs text-ink-muted" data-financeiro-desligado>O módulo Financeiro está desligado: a OS não gera medição nem fatura.</p>
-      ) : semNadaACobrar ? null : temContrato ? (
+      ) : semNadaACobrar ? null : temContrato && emGarantia && !fatura && !faturamento?.faturas.length ? (
+        // Lote 8: a OS de garantia de contrato não entra na medição por serviço; a mensalidade não muda
+        <p className="text-sm text-ink-muted" data-garantia-sem-cobranca>{MSG_OS_GARANTIA_NAO_COBRA} A mensalidade do contrato não muda.</p>
+      ) : temContrato ? (
         <Button type="button" onClick={gerarMedicao} loading={gerando}>
           <Receipt className="w-4 h-4" /> Gerar medição (itens executados + adicionais)
         </Button>

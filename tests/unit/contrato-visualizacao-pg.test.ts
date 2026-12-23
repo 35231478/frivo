@@ -286,7 +286,7 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     const h = await render("ct1");
     expect(h).toContain('data-contrato-duplicado="ct1"');
     // o que sai já no servidor: o item (o valor do contrato de origem) e o prazo de resolver (72 h) vieram do modelo
-    expect(h).toContain('value="1500,00"');
+    expect(h).toContain('value="1.500,00"');
     expect(h).toContain('value="72"');
     expect(h).not.toMatch(/value="CT-77"/);
     expect(h).not.toMatch(/value="2026-01-10"/);

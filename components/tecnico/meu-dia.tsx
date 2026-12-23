@@ -27,7 +27,7 @@ import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 import { EVENTO_DIA_GUARDADO } from "@/lib/tecnico/chegada-gps";
 import { FotosVeiculoDoDia } from "@/components/tecnico/fotos-veiculo-app";
 import type { PedidoFotosApp } from "@/lib/veiculos/pedido-fotos";
-import { contadorServicos, gruposDoInicio, localDoInicio } from "@/lib/tecnico/inicio-dia";
+import { atravessouMeiaNoite, contadorServicos, gruposDoInicio, localDoInicio } from "@/lib/tecnico/inicio-dia";
 import { LocalDoCartao } from "@/components/tecnico/local-cartao";
 import {
   AvisoConexaoInicio, BotaoMais, CabecalhoInicio, useDepoisDoTituloInicio, CartaoCompacto, CartaoDestaque, CartaoParado, EsqueletoInicio, IndicadorPuxar, NadaMaisHoje, SecaoInicio,
@@ -378,7 +378,11 @@ export function MeuDia() {
   const contador = d && d.tecnico ? contadorServicos(resumoHoje.total, resumoHoje.concluidas) : null;
   // Nova tela inicial (direção A): a OS de agora em destaque, depois as paradas, as que vêm depois e as encerradas
   const leitura = (c: CartaoTela) => ({ guardado: guardados.get(c.atividadeId), listaEm: r?.baixadoEm });
-  const g = gruposDoInicio(d?.atividades ?? [], d?.anteriores ?? [], (c) => situacaoNoInicio(c, fila, leitura(c)));
+  const g = gruposDoInicio(d?.atividades ?? [], d?.anteriores ?? [], (c) => situacaoNoInicio(c, fila, leitura(c)), (c) => {
+    // Chegou às 23:58 e já são 00:02: segue a OS de agora (a que só está parada de outro dia fica em Parado)
+    const s = situacaoDoCartao(c, fila, leitura(c));
+    return (s.status === "EM_ANDAMENTO" || s.estado === "chegou") && atravessouMeiaNoite(c.iniciadaEm ?? s.chegou?.em);
+  });
   // P-17: com outra OS em andamento (uma de outro dia), a próxima de hoje fica sem o "Cheguei"
   const outraEmAndamento = !g.destaqueEmAndamento && (d?.anteriores ?? []).some((c) => emAndamentoAgora(c, fila, op));
   // A lista atualiza ao puxar a tela para baixo (o lugar do antigo "Atualizado às / Atualizar")
@@ -414,7 +418,8 @@ export function MeuDia() {
 
       {/* A OS de hoje vem sempre antes das paradas */}
       {d && g.destaque && (
-        <CartaoDestaque {...cartao(g.destaque)} emAndamento={g.destaqueEmAndamento} outraEmAndamento={outraEmAndamento} andamento={d.andamento} />
+        <CartaoDestaque {...cartao(g.destaque)} emAndamento={g.destaqueEmAndamento} outraEmAndamento={outraEmAndamento} andamento={d.andamento}
+          deOutroDia={d.anteriores.includes(g.destaque)} />
       )}
       {d && g.parados.length > 0 && (
         <SecaoInicio titulo="Parado" data-secao-parado>

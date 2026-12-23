@@ -28,7 +28,7 @@ export default async function MapaPage({ searchParams }: { searchParams?: Promis
   const agora = new Date();
   const dia = lerDia(sp.dia) ?? chaveDiaBR(agora);
   // A19: o "Em andamento há 1h12" só com a chave da empresa ligada
-  const [inicial, atividades] = await Promise.all([mapaDoEscritorio(u.empresaId), atividadesDoDia(u.empresaId, u, dia, agora)]);
+  const [inicial, atividades] = await Promise.all([mapaDoEscritorio(u.empresaId), atividadesDoDia(u.empresaId, u, dia, agora, { emCurso: true })]);
   const { tecnicos, equipes } = await tecnicosDaOperacao(u.empresaId, [...new Set(atividades.flatMap((a) => a.tecnicoIds))]);
   // Lote 7 (auditoria Field): "Técnicos mais perto" da OS — o local dela, só da própria empresa
   const perto = sp.perto ? await pontoDaOs(u.empresaId, sp.perto) : null;

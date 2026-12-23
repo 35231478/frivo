@@ -51,6 +51,10 @@ describe("mudar o nº de parcelas redistribui o valor da nota", () => {
   });
 
   it("limites: 0 ou inválido vira 1; mais de 120 vira 120; sem parcela nenhuma, começa hoje", () => {
+    // dia 31: depois de fevereiro, volta ao 31
+    const jan = redistribuir([{ duplicata: null, vencimento: "2027-01-31", valor: 100, boleto: null }], 2, 100, "2027-01-31");
+    expect(venc(jan)).toEqual(["2027-01-31", "2027-02-28"]);
+    expect(venc(redistribuir(jan, 4, 100, "2027-01-31"))).toEqual(["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"]);
     expect(redistribuir(DUPS, 0, 100, "2026-10-20")).toHaveLength(1);
     expect(redistribuir(DUPS, Number.NaN, 100, "2026-10-20")).toHaveLength(1);
     expect(redistribuir(DUPS, 500, 100, "2026-10-20")).toHaveLength(120);

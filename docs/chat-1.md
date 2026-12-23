@@ -51,7 +51,7 @@
 6. **OS cancelada:** a mensagem com essa OS fica recusada (409, e a tela tira a caixa de escrever na visão OS). **OS concluída:** segue aberta, como histórico que pode continuar.
 7. **Contador do topo:** quantas conversas têm mensagem por ler. Para quem tem "Conversas", conta por pessoa; senão, por OS. **Não lida por pessoa:** o que o técnico mandou depois da sua última leitura da conversa dele.
 8. **"Exibir dados do cliente" desligado no app:** o nome do cliente nem sai do servidor para o técnico, nem na etiqueta da OS, nem no seletor.
-9. **Nada de editar ou apagar mensagem.**
+9. **Sem editar.** O autor exclui a própria mensagem em até 15 minutos (decisão do dono, 22/12/2026): o texto e a foto saem, e no lugar fica "Mensagem apagada". A foto que está no relatório segura a mensagem.
 
 ## Tempo real: a escolha e o custo
 

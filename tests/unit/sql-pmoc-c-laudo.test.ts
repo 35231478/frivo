@@ -23,6 +23,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-10_pmoc_c_laudo_qualidade_ar.sql");
 const TRILHA = path.join(RAIZ, "prisma/sql/2027-03-11_pmoc_c_laudo_trilha.sql");
 const ARQUIVO_ANTIGO = path.join(RAIZ, "prisma/sql/2027-03-12_pmoc_c_laudo_trilha_arquivo.sql");
+/** #1436: os valores medidos do laudo (coluna) e a aprovação do mês (tabela própria) */
+const VALORES = path.join(RAIZ, "prisma/sql/2027-07-04_pmoc_laudo_valores_e_aprovacao_mes.sql");
 const SCHEMA = `teste_laudo_sql_${process.pid}`;
 const PRISMA = `teste_laudo_sql_prisma_${process.pid}`;
 const T = "laudos_qualidade_ar";
@@ -151,6 +153,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC PR C — laudo da qualidade do ar
   it("o resultado é EXATAMENTE o que o Prisma espera: a tabela nova e a coluna da configuração", () => {
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    psql(["-f", VALORES]);
     for (const f of [colunas, indices, chaves]) for (const t of [T, H]) expect(f(SCHEMA, t), t).toBe(f(PRISMA, t));
     const coluna = (s: string) => colunas(s, "pmoc_configuracoes").split("\n").find((l) => l.startsWith("dias_aviso_laudo "));
     expect(coluna(SCHEMA)).toBe(coluna(PRISMA));

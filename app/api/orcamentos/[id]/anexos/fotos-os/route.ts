@@ -3,11 +3,10 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { carregarGaleria } from "@/lib/os/galeria-server";
-import { decodificarDataUrl } from "@/lib/anexos-server";
-import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
+import { gravarFotosNaProposta } from "@/lib/orcamentos/fotos-vistoria-server";
 import {
-  MAX_ANEXOS_ORCAMENTO, MSG_LIMITE_ANEXOS, MSG_SO_RASCUNHO, SELECT_ANEXO_ORCAMENTO,
-  fotoDaOsParaCopiar, orcamentoParaAnexos, osIdsDoOrcamento, proximaOrdem,
+  MAX_ANEXOS_ORCAMENTO, MSG_LIMITE_ANEXOS, MSG_SO_RASCUNHO,
+  fotoDaOsParaCopiar, orcamentoParaAnexos, osIdsDoOrcamento,
 } from "@/lib/orcamentos/anexos-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
@@ -35,7 +34,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     const equip = new Map(g.equipamentos.map((e) => [e.id, e.titulo]));
     return {
       os: { id: os.id, numero: os.numero },
-      fotos: g.fotos.map((f) => ({ origem: f.origem, id: f.id, src: f.src, legenda: f.legenda, equipamento: f.equipamentoId ? equip.get(f.equipamentoId) ?? null : null })),
+      fotos: g.fotos.map((f) => ({ origem: f.origem, id: f.id, src: f.mini ?? f.src, legenda: f.legenda, equipamento: f.equipamentoId ? equip.get(f.equipamentoId) ?? null : null })),
     };
   }));
   return NextResponse.json(grupos, { headers: { "Cache-Control": "private, no-store" } });
@@ -70,16 +69,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!foto) return NextResponse.json({ erro: "Foto inválida: escolha fotos das OS vinculadas a este orçamento." }, { status: 400 });
     copias.push(foto);
   }
-  const ordem = await proximaOrdem(id);
-  // Fotos fora do banco (b): a cópia congelada na proposta vai para o armazenamento (antes, a foto que já estava fora
-  // voltava para o banco aqui); sem armazenamento, fica no banco como antes. Nada criado: os arquivos são apagados.
-  const guardadas = await Promise.all(copias.map((c) => guardar(empresaId, "orcamento-anexo", decodificarDataUrl(c.conteudo) ?? new Uint8Array(), c.mime)));
-  const criados = await criarComArquivo(guardadas.map((g) => (g.ok ? g : null)), () => prisma.$transaction(copias.map((c, i) => prisma.orcamentoAnexo.create({
-    data: {
-      empresaId, orcamentoId: id, tipo: "FOTO", nome: `Foto ${ordem + i + 1}`, mime: c.mime, tamanho: c.tamanho,
-      legenda: c.legenda, origem: c.origem, ordem: ordem + i, criadoPorId: session.user!.id, ...camposDoArquivo(guardadas[i], c.conteudo),
-    },
-    select: SELECT_ANEXO_ORCAMENTO,
-  }))));
+  const criados = await gravarFotosNaProposta(empresaId, id, copias, session.user!.id);
   return NextResponse.json(criados, { status: 201 });
 }

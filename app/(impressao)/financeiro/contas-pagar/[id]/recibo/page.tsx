@@ -10,6 +10,7 @@ import { formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } 
 import { valorPorExtenso } from "@/lib/financeiro/conta-receber-gestao";
 import { hrefContaPagar } from "@/lib/financeiro/movimentos";
 import { MSG_RECIBO_PAGAR, motivoNaoReciboPagar, recebedorDoRecibo } from "@/lib/financeiro/recibo-pagamento";
+import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { auth } from "@/lib/auth";
 import { metadataImpressaoReciboPagar } from "@/lib/impressao/titulo-arquivo-server";
@@ -18,19 +19,23 @@ export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const [{ id }, session] = await Promise.all([params, auth()]);
-  return metadataImpressaoReciboPagar(id, session?.user?.empresaId);
+  // O título leva o nome de quem recebeu: a quem não abre o recibo, só "Recibo"
+  const u = session?.user;
+  const abre = !!u && pode(u.permissoes, "financeiro", "visualizar", u.role) && !(await recusaFolha(u, id));
+  return metadataImpressaoReciboPagar(id, abre ? u.empresaId : undefined);
 }
 
 /**
  * Recibo do pagamento de uma conta a pagar PAGA (Financeiro › Contas a pagar), da empresa da sessão: o fornecedor
  * declara que recebeu da empresa e assina (lib/financeiro/recibo-pagamento). Fora do layout do painel, para imprimir
- * limpo (A4), como o recibo do receber.
+ * limpo (A4), como o recibo do receber. O pagamento de folha pede a permissão Folha, como a ficha da conta.
  */
 export default async function ReciboPagarPage({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, session] = await Promise.all([params, exigirModuloNaPagina("financeiro")]);
   const u = session?.user;
   if (!u) redirect(`/login?callbackUrl=/financeiro/contas-pagar/${id}/recibo`);
   if (!pode(u.permissoes, "financeiro", "visualizar", u.role)) redirect("/sem-permissao");
+  if (await recusaFolha(u, id)) redirect("/sem-permissao");
 
   const [conta, empresa] = await Promise.all([
     prisma.contaPagar.findFirst({

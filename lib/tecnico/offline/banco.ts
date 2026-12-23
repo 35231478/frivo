@@ -216,7 +216,8 @@ export class BancoTecnico {
     const fila = t.objectStore("fila"), dados = t.objectStore("dados");
     for (const op of (await req(fila.getAll())) as OperacaoFila[]) if (op.estado === "enviada") fila.delete(op.seq!);
     for (const c of await req(dados.getAllKeys())) if (COPIA_DO_SERVIDOR.test(String(c))) dados.delete(c);
-    try { await fim(t); } finally { this.esquecer(); this.avisarOutros(); } // as cópias da memória saem também
+    // As cópias saem também da memória, mesmo se a gravação falhar (a próxima leitura vai ao IndexedDB)
+    try { await fim(t); } finally { this.esquecer(); this.avisarOutros(); }
   }
 
   /* ── dados soltos (Meu dia, Agenda, marcas) ── */

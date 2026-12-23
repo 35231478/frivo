@@ -67,7 +67,7 @@ export function CartaoPosicao({ nome, os, posicao, agora }: { nome: string; os: 
  * Linha do tempo), o horário, o local e quem executa, com o link para abrir a OS.
  */
 export function CartaoAtividade({ atividade: a, nomes }: { atividade: AtividadeDoDia; /** id → nome de quem executa */ nomes?: Record<string, string> }) {
-  const hora = a.inicio && !a.semHorario ? horaBR(a.inicio) : "sem horário";
+  const hora = a.desde ? `desde ${a.desde}` : a.inicio && !a.semHorario ? horaBR(a.inicio) : "sem horário";
   const quem = a.tecnicoIds.map((id) => nomes?.[id]).filter(Boolean).join(", ");
   return (
     <div className="space-y-1.5 text-sm text-ink min-w-[14rem]" data-cartao-atividade={a.id}>

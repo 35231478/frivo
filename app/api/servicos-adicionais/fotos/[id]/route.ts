@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
  * A imagem de uma foto de serviço adicional, da empresa da sessão. Fotos fora do banco (b): a foto mora no banco (as
  * antigas) ou no armazenamento (as novas); a leitura é a mesma da foto do atendimento (chave de outra empresa → 404).
  */
-export async function GET(_: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, { params }: Params) {
   const guard = await exigirAlgumaPermissao([["ordens", "visualizar"], ["equipamentos", "visualizar"]]);
   if (guard.erro) return guard.resposta;
   const { id } = await params;
@@ -21,7 +21,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     select: SELECT_LEITURA_FOTO_ATENDIMENTO,
   });
   if (!foto) return NextResponse.json({ erro: "Foto não encontrada" }, { status: 404 });
-  const r = await respostaFotoAtendimento(guard.session.user.empresaId, foto);
+  const r = await respostaFotoAtendimento(guard.session.user.empresaId, foto, { miniatura: req?.nextUrl?.searchParams.get("tam") === "mini" });
   // A foto de um id não muda: o navegador guarda a já vista (antes, cada visita relia a foto inteira do banco)
   if (r.status === 200) r.headers.set("Cache-Control", `private, max-age=${CACHE_ARQUIVO_FIXO_SEGUNDOS}, immutable`);
   return r;

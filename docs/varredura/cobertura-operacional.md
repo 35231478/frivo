@@ -81,6 +81,11 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | VO-27 | Baixa | App do técnico › Chat, sem sinal | A mensagem na fila mostrava o título do trecho com o cliente ("Hoje · OS-1253 · Cond. Bosque dos Ipês"), que trocava para o local ("Matriz") ao enviar | Sem internet, mandar mensagem numa OS diferente da última | PR #1111 |
 | VO-28 | Média | Orçamento › Editar | Achado do robô. Com a forma de pagamento digitada ("Outro"), a tela abria rolada até Condições comerciais (o título ficava 972 px acima), porque o campo do texto tinha `autoFocus` | Orçamento ORC-2413 › Editar | PR #1112 |
 | VO-29 | Baixa | Painel › Operação do dia | Comparado com o Início do Field: a situação de cada atividade era um texto cinza solto à direita. No Field, é um selo com a bolinha na cor da situação | Painel, dia 18/12, lista à direita | PR #1124 |
+| VO-31 | Alta | Obras (lista) | Só no build de produção: o clique no cabeçalho não ordenava. O pedido ia ao servidor, mas a tela e a URL ficavam iguais: 10 de 10 cliques perdidos (Número e Título). É o VO-07, numa rota que ficou fora daquela correção. As outras dez listas medidas na mesma rodada perderam 0 | Build de produção, Obras, clicar em "Título" | PR deste módulo (tira o `loading.tsx` da lista de Obras; 0 de 10 perdidos) |
+| VO-32 | Média | Obras, Notas de compra, Notas recebidas (busca) | A busca pedia sugestões a `/api/listas/sugestoes` com uma lista que a rota não conhecia: 404 e erro no console a cada letra, e nenhuma sugestão | Obras, digitar "sala" na busca e olhar o console | PR deste módulo: Obras ganha as sugestões (número e título, cliente, abre a obra); as duas listas de notas usam a busca sem sugestões. Um teste trava que toda busca com sugestões aponta para uma lista registrada |
+| VO-33 | Baixa | Obra › Ordens de serviço › Gerar OS | Em 1440, a frequência saía cortada: "Uma OS para o períod" | Obra com etapa, Gerar OS, escolher "Uma OS para o período" | PR deste módulo (a frequência fica com a coluna mais larga) |
+| VO-34 | Baixa | Fichas com abas em 390: Obra, OS e Contrato | A aba aberta pela URL (`?aba=historico`, o atalho de outra tela) fica fora da faixa de abas, à direita: a pessoa não vê em que aba está. Em Clientes, PMOC e Orçamento ela aparece | Celular de 390, abrir a OS com `?aba=historico` | #1283 |
+| VO-35 | Alta | App do colaborador sem sinal (e o service worker do escritório) | O service worker não instalava: 20 URLs do precache (pedaços das janelas `@camada` do escritório, com `%5B…%5D`) davam 404 e a instalação inteira ficava "redundant". Sem worker, recarregar ou reabrir o app sem internet dava o erro do navegador. Medido no `next start` local; na Vercel, a confirmar (ver o PR) | Build de produção: `/tecnico`, `navigator.serviceWorker.ready` não resolve; sem internet, recarregar | #1293 (tira `@camada` do precache; worker `activated`; Meu dia, Agenda e OS reabrem sem sinal) |
 | VO-30 | Baixa | Clientes › Novo e Editar | Achado do robô (ROBO-05, dados extremos). O nome do cliente não tem limite: nem o campo da tela nem a API recusam 5.000 letras, e a lista e os PDFs recebem o texto inteiro | Cadastrar um cliente pela API com o nome de 5.000 letras | PR #1126: o nome e o nome fantasia aceitam até 200 caracteres; a API recusa com a mensagem no campo e o campo da tela para em 200. A importação e o lead do site, que usam outro caminho, ficam de fora |
 
 **Relatório do robô (`docs/varredura/robo/relatorio.md`, rodada de 18/12), achados do operacional conferidos à mão:**
@@ -310,6 +315,16 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | QR Codes | — | ok | — | ok (Inativar) | ok | ok (Vínculo: vinculados e não vinculados; Status) | — | — | ok (Imprimir por linha) | — | ok | VO-02 | ok |
 | Imprimir QR | — | ok | — | — | — | — | — | — | ok | — | ok | ok | ok |
 
+### 4.10b Obras (rodada de 22/12)
+
+Base de QA sem obras: as quatro de teste (OBR-1 a OBR-4) foram criadas pela tela e pela API da tela.
+
+| Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Obras (lista) | ok (Nova obra; o duplo clique em "Criar obra" grava uma só) | ok | ok (Editar obra: título, descrição, local, responsável, período e valor ficam depois de recarregar) | ok (Inativar com aviso de impacto; sai da lista, volta com "Mostrar inativos" e Reativar) | VO-32 (404 nas sugestões); o filtro da busca ok | ok (Situação Aprovada 1, Em orçamento 3, Em andamento 1; Responsável 1; Período de janeiro 2; Atrasadas 0; Com alerta 0; iguais ao banco) | VO-31 | — (sem exportar) | — | — | ok (robô de permissões: menu, URL, botão e API) | ok | ok |
+| Obra: cabeçalho | — | ok | ok | ok (Inativar, Reativar) | — | — | — | — | ok (Relatório para o cliente: PDF, WhatsApp, e-mail e link) | ok (Editar, Ajustar avanço com motivo obrigatório, Relatório, Novo aditivo abre a aba Aditivos, Cancelar, Inativar) | ok | ok | ok |
+| Obra › abas: Resumo, Etapas, Planilha do contrato, Planilha de custo, Ordens de serviço, Diário, Entrega, Documentos, Financeiro, Histórico | ok (Aprovar; Nova etapa com duplo clique grava uma; Gerar OS cria uma OS por dia útil, 4 de 05 a 08/01, sem duplicar; Anotar dia; Nova pendência) | ok (varredura das 10 abas: nenhum clique morto, nenhum erro) | ok (Ajustar avanço: 30% e o motivo no banco) | — | — | ok (Todas as etapas, Mostrar canceladas) | — | — | — | ok | ok | ok; VO-33 | aba ativa fora da tela: VO-34 |
+
 ### 4.11 Configurações do operacional
 
 As rotas antigas (`/configuracoes/tipos-os`, `/servicos`, `/produtos`, `/marcadores` e as demais) levam à seção certa de `/configuracoes?aba=…`.
@@ -349,6 +364,23 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
 | Checklist de veículo (exigido ao abrir o app) | ok: abre direto no checklist do PLR0A01; OK/NOK, observação e "Hoje não vou usar o veículo" | ok: enviado sem rede, libera o app na hora e chega ao servidor ao voltar (FEITO) | ok |
 
 ## 5. Próximos passos desta frente
+
+0. Rodada de 22/12 (master 3362b930, build de produção na base de QA local):
+   - Panorama: 48 rotas do operacional em 1440 e 390, sem erro de página, de console ou de API e sem rolagem lateral. O Mapa marca os pinos como "sem ação", porque o clique é do Leaflet: falso positivo.
+   - Robô de permissões completo: 98 permissões, 1094 métodos de API sem login e 319 chamadas da outra empresa. Nenhum dado de outra empresa vazou. Dos achados dele:
+     - "Editar o cadastro do cliente" na OS para quem não edita OS é falso positivo, porque o lápis segue `clientes.editar`.
+     - Margem em `/api/produtos` é o SEG-10, e `csp-relatorio` sem login é de propósito: os dois são da frente de segurança.
+     - Documentos da empresa e Licitações estão com o módulo desligado.
+   - Cliques no cabeçalho, 10 por lista: Obras perdia 10 (VO-31); OS, Veículos, Contratos, Orçamentos, Clientes, Equipamentos, Estoque, PMOC, Colaboradores e Atividades, 0.
+   - App do colaborador em 390, como técnico, depois da Agenda, do Perfil e do Concluir novos (#1209, #1216, #1218):
+     - Meu dia, Agenda, Perfil, Desempenho, Minhas despesas, O que levar, Escritório e a execução da OS: nenhum erro, nenhum clique morto, nenhuma rolagem lateral.
+     - Sem sinal, com o app aberto, Agenda e Perfil trocam normalmente. Recarregar sem sinal falhava: VO-35.
+   - Próxima volta:
+     - O escritório sem sinal (1440) mostra o erro do navegador e não a página `/offline` de `fallbacks`; a `/offline` está no precache. Era assim antes do #1293.
+     - Concluir e o Perfil novo sem sinal, com a fila: ainda não refeitos.
+     - Contratos e o valor do contrato (#1201): ainda não refeitos.
+     - Relatório da OS: é da sessão do relatório único (exciting-edison), então só avisar.
+     - Quem também mexe no operacional agora: a auditoria de padrão Field (dreamy-goodall: Veículos, Colaboradores, Equipamentos e a linha da OS, #1261, #1262 e #1267) e a linguagem (#1260). Não mexer nesses arquivos.
 
 1. VO-07, feito (PR #1121). O clique perdido foi confirmado no build da master e corrigido nas seis rotas que leem a URL no servidor.
    - Medida (cliques perdidos, antes e depois): Orçamentos 9 de 10 → 0; Clientes 4 de 10 → 0; Equipamentos 6 de 10 → 0; Estoque 7 de 8 → 0 de 10; Painel 6 de 8 → 0; Agenda 3 de 8 → 0.

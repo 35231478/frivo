@@ -6,13 +6,14 @@
  *  - DEPOIS: as outras OS de hoje ainda por fazer; ENCERRADAS: as concluídas e canceladas, no fim.
  * A OS de hoje vem sempre antes das paradas.
  */
-import { horaBR, partesBR } from "@/lib/fuso";
+import { chaveDiaBR, horaBR, partesBR } from "@/lib/fuso";
+import { diaMais } from "@/lib/periodo";
 
 /** Como cada OS entra na tela: a mesma leitura da linha (lista, cópia guardada e fila do aparelho) */
 export type SituacaoInicio = "andamento" | "pausada" | "encerrada" | "a-fazer";
 
 export interface GruposInicio<T> {
-  /** A OS de agora: em andamento hoje; sem nenhuma, a próxima do dia. null = nada por fazer hoje */
+  /** A OS de agora: em andamento hoje; sem ela, a que atravessou a meia-noite; sem nenhuma, a próxima do dia. null = nada por fazer hoje */
   destaque: T | null;
   /** O destaque está em andamento (o botão é "Continuar"); false = é a próxima (antes de chegar, "Cheguei") */
   destaqueEmAndamento: boolean;
@@ -22,22 +23,30 @@ export interface GruposInicio<T> {
 }
 
 /**
- * Os grupos da tela. `hoje` e `anteriores` vêm na ordem da lista (horário). Uma OS de outro dia vai sempre para
- * Parado (mesmo correndo: ela é "de outro dia", e a de hoje vem antes); a segunda OS de hoje em andamento (OS
+ * Os grupos da tela. `hoje` e `anteriores` vêm na ordem da lista (horário). Uma OS de outro dia vai para Parado, menos a
+ * que `atravessou` a meia-noite (`atravessouMeiaNoite`: chegou às 23:58, já são 00:02): essa continua a OS de agora, à
+ * frente da próxima de hoje. A em andamento há mais dias, esquecida, fica em Parado. A segunda OS de hoje em andamento (OS
  * simultâneas) fica em Depois, com o estado dela.
  */
-export function gruposDoInicio<T>(hoje: readonly T[], anteriores: readonly T[], situacao: (c: T) => SituacaoInicio): GruposInicio<T> {
+export function gruposDoInicio<T>(hoje: readonly T[], anteriores: readonly T[], situacao: (c: T) => SituacaoInicio, atravessou: (c: T) => boolean = () => false): GruposInicio<T> {
   const sit = new Map<T, SituacaoInicio>();
   for (const c of [...hoje, ...anteriores]) sit.set(c, situacao(c));
   const emAndamento = hoje.find((c) => sit.get(c) === "andamento");
-  const destaque = emAndamento ?? hoje.find((c) => sit.get(c) === "a-fazer") ?? null;
+  const continua = emAndamento ? undefined : anteriores.find((c) => ["andamento", "a-fazer"].includes(sit.get(c)!) && atravessou(c));
+  const destaque = emAndamento ?? continua ?? hoje.find((c) => sit.get(c) === "a-fazer") ?? null;
   return {
     destaque,
-    destaqueEmAndamento: !!emAndamento,
-    parados: [...hoje.filter((c) => sit.get(c) === "pausada"), ...anteriores.filter((c) => sit.get(c) !== "encerrada")],
+    destaqueEmAndamento: !!emAndamento || (!!continua && sit.get(continua) === "andamento"),
+    parados: [...hoje.filter((c) => sit.get(c) === "pausada"), ...anteriores.filter((c) => c !== continua && sit.get(c) !== "encerrada")],
     depois: hoje.filter((c) => c !== destaque && (sit.get(c) === "a-fazer" || sit.get(c) === "andamento")),
     encerradas: [...hoje, ...anteriores].filter((c) => sit.get(c) === "encerrada"),
   };
+}
+
+/** A visita começou (ou o técnico chegou) ontem ou hoje, no relógio de Brasília: é o mesmo atendimento, não uma OS esquecida */
+export function atravessouMeiaNoite(comecou: string | null | undefined, agora: number = Date.now()): boolean {
+  if (!comecou || Number.isNaN(Date.parse(comecou))) return false;
+  return chaveDiaBR(comecou) >= diaMais(chaveDiaBR(agora), -1);
 }
 
 /** O próximo equipamento da OS: o primeiro da ordem do app ainda não resolvido (atendido e completo, ou não atendido) */

@@ -94,7 +94,7 @@ describe("a pergunta do Conta Azul ao sair com alteração", () => {
     expect(txt(pergunta)).toContain("Descartar edições?");
     const botoes = [...pergunta!.querySelectorAll("button")].map(txt);
     expect(botoes).toEqual(expect.arrayContaining(["Descartar edições", "Voltar à edição"]));
-    expect(txt(pergunta)).toContain("Você perderá todas as edições feitas.");
+    expect(txt(pergunta)).toContain("Todas as edições feitas serão perdidas.");
     await act(async () => { [...pergunta!.querySelectorAll("button")].find((b) => txt(b) === "Voltar à edição")!.click(); });
     await esperar();
     expect($("[data-confirmacao]")).toBeNull();

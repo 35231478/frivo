@@ -64,7 +64,7 @@ function paraEdicao(itens: unknown): ItemEdit[] {
  * Frente F (item 1): regra automática (% sobre o catálogo para os itens sem linha), vigência, rascunho (a tabela nova
  * pode ser guardada sem valer: "Salvar rascunho" / "Salvar e ativar") e os contratos da tabela (lib/precos/tabela-vigente).
  */
-export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
+export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: EditorCadastroProps) {
   const [catalogo, setCatalogo] = useState<CatalogoItem[]>([]);
   const [erroCatalogo, setErroCatalogo] = useState(false);
   const [nome, setNome] = useState("");
@@ -149,26 +149,28 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
   useEffect(() => {
     if (!aberto) return;
     setErro("");
-    setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? ""); setRegra(regraVigenciaDoItem(item));
-    setItens([]); setItensOk(!item); setSelReajuste(new Set()); setUltimoLote(null); setCarregados(assinatura([])); setRecarga(0);
-  }, [aberto, item]);
+    const base = item ?? copiaDe ?? null;
+    setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : "")); setDescricao((base?.descricao as string | null) ?? ""); setRegra(regraVigenciaDoItem(base));
+    setItens([]); setItensOk(!base); setSelReajuste(new Set()); setUltimoLote(null); setCarregados(assinatura([])); setRecarga(0);
+  }, [aberto, item, copiaDe]);
 
   // Os itens (a lista não os traz: busca o registro completo) e o último reajuste. `recarga`: depois de reajustar ou
   // desfazer, vêm de novo do servidor (nome e descrição digitados ficam)
   useEffect(() => {
-    if (!aberto || !item) return;
+    const base = item ?? copiaDe;
+    if (!aberto || !base) return;
     let cancelado = false;
     setCarregando(true);
-    fetch(`/api/cadastros/tabelas-preco/${item.id}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = paraEdicao(d.itens); setItens(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela."); })
+    fetch(`/api/cadastros/tabelas-preco/${base.id}`, { cache: "no-store" })
+      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = paraEdicao(d.itens).map((i) => (item ? i : { ...i, dbId: undefined })); setItens(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela."); })
       .catch(() => { if (!cancelado) setErro("Erro de conexão ao carregar os itens."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
-    if (podeReajustar) {
+    if (item && podeReajustar) {
       fetch(`/api/cadastros/tabelas-preco/${item.id}/reajustes`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelado) setUltimoLote(d?.ultimo ?? null); }).catch(() => {});
     }
     return () => { cancelado = true; };
-  }, [aberto, item, recarga, podeReajustar]);
+  }, [aberto, item, copiaDe, recarga, podeReajustar]);
 
   const aposReajuste = () => { setReajustando(false); setRecarga((n) => n + 1); };
   const alternarReajuste = (dbId: string) => setSelReajuste((s) => { const n = new Set(s); if (n.has(dbId)) n.delete(dbId); else n.add(dbId); return n; });
@@ -255,7 +257,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
         {/* No celular, com os dois botões do rascunho, o Cancelar fica no X do topo (os três não cabem numa linha) */}
         <Button type="button" variant="secondary" onClick={() => void fechar()} className={emRascunho ? "hidden sm:inline-flex" : undefined} data-cancelar-gaveta>Cancelar</Button>
         {emRascunho ? (<>
-          <Button type="button" variant="secondary" loading={salvando} disabled={carregando} onClick={() => void salvar(true)} className="whitespace-nowrap" data-salvar-rascunho><FileText className="w-4 h-4 hidden sm:block" /> Salvar rascunho</Button>
+          <Button type="button" variant="secondary" loading={salvando} disabled={carregando} onClick={() => void salvar(true)} className="whitespace-nowrap" data-salvar-rascunho><FileText className="w-4 h-4 hidden sm:block" /> Salvar como rascunho</Button>
           <Button type="button" loading={salvando} disabled={carregando} onClick={() => void salvar(false)} className="whitespace-nowrap" data-publicar-tabela><Check className="w-4 h-4 hidden sm:block" /> Salvar e ativar</Button>
         </>) : (
           <Button type="button" loading={salvando} disabled={carregando} onClick={() => void salvar()}><Check className="w-4 h-4" /> Salvar</Button>
@@ -267,7 +269,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
         {item && item.rascunho === true && item.ativo !== false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2" data-aviso-rascunho>Rascunho: a tabela ainda não vale para os clientes e contratos ligados. Ative quando estiver pronta.</p>}
         {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Tabela inativa: os clientes ligados a ela usam os preços do catálogo até ela ser reativada.</p>}
 
-        <FormField label="Nome" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Belma" maxLength={120} /></FormField>
+        <FormField label="Nome da tabela de preços" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Varejo" maxLength={120} /></FormField>
         <FormField label="Descrição"><Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} /></FormField>
 
         <RegraVigenciaTabela valor={regra} onMudar={setRegra} />
@@ -296,7 +298,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
 
           <div className="space-y-2 mt-3">
             {carregando && <p className="text-sm text-ink-subtle text-center py-4">Carregando itens…</p>}
-            {!carregando && itens.length === 0 && <p className="text-sm text-ink-subtle text-center py-4 italic">{camposRegraVigencia(regra).regraPercentual != null ? "Nenhum item com preço próprio: vale a regra automática para todo o catálogo." : "Nenhum item. Pesquise um serviço ou produto acima."}</p>}
+            {!carregando && itens.length === 0 && <p className="text-sm text-ink-subtle text-center py-4 italic">{camposRegraVigencia(regra).regraPercentual != null ? "Nenhum item com preço próprio: vale a regra de ajuste para todo o catálogo." : "Nenhum item. Pesquise um serviço ou produto acima."}</p>}
             {itens.map((it) => {
               const valorFinal = calcularValorFinalTabela(it.tipoPreco, it.valorFixo === "" ? 0 : Number(it.valorFixo), it.descontoPercent === "" ? 0 : Number(it.descontoPercent), it.valorPadrao);
               return (

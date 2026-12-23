@@ -8,6 +8,7 @@ import { respostaPortaoPrestacao } from "@/lib/estoque/devolucao-server";
 import { respostaPortaoConferencia } from "@/lib/materiais/conferencia-server";
 import { faturaDaOs } from "@/lib/faturamento/fatura";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -30,9 +31,11 @@ export async function POST(_: NextRequest, { params }: Params) {
 
   const os = await prisma.ordemServico.findFirst({
     where: { id, empresaId },
-    select: { id: true, numero: true, status: true, clienteId: true },
+    select: { id: true, numero: true, status: true, clienteId: true, emGarantia: true },
   });
   if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  // Lote 8: a OS de garantia não gera cobrança, nem a de contrato (lib/garantia/regras)
+  if (os.emGarantia) return NextResponse.json({ erro: MSG_OS_GARANTIA_NAO_COBRA }, { status: 409 });
   if (os.status !== "CONCLUIDA") {
     return NextResponse.json({ erro: "Só uma OS CONCLUÍDA pode ser faturada. Conclua a OS antes de gerar a medição." }, { status: 400 });
   }

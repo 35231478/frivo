@@ -617,9 +617,25 @@ html:has(.app-tecnico-rolagem) body {
   body:has([data-menu-lateral="aberto"]) [data-pagina-relatorio] table td .truncate { max-width: 8rem; }
 }
 
+/* Relatórios de 12 meses (DRE, Visão de caixa, categorias por mês e DRE por centro): os meses ficam todos na mesma
+   tabela e a rolagem é só dentro dela, com a 1ª coluna presa à esquerda e a do Total presa à direita. Com Previsto e
+   Realizado, as duas colunas do Total ficam presas lado a lado. No celular só a 1ª coluna fica presa: as duas
+   cobririam a tabela. */
+@media screen and (min-width: 768px) {
+  [data-total-preso] { @apply bg-surface-alt; position: sticky; right: 0; z-index: 5; }
+  tbody [data-total-preso], thead [data-total-preso] { box-shadow: inset 1px 0 0 theme("colors.surface.border"); }
+  [data-total-preso="realizado"] { min-width: 7.5rem; }
+  [data-total-preso="previsto"] { right: 7.5rem; }
+}
+
 /* A ⓘ (components/ui/dica.tsx): alvo de toque de 44 px em volta do ícone, só na tela de toque. Com mouse os 13 px a
    mais não servem e, perto da borda direita de uma faixa ou tabela, faziam a área rolar para o lado. */
 @media (pointer: coarse) { .alvo-dica::before { inset: -13px; } }
+
+/* Configurações: a opção achada na busca fica marcada por um instante ao abrir a tela */
+@layer components {
+  [data-opcao-achada] { @apply -mx-3 rounded-lg px-3 bg-acento-claro ring-2 ring-acento/40 transition-colors; }
+}
 
 /*
  * O rodapé das janelas e gavetas, como no Conta Azul (lib/ui/janela.ts e components/ui/padrao-janela.ts): a fileira de

@@ -448,6 +448,19 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem, daOs = fal
     setFila(filaDaConversa(await motor.banco.fila().catch(() => []), chave));
   }
 
+  /** Apagar a própria mensagem (até 15 minutos): direto no servidor — sem sinal, a hora não se confere */
+  async function apagar(m: ComentarioTela): Promise<string | null> {
+    try {
+      const r = await fetch(`/api/tecnico/conversas/mensagens/${encodeURIComponent(m.id!)}`, { method: "DELETE" });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) return j?.erro ?? "Não foi possível excluir.";
+    } catch {
+      return "Sem conexão: a mensagem não foi apagada.";
+    }
+    await carregar();
+    return null;
+  }
+
   // A etiqueta abre a execução da OS quando há uma atividade dele nela (a do dia; senão a guardada no aparelho)
   const abrirOs = atividades.size
     ? (osId: string) => { const a = atividadeDaOs(osId, osDoDia, atividades); if (a) irPara({ ver: "os", a }); }
@@ -512,7 +525,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem, daOs = fal
         filtroInicial={filtroInicial} ditar={(t, mudar) => <BotaoDitar valor={t} onChange={mudar} rotulo="mensagem" />} podeAbrirOs={(osId) => !!atividadeDaOs(osId, osDoDia, atividades)}
         avisos={avisos} somenteLeitura={dados?.somenteLeitura ? MSG_SETOR_INATIVO : null}
         podeEscrever={usuario.podeGravar} semPermissao={MSG_CHAT_SEM_PERMISSAO}
-        onEnviar={enviar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder={placeholder} rotuloEscritorio={rotuloEscritorio(conversa)}
+        onEnviar={enviar} onApagar={apagar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder={placeholder} rotuloEscritorio={rotuloEscritorio(conversa)}
         onCitar={aoCitar} carregarAte={carregarAte}
         origem="APP" osDaMensagem={osEscolhida} rotuloDaOs={(id) => rotuloDaOpcao(id, opcoes)}
         onFiltrarOs={(id) => { if (id === null || opcoes.some((o) => o.osId === id)) setEscolha(id); }}

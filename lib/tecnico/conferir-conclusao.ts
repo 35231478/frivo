@@ -80,14 +80,18 @@ export function semRegistroNoLocal(idsDoLocal: readonly string[] | null | undefi
 }
 
 /**
- * Menos toques (decisão do Edione, 22/12): o tipo de OS pede a pergunta "Concluir com menos equipamentos?"? A escolha
- * do tipo ("Avisar equipamentos não atendidos") vale; sem escolha, avisa quando o tipo exige equipamento (manutenção
- * preventiva, PMOC, higienização: o serviço é no conjunto de equipamentos) e conclui direto quando não exige (conserto,
- * visita, orçamento). Nunca pelo nome do tipo: cada empresa tem os seus. Sem tipo: avisa, como antes.
+ * Menos toques (decisão do Edione, 22/12 e 23/12): a pergunta "Concluir com menos equipamentos?" aparece só em
+ * preventiva, PMOC e higienização. Quem diz é o cadastro do tipo ("Avisar equipamentos não atendidos"). Sem escolha
+ * gravada, vale a natureza que o cadastro já tem: avisa o tipo que exige equipamento E usa o checklist geral (o serviço
+ * de rotina no conjunto de equipamentos); o conserto, a instalação e a vistoria não usam o checklist geral. Nunca pelo
+ * nome do tipo: cada empresa tem os seus. Sem tipo: avisa, como antes.
+ * Os tipos antigos recebem a escolha uma vez: prisma/sql/2027-07-03_tipo_os_avisar_nao_atendidos_preencher.sql.
  */
-export function avisaNaoAtendidosDoTipo(tipo: { avisarNaoAtendidos?: boolean | null; exigeEquipamento?: boolean | null } | null | undefined): boolean {
+export function avisaNaoAtendidosDoTipo(
+  tipo: { avisarNaoAtendidos?: boolean | null; exigeEquipamento?: boolean | null; checklistGeral?: boolean | null } | null | undefined,
+): boolean {
   if (typeof tipo?.avisarNaoAtendidos === "boolean") return tipo.avisarNaoAtendidos;
-  return tipo?.exigeEquipamento !== false;
+  return tipo?.exigeEquipamento !== false && tipo?.checklistGeral !== false;
 }
 
 export interface EntradaConferencia {

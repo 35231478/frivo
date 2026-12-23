@@ -18,6 +18,7 @@ import {
 import { TituloDoTrecho } from "@/components/chat/titulo-trecho";
 import { prepararFoto } from "@/lib/chat/foto-cliente";
 import { enviosDoLote, escolhaDaFoto, msgFotosDeFora, vagasNaFila, type EnvioMensagem, type FotoNaFila } from "@/lib/chat/lote-fotos";
+import { confirmar } from "@/components/ui/avisos";
 import { dataUrlParaArquivo } from "@/lib/imagem-cliente";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 
@@ -27,6 +28,8 @@ export type { EnvioMensagem } from "@/lib/chat/lote-fotos";
 export type InfoEquipamentos = { equipamentos: EquipamentoFotoTela[]; emAndamento: string | null };
 /** O QR lido na foto, resolvido no aparelho (o servidor confere de novo) */
 export type QrResolvido = { equipamentoId: string; mesmoCliente: boolean; titulo: string };
+
+export const CONFIRMAR_APAGAR = { titulo: "Excluir a mensagem?", mensagem: "Quem está na conversa passa a ver \"Mensagem apagada\".", confirmarTexto: "Excluir", cancelarTexto: "Voltar", perigo: true } as const;
 
 const chave = (m: Pick<ComentarioTela, "clientId" | "id">) => m.clientId ?? m.id ?? "";
 
@@ -39,8 +42,10 @@ export function ConversaChat({
   mensagens, carregando, erro, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
   mostrarOs = false, abrirOs, podeAbrirOs, acimaDoTexto, onCitar, carregarAte,
   origem = "ESCRITORIO", osDaMensagem, rotuloDaOs, onFiltrarOs, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos, onCancelar,
-  origemFotos, urlFotoEquipamento, filtroInicial, ditar,
+  origemFotos, urlFotoEquipamento, filtroInicial, ditar, onApagar,
 }: {
+  /** Apagar a própria mensagem no servidor (até 15 minutos); devolve o erro, ou null. A confirmação é daqui */
+  onApagar?: (m: ComentarioTela) => Promise<string | null>;
   /** P-09 (app): a conversa abre já filtrada nesta OS (o "Comentários" da OS); vale uma vez, quando chega */
   filtroInicial?: FiltroOs | null;
   /** P-09 (app): o "Ditar" ao lado do campo (o app tem; o escritório, não) */
@@ -304,6 +309,13 @@ export function ConversaChat({
   const bloqueio = somenteLeitura ?? (!podeEscrever ? semPermissao ?? "Sem permissão para escrever nesta conversa." : null);
   // Responder só onde se escreve (OS cancelada ou sem permissão: só leitura)
   const aoResponder = bloqueio ? undefined : responder;
+  const aoApagar = bloqueio || !onApagar ? undefined : async (m: ComentarioTela) => {
+    if (!(await confirmar(CONFIRMAR_APAGAR))) return null;
+    const e = await onApagar(m);
+    // Estava respondendo a mensagem apagada: a citação sai da caixa de escrever
+    if (!e && citando && chave(citando) === chave(m)) cancelarCitacao();
+    return e;
+  };
 
   return (
     <div className={cn("flex flex-col min-h-0", className)} data-conversa>
@@ -355,7 +367,7 @@ export function ConversaChat({
                       <Balao key={m.clientId ?? m.id ?? i} m={m} mostrarAutor={mostrarAutor} onTentarDeNovo={onTentarDeNovo} recusa={recusa} onCancelar={onCancelar} rotuloEscritorio={rotuloEscritorio} onResponder={aoResponder} onIrParaCitada={irPara}
                         destacada={!!destaque && destaque === chave(m)}
                         equipamentos={m.os ? equipamentosDaOs?.(m.os.id)?.equipamentos : undefined} urlFotoEquipamento={urlFotoEquipamento}
-                        onCorrigirEquipamento={bloqueio ? undefined : onCorrigirEquipamento} onRelatorio={bloqueio ? undefined : onRelatorio}
+                        onCorrigirEquipamento={bloqueio ? undefined : onCorrigirEquipamento} onRelatorio={bloqueio ? undefined : onRelatorio} onApagar={aoApagar}
                         onAmpliar={(x) => { const k = fotos.findIndex((f) => f.foto?.id === x.foto?.id); if (k >= 0) setAmpliar(k); }} />
                     );
                   })}
