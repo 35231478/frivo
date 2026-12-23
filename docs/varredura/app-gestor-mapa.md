@@ -395,7 +395,7 @@ A comparação com o aplicativo do Conta Azul, item a item, está em `docs/finan
 | Não havia como ordenar nem selecionar a página nos cartões | todas as listas com `TabelaPro` | `components/listagem/barra-cartoes.tsx`: os dois acima dos cartões, com a regra da tabela | `tests/unit/app-gestor-celular-5.test.ts` |
 | Relatórios sem Tela cheia | Margem, Vendas por vendedor, Situação dos contratos e dos orçamentos, Análise por centros, Baixas | o quadro comum (`useQuadroRelatorio`) | idem |
 | Texto cortado ou situação escondida | Retenções, Análise por categorias, Custo de pessoal, Despesas duplicadas, Atividades do dia, inadimplentes | o texto quebra a linha, e a situação aparece | idem |
-| Um PDF ou uma foto do celular não ia direto para o Frivo | Compartilhar do Android | `/compartilhar` (Arquivo recebido): Importações, quando publicada, ou Nova despesa | `tests/unit/aplicativo-celular.test.ts` |
+| Um PDF ou uma foto do celular não ia direto para o Frivo | Compartilhar do Android | `/compartilhar` (Arquivo recebido): um toque manda à fila de Importações ou abre a Nova despesa | `tests/unit/aplicativo-celular.test.ts` |
 | Segurar o ícone não mostrava nada, e o Android recortava ou pintava mal o ícone | tela inicial do Android | atalhos e ícones novos no manifesto (`scripts/gen-pwa-icons.mjs`) | idem |
 | Pagamento recebido e conta que vence não avisavam no celular | avisos do aparelho | dois tipos novos em Meu perfil, uma vez por recebimento e uma vez por dia | `tests/unit/avisos-uma-vez-pg.test.ts` |
 | O iPhone não mostrava como instalar, e o relógio branco sumia no topo branco | Frivo no iPhone | faixa Como instalar, e faixa na cor do Frivo atrás do relógio | `tests/unit/aplicativo-celular.test.ts` |

@@ -2,24 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Image as Foto, Inbox, ReceiptText, X } from "lucide-react";
+import { FileText, Image as Foto, Inbox, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { corpoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
+import { enviarParaFila } from "@/components/financeiro/importacoes/fila-importacoes";
 import { guardarDocumento, hrefNovaDespesaComDocumento } from "@/components/financeiro/lancamento/documento-pendente";
 import { guardarCompartilhados, lerCompartilhados } from "@/lib/compartilhar/guardados";
 import { motivoRecusa, tamanhoLegivel } from "@/lib/compartilhar/regras";
-import { PAGINAS_DO_PAINEL } from "@/lib/navegacao/paginas-painel";
 import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 
-const URL_FILA = "/financeiro/importacoes";
-/** A fila de Importações entra por outro PR: enquanto a página não existe, o caminho é a Nova despesa */
-const COM_FILA = PAGINAS_DO_PAINEL.includes(URL_FILA);
 const SEM_CONEXAO = "Sem conexão. Os arquivos continuam aqui.";
 
-export function ArquivosCompartilhados({ falhou, comFila = COM_FILA }: { falhou?: boolean; comFila?: boolean }) {
+export function ArquivosCompartilhados({ falhou }: { falhou?: boolean }) {
   const router = useRouter();
   const comLeitura = useModulos().tem("frivoIa");
   const [arquivos, setArquivos] = useState<File[] | null>(null);
@@ -53,27 +49,17 @@ export function ArquivosCompartilhados({ falhou, comFila = COM_FILA }: { falhou?
     } catch { toast(SEM_CONEXAO, "erro"); } finally { setOcupado(null); }
   }
 
+  /** O mesmo envio da tela de Importações. A foto vai reduzida, como no Ler documento: a da câmera passa do limite de envio */
   async function mandarParaFila() {
     setOcupado("Enviando…");
     try {
-      const form = new FormData();
-      for (const a of bons) form.append("arquivo", a);
-      const r = await fetch("/api/contas-pagar/importacoes", { method: "POST", body: form });
-      const d: { recebidos?: { id: string }[]; repetidos?: { id: string }[]; recusados?: { nome: string; erro: string }[]; erro?: string } = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível enviar para Importações.", "erro"); return; }
-      const recebidos = d.recebidos ?? [];
-      // A leitura é uma por pedido, como no envio pela tela; a que falhar fica na fila para preencher à mão
-      for (const [i, x] of recebidos.entries()) {
-        setOcupado(recebidos.length > 1 ? `Lendo ${i + 1} de ${recebidos.length}…` : "Lendo…");
-        await fetch(`/api/contas-pagar/importacoes/${x.id}/ler`, { method: "POST" }).catch(() => null);
-      }
-      const recusados = d.recusados ?? [];
-      if (recusados.length) toast(`Não entrou: ${recusados.map((x) => `${x.nome} (${x.erro})`).join("; ")}`, "erro");
-      else if (!recebidos.length) toast("O arquivo já estava em Importações.");
+      const envio = await Promise.all(bons.map(async (a) => (await corpoDaLeitura(a)).arquivo));
+      const primeiro = await enviarParaFila(envio, (feitos, total) => setOcupado(total > 1 ? `Lendo ${feitos + 1} de ${total}…` : "Lendo…"));
+      // Nada entrou: os arquivos continuam aqui, e o motivo já apareceu
+      if (!primeiro) return;
       await guardarCompartilhados([]);
-      const primeiro = recebidos[0]?.id ?? d.repetidos?.[0]?.id;
-      router.push(primeiro ? `${URL_FILA}?aba=pendentes&doc=${encodeURIComponent(primeiro)}` : URL_FILA);
-    } catch { toast(SEM_CONEXAO, "erro"); } finally { setOcupado(null); }
+      router.push(`/financeiro/importacoes?aba=pendentes&doc=${encodeURIComponent(primeiro)}`);
+    } finally { setOcupado(null); }
   }
 
   if (!arquivos) return <p className="text-sm text-ink-muted" role="status">Carregando…</p>;
@@ -97,7 +83,7 @@ export function ArquivosCompartilhados({ falhou, comFila = COM_FILA }: { falhou?
                 <p className="text-sm font-medium text-ink [overflow-wrap:anywhere]">{a.name}</p>
                 <p className={recusa ? "text-xs text-atrasado-texto" : "text-xs text-ink-muted"}>{recusa ?? tamanhoLegivel(a.size)}</p>
               </div>
-              {(comFila ? !recusa : !recusa && bons.length > 1) && (
+              {!recusa && (
                 <Button type="button" size="sm" variant="outline" disabled={!!ocupado} onClick={() => lancar(a)} data-lancar-um>Nova despesa</Button>
               )}
               <button type="button" onClick={() => tirar(a)} disabled={!!ocupado} aria-label={`Remover ${a.name}`}
@@ -106,18 +92,11 @@ export function ArquivosCompartilhados({ falhou, comFila = COM_FILA }: { falhou?
           );
         })}
       </ul>
-      {bons.length > 0 && (comFila ? (
+      {bons.length > 0 && (
         <Button type="button" className="max-sm:w-full" onClick={mandarParaFila} loading={!!ocupado} data-mandar-fila>
           <Inbox className="w-4 h-4" /> {ocupado ?? "Enviar à fila de Importações"}
         </Button>
-      ) : bons.length === 1 && (
-        <div className="flex items-center gap-2">
-          <Button type="button" className="max-sm:w-full" onClick={() => lancar(bons[0])} loading={!!ocupado} data-lancar>
-            <ReceiptText className="w-4 h-4" /> {ocupado ?? "Abrir na Nova despesa"}
-          </Button>
-          {!comLeitura && <Dica texto="Com o módulo Frivo IA ligado, os campos entram preenchidos. Sem ele, o arquivo vai no Anexo." rotulo="Leitura do documento" />}
-        </div>
-      ))}
+      )}
     </div>
   );
 }

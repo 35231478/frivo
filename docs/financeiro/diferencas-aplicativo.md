@@ -42,8 +42,8 @@ falta e não depende de loja. *Depende de loja* ou *de banco*: não dá para faz
 | O mesmo, no iPhone | Pelo WhatsApp (6) | O iPhone não mostra aplicativo instalado pelo navegador na lista de Compartilhar. O caminho é Nova despesa, Ler documento | Depende de loja |
 | Anexar arquivo ao lançamento | Sim (1) | Sim, com foto, galeria ou arquivo | Já tem |
 
-A fila de Importações está nos PRs #1291 e #1473. Enquanto não for publicada, o arquivo compartilhado abre a Nova despesa.
-Depois, o botão passa a ser Enviar à fila de Importações, sem mudança no código.
+O envio é o mesmo da tela Importações (#1291). A foto vai reduzida, como no Ler documento.
+Se nada entrar na fila, os arquivos continuam no aparelho por 24 horas.
 
 ## Receber e cobrar
 

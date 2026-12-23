@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** Arquivo recebido (Compartilhar do Android): manda à fila de Importações ou abre a Nova despesa, sem perder arquivo */
+/** Arquivo recebido (Compartilhar do Android): vai à fila de Importações ou abre a Nova despesa, sem perder arquivo */
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,9 +8,9 @@ import { documentoPendente } from "@/components/financeiro/lancamento/documento-
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const push = vi.fn();
-const guardados = vi.hoisted(() => ({ lista: [] as File[] }));
+const guardados = vi.hoisted(() => ({ lista: [] as File[], leitura: false }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams("") }));
-vi.mock("@/components/providers/modulos-provider", () => ({ useModulos: () => ({ tem: () => false, desligados: [] }) }));
+vi.mock("@/components/providers/modulos-provider", () => ({ useModulos: () => ({ tem: () => guardados.leitura, desligados: [] }) }));
 vi.mock("@/lib/compartilhar/guardados", () => ({
   lerCompartilhados: async () => guardados.lista,
   guardarCompartilhados: async (a: File[]) => { guardados.lista = a; },
@@ -21,12 +21,13 @@ const zip = new File(["x"], "fotos.zip", { type: "application/zip" });
 let raiz: Root;
 let caixa: HTMLDivElement;
 const espera = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-async function montar(arquivos: File[], comFila: boolean, resposta?: (url: string) => Response) {
+async function montar(arquivos: File[], comLeitura: boolean, resposta?: (url: string) => Response) {
   guardados.lista = arquivos;
+  guardados.leitura = comLeitura;
   vi.stubGlobal("fetch", vi.fn(async (url: string) => resposta?.(url) ?? new Response("{}", { status: 200 })));
   caixa = document.createElement("div");
   raiz = createRoot(caixa);
-  await act(async () => { raiz.render(h(ArquivosCompartilhados, { comFila })); });
+  await act(async () => { raiz.render(h(ArquivosCompartilhados, {})); });
   await espera();
 }
 const tocar = async (s: string) => { await act(async () => { caixa.querySelector<HTMLElement>(s)!.click(); }); await espera(); };
@@ -36,7 +37,7 @@ beforeEach(() => { push.mockClear(); });
 afterEach(() => { act(() => raiz.unmount()); });
 
 describe("Arquivo recebido", () => {
-  it("com a fila: nada sai do aparelho antes do toque; depois envia só os aceitos, lê cada um e abre o primeiro", async () => {
+  it("nada sai do aparelho antes do toque; depois envia só os aceitos, lê cada um e abre o primeiro", async () => {
     await montar([pdf("a.pdf"), pdf("b.pdf"), zip], true, (url) =>
       Response.json(url.endsWith("/importacoes") ? { recebidos: [{ id: "i1" }, { id: "i2" }], repetidos: [], recusados: [] } : {}));
     expect(chamadas()).toEqual([]);
@@ -54,7 +55,7 @@ describe("Arquivo recebido", () => {
     expect(guardados.lista.map((f) => f.name)).toEqual(["a.pdf"]);
   });
 
-  it("sem a fila e sem leitura: abre a Nova despesa com o arquivo no Anexo, e os outros ficam para depois", async () => {
+  it("Nova despesa, sem leitura: abre a Nova despesa com o arquivo no Anexo, e os outros ficam para depois", async () => {
     await montar([pdf("a.pdf"), pdf("b.pdf")], false);
     await tocar("[data-lancar-um]");
     expect(chamadas()).toEqual([]);
@@ -62,6 +63,13 @@ describe("Arquivo recebido", () => {
     expect(documentoPendente(id)).toMatchObject({ leitura: null });
     expect(documentoPendente(id)!.arquivo!.name).toBe("a.pdf");
     expect(guardados.lista.map((f) => f.name)).toEqual(["b.pdf"]);
+  });
+
+  it("todos recusados pelo servidor: continuam no aparelho", async () => {
+    await montar([pdf("a.pdf")], true, () => Response.json({ recebidos: [], repetidos: [], recusados: [{ nome: "a.pdf", erro: "Arquivo vazio." }] }, { status: 201 }));
+    await tocar("[data-mandar-fila]");
+    expect(push).not.toHaveBeenCalled();
+    expect(guardados.lista.map((f) => f.name)).toEqual(["a.pdf"]);
   });
 
   it("nada compartilhado: diz isso, sem botão", async () => {
