@@ -188,7 +188,7 @@ describe("construtor: padrões, destinatário e campos corporativos", () => {
 
   // A tela não escolhe mais tipo (a proposta será redefinida): o jeito de ver a tela de proposta é
   // abrir uma que já está gravada.
-  it("Proposta de Contrato já gravada: os blocos do orçamento comum (condições, normas, Para:) somem", async () => {
+  it("Proposta de Contrato já gravada: os blocos do orçamento comum (condições, normas, Para:) somem; fica o local", async () => {
     await montarForm();
     expect($("[data-condicoes-comerciais]")).toBeTruthy();
     act(() => root.unmount()); caixa.remove();
@@ -199,7 +199,9 @@ describe("construtor: padrões, destinatário e campos corporativos", () => {
         proposta: { responsavelTecnicoId: null, artNumero: null, valorMensal: "900" },
       } });
     expect($("[data-condicoes-comerciais]")).toBeNull();
-    expect($("[data-destinatario]")).toBeNull();
+    // PMOC do zero (23/12): a proposta mostra o local que o contrato cobre, e não o endereço do "Para:"
+    expect($("[data-destinatario]")?.textContent).toContain("Local");
+    expect($("[data-destinatario]")?.textContent).not.toContain("Para:");
   });
 
   it("edição: abre com o que o orçamento gravou (não com os padrões)", async () => {
