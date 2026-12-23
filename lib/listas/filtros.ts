@@ -406,6 +406,9 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   if (e.length) where.AND = e;
   const vigencia = periodoDiaCivil(sp.vigenciaInicio, sp.vigenciaFim);
   if (vigencia) where.dataInicio = vigencia;
+  const termino = periodoDiaCivil(sp.terminoDe, sp.terminoAte);
+  // Num AND: a situação "Vencido" ou "Próximos do término" também olha a data de término
+  if (termino) where.AND = [...(where.AND ?? []), { dataFim: termino }];
   const minimoContrato = numeroDaUrl(sp.valorMin), maximoContrato = numeroDaUrl(sp.valorMax);
   if (minimoContrato !== undefined) where.valorMensal = { ...(where.valorMensal ?? {}), gte: minimoContrato };
   if (maximoContrato !== undefined) where.valorMensal = { ...(where.valorMensal ?? {}), lte: maximoContrato };

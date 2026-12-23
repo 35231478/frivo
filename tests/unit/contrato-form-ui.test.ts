@@ -250,9 +250,9 @@ describe("uma página só, na ordem da venda", () => {
     expect(m.querySelector("[data-multa-rescisao]")).toBeNull();
     await act(async () => { tipo.value = "PERCENTUAL"; tipo.dispatchEvent(new Event("change", { bubbles: true })); });
     await flush();
-    await digitar(m.querySelector<HTMLInputElement>("[data-multa-rescisao]")!, "20");
+    await digitar(m.querySelector<HTMLInputElement>("[data-multa-rescisao]")!, "12,5"); // com type="number", o navegador em inglês lia 125
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
-    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({ multaRescisaoTipo: "PERCENTUAL", multaRescisao: 20 });
+    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({ multaRescisaoTipo: "PERCENTUAL", multaRescisao: 12.5 });
   });
 
   it("o que saiu não aparece em lugar nenhum (itens inclusos, visitas, RT na NFS-e)", async () => {

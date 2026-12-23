@@ -2,7 +2,7 @@
 
 import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { AVISO_SEM_CATEGORIA_CONTRATO, HREF_CATEGORIAS_PADRAO, vazioCategoriaDoContrato } from "@/lib/contratos/categoria";
-import { DICA_PRAZO_ATENDIMENTO, PrazosAtendimento } from "@/components/contratos/prazos-atendimento";
+import { DICA_PRAZO_ATENDIMENTO, DICA_PRAZO_DAQUI_EM_DIANTE, PrazosAtendimento } from "@/components/contratos/prazos-atendimento";
 import { JORNADA_PADRAO, regrasAtendimentoSchema, rotuloDaJornada, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import { prazosDoFormulario, prazosParaOFormulario, type PrazosDoFormulario } from "@/lib/atendimento/formulario";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -20,6 +20,7 @@ import { novoLocalDoCliente, temEndereco, textoEndereco, unidadeDoCliente, type 
 import { descricaoContratoDaObra, idsDaUrl, origemObraDaUrl } from "@/lib/projetos/sugestao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputNumero } from "@/components/ui/input-numero";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
@@ -81,6 +82,9 @@ const PERMISSAO_UNIDADE_CONTRATO: PermissaoCriar = [
   { modulo: "contratos", acao: "criar" },
   { modulo: "contratos", acao: "editar" },
 ];
+
+/** O número guardado no formulário ("" e indefinido = vazio) */
+const numeroDoCampo = (v: unknown): number | null => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 function toDateInput(date: Date | null | undefined) {
   return date ? chaveDiaCivil(date) : "";
@@ -1064,6 +1068,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           {/* Os prazos são um campo do formulário (prazosAtendimento): o erro leva até aqui; a tabela mostra a mensagem */}
           <div data-campo-nome="prazosAtendimento" data-campo-com-erro={erroPrazos ? "" : undefined}>
             <PrazosAtendimento value={prazosAtendimento} onChange={(v) => { setPrazosAtendimento(v); setErroPrazos(""); erros.limpar("prazosAtendimento"); }} horario={horarioComercial} erro={erroPrazos} />
+            {isEditing && <p className="mt-3 text-xs text-ink-muted" data-prazo-daqui-em-diante>{DICA_PRAZO_DAQUI_EM_DIANTE}</p>}
           </div>
         </FormSection>
 
@@ -1136,7 +1141,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               </FormField>
               {reajusteIndiceVal === "PERCENTUAL_FIXO" && (
                 <FormField label="Percentual ao ano (%)">
-                  <Input {...register("reajustePercentual")} type="number" step="0.001" min={0} placeholder="0,00" />
+                  <InputNumero valor={numeroDoCampo(reajustePercentualVal)} onChange={(n) => setValue("reajustePercentual", n as any, { shouldDirty: true })} placeholder="0,00" data-reajuste-percentual />
                 </FormField>
               )}
               <FormField label="Mês de aniversário" hint="Vazio: o mês do início.">
@@ -1172,12 +1177,12 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           </FormField>
           {multaTipoVal === "PERCENTUAL" && (
             <FormField label="Percentual (%)" name="multaRescisao" hint="Sobre as cobranças que o encerramento cancela.">
-              <Input {...register("multaRescisao")} type="number" step="0.01" min={0} placeholder="20" data-multa-rescisao />
+              <InputNumero valor={numeroDoCampo(watch("multaRescisao"))} onChange={(n) => setValue("multaRescisao", n as any, { shouldDirty: true })} placeholder="20" data-multa-rescisao />
             </FormField>
           )}
           {multaTipoVal === "VALOR" && (
             <FormField label="Valor (R$)" name="multaRescisao">
-              <Input {...register("multaRescisao")} type="number" step="0.01" min={0} placeholder="0,00" data-multa-rescisao />
+              <InputNumero valor={numeroDoCampo(watch("multaRescisao"))} onChange={(n) => setValue("multaRescisao", n as any, { shouldDirty: true })} placeholder="0,00" data-multa-rescisao />
             </FormField>
           )}
         </FormGrid>

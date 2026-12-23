@@ -25,7 +25,7 @@ export const metadata: Metadata = { title: "Contratos" };
 
 type SP = {
   busca?: string; status?: string; frequencia?: string;
-  vigenciaInicio?: string; vigenciaFim?: string; valorMin?: string; valorMax?: string;
+  vigenciaInicio?: string; vigenciaFim?: string; terminoDe?: string; terminoAte?: string; valorMin?: string; valorMax?: string;
   clienteId?: string; servicoId?: string; formaPagamento?: string; contaBancariaId?: string; ultimoReajuste?: string; aniversario?: string;
   sort?: string; dir?: string; pagina?: string; por?: string;
 };

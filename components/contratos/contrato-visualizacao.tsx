@@ -7,6 +7,7 @@ import {
   MapPin, Paperclip, Receipt, Scale, StickyNote, Thermometer, Timer, TrendingUp,
 } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
+import { DICA_PRAZO_DAQUI_EM_DIANTE } from "@/components/contratos/prazos-atendimento";
 import { AbrirArt } from "@/components/arts/abrir-art";
 import { StatusPill } from "@/components/ui/status-pill";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
@@ -17,13 +18,14 @@ import { IrParaSecao } from "@/components/contratos/ir-para-secao";
 import { BlocoRecolhido } from "@/components/orcamento/venda-campos";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
 import { MudarStatusContrato, type HistoricoStatusItem } from "@/components/contratos/status-contrato";
-import { PainelAcompanhamento, PainelCronograma, PainelOsDoContrato, type PlanoDoCronograma } from "@/components/contratos/acompanhamento-contrato";
+import { PainelCronograma, type PlanoDoCronograma } from "@/components/contratos/acompanhamento-contrato";
+import { FiltrosDasOs, PainelAcompanhamento, PainelAgendamentos, PainelOcorrencias } from "@/components/contratos/os-do-contrato";
 import { progressoDaVigencia, textoRestante } from "@/lib/contratos/termino";
-import { LIMITE_OS_CONTRATO, type OsDoContrato } from "@/lib/contratos/acompanhamento-server";
+import type { OsDoContrato } from "@/lib/contratos/acompanhamento-server";
 import { HistoricoReajustes, HistoricoStatusContrato, ProximoReajuste, type ReajusteItem } from "@/components/contratos/historico-contrato";
 import {
   LABELS_AJUSTE_FIM_SEMANA, LABELS_INDICE_REAJUSTE, LABELS_MES, LABELS_PRIORIDADE, LABELS_TIPO_CONTRATO,
-  LABELS_FORMA_PAGAMENTO, LABELS_TIPO_VENCIMENTO, cn, formatarCpfCnpj, formatarData, formatarMoeda,
+  LABELS_FORMA_PAGAMENTO, LABELS_TIPO_VENCIMENTO, cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda,
 } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { ultimoReajuste, type ResumoAno } from "@/lib/contratos/parcela";
@@ -51,7 +53,7 @@ export interface ContratoParaVer {
   /** Contratos (itens, 15/12): os itens de serviço e o desconto (o valor da cobrança é derivado deles) */
   itens?: { id: string; descricao: string; quantidade: number; valorUnitario: number; servico: { nome: string; codigo: string | null } | null }[];
   descontoTipo?: "VALOR" | "PERCENTUAL" | null; desconto?: number | null;
-  dataInicio: Data; dataFim: Data | null; criadoEm: Data;
+  dataInicio: Data; dataFim: Data | null; criadoEm: Data; atualizadoEm?: Data;
   cliente: { id: string; nome: string; nomeFantasia: string | null; cpfCnpj: string | null };
   /** O orçamento de origem: o comum (Gerar contrato) ou a proposta de contrato (Converter em contrato) */
   origemOrcamento: { id: string; codigo: string; tipo: string } | null;
@@ -81,7 +83,7 @@ export interface ArtDoContrato { id: string; numero: string; tipo: string; situa
 
 /** Um local coberto e os equipamentos dele (`equipamentos` null = a pessoa não vê equipamentos: só a contagem) */
 export interface LocalDoContrato {
-  id: string; nome: string; endereco: string; total: number;
+  id: string; nome: string; endereco: string; /** O endereço no mapa (null = local sem endereço) */ mapa: string | null; total: number;
   equipamentos: { id: string; rotulo: string; descricao: string; ambiente: string | null }[] | null;
 }
 
@@ -130,7 +132,7 @@ export interface ContratoVisualizacaoProps {
 }
 
 /** As partes que só a climatização tem: juntas em Atendimento, recolhidas (o `?aba=` de cada uma abre) */
-const NO_ATENDIMENTO = ["acompanhamento", "os", "escopo", "planos", "cronograma", "rt"];
+const NO_ATENDIMENTO = ["acompanhamento", "escopo", "planos", "cronograma", "os", "agendamentos", "ocorrencias", "rt"];
 
 /**
  * A VISUALIZAÇÃO do contrato (/contratos/[id]), como no Conta Azul (23/12): abre em tela cheia sobre a lista, com o X,
@@ -169,13 +171,13 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
         </div>
 
         <BlocoRecolhido titulo="Atendimento" aberto={NO_ATENDIMENTO.includes(p.abaInicial ?? "")} dado="atendimento" resumo={resumo || "Locais, OS, responsável técnico, ART e PMOC"}>
+          <FiltrosDasOs>
           {os && (
-            <Parte id="acompanhamento"><PainelAcompanhamento progresso={progresso} numeros={os} temPlano={!!p.cronogramas?.length} /></Parte>
+            <Parte id="acompanhamento">
+              <PainelAcompanhamento progresso={progresso} numeros={os} temPlano={!!p.cronogramas?.length} prometePrazo={c.prazosAtendimento.length > 0} />
+            </Parte>
           )}
           <Parte id="escopo"><PainelEscopo {...p} /></Parte>
-          {os && (
-            <Parte id="os"><PainelOsDoContrato previstas={os.listas.previstas} ocorrencias={os.listas.ocorrencias} limite={LIMITE_OS_CONTRATO} /></Parte>
-          )}
           {p.planos && (
             <Parte id="planos">
               <FormSection title="Planos de manutenção" icon={<CalendarClock className="w-3.5 h-3.5" />} dica="A OS periódica é gerada pelo plano de manutenção (PMOC), com o cronograma por equipamento. O vínculo com este contrato é feito no plano.">
@@ -188,6 +190,13 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
               <FormSection title="Cronograma" icon={<CalendarRange className="w-3.5 h-3.5" />}><PainelCronograma planos={p.cronogramas} /></FormSection>
             </Parte>
           )}
+          {os && (
+            <Parte id="os">
+              <Parte id="agendamentos"><PainelAgendamentos oss={os.listas.previstas} cortada={os.cortada} /></Parte>
+              <Parte id="ocorrencias"><PainelOcorrencias oss={os.listas.ocorrencias} cortada={os.cortada} /></Parte>
+            </Parte>
+          )}
+          </FiltrosDasOs>
           <Parte id="rt"><PainelRt {...p} /></Parte>
         </BlocoRecolhido>
 
@@ -251,6 +260,7 @@ function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, po
       ["Tipo", LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo],
       ["Origem", c.origemOrcamento ? <Link key="ori" href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</Link> : null],
       ["Cadastrado em", formatarData(c.criadoEm)],
+      ["Atualizado em", c.atualizadoEm ? <span key="atu" data-contrato-atualizado>{formatarDataHora(c.atualizadoEm)}</span> : null],
     ]} />
   );
 }
@@ -309,7 +319,7 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
           ? <p className="text-sm text-ink whitespace-pre-wrap break-words" data-escopo-contrato>{c.descricaoServicos}</p>
           : <p className="text-sm text-ink-muted">Sem descrição dos serviços.</p>}
       </FormSection>
-      <FormSection title="Prazo de atendimento" icon={<Timer className="w-3.5 h-3.5" />}>
+      <FormSection title="Prazo de atendimento" icon={<Timer className="w-3.5 h-3.5" />} dica={DICA_PRAZO_DAQUI_EM_DIANTE}>
         <PrazosDoContrato regras={c.prazosAtendimento} horarioComercial={horarioComercial} />
       </FormSection>
       <FormSection title="Locais cobertos e equipamentos" icon={<MapPin className="w-3.5 h-3.5" />}>
@@ -325,6 +335,12 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
                     <p className="text-sm font-medium text-ink">{l.nome}</p>
                     <p className="text-xs text-ink-subtle">{l.endereco || "Sem endereço"}</p>
                   </div>
+                  {l.mapa && (
+                    <a href={l.mapa} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${l.nome} no mapa`} title="Abrir no mapa" data-mapa-local={l.id}
+                      className="-my-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-acento hover:bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento/60">
+                      <MapPin className="w-4 h-4" aria-hidden />
+                    </a>
+                  )}
                   <span className="text-xs text-ink-muted shrink-0 tabular-nums" data-total-equipamentos={l.total}>
                     {l.total} {l.total === 1 ? "equipamento" : "equipamentos"}
                   </span>
