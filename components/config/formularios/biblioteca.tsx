@@ -80,11 +80,11 @@ export function BibliotecaFormularios<F extends Copia>({ aberto, onFechar, ativo
   );
   const botaoEditar = (m: ModeloBiblioteca, tamanho?: "sm") => {
     const copia = copias.get(m.id);
-    return copia && (
+    return copia ? (
       <Button type="button" size={tamanho} onClick={() => onEditar(copia)} aria-label={`Editar a cópia: ${m.nome}`} data-editar-copia={m.id}>
         <Pencil className="w-4 h-4" aria-hidden /> Editar cópia
       </Button>
-    );
+    ) : null;
   };
 
   return (
@@ -94,7 +94,7 @@ export function BibliotecaFormularios<F extends Copia>({ aberto, onFechar, ativo
       rodape={vendo ? (
         <>
           <Button type="button" variant="secondary" onClick={() => setVendo(null)} data-voltar-biblioteca>Voltar</Button>
-          <span className="flex items-center gap-2">{botaoImportar(vendo)}{botaoEditar(vendo)}</span>
+          {botaoEditar(vendo) ?? botaoImportar(vendo)}
         </>
       ) : <Button type="button" variant="secondary" onClick={onFechar}>Fechar</Button>}>
       {erro ? <ErroAoCarregar mensagem="Não foi possível carregar a biblioteca." onTentar={carregar} />

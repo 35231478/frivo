@@ -99,6 +99,10 @@ O formulário configurável vira o modelo único; o resto é copiado para ele.
   unidade e faixa do momento (colunas novas, `prisma/sql/2027-07-02_formularios_resposta_faixa.sql`), fotos e áudio. No
   veículo, o alerta vira "fora da faixa" e a categoria, o tipo e as opções originais vão em `config`.
 
+## Biblioteca de climatização (23/12)
+
+56 modelos prontos (7 famílias, 8 serviços) em `lib/formularios/biblioteca/`. "Importar" cria um formulário novo da empresa, sem ligação com o modelo. Conteúdo, fontes e faixas em `docs/formularios/biblioteca-climatizacao-plano.md`.
+
 ## Como o app e o relatório leem
 
 - **App do técnico**: uma função resolve os formulários da atividade pelos vínculos e congela a versão quando a atividade começa. O pacote offline leva perguntas e condições; o app desenha cada pergunta pelo tipo e avalia as condições no aparelho. Concluir e impedir exigem as obrigatórias de cada caso.

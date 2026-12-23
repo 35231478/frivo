@@ -332,9 +332,10 @@ export function TelaFormularios() {
           <Dica texto={AJUDA} rotulo="Formulários" />
           {podeGerenciar && (
             <div className="sm:ml-auto flex flex-wrap items-center gap-2">
-              <Button type="button" variant="secondary" onClick={() => setBiblioteca(true)} data-abrir-biblioteca>
+              <button type="button" onClick={() => setBiblioteca(true)} data-abrir-biblioteca
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-surface-border bg-white text-sm font-medium text-ink hover:bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento/40">
                 <BookOpen className="w-4 h-4" aria-hidden /> Biblioteca
-              </Button>
+              </button>
               {/* Importar (Field): o arquivo de "Exportar modelo" abre um formulário novo já preenchido; nada grava sem Salvar */}
               <label className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-surface-border bg-white text-sm font-medium text-ink hover:bg-surface-alt cursor-pointer focus-within:ring-2 focus-within:ring-acento/40" data-importar-formulario>
                 <Upload className="w-4 h-4" aria-hidden /> Importar

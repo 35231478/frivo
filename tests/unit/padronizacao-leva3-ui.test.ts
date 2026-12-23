@@ -155,7 +155,7 @@ describe("Formulários", () => {
     const g = gaveta()!;
     expect(txt(g.querySelector("h2, h3"))).toBe("Novo formulário");
     // primeiro escolhe por onde começar: em branco (os modelos prontos estão ao lado)
-    expect($$("[data-modelo-formulario]", g).map((b) => b.getAttribute("data-modelo-formulario"))).toEqual(["branco", "preventiva", "corretiva", "higienizacao", "instalacao"]);
+    expect($$("[data-modelo-formulario]", g).map((b) => b.getAttribute("data-modelo-formulario"))).toEqual(["branco", "biblioteca", "preventiva", "corretiva", "higienizacao", "instalacao"]);
     await clicar($("[data-modelo-formulario='branco']", g));
     // sem nome: fica na gaveta com o aviso, nada é enviado
     await clicar($("[data-salvar-formulario]", g));

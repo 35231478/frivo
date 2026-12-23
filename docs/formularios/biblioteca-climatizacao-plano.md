@@ -8,7 +8,39 @@ Pedido: formulários prontos de climatização para a empresa nova.
 - SQL só aditivo.
 - Prints em 1440 e 390.
 
-Estado: plano. Nenhum código escrito. A sessão anterior parou perto do limite de contexto.
+Estado: feito em 23/12. O que mudou em relação ao plano:
+- **Matriz completa:** as 7 famílias têm os 8 serviços (56 modelos). Nenhuma combinação ficou de fora.
+- **Coluna:** uma só, `formulario_templates.origem_biblioteca` ("split/preventiva-mensal@1", modelo e versão). SQL: `prisma/sql/2027-07-04_formularios_biblioteca.sql`. Só informa.
+- **Importar:** rota própria (`POST /api/formularios/biblioteca`), que recebe só o id do modelo. O conteúdo sai do servidor. Ela e o "Novo formulário" usam a mesma criação (`lib/formularios/criar-server.ts`).
+- **Fontes:** só documentos públicos do gov.br que foram abertos e lidos (`lib/formularios/biblioteca/fontes.ts`). As normas ABNT não foram consultadas e não são citadas.
+
+## Faixas
+
+Preenchidas, em split, piso-teto e cassete, instalação com start-up:
+
+| Medição | Faixa | Fonte |
+|---|---|---|
+| Vácuo com a bomba ligada | até 500 µmHg | MMA, Boas práticas em ar condicionado do tipo janela e mini-split (2017), item 12.2 |
+| Vácuo após 5 minutos com a bomba desligada | até 1.500 µmHg | o mesmo |
+
+Em branco, para a empresa preencher na cópia:
+
+| Medição | Motivo |
+|---|---|
+| Pressões, superaquecimento, sub-resfriamento | dependem do fluido, do equipamento e da condição do dia |
+| Tensão e corrente | dependem da placa e da rede; o módulo da ANEEL não foi aberto |
+| Desequilíbrio entre fases | sem fonte primária |
+| Diferença de temperatura do ar, temperaturas da água | dependem do projeto |
+| Temperatura da câmara | depende do produto armazenado |
+| Vácuo em VRF, splitão e câmara | o documento do MMA trata só de janela e mini-split |
+
+Corretiva e vistoria não têm documento de referência, nem a instalação do chiller. A tela diz "Modelo de uso geral, sem documento de referência".
+
+## Mudar um modelo
+
+1. Editar o arquivo da família em `lib/formularios/biblioteca/` e subir a `versao`.
+2. As cópias já importadas não mudam. A próxima importação traz a versão nova.
+3. Faixa nova só com `fonte`; o teste do conteúdo recusa sem ela.
 
 ## O que já existe
 
@@ -17,7 +49,7 @@ Estado: plano. Nenhum código escrito. A sessão anterior parou perto do limite 
 - **`lib/formularios/exportacao.ts`:** formato `frivo-formulario` v1 (`modeloParaArquivo` e `lerArquivoDeModelo`), usado por Exportar/Importar modelo (passo 5). A importação cria um formulário NOVO na empresa. É o caminho certo para "importar em um toque".
 - **`lib/formularios/perguntas.ts`:** `novaPergunta`, os tipos de pergunta, `opcoes` (unidade, mín. e máx.) e a condição (`formulario_condicoes`).
 
-## Desenho proposto
+## Desenho proposto (plano original)
 
 1. **Conteúdo, sem banco:** `lib/formularios/biblioteca/`, um arquivo por família de equipamento.
     - Equipamentos: split, piso-teto, cassete, VRF, splitão/self, chiller, câmara fria.
