@@ -1,3 +1,4 @@
+import { SERVICO_VENDIDO } from "@/lib/servicos/tipo";
 import { prisma } from "@/lib/prisma";
 import { contextoDaOsParaNome, contextoOsSelect } from "@/lib/orcamentos/nome-server";
 import { destinatarioSugerido, padroesOrcamento } from "@/lib/orcamentos/padroes-server";
@@ -32,7 +33,7 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId, o
       orderBy: { nome: "asc" },
     }),
     prisma.servico.findMany({
-      where: { empresaId, ativo: true },
+      where: { empresaId, ativo: true, ...SERVICO_VENDIDO },
       select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true, tabelaExclusivaId: true, _count: { select: { materiais: true } } },
       orderBy: { nome: "asc" },
     }),

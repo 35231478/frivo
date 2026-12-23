@@ -31,6 +31,7 @@ import { lerTamanho, proximaOrdem, type Ordem } from "@/lib/listagem";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CampoBusca, ListaVazia, Paginacao, SkeletonLista, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { PLANILHA } from "@/lib/planilha";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { GavetaImportacao, ImportarPlanilha } from "@/components/importacao/importar-planilha";
@@ -546,6 +547,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
         <FormularioCadastro
           def={def} titulo={Titulo} editando={editando} origem={origemClone} onFechar={() => { setEditando(null); setOrigemClone(null); }} grupos={grupos} secaoRegistro={secaoRegistro}
           maisAcoes={situacaoForaDaLinha ? maisAcoes : undefined} valoresNovo={valoresNovo} esconder={esconder}
+          podeSituacao={(i) => podeCad(i.ativo ? "inativar" : "reativar")}
           onSalvo={() => { avisarSalvo(); setEditando(null); setOrigemClone(null); void carregar(); }}
           // "Salvar e criar outro": grava, avisa, recarrega a lista e o formulário fica aberto e limpo
           onSalvoContinuar={def.criarOutro ? () => { toast(`${Titulo} criad${def.feminino ? "a" : "o"}.`); setOrigemClone(null); void carregar(); } : undefined}
@@ -773,7 +775,7 @@ export function secoesDoFormulario(campos: readonly CampoCadastro[]): { titulo: 
 
 /* ───────── Painel de criar/editar ───────── */
 function FormularioCadastro({
-  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro, origem = null, onSalvoContinuar, maisAcoes, valoresNovo = {}, esconder,
+  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro, origem = null, onSalvoContinuar, maisAcoes, valoresNovo = {}, esconder, podeSituacao,
 }: {
   def: DefCadastro; titulo: string; editando: Item | "novo" | null; onFechar: () => void; onSalvo: (i: Item) => void;
   grupos?: CadastroPadraoProps["grupos"]; secaoRegistro?: CadastroPadraoProps["secaoRegistro"];
@@ -786,6 +788,8 @@ function FormularioCadastro({
   /** O que o novo já traz além do vazio (formato do kit, itens do kit clonado) */
   valoresNovo?: Record<string, string>;
   esconder?: CadastroPadraoProps["esconder"];
+  /** Quem pode inativar ou reativar vê o interruptor de situação no formulário em tela cheia */
+  podeSituacao?: (item: Item) => boolean;
 }) {
   const [form, setForm] = useState<Record<string, string>>({});
   // Cada abertura remonta as seções próprias (estado local delas começa do registro aberto)
@@ -822,6 +826,8 @@ function FormularioCadastro({
       .map((c) => [c.key, form[c.key]]));
     // O que as seções próprias põem no formulário fora dos campos (formato, quantidade inicial, metros do kit)
     for (const [k, v] of Object.entries(form)) if (!chaves.has(k) && (item || v !== "")) corpo[k] = v;
+    // O interruptor de situação: só vai quando mudou, e como a rota espera
+    if ("ativo" in corpo) { if (item && corpo.ativo !== String(item.ativo)) (corpo as Record<string, unknown>).ativo = corpo.ativo === "true"; else delete corpo.ativo; }
     if (item && !Object.keys(corpo).length) { onFechar(); return; }
     setSalvando(true);
     try {
@@ -889,6 +895,11 @@ function FormularioCadastro({
       <ErrosDoFormulario valor={erros}>
       <div ref={erros.ref} data-form-cadastro>
       <ResumoDeErros className="mb-4" />
+      {item && telaCheia && podeSituacao?.(item) && (
+        <div className="max-w-xs mb-2" data-situacao-no-formulario>
+          <ToggleSwitch label={`${titulo} ativ${def.feminino ? "a" : "o"}`} checked={(form.ativo ?? String(item.ativo)) === "true"} onChange={(v) => mudar("ativo", String(v))} />
+        </div>
+      )}
       {item && !item.ativo && (
         <div className="bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-3 py-2 mb-4">
           {titulo} inativ{def.feminino ? "a" : "o"}: não aparece para novas escolhas até ser reativad{def.feminino ? "a" : "o"}.

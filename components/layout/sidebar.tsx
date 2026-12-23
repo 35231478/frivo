@@ -142,6 +142,8 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Comercial", icone: FileText, itens: [
           { href: "/orcamentos", icone: Calculator, label: "Orçamentos" },
+          // Como no Conta Azul, o cadastro de serviços abre pelo menu de vendas; o atalho das Configurações continua
+          { href: "/servicos", icone: Wrench, label: "Serviços", modulo: "configuracoes" },
           { href: "/contratos", icone: FileText, label: "Contratos" },
           { href: "/contratos/reajustes", icone: TrendingUp, label: "Reajustes", modulo: "contratos", acao: "editar" },
           { href: "/leads-site", icone: Globe, label: "Leads do site" },

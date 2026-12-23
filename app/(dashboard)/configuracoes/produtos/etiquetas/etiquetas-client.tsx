@@ -18,7 +18,9 @@ export interface EtiquetaProduto {
   local: string | null; gtin: string | null; ean13: string | null;
 }
 
-const AJUDA = "Escolha o tamanho, quantas cópias de cada produto e o que sai na etiqueta. A prévia mostra o tamanho real; o código de barras sai quando o produto tem um GTIN/EAN-13 válido.";
+/** O máximo de etiquetas de um produto por impressão */
+const MAX_COPIAS = 50;
+const AJUDA = "Escolha o tamanho, quantas etiquetas de cada produto e o que sai na etiqueta. A prévia mostra o tamanho real; o código de barras sai quando o produto tem um GTIN/EAN-13 válido.";
 
 /** O código de barras EAN-13 em SVG (95 módulos + margem), com os números embaixo */
 function CodigoBarras({ ean, alturaCm }: { ean: string; alturaCm: number }) {
@@ -32,12 +34,17 @@ function CodigoBarras({ ean, alturaCm }: { ean: string; alturaCm: number }) {
 
 export function EtiquetasProdutoClient({ etiquetas, empresa, voltar }: { etiquetas: EtiquetaProduto[]; empresa: string; voltar: string }) {
   const [tamanho, setTamanho] = useState<TamanhoEtiquetaProduto>("7x4");
+  // Como no Conta Azul: a mesma quantidade para todos ou uma para cada produto
+  const [porProduto, setPorProduto] = useState(false);
   const [copias, setCopias] = useState("1");
+  const [quantidades, setQuantidades] = useState<Record<string, string>>({});
   const [dados, setDados] = useState({ empresa: false, preco: true, codigo: true, barras: true, unidade: true, local: false });
   const toggle = (k: keyof typeof dados) => setDados((d) => ({ ...d, [k]: !d[k] }));
   const t = TAMANHOS_ETIQUETA_PRODUTO[tamanho];
-  const n = Math.min(50, Math.max(1, Math.floor(Number(copias)) || 1));
-  const folha = etiquetas.flatMap((e) => Array.from({ length: n }, (_, i) => ({ ...e, chave: `${e.id}-${i}` })));
+  const n = Math.min(MAX_COPIAS, Math.max(1, Math.floor(Number(copias)) || 1));
+  // Por produto, zero ou vazio tira o produto da folha
+  const quantas = (id: string) => (porProduto ? Math.min(MAX_COPIAS, Math.max(0, Math.floor(Number(quantidades[id] ?? "1")) || 0)) : n);
+  const folha = etiquetas.flatMap((e) => Array.from({ length: quantas(e.id) }, (_, i) => ({ ...e, chave: `${e.id}-${i}` })));
   const fonte = t.w <= 5 ? 8 : t.w <= 7 ? 9.5 : 12;
 
   if (!etiquetas.length) {
@@ -75,10 +82,16 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar }: { etiquet
                 {Object.entries(TAMANHOS_ETIQUETA_PRODUTO).map(([k, v]) => <option key={k} value={k}>{v.rotulo}</option>)}
               </Select>
             </label>
-            <label className="block">
-              <span className="block text-sm font-medium text-ink mb-1.5">Cópias de cada produto</span>
-              <Input type="number" min={1} max={50} inputMode="numeric" value={copias} onChange={(e) => setCopias(e.target.value)} data-copias />
-            </label>
+            <div>
+              <label className="block">
+                <span className="block text-sm font-medium text-ink mb-1.5">Quantidade de etiquetas</span>
+                <Select value={porProduto ? "produto" : "todos"} onChange={(e) => setPorProduto(e.target.value === "produto")} data-modo-quantidade>
+                  <option value="todos">A mesma para todos os produtos</option>
+                  <option value="produto">Uma para cada produto</option>
+                </Select>
+              </label>
+              {!porProduto && <Input type="number" min={1} max={MAX_COPIAS} inputMode="numeric" className="mt-2" aria-label="Etiquetas de cada produto" value={copias} onChange={(e) => setCopias(e.target.value)} data-copias />}
+            </div>
           </div>
           <div className="md:col-span-2">
             <p className="block text-sm font-medium text-ink mb-1.5">Dados na etiqueta</p>
@@ -96,6 +109,17 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar }: { etiquet
             </div>
           </div>
         </div>
+        {porProduto && (
+          <ul className="bg-white rounded-card border border-surface-border divide-y divide-surface-linha max-h-72 overflow-y-auto" data-quantidades-etiqueta>
+            {etiquetas.map((e) => (
+              <li key={e.id} className="flex items-center justify-between gap-3 px-4 py-2">
+                <span className="text-sm text-ink min-w-0 truncate">{e.codigo != null ? `${e.codigo} · ` : ""}{e.nome}</span>
+                <Input type="number" min={0} max={MAX_COPIAS} inputMode="numeric" className="w-24 shrink-0" aria-label={`Etiquetas de ${e.nome}`} value={quantidades[e.id] ?? "1"}
+                  onChange={(ev) => setQuantidades((q) => ({ ...q, [e.id]: ev.target.value }))} data-quantidade-etiqueta={e.id} />
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">Prévia em tamanho real</p>
       </div>
 

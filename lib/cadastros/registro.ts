@@ -25,6 +25,7 @@ import { OPCOES_FILTRO_SITUACAO_TABELA, whereSituacaoTabela } from "@/lib/precos
 import { padronizarNome, type TipoTexto } from "@/lib/texto/normalizar";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
+import { LABEL_TIPO_SERVICO, TIPOS_SERVICO } from "@/lib/servicos/tipo";
 import { FORMATOS_PRODUTO, LABEL_FORMATO } from "@/lib/produtos/formato";
 import { SKU_MAX } from "@/lib/produtos/codigo";
 import { variacoesSchema } from "@/lib/produtos/variacao";
@@ -592,7 +593,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     visualizarAoAbrir: true,
     // Frente F (item 4): o código de barras e o código do sistema anterior são de um produto só
     // Frente F (item 6): a cópia nasce Simples; as variações são do produto de origem
-    clonavel: true, naoClonar: ["sku", "gtin", "codigoOrigem", "variacaoAtributos"], criarOutro: true, padraoContaAzul: true,
+    clonavel: true, naoClonar: ["sku", "gtin", "codigoOrigem", "descricao", "variacaoAtributos"], criarOutro: true, padraoContaAzul: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "sku", "gtin", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
@@ -609,6 +610,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "categoriaProdutoId", secao: SECAO_PRODUTO, label: "Categoria", tipo: "cadastro", cadastro: "categorias-produto", relacao: "categoriaProduto",
         // D3 (05/12): só agrupa (listas, filtros, contagens); não sugere mais o Uso
         ajuda: "Só agrupa os produtos nas listas, filtros e contagens. Quem decide a cobrança é o campo Uso.",
+      },
+      {
+        key: "centroCustoId", secao: SECAO_PRODUTO, label: "Centro de custo", tipo: "cadastro", cadastro: "centros-custo", relacao: "centroCusto", vazio: "Sem centro de custo",
       },
       {
         // D3 (05/12): a categoria não sugere mais o Uso; o produto novo começa em Material (padrão do schema)
@@ -656,8 +660,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       ...CAMPOS_NFE_PRODUTO,
     ],
     colunas: [
-      { key: "codigo", label: "Cód.", formato: "codigo", ordenar: "codigo" },
       { key: "nome", label: "Nome", ordenar: "nome", larga: true },
+      { key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" },
       // Frente F (item 6): Simples, Com variação ou Variação (como o Formato do Conta Azul)
       { key: "formato", label: "Formato" },
       { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso", oculta: true },
@@ -671,7 +675,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "estoqueMaximo", label: "Est. máx.", ordenar: "estoqueMaximo", oculta: true, aDireita: true },
     ],
     // A categoria vem junto (nome + comportamento) para a lista, a planilha e o orçamento (E3.3)
-    incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } }, produtoPai: { select: { id: true, nome: true } }, _count: { select: { variacoes: { where: { ativo: true } } } }, kit: { select: { id: true, comprimentoPadrao: true, valorMetroAdicional: true, itens: ITENS_DO_KIT } } },
+    incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } }, centroCusto: { select: { id: true, nome: true, ativo: true } }, produtoPai: { select: { id: true, nome: true } }, _count: { select: { variacoes: { where: { ativo: true } } } }, kit: { select: { id: true, comprimentoPadrao: true, valorMetroAdicional: true, itens: ITENS_DO_KIT } } },
     filtros: [
       { param: "formato", campo: "nome", rotulo: "Formato", opcoes: FORMATOS_PRODUTO.map((f) => ({ valor: f, rotulo: LABEL_FORMATO[f] })), where: whereDoFormato },
       { param: "categoria", campo: "categoriaProdutoId", rotulo: "Categoria", opcoesDe: "categorias-produto", semValor: "Sem categoria" },
@@ -684,7 +688,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Os dois juntos ou nenhum, fator > 0, unidade diferente da de estoque: conferido em especificos.ts (erroUnidadeUso)
       unidadeUso: textoOpcional(20), fatorUso: numero(),
       valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), estoqueMaximo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro, variacaoAtributos: gravadoPorRotaPropria,
-      localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60),
+      localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60), centroCustoId: textoOpcional(40),
       fabricante: textoOpcional(120), registro: textoOpcional(60),
       garantiaFabricanteMeses: numero({ inteiro: true }).refine((v) => v === null || v <= GARANTIA_PECA_MESES_MAX, `No máximo ${GARANTIA_PECA_MESES_MAX} meses.`),
       // Vínculo por id (da empresa e ativa — regra em especificos.ts); vazio = sem categoria
@@ -701,17 +705,27 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Só ao criar: o formato, a quantidade que já existe, o custo dela e as variações, gravados de uma vez
       formato: z.enum(FORMATOS_PRODUTO, { errorMap: () => ({ message: "Formato inválido: Simples, Com variação ou Kit de produtos." }) }).optional(),
       quantidadeInicial: numero().optional(), custoInicial: numero().optional(), variacoes: z.preprocess(objetoOuJson, variacoesSchema.optional()),
-    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, estoqueMaximo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, fabricante: null, registro: null, garantiaFabricanteMeses: null, tabelaExclusivaId: null, uso: USO_PADRAO, ncm: null, cest: null, origemMercadoria: null, unidadeTributavel: null, gtin: null, sku: null },
+    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, estoqueMaximo: null, controlaEstoque: true, categoriaProdutoId: null, centroCustoId: null, localEstoque: null, codigoOrigem: null, fabricante: null, registro: null, garantiaFabricanteMeses: null, tabelaExclusivaId: null, uso: USO_PADRAO, ncm: null, cest: null, origemMercadoria: null, unidadeTributavel: null, gtin: null, sku: null },
     { soCriar: ["formato", "quantidadeInicial", "custoInicial", "variacoes"] }),
   },
   servicos: {
     entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true, criarOutro: true,
+    // Como no Conta Azul: Ações na linha, cadastro em tela cheia, Clonar e Excluir (só sem uso)
+    visualizarAoAbrir: true, clonavel: true, naoClonar: ["codigo", "descricao"], excluivel: true, padraoContaAzul: true, soComCusto: ["valorCusto"],
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/servicos",
     busca: ["codigo", "nome", "descricao", "codigoLc116", "codigoMunicipal"], detalheSugestao: "codigo",
     campos: [
       { key: "nome", secao: SECAO_SERVICO, label: "Nome", obrigatorio: true, placeholder: "Ex: Manutenção Preventiva", caixa: "nome" },
       { key: "codigo", secao: SECAO_SERVICO, label: "Código", placeholder: "Vazio = gerado pelo nome (ex.: MANU01)" },
+      {
+        key: "tipo", secao: SECAO_SERVICO, label: "Tipo", tipo: "select", opcoes: TIPOS_SERVICO.map((t) => ({ value: t, label: LABEL_TIPO_SERVICO[t] })),
+        ajuda: "Prestado: vendido ao cliente. Tomado: contratado de terceiros, fora das escolhas de venda.",
+      },
+      { key: "valorCusto", secao: SECAO_SERVICO, label: "Valor de custo (R$)", tipo: "moeda", placeholder: "0,00" },
       { key: "valorPadrao", secao: SECAO_SERVICO, label: "Valor de venda (R$)", tipo: "moeda", placeholder: "0,00" },
+      {
+        key: "centroCustoId", secao: SECAO_SERVICO, label: "Centro de custo", tipo: "cadastro", cadastro: "centros-custo", relacao: "centroCusto", vazio: "Sem centro de custo",
+      },
       { key: "unidade", secao: SECAO_SERVICO, label: "Unidade", tipo: "select", opcoes: UNIDADES_SERVICO },
       // COM-1: categoria livre (ex.: "Instalação") — as regras de comissão podem valer para uma categoria inteira
       { key: "categoria", secao: SECAO_SERVICO, label: "Categoria", placeholder: "Ex.: Instalação, Manutenção", ajuda: "Agrupa serviços parecidos. As regras de comissão podem valer para uma categoria inteira." },
@@ -731,14 +745,17 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "observacaoFiscal", label: "Observação fiscal", tipo: "textarea", grupo: "Outros tributos" },
     ],
     colunas: [
-      { key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" },
-      { key: "nome", label: "Nome", ordenar: "nome" }, { key: "unidade", label: "Unidade", ordenar: "unidade" },
-      { key: "materiais", label: "Materiais", ordenar: (dir) => ({ materiais: { _count: dir } }) },
-      { key: "codigoLc116", label: "LC 116", ordenar: "codigoLc116" }, { key: "valorPadrao", label: "Valor de venda", formato: "moeda", ordenar: "valorPadrao" },
+      { key: "nome", label: "Nome", ordenar: "nome", larga: true }, { key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" },
+      { key: "tipo", label: "Tipo", rotulos: LABEL_TIPO_SERVICO, ordenar: "tipo" },
+      { key: "valorCusto", label: "Valor de custo (R$)", formato: "moeda", ordenar: "valorCusto" },
+      { key: "valorPadrao", label: "Valor de venda (R$)", formato: "moeda", ordenar: "valorPadrao" },
+      { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
+      { key: "materiais", label: "Materiais", ordenar: (dir) => ({ materiais: { _count: dir } }), oculta: true },
+      { key: "codigoLc116", label: "LC 116", ordenar: "codigoLc116", oculta: true },
     ],
     // A lista só conta as linhas da composição; a composição inteira (com o kit "aberto") vem no registro único
-    incluir: { _count: { select: { materiais: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } } },
-    filtros: [{ param: "disponivel", campo: "tabelaExclusivaId", rotulo: "Disponível para", opcoesDe: "tabelas-preco", semValor: "Todos os clientes" }],
+    incluir: { _count: { select: { materiais: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } }, centroCusto: { select: { id: true, nome: true, ativo: true } } },
+    filtros: [{ param: "tipo", campo: "tipo", rotulo: "Tipo", opcoes: TIPOS_SERVICO.map((t) => ({ valor: t, rotulo: LABEL_TIPO_SERVICO[t] })) }, { param: "disponivel", campo: "tabelaExclusivaId", rotulo: "Disponível para", opcoesDe: "tabelas-preco", semValor: "Todos os clientes" }],
     incluirItem: {
       materiais: { orderBy: { ordem: "asc" }, include: { produto: { select: PRODUTO_DA_COMPOSICAO }, kit: { select: { id: true, nome: true, ativo: true, comprimentoPadrao: true, valorMetroAdicional: true, itens: ITENS_DO_KIT } } } },
       materiaisEquipamento: { orderBy: { ordem: "asc" }, select: { produtoId: true, quantidade: true, por: true, capacidadeMinBtuh: true, capacidadeMaxBtuh: true, produto: { select: { id: true, nome: true, unidade: true, ativo: true } } } },
@@ -746,6 +763,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({
       // Código: normalizado e conferido (único na empresa) pela regra do cadastro (especificos.ts)
       nome, codigo: textoOpcional(40), descricao: textoOpcional(), unidade, valorPadrao: numero(), categoria: textoOpcional(60), materiais: materiaisSchema,
+      tipo: z.preprocess((v) => (vazio(v) ? undefined : v), z.enum(TIPOS_SERVICO, { errorMap: () => ({ message: "Tipo inválido: Prestado, Tomado ou Prestado e tomado." }) }).optional()),
+      valorCusto: numero(), centroCustoId: textoOpcional(40),
       materiaisEquipamento: materiaisEquipamentoSchema,
       tabelaExclusivaId: textoOpcional(40),
       codigoMunicipal: textoOpcional(50), codigoLc116: lc116,
@@ -756,7 +775,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       nfseTributacao, issRetido: booleano, issDevidoNoLocal: booleano, cnae, discriminacaoPadrao: textoOpcional(),
       ibscbsClassTrib: classTribIbsCbs, ibscbsIndOp: indOpIbsCbs,
     }, {
-      codigo: null, descricao: null, unidade: "un", valorPadrao: null, categoria: null, materiais: [], materiaisEquipamento: [], tabelaExclusivaId: null, codigoMunicipal: null, codigoLc116: null,
+      codigo: null, descricao: null, unidade: "un", valorPadrao: null, tipo: "PRESTADO", valorCusto: null, centroCustoId: null, categoria: null, materiais: [], materiaisEquipamento: [], tabelaExclusivaId: null, codigoMunicipal: null, codigoLc116: null,
       aliquotaISS: null, aliquotaPIS: null, aliquotaCOFINS: null, aliquotaCSLL: null, aliquotaIR: null, aliquotaINSS: null, observacaoFiscal: null,
       nfseTributacao: null, cnae: null, discriminacaoPadrao: null, ibscbsClassTrib: null, ibscbsIndOp: null,
     }),

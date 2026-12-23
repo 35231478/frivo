@@ -1,3 +1,4 @@
+import { SERVICO_VENDIDO } from "@/lib/servicos/tipo";
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { noEscopo } from "@/lib/escopo/proprios-server";
@@ -50,7 +51,7 @@ export default async function EditarOrcamentoPage({
       orderBy: { nome: "asc" },
     }),
     prisma.servico.findMany({
-      where: { empresaId, ativo: true },
+      where: { empresaId, ativo: true, ...SERVICO_VENDIDO },
       select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true, tabelaExclusivaId: true, _count: { select: { materiais: true } } },
       orderBy: { nome: "asc" },
     }),

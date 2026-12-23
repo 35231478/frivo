@@ -556,6 +556,13 @@ async function validarTabelaExclusiva(tabelaId: unknown, empresaId: string, atua
   catch (e) { if (e instanceof ErroRefEmpresa) return e.message; throw e; }
 }
 
+/** Centro de custo do produto ou do serviço: da empresa e ativo (o que já estava pode ficar) */
+async function validarCentroCusto(centroId: unknown, empresaId: string, atual?: string | null) {
+  if (typeof centroId !== "string" || !centroId) return null;
+  try { await validarRefEmpresa("centroCusto", centroId, empresaId, "Centro de custo", { novoAtivo: true, manter: [atual] }); return null; }
+  catch (e) { if (e instanceof ErroRefEmpresa) return e.message; throw e; }
+}
+
 /** O máximo não fica abaixo do mínimo (cada um é opcional) */
 export function erroLimitesDeEstoque(p: { estoqueMinimo?: unknown; estoqueMaximo?: unknown }): string | null {
   if (p.estoqueMinimo == null || p.estoqueMaximo == null) return null;
@@ -623,6 +630,8 @@ const produtos: RegrasCadastro = {
     if (erroLimite) return falha(400, erroLimite, "estoqueMaximo");
     const erroUso = erroUnidadeUso(d as ProdutoComUso);
     if (erroUso) return falha(400, erroUso, d.unidadeUso ? "fatorUso" : "unidadeUso");
+    const erroCentro = await validarCentroCusto(d.centroCustoId, ator.empresaId);
+    if (erroCentro) return falha(400, erroCentro, "centroCustoId");
     const erro = await validarCategoriaProduto(d.categoriaProdutoId, ator.empresaId) ?? await validarTabelaExclusiva(d.tabelaExclusivaId, ator.empresaId);
     if (erro) return falha(400, erro, erro.startsWith("Tabela") ? "tabelaExclusivaId" : undefined);
     d.sku = limparSku(d.sku);
@@ -667,6 +676,8 @@ const produtos: RegrasCadastro = {
     const erro = await validarCategoriaProduto(d.categoriaProdutoId, ator.empresaId, existente.categoriaProdutoId as string | null)
       ?? await validarTabelaExclusiva(d.tabelaExclusivaId, ator.empresaId, existente.tabelaExclusivaId as string | null);
     if (erro) return falha(400, erro, erro.startsWith("Tabela") ? "tabelaExclusivaId" : undefined);
+    const erroCentro = await validarCentroCusto(d.centroCustoId, ator.empresaId, existente.centroCustoId as string | null);
+    if (erroCentro) return falha(400, erroCentro, "centroCustoId");
     if ("sku" in d) {
       d.sku = limparSku(d.sku);
       const repetido = await erroSkuRepetido(ator.empresaId, d.sku, existente.id);
@@ -704,6 +715,8 @@ const servicos: RegrasCadastro = {
     if (ret) return falha(400, ret);
     const erroTabela = await validarTabelaExclusiva(d.tabelaExclusivaId, ator.empresaId);
     if (erroTabela) return falha(400, erroTabela, "tabelaExclusivaId");
+    const erroCentro = await validarCentroCusto(d.centroCustoId, ator.empresaId);
+    if (erroCentro) return falha(400, erroCentro, "centroCustoId");
     const n = normalizarCodigoServico(d.codigo);
     if (n.erro) return falha(400, n.erro, "codigo");
     if (n.codigo) { const dup = await servicoComCodigo(ator.empresaId, n.codigo); if (dup) return falha(409, msgCodigoServico(n.codigo, dup), "codigo"); }
@@ -731,6 +744,8 @@ const servicos: RegrasCadastro = {
     if (ret) return falha(400, ret);
     const erroTabela = await validarTabelaExclusiva(data.tabelaExclusivaId, ator.empresaId, existente.tabelaExclusivaId as string | null);
     if (erroTabela) return falha(400, erroTabela, "tabelaExclusivaId");
+    const erroCentro = await validarCentroCusto(data.centroCustoId, ator.empresaId, existente.centroCustoId as string | null);
+    if (erroCentro) return falha(400, erroCentro, "centroCustoId");
     if ("codigo" in data) {
       const n = normalizarCodigoServico(data.codigo);
       if (n.erro) return falha(400, n.erro, "codigo");

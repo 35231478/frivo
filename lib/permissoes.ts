@@ -409,6 +409,7 @@ const ROTA_MODULO: Record<string, string> = {
   veiculos: "veiculos",
   estoque: "estoque",
   configuracoes: "configuracoes",
+  servicos: "configuracoes",
   compras: "compras",
   "leads-site": "orcamentos",   // leads do site são orçamentos (nome/WhatsApp/valores)
   atendimento: "atendimento",   // Atendimento WhatsApp: sem "visualizar" — entra quem tem alguma ação

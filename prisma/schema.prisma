@@ -2710,6 +2710,12 @@ model Servico {
   descricao   String?
   unidade     String   @default("un")
   valorPadrao Decimal? @map("valor_padrao") @db.Decimal(10, 2)
+  /// Como no Conta Azul: PRESTADO (vendido ao cliente), TOMADO (contratado de terceiros) ou AMBOS (texto + CHECK).
+  /// O tomado não aparece nas escolhas de venda (lib/servicos/tipo)
+  tipo        String   @default("PRESTADO")
+  /// Quanto o serviço custa para a empresa (só para quem pode ver custo)
+  valorCusto  Decimal? @map("valor_custo") @db.Decimal(10, 2)
+  centroCustoId String? @map("centro_custo_id")
   /// COM-1 — categoria do serviço (texto livre, ex.: "Instalação"): usada nas regras de comissão "Sobre: categoria"
   categoria   String?
   /// ANOTAÇÕES 03/12 (Orçamento): "Disponível para". Nulo = TODOS os clientes (catálogo geral). Preenchido = só os
@@ -2760,6 +2766,7 @@ model Servico {
 
   empresa         Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   tabelaExclusiva TabelaPreco?       @relation("ServicoTabelaExclusiva", fields: [tabelaExclusivaId], references: [id], onDelete: SetNull)
+  centroCusto     CentroCusto?       @relation("ServicoCentroCusto", fields: [centroCustoId], references: [id], onDelete: SetNull)
   comissaoRegras  ComissaoRegra[]
   orcamentoItens  OrcamentoServico[]
   medicaoItens    MedicaoItem[]
@@ -2776,6 +2783,7 @@ model Servico {
 
   @@unique([empresaId, codigo])
   @@index([tabelaExclusivaId])
+  @@index([centroCustoId])
   @@map("servicos")
 }
 
@@ -2822,6 +2830,8 @@ model Produto {
   /// Categoria (E3.1). Desde "Orçamento E" o comportamento no orçamento vem do USO abaixo; a categoria só
   /// sugere o Uso de um produto novo.
   categoriaProdutoId String?    @map("categoria_produto_id")
+  /// Centro de custo do produto (opcional), como no Conta Azul
+  centroCustoId      String?    @map("centro_custo_id")
   /// "Orçamento E": MATERIAL = consumo, vai dentro do serviço (sem valor para o cliente); PECA = vendida à parte,
   /// em linha própria com valor. O orçamento pode trocar o Uso de um item só naquele orçamento.
   uso                UsoProduto @default(MATERIAL)
@@ -2865,6 +2875,7 @@ model Produto {
   deParas            DeParaProdutoFornecedor[]
   categoriaProduto   CategoriaProduto?         @relation(fields: [categoriaProdutoId], references: [id], onDelete: SetNull)
   tabelaExclusiva    TabelaPreco?              @relation("ProdutoTabelaExclusiva", fields: [tabelaExclusivaId], references: [id], onDelete: SetNull)
+  centroCusto        CentroCusto?              @relation("ProdutoCentroCusto", fields: [centroCustoId], references: [id], onDelete: SetNull)
   kitItens           KitMaterialItem[]
   /// Preenchido quando este produto É um kit de produtos (Formato Kit): a composição fica no kit
   kit                KitMaterial?              @relation("ProdutoDoKit")
@@ -2887,6 +2898,7 @@ model Produto {
   @@index([produtoPaiId])
   @@index([categoriaProdutoId])
   @@index([tabelaExclusivaId])
+  @@index([centroCustoId])
   @@map("produtos")
   /// O-2: os itens da planilha de custo das obras que puxaram este produto
   projetoItens       ProjetoItem[] @relation("ProjetoItemProduto")
@@ -6590,6 +6602,8 @@ model CentroCusto {
   recorrenciasPagar  ContaPagarRecorrencia[]
   contasReceber      ContaReceber[]
   contratos          Contrato[]              @relation("ContratoCentroCusto")
+  servicos           Servico[]               @relation("ServicoCentroCusto")
+  produtos           Produto[]               @relation("ProdutoCentroCusto")
   /// Repetir lançamento (PR 4): as regras que levam este centro
   recorrenciasReceber ContaReceberRecorrencia[]
   /// Centros dentro das linhas de rateio das contas a receber (PR 3)
