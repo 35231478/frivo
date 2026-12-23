@@ -60,7 +60,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
     setEnviando("EMAIL");
     try {
       const r = await pedir({ canal: "EMAIL", contatoIds: [...marcados] });
-      if (!r.ok) { toast(r.erro ?? "Não foi possível enviar.", "erro"); return; }
+      if (!r.ok) { toast(r.erro ?? "Não foi possível enviar. Tente de novo.", "erro"); return; }
       setResultados((x) => [...r.envios, ...x]);
       const falhas = r.envios.filter((e) => e.situacao === "FALHOU").length;
       toast(falhas ? `${falhas} de ${plural(r.envios.length, "e-mail", "e-mails")} ${falhas === 1 ? "não saiu" : "não saíram"}.` : "Relatório enviado por e-mail.", falhas ? "erro" : "sucesso");
@@ -192,7 +192,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
                 <p className="text-xs text-atencao-texto" data-cliente-sem-email>O cliente está marcado para não receber relatório por e-mail.</p>
               )}
               {!dados.emailAtivo && porEmail.length > 0 && (
-                <p className="text-xs text-atencao-texto" data-email-inativo>O e-mail da empresa não está configurado (Configurações › E-mail transacional).</p>
+                <p className="text-xs text-atencao-texto" data-email-inativo>O e-mail da empresa não está configurado (Configurações › E-mails automáticos).</p>
               )}
             </div>
 

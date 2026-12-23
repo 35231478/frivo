@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarClock, CheckSquare, ExternalLink, FileText, FolderOpen, MoveRight, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -208,6 +209,17 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
           ))
       )}
 
+      {(aba === "datas" ? !todasDatas : !dados) && erroLista === null && (
+        <div className="flex flex-col gap-3 md:flex-row" role="status" aria-busy="true" aria-label="Carregando as licitações" data-carregando-licitacoes>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className={`flex-col gap-2 rounded-lg bg-surface-alt p-2 md:flex-1 ${i ? "hidden md:flex" : "flex"}`}>
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+          ))}
+        </div>
+      )}
+
       {dados && aba === "abertas" && (
         !dados.licitacoes.length
           ? <p className="text-sm text-ink-muted" data-sem-licitacoes>Nenhuma licitação aberta.</p>
@@ -325,7 +337,8 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
       </Modal>
 
       <Modal aberto={!!encerrar} onFechar={() => setEncerrar(null)} titulo={`Encerrar ${encerrar?.numero ?? ""}`} tamanho="md">
-        {encerrar && <FormEncerrar l={encerrar} onCancelar={() => setEncerrar(null)} onFeito={(msg) => { setEncerrar(null); toast(msg); void carregar(); }} />}
+        {/* Ganha: sugere o nosso menor lance (o valor com que a disputa terminou), não o total da planilha */}
+        {encerrar && <FormEncerrar l={{ ...encerrar, valorProposta: encerrar.menorLance ?? encerrar.valorProposta }} onCancelar={() => setEncerrar(null)} onFeito={(msg) => { setEncerrar(null); toast(msg); void carregar(); }} />}
       </Modal>
     </div>
   );

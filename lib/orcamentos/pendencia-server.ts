@@ -28,8 +28,10 @@ import {
   whereAtividadePedeOrcamento, type IndicadorVistorias, type OrigemPendencia,
 } from "@/lib/orcamentos/pendencia";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { textoDoPedido } from "@/lib/tecnico/medidas";
 import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
 import { soAtivas } from "@/lib/rotinas/servidor";
+import { URL_ORCAMENTOS_A_FAZER } from "@/lib/alertas/pendencias";
 
 const DIA_MS = 86_400_000;
 /** O aviso da pendência nova sai até estes dias depois de nascer (a rotina diária não manda aviso velho) */
@@ -94,7 +96,11 @@ export async function pendenciaAoConcluir(osId: string, empresaId: string, agora
  */
 export async function pendenciaPedidaPeloTecnico(osId: string, empresaId: string, agora = new Date()) {
   const marcada = await prisma.atividadeOs.findFirst({
-    where: { ordemServicoId: osId, empresaId, precisaOrcamento: true, status: { not: "CANCELADA" } },
+    where: {
+      ordemServicoId: osId, empresaId, precisaOrcamento: true, status: { not: "CANCELADA" },
+      // O tipo que já pede orçamento (vistoria) grava as medidas durante a visita: a pendência dele nasce ao concluir
+      OR: [{ status: "CONCLUIDA" }, { tipoOsId: null }, { tipoOs: { is: { pedirOrcamento: null } } }, { tipoOs: { is: { pedirOrcamento: false } } }],
+    },
     orderBy: { precisaOrcamentoEm: { sort: "asc", nulls: "last" } }, select: { id: true },
   });
   if (!marcada) return null;
@@ -176,7 +182,7 @@ export async function pendenciaDaOs(empresaId: string, osId: string, agora = new
         id: true, origem: true, situacao: true, prazoEm: true, criadoEm: true, resolvidaEm: true, dispensaMotivo: true,
         dispensadaPor: { select: { nome: true } },
         orcamento: { select: { id: true, codigo: true } },
-        atividade: { select: { id: true, titulo: true, precisaOrcamentoObs: true, precisaOrcamentoEm: true, tecnico: { select: { nome: true } } } },
+        atividade: { select: { id: true, titulo: true, precisaOrcamentoObs: true, medidasOrcamento: true, precisaOrcamentoEm: true, tecnico: { select: { nome: true } } } },
       },
     }),
     prisma.orcamento.findMany({
@@ -197,7 +203,7 @@ export async function pendenciaDaOs(empresaId: string, osId: string, agora = new
       resolvidaEm: p.resolvidaEm?.toISOString() ?? null, dispensaMotivo: p.dispensaMotivo, dispensadaPor: p.dispensadaPor?.nome ?? null,
       orcamento: p.orcamento,
       origemTexto: textoDaOrigem({ origem: p.origem, tecnico: p.atividade?.tecnico?.nome ?? null, tipos: tiposQuePedem }),
-      pedidoTecnico: p.atividade?.precisaOrcamentoObs ?? null,
+      pedidoTecnico: textoDoPedido(p.atividade?.precisaOrcamentoObs, p.atividade?.medidasOrcamento),
     } : null,
     orcamentos: nascidos.map((o) => ({ ...o, totalGeral: Number(o.totalGeral), enviadoEm: o.enviadoEm?.toISOString() ?? null, criadoEm: o.criadoEm.toISOString() })),
   };
@@ -214,7 +220,7 @@ export async function notasDaOsParaOrcamento(empresaId: string, osId: string) {
       where: { ordemServicoId: osId, empresaId, status: { not: "CANCELADA" } },
       orderBy: { criadoEm: "asc" },
       select: {
-        id: true, titulo: true, observacao: true, resumo: true, concluidaEm: true, precisaOrcamento: true, precisaOrcamentoObs: true,
+        id: true, titulo: true, observacao: true, resumo: true, concluidaEm: true, precisaOrcamento: true, precisaOrcamentoObs: true, medidasOrcamento: true,
         tipoOs: { select: { nome: true } }, tecnico: { select: { nome: true } },
         equipamentos: { where: { observacao: { not: null } }, select: { observacao: true, equipamentoId: true } },
       },
@@ -222,7 +228,7 @@ export async function notasDaOsParaOrcamento(empresaId: string, osId: string) {
     equipamentosDaOs(empresaId, osId),
     prisma.checklistResposta.findMany({
       where: { empresaId, atividade: { ordemServicoId: osId, status: { not: "CANCELADA" } }, status: "ATENCAO" },
-      orderBy: { respondidoEm: "asc" }, take: 60,
+      orderBy: { respondidoEm: "asc" },
       select: { textoItem: true, observacao: true, equipamentoId: true },
     }).catch(() => [] as { textoItem: string; observacao: string | null; equipamentoId: string }[]),
     carregarGaleria(empresaId, osId),
@@ -232,7 +238,7 @@ export async function notasDaOsParaOrcamento(empresaId: string, osId: string) {
     atividades: atividades.map((a) => ({
       id: a.id, titulo: a.titulo, tipo: a.tipoOs?.nome ?? null, tecnico: a.tecnico?.nome ?? null, concluidaEm: a.concluidaEm?.toISOString() ?? null,
       observacao: a.observacao?.trim() || null, resumo: a.resumo?.trim() || null,
-      pedidoOrcamento: a.precisaOrcamento ? (a.precisaOrcamentoObs?.trim() || "") : null,
+      pedidoOrcamento: a.precisaOrcamento ? (textoDoPedido(a.precisaOrcamentoObs, a.medidasOrcamento) ?? "") : null,
       equipamentos: a.equipamentos.filter((e) => e.observacao?.trim()).map((e) => ({ equipamento: nomeEquip.get(e.equipamentoId) ?? "Equipamento", observacao: e.observacao!.trim() })),
     })),
     atencao: atencao.map((c) => ({ item: c.textoItem, observacao: c.observacao?.trim() || null, equipamento: nomeEquip.get(c.equipamentoId) ?? null })),
@@ -295,7 +301,7 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
     where: { id: pendenciaId },
     select: {
       empresaId: true, origem: true, prazoEm: true,
-      atividade: { select: { precisaOrcamentoObs: true, tecnico: { select: { nome: true } } } },
+      atividade: { select: { precisaOrcamentoObs: true, medidasOrcamento: true, tecnico: { select: { nome: true } } } },
       ordemServico: {
         select: {
           id: true, numero: true, chamadoNumero: true,
@@ -319,7 +325,7 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
   const local = os.unidade?.nome ? ` · ${os.unidade.nome}` : "";
   const tipos = [...new Set(os.atividades.map((a) => a.tipoOs).filter((t) => t && pedeOrcamento(t)).map((t) => t!.nome))];
   const origem = textoDaOrigem({ origem: p.origem, tecnico: p.atividade?.tecnico?.nome ?? null, tipos });
-  const pedido = p.atividade?.precisaOrcamentoObs?.trim();
+  const pedido = textoDoPedido(p.atividade?.precisaOrcamentoObs, p.atividade?.medidasOrcamento);
   const corpo = etapa === "NOVA"
     ? `<p>Orçamento a fazer na <strong>${esc(rotuloDaOs(numero))}</strong>: <strong>${esc(cliente)}</strong>${esc(local)}.</p><p>${esc(origem)}</p>${pedido ? `<p>O técnico escreveu: “${esc(pedido)}”</p>` : ""}<p>Prazo: ${esc(textoDoPrazo(p.prazoEm))}.</p>`
     : `<p>O prazo do orçamento da <strong>${esc(rotuloDaOs(numero))}</strong> (<strong>${esc(cliente)}</strong>${esc(local)}) venceu ${esc(textoDoPrazo(p.prazoEm).replace("até ", "em "))}.</p><p>Crie o orçamento pela OS ou dispense com o motivo.</p>`;
@@ -333,6 +339,38 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
   // Nenhum saiu (sem destinatário, e-mail desligado ou falha): a rotina diária tenta de novo enquanto estiver na janela
   if (!enviados) await prisma.osPendenciaOrcamento.updateMany({ where: { id: pendenciaId, ...onde(agora) }, data: grava(null) });
   return { enviados };
+}
+
+type EtapaAviso = "NOVA" | "VENCIDA";
+/** Quantas OS o e-mail de resumo lista (o resto vai na contagem, e a lista abre pelo botão) */
+const MAX_NO_RESUMO = 20;
+
+/** Várias pendências da mesma etapa num e-mail só por pessoa. Mesma marca do aviso individual. Devolve quantas saíram. */
+async function avisarPendenciasJuntas(empresaId: string, ids: string[], etapa: EtapaAviso, agora: Date): Promise<number> {
+  const campo = etapa === "NOVA" ? "avisoEm" as const : "avisoVencidaEm" as const;
+  const minhas: string[] = [];
+  for (const id of ids) {
+    if ((await prisma.osPendenciaOrcamento.updateMany({ where: { id, empresaId, situacao: "ABERTA", [campo]: null }, data: { [campo]: agora } })).count) minhas.push(id);
+  }
+  if (!minhas.length) return 0;
+  const pendencias = await prisma.osPendenciaOrcamento.findMany({
+    where: { id: { in: minhas } }, orderBy: { prazoEm: "asc" },
+    select: { prazoEm: true, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } }, empresa: { select: SELECT_EMPRESA_EMAIL } } } },
+  });
+  const todos = await quemFazOrcamento(empresaId);
+  const desligados = await desligaramEmail(todos.map((d) => d.id), "ORCAMENTO_A_FAZER");
+  const destinos = todos.filter((d) => !desligados.has(d.id));
+  if (todos.length && !destinos.length) return 0; // todos desligaram: fica marcada, como no aviso individual
+  const linhas = pendencias.slice(0, MAX_NO_RESUMO).map(({ prazoEm, ordemServico: os }) =>
+    `<li><a href="${baseUrl()}/ordens/${os.id}">${esc(rotuloDaOs(os.chamadoNumero ?? os.numero))}</a>: ${esc(os.cliente.nomeFantasia ?? os.cliente.nome)}${os.unidade?.nome ? ` · ${esc(os.unidade.nome)}` : ""} (prazo ${esc(textoDoPrazo(prazoEm).replace("até ", ""))})</li>`);
+  const faltam = pendencias.length - linhas.length;
+  const assunto = etapa === "NOVA" ? `${pendencias.length} orçamentos a fazer` : `${pendencias.length} orçamentos com prazo vencido`;
+  const corpo = `<p><strong>${assunto}</strong>:</p><ul>${linhas.join("")}</ul>${faltam > 0 ? `<p>E mais ${faltam}.</p>` : ""}`;
+  const html = montarEmailHtml({ empresa: empresaDoEmail(pendencias[0].ordemServico.empresa), corpoHtml: corpo, botaoLabel: "Abrir a lista", botaoUrl: `${baseUrl()}${URL_ORCAMENTOS_A_FAZER}` });
+  let enviados = 0;
+  for (const d of destinos) if ((await enviarEmailInterno(empresaId, d.email, assunto, html).catch(() => ({ ok: false }))).ok) enviados++;
+  if (!enviados) await prisma.osPendenciaOrcamento.updateMany({ where: { id: { in: minhas }, [campo]: agora }, data: { [campo]: null } });
+  return enviados ? minhas.length : 0;
 }
 
 /**
@@ -349,19 +387,27 @@ export async function processarAvisosPendencias(agora = new Date()) {
       ],
     },
     select: { id: true, empresaId: true, avisoEm: true, avisoVencidaEm: true, prazoEm: true, criadoEm: true },
-    orderBy: { prazoEm: "asc" }, take: 500,
+    orderBy: { prazoEm: "asc" },
   });
   // Rotinas: empresa inativa fica de fora
   const comModulo = new Set(await empresasComModulo(await soAtivas(abertas.map((a) => a.empresaId)), "orcamentos"));
   const r = { novas: 0, vencidas: 0 };
+  // Por empresa e etapa: uma pendência, o e-mail dela; mais de uma, um resumo por pessoa (50 prazos vencidos = 1 e-mail)
+  const grupos = new Map<string, { empresaId: string; etapa: EtapaAviso; ids: string[] }>();
+  const juntar = (empresaId: string, etapa: EtapaAviso, id: string) => {
+    const g = grupos.get(`${empresaId}|${etapa}`) ?? { empresaId, etapa, ids: [] };
+    g.ids.push(id);
+    grupos.set(`${empresaId}|${etapa}`, g);
+  };
   for (const a of abertas) {
     if (!comModulo.has(a.empresaId)) continue;
-    if (!a.avisoEm && a.criadoEm.getTime() >= agora.getTime() - DIAS_AVISO_NOVA * DIA_MS && a.prazoEm.getTime() >= agora.getTime()) {
-      if ((await semDerrubarPendencia(() => avisarPendencia(a.id, "NOVA", agora)))?.enviados) r.novas++;
-    }
-    if (!a.avisoVencidaEm && a.prazoEm.getTime() < agora.getTime()) {
-      if ((await semDerrubarPendencia(() => avisarPendencia(a.id, "VENCIDA", agora)))?.enviados) r.vencidas++;
-    }
+    if (!a.avisoEm && a.criadoEm.getTime() >= agora.getTime() - DIAS_AVISO_NOVA * DIA_MS && a.prazoEm.getTime() >= agora.getTime()) juntar(a.empresaId, "NOVA", a.id);
+    if (!a.avisoVencidaEm && a.prazoEm.getTime() < agora.getTime()) juntar(a.empresaId, "VENCIDA", a.id);
+  }
+  for (const g of grupos.values()) {
+    const campo = g.etapa === "NOVA" ? "novas" : "vencidas";
+    if (g.ids.length === 1) { if ((await semDerrubarPendencia(() => avisarPendencia(g.ids[0], g.etapa, agora)))?.enviados) r[campo]++; }
+    else r[campo] += (await semDerrubarPendencia(() => avisarPendenciasJuntas(g.empresaId, g.ids, g.etapa, agora))) ?? 0;
   }
   return r;
 }

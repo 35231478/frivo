@@ -35,7 +35,7 @@ function unidadeParaHoras(valor: number, unidade: UnidadePrazo): number {
 // Cor que um registro novo recebe (dado salvo no cadastro; o usuário troca no seletor)
 const COR_PADRAO = corDado.azul;
 
-export function EditorModeloPrazo({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
+export function EditorModeloPrazo({ item, copiaDe, aberto, onFechar, onSalvo }: EditorCadastroProps) {
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [cor, setCor] = useState<string>(COR_PADRAO);
@@ -46,12 +46,13 @@ export function EditorModeloPrazo({ item, aberto, onFechar, onSalvo }: EditorCad
   useEffect(() => {
     if (!aberto) return;
     setErro("");
-    setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? ""); setCor(item?.cor ?? COR_PADRAO);
-    setEtapas((Array.isArray(item?.etapas) ? item.etapas : []).map((e: any) => {
+    const base = item ?? copiaDe;
+    setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : "")); setDescricao((base?.descricao as string | null) ?? ""); setCor(base?.cor ?? COR_PADRAO);
+    setEtapas((Array.isArray(base?.etapas) ? base.etapas : []).map((e: any) => {
       const u = horasParaUnidade(Number(e.prazoHoras));
       return { _id: uid(), nome: e.nome, valor: u.valor, unidade: u.unidade, responsavel: e.responsavel, canal: e.canal, mensagem: e.mensagem ?? "" };
     }));
-  }, [aberto, item]);
+  }, [aberto, item, copiaDe]);
 
   function addEtapa() {
     setEtapas((p) => [...p, { _id: uid(), nome: "", valor: 24, unidade: "horas", responsavel: "COMPRADOR", canal: "WHATSAPP", mensagem: "" }]);

@@ -297,5 +297,7 @@ export const decisaoRevisaoSchema = z.object({
   decisao: z.enum(["ESTORNAR", "MANTER"]),
   motivo: z.string({ required_error: "Explique a decisão." }).trim().min(MOTIVO_REVISAO_MIN, `Explique a decisão (mínimo ${MOTIVO_REVISAO_MIN} caracteres).`).max(500),
 }).strict();
-export const MSG_REVISAR_PROPRIA = "Você não pode decidir a revisão da sua própria comissão. Peça a outra pessoa.";
-export const MSG_REVISAO_DECIDIDA = "Esta revisão já foi decidida.";
+export const MSG_REVISAR_PROPRIA = "A revisão da própria comissão é decidida por outra pessoa.";
+export const MSG_REVISAO_DECIDIDA = "Esta revisão já está com esta decisão.";
+export const MSG_REVISAO_MES_FECHADO = "O mês desta decisão já foi fechado. Reabra o mês para trocar.";
+export const MSG_REVISAO_MUDOU = "A decisão mudou em outra janela. Atualize a página.";

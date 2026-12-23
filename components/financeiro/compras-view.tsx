@@ -11,6 +11,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { VisoesCompras } from "@/components/financeiro/compras-detalhe-view";
 
 export interface ComprasViewProps extends ComprasPorCategoria {
   periodo: PeriodoTela;
@@ -33,6 +34,7 @@ export function ComprasView(p: ComprasViewProps) {
       <CabecalhoRelatorio icone={<ShoppingCart className="w-5 h-5 text-ink-muted" />} titulo={TITULO_COMPRAS} sub={SUB_COMPRAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-compras>
+        <VisoesCompras visao="categorias" navegar={navegar} />
         <BarraPeriodo periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Emissão" dica="Pela data de emissão da nota de compra." />
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefCompras(params, f)} /></div>
       </div>

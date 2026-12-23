@@ -20,7 +20,8 @@ import { pode } from "@/lib/permissoes";
 import { osAtrasada } from "@/lib/os/prazo-execucao";
 import { chaveDiaBR, chaveDiaCivil, hojeDiaCivil, partesBR } from "@/lib/fuso";
 import { estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
-import { gridCalendario, passoDoPeriodo, posicaoNoCalendario, rotuloDoPeriodo, type PontoDoCalendario } from "@/lib/calendario/grid";
+import { desdeQuandoEmCurso, idsEmCursoDeOutroDia } from "@/lib/os/em-curso-server";
+import { gridCalendario, passoDoPeriodo, pelaHora, posicaoNoCalendario, rotuloDoPeriodo, type PontoDoCalendario } from "@/lib/calendario/grid";
 import { SolicitacoesGaveta } from "@/components/calendario/solicitacoes-gaveta";
 import { numerosDasVisitas } from "@/lib/os/visitas-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
@@ -39,7 +40,7 @@ function chave(d: Date) {
 const LEGENDA: GrupoStatus[] = ["aberta", "deslocamento", "andamento", "concluida", "atrasada"];
 
 /** Princípio 7: como a tela funciona fica no ⓘ do título, não num parágrafo em cima da grade. */
-const AJUDA = "Cada cartão é uma OS agendada no dia. Arraste para reagendar, clique no dia para ver tudo e abrir uma OS nova ali mesmo. Uma OS dividida em visitas aparece em cada dia dela.";
+const AJUDA = "Arraste o cartão para reagendar a OS; clique no dia para ver tudo ou abrir uma OS nova. OS dividida em visitas aparece em cada dia dela.";
 
 export default async function CalendarioPage({
   searchParams,
@@ -64,6 +65,11 @@ export default async function CalendarioPage({
   const diaRef = Number(sp.dia) || (hojeBR.mes + 1 === mes && hojeBR.ano === ano ? hojeBR.dia : 1);
   const { dias, chaves: chavesGrid, periodo, periodoDia } = gridCalendario({ ano, mes, view, dia: diaRef });
 
+  // A visita em curso que atravessou a meia-noite também aparece em hoje, até concluir ou pausar (lib/os/em-curso-server)
+  const chaveHoje = chaveDiaBR(hoje);
+  const emCurso = new Set(chavesGrid.has(chaveHoje) ? await idsEmCursoDeOutroDia(empresaId, hoje) : []);
+  const visitasDoPeriodo = emCurso.size ? { OR: [{ dataAgendada: periodo }, { id: { in: [...emCurso] } }] } : { dataAgendada: periodo };
+
   // Carrega TODAS as OS do período. Os filtros do painel são aplicados no cliente
   // (esmaecendo os cards que não correspondem, sem removê-los do calendário).
   const where: any = {
@@ -78,7 +84,7 @@ export default async function CalendarioPage({
       { previsaoConclusao: periodoDia },
       // OS sem data prevista nem atividade no período: aparece no dia do prazo dela
       { previsaoConclusao: null, prazoExecucao: periodoDia },
-      { atividades: { some: { dataAgendada: periodo } } },
+      { atividades: { some: visitasDoPeriodo } },
     ],
   };
 
@@ -104,7 +110,7 @@ export default async function CalendarioPage({
         // Projetos (O-1, PR B): a obra da OS (o selo no cartão e o filtro "Obra")
         projetoVinculo: { select: { projeto: { select: { id: true, numero: true, titulo: true } }, etapa: { select: { nome: true } } } },
         atividades: {
-          where: { dataAgendada: periodo },
+          where: visitasDoPeriodo,
           select: {
             id: true,
             dataAgendada: true,
@@ -116,7 +122,7 @@ export default async function CalendarioPage({
             equipe: { select: { nome: true, cor: true } },
             tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true } } }, orderBy: { criadoEm: "asc" } },
             veiculo: { select: { placa: true, modelo: true } },
-            status: true,
+            status: true, iniciadaEm: true,
             // Os toques "A caminho"/"Cheguei" de HOJE: o cartão de hoje fica "Em deslocamento" (lib/os/estado-atividade)
             avisosCliente: { where: { dia: hojeDiaCivil(hoje) }, select: { evento: true, registradoEm: true } },
           },
@@ -149,11 +155,13 @@ export default async function CalendarioPage({
   const unidades = porId([...ordens.flatMap((o) => (o.unidade ? [{ ...o.unidade, clienteId: o.cliente.id }] : [])), ...filtradosFora[1]]).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   // Monta os cards e os posiciona por dia (preferindo a atividade agendada; senão a previsão)
   const eventosPorDia: Record<string, CardOs[]> = {};
+  // O cartão de hoje da visita em curso → o cartão do dia dela (o total conta a visita uma vez)
+  const cartaoDeOrigem = new Map<string, string>();
   for (const os of ordens) {
     // Um card por DIA em que a OS tem atividade agendada (antes só a 1ª atividade
     // aparecia e as visitas seguintes sumiam do calendário). Sem atividade no
     // período, o card fica na previsão de conclusão.
-    const porDia = new Map<string, { data: Date; ativ: (typeof os.atividades)[number] | null }>();
+    const porDia = new Map<string, { data: Date; ativ: (typeof os.atividades)[number] | null; desde?: string | null }>();
     // Dias em que ALGUMA atividade da OS está "Em deslocamento" (o cartão do dia é um só, pela 1ª atividade)
     const diasEmDeslocamento = new Set<string>();
     for (const at of os.atividades) {
@@ -172,9 +180,15 @@ export default async function CalendarioPage({
       if (chavesGrid.has(k)) porDia.set(k, { data: d, ativ: null });
     }
 
+    const seguindo = os.atividades.find((at) => emCurso.has(at.id));
+    if (seguindo && !porDia.get(chaveHoje)?.ativ) {
+      porDia.set(chaveHoje, { data: seguindo.dataAgendada ?? seguindo.iniciadaEm ?? hoje, ativ: seguindo, desde: desdeQuandoEmCurso(seguindo) });
+      if (seguindo.dataAgendada) cartaoDeOrigem.set(`${os.id}:${chaveHoje}`, `${os.id}:${chaveDiaBR(seguindo.dataAgendada)}`);
+    }
+
     // Atrasada é o PRAZO de execução (o próprio ou, sem ele, o dia previsto) — a regra única
     const atrasada = osAtrasada(os, hoje);
-    for (const [k, { data: posData, ativ }] of porDia) {
+    for (const [k, { data: posData, ativ, desde }] of porDia) {
       const card: CardOs = {
         chave: `${os.id}:${k}`,
         id: os.id,
@@ -191,7 +205,8 @@ export default async function CalendarioPage({
         unidade: os.unidade?.nome ?? null,
         tipoOs: ativ?.tipoOs?.nome ?? null,
         // Hora de Brasília; previsão só de dia (sem hora) não inventa "00:00", e a visita "sem horário" não vira "12:00"
-        hora: posicaoNoCalendario(posData, !!ativ, ativ?.semHorario).hora,
+        hora: desde ? null : posicaoNoCalendario(posData, !!ativ, ativ?.semHorario).hora,
+        desde: desde ?? null,
         dataFmt: formatarData(posData, "dd/MM/yyyy"),
         tecnicoNome: ativ?.tecnico?.nome ?? null,
         tecnicoAvatar: foto(ativ?.tecnico?.id),
@@ -217,7 +232,7 @@ export default async function CalendarioPage({
 
   // Ordena os cards de cada dia pela hora
   for (const k of Object.keys(eventosPorDia)) {
-    eventosPorDia[k].sort((a, b) => (a.hora ?? "99").localeCompare(b.hora ?? "99"));
+    eventosPorDia[k].sort(pelaHora);
   }
 
   // Células para o grid client
@@ -229,7 +244,9 @@ export default async function CalendarioPage({
   while (celulas.length > 7 && celulas.slice(-7).every((c) => !c.inMonth)) celulas.length -= 7;
 
   // Total de OS posicionadas nas células do mês (ou da semana, na visão semanal)
-  const totalMes = celulas.reduce((acc, c) => acc + (c.inMonth ? (eventosPorDia[c.dateKey]?.length ?? 0) : 0), 0);
+  const cartoesDoMes = celulas.flatMap((c) => (c.inMonth ? eventosPorDia[c.dateKey] ?? [] : []));
+  const chavesDoMes = new Set(cartoesDoMes.map((c) => c.chave));
+  const totalMes = cartoesDoMes.filter((c) => !chavesDoMes.has(cartaoDeOrigem.get(c.chave) ?? "")).length;
 
   // Navegação de mês/semana mantendo todos os filtros já presentes na URL
   const baseParams = (extra: Record<string, string | number> | PontoDoCalendario) => {

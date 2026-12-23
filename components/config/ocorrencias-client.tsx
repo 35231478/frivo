@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
     try {
       const r = await fetch("/api/configuracoes/ocorrencias", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setDados(j); setConfig(j.config); setRegras(j.regras);
       toast("Pendências técnicas salvas.");
     } catch {
@@ -83,7 +84,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
 
         <section className="space-y-2">
           <h3 className="section-title flex items-center gap-1.5">Quem trata
-            <Dica texto="Encarregado: o líder da equipe do técnico que atendeu. Gestor: quem tem a permissão do tipo no escritório. Escalonar soma outro papel depois dos dias sem solução. A etapa de orçamento pode ter outro responsável." />
+            <Dica texto="Encarregado é o líder da equipe de quem atendeu; Gestor é quem tem a permissão do tipo no escritório. Escalonar soma outro papel depois dos dias sem solução." />
           </h3>
           <div className="hidden lg:grid grid-cols-[10rem_1fr_1.5fr_1fr] gap-3 px-3 text-xs text-ink-muted">
             <span>Tipo</span><span>Responsável</span><span>Escalona para</span><span>Etapa de orçamento</span>
@@ -202,7 +203,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
       {erro && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-ocorrencias-config>{erro}</p>}
       {podeEditar ? (
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={restaurar}>Restaurar o padrão de fábrica</Button>
+          <VoltarAoPadrao aplicar={restaurar} />
           <Button type="button" onClick={salvar} loading={salvando} data-salvar-ocorrencias>Salvar</Button>
         </div>
       ) : (

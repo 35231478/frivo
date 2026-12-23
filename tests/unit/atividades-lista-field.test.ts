@@ -52,7 +52,9 @@ describe("whereAtividades", () => {
     expect(w).toEqual({
       // VO-37: o número do chamado também (é o que a coluna mostra quando a OS veio de um chamado)
       ordemServico: { empresaId: "emp", AND: [{ OR: [{ numero: { contains: "12", mode: "insensitive" } }, { chamadoNumero: { contains: "12", mode: "insensitive" } }] }], clienteId: "c1" },
-      tecnicoId: "t1", status: "EM_ANDAMENTO",
+      status: "EM_ANDAMENTO",
+      // Lote 9: o colaborador responsável ou um dos outros técnicos da visita
+      AND: [{ OR: [{ tecnicoId: "t1" }, { tecnicosEquipe: { some: { tecnicoId: "t1" } } }] }],
     });
     // situação que não existe não filtra
     expect(whereAtividades("emp", { situacao: "QUALQUER" }, AGORA).status).toBeUndefined();

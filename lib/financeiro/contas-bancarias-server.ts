@@ -42,17 +42,24 @@ export interface DadosDaConta {
 export async function dadosDasContas(empresaId: string, contas: { id: string }[], saldosProntos?: Awaited<ReturnType<typeof saldosDaEmpresa>>): Promise<Map<string, DadosDaConta>> {
   const ids = contas.map((c) => c.id);
   if (!ids.length) return new Map();
-  const [saldos, cobrancas, recebimentos, despesas, pagamentos, integracoes] = await Promise.all([
+  const [saldos, cobrancas, recebimentos, despesas, pagamentos, integracoes, bancarias] = await Promise.all([
     saldosProntos ?? saldosDaEmpresa(empresaId),
     prisma.contaReceber.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.contaReceberRecebimento.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.contaPagar.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.pagamentoContaPagar.groupBy({ by: ["contaBancariaId"], where: { contaPagar: { empresaId }, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.integracaoInter.findMany({ where: { empresaId, contaBancariaId: { in: ids } }, select: { contaBancariaId: true, ativo: true, certificado: true, ultimoErro: true } }),
+    // O Itaú com esta conta de recebimento: a coluna Boleto também mostra a situação dele
+    prisma.integracaoBancaria.findMany({ where: { empresaId, contaBancariaId: { in: ids } }, select: { contaBancariaId: true, ativo: true, certificado: true, ultimoErro: true } }),
   ]);
   const contar = (gs: { contaBancariaId: string | null; _count: { _all: number } }[]) => new Map(gs.map((g) => [g.contaBancariaId!, g._count._all]));
   const usos = [contar(cobrancas), contar(recebimentos), contar(despesas), contar(pagamentos)];
   const integ = new Map(integracoes.map((i) => [i.contaBancariaId!, i]));
+  // O Inter da conta continua valendo como antes; o Itaú entra onde não há Inter, ou onde o Inter está desligado e o Itaú ligado
+  for (const b of bancarias) {
+    const atual = integ.get(b.contaBancariaId!);
+    if (!atual || (!atual.ativo && b.ativo)) integ.set(b.contaBancariaId!, b);
+  }
   return new Map(contas.map((c) => [c.id, {
     saldo: saldos.porConta.get(c.id) ?? 0,
     movimentos: usos.reduce((s, m) => s + (m.get(c.id) ?? 0), 0),
@@ -65,6 +72,24 @@ export { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 /** O motivo que impede excluir a conta (null = pode): movimento ou boleto ligado */
 export async function motivoNaoExcluirConta(empresaId: string, id: string): Promise<string | null> {
+  // Caçada FI4-5: contrato, recorrência e despesa de campo guardam a conta (no banco, excluir a deixa em branco neles, sem
+  // aviso: a próxima fatura do contrato e a próxima ocorrência da recorrência nasciam sem conta)
+  const [contratos, recReceber, recPagar, despesasCampo] = await Promise.all([
+    prisma.contrato.count({ where: { empresaId, contaBancariaId: id } }),
+    prisma.contaReceberRecorrencia.count({ where: { empresaId, contaBancariaId: id } }),
+    prisma.contaPagarRecorrencia.count({ where: { empresaId, contaBancariaId: id } }),
+    prisma.despesaCampo.count({ where: { empresaId, contaBancariaId: id } }),
+  ]);
+  const recorrencias = recReceber + recPagar;
+  if (contratos || recorrencias || despesasCampo) {
+    const partes = [
+      contratos && `${contratos} ${contratos === 1 ? "contrato recebe" : "contratos recebem"} nela`,
+      recorrencias && `${recorrencias} ${recorrencias === 1 ? "recorrência usa" : "recorrências usam"} esta conta`,
+      despesasCampo && `${despesasCampo} ${despesasCampo === 1 ? "despesa de campo foi paga" : "despesas de campo foram pagas"} por ela`,
+    ].filter(Boolean) as string[];
+    const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes.at(-1)}` : partes[0];
+    return `Excluir bloqueado: ${lista}. Inative para tirá-la dos lançamentos novos, ou troque a conta neles antes de excluir.`;
+  }
   const [cobrancas, recebimentos, despesas, pagamentos, integ, transferencias, cartoes, extratos] = await Promise.all([
     prisma.contaReceber.count({ where: { empresaId, contaBancariaId: id } }),
     prisma.contaReceberRecebimento.count({ where: { empresaId, contaBancariaId: id } }),

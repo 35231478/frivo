@@ -1,4 +1,4 @@
-import type { StatusContrato } from "@prisma/client";
+import type { Prisma, StatusContrato } from "@prisma/client";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadastro-server";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
@@ -19,6 +19,9 @@ import { REGRAS, type Registro } from "@/lib/cadastros/especificos";
 import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR } from "@/lib/os/reabrir";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { ENCERRADAS, ROTULO_SITUACAO, type SituacaoAdmissao } from "@/lib/admissao/admissao";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { grupoDoCadastro, oCadastro } from "@/lib/auditoria/cadastro";
+import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 
 /**
@@ -63,18 +66,27 @@ export function statusHttp(r: ResultadoItem) {
 const sufixoMassa = (ctx: ContextoItem) => (ctx.origem === "massa" ? " (ação em massa)" : "");
 
 /* ───────── Ordem de serviço: inativar = CANCELADA (não cancela OS que entrou no financeiro) ───────── */
-export async function cancelarOs(id: string, ctx: ContextoItem, opts: { recusa?: boolean } = {}): Promise<ResultadoItem> {
+export async function cancelarOs(id: string, ctx: ContextoItem, opts: {
+  recusa?: boolean;
+  /** Só cancela se a OS ainda atende isto na hora de gravar (o portal: ninguém saiu para atender); senão, `motivo` */
+  enquanto?: { where: Prisma.OrdemServicoWhereInput; motivo: string };
+} = {}): Promise<ResultadoItem> {
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { id: true, status: true } });
   if (!os) return NAO_ENCONTRADO;
   if (os.status === "CANCELADA") return ok("Já estava cancelada");
   if (concluidaTravada(os.status, ctx.permissoes, ctx.role)) return falha("sem_permissao", MSG_CONCLUIDA_PEDE_REABRIR);
   const bloqueio = await motivoBloqueioInativacao(id);
   if (bloqueio) return falha("bloqueado", bloqueio);
-  await prisma.$transaction(async (tx) => {
-    await tx.ordemServico.update({ where: { id }, data: { status: "CANCELADA" } });
+  const cancelou = await prisma.$transaction(async (tx) => {
+    if (opts.enquanto) {
+      const { count } = await tx.ordemServico.updateMany({ where: { AND: [{ id, empresaId: ctx.empresaId }, opts.enquanto.where] }, data: { status: "CANCELADA" } });
+      if (!count) return false;
+    } else await tx.ordemServico.update({ where: { id }, data: { status: "CANCELADA" } });
     await acertarVendaDaOs(tx, { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId }, id);
     await reabrirRetornosDe(tx, ctx.empresaId, { osId: id });
+    return true;
   });
+  if (!cancelou) return falha("bloqueado", opts.enquanto!.motivo);
   // Os técnicos das atividades em aberto recebem o push "OS cancelada" (depois da resposta)
   agendarPush(() => notificarOsCancelada(ctx.empresaId, id, ctx.motivo));
   await prisma.osHistorico.create({
@@ -135,8 +147,20 @@ export async function definirAtivoCadastro(entidade: EntidadeCadastro, id: strin
   const bloqueio = await verificarAtivoCadastro(entidade, r, ativo, ctx);
   if (bloqueio) return falha("bloqueado", bloqueio);
   await tabela.update({ where: { id }, data: { ativo } });
+  // Login inativado: o convite aberto termina (o bloqueio pela ficha já fazia); reativar pede um convite novo
+  if (entidade === "usuarios" && !ativo) {
+    const { encerrarConvitesAbertos } = await import("@/lib/acesso/convite-acesso");
+    await encerrarConvitesAbertos(id, "BLOQUEADO");
+  }
+  await registrarTrilha({
+    empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, grupo: grupoDoCadastro(entidade), nome: String(r.nome ?? ""),
+    acao: `${ativo ? "Reativou" : "Inativou"} ${oCadastro(CADASTROS[entidade])}`, mudancas: situacaoNaTrilha(ativo, ctx.motivo),
+  });
   return ok();
 }
+
+const situacaoNaTrilha = (ativo: boolean, motivo?: string | null) =>
+  [`Situação: ${ativo ? "Inativo → Ativo" : "Ativo → Inativo"}`, motivo?.trim() ? `Motivo: ${motivo.trim()}` : ""];
 
 /** O que impede mudar o `ativo` deste registro (null = pode). Sem acessos no contexto, trava (seguro). */
 export async function verificarAtivoCadastro(entidade: EntidadeCadastro, registro: Registro, ativo: boolean, ctx: ContextoItem) {
@@ -174,6 +198,8 @@ export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<
     await tx.orcamento.update({ where: { id }, data: { status: "CANCELADO", lembretesAtivos: false } });
     await cancelarPrevistasDoOrcamento(tx, { id, codigo: o.codigo, empresaId: ctx.empresaId }, ctx.usuarioId);
     await reabrirRetornosDe(tx, ctx.empresaId, { orcamentoId: id });
+    // Quem cancelou e quando, também em massa (a tela de Leads do site mostra isso)
+    await registrarEvento({ empresaId: ctx.empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: ctx.usuarioId, detalhe: "Cancelado" }, tx);
   });
   // A vistoria que pediu este orçamento volta à fila "Orçamento a fazer"
   await semDerrubarPendencia(() => reabrirPendenciasDoOrcamento(ctx.empresaId, { id, codigo: o.codigo }, ctx.usuarioId));
@@ -203,6 +229,7 @@ export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<
     });
     await substituirComissoesNaReativacao(tx, ctx.empresaId, id);
     await confirmarRetornosDe(tx, ctx.empresaId, { orcamentoId: id }, ctx.usuarioNome);
+    await registrarEvento({ empresaId: ctx.empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: ctx.usuarioId, detalhe: "Reaberto" }, tx);
   }, { timeout: 60_000 });
   // O orçamento vale de novo: a pendência que o cancelamento devolveu à fila fecha com ele
   await semDerrubarPendencia(() => fecharPendenciasPeloOrcamento(ctx.empresaId, { id, codigo: o.codigo }, [o.osOrigemId, ...o.ordensServico.map((v) => v.ordemServicoId)], ctx.usuarioId));
@@ -247,7 +274,7 @@ export async function suspenderContrato(id: string, ctx: ContextoItem): Promise<
   if (!c) return NAO_ENCONTRADO;
   if (c.status === "SUSPENSO") return ok("Já estava suspenso");
   if (c.status === "ENCERRADO" || c.status === "CANCELADO")
-    return falha("bloqueado", `Contrato ${c.status === "ENCERRADO" ? "encerrado" : "cancelado"}: não dá para suspender.`);
+    return falha("bloqueado", `Contrato ${c.status === "ENCERRADO" ? "encerrado" : "cancelado"}: a suspensão não é possível.`);
   return mudarStatusContrato(id, "SUSPENSO", { ...ctx, motivo: ctx.motivo || `Suspenso${sufixoMassa(ctx)}` });
 }
 
@@ -263,7 +290,7 @@ export async function reativarContrato(id: string, ctx: ContextoItem): Promise<R
 
 /* ───────── Veículo: inativar = INATIVO (+ anotação); reativar = ATIVO ───────── */
 export async function inativarVeiculo(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const v = await prisma.veiculo.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true, observacoes: true } });
+  const v = await prisma.veiculo.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { placa: true, status: true, observacoes: true } });
   if (!v) return NAO_ENCONTRADO;
   if (v.status === "INATIVO") return ok("Já estava inativo");
   const impacto = await impactoVeiculo(id, ctx.empresaId);
@@ -272,20 +299,28 @@ export async function inativarVeiculo(id: string, ctx: ContextoItem): Promise<Re
     where: { id },
     data: { status: "INATIVO", observacoes: anotarInativacao(v.observacoes, ctx.usuarioNome, ctx.motivo ?? "", `Inativado${sufixoMassa(ctx)}`) },
   });
+  await registrarTrilha({
+    empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, grupo: "VEICULO", nome: v.placa,
+    acao: "Inativou o veículo", mudancas: situacaoNaTrilha(false, ctx.motivo),
+  });
   return ok();
 }
 
 export async function reativarVeiculo(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const v = await prisma.veiculo.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true } });
+  const v = await prisma.veiculo.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { placa: true, status: true } });
   if (!v) return NAO_ENCONTRADO;
   if (v.status !== "INATIVO") return ok("Já estava ativo");
   await prisma.veiculo.update({ where: { id }, data: { status: "ATIVO" } });
+  await registrarTrilha({
+    empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, grupo: "VEICULO", nome: v.placa,
+    acao: "Reativou o veículo", mudancas: situacaoNaTrilha(true, ctx.motivo),
+  });
   return ok();
 }
 
 /* ───────── Colaborador: inativar = ativo false + INATIVO (+ anotação); reativar = ATIVO ───────── */
 export async function inativarColaborador(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { ativo: true, observacoes: true } });
+  const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { nome: true, ativo: true, observacoes: true } });
   if (!t) return NAO_ENCONTRADO;
   if (!t.ativo) return ok("Já estava inativo");
   const impacto = await impactoColaborador(id, ctx.empresaId);
@@ -293,6 +328,10 @@ export async function inativarColaborador(id: string, ctx: ContextoItem): Promis
   await prisma.tecnico.update({
     where: { id },
     data: { ativo: false, statusColaborador: "INATIVO", observacoes: anotarInativacao(t.observacoes, ctx.usuarioNome, ctx.motivo ?? "", `Inativado${sufixoMassa(ctx)}`) },
+  });
+  await registrarTrilha({
+    empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, grupo: "EQUIPE", nome: t.nome,
+    acao: "Inativou o colaborador", mudancas: situacaoNaTrilha(false, ctx.motivo),
   });
   return ok();
 }
@@ -302,7 +341,7 @@ export const msgAdmissaoAberta = (situacao: string) =>
   `Tem admissão digital aberta (${ROTULO_SITUACAO[situacao as SituacaoAdmissao] ?? situacao}): conclua ou cancele pela Admissão.`;
 
 export async function reativarColaborador(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { ativo: true, tipoEquipe: true } });
+  const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { nome: true, ativo: true, tipoEquipe: true } });
   if (!t) return NAO_ENCONTRADO;
   if (t.ativo) return ok("Já estava ativo");
   // Assinatura do Frivo: reativar um técnico de campo ocupa vaga do plano
@@ -318,13 +357,17 @@ export async function reativarColaborador(id: string, ctx: ContextoItem): Promis
   if (aberta) return falha("bloqueado", msgAdmissaoAberta(aberta.situacao));
   // Reativar um demitido é readmitir: a demissão sai (data e motivo), como no Field
   await prisma.tecnico.update({ where: { id }, data: { ativo: true, statusColaborador: "ATIVO", dataDemissao: null, motivoDemissao: null } });
+  await registrarTrilha({
+    empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, grupo: "EQUIPE", nome: t.nome,
+    acao: "Reativou o colaborador", mudancas: situacaoNaTrilha(true, ctx.motivo),
+  });
   return ok();
 }
 
 /* ───────── Equipe: inativar = status INATIVA (+ anotação); reativar = ATIVA ─────────
  * Única função: botão Inativar (DELETE), select de status do formulário (PUT) e reativar (PATCH). */
 export async function inativarEquipe(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const e = await prisma.equipe.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true, observacoes: true } });
+  const e = await prisma.equipe.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { nome: true, status: true, observacoes: true } });
   if (!e) return NAO_ENCONTRADO;
   if (e.status === "INATIVA") return ok("Já estava inativa");
   const impacto = await impactoEquipe(id, ctx.empresaId);
@@ -333,13 +376,21 @@ export async function inativarEquipe(id: string, ctx: ContextoItem): Promise<Res
     where: { id },
     data: { status: "INATIVA", observacoes: anotarInativacao(e.observacoes, ctx.usuarioNome, ctx.motivo ?? "", `Inativada${sufixoMassa(ctx)}`) },
   });
+  await registrarTrilha({
+    empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, grupo: "EQUIPE", nome: e.nome,
+    acao: "Inativou a equipe", mudancas: situacaoNaTrilha(false, ctx.motivo),
+  });
   return ok();
 }
 
 export async function reativarEquipe(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const e = await prisma.equipe.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true } });
+  const e = await prisma.equipe.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { nome: true, status: true } });
   if (!e) return NAO_ENCONTRADO;
   if (e.status === "ATIVA") return ok("Já estava ativa");
   await prisma.equipe.update({ where: { id }, data: { status: "ATIVA" } });
+  await registrarTrilha({
+    empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, grupo: "EQUIPE", nome: e.nome,
+    acao: "Reativou a equipe", mudancas: situacaoNaTrilha(true, ctx.motivo),
+  });
   return ok();
 }

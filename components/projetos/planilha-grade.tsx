@@ -336,7 +336,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
         <div className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2 space-y-1" role="alert" data-erros-planilha>
           <p className="font-semibold">{Object.keys(erros).length > 1 ? `${Object.keys(erros).length} campos para corrigir` : erroGeral || Object.values(erros)[0]}</p>
           {Object.keys(erros).length > 1 && (
-            <ul className="space-y-0.5">{Object.entries(erros).slice(0, 12).map(([k, m]) => <li key={k}><button type="button" className="underline text-left" onClick={() => focarErro(k)}>{rotuloErro(k)}: {m}</button></li>)}</ul>
+            <ul className="space-y-0.5">{Object.entries(erros).slice(0, 12).map(([k, m]) => <li key={k}><button type="button" className="underline text-left" onClick={() => focarErro(k)}>{rotuloErro(k)}: {m}</button></li>)}{Object.keys(erros).length > 12 && <li>e mais {Object.keys(erros).length - 12}.</li>}</ul>
           )}
           {mudouFora && <Button variant="secondary" size="sm" onClick={() => void carregar()} data-recarregar-planilha>Recarregar</Button>}
         </div>
@@ -643,6 +643,7 @@ function ImportarPlanilhaObra({ base, temItens, onFechar, onAplicar }: { base: s
             {previa.erros.length > 0 && (
               <ul className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2 max-h-40 overflow-y-auto space-y-0.5" data-erros-importacao>
                 {previa.erros.slice(0, 50).map((e) => <li key={`${e.linha}-${e.campo}`}>Linha {e.linha}: {e.mensagem}</li>)}
+                {previa.erros.length > 50 && <li>e mais {previa.erros.length - 50}.</li>}
               </ul>
             )}
             <ul className="text-sm border border-surface-border rounded-lg divide-y divide-surface-border max-h-60 overflow-y-auto" data-capitulos-importados>
@@ -684,7 +685,7 @@ function CopiarPlanilha({ base, planilha, temItens, onFechar, onCopiado }: { bas
     try {
       const res = await fetch(`${base}/copiar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origemId: origem }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível copiar."); return; }
+      if (!res.ok) { setErro(d?.erro ?? "Não foi possível copiar. Tente de novo."); return; }
       toast(`${d.itens} itens copiados.`); onCopiado();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }

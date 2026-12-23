@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { marcarSemCampo } from "@/lib/clientes/escolha-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { ErroNota, restaurarNotaDescartada } from "@/lib/compras/notas";
 
@@ -15,7 +16,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const user = guard.session.user!;
   try {
-    const r = await restaurarNotaDescartada({ empresaId: user.empresaId, usuarioId: user.id, descarteId: (await params).id });
+    const r = await restaurarNotaDescartada({ empresaId: user.empresaId, usuarioId: user.id, descarteId: (await params).id, marcar: marcarSemCampo(user) });
     return NextResponse.json(r, { status: 201 });
   } catch (e) {
     if (e instanceof ErroNota) return NextResponse.json({ erro: e.message, ...e.extra }, { status: e.status });

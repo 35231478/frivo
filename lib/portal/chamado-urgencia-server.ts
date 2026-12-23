@@ -3,6 +3,7 @@
  * 1ª leitura de quem não tem nenhum), o "Completar com a lista padrão" e o prazo do contrato que o cliente vê.
  * Nada aqui altera o que a empresa já cadastrou: só cria o que falta, e só quando não há nada ou quando ela pede.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { regrasDoContrato, jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { regraDaPrioridade, rotuloDaJornada, textoDaRegra } from "@/lib/atendimento/prazo";
@@ -17,11 +18,15 @@ import {
 export interface TipoProblemaPortal { id: string; nome: string; urgenciaSugerida: UrgenciaCliente | null }
 export interface MotivoUrgenciaPortal { id: string; nome: string; nivel: NivelMotivo }
 
+type Db = Prisma.TransactionClient;
+/** Caçada PC5-10: a tabela não tem chave por nome; duas leituras (ou dois cliques) ao mesmo tempo criavam a lista em dobro */
+const travarTipos = (tx: Db, empresaId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`tipos-problema:${empresaId}`}))`;
+
 /** Cria os tipos padrão que faltam (todos, para quem não tem nenhum), com o tipo de OS achado pelo nome. Devolve quantos criou. */
-async function criarTiposPadrao(empresaId: string, faltam: typeof TIPOS_PROBLEMA_PADRAO, ordemInicial: number) {
+async function criarTiposPadrao(db: Db, empresaId: string, faltam: typeof TIPOS_PROBLEMA_PADRAO, ordemInicial: number) {
   if (!faltam.length) return 0;
-  const tiposOs = await prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } });
-  const r = await prisma.tipoProblema.createMany({
+  const tiposOs = await db.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } });
+  const r = await db.tipoProblema.createMany({
     data: faltam.map((t, i) => ({
       empresaId, nome: t.nome, urgenciaSugerida: t.urgencia, tipoOsId: tipoOsPelaPista(t.tipoOs, tiposOs), ordem: ordemInicial + i,
     })),
@@ -32,7 +37,11 @@ async function criarTiposPadrao(empresaId: string, faltam: typeof TIPOS_PROBLEMA
 /** A 1ª leitura de quem não tem NENHUM tipo (nem inativo) cria a lista padrão de climatização */
 export async function garantirTiposProblema(empresaId: string) {
   if (await prisma.tipoProblema.count({ where: { empresaId } })) return;
-  await criarTiposPadrao(empresaId, TIPOS_PROBLEMA_PADRAO, 1);
+  await prisma.$transaction(async (tx) => {
+    await travarTipos(tx, empresaId);
+    if (await tx.tipoProblema.count({ where: { empresaId } })) return;
+    await criarTiposPadrao(tx, empresaId, TIPOS_PROBLEMA_PADRAO, 1);
+  });
 }
 
 /** Os tipos ativos, na ordem da lista (ordem e nome) */
@@ -49,9 +58,12 @@ export async function tiposProblemaDaEmpresa(empresaId: string): Promise<TipoPro
  * nome; os inativos contam como "tem"), depois dos que ela já tem. Os existentes não mudam.
  */
 export async function completarTiposPadrao(empresaId: string): Promise<number> {
-  const existentes = await prisma.tipoProblema.findMany({ where: { empresaId }, select: { nome: true, ordem: true } });
-  const maior = existentes.reduce((m, t) => Math.max(m, t.ordem), 0);
-  return criarTiposPadrao(empresaId, tiposPadraoQueFaltam(existentes), maior + 1);
+  return prisma.$transaction(async (tx) => {
+    await travarTipos(tx, empresaId);
+    const existentes = await tx.tipoProblema.findMany({ where: { empresaId }, select: { nome: true, ordem: true } });
+    const maior = existentes.reduce((m, t) => Math.max(m, t.ordem), 0);
+    return criarTiposPadrao(tx, empresaId, tiposPadraoQueFaltam(existentes), maior + 1);
+  });
 }
 
 /** Os motivos de urgência; a 1ª leitura de quem não tem nenhum cria os padrões */

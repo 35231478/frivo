@@ -112,6 +112,28 @@ function pendencias(d: Desenho, r: RelatorioMensal) {
   );
 }
 
+/** Fiscalização (22/12): o registro do mês com as linhas de assinatura do RT e do estabelecimento */
+function assinaturas(d: Desenho, r: RelatorioMensal) {
+  d.y += 14;
+  d.secao(4, "Assinaturas");
+  d.paragrafo("Registro das manutenções do mês, conforme o PMOC. As assinaturas de quem executou estão no relatório de cada OS.", { tamanho: 8.5, cor: C.apoio, depois: 4 });
+  // D-28: a aprovação do RT no sistema, quando há; as linhas de assinatura continuam
+  if (r.assinaturas.aprovacao) d.paragrafo(r.assinaturas.aprovacao, { tamanho: 9.5, fonte: d.negrito, depois: 4 });
+  const largura = (d.util - 40) / 2;
+  const rt = r.assinaturas.rt.flatMap((l, i) => d.linhas(l, largura, i === 0 ? 9.5 : 8.5, i === 0 ? d.negrito : undefined));
+  const est = r.assinaturas.estabelecimento ? d.linhas(r.assinaturas.estabelecimento, largura, 8.5) : [];
+  const altura = 20 + Math.max(rt.length, est.length + 1) * 12;
+  d.garantir(Math.max(110, 34 + altura));
+  d.y += 34;
+  const bloco = (x: number, linhas: string[]) => {
+    d.reta(x, d.y, x + largura, d.y, C.texto);
+    linhas.forEach((l, i) => d.escrever(l, x, d.y + 6 + i * 12, i === 0 ? { tamanho: 9.5, fonte: d.negrito } : { tamanho: 8.5, cor: C.apoio }));
+  };
+  bloco(MARGEM, rt);
+  bloco(MARGEM + largura + 40, ["Responsável pelo estabelecimento", ...est]);
+  d.y += Math.max(56, altura);
+}
+
 export async function gerarPdfRelatorioMensal(r: RelatorioMensal): Promise<RelatorioMensalPdf> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${nomeComPmoc(r.nome)} — relatório de ${r.mesTitulo}`); doc.setAuthor(r.empresa.nome); doc.setSubject("Relatório mensal do PMOC");
@@ -122,6 +144,7 @@ export async function gerarPdfRelatorioMensal(r: RelatorioMensal): Promise<Relat
   manutencoes(d, r);
   ocorrencias(d, r);
   pendencias(d, r);
+  assinaturas(d, r);
   d.rodapes(d.paginas.length);
   return { bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: r.nomeArquivo };
 }

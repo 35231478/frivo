@@ -1,6 +1,6 @@
 "use client";
 
-import { AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
+import { AvisoGravacoesDeOutros, AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
 import { baixarMeuDia, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -27,7 +27,7 @@ import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 import { EVENTO_DIA_GUARDADO } from "@/lib/tecnico/chegada-gps";
 import { FotosVeiculoDoDia } from "@/components/tecnico/fotos-veiculo-app";
 import type { PedidoFotosApp } from "@/lib/veiculos/pedido-fotos";
-import { contadorServicos, gruposDoInicio, localDoInicio } from "@/lib/tecnico/inicio-dia";
+import { atravessouMeiaNoite, contadorServicos, gruposDoInicio, localDoInicio } from "@/lib/tecnico/inicio-dia";
 import { LocalDoCartao } from "@/components/tecnico/local-cartao";
 import {
   AvisoConexaoInicio, BotaoMais, CabecalhoInicio, useDepoisDoTituloInicio, CartaoCompacto, CartaoDestaque, CartaoParado, EsqueletoInicio, IndicadorPuxar, NadaMaisHoje, SecaoInicio,
@@ -174,7 +174,7 @@ function useGuardados(ids: string[]): Map<string, Guardado> {
 }
 
 /** Varredura g1-50: o porquê do "não está ligado a um técnico ativo" (o único aviso das listas), no (i) */
-export const PORQUE_SEM_TECNICO = "O app liga o login ao técnico pelo mesmo e-mail no cadastro de Colaboradores. O escritório confere esse cadastro.";
+export const PORQUE_SEM_TECNICO = "O app liga o login ao colaborador pelo mesmo e-mail do cadastro de Colaboradores. O escritório confere esse cadastro.";
 function AvisoDaLista({ aviso, ...dados }: { aviso: string } & Record<`data-${string}`, string | boolean | undefined>) {
   return (
     <p className="rounded-card bg-surface-alt border border-surface-border p-4 text-sm text-ink" {...dados}>
@@ -368,7 +368,11 @@ export function MeuDia() {
   const contador = d && d.tecnico ? contadorServicos(resumoHoje.total, resumoHoje.concluidas) : null;
   // Nova tela inicial (direção A): a OS de agora em destaque, depois as paradas, as que vêm depois e as encerradas
   const leitura = (c: CartaoTela) => ({ guardado: guardados.get(c.atividadeId), listaEm: r?.baixadoEm });
-  const g = gruposDoInicio(d?.atividades ?? [], d?.anteriores ?? [], (c) => situacaoNoInicio(c, fila, leitura(c)));
+  const g = gruposDoInicio(d?.atividades ?? [], d?.anteriores ?? [], (c) => situacaoNoInicio(c, fila, leitura(c)), (c) => {
+    // Chegou às 23:58 e já são 00:02: segue a OS de agora (a que só está parada de outro dia fica em Parado)
+    const s = situacaoDoCartao(c, fila, leitura(c));
+    return (s.status === "EM_ANDAMENTO" || s.estado === "chegou") && atravessouMeiaNoite(c.iniciadaEm ?? s.chegou?.em);
+  });
   // P-17: com outra OS em andamento (uma de outro dia), a próxima de hoje fica sem o "Cheguei"
   const outraEmAndamento = !g.destaqueEmAndamento && (d?.anteriores ?? []).some((c) => emAndamentoAgora(c, fila, op));
   // A lista atualiza ao puxar a tela para baixo (o lugar do antigo "Atualizado às / Atualizar")
@@ -390,6 +394,8 @@ export function MeuDia() {
 
       {/* D11: o outro aparelho ainda tem gravação sem enviar · D9: o que o escritório tirou do dia (até "Entendi") */}
       {d && d.tecnico && <AvisoOutroAparelho outro={r?.doAparelho ? null : d.outroAparelho} />}
+      {/* Troca de técnico no mesmo celular: gravações de outra pessoa que ainda não subiram (só sobem com a sessão dela) */}
+      <AvisoGravacoesDeOutros />
       {d && d.tecnico && d.dia && <FaixasSaiuDoDia hoje={d.dia} novas={r?.doAparelho ? undefined : d.saidas} />}
 
       {/* Atividade de hoje esquecida em andamento (limite da empresa, fim do expediente). As de outro dia já estão em
@@ -401,7 +407,8 @@ export function MeuDia() {
 
       {/* A OS de hoje vem sempre antes das paradas */}
       {d && g.destaque && (
-        <CartaoDestaque {...cartao(g.destaque)} emAndamento={g.destaqueEmAndamento} outraEmAndamento={outraEmAndamento} andamento={d.andamento} />
+        <CartaoDestaque {...cartao(g.destaque)} emAndamento={g.destaqueEmAndamento} outraEmAndamento={outraEmAndamento} andamento={d.andamento}
+          deOutroDia={d.anteriores.includes(g.destaque)} />
       )}
       {d && g.parados.length > 0 && (
         <SecaoInicio titulo="Parado" data-secao-parado>

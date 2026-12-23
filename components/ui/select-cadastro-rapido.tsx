@@ -59,6 +59,8 @@ export interface CampoRapido {
   inputMode?: "text" | "numeric" | "decimal" | "tel" | "email";
   /** Nº de série de equipamento: avisa (sem bloquear) se já existe outro com a mesma etiqueta. */
   avisoSerie?: boolean;
+  /** A frase da ⓘ ao lado do rótulo */
+  dica?: string;
   /** Botão "Consultar" ao lado do campo: sugere os outros campos a partir deste (ex.: CNPJ). */
   consulta?: ConsultaDoCampo;
 }
@@ -623,7 +625,7 @@ function MiniCadastro({
       const limpos = Object.fromEntries(modo === "editar" ? campos.map((c) => [c.nome, (valores[c.nome] ?? "").trim()]) : aparados.filter(([, v]) => v));
       onCriado(await criar(limpos));
     } catch (e) {
-      setErro(e instanceof Error && e.message ? e.message : "Não foi possível salvar. Tente novamente.");
+      setErro(e instanceof Error && e.message ? e.message : "Não foi possível salvar. Tente de novo.");
     } finally {
       setSalvando(false);
     }
@@ -651,6 +653,7 @@ function MiniCadastro({
             const titulo = (
               <>
                 {c.label}{c.obrigatorio && <span className="text-atrasado"> *</span>}
+                {c.dica && <> <Dica rotulo={c.label} texto={c.dica} /></>}
                 {c.tipo === "cep" && buscandoCep && <Loader2 className="inline w-3 h-3 ml-1 animate-spin text-ink-subtle" />}
               </>
             );

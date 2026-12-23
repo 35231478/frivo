@@ -89,7 +89,7 @@ describe.skipIf(!URL_PG)("SEG-14: chamado pelo QR com teto de corpo e limite por
 
   it("sem login: 20 chamados por etiqueta em 24 horas, mesmo de IPs diferentes; o 21º recebe 429; o logado continua", async () => {
     for (let i = 0; i < 20; i++) {
-      const r = await chamar("tok-cheia", base, `10.4.0.${i + 1}`);
+      const r = await chamar("tok-cheia", { ...base, descricao: `${base.descricao} ${i + 1}` }, `10.4.0.${i + 1}`);
       expect(r.status, `chamado ${i + 1}`).toBe(201);
     }
     const r21 = await chamar("tok-cheia", base, "10.4.1.1");
@@ -98,7 +98,7 @@ describe.skipIf(!URL_PG)("SEG-14: chamado pelo QR com teto de corpo e limite por
     expect(await osDoEquip("eq1")).toBe(20);
 
     // A outra etiqueta não é afetada
-    expect((await chamar("tok-corpo", base, "10.4.1.2")).status).toBe(201);
+    expect((await chamar("tok-corpo", { ...base, descricao: "Outro problema no aparelho" }, "10.4.1.2")).status).toBe(201);
 
     // O contato logado no portal do cliente continua abrindo pela etiqueta cheia
     sessaoPortal.atual = { user: { id: "ct1", empresaId: "e1", clienteId: "c1", permissoes: { abrirChamados: true } } };

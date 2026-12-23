@@ -147,7 +147,7 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
         method: acao === "salvar" ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setMsg({ tipo: "erro", texto: j.erro ?? "Não foi possível concluir." }); return; }
+      if (!r.ok) { setMsg({ tipo: "erro", texto: j.erro ?? "Não foi possível concluir. Tente de novo." }); return; }
       // Sucesso é toast (padrão da casa); a tela fica só com erro de validação
       setMsg(null);
       toast(acao === "salvar"

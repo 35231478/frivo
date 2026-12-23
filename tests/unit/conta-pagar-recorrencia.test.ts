@@ -21,7 +21,7 @@ import { formatarMoeda } from "@/lib/utils";
 const regra = (x: Partial<RegraRecorrencia> = {}): RegraRecorrencia => ({
   passoMeses: 1, diaVencimento: 10, ajusteDiaNaoUtil: "MANTER", inicioAno: 2026, inicioMes: 11, ...x,
 });
-const dia = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+const dia = (d: Date) => `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
 const comps = (l: { ano: number; mes: number }[]) => l.map((c) => rotuloCompetencia(c.ano, c.mes));
 
 describe("frequência", () => {

@@ -6,6 +6,7 @@
  * criação já existente e a permissão exigida para exibir o "+ criar". Assim
  * OS, orçamento, contrato e equipamento usam exatamente o mesmo cadastro rápido.
  */
+import { nomeComSituacao } from "@/lib/cadastros/manter";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { createElement } from "react";
 import { formatarCpfCnpj, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
@@ -54,7 +55,8 @@ export const CLIENTE = {
       opcoes: [{ value: "JURIDICA", label: "Empresa (PJ)" }, { value: "FISICA", label: "Pessoa (PF)" }] },
     // Empresa: "Consultar" puxa razão social, fantasia, telefone e e-mail da Receita, como no cadastro completo.
     // Sugere só no que está vazio; tudo continua editável.
-    { nome: "cpfCnpj", label: "CPF / CNPJ", obrigatorio: true, colunas: 4, inputMode: "numeric", placeholder: "Somente números",
+    // 22/12 (Edione): não é obrigatório, como no Conta Azul; a nota fiscal e o boleto é que pedem, e completam na hora
+    { nome: "cpfCnpj", label: "CPF / CNPJ", colunas: 4, inputMode: "numeric", placeholder: "Opcional", dica: "Exigido só na nota fiscal e no boleto.",
       consulta: {
         origem: "Dados da Receita Federal",
         disponivel: (v) => (v.tipoPessoa || "JURIDICA") !== "FISICA",
@@ -71,18 +73,45 @@ export const CLIENTE = {
   async criar(v: Record<string, string>) {
     const digitos = (v.cpfCnpj ?? "").replace(/\D/g, "");
     const esperado = v.tipoPessoa === "FISICA" ? 11 : 14;
-    if (digitos.length !== esperado) throw new Error(v.tipoPessoa === "FISICA" ? "CPF deve ter 11 dígitos." : "CNPJ deve ter 14 dígitos.");
+    if (digitos && digitos.length !== esperado) throw new Error(v.tipoPessoa === "FISICA" ? "CPF deve ter 11 dígitos." : "CNPJ deve ter 14 dígitos.");
     return postar("/api/clientes", {
       tipoPessoa: v.tipoPessoa || "JURIDICA",
       nome: v.nome,
       nomeFantasia: v.nomeFantasia || undefined,
-      cpfCnpj: formatarCpfCnpj(digitos),
+      cpfCnpj: digitos ? formatarCpfCnpj(digitos) : undefined,
       telefone: v.telefone || undefined,
       email: v.email || undefined,
-    }, "Erro ao cadastrar o cliente.");
+    }, "Não foi possível cadastrar o cliente. Tente de novo.");
   },
   opcao(c: { id: string; nome: string; nomeFantasia?: string | null }): OpcaoCadastro {
-    return { value: c.id, label: c.nomeFantasia ?? c.nome, descricao: c.nomeFantasia ? c.nome : undefined };
+    // Fantasia em branco ("", de cadastro antigo) não vira opção sem nome
+    const fantasia = c.nomeFantasia?.trim();
+    return { value: c.id, label: fantasia || c.nome, descricao: fantasia ? c.nome : undefined };
+  },
+  /** O que a nota fiscal e o boleto exigem do cliente, para completar de dentro da emissão */
+  get camposCompletar(): CampoRapido[] {
+    const [tipo, documento] = CLIENTE.campos;
+    return [
+      tipo, { ...documento, obrigatorio: true, placeholder: "Somente números", dica: undefined },
+      { nome: "cep", label: "CEP", tipo: "cep", colunas: 3 },
+      { nome: "numero", label: "Número", colunas: 3 },
+      { nome: "logradouro", label: "Endereço" },
+      { nome: "bairro", label: "Bairro" },
+      { nome: "cidade", label: "Cidade", colunas: 4 },
+      { nome: "estado", label: "UF", tipo: "uf", colunas: 2 },
+    ];
+  },
+  async valoresParaCompletar(id: string): Promise<Record<string, string>> {
+    const c = await ler(`/api/clientes/${id}`, "Não foi possível carregar o cliente.");
+    const t = (v: unknown) => (typeof v === "string" ? v : "");
+    return { tipoPessoa: t(c.tipoPessoa) || "JURIDICA", cpfCnpj: t(c.cpfCnpj), cep: t(c.cep), numero: t(c.numero), logradouro: t(c.endereco), bairro: t(c.bairro), cidade: t(c.cidade), estado: t(c.estado) };
+  },
+  /** Grava só o preenchido (PATCH /api/clientes/[id]): campo deixado em branco não apaga o cadastro */
+  async completar(id: string, v: Record<string, string>) {
+    const { logradouro, cpfCnpj, ...resto } = v;
+    return alterar<{ id: string; nome: string; nomeFantasia?: string | null }>(`/api/clientes/${id}`, {
+      ...resto, ...(logradouro ? { endereco: logradouro } : {}), ...(cpfCnpj ? { cpfCnpj: formatarCpfCnpj(cpfCnpj) } : {}),
+    }, "Não foi possível salvar o cliente. Tente de novo.");
   },
   /**
    * Editar no contexto (de dentro da OS e do orçamento): telefone, celular e e-mail do CADASTRO do cliente,
@@ -101,7 +130,7 @@ export const CLIENTE = {
       valores: async (id) => valoresDe(await ler(`/api/clientes/${id}`, "Não foi possível carregar o cliente."), CLIENTE.camposEdicao),
       async salvar(id, v, alterados) {
         // Primeiro grava; só depois avisa a tela (o aviso é opcional — a gravação, nunca)
-        const c = await alterar<{ id: string }>(`/api/clientes/${id}`, soOQueMudou(v, alterados), "Erro ao salvar o cliente.");
+        const c = await alterar<{ id: string }>(`/api/clientes/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o cliente. Tente de novo.");
         opcoes.aoSalvar?.(c);
       },
       extra: (id) => createElement(ContatosNoContexto, { clienteId: id, aoMudar: opcoes.aoMudarContatos }),
@@ -128,7 +157,7 @@ export const CONTATO = {
         return valoresDe(lista.find((c) => c.id === id) ?? contatos.find((c) => c.id === id) ?? {}, CONTATO.campos);
       },
       async salvar(id, v, alterados) {
-        const c = await alterar<T>(`/api/clientes/${clienteId}/contatos/${id}`, soOQueMudou(v, alterados), "Erro ao salvar o contato.");
+        const c = await alterar<T>(`/api/clientes/${clienteId}/contatos/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o contato. Tente de novo.");
         aoSalvar(c);
         return { value: c.id, label: c.nome };
       },
@@ -152,10 +181,10 @@ export const UNIDADE = {
   ] as CampoRapido[],
   /** Cria a unidade (POST /api/unidades). A 1ª do cliente vira a principal. */
   criar(clienteId: string, v: Record<string, string>, principal = false) {
-    return postar("/api/unidades", { ...v, clienteId, principal }, "Erro ao cadastrar o local.");
+    return postar("/api/unidades", { ...v, clienteId, principal }, "Não foi possível cadastrar o local. Tente de novo.");
   },
-  opcao(u: { id: string; nome: string; cidade?: string | null }): OpcaoCadastro {
-    return { value: u.id, label: u.nome, descricao: u.cidade ?? undefined };
+  opcao(u: { id: string; nome: string; cidade?: string | null; ativo?: boolean | null }): OpcaoCadastro {
+    return { value: u.id, label: nomeComSituacao(u), descricao: u.cidade ?? undefined };
   },
   /** Editar no contexto: nome e endereço do CADASTRO da unidade (muda em todo lugar). */
   camposEdicao: [
@@ -174,7 +203,7 @@ export const UNIDADE = {
       linkCadastroCompleto: clienteId ? UNIDADE.link(clienteId) : undefined, mensagemSucesso: "Local atualizado.",
       valores: async (id) => valoresDe(await ler(`/api/unidades/${id}`, "Não foi possível carregar o local."), UNIDADE.camposEdicao),
       async salvar(id, v, alterados) {
-        const u = await alterar<T>(`/api/unidades/${id}`, soOQueMudou(v, alterados), "Erro ao salvar o local.");
+        const u = await alterar<T>(`/api/unidades/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o local. Tente de novo.");
         aoSalvar(u);
         return UNIDADE.opcao(u);
       },
@@ -204,7 +233,7 @@ export const TECNICO = {
       cpf: formatarCpfCnpj(cpf),
       telefone: v.telefone,
       competenciaIds: competenciaId ? [competenciaId] : [],
-    }, "Erro ao cadastrar o colaborador.");
+    }, "Não foi possível cadastrar o colaborador. Tente de novo.");
   },
 };
 
@@ -224,7 +253,7 @@ export const COLABORADOR = {
       linkCadastroCompleto: (id) => `/colaboradores/${id}/editar`, mensagemSucesso: "Colaborador atualizado.",
       valores: async (id) => valoresDe(await ler(`/api/tecnicos/${id}`, "Não foi possível carregar o colaborador."), COLABORADOR.camposEdicao),
       async salvar(id, v, alterados) {
-        const c = await alterar<OpcaoColaborador>(`/api/tecnicos/${id}`, soOQueMudou(v, alterados), "Erro ao salvar o colaborador.");
+        const c = await alterar<OpcaoColaborador>(`/api/tecnicos/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o colaborador. Tente de novo.");
         aoSalvar?.(c);
       },
     };
@@ -240,7 +269,7 @@ export const EQUIPE = {
   link: "/colaboradores?equipes=1",
   campos: [{ nome: "nome", label: "Nome da equipe", obrigatorio: true, placeholder: "Ex: Equipe Norte" }] as CampoRapido[],
   /** Cria a equipe só com o nome (membros e veículos entram depois, na ficha). */
-  criar: (v: Record<string, string>): Promise<OpcaoEquipe> => postar("/api/equipes", { nome: v.nome }, "Erro ao cadastrar a equipe."),
+  criar: (v: Record<string, string>): Promise<OpcaoEquipe> => postar("/api/equipes", { nome: v.nome }, "Não foi possível cadastrar a equipe. Tente de novo."),
   /** Editar no contexto a equipe escolhida: o nome (membros e veículos são da ficha). */
   edicao(aoSalvar?: (e: OpcaoEquipe) => void): EdicaoDoSelecionado {
     return {
@@ -248,7 +277,7 @@ export const EQUIPE = {
       linkCadastroCompleto: (id) => `/equipes/${id}/editar`, mensagemSucesso: "Equipe atualizada.",
       valores: async (id) => valoresDe(await ler(`/api/equipes/${id}`, "Não foi possível carregar a equipe."), EQUIPE.campos),
       async salvar(id, v, alterados) {
-        const e = await alterar<OpcaoEquipe>(`/api/equipes/${id}`, soOQueMudou(v, alterados), "Erro ao salvar a equipe.");
+        const e = await alterar<OpcaoEquipe>(`/api/equipes/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar a equipe. Tente de novo.");
         aoSalvar?.(e);
       },
     };
@@ -273,7 +302,7 @@ export const RESPONSAVEL_TECNICO = {
     if (!(v.crea ?? "").trim()) throw new Error("Informe o CREA.");
     const t = await postar("/api/tecnicos", {
       nome: v.nome, cpf: formatarCpfCnpj(cpf), telefone: v.telefone, tipo: "RESPONSAVEL_TECNICO", crea: v.crea.trim(),
-    }, "Erro ao cadastrar o responsável técnico.");
+    }, "Não foi possível cadastrar o responsável técnico. Tente de novo.");
     return { id: t.id, nome: t.nome, crea: t.crea ?? null, ativo: true };
   },
   /** Editar no contexto o RT escolhido: nome, telefone e CREA (é o cadastro do colaborador — referência). */
@@ -283,7 +312,7 @@ export const RESPONSAVEL_TECNICO = {
       linkCadastroCompleto: (id) => `/colaboradores/${id}/editar`, mensagemSucesso: "Responsável técnico atualizado.",
       valores: async (id) => valoresDe(await ler(`/api/tecnicos/${id}`, "Não foi possível carregar o responsável técnico."), RESPONSAVEL_TECNICO.camposEdicao),
       async salvar(id, v, alterados) {
-        const t = await alterar<OpcaoRt>(`/api/tecnicos/${id}`, soOQueMudou(v, alterados), "Erro ao salvar o responsável técnico.");
+        const t = await alterar<OpcaoRt>(`/api/tecnicos/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o responsável técnico. Tente de novo.");
         aoSalvar?.(t);
       },
     };
@@ -299,7 +328,7 @@ export const TIPO_OS = {
     { nome: "nome", label: "Nome do tipo", obrigatorio: true, placeholder: "Ex: Higienização" },
   ] as CampoRapido[],
   criar(v: Record<string, string>) {
-    return postar("/api/tipos-os", { nome: v.nome }, "Erro ao cadastrar o tipo de OS.");
+    return postar("/api/tipos-os", { nome: v.nome }, "Não foi possível cadastrar o tipo de OS. Tente de novo.");
   },
   /**
    * Editar no contexto (sem sair da OS): muda o CADASTRO do tipo, em todas as OS — o painel diz isso
@@ -317,7 +346,7 @@ export const TIPO_OS = {
       linkCadastroCompleto: TIPO_OS.link, mensagemSucesso: "Tipo de OS atualizado.",
       valores: (id) => { const t = tipos.find((x) => x.id === id); return { nome: t?.nome ?? "", descricao: t?.descricao ?? "", cor: t?.cor ?? "" }; },
       async salvar(id, v, alterados) {
-        const t = await alterar<T>(`/api/cadastros/tipos-os/${id}`, Object.fromEntries(alterados.map((k) => [k, v[k]])), "Erro ao salvar o tipo de OS.");
+        const t = await alterar<T>(`/api/cadastros/tipos-os/${id}`, Object.fromEntries(alterados.map((k) => [k, v[k]])), "Não foi possível salvar o tipo de OS. Tente de novo.");
         aoSalvar(t);
         return { value: t.id, label: t.nome };
       },
@@ -349,7 +378,7 @@ export const EQUIPAMENTO = {
       tipo: v.tipo, marca: v.marca, modelo: v.modelo,
       // sem espaços nas pontas: a etiqueta digitada com espaço não vira "outra" série
       numeroSerie: v.numeroSerie?.trim() || undefined, localizacao: v.localizacao || undefined,
-    }, "Erro ao cadastrar o equipamento.");
+    }, "Não foi possível cadastrar o equipamento. Tente de novo.");
   },
   /**
    * Editar no contexto: a identificação do CADASTRO do equipamento (muda em todo lugar). Tipo, unidade,
@@ -370,7 +399,7 @@ export const EQUIPAMENTO = {
       linkCadastroCompleto: (id) => `/equipamentos/${id}`, mensagemSucesso: "Equipamento atualizado.",
       valores: async (id) => valoresDe(await ler(`/api/equipamentos/${id}`, "Não foi possível carregar o equipamento."), EQUIPAMENTO.camposEdicao),
       async salvar(id, v, alterados) {
-        aoSalvar(await alterar<T>(`/api/equipamentos/${id}`, soOQueMudou(v, alterados), "Erro ao salvar o equipamento."));
+        aoSalvar(await alterar<T>(`/api/equipamentos/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o equipamento. Tente de novo."));
       },
     };
   },
@@ -396,7 +425,7 @@ export const PRODUTO = {
   link: hrefSecaoConfig("produtos"),
   campos: camposCatalogo("Ex: Filtro de ar 30x30"),
   criar(v: Record<string, string>) {
-    return postar("/api/produtos", { nome: v.nome, unidade: v.unidade || "un", valorPadrao: valorNumero(v.valorPadrao) }, "Erro ao cadastrar o produto.");
+    return postar("/api/produtos", { nome: v.nome, unidade: v.unidade || "un", valorPadrao: valorNumero(v.valorPadrao) }, "Não foi possível cadastrar o produto. Tente de novo.");
   },
 };
 
@@ -406,6 +435,6 @@ export const SERVICO = {
   link: hrefSecaoConfig("servicos"),
   campos: camposCatalogo("Ex: Limpeza de split até 18.000 BTU"),
   criar(v: Record<string, string>) {
-    return postar("/api/servicos", { nome: v.nome, unidade: v.unidade || "un", valorPadrao: valorNumero(v.valorPadrao) }, "Erro ao cadastrar o serviço.");
+    return postar("/api/servicos", { nome: v.nome, unidade: v.unidade || "un", valorPadrao: valorNumero(v.valorPadrao) }, "Não foi possível cadastrar o serviço. Tente de novo.");
   },
 };

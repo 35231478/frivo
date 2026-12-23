@@ -12,7 +12,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { defRotina, horarioBrasilia, MOTIVO_POR_TIPO, ROTINAS, tipoDaFalha, type DefRotina, type IdRotina } from "@/lib/rotinas/catalogo";
+import { defRotina, horarioDaRotina, MOTIVO_POR_TIPO, ROTINAS, tipoDaFalha, type DefRotina, type IdRotina } from "@/lib/rotinas/catalogo";
 
 /** Prazo da trava: maior que o maxDuration das rotas (300 s), para a rodada que morreu não travar para sempre */
 export const PRAZO_TRAVA_MS = 15 * 60 * 1000;
@@ -329,10 +329,10 @@ export async function painelDasRotinas(agora = new Date()): Promise<LinhaRotina[
       select: { rotina: true, empresaId: true, ultimaFalhaEm: true, ultimoOkEm: true, ultimoErro: true, falhasSeguidas: true },
     }).catch(() => []),
     prisma.integracaoInter.findMany({
-      where: { ativo: true, ultimoErroEm: { gte: desde } }, select: { empresaId: true, ultimoErro: true, ultimoErroEm: true, ultimoAvisoEm: true }, take: 200,
+      where: { ativo: true, ultimoErroEm: { gte: desde } }, select: { empresaId: true, ultimoErro: true, ultimoErroEm: true, ultimoAvisoEm: true },
     }).catch(() => []),
     prisma.integracaoBancaria.findMany({
-      where: { ativo: true, banco: "ITAU", ultimoErroEm: { gte: desde } }, select: { empresaId: true, ultimoErro: true, ultimoErroEm: true }, take: 200,
+      where: { ativo: true, banco: "ITAU", ultimoErroEm: { gte: desde } }, select: { empresaId: true, ultimoErro: true, ultimoErroEm: true },
     }).catch(() => []),
     // Aviso de fora: o último que deu certo, de qualquer empresa
     prisma.rotinaEstado.groupBy({ by: ["rotina"], _max: { ultimoOkEm: true } }).catch(() => []),
@@ -366,7 +366,7 @@ export async function painelDasRotinas(agora = new Date()): Promise<LinhaRotina[
       }
     }
     return {
-      id, nome: def.nome, origem: def.origem, horario: def.cron ? horarioBrasilia(def.cron) : null, observacao: def.observacao ?? null,
+      id, nome: def.nome, origem: def.origem, horario: horarioDaRotina(def), observacao: def.observacao ?? null,
       ultima: u ? { situacao: u.situacao, quando: u.iniciadaEm, duracaoMs: u.duracaoMs, erro: u.erro }
         : def.origem === "AVISO" && okDe.get(id) ? { situacao: "OK", quando: okDe.get(id) as Date, duracaoMs: null, erro: null } : null,
       falhas,

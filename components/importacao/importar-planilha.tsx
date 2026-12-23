@@ -191,11 +191,11 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
         setXmlRecusados(d.xmlRecusados ?? []);
         setErro(d.erro ?? "Não foi possível ler a planilha."); setEtapa(confirmar ? "previa" : "escolher"); return;
       }
-      // "Gravar o que falta": soma com a ida anterior; o que ela gravou volta como "Já lançada" e não é "de fora"
+      // "Salvar o que falta": soma com a ida anterior; o que ela gravou volta como "Já lançada" e não é "de fora"
       if (confirmar) { setResultado(anterior ? somarIdas(anterior, d) : d); setEtapa("feito"); onConcluido?.(); }
       else { setXmlRecusados(d.xmlRecusados ?? []); setAnalise(d.analise); setLigar(null); setPodeAtualizar(d.podeAtualizar !== false); setFiltro("todos"); setEtapa("previa"); }
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro("Sem conexão. Tente de novo.");
       setEtapa(confirmar ? "previa" : "escolher");
     }
   }
@@ -235,7 +235,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
         <section className="card-padded space-y-2" data-passo-xml>
           <h2 className="card-title flex items-center gap-1">
             1. Separe os XML das notas fiscais de venda
-            <Dica rotulo="De onde vêm os XML" lado="direita" texto="O XML de cada NF-e emitida pela empresa: o emissor de notas ou a contabilidade fornecem. O destinatário entra com nome, CNPJ/CPF, inscrição estadual, e-mail, telefone e endereço. O mesmo cliente em várias notas entra uma vez, com os dados da mais recente." />
+            <Dica rotulo="De onde vêm os XML" lado="direita" texto="O XML de cada NF-e emitida, fornecido pelo emissor de notas ou pela contabilidade. Cada destinatário entra uma vez como cliente, com os dados da nota mais recente." />
           </h2>
           <p className="text-sm text-ink-muted">O destinatário de cada nota vira um cliente.</p>
           <p className="text-xs text-ink-muted">
@@ -296,7 +296,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
           {aceitaXml ? (
             <p className="text-xs text-ink-muted flex items-center gap-1" data-dica-xml>
               Vários de uma vez (até 500 notas e 5 MB juntos). Nenhum dado é gravado antes da confirmação.
-              <Dica rotulo="Notas que ficam de fora" lado="direita" texto="Ficam de fora, com o motivo: nota de compra (emitida por outro para a empresa) e nota de outra empresa. Também a nota para a própria empresa (transferência entre matriz e filial) e a sem destinatário identificado. O mesmo vale para arquivo que não é NF-e e para nota repetida." />
+              <Dica rotulo="Notas que ficam de fora" lado="direita" texto="Ficam de fora, com o motivo: nota de compra, de outra empresa, para a própria empresa, sem destinatário ou repetida. Arquivo que não é NF-e também fica de fora." />
             </p>
           ) : <p className="text-xs text-ink-muted">Excel (.xlsx) ou CSV, até 5 MB e 5.000 linhas. Nenhum dado é gravado antes da confirmação.</p>}
           {xmlRecusados.length > 0 && (
@@ -360,6 +360,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
                   <p className="text-sm font-medium text-ink truncate">{l.rotulo || "(sem nome)"}</p>
                   {l.erros.map((e) => <p key={e} className={cn("text-xs break-words", l.status === "fora" ? "text-ink-muted" : "text-atrasado")}>• {e}</p>)}
                   {l.status !== "erro" && l.avisos?.map((a) => <p key={a} className="text-xs text-atencao-texto break-words" data-linha-aviso>• {a}</p>)}
+                  {l.status === "atualizar" && l.muda && <p className="text-xs text-ink-muted break-words" data-linha-muda>{l.muda}</p>}
                 </div>
                 <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap", STATUS[l.status].cls)}>{STATUS[l.status].rotulo}</span>
               </li>
@@ -369,7 +370,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
             <p className="text-sm text-ink">
               {gravaveis > 0
                 ? <>Serão {def.feminino ? "gravadas" : "gravados"} <strong>{analise.resumo.criar}</strong> {textoNovos(analise.resumo.criar, !!def.feminino)}{!def.soCadastra && <> e <strong>{analise.resumo.atualizar}</strong> {analise.resumo.atualizar === 1 ? "atualização" : "atualizações"}</>}.{analise.resumo.erros > 0 && <> {textoErros(analise.resumo.erros)}</>}{!!analise.resumo.fora && <> {textoFora(analise.resumo.fora)}</>}{nAvisos > 0 && <> {textoAvisos(nAvisos)}</>}</>
-                : "Nada a gravar: corrija a planilha e envie de novo."}
+                : analise.resumo.erros === 0 && (analise.resumo.fora ?? 0) > 0 ? "Nada a gravar: tudo já está no Frivo." : "Nada a gravar: corrija a planilha e envie de novo."}
             </p>
             <div className="flex flex-wrap gap-2 justify-end">
               {analise.resumo.erros > 0 && (

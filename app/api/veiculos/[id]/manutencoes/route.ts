@@ -3,6 +3,8 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { veiculoManutencaoSchema } from "@/lib/validations";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { valorDaTrilha } from "@/lib/auditoria/trilha";
 import { manutencaoQueDefine, revisaoDepoisDeExcluir } from "@/lib/veiculos/proxima-revisao";
 
 type Params = { params: Promise<{ id: string }> };
@@ -65,7 +67,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const veiculo = await prisma.veiculo.findFirst({ where: { id, empresaId } });
   if (!veiculo) return NextResponse.json({ erro: "Veículo não encontrado" }, { status: 404 });
 
-  const removida = await prisma.veiculoManutencao.findFirst({ where: { id: manutencaoId, veiculoId: id }, select: { proximaData: true, proximaKm: true } });
+  const removida = await prisma.veiculoManutencao.findFirst({ where: { id: manutencaoId, veiculoId: id } });
   await prisma.veiculoManutencao.deleteMany({ where: { id: manutencaoId, veiculoId: id } });
   // VO-42: excluir (desfazer) a manutenção tira do veículo a próxima revisão que veio dela
   if (removida) {
@@ -73,6 +75,10 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const data = revisaoDepoisDeExcluir(veiculo, removida, restantes);
     if (Object.keys(data).length) await prisma.veiculo.update({ where: { id }, data });
   }
+  if (removida) await registrarTrilha({
+    empresaId, usuarioId: session.user!.id, grupo: "VEICULO", acao: "Excluiu a manutenção do veículo", nome: veiculo.placa,
+    mudancas: [removida.descricao, `Data: ${valorDaTrilha(removida.dataRealizacao, "data")}`, `Valor: ${valorDaTrilha(removida.custo, "moeda")}`],
+  });
   return NextResponse.json({ ok: true, revisaoDoVeiculo: await revisaoDoVeiculo(id) });
 }
 

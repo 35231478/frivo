@@ -141,7 +141,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
       // O primeiro da lista já nasce principal (a empresa não fica sem o padrão dos documentos)
       if (novo && podePrincipal && !lista.some((x) => x.principal)) await tornarPrincipal(item.id, true);
     } catch {
-      setErros({ geral: "Erro de conexão." });
+      setErros({ geral: "Sem conexão. Tente de novo." });
     } finally {
       setSalvando(false);
     }
@@ -151,7 +151,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
     const res = await fetch("/api/empresa", {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ responsavelTecnicoId: id }),
     }).catch(() => null);
-    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível tornar este o principal.")).erro : "Erro de conexão.", "erro"); return; }
+    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível tornar este o principal.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
     setLista((l) => ordenarRts(l.map((x) => ({ ...x, principal: x.id === id }))));
     if (!silencioso) toast("Responsável técnico principal alterado.");
   }
@@ -167,7 +167,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
     const res = await fetch(`/api/tecnicos/${t.id}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rt: false }),
     }).catch(() => null);
-    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível remover.")).erro : "Erro de conexão.", "erro"); return; }
+    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível remover.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
     setLista((l) => l.filter((x) => x.id !== t.id));
     toast("Responsável técnico removido da lista.");
   }

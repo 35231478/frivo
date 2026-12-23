@@ -11,12 +11,13 @@ import { contatoVeLocal } from "@/lib/portal/escopo-local";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { contatoDoQr, getContatoDaEmpresaQr, mesclarQrConfig } from "@/lib/qr-config";
-import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
+import { LABELS_TIPO_EQUIPAMENTO, sanitizarNumero, whatsappLink } from "@/lib/utils";
 import { QrPublicoClient } from "@/components/public/qr-publico-client";
 import { formatarData } from "@/lib/utils";
 import { pmocDoEquipamento } from "@/lib/pmoc-qr-server";
 import { dataBR as dataBRDoPlano } from "@/lib/pmoc";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { inicioHojeBR } from "@/lib/fuso";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +39,9 @@ const STATUS_LABEL: Record<string, { label: string; cor: string }> = {
   CANCELADA: { label: "Cancelada", cor: status.atrasado.DEFAULT },
 };
 
-function soDigitos(v: string) {
-  return (v || "").replace(/\D/g, "");
+/** O link do WhatsApp do contato; número sem DDD não abre conversa (null = sem botão). Caçada PC5-7: o 55 ia em dobro. */
+function linkWhatsapp(v: string | null | undefined): string | null {
+  return sanitizarNumero(v).replace(/^0+/, "").length >= 10 ? whatsappLink(v, "").replace(/\?text=$/, "") : null;
 }
 const dataBR = (d: Date | string | null | undefined) => formatarData(d); // dia de Brasília
 
@@ -85,7 +87,7 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
 
   // ── Página pública desativada → acesso restrito ──
   if (!cfg.paginaPublicaAtiva) {
-    const wpp = soDigitos(contato.whatsapp);
+    const wpp = linkWhatsapp(contato.whatsapp);
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
         {branding.logo ? (
@@ -100,7 +102,7 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
           </a>
         )}
         {wpp && (
-          <a href={`https://wa.me/55${wpp}`} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white border border-surface-border text-ink hover:bg-surface-page px-4 py-2.5 text-sm font-medium">
+          <a href={wpp} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white border border-surface-border text-ink hover:bg-surface-page px-4 py-2.5 text-sm font-medium">
             Entre em contato pelo WhatsApp
           </a>
         )}
@@ -132,7 +134,8 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
   const mostrarHistorico = cfg.mostrarHistorico && (!cfg.historicoSomenteLogado || logado);
   const historico = mostrarHistorico
     ? await prisma.ordemServico.findMany({
-        where: { empresaId, status: "CONCLUIDA", ...daOsDoEquipamento },
+        // Caçada PC5-3: o equipamento que mudou de cliente não mostra os atendimentos do cliente anterior
+        where: { empresaId, status: "CONCLUIDA", ...(clienteDoEquip && { clienteId: clienteDoEquip }), ...daOsDoEquipamento },
         orderBy: [{ dataConclusao: "desc" }, { criadoEm: "desc" }],
         take: 5,
         select: {
@@ -146,8 +149,10 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
   const proxima = cfg.mostrarProximaManutencao
     ? await prisma.atividadeOs.findFirst({
         where: {
-          empresaId, status: "AGENDADA", dataAgendada: { gte: new Date() },
+          empresaId, status: "AGENDADA", dataAgendada: { gte: inicioHojeBR() }, // a visita de hoje continua sendo a próxima, mesmo depois da hora
           OR: [{ ordemServico: { equipamentoId: equip.id } }, { equipamentos: { some: { equipamentoId: equip.id } } }],
+          // Caçada PC5-4: cancelar a OS não muda as visitas dela; a visita da OS cancelada não é a próxima
+          ordemServico: { status: { not: "CANCELADA" }, ...(clienteDoEquip && { clienteId: clienteDoEquip }) },
         },
         orderBy: { dataAgendada: "asc" },
         select: { dataAgendada: true, titulo: true, tipoOs: { select: { nome: true } } },
@@ -195,7 +200,7 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
           ultima: pmoc.ultima ? dataBRDoPlano(pmoc.ultima) : null, proxima: pmoc.proxima ? dataBRDoPlano(pmoc.proxima) : null }
       : null,
     botoes: {
-      whatsapp: cfg.botaoWhatsapp && soDigitos(contato.whatsapp) ? `https://wa.me/55${soDigitos(contato.whatsapp)}` : null,
+      whatsapp: cfg.botaoWhatsapp ? linkWhatsapp(contato.whatsapp) : null,
       site: contato.site || null,
       chamado: (cfg.botaoChamado ? (cfg.chamadoSomenteLogado && !logado ? "login" : "form") : null) as "login" | "form" | null,
       orcamento: (cfg.botaoOrcamento ? (cfg.orcamentoSomenteLogado && !logado ? "login" : "form") : null) as "login" | "form" | null,

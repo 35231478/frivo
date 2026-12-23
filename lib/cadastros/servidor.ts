@@ -10,6 +10,9 @@ import { AVISO_SEM_USO } from "@/lib/cadastros/impacto-textos";
 import { erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
 import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
 import { idsSemAcento } from "@/lib/busca-sem-acento";
+import { registrarPrecos, registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { grupoDoCadastro, mudancasDoCadastro, oCadastro, separarPreco } from "@/lib/auditoria/cadastro";
+import { precosDaTabela } from "@/lib/auditoria/trilha";
 
 /**
  * Cadastros padronizados — lado do servidor (Prisma). Toda operação recebe o empresaId da SESSÃO;
@@ -110,7 +113,7 @@ export async function sugestoesCadastro(def: DefCadastro, empresaId: string, f: 
   if (!q) return [];
   const det = def.detalheSugestao;
   const rs = await tabela(def).findMany({
-    where: await whereLista(def, empresaId, f), select: { id: true, nome: true, ...(det && { [det]: true }) }, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 50,
+    where: await whereLista(def, empresaId, f), select: { id: true, nome: true, ...(det && { [det]: true }) }, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 2000,
   });
   return ranquearSugestoes(rs.map((r) => ({ id: String(r.id), rotulo: String(r.nome), detalhe: det && r[det] != null ? String(r[det]) : null })), q);
 }
@@ -137,7 +140,29 @@ export async function criarCadastro(def: DefCadastro, ator: Ator, corpo: unknown
   const r = await semRepetir(def, async () => (especifico
     ? especifico(parsed.data as Record<string, unknown>, ator)
     : { ok: true, item: await tabela(def).create({ data: { ...(parsed.data as object), empresaId: ator.empresaId, ativo: true } }) }));
-  return r.ok ? { ok: true, item: limpar(def, r.item) } : r;
+  if (!r.ok) return r;
+  const criado = (await obterBruto(def, ator.empresaId, String(r.item.id))) ?? r.item;
+  await naTrilha(def, ator, `Criou ${oCadastro(def)}`, criado, mudancasDoCadastro(def, {}, criado).map((m) => m.replace(": — → ", ": ")));
+  await precosNaTrilha(def, ator, {}, criado);
+  return { ok: true, item: limpar(def, r.item) };
+}
+
+/** Quem criou, mudou ou excluiu o cadastro, com o antes e o depois (lib/auditoria/trilha) */
+async function naTrilha(def: DefCadastro, ator: Pick<Ator, "id" | "empresaId">, acao: string, registro: Record<string, unknown>, mudancas: string[]) {
+  const quem = { empresaId: ator.empresaId, usuarioId: ator.id };
+  const { preco, resto } = separarPreco(def.entidade, mudancas);
+  if (preco.length) await registrarPrecos({ ...quem, acao: acao.startsWith("Criou") ? acao : "Alterou o preço", itens: [{ itemId: String(registro.id), mudancas: preco }] });
+  // Criar sempre fica no histórico do cadastro; na edição, só se mudou algo além do preço
+  if (resto.length || !preco.length || acao.startsWith("Criou")) await registrarTrilha({ ...quem, grupo: grupoDoCadastro(def.entidade), acao, nome: String(registro.nome ?? ""), mudancas: resto });
+}
+
+/** A tabela de preços: o preço de cada item vai para a ficha do produto ou serviço */
+async function precosNaTrilha(def: DefCadastro, ator: Pick<Ator, "id" | "empresaId">, antes: Record<string, unknown>, depois: Record<string, unknown>) {
+  if (def.entidade !== "tabelas-preco") return;
+  await registrarPrecos({
+    empresaId: ator.empresaId, usuarioId: ator.id, acao: "Alterou o preço na tabela", nome: String(depois.nome ?? antes.nome ?? ""),
+    itens: precosDaTabela(antes.itens, depois.itens).map((p) => ({ itemId: p.id, mudancas: [p.mudanca] })),
+  });
 }
 
 /** Edição PARCIAL: só os campos enviados mudam (nunca zera o que não veio). Campo desconhecido = 400. */
@@ -156,7 +181,12 @@ export async function editarCadastro(def: DefCadastro, ator: Ator, id: string, c
   const r = await semRepetir(def, async () => (especifico
     ? especifico(existente as Registro, data, ator)
     : { ok: true, item: await tabela(def).update({ where: { id }, data }) }));
-  return r.ok ? { ok: true, item: limpar(def, r.item) } : r;
+  if (!r.ok) return r;
+  const depois = (await obterBruto(def, ator.empresaId, id)) ?? r.item;
+  const mudancas = mudancasDoCadastro(def, existente, depois, Object.keys(data));
+  if (mudancas.length) await naTrilha(def, ator, `Alterou ${oCadastro(def)}`, existente, mudancas);
+  await precosNaTrilha(def, ator, existente, depois);
+  return { ok: true, item: limpar(def, r.item) };
 }
 
 /* ───────── Impacto: quantos registros usam (para o diálogo de inativar) ───────── */
@@ -172,8 +202,10 @@ function juntar(partes: string[]) {
 async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: string): Promise<Uso[]> {
   switch (entidade) {
     case "produtos": {
-      const [orc, med, ped, tab, kits, serv] = await Promise.all([
+      const [orc, os, med, ped, tab, kits, serv] = await Promise.all([
         prisma.orcamento.count({ where: { empresaId, produtos: { some: { produtoId: id } } } }),
+        // A OS usa o produto como item, como material separado ou como material aplicado em campo
+        prisma.ordemServico.count({ where: { empresaId, OR: [{ itensOrcamento: { some: { produtoId: id } } }, { materiais: { some: { produtoId: id } } }, { materiaisCampo: { some: { produtoId: id } } }] } }),
         prisma.medicao.count({ where: { empresaId, itens: { some: { produtoId: id } } } }),
         prisma.pedidoCompraInterno.count({ where: { empresaId, itens: { some: { produtoId: id } } } }),
         prisma.tabelaPreco.count({ where: { empresaId, itens: { some: { produtoId: id } } } }),
@@ -182,20 +214,23 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         prisma.servico.count({ where: { empresaId, materiais: { some: { produtoId: id } } } }),
       ]);
       return [
-        { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(med, "medição", "medições"), total: med },
+        { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(med, "medição", "medições"), total: med },
         { rotulo: pl(ped, "pedido de compra", "pedidos de compra"), total: ped }, { rotulo: pl(tab, "tabela de preço", "tabelas de preço"), total: tab },
         { rotulo: pl(kits, "kit de material", "kits de material"), total: kits }, { rotulo: pl(serv, "serviço (materiais padrão)", "serviços (materiais padrão)"), total: serv },
       ];
     }
     case "servicos": {
-      // Contrato não escolhe mais serviços da NFS-e (servicosNFSeIds deixou de ser usado): não conta
-      const [orc, med, tab] = await Promise.all([
+      // Contrato: o serviço padrão ou os itens (servicosNFSeIds deixou de ser usado: não conta)
+      const [orc, os, contr, med, tab] = await Promise.all([
         prisma.orcamento.count({ where: { empresaId, servicos: { some: { servicoId: id } } } }),
+        prisma.ordemServico.count({ where: { empresaId, itensOrcamento: { some: { servicoId: id } } } }),
+        prisma.contrato.count({ where: { empresaId, OR: [{ servicoId: id }, { itens: { some: { servicoId: id } } }] } }),
         prisma.medicao.count({ where: { empresaId, itens: { some: { servicoId: id } } } }),
         prisma.tabelaPreco.count({ where: { empresaId, itens: { some: { servicoId: id } } } }),
       ]);
       return [
-        { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(med, "medição", "medições"), total: med },
+        { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(contr, "contrato", "contratos"), total: contr },
+        { rotulo: pl(med, "medição", "medições"), total: med },
         { rotulo: pl(tab, "tabela de preço", "tabelas de preço"), total: tab },
       ];
     }
@@ -205,15 +240,40 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
     }
     case "categorias-financeiras": {
       // As contas apontam para a categoria pelo ID (renomear não muda a contagem)
-      const [rec, pag] = await Promise.all([
-        prisma.contaReceber.count({ where: { empresaId, categoriaId: id } }),
+      const [rec, contr, pag] = await Promise.all([
+        prisma.contaReceber.count({ where: { empresaId, OR: [{ categoriaId: id }, { rateios: { some: { categoriaId: id } } }] } }),
+        prisma.contrato.count({ where: { empresaId, categoriaId: id } }),
         // Rateio (P3 do contas a pagar): a conta que usa a categoria numa linha do rateio também conta
         prisma.contaPagar.count({ where: { empresaId, OR: [{ categoriaId: id }, { rateios: { some: { categoriaId: id } } }] } }),
       ]);
-      return [{ rotulo: pl(rec, "conta a receber", "contas a receber"), total: rec }, { rotulo: pl(pag, "conta a pagar", "contas a pagar"), total: pag }];
+      return [
+        { rotulo: pl(rec, "conta a receber", "contas a receber"), total: rec }, { rotulo: pl(pag, "conta a pagar", "contas a pagar"), total: pag },
+        { rotulo: pl(contr, "contrato", "contratos"), total: contr },
+      ];
+    }
+    case "centros-custo": {
+      // Excluir de vez só sem nenhum vínculo: contas, rateios, repetições, contratos, fornecedores, notas e regras da conciliação
+      const c = await prisma.centroCusto.findFirst({
+        where: { id, empresaId },
+        select: { _count: { select: {
+          contasPagar: true, contasReceber: true, rateiosPagar: true, rateiosReceber: true, recorrenciasPagar: true,
+          recorrenciasReceber: true, contratos: true, fornecedoresPadrao: true, notasCompra: true, conciliacaoAutomacoes: true,
+        } } },
+      });
+      const n = c?._count;
+      if (!n) return [];
+      return [
+        { rotulo: pl(n.contasPagar + n.rateiosPagar, "conta a pagar", "contas a pagar"), total: n.contasPagar + n.rateiosPagar },
+        { rotulo: pl(n.contasReceber + n.rateiosReceber, "conta a receber", "contas a receber"), total: n.contasReceber + n.rateiosReceber },
+        { rotulo: pl(n.recorrenciasPagar + n.recorrenciasReceber, "repetição de lançamento", "repetições de lançamento"), total: n.recorrenciasPagar + n.recorrenciasReceber },
+        { rotulo: pl(n.contratos, "contrato", "contratos"), total: n.contratos },
+        { rotulo: pl(n.fornecedoresPadrao, "fornecedor (centro padrão)", "fornecedores (centro padrão)"), total: n.fornecedoresPadrao },
+        { rotulo: pl(n.notasCompra, "nota de compra", "notas de compra"), total: n.notasCompra },
+        { rotulo: pl(n.conciliacaoAutomacoes, "regra da conciliação", "regras da conciliação"), total: n.conciliacaoAutomacoes },
+      ];
     }
     case "tipos-os": {
-      const [ativ, contr, locais, forms, pmoc, colab] = await Promise.all([
+      const [ativ, contr, locais, forms, pmoc, colab, obras] = await Promise.all([
         prisma.atividadeOs.count({ where: { empresaId, tipoOsId: id } }),
         prisma.contrato.count({ where: { empresaId, tipoOsRecorrenciaId: id } }),
         prisma.contratoRecorrenciaLocal.count({ where: { empresaId, tipoOsId: id } }),
@@ -221,12 +281,14 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         prisma.formularioTemplate.count({ where: { empresaId, ativo: true, formTypeMappings: { some: { empresaId, tipoOsId: id } } } }),
         prisma.pmocCronograma.count({ where: { tipoOsId: id, pmoc: { empresaId } } }),
         prisma.tecnico.count({ where: { empresaId, ativo: true, competencias: { some: { id } } } }),
+        prisma.projeto.count({ where: { empresaId, etapas: { some: { tipoOsId: id } } } }),
       ]);
       const recorrencias = contr + locais;
       return [
         { rotulo: pl(ativ, "atividade de OS", "atividades de OS"), total: ativ }, { rotulo: pl(recorrencias, "recorrência de contrato", "recorrências de contrato"), total: recorrencias },
         { rotulo: pl(forms, "formulário", "formulários"), total: forms }, { rotulo: pl(pmoc, "cronograma de PMOC", "cronogramas de PMOC"), total: pmoc },
         { rotulo: pl(colab, "colaborador com a competência", "colaboradores com a competência"), total: colab },
+        { rotulo: pl(obras, "obra", "obras"), total: obras },
       ];
     }
     // OS igual ao Field (parte 12): o marcador marcado em OS e a classificação escolhida em atividades
@@ -264,13 +326,18 @@ export async function excluirCadastro(entidade: EntidadeCadastro, id: string, em
   const o = def.feminino ? "a" : "o";
   if (usos.length) return { ok: false, status: 409, erro: `Em uso: ${juntar(usos.map((u) => u.rotulo))}. Para tirar ${o} ${def.singular} das novas escolhas, inative.` };
   await tabela(def).delete({ where: { id } });
+  await registrarTrilha({ empresaId, usuarioId: ator?.id, grupo: grupoDoCadastro(entidade), acao: `Excluiu ${oCadastro(def)}`, nome: String(r.nome ?? "") });
   return { ok: true };
 }
 
 /** Os usos que o cadastro já sabe contar, com o nome de sempre; sem nenhum, a conferência de todas as chaves do schema */
 async function usosParaExcluir(entidade: EntidadeCadastro, id: string, empresaId: string): Promise<Uso[]> {
   const conhecidos = (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0);
-  return conhecidos.length ? conhecidos : vinculosDoRegistro(CADASTROS[entidade].modelo, id);
+  if (conhecidos.length) return conhecidos;
+  // O que o próprio cadastro sabe contar no impacto (conta, kit, centro) tem o nome mais claro
+  const r = REGRAS[entidade]?.impacto ? await obterBruto(CADASTROS[entidade], empresaId, id) : null;
+  const doImpacto = r ? (await REGRAS[entidade]!.impacto!(r as Registro, empresaId)).usos.filter((u) => u.total > 0) : [];
+  return doImpacto.length ? doImpacto : vinculosDoRegistro(CADASTROS[entidade].modelo, id);
 }
 
 /**
@@ -288,7 +355,9 @@ export async function impactoCadastro(entidade: EntidadeCadastro, id: string, em
     const e = await regras.impacto(r as Registro, empresaId);
     return { bloqueio, avisos: e.avisos.length ? e.avisos : [AVISO_SEM_USO], usos: e.usos.filter((u) => u.total > 0), ...vinculos };
   }
-  const usos = (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0);
+  // Sem nenhum uso conhecido, a conferência de todas as chaves do schema: "Não está em uso" só quando nada usa mesmo
+  // Tipo de OS fica com a contagem dele: o antigo "Tipo de OS vinculado" do formulário não decide mais nada (CF-02)
+  const usos = entidade === "tipos-os" ? (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0) : await usosParaExcluir(entidade, id, empresaId);
   const o = def.feminino ? "a" : "o";
   const avisos = usos.length
     ? [
@@ -317,17 +386,25 @@ export async function idsCadastro(entidade: EntidadeCadastro, sp: Record<string,
   return { ids: linhas.slice(0, max).map((l) => String(l.id)), total };
 }
 
+const IMPORTAVEIS: ReadonlySet<EntidadeCadastro> = new Set<EntidadeCadastro>(["produtos", "servicos"]);
 export async function linhasCadastro(entidade: EntidadeCadastro, ids: string[], empresaId: string): Promise<string[][]> {
   const def = CADASTROS[entidade];
   const rs = await tabela(def).findMany({ where: { id: { in: ids }, empresaId }, orderBy: { nome: "asc" }, ...(def.incluir && { include: def.incluir }) });
   // Campo estruturado (ex.: materiais padrão do serviço) não cabe numa célula: fica fora da planilha
   const campos = def.campos.filter((c) => c.tipo !== "estruturado");
   const fmt = (v: unknown) => (v == null ? "" : typeof v === "object" ? String(Number(v)).replace(".", ",") : String(v));
+  // "Material — Consumo do serviço (…)": a planilha leva o nome da opção, sem a explicação da tela
+  const semExplicacao = (rotulo?: string) => rotulo?.split(" — ")[0];
   // Como na tela: o rótulo da opção (Material, não MATERIAL) e Sim/Não (não true/false)
   const texto = (c: (typeof campos)[number], v: unknown) =>
-    c.tipo === "booleano" ? (v ? "Sim" : "Não") : c.tipo === "select" && v != null ? c.opcoes?.find((o) => o.value === String(v))?.label ?? fmt(v) : fmt(v);
+    c.tipo === "booleano" ? (v ? "Sim" : "Não") : c.tipo === "select" && v != null ? semExplicacao(c.opcoes?.find((o) => o.value === String(v))?.label) ?? fmt(v) : fmt(v);
   // Campo de vínculo (tipo "cadastro"): sai o NOME do registro ligado, não o id (vazio = o texto do vazio, ex.: "Todos os clientes")
   const valor = (c: (typeof campos)[number], r: Record<string, unknown>) =>
     c.tipo === "cadastro" && c.relacao ? String((r[c.relacao] as { nome?: string } | null)?.nome ?? c.vazio ?? "") : texto(c, r[c.key]);
-  return [[...campos.map((c) => c.label), "Situação"], ...rs.map((r) => [...campos.map((c) => valor(c, r)), r.ativo ? "Ativo" : "Inativo"])];
+  // Produto e serviço voltam por Importar planilha: o id diz qual é o registro, e reenviar atualiza em vez de duplicar
+  const comId = IMPORTAVEIS.has(entidade);
+  return [
+    [...campos.map((c) => c.label), "Situação", ...(comId ? ["id_sistema"] : [])],
+    ...rs.map((r) => [...campos.map((c) => valor(c, r)), r.ativo ? "Ativo" : "Inativo", ...(comId ? [String(r.id)] : [])]),
+  ];
 }

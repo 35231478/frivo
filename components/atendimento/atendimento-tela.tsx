@@ -21,9 +21,13 @@ import type { Contagens, DetalheConversa, ItemLista, MensagemTela } from "@/lib/
 import { PainelDoCliente } from "./painel-cliente";
 import { PainelOsDaConversa } from "./painel-os";
 import { EnviarModeloModal } from "./enviar-modelo";
+import { MandarParaImportacoes } from "./mandar-importacoes";
+import { mensagemVaiParaFila } from "@/lib/importacoes/fila";
 import { DivisoriaLista, useLarguraLista } from "@/components/chat/largura-lista";
 
 const LISTA_MS = 15_000;
+/** Quantas conversas a lista traz de cada vez */
+const LISTA_PASSO = 200;
 const CONVERSA_MS = 5_000;
 const MOTIVO_MAX = 200;
 const LIMITE_ANEXO = 4 * 1024 * 1024;
@@ -58,18 +62,23 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
   const [erroConversa, setErroConversa] = useState<string | null>(null);
   const [painelAberto, setPainelAberto] = useState(false);
 
+  // As mais recentes primeiro, de 200 em 200
+  const [quantas, setQuantas] = useState(LISTA_PASSO);
+  const [temMais, setTemMais] = useState(false);
+  useEffect(() => { setQuantas(LISTA_PASSO); }, [filtro, busca]);
+
   const pedidoLista = useRef(0);
   const carregarLista = useCallback(async () => {
     const n = ++pedidoLista.current;
     try {
-      const q = new URLSearchParams({ filtro, ...(busca.trim() && { busca: busca.trim() }) });
+      const q = new URLSearchParams({ filtro, ...(busca.trim() && { busca: busca.trim() }), ...(quantas > LISTA_PASSO && { quantas: String(quantas) }) });
       const r = await fetch(`/api/atendimento/conversas?${q}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
       if (n !== pedidoLista.current) return;
       if (!r.ok) { setErroLista(j?.erro ?? "Não foi possível carregar as conversas."); return; }
-      setLista(j.conversas); setContagens(j.contagens); setErroLista(null);
+      setLista(j.conversas); setTemMais(!!j.temMais); setContagens(j.contagens); setErroLista(null);
     } catch { if (n === pedidoLista.current) setErroLista("Sem conexão. Tentando de novo…"); }
-  }, [filtro, busca]);
+  }, [filtro, busca, quantas]);
 
   // A lista: ao mudar o filtro ou a busca (com uma pausa na digitação) e a cada 15 s com a aba visível
   useEffect(() => {
@@ -198,6 +207,12 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
               </li>
             ))}
           </ul>
+          {temMais && (
+            <div className="flex flex-wrap items-center justify-center gap-x-3 px-3 py-2 text-xs text-ink-muted" data-mais-conversas>
+              <span role="status">Mostrando as {lista?.length} mais recentes.</span>
+              <button type="button" onClick={() => setQuantas((n) => n + LISTA_PASSO)} className="min-h-11 font-medium text-primary-600 hover:underline">Mostrar mais</button>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -289,7 +304,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: t }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok) toast(j?.erro ?? "Não foi possível enviar.", "erro");
+      if (!r.ok) toast(j?.erro ?? "Não foi possível enviar. Tente de novo.", "erro");
       else setTexto("");
       await aoMudar();
     } catch { toast("Sem conexão: a mensagem não saiu.", "erro"); } finally { setEnviando(false); }
@@ -360,7 +375,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
 
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-1.5" data-mensagens>
         {d.mensagens.length === 0 && <p className="text-center text-sm text-ink-muted py-8">Nenhuma mensagem ainda.</p>}
-        {d.mensagens.map((m, i) => <Balao key={m.id} m={m} anterior={d.mensagens[i - 1]} />)}
+        {d.mensagens.map((m, i) => <Balao key={m.id} m={m} anterior={d.mensagens[i - 1]} importacoes={!!d.importacoes} />)}
         <div ref={fim} />
       </div>
 
@@ -416,7 +431,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
 
 /* ───────── um balão ───────── */
 
-function Balao({ m, anterior }: { m: MensagemTela; anterior?: MensagemTela }) {
+function Balao({ m, anterior, importacoes = false }: { m: MensagemTela; anterior?: MensagemTela; importacoes?: boolean }) {
   const novoDia = !anterior || formatarData(anterior.enviadaEm, "yyyy-MM-dd") !== formatarData(m.enviadaEm, "yyyy-MM-dd");
   const dia = novoDia ? <p className="text-center text-[11px] text-ink-subtle py-2" data-dia>{formatarData(m.enviadaEm, "dd/MM/yyyy")}</p> : null;
   if (m.direcao === "INTERNA") {
@@ -441,6 +456,7 @@ function Balao({ m, anterior }: { m: MensagemTela; anterior?: MensagemTela }) {
           {minha && !m.autor && !m.modeloNome && <p className="text-[11px] font-semibold text-ink-muted mb-0.5" data-resposta-automatica>Resposta automática</p>}
           {m.modeloNome && <p className="text-[11px] text-ink-subtle mb-0.5">Modelo: {m.modeloNome}</p>}
           {m.midia && <Midia m={m} />}
+          {importacoes && mensagemVaiParaFila(m) && <MandarParaImportacoes mensagemId={m.id} />}
           {m.texto && <p className="whitespace-pre-wrap break-words">{m.texto}</p>}
           <p className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-ink-subtle">
             {formatarData(m.enviadaEm, "HH:mm")}

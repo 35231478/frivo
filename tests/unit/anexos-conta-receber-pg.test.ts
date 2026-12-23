@@ -126,7 +126,7 @@ describe.skipIf(!URL_PG)("Anexos da conta a receber (PostgreSQL real)", () => {
     expect(dois.json.map((a: any) => a.nome)).toEqual(["comprovante.png", "nota.pdf"]);
     aPng = dois.json[0].id;
     definirArmazenamento(null);
-    const r = await rotaLista("POST", cr1, [{ ...ARQ_PNG, nome: "foto-sem-armazenamento.png" }]);
+    const r = await rotaLista("POST", cr1, [{ ...ARQ_PNG, bytes: new Uint8Array([...PNG, 0]), nome: "foto-sem-armazenamento.png" }]);
     expect(r.status).toBe(201);
     const linha = await prisma.contaReceberAnexo.findUnique({ where: { id: r.json[0].id } });
     expect(linha).toMatchObject({ chaveArquivo: null, arquivoPendente: true });
@@ -155,7 +155,7 @@ describe.skipIf(!URL_PG)("Anexos da conta a receber (PostgreSQL real)", () => {
     const doBanco = (await rotaLista("GET", cr1)).json.find((a: any) => a.nome === "foto-sem-armazenamento.png");
     const res2 = await rotaItem("GET", cr1, doBanco.id);
     expect(res2.status).toBe(200);
-    expect(new Uint8Array(await res2.arrayBuffer())).toEqual(PNG);
+    expect(new Uint8Array(await res2.arrayBuffer())).toEqual(new Uint8Array([...PNG, 0]));
     expect(res2.headers.get("Content-Type")).toBe("image/png");
     // O anexo pedido pela conta errada (mesmo da empresa): 404
     const cr2 = (await rotaConta("POST", { ...BASE, valor: 10 })).json.id;

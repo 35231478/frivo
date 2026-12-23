@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Paperclip, X } from "lucide-react";
+import { Paperclip, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarDataHora } from "@/lib/utils";
 import {
   ANEXOS_MAX_COMENTARIO, PARA_TODOS, TEXTO_MAX_COMENTARIO, enderecoAnexoComentario, erroDoComentario, textoTamanho,
@@ -50,6 +50,15 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
     setArquivos(novos);
   }
 
+  // CE-12: o comentário da equipe se exclui (some da OS e do portal); o e-mail que já saiu não volta
+  async function excluir(c: ComentarioExterno) {
+    const mensagem = c.destinatarios.length ? "Sai da OS e do portal do cliente. O e-mail já enviado não volta." : "Sai da OS e do portal do cliente.";
+    if (!(await confirmar({ titulo: "Excluir o comentário?", mensagem, confirmarTexto: "Excluir", perigo: true }))) return;
+    const r = await fetch(`/api/ordens/${osId}/comentarios-externos/${c.id}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir.", "erro"); return; }
+    setComentarios((l) => l.filter((x) => x.id !== c.id)); toast("Comentário excluído.");
+  }
+
   async function responder() {
     const erro = erroDoComentario(texto, arquivos.map((f) => ({ tamanho: f.size })));
     if (erro) { toast(erro, "erro"); return; }
@@ -67,7 +76,7 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
       if (d?.email?.enviado) toast("Comentário enviado ao cliente.");
       else toast(`Comentário gravado; o cliente vê no portal. O e-mail não saiu${d?.email?.erro ? `: ${d.email.erro}` : "."}`, "erro");
     } catch {
-      toast("Erro de conexão. Tente novamente.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setEnviando(false);
     }
@@ -88,7 +97,7 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
                 <span className="font-semibold text-ink">{c.autor}</span>
                 {/* Parte 16: a resposta que o cliente escreveu no portal */}
                 {c.doCliente && <span className="ml-1.5 rounded bg-atencao-claro px-1.5 py-0.5 text-[11px] font-semibold text-atencao-texto" data-resposta-portal>Cliente, pelo portal</span>}
-                {" "}· {formatarDataHora(c.criadoEm)}
+                {" "}· {formatarDataHora(c.criadoEm)}{c.editadoEm && <span title={`Corrigido em ${formatarDataHora(c.editadoEm)}. O texto anterior está no histórico da OS.`} data-comentario-corrigido> · Corrigido</span>}
               </p>
               {c.texto && <p className="mt-1 text-sm text-ink whitespace-pre-wrap break-words">{c.texto}</p>}
               {c.anexos.length > 0 && (
@@ -105,6 +114,10 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
               )}
               {c.destinatarios.length > 0 && <p className="mt-1.5 text-[11px] text-ink-muted" data-destinatarios-comentario>Enviado para {c.destinatarios.join(", ")}</p>}
             </div>
+            {podeResponder && !c.doCliente && (
+              <button type="button" onClick={() => excluir(c)} aria-label={`Excluir o comentário de ${c.autor}`} title="Excluir" data-excluir-comentario={c.id}
+                className="self-start p-2.5 sm:p-1.5 rounded text-ink-muted hover:text-atrasado hover:bg-atrasado-claro"><Trash2 className="w-4 h-4" aria-hidden /></button>
+            )}
           </article>
         ))}
         <div ref={fim} />

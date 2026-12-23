@@ -33,7 +33,7 @@ export function AvisoChegadaOs({ osId, clienteId, avisos: iniciais }: { osId: st
       if (!res.ok) { toast(d.erro ?? "Não foi possível marcar.", "erro"); return; }
       setAvisos([]);
       toast("Aviso marcado como ciente.");
-    } catch { toast("Erro de conexão.", "erro"); } finally { setSalvando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
   const ultimo = avisos[0];

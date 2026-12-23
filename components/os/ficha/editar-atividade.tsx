@@ -108,7 +108,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
       setClassificacoes((l) => [...l, d.classificacao].sort((x, y) => x.nome.localeCompare(y.nome)));
       mudar({ classificacaoId: d.classificacao.id });
       setNovaClassificacao(null);
-    } catch { setErro("Erro de conexão."); } finally { setCriandoClassificacao(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCriandoClassificacao(false); }
   }
   const opcoesClassificacao = [...classificacoes, ...(a.classificacao && !classificacoes.some((c) => c.id === a.classificacao.id) ? [a.classificacao] : [])];
 
@@ -142,9 +142,9 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
       if (!Object.keys(corpo).length) { onSalvo(); return; }
       const res = await fetch(`/api/ordens/${osId}/atividades/${a.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -180,7 +180,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
             <Input type="number" min={0} value={f.duracaoMin} onChange={(e) => mudar({ duracaoMin: e.target.value })} aria-label="Duração estimada" />
           </FormField>
           <FormField label="Data e hora do agendamento" required>
-            <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora agendada" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
+            <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
           </FormField>
         </div>
         <FormField label="Observação da atividade">

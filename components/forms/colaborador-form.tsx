@@ -1,9 +1,11 @@
 "use client";
 
+import { ehFoto } from "@/lib/anexos-enviar";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { enderecoDoCep } from "@/lib/cep";
-import { useState, useRef, useEffect, useId, KeyboardEvent } from "react";
+import { useState, useRef, useEffect, KeyboardEvent } from "react";
+import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useForm, Controller } from "react-hook-form";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -20,7 +22,7 @@ import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulari
 import { rotuloVeiculo, sufixoStatusVeiculo, type VeiculoResumo } from "@/lib/veiculo-sugestao";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
-import { reduzirImagem } from "@/lib/imagem-cliente";
+import { mensagemDaFoto, reduzirImagem } from "@/lib/imagem-cliente";
 import { FolhaColaborador } from "@/components/folha/folha-colaborador";
 import { AcessoAppColaborador } from "@/components/forms/acesso-app-colaborador";
 import type { EstadoAcesso } from "@/components/acesso/acesso-por-convite";
@@ -82,7 +84,7 @@ type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
 export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosPessoais = true, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [] }: ColaboradorFormProps & { somenteLeitura?: boolean; verDadosPessoais?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
   const router = useRouter();
   const painel = usePainelSobreLista();
-  const idForm = useId();
+  const idForm = useIdDoForm();
   const isEditing = !!initialData;
   // EQ-08: inativar é só o botão do cabeçalho (e o Demitir). Já inativo, o Status mostra "Inativo", travado
   // (reativar também é no cabeçalho)
@@ -211,12 +213,12 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
     if (fotoRef.current) fotoRef.current.value = "";
     if (!file) return;
     setErroFoto("");
-    if (!file.type.startsWith("image/")) { setErroFoto("Envie uma imagem (PNG, JPG ou WEBP)."); return; }
+    if (!(await ehFoto(file))) { setErroFoto("Envie uma imagem (PNG, JPG ou WEBP)."); return; }
     // Foto de perfil: reduzida no navegador (lado maior 512px, JPEG) — fica leve na listagem
     try {
       const { imagem } = await reduzirImagem(file, 512, 0.85);
       setAvatar(imagem.dataUrl);
-    } catch { setErroFoto("Não foi possível abrir esta imagem."); }
+    } catch (x) { setErroFoto(mensagemDaFoto(x)); }
   }
 
   async function onSubmit(data: TecnicoInput) {
@@ -249,7 +251,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
         }),
       });
       // O erro do servidor cai no campo certo ({ erro, campos }: CPF já cadastrado, e-mail em uso, CREA…)
-      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao salvar colaborador."); return; }
+      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar o colaborador. Tente de novo."); return; }
       // Salvou, com aviso (e-mail repetido entre colaboradores, login do painel que não mudou): o toast vai junto
       const salvo = await res.json().catch(() => ({}));
       // QA-48: voltava para a lista calado
@@ -260,7 +262,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
       if (painel) painel.fechar(); else router.push("/colaboradores");
       router.refresh();
     } catch {
-      erros.definirGeral("Erro de conexão. Tente novamente.");
+      erros.definirGeral("Sem conexão. Tente de novo.");
       erros.focar();
     }
   }
@@ -455,9 +457,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                 <FormField label="Data de admissão" name="dataAdmissao" formato="data">
                   <Controller name="dataAdmissao" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de admissão" />} />
                 </FormField>
-                <FormField label="Status" name="statusColaborador">
+                <FormField label="Situação" name="statusColaborador">
                   {/* Já inativo: o valor fica INATIVO (defaultValues) e a tela só mostra; um select travado mandaria vazio */}
-                  {jaInativo ? <Input value="Inativo" readOnly disabled aria-label="Status" data-status-inativo /> : (
+                  {jaInativo ? <Input value="Inativo" readOnly disabled aria-label="Situação" data-status-inativo /> : (
                   <Select {...register("statusColaborador")} data-status-colaborador>
                     <option value="ATIVO">Ativo</option>
                     <option value="FERIAS">Férias</option>
@@ -467,7 +469,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
               </FormGrid>
             </FormSection>
 
-            <FormSection title="Jornada de trabalho" dica="Uma faixa por grupo de dias com o mesmo horário (ex.: Seg–Qui 07:30–17:30 e Sex 07:30–16:30). Saída antes da entrada (22:00–06:00) termina no dia seguinte. O intervalo é descontado das horas. Para 12x36 e outros revezamentos, use Escala. Vai para o contrato e os documentos.">
+            <FormSection title="Jornada de trabalho" dica="Uma faixa por grupo de dias com o mesmo horário (ex.: Seg–Qui 07:30–17:30); o intervalo é descontado. Para 12x36 e outros revezamentos, use Escala.">
               {/* A jornada é um campo do formulário (jornadaFaixas): o erro dela leva até aqui; cada faixa diz o seu problema */}
               <div data-campo-nome="jornadaFaixas" data-campo-com-erro={erros.erroDe("jornadaFaixas") ? "" : undefined}>
                 <JornadaDoColaborador faixas={faixas} onChange={setFaixas} escala={escala} onEscala={setEscala} disabled={somenteLeitura} />

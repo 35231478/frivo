@@ -1088,11 +1088,12 @@ export async function avisarRh(admissaoId: string, origem: string): Promise<{ ok
     select: {
       id: true, empresaId: true, assinaturaNome: true, assinaturaEm: true,
       colaborador: { select: { nome: true } },
-      criadoPor: { select: { id: true, nome: true, email: true } },
+      criadoPor: { select: { id: true, nome: true, email: true, ativo: true } },
       empresa: { select: SELECT_EMPRESA_EMAIL },
     },
   });
   if (!a) return { ok: false, erro: "Admissão não encontrada" };
+  if (a.criadoPor && !a.criadoPor.ativo) return { ok: false, erro: "Quem gerou o convite não tem mais acesso ao sistema" };
   const para = limpo(a.criadoPor?.email);
   if (!para) return { ok: false, erro: "Quem gerou o convite não tem e-mail no cadastro" };
   const quando = a.assinaturaEm ? formatarData(a.assinaturaEm, "dd/MM/yyyy HH:mm") : "";

@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useEffect, useState } from "react";
 import { BellRing, MoonStar } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
@@ -9,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
-import { ALARME_MAX, ALARME_MIN, TEXTO_AUTOMATICO_MAX, type PreferenciasAtendimento } from "@/lib/whatsapp/preferencias";
+import { ALARME_MAX, ALARME_MIN, PREFERENCIAS_PADRAO, TEXTO_AUTOMATICO_MAX, type PreferenciasAtendimento } from "@/lib/whatsapp/preferencias";
 
 const minutosDe = (v: string) => (v.trim() === "" ? null : Number(v));
 
@@ -51,7 +52,7 @@ export function WhatsappPreferencias() {
       const corpo = { alarmes: { semRespostaMin: minutosDe(semResposta), semOsMin: minutosDe(semOs) }, respostaAutomatica: { ativa, texto } };
       const res = await fetch("/api/configuracoes/whatsapp/preferencias", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErros({ [d.campo ?? "geral"]: d.erro ?? "Não foi possível salvar." }); return; }
+      if (!res.ok) { setErros({ [d.campo ?? "geral"]: d.erro ?? "Não foi possível salvar. Tente de novo." }); return; }
       aplicar(d); toast("Alarmes e resposta automática salvos.");
     } catch { setErros({ geral: "Sem conexão. Tente de novo." }); } finally { setSalvando(false); }
   }
@@ -62,7 +63,7 @@ export function WhatsappPreferencias() {
     <div className="space-y-6" data-whatsapp-preferencias>
       <section className="space-y-3">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><BellRing className="w-4 h-4 text-primary-600" aria-hidden /> Alarmes
-          <Dica rotulo="Alarmes" texto={`Os alarmes contam só no horário comercial (${horario}). A conversa em alarme vai para as Pendências e o sino, e quem atende recebe o aviso no celular. Deixe vazio para desligar.`} />
+          <Dica rotulo="Alarmes" texto={`Os alarmes contam só no horário comercial (${horario}). A conversa em alarme vai para as Pendências, o sino e o celular de quem atende; vazio desliga.`} />
         </h3>
         <FormGrid>
           <FormField label="Sem resposta depois de (minutos)" error={erros["alarmes.semRespostaMin"]}
@@ -89,7 +90,11 @@ export function WhatsappPreferencias() {
       </section>
 
       {erros.geral && <p className="text-sm text-atrasado" role="alert">{erros.geral}</p>}
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <VoltarAoPadrao aplicar={() => {
+          setSemResposta(String(PREFERENCIAS_PADRAO.alarmes.semRespostaMin ?? "")); setSemOs(String(PREFERENCIAS_PADRAO.alarmes.semOsMin ?? ""));
+          setAtiva(PREFERENCIAS_PADRAO.respostaAutomatica.ativa); setTexto(""); setErros({});
+        }} />
         <Button onClick={salvar} disabled={salvando} data-salvar-preferencias>{salvando ? "Salvando…" : "Salvar alarmes e resposta"}</Button>
       </div>
     </div>

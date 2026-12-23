@@ -16,6 +16,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { frescor, iniciais, ordenarParaLista, textoBateria, textoVisto, type Frescor, type RespostaMapa } from "@/lib/tecnico/posicao";
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
+import { ordenarPorDistancia, textoDistancia, type PontoDaOs } from "@/lib/operacao/mais-perto";
 
 /**
  * De quanto em quanto tempo a tela busca as posições de novo. Hoje as posições chegam em momentos-chave
@@ -69,7 +70,7 @@ const temCoordenada = (a: AtividadeDoDia) => {
  * localização"; a atividade sem coordenadas, em "Sem endereço no mapa". Rastreamento desligado: sem técnicos no mapa
  * (as atividades continuam: são endereços de clientes, não posição de pessoas).
  */
-export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [] }: {
+export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, hoje, atividades = [], tecnicos = [], equipes = [], tiposOs = [], perto = null }: {
   inicial: RespostaMapa;
   /** Pode abrir Equipes › App do colaborador */ podeConfigurar: boolean;
   /** Pode abrir uma OS nova (o "+ Nova atividade") */ podeCriar?: boolean;
@@ -79,6 +80,8 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   tecnicos?: TecnicoDaOperacao[];
   equipes?: EquipeDaOperacao[];
   tiposOs?: { id: string; nome: string }[];
+  /** Lote 7 (auditoria Field): aberto pelo "Técnicos mais perto" da OS — a lista vai do mais perto ao mais longe */
+  perto?: PontoDaOs | { osId: string; rotulo: string; semPosicao: true } | null;
 }) {
   const router = useRouter();
   const [dados, setDados] = useState(inicial);
@@ -147,7 +150,11 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
   const semEndereco = useMemo(() => atividadesFiltradas.filter((a) => !temCoordenada(a)), [atividadesFiltradas]);
 
   const lista = useMemo(() => ordenarParaLista(dados.tecnicos).filter((t) => tecnicoPassa(t.id)), [dados.tecnicos, tecnicoPassa]);
-  const noMapa = useMemo(() => lista.filter((t): t is TecnicoComPosicao => !!t.posicao), [lista]);
+  const ponto = perto && !("semPosicao" in perto) ? perto : null;
+  const noMapa = useMemo(() => {
+    const com = lista.filter((t): t is TecnicoComPosicao => !!t.posicao);
+    return ponto ? ordenarPorDistancia(com, ponto) : com;
+  }, [lista, ponto]);
   const semPosicao = useMemo(() => lista.filter((t) => !t.posicao), [lista]);
   const fotos = useMemo(() => Object.fromEntries(tecnicos.map((t) => [t.id, t.foto])), [tecnicos]);
   const nomes = useMemo(() => Object.fromEntries(tecnicos.map((t) => [t.id, t.nome])), [tecnicos]);
@@ -237,6 +244,13 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
         <aside className="min-w-0 space-y-4 lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto" aria-label="Técnicos" data-lista-tecnicos>
           <section className="bg-white rounded-card border border-surface-border">
             <h2 className="px-4 pt-3 pb-2 text-sm font-bold text-ink">No mapa <span className="font-medium text-ink-muted" data-total-no-mapa>· {noMapa.length}</span></h2>
+            {perto && (
+              <p className={cn("px-4 pb-2 text-xs flex flex-wrap items-center gap-x-2", ponto ? "text-ink-muted" : "text-atrasado-texto")} data-perto-da-os={perto.osId} role={ponto ? undefined : "alert"}>
+                {ponto ? <>Do mais perto ao mais longe da {perto.rotulo}.</> : <>A {perto.rotulo} não tem posição no cadastro do local. Preencha o endereço do local.</>}
+                <Link href={`/ordens/${perto.osId}`} prefetch={false} className="text-acento hover:underline">Voltar para a OS</Link>
+                <Link href="/mapa" prefetch={false} className="text-acento hover:underline">Limpar</Link>
+              </p>
+            )}
             {dados.rastreio && noMapa.length === 0 && (
               <p className="px-4 pb-4 text-sm text-ink-muted" data-sem-posicoes>Nenhuma posição recebida ainda. Ela chega quando o técnico abre o app.</p>
             )}
@@ -254,6 +268,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                       <span className="min-w-0 flex-1 text-sm">
                         <span className="block font-semibold text-ink truncate">{t.nome}</span>
                         <span className="block text-xs text-ink-muted" data-visto>{textoVisto(t.posicao.registradoEm, agora)}</span>
+                        {ponto && <span className="block text-xs font-semibold text-ink" data-distancia-da-os>{textoDistancia(ponto, t.posicao)}</span>}
                         <span className="block text-xs truncate"><LinhaOs os={t.os} semLink /></span>
                         <AndamentoDoTecnico os={t.os} className="flex" />
                       </span>
@@ -306,7 +321,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                         <Link href={`/ordens/${a.osId}`} className="px-4 py-2 flex items-center gap-2 text-sm hover:bg-surface-alt">
                           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={estiloSituacao(a.situacao)} aria-hidden />
                           <span className="min-w-0 flex-1 truncate">{rotuloDaOs(a.numero)} · {a.cliente}</span>
-                          <span className="text-xs text-ink-muted shrink-0">{a.inicio && !a.semHorario ? horaBR(a.inicio) : "sem horário"}</span>
+                          <span className="text-xs text-ink-muted shrink-0">{a.desde ? `desde ${a.desde}` : a.inicio && !a.semHorario ? horaBR(a.inicio) : "sem horário"}</span>
                         </Link>
                       </li>
                     ))}

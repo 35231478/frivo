@@ -4,7 +4,7 @@ import { motivosDaEmpresa, naoConcluidaParaRetrato, pausaParaRetrato } from "@/l
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { itensDoChecklist } from "@/lib/formularios/checklist-novo";
+import { itensDoChecklist, itensNaConclusao, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { apresentarEquipamento, carregarExecucao, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
 import { itensDoPerfil, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { tipoDoItem, type TipoRespostaItem } from "@/lib/checklist/tipo";
@@ -72,7 +72,6 @@ export async function GET(_: NextRequest, { params }: Params) {
   const daUnidade = await prisma.equipamento.findMany({
     where: { empresaId, ativo: true, ...(unidadeId ? { unidadeId } : { unidade: { clienteId } }) },
     orderBy: [{ localizacao: "asc" }, { nome: "asc" }],
-    take: 300,
     // app-07: criadoEm ordena as sugestões de Sala e Setor (os usados por último primeiro)
     select: { ...SELECT_EQUIP_EXECUCAO, criadoEm: true, qrcode: { select: { tokenPublico: true, codigo: true } } },
   });
@@ -97,7 +96,10 @@ export async function GET(_: NextRequest, { params }: Params) {
   const modelos = atividadeModelo ? await modelosDaAtividade(atividadeModelo, tipoIds) : new Map<string, string | null>();
   // T2 (8): o mesmo recorte da execução — com as abas Antes/Depois, sem os itens "Foto antes"/"Foto depois"
   // Formulários, modelo único: os itens do modelo novo quando a cópia foi feita; senão, os de hoje (mesmos campos)
-  const itens = itensDoPerfil(tipoIds.length ? (await itensDoChecklist(empresaId, modelos)).map(
+  // atividade concluída: os itens como estavam ao concluir (o mesmo que a execução)
+  const concluidaEm = execucao.atividade.status === "CONCLUIDA" && execucao.atividade.concluidaEm ? new Date(execucao.atividade.concluidaEm) : null;
+  const itensDosModelos = tipoIds.length ? await itensDoChecklist(empresaId, modelos) : [];
+  const itens = itensDoPerfil(tipoIds.length ? itensNaConclusao(itensDosModelos, concluidaEm ? await respostasDoChecklist(empresaId, { atividadeId }) : [], concluidaEm).map(
     ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }) =>
       ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }),
   ) : [], perfilDoTipoOs(execucao.atividade.tipoOs));
@@ -156,7 +158,9 @@ export async function GET(_: NextRequest, { params }: Params) {
   // linha da última visita aponta para o "Atendimento anterior" quando ele existe (não repete). Falhou: a OS abre sem ele
   // Velocidade (empresa grande): estas leituras não dependem umas das outras e só leem; saem juntas (antes, uma por
   // vez: ~1 s no app com o banco a 2 ms). A comissão, que grava, continua depois delas, como antes
-  const [[continuidade, antes], pausa, orcamento, semMaterial, acompanhante, motivos, correcao, relatorio, modEquipamentos, modQrcodes, modFrivoIa] = await Promise.all([
+  // A9: "Quem está com você hoje?" (se pergunta, se já informou e as pessoas da atividade), sem sinal também
+  const [presentes, [continuidade, antes], pausa, orcamento, semMaterial, acompanhante, motivos, correcao, relatorio, modEquipamentos, modQrcodes, modFrivoIa] = await Promise.all([
+    presentesDaAtividade(empresaId, atividadeId),
     continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }, { outrasOs: config.anteriorOutrasOs })
       .then(async (c) => [c, await antesDeComecarParaRetrato(empresaId, cartao.osId, atividadeId, {
         anterior: c.anterior, naoConcluidaAgora: !!naoConcluida, quem: { permissoes, role },
@@ -181,11 +185,12 @@ export async function GET(_: NextRequest, { params }: Params) {
   // de cada equipamento da OS e da unidade: o app monta a lista pronta ao concluir, sem sinal também
   // Item 7 (2ª rodada): a ficha de cada equipamento DA OS (cadastro, selos, histórico), guardada no aparelho. O
   // histórico só com Equipamentos › Visualizar; o valor das peças só sem "Esconder valores". Falhou: a OS abre sem ela
-  // A9: "Quem está com você hoje?" (se pergunta, se já informou e as pessoas da atividade), sem sinal também
-  const [materialPadrao, fichas, presentes] = await Promise.all([
+  // Frivo IA: "Contar o que foi feito" (módulo ligado e permissão de responder o checklist; null = o botão some) e se a
+  // OS é do PMOC (todo item pede confirmação um a um). Falhou: a OS abre sem o botão
+  const [materialPadrao, contar, fichas] = await Promise.all([
     materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
+    contarParaRetrato(empresaId, cartao.osId, { permissoes, role }).catch(() => null),
     fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
-    presentesDaAtividade(empresaId, atividadeId),
   ]);
   const comFotosExterna = <T extends { id: string }>(e: T): T => ({
     ...e, ...(fotosExterna.has(e.id) && { fotosExterna: fotosExterna.get(e.id) }), ...(sugeridas.has(e.id) && { externaSugerida: sugeridas.get(e.id) }),
@@ -248,9 +253,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     materialPadrao,
     continuidade,
     antes,
-    // Frivo IA: "Contar o que foi feito" (módulo ligado e permissão de responder o checklist; null = o botão some) e se a
-    // OS é do PMOC (todo item pede confirmação um a um). Falhou: a OS abre sem o botão
-    contar: await contarParaRetrato(empresaId, cartao.osId, { permissoes, role }).catch(() => null),
+    // Frivo IA: "Contar o que foi feito" (null = o botão some), lido junto com as fichas
+    contar,
     fichas,
     // A9: "Quem está com você hoje?" (lido junto com o material padrão e as fichas): `eu` é quem está com o aparelho
     presentes: presentes && { ...presentes, eu: presentes.pessoas.find((t) => t.id === escopo.tecnicoId)?.id ?? null },

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Camera, ChevronDown, Download, Eye, FileText, ImagePlus, Search, LayoutGrid, Loader2, Paperclip, Pencil, Trash2, Upload, Wrench, AlertTriangle,
+  Camera, ChevronDown, Download, Eye, FileText, ImagePlus, Search, LayoutGrid, Loader2, Paperclip, Pencil, Trash2, Upload, Wrench, AlertTriangle, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -13,7 +13,11 @@ import { Lightbox } from "@/components/ui/lightbox";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarDataHora } from "@/lib/utils";
-import { podeVisualizarInline } from "@/lib/anexos";
+import { DIAS_ANEXO_EXCLUIDO, MSG_VIDEO, podeVisualizarInline, ROTULO_LIMITE_ANEXO } from "@/lib/anexos";
+import { ehVideo } from "@/lib/portal/video";
+import { ehFoto, enviarArquivo, MSG_SEM_CONEXAO_ENVIO } from "@/lib/anexos-enviar";
+import { SituacaoDoEnvio, useEnvioAnexos } from "@/components/anexos/envio";
+import { AnexosExcluidos } from "@/components/anexos/excluidos";
 import {
   agruparGaleria, LEGENDA_MAX, limparLegenda, MSG_LEGENDA, MSG_REFERENCIA, nomeArquivoFoto, podeRestaurarLegenda, REFERENCIA_GERAL,
   textoDaGaleria, type DocumentoGaleria, type FotoGaleria, type Galeria, type SecaoGaleria,
@@ -70,7 +74,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   const [enviarFoto, setEnviarFoto] = useState<{ referencia: string } | null>(null);
   const [legendaDe, setLegendaDe] = useState<FotoGaleria | null>(null);
   const [lightbox, setLightbox] = useState<{ secao: string; indice: number } | null>(null);
-  const [enviandoDoc, setEnviandoDoc] = useState(false);
+  const [excluidos, setExcluidos] = useState(0);
   const inputDoc = useRef<HTMLInputElement>(null);
 
   // A contagem da aba acompanha o que foi enviado/excluído aqui
@@ -100,7 +104,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     const deOnde = f.origem === "ANEXO" ? "" : " (e da execução)";
     const ok = await confirmar({
       titulo: "Excluir foto?", perigo: true, confirmarTexto: "Excluir foto",
-      mensagem: `A foto “${f.legenda}” sai desta OS${deOnde}. A exclusão fica no histórico, com o nome de quem excluiu.`,
+      mensagem: `A foto “${f.legenda}” sai desta OS${deOnde}. ${f.origem === "ANEXO" ? `Pode ser recuperada por ${DIAS_ANEXO_EXCLUIDO} dias.` : "A exclusão fica no histórico."}`,
     });
     if (!ok) return;
     const url = f.origem === "ANEXO" ? `/api/ordens/${osId}/anexos/${f.id}` : `/api/ordens/${osId}/fotos/${f.id}?origem=${f.origem}`;
@@ -109,6 +113,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir a foto.", "erro"); return; }
     setGaleria((g) => ({ ...g, fotos: g.fotos.filter((x) => x.chave !== f.chave) }));
     setLightbox(null);
+    if (f.origem === "ANEXO") setExcluidos((n) => n + 1);
     toast("Foto excluída.");
     router.refresh(); // o Histórico da OS (aba Resumo) mostra a exclusão sem recarregar
   }
@@ -116,31 +121,36 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   async function excluirDocumento(d: DocumentoGaleria) {
     const ok = await confirmar({
       titulo: "Excluir documento?", perigo: true, confirmarTexto: "Excluir documento",
-      mensagem: `O arquivo “${d.nome}” sai desta OS. A exclusão fica registrada no histórico, com o seu nome.`,
+      mensagem: `O arquivo “${d.nome}” sai desta OS. Pode ser recuperado por ${DIAS_ANEXO_EXCLUIDO} dias.`,
     });
     if (!ok) return;
     const res = await fetch(`/api/ordens/${osId}/anexos/${d.id}`, { method: "DELETE" }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
-    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir o documento.", "erro"); return; }
+    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir o documento. Tente de novo.", "erro"); return; }
     setGaleria((g) => ({ ...g, documentos: g.documentos.filter((x) => x.id !== d.id) }));
+    setExcluidos((n) => n + 1);
     router.refresh();
     toast("Anexo excluído.");
   }
 
-  async function enviarDocumento(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  function recuperado(r: { tipo: string; documento: DocumentoGaleria; foto: FotoGaleria }) {
+    setGaleria((g) => (r.tipo === "foto" ? { ...g, fotos: [...g.fotos, r.foto] } : { ...g, documentos: [r.documento, ...g.documentos] }));
+    router.refresh();
+  }
+
+  const envioDoc = useEnvioAnexos<{ tipo: string; documento: DocumentoGaleria; foto: FotoGaleria }>({
+    url: `/api/ordens/${osId}/anexos`,
+    aoEnviar: (d, arquivo) => {
+      if (d.tipo !== "documento") return;
+      setGaleria((g) => ({ ...g, documentos: [d.documento, ...g.documentos] }));
+      toast(`Documento “${arquivo.name}” adicionado.`);
+    },
+    aoTerminar: (n) => { if (n) router.refresh(); },
+  });
+  function enviarDocumento(e: React.ChangeEvent<HTMLInputElement>) {
+    const arquivos = [...(e.target.files ?? [])];
     e.target.value = "";
-    if (!file) return;
-    setEnviandoDoc(true);
-    const fd = new FormData();
-    fd.append("arquivo", file);
-    try {
-      const res = await fetch(`/api/ordens/${osId}/anexos`, { method: "POST", body: fd });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(data.erro ?? "Não foi possível enviar o documento.", "erro"); return; }
-      if (data.tipo === "documento") setGaleria((g) => ({ ...g, documentos: [data.documento, ...g.documentos] }));
-      toast(`Documento “${file.name}” adicionado.`);
-    } catch { toast("Erro de conexão. Tente de novo.", "erro"); } finally { setEnviandoDoc(false); }
+    void envioDoc.enviar(arquivos);
   }
 
   const cabecalho = (
@@ -160,10 +170,10 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
         {podeEditar && (
           <div className="flex flex-col sm:flex-row gap-2">
             <Button onClick={() => setEnviarFoto({ referencia: "" })} data-adicionar-foto><Camera className="w-4 h-4" aria-hidden="true" /> Adicionar foto</Button>
-            <Button variant="secondary" onClick={() => inputDoc.current?.click()} loading={enviandoDoc} data-adicionar-documento>
+            <Button variant="secondary" onClick={() => inputDoc.current?.click()} loading={envioDoc.enviando} data-adicionar-documento>
               <Upload className="w-4 h-4" aria-hidden="true" /> Adicionar anexo
             </Button>
-            <input ref={inputDoc} type="file" accept={ACCEPT_DOCUMENTO} onChange={enviarDocumento} className="hidden" aria-label="Arquivo do documento" />
+            <input ref={inputDoc} type="file" multiple accept={ACCEPT_DOCUMENTO} onChange={enviarDocumento} className="hidden" aria-label="Arquivo do documento" />
           </div>
         )}
       </div>
@@ -206,7 +216,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
                   <p className="text-xs text-ink-muted truncate">{[d.legenda, tamanhoLegivel(d.tamanho), quemQuando(d)].filter(Boolean).join(" · ")}</p>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
-                  {podeVisualizarInline(d.tipo) && (
+                  {(podeVisualizarInline(d.tipo) || ehVideo(d.tipo)) && (
                     <a href={d.src} target="_blank" rel="noreferrer" aria-label={`Ver ${d.nome}`} title="Ver"
                       className="p-2 rounded-md text-ink-muted hover:text-acento hover:bg-surface-page"><Eye className="w-4 h-4" aria-hidden="true" /></a>
                   )}
@@ -235,10 +245,11 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
         <ModalEnviarFoto
           osId={osId} equipamentos={galeria.equipamentos} referenciaInicial={enviarFoto.referencia}
           onFechar={() => setEnviarFoto(null)}
-          onEnviada={(f) => {
-            setGaleria((g) => ({ ...g, fotos: [...g.fotos, f] }));
-            setEnviarFoto(null);
-            toast(`Foto adicionada em “${nomeSecao.get(f.equipamentoId ?? REFERENCIA_GERAL) ?? "Geral da OS"}”.`);
+          onEnviadas={(fs, fechar) => {
+            setGaleria((g) => ({ ...g, fotos: [...g.fotos, ...fs.filter((f) => !g.fotos.some((x) => x.chave === f.chave))] }));
+            if (fechar) setEnviarFoto(null);
+            const f = fs[0];
+            toast(`${fs.length === 1 ? "Foto adicionada" : `${fs.length} fotos adicionadas`} em “${nomeSecao.get(f.equipamentoId ?? REFERENCIA_GERAL) ?? "Geral da OS"}”.`);
           }}
         />
       )}
@@ -266,10 +277,12 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   // excluir) e os documentos ficam embaixo, recolhidos
   if (field) return (
     <div className="space-y-4" data-fotos-anexos data-anexos-field>
-      <ListaDeAnexos galeria={galeria} aceite={aceite ?? null} podeEditar={podeEditar} enviandoDoc={enviandoDoc}
+      <ListaDeAnexos galeria={galeria} aceite={aceite ?? null} podeEditar={podeEditar} enviandoDoc={envioDoc.enviando}
         onFoto={() => setEnviarFoto({ referencia: "" })} onDocumento={() => inputDoc.current?.click()}
         onAbrirFoto={(f) => { const s = secoes.find((x) => x.fotos.some((y) => y.chave === f.chave)); if (s) setLightbox({ secao: s.chave, indice: s.fotos.findIndex((y) => y.chave === f.chave) }); }} />
-      <input ref={inputDoc} type="file" accept={ACCEPT_DOCUMENTO} onChange={enviarDocumento} className="hidden" aria-label="Arquivo do documento" />
+      <input ref={inputDoc} type="file" multiple accept={ACCEPT_DOCUMENTO} onChange={enviarDocumento} className="hidden" aria-label="Arquivo do documento" />
+      {podeEditar && <SituacaoDoEnvio envio={envioDoc} />}
+      {podeEditar && <AnexosExcluidos origem="OS" donoId={osId} versao={excluidos} aoRecuperar={recuperado} />}
       <RecolhidoFrivo titulo="Fotos por equipamento e documentos" dados="anexos-por-equipamento"
         resumo={`${plural(total, "foto", "fotos")} · ${plural(galeria.documentos.length, "documento", "documentos")} · legenda e relatório do cliente`}>
         {corpo}
@@ -281,6 +294,8 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   return (
     <div className="space-y-6" data-fotos-anexos>
       {cabecalho}
+      {podeEditar && <SituacaoDoEnvio envio={envioDoc} />}
+      {podeEditar && <AnexosExcluidos origem="OS" donoId={osId} versao={excluidos} aoRecuperar={recuperado} />}
       {corpo}
       {modais}
     </div>
@@ -349,7 +364,7 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
                 {podeEditar && (
                   <button
                     type="button" onClick={() => !trava && onExcluir(f)} disabled={!!trava} title={trava ?? "Excluir foto"}
-                    aria-label={trava ? `Não dá para excluir “${f.legenda}”: ${trava}` : `Excluir foto: ${f.legenda}`} data-excluir-foto
+                    aria-label={trava ? `Exclusão de “${f.legenda}” não permitida: ${trava}` : `Excluir foto: ${f.legenda}`} data-excluir-foto
                     className="absolute right-1.5 top-1.5 rounded-full bg-white/90 p-1.5 text-ink-muted shadow-sm hover:text-atrasado hover:bg-white disabled:opacity-50 disabled:hover:text-ink-muted"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -379,72 +394,101 @@ function NoRelatorio({ foto: f, podeEditar, onMudar }: { foto: FotoGaleria; pode
   );
 }
 
-/** Foto nova: escolher a imagem (comprimida no navegador), a QUE SE REFERE e a legenda — os três obrigatórios. */
-function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEnviada }: {
+interface FotoEscolhida { nome: string; dataUrl: string }
+/** Foto nova (uma ou várias): escolher a imagem (comprimida no navegador), a QUE SE REFERE e a legenda — os três obrigatórios. */
+function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEnviadas }: {
   osId: string; equipamentos: Galeria["equipamentos"]; referenciaInicial: string;
-  onFechar: () => void; onEnviada: (f: FotoGaleria) => void;
+  onFechar: () => void; onEnviadas: (fotos: FotoGaleria[], fechar: boolean) => void;
 }) {
-  const [imagem, setImagem] = useState<string | null>(null);
+  const [imagens, setImagens] = useState<FotoEscolhida[]>([]);
+  const trocar = useRef(false);
   const [lendo, setLendo] = useState(false);
   const [referencia, setReferencia] = useState(referenciaInicial);
   const [legenda, setLegenda] = useState("");
-  const [enviando, setEnviando] = useState(false);
+  const [enviando, setEnviando] = useState(0);
   const [tentou, setTentou] = useState(false);
   const [erro, setErro] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
   const legendaOk = !!limparLegenda(legenda);
-  const faltas = [!imagem && "Escolha a foto.", !referencia && MSG_REFERENCIA, !legendaOk && MSG_LEGENDA].filter(Boolean) as string[];
+  const faltas = [!imagens.length && "Escolha a foto.", !referencia && MSG_REFERENCIA, !legendaOk && MSG_LEGENDA].filter(Boolean) as string[];
 
   async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
+    const arquivos = [...(e.target.files ?? [])];
     e.target.value = "";
-    if (!f) return;
-    if (!f.type.startsWith("image/")) { setErro("Escolha uma imagem (JPG, PNG, WEBP ou HEIC). Anexo vai em “Adicionar anexo”."); return; }
+    if (!arquivos.length) return;
     setLendo(true); setErro("");
-    try {
-      const { reduzirImagem, FOTO_GALERIA } = await import("@/lib/imagem-cliente");
-      const { imagem: reduzida } = await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade);
-      setImagem(reduzida.dataUrl);
-    } catch {
-      setErro("Não foi possível ler a foto. Tente outra.");
-    } finally { setLendo(false); }
+    const novas: FotoEscolhida[] = [], recusadas: string[] = [];
+    const { reduzirImagem, mensagemDaFoto, FOTO_GALERIA } = await import("@/lib/imagem-cliente");
+    for (const f of arquivos) {
+      if (!(await ehFoto(f))) { recusadas.push(`“${f.name}”: ${f.type.startsWith("video/") ? MSG_VIDEO : "não é imagem (JPG, PNG, WEBP ou HEIC)."}`); continue; }
+      try { novas.push({ nome: f.name, dataUrl: (await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade)).imagem.dataUrl }); }
+      catch (x) { recusadas.push(`“${f.name}”: ${mensagemDaFoto(x)}`); }
+    }
+    if (novas.length) setImagens((xs) => (trocar.current ? novas : [...xs, ...novas]));
+    setErro(recusadas.join(" "));
+    setLendo(false);
   }
+  function abrirEscolha(troca: boolean) { trocar.current = troca; input.current?.click(); }
 
+  /** Uma por vez, com a mesma referência e legenda. A que falha fica na janela para enviar de novo; as outras já entraram */
   async function enviar() {
     setTentou(true);
-    if (faltas.length) return;
-    setEnviando(true); setErro("");
-    try {
-      const { dataUrlParaArquivo } = await import("@/lib/imagem-cliente");
-      const fd = new FormData();
-      fd.append("arquivo", dataUrlParaArquivo(imagem!, nomeArquivoFoto(legenda, Date.now().toString(36))));
-      fd.append("referencia", referencia);
-      fd.append("legenda", legenda.trim());
-      const res = await fetch(`/api/ordens/${osId}/anexos`, { method: "POST", body: fd });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.tipo !== "foto") { setErro(data.erro ?? "Não foi possível enviar a foto."); toast(data.erro ?? "Não foi possível enviar a foto.", "erro"); return; }
-      onEnviada(data.foto);
-    } catch {
-      setErro("Erro de conexão. Tente de novo.");
-    } finally { setEnviando(false); }
+    if (faltas.length || enviando) return;
+    setErro("");
+    const { dataUrlParaArquivo } = await import("@/lib/imagem-cliente");
+    const enviadas: FotoGaleria[] = [], restam: FotoEscolhida[] = [];
+    let motivo = "";
+    for (const [i, img] of imagens.entries()) {
+      setEnviando(i + 1);
+      if (motivo === MSG_SEM_CONEXAO_ENVIO) { restam.push(img); continue; }
+      const r = await enviarArquivo(`/api/ordens/${osId}/anexos`, dataUrlParaArquivo(img.dataUrl, nomeArquivoFoto(legenda, `${Date.now().toString(36)}${i || ""}`)), { referencia, legenda: legenda.trim() });
+      if (r.ok && r.dados.tipo === "foto") enviadas.push(r.dados.foto);
+      else { restam.push(img); motivo = r.ok ? "Não foi possível enviar a foto." : r.erro; }
+    }
+    setEnviando(0);
+    if (enviadas.length) onEnviadas(enviadas, !restam.length);
+    if (!restam.length) return;
+    setImagens(restam);
+    const texto = imagens.length === 1 ? motivo : `${plural(restam.length, "foto não enviada", "fotos não enviadas")}. ${motivo}`;
+    setErro(texto); toast(texto, "erro");
   }
 
   return (
     <Modal aberto titulo="Adicionar foto do serviço" onFechar={onFechar}>
       <div className="space-y-4" data-modal-foto>
         <div>
-          <input ref={input} type="file" accept="image/*" onChange={escolher} className="hidden" aria-label="Foto" data-input-foto />
-          {imagem ? (
+          <input ref={input} type="file" multiple accept="image/*,.heic,.heif" onChange={escolher} className="hidden" aria-label="Foto" data-input-foto />
+          {imagens.length === 1 ? (
             <div className="relative rounded-lg overflow-hidden border border-surface-border bg-surface-page">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={imagem} alt="Foto escolhida" className="w-full max-h-64 object-contain" data-previa-foto />
-              <Button variant="secondary" size="sm" className="absolute right-2 bottom-2" onClick={() => input.current?.click()}>Trocar foto</Button>
+              <img src={imagens[0].dataUrl} alt="Foto escolhida" className="w-full max-h-64 object-contain" data-previa-foto />
+              <div className="absolute right-2 bottom-2 flex gap-2">
+                <Button variant="secondary" size="sm" onClick={() => abrirEscolha(false)}>Mais fotos</Button>
+                <Button variant="secondary" size="sm" onClick={() => abrirEscolha(true)}>Trocar foto</Button>
+              </div>
+            </div>
+          ) : imagens.length > 1 ? (
+            <div className="space-y-2">
+              <ul className="grid max-h-64 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5" data-fotos-escolhidas>
+                {imagens.map((im, i) => (
+                  <li key={`${i}-${im.nome}`} className="relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={im.dataUrl} alt={im.nome} className="aspect-square w-full rounded-lg border border-surface-border object-cover" data-previa-foto />
+                    <button type="button" disabled={!!enviando} onClick={() => setImagens((xs) => xs.filter((_, k) => k !== i))} aria-label={`Remover ${im.nome}`}
+                      className="absolute right-1 top-1 rounded-full bg-white/90 p-1 text-ink shadow-sm hover:text-atrasado"><X className="h-3.5 w-3.5" aria-hidden /></button>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-ink-muted">Mesma referência e legenda nas {imagens.length} fotos.</span>
+                <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => abrirEscolha(false)} disabled={!!enviando}>Mais fotos</Button>
+              </div>
             </div>
           ) : (
-            <button type="button" onClick={() => input.current?.click()} disabled={lendo}
+            <button type="button" onClick={() => abrirEscolha(false)} disabled={lendo}
               className={cn("w-full rounded-lg border-2 border-dashed px-4 py-8 flex flex-col items-center gap-2 text-sm font-semibold transition-colors",
-                tentou && !imagem ? "border-atrasado/50 text-atrasado-texto" : "border-acento/30 text-acento hover:bg-acento-claro/40")}>
+                tentou ? "border-atrasado/50 text-atrasado-texto" : "border-acento/30 text-acento hover:bg-acento-claro/40")}>
               {lendo ? <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" /> : <Camera className="w-6 h-6" aria-hidden="true" />}
               {lendo ? "Preparando a foto…" : "Escolher ou tirar a foto"}
               <span className="text-xs font-normal text-ink-muted">A foto é reduzida no seu aparelho antes de enviar.</span>
@@ -478,7 +522,9 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
-          <Button onClick={enviar} loading={enviando} disabled={lendo} data-enviar-foto>Adicionar foto</Button>
+          <Button onClick={enviar} loading={!!enviando} disabled={lendo} data-enviar-foto>
+            {imagens.length > 1 ? (enviando ? `Enviando ${enviando} de ${imagens.length}` : `Adicionar ${imagens.length} fotos`) : "Adicionar foto"}
+          </Button>
         </div>
       </div>
     </Modal>
@@ -587,7 +633,7 @@ function ListaDeAnexos({ galeria, aceite, podeEditar, enviandoDoc, onFoto, onDoc
         )}
       </div>
       <p className="rounded-lg bg-acento-claro text-acento text-sm px-4 py-3" data-limite-anexos>
-        Até {ANEXOS_MAX} anexos por OS. Fotos até 3 MB (JPG, PNG, WEBP ou HEIC) e documentos até 5 MB (PDF, DOC ou XLS).
+        Até {ANEXOS_MAX} anexos por OS. Fotos (JPG, PNG, WEBP ou HEIC) e documentos (PDF, DOC ou XLS) de até {ROTULO_LIMITE_ANEXO}.
       </p>
       {visiveis.length === 0 ? (
         <p className="text-sm text-ink-muted rounded-lg border border-dashed border-surface-border px-4 py-6 text-center" data-anexos-vazio>

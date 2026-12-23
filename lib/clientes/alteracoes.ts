@@ -43,6 +43,9 @@ export const CAMPOS_DO_HISTORICO: Record<string, string> = {
   comprasTelefone: "Compras: telefone",
   logo: "Foto",
   ativo: "Situação",
+  // Tela única (22/12): as etiquetas do cadastro
+  perfilCliente: "Etiqueta Cliente",
+  perfilFornecedor: "Etiqueta Fornecedor",
 };
 
 const TIPO_PESSOA: Record<string, string> = { FISICA: "Pessoa física", JURIDICA: "Pessoa jurídica" };
@@ -51,6 +54,7 @@ const TIPO_PESSOA: Record<string, string> = { FISICA: "Pessoa física", JURIDICA
 export function textoDoValor(campo: string, v: unknown): string | null {
   if (v === null || v === undefined) return null;
   if (campo === "ativo") return v ? "Ativo" : "Inativo";
+  if (campo === "perfilCliente" || campo === "perfilFornecedor") return v ? "Marcada" : "Desmarcada";
   if (campo === "logo") return typeof v === "string" && v.trim() ? "Imagem do cliente" : null;
   if (campo === "tipoPessoa") return TIPO_PESSOA[String(v)] ?? String(v);
   if (Array.isArray(v)) return v.length ? v.map(String).join(", ") : null;

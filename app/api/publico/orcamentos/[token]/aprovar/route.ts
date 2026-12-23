@@ -11,6 +11,15 @@ import { aoAprovarOrcamento } from "@/lib/orcamentos/aprovado-server";
 import { getPortalSession } from "@/lib/auth-portal";
 import { contatoQueAprovou } from "@/lib/portal/orcamento-local-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+import { corpoJaRespondido, fraseDoOrcamentoRespondido } from "@/lib/publico/ja-respondido";
+
+/** Já respondido (a resposta de antes pode ter se perdido na internet do cliente): 409, e a tela mostra o que vale */
+function naoResponde(status: string) {
+  const frase = fraseDoOrcamentoRespondido(status);
+  return frase
+    ? NextResponse.json(corpoJaRespondido(frase), { status: 409 })
+    : NextResponse.json({ erro: "Este orçamento não está disponível para aprovação" }, { status: 400 });
+}
 
 /**
  * Aceite digital no link público: nome, CPF e assinatura de quem aprova, com data/hora, IP e
@@ -28,12 +37,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token } });
   if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
-  if (orcamento.status !== "ENVIADO") {
-    return NextResponse.json(
-      { erro: "Este orçamento não está disponível para aprovação" },
-      { status: 400 }
-    );
-  }
+  if (orcamento.status !== "ENVIADO") return naoResponde(orcamento.status);
   if (diaCivilPassou(orcamento.validadeEm)) { // validade é dia civil: aprova até o fim do dia (Brasília)
     return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });
   }
@@ -59,7 +63,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       aprovadoPorContatoId,
     },
   });
-  if (r.count !== 1) return NextResponse.json({ erro: "Este orçamento não está disponível para aprovação" }, { status: 400 });
+  if (r.count !== 1) {
+    const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true } });
+    return naoResponde(agora?.status ?? "");
+  }
   await registrarEvento({ empresaId: orcamento.empresaId, orcamentoId: orcamento.id, tipo: "APROVADO", detalhe: nome, ip });
   // COM-1: a comissão do vendedor nasce na aprovação, congelada (regra e valor de hoje)
   await comissoesNaAprovacao(orcamento.empresaId, orcamento.id);

@@ -371,7 +371,8 @@ function laudos(d: Desenho, m: ModeloDocumento, numero: number) {
   d.tabela(
     [{ titulo: "Local", largura: 104, negrito: true }, { titulo: "Coleta", largura: 58 }, { titulo: "Laboratório", largura: d.util - 396 }, { titulo: "Validade", largura: 58 },
       { titulo: "Resultado", largura: 68 }, { titulo: "Situação", largura: 108 }],
-    m.laudos.map((l) => [l.local, l.coleta, l.observacao ? `${l.laboratorio}\n${l.observacao}` : l.laboratorio, l.validade, l.resultado, l.situacao]),
+    // D-25: os valores medidos (com o limite da RE 9) descem abaixo do laboratório e da observação
+    m.laudos.map((l) => [l.local, l.coleta, [l.laboratorio, l.observacao, l.valores].filter(Boolean).join("\n"), l.validade, l.resultado, l.situacao]),
   );
 }
 
@@ -416,6 +417,14 @@ export function linhasAssinaturaRt(m: Pick<ModeloDocumento, "rt" | "art">): stri
     ...(ufERnp ? [ufERnp] : []),
     ...(m.art.numero ? [rotuloArt(m.art.numero)] : []),
   ];
+}
+
+/** Fiscalização: o que fazer em falha do equipamento e em emergência (Portaria 3.523, Anexo I) */
+function recomendacoes(d: Desenho, m: ModeloDocumento, numero: number) {
+  d.y += 14;
+  d.garantir(200); // a seção inteira na mesma página: é a que se imprime e se cola perto do equipamento
+  d.secao(numero, "Recomendações em falha e emergência");
+  for (const r of m.recomendacoes) d.paragrafo(`•  ${r}`, { tamanho: 9.5, entrelinha: 13.5, depois: 4 });
 }
 
 function assinaturas(d: Desenho, m: ModeloDocumento) {
@@ -491,7 +500,8 @@ async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRA
   cumprimento(d, m, numero++);
   planejamento(d, m, numero++);
   ocorrencias(d, m, numero++);
-  laudos(d, m, numero);
+  laudos(d, m, numero++);
+  recomendacoes(d, m, numero);
   assinaturas(d, m);
 
   // ART: a imagem vira uma página do documento; o PDF entra depois, com as páginas como são

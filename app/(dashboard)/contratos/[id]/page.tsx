@@ -19,12 +19,13 @@ import { descricaoEquipamento } from "@/lib/equipamento-descricao";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { formatarData } from "@/lib/utils";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
-import { fimSugerido, podeRenovar, situacaoDaVigencia } from "@/lib/contratos/renovacao";
+import { fimSugerido, podeRenovar, reajusteNaRenovacao, situacaoDaVigencia } from "@/lib/contratos/renovacao";
+import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
-  percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorReajustado,
+  percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
 } from "@/lib/contratos/reajuste";
-import { hojeReajuste, reajusteDesfazivel } from "@/lib/contratos/reajuste-server";
+import { contratoDaRegra, hojeReajuste, reajusteDesfazivel } from "@/lib/contratos/reajuste-server";
 import type { DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { VendedorTravado } from "@/components/comissoes/vendedor-travado";
 import { PlanosManutencaoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
@@ -43,9 +44,9 @@ const TOM_ART: Record<SituacaoArt, TomStatus> = { VIGENTE: "ok", VENCENDO: "aten
  * outra empresa não existe (404). "Editar" só com Contratos › editar. As cobranças (valores do financeiro) só saem do
  * servidor para quem vê o financeiro (contas a receber ou medições — a regra da ficha do cliente).
  */
-export default async function ContratoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
+export default async function ContratoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; acao?: string }> }) {
   const { id } = await params;
-  const { aba } = await searchParams;
+  const { aba, acao } = await searchParams;
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
   const u = session.user;
   const p = (m: string, a: Parameters<typeof pode>[2]) => pode(u.permissoes, m, a, u.role);
@@ -57,6 +58,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     where: { id, empresaId },
     include: {
       ...INCLUIR_CONTRATO,
+      reajustesPreparo: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } },
       servico: { select: { id: true, nome: true, codigo: true } },
       origemOrcamento: { select: { id: true, codigo: true, tipo: true } },
@@ -126,12 +128,14 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   // D1: sem categoria no contrato, a linha diz qual padrão vale (ou que não há nenhuma)
   const categoriaPadrao = contrato.categoriaFinanceira ? null : await categoriaPadraoDoContrato(empresaId);
   const num = (v: unknown) => (v == null ? null : Number(v));
+  // O preparo do reajuste (Decimal) só serve à conta da renovação, no servidor
+  const { reajustesPreparo: _preparo, ...paraVer } = contrato;
   return (
     <ContratoVisualizacao
       contrato={{
-        ...contrato,
+        ...paraVer,
         valorMensal: num(contrato.valorMensal), valorTotal: num(contrato.valorTotal), reajustePercentual: num(contrato.reajustePercentual),
-        desconto: num(contrato.desconto),
+        desconto: num(contrato.desconto), multaRescisao: num(contrato.multaRescisao),
         itens: contrato.itens.map((i) => ({ id: i.id, descricao: i.descricao, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), servico: i.servico })),
         reajusteAtivo: !!contrato.reajusteAtivo,
         materiaisCampo: contrato.materiaisCampo ?? null,
@@ -142,7 +146,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
       cobrancas={cobrancas} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
-      vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null}
+      vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
       diasAviso={diasAviso} renovacao={renovacao} anoReajusteDesfazivel={desfazivel?.ano ?? null}
       os={os}
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
@@ -157,26 +161,28 @@ export default async function ContratoPage({ params, searchParams }: { params: P
  * que já chegou pode ir junto; o próximo aparece só como informação.
  */
 function dadosDaRenovacao(
-  c: Parameters<typeof sugestaoReajuste>[0] & { id: string; numero: string; dataFim: Date | null; periodicidade: string | null; reajustes: { anoReferencia: number | null }[] },
+  c: Parameters<typeof contratoDaRegra>[0] & { dataFim: Date | null; periodicidade: string | null; reajustes: { anoReferencia: number | null }[] },
   diasAviso: number,
 ): DadosRenovacao | null {
   if (!podeRenovar(c) || !c.dataFim) return null;
   const fimAtual = chaveDiaCivil(c.dataFim);
   const hoje = hojeReajuste();
-  const base = { ...c, status: "ATIVO" };
+  // Renovado, o contrato segue: o fim atual não segura o reajuste
+  const base = contratoDaRegra({ ...c, status: "ATIVO", dataFim: null });
   const decididos = c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number");
-  const s = sugestaoReajuste(base, decididos, hoje);
+  const junto = reajusteNaRenovacao(sugestaoReajuste(base, decididos, hoje));
   const pct = reajusteSugerivel(base) ? percentualDe(base) : null;
   const valor = Number(c.valorMensal);
   let reajuste: DadosRenovacao["reajuste"] = null;
-  if (s) {
+  if (junto) {
+    const s = junto.sugestao;
     reajuste = {
-      aplicavel: s.situacao !== "EM_BREVE", ano: s.aniversario.ano, competencia: textoCompetencia(s.aniversario),
+      aplicavel: junto.aplicavel, ano: s.aniversario.ano, competencia: textoCompetencia(s.aniversario),
       percentual: textoPercentual(s.percentual), valorAtual: s.valorAtual, valorNovo: s.valorNovo,
     };
   } else if (pct != null) {
     const prox = proximoAniversario(base, hoje);
-    reajuste = { aplicavel: false, ano: prox.ano, competencia: textoCompetencia(prox), percentual: textoPercentual(pct), valorAtual: valor, valorNovo: valorReajustado(valor, pct) };
+    reajuste = { aplicavel: false, ano: prox.ano, competencia: textoCompetencia(prox), percentual: textoPercentual(pct), valorAtual: valor, valorNovo: valorNovoDe(base, pct) };
   }
   return {
     contratoId: c.id, numero: c.numero, fimAtual, fimSugerido: fimSugerido(fimAtual),

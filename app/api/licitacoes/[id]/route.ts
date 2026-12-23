@@ -52,5 +52,5 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("licitacao", "excluir");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  return responderLicitacao(async () => { await excluirLicitacao(guard.session.user!.empresaId, id); return { ok: true }; });
+  return responderLicitacao(async () => { await excluirLicitacao(guard.session.user!.empresaId, id, guard.session.user!.id); return { ok: true }; });
 }

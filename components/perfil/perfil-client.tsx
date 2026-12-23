@@ -3,7 +3,7 @@
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "@/components/ui/avisos";
+import { confirmar as perguntar, toast } from "@/components/ui/avisos";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
@@ -16,12 +16,13 @@ import { validarFormato } from "@/lib/forms/erros";
 import { formatarDataHora } from "@/lib/utils";
 import { problemaSenha } from "@/lib/acesso/senha";
 import { RequisitosSenha } from "@/components/auth/requisitos-senha";
-import { Camera, MonitorSmartphone } from "lucide-react";
+import { Camera, MonitorSmartphone, Trash2 } from "lucide-react";
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
 import { NotificacoesEmail } from "@/components/perfil/notificacoes-email";
 import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
 import { MinhasComissoes } from "@/components/perfil/minhas-comissoes";
 import { DoisFatores } from "@/components/perfil/dois-fatores";
+import { ResumoManha } from "@/components/perfil/resumo-manha";
 import { abaInicialDoPerfil, abasDoPerfil, alteracoesDoPerfil, linhaDaConta, type AbaPerfil } from "@/lib/perfil/abas";
 
 interface Initial {
@@ -85,10 +86,10 @@ function Bloco({ titulo, descricao, children, rodape, ...dados }: {
  * Preferências (as notificações deste aparelho; só existe quando o push está ligado). As regras moram em
  * lib/perfil/abas.
  */
-export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, notificacoes = false, telaInicial = false, emails = false, abaNaUrl = false, abaPedida, semComissoes = false, cabecalhoCompacto = false }: {
+export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, notificacoes = false, telaInicial = false, emails = false, resumoManha = false, abaNaUrl = false, abaPedida, semComissoes = false, cabecalhoCompacto = false }: {
   initial: Initial;
   /** Foto nova salva (o app do técnico atualiza o topo na hora) */
-  onAvatar?: (avatar: string) => void;
+  onAvatar?: (avatar: string | null) => void;
   /**
    * App do técnico: o e-mail de login só aparece — não dá para editar (o vínculo do técnico com as OS
    * é por esse e-mail; quem troca é o escritório, na ficha do colaborador). No painel, editável.
@@ -100,6 +101,8 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
   telaInicial?: boolean;
   /** Painel: os avisos por e-mail que a pessoa recebe (lib/notificacoes-email), na aba Preferências */
   emails?: boolean;
+  /** Painel, quem não é técnico: o resumo da manhã da Frivo IA (Fase 9), na aba Preferências */
+  resumoManha?: boolean;
   /** Painel: a aba acompanha a URL (?aba=), para o refresh e os links voltarem na mesma aba */
   abaNaUrl?: boolean;
   abaPedida?: string | null;
@@ -115,7 +118,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
   const { update } = useSession();
   // COM-1: a aba "Comissões" só aparece quando a empresa usa comissão (o servidor diz; nada de comissão sem regra)
   const [comissoes, setComissoes] = useState(false);
-  const abas = abasDoPerfil({ notificacoes, comissoes, telaInicial, emails });
+  const abas = abasDoPerfil({ notificacoes, comissoes, telaInicial, emails, resumoManha });
   const [aba, setAba] = useState<AbaPerfil>(() => abaInicialDoPerfil(abaPedida, abas));
   // ERRO NO CAMPO: cada recusa no campo dela; a da foto (não é campo) na faixa. Cada aba valida só o que é dela.
   const erros = useErrosDoFormulario();
@@ -160,11 +163,23 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem: preview }),
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok) { erros.definirGeral(data?.erro ?? "Erro ao enviar foto."); erros.focar(); return false; }
+    if (!res.ok) { erros.definirGeral(data?.erro ?? "Não foi possível enviar a foto. Tente de novo."); erros.focar(); return false; }
     setAvatar(data.avatar);
     onAvatar?.(data.avatar);
     setPreview(null);
     return true;
+  }
+
+  // CE-16: tirar a foto de vez (as iniciais voltam); a escolhida e ainda não salva só se descarta
+  const [removendoFoto, setRemovendoFoto] = useState(false);
+  async function removerFoto() {
+    if (preview) { setPreview(null); return; }
+    if (!(await perguntar({ titulo: "Remover a foto?", mensagem: "As iniciais do nome aparecem no lugar.", confirmarTexto: "Remover", perigo: true }))) return;
+    setRemovendoFoto(true);
+    const res = await fetch("/api/perfil/avatar", { method: "DELETE" }).catch(() => null);
+    setRemovendoFoto(false);
+    if (!res?.ok) { toast("Não foi possível remover a foto.", "erro"); return; }
+    setAvatar(null); onAvatar?.(null); toast("Foto removida.");
   }
 
   // ── Dados ──
@@ -199,7 +214,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
         // Na aba Dados, a "senha atual" da API é o campo da troca de e-mail
         if (!res.ok) {
           const { senhaAtual: s, ...outros } = (data?.campos ?? {}) as Record<string, string>;
-          erros.erroDaApi({ ...data, campos: s ? { ...outros, senhaAtualEmail: s } : outros }, "Erro ao salvar.");
+          erros.erroDaApi({ ...data, campos: s ? { ...outros, senhaAtualEmail: s } : outros }, "Não foi possível salvar. Tente de novo.");
           return;
         }
         setBase({ nome: data.nome, email: data.email, telefone: data.telefone ?? "" });
@@ -210,7 +225,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
       toast("Dados salvos.");
       marcarFormularioSalvo();
       router.refresh(); // reflete no menu e no topo (a foto vem do banco no layout)
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
     finally { setSalvandoDados(false); }
   }
 
@@ -241,11 +256,11 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
         body: JSON.stringify({ senhaAtual, novaSenha, confirmar }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(data, "Erro ao alterar senha."); return; }
+      if (!res.ok) { erros.erroDaApi(data, "Não foi possível alterar a senha. Tente de novo."); return; }
       setSenhaAtual(""); setNovaSenha(""); setConfirmar("");
       toast("Senha alterada. As outras sessões com a senha antiga foram encerradas.");
       marcarFormularioSalvo();
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
     finally { setSalvandoSenha(false); }
   }
 
@@ -312,7 +327,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
                   </>
                 )}
               >
-                <div className="flex items-center gap-3" data-foto>
+                <div className="flex flex-wrap items-center gap-3" data-foto>
                   {foto ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={foto} alt="" className="w-12 h-12 rounded-full object-cover border border-surface-border" />
@@ -322,6 +337,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
                   <Button type="button" variant="secondary" size="sm" onClick={() => fotoRef.current?.click()} data-alterar-foto>
                     <Camera className="w-4 h-4" /> {foto ? "Trocar foto" : "Enviar foto"}
                   </Button>
+                  {foto && <Button type="button" variant="ghost" size="sm" onClick={removerFoto} loading={removendoFoto} data-remover-foto><Trash2 className="w-4 h-4" aria-hidden /> Remover</Button>}
                   <span className="text-xs text-ink-muted">{preview ? "Foto nova: salve para confirmar." : "JPG ou PNG, até 2 MB."}</span>
                 </div>
                 <FormGrid>
@@ -407,6 +423,12 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
             {ativa === "preferencias" && notificacoes && (
               <Bloco titulo="Notificações" descricao="Avisos deste aparelho, mesmo com o Frivo fechado." data-bloco="notificacoes">
                 <NotificacoesAparelho modo="escritorio" />
+              </Bloco>
+            )}
+
+            {ativa === "preferencias" && resumoManha && (
+              <Bloco titulo="Resumo da manhã" descricao="A Frivo IA manda o essencial do dia, na hora escolhida." data-bloco="resumo-manha">
+                <ResumoManha telefonePerfil={initial.telefone} />
               </Bloco>
             )}
 

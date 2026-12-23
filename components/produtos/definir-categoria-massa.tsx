@@ -19,7 +19,7 @@ export function FormDefinirCategoriaMassa({ valor, onChange }: { valor: FormDefi
   const atual = valor.categoriaProdutoId === undefined ? NADA : valor.categoriaProdutoId ?? "";
   return (
     <div data-form-definir-categoria>
-      <FormField label="Categoria" required dica="A categoria diz como o produto entra na cobrança: Venda à parte (peça) ou Incluso no serviço (material). “Sem categoria” tira a categoria dos selecionados (eles passam a ser tratados como inclusos no serviço).">
+      <FormField label="Categoria" required dica="Venda à parte (peça) ou Incluso no serviço (material) define como o produto entra na cobrança. “Sem categoria” trata os selecionados como inclusos no serviço.">
         <Select name="categoriaProdutoId" value={atual} disabled={carregando} onChange={(e) => onChange({ categoriaProdutoId: e.target.value === NADA ? undefined : e.target.value || null })}>
           <option value={NADA}>{carregando ? "Carregando…" : "Escolha…"}</option>
           <option value="">Sem categoria (tirar a categoria)</option>

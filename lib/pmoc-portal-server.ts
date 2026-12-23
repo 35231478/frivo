@@ -6,6 +6,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO, situacaoPmoc } from "@/lib/pmoc";
+import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { diasAvisoLaudo, laudosParaTela, SELECT_LAUDO, type LaudoTela } from "@/lib/pmoc-laudos-server";
 
 /** Quantas OS feitas e quantas datas próximas o cartão do plano mostra */
@@ -33,6 +34,10 @@ export interface PlanoPortal {
   rtNome: string | null; rtCrea: string | null; artNumero: string | null; temArt: boolean;
   /** A UF do registro e o RNP do responsável técnico ligado ao plano */
   rtRegistroUf?: string | null; rtRnp?: string | null;
+  /** Fiscalização: o telefone e o e-mail do RT */
+  rtContato?: string | null;
+  /** Fiscalização: os meses que têm relatório mensal (o registro do mês, por equipamento), do mais novo ao mais antigo */
+  meses?: string[];
   /** null: sem "Ver OS" no portal (a seção não aparece) */
   feitas: OsFeitaPortal[] | null; proximas: ProximaPortal[] | null;
   laudos: LaudoTela[];
@@ -40,9 +45,12 @@ export interface PlanoPortal {
   soDocumento?: boolean;
 }
 
-/** Decisão 5 do PR C: o plano com a vigência encerrada fica no portal (com o selo) por 12 meses e depois some */
-export const MESES_ENCERRADO_NO_PORTAL = 12;
-/** O primeiro dia de expiração que ainda aparece: hoje − 12 meses (29/02 vira 28/02) */
+/**
+ * Decisão 5 do PR C, revista pela D-27 (fiscalização): o plano com a vigência encerrada fica no portal (com o selo)
+ * por 5 anos, o prazo conservador de guarda dos registros, e depois some.
+ */
+export const MESES_ENCERRADO_NO_PORTAL = 60;
+/** O primeiro dia de expiração que ainda aparece: hoje − 5 anos (29/02 vira 28/02) */
 export function limiteEncerradoNoPortal(agora = new Date()): string {
   const [a, m, d] = hojeISO(agora).split("-").map(Number);
   const alvo = new Date(Date.UTC(a, m - 1 - MESES_ENCERRADO_NO_PORTAL, 1));
@@ -53,7 +61,7 @@ export function limiteEncerradoNoPortal(agora = new Date()): string {
 
 /**
  * O plano que o cliente pode abrir no portal (a lista, o documento e a ART): publicado, ativo, do cliente e da empresa,
- * e não encerrado há mais de 12 meses (decisão 5).
+ * e não encerrado há mais de 5 anos (decisão 5, D-27).
  */
 export const ondePlanoDoPortal = (empresaId: string, clienteId: string, agora: Date, locais: readonly string[] | null) =>
   ({ empresaId, clienteId, ativo: true, status: "PUBLICADO" as const,
@@ -113,7 +121,7 @@ export async function planosDoPortal(empresaId: string, clienteId: string, op: {
 async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: boolean; locais: readonly string[] | null }, agora: Date): Promise<PlanoPortal[]> {
   const planos = await prisma.pmoc.findMany({
     where: ondePlanoDoPortal(empresaId, clienteId, agora, op.locais),
-    select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } }, responsavelTecnico: { select: { registroUf: true, rnp: true } },
+    select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } }, responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
       unidade: { select: { nome: true } }, contrato: { select: { status: true } } },
     orderBy: [{ dataExpiracao: "desc" }, { nome: "asc" }],
   });
@@ -170,6 +178,8 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
       id: p.id, nome: p.nome, unidadeId: p.unidadeId, unidadeNome: p.unidade.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, situacao,
       rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: !!(p.art?.arquivoNome || p.artArquivoNome),
       rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
+      rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null,
+      meses: mesesDoRelatorio({ dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hoje),
       feitas, proximas,
       laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === p.unidadeId), agora, diasAviso),
     };

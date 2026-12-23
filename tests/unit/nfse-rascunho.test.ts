@@ -12,6 +12,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { montarPermissoes } from "@/lib/permissoes";
 import { fraseRascunho, limparDiscriminacoes } from "@/lib/nfse/rascunho";
+import { instanteBR } from "@/lib/fuso";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next/navigation", () => ({
@@ -31,8 +32,8 @@ const PREVIA = {
   grupos: [grupo("g1", "Manutenção preventiva"), grupo("g2", "Instalação")],
 };
 /** O ano corrente: a frase só esconde o ano quando é o de hoje, e um ano fixo aqui falharia a partir de janeiro */
-const ANO = new Date().getFullYear();
-const RASCUNHO = { discriminacoes: { g1: "Manutenção de dezembro | Bloco A" }, emails: ["dir@rede.com"], atualizadoEm: new Date(ANO, 11, 22, 14, 50).toISOString(), por: "Marina Souza" };
+const ANO = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date()));
+const RASCUNHO = { discriminacoes: { g1: "Manutenção de dezembro | Bloco A" }, emails: ["dir@rede.com"], atualizadoEm: instanteBR(ANO, 11, 22, 14, 50).toISOString(), por: "Marina Souza" };
 
 let previa: any; let rascunho: any; let chamadas: { url: string; metodo: string; corpo: any }[];
 let root: Root; let caixa: HTMLDivElement;
@@ -45,7 +46,7 @@ beforeEach(() => {
     const json = (corpo: unknown) => new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
     if (u.pathname === "/api/fiscal/notas") return json({ medicaoId: "m1", podeEmitir: true, notas: [], previa, rascunho });
     if (u.pathname === "/api/fiscal/notas/rascunho" && metodo === "PUT") {
-      return json({ rascunho: { discriminacoes: JSON.parse(String(init!.body)).discriminacoes, atualizadoEm: new Date(ANO, 11, 22, 15, 5).toISOString(), por: "Marina Souza" } });
+      return json({ rascunho: { discriminacoes: JSON.parse(String(init!.body)).discriminacoes, atualizadoEm: instanteBR(ANO, 11, 22, 15, 5).toISOString(), por: "Marina Souza" } });
     }
     if (u.pathname === "/api/fiscal/notas/rascunho" && metodo === "DELETE") return json({ ok: true });
     return json([]);
@@ -137,8 +138,8 @@ describe("limparDiscriminacoes e fraseRascunho", () => {
     expect(limparDiscriminacoes(["x"], grupos)).toEqual({});
   });
   it("a frase mostra o ano só quando é outro; sem quem salvou, sem o nome", () => {
-    const agora = new Date(2026, 11, 22);
-    expect(fraseRascunho({ atualizadoEm: new Date(2026, 0, 5, 9, 3).toISOString(), por: "Ana Lima" }, agora)).toBe("Rascunho salvo em 05/01 às 09:03 por Ana");
-    expect(fraseRascunho({ atualizadoEm: new Date(2025, 11, 30, 18, 0).toISOString(), por: null }, agora)).toBe("Rascunho salvo em 30/12/2025 às 18:00");
+    const agora = instanteBR(2026, 11, 22);
+    expect(fraseRascunho({ atualizadoEm: instanteBR(2026, 0, 5, 9, 3).toISOString(), por: "Ana Lima" }, agora)).toBe("Rascunho salvo em 05/01 às 09:03 por Ana");
+    expect(fraseRascunho({ atualizadoEm: instanteBR(2025, 11, 30, 18, 0).toISOString(), por: null }, agora)).toBe("Rascunho salvo em 30/12/2025 às 18:00");
   });
 });

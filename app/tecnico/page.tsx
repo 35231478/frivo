@@ -68,8 +68,10 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
       : false,
     // A13: o primeiro acesso guiado (só as marcas do que já foi feito; o guia decide no aparelho). Desligado pela
     // empresa: nada é lido e o guia não existe. Erro na leitura: sem o guia nesta abertura (nunca trava o app)
-    configApp.primeiroAcesso.ativo
-      ? situacaoPrimeiroAcesso({ empresaId: u.empresaId, usuarioId: u.id, tecnicoId: tecnico?.id ?? null, trocarSenha: u.trocarSenha === true, config: configApp }).catch(() => null)
+    // Sem ficha de técnico ligada: o guia (dados e assinatura da ficha) não tem o que conferir e escondia o aviso do Meu
+    // dia, "não está ligado a um técnico ativo"; ligada a ficha, ele vem na próxima abertura
+    configApp.primeiroAcesso.ativo && tecnico
+      ? situacaoPrimeiroAcesso({ empresaId: u.empresaId, usuarioId: u.id, tecnicoId: tecnico.id, trocarSenha: u.trocarSenha === true, config: configApp }).catch(() => null)
       : null,
   ]);
   // Foto de perfil: a de "Meus dados"; sem ela, a do cadastro do colaborador; sem nenhuma, o app mostra as iniciais
@@ -96,6 +98,7 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
             avatar, desempenho: noDesempenho, qrcodes, conversa, estoque,
             // P-05: o cadastro em campo é de quem tem Equipamentos › Criar (sem ela, some do app)
             podeCadastrarEquipamento: permEquip.criar,
+            entrouEm: u.entrouEm ?? null,
             // g4-02: o app compara com a do Meu dia; configuração mudada no escritório = a página vem de novo
             configVersao: versaoConfigApp(configApp),
           }}

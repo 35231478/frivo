@@ -28,8 +28,13 @@ export async function moverFotoDeGrupo(ctx: ContextoExecucao, d: FotoMomento): P
   return { ok: true, status: 200, dados: { id: f.id, momento: d.momento, movida: true } };
 }
 
-export async function iniciarLimpeza(ctx: ContextoExecucao, relogio: { em?: string | null; agoraAparelho?: string | null }): Promise<ResultadoAcao<{ limpezaIniciadaEm: Date | null }>> {
+export async function iniciarLimpeza(ctx: ContextoExecucao, relogio: { em?: string | null; agoraAparelho?: string | null; desfazer?: boolean }): Promise<ResultadoAcao<{ limpezaIniciadaEm: Date | null }>> {
   const id = ctx.vinculo!.id;
+  // O "Desfazer" do início automático (app do técnico): volta a sem início; o próximo início grava a hora dele
+  if (relogio.desfazer) {
+    await prisma.atividadeEquipamento.updateMany({ where: { id }, data: { limpezaIniciadaEm: null } });
+    return { ok: true, status: 200, dados: { limpezaIniciadaEm: null } };
+  }
   const { registradoEm } = horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho);
   await prisma.atividadeEquipamento.updateMany({ where: { id, limpezaIniciadaEm: null }, data: { limpezaIniciadaEm: registradoEm } });
   const v = await prisma.atividadeEquipamento.findUnique({ where: { id }, select: { limpezaIniciadaEm: true } });

@@ -13,9 +13,13 @@ export const TIPOS = {
   "erro-console": { titulo: "Erro no console", gravidade: "media" },
   "link-quebrado": { titulo: "Link interno quebrado", gravidade: "media" },
   "salvou-vazio": { titulo: "Formulário salvou vazio (sem validação)", gravidade: "media" },
+  "janela-nao-fecha": { titulo: "Janela que não fecha", gravidade: "media" },
+  "botao-girando": { titulo: "Botão que fica girando", gravidade: "media" },
+  "tela-girando": { titulo: "Tela que fica carregando", gravidade: "media" },
   "botao-sem-acao": { titulo: "Botão que não faz nada", gravidade: "leve" },
-  "rolagem-horizontal": { titulo: "Rolagem horizontal em 390", gravidade: "leve" },
+  "rolagem-horizontal": { titulo: "Rolagem para o lado", gravidade: "leve" },
   "texto-cortado-topo": { titulo: "Texto cortado no topo", gravidade: "leve" },
+  "texto-cortado": { titulo: "Texto cortado (sem como ler o resto)", gravidade: "leve" },
   "imagem-quebrada": { titulo: "Imagem quebrada", gravidade: "leve" },
 };
 
@@ -112,7 +116,8 @@ export function lerTela() {
   let cortado = null;
   // Com um painel ou modal aberto por cima (as subtelas de Configurações e Equipes abrem assim), o título que
   // vale é o do painel: o da tela de baixo fica coberto pelo fundo escuro de propósito
-  const camadas = [...document.querySelectorAll("[role=dialog], [aria-modal=true], div.fixed.inset-0")].filter((c) => visivel(c) && c.querySelector("h1, h2"));
+  // (a gaveta com o título em outro elemento também é camada: a tela de baixo fica coberta de propósito)
+  const camadas = [...document.querySelectorAll("[role=dialog], [aria-modal=true], div.fixed.inset-0")].filter((c) => visivel(c) && (c.querySelector("h1, h2") || c.matches("[role=dialog], [aria-modal=true]") || c.querySelector("[role=dialog], [aria-modal=true]")));
   const raiz = camadas.at(-1) ?? document;
   const titulo = [...raiz.querySelectorAll(raiz === document ? "main h1, h1, main h2" : "h1, h2")].find(visivel);
   if (titulo) {
@@ -123,6 +128,38 @@ export function lerTela() {
       const y = r.top + Math.min(r.height, 20) / 2;
       const em = document.elementFromPoint(x, y);
       if (em && !titulo.contains(em) && !em.contains(titulo)) cortado = `${seletor(titulo)} coberto por ${seletor(em)}`;
+    }
+  }
+
+  // Texto cortado: rótulo de botão, aba, item de menu, cabeçalho de coluna, título ou rótulo de campo que não cabe
+  // (reticências ou corte) e que não diz o resto em lugar nenhum (title, aria-label ou dica). Célula de tabela com
+  // reticências e o texto inteiro no title é o padrão das listas e não conta.
+  const cortes = [];
+  const ROTULOS = "button, a, label, th, dt, h1, h2, h3, [role=tab], [role=menuitem], [role=option], [role=columnheader], legend, summary";
+  const temOResto = (el) => {
+    for (let e = el, i = 0; e && i < 4; e = e.parentElement, i++) {
+      if (e.getAttribute("title") || e.getAttribute("aria-label") || e.getAttribute("aria-describedby") || e.hasAttribute("data-dica")) return true;
+    }
+    return false;
+  };
+  for (const el of document.querySelectorAll(ROTULOS)) {
+    if (cortes.length >= 5) break;
+    if (!visivel(el) || el.closest("[aria-hidden=true], [data-robo-ignorar]")) continue;
+    // o elemento que corta: ele mesmo ou um filho direto com overflow escondido
+    const candidatos = [el, ...el.querySelectorAll(":scope > span, :scope > div, :scope > p")];
+    for (const c of candidatos) {
+      const txt = (c.innerText || "").trim();
+      if (txt.length < 4) continue;
+      // texto só para leitor de tela (sr-only: 1 px de largura, recortado de propósito) não é corte
+      if (c.clientWidth <= 2 || c.closest(".sr-only, [class*=sr-only]")) continue;
+      const st = getComputedStyle(c);
+      const escondeX = st.overflowX === "hidden" || st.overflowX === "clip" || st.textOverflow === "ellipsis";
+      const escondeY = (st.overflowY === "hidden" || st.overflowY === "clip") && (st.webkitLineClamp && st.webkitLineClamp !== "none");
+      const cortaX = escondeX && c.scrollWidth - c.clientWidth > 2 && c.clientWidth > 0;
+      const cortaY = escondeY && c.scrollHeight - c.clientHeight > 2;
+      if (!(cortaX || cortaY) || temOResto(c)) continue;
+      cortes.push(`${seletor(el)} (cabe ${c.clientWidth}px de ${c.scrollWidth}px)`);
+      break;
     }
   }
 
@@ -137,6 +174,7 @@ export function lerTela() {
 
   return {
     textoLen: texto.length,
+    cortes,
     branca: texto.length < 15 && !temMidia,
     erroNaTela,
     naoEncontrada,
@@ -204,4 +242,16 @@ export function monitorar(page, base) {
       return a.filter((x) => { const k = x.tipo + x.detalhe; if (vistos.has(k)) return false; vistos.add(k); return true; });
     },
   };
+}
+
+/**
+ * Roda no navegador: quantos indicadores de "carregando" estão à vista (o ícone girando, a região ocupada). O esqueleto
+ * (animate-pulse) não conta: ele é a tela vazia esperando os dados, e some sozinho.
+ */
+export function contarGiros() {
+  return [...document.querySelectorAll(".animate-spin, [aria-busy=true]")].filter((el) => {
+    const r = el.getBoundingClientRect();
+    const st = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none" && st.opacity !== "0";
+  }).length;
 }

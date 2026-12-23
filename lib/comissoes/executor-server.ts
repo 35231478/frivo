@@ -11,6 +11,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { chaveDiaBR } from "@/lib/fuso";
 import { relatoriosDasAtividades } from "@/lib/desempenho/medicao-server";
 import { descricaoDaRegra, fracaoRecebida, liberacaoPorMes, movimentoNecessario, round2, type QuandoExecutor } from "./regras";
 import {
@@ -22,6 +23,8 @@ import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 import { retornoDiasDaEmpresa } from "@/lib/desempenho/retorno-dias-server";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { diferencas, valorDaTrilha } from "@/lib/auditoria/trilha";
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const DIA_MS = 86_400_000;
@@ -66,7 +69,7 @@ async function osDaConta(db: Prisma.TransactionClient, empresaId: string, filtro
   let tecnicoId: string | null = null;
   if (filtro.usuarioId) {
     const u = await db.usuario.findFirst({ where: { id: filtro.usuarioId, empresaId }, select: { email: true } });
-    const t = u ? await db.tecnico.findFirst({ where: { empresaId, ativo: true, email: { equals: u.email.trim(), mode: "insensitive" } }, orderBy: { criadoEm: "asc" }, select: { id: true } }) : null;
+    const t = u ? await db.tecnico.findFirst({ where: { empresaId, ativo: true, email: { equals: u.email.trim(), mode: "insensitive" } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true } }) : null;
     tecnicoId = t?.id ?? null;
   }
   const participa: Prisma.AtividadeOsWhereInput | null = filtro.usuarioId
@@ -399,28 +402,44 @@ export const MSG_TETO_REFERENCIA = "Pessoa ou cargo não encontrado nesta empres
 
 export async function tetosDaEmpresa(empresaId: string) {
   const ts = await prisma.comissaoTeto.findMany({
-    where: { empresaId }, orderBy: [{ quemTipo: "desc" }, { criadoEm: "asc" }],
+    where: { empresaId }, orderBy: [{ quemTipo: "desc" }, { criadoEm: "asc" }, { id: "asc" }],
     select: { id: true, quemTipo: true, usuarioId: true, cargoId: true, valor: true, ativo: true, usuario: { select: { nome: true } }, cargo: { select: { nome: true } } },
   });
   return ts.map((t) => ({ id: t.id, quemTipo: t.quemTipo as "PESSOA" | "CARGO", usuarioId: t.usuarioId, cargoId: t.cargoId, valor: num(t.valor), ativo: t.ativo, nome: t.usuario?.nome ?? t.cargo?.nome ?? "—" }));
 }
 
 /** Cria ou edita um teto: a pessoa/o cargo precisa ser da empresa e não pode haver dois tetos para o mesmo alvo. */
-export async function salvarTeto(empresaId: string, d: { quemTipo: "PESSOA" | "CARGO"; usuarioId?: string | null; cargoId?: string | null; valor: number; ativo?: boolean }, id?: string):
+export async function salvarTeto(empresaId: string, d: { quemTipo: "PESSOA" | "CARGO"; usuarioId?: string | null; cargoId?: string | null; valor: number; ativo?: boolean }, id?: string, usuarioId?: string | null):
   Promise<{ ok: true; id: string } | { ok: false; status: number; erro: string }> {
-  if (id && !(await prisma.comissaoTeto.findFirst({ where: { id, empresaId }, select: { id: true } }))) return { ok: false, status: 404, erro: "Teto não encontrado" };
+  const antes = id ? await tetoParaTrilha(empresaId, id) : null;
+  if (id && !antes) return { ok: false, status: 404, erro: "Teto não encontrado" };
   const dados = { quemTipo: d.quemTipo, usuarioId: d.quemTipo === "PESSOA" ? d.usuarioId ?? null : null, cargoId: d.quemTipo === "CARGO" ? d.cargoId ?? null : null, valor: round2(d.valor), ativo: d.ativo ?? true };
   const existe = dados.usuarioId ? await prisma.usuario.count({ where: { id: dados.usuarioId, empresaId } }) : await prisma.cargo.count({ where: { id: dados.cargoId ?? "", empresaId } });
   if (!existe) return { ok: false, status: 400, erro: MSG_TETO_REFERENCIA };
   const repetido = await prisma.comissaoTeto.count({ where: { empresaId, quemTipo: dados.quemTipo, usuarioId: dados.usuarioId, cargoId: dados.cargoId, ...(id ? { id: { not: id } } : {}) } });
   if (repetido) return { ok: false, status: 409, erro: MSG_TETO_REPETIDO };
-  if (id) { await prisma.comissaoTeto.update({ where: { id }, data: dados }); return { ok: true, id }; }
+  if (id) {
+    await prisma.comissaoTeto.update({ where: { id }, data: dados });
+    const depois = await tetoParaTrilha(empresaId, id);
+    const mudancas = diferencas([{ key: "nome", label: "Para" }, { key: "valor", label: "Valor", formato: "moeda" }, { key: "ativo", label: "Ativo", formato: "simnao" }], antes!, depois ?? {});
+    if (mudancas.length) await registrarTrilha({ empresaId, usuarioId, grupo: "COMISSAO", acao: "Alterou o teto de comissão de", nome: antes!.nome, mudancas });
+    return { ok: true, id };
+  }
   const t = await prisma.comissaoTeto.create({ data: { ...dados, empresaId }, select: { id: true } });
+  await registrarTrilha({ empresaId, usuarioId, grupo: "COMISSAO", acao: "Criou o teto de comissão de", nome: (await tetoParaTrilha(empresaId, t.id))?.nome, mudancas: [`Valor: ${valorDaTrilha(dados.valor, "moeda")}`] });
   return { ok: true, id: t.id };
 }
 
-export async function excluirTeto(empresaId: string, id: string): Promise<boolean> {
-  return (await prisma.comissaoTeto.deleteMany({ where: { id, empresaId } })).count > 0;
+export async function excluirTeto(empresaId: string, id: string, usuarioId?: string | null): Promise<boolean> {
+  const era = await tetoParaTrilha(empresaId, id);
+  if (!(await prisma.comissaoTeto.deleteMany({ where: { id, empresaId } })).count) return false;
+  await registrarTrilha({ empresaId, usuarioId, grupo: "COMISSAO", acao: "Excluiu o teto de comissão de", nome: era?.nome, mudancas: [`Valor: ${valorDaTrilha(era?.valor, "moeda")}`] });
+  return true;
+}
+
+async function tetoParaTrilha(empresaId: string, id: string) {
+  const t = await prisma.comissaoTeto.findFirst({ where: { id, empresaId }, select: { valor: true, ativo: true, usuario: { select: { nome: true } }, cargo: { select: { nome: true } } } });
+  return t && { nome: t.usuario?.nome ?? t.cargo?.nome ?? "—", valor: num(t.valor), ativo: t.ativo };
 }
 
 /* ───────── a revisão do retorno (Desempenho › Fechamento) ───────── */
@@ -428,41 +447,80 @@ export async function excluirTeto(empresaId: string, id: string): Promise<boolea
 export interface RevisaoNaTela {
   id: string; situacao: "A_REVISAR" | "ESTORNAR" | "MANTER"; descricao: string; beneficiario: string; usuarioId: string | null;
   osNumero: string; valor: number; motivo: string | null; decididoPorNome: string | null; decididoEm: string | null; criadoEm: string;
+  /** Decidida e o mês ainda aberto: a decisão pode ser trocada */
+  podeTrocar: boolean;
+  /** As decisões trocadas, da mais recente para a mais antiga */
+  trocas: { em: string; por: string; de: "ESTORNAR" | "MANTER"; para: "ESTORNAR" | "MANTER"; motivo: string; motivoAnterior: string | null }[];
 }
+
+/** O mês fechou para a decisão: a competência em que foi decidida está fechada, ou o acerto dela já entrou num fechamento */
+const mesDaDecisao = (em: Date) => chaveDiaBR(em).slice(0, 7);
+const LANCAMENTOS_FECHADOS = { where: { fechamento: { situacao: "FECHADO" } }, select: { criadoEm: true } } as const;
+const decisaoFechada = (r: { decididoEm: Date | null; comissao: { lancamentos: { criadoEm: Date }[] } }, fechados: Set<string>) =>
+  !!r.decididoEm && (fechados.has(mesDaDecisao(r.decididoEm)) || r.comissao.lancamentos.some((l) => l.criadoEm >= r.decididoEm!));
 
 /** As revisões da empresa: as abertas primeiro, depois as últimas decididas (as 30 mais recentes) */
 export async function revisoesDaEmpresa(empresaId: string): Promise<RevisaoNaTela[]> {
   const sel = {
     id: true, situacao: true, descricao: true, motivo: true, decididoPorNome: true, decididoEm: true, criadoEm: true,
-    comissao: { select: { beneficiarioNome: true, usuarioId: true, valor: true, ordemServico: { select: { numero: true, chamadoNumero: true } } } },
-  } as const;
-  const [abertas, decididas] = await Promise.all([
-    prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: "A_REVISAR" }, orderBy: { criadoEm: "asc" }, select: sel }),
-    prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: { not: "A_REVISAR" } }, orderBy: { decididoEm: "desc" }, take: 30, select: sel }),
+    comissao: { select: { beneficiarioNome: true, usuarioId: true, valor: true, ordemServico: { select: { numero: true, chamadoNumero: true } }, lancamentos: LANCAMENTOS_FECHADOS } },
+    trocas: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { criadoEm: true, porNome: true, de: true, para: true, motivo: true, motivoAnterior: true } },
+  } satisfies Prisma.ComissaoRevisaoSelect;
+  const [abertas, decididas, fechados] = await Promise.all([
+    prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: "A_REVISAR" }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: sel }),
+    prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: { not: "A_REVISAR" } }, orderBy: [{ decididoEm: "desc" }, { id: "desc" }], select: sel }),
+    prisma.desempenhoFechamento.findMany({ where: { empresaId, situacao: "FECHADO" }, select: { competencia: true } }).then((l) => new Set(l.map((f) => f.competencia))),
   ]);
   return [...abertas, ...decididas].map((r) => ({
     id: r.id, situacao: r.situacao as RevisaoNaTela["situacao"], descricao: r.descricao, beneficiario: r.comissao.beneficiarioNome, usuarioId: r.comissao.usuarioId,
     osNumero: r.comissao.ordemServico?.chamadoNumero ?? r.comissao.ordemServico?.numero ?? "", valor: num(r.comissao.valor), motivo: r.motivo,
     decididoPorNome: r.decididoPorNome, decididoEm: r.decididoEm?.toISOString() ?? null, criadoEm: r.criadoEm.toISOString(),
+    podeTrocar: r.situacao !== "A_REVISAR" && !decisaoFechada(r, fechados),
+    trocas: r.trocas.map((t) => ({ em: t.criadoEm.toISOString(), por: t.porNome, de: t.de as "ESTORNAR" | "MANTER", para: t.para as "ESTORNAR" | "MANTER", motivo: t.motivo, motivoAnterior: t.motivoAnterior })),
   }));
 }
 
 /**
  * O encarregado decide: ESTORNAR (o retorno conta: a comissão vai a zero, o que já foi pago desconta no mês seguinte)
- * ou MANTER (libera normalmente). Com motivo; ninguém decide a própria; decidida não muda de novo. A conta da OS é
- * refeita na hora.
+ * ou MANTER (libera normalmente). Com motivo; ninguém decide a própria. A decisão pode ser trocada até o mês fechar
+ * (decisão do Edione, 22/12), com o registro de quem trocou. A conta da OS é refeita na hora.
  */
 export async function decidirRevisao(empresaId: string, id: string, d: { decisao: "ESTORNAR" | "MANTER"; motivo: string }, autor: { usuarioId: string; nome: string }, agora: Date = new Date()):
   Promise<{ ok: true } | { ok: false; status: number; erro: string }> {
-  const { MSG_REVISAR_PROPRIA, MSG_REVISAO_DECIDIDA } = await import("./executor");
-  const r = await prisma.comissaoRevisao.findFirst({ where: { id, empresaId }, select: { id: true, situacao: true, comissao: { select: { usuarioId: true, ordemServicoId: true } } } });
+  const { MSG_REVISAR_PROPRIA, MSG_REVISAO_DECIDIDA, MSG_REVISAO_MES_FECHADO, MSG_REVISAO_MUDOU } = await import("./executor");
+  const r = await prisma.comissaoRevisao.findFirst({
+    where: { id, empresaId },
+    select: {
+      id: true, situacao: true, motivo: true, decididoPorNome: true, decididoEm: true,
+      comissao: { select: { usuarioId: true, ordemServicoId: true, lancamentos: LANCAMENTOS_FECHADOS } },
+    },
+  });
   if (!r) return { ok: false, status: 404, erro: "Revisão não encontrada" };
   if (r.comissao.usuarioId === autor.usuarioId) return { ok: false, status: 403, erro: MSG_REVISAR_PROPRIA };
-  const { count } = await prisma.comissaoRevisao.updateMany({
-    where: { id, empresaId, situacao: "A_REVISAR" },
-    data: { situacao: d.decisao, motivo: d.motivo.trim(), decididoPorId: autor.usuarioId, decididoPorNome: autor.nome, decididoEm: agora },
+  if (r.situacao === d.decisao) return { ok: false, status: 409, erro: MSG_REVISAO_DECIDIDA };
+  const troca = r.situacao !== "A_REVISAR";
+  if (troca && r.decididoEm) {
+    const competencia = mesDaDecisao(r.decididoEm);
+    const fechado = await prisma.desempenhoFechamento.count({ where: { empresaId, competencia, situacao: "FECHADO" } });
+    if (decisaoFechada(r, new Set(fechado ? [competencia] : []))) return { ok: false, status: 409, erro: MSG_REVISAO_MES_FECHADO };
+  }
+  const motivo = d.motivo.trim();
+  const mudou = await prisma.$transaction(async (tx) => {
+    // A decisão lida é a condição: duas pessoas ao mesmo tempo não gravam uma por cima da outra
+    const { count } = await tx.comissaoRevisao.updateMany({
+      where: { id, empresaId, situacao: r.situacao, decididoEm: r.decididoEm },
+      data: { situacao: d.decisao, motivo, decididoPorId: autor.usuarioId, decididoPorNome: autor.nome, decididoEm: agora },
+    });
+    if (!count) return false;
+    if (troca) await tx.comissaoRevisaoTroca.create({
+      data: {
+        empresaId, revisaoId: id, de: r.situacao, para: d.decisao, motivo, porId: autor.usuarioId, porNome: autor.nome, criadoEm: agora,
+        motivoAnterior: r.motivo, decididoPorAnterior: r.decididoPorNome, decididoEmAnterior: r.decididoEm,
+      },
+    });
+    return true;
   });
-  if (!count) return { ok: false, status: 409, erro: MSG_REVISAO_DECIDIDA };
+  if (!mudou) return { ok: false, status: 409, erro: MSG_REVISAO_MUDOU };
   if (r.comissao.ordemServicoId) await sincronizarExecutor(empresaId, { osIds: [r.comissao.ordemServicoId] }, agora);
   return { ok: true };
 }

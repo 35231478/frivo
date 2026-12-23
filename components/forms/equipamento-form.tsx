@@ -1,5 +1,6 @@
 "use client";
 
+import { comManter } from "@/lib/cadastros/manter";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { abrirFichaCriada, usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
@@ -223,7 +224,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
   useEffect(() => {
     if (!clienteId) { setUnidades([]); return; }
     setCarregandoUnidades(true);
-    fetch(`/api/unidades?clienteId=${clienteId}`)
+    fetch(comManter(`/api/unidades?clienteId=${clienteId}`, [initialData?.unidadeId]))
       .then((r) => r.json())
       .then((lista: UnidadeItem[]) => {
         setUnidades(Array.isArray(lista) ? lista : []);
@@ -283,7 +284,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       body: JSON.stringify({ nome: v.nome }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.erro ?? "Erro ao cadastrar o tipo.");
+    if (!res.ok) throw new Error(data.erro ?? "Não foi possível cadastrar o tipo. Tente de novo.");
     setTiposCustom((lista) => [...lista, data].sort((a, b) => comparaNatural(a.nome, b.nome)));
     return { value: `${PREFIXO_CUSTOM}${data.id}`, label: data.nome };
   }
@@ -376,7 +377,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         body: JSON.stringify(payload),
       });
       if (res.status === 413) { setErroGlobal("As fotos ficaram grandes demais para enviar. Remova alguma foto e tente de novo."); return; }
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErroGlobal(e.erro ?? "Erro ao salvar equipamento."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErroGlobal(e.erro ?? "Não foi possível salvar o equipamento. Tente de novo."); return; }
       // PMOC B-1: levado para a unidade de outro cliente, sai das OS futuras dos planos do cliente antigo (o aviso vem junto)
       const salvo = await res.json().catch(() => ({}));
       toast(isEditing ? "Equipamento atualizado." : "Equipamento cadastrado.");
@@ -522,7 +523,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           </FormGrid>
           <Opcionais rotulo="Ambiente (recomendado)">
             <FormGrid>
-              <FormField label="Ambiente / sala" dica="Sala ou ambiente de instalação, exibido na lista de equipamentos e no relatório da OS. Ex.: Recepção, Sala 201, CPD.">
+              <FormField label="Ambiente / sala" dica="Sala ou ambiente de instalação (ex.: Recepção, Sala 201, CPD), exibido na lista e no relatório da OS.">
                 <Input aria-label="Ambiente" caixa="endereco" value={form.localizacao} onChange={(e) => set("localizacao", e.target.value)} placeholder="Ex: Recepção" list="sugestoes-ambiente-novo" />
                 <datalist id="sugestoes-ambiente-novo">{sugestoesLocal.ambientes.map((v) => <option key={v} value={v} />)}</datalist>
               </FormField>
@@ -650,7 +651,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
 
       {/* Abas */}
       <div className="bg-white border border-surface-border rounded-card overflow-hidden">
-        <div className="flex border-b border-surface-border overflow-x-auto">
+        <div className="flex border-b border-surface-border overflow-x-auto" role="tablist" aria-label="Seções do equipamento">
           {abas.filter((a) => !a.oculta).map((a) => {
             const Icone = a.icone;
             const ativa = aba === a.id;
@@ -658,6 +659,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
               <button
                 key={a.id}
                 type="button"
+                role="tab"
+                aria-selected={ativa}
                 onClick={() => setAba(a.id)}
                 className={cn(
                   "flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors",

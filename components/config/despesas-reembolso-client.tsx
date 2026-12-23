@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,7 @@ import { SomenteLeitura } from "@/components/config/permissao-config";
 import { cn } from "@/lib/utils";
 import { CATEGORIAS_DESPESA, lerValor, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import {
-  descricaoQuando, diaDoReembolso, NOME_DIA_SEMANA, QUANDO_TIPOS, reembolsoConfigSchema, ROTULO_QUANDO, type ReembolsoConfig,
+  descricaoQuando, diaDoReembolso, NOME_DIA_SEMANA, QUANDO_TIPOS, reembolsoConfigSchema, REEMBOLSO_PADRAO, ROTULO_QUANDO, type ReembolsoConfig,
 } from "@/lib/reembolso/config";
 import { MAX_DIA_FIXO, MAX_DIA_UTIL } from "@/lib/comissoes/regras";
 
@@ -64,7 +65,7 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
     try {
       const r = await fetch("/api/despesas-campo/politica", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Salvo. Vale para as próximas despesas e aprovações.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
@@ -184,7 +185,12 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
         <p className="text-xs text-ink-muted">O limite não bloqueia: o app avisa o colaborador e a despesa chega ao escritório com o sinal de atenção.</p>
       </section>
 
-      {podeEditar && <div className="flex justify-end"><Button onClick={salvar} loading={salvando} className="min-h-[44px]" data-salvar-reembolso>Salvar</Button></div>}
+      {podeEditar && <div className="flex flex-wrap justify-end gap-2">
+        <VoltarAoPadrao aplicar={() => {
+          setCfg({ ...REEMBOLSO_PADRAO }); setErros({});
+          setLimites(Object.fromEntries(CATEGORIAS_DESPESA.map((c) => [c.id, { porDespesa: "", porDia: "" }])) as typeof limites);
+        }} />
+        <Button onClick={salvar} loading={salvando} className="min-h-[44px]" data-salvar-reembolso>Salvar</Button></div>}
     </div>
   );
 }

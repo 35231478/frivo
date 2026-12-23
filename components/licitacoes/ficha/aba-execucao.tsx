@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, FilePlus2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Building2, ClipboardList, FilePlus2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
@@ -14,8 +14,10 @@ import { confirmar } from "@/components/ui/avisos";
 import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE } from "@/components/cadastro-rapido/definicoes";
 import { Campo } from "@/components/licitacoes/form-licitacao";
+import { ProjetoGaveta } from "@/components/projetos/projeto-gaveta";
+import { obraDaLicitacao } from "@/lib/licitacoes/obra";
 import { formatarData, formatarMoeda } from "@/lib/utils";
-import { SALDO_BAIXO } from "@/lib/licitacoes/planilha";
+import { SALDO_BAIXO, valorFinalPorRepartir } from "@/lib/licitacoes/planilha";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { ItemDaFicha } from "@/lib/licitacoes/ficha-servidor";
 import { Bloco, Dado, dinheiro, num, soNumero, type PropsAba } from "@/components/licitacoes/ficha/comum";
@@ -26,11 +28,13 @@ type ClienteOpcao = { id: string; nome: string; nomeFantasia?: string | null };
  * Licitações › ficha › Execução (só a ganha): o órgão no cadastro de clientes, o contrato, a OS, a ata de registro de
  * preços (validade com aviso), o valor final repartido nas linhas, o saldo de cada linha e os pedidos contra a ata.
  */
-export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarOS }: PropsAba & { podeCriarContrato: boolean; podeCriarOS: boolean }) {
+export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarOS, podeCriarObra }: PropsAba & { podeCriarContrato: boolean; podeCriarOS: boolean; podeCriarObra: boolean }) {
   const l = f.licitacao;
   const [clientes, setClientes] = useState<ClienteOpcao[]>([]);
   const [carregandoClientes, setCarregandoClientes] = useState(podeEditar);
   const [contratos, setContratos] = useState<{ id: string; numero: string; status: string }[] | null>(null);
+  const [obras, setObras] = useState<{ id: string; numero: string; titulo: string }[] | null>(null);
+  const [gerandoObra, setGerandoObra] = useState(false);
   const [ata, setAta] = useState({ ataNumero: l.ataNumero ?? "", ataAssinadaEm: l.ataAssinadaEm ?? "", ataValidaAte: l.ataValidaAte ?? "" });
   const [errosAta, setErrosAta] = useState<Record<string, string>>({});
   const [valorFinal, setValorFinal] = useState(l.valorProposta != null ? dinheiro(l.valorProposta) : "");
@@ -48,6 +52,10 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
     if (!podeEditar || !f.veContratos || !l.clienteId) { setContratos(null); return; }
     fetch(`/api/licitacoes/${l.id}/contratos`).then((r) => (r.ok ? r.json() : null)).then((d) => setContratos(d?.contratos ?? [])).catch(() => setContratos([]));
   }, [podeEditar, f.veContratos, l.id, l.clienteId]);
+  useEffect(() => {
+    if (!podeEditar || !f.veObras || !l.clienteId) { setObras(null); return; }
+    fetch(`/api/licitacoes/${l.id}/obras`).then((r) => (r.ok ? r.json() : null)).then((d) => setObras(d?.obras ?? [])).catch(() => setObras([]));
+  }, [podeEditar, f.veObras, l.id, l.clienteId]);
 
   async function com(chave: string, fazer: () => Promise<unknown>) { setOcupado(chave); await fazer(); setOcupado(null); }
   const descricaoOS = `${l.numero}: ${l.objeto}`.slice(0, 500);
@@ -89,13 +97,40 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
                     : <p className="text-sm text-ink">—</p>}
             </Campo>
           )}
+          {f.veObras && (
+            <Campo rotulo="Obra">
+              {f.obra
+                ? (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Link href={`/projetos/${f.obra.id}`} className="font-medium text-acento hover:underline" data-obra-vinculada>Obra {f.obra.numero}</Link>
+                    {podeEditar && <button type="button" className="text-xs text-ink-muted hover:text-ink" onClick={() => void com("obra", () => acao({ acao: "obra", projetoId: null }, "Obra solta."))}>Soltar</button>}
+                  </div>
+                )
+                : !l.clienteId
+                  ? <p className="text-xs text-ink-muted">Escolha o cliente antes.</p>
+                  : podeEditar
+                    ? (
+                      <Select value="" onChange={(e) => e.target.value && void com("obra", () => acao({ acao: "obra", projetoId: e.target.value }, "Obra vinculada."))}
+                        placeholder={obras == null ? "Carregando" : obras.length ? "Vincular uma obra" : "Nenhuma obra deste cliente"} disabled={!obras?.length} data-vincular-obra>
+                        {(obras ?? []).map((o) => <option key={o.id} value={o.id}>{o.numero} · {o.titulo}</option>)}
+                      </Select>
+                    )
+                    : <p className="text-sm text-ink">—</p>}
+            </Campo>
+          )}
         </div>
         {l.clienteId && (
           <div className="flex flex-wrap gap-2">
             {f.veContratos && podeCriarContrato && !f.contrato && (
-              <Link href={`/contratos/novo?clienteId=${l.clienteId}`} className="inline-flex items-center gap-1.5 rounded-md border border-surface-border bg-white px-3 py-1.5 text-xs font-medium text-acento hover:bg-acento-claro" data-gerar-contrato>
+              <Link href={`/contratos/novo?licitacaoId=${l.id}&clienteId=${l.clienteId}`} className="inline-flex items-center gap-1.5 rounded-md border border-surface-border bg-white px-3 py-1.5 text-xs font-medium text-acento hover:bg-acento-claro" data-gerar-contrato>
                 <FilePlus2 className="w-4 h-4" aria-hidden /> Gerar contrato
               </Link>
+            )}
+            {f.veObras && podeCriarObra && !f.obra && (
+              <button type="button" onClick={() => setGerandoObra(true)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-surface-border bg-white px-3 py-1.5 text-xs font-medium text-acento hover:bg-acento-claro" data-gerar-obra>
+                <Building2 className="w-4 h-4" aria-hidden /> Gerar obra
+              </button>
             )}
             {podeCriarOS && (
               <Link href={`/ordens/nova?clienteId=${l.clienteId}&descricao=${encodeURIComponent(descricaoOS)}`} className="inline-flex items-center gap-1.5 rounded-md border border-surface-border bg-white px-3 py-1.5 text-xs font-medium text-acento hover:bg-acento-claro" data-abrir-os>
@@ -104,7 +139,13 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
             )}
           </div>
         )}
-        {f.veContratos && !f.contrato && l.clienteId && <p className="text-xs text-ink-muted">Depois de gerar o contrato, vincule aqui.</p>}
+        {l.clienteId && ((f.veContratos && !f.contrato) || (f.veObras && !f.obra)) && (
+          <p className="text-xs text-ink-muted">Depois de gerar {f.veContratos && !f.contrato ? (f.veObras && !f.obra ? "o contrato ou a obra" : "o contrato") : "a obra"}, vincule aqui.</p>
+        )}
+        {gerandoObra && l.clienteId && (
+          <ProjetoGaveta aberto={gerandoObra} onFechar={() => setGerandoObra(false)} usuarios={f.pessoas}
+            inicial={{ ...obraDaLicitacao(l), clienteNome: f.cliente?.nome ?? null }} />
+        )}
       </Bloco>
 
       <Bloco titulo="Ata de registro de preços" dado="ata"
@@ -149,6 +190,11 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
             </Button>
             <Dica texto="Reparte o valor final na proporção da proposta. O preço final de cada linha pode ser ajustado depois." rotulo="Sobre o valor final" />
           </div>
+        )}
+        {temItens && valorFinalPorRepartir({ etapa: l.etapa, valorProposta: l.valorProposta, totalProposta: f.totais.proposta, itens: f.itens }) && (
+          <p className="text-xs font-medium text-atencao-texto" role="alert" data-valor-por-repartir>
+            Ganha por {formatarMoeda(l.valorProposta ?? 0)}, e a planilha soma {formatarMoeda(f.totais.proposta)}. Reparta nas linhas para o saldo bater.
+          </p>
         )}
         {temItens && (
           <>

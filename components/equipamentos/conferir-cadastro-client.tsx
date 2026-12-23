@@ -14,6 +14,7 @@ import {
   ROTULO_ACAO, ROTULO_SITUACAO, type AcaoAlteracao, type GrupoMesmoModelo, type ModoCorrecao, type SituacaoAlteracao,
 } from "@/lib/equipamento/alteracoes-campo";
 import type { AlteracaoNaLista } from "@/lib/equipamento/alteracoes-campo-server";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 
 /**
  * A24/A30: Equipamentos › Conferir cadastro (o servidor carrega; aqui as duas abas e os cliques).
@@ -45,6 +46,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
   const router = useRouter();
   const [aba, setAba] = useState(abaInicial);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const { visiveis, rodape } = useAosPoucos(alteracoes, String(todas));
   const pendentes = alteracoes.filter((a) => a.situacao === "PENDENTE").length;
 
   const url = (p: { ver?: string | null; equipamentoId?: string | null; aba?: string | null }) => {
@@ -68,7 +70,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
     try {
       const r = await fetch(`/api/equipamentos/alteracoes-campo/${a.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível gravar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast(`${ROTULO_SITUACAO[d.situacao as SituacaoAlteracao] ?? "Feito"}: ${a.rotulo} de ${a.equipamento.titulo}.`);
       router.refresh();
     } catch {
@@ -91,7 +93,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
     try {
       const r = await fetch("/api/equipamentos/mesmo-modelo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chave: g.chave, tipoEquipamentoId: t.tipoId }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível gravar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast(`${d.alterados} ${d.alterados === 1 ? "equipamento passou" : "equipamentos passaram"} a ${t.tipoNome}.`);
       router.refresh();
     } catch {
@@ -153,7 +155,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
             </div>
           ) : (
             <ul className="space-y-2">
-              {alteracoes.map((a) => (
+              {visiveis.map((a) => (
                 <li key={a.id} className="bg-white rounded-card border border-surface-border p-3 sm:p-4" data-alteracao={a.id} data-situacao={a.situacao}>
                   <div className="flex flex-col lg:flex-row lg:items-center gap-3">
                     <div className="min-w-0 flex-1 space-y-1.5">
@@ -202,6 +204,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
               ))}
             </ul>
           )}
+          {rodape}
         </div>
       )}
 

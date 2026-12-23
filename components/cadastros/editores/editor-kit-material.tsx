@@ -36,7 +36,7 @@ const lerNum = (t: string) => (t.trim() ? numeroDigitado(t) ?? t.trim() : null);
  * O comportamento de cada item vem da categoria do produto (E3.1) e o custo somado é só referência
  * (custo médio × quantidade). Grava pela rota genérica.
  */
-export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
+export function EditorKitMaterial({ item, copiaDe, aberto, onFechar, onSalvo }: EditorCadastroProps) {
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [itens, setItens] = useState<ItemEdit[]>([]);
@@ -52,17 +52,18 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
 
   useEffect(() => {
     if (!aberto) return;
-    setErro(""); setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? ""); setItens([]); setItensOk(!item);
-    setComprimento(textoNum(item?.comprimentoPadrao)); setValorMetro(textoNum(item?.valorMetroAdicional));
-    if (!item) return;
+    const base = item ?? copiaDe;
+    setErro(""); setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : "")); setDescricao((base?.descricao as string | null) ?? ""); setItens([]); setItensOk(!base);
+    setComprimento(textoNum(base?.comprimentoPadrao)); setValorMetro(textoNum(base?.valorMetroAdicional));
+    if (!base) return;
     let cancelado = false;
     setCarregando(true);
-    fetch(`/api/cadastros/kits-material/${item.id}`, { cache: "no-store" })
+    fetch(`/api/cadastros/kits-material/${base.id}`, { cache: "no-store" })
       .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { setItens(paraEdicao(d.itens)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens do kit."); })
-      .catch(() => { if (!cancelado) setErro("Erro de conexão ao carregar os itens."); })
+      .catch(() => { if (!cancelado) setErro("Sem conexão: os itens não foram carregados. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
     return () => { cancelado = true; };
-  }, [aberto, item]);
+  }, [aberto, item, copiaDe]);
 
   const produtoDe = (id: string) => produtos.itens.find((p) => p.id === id) ?? null;
   const ids = useMemo(() => itens.map((i) => i.produtoId).filter(Boolean), [itens]);
@@ -106,7 +107,7 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
         <FormField label="Nome" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Kit instalação split 12k" maxLength={120} /></FormField>
         <FormField label="Descrição"><Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} maxLength={1000} /></FormField>
         <div className="grid grid-cols-2 gap-3" data-metros-kit>
-          <FormField label="Comprimento padrão (m)" dica="Opcional. Os metros de linha que o kit já cobre (ex.: 3 m). No orçamento e na OS, a linha do serviço ganha o campo Metros de linha.">
+          <FormField label="Comprimento padrão (m)" dica="Opcional: os metros de linha que o kit já cobre (ex.: 3 m). No orçamento e na OS, a linha do serviço ganha o campo Metros de linha.">
             <Input inputMode="decimal" value={comprimento} onChange={(e) => setComprimento(e.target.value)} placeholder="Ex.: 3" data-comprimento-kit />
           </FormField>
           <FormField label="Valor do metro adicional (R$)" dica="O que o serviço soma por metro além do padrão (no lugar do preço de venda de cada material que acompanha os metros).">
@@ -117,7 +118,7 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
         <div>
           <div className="flex items-center gap-1 mb-2">
             <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider">Itens do kit</h5>
-            <Dica rotulo="Itens do kit" texto="Produto + quantidade por kit. Material ou Peça vem do Uso de cada produto. Alterar o kit atualiza todos os serviços que o usam; no orçamento/OS vira uma cópia editável." />
+            <Dica rotulo="Itens do kit" texto="Produto e quantidade por kit; Material ou Peça vem do Uso de cada produto. Alterar o kit muda os serviços que o usam; no orçamento e na OS, ele vira cópia editável." />
           </div>
           <div className="space-y-2">
             {carregando && <p className="text-sm text-ink-subtle text-center py-4">Carregando itens…</p>}

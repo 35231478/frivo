@@ -29,7 +29,7 @@ describe("resumo.csv", () => {
     const csv = resumoCsv([nota({}), nota({ id: "n2", numero: "2026000351", status: "CANCELADO", valorServicos: 420.5, issRetido: true })]);
     expect(csv.startsWith("\uFEFF")).toBe(true);
     const linhas = csv.slice(1).trim().split("\r\n");
-    expect(linhas[1]).toBe("2026000388;28/11/2026;Autorizada;Colégio;11.222.333/0001-81;680,00;Não;AB12;");
+    expect(linhas[1]).toBe("2026000388;28/11/2026;Emitida;Colégio;11.222.333/0001-81;680,00;Não;AB12;");
     expect(linhas[2]).toBe("2026000351;28/11/2026;Cancelada;Colégio;11.222.333/0001-81;420,50;Sim;AB12;");
   });
   it("o que não baixou vai na observação; texto com ponto e vírgula ou aspas fica entre aspas", () => {
@@ -50,7 +50,7 @@ describe("totais", () => {
 
 describe("tela", () => {
   it("Mais ações da central tem 'Baixar as NFS-e do período'; o envio ao contador não está aqui", () => {
-    expect(ler("components/fiscal/notas-central.tsx")).toContain("<LoteNotas />");
+    expect(ler("components/fiscal/notas-central.tsx")).toContain("<LoteNotas vazio=");
     const lote = ler("components/fiscal/lote-notas.tsx");
     expect(lote).toContain("Baixar as NFS-e do período");
     expect(lote).toContain("/api/fiscal/notas/lote?");

@@ -9,6 +9,7 @@ import { doisFatoresLigado, perfilExigeDoisFatores } from "@/lib/acesso/dois-fat
 import {
   SELECT_LOGIN_CONVITE, cancelarConviteLogin, convidarLogin, estadoDoConvite,
 } from "@/lib/acesso/convite-acesso";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -76,21 +77,32 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json({ email: atual.email, temLogin: true, acessoAtivo: atual.ativo, role: atual.role, ...(await estadoDoConvite(atual)), doisFatores: await doisFatoresDe(atual), ...extra });
   };
 
+  const trilha = (acao: string, mudancas: string[]) =>
+    registrarTrilha({ empresaId: eu.empresaId, usuarioId: eu.id, grupo: "ACESSO", acao, nome: u.nome, mudancas });
+  const situacao = async () => {
+    const agora = await prisma.usuario.findUnique({ where: { id: u.id }, select: { ativo: true } });
+    return agora && agora.ativo !== u.ativo ? [`Situação: ${u.ativo ? "Ativo → Inativo" : "Inativo → Ativo"}`] : [];
+  };
+
   // Perdeu o celular: o administrador desliga o 2FA da pessoa (a própria pessoa desliga em Meu perfil, com a senha)
   if (body?.acao === "zerar-2fa") {
     if (!doisFatoresLigado(u)) return NextResponse.json({ erro: "A verificação em duas etapas desta pessoa já está desligada." }, { status: 409 });
     await desativarDoisFatores(u.id, eu.id);
+    await trilha("Zerou a verificação em duas etapas de", ["Verificação em duas etapas: Sim → Não"]);
     return resposta();
   }
 
   if (body?.acao === "cancelar") {
     const r = await cancelarConviteLogin(u, { podeInativar: trava(false) });
-    return r.ok ? resposta() : NextResponse.json({ erro: r.erro }, { status: r.status });
+    if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
+    await trilha("Cancelou o convite de acesso de", await situacao());
+    return resposta();
   }
   if (body?.acao !== "convidar") return NextResponse.json({ erro: "Ação inválida." }, { status: 400 });
   // Quem já entrou e foi inativado volta pelo "Reativar" da lista (com a senha dele), não por convite
   const r = await convidarLogin(u, { enviadoPorId: eu.id, baseUrl: urlBasePublica(req.nextUrl.origin), porEmail: body?.canal !== "link", podeReativar: trava(true) });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   const { ok: _ok, ...convite } = r;
+  await trilha("Enviou o convite de acesso de", await situacao());
   return resposta(convite);
 }

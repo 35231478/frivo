@@ -1,5 +1,7 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
+import { PADRAO_FATURAR_MES } from "@/lib/config/padroes";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -40,7 +42,7 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
     try {
       const r = await fetch("/api/configuracoes/faturar-mes", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast(cfg.auto ? `Salvo. As faturas saem sozinhas no dia ${cfg.dia}.` : "Salvo.");
       if (cfg.auto && responsavelSemAcesso) setAssumiu(true);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
@@ -85,7 +87,8 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
       </section>
 
       {podeEditar && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          <VoltarAoPadrao aplicar={() => mudar({ corte: PADRAO_FATURAR_MES.faturarMesCorte, auto: PADRAO_FATURAR_MES.faturarMesAuto, dia: PADRAO_FATURAR_MES.faturarMesDia })} />
           <Button onClick={salvar} loading={salvando} data-salvar-faturar-mes>Salvar</Button>
         </div>
       )}

@@ -30,6 +30,7 @@ import {
   rotuloOrigem, tituloDaOcorrencia, type EtapaOcorrencia, type EventoOcorrencia, type TipoOcorrencia,
 } from "@/lib/ocorrencias/regras";
 import type { LinhaPainel } from "@/lib/ocorrencias/servidor";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 /** O link com cara do botão secundário pequeno */
@@ -59,7 +60,7 @@ export interface PropsPainel {
  * em aberto e a etapa, as ações em lote (gerar orçamento juntando o mesmo local, agendar corretiva, dispensar) e a
  * gaveta com o histórico, as fotos do problema e as ações de cada uma.
  */
-const AJUDA = "Equipamentos parados e em atenção, reclamações e impedimentos até a solução. Abre sozinha quando o técnico conclui a visita com o equipamento em Atenção ou Parado, ou não consegue concluir. Quem trata cada tipo fica em Configurações › Pendências técnicas.";
+const AJUDA = "Abre sozinha quando o técnico deixa o equipamento em Atenção ou Parado, ou não consegue concluir. Quem trata cada tipo fica em Configurações › Pendências técnicas.";
 
 export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrcar, podeCriarOs }: PropsPainel) {
   const router = useRouter();
@@ -103,11 +104,13 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
   const lista = linhas ?? [];
   const escolhidas = lista.filter((l) => marcadas.has(l.id));
   const alternar = (id: string) => setMarcadas((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const todas = lista.length > 0 && lista.every((l) => marcadas.has(l.id));
+  const { visiveis, rodape } = useAosPoucos(lista, [aba, situacao, etapa, busca, minhas].join("|"));
+  // "Escolher todas" vale para as que estão na tela
+  const todas = visiveis.length > 0 && visiveis.every((l) => marcadas.has(l.id));
   // As colunas da lista (componente único: esconder, arrastar, largura e "Restaurar padrão", salvo por usuário)
   const COLUNAS_OCORRENCIAS: ColunaPro[] = [
     { id: "escolher", titulo: "Escolher", fixa: true, largura: 40,
-      cabecalho: <input type="checkbox" aria-label="Escolher todas" checked={todas} onChange={() => setMarcadas(todas ? new Set() : new Set(lista.map((l) => l.id)))} /> },
+      cabecalho: <input type="checkbox" aria-label="Escolher todas" checked={todas} onChange={() => setMarcadas(todas ? new Set() : new Set(visiveis.map((l) => l.id)))} /> },
     { id: "pendencia", titulo: "Pendência", obrigatoria: true, minimo: 220 },
     { id: "cliente", titulo: "Cliente", largura: 200 },
     { id: "etapa", titulo: "Etapa", largura: 150 },
@@ -195,7 +198,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
               <>
                 <TabelaPro
                   tela="ocorrencias" colunas={COLUNAS_OCORRENCIAS} atributos={{ "data-tabela-ocorrencias": true }}
-                  linhas={lista.map((l): LinhaPro => ({
+                  linhas={visiveis.map((l): LinhaPro => ({
                     id: l.id, aoAbrir: () => setAberta(l.id), atributos: { "data-ocorrencia": l.id },
                     classe: marcadas.has(l.id) ? "bg-acento-claro/30" : undefined,
                     celulas: {
@@ -223,7 +226,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
                   }))}
                   cartoes={
                   <ul className="md:hidden space-y-2" data-cartoes-ocorrencias>
-                    {lista.map((l) => (
+                    {visiveis.map((l) => (
                       <li key={l.id} className={cn("card p-3 flex gap-3", marcadas.has(l.id) && "ring-2 ring-acento")} data-ocorrencia={l.id}>
                         <input type="checkbox" className="mt-1" aria-label={`Escolher ${tituloDa(l)}`} checked={marcadas.has(l.id)} onChange={() => alternar(l.id)} />
                         <button type="button" className="text-left min-w-0 flex-1" onClick={() => setAberta(l.id)}>
@@ -240,6 +243,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
                   </ul>
                   }
                 />
+                {rodape}
               </>
             )}
           </div>
@@ -288,7 +292,7 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensa
     try {
       const r = await fetch(`/api/ocorrencias/${l.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(corpo) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setResolvendo(false); setTexto("");
       await aoMudar(msg);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -402,7 +406,7 @@ function ModalEditar({ linha: l, aoFechar, aoMudar }: { linha: LinhaPainel; aoFe
     try {
       const r = await fetch(`/api/ocorrencias/${l.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ acao: "editar", descricao, equipamentoId: equipamentoId || null }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       aoFechar();
       await aoMudar("Pendência salva.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -577,7 +581,7 @@ function ModalRegistrar({ tipos, aoFechar, aoMudar, aoRegistrar }: {
           </Select>
         </FormField>
         <FormField label="Cliente" required error={erros.clienteId}>
-          <ClienteCombobox value={clienteId} onChange={(id) => setClienteId(id)} error={!!erros.clienteId} />
+          <ClienteCombobox soDoTipo value={clienteId} onChange={(id) => setClienteId(id)} error={!!erros.clienteId} />
         </FormField>
         <FormField label="Equipamento">
           <Select aria-label="Equipamento" value={equipamentoId} onChange={(e) => setEquipamentoId(e.target.value)} disabled={!clienteId}>

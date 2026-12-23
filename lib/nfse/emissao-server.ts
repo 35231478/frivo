@@ -21,16 +21,33 @@ import { emailsSugeridos } from "@/lib/nfse/emails-server";
 import { digitos } from "@/lib/documento";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
-import { rotuloMunicipio, servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
+import { codigoCidadeTomador, type EnderecoTomador, type FiscalEmitente } from "@/lib/nfse/cidade-tomador";
+import { codigoIbgeDaCidade } from "@/lib/municipios/municipios-server";
+import { rotuloMunicipio, SELECT_REGRA_SERVICO, servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
 import { locaisDasLinhas, municipioDoPrestador, municipiosDosLocais, regrasIss } from "@/lib/fiscal/iss-municipio-server";
 import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
+import { concluirSubstituicao, notaASubstituir } from "@/lib/nfse/cancelamento-server";
 import {
   agruparNotas, aguardandoResposta, corpoNotaPlugNotas, levaIbsCbs, pendenciasIbsCbs, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
   pendenciasMedicao, pendenciasNotas, pendenciasTomador, statusVivo,
   type GrupoNota, type ItemEmissao, type Pendencia, type ResultadoConsulta, type StatusNota, type TomadorEmissao,
 } from "@/lib/nfse/nota";
+
+/**
+ * A nota nova que substitui outra leva o id da antiga no PlugNotas; no Padrão Nacional também o código (9 = outros) e
+ * o motivo escrito por quem pediu a substituição
+ */
+async function camposDaSubstituicao(substituiNotaId: string | null, padraoNacional: boolean) {
+  if (!substituiNotaId) return {};
+  const antiga = await prisma.notaFiscal.findUnique({ where: { id: substituiNotaId }, select: { plugnotasId: true, cancelamentoMotivo: true } });
+  if (!antiga?.plugnotasId) return {};
+  return {
+    idNotaSubstituida: antiga.plugnotasId,
+    ...(padraoNacional ? { codigoMotivoNfseSubstituida: "9", motivoNfseSubstituida: antiga.cancelamentoMotivo ?? "Substituição a pedido do prestador" } : {}),
+  };
+}
 
 export class ErroEmissao extends Error {
   constructor(message: string, public status = 400, public pendencias?: Pendencia[]) { super(message); }
@@ -51,27 +68,28 @@ const SELECT_SERVICO = {
   issRetido: true, issDevidoNoLocal: true, cnae: true, discriminacaoPadrao: true,
   // Reforma tributária: a classificação do IBS/CBS própria do serviço (vazio = o padrão da empresa)
   ibscbsClassTrib: true, ibscbsIndOp: true,
+  // Frente F, item 7: a regra do serviço por cidade de prestação (alíquota, ISS retido, código municipal)
+  municipios: { select: SELECT_REGRA_SERVICO },
 } as const;
 
 /* ───────── Código IBGE da cidade do cliente ───────── */
 const cacheIbge = new Map<string, { codigo: string | null; ate: number }>();
 const HORA = 3_600_000;
 
-async function codigoCidadeTomador(c: { cep?: string | null; cidade?: string | null; estado?: string | null }, fiscal: { codigoMunicipio: string | null; municipioNome: string | null; municipioUf: string | null } | null) {
-  const cidade = c.cidade?.trim() ?? "";
-  const uf = c.estado?.trim().toUpperCase() ?? "";
-  if (!cidade || !/^[A-Z]{2}$/.test(uf)) return null;
-  // Mesma cidade do emitente (o caso mais comum): o código já está nos Dados fiscais
-  if (fiscal?.codigoMunicipio && fiscal.municipioUf?.toUpperCase() === uf && normalizarNome(fiscal.municipioNome ?? "") === normalizarNome(cidade)) {
-    return fiscal.codigoMunicipio;
-  }
-  const chave = `${digitos(c.cep ?? "")}|${uf}|${normalizarNome(cidade)}`;
-  const guardado = cacheIbge.get(chave);
-  if (guardado && guardado.ate > Date.now()) return guardado.codigo;
-  const m = await buscarMunicipio({ cep: c.cep, cidade, uf });
-  const codigo = m && m.uf === uf ? m.codigo : null;
-  cacheIbge.set(chave, { codigo, ate: Date.now() + (codigo ? 24 * HORA : HORA / 12) });
-  return codigo;
+/** O código IBGE da cidade do cliente (ver lib/nfse/cidade-tomador.ts); a busca de fora fica em cache */
+function codigoDoTomador(c: EnderecoTomador, fiscal: FiscalEmitente | null) {
+  return codigoCidadeTomador(c, fiscal, {
+    daLista: codigoIbgeDaCidade,
+    deFora: async ({ cep, cidade, uf }) => {
+      const chave = `${digitos(cep ?? "")}|${uf}|${normalizarNome(cidade)}`;
+      const guardado = cacheIbge.get(chave);
+      if (guardado && guardado.ate > Date.now()) return guardado.codigo;
+      const m = await buscarMunicipio({ cep, cidade, uf });
+      const codigo = m && m.uf === uf ? m.codigo : null;
+      cacheIbge.set(chave, { codigo, ate: Date.now() + (codigo ? 24 * HORA : HORA / 12) });
+      return codigo;
+    },
+  });
 }
 
 /* ───────── Carregar e preparar ───────── */
@@ -86,7 +104,7 @@ async function carregar(empresaId: string, medicaoId: string) {
         itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } } } },
         nfs: true,
         contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, contratoId: true, refAno: true, refMes: true, contrato: { select: { observacaoNota: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true } } } },
-        notasFiscais: { select: { id: true, status: true, numero: true, itens: { select: { medicaoItemId: true } } } },
+        notasFiscais: { select: { id: true, status: true, numero: true, cancelamentoStatus: true, itens: { select: { medicaoItemId: true } } } },
       },
     }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnaePrincipal: true, fiscal: true } }),
@@ -134,7 +152,8 @@ const ambienteDe = (fiscal: Carga["fiscal"]): Ambiente => (fiscal?.ambiente === 
 
 /** Itens da medição com o que a emissão precisa (e se já estão numa nota viva) */
 function itensDe(c: Carga): ItemEmissao[] {
-  const emNota = new Set(c.medicao.notasFiscais.filter((n) => statusVivo(n.status)).flatMap((n) => n.itens.map((i) => i.medicaoItemId)));
+  // A nota que vai ser substituída (lib/nfse/cancelamento-server) solta os serviços para a nota nova
+  const emNota = new Set(c.medicao.notasFiscais.filter((n) => statusVivo(n.status) && n.cancelamentoStatus !== "SUBSTITUINDO").flatMap((n) => n.itens.map((i) => i.medicaoItemId)));
   return c.medicao.itens.map((it, k) => ({
     id: it.id,
     tipo: it.tipo,
@@ -158,9 +177,9 @@ function nfManual(c: Carga): string | null {
 async function tomadorDe(c: Carga, codigoCidade: string | null): Promise<TomadorEmissao> {
   const cl = c.medicao.cliente;
   return {
-    id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj, email: await emailCobranca(cl),
+    id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj ?? "", email: await emailCobranca(cl),
     endereco: cl.endereco, numero: cl.numero, complemento: cl.complemento, bairro: cl.bairro,
-    cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade,
+    cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade, tipoPessoa: cl.tipoPessoa,
   };
 }
 
@@ -180,7 +199,7 @@ async function preparar(empresaId: string, medicaoId: string) {
   const retencoes = calcularRetencoes(baseRetencoes(c.medicao), retencoesDaMedicao(c.medicao));
   const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa, retencoes, ibscbsPadrao: c.fiscal };
   const grupos = agruparNotas(itens, Number(c.medicao.valorTotal) - Number(c.medicao.valorLiquido), opcoes, { medicaoNumero: c.medicao.numero, osNumeros: numerosOs(c), referencia: referenciaDaNota(c), observacao: observacaoDaNota(c) });
-  const tomador = await tomadorDe(c, await codigoCidadeTomador(c.medicao.cliente, c.fiscal));
+  const tomador = await tomadorDe(c, await codigoDoTomador(c.medicao.cliente, c.fiscal));
   const pendencias = [
     ...pendenciasEmitente(emitente),
     ...pendenciasMedicao({ id: c.medicao.id, numero: c.medicao.numero, status: c.medicao.status, nfManual: nfManual(c) }, LABELS_STATUS_MEDICAO[c.medicao.status] ?? c.medicao.status),
@@ -216,7 +235,7 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
     ambienteLabel: LABEL_AMBIENTE[p.ambiente],
     // Para o bloco "Informações do Cliente" da emissão (o que vai como tomador na nota)
     tomador: {
-      nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj, email: p.tomador.email ?? null, cep: p.tomador.cep ?? null, endereco: p.tomador.endereco ?? null,
+      id: p.tomador.id, nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj, tipoPessoa: p.tomador.tipoPessoa ?? null, email: p.tomador.email ?? null, cep: p.tomador.cep ?? null, endereco: p.tomador.endereco ?? null,
       numero: p.tomador.numero ?? null, complemento: p.tomador.complemento ?? null, bairro: p.tomador.bairro ?? null,
       cidade: p.tomador.cidade ?? null, estado: p.tomador.estado ?? null,
       // Frente F, item 3b: os e-mails que vão receber a nota (não vão ao PlugNotas; o tomador leva só o `email`)
@@ -293,21 +312,26 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
   const notas = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM medicoes WHERE id = ${medicaoId} FOR UPDATE`;
     const ocupados = await tx.notaFiscalItem.findMany({
-      where: { medicaoItemId: { in: grupos.flatMap((g) => g.itens.map(({ item }) => item.id)) }, nota: { status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } } },
+      where: {
+        medicaoItemId: { in: grupos.flatMap((g) => g.itens.map(({ item }) => item.id)) },
+        nota: { status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] }, OR: [{ cancelamentoStatus: null }, { cancelamentoStatus: { not: "SUBSTITUINDO" } }] },
+      },
       select: { id: true },
     });
     if (ocupados.length) throw new ErroEmissao("Outra emissão desta medição acabou de começar. Atualize a tela.", 409);
     const criadas = [];
     for (const g of grupos) {
+      const substitui = await notaASubstituir(medicaoId, g.itens.map(({ item }) => item.id));
       criadas.push(await tx.notaFiscal.create({
         data: {
           empresaId, medicaoId, ordemServicoId: o.ordemServicoId ?? null, clienteId: p.c.medicao.clienteId, contaReceberId,
+          substituiNotaId: substitui?.id ?? null,
           origem: o.origem, ambiente: p.ambiente, status: "ENVIANDO", grupo: g.chave,
           codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao, aliquotaIss: g.aliquota, issRetido: g.retido,
           // a classificação do IBS/CBS que vai na nota (só no Padrão Nacional)
           ...(levaIbsCbs({ padraoNacional, ibscbs: g.ibscbs }) ? { ibscbsClassTrib: g.ibscbs!.classTrib, ibscbsIndOp: g.ibscbs!.indOp } : {}),
           valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
-          tomadorCpfCnpj: digitos(p.tomador.cpfCnpj), tomadorNome: p.tomador.nome.trim(), emitidaPorId: ator.id,
+          tomadorCpfCnpj: digitos(p.tomador.cpfCnpj ?? ""), tomadorNome: p.tomador.nome.trim(), emitidaPorId: ator.id,
           emailsEnvio: normalizarEmails(o.emails),
           itens: {
             create: g.itens.map(({ item, desconto }) => ({
@@ -325,10 +349,13 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
   const resultado = [];
   for (const [i, nota] of notas.entries()) {
     const g = grupos[i];
-    const corpo = corpoNotaPlugNotas({
-      id: nota.id, prestadorCnpj, tomador: p.tomador, servico: g.servico, discriminacao: g.discriminacao,
-      valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional, ibscbs: g.ibscbs,
-    });
+    const corpo = {
+      ...corpoNotaPlugNotas({
+        id: nota.id, prestadorCnpj, tomador: p.tomador, servico: g.servico, discriminacao: g.discriminacao,
+        valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional, ibscbs: g.ibscbs,
+      }),
+      ...(await camposDaSubstituicao(nota.substituiNotaId, padraoNacional)),
+    };
     try {
       const r = await emitirNfse(p.ambiente, corpo);
       await prisma.notaFiscal.update({ where: { id: nota.id }, data: { plugnotasId: r.id, protocolo: r.protocolo, status: "PROCESSANDO", motivo: null } });
@@ -418,6 +445,8 @@ export async function aplicarEfeitosAutorizacao(notaId: string, usuarioId: strin
 }
 
 async function efeitosAutorizacao(notaId: string, usuarioId: string | null) {
+  // Substituta autorizada: a antiga sai antes (cancelada, e o nº dela fora da fatura) para a conta abaixo não a contar
+  await concluirSubstituicao(notaId, usuarioId);
   const nota = await prisma.notaFiscal.findUnique({ where: { id: notaId } });
   if (!nota?.medicaoId) return;
   const medicao = await prisma.medicao.findUnique({
@@ -495,7 +524,7 @@ const SELECT_NOTA = {
   medicao: { select: { id: true, numero: true, avulsa: true } },
   emitidaPor: { select: { nome: true } },
   itens: { select: { descricao: true, valorTotal: true } },
-  eventos: { orderBy: { criadoEm: "desc" as const }, take: 20, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
+  eventos: { orderBy: { criadoEm: "desc" as const }, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
 } as const;
 
 export async function listarNotas(empresaId: string, filtro: { medicaoId?: string; ordemServicoId?: string }) {

@@ -59,11 +59,13 @@ export const AMOSTRA_EMAIL: Record<VariavelEmail, string> = {
   rt_nome: "Ana Souza", art_numero: "ART-1234567", art_termino: "31/07/2026", art_situacao: "vence em 30 dias",
   dados_art: "<ul><li>Contratante: João Silva</li><li>Término: 31/07/2026</li></ul>", link_renovacao: "#",
   mensagem_escritorio: "A ART vence em 30 dias.", mensagem_relatorio: "<p>O relatório da OS-9267 está disponível.</p>",
-  prazo_vencimento: "vence em 3 dias", pmoc_nome: "PMOC 2026/2027", vigencia: "01/07/2026 a 30/06/2027",
+  prazo_vencimento: "em 3 dias", pmoc_nome: "PMOC 2026/2027", vigencia: "01/07/2026 a 30/06/2027",
   obra: "Obra Edifício Exemplo", medicao: "Medição 2", periodo: "01/06/2026 a 30/06/2026", aditivo: "Aditivo 1",
   autor_comentario: "Maria Souza", mensagem_comentario: "A visita ficou para quinta-feira.", anexos_comentario: "",
   agendamento_nome: "Fechamento do mês", mensagem_pacote: "<p>O pacote tem 12 notas e 3 extratos.</p>", link_pacote: "#",
   numero_nota: "1234", referencia: "Junho/2026",
+  data_visita: "terça-feira, 23/12/2026 às 14:00",
+  valor_atual: "R$ 1.250,00", valor_novo: "R$ 1.305,75", indice_reajuste: "IPCA", percentual_reajuste: "4,46%",
 };
 
 /** Os dados da prévia só com o que o modelo recebe: a prévia mostra o branco que o e-mail teria */

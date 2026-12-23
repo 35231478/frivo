@@ -46,7 +46,7 @@ export function EditarLancamentoConciliado({ l, onFechar, onSalvo, onDesfazer }:
     try {
       const rota = l.lista === "pagar" ? `/api/contas-pagar/${encodeURIComponent(l.id)}` : `/api/contas-receber/${encodeURIComponent(l.id)}`;
       const res = await fetch(rota, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ descricao: descricao.trim() }) }).catch(() => null);
-      if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Descrição salva.");
       onSalvo();
     } finally { setSalvando(false); }

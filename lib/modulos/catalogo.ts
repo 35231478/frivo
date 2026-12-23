@@ -280,8 +280,9 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // com o App desligado ela mostra o aviso no lugar das opções do app.
     rotas: ["/tecnico", "/api/tecnico"], permissoes: [],
     // NUNCA barradas: a fila do aparelho (concluir a OS não pode se perder), a fila do checklist do veículo (Frota) e
-    // a posição (responde "rastreio desligado" para o app parar de capturar, como faz quando a empresa desliga o rastreio).
-    foraDoGate: ["/api/tecnico/sync", "/api/tecnico/checklist-diario", "/api/tecnico/posicao"],
+    // a posição (responde "rastreio desligado" para o app parar de capturar, como faz quando a empresa desliga o rastreio). A rota
+    // da sessão diz ao aparelho se o acesso foi encerrado.
+    foraDoGate: ["/api/tecnico/sync", "/api/tecnico/checklist-diario", "/api/tecnico/posicao", "/api/tecnico/sessao"],
   },
   {
     id: "mapa", nome: "Mapa da equipe", icone: "MapPinned", categoria: "campo", gateAtivo: true,
@@ -359,7 +360,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     id: "frivoIa", nome: "Frivo IA", icone: "Bot", categoria: "operacao", gateAtivo: true, padraoDesligado: true,
     descricao: "Perguntas sobre OS, clientes, contratos e financeiro, respondidas com os dados do sistema.",
     aoDesligar: "O histórico de uso fica guardado; o ícone e o chat somem até religar.",
-    rotas: ["/frivo-ia", "/api/ia/chat", "/configuracoes/frivo-ia", "/api/contas-pagar/ler-documento"],
+    rotas: ["/frivo-ia", "/api/ia/chat", "/configuracoes/frivo-ia", "/api/contas-pagar/ler-documento", "/api/manuais", "/equipamentos/manuais"],
     permissoes: [],
   },
 ];

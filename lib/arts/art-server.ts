@@ -11,6 +11,7 @@ import { decodificarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { diaCivilDeChave } from "@/lib/fuso";
 import { alvosDaArt, DIAS_AVISO_PADRAO, DIAS_LEMBRETE_PADRAO, situacaoDoTermino, type ArtInput, type ItemArtInput, type SituacaoArt } from "@/lib/arts/art";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 export class ErroArt extends Error {
   constructor(message: string, public status = 400, public campos?: Record<string, string>) { super(message); }
@@ -99,7 +100,7 @@ export async function listarArts(empresaId: string, filtro: { clienteId?: string
   const cfg = await configArt(empresaId);
   const linhas = await prisma.art.findMany({
     where: { empresaId, ...(filtro.clienteId ? { clienteId: filtro.clienteId } : {}), ...(filtro.encerradas ? {} : { encerradaEm: null }) },
-    select: SELECT_ART, orderBy: [{ termino: { sort: "asc", nulls: "last" } }, { numero: "asc" }], take: 500,
+    select: SELECT_ART, orderBy: [{ termino: { sort: "asc", nulls: "last" } }, { numero: "asc" }],
   });
   return linhas.map((a) => artParaTela(a, cfg.avisoDias, agora))
     .sort((x, y) => ORDEM_URGENCIA.indexOf(x.situacao) - ORDEM_URGENCIA.indexOf(y.situacao) || (x.dias ?? 1e9) - (y.dias ?? 1e9));
@@ -120,17 +121,17 @@ export async function obterArt(empresaId: string, id: string, agora = new Date()
     where: { id, empresaId },
     select: {
       ...SELECT_ART,
-      envios: { select: { id: true, etapa: true, canal: true, para: true, cc: true, ok: true, erro: true, artItemId: true, criadoEm: true }, orderBy: { criadoEm: "desc" }, take: 50 },
-      pmocs: { select: { id: true, nome: true }, where: { ativo: true }, take: 50 },
-      orcamentos: { select: { id: true, codigo: true }, take: 50, orderBy: { criadoEm: "desc" } },
+      envios: { select: { id: true, etapa: true, canal: true, para: true, cc: true, ok: true, erro: true, artItemId: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
+      pmocs: { select: { id: true, nome: true }, where: { ativo: true } },
+      orcamentos: { select: { id: true, codigo: true }, orderBy: { criadoEm: "desc" } },
       anteriores: { select: { id: true, numero: true, termino: true } },
     },
   });
   if (!a) return null;
   const [cfg, contratos, unidades] = await Promise.all([
     configArt(empresaId),
-    prisma.contrato.findMany({ where: { empresaId, clienteId: a.clienteId }, select: { id: true, numero: true }, orderBy: { numero: "asc" }, take: 300 }),
-    prisma.unidade.findMany({ where: { empresaId, clienteId: a.clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" }, take: 300 }),
+    prisma.contrato.findMany({ where: { empresaId, clienteId: a.clienteId }, select: { id: true, numero: true }, orderBy: { numero: "asc" } }),
+    prisma.unidade.findMany({ where: { empresaId, clienteId: a.clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
   return {
     ...artParaTela(a, cfg.avisoDias, agora),
@@ -146,7 +147,7 @@ export async function artsParaEscolher(empresaId: string, clienteId: string, inc
   const cfg = await configArt(empresaId);
   const linhas = await prisma.art.findMany({
     where: { empresaId, clienteId, OR: [{ encerradaEm: null }, ...(incluirId ? [{ id: incluirId }] : [])] },
-    select: SELECT_ART, orderBy: [{ termino: { sort: "desc", nulls: "last" } }], take: 100,
+    select: SELECT_ART, orderBy: [{ termino: { sort: "desc", nulls: "last" } }],
   });
   return linhas.map((a) => {
     const t = artParaTela(a, cfg.avisoDias, agora);
@@ -193,7 +194,7 @@ export async function editarArt(empresaId: string, id: string, d: ArtInput, arqu
   const atual = await prisma.art.findFirst({ where: { id, empresaId }, select: { clienteId: true, _count: { select: { pmocs: true, orcamentos: true, itens: true } } } });
   if (!atual) throw new ErroArt("ART não encontrada.", 404);
   if (atual.clienteId !== d.clienteId && (atual._count.pmocs || atual._count.orcamentos || atual._count.itens)) {
-    throw new ErroArt("A ART já está ligada a contratos, locais, PMOC ou orçamentos deste cliente: não dá para trocar o cliente.", 409, { clienteId: "Não dá para trocar o cliente de uma ART em uso." });
+    throw new ErroArt("A ART já está ligada a contratos, locais, PMOC ou orçamentos deste cliente: o cliente não muda. Cadastre outra ART.", 409, { clienteId: "ART em uso: o cliente não muda. Cadastre outra ART." });
   }
   await conferirRefs(prisma, empresaId, d);
   await numeroLivre(prisma, empresaId, d.numero, id);
@@ -220,14 +221,15 @@ export async function reabrirArt(empresaId: string, id: string): Promise<void> {
 }
 
 /** Exclui só a ART que ninguém usa (sem contrato, local, PMOC, orçamento ou renovação). A usada, encerra-se. */
-export async function excluirArt(empresaId: string, id: string): Promise<void> {
-  const a = await prisma.art.findFirst({ where: { id, empresaId }, select: { substituidaPorId: true, _count: { select: { pmocs: true, orcamentos: true, itens: true, anteriores: true, envios: true } } } });
+export async function excluirArt(empresaId: string, id: string, usuarioId?: string | null): Promise<void> {
+  const a = await prisma.art.findFirst({ where: { id, empresaId }, select: { numero: true, cliente: { select: { nome: true } }, substituidaPorId: true, _count: { select: { pmocs: true, orcamentos: true, itens: true, anteriores: true, envios: true } } } });
   if (!a) throw new ErroArt("ART não encontrada.", 404);
   const c = a._count;
   if (c.pmocs || c.orcamentos || c.itens || c.anteriores || c.envios || a.substituidaPorId) {
     throw new ErroArt("Esta ART já está em uso (contrato, local, PMOC, orçamento ou histórico). Use \"Encerrar\".", 409);
   }
   await prisma.art.delete({ where: { id } });
+  await registrarTrilha({ empresaId, usuarioId, grupo: "CLIENTE", acao: "Excluiu a ART", nome: a.numero, mudancas: [`Cliente: ${a.cliente.nome}`] });
 }
 
 async function conferirItem(tx: Tx, empresaId: string, clienteId: string, d: ItemArtInput) {

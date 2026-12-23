@@ -11,6 +11,7 @@ import {
   chaveCategoria, CODIGO_GRUPO_VALIDO, ehTipoCategoria, MAX_CODIGO, MSG_CODIGO_GRUPO, OPERACOES_PADRAO, operacaoPadrao, PLANO_PADRAO,
   type TipoCategoria, type UsoCategoria,
 } from "@/lib/financeiro/plano-categorias";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -138,22 +139,26 @@ export async function editarCategoria(empresaId: string, id: string, d: Partial<
  * Excluir: grupo só vazio; categoria sem uso nenhum sai de vez; com uso, fica inativa (as contas continuam
  * ligadas a ela, e o seletor não a oferece mais). Devolve o que aconteceu.
  */
-export async function excluirCategoria(empresaId: string, id: string): Promise<"excluida" | "inativada"> {
-  const atual = await prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { grupo: true } });
+export async function excluirCategoria(empresaId: string, id: string, usuarioId?: string | null): Promise<"excluida" | "inativada"> {
+  const atual = await prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { nome: true, grupo: true } });
+  const trilha = (acao: string, mudancas: string[] = []) => registrarTrilha({ empresaId, usuarioId, grupo: "CADASTRO_FINANCEIRO", acao, nome: atual?.nome, mudancas });
   if (!atual) throw new ErroPlano("Categoria não encontrada.", 404);
   if (atual.grupo) {
     const dentro = await prisma.categoriaFinanceira.count({ where: { empresaId, grupoId: id } });
     if (dentro) throw new ErroPlano(`O grupo tem ${dentro} categoria${dentro > 1 ? "s" : ""}. Mova ou exclua as categorias antes.`, 409);
     await prisma.categoriaFinanceira.delete({ where: { id } });
+    await trilha("Excluiu o grupo de categorias");
     return "excluida";
   }
   const uso = (await usoDasCategorias(empresaId, [id])).get(id);
   const usada = !!uso && Object.values(uso).some((n) => n > 0);
   if (usada) {
     await prisma.categoriaFinanceira.update({ where: { id }, data: { ativo: false } });
+    await trilha("Inativou a categoria financeira", ["Situação: Ativo → Inativo"]);
     return "inativada";
   }
   await prisma.categoriaFinanceira.delete({ where: { id } });
+  await trilha("Excluiu a categoria financeira");
   return "excluida";
 }
 

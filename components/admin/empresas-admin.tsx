@@ -18,6 +18,7 @@ import { rotuloEventoEmpresa, type DadosEmpresa } from "@/lib/empresa/eventos";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
+import { perfisPadrao } from "@/lib/empresa/padroes";
 
 export interface EmpresaDaLista {
   id: string; nome: string; nomeFantasia: string | null; cnpj: string; ativo: boolean; criadoEm: string; usuarios: number;
@@ -100,7 +101,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
       setAberto(false); setF(VAZIO);
       const atualizada = await fetch("/api/admin/empresas").then((r) => r.json()).catch(() => null);
       if (atualizada?.empresas) setEmpresas(atualizada.empresas);
-    } catch { erros.definirGeral("Erro de conexão. Tente novamente."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   /** Inativar (ninguém da empresa entra; nada é apagado) ou reativar */
@@ -122,7 +123,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { toast(d.erro ?? "Não foi possível gerar a nova senha.", "erro"); return; }
       setSenhaGerada({ empresa: nome, nome: d.admin.nome, email: d.admin.email, senha: d.senha });
-    } catch { toast("Erro de conexão. Tente novamente.", "erro"); } finally { setGerando(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setGerando(null); }
   }
 
   async function alterarSituacao(e: EmpresaDaLista) {
@@ -138,7 +139,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
       if (!res.ok) { toast(d.erro ?? "Não foi possível alterar a empresa.", "erro"); return; }
       setEmpresas((lista) => lista.map((x) => (x.id === e.id ? { ...x, ativo: d.ativo } : x)));
       toast(d.ativo ? "Empresa reativada." : "Empresa inativada.");
-    } catch { toast("Erro de conexão. Tente novamente.", "erro"); } finally { setMudando(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setMudando(null); }
   }
 
   /** As ações da linha (tabela e cartão do celular): Editar, Nova senha do admin e Inativar/Reativar */
@@ -234,7 +235,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
       <Modal aberto={aberto} onFechar={() => { if (!salvando) setAberto(false); }} titulo="Nova empresa" tamanho="lg">
         <ErrosDoFormulario valor={erros}>
         <form ref={erros.ref} onSubmit={salvar} noValidate className="space-y-5" data-form-nova-empresa>
-          <p className="text-sm text-ink-muted">Nasce com os 5 perfis de acesso, os tipos de OS de climatização e a configuração padrão.</p>
+          <p className="text-sm text-ink-muted">Nasce com os {perfisPadrao().length} perfis de acesso, os tipos de OS de climatização e a configuração padrão.</p>
           <ResumoDeErros />
           <fieldset className="space-y-3" disabled={salvando}>
             <legend className="text-sm font-semibold text-ink mb-1">Empresa</legend>
@@ -335,7 +336,7 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
       const e = d.empresa as DadosEmpresa;
       setF({ razaoSocial: e.razaoSocial ?? "", nomeFantasia: e.nomeFantasia ?? "", cnpj: e.cnpj ?? "", email: e.email ?? "", telefone: e.telefone ?? "" });
       setEventos(d.eventos ?? []);
-    }).catch(() => { if (vivo) { setFalhouCarga(true); setErro("Erro de conexão. Tente novamente."); } }).finally(() => { if (vivo) setCarregando(false); });
+    }).catch(() => { if (vivo) { setFalhouCarga(true); setErro("Sem conexão. Tente de novo."); } }).finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
   }, [empresa.id]);
 
@@ -354,11 +355,11 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
         body: JSON.stringify({ razaoSocial: f.razaoSocial, nomeFantasia: f.nomeFantasia || null, cnpj: f.cnpj, email: f.email, telefone: f.telefone || null }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo(d.empresa);
       toast(d.alterado ? "Dados da empresa salvos." : "Nenhum dado foi alterado.");
       onFechar();
-    } catch { setErro("Erro de conexão. Tente novamente."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

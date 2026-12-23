@@ -540,7 +540,7 @@ describe("Tipos de OS no padrão", () => {
     expect($("[role='tab'][aria-selected='true']")!.getAttribute("data-aba")).toBe("ativos");
     expect($("input[placeholder='Pesquisar tipos de OS…']")).not.toBeNull();
     // a explicação fica no ⓘ, não solta na tela
-    expect(dica("Sobre tipos de OS")).toContain("Inativar um tipo o retira das novas escolhas");
+    expect(dica("Sobre tipos de OS")).toContain("Inativar retira o tipo das novas escolhas");
     const naTela = txt(tela);
     expect(naTela).not.toContain("retira das novas escolhas");
     for (const p of tela.querySelectorAll("p")) if (!p.closest("[role='tooltip']")) expect(txt(p).length, txt(p)).toBeLessThan(110);
@@ -600,7 +600,7 @@ describe("Tipos de OS no padrão", () => {
     // Decisão do Edione (#1347 com #1344): rodapé com Fechar à esquerda e Salvar à direita; o resto no Mais ações
     expect(painel()!.querySelector("[data-situacao-no-rodape]")).toBeNull();
     await clicar(painel()!.querySelector("[data-mais-acoes-registro='t2']"));
-    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Inativar", "Excluir"]);
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Inativar", "Excluir"]);
     await clicar(botao("Fechar"));
     act(() => root.unmount()); caixa.remove();
     await abrir(SEM_CONFIG);
@@ -665,7 +665,7 @@ describe("Tipos de OS no padrão", () => {
     // o inativo: no Mais ações do editor, sem "Inativar", com "Reativar"
     await clicar($("table tr[data-linha='t3'] button[aria-label='Editar Instalação antiga']"));
     await clicar(painel()!.querySelector("[data-mais-acoes-registro='t3']"));
-    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Reativar", "Excluir"]);
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Reativar", "Excluir"]);
     respostas["PATCH /api/cadastros/tipos-os/t3"] = { status: 200, corpo: { ...T3, ativo: true } };
     await clicar($("[role='menu'] [data-situacao-registro='t3']"));
     await clicar(botao("Reativar"));
@@ -704,7 +704,7 @@ describe("Tipos de problema (portal) no padrão", () => {
     // Rodada 2 (B): a urgência pelo rótulo e o tipo de OS sugerido pelo NOME (a relação vem inteira do servidor)
     expect(linhas().map((l) => [...l.querySelectorAll("td")].slice(1, 3).map(txt))).toEqual([["—", "—"], ["Urgente", "Corretiva"]]);
     expect($$("[role='tab']").map(txt)).toEqual(["Ativos (2)", "Inativos (0)", "Todos (2)"]);
-    expect(dica("Sobre tipos de problema")).toContain("As opções que o cliente escolhe ao abrir um chamado pelo portal");
+    expect(dica("Sobre tipos de problema")).toContain("Opções que o cliente escolhe ao abrir um chamado no portal");
     expect(txt($("[data-acao='novo-cadastro']"))).toBe("Novo tipo de problema");
     expect($$("table button[aria-label^='Editar ']")).toHaveLength(2);
     expect($$("table button[aria-label^='Inativar tipo de problema ']")).toHaveLength(2);

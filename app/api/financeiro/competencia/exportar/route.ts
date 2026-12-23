@@ -9,6 +9,7 @@ import { dinheiro } from "@/lib/exportacao/arquivos";
 import { ROTULO_ORIGEM_COMPETENCIA } from "@/lib/financeiro/competencia";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /**
  * Exportar da Visão de competência: a lista inteira da tela (período e filtros da URL), não só a página visível. A mesma
@@ -37,6 +38,7 @@ export async function GET(req: NextRequest) {
     ]);
   }
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
+  await registrarExportacao(g.session.user!, "Visão de competência", { linhas: linhas.length - 1, formato: "csv" });
   return new NextResponse("﻿" + csv, {
     status: 200,
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="competencia.csv"' },

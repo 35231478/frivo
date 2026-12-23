@@ -1,6 +1,7 @@
 "use client";
 
 import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { ExcluirLocal } from "@/components/clientes/excluir-local";
 import { SecaoInativos } from "@/components/forms/secao-inativos";
 import { useState, useEffect, useCallback, useRef } from "react";
 
@@ -197,9 +198,9 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
     try {
       const res = await fetch(`/api/cnpj/${digitos}`);
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Erro ao consultar o CNPJ."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível consultar o CNPJ. Tente de novo."); return; }
       setForm((f) => ({ ...aplicarConsultaNoLocal(f, d), cnpj: formatarDocumento(digitos) }));
-    } catch { setErro("Falha na consulta do CNPJ. Tente novamente."); } finally { setConsultandoCnpj(false); }
+    } catch { setErro("Falha na consulta do CNPJ. Tente de novo."); } finally { setConsultandoCnpj(false); }
   }
 
   // Anotação 07/12 (C6): com 14 dígitos de um CNPJ válido, consulta sozinho (uma vez por CNPJ, depois de parar de
@@ -254,7 +255,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao criar o local."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível criar o local. Tente de novo."); return; }
         const nova = await res.json();
         setUnidades((prev) => [...prev, nova]);
       } else {
@@ -266,13 +267,13 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           method: "PUT", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...payload, ...(junto && { atualizarEnderecoCliente: true }) }),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao atualizar."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível atualizar. Tente de novo."); return; }
         const atualizada = await res.json();
         setUnidades((prev) => prev.map((u) => (u.id === editando ? atualizada : u)));
         if (junto) onEnderecoClienteAtualizado?.(enderecoDoLocal(atualizada));
       }
       setEditando(null);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   async function marcarPrincipal(id: string) {
@@ -284,7 +285,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       });
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este local o principal."); return; }
       setUnidades((prev) => prev.map((u) => ({ ...u, principal: u.id === id })));
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }
 
   // Inativar e reativar pelo botão padrão dos cadastros (InativarRegistro): o mesmo texto, o impacto
@@ -477,6 +478,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                           ativo nome={u.nome} entidade="local" variante="botao" comMotivo={false}
                           className="min-h-[44px] text-sm border-transparent bg-transparent"
                           aoConcluir={() => inativada(u)} />
+                        <ExcluirLocal local={u} aoExcluir={() => setUnidades((l) => l.filter((x) => x.id !== u.id))} aoInativar={() => inativada(u)} />
                       </>
                     )}
                   </div>
@@ -491,8 +493,11 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
 
       <SecaoInativos itens={inativas} detalhe={(u) => [u.logradouro, u.numero].filter(Boolean).join(", ") || u.cidade}
         acao={(u) => somenteLeitura ? null : (
-          <InativarRegistro url={`/api/unidades/${u.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
-            ativo={false} nome={u.nome} entidade="local" aoConcluir={(_, dados) => reativada(u, dados)} />
+          <span className="inline-flex items-center gap-1">
+            <InativarRegistro url={`/api/unidades/${u.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
+              ativo={false} nome={u.nome} entidade="local" aoConcluir={(_, dados) => reativada(u, dados)} />
+            <ExcluirLocal local={u} aoExcluir={() => setInativas((l) => l.filter((x) => x.id !== u.id))} />
+          </span>
         )} />
 
       {!editando && !somenteLeitura && (

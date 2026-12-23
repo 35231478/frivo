@@ -3,6 +3,7 @@ import { carregarImplantacao } from "@/lib/implantacao/servidor";
 import { PageHeader } from "@/components/ui/page-header";
 import { PainelImplantacao } from "@/components/implantacao/painel-implantacao";
 import { listarLotes } from "@/lib/importacao/lotes";
+import { pode, type Permissoes } from "@/lib/permissoes";
 
 /**
  * Configurações › Conta › Implantação — sempre disponível (para novas importações depois de pronto).
@@ -12,7 +13,9 @@ import { listarLotes } from "@/lib/importacao/lotes";
 export async function TelaImplantacao() {
   const session = await auth();
   const empresaId = session!.user!.empresaId;
-  const [{ etapas, progresso }, lotes] = await Promise.all([carregarImplantacao(empresaId), listarLotes(empresaId).catch((e) => {
+  // Virada: os totais em R$ para conferir com o sistema anterior, só para quem vê o financeiro
+  const conferencia = pode(session!.user!.permissoes as Permissoes, "financeiro", "visualizar", session!.user!.role);
+  const [{ etapas, progresso }, lotes] = await Promise.all([carregarImplantacao(empresaId, { conferencia }), listarLotes(empresaId).catch((e) => {
     // Sem as tabelas dos lotes (SQL ainda não aplicado) a Implantação continua abrindo, só sem a lista
     console.error("[implantacao] lotes", e);
     return [];
@@ -22,7 +25,7 @@ export async function TelaImplantacao() {
       <PageHeader
         title="Implantação"
         description="O passo a passo para começar a usar o Frivo"
-        dica="Siga a ordem: as planilhas se ligam umas às outras (cliente pelo CNPJ/CPF, colaborador pelo CPF). Cada etapa mostra o que já está cadastrado, contado na hora; abra a etapa para as outras planilhas, os modelos e o desfazer das importações. Etapas de módulos desligados não aparecem. Até chegar a 100%, a implantação fica em destaque no painel."
+        dica="Siga a ordem: as planilhas se ligam (cliente pelo CNPJ/CPF, colaborador pelo CPF). Cada etapa mostra o que já está cadastrado e abre os modelos e o desfazer das importações."
         backHref="/configuracoes?aba=empresa"
       />
       <PainelImplantacao etapas={etapas} progresso={progresso} lotes={lotes} />

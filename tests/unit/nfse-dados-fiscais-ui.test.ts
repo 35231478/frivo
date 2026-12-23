@@ -37,6 +37,8 @@ beforeEach(() => {
     const metodo = String(init.method ?? "GET");
     // a consulta (só leitura) do passo a passo da cidade não entra na contagem das ações da tela
     if (String(url).startsWith("/api/fiscal/cidade?")) return new Response(JSON.stringify({ erro: "fora deste teste" }), { status: 503 });
+    // idem a leitura do prazo de cancelamento da NFS-e (bloco Cancelamento da NFS-e)
+    if (String(url) === "/api/fiscal/cancelamento-prazo") return new Response(JSON.stringify({ erro: "fora deste teste" }), { status: 503 });
     chamadas.push({ url, metodo, corpo: init.body instanceof FormData ? init.body : null });
     const r = respostas[`${metodo} ${url}`] ?? { status: 200, corpo: {} };
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
@@ -108,7 +110,7 @@ describe("situação do emitente", () => {
     expect(txt($("[data-ambiente]"))).toBe("Homologação (testes)");
     // FIN-80: a homologação fica na pílula e na (i) do Ambiente, sem faixa no meio da tela
     expect($("[data-aviso-homologacao]")).toBeNull();
-    expect(dica("Ambiente")).toContain("Passe para produção depois de validar a emissão");
+    expect(dica("Ambiente")).toContain("Passe para Produção, que emite notas válidas, depois de validar a emissão");
     // FIN-82: o que falta numa linha só, dentro da situação; sem "Ainda não cadastrado" e "Não enviado" repetindo a pílula
     expect([...caixa.querySelectorAll("[data-pendencias] [data-pendencia]")].map(txt)).toEqual(["Inscrição municipal", "; Certificado digital A1 (.pfx) e a senha"]);
     expect(txt($("[data-pendencias]"))).toBe("Falta para cadastrar no emissor: Inscrição municipal; Certificado digital A1 (.pfx) e a senha.");

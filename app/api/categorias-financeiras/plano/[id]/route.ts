@@ -18,6 +18,6 @@ export async function DELETE(_req: NextRequest, ctx: Ctx) {
   const s = await sessaoPlano("inativar");
   if ("resposta" in s) return s.resposta;
   try {
-    return json({ resultado: await excluirCategoria(s.empresaId, (await ctx.params).id) });
+    return json({ resultado: await excluirCategoria(s.empresaId, (await ctx.params).id, s.usuarioId) });
   } catch (e) { return respostaErro(e); }
 }

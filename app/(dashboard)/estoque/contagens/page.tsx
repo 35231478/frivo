@@ -6,6 +6,8 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { formatarData } from "@/lib/utils";
 import { emModoTecnico } from "@/lib/tecnico/modo";
+import { lerPaginacao, paginaValida } from "@/lib/listagem";
+import { ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
 import { listarContagens, pessoasQueContam } from "@/lib/estoque/contagem-server";
 import { ROTULO_SITUACAO_CONTAGEM, type SituacaoContagem } from "@/lib/estoque/contagem";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -25,12 +27,15 @@ const TOM: Record<SituacaoContagem, TomStatus> = { ABERTA: "atencao", CONFERENCI
  * entra para contar. Rota de quem tem "Estoque › Contar" ou "Aprovar contagem" (sem exigir Visualizar: o middleware
  * deixa passar e a página confere). Também abre no app do técnico (lib/tecnico/modo › LIBERADAS).
  */
-export default async function ContagensPage() {
+export default async function ContagensPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const u = (await exigirModuloNaPagina("estoque"))!.user!;
   const ator = { empresaId: u.empresaId, usuarioId: u.id, role: u.role, permissoes: u.permissoes as Permissoes };
   const gestor = pode(u.permissoes, "estoque", "aprovarContagem", u.role);
   if (!gestor && !pode(u.permissoes, "estoque", "contar", u.role)) redirect("/sem-permissao");
-  const contagens = await listarContagens(ator);
+  const { pagina: pedida, porPagina } = lerPaginacao(await searchParams);
+  const todas = await listarContagens(ator);
+  const pagina = paginaValida(pedida, porPagina, todas.length);
+  const contagens = todas.slice((pagina - 1) * porPagina, pagina * porPagina);
   const [pessoas, veiculos, categorias] = gestor ? await Promise.all([
     pessoasQueContam(u.empresaId),
     prisma.veiculo.findMany({ where: { empresaId: u.empresaId, status: { not: "INATIVO" } }, orderBy: { placa: "asc" }, select: { id: true, placa: true, modelo: true } }),
@@ -44,13 +49,13 @@ export default async function ContagensPage() {
     <div className="space-y-3" data-contagens>
       {voltar && <Link href={voltar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Voltar</Link>}
       <CabecalhoLista
-        titulo="Contagens" total={contagens.length}
+        titulo="Contagens" total={todas.length}
         ajuda={<Dica rotulo="Contagens" lado="direita" texto={gestor ? "Todas as contagens de estoque. Quem conta vê só as dele e entra por aqui para contar." : "As contagens a fazer."} />}
         novo={gestor ? <NovaContagem pessoas={pessoas} veiculos={veiculos.map((v) => ({ id: v.id, nome: `${v.placa} · ${v.modelo}` }))} categorias={categorias} /> : null}
       />
 
       {contagens.length === 0 ? (
-        <div className="card py-12 text-center text-sm text-ink-muted" data-lista-vazia>{gestor ? "Nenhuma contagem ainda." : "Nenhuma contagem a fazer."}</div>
+        <div className="card py-12 text-center text-sm text-ink-muted" data-lista-vazia>{gestor ? "Nenhuma contagem. Use Nova contagem para conferir o estoque." : "Nenhuma contagem a fazer."}</div>
       ) : (
         <ul className="card divide-y divide-surface-border overflow-hidden">
           {contagens.map((c) => {
@@ -84,6 +89,7 @@ export default async function ContagensPage() {
           })}
         </ul>
       )}
+      {todas.length > contagens.length && <ListaUrl chave="contagens" paramBusca="q" qAtual=""><PaginacaoUrl total={todas.length} pagina={pagina} porPagina={porPagina} rotulo="contagens" /></ListaUrl>}
     </div>
   );
 }

@@ -12,7 +12,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const parsed = tetoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos" }, { status: 400 });
-  const r = await salvarTeto(guard.session.user!.empresaId, parsed.data, id);
+  const r = await salvarTeto(guard.session.user!.empresaId, parsed.data, id, guard.session.user!.id);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json({ id: r.id });
 }
@@ -22,6 +22,6 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("desempenho", "gerenciar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  if (!(await excluirTeto(guard.session.user!.empresaId, id))) return NextResponse.json({ erro: "Teto não encontrado" }, { status: 404 });
+  if (!(await excluirTeto(guard.session.user!.empresaId, id, guard.session.user!.id))) return NextResponse.json({ erro: "Teto não encontrado" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

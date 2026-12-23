@@ -11,6 +11,8 @@
  * Cancelar o aprovado desfaz tudo isso, só se nada dele foi medido e nenhum aditivo aprovado depois mexe no mesmo item
  * ou no prazo. Tudo filtrado pela empresa, em transação com trava por obra; a trilha do aditivo e a da obra registram.
  */
+import { MSG_LINK_VENCIDO } from "@/lib/publico/validade";
+import { aditivoVencidoNoLink } from "@/lib/publico/validade-server";
 import { documentoDoCliente, empresaDaObra, SELECT_EMPRESA_OBRA } from "@/lib/projetos/cabecalho-documento";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -240,7 +242,7 @@ export async function carregarAditivo(empresaId: string, projetoId: string, adit
       ...SELECT_LISTA, observacao: true, prazoAnterior: true, enviadoEm: true, aprovadoEm: true, aprovacaoOrigem: true, aprovadoPorNome: true, aprovadoPorDocumento: true,
       recusadoEm: true, recusaMotivo: true, canceladoEm: true, cancelamentoMotivo: true, atualizadoEm: true, tokenPublico: true,
       itens: { orderBy: { ordem: "asc" }, select: { id: true, tipo: true, itemId: true, capitulo: true, codigo: true, descricao: true, unidade: true, quantidadeAnterior: true, quantidade: true, valorUnitario: true, custoUnitario: true, etapaId: true, valor: true, item: { select: { quantidade: true } } } },
-      eventos: { orderBy: { criadoEm: "desc" }, take: 100, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
+      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
     },
   });
   if (!a) throw new ErroProjeto(null, MSG_ADITIVO_NAO_ENCONTRADO, 404);
@@ -573,6 +575,7 @@ async function aditivoDoLink(token: string) {
 export async function aprovarAditivoPeloLink(token: string, d: { nome: string; documento: string | null; assinaturaUrl: string | null; ip?: string | null }, agora = new Date()) {
   const a = await aditivoDoLink(token);
   if (!a || !a.projeto.ativo) throw new ErroProjeto(null, MSG_LINK_ADITIVO_INDISPONIVEL, 404);
+  if (await aditivoVencidoNoLink(token)) throw new ErroProjeto(null, MSG_LINK_VENCIDO, 410);
   if (a.situacao !== "ENVIADO") throw new ErroProjeto(null, MSG_LINK_ADITIVO_INDISPONIVEL, 409);
   if (!d.assinaturaUrl) throw new ErroProjeto("assinaturaUrl", "Assine no quadro.");
   return prisma.$transaction(async (tx) => {
@@ -594,6 +597,7 @@ export async function aprovarAditivoPeloLink(token: string, d: { nome: string; d
 export async function recusarAditivoPeloLink(token: string, d: { nome: string | null; motivo: string; ip?: string | null }, agora = new Date()) {
   const a = await aditivoDoLink(token);
   if (!a || !a.projeto.ativo) throw new ErroProjeto(null, MSG_LINK_ADITIVO_INDISPONIVEL, 404);
+  if (await aditivoVencidoNoLink(token)) throw new ErroProjeto(null, MSG_LINK_VENCIDO, 410);
   return prisma.$transaction(async (tx) => {
     const n = await tx.projetoAditivo.updateMany({ where: { id: a.id, situacao: "ENVIADO" }, data: { situacao: "RECUSADO", recusadoEm: agora, recusaMotivo: d.motivo } });
     if (!n.count) throw new ErroProjeto(null, MSG_LINK_ADITIVO_INDISPONIVEL, 409);

@@ -13,34 +13,32 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
-import { ALGO_A_COBRAR, LIMITE_LEITURA_FILA, configConferencia, idsAteOTeto, osPendentesConferencia } from "@/lib/materiais/conferencia-server";
+import { ALGO_A_COBRAR, configConferencia, idsDosRamos, osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { modoFilaFaturar, resumoDaFila, type FilaAFaturar } from "@/lib/os/a-faturar";
 
 const VIVA = { status: { not: "CANCELADA" as const } };
 
-/** As OS da fila, as concluídas há mais tempo primeiro (no máximo LIMITE_LEITURA_FILA) */
+/** As OS da fila, as concluídas há mais tempo primeiro: todas, porque o painel mostra a quantidade e o valor somado */
 export async function idsAFaturar(empresaId: string, quem: QuemVe): Promise<string[]> {
   const cfg = await configConferencia(empresaId);
   const modo = modoFilaFaturar(cfg);
-  // Com algo a cobrar (ALGO_A_COBRAR, basta um) — um ramo por "algo", que o banco resolve como junção (idsAteOTeto)
+  // Com algo a cobrar (ALGO_A_COBRAR, basta um) — um ramo por "algo", que o banco resolve como junção (idsDosRamos)
   const base: Prisma.OrdemServicoWhereInput = {
     empresaId, status: "CONCLUIDA", ...filtroOrdens(quem),
+    // Lote 8: a OS de garantia não gera cobrança
+    emGarantia: false,
     dataConclusao: { gte: cfg.desde },
     ...(modo === "CONFERIDAS" && { materiaisConferidosEm: { not: null } }),
     medicaoItens: { none: { medicao: VIVA } },
     relatorios: { none: { escopo: "MEDICAO_COMPLETA", medicao: { is: VIVA } } },
     NOT: { orcamentoOrigem: { is: { medicaoItens: { some: { medicao: VIVA } } } } },
   };
-  const lerFila = async () => {
-    const ids = await idsAteOTeto(base, ALGO_A_COBRAR, "asc");
-    return ids.length ? prisma.ordemServico.findMany({ where: { id: { in: ids } }, orderBy: [{ dataConclusao: "asc" }, { id: "asc" }], take: LIMITE_LEITURA_FILA, select: { id: true } }) : [];
-  };
   const [lidas, aConferir] = await Promise.all([
-    lerFila(),
+    idsDosRamos(base, ALGO_A_COBRAR, "asc"),
     // modo DESTAQUE: a OS que ainda está na fila A conferir não fatura (o portão da parte 5a)
     modo === "SEM_AS_A_CONFERIR" ? osPendentesConferencia(empresaId, quem).then((l) => new Set(l ?? [])) : Promise.resolve(new Set<string>()),
   ]);
-  return lidas.map((o) => o.id).filter((id) => !aConferir.has(id));
+  return lidas.filter((id) => !aConferir.has(id));
 }
 
 /** O valor a cobrar de cada OS: itens executados e adicionais a cobrar com preço */

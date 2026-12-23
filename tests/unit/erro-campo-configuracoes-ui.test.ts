@@ -44,7 +44,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 40)); });
-async function montar(parte: "empresa" | "preferencias") {
+async function montar(parte: "empresa" | "os") {
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
   caixa = document.createElement("div");
@@ -146,7 +146,7 @@ describe("Dados da empresa", () => {
 
 describe("Orçamentos (o ISS, CF-07)", () => {
   it("as Preferências não têm mais o ISS", async () => {
-    await montar("preferencias");
+    await montar("os");
     expect(campo("issAliquota")).toBeNull();
   });
 

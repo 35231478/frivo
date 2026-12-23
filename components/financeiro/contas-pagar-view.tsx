@@ -21,7 +21,9 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, Layers, PieChart, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
+import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, Layers, PieChart, Plus, Printer, Repeat, ScanLine, ShoppingCart, Upload, X } from "lucide-react";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_DESPESAS } from "@/lib/importacao/despesas";
 import { textoDoFiltroPagar } from "@/lib/financeiro/relacao-pagar";
 import { hrefGraficoDespesas, ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -37,7 +39,7 @@ import { dicaDaParte, type PartePagar } from "@/lib/financeiro/rateio-parte";
 import { CHAVES_PAGAR, totaisPagar } from "@/lib/listagem/totais-selecao";
 import { rotuloSelecao, temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-view";
 import { rotuloCompetencia } from "@/lib/financeiro/conta-pagar-recorrencia";
-import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
+import { numeroNoConjunto, resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCentros, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import {
@@ -166,6 +168,8 @@ function ContasPagarCorpo({
   // "Ações em lote" e criar: a mesma permissão das ações de uma conta (Financeiro › fluxo de caixa)
   const { pode, podeVer } = usePermissoes();
   const podeLote = pode("financeiro", "fluxoCaixa");
+  // Importar ▾ › Com ajuda da IA: a fila de documentos lidos (o mesmo Ler documento da Nova despesa), com o módulo Frivo IA
+  const comIa = useModulos().tem("frivoIa");
   // O gráfico só lê: o perfil somente leitura (Contador) também o abre
   const veGrafico = podeVer("financeiro", "fluxoCaixa");
   const card = filtros.card as CardKey | "";
@@ -324,9 +328,10 @@ function ContasPagarCorpo({
     <div className="space-y-3" data-lista-pagar>
       {/* Impressão (P8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
       <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="page-title min-w-0 sm:truncate">Contas a pagar</h1>
-        <div className="flex items-center gap-2 shrink-0 print:hidden" data-topo-botoes>
+      {/* Sem espaço (zoom de 125% com o menu fixo), os botões descem para a linha de baixo em vez de cortar o título */}
+      <div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>
+        <h1 className="page-title min-w-0 lg:truncate">Contas a pagar</h1>
+        <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>
           {/* Criar conta mexe em dinheiro: só quem tem Financeiro › fluxo de caixa (a tela /nova barra igual) */}
           {podeLote && (
             <Link href="/financeiro/contas-pagar/nova" data-nova-conta className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow">
@@ -334,7 +339,7 @@ function ContasPagarCorpo({
             </Link>
           )}
           {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir */}
-          <div className="hidden md:flex items-center gap-2" data-botoes-topo>
+          <div className="hidden md:flex flex-wrap items-center justify-end gap-2" data-botoes-topo>
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
@@ -355,6 +360,7 @@ function ContasPagarCorpo({
                 gatilho={<><Upload className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
                 {() => (
                   <>
+                    {podeLote && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.despesa}>{ROTULO_IMPORTAR_IA}</ItemMenu>}
                     {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Por planilha manualmente</ItemMenu>}
                     {podeImportarNf && <ItemMenu id="lancar-nf" icone={FileText} href={URL_IMPORTAR_NF}>Nota de compra (XML)</ItemMenu>}
                   </>
@@ -372,6 +378,7 @@ function ContasPagarCorpo({
                   {veGrafico && <ItemMenu id="grafico-despesas" icone={PieChart} href={hrefGraficoDespesas(params)}>Gráfico de despesas por categoria</ItemMenu>}
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+                  {podeLote && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.despesa}>Importar com ajuda da IA</ItemMenu>}
                   {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Importar por planilha</ItemMenu>}
                   {podeImportarNf && <ItemMenu id="lancar-nf" icone={Upload} href={URL_IMPORTAR_NF}>Importar nota de compra (XML)</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
@@ -395,7 +402,7 @@ function ContasPagarCorpo({
       <BarraFiltros
         compacto
         periodo={<BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de vencimento." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar contas a pagar" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         campos={<SeletorContas contas={opcoesConta} escolhidas={escolhidasConta} navegar={navegar} />}
         paramBusca="fornecedor" navegar={navegar}
         filtros={maisFiltros}
@@ -417,7 +424,9 @@ function ContasPagarCorpo({
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
                 { id: "vencimento", titulo: "Vencimento", largura: 120, ordenar: "vencimento" },
-                { id: "pagamento", titulo: "Pagamento", largura: 124, ordenar: "pagamento", dica: DICA_COLUNA_PAGAMENTO },
+                { id: "pagamento", titulo: "Pagamento", largura: 124, ordenar: "pagamento", dica: DICA_COLUNA_PAGAMENTO, saiSemEspaco: 1 },
+                // Número da parcela: "2/3" (parcelado, duplicata da nota), "5/12" (repetição); sem fim, só o número. Ordena pelo número; sem espaço, é a primeira a sair (o resumo já traz o número)
+                { id: "parcela", titulo: "Parcela", largura: 84, ordenar: "parcela", saiSemEspaco: 0, dica: "A posição da despesa na série: parcela, duplicata da nota ou repetição. Repetição sem fim mostra só o número." },
                 { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
                 { id: "total", titulo: "Total (R$)", alinhar: "direita", largura: 112, obrigatoria: true, ordenar: "total" },
                 { id: "aPagar", titulo: "A pagar (R$)", alinhar: "direita", largura: 116, ordenar: "aPagar" },
@@ -452,6 +461,7 @@ function ContasPagarCorpo({
                         {pag.data ? formatarData(pag.data) : "—"}
                       </span>
                     ),
+                    parcela: <span className={cn(PLANILHA.data, "text-ink")} data-parcela-coluna>{numeroNoConjunto(c) ?? "—"}</span>,
                     resumo: <ResumoLancamento c={c} categorias={categorias} onAbrir={() => abrirDetalhe(c.id)} />,
                     total: (
                       <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor title={dicaDaParte(c.parte, c.valorTotal)}>

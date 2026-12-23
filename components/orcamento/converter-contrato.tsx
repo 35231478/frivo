@@ -26,20 +26,20 @@ export function ConverterContrato({ orcamentoId }: ConverterContratoProps) {
   if (!podeConverter && !sucesso) return null;
 
   async function converter() {
-    if (!(await confirmar({ mensagem: "Converter esta proposta aprovada em um contrato ativo?", confirmarTexto: "Converter em contrato" }))) return;
+    if (!(await confirmar({ titulo: "Converter em contrato?", mensagem: "Cria um contrato ativo com estes dados; a proposta passa para Convertida. O contrato pode ser editado depois.", confirmarTexto: "Converter em contrato" }))) return;
     setCarregando(true);
     setErro("");
     try {
       const res = await fetch(`/api/orcamentos/${orcamentoId}/gerar-contrato`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
-        setErro(data.erro ?? "Erro ao converter a proposta.");
+        setErro(data.erro ?? "Não foi possível converter a proposta. Tente de novo.");
         return;
       }
       setSucesso({ contratoId: data.contratoId, numero: data.numero });
       router.refresh();
     } catch {
-      setErro("Erro de conexão.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setCarregando(false);
     }

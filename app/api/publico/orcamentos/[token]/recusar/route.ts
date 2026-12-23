@@ -6,11 +6,20 @@ import { diaCivilPassou } from "@/lib/fuso";
 import { ipDaRequisicao, MOTIVO_RECUSA_MAX, MOTIVO_RECUSA_MIN } from "@/lib/orcamentos/ciclo";
 import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
+import { corpoJaRespondido, fraseDoOrcamentoRespondido } from "@/lib/publico/ja-respondido";
 
 const recusaSchema = z.object({
   nome: z.string().trim().min(3, "Informe seu nome.").max(120),
   motivo: z.string().trim().min(MOTIVO_RECUSA_MIN, "Informe o motivo da recusa.").max(MOTIVO_RECUSA_MAX, "Motivo muito longo."),
 });
+
+/** Já respondido (a resposta de antes pode ter se perdido na internet do cliente): 409, e a tela mostra o que vale */
+function naoResponde(status: string) {
+  const frase = fraseDoOrcamentoRespondido(status);
+  return frase
+    ? NextResponse.json(corpoJaRespondido(frase), { status: 409 })
+    : NextResponse.json({ erro: "Este orçamento não está disponível para resposta" }, { status: 400 });
+}
 
 /**
  * Recusa no link público: nome de quem recusa e o motivo, com data/hora e IP. Mesmas regras do
@@ -27,7 +36,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_VALIDADE_ORCAMENTO, status: true, validadeEm: true } });
   if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
-  if (orcamento.status !== "ENVIADO") return NextResponse.json({ erro: "Este orçamento não está disponível para resposta" }, { status: 400 });
+  if (orcamento.status !== "ENVIADO") return naoResponde(orcamento.status);
   if (diaCivilPassou(orcamento.validadeEm)) return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });
 
   const ip = ipDaRequisicao(req.headers);
@@ -35,7 +44,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     where: { id: orcamento.id, status: "ENVIADO" },
     data: { status: "REPROVADO", recusadoEm: new Date(), recusadoPor: parsed.data.nome, recusaMotivo: parsed.data.motivo, recusadoIp: ip },
   });
-  if (r.count !== 1) return NextResponse.json({ erro: "Este orçamento não está disponível para resposta" }, { status: 400 });
+  if (r.count !== 1) {
+    const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true } });
+    return naoResponde(agora?.status ?? "");
+  }
   await registrarEvento({ empresaId: orcamento.empresaId, orcamentoId: orcamento.id, tipo: "RECUSADO", detalhe: `${parsed.data.nome}: ${parsed.data.motivo}`, ip });
   // O escritório recebe o push "Orçamento recusado" (depois da resposta)
   agendarPush(() => notificarRespostaOrcamento(orcamento.empresaId, orcamento.id));

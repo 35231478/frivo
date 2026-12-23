@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InputHora } from "@/components/ui/input-hora";
@@ -41,7 +42,7 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
     try {
       const r = await fetch("/api/configuracoes/horario-comercial", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lido.data) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Horário comercial salvo. Vale para os prazos de atendimento calculados daqui em diante.");
     } catch {
       setMsg("Sem conexão. Tente de novo.");
@@ -90,7 +91,7 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
       {msg && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-horario>{msg}</p>}
       {podeEditar ? (
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={() => { setLinhas(paraLinhas(horarioDe(JORNADA_PADRAO))); setMsg(null); }}>Restaurar padrão</Button>
+          <VoltarAoPadrao aplicar={() => { setLinhas(paraLinhas(horarioDe(JORNADA_PADRAO))); setMsg(null); }} />
           <Button type="button" onClick={salvar} loading={salvando} data-salvar-horario>Salvar</Button>
         </div>
       ) : (

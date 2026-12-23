@@ -14,8 +14,10 @@
  * | Adicionou / excluiu a transferência | transferencias_contas (criado_em / excluida_em) | criado_por_id / excluida_por_id |
  *
  * Quem vazio é o próprio Frivo (USUARIO_FRIVO): geração automática, baixa pelo banco, registro de antes das colunas.
- * Cada fonte traz no máximo LIMITE_POR_FONTE registros do período (os mais recentes).
+ * Sem janela, vêm todos os registros do período. Com janela (a página da tela), cada fonte traz só os `ate` primeiros na
+ * ordem pedida: juntas, elas contêm as `ate` primeiras linhas do histórico inteiro. O total é contado no banco.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { hrefContaPagar } from "@/lib/financeiro/movimentos";
@@ -26,77 +28,127 @@ import {
 } from "@/lib/financeiro/historico";
 import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
-
-export const LIMITE_POR_FONTE = 1000;
+import { linhaDaTrilha, nomesDaEmpresa } from "@/lib/auditoria/historico-server";
 
 const nome = { select: { nome: true } } as const;
 const num = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
 const iso = (d: Date) => d.toISOString();
 
-/** As linhas do período, da mais recente para a mais antiga */
-export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date | null; lt?: Date | null }, semFolha = false): Promise<LinhaHistorico[]> {
+type Faixa = { gte?: Date | null; lt?: Date | null };
+
+/** O filtro de cada fonte no período: o mesmo na leitura das linhas e na contagem */
+function filtros(empresaId: string, faixa: Faixa, tiposTrilha: string[] = []) {
   const em = { ...(faixa.gte && { gte: faixa.gte }), ...(faixa.lt && { lt: faixa.lt }) };
   const quando = Object.keys(em).length ? em : undefined;
-  const take = LIMITE_POR_FONTE;
-  const desc = "desc" as const;
+  return {
+    receitas: { empresaId, criadoEm: quando } satisfies Prisma.ContaReceberWhereInput,
+    eventosReceita: { empresaId, tipo: { in: TIPOS_EVENTO_RECEITA }, criadoEm: quando } satisfies Prisma.ContaReceberEventoWhereInput,
+    recebimentos: { empresaId, criadoEm: quando } satisfies Prisma.ContaReceberRecebimentoWhereInput,
+    estornosReceb: { empresaId, estornadoEm: quando ?? { not: null } } satisfies Prisma.ContaReceberRecebimentoWhereInput,
+    despesas: { empresaId, criadoEm: quando } satisfies Prisma.ContaPagarWhereInput,
+    eventosDespesa: { empresaId, tipo: { in: TIPOS_EVENTO_DESPESA }, criadoEm: quando } satisfies Prisma.ContaPagarEventoWhereInput,
+    pagamentos: { contaPagar: { empresaId }, criadoEm: quando } satisfies Prisma.PagamentoContaPagarWhereInput,
+    estornosPag: { contaPagar: { empresaId }, estornadoEm: quando ?? { not: null } } satisfies Prisma.PagamentoContaPagarWhereInput,
+    conciliacoes: { empresaId, criadoEm: quando } satisfies Prisma.ConciliacaoWhereInput,
+    desfeitas: { empresaId, desfeitaEm: quando ?? { not: null } } satisfies Prisma.ConciliacaoWhereInput,
+    transferencias: { empresaId, criadoEm: quando } satisfies Prisma.TransferenciaContaWhereInput,
+    excluidas: { empresaId, excluidaEm: quando ?? { not: null } } satisfies Prisma.TransferenciaContaWhereInput,
+    trilha: { empresaId, tipo: { in: tiposTrilha }, criadoEm: quando } satisfies Prisma.EmpresaEventoWhereInput,
+  };
+}
+
+/** Quantas linhas o histórico do período tem ao todo */
+export async function contarHistorico(empresaId: string, faixa: Faixa, tiposTrilha: string[] = []): Promise<number> {
+  const f = filtros(empresaId, faixa, tiposTrilha);
+  const n = await Promise.all([
+    prisma.contaReceber.count({ where: f.receitas }),
+    prisma.contaReceberEvento.count({ where: f.eventosReceita }),
+    prisma.contaReceberRecebimento.count({ where: f.recebimentos }),
+    prisma.contaReceberRecebimento.count({ where: f.estornosReceb }),
+    prisma.contaPagar.count({ where: f.despesas }),
+    prisma.contaPagarEvento.count({ where: f.eventosDespesa }),
+    prisma.pagamentoContaPagar.count({ where: f.pagamentos }),
+    prisma.pagamentoContaPagar.count({ where: f.estornosPag }),
+    prisma.conciliacao.count({ where: f.conciliacoes }),
+    prisma.conciliacao.count({ where: f.desfeitas }),
+    prisma.transferenciaConta.count({ where: f.transferencias }),
+    prisma.transferenciaConta.count({ where: f.excluidas }),
+    tiposTrilha.length ? prisma.empresaEvento.count({ where: f.trilha }) : 0,
+  ]);
+  return n.reduce((a, b) => a + b, 0);
+}
+
+/** As linhas do período, da mais recente para a mais antiga */
+export async function historicoDaEmpresa(
+  empresaId: string, faixa: Faixa, semFolha = false, tiposTrilha: string[] = [], janela?: { ate: number; dir: "asc" | "desc" },
+): Promise<LinhaHistorico[]> {
+  const f = filtros(empresaId, faixa, tiposTrilha);
+  const take = janela?.ate;
+  const dir = janela?.dir ?? "desc";
 
   const [
     receitas, eventosReceita, recebimentos, estornosReceb,
     despesas, eventosDespesa, pagamentos, estornosPag,
-    conciliacoes, desfeitas, transferencias, excluidas,
+    conciliacoes, desfeitas, transferencias, excluidas, trilha,
   ] = await Promise.all([
     prisma.contaReceber.findMany({
-      where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: f.receitas, orderBy: [{ criadoEm: dir }, { id: dir }], take,
       select: {
         id: true, descricao: true, valor: true, criadoEm: true,
-        eventos: { where: { tipo: "CRIADA" }, orderBy: { criadoEm: "asc" }, take: 1, select: { usuario: nome } },
+        eventos: { where: { tipo: "CRIADA" }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], take: 1, select: { usuario: nome } },
       },
     }),
     prisma.contaReceberEvento.findMany({
-      where: { empresaId, tipo: { in: TIPOS_EVENTO_RECEITA }, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: f.eventosReceita, orderBy: [{ criadoEm: dir }, { id: dir }], take,
       select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: nome, contaReceber: { select: { id: true, descricao: true, valor: true } } },
     }),
     prisma.contaReceberRecebimento.findMany({
-      where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: f.recebimentos, orderBy: [{ criadoEm: dir }, { id: dir }], take,
       select: { id: true, valor: true, jurosMulta: true, desconto: true, tarifa: true, criadoEm: true, origem: true, usuario: nome, contaReceber: { select: { id: true, descricao: true } } },
     }),
     prisma.contaReceberRecebimento.findMany({
-      where: { empresaId, estornadoEm: quando ?? { not: null } }, orderBy: { estornadoEm: desc }, take,
+      where: f.estornosReceb, orderBy: [{ estornadoEm: dir }, { id: dir }], take,
       select: { id: true, valor: true, estornadoEm: true, motivoEstorno: true, estornadoPor: nome, contaReceber: { select: { id: true, descricao: true } } },
     }),
     prisma.contaPagar.findMany({
-      where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: f.despesas, orderBy: [{ criadoEm: dir }, { id: dir }], take,
       select: { id: true, descricao: true, valorTotal: true, criadoEm: true, criadoPor: nome },
     }),
     prisma.contaPagarEvento.findMany({
-      where: { empresaId, tipo: { in: TIPOS_EVENTO_DESPESA }, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: f.eventosDespesa, orderBy: [{ criadoEm: dir }, { id: dir }], take,
       select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: nome, contaPagar: { select: { id: true, descricao: true, valorTotal: true } } },
     }),
     prisma.pagamentoContaPagar.findMany({
-      where: { contaPagar: { empresaId }, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: f.pagamentos, orderBy: [{ criadoEm: dir }, { id: dir }], take,
       select: { id: true, valor: true, criadoEm: true, usuario: nome, contaPagar: { select: { id: true, descricao: true } } },
     }),
     prisma.pagamentoContaPagar.findMany({
-      where: { contaPagar: { empresaId }, estornadoEm: quando ?? { not: null } }, orderBy: { estornadoEm: desc }, take,
+      where: f.estornosPag, orderBy: [{ estornadoEm: dir }, { id: dir }], take,
       select: { id: true, valor: true, estornadoEm: true, motivoEstorno: true, estornadoPor: nome, contaPagar: { select: { id: true, descricao: true } } },
     }),
     prisma.conciliacao.findMany({
-      where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: f.conciliacoes, orderBy: [{ criadoEm: dir }, { id: dir }], take,
       select: { id: true, criadoEm: true, criadoPor: nome, ...ladosConciliacao },
     }),
     prisma.conciliacao.findMany({
-      where: { empresaId, desfeitaEm: quando ?? { not: null } }, orderBy: { desfeitaEm: desc }, take,
+      where: f.desfeitas, orderBy: [{ desfeitaEm: dir }, { id: dir }], take,
       select: { id: true, desfeitaEm: true, desfeitaPor: nome, ...ladosConciliacao },
     }),
     prisma.transferenciaConta.findMany({
-      where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: f.transferencias, orderBy: [{ criadoEm: dir }, { id: dir }], take,
       select: { id: true, descricao: true, valor: true, criadoEm: true, criadoPor: nome, contaOrigem: nome, contaDestino: nome },
     }),
     prisma.transferenciaConta.findMany({
-      where: { empresaId, excluidaEm: quando ?? { not: null } }, orderBy: { excluidaEm: desc }, take,
+      where: f.excluidas, orderBy: [{ excluidaEm: dir }, { id: dir }], take,
       select: { id: true, descricao: true, valor: true, excluidaEm: true, excluidaPor: nome, contaOrigem: nome, contaDestino: nome },
     }),
+    tiposTrilha.length ? prisma.empresaEvento.findMany({
+      where: f.trilha, orderBy: [{ criadoEm: dir }, { id: dir }], take,
+      select: { id: true, tipo: true, detalhe: true, usuarioId: true, criadoEm: true },
+    }) : [],
   ]);
+  // empresa_eventos guarda só o id da pessoa: o nome sai da mesma empresa
+  const pessoas = await nomesDaEmpresa(empresaId, trilha.map((t) => t.usuarioId));
 
   // Sem a permissão Folha: o lançamento de folha fica sem o nome, o detalhe, o valor e o link
   const folha = await folhaOculta(empresaId, semFolha);
@@ -175,7 +227,10 @@ export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date 
     acao: `Excluiu a transferência ${entreAspas(t.descricao)}`, detalhe: `De ${t.contaOrigem.nome} para ${t.contaDestino.nome}`,
     valor: num(t.valor), sentido: null, href: null, lado: null,
   });
-  return ordenarHistorico(linhas.map((l) => (l.href && daFolha.has(l.href) ? { ...l, detalhe: null, valor: null, href: null } : l)));
+  for (const t of trilha) linhas.push(linhaDaTrilha(t, pessoas));
+  // A folha escondida perde o nome, o valor e o link só depois de montada: a ordem e a página são as mesmas
+  const emOrdem = ordenarHistorico(linhas.map((l) => (l.href && daFolha.has(l.href) ? { ...l, detalhe: null, valor: null, href: null } : l)), dir);
+  return take === undefined ? emOrdem : emOrdem.slice(0, take);
 }
 
 /** O que a conciliação ligou à linha do banco (um dos três) e a conta da linha */

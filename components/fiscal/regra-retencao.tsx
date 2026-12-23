@@ -55,7 +55,7 @@ export function RegraRetencaoEmpresa() {
     const r = await fetch("/api/fiscal/regra-retencao", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }).catch(() => null);
     setOcupado(false);
     const j = await r?.json().catch(() => null);
-    if (!r?.ok) { setErro(j?.erro ?? "Não foi possível salvar."); return; }
+    if (!r?.ok) { setErro(j?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
     setForm(doRegistro(j.regra));
     toast(j.regra.ativa ? "Regra de retenção ligada: vale para as faturas novas." : "Regra de retenção salva (desligada).");
   }

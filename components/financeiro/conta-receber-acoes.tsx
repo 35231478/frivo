@@ -16,6 +16,7 @@ import { Select } from "@/components/ui/select";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { reabrirCancelada } from "@/components/financeiro/reabrir-cancelada";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
@@ -26,8 +27,9 @@ import {
 } from "@/lib/financeiro/conta-receber-gestao";
 import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
-  TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock, Copy, ChevronDown,
+  TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock, Copy, ChevronDown, Send,
 } from "lucide-react";
+import { CompletarCliente } from "@/components/clientes/completar-cliente";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
@@ -60,6 +62,7 @@ import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { Dica } from "@/components/ui/dica";
 import { mensagemCobranca } from "@/lib/financeiro/mensagem-cobranca";
+import { MSG_COBRANCA_EMAIL } from "@/lib/financeiro/cobranca-email";
 import type { EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
@@ -94,7 +97,7 @@ export interface ContaAcoes {
   notas?: { status: string }[];
   interAtivo: boolean;
   /** Quem cobra e como pagar sem boleto: vão na mensagem de cobrança */
-  remetente?: { empresa: string; pix: string | null };
+  remetente?: { empresa: string; pix: string | null; emailAtivo?: boolean };
   /** A conta bancária padrão da empresa: vem marcada ao informar o recebimento de uma conta sem conta (pergunta 7) */
   contaPadraoId?: string | null;
   boletoStatus: string | null;
@@ -176,8 +179,10 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   // Marcar e reverter perda de dentro do Editar: o modal abre por cima do painel do Editar; Voltar fecha só o modal
   // Estornar a partir da linha de um recebimento (painel): ele já vem escolhido
   const [estornoInicial, setEstornoInicial] = useState<string | null>(null);
-  const fechar = () => setModal(null);
-  // Cobrança C1: a multa e os juros padrão de cada meio (Configurar cobranças), lidos quando o Informar recebimento abre
+  const [enviandoEmail, setEnviandoEmail] = useState(false);
+  const [erroEmail, setErroEmail] = useState<string | null>(null);
+  const fechar = () => { setModal(null); setErroEmail(null); };
+  // Cobrança C1: a multa e os juros padrão de cada meio (Multa e juros), lidos quando o Informar recebimento abre
   const [encargosPadrao, setEncargosPadrao] = useState<EncargosPorMeio | null>(null);
   // O painel de cima: o do endereço (detalhe) ou um local (quem não guarda no endereço)
   const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
@@ -211,6 +216,8 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
     podeDesfazer: !!conta.renegociacao && conta.status !== "CANCELADO",
     podePerdas,
   };
+  // CE-05: cancelada por engano volta a valer; a que veio de fatura, contrato, orçamento ou obra diz por onde volta
+  const reabrir = () => reabrirCancelada(`/api/contas-receber/${conta.id}/reabrir`, conta.numero, pronto);
   const saldo = saldoDaConta(conta);
   const venc = conta.dataVencimento ? formatarData(conta.dataVencimento) : "—";
   // A cobrança é do que falta (a parte já paga não se cobra de novo)
@@ -224,6 +231,17 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   async function registrarCobranca(canal: "whatsapp" | "email") {
     try { await fetch(`/api/contas-receber/${conta.id}/notificar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) }); } catch {}
     router.refresh();
+  }
+  /** "Enviar" da cobrança por e-mail: pelo sistema, com o modelo da régua (a rota grava o histórico) */
+  async function enviarCobrancaEmail() {
+    setEnviandoEmail(true); setErroEmail(null);
+    try {
+      const r = await fetch(`/api/contas-receber/${conta.id}/cobrar-email`, { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErroEmail(d.erro ?? MSG_COBRANCA_EMAIL.falhou); return; }
+      toast(MSG_COBRANCA_EMAIL.enviado(d.para ?? conta.email ?? ""), "sucesso");
+      fechar(); router.refresh(); onAlterada?.();
+    } catch { setErroEmail("Sem conexão. Tente de novo."); } finally { setEnviandoEmail(false); }
   }
   /** "Acessar cobrança" / "Gerar cobrança": o boleto emitido, a emissão (Inter ligado) ou o convite a configurar */
   function abrirBoleto() {
@@ -282,11 +300,24 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
 
       {/* Cobrança: e-mail */}
       <Modal aberto={modal === "email"} onFechar={fechar} titulo="Enviar cobrança por e-mail" tamanho="sm">
-        <p className="text-sm text-ink-muted mb-2">Prévia para <strong>{conta.email}</strong>:</p>
-        <div className="bg-surface-alt rounded-lg p-3 text-sm text-ink whitespace-pre-wrap">{msg}</div>
-        <div className="flex justify-end gap-2 mt-4">
+        {/* Com o e-mail da empresa configurado, o "Enviar" manda pelo sistema (prova 22/12, como no Conta Azul); o
+            "Abrir e-mail" continua para quem prefere mandar do próprio e-mail */}
+        {conta.remetente?.emailAtivo ? (
+          <div className="space-y-2" data-cobranca-email-sistema>
+            <p className="text-sm text-ink">Para <strong>{conta.email}</strong> e os e-mails de cobrança do cliente.</p>
+            <p className="text-sm text-ink-muted">{MSG_COBRANCA_EMAIL.modelo(!!conta.dataVencimento && conta.dataVencimento.slice(0, 10) < chaveHojeBR())}</p>
+            {erroEmail && <p className="text-sm text-atrasado" role="alert" data-erro-cobranca-email>{erroEmail}</p>}
+          </div>
+        ) : (
+          <>
+            <p className="text-sm text-ink-muted mb-2">Prévia para <strong>{conta.email}</strong>:</p>
+            <div className="bg-surface-alt rounded-lg p-3 text-sm text-ink whitespace-pre-wrap">{msg}</div>
+          </>
+        )}
+        <div className="flex flex-wrap justify-end gap-2 mt-4">
           <Button variant="secondary" onClick={fechar}>Cancelar</Button>
-          <Button onClick={() => { registrarCobranca("email"); window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Pendência financeira — ${conta.numero}`)}&body=${encodeURIComponent(msg)}`; fechar(); }}><Mail className="w-4 h-4" /> Abrir e-mail</Button>
+          <Button variant={conta.remetente?.emailAtivo ? "secondary" : undefined} onClick={() => { registrarCobranca("email"); window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Pendência financeira — ${conta.numero}`)}&body=${encodeURIComponent(msg)}`; fechar(); }} data-abrir-email><Mail className="w-4 h-4" /> Abrir e-mail</Button>
+          {conta.remetente?.emailAtivo && <Button loading={enviandoEmail} onClick={enviarCobrancaEmail} data-enviar-cobranca-email><Send className="w-4 h-4" /> Enviar</Button>}
         </div>
       </Modal>
 
@@ -352,7 +383,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
     </>
   );
 
-  return { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais, modal, painel: ctlPainel.atual };
+  return { abrir, reabrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais, modal, painel: ctlPainel.atual };
 }
 
 /**
@@ -373,7 +404,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
   /** "Informar recebimento" e "Editar" abrem o painel da conta (?conta=ID&painel=receber|editar); sem ele, abrem aqui */
   onPainel?: (p: PainelEmpilhado) => void;
 }) {
-  const { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
+  const { abrir, reabrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
   const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoParcelar, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
   // O perfil somente leitura (Contador): só o que consulta (o PDF do boleto já emitido, os detalhes e o recibo)
   const { somenteLeitura, pode } = usePermissoes();
@@ -421,6 +452,8 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
               )}
               {/* Os que só o Frivo tem, depois */}
               <SeparadorMenu />
+              {!ehParcela && <ItemMenu icone={Copy} href={`/financeiro/contas-receber/nova?clonar=${conta.id}`} onClick={f} id="clonar">Clonar lançamento</ItemMenu>}
+              {conta.status === "CANCELADO" && <ItemMenu icone={RotateCcw} onClick={() => { f(); void reabrir(); }} id="reabrir">Reabrir lançamento</ItemMenu>}
               {!quitada && <ItemMenu icone={Split} onClick={() => { f(); abrir("parcelar"); }} desabilitado={!!naoParcelar} motivo={naoParcelar} id="parcelar">Parcelar</ItemMenu>}
               {temEstorno && <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>}
               {podeDesfazer && (
@@ -453,7 +486,7 @@ export async function conferirBoletoNoBanco(id: string): Promise<boolean> {
     if (!res.ok) { toast(d.erro ?? "Não foi possível consultar o banco.", "erro"); return false; }
     toast(TEXTO_CONFERENCIA[d.conferencia as keyof typeof TEXTO_CONFERENCIA] ?? `Situação no banco: ${d.situacaoBanco ?? "sem informação"}.`, d.conferencia === "PAGO" ? "sucesso" : "info");
     return !!d.mudou;
-  } catch { toast("Sem conexão. Tente novamente.", "erro"); return false; }
+  } catch { toast("Sem conexão. Tente de novo.", "erro"); return false; }
 }
 
 /** Abre o PDF do boleto (vem do Banco Inter pelo nosso servidor). */
@@ -467,8 +500,8 @@ export async function abrirPdfBoleto(id: string) {
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank");
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } else toast(d.erro ?? "Erro ao baixar o boleto.", "erro");
-  } catch { toast("Sem conexão. Tente novamente.", "erro"); }
+    } else toast(d.erro ?? "Não foi possível baixar o boleto. Tente de novo.", "erro");
+  } catch { toast("Sem conexão. Tente de novo.", "erro"); }
 }
 
 const Erro = ({ texto }: { texto: string }) =>
@@ -483,8 +516,8 @@ async function enviarComResposta(url: string, method: string, corpo: unknown): P
   try {
     const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     const dados = await res.json().catch(() => ({}));
-    return res.ok ? { erro: null, dados } : { erro: dados.erro ?? "Não foi possível salvar.", dados };
-  } catch { return { erro: "Sem conexão. Tente novamente.", dados: {} }; }
+    return res.ok ? { erro: null, dados } : { erro: dados.erro ?? "Não foi possível salvar. Tente de novo.", dados };
+  } catch { return { erro: "Sem conexão. Tente de novo.", dados: {} }; }
 }
 
 /** A ocorrência da repetição com próximas em aberto: a edição e o cancelamento perguntam o alcance */
@@ -757,10 +790,10 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="text-sm min-w-0">
                   <p className="font-medium text-ink">Conta em perda{conta.valorPerda ? ` · ${formatarMoeda(conta.valorPerda)}` : ""}</p>
-                  <p className="text-xs text-ink-muted">Saiu do a receber. Se o cliente pagar, registre em Desmarcar perda.</p>
+                  <p className="text-xs text-ink-muted">Saiu do a receber. Se o cliente pagar, registre em Reverter perda.</p>
                 </div>
                 <Button type="button" variant="secondary" onClick={onReverterPerda} disabled={!podePerdas} title={podePerdas ? undefined : SEM_PERMISSAO_PERDAS} data-reverter-perda-edicao>
-                  <RotateCcw className="w-4 h-4" /> Desmarcar perda
+                  <RotateCcw className="w-4 h-4" /> Reverter perda
                 </Button>
               </div>
             ) : (
@@ -1102,7 +1135,7 @@ function DesfazerRenegociacao({ conta, onPronto, onCancelar }: { conta: ContaAco
       if (!res.ok) { setErro(d.erro ?? "Não foi possível desfazer."); return; }
       toast(`Renegociação ${d.numero} desfeita: ${(d.originais as string[]).join(", ")} voltaram a receber.`, "sucesso");
       onPronto();
-    } catch { setErro("Sem conexão. Tente novamente."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
   return (
     <div className="space-y-4" data-desfazer-renegociacao>
@@ -1157,17 +1190,17 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto || undefined, ...encargos }),
       });
-      if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao emitir boleto."); return; }
+      if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível emitir o boleto. Tente de novo."); return; }
       const d = await res.json();
       onEmitido({ linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null, pix: d.boletoPixCopiaECola ?? null });
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
     <div className="space-y-4">
       <Erro texto={erro} />
       {erro.startsWith(PREFIXO_FALTAS_PAGADOR) && (
-        <Link href={`/clientes/${conta.clienteId}/editar`} className="inline-flex text-sm font-medium text-acento hover:text-acento-hover" data-completar-cadastro>Completar cadastro do cliente</Link>
+        <CompletarCliente clienteId={conta.clienteId} aoSalvar={() => setErro("")} />
       )}
       <div className="bg-surface-alt rounded-lg p-3 text-sm">
         {segundaVia && <p className="text-xs text-ink-muted" data-segunda-via>Boleto anterior: {conta.boletoStatus === "VENCIDO" ? "vencido no banco" : "cancelado"}</p>}
@@ -1229,7 +1262,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
       if (!res.ok) { setErroVenc(d.erro ?? "O banco recusou a alteração."); return; }
       toast(`Vencimento alterado para ${formatarData(novoVenc)}.`);
       onAlterado();
-    } catch { setErroVenc("Sem conexão. Tente novamente."); } finally { setAlterando(false); }
+    } catch { setErroVenc("Sem conexão. Tente de novo."); } finally { setAlterando(false); }
   }
   const linha = boleto.linhaDigitavel ?? boleto.codigoBarras ?? "Ainda em emissão no banco. Use Conferir boleto no banco.";
 
@@ -1244,13 +1277,13 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
   }
 
   async function cancelar() {
-    if (!(await confirmar({ mensagem: `Cancelar este boleto no ${rotuloBancoDoBoleto(conta.boletoBanco)}?`, perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ titulo: `Cancelar o boleto no ${rotuloBancoDoBoleto(conta.boletoBanco)}?`, mensagem: "O boleto deixa de valer no banco, sem volta. A conta segue em aberto para um boleto novo.", perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
     setCancelando(true);
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, { method: "DELETE" });
       if (res.ok) onAlterado();
-      else { const e = await res.json(); toast(e.erro ?? "Erro ao cancelar.", "erro"); }
-    } catch { toast("Erro de conexão.", "erro"); } finally { setCancelando(false); }
+      else { const e = await res.json(); toast(e.erro ?? "Não foi possível cancelar. Tente de novo.", "erro"); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setCancelando(false); }
   }
 
   // O Pix do boleto só enquanto ele vale no banco
@@ -1280,7 +1313,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
       if (res.ok) toast(`Boleto enviado para ${conta.email}.`, "sucesso");
       else if (d.semConfiguracao) abrirMailto();
       else toast(d.erro ?? "Não foi possível enviar o boleto.", "erro");
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setEnviando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
   function abrirMailto() {
     window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Boleto — ${conta.numero}`)}&body=${encodeURIComponent(msgBoleto)}`;
@@ -1315,7 +1348,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
         <div className="flex items-center justify-between gap-2 text-sm" data-link-publico>
           <span className="text-ink-muted truncate">Página do boleto para o cliente</span>
           <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover shrink-0"
-            onClick={() => navigator.clipboard.writeText(publico.link!).then(() => toast("Link copiado.", "sucesso"), () => toast("Não foi possível copiar.", "erro"))} data-copiar-link>
+            onClick={() => navigator.clipboard.writeText(publico.link!).then(() => toast("Link copiado.", "sucesso"), () => toast("Não foi possível copiar. Tente de novo.", "erro"))} data-copiar-link>
             <Copy className="w-3.5 h-3.5" /> Copiar link
           </button>
         </div>

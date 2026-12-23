@@ -85,7 +85,9 @@ function Enquadramento({ itens, selecionado, enquadrar, tamanho, marcadores }: {
     // O marcador fica um pouco abaixo do centro: sobra espaço em cima para o cartão (mapa baixo no celular)
     const centro = mapa.unproject(mapa.project([t.lat, t.lng], zoom).subtract([0, mapa.getSize().y * 0.22]), zoom);
     // O cartão abre quando o mapa chega: assim o Leaflet o encaixa na área visível
-    const abrir = () => { const m = marcadores.current.get(t.id); if (m && !m.isPopupOpen()) m.openPopup(); };
+    // só com o marcador no mapa: o que acabou de entrar num grupo (ou saiu com a tela) não tem onde abrir o cartão e o
+    // Leaflet quebrava no ajuste da posição (varredura 22/12, /mapa no celular)
+    const abrir = () => { const m = marcadores.current.get(t.id); if (m && mapa.hasLayer(m) && !m.isPopupOpen()) m.openPopup(); };
     mapa.flyTo(centro, zoom, { duration: 0.6 });
     mapa.once("moveend", abrir);
     // Garantia: se o movimento foi interrompido (outro toque, o cartão anterior fechando), abre assim mesmo

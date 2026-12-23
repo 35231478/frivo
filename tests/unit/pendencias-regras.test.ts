@@ -100,6 +100,8 @@ describe("catálogo do painel", () => {
       orcamentosAFazer: "orcamentosAFazer", orcamentosAFazerVencidos: "orcamentosAFazer",
       // Rotinas: rotina automática com falha, para o administrador (Configurações › Gerenciar)
       rotinasComFalha: "rotinas",
+      // LGPD: exportação completa gerada por outro administrador (só o administrador)
+      exportacoesCompletas: "exportacaoCompleta",
       despesasCampo: "despesasCampo", contasPagarHoje: "contasPagarHoje",
       // Lacunas do Conta Azul: as vencidas, para quem vê as contas do dia
       contasPagarVencidas: "contasPagarHoje", contasReceberVencidas: "contasReceberHoje",

@@ -245,17 +245,14 @@ const ordemLinha = (a: LinhaExtrato, b: LinhaExtrato) =>
  * O extrato do período para as contas escolhidas (ids e/ou CONTA_EM_BRANCO).
  * - `contas`: TODAS as contas da empresa (a data do "(Em branco)" sai de todas, como no saldo da Parte 1);
  * - `realizados`: os movimentos realizados até o fim do período (desde o começo do saldo);
+ * - `anteriores`: o realizado de antes do período já somado por dia (movimentosSomadosPorDia), só para o saldo anterior;
  * - `abertos`: as linhas em aberto (linhasEmAberto), de todas as datas.
  * O saldo final bate com saldosNoDia no último dia do período (o teste confere).
  */
 export function montarExtrato(p: {
   contas: ContaDoExtrato[]; realizados: Movimento[]; abertos: LinhaExtrato[];
   dias: { de: string | null; ate: string | null }; escolhidas: ReadonlySet<string>;
-  /**
-   * Os realizados de ANTES do período já somados por conta e dia (lib/financeiro/movimentos-server ›
-   * movimentosSomadosPorDia): só entram no saldo anterior, então não precisam vir um a um
-   */
-  anteriores?: Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[];
+  anteriores?: readonly Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[];
 }): Extrato {
   const { contas, dias, escolhidas } = p;
   const escolhida = (contaBancariaId: string | null) => escolhidas.has(contaBancariaId ?? CONTA_EM_BRANCO);
@@ -465,10 +462,16 @@ export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
   return true;
 }
 
-/** As escolhidas da URL (`contas=id1,id2,branco`); sem o parâmetro, as contas ativas e o "(Em branco)" */
+/**
+ * As escolhidas da URL (`contas=id1,id2,branco`); sem o parâmetro, as contas ativas e o "(Em branco)". Caçada FI4-4: UMA
+ * conta pedida sozinha vale mesmo inativa: é o Exportar e o Imprimir da aba Movimentações do detalhe da conta, que mostra
+ * o histórico dela (a tela usa `contaTravada`; antes o arquivo saía vazio, com totais 0,00, e a tela com as linhas)
+ */
 export function contasEscolhidas(param: string | undefined, contas: Pick<ContaDoExtrato, "id" | "ativo">[]): Set<string> {
   const ativas = contas.filter((c) => c.ativo).map((c) => c.id);
   if (!param?.trim()) return new Set([...ativas, CONTA_EM_BRANCO]);
+  const so = param.trim();
+  if (contas.some((c) => c.id === so && !c.ativo)) return new Set([so]);
   const validas = new Set([...ativas, CONTA_EM_BRANCO]);
   return new Set(param.split(",").map((s) => s.trim()).filter((s) => validas.has(s)));
 }

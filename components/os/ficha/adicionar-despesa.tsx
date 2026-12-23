@@ -6,6 +6,8 @@
  * ao colaborador; paga pela empresa → conta a pagar já paga na conta ou no cartão, na aprovação). Entra "a aprovar" e segue o mesmo caminho da despesa do app:
  * quem aprova é o escritório, em Financeiro › Despesas de campo (POST /api/ordens/[id]/despesas-campo).
  */
+import { TIPOS_IMAGEM } from "@/lib/anexos";
+import { prepararDataUrl } from "@/lib/anexos-enviar";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { Paperclip, X } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
@@ -24,7 +26,6 @@ export interface AtividadeDaDespesa { id: string; titulo: string; tecnicoId?: st
 interface Colaborador { id: string; nome: string }
 
 /** Até 5 MB, como a foto do cupom do app (o servidor confere pelos bytes) */
-export const TAMANHO_MAX_COMPROVANTE = 5 * 1024 * 1024;
 
 export interface FormDespesa {
   atividadeId: string; tecnicoId: string; categoria: CategoriaDespesa | ""; valor: number | null; data: string;
@@ -59,13 +60,6 @@ export function faltaNaDespesaDoEscritorio(f: FormDespesa, exigeFoto = false, te
   if (exigeFoto && !f.foto) falta.push("o comprovante");
   return falta;
 }
-
-const lerArquivo = (f: File) => new Promise<string>((ok, falha) => {
-  const r = new FileReader();
-  r.onload = () => ok(String(r.result));
-  r.onerror = () => falha(r.error);
-  r.readAsDataURL(f);
-});
 
 export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
   osId: string; atividades: AtividadeDaDespesa[]; onFechar: () => void; onLancada: () => void;
@@ -118,9 +112,9 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
     const arq = e.target.files?.[0];
     e.target.value = "";
     if (!arq) return;
-    if (!arq.type.startsWith("image/")) { setErro("Anexe a foto do cupom (JPG, PNG, WEBP ou HEIC)."); return; }
-    if (arq.size > TAMANHO_MAX_COMPROVANTE) { setErro("O comprovante passa de 5 MB: tire uma foto menor."); return; }
-    try { muda("foto", await lerArquivo(arq)); setNomeArquivo(arq.name); setErro(null); } catch { setErro("Não foi possível ler o arquivo."); }
+    const p = await prepararDataUrl(arq, { tipos: TIPOS_IMAGEM, mensagemTipo: "Anexe a foto do cupom (JPG, PNG, WEBP ou HEIC).", imagemPrecisaAbrir: true });
+    if (!p.ok) { setErro(p.erro); return; }
+    muda("foto", p.dataUrl); setNomeArquivo(p.nome); setErro(null);
   }
 
   const falta = faltaNaDespesaDoEscritorio(f, exigeFoto, !!contas?.length);
@@ -139,7 +133,7 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
       toast("Despesa lançada. Ela aguarda aprovação em Despesas de campo.");
       onLancada();
       onFechar();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const colaboradoresDaLista = colaboradores ?? [];

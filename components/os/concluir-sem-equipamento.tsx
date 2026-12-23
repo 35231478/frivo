@@ -42,7 +42,7 @@ export function ConcluirSemEquipamento({ osId, atividadeId, onConcluido, classNa
       setAberto(false); setMotivo("");
       toast(atividadeId ? "Atividade concluída sem equipamento — motivo registrado no histórico." : "Conclusão sem equipamento autorizada — motivo registrado no histórico.");
       onConcluido({ status: d.status ?? null });
-    } catch { setErro("Erro de conexão."); } finally { setEnviando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
 
   return (

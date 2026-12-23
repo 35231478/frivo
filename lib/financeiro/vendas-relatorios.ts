@@ -13,6 +13,7 @@
  * Regras puras; o servidor em vendas-relatorios-server.ts.
  */
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
+import type { ValoresSituacao } from "@/lib/financeiro/vendas-detalhe";
 
 export const TITULO_VENDAS_CLIENTES = "Vendas por cliente";
 export const SUB_VENDAS_CLIENTES = "Os maiores clientes do período e os que estão há mais tempo sem comprar.";
@@ -48,9 +49,18 @@ export interface Venda {
   valor: number;
   vendedorId: string | null;
   vendedor: string | null;
+  /** A descrição da conta, a origem ("Fatura 12", "Orçamento ORC-3", "Contrato 7", "Lançamento") e a tela da conta */
+  descricao?: string;
+  origem?: string;
+  href?: string;
+  /** A situação financeira (vendas-detalhe.ts): recebido, em aberto, vencido e perda */
+  situacao?: ValoresSituacao;
 }
 
-export interface LinhaClienteVendas {
+/** O recebido, o em aberto e o vencido somados de um grupo de vendas */
+export interface SituacaoGrupo { recebido: number; aberto: number; vencido: number }
+
+export interface LinhaClienteVendas extends SituacaoGrupo {
   clienteId: string;
   nome: string;
   posicao: number;
@@ -73,7 +83,7 @@ export interface LinhaSemComprar {
   valor: number;
 }
 
-export interface LinhaVendedor {
+export interface LinhaVendedor extends SituacaoGrupo {
   vendedorId: string | null;
   nome: string;
   vendas: number;
@@ -90,14 +100,19 @@ const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00
 const noPeriodo = (dia: string, dias: { de: string | null; ate: string | null } | null) =>
   !dias || ((!dias.de || dia >= dias.de) && (!dias.ate || dia <= dias.ate));
 
+type Soma = { r: number; a: number; ve: number };
+const somar = (t: Soma, x: Venda) => { t.r += cent(x.situacao?.recebido ?? 0); t.a += cent(x.situacao?.aberto ?? 0); t.ve += cent(x.situacao?.vencido ?? 0); };
+const daSoma = (t: Soma): SituacaoGrupo => ({ recebido: t.r / 100, aberto: t.a / 100, vencido: t.ve / 100 });
+
 /** Os maiores clientes do período: o valor, as vendas, o ticket, a parte e a parte acumulada */
-export function vendasPorCliente(vendas: readonly Venda[], dias: { de: string | null; ate: string | null } | null): { linhas: LinhaClienteVendas[]; total: { vendas: number; valor: number; clientes: number; ticket: number } } {
-  const g = new Map<string, { nome: string; q: number; v: number; ultima: string }>();
+export function vendasPorCliente(vendas: readonly Venda[], dias: { de: string | null; ate: string | null } | null): { linhas: LinhaClienteVendas[]; total: { vendas: number; valor: number; clientes: number; ticket: number } & SituacaoGrupo } {
+  const g = new Map<string, { nome: string; q: number; v: number; ultima: string; s: Soma }>();
   let q = 0, v = 0;
+  const st: Soma = { r: 0, a: 0, ve: 0 };
   for (const x of vendas) {
     if (!noPeriodo(x.dia, dias)) continue;
-    const c = g.get(x.clienteId) ?? { nome: x.cliente, q: 0, v: 0, ultima: x.dia };
-    c.q += 1; c.v += cent(x.valor);
+    const c = g.get(x.clienteId) ?? { nome: x.cliente, q: 0, v: 0, ultima: x.dia, s: { r: 0, a: 0, ve: 0 } };
+    c.q += 1; c.v += cent(x.valor); somar(c.s, x); somar(st, x);
     if (x.dia > c.ultima) c.ultima = x.dia;
     g.set(x.clienteId, c);
     q += 1; v += cent(x.valor);
@@ -108,10 +123,10 @@ export function vendasPorCliente(vendas: readonly Venda[], dias: { de: string | 
     acc += c.v;
     return {
       clienteId, nome: c.nome, posicao: i + 1, vendas: c.q, valor: c.v / 100, ticket: Math.round(c.v / c.q) / 100,
-      percentual: v ? um((c.v / v) * 100) : 0, acumulado: v ? um((acc / v) * 100) : 0, ultima: c.ultima,
+      percentual: v ? um((c.v / v) * 100) : 0, acumulado: v ? um((acc / v) * 100) : 0, ultima: c.ultima, ...daSoma(c.s),
     };
   });
-  return { linhas, total: { vendas: q, valor: v / 100, clientes: linhas.length, ticket: q ? Math.round(v / q) / 100 : 0 } };
+  return { linhas, total: { vendas: q, valor: v / 100, clientes: linhas.length, ticket: q ? Math.round(v / q) / 100 : 0, ...daSoma(st) } };
 }
 
 /**
@@ -137,15 +152,16 @@ export function clientesSemComprar(vendas: readonly Venda[], clientes: readonly 
 }
 
 /** O que cada vendedor vendeu no período; "Sem vendedor" no fim */
-export function vendasPorVendedor(vendas: readonly Venda[], dias: { de: string | null; ate: string | null } | null): { linhas: LinhaVendedor[]; total: { vendas: number; valor: number; clientes: number; ticket: number } } {
-  const g = new Map<string, { nome: string; q: number; v: number; clientes: Set<string> }>();
+export function vendasPorVendedor(vendas: readonly Venda[], dias: { de: string | null; ate: string | null } | null): { linhas: LinhaVendedor[]; total: { vendas: number; valor: number; clientes: number; ticket: number } & SituacaoGrupo } {
+  const g = new Map<string, { nome: string; q: number; v: number; clientes: Set<string>; s: Soma }>();
   const todosClientes = new Set<string>();
   let q = 0, v = 0;
+  const st: Soma = { r: 0, a: 0, ve: 0 };
   for (const x of vendas) {
     if (!noPeriodo(x.dia, dias)) continue;
     const k = x.vendedorId ?? "";
-    const c = g.get(k) ?? { nome: x.vendedorId ? x.vendedor ?? "Vendedor" : "Sem vendedor", q: 0, v: 0, clientes: new Set<string>() };
-    c.q += 1; c.v += cent(x.valor); c.clientes.add(x.clienteId);
+    const c = g.get(k) ?? { nome: x.vendedorId ? x.vendedor ?? "Vendedor" : "Sem vendedor", q: 0, v: 0, clientes: new Set<string>(), s: { r: 0, a: 0, ve: 0 } };
+    c.q += 1; c.v += cent(x.valor); c.clientes.add(x.clienteId); somar(c.s, x); somar(st, x);
     g.set(k, c);
     todosClientes.add(x.clienteId);
     q += 1; v += cent(x.valor);
@@ -153,10 +169,10 @@ export function vendasPorVendedor(vendas: readonly Venda[], dias: { de: string |
   const linhas = [...g.entries()]
     .map(([k, c]) => ({
       vendedorId: k || null, nome: c.nome, vendas: c.q, clientes: c.clientes.size, valor: c.v / 100,
-      ticket: Math.round(c.v / c.q) / 100, percentual: v ? um((c.v / v) * 100) : 0,
+      ticket: Math.round(c.v / c.q) / 100, percentual: v ? um((c.v / v) * 100) : 0, ...daSoma(c.s),
     }))
     .sort((a, b) => Number(!a.vendedorId) - Number(!b.vendedorId) || b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
-  return { linhas, total: { vendas: q, valor: v / 100, clientes: todosClientes.size, ticket: q ? Math.round(v / q) / 100 : 0 } };
+  return { linhas, total: { vendas: q, valor: v / 100, clientes: todosClientes.size, ticket: q ? Math.round(v / q) / 100 : 0, ...daSoma(st) } };
 }
 
 /* ── Endereços e arquivos ── */
@@ -197,10 +213,11 @@ export function tabelaMaioresClientes(r: ReturnType<typeof vendasPorCliente>, o:
         { titulo: "Cliente", largura: 34 }, { titulo: "Vendas", tipo: "numero" },
         { titulo: "Valor vendido", tipo: "valor" }, { titulo: "Ticket médio", tipo: "valor" }, { titulo: "% do total", tipo: "percentual" },
         { titulo: "% acumulado", tipo: "percentual" }, { titulo: "Última venda", largura: 12 },
+        { titulo: "Recebido", tipo: "valor" }, { titulo: "Em aberto", tipo: "valor" }, { titulo: "Vencido", tipo: "valor" },
       ],
       linhas: [
-        ...r.linhas.map((l) => ({ celulas: [`${l.posicao}. ${l.nome}`, l.vendas, l.valor, l.ticket, l.percentual, l.acumulado, dataBr(l.ultima)] })),
-        ...(r.linhas.length ? [{ celulas: [`Total (${r.total.clientes} ${r.total.clientes === 1 ? "cliente" : "clientes"})`, r.total.vendas, r.total.valor, r.total.ticket, 100, null, null], estilo: "total" as const }] : []),
+        ...r.linhas.map((l) => ({ celulas: [`${l.posicao}. ${l.nome}`, l.vendas, l.valor, l.ticket, l.percentual, l.acumulado, dataBr(l.ultima), l.recebido, l.aberto, l.vencido] })),
+        ...(r.linhas.length ? [{ celulas: [`Total (${r.total.clientes} ${r.total.clientes === 1 ? "cliente" : "clientes"})`, r.total.vendas, r.total.valor, r.total.ticket, 100, null, null, r.total.recebido, r.total.aberto, r.total.vencido], estilo: "total" as const }] : []),
       ],
       vazio: "Nenhuma venda no período.",
     }],
@@ -234,10 +251,11 @@ export function tabelaVendedores(r: ReturnType<typeof vendasPorVendedor>, o: { r
       colunas: [
         { titulo: "Vendedor", largura: 28 }, { titulo: "Vendas", tipo: "numero" }, { titulo: "Clientes", tipo: "numero" },
         { titulo: "Valor vendido", tipo: "valor" }, { titulo: "Ticket médio", tipo: "valor" }, { titulo: "% do total", tipo: "percentual" },
+        { titulo: "Recebido", tipo: "valor" }, { titulo: "Em aberto", tipo: "valor" }, { titulo: "Vencido", tipo: "valor" },
       ],
       linhas: [
-        ...r.linhas.map((l) => ({ celulas: [l.nome, l.vendas, l.clientes, l.valor, l.ticket, l.percentual] })),
-        ...(r.linhas.length ? [{ celulas: ["Total", r.total.vendas, r.total.clientes, r.total.valor, r.total.ticket, 100], estilo: "total" as const }] : []),
+        ...r.linhas.map((l) => ({ celulas: [l.nome, l.vendas, l.clientes, l.valor, l.ticket, l.percentual, l.recebido, l.aberto, l.vencido] })),
+        ...(r.linhas.length ? [{ celulas: ["Total", r.total.vendas, r.total.clientes, r.total.valor, r.total.ticket, 100, r.total.recebido, r.total.aberto, r.total.vencido], estilo: "total" as const }] : []),
       ],
       vazio: "Nenhuma venda no período.",
     }],

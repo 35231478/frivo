@@ -7,7 +7,7 @@ import {
   CalendarCheck, CalendarX, ChevronDown, Clock, DollarSign, ExternalLink, FileText, Loader2, Paperclip, Pencil, Repeat,
   ShoppingCart, StickyNote, Undo2, UserRound,
 } from "lucide-react";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,7 +34,7 @@ import { ROTULOS_LANCAMENTO, movimentosDoPagar, quadroDeValores, tituloDoDetalhe
 
 const ROT = ROTULOS_LANCAMENTO.despesa;
 /** A regra do dinheiro, no ⓘ do valor (era o ⓘ da ficha antiga) */
-const AJUDA = "Pagamento parcial é aceito: a conta segue em aberto pelo que falta. Conta lançada não se apaga: cancelar deixa a conta no histórico como cancelada. Com pagamento lançado, estorne o pagamento antes.";
+const AJUDA = "Pagamento parcial deixa a conta em aberto pelo que falta. Conta lançada não se apaga: cancelar deixa no histórico; com pagamento, estorne antes.";
 const ABERTAS = new Set(["PENDENTE", "PAGO_PARCIAL", "VENCIDO"]);
 const forma = (f: string | null | undefined) => (f ? LABELS_FORMA_PAGAMENTO[f] ?? f : "—");
 const data = (d: string | null | undefined) => (d ? formatarData(d) : "—");
@@ -95,7 +95,7 @@ export function DetalheContaPagar({ id, onFechar, onAbrirConta, onAlterada, fund
         if (r.ok) { setD({ ...j, pagamentos: j.pagamentos ?? [], eventos: j.eventos ?? [], parcelas: j.parcelas ?? [], rateio: j.rateio ?? [], anexos: j.anexos ?? [] }); carregado.current = id; }
         else setErro(j.erro === "Não encontrada" ? "Conta não encontrada." : j.erro ?? "Não foi possível carregar.");
       })
-      .catch(() => vivo && setErro("Sem conexão. Tente novamente."));
+      .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
   }, [id, versao]);
 
@@ -204,11 +204,11 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
     try {
       const res = await fetch(`/api/contas-pagar/${d.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(campos) });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) return j.erro ?? "Não foi possível salvar.";
+      if (!res.ok) return j.erro ?? "Não foi possível salvar. Tente de novo.";
       toast(aviso, "sucesso");
       recarregar();
       return null;
-    } catch { return "Sem conexão. Tente novamente."; }
+    } catch { return "Sem conexão. Tente de novo."; }
   }
 
   const cad = useCadastro("categorias-financeiras");
@@ -258,7 +258,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   }), [d]);
   const linhas = useLinhas(d, acoes);
 
-  const frivo = <CamposDoFrivo d={d} />;
+  const frivo = <CamposDoFrivo d={d} onAlterada={recarregar} />;
   return (
     <>
       {d.reembolso && <Reembolso r={d.reembolso} />}
@@ -301,7 +301,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
               <Campo rotulo="Data de competência">{data(d.dataCompetencia)}</Campo>
               <Campo rotulo="Categoria">{categoria}</Campo>
               <Campo rotulo="Centro de custo">{centro}</Campo>
-              <Campo rotulo="Código de referência" dica="Um código seu para achar a conta (o número do pedido ou da nota do fornecedor). Entra na busca da lista." dados={{ "data-campo-codigo": "" }}>
+              <Campo rotulo="Código de referência" dica="Um código para achar a conta (o número do pedido ou da nota do fornecedor). Entra na pesquisa da lista." dados={{ "data-campo-codigo": "" }}>
                 {d.codigoReferencia || "—"}
               </Campo>
               <Campo rotulo="Vencimento">{data(d.dataVencimento)}</Campo>
@@ -406,8 +406,34 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   );
 }
 
+/** CE-19: pausar e retomar a despesa que se repete */
+function PausarRepeticao({ regra, onFeito }: { regra: NonNullable<DetalhePagar["recorrencia"]>; onFeito: () => void }) {
+  const { pode } = usePermissoes();
+  const [ocupado, setOcupado] = useState(false);
+  if (!pode("financeiro", "fluxoCaixa") || !["ATIVA", "PAUSADA"].includes(regra.situacao)) return null;
+  const pausar = regra.situacao === "ATIVA";
+  async function agir() {
+    if (!(await confirmar(pausar
+      ? { titulo: "Pausar a repetição?", mensagem: "As contas em aberto dos próximos meses são canceladas. A do mês atual continua.", confirmarTexto: "Pausar" }
+      : { titulo: "Retomar a repetição?", mensagem: "As contas canceladas pela pausa voltam a ficar em aberto, do mês atual em diante.", confirmarTexto: "Retomar" }))) return;
+    setOcupado(true);
+    const r = await fetch(`/api/contas-pagar/recorrencias/${regra.id}/acao`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: pausar ? "PAUSAR" : "RETOMAR" }),
+    }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    setOcupado(false);
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível mudar a repetição.", "erro"); return; }
+    toast(pausar ? "Repetição pausada." : "Repetição retomada.");
+    onFeito();
+  }
+  return (
+    <button type="button" onClick={agir} disabled={ocupado} data-repeticao-acao={pausar ? "pausar" : "retomar"}
+      className="block text-sm text-acento hover:underline disabled:opacity-50">{pausar ? "Pausar repetição" : "Retomar repetição"}</button>
+  );
+}
+
 /** O que só o Frivo tem no cabeçalho do lançamento: previsão de pagamento, a repetição e a obra */
-function CamposDoFrivo({ d }: { d: DetalhePagar }) {
+function CamposDoFrivo({ d, onAlterada }: { d: DetalhePagar; onAlterada: () => void }) {
   return (
     <>
       <Campo rotulo="Previsão de pagamento" dica="A data em que a empresa pretende pagar. Não muda o vencimento nem a situação." dados={{ "data-campo-previsao": "" }}>
@@ -420,7 +446,8 @@ function CamposDoFrivo({ d }: { d: DetalhePagar }) {
       {d.banco && <Campo rotulo="Banco do fornecedor" dados={{ "data-campo-banco-fornecedor": "" }}>{d.banco}</Campo>}
       {d.recorrencia && (
         <Campo rotulo="Repetição" dados={{ "data-recorrencia-origem": d.recorrencia.id }}>
-          <span className="inline-flex items-center gap-1"><Repeat className="w-3.5 h-3.5" aria-hidden /> {d.recorrencia.texto}</span>
+          <span className="inline-flex items-center gap-1"><Repeat className="w-3.5 h-3.5" aria-hidden /> {d.recorrencia.texto}{d.recorrencia.situacao === "PAUSADA" ? " · Pausada" : d.recorrencia.situacao === "ENCERRADA" ? " · Encerrada" : ""}</span>
+          <PausarRepeticao regra={d.recorrencia} onFeito={onAlterada} />
         </Campo>
       )}
       {d.projeto && <Campo rotulo="Obra"><Link href={`/projetos/${d.projeto.id}`} className="text-acento hover:underline" data-obra-conta>{d.projeto.numero} — {d.projeto.titulo}</Link></Campo>}

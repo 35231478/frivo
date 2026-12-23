@@ -18,7 +18,7 @@ import {
 } from "@/lib/pmoc-cronograma";
 import { LABELS_GRAVIDADE, ROTULO_GERAL, contarOcorrencias, resumoDasOcorrencias, textoDaSituacao, type GravidadeOcorrencia } from "@/lib/pmoc-ocorrencias";
 import { chaveDiaBR } from "@/lib/fuso";
-import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, situacaoLaudo, textoSituacaoLaudo, type ResultadoLaudo } from "@/lib/pmoc-laudos";
+import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, linhasDosParametros, situacaoLaudo, textoSituacaoLaudo, type ParametrosLaudo, type ResultadoLaudo } from "@/lib/pmoc-laudos";
 import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj } from "@/lib/utils";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
@@ -66,7 +66,7 @@ export interface OcorrenciaDoDocumento {
 /** O último laudo da qualidade do ar de um local do plano (null = nenhum registrado) */
 export interface LaudoDoDocumento {
   local: string;
-  laudo: { dataColeta: string; laboratorio: string; validade: string; resultado: string; observacao: string | null } | null;
+  laudo: { dataColeta: string; laboratorio: string; validade: string; resultado: string; observacao: string | null; parametros?: ParametrosLaudo | null } | null;
 }
 export interface DadosDocumento {
   empresa: EmpresaDoDocumento;
@@ -75,6 +75,8 @@ export interface DadosDocumento {
     rtNome: string | null; rtCrea: string | null; artNumero: string | null; artArquivoNome: string | null;
     /** A UF do registro e o RNP do responsável técnico ligado ao plano (o cadastro dele; sem vínculo, nenhum) */
     rtRegistroUf?: string | null; rtRnp?: string | null;
+    /** Fiscalização: o telefone e o e-mail do RT (Portaria 3.523, Anexo I) */
+    rtContato?: string | null;
     /** D4: o contrato ligado (suspenso pausa o plano; cancelado/encerrado o encerra) */
     contrato?: ContratoDoPmoc;
   };
@@ -137,7 +139,11 @@ export interface CumprimentoDoc {
   totalMes: string[];
   pendencias: PendenciaDoc[];
 }
-export interface LinhaLaudoDoc { local: string; coleta: string; laboratorio: string; validade: string; resultado: string; situacao: string; observacao: string }
+export interface LinhaLaudoDoc {
+  local: string; coleta: string; laboratorio: string; validade: string; resultado: string; situacao: string; observacao: string;
+  /** D-25: os valores medidos com o limite da RE 9 ("" = não informados) */
+  valores?: string;
+}
 export interface LinhaAmbienteDoc {
   /** O nome e, na linha de baixo, o setor */
   ambiente: string; equipamentos: string; capacidade: string;
@@ -161,6 +167,8 @@ export interface ModeloDocumento {
   rt: { nome: string; crea: string; registroUf?: string; rnp?: string }; art: { numero: string; arquivo: string | null };
   /** Parágrafos do texto técnico (cada um pode ter quebras de linha) */
   texto: string[];
+  /** Fiscalização: recomendações aos ocupantes em falha do equipamento e em emergência (Portaria 3.523, Anexo I) */
+  recomendacoes: string[];
   equipamentos: LinhaEquipamentoDoc[];
   /** Equipamentos do plano que estão inativos no cadastro (não entram no cronograma) */
   inativos: number;
@@ -367,11 +375,27 @@ export function linhasDosLaudos(d: Pick<DadosDocumento, "laudos" | "diasAvisoLau
       local, coleta: dataBR(laudo.dataColeta), laboratorio: txt(laudo.laboratorio) || "—", validade: dataBR(laudo.validade),
       resultado: LABEL_RESULTADO[laudo.resultado as ResultadoLaudo] ?? laudo.resultado,
       situacao: `${LABEL_SITUACAO_LAUDO[s.situacao]} — ${textoSituacaoLaudo(s).replace(/^V/, "v")}`, observacao: txt(laudo.observacao),
+      valores: linhasDosParametros(laudo.parametros).map((p) => `${p.rotulo}: ${p.valor} (${p.fora ? "fora do limite: " : ""}${p.limite})`).join("\n") || undefined,
     };
   });
 }
 
 /* ───────── os ambientes climatizados ───────── */
+
+/**
+ * Fiscalização (22/12): as recomendações aos ocupantes em falha do equipamento e em emergência, que o modelo de PMOC da
+ * Portaria MS 3.523/1998 (Anexo I) pede. Texto fixo; o contato é o da empresa responsável pelo plano.
+ */
+export function recomendacoesDeEmergencia(contato: string): string[] {
+  return [
+    "Em parada, ruído anormal, vazamento de água ou de fluido refrigerante, ou gelo no equipamento: desligar no controle ou no disjuntor e chamar a empresa responsável.",
+    "Não abrir o equipamento, não retirar filtros nem tentar o conserto sem técnico habilitado.",
+    "Com cheiro de queimado, fumaça ou faísca: desligar a energia do sistema, sair do ambiente e acionar o Corpo de Bombeiros (193).",
+    "Com queixa de mal-estar dos ocupantes atribuída ao ar: desligar o sistema, ventilar o ambiente e avisar o responsável técnico.",
+    "Toda falha vira ocorrência no plano: pelo portal do cliente ou pelo contato da empresa responsável.",
+    ...(contato ? [`Contato da empresa responsável: ${contato}.`] : []),
+  ];
+}
 
 const comAsterisco = (texto: string, estimada: boolean) => (estimada && texto !== "—" ? `${texto}*` : texto);
 const quantos = (n: number | null) => (n === null ? "—" : String(n));
@@ -385,7 +409,8 @@ export function montarAmbientes(ambientes: AmbienteDados[] | undefined, equipame
     linhas: linhas.map((a) => {
       const fora = a.capacidade.naoSomados.length;
       return {
-        ambiente: a.setor ? `${a.nome}\n${a.setor}` : a.nome,
+        // Fiscalização: a atividade do ambiente (Portaria 3.523, Anexo I) desce abaixo do setor
+        ambiente: [a.nome, a.setor, txt(a.atividade)].filter(Boolean).join("\n"),
         // A capacidade que não deu para ler (vazia ou texto livre) fica fora da soma, e a linha diz quantas
         equipamentos: a.equipamentos.join(", ") || "—",
         capacidade: fora ? `${textoBtuh(a.capacidade.btuh)}\n${fora} não somado${fora === 1 ? "" : "s"}` : textoBtuh(a.capacidade.btuh),
@@ -510,12 +535,14 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
         { rotulo: "Responsável Técnico", valor: txt(d.pmoc.rtNome) || "Não informado" },
         // DOC-82: "Registro" com o conselho na frente ("CREA GO-…"), como nos outros documentos; com a UF e o RNP
         { rotulo: "Registro", valor: registroCompletoRt({ crea: d.pmoc.rtCrea, registroUf: d.pmoc.rtRegistroUf, rnp: d.pmoc.rtRnp }) || "Não informado" },
+        ...(txt(d.pmoc.rtContato) ? [{ rotulo: "Contato", valor: txt(d.pmoc.rtContato) }] : []),
         { rotulo: "ART nº", valor: txt(d.pmoc.artNumero) || "Não informada" },
       ] },
     ],
     rt: { nome: txt(d.pmoc.rtNome), crea: txt(d.pmoc.rtCrea), registroUf: txt(d.pmoc.rtRegistroUf), rnp: txt(d.pmoc.rtRnp) },
     art: { numero: txt(d.pmoc.artNumero), arquivo: d.pmoc.artArquivoNome },
     texto: paragrafos(textoTecnico(d.pmoc.descricao, d.textoPadrao)),
+    recomendacoes: recomendacoesDeEmergencia([txt(d.empresa.telefone), txt(d.empresa.email)].filter(Boolean).join(" · ")),
     equipamentos: emOrdem.map((e) => ({ tag: txt(e.patrimonio) || "—", descricao: descricaoComExterna(e), tipo: tipoDoc(e), capacidade: capacidadeDoc(e.capacidade), local: local(e) })),
     inativos: d.equipamentos.length - ativos.length,
     servicos, itens, meses, cronograma, totalExecucoes, observacoes, planejamento,

@@ -7,7 +7,7 @@ import { AlertTriangle, FileBadge, KeyRound, Loader2, Power, RefreshCw } from "l
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
-import { BuscaUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { BuscaSimplesUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -52,7 +52,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
       toast(d.motivo === "cedo" ? "A lista acabou de ser atualizada." : mensagemDaBusca(d.novas ?? 0, !!d.incompleta, d.importadas ?? 0));
       router.refresh();
     } catch {
-      toast("Sem conexão. Tente novamente.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setAtualizando(false);
     }
@@ -62,7 +62,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
     <>
       <CabecalhoLista
         titulo="Notas recebidas" ajuda={ajuda} total={total} carregando={pendente}
-        busca={<BuscaUrl lista="notas-recebidas" placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
+        busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
         filtros={<BotaoFiltros tela="notas-recebidas" filtros={filtros} navegar={navegar} />}
         maisAcoes={podeReprocessar ? (
           <MaisAcoes acoes={[{ id: "reprocessar", rotulo: "Reprocessar pela chave", icone: KeyRound, onClick: () => setReprocessando(true), dados: { "data-reprocessar-chave": "" } }]} />
@@ -104,7 +104,7 @@ export function PainelBusca({ busca, podeAtivar }: { busca: DadosRecebidas["busc
       toast(d.ok ? `Busca ligada. ${mensagemDaBusca(d.novas ?? 0, !!d.incompleta, d.importadas ?? 0)}` : `Busca ligada. ${d.erro ?? ""}`.trim(), d.ok ? "sucesso" : "info");
       router.refresh();
     } catch {
-      toast("Sem conexão. Tente novamente.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setLigando(false);
     }

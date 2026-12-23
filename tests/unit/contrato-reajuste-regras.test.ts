@@ -55,28 +55,31 @@ describe("percentual e valor", () => {
     expect(valorReajustado(1234.56, 4.5)).toBe(1290.12);
     expect(valorReajustado(999.99, 4.125)).toBe(1041.24);
   });
-  it("sugerível: ativo, chave ligada, percentual fixo e com valor", () => {
+  it("sugerível: ativo, chave ligada e com valor, por qualquer índice", () => {
     expect(reajusteSugerivel(base)).toBe(true);
-    for (const muda of [{ status: "SUSPENSO" }, { reajusteAtivo: false }, { reajusteIndice: "IGPM" }, { valorMensal: 0 }, { reajustePercentual: null }])
+    for (const muda of [{ status: "SUSPENSO" }, { reajusteAtivo: false }, { valorMensal: 0 }])
       expect(reajusteSugerivel({ ...base, ...muda })).toBe(false);
+    expect(reajusteSugerivel({ ...base, reajusteIndice: "IGPM", reajustePercentual: null })).toBe(true);
   });
 });
 
 describe("a sugestão de hoje", () => {
   const hoje = { ano: 2026, mes: 11, dia: 15 };
   it("pendente no aniversário; decidido some; adiado até a data (no dia seguinte volta)", () => {
-    expect(sugestaoReajuste(base, [], hoje)).toEqual({ situacao: "PENDENTE", aniversario: { ano: 2026, mes: 11 }, percentual: 5, valorAtual: 1000, valorNovo: 1050, adiadoAte: null });
+    expect(sugestaoReajuste(base, [], hoje)).toMatchObject({ situacao: "PENDENTE", aniversario: { ano: 2026, mes: 11 }, percentual: 5, valorAtual: 1000, valorNovo: 1050, adiadoAte: null });
     expect(sugestaoReajuste(base, [2026], hoje)).toBeNull();
     expect(sugestaoReajuste(base, [2025], hoje)!.situacao).toBe("PENDENTE"); // decisão de outro ano não conta
     const adiado = { ...base, reajusteAdiadoAte: new Date("2026-12-15T00:00:00.000Z") };
     expect(sugestaoReajuste(adiado, [], hoje)).toMatchObject({ situacao: "ADIADO", adiadoAte: "2026-12-15" });
     expect(sugestaoReajuste(adiado, [], { ano: 2026, mes: 12, dia: 15 })!.situacao).toBe("PENDENTE");
   });
-  it("vem chegando: só com \"Avisar antes\", dentro dos dias e sem decisão; nunca pendente antes da hora", () => {
-    const dez = { ...base, reajusteMesAniversario: 12, reajusteNotificar: true, reajusteNotificarDias: 16 };
+  it("vem chegando: o mês seguinte sempre; mais longe, só com \"Avisar antes\", dentro dos dias; nunca pendente antes da hora", () => {
+    const dez = { ...base, reajusteMesAniversario: 12 };
+    const jan = { ...base, reajusteMesAniversario: 1, reajusteNotificar: true, reajusteNotificarDias: 47 };
     expect(sugestaoReajuste(dez, [], hoje)).toMatchObject({ situacao: "EM_BREVE", aniversario: { ano: 2026, mes: 12 } });
-    expect(sugestaoReajuste({ ...dez, reajusteNotificarDias: 15 }, [], hoje)).toBeNull(); // 16 dias até 1º/dez
-    expect(sugestaoReajuste({ ...dez, reajusteNotificar: false }, [], hoje)).toBeNull();
+    expect(sugestaoReajuste(jan, [], hoje)).toMatchObject({ situacao: "EM_BREVE", aplicavel: false, aniversario: { ano: 2027, mes: 1 } });
+    expect(sugestaoReajuste({ ...jan, reajusteNotificarDias: 46 }, [], hoje)).toBeNull(); // 47 dias até 1º/jan
+    expect(sugestaoReajuste({ ...jan, reajusteNotificar: false }, [], hoje)).toBeNull();
     expect(sugestaoReajuste(dez, [2026], hoje)).toBeNull();
     expect(sugestaoReajuste({ ...base, status: "ENCERRADO" }, [], hoje)).toBeNull();
   });
@@ -89,17 +92,17 @@ describe("a sugestão de hoje", () => {
 
 describe("horizonte", () => {
   it("contrato indeterminado com mais de 10 anos continua com a janela de ~12 meses (antes parava em 120 meses do início)", () => {
-    const hoje = new Date(2026, 10, 15);
-    const lista = competenciasDoContrato(new Date(2014, 2, 1), null, hoje);
+    const hoje = new Date(Date.UTC(2026, 10, 15));
+    const lista = competenciasDoContrato(new Date(Date.UTC(2014, 2, 1)), null, hoje);
     const futuras = lista.filter((c) => c.ano * 12 + c.mes >= 2026 * 12 + 11);
     expect(futuras).toHaveLength(13);
     expect(futuras.at(-1)).toEqual({ ano: 2027, mes: 11 });
-    expect(competenciasDoContrato(new Date(2014, 2, 1), null, hoje, 3).filter((c) => c.ano >= 2027).map((c) => c.mes)).toEqual([3, 6, 9]);
+    expect(competenciasDoContrato(new Date(Date.UTC(2014, 2, 1)), null, hoje, 3).filter((c) => c.ano >= 2027).map((c) => c.mes)).toEqual([3, 6, 9]);
   });
 });
 
 describe("tela vazia de Reajustes a aplicar", () => {
-  it("conta só os ligados (ativo, percentual fixo, com valor) e diz o próximo aniversário", () => {
+  it("conta só os ligados (ativo, com valor, qualquer índice) e diz o próximo aniversário", () => {
     const hoje = { ano: 2026, mes: 12 };
     const r = resumoReajustesLigados([
       { ...base, numero: "CT-1", dataInicio: new Date("2026-12-01T12:00:00Z") }, // 1º aniversário: dez/2027
@@ -107,8 +110,8 @@ describe("tela vazia de Reajustes a aplicar", () => {
       { ...base, numero: "CT-3", status: "SUSPENSO" },
       { ...base, numero: "CT-4", reajusteIndice: "IPCA" },
     ], hoje);
-    expect(r).toEqual({ ligados: 2, proximo: { numero: "CT-2", aniversario: { ano: 2027, mes: 6 } } });
-    expect(sp(textoSemReajusteParaDecidir(r))).toBe("2 contratos têm reajuste anual ligado. O próximo aniversário é o do CT-2, em jun/2027: ele aparece aqui quando chegar.");
-    expect(textoSemReajusteParaDecidir(resumoReajustesLigados([], hoje))).toBe("Ligue “Reajuste anual” no contrato (aba Gestão), com percentual fixo.");
+    expect(r).toEqual({ ligados: 3, proximo: { numero: "CT-2", aniversario: { ano: 2027, mes: 6 } } });
+    expect(sp(textoSemReajusteParaDecidir(r))).toBe("3 contratos têm reajuste anual ligado. O próximo aniversário é o do CT-2, em jun/2027: ele aparece aqui quando chegar.");
+    expect(textoSemReajusteParaDecidir(resumoReajustesLigados([], hoje))).toBe("Ligue “Reajuste anual” no contrato (aba Gestão), com o índice.");
   });
 });

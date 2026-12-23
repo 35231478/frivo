@@ -7,11 +7,20 @@ import { ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { AJUSTE_MAX, AJUSTE_MIN, EVENTO_AJUSTE, detalheDoAjuste } from "@/lib/orcamentos/ajuste";
 import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
+import { corpoJaRespondido, fraseDoOrcamentoRespondido } from "@/lib/publico/ja-respondido";
 
 const ajusteSchema = z.object({
   nome: z.string().trim().min(3, "Informe seu nome.").max(120),
   comentario: z.string().trim().min(AJUSTE_MIN, "Conte o que precisa mudar.").max(AJUSTE_MAX, "Comentário muito longo."),
 });
+
+/** Já respondido (a resposta de antes pode ter se perdido na internet do cliente): 409, e a tela mostra o que vale */
+function naoResponde(status: string) {
+  const frase = fraseDoOrcamentoRespondido(status);
+  return frase
+    ? NextResponse.json(corpoJaRespondido(frase), { status: 409 })
+    : NextResponse.json({ erro: "Este orçamento não está disponível para resposta" }, { status: 400 });
+}
 
 /**
  * PC2-13: o cliente pede ajuste no link público (o mesmo que o portal abre), com o nome e o comentário.
@@ -30,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_VALIDADE_ORCAMENTO, status: true, validadeEm: true } });
   if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
-  if (orcamento.status !== "ENVIADO") return NextResponse.json({ erro: "Este orçamento não está disponível para resposta" }, { status: 400 });
+  if (orcamento.status !== "ENVIADO") return naoResponde(orcamento.status);
   if (diaCivilPassou(orcamento.validadeEm)) return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });
 
   const ip = ipDaRequisicao(req.headers);
@@ -38,7 +47,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     where: { id: orcamento.id, status: "ENVIADO" },
     data: { status: "RASCUNHO", enviadoEm: null, visualizadoEm: null, visualizacoes: 0 },
   });
-  if (r.count !== 1) return NextResponse.json({ erro: "Este orçamento não está disponível para resposta" }, { status: 400 });
+  if (r.count !== 1) {
+    const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true } });
+    return naoResponde(agora?.status ?? "");
+  }
   const { nome, comentario } = parsed.data;
   const evento = await registrarEvento({ empresaId: orcamento.empresaId, orcamentoId: orcamento.id, tipo: EVENTO_AJUSTE, detalhe: detalheDoAjuste(nome, comentario), ip });
   // O escritório recebe o push "Ajuste pedido" (depois da resposta) e o responsável, o e-mail com o comentário

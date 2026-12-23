@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { ATENCAO, valorSimNao } from "@/lib/formularios/perguntas";
-import { formatarData, formatarDataHora } from "@/lib/utils";
+import { formatarData, formatarInstante } from "@/lib/utils";
 import { ROTULO_SEM_HORARIO } from "@/lib/calendario/grid";
 import { acento } from "@/lib/ui/tokens";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
@@ -53,7 +53,7 @@ export function textoHoras(h: HorasReais, agendada: { dataAgendada?: Date | stri
   if (partes.length) return [h.dia && formatarData(h.dia), ...partes].filter(Boolean).join(" · ");
   const quando = agendada.dataAgendada ?? null;
   if (!quando) return "";
-  return `Agendada para ${agendada.semHorario ? `${formatarData(quando)}, ${ROTULO_SEM_HORARIO}` : formatarDataHora(quando)}`;
+  return `Agendada para ${agendada.semHorario ? `${formatarData(quando)}, ${ROTULO_SEM_HORARIO}` : formatarInstante(quando, "dd/MM/yyyy 'às' HH:mm")}`;
 }
 
 /**

@@ -7,6 +7,7 @@
  */
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { pedidoVisivel } from "@/lib/escopo/proprios-server";
+import { inicioDaJanela } from "@/lib/portal/reenvio-server";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { agendarPush, notificarPedidoRecebido } from "@/lib/push/eventos";
@@ -67,7 +68,7 @@ async function emConferencia(empresaId: string, clienteId?: string) {
   const todos = await prisma.pedidoCliente.findMany({
     where: { empresaId, ...(clienteId ? { clienteId } : {}), situacao: "CONFERIR" },
     select: { id: true, numero: true, clienteId: true, osPropostas: true, orcamentosPropostos: true, criadoEm: true },
-    orderBy: { criadoEm: "desc" }, take: 500,
+    orderBy: { criadoEm: "desc" },
   });
   const idsOs = [...new Set(todos.flatMap((p) => p.osPropostas))];
   const idsOrc = [...new Set(todos.flatMap((p) => p.orcamentosPropostos))];
@@ -130,7 +131,7 @@ export async function pendentesDoCliente(empresaId: string, clienteId: string, a
         orcamentoOrigem: { select: { assinadoEm: true } },
         relatorios: { where: { escopo: "GERAL" }, select: { tokenPublico: true }, orderBy: { criadoEm: "desc" }, take: 1 },
       },
-      orderBy: { criadoEm: "asc" }, take: 500,
+      orderBy: { criadoEm: "asc" },
     }),
     prisma.orcamento.findMany({
       where: { empresaId, clienteId, ...whereOrcamentoAguardando() },
@@ -139,7 +140,7 @@ export async function pendentesDoCliente(empresaId: string, clienteId: string, a
         cliente: { select: { exigePcAntesNf: true, exigePedidoExecutar: true } }, unidade: { select: { nome: true, exigePedido: true } },
         osGerada: { select: { id: true } },
       },
-      orderBy: { criadoEm: "asc" }, take: 500,
+      orderBy: { criadoEm: "asc" },
     }),
     emConferencia(empresaId, clienteId),
   ]);
@@ -181,7 +182,7 @@ export async function pedidosEnviadosPeloPortal(empresaId: string, clienteId: st
       id: true, numero: true, data: true, valor: true, situacao: true, motivoRecusa: true, criadoEm: true, conferidoEm: true, anexoNome: true,
       osPropostas: true, orcamentosPropostos: true,
     },
-    orderBy: { criadoEm: "desc" }, take: 30,
+    orderBy: { criadoEm: "desc" },
   });
   const idsOs = [...new Set(ps.flatMap((p) => p.osPropostas))];
   const idsOrc = [...new Set(ps.flatMap((p) => p.orcamentosPropostos))];
@@ -228,6 +229,13 @@ export async function enviarPedidoPeloPortal(
   if (!osIds.length && !orcamentoIds.length) return falha(400, MSG_ITENS_PORTAL);
   // Caçada do portal P-9: com Orçamentos desligado, a tela não oferece orçamento; a API também não aceita
   if (orcamentoIds.length && !(await temModulo(contato.empresaId, "orcamentos"))) return falha(400, MSG_ITEM_INVALIDO);
+  // Internet ruim: o pedido já entrou e só a resposta se perdeu. O segundo toque confirma o mesmo pedido
+  const jaEnviado = await prisma.pedidoCliente.findFirst({
+    where: { empresaId: contato.empresaId, clienteId: contato.clienteId, enviadoPorContatoId: contato.id, origem: "PORTAL", situacao: "CONFERIR", numero: lido.numero,
+      osPropostas: { equals: osIds }, orcamentosPropostos: { equals: orcamentoIds }, criadoEm: { gte: inicioDaJanela() } },
+    select: { id: true },
+  });
+  if (jaEnviado) return { ok: true, pedidoId: jaEnviado.id };
   const pendentes = await pendentesDoCliente(contato.empresaId, contato.clienteId);
   const livre = (tipo: TipoItemPedido, id: string) => pendentes.some((i) => i.tipo === tipo && i.id === id && !i.emConferencia);
   if (!osIds.every((id) => livre("os", id)) || !orcamentoIds.every((id) => livre("orcamento", id))) return falha(400, MSG_ITEM_INVALIDO);

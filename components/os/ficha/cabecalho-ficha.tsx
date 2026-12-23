@@ -31,6 +31,7 @@ import { usePainelOs } from "@/components/os/ficha/painel-os";
 import { ReabrirOs } from "@/components/os/reabrir-os";
 import { CompartilharOs } from "@/components/os/ficha/compartilhar-os";
 import { ArquivarAtividades } from "@/components/os/ficha/arquivar-atividades";
+import { LinhaGarantiaOs, SeloGarantiaOs } from "@/components/os/ficha/garantia-os";
 
 /**
  * O TOPO DA OS na ficha do atendimento (docs/os-redesenho, parte 1): responde em 3 segundos em que pé está a OS
@@ -140,6 +141,13 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
     fatura: !!(ultimaFatura && podeVerFatura),
     cancelar: !cancelada && !concluidaTravada && pode("ordens", "excluir"),
   };
+  // CE-18: Duplicar abre a OS nova com cliente, local, tipo, serviço, prioridade e equipamentos; data e técnico não vêm
+  const primeira = (os.atividades ?? []).find((a: any) => !a.arquivadaEm);
+  const equipamentosDaOs = [...new Set((os.atividades ?? []).flatMap((a: any) => (a.equipamentos ?? []).map((e: any) => e.equipamentoId)))].slice(0, 60) as string[];
+  const hrefDuplicar = `/ordens/nova?${new URLSearchParams({
+    clienteId: os.clienteId, ...(os.unidadeId && { unidadeId: os.unidadeId }), ...(os.descricao && { descricao: String(os.descricao).slice(0, 1500) }), prioridade: os.prioridade,
+    ...(primeira?.tipoOs?.id && { tipoOsId: primeira.tipoOs.id }), ...(equipamentosDaOs.length && { equipamentoIds: equipamentosDaOs.join(",") }),
+  })}`;
   const atualizadoEm = os.atualizadoEm ? formatarDataHora(os.atualizadoEm) : null;
   // No painel por cima da lista (parte 1b), o X fecha: no celular no lugar da seta de voltar, no computador no canto
   const painel = usePainelOs();
@@ -171,6 +179,8 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
             )}
             <div className="min-w-0 flex items-center gap-x-2.5 gap-y-0.5 flex-wrap self-center">
               <h1 className="font-display text-xl sm:text-[22px] font-bold text-ink tracking-tight tabular-nums">{tituloDaOs(os.chamadoNumero ?? os.numero)}</h1>
+              {/* Lote 8: "Em garantia" de cara, ao lado do número */}
+              <SeloGarantiaOs garantia={os.garantia} />
               {atualizadoEm && <span className="hidden sm:inline text-xs text-ink-muted" data-atualizado-em>Atualizado em {atualizadoEm}</span>}
             </div>
           </div>
@@ -195,6 +205,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                     {itensMais.fatura && <LinkMenu href={`/financeiro/faturas/${ultimaFatura.id}`} icone={Receipt} mesmaAba dados={{ "data-abrir-fatura": ultimaFatura.id }}>Ver a fatura</LinkMenu>}
                     {itensMais.arquivar && <ItemMenu icone={Archive} onClick={() => { fechar(); setArquivando(true); }} dados={{ "data-mais-arquivar-atividades": "" }}>Arquivar atividades</ItemMenu>}
                     <LinkMenu href={`/ordens/${os.id}/relatorio`} icone={ExternalLink} dados={{ "data-mais-abrir-relatorio": "" }}>Abrir relatório</LinkMenu>
+                    {pode("ordens", "criar") && <LinkMenu href={hrefDuplicar} icone={Copy} mesmaAba dados={{ "data-mais-duplicar": "" }}>Duplicar OS</LinkMenu>}
                     {frivo && <SeparadorMenu />}
                     {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}
@@ -224,6 +235,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
       </header>
 
       <div data-cabecalho-os-andamento className="space-y-3 empty:hidden">
+        <LinhaGarantiaOs osId={os.id} garantia={os.garantia} abertaEm={os.criadoEm} podeEditar={podeEditar && !cancelada} />
         {status.divergente && <AvisoStatusManual os={os} automatico={status.automatico} onAtualizado={onAtualizado} podeEditar={podeEditar && !concluidaTravada} />}
         {ajustando && <PainelAjusteStatus os={os} manual={status.manual} onAtualizado={onAtualizado} onFechar={() => setAjustando(false)} />}
       </div>

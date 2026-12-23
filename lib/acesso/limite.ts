@@ -15,7 +15,7 @@ const MIN = 60_000;
 export type TipoTentativa = "LOGIN" | "ESQUECI_SENHA" | "TROCA_SENHA" | "PORTAL_LOGIN" | "PORTAL_TROCA_SENHA" | "CHAMADO_PUBLICO"
   | "ADMISSAO_PUBLICA" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA"
   | "DEFINIR_SENHA" | "CONVITE_ENVIO" | "CHAMADO_QR_ETIQUETA" | "LEAD_CALCULADORA" | "PORTAL_COMENTARIO" | "DOIS_FATORES"
-  | "PACOTE_CONTADOR_PUBLICO";
+  | "PACOTE_CONTADOR_PUBLICO" | "PORTAL_VIDEO" | "CONFIRMAR_IDENTIDADE";
 type Alvo = "email" | "ip" | "usuario";
 
 export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Record<Alvo, number>> }> = {
@@ -53,10 +53,14 @@ export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Rec
   LEAD_CALCULADORA: { janelaMs: 60 * MIN, max: { ip: 5, email: 3 } },
   // SEG-29: a resposta do cliente no chamado pelo portal (cada uma vai para a aba Comentários, o Histórico e o aviso do
   // escritório). A conversa normal sobra; em laço, para: 30 por hora por contato. Só a resposta gravada conta.
+  // O vídeo do chamado pelo portal (até 40 MB cada): conta o começo de cada envio, 20 por hora por contato.
+  PORTAL_VIDEO: { janelaMs: 60 * MIN, max: { usuario: 20 } },
   PORTAL_COMENTARIO: { janelaMs: 60 * MIN, max: { usuario: 30 } },
   // Verificação em duas etapas em Meu perfil: a senha atual errada (ativar, desativar, códigos novos) ou o código do
   // aplicativo errado ao confirmar a ativação. Quem pegou uma sessão aberta não fica chutando: 5 em 15 min.
   DOIS_FATORES: { janelaMs: 15 * MIN, max: { usuario: 5 } },
+  // A senha (ou o código) pedida de novo antes de uma ação sensível, como a exportação completa: o mesmo limite.
+  CONFIRMAR_IDENTIDADE: { janelaMs: 15 * MIN, max: { usuario: 5 } },
 };
 const RETENCAO_MS = 24 * 60 * MIN;
 

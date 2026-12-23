@@ -1,7 +1,8 @@
 "use client";
 
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,7 +66,7 @@ function novoId() {
 }
 
 /** O que a tela explica no ⓘ, nos dois modos. */
-const AJUDA_NOVA = "Medição de contrato: o que foi executado no mês vira um documento para o cliente aprovar. O desconto entra aqui, nos totais; as retenções entram depois, na ficha. Fatura de OS ou de orçamento nasce no botão Faturar da própria venda.";
+const AJUDA_NOVA = "O executado no mês vira um documento para o cliente aprovar; o desconto entra aqui, e as retenções, depois, na ficha. Fatura de OS ou de orçamento nasce no Faturar da própria venda.";
 const AJUDA_EDITAR = "Só a medição em rascunho se edita: depois de enviada, o documento já está com o cliente. Para corrigir uma enviada, cancele e faça outra — o histórico fica.";
 
 export function MedicaoForm({
@@ -78,7 +79,7 @@ export function MedicaoForm({
   obrasPorCliente = {},
 }: MedicaoFormProps) {
   const router = useRouter();
-  const idForm = useId();
+  const idForm = useIdDoForm();
   const agora = new Date();
 
   const [clienteId, setClienteId] = useState(inicial?.clienteId ?? clienteIdInicial ?? "");
@@ -221,7 +222,7 @@ export function MedicaoForm({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        setErro(err.erro ?? "Erro ao salvar.");
+        setErro(err.erro ?? "Não foi possível salvar. Tente de novo.");
         if (err.precoTabela && res.status === 400) setServidorPediuMotivo(true);
         return;
       }
@@ -229,7 +230,7 @@ export function MedicaoForm({
       router.push(`/financeiro/faturas/${saved.id}`);
       router.refresh();
     } catch {
-      setErro("Erro de conexão.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setSalvando(false);
     }
@@ -354,7 +355,7 @@ export function MedicaoForm({
 }
 
 /** O rodapé fixo da tela cheia: Voltar à esquerda e Criar fatura à direita (fora do <form>: o envio vai pelo id dele) */
-function RodapeFatura({ idForm, salvando, jaCobrada, novo }: { idForm: string; salvando: boolean; jaCobrada: boolean; novo: boolean }) {
+function RodapeFatura({ idForm, salvando, jaCobrada, novo }: { idForm: string | undefined; salvando: boolean; jaCobrada: boolean; novo: boolean }) {
   const telaCheia = useTelaCheia();
   return (
     <div className="flex items-center justify-between gap-3" data-rodape-fatura>

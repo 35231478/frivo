@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { cn, formatarDataHora, formatarPrazoHoras, LABELS_RESPONSAVEL_PRAZO, LABELS_STATUS_OS_PRAZO } from "@/lib/utils";
-import { Plus, CheckCircle2, AlertTriangle, Circle, ChevronRight, Trash2, Timer } from "lucide-react";
+import { Plus, CheckCircle2, AlertTriangle, Circle, ChevronLeft, ChevronRight, RotateCcw, Trash2, Timer } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 interface Etapa {
@@ -45,7 +45,7 @@ export function OsPrazos({ osId }: { osId: string }) {
       if (res.ok) { setAdicionando(false); setTemplateId(""); carregar(); return; }
       const d = await res.json().catch(() => null);
       setErro(d?.erro ?? "Não foi possível adicionar as etapas.");
-    } catch { setErro("Erro de conexão: as etapas não foram adicionadas."); } finally { setAcao(null); }
+    } catch { setErro("Sem conexão: as etapas não foram adicionadas. Tente de novo."); } finally { setAcao(null); }
   }
 
   // auditoria 05/12, O2: falha em avançar/cancelar dá mensagem, como no "adicionar"
@@ -61,18 +61,29 @@ export function OsPrazos({ osId }: { osId: string }) {
       }
       const d = await res.json().catch(() => null);
       toast(d?.erro ?? "Não foi possível avançar a etapa.", "erro");
-    } catch { toast("Erro de conexão: a etapa não foi avançada.", "erro"); } finally { setAcao(null); }
+    } catch { toast("Sem conexão: a etapa não foi avançada. Tente de novo.", "erro"); } finally { setAcao(null); }
+  }
+
+  // CE-13: a etapa avançada ou as etapas canceladas por engano voltam
+  async function voltar(prazoId: string, cancelado: boolean) {
+    setAcao(`voltar:${prazoId}`);
+    try {
+      const res = await fetch(`/api/os-prazos/${prazoId}/voltar`, { method: "POST" });
+      const d = await res.json().catch(() => null);
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível voltar a etapa.", "erro"); return; }
+      toast(cancelado ? "Etapas retomadas." : `Etapa ${d?.etapa ?? "anterior"} em andamento.`); carregar();
+    } catch { toast("Erro de conexão: a etapa não mudou.", "erro"); } finally { setAcao(null); }
   }
 
   async function cancelar(prazoId: string) {
-    if (!(await confirmar({ mensagem: "Cancelar estas etapas?", perigo: true, confirmarTexto: "Cancelar etapas", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ titulo: "Cancelar as etapas?", mensagem: "Os prazos destas etapas deixam de contar na OS. Esta ação não pode ser desfeita.", perigo: true, confirmarTexto: "Cancelar etapas", cancelarTexto: "Voltar" }))) return;
     setAcao(`cancelar:${prazoId}`);
     try {
       const res = await fetch(`/api/os-prazos/${prazoId}`, { method: "DELETE" });
       if (res.ok) { carregar(); return; }
       const d = await res.json().catch(() => null);
       toast(d?.erro ?? "Não foi possível cancelar as etapas.", "erro");
-    } catch { toast("Erro de conexão: as etapas não foram canceladas.", "erro"); } finally { setAcao(null); }
+    } catch { toast("Sem conexão: as etapas não foram canceladas. Tente de novo.", "erro"); } finally { setAcao(null); }
   }
 
   if (loading) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
@@ -111,7 +122,7 @@ export function OsPrazos({ osId }: { osId: string }) {
             const ativo = p.status === "ATIVO" || p.status === "ATRASADO";
             return (
               <div key={p.id} className="border border-surface-border rounded-lg p-4">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full" style={{ backgroundColor: p.template?.cor ?? acento.DEFAULT }} />
                     <span className="font-semibold text-ink">{p.nome}</span>
@@ -122,14 +133,19 @@ export function OsPrazos({ osId }: { osId: string }) {
                       p.status === "CANCELADO" ? "bg-surface-linha text-ink-muted" : "bg-primary-50 text-primary-700",
                     )}>{LABELS_STATUS_OS_PRAZO[p.status]}</span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap justify-end">
+                    {podeEditar && (p.status === "CANCELADO" || p.status === "CONCLUIDO" || p.etapas.some((e) => e.ordem < p.etapaAtual)) && (
+                      <Button size="sm" variant="secondary" onClick={() => voltar(p.id, p.status === "CANCELADO")} loading={acao === `voltar:${p.id}`} data-voltar-etapa={p.id}>
+                        {p.status === "CANCELADO" ? <><RotateCcw className="w-3.5 h-3.5" /> Retomar</> : <><ChevronLeft className="w-3.5 h-3.5" /> Voltar etapa</>}
+                      </Button>
+                    )}
                     {podeEditar && ativo && (
                       <Button size="sm" variant="primary" onClick={() => avancar(p.id)} loading={acao === p.id}>
                         Avançar etapa <ChevronRight className="w-3.5 h-3.5" />
                       </Button>
                     )}
                     {podeEditar && p.status !== "CANCELADO" && p.status !== "CONCLUIDO" && (
-                      <button onClick={() => cancelar(p.id)} disabled={acao === `cancelar:${p.id}`} className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title="Cancelar etapas"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => cancelar(p.id)} disabled={acao === `cancelar:${p.id}`} className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title="Cancelar etapas" aria-label="Cancelar etapas"><Trash2 className="w-3.5 h-3.5" /></button>
                     )}
                   </div>
                 </div>

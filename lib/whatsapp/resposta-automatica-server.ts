@@ -12,8 +12,18 @@ import { deveResponderAutomatico } from "./alarmes";
 import { enviarNaConversa, type ResultadoEnvio } from "./enviar-server";
 import { lerPreferencias, textoDaResposta } from "./preferencias";
 
-/** Responde automaticamente a mensagem recebida nesta conversa, se a regra mandar. Nunca lança. */
+/**
+ * Responde automaticamente a mensagem recebida nesta conversa, se a regra mandar. Nunca lança. Três mensagens seguidas do
+ * cliente chegam em três webhooks ao mesmo tempo: a trava por conversa deixa um só conferir e responder.
+ */
 export async function responderForaDoExpediente(conversaId: string, recebidaEm: Date, agora: Date = new Date()): Promise<ResultadoEnvio | null> {
+  return prisma.$transaction(async (tx) => {
+    const [{ livre }] = await tx.$queryRaw<{ livre: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext(${`resposta-automatica:${conversaId}`})) AS livre`;
+    return livre ? responder(conversaId, recebidaEm, agora) : null;
+  }, { timeout: 60_000, maxWait: 10_000 }).catch((e) => { console.error("[whatsapp] resposta automática", (e as Error)?.name); return null; });
+}
+
+async function responder(conversaId: string, recebidaEm: Date, agora: Date): Promise<ResultadoEnvio | null> {
   try {
     const c = await prisma.whatsappConversa.findUnique({
       where: { id: conversaId },

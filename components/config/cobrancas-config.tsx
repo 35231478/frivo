@@ -1,5 +1,7 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
+import { PADRAO_ENCARGOS } from "@/lib/config/padroes";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Scale } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
@@ -23,7 +25,7 @@ const USO_DO_MEIO: Record<MeioCobranca, string> = {
 };
 
 /**
- * Configurações › Configurar cobranças: a multa e os juros padrão do boleto e do Pix numa tela só, com o aviso dos
+ * Configurações › Multa e juros: a multa e os juros padrão do boleto e do Pix numa tela só, com o aviso dos
  * limites legais. Salvar só depois de ler o que está gravado: antes (ou se a leitura falhar) os campos vazios
  * gravariam 0%. Editar: Configurações › gerenciar.
  */
@@ -57,9 +59,9 @@ export function CobrancasConfig() {
     const corpo = Object.fromEntries(MEIOS_COBRANCA.map((m) => [m, { multaPercentual: lerPercentual(textos[m].multa), jurosPercentualMes: lerPercentual(textos[m].juros) }]));
     try {
       const res = await fetch("/api/configuracoes/cobrancas", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar.")); return; }
+      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast(MSG_COBRANCAS.salvo);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -100,8 +102,15 @@ export function CobrancasConfig() {
       {leitura === "falhou" && <p role="alert" className="text-sm text-atrasado-texto" data-encargos-falha-leitura>{MSG_COBRANCAS.falhaLeitura}</p>}
       {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
       {podeEditar && (
-        <div className="flex justify-end">
-          <Button type="button" loading={salvando} disabled={leitura !== "ok"} onClick={salvar} data-salvar-encargos>Salvar multa e juros</Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <VoltarAoPadrao disabled={leitura !== "ok"} aplicar={() => {
+            setTextos({
+              BOLETO: { multa: String(PADRAO_ENCARGOS.boletoMultaPercentual), juros: String(PADRAO_ENCARGOS.boletoJurosMesPercentual) },
+              PIX: { multa: String(PADRAO_ENCARGOS.pixMultaPercentual), juros: String(PADRAO_ENCARGOS.pixJurosMesPercentual) },
+            });
+            setErro("");
+          }} />
+          <Button type="button" loading={salvando} disabled={leitura !== "ok"} onClick={salvar} data-salvar-encargos>Salvar</Button>
         </div>
       )}
     </div>

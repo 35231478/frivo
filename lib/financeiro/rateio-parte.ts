@@ -79,13 +79,14 @@ export function somaDasPartesReceber(contas: readonly { status: string; valor: u
   return { total: total / 100, aberto: aberto / 100 };
 }
 export function somaDasPartesPagar(contas: readonly { status: string; valorTotal: unknown; valorPago: unknown; saldoRestante: unknown; rateios: readonly RateioDoBanco[] }[], f: FiltroClassificacao) {
-  let total = 0, aberto = 0;
+  let total = 0, pago = 0, aberto = 0;
   for (const c of contas) {
-    const p = parteDaContaPagar(c, c.rateios, f) ?? { valorTotal: Number(c.valorTotal), saldoRestante: Number(c.saldoRestante) };
+    const p = parteDaContaPagar(c, c.rateios, f) ?? { valorTotal: Number(c.valorTotal), valorPago: Number(c.valorPago), saldoRestante: Number(c.saldoRestante) };
     total += cent(p.valorTotal);
+    pago += cent(p.valorPago);
     if (["PENDENTE", "PAGO_PARCIAL", "VENCIDO"].includes(c.status)) aberto += cent(p.saldoRestante);
   }
-  return { total: total / 100, aberto: aberto / 100 };
+  return { total: total / 100, pago: pago / 100, aberto: aberto / 100 };
 }
 
 /** A dica do valor na lista: quanto é a conta inteira, quando ali está só a parte do filtro */

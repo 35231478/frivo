@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -42,7 +43,7 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
     try {
       const r = await fetch("/api/configuracoes/envio-relatorio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modo, mensagem }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setMensagem(j.mensagem ?? MENSAGEM_PADRAO);
       toast("Envio do relatório salvo.");
     } catch {
@@ -71,7 +72,7 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
 
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="space-y-2 min-w-0">
-            <h3 className="section-title flex items-center gap-1.5">Mensagem <Dica texto={'Toque num campo para inserir. A linha com um campo vazio não sai: sem localização, a linha "Local" some. O assunto do e-mail fica em Modelos de e-mail.'} rotulo="Mensagem" lado="direita" /></h3>
+            <h3 className="section-title flex items-center gap-1.5">Mensagem <Dica texto={'Toque num campo para inserir; a linha com campo vazio não sai. O assunto do e-mail fica em Modelos de e-mail.'} rotulo="Mensagem" lado="direita" /></h3>
             <Textarea ref={campo} value={mensagem} onChange={(e) => { setMensagem(e.target.value); setErro(null); }} rows={9} maxLength={MAX_MENSAGEM}
               aria-label="Mensagem do envio" data-mensagem-envio />
             <div>
@@ -95,7 +96,7 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
       {!erro && !lido.success && <p className="text-sm text-atrasado">{lido.error.issues[0]?.message ?? MSG_SEM_LINK}</p>}
       {podeEditar ? (
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={() => { setMensagem(MENSAGEM_PADRAO); setErro(null); }}>Restaurar mensagem padrão</Button>
+          <VoltarAoPadrao aplicar={() => { setModo("CONFERIR"); setMensagem(MENSAGEM_PADRAO); setErro(null); }} />
           <Button type="button" onClick={salvar} loading={salvando} data-salvar-envio-relatorio>Salvar</Button>
         </div>
       ) : (

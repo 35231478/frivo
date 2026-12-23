@@ -33,7 +33,7 @@ export function NotasDaOsParaOrcamento({ osId, numeroOs }: { osId: string; numer
         if (!vivo) return;
         if (r.ok) setNotas(d); else setErro(d.erro ?? "Não foi possível ler a OS.");
       })
-      .catch(() => vivo && setErro("Erro de conexão."));
+      .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
   }, [osId]);
 

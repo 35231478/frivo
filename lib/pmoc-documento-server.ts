@@ -18,7 +18,7 @@ import { lerReferencia } from "@/lib/pmoc-renovacao";
 import { decodificarDataUrl } from "@/lib/anexos-server";
 import { lerBytes } from "@/lib/arquivos/servidor";
 import { arquivoDaArtDoPlano } from "@/lib/arts/art-server";
-import { laudoAtual } from "@/lib/pmoc-laudos";
+import { laudoAtual, parametrosDoBanco } from "@/lib/pmoc-laudos";
 import { diasAvisoLaudo } from "@/lib/pmoc-laudos-server";
 import { enderecoEmLinha } from "@/lib/orcamentos/proposta";
 import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
@@ -48,7 +48,7 @@ export interface LinhaHistorico {
 export async function historicoDoPlano(pmocId: string, empresaId: string): Promise<LinhaHistorico[] | null> {
   const p = await prisma.pmoc.findFirst({
     where: { id: pmocId, empresaId },
-    select: { historico: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 200, select: { id: true, acao: true, detalhes: true, criadoEm: true, usuario: { select: { nome: true } } } } },
+    select: { historico: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, acao: true, detalhes: true, criadoEm: true, usuario: { select: { nome: true } } } } },
   });
   if (!p) return null;
   // A linha que aponta para outro plano guarda o id dele nos detalhes: sai do texto e vira o link
@@ -99,7 +99,7 @@ const SELECT_DOCUMENTO = {
   id: true, empresaId: true, nome: true, descricao: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true, unidadeId: true,
   rtNome: true, rtCrea: true, artNumero: true, artArquivo: true, artArquivoNome: true, artId: true, contratoId: true,
   contrato: { select: { status: true } },
-  responsavelTecnico: { select: { registroUf: true, rnp: true } },
+  responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
   cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
   unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
   empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, site: true, endereco: true, numero: true, complemento: true, bairro: true, cep: true, cidade: true, estado: true, logo: true } },
@@ -165,7 +165,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
     }),
     prisma.laudoQualidadeAr.findMany({
       where: { empresaId: p.empresaId, unidadeId: { in: locais.map(([id]) => id) }, ativo: true },
-      select: { unidadeId: true, dataColeta: true, criadoEm: true, laboratorio: true, validade: true, resultado: true, observacao: true },
+      select: { unidadeId: true, dataColeta: true, criadoEm: true, laboratorio: true, validade: true, resultado: true, observacao: true, parametros: true },
     }),
     diasAvisoLaudo(p.empresaId),
     // A relação dos ambientes climatizados (a capacidade instalada é calculada em lib/pmoc-ambientes, não é gravada)
@@ -204,7 +204,8 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
     dados: {
       empresa: { nome: p.empresa.nomeFantasia ?? p.empresa.nome, cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: enderecoEmLinha(p.empresa), logo: p.empresa.logo },
       pmoc: { nome: p.nome, descricao: p.descricao, status: p.status, ativo: p.ativo, contrato: p.contrato, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, artArquivoNome: nomeArt,
-        rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null },
+        rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
+        rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null },
       cliente: p.cliente, unidade: p.unidade, equipamentos, estado: cron.estado,
       itens: cron.linhas.map((l) => ({
         id: l.id, tipoOsNome: l.tipoOs.nome, tipoEquipamentoNome: l.tipoEquipamento?.nome ?? null,
@@ -213,7 +214,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
       atividades, textoPadrao: config.textoPadrao, geradoEm: agora,
       laudos: locais.map(([unidadeId, local]) => {
         const l = laudoAtual(laudos.filter((x) => x.unidadeId === unidadeId));
-        return { local, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao } : null };
+        return { local, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao, parametros: parametrosDoBanco(l.parametros) ?? undefined } : null };
       }),
       diasAvisoLaudo: diasLaudo,
       ambientes: ambientes.map((a) => ({ ...a, areaM2: a.areaM2 === null ? null : Number(a.areaM2) })),

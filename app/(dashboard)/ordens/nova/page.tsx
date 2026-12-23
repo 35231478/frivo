@@ -1,5 +1,7 @@
 "use client";
 
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { useState, useEffect, useRef } from "react";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { useRouter } from "next/navigation";
@@ -17,6 +19,7 @@ import { CalendarClock, Link2, Lock, Wrench, X } from "lucide-react";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
 import { Sugestao, useSugestoesAbertura } from "@/components/os/sugestao-abertura";
+import { AvisoGarantiaNovaOs, useGarantiaDaNovaOs } from "@/components/os/garantia-nova-os";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { GavetaEquipamentos } from "@/components/os/gaveta-equipamentos";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -31,6 +34,8 @@ import { ehRegraContrato, type RegraContratoTela as RegraContrato } from "@/lib/
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
+/** Lote 7: o cliente com o telefone, para achar pelo número */
+type ClienteItem = Item & { telefone?: string | null; celular?: string | null };
 type UnidadeItem = { id: string; nome: string; cidade?: string | null };
 type ContratoItem = { id: string; numero: string };
 
@@ -47,14 +52,15 @@ export default function NovaOrdemPage() {
   const temEquipamentos = useModulos().tem("equipamentos");
   // Loja de Módulos: com Contratos desligado não há contrato a vincular (o servidor também ignora o campo)
   const temContratos = useModulos().tem("contratos");
-  const [clientes, setClientes] = useState<Item[]>([]);
   const [unidades, setUnidades] = useState<UnidadeItem[]>([]);
   const [contratos, setContratos] = useState<ContratoItem[]>([]);
   // Portal rodada 2 (D): a regra única do contrato do atendimento (lib/contratos/contrato-do-chamado) para o cliente e o
   // local escolhidos — travado com um só vigente, escolher com sugestão, sem contrato. null = sem a regra (a lista de antes)
   const [regraContrato, setRegraContrato] = useState<RegraContrato | null>(null);
-  const [clienteId, setClienteId] = useState("");
-  const [carregandoClientes, setCarregandoClientes] = useState(true);
+  // Cadastro único, fase 2: o valor do campo (com prefixo para quem ainda não é Cliente) e o cliente que já existe
+  // por trás dele, para buscar locais, contratos e equipamentos
+  const [escolhaCliente, setClienteId] = useState("");
+  const clienteId = clienteDaEscolha(escolhaCliente);
   const [carregandoUnidades, setCarregandoUnidades] = useState(false);
   // ERRO NO CAMPO: cada erro no campo dele (cliente, data/hora, quem executa, descrição); a faixa é o resumo
   const erros = useErrosDoFormulario();
@@ -100,10 +106,17 @@ export default function NovaOrdemPage() {
   // o mesmo tipo que o seletor usa para filtrar por competência
   const tipoDoFiltro = tipoOsId;
   const execSugerido = sugestoes.executor ? aplicarExecutor(sugestoes.executor, opcoesExecucao, tipoDoFiltro) : null;
+  // Lote 8: o último serviço no mesmo equipamento (ou local) em garantia; "Abrir como garantia" e o técnico do serviço
+  const garantia = useGarantiaDaNovaOs(clienteId, form.unidadeId, atendidos.map((e) => e.id));
+  const [emGarantia, setEmGarantia] = useState(false);
+  const garantiaVigente = garantia?.servico?.situacao === "vigente";
+  // Fora do prazo, por cortesia (com o motivo), para quem tem "Dar garantia fora do prazo"
+  const [motivoCortesia, setMotivoCortesia] = useState("");
+  const garantiaCortesia = !!garantia?.podeCortesia && garantia?.servico?.situacao === "vencida";
+  const tecnicoDoServico = garantia?.servico?.tecnicos[0]?.id;
+  const execDoServico = tecnicoDoServico ? aplicarExecutor({ tipo: "tecnico", id: tecnicoDoServico }, opcoesExecucao, "") : null;
 
   useEffect(() => {
-    fetch("/api/clientes").then((r) => r.json()).then((d) => setClientes(Array.isArray(d) ? d : [])).catch(() => {})
-      .finally(() => setCarregandoClientes(false));
     fetch("/api/tipos-os").then((r) => (r.ok ? r.json() : [])).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
 
@@ -132,6 +145,10 @@ export default function NovaOrdemPage() {
     const unidadeId = sp.get("unidadeId") ?? "";
     const descricao = sp.get("descricao") ?? "";
     if (unidadeId || descricao) setForm((f) => ({ ...f, unidadeId: unidadeId || f.unidadeId, descricao: descricao || f.descricao }));
+    // Duplicar OS: o tipo e a prioridade da OS de origem
+    const tipoUrl = sp.get("tipoOsId"), prioridadeUrl = sp.get("prioridade");
+    if (tipoUrl) setTipoOsId(tipoUrl);
+    if (prioridadeUrl && prioridadeUrl in LABELS_PRIORIDADE) setForm((f) => ({ ...f, prioridade: prioridadeUrl }));
     // Linha do tempo / Mapa: o "+" já traz o dia (e a hora) e, da linha de um técnico, quem executa
     const agendar = sp.get("agendarPara");
     if (agendar && !Number.isNaN(Date.parse(agendar))) setAgendarPara(new Date(agendar).toISOString());
@@ -139,12 +156,12 @@ export default function NovaOrdemPage() {
     if (tecnicoUrl) setExecucao((v) => (temExecutor(v) ? v : { ...v, tecnicoIds: [tecnicoUrl], responsavelId: tecnicoUrl }));
     // D17 (O10): "Abrir OS" no equipamento já traz ele como atendido. Vem da mesma lista da gaveta (da empresa,
     // do cliente e do endereço da OS); fora dela, não entra. O servidor confere de novo ao criar.
-    const equipamentoId = sp.get("equipamentoId");
-    if (cli && equipamentoId) {
+    const equipamentoIds = [sp.get("equipamentoId"), ...(sp.get("equipamentoIds") ?? "").split(",")].filter((x): x is string => !!x);
+    if (cli && equipamentoIds.length) {
       const q = new URLSearchParams({ resumo: "1", clienteId: cli, ...(unidadeId ? { unidadeId } : {}) });
       fetch(`/api/equipamentos?${q}`).then((r) => (r.ok ? r.json() : [])).then((d: EquipamentoResumo[]) => {
-        const e = Array.isArray(d) ? d.find((x) => x.id === equipamentoId) : undefined;
-        if (e) setAtendidos((l) => (l.some((x) => x.id === e.id) ? l : [e, ...l]));
+        const achados = Array.isArray(d) ? d.filter((x) => equipamentoIds.includes(x.id)) : [];
+        if (achados.length) setAtendidos((l) => [...achados.filter((e) => !l.some((x) => x.id === e.id)), ...l]);
       }).catch(() => {});
     }
   }, []);
@@ -201,7 +218,7 @@ export default function NovaOrdemPage() {
 
   async function salvar() {
     const faltando: ErrosDeCampo = {};
-    if (!clienteId) faltando.clienteId = "Selecione o cliente.";
+    if (!escolhaCliente) faltando.clienteId = "Selecione o cliente.";
     if (horaRuim) faltando.agendarPara = horaRuim;
     if (!temExecutor(execucao)) { setFaltaExecutor(true); faltando.execucao = MSG_SEM_EXECUTOR_TELA; }
     // QA-36: quem está na atividade sem a competência no tipo trava aqui mesmo (antes ia ao servidor e voltava 400)
@@ -220,13 +237,15 @@ export default function NovaOrdemPage() {
       const res = await fetch("/api/ordens", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...form, clienteId,
+          ...form, clienteId: escolhaCliente,
           // a pessoa apagou o prazo sugerido: a OS nasce sem prazo próprio (o servidor não reaplica o padrão)
           ...(prazoMexido ? { usarPrazoPadrao: false } : {}),
           // chamado do cliente em contrato: o servidor grava a hora da abertura (não vai daqui)
           ...(chamado && form.contratoId ? { chamadoDoCliente: true } : {}),
           ...(atendidos.length ? { equipamentoIds: atendidos.map((e) => e.id) } : {}),
           ...(retorno ? { retornoId: retorno.id } : {}),
+          ...(emGarantia && garantiaVigente ? { emGarantia: true } : {}),
+          ...(emGarantia && garantiaCortesia ? { emGarantia: true, garantiaCortesiaMotivo: motivoCortesia } : {}),
           // dataAgendada: instante (ISO) da hora de Brasília escolhida
           execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, ...corpoExecucao(execucao) },
         }),
@@ -256,26 +275,19 @@ export default function NovaOrdemPage() {
         )}
 
         <FormSection title="Informações gerais">
-          <FormField label="Cliente" required name="clienteId" valor={clienteId}>
-            <SelectCadastroRapido
-              value={clienteId}
-              onChange={(v) => { setClienteId(v); setAtendidos([]); setAvisoSemCliente(false); setForm((f) => ({ ...f, unidadeId: "", contratoId: "" })); }}
-              opcoes={clientes.map(CLIENTE.opcao)}
-              entidade={CLIENTE.entidade}
-              placeholder="Selecione o cliente"
-              carregando={carregandoClientes}
-              campos={CLIENTE.campos}
-              valoresIniciais={CLIENTE.valoresIniciais}
-              campoBusca="nome"
-              permissao={CLIENTE.permissao}
-              linkCadastroCompleto={CLIENTE.link}
-              criar={async (v) => {
-                const c = await CLIENTE.criar(v);
-                setClientes((l) => [...l, c]);
-                return CLIENTE.opcao(c);
-              }}
-              edicao={CLIENTE.edicao()}
-            />
+          <FormField label="Cliente" required name="clienteId" valor={escolhaCliente}>
+            {/* Cadastro único, fase 2: o campo único busca em todos os cadastros e mostra o tipo ao lado do nome */}
+            <div className="flex gap-2">
+              <div className="flex-1 min-w-0">
+                <ClienteCombobox
+                  value={escolhaCliente}
+                  onChange={(v) => { setClienteId(v); setAtendidos([]); setAvisoSemCliente(false); setForm((f) => ({ ...f, unidadeId: "", contratoId: "" })); }}
+                  placeholder="Selecione o cliente"
+                  nome="clienteId"
+                />
+              </div>
+              {clienteId && clienteId === escolhaCliente && <EditarNoContexto comMoldura id={clienteId} rotulo="Editar o cliente selecionado" edicao={CLIENTE.edicao()} />}
+            </div>
             {clienteId && <AlertaPerdasCliente clienteId={clienteId} perdas={perdas12m} className="mt-2" />}
           </FormField>
           <FormGrid>
@@ -288,7 +300,8 @@ export default function NovaOrdemPage() {
                 contexto="para este cliente"
                 placeholder="Selecione"
                 disabled={!clienteId}
-                textoDesabilitado="Selecione um cliente primeiro"
+                // Quem ainda é só Fornecedor não tem locais: eles vêm depois que a OS marca a etiqueta Cliente
+                textoDesabilitado={escolhaCliente ? "Sem local cadastrado" : "Selecione um cliente primeiro"}
                 carregando={carregandoUnidades}
                 campos={UNIDADE.campos}
                 campoBusca="nome"
@@ -403,7 +416,8 @@ export default function NovaOrdemPage() {
               </Button>
               {avisoSemCliente && !clienteId && (
                 <p id="aviso-sem-cliente" role="alert" data-aviso-sem-cliente className="mt-2 text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">
-                  Selecione o <strong>cliente</strong> antes: os equipamentos vêm dos locais dele.
+                  {escolhaCliente ? "Cadastro ainda sem equipamentos. O vínculo é feito na OS, depois de salvar."
+                    : <>Selecione o <strong>cliente</strong> antes: os equipamentos vêm dos locais dele.</>}
                 </p>
               )}
             </div>
@@ -422,6 +436,11 @@ export default function NovaOrdemPage() {
             )}
           </FormSection>
         )}
+
+        {/* Lote 8: garantia do serviço anterior, do equipamento e das peças, antes de escolher quem executa */}
+        <AvisoGarantiaNovaOs consulta={garantia} emGarantia={emGarantia && (garantiaVigente || garantiaCortesia)} onEmGarantia={setEmGarantia}
+          motivoCortesia={motivoCortesia} onMotivoCortesia={setMotivoCortesia}
+          onUsarTecnico={execDoServico ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
 
         <FormSection title="Quem executa">
           <FormGrid>

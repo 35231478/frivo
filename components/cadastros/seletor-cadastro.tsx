@@ -26,7 +26,7 @@ export function useCadastro<T extends ItemCadastro = ItemCadastro>(entidade: Ent
       const d = await r.json().catch(() => null);
       if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? `Não foi possível carregar ${CADASTROS[entidade].plural}.`); return; }
       setItens(d as T[]);
-    } catch { setErro("Erro de conexão."); } finally { setCarregando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }, [entidade]);
   useEffect(() => { if (!iniciais) void recarregar(); }, [iniciais, recarregar]);
   return { itens, setItens, carregando, erro, recarregar };

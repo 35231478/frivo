@@ -3,12 +3,16 @@
  * receita, centros, contas, as receitas que já existem), a gravação de UMA linha pelo caminho da Nova receita e, no
  * desfazer do lote, a exclusão da receita importada que não teve movimento. Tudo da empresa da sessão.
  */
+import type { Acao } from "@/lib/permissoes";
+import { resolverEscolha, type MarcarSemCampo } from "@/lib/clientes/escolha-server";
+import { PREFIXO_SO_FORNECEDOR } from "@/lib/clientes/escolha";
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveNome, tipoChave, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
+import { mapaDeClientes } from "@/lib/clientes/sem-documento";
 import { ErroLinha } from "@/lib/importacao/erro-linha";
 import {
-  chaveReceita, chavesDaConta, MOTIVO_DESFAZER_IMPORTACAO, OBS_RECEBIMENTO_IMPORTADO,
+  chaveNumeroContrato, chaveReceita, chavesDaConta, chaveCobrancaDoMes, MOTIVO_DESFAZER_IMPORTACAO, OBS_RECEBIMENTO_IMPORTADO,
 } from "@/lib/importacao/receitas";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar } from "@/lib/ref-empresa";
 import { criarReceita } from "@/lib/financeiro/nova-receita-server";
@@ -44,8 +48,9 @@ export function porNome<T extends { id: string; nome: string; codigo?: string | 
 /** O contexto da planilha de receitas: tudo DA EMPRESA da sessão */
 export async function carregarContextoReceitas(
   empresaId: string, existentes: Map<string, string>, refs: Record<string, OpcaoRef[]>, mapas: Record<string, Map<string, string>>,
+  permitido?: (m: string, a: Acao) => boolean,
 ) {
-  const [clientes, categorias, centros, contas, crs, fornecedores] = await Promise.all([
+  const [clientes, categorias, centros, contas, crs, fornecedores, contratos, cobrancas] = await Promise.all([
     prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, cpfCnpj: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, tipo: true, grupo: true, ativo: true } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true } }),
@@ -57,10 +62,32 @@ export async function carregarContextoReceitas(
     }),
     // Para dizer "é fornecedor, não cliente" quando a planilha traz o documento de quem é só fornecedor
     prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
+    // Coluna "contrato" (virada): os contratos da empresa e as cobranças que já estão ligadas a um contrato e mês
+    prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true, clienteId: true } }),
+    prisma.contaReceber.findMany({
+      // Uma conta por contrato e mês (chave única do banco, de qualquer situação, até a excluída): a que ocupa o mês barra a linha
+      where: { empresaId, contratoId: { not: null }, refAno: { not: null }, refMes: { not: null } },
+      select: { numero: true, contratoId: true, refAno: true, refMes: true },
+    }),
   ]);
+  mapas.contratos = new Map(contratos.map((c) => [chaveNumeroContrato(c.numero), c.id]));
+  mapas.clienteDoContrato = new Map(contratos.map((c) => [c.id, c.clienteId]));
+  mapas.numeroDoContrato = new Map(contratos.map((c) => [c.id, c.numero]));
+  mapas.cobrancaDoMes = new Map(cobrancas.map((c) => [chaveCobrancaDoMes(c.contratoId!, c.refAno!, c.refMes!), c.numero]));
   mapas.fornecedoresPorDoc = new Map(fornecedores.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
-  mapas.clientes = new Map(clientes.map((c) => [c.cpfCnpj.replace(/\D/g, ""), c.id]));
+  mapas.clientes = mapaDeClientes(clientes);
   mapas.nomesClientes = new Map(clientes.map((c) => [c.id, c.nome]));
+  // Cadastro único, fase 2: o CPF/CNPJ de quem é só Fornecedor também casa; a linha avisa e, ao gravar, o cadastro
+  // ganha a etiqueta Cliente. Só para quem pode criar cliente (conferido de novo ao gravar)
+  if (permitido?.("clientes", "criar")) {
+    const soFornecedor = await prisma.fornecedor.findMany({ where: { empresaId, ativo: true, clienteId: null, documento: { not: null } }, select: { id: true, nome: true, documento: true } });
+    for (const f of soFornecedor) {
+      const doc = (f.documento ?? "").replace(/\D/g, "");
+      if (!doc || mapas.clientes.has(doc)) continue;
+      mapas.clientes.set(doc, `${PREFIXO_SO_FORNECEDOR}${f.id}`);
+      mapas.nomesClientes.set(`${PREFIXO_SO_FORNECEDOR}${f.id}`, f.nome);
+    }
+  }
 
   // Categoria: de receita (ou "A classificar"), ativa, e não grupo — a regra do seletor da Nova receita
   const cat = porNome(categorias, (c) => c.ativo && !c.grupo && c.tipo !== "DESPESA",
@@ -104,7 +131,7 @@ async function contaComAChave(db: Tx | typeof prisma, empresaId: string, cliente
 interface DadosLinhaReceita {
   clienteId: string; descricao: string; valor: number; vencimento: string; competencia?: string; categoriaId?: string;
   centroCustoId?: string; contaBancariaId?: string; formaPagamento?: FormaPagamento; codigoReferencia?: string; nsu?: string;
-  observacao?: string; dataRecebimento?: string;
+  observacao?: string; dataRecebimento?: string; contratoId?: string; refAno?: number; refMes?: number;
 }
 
 /**
@@ -113,8 +140,16 @@ interface DadosLinhaReceita {
  * não existe e cria pelo caminho da Nova receita (criarReceita). Com data do recebimento, registra o recebimento
  * TOTAL pela função do "Informar recebimento" da linha, na mesma transação. Não envia o e-mail de confirmação.
  */
-export async function gravarReceita(l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, arquivo?: string) {
+export async function gravarReceita(l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, arquivo?: string, marcar?: MarcarSemCampo | null) {
   const d = dados as unknown as DadosLinhaReceita;
+  // Cadastro único, fase 2: quem é só Fornecedor ganha a etiqueta Cliente (com a linha no Histórico) antes da receita
+  if (d.clienteId.startsWith(PREFIXO_SO_FORNECEDOR)) {
+    if (!marcar?.podeCliente) throw new ErroLinha("cnpj_cpf: o cadastro é só Fornecedor e falta permissão para marcar a etiqueta Cliente (Clientes › Criar).");
+    const r = await prisma.$transaction((tx) => resolverEscolha(tx, { empresaId, usuarioId: marcar.usuarioId, usuarioNome: marcar.usuarioNome }, "cliente", d.clienteId,
+      { clienteEditar: false, clienteCriar: true, fornecedor: false }));
+    if (!r.ok || !r.id) throw new ErroLinha(`cnpj_cpf: ${r.ok ? "cadastro não encontrado." : r.motivo}`);
+    d.clienteId = r.id;
+  }
   const cliente = await prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { cpfCnpj: true } });
   if (!cliente) throw new ErroLinha("cnpj_cpf: o cliente não foi encontrado nesta empresa. Gere a prévia de novo.");
   const categoria = await categoriaParaGravar(d.categoriaId ?? null, empresaId, null, "RECEITA");
@@ -124,12 +159,24 @@ export async function gravarReceita(l: LinhaAnalisada, dados: Record<string, unk
     throw new ErroLinha("conta_de_recebimento: a receita já recebida precisa da conta de recebimento.");
   const autor = usuarioId && (await prisma.usuario.count({ where: { id: usuarioId, empresaId } })) ? usuarioId : null;
   const chave = chaveReceita({ clienteId: d.clienteId, codigoReferencia: d.codigoReferencia, descricao: d.descricao, vencimento: d.vencimento, valor: d.valor });
+  const ref = d.contratoId && d.refAno && d.refMes ? { contratoId: d.contratoId, refAno: d.refAno, refMes: d.refMes } : null;
+  if (ref) {
+    const ct = await prisma.contrato.findFirst({ where: { id: ref.contratoId, empresaId }, select: { clienteId: true } });
+    if (!ct) throw new ErroLinha("contrato: o contrato não foi encontrado nesta empresa. Gere a prévia de novo.");
+    if (ct.clienteId !== d.clienteId) throw new ErroLinha("contrato: o contrato é de outro cliente. Gere a prévia de novo.");
+  }
 
   return prisma.$transaction(async (tx) => {
     // Toda chave leva o cliente e o vencimento: a trava por cliente e dia cobre as duas (com código e sem)
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`receita-importada:${empresaId}:${d.clienteId}:${d.vencimento}`}))`;
     const ja = await contaComAChave(tx, empresaId, d.clienteId, d.vencimento, chave);
     if (ja) throw new ErroLinha(`Já lançada: ${ja.numero} (mesmo ${tipoChave(chave)}), enquanto você importava. A planilha só lança receitas novas.`);
+    if (ref) {
+      // O mês do contrato que ganhou cobrança enquanto a importação rodava (a rotina ou outra linha) não ganha outra
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`receita-contrato:${empresaId}:${chaveCobrancaDoMes(ref.contratoId, ref.refAno, ref.refMes)}`}))`;
+      const cobrada = await tx.contaReceber.findFirst({ where: { contratoId: ref.contratoId, refAno: ref.refAno, refMes: ref.refMes }, select: { numero: true } });
+      if (cobrada) throw new ErroLinha(`contrato: o mês ${String(ref.refMes).padStart(2, "0")}/${ref.refAno} desse contrato já tem a conta ${cobrada.numero}.`);
+    }
     const c = await criarReceita(tx, {
       empresaId, usuarioId: autor,
       detalhe: `Importada por planilha${arquivo ? ` (${arquivo.slice(0, 120)}, linha ${l.linha})` : ` (linha ${l.linha})`}`,
@@ -141,12 +188,13 @@ export async function gravarReceita(l: LinhaAnalisada, dados: Record<string, unk
         observacao: d.observacao ?? null, codigoReferencia: d.codigoReferencia ?? null, nsu: d.nsu ?? null,
       },
     });
+    if (ref) await tx.contaReceber.update({ where: { id: c.id }, data: ref });
     if (d.dataRecebimento)
       await registrarRecebimento(tx, {
         empresaId, contaId: c.id, data: new Date(d.dataRecebimento), formaPagamento: d.formaPagamento ?? null,
         contaBancariaId: conta.contaBancariaId ?? null, origem: "MANUAL", observacao: OBS_RECEBIMENTO_IMPORTADO, usuarioId: autor,
       });
-    return { id: c.id, recebida: !!d.dataRecebimento };
+    return { id: c.id, recebida: !!d.dataRecebimento, ...(ref ? { refAno: ref.refAno, refMes: ref.refMes } : {}) };
   }, { timeout: 20_000 });
 }
 
@@ -170,8 +218,13 @@ export async function excluirReceitaImportada(tx: Tx, p: { empresaId: string; co
     await estornarRecebimento(tx, { empresaId: p.empresaId, contaId: p.contaId, recebimentoId: r.id, motivo: MOTIVO_DESFAZER_IMPORTACAO, usuarioId: p.usuarioId });
   const conta = await tx.contaReceber.findFirst({ where: { id: p.contaId, empresaId: p.empresaId }, include: { notasFiscais: { select: { status: true } } } });
   if (!conta) throw new Error("A receita mudou durante o desfazer. Tente de novo.");
-  const motivo = motivoNaoExcluir({ ...conta, notas: conta.notasFiscais, renegociacao: await ehRenegociacao(tx, conta) });
+  // A ligação ao contrato feita pela própria planilha (coluna "contrato", sem medição) não a torna conta de contrato:
+  // o desfazer a tira como tira as outras, e o mês volta a ser cobrável pelo contrato
+  const ligadaPelaPlanilha = !!conta.contratoId && !conta.medicaoId;
+  const motivo = motivoNaoExcluir({ ...conta, ...(ligadaPelaPlanilha ? { contratoId: null } : {}), notas: conta.notasFiscais, renegociacao: await ehRenegociacao(tx, conta) });
   if (motivo) throw new Error(`A receita ${conta.numero} mudou durante o desfazer (${motivo}). Tente de novo.`);
   if (!(await excluirContaReceber(tx, { empresaId: p.empresaId, conta, justificativa: MOTIVO_DESFAZER_IMPORTACAO, usuarioId: p.usuarioId })))
     throw new Error(`A receita ${conta.numero} mudou durante o desfazer. Tente de novo.`);
+  // Solta o mês do contrato (uma conta por contrato e mês, até a excluída): a rotina e uma nova importação podem usá-lo
+  if (ligadaPelaPlanilha) await tx.contaReceber.update({ where: { id: conta.id }, data: { contratoId: null, refAno: null, refMes: null } });
 }

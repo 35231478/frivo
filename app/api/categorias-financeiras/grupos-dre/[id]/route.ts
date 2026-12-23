@@ -21,7 +21,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const s = await sessaoPlano("editar");
   if ("resposta" in s) return s.resposta;
   try {
-    await excluirGrupoDre(s.empresaId, (await params).id);
+    await excluirGrupoDre(s.empresaId, (await params).id, s.usuarioId);
     return json({ ok: true });
   } catch (e) { return respostaErro(e); }
 }

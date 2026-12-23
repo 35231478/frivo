@@ -22,6 +22,7 @@ import {
 } from "@/lib/desempenho/regras";
 import type { ListaDePenalidades, PenalidadeNaLista } from "@/lib/desempenho/penalidades-server";
 import { CabecalhoDesempenho, Erro, JSON_HEADERS, type PodeDesempenho } from "./comum";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 
 const TOM_SITUACAO: Record<SituacaoPenalidade, TomStatus> = { A_REVISAR: "atencao", CONTA: "atrasado", NAO_CONTA: "previsto" };
 const TOM_TIPO: Record<TipoPenalidade, TomStatus> = { RETORNO: "acento", RESSALVA: "atencao", RECLAMACAO: "previsto" };
@@ -48,7 +49,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a lista."); return; }
       setDados(d);
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }, []);
   useEffect(() => { void carregar(filtro); }, [carregar, filtro]);
 
@@ -61,7 +62,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
       if (!r.ok) { setErro(d.erro ?? "Não foi possível rever a decisão."); return; }
       toast("Decisão desfeita: o item voltou para a revisão.");
       await carregar(filtro);
-    } catch { setErro("Erro de conexão."); } finally { setOcupada(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupada(null); }
   }
 
   /** Excluir a reclamação registrada à mão: pergunta antes (a da casa) e avisa por toast. */
@@ -79,8 +80,9 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
       if (!r.ok) { setErro(d.erro ?? "Não foi possível excluir a reclamação."); return; }
       toast("Reclamação excluída.");
       await carregar(filtro);
-    } catch { setErro("Erro de conexão."); } finally { setOcupada(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupada(null); }
   }
+  const { visiveis, rodape } = useAosPoucos(dados?.itens ?? [], filtro);
   const aposMudar = () => { setDecidindo(null); setFormulario(null); void carregar(filtro); };
 
   return (
@@ -104,7 +106,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
           : dados.itens.length === 0 ? <ListaVazia mensagem={filtro === "A_REVISAR" ? "Nada esperando revisão." : "Nenhum item nesta situação."} />
           : (
             <ul className="divide-y divide-surface-border" data-lista-revisao>
-              {dados.itens.map((p) => (
+              {visiveis.map((p) => (
                 <li key={p.id} className="px-4 py-3 flex flex-col lg:flex-row lg:items-start gap-2 lg:gap-4" data-penalidade={p.id} data-tipo={p.tipo} data-situacao={p.situacao}>
                   <div className="lg:w-28 shrink-0">
                     <p className="text-sm font-medium text-ink tabular-nums">{formatarData(p.dataFato)}</p>
@@ -152,6 +154,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
               ))}
             </ul>
           )}
+        {dados?.ativo && rodape}
       </div>
 
       {decidindo && <Decisao key={`${decidindo.item.id}-${decidindo.situacao}`} {...decidindo} aoFechar={() => setDecidindo(null)} aoSalvar={aposMudar} />}
@@ -180,7 +183,7 @@ function Decisao({ item, situacao, aoFechar, aoSalvar }: PropsDialogo & { item: 
       if (!r.ok) { setErro(d.erro ?? "Não foi possível gravar a decisão."); return; }
       toast(conta ? "Decisão registrada: conta no escore." : "Decisão registrada: não conta no escore.");
       aoSalvar();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -226,7 +229,7 @@ function Reclamacao({ item, colaboradores, aoFechar, aoSalvar }: PropsDialogo & 
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a reclamação."); return; }
       toast(item ? "Reclamação salva." : "Reclamação registrada: entra como item a revisar.");
       aoSalvar();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

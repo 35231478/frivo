@@ -7,10 +7,11 @@ import { NextRequest } from "next/server";
 import { HTML, PNG, SVG, dataUrl } from "./arquivos-exemplo";
 
 const db = vi.hoisted(() => ({
-  osAnexo: { findFirst: vi.fn(), create: vi.fn() },
+  osAnexo: { findFirst: vi.fn(), findMany: vi.fn(async () => []), create: vi.fn() },
   osHistorico: { create: vi.fn() },
   usuario: { findFirst: vi.fn() },
-  ordemServico: { count: vi.fn(), create: vi.fn() },
+  ordemServico: { count: vi.fn(), create: vi.fn(), findMany: vi.fn(async () => []) }, // findMany: nenhum chamado igual há pouco
+  $executeRaw: vi.fn(async () => 1),
   unidade: { findFirst: vi.fn() },
   equipamento: { findFirst: vi.fn() },
   // O chamado do portal lê a opção da empresa "confirmar os serviços antes" (aqui: desligada, o padrão)

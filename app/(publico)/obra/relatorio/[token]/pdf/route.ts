@@ -4,6 +4,7 @@ import { carregarRelatorio } from "@/lib/projetos/relatorio-server";
 import { gerarPdfRelatorio } from "@/lib/projetos/relatorio-pdf";
 import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
+import { relatorioObraVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 import { respostaPdfArquivo } from "@/lib/pdf/resposta";
 
 /**
@@ -19,5 +20,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   const diario = op.diario && o ? { anotacoes: op.anotacoes, de: op.de, ate: op.ate, srcFoto: (f: { id: string }) => `${url.origin}${caminhoFotoClienteDiario(f.id, { relatorio: token }, o)}` } : null;
   const r = await carregarRelatorio({ token }, url.origin, periodoDoRelatorio(q.get("de"), q.get("ate")), new Date(), { diario });
   if (!r) return NextResponse.json({ erro: "Relatório não encontrado." }, { status: 404 });
+  if (await relatorioObraVencidoNoLink(token)) return respostaLinkVencido();
   return respostaPdfArquivo(await gerarPdfRelatorio(r), !q.get("baixar"));
 }

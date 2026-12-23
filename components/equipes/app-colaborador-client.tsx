@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,7 @@ import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
-import { configAppParaPayload, TEXTO_CONTATOS_FORA_DO_APP, type ConfigApp } from "@/lib/tecnico/config-app";
+import { CONFIG_APP_PADRAO, configAppParaPayload, TEXTO_CONTATOS_FORA_DO_APP, type ConfigApp } from "@/lib/tecnico/config-app";
 import { FOTOS_GERAIS_MAX, FOTOS_GERAIS_MIN, limiteFotosGeraisValido } from "@/lib/tecnico/fotos-gerais";
 import { cn } from "@/lib/utils";
 import { DICA_SIMULTANEAS, MODOS_SIMULTANEAS, ROTULO_SIMULTANEAS } from "@/lib/tecnico/simultaneas";
@@ -163,8 +164,8 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
               <div className="flex items-center gap-2 py-1.5 text-sm text-ink-muted">
                 <Check className="w-4 h-4 text-ok" /> Data e hora <span className="text-xs text-ink-subtle">(sempre)</span>
               </div>
-              <ToggleSwitch label="Identificador da OS" checked={cfg.marcaDaguaOs} onChange={set("marcaDaguaOs")} />
-              <ToggleSwitch label="Local" checked={cfg.marcaDaguaEndereco} onChange={set("marcaDaguaEndereco")} />
+              <ToggleSwitch label="Identificador da OS" dica="O número da OS escrito na foto." checked={cfg.marcaDaguaOs} onChange={set("marcaDaguaOs")} />
+              <ToggleSwitch label="Local" dica="O endereço do atendimento escrito na foto." checked={cfg.marcaDaguaEndereco} onChange={set("marcaDaguaEndereco")} />
               <ToggleSwitch
                 label="Coordenadas"
                 dica="Grava a localização (GPS) do aparelho no momento da foto. O aparelho pede a permissão de localização."
@@ -222,7 +223,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
           />
           <ToggleSwitch
             label="Perguntar quem está junto na atividade"
-            dica="Ligado: na atividade com duas pessoas ou mais, o app pergunta uma vez quem está junto, com a equipe já marcada. As horas, o Executado por, o desempenho e a comissão contam só os presentes. Desligado: a pergunta some e contam todos os da atividade."
+            dica="Ligado: com duas pessoas ou mais, o app pergunta quem está junto, e horas, desempenho e comissão contam só os presentes. Desligado: contam todos da atividade."
             checked={cfg.perguntarPresentes} onChange={set("perguntarPresentes")}
           />
         </ToggleGroup>
@@ -233,7 +234,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         <div className="flex items-center gap-2 mb-4">
           <Timer className="w-5 h-5 text-frivo-600" />
           <h2 className="text-lg font-semibold text-ink flex items-center gap-1.5">Atividade esquecida em andamento
-            <Dica texto="Passado este tempo com a atividade em andamento, o app avisa o técnico e o sino avisa o gestor. O app também avisa no fim do expediente e quando a atividade começou em outro dia. Ao concluir depois disso, o app sugere o horário real de término." rotulo="Atividade esquecida em andamento" lado="direita" />
+            <Dica texto="Passado este tempo, o app avisa o técnico e o sino avisa o gestor. Ao concluir depois disso, o app sugere o horário real de término." rotulo="Atividade esquecida em andamento" lado="direita" />
           </h2>
         </div>
         <label className="flex items-center gap-3 text-sm text-ink">
@@ -347,7 +348,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         <div className="flex items-center gap-2 mb-3">
           <BellRing className="w-5 h-5 text-frivo-600" aria-hidden />
           <h2 className="text-lg font-semibold text-ink flex items-center gap-1.5">Notificações no celular
-            <Dica rotulo="Notificações no celular" texto="Obrigatório: o colaborador vê ligado e travado (“Definido pela empresa”). Opcional: ele escolhe. Desligado: o aviso não existe para ninguém. Quem não recebe um obrigatório (nunca ativou, negou a permissão) aparece em Pendências e na ficha; o app mostra como ativar. Nada trava o trabalho." />
+            <Dica rotulo="Notificações no celular" texto="Obrigatório fica ligado e travado no app; Opcional, o colaborador escolhe; Desligado, o aviso não existe. Quem não recebe um obrigatório aparece em Pendências e na ficha, sem travar o trabalho." />
           </h2>
         </div>
         <ul className="divide-y divide-surface-border">
@@ -379,7 +380,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
           <ToggleGroup title="Conversa da OS">
             <ToggleSwitch
               label="Conversa entre as equipes da OS"
-              dica="Ligado: cada OS ganha uma conversa com todos que tiveram atividade nela e o escritório. Quem entra numa atividade da OS passa a participar. Desligado: a conversa some do app e da OS."
+              dica="Ligado: cada OS ganha uma conversa com o escritório e todos que tiveram atividade nela. Desligado: a conversa some do app e da OS."
               checked={conversaOs.ativa} onChange={(v) => setConversaOs((c) => ({ ...c, ativa: v }))}
             />
           </ToggleGroup>
@@ -387,7 +388,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             <div className="py-2">
               <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink">
                 <span className="font-medium inline-flex items-center gap-1.5">Só leitura depois de
-                  <Dica texto="Dias depois da OS concluída em que a conversa ainda aceita mensagem. Depois, fica só para leitura. Com 0, nunca fecha. OS cancelada: só leitura na hora." rotulo="Conversa da OS só leitura" />
+                  <Dica texto="Dias em que a conversa aceita mensagem depois da OS concluída; depois, fica só para leitura. Com 0, nunca fecha." rotulo="Conversa da OS só leitura" />
                 </span>
                 <input type="number" min={0} max={DIAS_LEITURA_MAX} step={1} inputMode="numeric" value={conversaOs.diasLeitura} data-input-dias-conversa-os
                   onChange={(e) => setConversaOs((c) => ({ ...c, diasLeitura: Number(e.target.value) }))} aria-label="Dias até a conversa da OS ficar só para leitura"
@@ -435,7 +436,15 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         )}
       </section>}
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {appLigado && <VoltarAoPadrao fica="A conversa e os setores ficam como estão." aplicar={() => {
+          // O que não tem opção nesta tela continua com o valor da empresa
+          setCfg((c) => ({
+            ...CONFIG_APP_PADRAO, exibirContatosCliente: c.exibirContatosCliente, primeiroAcesso: c.primeiroAcesso, situacaoEquipamento: c.situacaoEquipamento, locaisExterna: c.locaisExterna,
+            politicaDespesas: c.politicaDespesas, anteriorOutrasOs: c.anteriorOutrasOs,
+          }));
+          setModoLocal(modoLocalizacao(CONFIG_APP_PADRAO, mapaLigado)); setRaio(String(CONFIG_APP_PADRAO.raioChegadaM)); setErro("");
+        }} />}
         <Button onClick={salvar} loading={salvando} data-salvar
           disabled={!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24) || !limiteFotosGeraisValido(cfg.fotosGeraisLimite) || !raioValido || !diasValidos}>
           Salvar preferências

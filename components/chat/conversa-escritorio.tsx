@@ -131,7 +131,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
     try {
       const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId, ...envio, ...(setorId && { setorId }) }) });
       const j = await r.json().catch(() => null);
-      if (!r.ok) return j?.erro ?? "Não foi possível enviar.";
+      if (!r.ok) return j?.erro ?? "Não foi possível enviar. Tente de novo.";
       setServidor((s) => (s.some((m) => m.clientId === clientId) ? s : [...s, j.mensagem]));
       setLocais((l) => l.filter((m) => m.clientId !== clientId));
       return null;
@@ -148,11 +148,25 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
     try {
       const r = await fetch(`/api/conversas/mensagens/${encodeURIComponent(m.id)}/foto`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const j = await r.json().catch(() => null);
-      if (!r.ok) return j?.erro ?? "Não foi possível salvar.";
+      if (!r.ok) return j?.erro ?? "Não foi possível salvar. Tente de novo.";
       setServidor((s) => s.map((x) => (x.id === m.id ? j.mensagem : x)));
       return null;
     } catch {
       return "Sem conexão: tente de novo.";
+    }
+  }
+
+  /** Apagar a própria mensagem (até 15 minutos): ela volta do servidor como "Mensagem apagada" */
+  async function apagar(m: ComentarioTela): Promise<string | null> {
+    try {
+      const r = await fetch(`/api/conversas/mensagens/${encodeURIComponent(m.id!)}`, { method: "DELETE" });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) return j?.erro ?? "Não foi possível excluir.";
+      setServidor((s) => s.map((x) => (x.id === m.id ? j.mensagem : x)));
+      void carregar();
+      return null;
+    } catch {
+      return "Sem conexão: a mensagem não foi apagada.";
     }
   }
 
@@ -205,7 +219,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
       somenteLeitura={conversaOsFechada ? MSG_CONVERSA_OS_FECHADA : !daPessoa && somenteLeitura(status) ? MSG_OS_CANCELADA : setorInativo ? MSG_SETOR_INATIVO : null} podeEscrever={podeEscrever}
       avisos={avisos.map((a) => ({ id: a.id, criadoEm: a.criadoEm, ...comAbrir(textoDoAviso(a, setorId ? `setor:${setorId}` : "principal", true), abrirConversa, podeAbrirConversa) }))}
       semPermissao={semPermissao ?? "Para escrever nesta conversa é preciso poder editar a OS."}
-      onEnviar={enviar} onTentarDeNovo={tentarDeNovo} urlFoto={urlFotoEscritorio} urlFotoEquipamento={(id) => `/api/equipamentos/${encodeURIComponent(id)}/foto?i=0`}
+      onEnviar={enviar} onApagar={apagar} onTentarDeNovo={tentarDeNovo} urlFoto={urlFotoEscritorio} urlFotoEquipamento={(id) => `/api/equipamentos/${encodeURIComponent(id)}/foto?i=0`}
       mostrarOs={daPessoa} abrirOs={abrirOs} onCitar={aoCitar} carregarAte={carregarAte}
       origem="ESCRITORIO" osDaMensagem={alvo.tipo !== "pessoa" ? alvo.osId : osEscolhida?.id ?? null} equipamentosDaOs={(id) => equipamentos[id]}
       onCorrigirEquipamento={podeCorrigirFoto ? (m, equipamentoId) => mudarFoto(m, { equipamentoId }) : undefined}

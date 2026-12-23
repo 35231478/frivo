@@ -30,7 +30,9 @@ describe("VO-44 — tela velha na Linha do tempo", () => {
   });
   it("a rota responde 409 MUDOU antes de gravar e a tela recarrega com o aviso", () => {
     const rota = ler("app/api/linha-do-tempo/mover/route.ts");
-    expect(rota).toMatch(/if \(telaVelha\(/);
+    // Pacote K: a regra foi para lib/despacho/mover-server (#1450), a mesma da lista de Atividades
+    expect(rota).toMatch(/telaDaLinha: true/);
+    expect(ler("lib/despacho/mover-server.ts")).toMatch(/if \(p\.telaDaLinha && telaVelha\(/);
     expect(rota).toMatch(/codigo: "MUDOU" \}, \{ status: 409 \}/);
     const tela = ler("components/linha-do-tempo/linha-do-tempo.tsx");
     expect(tela).toMatch(/r\.status === 409 && d\.codigo === "MUDOU"\) \{ toast\(d\.erro, "erro"\); setPedido\(null\); atualizar\(\); return; \}/);
@@ -39,7 +41,7 @@ describe("VO-44 — tela velha na Linha do tempo", () => {
 });
 
 describe("VO-45 — conflito conferido e gravado juntos", () => {
-  const rota = ler("app/api/linha-do-tempo/mover/route.ts");
+  const rota = ler("lib/despacho/mover-server.ts");
   it("trava a visita e o dia de cada executor (em ordem, sem deadlock) antes de conferir", () => {
     expect(rota).toMatch(/SELECT id FROM atividades_os WHERE id = \$\{ativ\.id\} FOR UPDATE/);
     expect(rota).toMatch(/for \(const t of \[\.\.\.executores\]\.sort\(\)\) await tx\.\$executeRaw`SELECT pg_advisory_xact_lock\(hashtext\(\$\{`agenda-dia:\$\{t\}:\$\{dia\}`\}\)\)`/);

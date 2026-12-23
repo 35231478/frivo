@@ -32,7 +32,9 @@ const AREA = { topo: 47, baixo: 34 };
 const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
 TELAS.iphone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, userAgent: IPHONE_UA };
 TELAS.android = { viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
-const APARELHOS = { iphone: { motor: webkit, area: AREA }, android: { motor: chromium, area: { topo: 24, baixo: 0 } } };
+// No Android o app instalado começa abaixo da barra de status (o Chrome não desenha a página por baixo dela): a área
+// segura é 0. Antes o robô media com 24 px no topo sem simular nada, e acusava o topo inteiro "sob o relógio"
+const APARELHOS = { iphone: { motor: webkit, area: AREA }, android: { motor: chromium, area: { topo: 0, baixo: 0 } } };
 
 export const PERFIS_GESTOR = [
   { id: "admin", nome: "Administrador", email: "marina@polarclima.exemplo", desktop: true },

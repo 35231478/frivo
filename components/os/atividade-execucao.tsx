@@ -99,7 +99,7 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
     try {
       const r = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setMensagem({ tipo: "erro", texto: d.erro ?? "Não foi possível gravar." }); return null; }
+      if (!r.ok) { setMensagem({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar. Tente de novo." }); return null; }
       return d;
     } catch {
       setMensagem({ tipo: "erro", texto: "Sem conexão: a resposta não foi gravada. Tente de novo." });
@@ -146,8 +146,8 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
         try {
           const { reduzirImagem, FOTO_GALERIA } = await import("@/lib/imagem-cliente");
           dataUrl = (await reduzirImagem(arquivo, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade)).imagem.dataUrl;
-        } catch {
-          setMensagem({ tipo: "erro", texto: "Não foi possível ler a foto." }); return;
+        } catch (e) {
+          setMensagem({ tipo: "erro", texto: (await import("@/lib/imagem-cliente")).mensagemDaFoto(e, "Não foi possível ler a foto.") }); return;
         }
         const d = await enviar(`${urlEq}/fotos`, { method: "POST", body: JSON.stringify({ dataUrl, itemId }) });
         if (d) { mudarEquip(eq, (x) => ({ ...x, feito: true, fotos: [...x.fotos, { id: d.id, itemId: d.itemId, criadoEm: d.criadoEm }] })); setMensagem({ tipo: "ok", texto: "Foto salva." }); }
@@ -219,7 +219,7 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
       });
       const d = await r.json().catch(() => ({}));
       setOfertaRetorno(null);
-      if (!r.ok) { setPendencias({ erro: d.erro ?? "Não foi possível concluir.", pendencias: d.pendencias, servidor: true }); return; }
+      if (!r.ok) { setPendencias({ erro: d.erro ?? "Não foi possível concluir. Tente de novo.", pendencias: d.pendencias, servidor: true }); return; }
       setMensagem(textoRetornoCombinado(d) ?? { tipo: "ok", texto: "Atividade concluída." });
       await carregar();
     } catch {

@@ -11,7 +11,7 @@ import { toast } from "@/components/ui/avisos";
 import { cn, formatarDataHora } from "@/lib/utils";
 import type { FotoGaleria } from "@/lib/os/galeria";
 import {
-  POR_PAGINA, ROTULO_SITUACAO_FORMULARIO, filtrarFormularios, textoPontos, tiposDeFormulario, tituloRespostas,
+  POR_PAGINA, ROTULO_SITUACAO_FORMULARIO, filtrarFormularios, formularioAvaliado, textoPontos, tiposDeFormulario, tituloRespostas,
   type FormularioDaOs, type PerguntaDoFormulario, type SituacaoFormulario,
 } from "@/lib/os/ficha/formularios-field";
 
@@ -189,6 +189,8 @@ function Respostas({ osId, f, fotos, podeEditar, onMudou }: {
   const [salvando, setSalvando] = useState<"salvar" | "arquivar" | null>(null);
   const [lightbox, setLightbox] = useState<{ itens: ItemLightbox[]; indice: number } | null>(null);
   const porId = useMemo(() => new Map(fotos.filter((x) => x.origem === "EXECUCAO").map((x) => [x.id, x])), [fotos]);
+  // "(0 pts.)" só aparece no formulário que pontua
+  const avaliado = formularioAvaliado(f.perguntas);
 
   async function gravar(corpo: { privado?: boolean; arquivar?: boolean }, qual: "salvar" | "arquivar") {
     setSalvando(qual);
@@ -200,7 +202,7 @@ function Respostas({ osId, f, fotos, podeEditar, onMudou }: {
       if (!r.ok) { toast(d.erro ?? "Não foi possível salvar o formulário.", "erro"); return; }
       onMudou({ ...f, privado: d.privado, arquivado: d.arquivado });
       toast(qual === "salvar" ? "Formulário salvo." : d.arquivado ? "Formulário arquivado." : "Formulário desarquivado.");
-    } catch { toast("Erro de conexão. Tente de novo.", "erro"); } finally { setSalvando(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(null); }
   }
 
   return (
@@ -228,7 +230,7 @@ function Respostas({ osId, f, fotos, podeEditar, onMudou }: {
       <ol className="p-5 space-y-4">
         {f.perguntas.length === 0 && <li className="text-sm text-ink-muted">Este equipamento não tem perguntas no checklist.</li>}
         {f.perguntas.map((p, i) => (
-          <Pergunta key={p.id} n={i + 1} p={p} fotos={p.fotos.map((id) => porId.get(id)).filter((x): x is FotoGaleria => !!x)}
+          <Pergunta key={p.id} n={i + 1} p={p} avaliado={avaliado} fotos={p.fotos.map((id) => porId.get(id)).filter((x): x is FotoGaleria => !!x)}
             onAbrirFoto={(itens, indice) => setLightbox({ itens, indice })} />
         ))}
       </ol>
@@ -237,7 +239,7 @@ function Respostas({ osId, f, fotos, podeEditar, onMudou }: {
   );
 }
 
-function Pergunta({ n, p, fotos, onAbrirFoto }: { n: number; p: PerguntaDoFormulario; fotos: FotoGaleria[]; onAbrirFoto: (itens: ItemLightbox[], indice: number) => void }) {
+function Pergunta({ n, p, avaliado, fotos, onAbrirFoto }: { n: number; p: PerguntaDoFormulario; avaliado: boolean; fotos: FotoGaleria[]; onAbrirFoto: (itens: ItemLightbox[], indice: number) => void }) {
   const itens: ItemLightbox[] = fotos.map((f) => ({ src: f.src, baixar: f.baixar, nomeArquivo: `foto-${f.id}.jpg`, titulo: f.legenda, detalhes: [p.texto] }));
   return (
     <li className="rounded-card border border-surface-border p-4 space-y-3" data-pergunta={n} data-alerta={p.alerta ? "" : undefined}>
@@ -248,7 +250,7 @@ function Pergunta({ n, p, fotos, onAbrirFoto }: { n: number; p: PerguntaDoFormul
             <li key={o.texto} className="flex items-center gap-2 text-sm" role="radio" aria-checked={o.marcada} data-opcao-marcada={o.marcada ? "" : undefined}>
               <span className={cn("w-4 h-4 rounded-full shrink-0", o.marcada ? "border-[5px] border-acento bg-white" : "border-2 border-surface-border")} aria-hidden />
               <span className={cn(o.marcada ? "text-ink font-medium" : "text-ink-muted")}>{o.texto}</span>
-              <span className="text-xs italic text-ink-subtle">{textoPontos(o.pontos)}</span>
+              {avaliado && <span className="text-xs italic text-ink-subtle">{textoPontos(o.pontos)}</span>}
             </li>
           ))}
         </ul>

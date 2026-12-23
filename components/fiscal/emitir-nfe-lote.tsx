@@ -7,6 +7,7 @@
  *  2. Emitir: só as prontas, uma por vez (os números saem em sequência). Cada nota acompanha a própria situação;
  *     a que voltar com falha mostra o motivo e pode ser enviada de novo ali mesmo, com o mesmo número.
  */
+import { clienteDaPendencia, CompletarCliente } from "@/components/clientes/completar-cliente";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, RefreshCw } from "lucide-react";
@@ -35,7 +36,7 @@ const origensDaChave = (chaves: string) => chaves.split(",").filter(Boolean).map
 });
 
 /** Uma linha da conferência: o que a nota vai levar ou o que falta para emitir */
-function LinhaConferida({ c, rotuloPadrao }: { c: Conferida; rotuloPadrao: string }) {
+function LinhaConferida({ c, rotuloPadrao, aoCompletar }: { c: Conferida; rotuloPadrao: string; aoCompletar: () => void }) {
   return (
     <li className="px-3 py-2.5 space-y-1" data-conferida={c.origem.id} data-pronta={c.pronta ? "" : undefined}>
       <div className="flex items-start justify-between gap-3">
@@ -60,7 +61,8 @@ function LinhaConferida({ c, rotuloPadrao }: { c: Conferida; rotuloPadrao: strin
           {c.pendencias.map((p, i) => (
             <li key={i} className="text-xs text-atencao-texto">
               {p.texto}
-              {p.link && <> <Link href={p.link} target="_blank" className="underline font-semibold whitespace-nowrap">{p.rotuloLink ?? "Corrigir"}</Link></>}
+              {clienteDaPendencia(p) ? <> <CompletarCliente clienteId={clienteDaPendencia(p)!} aoSalvar={aoCompletar} className="underline font-semibold" /></>
+                : p.link && <> <Link href={p.link} target="_blank" className="underline font-semibold whitespace-nowrap">{p.rotuloLink ?? "Corrigir"}</Link></>}
             </li>
           ))}
         </ul>
@@ -127,7 +129,7 @@ export function EmitirNfeLote({ origens, aberto, onFechar, onConcluido }: {
       const d = await lerJson(res);
       if (!res.ok || !Array.isArray(d?.origens)) { setErro(d?.erro ?? "Não foi possível conferir as receitas."); setConferencia(null); return; }
       setConferencia(d);
-    } catch { setErro("Sem conexão. Tente novamente."); } finally { setConferindo(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setConferindo(false); }
   }, [chaves]);
 
   useEffect(() => {
@@ -188,7 +190,7 @@ export function EmitirNfeLote({ origens, aberto, onFechar, onConcluido }: {
               {s && conferencia.prontas > 0 ? ` · Série ${formatarSerieNfe(s.serie)}, a partir do nº ${formatarNumeroNfe(s.proximoNumero)}` : ""}
             </p>
             <ul className="border border-surface-border rounded-xl divide-y divide-surface-border">
-              {conferencia.origens.map((c) => <LinhaConferida key={chave(c.origem)} c={c} rotuloPadrao="Receita" />)}
+              {conferencia.origens.map((c) => <LinhaConferida key={chave(c.origem)} c={c} rotuloPadrao="Receita" aoCompletar={() => void conferir()} />)}
             </ul>
             {conferencia.origens.some((c) => !c.pronta && !c.notaExistente) && (
               <p className="text-xs text-ink-muted flex items-start gap-1.5">

@@ -79,7 +79,24 @@ export function semRegistroNoLocal(idsDoLocal: readonly string[] | null | undefi
   return new Set(idsDoLocal.filter((id) => !naVisita.has(id))).size;
 }
 
+/**
+ * Menos toques (decisão do Edione, 22/12 e 23/12): a pergunta "Concluir com menos equipamentos?" aparece só em
+ * preventiva, PMOC e higienização. Quem diz é o cadastro do tipo ("Avisar equipamentos não atendidos"). Sem escolha
+ * gravada, vale a natureza que o cadastro já tem: avisa o tipo que exige equipamento E usa o checklist geral (o serviço
+ * de rotina no conjunto de equipamentos); o conserto, a instalação e a vistoria não usam o checklist geral. Nunca pelo
+ * nome do tipo: cada empresa tem os seus. Sem tipo: avisa, como antes.
+ * Os tipos antigos recebem a escolha uma vez: prisma/sql/2027-07-03_tipo_os_avisar_nao_atendidos_preencher.sql.
+ */
+export function avisaNaoAtendidosDoTipo(
+  tipo: { avisarNaoAtendidos?: boolean | null; exigeEquipamento?: boolean | null; checklistGeral?: boolean | null } | null | undefined,
+): boolean {
+  if (typeof tipo?.avisarNaoAtendidos === "boolean") return tipo.avisarNaoAtendidos;
+  return tipo?.exigeEquipamento !== false && tipo?.checklistGeral !== false;
+}
+
 export interface EntradaConferencia {
+  /** O tipo de OS pede a pergunta (avisaNaoAtendidosDoTipo); false = conclui direto. Ausente = avisa, como antes */
+  avisar?: boolean;
   registrados: number;
   /** "Equipamentos previstos" da OS (null/ausente = não informado) */
   previsto?: number | null;
@@ -93,6 +110,9 @@ export interface EntradaConferencia {
 
 /** Por que pedir a segunda confirmação (null = conclui direto, como antes) */
 export function motivoSegundaConfirmacao(e: EntradaConferencia): string | null {
+  // Conserto e os demais tipos sem o aviso: conclui direto. Os equipamentos DA OS ainda a fazer continuam na folha
+  // "Antes de concluir" (pendentesAoConcluir), em qualquer tipo
+  if (e.avisar === false) return null;
   const { registrados, previsto } = e;
   if (previsto != null && previsto > registrados) {
     return `A OS prevê ${equip(previsto)} e ${registrados === 1 ? "só 1 foi registrado" : registrados === 0 ? "nenhum foi registrado" : `só ${registrados} foram registrados`} nesta visita.`;

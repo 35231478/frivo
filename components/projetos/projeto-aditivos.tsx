@@ -211,7 +211,7 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
     try {
       const res = await fetch(`${url}/${caminho}`, { method: "POST" });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível concluir.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       toast(sucesso); await depois();
     } finally { setOcupado(false); }
   }
@@ -221,7 +221,7 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
     try {
       const res = await fetch(url!, { method: "DELETE" });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível excluir.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
       toast(`${titulo} excluído.`); router.refresh(); onVoltar();
     } finally { setOcupado(false); }
   }
@@ -251,6 +251,7 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
         )}
       </div>
 
+      {podeEditar && a && s === "APROVADO" && <p className="text-xs text-ink-muted" data-motivo-aditivo>Aditivo aprovado: para corrigir, cancele e crie outro.</p>}
       {a?.recusaMotivo && s === "RECUSADO" && <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-recusa-aditivo>Recusado pelo cliente: {a.recusaMotivo}</p>}
       {a?.cancelamentoMotivo && s === "CANCELADO" && <p className="text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-2" data-cancelamento-aditivo>Cancelado: {a.cancelamentoMotivo}</p>}
       {a?.aprovadoEm && <p className="text-sm text-ok-texto bg-ok-claro border border-ok/30 rounded-lg px-3 py-2" data-aprovacao-aditivo>Aprovado por {a.aprovadoPorNome} em {quando(a.aprovadoEm)}{a.aprovacaoOrigem === "LINK" ? ", pelo link" : ", com o documento do cliente"}.</p>}
@@ -459,7 +460,7 @@ function EnviarAditivo({ url, pdf, reenvio, onFechar, onEnviado }: { url: string
     try {
       const res = await fetch(`${url}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) });
       const d: RespostaEnvio = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar."); return null; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar. Tente de novo."); return null; }
       return d;
     } catch { setErro("Sem conexão. Tente de novo."); return null; } finally { setEnviando(null); }
   }

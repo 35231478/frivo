@@ -15,7 +15,7 @@
  *
  * Tudo por empresa: atividade, OS, contato ou envio de outra empresa é tratado como inexistente (a mesma 404).
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { CanalComunicacao, Prisma, TipoComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { baseUrl, emailConfigAtiva, enviarEmail, getContatosComunicacao } from "@/lib/email";
@@ -162,6 +162,9 @@ export async function linkDeCopiar(ator: { empresaId: string; usuarioId: string 
 /**
  * Cancela todos os links curtos da atividade (os dos envios também) e troca o token do link comprido: o que já foi
  * mandado deixa de abrir. `renovar`: já cria o link novo de copiar.
+ * O link da atividade leva ao relatório da OS (lib/relatorio-os/destino-unico-server), e quem já abriu tem esse endereço:
+ * o token dele troca junto (e o dos relatórios antigos desta atividade). Os links das outras atividades seguem valendo,
+ * porque levam ao endereço novo. A medição completa (o documento do financeiro) não muda.
  */
 export async function cancelarLinks(
   ator: { empresaId: string; usuarioId: string }, osId: string, atividadeId: string, op: { renovar: boolean; origem: string },
@@ -173,6 +176,10 @@ export async function cancelarLinks(
   const novo = await prisma.$transaction(async (tx) => {
     await tx.relatorioLink.updateMany({ where: { empresaId: ator.empresaId, atividadeId, canceladoEm: null }, data: { canceladoEm: agora, canceladoPorId: ator.usuarioId } });
     await tx.atividadeOs.update({ where: { id: atividadeId }, data: { tokenRelatorio } });
+    const daOs = await tx.relatorioOs.findMany({
+      where: { empresaId: ator.empresaId, ordemServicoId: osId, OR: [{ escopo: "GERAL" }, { escopo: "ATIVIDADE", atividadeId }] }, select: { id: true },
+    });
+    for (const r of daOs) await tx.relatorioOs.update({ where: { id: r.id }, data: { tokenPublico: randomUUID() } });
     await tx.osHistorico.create({
       data: { ordemServicoId: osId, usuarioId: ator.usuarioId, acao: op.renovar ? ACAO_LINK_RENOVADO : ACAO_LINK_CANCELADO, detalhes: `"${a.titulo}": o link anterior não abre mais`.slice(0, 500) },
     });
@@ -345,7 +352,7 @@ export async function enviarRelatorio(
     if (alvos.length !== 1) throw new ErroEnvio("O WhatsApp abre um contato por vez.", 422);
     return [await prepararWhatsapp(a, alvos[0], ator.usuarioId, origem, modelo)];
   }
-  if (!(await emailConfigAtiva(ator.empresaId))) throw new ErroEnvio("O e-mail da empresa não está configurado (Configurações › E-mail transacional).", 409);
+  if (!(await emailConfigAtiva(ator.empresaId))) throw new ErroEnvio("O e-mail da empresa não está configurado (Configurações › E-mails automáticos).", 409);
   const resultados: ResultadoEnvio[] = [];
   for (const alvo of alvos) {
     const r = await enviarUmEmail(a, alvo, { usuarioId: ator.usuarioId, automatico: false }, origem, modelo);
@@ -384,7 +391,12 @@ export async function relatorioConcluido(empresaId: string, atividadeId: string,
       return { enviados: 0, motivo };
     }
     let enviados = 0;
+    // Dois contatos com o mesmo e-mail (o financeiro que também é o síndico): um relatório só
+    const enderecos = new Set<string>();
     for (const d of porEmail) {
+      const endereco = d.email!.trim().toLowerCase();
+      if (enderecos.has(endereco)) continue;
+      enderecos.add(endereco);
       const r = await enviarUmEmail(a, { contatoId: d.contatoId, nome: d.nome, destino: d.email! }, { usuarioId, automatico: true }, site, modelo);
       if (r?.situacao === "ENVIADO") enviados++;
     }
@@ -480,7 +492,7 @@ export async function contarRelatoriosSemContato(empresaId: string, agora: Date 
     cliente: { comunicacaoPreferencias: { none: { tipo: TipoComunicacao.ORDENS, contato: { ativo: true } } } },
   }, eo);
   const clientes = await prisma.ordemServico.findMany({
-    where, distinct: ["clienteId"], orderBy: [{ clienteId: "asc" }, { dataConclusao: "desc" }], take: 500,
+    where, distinct: ["clienteId"], orderBy: [{ clienteId: "asc" }, { dataConclusao: "desc" }],
     select: { clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } },
   });
   const um = clientes.length === 1 ? clientes[0] : null;

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CloudSun, Pencil, Plus, Users } from "lucide-react";
+import { CloudSun, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { InputData } from "@/components/ui/input-data";
@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { textoNumero } from "@/lib/projetos/planilha";
 import { CLIMAS, LABEL_CLIMA, miniaturaFotoDiario, type DiaDiario, type ItemDiario, type NotaDia } from "@/lib/projetos/diario";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
@@ -145,13 +145,24 @@ function AnotarDia({ projetoId, dia: diaInicial, nota, escolherDia, onFechar, on
   const [observacao, setObservacao] = useState(nota?.observacao ?? "");
   const [salvando, setSalvando] = useState(false);
   const erros = useErrosDoFormulario();
+  // CE-10: excluir a anotação do dia (a rota apaga a que chega vazia)
+  async function excluir() {
+    if (!(await confirmar({ titulo: `Excluir a anotação de ${tituloDia(diaInicial)}?`, mensagem: "O que veio das OS continua no diário.", confirmarTexto: "Excluir", perigo: true }))) return;
+    setSalvando(true);
+    try {
+      const res = await fetch(`/api/projetos/${projetoId}/diario`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dia: diaInicial, clima: "", visitaCliente: "", observacao: "" }) });
+      const d = await res.json().catch(() => null);
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível excluir."); return; }
+      toast("Anotação excluída."); onSalvo();
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+  }
   async function salvar() {
     if (!erros.validar(dia ? {} : { dia: "Informe o dia." })) return;
     setSalvando(true);
     try {
       const res = await fetch(`/api/projetos/${projetoId}/diario`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dia, clima, visitaCliente: visita, observacao, ...(escolherDia ? {} : { base: nota?.atualizadoEm ?? null }) }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       if (d?.mudou) toast("Diário anotado.");
       onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -175,6 +186,7 @@ function AnotarDia({ projetoId, dia: diaInicial, nota, escolherDia, onFechar, on
             <Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={4} maxLength={4000} data-campo-observacao />
           </FormField>
           <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
+            {nota && <Button variant="ghost" className="mr-auto text-atrasado-texto" onClick={excluir} disabled={salvando} data-excluir-anotacao><Trash2 className="w-4 h-4" aria-hidden /> Excluir</Button>}
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
             <Button onClick={salvar} loading={salvando} data-salvar-anotacao>Salvar</Button>
           </div>

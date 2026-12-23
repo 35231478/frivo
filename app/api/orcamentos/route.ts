@@ -1,4 +1,5 @@
 import { idsNoEscopo } from "@/lib/escopo/proprios-server";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { NextRequest, NextResponse } from "next/server";
 import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
 import { vincularOrcamentoCriado } from "@/lib/whatsapp/os-server";
@@ -23,6 +24,7 @@ import { comNumero } from "@/lib/numeracao-server";
 import { gravarItensOrcamento, validarMateriaisDoOrcamento } from "@/lib/orcamentos/materiais-server";
 import { fixarCustosDosMateriais } from "@/lib/orcamentos/estoque-margem-server";
 import { fecharPendenciasPeloOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
+import { levarFotosDaVistoria } from "@/lib/orcamentos/fotos-vistoria-server";
 import type { Permissoes } from "@/lib/permissoes";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { semDerrubarOcorrencias } from "@/lib/ocorrencias/servidor";
@@ -85,10 +87,16 @@ export async function POST(req: NextRequest) {
   }
   const data = parsed.data;
 
+  // Cadastro único, fase 2: quem ainda não é Cliente (prefixo no valor) é conferido aqui, sem gravar; as conferências
+  // seguem com o cliente que já existe (vazio quando ainda vai nascer) e a etiqueta só é marcada logo antes do INSERT
+  const escolha = await prepararEscolha(session.user!, "cliente", data.clienteId, "clienteId");
+  if (!escolha.ok) return escolha.resposta;
+  data.clienteId = escolha.paraConferir ?? "";
+
   // Cliente, responsável técnico e itens do catálogo precisam ser da mesma empresa
   try {
     await Promise.all([
-      validarRefEmpresa("cliente", data.clienteId, empresaId, "Cliente"),
+      validarRefEmpresa("cliente", data.clienteId || null, empresaId, "Cliente"),
       validarRefEmpresa("tecnico", data.responsavelTecnicoId, empresaId, "Responsável técnico"),
       validarRefsEmpresa("servico", data.servicos.map((s) => s.catalogoId), empresaId, "Serviço do catálogo"),
       validarRefsEmpresa("produto", data.produtos.map((p) => p.catalogoId), empresaId, "Produto do catálogo"),
@@ -174,6 +182,13 @@ export async function POST(req: NextRequest) {
   const retornoId = data.retornoId && pode(session.user!.permissoes as Permissoes, "retornos", "gerenciar", session.user!.role)
     && !(await exigirModuloNaApi(empresaId, "retornos")) ? data.retornoId : null;
 
+  // Cadastro único, fase 2: tudo conferido; agora o cadastro ganha a etiqueta Cliente (com a linha no Histórico)
+  if (escolha.marca) {
+    const g = await escolha.gravar();
+    if (!g.ok) return g.resposta;
+    data.clienteId = g.id ?? "";
+  }
+
   // Número pelo contador da empresa, sob trava, na mesma transação do INSERT (nunca duplica)
   let orcamento;
   try {
@@ -229,6 +244,10 @@ export async function POST(req: NextRequest) {
   if (data.conversaWhatsappId) await vincularOrcamentoCriado(session.user!, empresaId, data.conversaWhatsappId, { id: orcamento.id, codigo: orcamento.codigo, clienteId: orcamento.clienteId });
   // R5: o orçamento nasceu da OS (origem ou vinculada): a pendência "Orçamento a fazer" dela fecha (nunca derruba o orçamento)
   await semDerrubarPendencia(() => fecharPendenciasPeloOrcamento(empresaId, orcamento, [data.osOrigemId, ...data.ordensServicoIds], usuarioId!));
+  // Vistoria: as fotos dela entram na proposta (rascunho: dá para tirar); quem não vê OS cria sem elas
+  if (data.osOrigemId && pode(session.user!.permissoes as Permissoes, "ordens", "visualizar", session.user!.role)) {
+    await semDerrubarPendencia(() => levarFotosDaVistoria(empresaId, orcamento.id, data.osOrigemId!, usuarioId!));
+  }
   // A34: as ocorrências escolhidas ficam ligadas ao orçamento (nunca derruba o orçamento)
   if (tiposOcorrencia.length) {
     await semDerrubarOcorrencias("orçamento", () => ligarOcorrenciasAoOrcamento(empresaId, data.ocorrenciaIds!, orcamento, usuarioId!, tiposOcorrencia));

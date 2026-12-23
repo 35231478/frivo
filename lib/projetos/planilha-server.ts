@@ -224,7 +224,7 @@ export async function exportarPlanilha(empresaId: string, projetoId: string, pla
     linhas.push(["", "", `Subtotal ${txt(c.nome)}`, "", "", "", n(c.subtotal), ...vazio]);
   }
   linhas.push(["", "", "Total", "", "", "", n(t.total), ...vazio]);
-  const arquivo = gerarXlsx([{ nome: planilha === "CONTRATO" ? "Contrato" : "Custo", linhas, larguras: [24, 10, 60, 8, 12, 16, 16, ...(custo ? [18] : [])] }]);
+  const arquivo = gerarXlsx([{ nome: planilha === "CONTRATO" ? "Contrato" : "Custo", linhas, larguras: [24, 10, 60, 8, 12, 16, 16, ...(custo ? [18] : [])], formatos: [undefined, undefined, undefined, undefined, undefined, "valor", "valor"] }]);
   return { arquivo, nome: `${p.numero}-${planilha === "CONTRATO" ? "planilha-contrato" : "planilha-custo"}.xlsx` };
 }
 
@@ -233,7 +233,7 @@ export async function exportarPlanilha(empresaId: string, projetoId: string, pla
 /** As outras obras da empresa que têm esta planilha (para o "Copiar de outra obra") */
 export async function obrasComPlanilha(empresaId: string, projetoId: string, planilha: Planilha) {
   const l = await prisma.projeto.findMany({
-    where: { empresaId, id: { not: projetoId }, itens: { some: { planilha } } }, orderBy: { criadoEm: "desc" }, take: 100,
+    where: { empresaId, id: { not: projetoId }, itens: { some: { planilha } } }, orderBy: { criadoEm: "desc" },
     select: { id: true, numero: true, titulo: true, _count: { select: { itens: { where: { planilha } } } } },
   });
   return l.map((p) => ({ id: p.id, numero: p.numero, titulo: p.titulo, itens: p._count.itens }));

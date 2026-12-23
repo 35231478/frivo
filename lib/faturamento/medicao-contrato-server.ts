@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { comPrecoAprovado, itensFaturaveisDaOs, type itensFaturaveisDasOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
 import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
-import { valoresPrevistos as previstosDosContratos, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
+import { valoresPrevistos as previstosDosContratos, valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { descricaoDaLinha, itensDaCobranca, mensalidadePrevista } from "@/lib/contratos/itens";
 import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
@@ -27,6 +27,28 @@ import { faturaDaOs, faturaDoOrcamento, SELECT_ORC, vencimentoAvulso } from "@/l
 
 type Db = Prisma.TransactionClient | typeof prisma;
 export type ContratoComCliente = Contrato & { cliente: Cliente };
+
+/**
+ * Os contratos que a competência cobra: os ativos e o que saiu de Ativo (suspenso, encerrado...) e ainda tem a previsão
+ * daquela competência em aberto: como no Conta Azul, a parcela atual fica quando o contrato para
+ * (lib/financeiro-server › previsoesQueSaemDoContrato). Cancelado nunca entra.
+ */
+export async function contratosQueCobram(db: Db, empresaId: string, ano: number, mes: number) {
+  return db.contrato.findMany({
+    where: {
+      empresaId,
+      OR: [
+        { status: "ATIVO" },
+        {
+          status: { notIn: ["ATIVO", "CANCELADO"] },
+          contasReceber: { some: { refAno: ano, refMes: mes, status: "PREVISTO", medicaoId: null, lancamentoId: null, excluidaEm: null } },
+        },
+      ],
+    },
+    include: { cliente: true },
+    orderBy: { numero: "asc" },
+  });
+}
 
 /**
  * Medição viva (não cancelada) que já cobra o contrato nesta competência — direta ou pela previsão ligada.
@@ -116,11 +138,16 @@ export function vencimentoDosContratos(
   return naoAntesDeHoje(vencimento, agora);
 }
 
-/** Vencimento da medição na aprovação: os contratos dela (o da medição, ou os das previsões ligadas) pela regra acima */
-export async function vencimentoDaMedicao(db: Db, m: { id: string; contratoId: string | null; mes: number | null; ano: number | null; cliente: { diaFaturamento: number } }) {
+/**
+ * Vencimento da medição na aprovação: os contratos dela (o da medição, ou os das previsões ligadas) pela regra acima.
+ * Caçada FA-1: sem contrato, o vencimento que a fatura já tem vale (a fatura só de OS e orçamentos do Faturar o mês
+ * nasce no próximo dia do cliente; a aprovação recalculava pelo dia da competência e a conta vencia hoje)
+ */
+export async function vencimentoDaMedicao(db: Db, m: { id: string; contratoId: string | null; mes: number | null; ano: number | null; dataVencimento?: Date | null; cliente: { diaFaturamento: number } }) {
   const ids = m.contratoId
     ? [m.contratoId]
     : [...new Set((await db.contaReceber.findMany({ where: { medicaoId: m.id, contratoId: { not: null } }, select: { contratoId: true } })).map((c) => c.contratoId!))];
+  if (!ids.length && m.dataVencimento) return naoAntesDeHoje(m.dataVencimento);
   const contratos = ids.length ? await db.contrato.findMany({ where: { id: { in: ids } } }) : [];
   return vencimentoDosContratos(contratos, m.ano, m.mes, m.cliente.diaFaturamento);
 }
@@ -190,11 +217,14 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
   // proporção; a sobra de centavo vai para a maior linha, nunca para o desconto (mensalidadePrevista)
   const previstos = await valoresPrevistos(o.contratos.map((c) => c.id), ano, mes);
   let descontoContratos = 0;
+  const vigente = await valoresVigentes(prisma, o.contratos); // sem previsão: o valor do contrato naquele mês
   for (const ct of o.contratos) {
     if (valorMensalDe(ct) <= 0) continue;
+    const noMes = vigente(ct.id, ano, mes);
     const { linhas, desconto } = mensalidadePrevista(
       itensDaCobranca({ ...ct, itens: itensGravados.filter((i) => i.contratoId === ct.id) }),
-      { tipo: ct.descontoTipo, valor: ct.desconto != null ? Number(ct.desconto) : null }, previstos.get(ct.id),
+      { tipo: ct.descontoTipo, valor: ct.desconto != null ? Number(ct.desconto) : null },
+      previstos.get(ct.id) ?? (noMes !== valorMensalDe(ct) ? noMes : null),
     );
     descontoContratos += desconto;
     if (desconto) descontoPorGrupo.set(`contrato:${ct.id}`, desconto);
@@ -220,7 +250,8 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
   for (const ct of o.contratos) {
     if (ct.faturamentoAdicionais !== "CONSOLIDADO") continue;
     const ossDoMes = await prisma.ordemServico.findMany({
-      where: { empresaId, contratoId: ct.id, status: "CONCLUIDA", dataConclusao: { gte: inicioMes, lte: fimMes } },
+      // Lote 8: a OS de garantia fica fora da medição por serviço (a mensalidade não muda)
+      where: { empresaId, contratoId: ct.id, status: "CONCLUIDA", emGarantia: false, dataConclusao: { gte: inicioMes, lte: fimMes } },
       select: { id: true, numero: true },
       orderBy: { dataConclusao: "asc" },
     });
@@ -281,7 +312,7 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
       const os = lida
         ? (pre!.os.get(osId)!.clienteId === cliente.id ? pre!.os.get(osId)! : null)
         : await prisma.ordemServico.findFirst({
-          where: { id: osId, empresaId, clienteId: cliente.id, status: "CONCLUIDA" },
+          where: { id: osId, empresaId, clienteId: cliente.id, status: "CONCLUIDA", emGarantia: false },
           select: { id: true, numero: true, contrato: { select: { materiaisCampo: true } } },
         });
       if (!os || (lida ? pre!.jaFaturadas.has(os.id) : await osJaFaturada(os.id))) continue;
@@ -393,8 +424,9 @@ export async function gerarMedicaoDeContratos(o: EntradaFatura): Promise<Resulta
 
     // C6/D3: a medição É a cobrança da previsão — liga a conta PREVISTO de cada contrato (sem criar
     // conta nova). Competência sem previsão (contrato antigo): cria uma já ligada. Segue PREVISTO até a aprovação/NF.
+    const vigente = await valoresVigentes(tx, o.contratos);
     for (const ct of o.contratos) {
-      const valorCt = valorMensalDe(ct);
+      const valorCt = valorMensalDe(ct) > 0 ? vigente(ct.id, ano, mes) : 0;
       if (valorCt <= 0) continue;
       const previsao = await tx.contaReceber.findFirst({ where: { contratoId: ct.id, refAno: ano, refMes: mes, status: "PREVISTO", medicaoId: null } });
       if (previsao) {

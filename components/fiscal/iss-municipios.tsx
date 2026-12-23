@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
+import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
@@ -20,7 +21,7 @@ const doRegistro = (r: RegraIssMunicipio): Rascunho => ({
   issRetido: r.issRetido, issDevidoNoLocal: !!r.issDevidoNoLocal, observacao: r.observacao ?? "", retIr: r.retIr, retPis: r.retPis, retCofins: r.retCofins, retCsll: r.retCsll, retInss: r.retInss,
 });
 
-const AJUDA = "A regra fiscal de cada cidade. O ISS é devido no município do prestador (o destes Dados fiscais), a regra geral da LC 116, art. 3º, que vale para manutenção e instalação de climatização: a alíquota e o ISS retido são os da linha dessa cidade, se ela estiver aqui. Exceção, só quando a lei do serviço exigir: marque \"ISS devido no local\" na cidade (ou no cadastro do serviço) e o ISS passa a ser devido no local da prestação (o local da OS; senão o do orçamento; senão o local do contrato; senão a cidade do cliente). O local da prestação vai na nota como informação. As retenções federais marcadas aqui valem pela cidade do local, e a alíquota delas continua a do serviço. Cidade fora da tabela: vale o cadastro de cada serviço.";
+const AJUDA = "A regra fiscal de cada cidade. O ISS é devido no município do prestador (o destes Dados fiscais), a regra geral da LC 116, art. 3º, que vale para manutenção e instalação de climatização: a alíquota e o ISS retido são os da linha dessa cidade, se ela estiver aqui. Exceção, só quando a lei do serviço exigir: marque \"ISS devido no local\" na cidade (ou no cadastro do serviço) e o ISS passa a ser devido no local da prestação (o local da OS; senão o do orçamento; senão o local do contrato; senão a cidade do cliente). O local da prestação vai na nota como informação. As retenções federais marcadas aqui valem pela cidade do local, e a alíquota delas continua a do serviço. Cidade fora da tabela: vale o cadastro de cada serviço. Um serviço pode ter regra própria na cidade (no cadastro dele, Impostos por cidade de prestação), e ela vale por cima desta.";
 
 /**
  * ISS por município (anotações 01/12, B): a tabela da empresa, dentro dos Dados fiscais. Lista compacta (uma linha por
@@ -30,11 +31,12 @@ export function IssMunicipios() {
   const [lista, setLista] = useState<RegraIssMunicipio[] | null>(null);
   const [form, setForm] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState("");
+  const [falhou, setFalhou] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
   const carregar = useCallback(async () => {
     const r = await fetch("/api/fiscal/iss-municipios").catch(() => null);
-    setLista(r?.ok ? await r.json() : []);
+    if (r?.ok) { setFalhou(false); setLista(await r.json()); } else setFalhou(true);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
   // Atalho do cadastro de serviço (…&secao=dados-fiscais#iss-municipios): a tela abre já nesta seção
@@ -51,7 +53,7 @@ export function IssMunicipios() {
       method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados),
     }).catch(() => null);
     setOcupado(false);
-    if (!r?.ok) { setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar."); return; }
+    if (!r?.ok) { setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
     setForm(null);
     toast(id ? "Cidade salva." : "Cidade incluída.");
     await carregar();
@@ -59,14 +61,14 @@ export function IssMunicipios() {
 
   async function tirar(r: RegraIssMunicipio) {
     const ok = await confirmar({
-      titulo: `Tirar ${rotuloMunicipio(r)} da tabela?`,
+      titulo: `Excluir ${rotuloMunicipio(r)}?`,
       mensagem: "Os serviços prestados lá voltam a usar o cadastro do serviço. Notas e faturas já feitas não mudam.",
-      confirmarTexto: "Tirar da tabela", perigo: true,
+      confirmarTexto: "Excluir", perigo: true,
     });
     if (!ok) return;
     setErro("");
     const res = await fetch(`/api/fiscal/iss-municipios/${r.id}`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível tirar."); return; }
+    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir."); return; }
     toast(`${rotuloMunicipio(r)} saiu da tabela.`);
     await carregar();
   }
@@ -90,6 +92,7 @@ export function IssMunicipios() {
         A regra de uma cidade vale para o ISS quando ela é o município de incidência. Marque &ldquo;ISS devido no local&rdquo; só quando a lei do serviço exigir.
       </p>
 
+      {falhou && !lista && <ErroAoCarregar mensagem="Não foi possível carregar as cidades." onTentar={() => void carregar()} />}
       {lista && lista.length === 0 && !form && (
         <p data-sem-municipios className="text-xs text-ink-muted">Nenhuma cidade na tabela.</p>
       )}
@@ -106,7 +109,7 @@ export function IssMunicipios() {
                 <Pencil className="h-3.5 w-3.5" />
               </button>
               <button type="button" className="rounded p-1.5 text-ink-muted hover:bg-atrasado-claro hover:text-atrasado-texto focus-visible:ring-2 focus-visible:ring-acento"
-                aria-label={`Tirar ${rotuloMunicipio(r)} da tabela`} onClick={() => tirar(r)} data-tirar-municipio>
+                aria-label={`Excluir ${rotuloMunicipio(r)}`} onClick={() => tirar(r)} data-tirar-municipio>
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </li>

@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   const u = session.user!;
   if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
-  if (!(await temModulo(u.empresaId, "fiscal"))) return NextResponse.json({ erro: "Módulo desativado" }, { status: 403 });
+  if (!(await temModulo(u.empresaId, "fiscal"))) return NextResponse.json({ erro: "Módulo desligado. Ligue em Configurações › Módulos." }, { status: 403 });
 
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const agora = new Date();
@@ -26,6 +26,9 @@ export async function GET(req: NextRequest) {
     impostosNotasDaEmpresa(u.empresaId, sp, agora),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
   ]);
-  const tabela = tabelaImpostosNotas(r, { rotuloPeriodo: r.periodo.rotulo, filtro: r.filtro, arquivo: arquivoImpostosNotas(r.periodo.dias, r.periodo.mes) });
-  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora });
+  const tabela = tabelaImpostosNotas(r, {
+    rotuloPeriodo: r.periodo.rotulo, filtro: r.filtro, situacao: r.situacao, cliente: r.cliente?.nome ?? null,
+    arquivo: arquivoImpostosNotas(r.periodo.dias, r.periodo.mes),
+  });
+  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

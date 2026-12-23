@@ -58,7 +58,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
   const celulas = (valores: ValoresDre, chave: string, destaque?: boolean) => colunas.map((c) => (
     <Fragment key={`${chave}-${c.i}`}>
       <td className={cn("px-3 py-1.5 text-right tabular-nums whitespace-nowrap border-l border-surface-border", destaque && valores[c.i] < 0 && "text-atrasado", c.i === total && "bg-surface-alt/60")}
-        data-coluna={c.i} data-valor-dre>
+        data-coluna={c.i} data-valor-dre data-total-preso={c.i === total ? "" : undefined}>
         {valores[c.i] ? valorSemMoeda(valores[c.i]) : "–"}
       </td>
       {av && <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-av>{pct(analiseVertical(valores[c.i], p.receitaBruta[c.i]))}</td>}
@@ -96,7 +96,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
           <h2 className="text-sm font-semibold text-ink">Resultado por centro de custo</h2>
           <p className="flex items-center gap-1.5 text-xs text-ink-muted" data-legenda-rateio>
             {p.comRateio > 0 ? `${p.comRateio} ${p.comRateio === 1 ? "conta dividida" : "contas divididas"} pelo rateio` : "Pelo centro de custo de cada conta"}
-            <Dica rotulo="Como cada conta entra" texto="A conta com rateio entra dividida entre as categorias e os centros de custo do rateio, na proporção gravada. As retenções na fonte seguem os centros da fatura. As margens são sobre a receita líquida." />
+            <Dica rotulo="Como cada conta entra" texto="A conta com rateio entra dividida entre as categorias e os centros de custo do rateio, na proporção salva. As margens são sobre a receita líquida." />
           </p>
         </div>
         {vazio ? (
@@ -160,7 +160,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                 <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:w-auto sm:min-w-[260px]">Descrição</th>
                 {colunas.map((c) => (
                   <Fragment key={c.i}>
-                    <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap" data-coluna-centro={c.i}>{c.rotulo}</th>
+                    <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap" data-coluna-centro={c.i} data-total-preso={c.i === total ? "" : undefined}>{c.rotulo}</th>
                     {av && <th className="text-right font-medium px-2 py-2 whitespace-nowrap">AV%</th>}
                   </Fragment>
                 ))}

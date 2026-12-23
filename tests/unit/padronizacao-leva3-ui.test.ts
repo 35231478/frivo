@@ -155,7 +155,7 @@ describe("Formulários", () => {
     const g = gaveta()!;
     expect(txt(g.querySelector("h2, h3"))).toBe("Novo formulário");
     // primeiro escolhe por onde começar: em branco (os modelos prontos estão ao lado)
-    expect($$("[data-modelo-formulario]", g).map((b) => b.getAttribute("data-modelo-formulario"))).toEqual(["branco", "preventiva", "corretiva", "higienizacao", "instalacao"]);
+    expect($$("[data-modelo-formulario]", g).map((b) => b.getAttribute("data-modelo-formulario"))).toEqual(["branco", "biblioteca", "preventiva", "corretiva", "higienizacao", "instalacao"]);
     await clicar($("[data-modelo-formulario='branco']", g));
     // sem nome: fica na gaveta com o aviso, nada é enviado
     await clicar($("[data-salvar-formulario]", g));
@@ -322,7 +322,7 @@ describe("Checklists de veículo", () => {
     await digitar($("[aria-label='Categoria do item 1']", g), "Pneus");
     await digitar($("[aria-label='Descrição do item 1']", g), "Calibragem");
     // a regra das opções está no ⓘ dos itens, não repetida embaixo de cada item
-    expect(dica("Itens", g)).toContain("a primeira é o estado saudável");
+    expect(dica("Itens", g)).toContain("A primeira opção é o estado saudável");
     expect($$("[data-item-modelo] p", g)).toEqual([]);
     respostas["POST /api/checklist-templates"] = { status: 201, corpo: { id: "ck3", nome: "Checklist mensal", frequencia: "DIARIO", ativo: true, itens: [{}], _count: { itens: 1, preenchidos: 0 } } };
     await clicar($("[data-salvar-modelo]", g));
@@ -364,7 +364,7 @@ describe("E-mail transacional", () => {
     await abrir(GERENCIA);
     expect($("[data-testar-email]")).not.toBeNull();
     expect(somenteLeitura()).toEqual([]);
-    expect(dica("Configuração do servidor")).toContain("Em resend.com, gere uma API Key e verifique o domínio");
+    expect(dica("Chave do Resend (API Key)")).toContain("Em resend.com, gere uma API Key e verifique o domínio");
     expect(txt($("[data-email-config]"))).not.toContain("Como configurar");
     expect($$("[data-email-config] ol")).toEqual([]);
     await clicar($("[data-salvar-email]"));
@@ -524,7 +524,7 @@ describe("Dados da empresa", () => {
     bancoNome: null, bancoAgencia: null, bancoConta: null, bancoTipoConta: null, bancoTitular: null, pixChave: null,
     inscricaoEstadual: null, inscricaoMunicipal: null, cnaePrincipal: null, responsavelTecnicoId: null,
   };
-  async function abrir(permissoes: Permissoes, parte: "empresa" | "preferencias" = "empresa") {
+  async function abrir(permissoes: Permissoes, parte: "empresa" | "os" = "empresa") {
     const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
     await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: { issAliquota: 0 } as any, parte }), permissoes);
   }
@@ -540,7 +540,7 @@ describe("Dados da empresa", () => {
   });
 
   it("quem só visualiza as Preferências: sem Salvar e travado", async () => {
-    await abrir(SO_VE, "preferencias");
+    await abrir(SO_VE, "os");
     expect($("[data-salvar-preferencias]")).toBeNull();
     expect($$("fieldset").every((f) => (f as HTMLFieldSetElement).disabled)).toBe(true);
     expect(somenteLeitura()).toEqual([SOMENTE_LEITURA]);

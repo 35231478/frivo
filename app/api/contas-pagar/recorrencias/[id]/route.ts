@@ -90,7 +90,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   try {
-    const r = await atualizarRecorrencia(empresaId, id, { ...d, ...(favorecidoNome ? { favorecidoNome } : {}) });
+    const r = await atualizarRecorrencia(empresaId, id, { ...d, ...(favorecidoNome ? { favorecidoNome } : {}) }, guard.session.user.id);
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
@@ -107,7 +107,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const motivo = req.nextUrl.searchParams.get("motivo");
 
   try {
-    const r = await encerrarRecorrencia(guard.session.user.empresaId, id, motivo);
+    const r = await encerrarRecorrencia(guard.session.user.empresaId, id, motivo, guard.session.user.id);
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });

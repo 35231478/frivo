@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { chavesVapid } from "@/lib/push/config";
 import { impressaoDaChave } from "@/lib/push/diagnostico";
+import { enderecoRevogado, liberarEndereco } from "@/lib/push/revogados";
 
 const MSG_CHAVE_DIFERENTE = "Este aparelho se inscreveu com outra chave de notificações. Ative de novo neste aparelho.";
 
@@ -13,6 +14,8 @@ const subscriptionSchema = z.object({
   userAgent: z.string().max(500).optional(),
   /** HOTFIX push: a chave pública com que o navegador se inscreveu (para conferir com a do servidor; só a impressão é gravada) */
   chave: z.string().max(200).optional(),
+  /** A conferência ao abrir o app (não foi a pessoa que tocou em "Ativar"): não religa o aparelho revogado */
+  automatico: z.boolean().optional(),
 });
 
 /**
@@ -28,13 +31,17 @@ export async function POST(req: NextRequest) {
 
   const parsed = subscriptionSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
-  const { endpoint, keys, userAgent, chave } = parsed.data;
+  const { endpoint, keys, userAgent, chave, automatico } = parsed.data;
   // Inscrição feita com outra chave VAPID nunca recebe (o serviço de push recusa com 403): o navegador refaz
   const servidor = impressaoDaChave(chavesVapid()!.publica);
   const doNavegador = chave ? impressaoDaChave(chave) : null;
   if (doNavegador && doNavegador !== servidor) {
     return NextResponse.json({ erro: MSG_CHAVE_DIFERENTE, reinscrever: true }, { status: 409 });
   }
+
+  if (automatico) {
+    if (await enderecoRevogado(userId, endpoint)) return NextResponse.json({ erro: "As notificações foram desativadas neste aparelho.", revogado: true }, { status: 409 });
+  } else await liberarEndereco(userId, endpoint);
 
   const sub = await prisma.pushSubscription.upsert({
     where: { endpoint },

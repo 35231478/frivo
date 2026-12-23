@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { MessageCircle, Globe, ClipboardList, FileText, Wrench, CalendarClock, MapPin, CheckCircle2, Copy, Upload, X, ShieldCheck } from "lucide-react";
-import { reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
+import { MSG_VIDEO_DESLIGADO, pareceVideo } from "@/lib/portal/video";
+import { mensagemDaFoto, reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
 
 type Botao = "login" | "form" | null;
 type Dados = {
@@ -227,11 +229,12 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
     setErro("");
     const novas: FotoQr[] = [];
     for (const f of Array.from(files).slice(0, 6)) {
+      if (pareceVideo(f)) { setErro(MSG_VIDEO_DESLIGADO); continue; }
       try {
         const { imagem } = await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade);
         novas.push({ nome: f.name, tipo: "image/jpeg", tamanho: imagem.bytes, conteudo: imagem.dataUrl });
-      } catch {
-        setErro(`Não foi possível ler a imagem "${f.name}". Envie fotos JPG, PNG ou WEBP.`);
+      } catch (e) {
+        setErro(`“${f.name}”: ${mensagemDaFoto(e, "não foi possível abrir. Envie fotos JPG, PNG ou WEBP.")}`);
       }
     }
     setFotos((p) => [...p, ...novas].slice(0, 6));
@@ -253,7 +256,7 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
       setOk(d.chamadoNumero ?? "");
       // Enviado: o rascunho cumpriu o papel
       setNome(""); setEmail(""); setTelefone(""); setDescricao(""); setFotos([]);
-    } catch { setErro("Erro de conexão."); } finally { setEnviando(false); }
+    } catch { setErro(MSG_SEM_CONEXAO); } finally { setEnviando(false); }
   }
 
   async function copiarProtocolo() {
@@ -292,9 +295,9 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
     <section data-form-qr className="bg-white rounded-card border border-surface-border shadow-sm p-5">
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-semibold text-ink">{titulo}</h2>
-        <button onClick={onFechar} aria-label="Fechar formulário" className="text-ink-muted hover:text-ink"><X className="w-5 h-5" /></button>
+        <button onClick={onFechar} aria-label="Fechar formulário" className="-m-2.5 p-2.5 text-ink-muted hover:text-ink"><X className="w-5 h-5" /></button>
       </div>
-      {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 mb-3">{erro}</div>}
+      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 mb-3">{erro}</div>}
       <form onSubmit={enviar} className="space-y-3">
         <label className={labelCls}>
           Seu nome <span className="text-atrasado">*</span>
@@ -320,7 +323,7 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
               <div key={i} data-foto-qr className="relative w-20 h-20 rounded-lg overflow-hidden border border-surface-border">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={f.conteudo} alt={f.nome} className="w-full h-full object-cover" />
-                <button type="button" onClick={() => setFotos((p) => p.filter((_, j) => j !== i))} aria-label={`Excluir foto ${f.nome}`} className="absolute top-0.5 right-0.5 bg-black/50 text-white rounded-full p-0.5"><X className="w-3 h-3" /></button>
+                <button type="button" onClick={() => setFotos((p) => p.filter((_, j) => j !== i))} aria-label={`Excluir foto ${f.nome}`} className="absolute top-0 right-0 w-9 h-9 flex items-start justify-end p-1"><span className="bg-black/60 text-white rounded-full p-1"><X className="w-3.5 h-3.5" /></span></button>
               </div>
             ))}
             {fotos.length < 6 && (

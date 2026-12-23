@@ -56,11 +56,11 @@ describe("cadastro padrão", () => {
     const { CadastroPadrao } = await import("@/components/cadastros/cadastro-padrao");
     await montar(createElement(CadastroPadrao, {
       entidade: "centros-custo", ajuda: "Alocação das despesas por obra.",
-      aviso: createElement("p", { role: "alert" }, "Não foi possível salvar."),
+      aviso: createElement("p", { role: "alert" }, "Não foi possível salvar. Tente de novo."),
     }));
     expect(dica("Sobre centros de custo")).toBe("Alocação das despesas por obra.");
     expect(txt(caixa)).not.toContain("Alocação das despesas");
-    expect(txt(caixa.querySelector('[role="alert"]'))).toBe("Não foi possível salvar.");
+    expect(txt(caixa.querySelector('[role="alert"]'))).toBe("Não foi possível salvar. Tente de novo.");
     // o ⓘ fica junto das abas (mesma linha), não num parágrafo solto
     const b = caixa.querySelector('[data-dica][aria-label="Ajuda: Sobre centros de custo"]')!;
     expect(b.closest("div")!.parentElement!.querySelector('[role="tablist"]')).not.toBeNull();
@@ -127,10 +127,10 @@ describe("Configurações › Dados da empresa e Preferências", () => {
     expect(dica("CNAE principal")).toBe("Usado na NFS-e dos serviços que não têm CNAE próprio. Formato: 0000-0/00.");
   });
 
-  it("Preferências: toggles explicados nos ⓘ; o ISS saiu (CF-07)", async () => {
+  it("Regras da OS (antes, Preferências): toggles explicados nos ⓘ; o ISS saiu (CF-07)", async () => {
     const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
-    await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: CONFIG, parte: "preferencias" }));
-    expect(txt(caixa.querySelector("h2"))).toBe("Preferências");
+    await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: CONFIG, parte: "os" }));
+    expect(txt(caixa.querySelector("h2"))).toBe("Regras da OS");
     expect(txt(caixa)).not.toContain("Alíquota de ISS");
     expect(dica("Exigir prestação de contas de material para concluir a OS")).toContain("a OS só conclui depois");
     expect(txt(caixa)).not.toContain("Defina quais campos devem ser preenchidos");

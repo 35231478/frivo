@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
-import { cn, formatarData, formatarDataHora } from "@/lib/utils";
+import { cn, formatarData, formatarInstante } from "@/lib/utils";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
@@ -190,11 +190,11 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         body: JSON.stringify(corpoDaEdicao()),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setAtividades((p) => p.map((x) => (x.id === editando.id ? { ...x, ...data } : x)));
       setEditando(null);
       onMudou?.();
-    } catch { setErroModal("Erro de conexão."); } finally { setProcessando(false); }
+    } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
   }
 
   async function confirmarExclusao() {
@@ -203,11 +203,11 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     try {
       const res = await fetch(`/api/ordens/${osId}/atividades/${excluindo.id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível excluir."); return; }
+      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível excluir. Tente de novo."); return; }
       setAtividades((p) => p.filter((x) => x.id !== excluindo.id));
       setExcluindo(null);
       onMudou?.();
-    } catch { setErroModal("Erro de conexão."); } finally { setProcessando(false); }
+    } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
   }
 
   useEffect(() => {
@@ -239,10 +239,10 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     try {
       const res = await fetch(`/api/ordens/${osId}/atividades/${a.id}/arquivar`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ arquivar: sim }) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(data.erro ?? "Não foi possível arquivar.", "erro"); return; }
+      if (!res.ok) { toast(data.erro ?? "Não foi possível arquivar. Tente de novo.", "erro"); return; }
       setAtividades((p) => p.map((x) => (x.id === a.id ? { ...x, arquivadaEm: data.arquivadaEm ?? null } : x)));
       toast(sim ? "Atividade arquivada. Veja em Filtrar por: Arquivadas." : "Atividade de volta na lista.");
-    } catch { toast("Erro de conexão.", "erro"); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
 
   function toggleExpand(id: string) {
@@ -277,7 +277,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       setFaltaExecutor(false);
       setMostraForm(false);
       onMudou?.();
-    } catch { setErroForm("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErroForm("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   async function alterarStatusAtividade(atividadeId: string, novoStatus: string, proximaManutencao?: ProximaManutencao | null) {
@@ -342,8 +342,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={form.tipoOsId} valor={tecnicosNova} onChange={(v) => { setTecnicosNova(v); if (temExecutor(v)) setErroForm((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
       </FormField>
       <FormGrid>
-        <FormField label="Data/hora agendada">
-          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
+        <FormField label="Data/hora do agendamento">
+          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao}
             onProblema={(p) => { setHoraRuimNova(p); if (!p) setErroForm((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
         </FormField>
         <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">
@@ -534,7 +534,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     {a.veiculo && <span className="flex items-center gap-1 shrink-0" data-veiculo-atividade><Car className="w-3 h-3" />{a.veiculo.placa}</span>}
                     {a.dataAgendada && (
                       // Anotações 01/12 (E): a visita só com o dia (cronograma do PMOC, obra) não mostra o meio-dia gravado
-                      <span className="whitespace-nowrap" data-agendada-atividade>{a.semHorario ? `${formatarData(a.dataAgendada)} · sem horário` : formatarDataHora(a.dataAgendada)}</span>
+                      <span className="whitespace-nowrap" data-agendada-atividade>{a.semHorario ? `${formatarData(a.dataAgendada)} · sem horário` : formatarInstante(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm")}</span>
                     )}
                     {a.duracaoMin && <span className="whitespace-nowrap">{a.duracaoMin} min</span>}
                   </div>
@@ -588,8 +588,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
           </FormField>
           <FormGrid>
-            <FormField label="Data/hora agendada">
-              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
+            <FormField label="Data/hora do agendamento">
+              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao}
                 onProblema={(p) => { setHoraRuimEdicao(p); if (!p) setErroModal((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
             </FormField>
             <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">
@@ -730,7 +730,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
   const responsavel = a.tecnico?.nome ?? a.tecnicosEquipe?.[0]?.tecnico?.nome ?? null;
   const equipe = (a.equipes ?? []).map((x: any) => x.equipe?.nome).filter(Boolean).join(" + ") || a.equipe?.nome || null;
   const nome = responsavel ?? equipe;
-  const agendada = a.dataAgendada ? (a.semHorario ? formatarData(a.dataAgendada) : agendamentoDoCartao(formatarDataHora(a.dataAgendada))) : null;
+  const agendada = a.dataAgendada ? (a.semHorario ? formatarData(a.dataAgendada) : agendamentoDoCartao(formatarInstante(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm"))) : null;
   return (
     <div className="bg-white border border-surface-border rounded-card overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado} data-cartao-atividade>
       <div className="p-3 sm:p-4">

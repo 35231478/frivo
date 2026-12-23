@@ -56,7 +56,8 @@ export type ItemCadastroTela = Record<string, any> & { id: string; nome: string;
 type Item = ItemCadastroTela;
 
 /** Editor próprio (perfis, modelos de encargos, usuários): abre/fecha e grava pela rota genérica. */
-export interface EditorCadastroProps { item: Item | null; aberto: boolean; onFechar: () => void; onSalvo: (item: Item) => void }
+/** `copiaDe` (Clonar): registro NOVO que começa com os dados deste */
+export interface EditorCadastroProps { item: Item | null; copiaDe?: Item | null; aberto: boolean; onFechar: () => void; onSalvo: (item: Item) => void }
 
 export interface CadastroPadraoProps {
   entidade: EntidadeCadastro;
@@ -96,6 +97,8 @@ export interface GrupoFormProps {
   /** Campo sem a permissão própria: só leitura (e não é enviado) */
   bloqueado: (c: CampoCadastro) => boolean;
   item: ItemCadastroTela | null;
+  /** Clonar: o registro de onde vêm os dados (a lista dele entra no novo) */
+  copiaDe?: ItemCadastroTela | null;
 }
 
 /** Grava pela rota genérica (POST cria / PATCH edita) — usado pelos editores próprios. */
@@ -239,8 +242,9 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
     : aba === "inativos" ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} inativ${def.feminino ? "a" : "o"}.` : `Nenhum${def.feminino ? "a" : ""} ${def.singular} cadastrad${def.feminino ? "a" : "o"}.`;
   // Mais de três ícones na linha (ex.: produtos: Etiqueta, Editar, Clonar, Inativar): a coluna cresce, senão o último sumia
   const nIcones = 2 + (def.excluivel ? 1 : 0) + (def.clonavel ? 1 : 0) + (acoesLinha ? 1 : 0);
-  // Com o Excluir, a coluna tem pelo menos 128 (caçada de cadastros)
-  const larguraAcoes = Math.max(nIcones > 3 ? 16 + nIcones * 32 : 96, def.excluivel ? 128 : 96);
+  // Com o Excluir, a coluna tem pelo menos 128 (caçada de cadastros). Cada ícone ocupa 32 px (28 do botão e o espaço) e
+  // a célula tem 16 de respiro: com três ícones, 96 deixava a tabela 4 px mais larga que a área (rolava para o lado)
+  const larguraAcoes = Math.max(16 + nIcones * 32, def.excluivel ? 128 : 96);
   // QA-62: no celular as ações viram um ⋮ só (AcoesLinha), com 44 px por ação
   // Clonar, Inativar / Reativar e Excluir: na linha (cadastros de apoio) ou, no cabeçalho de lista (titulo), no Mais
   // ações do registro aberto, como no Field (a linha fica só com o Editar)
@@ -315,20 +319,20 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   async function excluir(item: Item) {
     const o = def.feminino ? "a" : "o";
     const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { bloqueio?: string | null; usos?: { rotulo: string }[]; vinculos?: { rotulo: string }[] } | null;
-    if (!imp) { toast("Não deu para conferir o uso agora. Tente de novo.", "erro"); return; }
+    if (!imp) { toast("Não foi possível conferir o uso. Tente de novo.", "erro"); return; }
     // O que não se pode inativar (perfil padrão, modelo padrão) também não se exclui: a mesma frase do servidor
     if (imp.bloqueio) { toast(imp.bloqueio.replace("ser inativado", "ser excluído").replace("antes de inativar", "antes de excluir"), "erro"); return; }
     const ligados = imp.vinculos ?? imp.usos;
     if (ligados?.length) {
       const usos = ligados.map((u) => u.rotulo).join(", ");
-      toast(`Não dá para excluir: em uso (${usos}). Inative para tirar das novas escolhas.`, "erro");
+      toast(`Exclusão bloqueada: em uso (${usos}). Inative para tirar das novas escolhas.`, "erro");
       return;
     }
-    const ok = await confirmar({ titulo: `Excluir ${o} ${def.singular}?`, mensagem: `“${item.nome}” não está em uso e sai de vez da lista. Não dá para desfazer.`, confirmarTexto: "Excluir", perigo: true });
+    const ok = await confirmar({ titulo: `Excluir ${o} ${def.singular}?`, mensagem: `“${item.nome}” não está em uso e sai de vez da lista. Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/cadastros/${entidade}/${item.id}/excluir`, { method: "POST" }).catch(() => null);
     const j = await r?.json().catch(() => null) as { erro?: string } | null;
-    if (!r?.ok) { toast(j?.erro ?? "Não deu para excluir agora.", "erro"); return false; }
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return false; }
     toast(`${Titulo} excluíd${o}.`);
     void carregar();
     return true;
@@ -499,8 +503,8 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
       {def.editorProprio && Editor ? (
         // Editor próprio: depois de salvar recarrega (contagens e vínculos vêm do servidor)
         <Editor
-          item={editando && editando !== "novo" ? editando : null} aberto={!!editando}
-          onFechar={() => setEditando(null)} onSalvo={() => { avisarSalvo(); setEditando(null); void carregar(); }}
+          item={editando && editando !== "novo" ? editando : null} copiaDe={editando === "novo" ? origemClone : null} aberto={!!editando}
+          onFechar={() => { setEditando(null); setOrigemClone(null); }} onSalvo={() => { avisarSalvo(); setEditando(null); setOrigemClone(null); void carregar(); }}
         />
       ) : (
         <FormularioCadastro
@@ -839,7 +843,7 @@ function FormularioCadastro({
                 </p>
               )}
               {Grupo ? (
-                <Grupo key={abertura} campos={def.campos.filter((x) => x.grupo === c.grupo)} valores={form} mudar={mudar} bloqueado={bloqueado} item={item} />
+                <Grupo key={abertura} campos={def.campos.filter((x) => x.grupo === c.grupo)} valores={form} mudar={mudar} bloqueado={bloqueado} item={item} copiaDe={origem} />
               ) : (
                 <CampoCadastroForm campo={c} valores={form} mudar={mudar} bloqueado={bloqueado(c)} />
               )}

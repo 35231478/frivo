@@ -1,5 +1,8 @@
 "use client";
 
+import { GARANTIA_SERVICO_DIAS_MAX, GARANTIA_SERVICO_DIAS_PADRAO } from "@/lib/garantia/regras";
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
+import { PADRAO_CADASTRO_CLIENTES, PADRAO_MATERIAIS_CAMPO, PADRAO_REGRAS_OS } from "@/lib/config/padroes";
 import type { SemDecimal } from "@/lib/decimal";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
@@ -53,11 +56,20 @@ type ConfigTela = SemDecimal<Configuracao>;
 /* A25: a explicação do previsto vai para o ⓘ (o texto longo não fica solto na tela) */
 const DICA_PREVISTO_ORCAMENTO = "Ligado: a OS gerada do orçamento já nasce com os equipamentos previstos (os equipamentos cobertos da proposta; sem eles, a soma das quantidades inteiras dos serviços). A OS e o relatório avisam quando o previsto é diferente dos vinculados, como em \"Previstos 16, vinculados 15\". Desligado: a OS nasce sem previsto e o escritório digita na OS, se quiser.";
 
+/** Os Dados da empresa e as três telas em que as antigas "Preferências" se dividiram (22/12), cada uma com o nome do que muda */
+export type ParteConfig = "empresa" | "clientes" | "os" | "materiais";
+const PREFERENCIAS = {
+  clientes: { titulo: "Cadastro de clientes", padrao: PADRAO_CADASTRO_CLIENTES },
+  os: { titulo: "Regras da OS", padrao: PADRAO_REGRAS_OS },
+  materiais: { titulo: "Conferência e estoque do veículo", padrao: PADRAO_MATERIAIS_CAMPO },
+} as const;
+const DICA_OBRIGATORIO = "Ligado: o cadastro do cliente, no formulário e na planilha, só é salvo com este campo. Os clientes já cadastrados não mudam até a próxima edição.";
+
 interface Props {
   empresa: Empresa;
   config: ConfigTela;
-  /** Qual bloco mostrar (cada um abre no seu cartão de Configurações); sem = os dois */
-  parte?: "empresa" | "preferencias";
+  /** Qual bloco mostrar: cada um é um cartão de Configurações */
+  parte: ParteConfig;
   /** A lista de responsáveis técnicos da empresa (o principal marcado) */
   tecnicosRt?: ResponsavelTecnicoItem[];
 }
@@ -196,8 +208,9 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
 
   async function salvarConfig() {
     setSalvandoConfig(true);
-    // CF-07: o ISS e "Quando o orçamento é aprovado" moram no cartão Orçamentos (quem grava é ele; aqui não vão)
-    const { issAliquota: _iss, aprovacaoGeraOs: _os, aprovacaoGeraCobranca: _cob, ...preferencias } = cfg;
+    if (parte === "empresa") return;
+    // Só o que esta tela mostra: as outras configurações não voltam com um valor velho desta aba
+    const preferencias = Object.fromEntries(Object.keys(PREFERENCIAS[parte].padrao).map((k) => [k, cfg[k as keyof ConfigTela]]));
     try {
       const res = await fetch("/api/configuracoes", {
         method: "PUT",
@@ -205,7 +218,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         body: JSON.stringify(preferencias),
       });
       if (!res.ok) { errosConfig.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar."); return; }
-      toast("Preferências salvas.");
+      toast(`${PREFERENCIAS[parte].titulo}: salvo.`);
       marcarFormularioSalvo();
       router.refresh();
     } catch { errosConfig.definirGeral("Sem conexão. Tente de novo."); errosConfig.focar(); } finally { setSalvandoConfig(false); }
@@ -214,7 +227,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   return (
     <div ref={raizRef} className="space-y-8">
       {/* ========== DADOS DA EMPRESA ========== */}
-      {parte !== "preferencias" && <ErrosDoFormulario valor={errosEmpresa}><div ref={errosEmpresa.ref} className="bg-white rounded-card border border-surface-border p-6 space-y-6" data-form-empresa>
+      {parte === "empresa" && <ErrosDoFormulario valor={errosEmpresa}><div ref={errosEmpresa.ref} className="bg-white rounded-card border border-surface-border p-6 space-y-6" data-form-empresa>
         <div className="flex items-center gap-2">
           <Building2 className="w-5 h-5 text-frivo-600" />
           <h2 className="text-lg font-semibold text-ink">Dados da empresa</h2>
@@ -367,29 +380,29 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         </FormSection>
       </div></ErrosDoFormulario>}
 
-      {/* ========== CONFIGURAÇÕES AVANÇADAS ========== */}
-      {parte !== "empresa" && <ErrosDoFormulario valor={errosConfig}><div id="preferencias" ref={errosConfig.ref} className="bg-white rounded-card border border-surface-border p-6 space-y-8 scroll-mt-20">
+      {/* ========== PREFERÊNCIAS, POR ASSUNTO ========== */}
+      {parte !== "empresa" && <ErrosDoFormulario valor={errosConfig}><div id="preferencias" data-parte={parte} ref={errosConfig.ref} className="bg-white rounded-card border border-surface-border p-6 space-y-8 scroll-mt-20">
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="w-5 h-5 text-frivo-600" />
-          <h2 className="text-lg font-semibold text-ink">Preferências</h2>
+          <h2 className="text-lg font-semibold text-ink">{PREFERENCIAS[parte].titulo}</h2>
         </div>
 
         <ResumoDeErros />
         {!podeEditar && <SomenteLeitura />}
         <fieldset disabled={!podeEditar} className="space-y-8 min-w-0">
 
-        <ToggleGroup title="Campos obrigatórios no cadastro de clientes">
-          <ToggleSwitch label="E-mail obrigatório" checked={cfg.clienteEmailObrigatorio} onChange={() => toggleCfg("clienteEmailObrigatorio")} />
-          <ToggleSwitch label="Celular (WhatsApp) obrigatório" checked={cfg.clienteWhatsappObrigatorio} onChange={() => toggleCfg("clienteWhatsappObrigatorio")} />
-          <ToggleSwitch label="Telefone obrigatório" checked={cfg.clienteTelefoneObrigatorio} onChange={() => toggleCfg("clienteTelefoneObrigatorio")} />
-          <ToggleSwitch label="CEP obrigatório" checked={cfg.clienteCepObrigatorio} onChange={() => toggleCfg("clienteCepObrigatorio")} />
-        </ToggleGroup>
-
-        <ToggleGroup title="Regras de cadastro">
+        {parte === "clientes" && <>
+        <ToggleGroup title="Campos obrigatórios">
+          <ToggleSwitch label="E-mail obrigatório" dica={DICA_OBRIGATORIO} checked={cfg.clienteEmailObrigatorio} onChange={() => toggleCfg("clienteEmailObrigatorio")} />
+          <ToggleSwitch label="Celular (WhatsApp) obrigatório" dica={DICA_OBRIGATORIO} checked={cfg.clienteWhatsappObrigatorio} onChange={() => toggleCfg("clienteWhatsappObrigatorio")} />
+          <ToggleSwitch label="Telefone obrigatório" dica={DICA_OBRIGATORIO} checked={cfg.clienteTelefoneObrigatorio} onChange={() => toggleCfg("clienteTelefoneObrigatorio")} />
+          <ToggleSwitch label="CEP obrigatório" dica={DICA_OBRIGATORIO} checked={cfg.clienteCepObrigatorio} onChange={() => toggleCfg("clienteCepObrigatorio")} />
           <ToggleSwitch label="Exigir pelo menos um endereço no cadastro de cliente" dica="O cadastro não é salvo sem ao menos um endereço." checked={cfg.clienteExigirUnidade} onChange={() => toggleCfg("clienteExigirUnidade")} />
         </ToggleGroup>
+        </>}
 
-        <ToggleGroup title="Ordens de serviço">
+        {parte === "os" && <>
+        <ToggleGroup>
           {/* A19: o mesmo estado do app nas telas do escritório */}
           <div data-cfg-andamento-ao-vivo>
             <ToggleSwitch label="Mostrar o andamento ao vivo" dica={DICA_ANDAMENTO_AO_VIVO} checked={cfg.osAndamentoAoVivo} onChange={() => toggleCfg("osAndamentoAoVivo")} />
@@ -401,10 +414,20 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             <ToggleSwitch label="Preencher os equipamentos previstos pelo orçamento" dica={DICA_PREVISTO_ORCAMENTO}
               checked={cfg.osPrevistoDoOrcamento} onChange={() => toggleCfg("osPrevistoDoOrcamento")} />
           </div>
+          {/* Lote 8: o prazo da garantia do serviço (a OS de garantia não cobra; fora do prazo, cobra) */}
+          <div className="max-w-xs pt-2" data-cfg-garantia-servico>
+            <FormField label="Garantia do serviço (dias)" name="garantiaServicoDias"
+              dica="Conta do dia em que a OS foi concluída. Se o defeito voltar dentro do prazo, a nova OS pode ser aberta como garantia, sem cobrar. Fora do prazo, a OS é cobrada.">
+              <Input inputMode="numeric" value={String(cfg.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO)}
+                onChange={(e) => { const n = e.target.value.replace(/\D/g, ""); setCfg((c) => ({ ...c, garantiaServicoDias: n === "" ? 0 : Math.min(GARANTIA_SERVICO_DIAS_MAX, Number(n)) })); }} />
+            </FormField>
+          </div>
         </ToggleGroup>
+        </>}
 
         {/* A17: a conferência do material do campo e o estoque do veículo */}
-        <ToggleGroup title="Materiais do campo e estoque do veículo">
+        {parte === "materiais" && <>
+        <ToggleGroup>
           <div data-cfg-conferir-materiais>
             <ToggleSwitch label="Conferir materiais das OS concluídas" dica="Ligado: a OS concluída passa pela conferência de quem tem a permissão Conferir materiais antes de ser faturada (a etapa Conferida na trilha da OS, com os destaques no painel Conferir de cada OS, e o filtro rápido OS a conferir na lista de OS). Desligado: a OS concluída vai direto para faturar."
               checked={cfg.conferirMateriais} onChange={() => toggleCfg("conferirMateriais")} />
@@ -441,12 +464,14 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
               checked={cfg.bloquearEstoqueNegativo ?? false} onChange={() => toggleCfg("bloquearEstoqueNegativo")} />
           </div>
         </ToggleGroup>
+        </>}
 
         </fieldset>
 
         {podeEditar && (
-          <div className="flex justify-end pt-2 border-t border-surface-linha">
-            <Button onClick={salvarConfig} loading={salvandoConfig} data-salvar-preferencias>Salvar preferências</Button>
+          <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-surface-linha">
+            <VoltarAoPadrao aplicar={() => setCfg((c) => ({ ...c, ...PREFERENCIAS[parte].padrao }))} />
+            <Button onClick={salvarConfig} loading={salvandoConfig} data-salvar-preferencias>Salvar</Button>
           </div>
         )}
       </div></ErrosDoFormulario>}

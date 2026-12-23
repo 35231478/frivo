@@ -1,5 +1,7 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
+import { PADRAO_AVISOS_EMAIL } from "@/lib/config/padroes";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -33,7 +35,7 @@ const LEMBRETES_ORC: { key: string; label: string; desc: string }[] = [
 const COMO_CONFIGURAR = "Em resend.com, gere uma API Key e verifique o domínio (registros SPF e DKIM no DNS). Use um remetente desse domínio, cole a chave aqui, ative e teste.";
 
 /**
- * Configurações › E-mail transacional: servidor de envio (Resend), notificações e lembretes. Só quem tem
+ * Configurações › E-mails automáticos: servidor de envio (Resend), notificações e lembretes. Só quem tem
  * Configurações › gerenciar grava e testa (o servidor recusa de qualquer jeito); sem ela, a tela é só
  * leitura. A chave da API nunca volta do servidor: o campo só troca a que está guardada.
  */
@@ -74,7 +76,7 @@ export function EmailConfigClient() {
     if (apiKey) body.apiKey = apiKey;
     try {
       const res = await fetch("/api/email/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível salvar.")); return; }
+      if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast("Configuração de e-mail salva.");
       if (apiKey) { setTemApiKey(true); setApiKey(""); }
     } catch { setMsg("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -102,20 +104,22 @@ export function EmailConfigClient() {
       {/* Servidor */}
       <section className="space-y-4">
         <div className="flex items-center gap-2">
-          <Mail className="w-5 h-5 text-primary-600" aria-hidden /><h2 className="section-title">Configuração do servidor</h2>
-          <Dica texto={COMO_CONFIGURAR} rotulo="Configuração do servidor" />
+          <Mail className="w-5 h-5 text-primary-600" aria-hidden /><h2 className="section-title">Remetente</h2>
         </div>
         <ToggleSwitch checked={!!c.ativo} onChange={(v) => set("ativo", v)} label="E-mails ativos" dica="Ativa ou desativa o envio de todos os e-mails automáticos." />
         <FormGrid>
-          <FormField label="Resend API Key" hint={temApiKey ? "Deixe em branco para manter a atual" : undefined}>
-            <Input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={temApiKey ? "••••••••" : "re_..."} />
-          </FormField>
           <FormField label="E-mail remetente"><Input value={c.remetente ?? ""} onChange={(e) => set("remetente", e.target.value)} placeholder="contato@suaempresa.com.br" /></FormField>
         </FormGrid>
         <FormGrid>
           <FormField label="Nome remetente"><Input value={c.nomeRemetente ?? ""} onChange={(e) => set("nomeRemetente", e.target.value)} placeholder="Sua Empresa" /></FormField>
           <FormField label="E-mail de resposta"><Input value={c.replyTo ?? ""} onChange={(e) => set("replyTo", e.target.value)} placeholder="financeiro@suaempresa.com.br" /></FormField>
         </FormGrid>
+        <details className="rounded-lg border border-surface-border px-4 py-3" open={!temApiKey || !!resultado || undefined} data-email-avancado>
+          <summary className="cursor-pointer select-none text-sm font-semibold text-acento">Avançado: conexão de envio</summary>
+          <div className="space-y-4 pt-4">
+            <FormField label="Chave do Resend (API Key)" dica={COMO_CONFIGURAR} hint={temApiKey ? "Deixe em branco para manter a atual" : undefined}>
+            <Input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={temApiKey ? "••••••••" : "re_..."} />
+          </FormField>
         {resultado && (
           <div className={`flex items-center gap-2 text-sm rounded-lg px-3 py-2 ${resultado.ok ? "bg-success-50 text-success-700" : "bg-atrasado-claro text-atrasado-texto"}`}>
             {resultado.ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
@@ -129,11 +133,13 @@ export function EmailConfigClient() {
             <p className="text-xs text-ink-muted" data-aviso-testar-email>O teste usa a configuração salva. Salve antes de testar.</p>
           </div>
         )}
+          </div>
+        </details>
       </section>
 
       {/* Notificações automáticas */}
       <section className="space-y-1 border-t border-surface-border pt-6">
-        <h2 className="section-title mb-2">Notificações automáticas</h2>
+        <h2 className="section-title mb-2">Avisos automáticos ao cliente</h2>
         <div className="divide-y divide-surface-border">
           {NOTIFS.map((n) => <ToggleSwitch key={n.key} checked={!!c[n.key]} onChange={(v) => set(n.key, v)} label={n.label} dica={n.desc} />)}
         </div>
@@ -171,7 +177,10 @@ export function EmailConfigClient() {
       {msg && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-email>{msg}</div>}
       <div className="flex items-center justify-between gap-3 flex-wrap pt-4 border-t border-surface-border">
         <Link href={hrefSecaoConfig("email-templates")} scroll={false} className="inline-flex items-center gap-2 text-sm font-semibold text-primary-600 hover:text-primary-700"><FileText className="w-4 h-4" aria-hidden /> Modelos de e-mail</Link>
-        {podeEditar ? <Button type="button" loading={salvando} onClick={salvar} data-salvar-email>Salvar configuração</Button> : <SomenteLeitura />}
+        {podeEditar ? <span className="flex flex-wrap justify-end gap-2">
+          <VoltarAoPadrao aplicar={() => { setC((p) => ({ ...p, ...PADRAO_AVISOS_EMAIL })); setMsg(""); }} fica="O remetente e a conexão ficam como estão." />
+          <Button type="button" loading={salvando} onClick={salvar} data-salvar-email>Salvar</Button>
+        </span> : <SomenteLeitura />}
       </div>
     </div>
   );

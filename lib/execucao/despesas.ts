@@ -23,6 +23,7 @@ import { MSG_EXIGE_FOTO, MSG_EXIGE_OS, textoPrevisao, type QuandoTipo } from "@/
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import { contextoDasDespesas, type ContextoDespesa } from "@/lib/reembolso/contexto-server";
 import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
+import { ACAO_CORRIGIDA, bloqueioDaCorrecao } from "@/lib/execucao/corrigir-despesa";
 import { agendarPush, notificarDespesa, URL_DESPESAS_APP, URL_DESPESAS_ESCRITORIO } from "@/lib/push/eventos";
 import type { Ator, ContextoExecucao } from "@/lib/execucao/contexto";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
@@ -359,7 +360,7 @@ export async function despesasDoColaborador(ator: Ator): Promise<DespesaTela[] |
   if (!tecnicoId) return null;
   const desde = new Date(Date.now() - 90 * 86_400_000);
   const [l, cfg] = await Promise.all([
-    prisma.despesaCampo.findMany({ where: { empresaId: ator.empresaId, tecnicoId, data: { gte: desde } }, orderBy: [{ data: "desc" }, { criadoEm: "desc" }], take: 200, select: SELECT_TELA }),
+    prisma.despesaCampo.findMany({ where: { empresaId: ator.empresaId, tecnicoId, data: { gte: desde } }, orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], select: SELECT_TELA }),
     configDaEmpresa(ator.empresaId),
   ]);
   return l.map((d) => paraTela(d, cfg.quando));
@@ -391,6 +392,10 @@ export interface DespesaEscritorio {
   meio: string | null; contaQuePagou: string | null;
   /** D7 — o que o colaborador corrigiu pelo app antes da decisão (a mais recente primeiro) */
   correcoes: { em: string; detalhes: string }[];
+  /** O valor e a categoria que o escritório corrigiu antes de pagar, com o motivo e quem corrigiu (a mais recente primeiro) */
+  correcoesEscritorio: { em: string; detalhes: string; quem: string | null }[];
+  /** Ainda dá para corrigir valor e categoria (antes de pagar, lib/execucao/corrigir-despesa) */
+  podeCorrigir: boolean;
   /** REEMBOLSO — a conta do reembolso (do grupo, antecipada ou avulsa) e a antecipação */
   reembolso: { id: string; numero: string; status: string; tipo: string | null; dia: string | null; dadosPendentes: boolean } | null;
   antecipacao: { em: string; motivo: string | null } | null;
@@ -410,7 +415,7 @@ export interface FiltrosDespesas {
   /** Calcula o contexto e os sinais (a tela do escritório) */
   contexto?: boolean;
   /** FIN-92: a página pedida (sem: as 500 mais recentes, como antes) */
-  skip?: number; take?: number;
+  skip?: number; /** null = todas do filtro */ take?: number | null;
 }
 
 /** O where da lista, sem a situação e sem o "com alerta" (que sai do contexto calculado) */
@@ -442,9 +447,6 @@ function buscaDespesas(termo: string): Prisma.DespesaCampoWhereInput[] {
 const comStatus = (w: Prisma.DespesaCampoWhereInput, s?: StatusDespesa | "TODAS"): Prisma.DespesaCampoWhereInput =>
   s && s !== "TODAS" ? { ...w, status: s } : w;
 
-/** O "com alerta" sai do contexto calculado de cada despesa: com ele ligado, a lista é montada inteira até este teto e paginada aqui */
-export const LIMITE_COM_ALERTA = 2000;
-
 /** Quantas e quanto em cada situação, com os mesmos filtros da lista (menos a situação); `aReembolsar`: as a aprovar pagas do bolso */
 export interface SituacoesDespesas { PENDENTE: { q: number; v: number }; APROVADA: { q: number; v: number }; RECUSADA: { q: number; v: number }; TODAS: { q: number; v: number }; aReembolsar: number }
 
@@ -465,12 +467,12 @@ function somarSituacoes(l: { status: string; pagamento: string; q: number; v: nu
 /**
  * FIN-92: a lista do escritório paginada no servidor (antes parava em 500, sem aviso), com o total e os números de cada
  * situação para os cards (FIN-90), todos com os mesmos filtros. O "com alerta" depende do contexto de cada despesa:
- * ligado, a conta é feita sobre as até LIMITE_COM_ALERTA mais recentes.
+ * ligado, a lista do filtro é montada inteira e paginada aqui.
  */
 export async function paginaDespesas(empresaId: string, f: FiltrosDespesas, pagina: number, por: number) {
   const skip = Math.max(0, (pagina - 1) * por);
   if (f.comSinal !== undefined) {
-    const todas = await listarDespesas(empresaId, { ...f, status: "TODAS", contexto: true, take: LIMITE_COM_ALERTA });
+    const todas = await listarDespesas(empresaId, { ...f, status: "TODAS", contexto: true, take: null });
     const daSituacao = f.status && f.status !== "TODAS" ? todas.filter((d) => d.status === f.status) : todas;
     return {
       despesas: daSituacao.slice(skip, skip + por), total: daSituacao.length,
@@ -492,21 +494,21 @@ export async function paginaDespesas(empresaId: string, f: FiltrosDespesas, pagi
 export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {}): Promise<DespesaEscritorio[]> {
   const l = await prisma.despesaCampo.findMany({
     where: comStatus(whereDespesas(empresaId, f), f.status),
-    orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip: f.skip, take: f.take ?? 500,
+    orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip: f.skip, take: f.take === null ? undefined : f.take ?? 500,
     select: {
       id: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true, decididoPorId: true, decididoEm: true, criadoEm: true,
       antecipadaEm: true, antecipacaoMotivo: true, pagamentoMeio: true, contaBancaria: { select: { nome: true } },
       tecnico: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } }, contaPagar: { select: { id: true, numero: true, status: true } },
-      reembolsoConta: { select: { id: true, numero: true, status: true, reembolsoTipo: true, dataVencimento: true, dadosPagamentoPendentes: true } },
+      reembolsoConta: { select: { id: true, numero: true, status: true, reembolsoTipo: true, dataVencimento: true, dadosPagamentoPendentes: true, valorPago: true } },
     },
   });
-  const ids = [...new Set(l.map((d) => d.decididoPorId).filter((x): x is string => !!x))];
-  const [nomes, trilha] = await Promise.all([
-    ids.length ? prisma.usuario.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true } }).then((us) => new Map(us.map((u) => [u.id, u.nome]))) : new Map<string, string>(),
-    l.length ? prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: "EDITADA", despesaId: { in: l.map((d) => d.id) } }, orderBy: { criadoEm: "desc" }, select: { despesaId: true, criadoEm: true, detalhes: true } }) : [],
-  ]);
+  const trilha = l.length ? await prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: { in: ["EDITADA", ACAO_CORRIGIDA] }, despesaId: { in: l.map((d) => d.id) } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { despesaId: true, criadoEm: true, detalhes: true, acao: true, usuarioId: true } }) : [];
+  const ids = [...new Set([...l.map((d) => d.decididoPorId), ...trilha.filter((t) => t.acao === ACAO_CORRIGIDA).map((t) => t.usuarioId)].filter((x): x is string => !!x))];
+  const nomes = ids.length ? await prisma.usuario.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true } }).then((us) => new Map(us.map((u) => [u.id, u.nome]))) : new Map<string, string>();
   const correcoes = new Map<string, { em: string; detalhes: string }[]>();
-  for (const t of trilha) (correcoes.get(t.despesaId) ?? correcoes.set(t.despesaId, []).get(t.despesaId)!).push({ em: t.criadoEm.toISOString(), detalhes: t.detalhes });
+  const doEscritorio = new Map<string, DespesaEscritorio["correcoesEscritorio"]>();
+  for (const t of trilha) if (t.acao === ACAO_CORRIGIDA) doEscritorio.set(t.despesaId, [...(doEscritorio.get(t.despesaId) ?? []), { em: t.criadoEm.toISOString(), detalhes: t.detalhes, quem: t.usuarioId ? nomes.get(t.usuarioId) ?? null : null }]);
+  for (const t of trilha) if (t.acao === "EDITADA") (correcoes.get(t.despesaId) ?? correcoes.set(t.despesaId, []).get(t.despesaId)!).push({ em: t.criadoEm.toISOString(), detalhes: t.detalhes });
   const contextos = f.contexto || f.comSinal !== undefined ? await contextoDasDespesas(empresaId, l.map((d) => d.id), await configDaEmpresa(empresaId)) : null;
   const linhas: DespesaEscritorio[] = l.map((d) => {
     const r = d.reembolsoConta;
@@ -517,7 +519,8 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
       status: d.status as StatusDespesa, motivoRecusa: d.motivoRecusa, decididoPor: d.decididoPorId ? nomes.get(d.decididoPorId) ?? null : null,
       decididoEm: d.decididoEm?.toISOString() ?? null, contaPagar: d.contaPagar, criadoEm: d.criadoEm.toISOString(),
       meio: d.pagamentoMeio, contaQuePagou: d.contaBancaria?.nome ?? null,
-      correcoes: correcoes.get(d.id) ?? [],
+      correcoes: correcoes.get(d.id) ?? [], correcoesEscritorio: doEscritorio.get(d.id) ?? [],
+      podeCorrigir: !bloqueioDaCorrecao({ status: d.status, pagamento: d.pagamento, contaPagar: d.contaPagar, reembolso: r ? { status: r.status, pago: Number(r.valorPago) } : null }),
       reembolso: r ? { id: r.id, numero: r.numero, status: r.status, tipo: r.reembolsoTipo, dia: r.dataVencimento ? chaveDiaCivil(r.dataVencimento) : null, dadosPendentes: r.dadosPagamentoPendentes } : null,
       antecipacao: d.antecipadaEm ? { em: d.antecipadaEm.toISOString(), motivo: d.antecipacaoMotivo } : null,
       ...(contextos?.get(d.id) && { contexto: contextos.get(d.id) }),
@@ -535,7 +538,7 @@ export async function contarExcluidas(empresaId: string): Promise<number> {
 /** D7 — as excluídas pelo colaborador nos últimos 90 dias (a trilha), da mais recente */
 export async function despesasExcluidas(empresaId: string): Promise<DespesaExcluida[]> {
   const desde = new Date(Date.now() - 90 * 86_400_000);
-  const l = await prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: "EXCLUIDA", criadoEm: { gte: desde } }, orderBy: { criadoEm: "desc" }, take: 100, select: { despesaId: true, tecnicoId: true, usuarioId: true, criadoEm: true, detalhes: true } });
+  const l = await prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: "EXCLUIDA", criadoEm: { gte: desde } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { despesaId: true, tecnicoId: true, usuarioId: true, criadoEm: true, detalhes: true } });
   const tecs = [...new Set(l.map((x) => x.tecnicoId))];
   const nomes = new Map((tecs.length ? await prisma.tecnico.findMany({ where: { id: { in: tecs }, empresaId }, select: { id: true, nome: true } }) : []).map((t) => [t.id, t.nome]));
   const doEscritorio = l.filter((x) => x.detalhes.startsWith(PREFIXO_EXCLUIDA_ESCRITORIO) && x.usuarioId);

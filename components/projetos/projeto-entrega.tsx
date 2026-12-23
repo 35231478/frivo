@@ -1,9 +1,10 @@
 "use client";
 
+import { paraEscolher } from "@/lib/cadastros/manter";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, ClipboardList, Copy, ExternalLink, FileSignature, Link2, Mail, MessageCircle, Pencil, Plus, Repeat, RotateCcw, ShieldCheck, Trash2, Upload, Wrench } from "lucide-react";
+import { Check, ClipboardList, Copy, ExternalLink, FileSignature, Link2, Mail, MessageCircle, Pencil, Plus, Repeat, RotateCcw, ShieldCheck, Trash2, Unlink, Upload, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -70,14 +71,14 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
   async function acao(p: Pendencia, a: "RESOLVER" | "REABRIR") {
     const r = await fetch(`${base}/pendencias/${p.id}`, { method: "POST", ...json({ acao: a }) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok) { toast(d?.erro ?? "Não foi possível salvar.", "erro"); return; }
+    if (!r?.ok) { toast(d?.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
     toast(a === "RESOLVER" ? "Pendência resolvida." : "Pendência reaberta.");
     atualizar();
   }
   async function excluir(p: Pendencia) {
-    if (!(await confirmar({ titulo: "Excluir pendência", mensagem: p.descricao, confirmarTexto: "Excluir", perigo: true }))) return;
+    if (!(await confirmar({ titulo: "Excluir a pendência?", mensagem: `“${p.descricao}” sai da lista de entrega. Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`${base}/pendencias/${p.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível excluir.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível excluir. Tente de novo.", "erro"); return; }
     atualizar();
   }
 
@@ -89,6 +90,17 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
   const podeCadastrar = podeEditar && pode("equipamentos", "criar");
   const podeGerarOs = podeEditar && pode("ordens", "criar");
   const entregue = dados.projeto.situacao === "ENTREGUE" || dados.projeto.situacao === "ENCERRADO";
+  // CE-08 e CE-09: o equipamento ligado à obra errada e o termo anexado errado se removem
+  async function remover(url: string, titulo: string, mensagem: string, feito: string) {
+    if (!(await confirmar({ titulo, mensagem, confirmarTexto: "Remover", perigo: true }))) return;
+    const r = await fetch(url, { method: "DELETE" }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok) { toast(d?.erro ?? "Não foi possível remover.", "erro"); return; }
+    toast(feito); atualizar();
+  }
+  const removerEquipamento = (e: EntregaTela["equipamentos"][number]) => void remover(`${base}/equipamentos?equipamentoId=${e.id}`, "Remover o equipamento da obra?",
+    `${e.nome} continua na ficha do cliente. A garantia dada pela obra sai.`, "Equipamento removido da obra.");
+  const removerTermo = () => void remover(`${base}/termo/anexar`, "Remover o termo anexado?", "O termo volta a pendente e a situação da obra não muda.", "Termo removido.");
   const assinado = dados.termo?.situacao === "ASSINADO";
   const entregavel = entregue || dados.projeto.situacao === "EM_EXECUCAO";
   const abertas = dados.pendencias.filter((p) => p.situacao === "ABERTA").length;
@@ -103,7 +115,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
             <Button size="sm" variant="secondary" onClick={() => setCadastrando(true)} data-cadastrar-equipamentos><Plus className="w-4 h-4" aria-hidden /> Cadastrar equipamentos</Button>
           )}
         </div>
-        {dados.equipamentos.length ? <ListaEquipamentos equipamentos={dados.equipamentos} /> : !cadastrando && (
+        {dados.equipamentos.length ? <ListaEquipamentos equipamentos={dados.equipamentos} aoRemover={podeEditar ? removerEquipamento : null} /> : !cadastrando && (
           <p className="text-sm text-ink-muted" data-sem-equipamentos>Nenhum equipamento na obra.{dados.doCampo.length ? ` ${dados.doCampo.length} ${dados.doCampo.length === 1 ? "cadastrado" : "cadastrados"} em campo nas OS da obra.` : ""}</p>
         )}
         {cadastrando && <CadastroLote projetoId={projeto.id} dados={dados} onFechar={() => setCadastrando(false)} onSalvo={() => { setCadastrando(false); atualizar(); }} />}
@@ -178,6 +190,11 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
           <a href={`${base}/termo/pdf`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-acento hover:underline font-medium" data-ver-termo>
             Ver o termo <ExternalLink className="w-3.5 h-3.5" aria-hidden />
           </a>
+          {podeEditar && assinado && dados.termo?.documentoId && (
+            <button type="button" onClick={removerTermo} className="inline-flex items-center gap-1 text-sm text-atrasado-texto hover:underline font-medium min-h-[44px] sm:min-h-0" data-remover-termo>
+              <Trash2 className="w-3.5 h-3.5" aria-hidden /> Remover termo anexado
+            </button>
+          )}
         </div>
         {podeEditar && !assinado && entregavel && (
           <div className="flex flex-wrap gap-2">
@@ -201,7 +218,11 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
 
 /* ───────── a lista dos equipamentos da obra (tabela no computador, cartões no celular) ───────── */
 
-function ListaEquipamentos({ equipamentos }: { equipamentos: EntregaTela["equipamentos"] }) {
+function ListaEquipamentos({ equipamentos, aoRemover }: { equipamentos: EntregaTela["equipamentos"]; aoRemover: ((e: EntregaTela["equipamentos"][number]) => void) | null }) {
+  const botaoRemover = (e: EntregaTela["equipamentos"][number]) => aoRemover && (
+    <button type="button" onClick={() => aoRemover(e)} aria-label={`Remover ${e.nome} da obra`} title="Remover da obra" data-remover-equipamento={e.id}
+      className="p-2.5 sm:p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-surface-alt shrink-0"><Unlink className="w-4 h-4" aria-hidden /></button>
+  );
   const v = (s: string | null) => s || "—";
   return (
     <>
@@ -211,7 +232,7 @@ function ListaEquipamentos({ equipamentos }: { equipamentos: EntregaTela["equipa
             <tr className="text-left text-xs text-ink-muted border-b border-surface-border">
               <th className="py-1.5 pr-2 font-medium">Equipamento</th><th className="py-1.5 pr-2 font-medium">Marca e modelo</th><th className="py-1.5 pr-2 font-medium">Capacidade</th>
               <th className="py-1.5 pr-2 font-medium">Nº de série</th><th className="py-1.5 pr-2 font-medium">TAG</th><th className="py-1.5 pr-2 font-medium">Setor</th>
-              <th className="py-1.5 pr-2 font-medium">Ambiente</th><th className="py-1.5 font-medium">Garantia até</th>
+              <th className="py-1.5 pr-2 font-medium">Ambiente</th><th className="py-1.5 font-medium">Garantia até</th>{aoRemover && <th><span className="sr-only">Ações</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -219,7 +240,7 @@ function ListaEquipamentos({ equipamentos }: { equipamentos: EntregaTela["equipa
               <tr key={e.id} className="border-b border-surface-border/60 last:border-0" data-equipamento-obra={e.id}>
                 <td className="py-1.5 pr-2"><Link href={`/equipamentos/${e.id}`} className="text-acento hover:underline">{e.nome}</Link></td><td className="py-1.5 pr-2">{v(e.fabricante)}</td>
                 <td className="py-1.5 pr-2">{v(e.capacidade)}</td><td className="py-1.5 pr-2">{v(e.numeroSerie)}</td><td className="py-1.5 pr-2">{v(e.patrimonio)}</td>
-                <td className="py-1.5 pr-2">{v(e.setor)}</td><td className="py-1.5 pr-2">{v(e.localizacao)}</td><td className="py-1.5 tabular-nums">{dataBR(e.garantiaAte)}</td>
+                <td className="py-1.5 pr-2">{v(e.setor)}</td><td className="py-1.5 pr-2">{v(e.localizacao)}</td><td className="py-1.5 tabular-nums">{dataBR(e.garantiaAte)}</td>{aoRemover && <td className="text-right">{botaoRemover(e)}</td>}
               </tr>
             ))}
           </tbody>
@@ -228,7 +249,7 @@ function ListaEquipamentos({ equipamentos }: { equipamentos: EntregaTela["equipa
       <ul className="md:hidden space-y-2" data-cartoes-equipamentos-obra>
         {equipamentos.map((e) => (
           <li key={e.id} className="rounded-lg border border-surface-border px-3 py-2 text-sm space-y-0.5">
-            <Link href={`/equipamentos/${e.id}`} className="font-medium text-acento hover:underline">{e.nome}</Link>
+            <div className="flex items-center justify-between gap-2"><Link href={`/equipamentos/${e.id}`} className="font-medium text-acento hover:underline min-w-0 break-words">{e.nome}</Link>{botaoRemover(e)}</div>
             <p className="text-xs text-ink-muted break-words">{[e.fabricante, e.capacidade, e.numeroSerie && `série ${e.numeroSerie}`, e.patrimonio && `TAG ${e.patrimonio}`, e.setor, e.localizacao].filter(Boolean).join(" · ")}</p>
             {e.garantiaAte && <p className="text-xs text-ink-muted">Garantia até {dataBR(e.garantiaAte)}</p>}
           </li>
@@ -391,12 +412,12 @@ function StartupModal({ projetoId, opcoes, equipamentos, onFechar, onGerada }: {
           {erros.temErros && <ResumoDeErros />}
           <FormField label="Tipo de OS" required name="tipoOsId">
             <Select value={tipoOsId} onChange={(e) => { setTipoOsId(e.target.value); erros.limpar("tipoOsId"); }} placeholder="Escolha" data-tipo-os-startup>
-              {opcoes.tiposOs.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              {paraEscolher(opcoes.tiposOs, null).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
             </Select>
           </FormField>
           <FormField label="Técnico" required name="tecnicoId">
             <Select value={tecnicoId} onChange={(e) => { setTecnicoId(e.target.value); erros.limpar("tecnicoId"); }} placeholder="Escolha" data-tecnico-startup>
-              {opcoes.tecnicos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              {paraEscolher(opcoes.tecnicos, null).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
             </Select>
           </FormField>
           <FormField label="Data" name="dataAgendada" valor={dia}><InputData value={dia} onChange={setDia} aria-label="Data da OS" /></FormField>
@@ -436,7 +457,7 @@ function PendenciaModal({ projetoId, opcoes, pendencia, onFechar, onSalva }: { p
       const url = `/api/projetos/${projetoId}/entrega/pendencias${pendencia ? `/${pendencia.id}` : ""}`;
       const r = await fetch(url, { method: pendencia ? "PUT" : "POST", ...json({ descricao: descricao.trim(), responsavelId: responsavelId || null, prazo: prazo || null }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       toast(pendencia ? "Pendência salva." : "Pendência aberta.");
       onSalva();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -452,7 +473,7 @@ function PendenciaModal({ projetoId, opcoes, pendencia, onFechar, onSalva }: { p
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Responsável" name="responsavelId">
               <Select value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} placeholder="Ninguém" data-campo-responsavel-pendencia>
-                {opcoes.usuarios.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                {paraEscolher(opcoes.usuarios, null).map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
               </Select>
             </FormField>
             <FormField label="Prazo" name="prazo" valor={prazo}><InputData value={prazo} onChange={(v) => { setPrazo(v); erros.limpar("prazo"); }} aria-label="Prazo" /></FormField>
@@ -477,7 +498,7 @@ function JustificarModal({ projetoId, pendencia, onFechar, onSalva }: { projetoI
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega/pendencias/${pendencia.id}`, { method: "POST", ...json({ acao: "JUSTIFICAR", justificativa: texto.trim() }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       toast("Pendência justificada.");
       onSalva();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -515,7 +536,7 @@ function GarantiaObra({ projetoId, meses, ate, podeEditar, onSalvo }: { projetoI
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega`, { method: "PUT", ...json({ garantiaMeses: n }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       setEditando(false);
       onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -569,7 +590,7 @@ function TermoAcoes({ projetoId, modo, temLink, onFeito, onFechar, garantia, err
     try {
       const r = await fetch(`${base}/enviar`, { method: "POST", ...json({ canal, ...ex }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível enviar."); return null; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível enviar. Tente de novo."); return null; }
       return d;
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); return null; } finally { setEnviando(null); }
   }

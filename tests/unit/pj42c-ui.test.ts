@@ -246,7 +246,7 @@ describe("PJ4.2 (decisões 9 e 6): o painel do RH", () => {
   it("6: a jornada em branco no contrato vira um aviso (com o porquê na dica), sem tirar nenhuma ação", async () => {
     await montar(createElement(PainelAdmissao, props(ADMISSAO({ semJornadaNoContrato: true }))));
     expect(txt($("[data-aviso-jornada-contrato]"))).toContain("Sem jornada na ficha: o contrato sai com a jornada em branco.");
-    expect(document.body.textContent).toContain("O aviso não impede o envio do link nem a assinatura.");
+    expect(document.body.textContent).toContain("Preencha a jornada na aba Profissionais antes da assinatura.");
     const acoes = $$("[data-acoes-admissao] button").map(txt);
     await montar(createElement(PainelAdmissao, props(ADMISSAO())));
     expect($("[data-aviso-jornada-contrato]")).toBeNull();
