@@ -111,6 +111,9 @@ const EXEMPLO: Record<string, unknown> = {
   // Fase 1 (19/12): as ferramentas novas
   contas_receber: { situacao: "vencidas" }, contas_pagar: { situacao: "a_vencer", periodo: "semana" }, fluxo_mes: { mes: "2026-10" },
   historico_cliente: { cliente: "Escola Horizonte" }, agenda_semana: { semana: "atual" }, pendencias_pmoc: {},
+  // Os formulários dos equipamentos (só leitura): a prova com duas empresas está em tests/unit/frivo-ia-formularios-prova-pg
+  formularios_alertas: { tipo: "todos", de: "2026-10-01", ate: "2026-10-31", cliente: "Hosp", medida: "pressão" },
+  formularios_repeticoes: { equipamento: "LG" },
 };
 
 describe("ferramentas oferecidas conforme a permissão do perfil", () => {
@@ -321,7 +324,7 @@ describe("conversa com a IA (laço de ferramentas)", () => {
 
   it("recusa da IA vira mensagem curta", async () => {
     const { cliente } = clienteFalso([() => ({ stop_reason: "refusal", content: [] })]);
-    expect((await responderPergunta({ pergunta: "x", ctx: ctx(PRESETS.TECNICO), cliente })).resposta).toMatch(/Não posso/);
+    expect((await responderPergunta({ pergunta: "x", ctx: ctx(PRESETS.TECNICO), cliente })).resposta).toBe("Pedido fora do que o Frivo IA atende.");
   });
 
   it("sem chave: erro 503 claro (o resto do sistema não é afetado)", async () => {

@@ -124,8 +124,18 @@ export async function conversaDoEscritorio(u: QuemEscritorio, osId: string, op: 
 
 /** Quantas conversas têm mensagem não lida por esta pessoa (o ícone do topo). */
 export async function conversasNaoLidasDoEscritorio(u: QuemEscritorio): Promise<number> {
-  const { conversas } = await conversasDoEscritorio(u);
-  return conversas.filter((c) => c.naoLidas > 0).length;
+  // Todas as conversas, e não só as da lista: a última mensagem dos outros contra a leitura desta pessoa
+  const [ultimas, leituras] = await Promise.all([
+    prisma.osComentario.groupBy({
+      by: ["ordemServicoId"], where: { empresaId: u.empresaId, canal: "PRINCIPAL", usuarioId: { not: u.id }, ordemServico: osDoEscritorio(u) }, _max: { criadoEm: true },
+    }),
+    prisma.osComentarioLeitura.findMany({ where: { usuarioId: u.id }, select: { ordemServicoId: true, lidoEm: true } }),
+  ]);
+  const lidoEm = new Map(leituras.map((l) => [l.ordemServicoId, l.lidoEm]));
+  return ultimas.filter((g) => {
+    const lido = lidoEm.get(g.ordemServicoId ?? "");
+    return !!g.ordemServicoId && (!lido || g._max.criadoEm! > lido);
+  }).length;
 }
 
 // ── Técnico ─────────────────────────────────────────────────────────────────────────────────
@@ -139,7 +149,6 @@ async function osDoTecnico(empresaId: string, tecnicoId: string, agora: Date): P
       ordemServico: { empresaId, OR: [{ status: { notIn: ["CONCLUIDA", "CANCELADA"] } }, { comentarios: { some: { criadoEm: { gte: desde } } } }] },
     },
     orderBy: [{ dataAgendada: "desc" }, { criadoEm: "desc" }],
-    take: 300,
     select: { id: true, ordemServicoId: true },
   });
   const porOs = new Map<string, string[]>();

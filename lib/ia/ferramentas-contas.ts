@@ -87,7 +87,7 @@ const entradaDespesa = z.object({
   valorDaParcela: z.boolean().optional(),
   repetirVezes: z.number().int().min(1).max(120).optional(),
   repetirCada: z.enum(["SEMANA", "MES", "ANO"]).optional(),
-});
+}).strict();
 
 /** Quem recebe: o fornecedor do cadastro. Fora do cadastro, a despesa vai sem fornecedor, com o nome na descrição */
 async function acharFornecedor(dito: string, ctx: ContextoIA) {
@@ -207,7 +207,7 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
 /* ───────── Informar pagamento e recebimento ───────── */
 
 const busca = { lado: z.enum(LADOS), contas: z.array(textoCurto(30)).min(1).max(50).optional(), quem: textoCurto(120).optional(), valor: valorZ.optional() };
-const entradaBaixa = z.object({ ...busca, data: dia.optional(), forma: z.enum(FORMAS).optional(), contaBancaria: textoCurto(120).optional(), juros: valorZ.optional() });
+const entradaBaixa = z.object({ ...busca, data: dia.optional(), forma: z.enum(FORMAS).optional(), contaBancaria: textoCurto(120).optional(), juros: valorZ.optional() }).strict();
 
 const motivoDaAcao = (lado: Lado, acao: "baixar" | "vencimento", c: ContaAchada, p?: { modo: "data"; data: string } | { modo: "dias"; dias: number }, banco?: string | null) =>
   (lado === "pagar" ? motivoLotePagar(acao, c.regra, p, banco) : motivoLoteReceber(acao, c.regra, p, banco));
@@ -293,7 +293,7 @@ async function prepararBaixa(i: z.infer<typeof entradaBaixa>, ctx: ContextoIA): 
 
 /* ───────── Estornar ───────── */
 
-const entradaEstorno = z.object({ lado: z.enum(LADOS), conta: textoCurto(30).optional(), quem: textoCurto(120).optional(), valor: valorZ.optional(), motivo: z.string().trim().max(500).optional() });
+const entradaEstorno = z.object({ lado: z.enum(LADOS), conta: textoCurto(30).optional(), quem: textoCurto(120).optional(), valor: valorZ.optional(), motivo: z.string().trim().max(500).optional() }).strict();
 
 async function prepararEstorno(i: z.infer<typeof entradaEstorno>, ctx: ContextoIA): Promise<ResultadoAcao> {
   const { lado } = i;
@@ -328,7 +328,7 @@ async function prepararEstorno(i: z.infer<typeof entradaEstorno>, ctx: ContextoI
 
 /* ───────── Alterar vencimento ───────── */
 
-const entradaVencimento = z.object({ ...busca, data: dia.optional(), dias: z.number().int().min(-730).max(730).optional() });
+const entradaVencimento = z.object({ ...busca, data: dia.optional(), dias: z.number().int().min(-730).max(730).optional() }).strict();
 
 async function prepararVencimento(i: z.infer<typeof entradaVencimento>, ctx: ContextoIA): Promise<ResultadoAcao> {
   if (!i.data && !i.dias) return { faltando: "a nova data do vencimento" };
@@ -349,7 +349,7 @@ async function prepararVencimento(i: z.infer<typeof entradaVencimento>, ctx: Con
 
 /* ───────── Achar um lançamento ───────── */
 
-const entradaProcurar = z.object({ valor: valorZ.optional(), texto: textoCurto(120).optional(), numero: textoCurto(30).optional() });
+const entradaProcurar = z.object({ valor: valorZ.optional(), texto: textoCurto(120).optional(), numero: textoCurto(30).optional() }).strict();
 
 async function procurar(i: z.infer<typeof entradaProcurar>, ctx: ContextoIA) {
   if (!i.valor && !i.texto && !i.numero) return { faltando: "o valor, o nome ou o número do lançamento" };

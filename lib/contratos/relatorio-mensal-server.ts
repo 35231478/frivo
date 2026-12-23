@@ -18,9 +18,6 @@ import { mesDoContratoValido, mesesDoContrato, montarRelatorioMensal, type ArtDo
 import { gerarPdfRelatorioMensalContrato } from "@/lib/contratos/relatorio-mensal-pdf";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
 
-/** Teto de chamados no papel (o relatório é do mês: acima disso, algo está fora do comum) */
-export const CHAMADOS_NO_RELATORIO = 300;
-
 /** O contrato que o relatório pode abrir: da empresa e, quando dado, do cliente */
 async function contratoDoRelatorio(empresaId: string, contratoId: string, clienteId?: string) {
   return prisma.contrato.findFirst({
@@ -93,7 +90,6 @@ export async function dadosDoRelatorioMensal(
         atividades: { where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" }, take: 1, select: { tipoOs: { select: { nome: true } } } },
       },
       orderBy: [{ criadoEm: "asc" }],
-      take: CHAMADOS_NO_RELATORIO,
     }),
     relatorioCumprimento(ref.empresaId, { gte: inicio, lt: fim, clienteId: contrato.clienteId, contratoId: contrato.id, semPmoc: true }, agora),
     artDoRelatorio(c, contrato.id, planos.map((p) => p.id)),

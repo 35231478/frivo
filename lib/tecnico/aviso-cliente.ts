@@ -149,6 +149,20 @@ export function avisoDoDia(avisos: AvisosTela | null | undefined, evento: Evento
   return a && mesmoDia(a.em, agora) ? a : null;
 }
 
+/**
+ * A chegada feita às `em` ainda vale para uma visita AGENDADA para `dia` ("AAAA-MM-DD")? A de hoje, sempre. A de outro
+ * dia, quando a visita é daquele dia ou de antes (chegou às 23:58, abriu o app às 00:02: segue no mesmo atendimento).
+ * Reagendada depois da chegada, ou sem dia (a "não concluída"), a chegada antiga não vale.
+ */
+export const chegadaVale = (em: string | number | Date, dia: string | null | undefined, agora: string | number | Date = Date.now()): boolean =>
+  mesmoDia(em, agora) || (!!dia && chaveDiaBR(em) >= dia && chaveDiaBR(em) <= chaveDiaBR(agora));
+
+/** O "Cheguei" que ainda abre a OS: o de hoje ou o de um dia anterior que atravessou a meia-noite (`chegadaVale`) */
+export function chegadaAberta(avisos: AvisosTela | null | undefined, dia: string | null | undefined, agora: number = Date.now()): AvisoTela | null {
+  const a = avisos?.CHEGOU;
+  return a && chegadaVale(a.em, dia, agora) ? a : null;
+}
+
 export type TomAviso = "ok" | "espera" | "neutro";
 
 /**
