@@ -299,7 +299,7 @@ Os critérios são estes:
   - **Problema:** textos longos de só leitura e de OS inativada (`gaveta-os.tsx:28-29`).
 - **CAL-13** · 2 · Baixa · CORRIGIR
   - **Problema:** "Sem dono: ninguém respondeu ainda" e "Em atendimento: é sua".
-  - **Correção:** "Sem atendente" e "Com você".
+  - **Correção:** "Sem atendente" e "Comigo".
 
 **Pendências, mapa e projetos**
 - **PEN-02** · 5 · Baixa · CORRIGIR
@@ -908,6 +908,22 @@ Fonte: tabela `anotacoes_internas`. Entram nos PRs como decididos.
 - **Duas conferências de material na lista de OS (OS-36):** o filtro novo "Materiais a conferir" (o que o técnico usou, conferido pelo operacional) fica ao lado do "Material de campo a conferir" (o preço do material para a cobrança, PJ4.2). Os dois aparecem só com algo pendente e para quem pode conferir. Juntar os dois continua na proposta 5.2.
 - **Página "Conferir materiais":** continua no endereço de sempre (favoritos e links antigos funcionam) até a sessão Configurações tirar o item do menu (seção 6). A aprovação em lote segue nela.
 
+### 4.3 O que espera o Edione (08/12)
+
+Os PRs de correção dos grupos 1 a 7 estão abertos ou publicados. O que falta depende de uma decisão:
+
+1. **Custo médio na formação de preço (#633):** a regra "custo sempre pelo custo médio" vale também para o preço de venda por margem, kits e composição, margem do orçamento, comissões e sugestão de produto na nota de compra? Hoje esses partem do último custo de compra. Se valer, é um PR à parte, combinado com a sessão Financeiro (comissões).
+2. **Aba QR Code da edição do equipamento (proposta 5.3, EQP-01):** tirar a aba e o cartão QR da Ficha técnica, já que o botão único da ficha (#635) cobre imprimir, baixar e vincular.
+3. **Vocabulário ainda aberto (5.1):** "App do colaborador" com "técnico" só como função, e "Etiqueta" para o adesivo do QR.
+4. **Propostas da seção 5 ainda sem decisão:** 5.2 (OS-9, 17, 20, 22, 24, 35, 36, 49); 5.3 (CLI-02, 03, 05, 06, 08; EQP-04, 05; TXT-05); 5.4 (PM-04, 05, 09, 10; OR-06); 5.5 (DSH-04 a 06; CAL-09, CAL-11; PRJ-06, PRJ-10); 5.6 (VE-7 a 9; ES-6; OC-10; o CT-4 já ficou para depois do lançamento); 5.7 (COL-05, 06, 11, 12, 14, 15, 24; equipes; APP-04, APP-08).
+5. **Retorno programado:** o rascunho das três telas espera aprovação; depois, um PR por parte.
+6. **Dado do Edione:** qual dos dois cadastros de colaborador com o nome dele fica ativo (seção 4.2). O código não mexe.
+
+Sem decisão, mas na fila de publicação:
+
+- **"Projeto" para "Obra" nos textos das telas de obras:** PR próprio depois que o #641 entrar (os dois mexem nos mesmos arquivos).
+- **Prontos para publicar, com CI verde ou rodando:** #615, #617, #621, #627, #628, #631, #632, #633, #635, #639, #640, #641, #642.
+
 ## 5. Propostas para aprovar (passo 3, sem código)
 
 Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decisão.
@@ -1040,3 +1056,5 @@ Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decis
 | Campo "Horário padrão ao agendar" e "Avisar despesas do veículo com X dias" em Configurações | Configurações | 4.1 |
 | Dados da ART do contrato e do PMOC nos PDFs e no portal (sessão Relatórios) | PDFs, portal | 4.1 |
 | "Agrupa adicionais" lido do contrato no faturamento (sessão Financeiro) | `lib/faturamento` | 4.2 |
+| `MultiSelect` comum com `aria-label` e largura cheia, para a Agenda deixar o próprio | `components/listagem/listagem-ui.tsx` | CAL-07 |
+| "Sem dono" na tela de Atendimento igual à Agenda: "Sem atendente" (sessão de Conversas) | `components/atendimento/atendimento-tela.tsx`, `lib/whatsapp/atendimento.ts` | CAL-13 |
