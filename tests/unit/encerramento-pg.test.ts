@@ -90,6 +90,7 @@ describe.skipIf(!URL_PG)("encerramento da conta", () => {
     await banco.prisma.plataformaConfig.deleteMany();
     await banco.prisma.empresaEvento.deleteMany({ where: { tipo: "TRILHA_ACESSO" } });
     await banco.prisma.empresa.updateMany({ data: { ativo: true } });
+    await banco.prisma.assinaturaFrivo.updateMany({ data: { asaasAssinaturaId: null, situacao: "TESTE" } });
     logarComo(sessao, { id: ANA, empresaId: A });
   });
   const ativas = async () => Object.fromEntries((await banco.prisma.empresa.findMany({ where: { id: { in: [A, B] } }, select: { id: true, ativo: true } })).map((e: any) => [e.id, e.ativo]));
@@ -220,18 +221,33 @@ describe.skipIf(!URL_PG)("encerramento da conta", () => {
     expect(await banco.prisma.empresaEncerramento.findFirst()).toMatchObject({ situacao: "CANCELADO", canceladoPorNome: "Frivo" });
   });
 
-  it("assinatura viva impede; cancelada ou sem a tabela, não", async () => {
+  it("a assinatura é cancelada antes de fechar; se o Asaas falhar, a conta não encerra; a da outra empresa não muda", async () => {
     const { assinaturaRenova } = await import("@/lib/encerramento/servidor");
-    expect(await assinaturaRenova(A)).toBe(false);
-    await banco.prisma.$executeRawUnsafe(`CREATE TABLE assinaturas_frivo (empresa_id text, asaas_assinatura_id text, situacao text)`);
-    try {
-      await banco.prisma.$executeRawUnsafe(`INSERT INTO assinaturas_frivo VALUES ('${A}', 'sub_1', 'ATIVA'), ('${B}', NULL, 'TESTE')`);
-      expect([await assinaturaRenova(A), await assinaturaRenova(B)]).toEqual([true, false]);
-      expect((await pedir()).status).toBe(409);
-      expect((await ativas())[A]).toBe(true);
-      await banco.prisma.$executeRawUnsafe(`UPDATE assinaturas_frivo SET situacao = 'CANCELADA', asaas_assinatura_id = NULL`);
-      expect((await pedir()).status).toBe(200);
-    } finally { await banco.prisma.$executeRawUnsafe(`DROP TABLE assinaturas_frivo`); }
+    const assinatura = (e: string) => banco.prisma.assinaturaFrivo.findUnique({ where: { empresaId: e } });
+    const viva = { situacao: "ATIVA", asaasAssinaturaId: "sub_a", canceladaEm: null, acessoAte: null };
+    await banco.prisma.assinaturaFrivo.updateMany({ where: { empresaId: A }, data: viva });
+    await banco.prisma.assinaturaFrivo.updateMany({ where: { empresaId: B }, data: { ...viva, asaasAssinaturaId: "sub_b" } });
+    expect([await assinaturaRenova(A), await assinaturaRenova(B)]).toEqual([true, true]);
+    const deB = await assinatura(B);
+    // Senha errada: nada é cancelado
+    expect((await pedir({ confirmacao: "errada" })).status).not.toBe(200);
+    expect(await assinaturaRenova(A)).toBe(true);
+    // O Asaas não responde
+    const antesFetch = globalThis.fetch;
+    process.env.ASAAS_API_KEY = "chave-ficticia";
+    globalThis.fetch = vi.fn(async () => new Response("{}", { status: 500 })) as any;
+    try { expect((await pedir()).status).toBe(502); } finally { globalThis.fetch = antesFetch; delete process.env.ASAAS_API_KEY; }
+    expect((await ativas())[A]).toBe(true);
+    expect(await assinaturaRenova(A)).toBe(true);
+    // Responde (modo simulado): dois pedidos juntos, um encerra e a assinatura fica cancelada
+    expect((await Promise.all([pedir(), pedir()])).map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await assinatura(A)).toMatchObject({ situacao: "CANCELADA", asaasAssinaturaId: null });
+    expect(await assinatura(B)).toEqual(deB);
+    // O teste grátis não tem o que renovar: fica como estava
+    expect((await reativar()).status).toBe(200);
+    await banco.prisma.assinaturaFrivo.updateMany({ where: { empresaId: A }, data: { situacao: "TESTE", canceladaEm: null, acessoAte: null } });
+    expect((await pedir()).status).toBe(200);
+    expect((await assinatura(A)).situacao).toBe("TESTE");
   });
 
   it("pendências: contam só a própria empresa", async () => {

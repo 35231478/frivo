@@ -35,6 +35,7 @@ const DECIDIR: Record<string, string[]> = {
     "Contrato", "ContratoItem", "ContratoUnidade", "ContratoHistoricoStatus", "AnexoContrato", "ReajusteContrato", "Orcamento", "OrcamentoServico", "OrcamentoProduto", "OrcamentoDespesa",
     "OrcamentoMaterial", "OrcamentoEvento", "OrcamentoVersao", "OrcamentoAnexo", "OsAceite", "PedidoCliente", "Projeto", "ProjetoAditivo", "ProjetoAditivoItem", "ProjetoTermoEntrega",
     "ProjetoMedicao", "ProjetoMedicaoItem", "ProjetoDocumento", "Licitacao",
+    "AssinaturaFrivo", "CobrancaFrivo", "AssinaturaFrivoEvento", "CupomFrivoUso",
   ],
   "Responsabilidade técnica e qualidade do ar: prazo a confirmar (PMOC e ART)": [
     "Pmoc", "PmocEquipamento", "PmocAmbiente", "PmocCronograma", "PmocExecucao", "PmocHistorico", "PmocOcorrencia", "Art", "ArtItem", "LaudoQualidadeAr", "LaudoQualidadeArHistorico",

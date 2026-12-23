@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { avisosDevidos, diasRestantes, lerPrazo, linhasDePendencia, nomeConfere, ultimoDiaParaReativar } from "@/lib/encerramento/regras";
+import { decisaoAssinatura } from "@/lib/assinatura/bloqueio";
 import { decisaoContaEncerrando } from "@/lib/encerramento/bloqueio";
 import { CLASSIFICADAS, destinoDe, tabelasDoEncerramento } from "@/lib/encerramento/classificacao";
 import { tabelasDaCompleta } from "@/lib/exportacao/completa";
@@ -45,12 +46,13 @@ it("o nome digitado: sem ligar para maiúscula, acento e espaço, mas inteiro", 
   expect(nomeConfere("", "")).toBe(false);
 });
 
-it("pendências: só o que existe aparece, e só a assinatura impede", () => {
+it("pendências: só o que existe aparece", () => {
   const nada = { boletos: { quantidade: 0, valor: 0 }, notas: 0, assinatura: false, portal: { arquivos: 0, contatos: 0 } };
   const moeda = (v: number) => `R$ ${v}`;
   expect(linhasDePendencia(nada, moeda)).toEqual([]);
   const l = linhasDePendencia({ boletos: { quantidade: 1, valor: 50 }, notas: 2, assinatura: true, portal: { arquivos: 3, contatos: 1 } }, moeda);
-  expect(l.map((x) => [x.id, x.impede])).toEqual([["assinatura", true], ["boletos", false], ["notas", false], ["portal", false]]);
+  expect(l.map((x) => x.id)).toEqual(["assinatura", "boletos", "notas", "portal"]);
+  expect(linhasDePendencia({ ...nada, portal: { arquivos: 0, contatos: 3 } }, moeda)[0].rotulo).toBe("Portal do cliente: 3 contatos com acesso");
   expect(l[1].rotulo).toBe("1 boleto emitido, R$ 50");
 });
 
@@ -65,6 +67,11 @@ describe("bloqueio no middleware", () => {
   it("consulta abre, inclusive Configurações; formulário de gravação não", () => {
     for (const r of ["/clientes", "/configuracoes", "/financeiro/fiscal", "/api/clientes"]) expect(decisaoContaEncerrando(r, "GET", user), r).toBeNull();
     expect(decisaoContaEncerrando("/clientes/novo", "GET", user)).toEqual({ tipo: "formulario" });
+  });
+  it("empresa em atraso com o Frivo também gera o backup, encerra e reativa", () => {
+    const atraso = { role: "ADMIN", assinaturaBloqueada: true };
+    for (const r of ["/api/configuracoes/encerrar-conta", "/api/configuracoes/encerrar-conta/reativar", "/api/configuracoes/exportar-dados"]) expect(decisaoAssinatura(r, "POST", atraso), r).toBeNull();
+    expect(decisaoAssinatura("/api/configuracoes/perfis", "POST", atraso)).toMatchObject({ tipo: "grava" });
   });
   it("sem a marca, não decide nada", () => {
     for (const u of [null, {}, { contaEncerrando: false }, { contaEncerrando: "sim" }]) expect(decisaoContaEncerrando("/api/clientes", "POST", u)).toBeNull();

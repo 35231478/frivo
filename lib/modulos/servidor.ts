@@ -11,6 +11,7 @@
  * para outra — o pior defeito possível num sistema multiempresa. A chave é sempre o empresaId.
  */
 import { prisma } from "@/lib/prisma";
+import { MODULOS_DO_PLANO, modulosDoPlano, modulosForaDoPlano, msgModuloForaDoPlano, planoDaEmpresa } from "@/lib/assinatura/plano-da-empresa";
 import {
   ESTADO_PADRAO, MODULOS_PADRAO_DESLIGADO, cadeiaDoModulo, comDependencias, dependentesLigados, desligadosDasLinhas,
   ehModuloNucleo, empresaTemModulo, ligadoSemLinha, moduloCatalogo, type ModulosDesligados,
@@ -39,13 +40,22 @@ export async function modulosDesligados(empresaId: string): Promise<ModulosDesli
 
   try {
     // As desligadas e, dos de padrão desligado, as linhas que os ligaram
-    const linhas = await prisma.empresaModulo.findMany({
-      where: { empresaId, OR: [{ ativo: false }, { modulo: { in: MODULOS_PADRAO_DESLIGADO } }] },
-      select: { modulo: true, ativo: true },
-    });
+    const [linhas, plano] = await Promise.all([
+      prisma.empresaModulo.findMany({
+        where: { empresaId, OR: [{ ativo: false }, { modulo: { in: MODULOS_PADRAO_DESLIGADO } }] },
+        select: { modulo: true, ativo: true },
+      }),
+      planoDaEmpresa(empresaId),
+    ]);
     // Núcleo nunca entra: nem uma linha no banco desliga o que o Frivo precisa para existir
     // + quem depende de um desligado (a empresa que desligou a base antes de o dependente ter gate)
-    const desligados = comDependencias(desligadosDasLinhas(linhas));
+    // + o que o plano da assinatura do Frivo não inclui (Frivo IA, Licitações): fora para páginas, menu e APIs
+    // O recurso que o plano inclui (Frivo IA, Licitações) nasce LIGADO para a empresa assinante ou em teste, mesmo
+    // sendo de padrão desligado; uma linha desligando (a empresa que não quer) continua valendo
+    const dasLinhas = desligadosDasLinhas(linhas);
+    const comLinha = new Set(linhas.map((l) => l.modulo));
+    for (const m of modulosDoPlano(plano)) if (!comLinha.has(m)) dasLinhas.delete(m);
+    const desligados = comDependencias([...dasLinhas, ...modulosForaDoPlano(plano)]);
     cache.set(empresaId, { em: agora, desligados });
     return desligados;
   } catch {
@@ -93,6 +103,8 @@ export async function definirModulo(
   const desligados = await modulosDesligados(empresaId);
 
   if (ativo) {
+    const plano = await planoDaEmpresa(empresaId);
+    if (modulosForaDoPlano(plano).includes(modulo)) return { ok: false, erro: msgModuloForaDoPlano(def.nome, plano!.plano.nome) };
     const faltando = (def.dependeDe ?? []).filter((d) => !empresaTemModulo(desligados, d));
     if (faltando.length) {
       const nomes = faltando.map((d) => moduloCatalogo(d)?.nome ?? d).join(", ");
@@ -128,11 +140,15 @@ async function linhasDesligadas(empresaId: string): Promise<Set<string>> {
 
 /** O estado atual de todos os módulos pedidos, com a auditoria — para a tela de Configurações. */
 export async function estadoDosModulos(empresaId: string, ids: string[]) {
-  const efetivo = await modulosDesligados(empresaId);
-  const linhas = await prisma.empresaModulo.findMany({
-    where: { empresaId, modulo: { in: ids } },
-    select: { modulo: true, ativo: true, alteradoEm: true, alteradoPor: { select: { nome: true } } },
-  });
+  const [efetivo, linhas, plano] = await Promise.all([
+    modulosDesligados(empresaId),
+    prisma.empresaModulo.findMany({
+      where: { empresaId, modulo: { in: ids } },
+      select: { modulo: true, ativo: true, alteradoEm: true, alteradoPor: { select: { nome: true } } },
+    }),
+    planoDaEmpresa(empresaId),
+  ]);
+  const doPlano = new Set(modulosDoPlano(plano));
   const por = new Map(linhas.map((l) => [l.modulo, l]));
   return ids.map((id) => {
     const def = moduloCatalogo(id);
@@ -145,7 +161,8 @@ export async function estadoDosModulos(empresaId: string, ids: string[]) {
       dependeDe: def?.dependeDe ?? [],
       // sem linha = ligado (a regra que faz este recurso não mudar nada para quem não mexeu) — menos o de padrão
       // desligado, que só liga com a linha; e o dependente de um desligado vale desligado (o efetivo)
-      ativo: (linha ? linha.ativo : ligadoSemLinha(id)) && empresaTemModulo(efetivo, id),
+      // (o recurso que o plano da assinatura inclui também nasce ligado)
+      ativo: (linha ? linha.ativo : ligadoSemLinha(id) || doPlano.has(id)) && empresaTemModulo(efetivo, id),
       alteradoEm: linha?.alteradoEm ?? null,
       alteradoPor: linha?.alteradoPor?.nome ?? null,
     };
@@ -166,12 +183,17 @@ export async function empresasComModulo(empresaIds: string[], modulo: string): P
   let candidatas = empresaIds.filter((id) => ativas.has(id));
   if (ehModuloNucleo(modulo) || !candidatas.length) return candidatas;
   if (!ligadoSemLinha(modulo)) {
-    // Padrão desligado: só quem ligou de propósito
-    const ligadas = await prisma.empresaModulo.findMany({
-      where: { empresaId: { in: candidatas }, modulo, ativo: true },
-      select: { empresaId: true },
-    });
-    const dentro = new Set(ligadas.map((l) => l.empresaId));
+    // Padrão desligado: só quem ligou de propósito (ou, para o recurso do plano, quem o tem no plano e não desligou)
+    const [ligadas, peloPlano] = await Promise.all([
+      prisma.empresaModulo.findMany({ where: { empresaId: { in: candidatas }, modulo, ativo: true }, select: { empresaId: true } }),
+      modulo in MODULOS_DO_PLANO
+        ? prisma.assinaturaFrivo.findMany({
+            where: { empresaId: { in: candidatas }, situacao: { not: "ISENTA" }, plano: { [MODULOS_DO_PLANO[modulo as keyof typeof MODULOS_DO_PLANO]]: true }, empresa: { modulos: { none: { modulo } } } },
+            select: { empresaId: true },
+          })
+        : Promise.resolve([] as { empresaId: string }[]),
+    ]);
+    const dentro = new Set([...ligadas, ...peloPlano].map((l) => l.empresaId));
     candidatas = candidatas.filter((id) => dentro.has(id));
     if (!candidatas.length) return [];
   }
@@ -181,5 +203,14 @@ export async function empresasComModulo(empresaIds: string[], modulo: string): P
     select: { empresaId: true },
   });
   const fora = new Set(linhas.map((l) => l.empresaId));
+  // e o que o plano da assinatura do Frivo não inclui (a mesma regra de modulosDesligados)
+  const doPlano = cadeiaDoModulo(modulo).filter((m): m is keyof typeof MODULOS_DO_PLANO => m in MODULOS_DO_PLANO);
+  if (doPlano.length) {
+    const semORecurso = await prisma.assinaturaFrivo.findMany({
+      where: { empresaId: { in: candidatas }, situacao: { not: "ISENTA" }, OR: doPlano.map((m) => ({ plano: { [MODULOS_DO_PLANO[m]]: false } })) },
+      select: { empresaId: true },
+    });
+    for (const a of semORecurso) fora.add(a.empresaId);
+  }
   return candidatas.filter((id) => !fora.has(id));
 }

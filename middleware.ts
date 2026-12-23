@@ -12,6 +12,7 @@ import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/ac
 import { MENSAGEM_DOIS_FATORES_PENDENTE, ativacaoPendente, decisaoDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
 import { MENSAGEM_SOMENTE_LEITURA, decisaoSomenteLeitura } from "@/lib/acesso/somente-leitura";
 import { MENSAGEM_CONTA_ENCERRANDO, decisaoContaEncerrando } from "@/lib/encerramento/bloqueio";
+import { MENSAGEM_ASSINATURA_BLOQUEADA, decisaoAssinatura, precisaDaAcaoDoCorpo } from "@/lib/assinatura/bloqueio";
 
 // Instância leve do Auth.js (sem provider/bcrypt/Prisma) — apenas lê e verifica o
 // JWT da sessão. Isso mantém o bundle do middleware bem abaixo do limite do Edge.
@@ -41,6 +42,7 @@ const rotasPublicas = [
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
   "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
   "/api/cron/encerramentos", // LGPD: avisos e lista das contas em encerramento (valida CRON_SECRET internamente)
+  "/api/cron/assinaturas", // conferência diária das faturas da assinatura do Frivo no Asaas (valida CRON_SECRET internamente)
   "/api/cron/relatorios-agendados", // agendador de relatórios por e-mail (valida CRON_SECRET internamente)
   "/api/cron/compras-recorrentes", // Frente F, item 3: gera os pedidos de compra recorrentes do dia (valida CRON_SECRET internamente)
   "/api/cron/ia-autonomia", // Frivo IA, Fase 6: a rotina do nível 3 de autonomia (valida CRON_SECRET internamente)
@@ -100,7 +102,7 @@ function seguir(req: NextRequest): NextResponse {
   return NextResponse.next({ request: { headers: cabecalhos } });
 }
 
-const portao = auth(function middleware(req: NextRequest & { auth: any }) {
+const portao = auth(async function middleware(req: NextRequest & { auth: any }) {
   const { pathname } = req.nextUrl;
 
   const ehRotaPublica = rotasPublicasExatas.includes(pathname) || rotasPublicas.some((rota) => pathname.startsWith(rota));
@@ -161,6 +163,19 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
         : new NextResponse(MENSAGEM_CONTA_ENCERRANDO, { status: 403 });
     }
     if (encerrando) return redirecionar(new URL("/configuracoes?secao=encerrar-conta", req.url));
+    // Assinatura do Frivo em atraso depois da carência: somente leitura para a empresa toda, menos a própria conta e a
+    // assinatura (para pagar). As telas abrem; nada é apagado (lib/assinatura/bloqueio)
+    // Em encerramento, a regra é a de cima, que é mais fechada: reativar não espera o pagamento
+    // (exportar em massa sai por POST: a ação vem no corpo, lido só neste caso)
+    const acaoDoCorpo = precisaDaAcaoDoCorpo(pathname, req.method, req.auth.user)
+      ? await req.clone().json().then((b: { acao?: unknown } | null) => b?.acao, () => undefined)
+      : undefined;
+    const assinatura = req.auth.user.contaEncerrando === true ? null : decisaoAssinatura(pathname, req.method, req.auth.user, acaoDoCorpo);
+    if (assinatura) {
+      return assinatura.api
+        ? NextResponse.json({ erro: MENSAGEM_ASSINATURA_BLOQUEADA }, { status: 403 })
+        : new NextResponse(MENSAGEM_ASSINATURA_BLOQUEADA, { status: 403 });
+    }
   }
 
   // Modo técnico: o técnico puro fica no app de campo (Meu dia · Agenda · Perfil); o resto do

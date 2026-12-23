@@ -21,7 +21,7 @@ export const MSG_SO_ADMIN_ENCERRA = "Só o administrador da empresa pode encerra
 export const MSG_CONTA_DO_FRIVO = "A conta do Frivo não pode ser encerrada.";
 export const MSG_JA_ENCERRANDO = "A conta já está em encerramento.";
 export const MSG_NADA_A_REATIVAR = "A conta não está em encerramento ou o prazo para reativar terminou.";
-export const MSG_ASSINATURA_ATIVA = "A assinatura do Frivo está ativa. Cancele a assinatura antes de encerrar a conta.";
+export const MSG_ASSINATURA_FALHOU = "Não foi possível cancelar a assinatura do Frivo. A conta não foi encerrada. Tente de novo.";
 export const MSG_PRAZO_INVALIDO = `Informe um prazo de ${PRAZO_MINIMO_DIAS} a ${PRAZO_MAXIMO_DIAS} dias.`;
 
 /** O prazo digitado no painel do dono, ou null se não serve */
@@ -60,22 +60,22 @@ export interface PendenciasDoEncerramento {
   portal: { arquivos: number; contatos: number };
 }
 
-export interface LinhaPendencia { id: "boletos" | "notas" | "assinatura" | "portal"; rotulo: string; detalhe: string; impede: boolean }
+export interface LinhaPendencia { id: "boletos" | "notas" | "assinatura" | "portal"; rotulo: string; detalhe: string }
 
 const n = (q: number, um: string, varios: string) => `${q.toLocaleString("pt-BR")} ${q === 1 ? um : varios}`;
 
 /** O que ainda está em aberto, em frase curta. Só o que tem algo aparece. */
 export function linhasDePendencia(p: PendenciasDoEncerramento, moeda: (v: number) => string): LinhaPendencia[] {
   const l: LinhaPendencia[] = [];
-  if (p.assinatura) l.push({ id: "assinatura", rotulo: "Assinatura do Frivo ativa", detalhe: "Cancele a assinatura para liberar o encerramento.", impede: true });
+  if (p.assinatura) l.push({ id: "assinatura", rotulo: "Assinatura do Frivo ativa", detalhe: "Cancelada ao confirmar, sem nova cobrança. Depois de reativar, é preciso assinar de novo." });
   if (p.boletos.quantidade) {
-    l.push({ id: "boletos", rotulo: `${n(p.boletos.quantidade, "boleto emitido", "boletos emitidos")}, ${moeda(p.boletos.valor)}`, detalhe: "Continuam válidos no banco. Cancele os que não devem ser pagos.", impede: false });
+    l.push({ id: "boletos", rotulo: `${n(p.boletos.quantidade, "boleto emitido", "boletos emitidos")}, ${moeda(p.boletos.valor)}`, detalhe: "Continuam válidos no banco. Cancele os que não devem ser pagos." });
   }
-  if (p.notas) l.push({ id: "notas", rotulo: n(p.notas, "nota em transmissão", "notas em transmissão"), detalhe: "A conferência continua até a resposta da prefeitura ou da SEFAZ.", impede: false });
+  if (p.notas) l.push({ id: "notas", rotulo: n(p.notas, "nota em transmissão", "notas em transmissão"), detalhe: "A conferência continua até a resposta da prefeitura ou da SEFAZ." });
   if (p.portal.arquivos || p.portal.contatos) {
     l.push({
       id: "portal", rotulo: `Portal do cliente: ${[p.portal.arquivos && n(p.portal.arquivos, "arquivo", "arquivos"), p.portal.contatos && n(p.portal.contatos, "contato com acesso", "contatos com acesso")].filter(Boolean).join(", ")}`,
-      detalhe: "Os clientes deixam de entrar no portal.", impede: false,
+      detalhe: "Os clientes deixam de entrar no portal.",
     });
   }
   return l;

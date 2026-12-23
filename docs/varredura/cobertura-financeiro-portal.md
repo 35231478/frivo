@@ -349,7 +349,7 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - **Print:** `prints/cobertura/receber-parcial-antes-1440.png` e `...-depois-1440.png`.
 
 ### VF-04: juros, multa e desconto da baixa ficam fora da DRE e da competência
-- **Gravidade:** Média. **Situação:** Decisão D-03.
+- **Gravidade:** Média. **Situação:** corrigido, pela decisão de 22/12 sobre a D-03 (`docs/financeiro/conferencia-numeros.md`).
 - **Problema:** o extrato, o fluxo e o painel contam o que entrou (1.015,00, com 15 de juros). A DRE e a competência mostram só
   a conta (3.200,50). O resultado do caixa e o da DRE diferem nos encargos, e a linha "Receitas financeiras" da DRE fica
   vazia.
@@ -494,7 +494,7 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - **Recomendação:** somar o que foi recebido nas contas do período, a parcial também. Assim Vencidos + Vencem hoje + A vencer
   + Recebidos dá o Total, como no CA. O mesmo vale para o "Pagos" do pagar.
 
-### D-03: juros, multa e desconto da baixa na DRE (VF-04)
+### D-03: juros, multa e desconto da baixa na DRE (VF-04): feita em 22/12, na categoria padrão de cada um
 - **Recomendação:** lançar os encargos da baixa na DRE, na data da baixa:
   - juros e multa recebidos em "Receitas financeiras";
   - juros e multa pagos e desconto concedido em "Despesas financeiras";

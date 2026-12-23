@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Building2, Check, CheckCircle2, Copy, KeyRound, Pencil, Plus, AlertCircle, X } from "lucide-react";
+import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -160,12 +160,12 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
   return (
     <div  data-admin-empresas>
       <PageHeader title="Empresas" description="As empresas que usam o Frivo. Área só do dono do Frivo." backHref="/dashboard"
-        actions={(
-          <>
-            <Link href="/admin/empresas/encerramentos" className="btn-secondary inline-flex items-center justify-center" data-abrir-encerramentos>Encerramentos</Link>
-            <Button type="button" onClick={() => { setAberto(true); erros.limparTudo(); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>
-          </>
-        )} />
+        actions={<div className="flex flex-wrap gap-2">
+          {/* Assinatura do Frivo: os planos e a situação de cada empresa */}
+          <Link href="/admin/assinaturas" className="btn-secondary" data-link-assinaturas>Assinaturas</Link>
+          <Link href="/admin/empresas/encerramentos" className="btn-secondary" data-abrir-encerramentos>Encerramentos</Link>
+          <Button type="button" onClick={() => { setAberto(true); erros.limparTudo(); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>
+        </div>} />
 
       {/* Resumo: o que importa de relance, antes da lista */}
       <dl className="mb-4 grid grid-cols-3 gap-3" data-resumo-empresas>

@@ -7,10 +7,11 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { confirmarIdentidade } from "@/lib/acesso/confirmar-identidade";
 import {
-  CANCELADO, dataBR, EM_ANDAMENTO, MSG_ASSINATURA_ATIVA, MSG_CONTA_DO_FRIVO, MSG_JA_ENCERRANDO, MSG_NADA_A_REATIVAR,
+  CANCELADO, dataBR, EM_ANDAMENTO, MSG_ASSINATURA_FALHOU, MSG_CONTA_DO_FRIVO, MSG_JA_ENCERRANDO, MSG_NADA_A_REATIVAR,
   nomeConfere, PRAZO_PADRAO_DIAS, ultimoDiaParaReativar, type PendenciasDoEncerramento,
 } from "@/lib/encerramento/regras";
 import { ondeVigente } from "@/lib/encerramento/acesso-server";
+import { cancelarAssinatura } from "@/lib/assinatura/servidor";
 
 type Falha = { ok: false; status: number; erro: string; campo?: string };
 type Tx = Prisma.TransactionClient;
@@ -29,15 +30,26 @@ export async function salvarPrazo(dias: number, autorId: string) {
 
 /* ───────── a assinatura do Frivo ───────── */
 
+/** Tem assinatura no Asaas que vai renovar? O teste grátis e a isenta não têm: nada a cancelar */
+export async function assinaturaRenova(empresaId: string): Promise<boolean> {
+  return (await prisma.assinaturaFrivo.count({ where: { empresaId, asaasAssinaturaId: { not: null }, situacao: { notIn: ["CANCELADA", "ISENTA"] } } })) > 0;
+}
+
 /**
- * A empresa tem uma assinatura que vai renovar? A cobrança do Frivo (tabela assinaturas_frivo) entra por outro PR: sem a
- * tabela, não há assinatura. Com ela, a assinatura viva no Asaas impede o encerramento, e assim nunca renova sozinha.
+ * A assinatura não renova: cancela no Asaas ANTES de fechar a conta. Se o Asaas não responder, a conta não encerra, para
+ * nunca ficar uma conta fechada sendo cobrada.
  */
-export async function assinaturaRenova(empresaId: string, db: Tx | typeof prisma = prisma): Promise<boolean> {
-  const [{ existe }] = await db.$queryRaw<{ existe: boolean }[]>`SELECT to_regclass('assinaturas_frivo') IS NOT NULL AS existe`;
-  if (!existe) return false;
-  const l = await db.$queryRaw<{ um: number }[]>`SELECT 1 AS um FROM assinaturas_frivo WHERE empresa_id = ${empresaId} AND asaas_assinatura_id IS NOT NULL AND situacao <> 'CANCELADA' LIMIT 1`;
-  return l.length > 0;
+async function cancelarRenovacao(empresaId: string, autorNome: string): Promise<Falha | null> {
+  if (!(await assinaturaRenova(empresaId))) return null;
+  try {
+    await cancelarAssinatura(empresaId, "FRIVO", autorNome);
+    return null;
+  } catch (e) {
+    // Dois pedidos juntos: o outro já cancelou, e a trava da empresa decide qual dos dois encerra
+    if (!(await assinaturaRenova(empresaId))) return null;
+    console.error("[encerramento] assinatura", (e as Error)?.name);
+    return { ok: false, status: 502, erro: MSG_ASSINATURA_FALHOU };
+  }
 }
 
 /* ───────── o que ainda está em aberto ───────── */
@@ -84,10 +96,12 @@ export async function pedirEncerramento(o: { empresaId: string; usuario: { id: s
   if (!empresa) return { ok: false, status: 404, erro: "Empresa não encontrada." };
   if (await ehContaDoFrivo(o.empresaId)) return { ok: false, status: 409, erro: MSG_CONTA_DO_FRIVO };
   if (!empresa.ativo) return { ok: false, status: 409, erro: MSG_JA_ENCERRANDO };
-  if (await assinaturaRenova(o.empresaId)) return { ok: false, status: 409, erro: MSG_ASSINATURA_ATIVA };
   if (!nomeConfere(o.nomeEmpresa, empresa.nomeFantasia || empresa.nome)) return { ok: false, status: 400, campo: "nomeEmpresa", erro: "O nome digitado não é o da empresa." };
   const quem = await confirmarIdentidade(o.usuario.id, o.confirmacao);
   if (!quem.ok) return quem;
+  const tinhaAssinatura = await assinaturaRenova(o.empresaId);
+  const falhou = await cancelarRenovacao(o.empresaId, o.usuario.nome);
+  if (falhou) return falhou;
 
   const prazoDias = await prazoDoEncerramento();
   const reativarAte = ultimoDiaParaReativar(prazoDias, agora);
@@ -96,11 +110,10 @@ export async function pedirEncerramento(o: { empresaId: string; usuario: { id: s
       // Trava a empresa: de dois pedidos juntos, só um passa
       const { count } = await tx.empresa.updateMany({ where: { id: o.empresaId, ativo: true }, data: { ativo: false } });
       if (count !== 1) recusar(409, MSG_JA_ENCERRANDO);
-      if (await assinaturaRenova(o.empresaId, tx)) recusar(409, MSG_ASSINATURA_ATIVA);
       await tx.empresaEncerramento.create({
         data: { empresaId: o.empresaId, solicitadoEm: agora, solicitadoPorId: o.usuario.id, solicitadoPorNome: o.usuario.nome, prazoDias, reativarAte },
       });
-      await historico(tx, { empresaId: o.empresaId, usuarioId: o.usuario.id, linhas: ["Encerrou a conta", `Prazo para reativar: ${prazoDias} dias, até ${dataBR(reativarAte)}`] });
+      await historico(tx, { empresaId: o.empresaId, usuarioId: o.usuario.id, linhas: ["Encerrou a conta", `Prazo para reativar: ${prazoDias} dias, até ${dataBR(reativarAte)}`, ...(tinhaAssinatura ? ["Assinatura do Frivo: cancelada"] : [])] });
     });
   } catch (e) {
     if (e instanceof Recusa) return e.falha;

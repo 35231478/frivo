@@ -8,7 +8,9 @@ Configurações › Encerrar conta. Só o administrador da empresa.
 2. O administrador digita o nome da empresa e a senha (ou o código da verificação em duas etapas).
 3. A empresa fica inativa (`empresas.ativo = false`) e nasce um registro em `empresa_encerramentos`, com o último dia para reativar.
 
-Assinatura ativa no Asaas **impede** o encerramento: assim ela nunca renova sozinha. A leitura é da tabela `assinaturas_frivo`, que chega com a cobrança do Frivo; sem a tabela, não há assinatura.
+A assinatura do Frivo é **cancelada no Asaas antes** de a conta fechar, com as faturas em aberto. Se o Asaas não responder, a conta não encerra: nunca fica uma conta fechada sendo cobrada. Quem reativa usa normalmente até o fim do mês pago e depois precisa assinar de novo: é a única coisa que a reativação não devolve. O teste grátis não muda.
+
+A empresa em somente leitura por falta de pagamento também pode gerar o backup, encerrar e reativar.
 
 ## Durante o prazo
 
@@ -20,7 +22,7 @@ Assinatura ativa no Asaas **impede** o encerramento: assim ela nunca renova sozi
 | Conferência das NFS-e e dos boletos já emitidos | Continua: a nota em transmissão e o boleto pago precisam fechar |
 | Links já enviados (orçamento, relatório, boleto, QR) | Continuam abrindo |
 
-Reativar é um clique e devolve tudo como estava: nada foi mudado além de `ativo`. O dono do Frivo também reativa em Empresas, mesmo depois do prazo.
+Reativar é um clique e devolve tudo como estava: nada foi mudado além de `ativo` e da assinatura cancelada. O dono do Frivo também reativa em Empresas, mesmo depois do prazo.
 
 ## O prazo
 
@@ -42,6 +44,8 @@ Em `lib/encerramento/classificacao.ts`:
 - **Guardar por lei**: notas e registros fiscais, 5 anos contados de 1º de janeiro do ano seguinte (CTN, arts. 173, 174 e 195).
 - **Apagar**: cadastro e contato de cliente, conversas, fotos, acessos, integrações.
 - **A decidir**: tudo o que tem dúvida jurídica e toda tabela nova ainda sem classificação.
+
+Marcas de leitura de conversa e tentativas de login não têm a empresa na tabela e não aparecem na lista; entram junto com o usuário quando a exclusão for escrita.
 
 ## Dúvidas jurídicas em aberto
 

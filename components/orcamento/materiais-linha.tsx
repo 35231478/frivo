@@ -9,7 +9,7 @@ import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { paraEstoque, paraUso, textoQuantidade, usoDoProduto, type ProdutoComUso } from "@/lib/estoque/unidade-uso";
 import {
-  ajusteDosMateriais, cobradoAParte, diferencaDoMaterial, ehPeca, LABEL_ORIGEM, materialMudado, resumoMateriais, valorDaLinha, type CobrancaMateriais, type MaterialOrcamento,
+  ajusteDosMateriais, cobradoAParte, diferencaDoMaterial, ehPeca, LABEL_ORIGEM, materialMudado, pecasDosMateriais, resumoMateriais, valorDaLinha, type CobrancaMateriais, type MaterialOrcamento,
 } from "@/lib/orcamentos/materiais";
 import { CampoNumero } from "@/components/orcamento/itens-tabela";
 import { aplicarMetros, marcarAlteracao, metrosDaLinha, temMetros, voltarAoPadrao } from "@/lib/orcamentos/metros-linha";
@@ -165,7 +165,7 @@ export function MateriaisLinha({ item, clienteId, tabelaDoClienteId = null, cata
                 const dif = diferencaDoMaterial(m, regra);
                 // Vai em linha própria (com valor): a Peça sempre; o Material quando a empresa cobra à parte
                 const aParte = cobradoAParte(m, regra);
-                const valorCelula = aParte ? m.quantidade * m.valorVendaUnit : dif;
+                const valorCelula = aParte ? pecasDosMateriais([m], regra)[0]?.valorTotal ?? 0 : dif;
                 const mudado = materialMudado(m);
                 const textoPadrao = uso ? textoQuantidade(m.quantidadePadrao, produtoUso, m.unidade) : `${formatarQtd(m.quantidadePadrao)} ${m.unidade}`;
                 const origem = `${LABEL_ORIGEM[m.origem]}${m.origem === "KIT" && m.kitNome ? ` ${m.kitNome}` : ""}`;

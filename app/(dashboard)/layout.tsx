@@ -37,6 +37,13 @@ import { AvisoIbsCbs } from "@/components/fiscal/aviso-ibscbs";
 import { encerramentoVigente } from "@/lib/encerramento/servidor";
 import { AvisoContaEncerrando } from "@/components/encerramento/aviso-conta-encerrando";
 import { iaNoTopo } from "@/lib/ia/ferramentas";
+import { estadoDaEmpresa } from "@/lib/assinatura/servidor";
+import { textoDaFaixa } from "@/lib/assinatura/regras";
+import { textoDoFimDoDesconto } from "@/lib/assinatura/fim-do-desconto";
+import { textoDoReajuste } from "@/lib/assinatura/reajuste";
+import { cobrancaLigada } from "@/lib/assinatura/ligada";
+import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+import { AvisoAssinatura } from "@/components/assinatura/aviso-assinatura";
 import { AtalhosTeclado } from "@/components/layout/atalhos-teclado";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -68,9 +75,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // O contador (somente leitura) tem "Fiscal" para ver as notas, mas não preenche configuração nenhuma
   // Conta em encerramento: o administrador consulta, sem alterar nada (lib/encerramento/bloqueio)
   const contaEncerrando = session.user.contaEncerrando === true;
-  const somenteLeitura = session.user.somenteLeitura === true || contaEncerrando;
+  // Assinatura do Frivo em atraso depois da carência: a empresa toda fica em somente leitura (o middleware recusa as
+  // gravações; aqui as telas escondem os botões de alterar, como no perfil Contador)
+  const assinaturaBloqueada = session.user.assinaturaBloqueada === true;
+  const somenteLeitura = session.user.somenteLeitura === true || assinaturaBloqueada || contaEncerrando;
   const cuidaDoFiscal = pode(session.user.permissoes, "financeiro", "fiscal", session.user.role) && !somenteLeitura;
-  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs, encerramento] = await Promise.all([
+  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs, encerramento, assinatura] = await Promise.all([
     fotoDoUsuarioPorEndereco(session.user.empresaId, session.user.id).catch(() => null),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
@@ -79,7 +89,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
     confereCadastro ? contarAlteracoesPendentes(session.user.empresaId).catch(() => 0) : Promise.resolve(0),
     cuidaDoFiscal ? avisoIbsCbsDaEmpresa(session.user.empresaId).catch(() => false) : Promise.resolve(false),
     contaEncerrando ? encerramentoVigente(session.user.empresaId).catch(() => null) : Promise.resolve(null),
+    // A faixa da assinatura (fim do teste, atraso, somente leitura): falha de leitura não derruba a página
+    // Sem a cobrança ligada (sem a chave do Asaas em produção), nenhuma faixa de assinatura
+    cobrancaLigada() ? estadoDaEmpresa(session.user.empresaId).catch(() => null) : Promise.resolve(null),
   ]);
+  const textoAssinatura = assinatura
+    ? textoDaFaixa(assinatura.estado, assinatura.testeAte) ?? (assinatura.estado.fase === "EM_DIA"
+      ? textoDoFimDoDesconto(assinatura.fimDoDesconto) ?? textoDoReajuste(assinatura.reajuste, chaveDiaCivil(hojeDiaCivil()))
+      : null)
+    : null;
+  const adminDaEmpresa = session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN";
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };
   if (alteracoesAConferir > 0) contadores[ROTA_CONFERIR_CADASTRO] = alteracoesAConferir;
   // O nome da empresa no menu e no cabeçalho vem do cadastro (lib/empresa/nome), não do token do login:
@@ -111,7 +130,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <MobileShell session={sessao} avatarUrl={avatarUrl} />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
             <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} />
-            {contaEncerrando ? <AvisoContaEncerrando reativarAte={encerramento?.reativarAte.toISOString() ?? null} /> : somenteLeitura && <AvisoSomenteLeitura />}
+            {contaEncerrando && <AvisoContaEncerrando reativarAte={encerramento?.reativarAte.toISOString() ?? null} />}
+            {!contaEncerrando && assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} cancelada={assinatura.estado.cancelada === true} />}
+            {session.user.somenteLeitura === true && <AvisoSomenteLeitura />}
             {avisoIbsCbs && <AvisoIbsCbs />}
             <InstallBanner />
             {/* lg:pb: o fim da página reserva o espaço do botão "Anotar" quando a ferramenta do dono está montada

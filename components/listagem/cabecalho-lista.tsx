@@ -43,7 +43,7 @@ export function useAtualizarSozinha(ligado = true, intervalo = ATUALIZAR_LISTA_M
  * Os filtros aplicados (FiltrosAplicados) e os contadores (ContadoresLista) ficam fora daqui: a lista começa logo
  * abaixo. Sem botão Atualizar: a lista se atualiza sozinha (useAtualizarSozinha).
  */
-export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtros, maisAcoes, novo, atualizarSozinha = true, className }: {
+export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtros, maisAcoes, novo, atualizarSozinha = true, className, larguraBusca = "sm:w-64 xl:w-80" }: {
   titulo: string;
   /** O ⓘ ao lado do título (Dica): o que a lista mostra, sem parágrafo na tela */
   ajuda?: ReactNode;
@@ -61,6 +61,8 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
   novo?: ReactNode;
   atualizarSozinha?: boolean;
   className?: string;
+  /** Largura da busca (numa gaveta, mais estreita, para o topo caber numa linha) */
+  larguraBusca?: string;
 }) {
   useAtualizarSozinha(atualizarSozinha);
   return (
@@ -75,7 +77,7 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
         )}
         {carregando && <Loader2 className="w-4 h-4 text-primary-500 animate-spin" aria-label="Carregando" />}
       </div>
-      {busca && <div className="order-last basis-full sm:order-none sm:basis-auto sm:w-64 xl:w-80 min-w-0" data-busca-lista>{busca}</div>}
+      {busca && <div className={cn("order-last basis-full sm:order-none sm:basis-auto min-w-0", larguraBusca)} data-busca-lista>{busca}</div>}
       <div className="ml-auto flex items-center gap-2">
         {filtros}
         {maisAcoes}

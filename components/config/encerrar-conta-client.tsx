@@ -52,7 +52,7 @@ export function EncerrarContaClient(p: Props) {
           <ul className="divide-y divide-surface-linha">
             {p.pendencias.map((l) => (
               <li key={l.id} className="flex items-start gap-3 py-2.5" data-pendencia={l.id}>
-                <AlertTriangle className={`w-4 h-4 mt-0.5 shrink-0 ${l.impede ? "text-atrasado" : "text-atencao"}`} aria-hidden />
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-atencao" aria-hidden />
                 <div className="min-w-0">
                   <p className="text-sm text-ink">{l.rotulo}</p>
                   <p className="text-xs text-ink-muted">{l.detalhe}</p>
@@ -112,14 +112,13 @@ function Backup({ confirmarCom, usuarioId, inicial }: { confirmarCom: "senha" | 
   );
 }
 
-function Confirmar({ empresa, prazoDias, pendencias, confirmarCom, backups }: Props) {
+function Confirmar({ empresa, prazoDias, confirmarCom, backups }: Props) {
   const [aberto, setAberto] = useState(false);
   const [nome, setNome] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
   const [enviando, setEnviando] = useState(false);
   const erros = useErrosDoFormulario({});
   const porCodigo = confirmarCom === "codigo";
-  const impedido = pendencias.find((l) => l.impede);
 
   function fechar() {
     if (enviando) return;
@@ -149,8 +148,7 @@ function Confirmar({ empresa, prazoDias, pendencias, confirmarCom, backups }: Pr
   return (
     <div className="card p-4 space-y-3" data-encerrar-acao>
       {!backups.length && <p className="text-sm text-atencao-texto" data-sem-backup>Nenhum Backup da conta gerado ainda.</p>}
-      {impedido && <p className="text-sm text-atrasado-texto" data-encerrar-impedido>{impedido.rotulo}. {impedido.detalhe}</p>}
-      <Button type="button" variant="danger" className="w-full sm:w-auto" disabled={!!impedido} onClick={() => setAberto(true)} data-abrir-encerrar>
+      <Button type="button" variant="danger" className="w-full sm:w-auto" onClick={() => setAberto(true)} data-abrir-encerrar>
         <DoorClosed className="w-4 h-4" aria-hidden /> Encerrar conta
       </Button>
 

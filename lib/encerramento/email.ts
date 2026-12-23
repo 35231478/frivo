@@ -2,20 +2,13 @@
  * Os e-mails do encerramento da conta, para os administradores ativos. O remetente é o do Frivo (FRIVO_EMAIL_API_KEY e
  * FRIVO_EMAIL_REMETENTE, os mesmos nomes da assinatura do Frivo). Sem eles, sai pelo e-mail que a empresa configurou.
  */
-import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
-import { baseUrl, enviarEmailInterno } from "@/lib/email";
+import { baseUrl } from "@/lib/email";
+import { enviarEmailDoFrivo, type EnviarEmail } from "@/lib/assinatura/avisos-teste";
 import { montarEmailHtml } from "@/lib/email-templates";
 import { dataBR } from "@/lib/encerramento/regras";
 
-export type EnviarEmail = (empresaId: string, para: string, assunto: string, html: string) => Promise<{ ok: boolean; erro?: string }>;
-
-const enviarEmailDoFrivo: EnviarEmail = async (empresaId, para, assunto, html) => {
-  const chave = process.env.FRIVO_EMAIL_API_KEY?.trim(), remetente = process.env.FRIVO_EMAIL_REMETENTE?.trim();
-  if (!chave || !remetente) return enviarEmailInterno(empresaId, para, assunto, html);
-  const r = await new Resend(chave).emails.send({ from: `Frivo <${remetente}>`, to: para, subject: assunto, html });
-  return r.error ? { ok: false, erro: r.error.message } : { ok: true };
-};
+export type { EnviarEmail };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const quando = (faltam: number) => (faltam === 0 ? "termina hoje" : faltam === 1 ? "termina amanhã" : `termina em ${faltam} dias`);
