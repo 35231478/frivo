@@ -48,7 +48,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/notificacoes", "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
   "/qrcodes", "/qrcodes/imprimir", "/recentes", "/relatorios", "/retornos", "/retornos/confirmar","/sem-permissao",
   "/tecnicos", "/tecnicos/[id]/editar", "/tecnicos/novo",
-  "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo", "/veiculos/viagens",
+  "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo", "/veiculos/qrcode", "/veiculos/viagens",
 ];
 
 const PAGINAS = new Set(PAGINAS_DO_PAINEL);

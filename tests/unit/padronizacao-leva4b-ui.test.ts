@@ -650,11 +650,12 @@ describe("lista de veículos", () => {
   it("é a tabela da casa (colunas, ordenação) e, no celular, cartões — sem tabela própria", async () => {
     await abrir(V(["visualizar"]));
     expect($("[data-tabela-veiculos]")).toBeTruthy();
-    expect($$("[data-tabela-veiculos] [data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["placa", "ano"]);
+    expect($$("[data-tabela-veiculos] [data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["placa", "modelo", "marca", "tipo", "ano", "responsavel", "status"]);
     expect($("[data-colunas-menu]")).toBeTruthy();
     expect($$('[data-visao="mobile"] [data-veiculo-id]')).toHaveLength(2);
     expect(txt($('tr[data-veiculo-id="1"] [data-placa]'))).toBe("FRV1");
-    expect(txt($('tr[data-veiculo-id="1"] [data-marca-modelo]'))).toBe("Fiat Fiorino · Branco");
+    // Como no Field: marca e modelo em colunas próprias
+    expect([txt($('tr[data-veiculo-id="1"] [data-modelo]')), txt($('tr[data-veiculo-id="1"] [data-marca]'))]).toEqual(["Fiorino", "Fiat"]);
     const src = fonte("app/(dashboard)/veiculos/veiculos-lista-client.tsx");
     expect(src).not.toMatch(/<table|<thead|ThOrd/);
   });
@@ -669,7 +670,7 @@ describe("lista de veículos", () => {
     expect($<HTMLAnchorElement>("[data-novo-veiculo]", topo)!.getAttribute("href")).toBe("/veiculos/novo");
     expect($("[data-atualizar-lista]")).toBeNull();
     expect($("[data-indicadores]")).toBeNull();
-    // Em uso sempre; os outros só com contagem (Inativos 1, Sem checklist hoje 1)
+    // Frota sempre; os outros só com contagem (Inativos 1, Sem checklist hoje 1)
     // (a mesma faixa no celular e na barra da tabela: a última é a da tabela)
     expect($$("[data-contador]", $$("[data-contadores-lista]").at(-1)!).map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "inativos", "sem_checklist"]);
     await clicar($("[data-mais-acoes]", topo));
@@ -816,7 +817,7 @@ describe("lista de colaboradores", () => {
   it("é a tabela da casa e, no celular, cartões — sem tabela própria", async () => {
     await abrir(E(["visualizar", "gerenciar"]));
     expect($("[data-tabela-colaboradores]")).toBeTruthy();
-    expect($$("[data-tabela-colaboradores] [data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["nome", "cargo"]);
+    expect($$("[data-tabela-colaboradores] [data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["nome", "cargo", "email", "status"]);
     expect($$('[data-visao="mobile"] [data-colaborador-id]')).toHaveLength(2);
     expect(fonte("app/(dashboard)/colaboradores/colaboradores-lista-client.tsx")).not.toMatch(/<table|<thead|ThOrd/);
   });
@@ -879,7 +880,7 @@ describe("formulário da equipe", () => {
     respostas["PUT /api/equipes/eqA"] = { status: 200, corpo: { id: "eqA" } };
     await clicar($("[data-salvar-equipe]"));
     expect(await toasts()).toEqual([["Equipe salva.", "sucesso"]]);
-    expect(nav.push).toHaveBeenCalledWith("/colaboradores?equipes=1"); // anotações 01/12 (C): volta para a gaveta Equipes
+    expect(nav.push).toHaveBeenCalledWith("/equipes"); // anotações 01/12 (C): volta para a gaveta Equipes
   });
 
   it("foto da equipe (anotação do Edione): salvar sem mexer não reenvia a foto; Excluir manda vazio para tirar", async () => {

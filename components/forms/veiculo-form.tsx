@@ -44,7 +44,7 @@ const TIPOS_VEICULO = [
   { v: "CAMINHAO", l: "Caminhão" }, { v: "OUTRO", l: "Outro" },
 ];
 const STATUS_VEICULO = [
-  { v: "ATIVO", l: "Ativo" }, { v: "INATIVO", l: "Inativo" }, { v: "MANUTENCAO", l: "Em manutenção" },
+  { v: "ATIVO", l: "Disponível" }, { v: "INATIVO", l: "Inativo" }, { v: "MANUTENCAO", l: "Em manutenção" },
 ];
 const TIPOS_DOC_VEICULO = [
   { v: "CRLV", l: "CRLV (licenciamento)" }, { v: "SEGURO", l: "Seguro" }, { v: "IPVA", l: "IPVA" },

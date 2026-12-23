@@ -12,6 +12,8 @@ import {
 import { ColaboradoresListaClient, type ColaboradorLinha } from "./colaboradores-lista-client";
 import { colaboradoresSemNotificacao } from "@/lib/push/sem-notificacoes-server";
 import { localizacaoDosColaboradores } from "@/lib/colaborador/localizacao-server";
+import { vagasDeTecnico } from "@/lib/assinatura/plano-da-empresa";
+import { emailsConfirmados } from "@/lib/colaborador/email-confirmado";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 
 export const metadata: Metadata = { title: "Colaboradores" };
@@ -66,7 +68,9 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   ]);
   const ids = linhas.map((l) => l.id);
   const verLocalizacao = pode(session.user.permissoes, "equipes", "gerenciar", session.user.role);
-  const [localizacao, fotos, docs] = await Promise.all([
+  const [vagas, confirmados, localizacao, fotos, docs] = await Promise.all([
+    vagasDeTecnico(empresaId),
+    verLocalizacao ? emailsConfirmados(empresaId, linhas.map((l) => l.email)) : Promise.resolve(new Set<string>()),
     verLocalizacao ? localizacaoDosColaboradores(empresaId, ids) : Promise.resolve(undefined),
     fotosDosColaboradores(ids),
     ids.length && !semDadosPessoais
@@ -89,6 +93,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
       cargo: c.cargo?.nome ?? null,
       telefone: c.telefone,
       email: c.email,
+      emailConfirmado: !!c.email && confirmados.has(c.email.trim().toLowerCase()),
       ativo: c.ativo,
       status: c.ativo ? c.statusColaborador : c.dataDemissao ? "DEMITIDO" : "INATIVO",
       demitidoEm: c.dataDemissao ? c.dataDemissao.toISOString() : null,
@@ -116,6 +121,8 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
       itens={itens}
       total={total}
       filtros={f}
+      vagas={vagas}
+      podeVerPlano={session.user.role === "ADMIN"}
       opcoes={{
         funcoes: Object.entries(LABELS_FUNCAO).map(([value, label]) => ({ value, label })),
         cargos: cargos.map((c) => ({ value: c.id, label: c.nome })),

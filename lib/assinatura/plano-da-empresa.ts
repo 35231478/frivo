@@ -112,6 +112,12 @@ export async function vagasDaEmpresa(empresaId: string) {
   };
 }
 
+/** As vagas de técnico para a lista de Colaboradores; null = plano sem limite (nada a mostrar). */
+export async function vagasDeTecnico(empresaId: string): Promise<{ usados: number; limite: number } | null> {
+  const limite = (await planoDaEmpresa(empresaId))?.plano.limiteTecnicos ?? null;
+  return limite === null ? null : { usados: await ocupadas(empresaId, "tecnicos"), limite };
+}
+
 /* ───────────────────────── A IA no teste ───────────────────────── */
 
 /** No teste (ainda sem pagar) com limite de uso da IA: quantos usos já foram e o limite. null = sem limite agora. */

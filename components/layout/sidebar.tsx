@@ -153,9 +153,10 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Equipes", icone: UsersRound, itens: [
           { href: "/colaboradores", icone: HardHat, label: "Colaboradores" },
+          // Item próprio, com lista, como no Field; montar as equipes continua na gaveta (daqui e de Colaboradores)
+          { href: "/equipes", icone: Users, label: "Equipes" },
           // Admissão digital: dado sensível de pessoa, permissão própria (não é "ver equipes")
           { href: "/admissoes", icone: UserPlus, label: "Admissões", modulo: "admissao", acao: "gerenciar", somenteAcao: true },
-          // Anotações 01/12 (C): "Equipes" saiu do menu — as equipes abrem na gaveta da tela de Colaboradores
           // Documentos dos colaboradores saindo para o cliente: permissão própria ("Documentos › Enviar ao cliente")
           { href: "/documentacao-equipe", icone: FolderOutput, label: "Documentação da equipe", modulo: "documentos", acao: "enviar", somenteAcao: true },
           { href: "/desempenho", icone: Trophy, label: "Desempenho" },

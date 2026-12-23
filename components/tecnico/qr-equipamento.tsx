@@ -11,7 +11,8 @@ import dynamic from "next/dynamic";
 const ScannerQR = dynamic(() => import("@/components/os/scanner-qr").then((m) => m.ScannerQR), { ssr: false });
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
-import { destinoDoQr, MSG_FICHA_SEM_SINAL, type AtendimentoFicha, type AtividadeDoDia, type DestinoQr, type FichaEquipamento } from "@/lib/tecnico/qr-campo";
+import { destinoDoQr, MSG_CHECKLIST_SEM_SINAL, MSG_FICHA_SEM_SINAL, type AtendimentoFicha, type AtividadeDoDia, type DestinoQr, type FichaEquipamento } from "@/lib/tecnico/qr-campo";
+import { urlChecklistDoVeiculo } from "@/lib/veiculos/qrcode";
 import { toqueLeve } from "@/lib/haptico";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 
@@ -19,7 +20,7 @@ import { SeloGarantia } from "@/components/tecnico/garantia";
 export function useDestinoQr() {
   const { motor } = useTecnico();
   return async (valor: string, atividadeIds: string[]): Promise<DestinoQr> => {
-    if (!motor) return { tipo: "ficha", valor };
+    if (!motor) return destinoDoQr(valor, []);
     const [guardados, fila] = await Promise.all([Promise.all([...new Set(atividadeIds)].map((id) => motor.banco.retrato(id))), motor.banco.fila()]);
     const dia: AtividadeDoDia[] = guardados.flatMap((g) => {
       if (!g) return [];
@@ -34,6 +35,11 @@ export function useDestinoQr() {
 export function irParaDestino(d: DestinoQr, online = typeof navigator === "undefined" || navigator.onLine !== false) {
   if (d.tipo === "naAtividade") { irPara({ ver: "os", a: d.atividadeId, e: d.equipamentoId }); return true; }
   if (d.tipo === "naUnidade") { irPara({ ver: "os", a: d.atividadeId, inc: d.equipamentoId }); return true; }
+  if (d.tipo === "veiculo") {
+    if (!online) { toast(MSG_CHECKLIST_SEM_SINAL, "info"); return false; }
+    window.location.assign(urlChecklistDoVeiculo(d.veiculoId));
+    return true;
+  }
   if (!online) { toast(MSG_FICHA_SEM_SINAL, "info"); return false; }
   irPara({ ver: "equipamento", q: d.valor });
   return true;

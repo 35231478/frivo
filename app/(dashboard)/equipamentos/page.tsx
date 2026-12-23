@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
-import { lerFiltros, montarOrderBy } from "@/lib/equipamento-listagem";
+import { lerFiltros, montarOrderBy, pesoDaSituacao } from "@/lib/equipamento-listagem";
 import { equipamentosComDefeito, whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
 import { idsDoFiltroSituacao } from "@/lib/equipamento/situacao-filtro";
 import { lerRegrasSituacao } from "@/lib/tecnico/regras-situacao";
@@ -79,6 +79,16 @@ export default async function EquipamentosPage({
     const pagina = await buscarPagina(ids);
     const pos = new Map(ids.map((id, i) => [id, i]));
     linhas = pagina.sort((a, b) => pos.get(a.id)! - pos.get(b.id)!);
+  } else if (f.ordem === "situacao") {
+    // A situação (Parado, Atenção) também é derivada: os ids filtrados, na ordem do nome, e só depois a página
+    const todos = await prisma.equipamento.findMany({ where, select: { id: true, ativo: true }, orderBy: montarOrderBy({ ...f, ordem: "nome", dir: "asc" }) });
+    total = todos.length;
+    const sinal = f.dir === "asc" ? 1 : -1;
+    const ids = todos.map((t) => ({ id: t.id, peso: pesoDaSituacao(t.ativo, defeito.get(t.id)) }))
+      .sort((a, b) => (a.peso - b.peso) * sinal).slice(skip, skip + f.porPagina).map((t) => t.id);
+    const pos = new Map(ids.map((id, i) => [id, i]));
+    linhas = (await buscarPagina(ids)).sort((a, b) => pos.get(a.id)! - pos.get(b.id)!);
+    ultimos = await ultimosAtendimentos(empresaId, ids);
   } else {
     [linhas, total] = await Promise.all([buscarPagina(), prisma.equipamento.count({ where })]);
     ultimos = await ultimosAtendimentos(empresaId, linhas.map((l) => l.id));

@@ -15,7 +15,7 @@ import { VeiculosListaClient, type VeiculoLinha } from "./veiculos-lista-client"
 export const metadata: Metadata = { title: "Veículos" };
 
 const selectLinha = {
-  id: true, placa: true, marca: true, modelo: true, ano: true, anoModelo: true, combustivel: true, cor: true,
+  id: true, placa: true, marca: true, modelo: true, ano: true, anoModelo: true, combustivel: true, cor: true, renavam: true, criadoEm: true,
   tipo: true, status: true, quilometragemAtual: true, proximaRevisaoKm: true, proximaRevisaoData: true,
   seguroVencimento: true, atualizadoEm: true,
   responsavel: { select: { nome: true } },
@@ -74,8 +74,9 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
   const escopo = montarWhereVeiculos(empresaId, { ...f, q: "" }, { status: true, aviso: true }, dias);
   const emUso = { AND: [escopo, { status: { not: "INATIVO" as const } }] };
   const contar = (extra: object | null) => prisma.veiculo.count({ where: { AND: [emUso, extra ?? {}] } });
-  const [ativos, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist] = await Promise.all([
+  const [ativos, disponiveis, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist] = await Promise.all([
     prisma.veiculo.count({ where: emUso }),
+    contar({ status: "ATIVO" }),
     contar({ status: "MANUTENCAO" }),
     prisma.veiculo.count({ where: { AND: [escopo, { status: "INATIVO" }] } }),
     contar(avisoComDias("doc_vencido")),
@@ -105,6 +106,8 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       anoModelo: v.anoModelo,
       combustivel: v.combustivel,
       cor: v.cor,
+      renavam: v.renavam,
+      criadoEm: v.criadoEm.toISOString(),
       tipo: v.tipo,
       tipoLabel: TIPOS_VEICULO[v.tipo] ?? v.tipo,
       status: v.status,
@@ -129,7 +132,7 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       total={total}
       filtros={f}
       tipos={Object.entries(TIPOS_VEICULO).map(([value, label]) => ({ value, label }))}
-      resumo={{ ativos, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist, diasAviso: dias }}
+      resumo={{ ativos, disponiveis, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist, diasAviso: dias }}
     />
     <BarraAcoesMassa />
     </SelecaoMassaProvider>

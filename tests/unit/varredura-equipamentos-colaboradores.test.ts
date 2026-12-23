@@ -49,10 +49,12 @@ describe("Colaboradores: o alto da lista e as colunas como no Field", () => {
     expect(s).toMatch(/<CabecalhoLista/);
     expect(s).not.toMatch(/data-atualizar-lista/);
   });
-  it("CPF, E-mail, Admissão e Demissão são colunas opcionais", () => {
-    for (const [id, titulo] of [["cpf", "CPF"], ["email", "E-mail"], ["admissao", "Admissão"], ["demissao", "Demissão"]]) {
+  it("CPF, Admissão, Demissão e Atividades são colunas opcionais; Telefone e E-mail abrem à mostra", () => {
+    for (const [id, titulo] of [["cpf", "CPF"], ["admissao", "Admissão"], ["demissao", "Demissão"], ["atividades", "Atividades"]]) {
       expect(s).toMatch(new RegExp(`\\{ id: "${id}", titulo: "${titulo}",[^}]*oculta: true \\}`));
     }
+    expect(s).toMatch(/\{ id: "contato", titulo: "Telefone"/);
+    expect(s).not.toMatch(/\{ id: "email"[^}]*oculta/);
   });
   it("o CPF só sai do servidor para quem gerencia a equipe (a regra da ficha)", () => {
     const pagina = fonte("app/(dashboard)/colaboradores/page.tsx");

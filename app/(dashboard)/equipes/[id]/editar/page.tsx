@@ -19,11 +19,11 @@ export const metadata: Metadata = { title: "Editar equipe" };
 /** `?de=`: a tela de onde a pessoa veio (só caminho deste sistema); voltar e salvar levam para lá */
 export default async function EditarEquipePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ de?: string }> }) {
   const { id } = await params;
-  const voltar = rotaInternaSegura((await searchParams)?.de) ?? "/colaboradores?equipes=1";
+  const voltar = rotaInternaSegura((await searchParams)?.de) ?? "/equipes";
   const session = await exigirSessao();
   const empresaId = session.user.empresaId;
-  // Editar exige "gerenciar"; quem só visualiza vê as equipes no montador (somente leitura)
-  if (!pode(session.user.permissoes, "equipes", "gerenciar", session.user.role)) redirect("/colaboradores?equipes=1");
+  // Editar exige "gerenciar"; quem só visualiza vê a lista de equipes
+  if (!pode(session.user.permissoes, "equipes", "gerenciar", session.user.role)) redirect("/equipes");
 
   const equipe = await prisma.equipe.findFirst({
     where: { id, empresaId },
