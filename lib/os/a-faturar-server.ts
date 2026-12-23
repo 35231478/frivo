@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { ALGO_A_COBRAR, configConferencia, idsDosRamos, osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { materialPeloContrato } from "@/lib/contratos/materiais-campo";
+import { OBRA_QUE_COBRA } from "@/lib/projetos/obra-que-cobra-server";
 import { modoFilaFaturar, resumoDaFila, type FilaAFaturar } from "@/lib/os/a-faturar";
 
 const VIVA = { status: { not: "CANCELADA" as const } };
@@ -32,7 +33,8 @@ export async function idsAFaturar(empresaId: string, quem: QuemVe): Promise<stri
     ...(modo === "CONFERIDAS" && { materiaisConferidosEm: { not: null } }),
     medicaoItens: { none: { medicao: VIVA } },
     relatorios: { none: { escopo: "MEDICAO_COMPLETA", medicao: { is: VIVA } } },
-    NOT: { orcamentoOrigem: { is: { medicaoItens: { some: { medicao: VIVA } } } } },
+    // O orçamento faturado direto, ou que virou obra e é ela que cobra
+    NOT: { orcamentoOrigem: { is: { OR: [{ medicaoItens: { some: { medicao: VIVA } } }, { projetos: { some: OBRA_QUE_COBRA } }] } } },
   };
   const [lidas, aConferir] = await Promise.all([
     idsDosRamos(base, ALGO_A_COBRAR, "asc"),

@@ -11,12 +11,13 @@ import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { reais } from "@/lib/projetos/planilha";
 import {
-  avisoDoPlano, aReceberPelasMedicoes, documentosDaCobranca, LABEL_DOCUMENTO, LABEL_FATURAMENTO, LABEL_PLANO, LABEL_TIPO_LINHA,
+  avisoDoPlano, aReceberPelasMedicoes, documentosDaCobranca, planoMede, LABEL_DOCUMENTO, LABEL_FATURAMENTO, LABEL_PLANO, LABEL_TIPO_LINHA,
   type Divisao, type Documento, type Faturamento, type Plano, type PlanoEntrada, type TipoLinha,
 } from "@/lib/projetos/recebimento";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
 import { cancelarConta, motivoContaTravada, SELECT_CONTA, viva } from "@/lib/projetos/conta-prevista-server";
 import { atualizarRascunhos, travar } from "@/lib/projetos/medicao-server";
+import { recusaPlanoJaFaturado } from "@/lib/projetos/obra-que-cobra-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { comMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
@@ -83,6 +84,7 @@ async function salvarPlanoSemTrava(empresaId: string, projetoId: string, d: Plan
       where: { id: projetoId, empresaId },
       select: {
         ativo: true, numero: true, titulo: true, clienteId: true, valorFechado: true, planoRecebimento: true, faturamento: true, divisaoTipo: true, divisaoMateriais: true, recebimentoObs: true,
+        orcamentoId: true, aditivos: { where: { situacao: "APROVADO" }, select: { valor: true } },
         cliente: { select: { cpfCnpj: true } },
         parcelas: { select: { id: true, tipo: true, vencimento: true, valor: true, contas: { where: { empresaId }, select: SELECT_CONTA } } },
       },
@@ -113,6 +115,13 @@ async function salvarPlanoSemTrava(empresaId: string, projetoId: string, d: Plan
     const saem = obra.parcelas.filter((l) => !ficam.has(l.id));
     const travadaQueSai = saem.find(travadaDe);
     if (travadaQueSai) throw new ErroProjeto(null, `A ${LABEL_TIPO_LINHA[travadaQueSai.tipo as TipoLinha].toLowerCase()} de ${reais(Number(travadaQueSai.valor))} não pode sair do plano: ${travadaDe(travadaQueSai)}`, 409);
+
+    const recusa = await recusaPlanoJaFaturado(tx, {
+      orcamentoId: obra.orcamentoId, vigente: valorFechado === null ? null : valorFechado + obra.aditivos.reduce((s, a) => s + Number(a.valor), 0),
+      antes: obra.parcelas.reduce((s, l) => s + Number(l.valor), 0), depois: d.linhas.reduce((s, l) => s + l.valor, 0),
+      planoMudou: obra.planoRecebimento !== d.plano, mede: planoMede(d.plano),
+    });
+    if (recusa) throw new ErroProjeto(null, recusa, 409);
 
     const trilha: string[] = [];
     if (obra.planoRecebimento !== d.plano) trilha.push(`Plano: ${obra.planoRecebimento ? LABEL_PLANO[obra.planoRecebimento as Plano] : "—"} → ${LABEL_PLANO[d.plano]}`);

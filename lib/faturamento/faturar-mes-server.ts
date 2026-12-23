@@ -23,6 +23,7 @@ import { contratoCobraNaCompetencia, passoCobranca, rotuloReferencia, valorMensa
 import { contratosJaCobrados, contratosQueCobram, gerarMedicaoDeContratos, itensDosContratos, montarFatura, valoresPrevistos, type PreCargaFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
 import { faturaDaOs, faturaDoOrcamento, numeroFatura, SELECT_ORC } from "@/lib/faturamento/fatura";
 import { itensFaturaveisDasOs, orcamentosComFatura, osJaFaturadasEmLote } from "@/lib/faturamento-os";
+import { msgCobradoPelaObra, obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 import { lembrarRegimeDoCliente, retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import type { MemoLeituras } from "@/lib/memo-leituras";
 import { travasFaturarOrcamentos, travasFaturarOs } from "@/lib/pedido-cliente/server";
@@ -172,7 +173,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   // As travas (pedido do cliente, material de campo a conferir) e o que a montagem da fatura lê de cada OS, em lote
   const idsComValor = osComValor.map(({ os }) => os.id);
   const osDosOrcamentos = orcamentosAbertos.map((o) => o.osGerada?.id).filter((id): id is string => !!id);
-  const [travasOs, travasOrcamento, travasCampo, jaFaturadas, osDaSelecao] = await Promise.all([
+  const [travasOs, travasOrcamento, travasCampo, jaFaturadas, osDaSelecao, obras] = await Promise.all([
     travasFaturarOs(empresaId, idsComValor),
     travasFaturarOrcamentos(empresaId, orcamentosAbertos.map((o) => o.id)),
     travasFaturarCampoDasOs([...idsComValor, ...osDosOrcamentos]),
@@ -181,6 +182,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
       where: { id: { in: idsComValor }, empresaId, status: "CONCLUIDA", emGarantia: false },
       select: { id: true, numero: true, clienteId: true, contratoId: true, dataConclusao: true },
     }),
+    obrasQueCobram(empresaId, orcamentosAbertos.map((o) => o.id)),
   ]);
   const pre: PreCargaFatura = { os: new Map(osDaSelecao.map((o) => [o.id, o])), jaFaturadas, itens: itensDasOs, itensContratos, previstos, vigente, orcamentos: new Map(orcamentosAbertos.map((o) => [o.id, o])) };
   const memo: MemoLeituras = new Map();
@@ -197,7 +199,8 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   for (const orc of orcamentosAbertos) {
     const f = faturaDoOrcamento(orc);
     if (f.valorLiquido <= 0) continue;
-    const bloqueio = travasOrcamento.get(orc.id) ?? (orc.osGerada ? travasCampo.get(orc.osGerada.id) ?? null : null);
+    const obra = obras.get(orc.id);
+    const bloqueio = (obra ? msgCobradoPelaObra(obra.numero) : null) ?? travasOrcamento.get(orc.id) ?? (orc.osGerada ? travasCampo.get(orc.osGerada.id) ?? null : null);
     const os = orc.osGerada;
     add(orc.clienteId, {
       chave: `orcamento:${orc.id}`, tipo: "orcamento", id: orc.id, titulo: `Orçamento ${orc.codigo}`,
