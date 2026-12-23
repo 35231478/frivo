@@ -3,9 +3,9 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, FileBadge, KeyRound, Loader2, Power, RefreshCw } from "lucide-react";
+import { AlertTriangle, Calculator, FileBadge, KeyRound, Loader2, Power, RefreshCw } from "lucide-react";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
-import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
+import { CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { BuscaSimplesUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
@@ -14,6 +14,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import type { PeriodoTela } from "@/lib/periodo";
 import { LABEL_SITUACAO_RECEBIDA, serieNumero, SITUACOES_RECEBIDA, TOM_SITUACAO_RECEBIDA, type TipoNotaRecebida } from "@/lib/notas-recebidas/regras";
 import { LABEL_MANIFESTACAO } from "@/lib/notas-recebidas/nfe";
@@ -27,10 +28,13 @@ const TOM_PILL = { atencao: "atencao", ok: "ok", info: "acento" } as const;
 /**
  * O ALTO DE NOTAS RECEBIDAS (o cabeçalho padrão das listas): título com o ⓘ, total, busca e Filtros (Situação); à
  * direita "Atualizar lista", que busca agora no PlugNotas (só com a busca ligada), e em Mais ações o "Reprocessar
- * pela chave" das NF-e (PR4, quem cuida do fiscal, com a busca das NF-e ligada).
+ * pela chave" das NF-e (PR4, quem cuida do fiscal, com a busca das NF-e ligada) e o "Enviar ao contador" (prova de
+ * 22/12: o pacote do mês já leva as notas recebidas; faltava a entrada aqui, como na NF-e emitida).
  */
-export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = false }: {
+export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = false, podeContador = false }: {
   total: number; ajuda?: ReactNode; podeAtualizar: boolean; podeReprocessar?: boolean;
+  /** Configurações › Gerenciar: quem envia o pacote do mês ao contador */
+  podeContador?: boolean;
 }) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
@@ -42,6 +46,11 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
     etiqueta: () => `Situação: ${SITUACOES.find((o) => o.value === sp.get("situacao"))?.label ?? ""}`,
     render: () => <FiltroSelectUrl param="situacao" vazio="Todas as situações" rotulo="Situação" className="w-full" opcoes={SITUACOES} />,
   }];
+
+  const acoes: AcaoLista[] = [
+    ...(podeReprocessar ? [{ id: "reprocessar", rotulo: "Reprocessar pela chave", icone: KeyRound, onClick: () => setReprocessando(true), dados: { "data-reprocessar-chave": "" } }] : []),
+    ...(podeContador ? [{ id: "contador", rotulo: "Enviar ao contador", icone: Calculator, href: hrefSecaoConfig("contador"), dados: { "data-enviar-contador": "" } }] : []),
+  ];
 
   async function atualizar() {
     setAtualizando(true);
@@ -64,9 +73,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
         titulo="Notas recebidas" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
         filtros={<BotaoFiltros tela="notas-recebidas" filtros={filtros} navegar={navegar} />}
-        maisAcoes={podeReprocessar ? (
-          <MaisAcoes acoes={[{ id: "reprocessar", rotulo: "Reprocessar pela chave", icone: KeyRound, onClick: () => setReprocessando(true), dados: { "data-reprocessar-chave": "" } }]} />
-        ) : null}
+        maisAcoes={acoes.length ? <MaisAcoes acoes={acoes} /> : null}
         novo={podeAtualizar ? (
           <button type="button" onClick={atualizar} disabled={atualizando} className="btn-primary shrink-0 h-9 py-0" data-atualizar-recebidas>
             {atualizando ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <RefreshCw className="w-4 h-4" aria-hidden />}

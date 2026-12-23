@@ -70,7 +70,8 @@ export default async function FinanceiroDashboardPage() {
       );
       case "saldo": return <SecaoSaldo d={d as DadosBloco["saldo"]} verExtrato={podeVer("financeiro", "fluxoCaixa")} />;
       case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} />;
-      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} />;
+      // A barra abre a Visão de competência (a mesma soma) para quem a vê: Financeiro › Fluxo de caixa
+      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} naCompetencia={podeVer("financeiro", "fluxoCaixa")} />;
       default: return null;
     }
   }

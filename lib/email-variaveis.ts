@@ -1,4 +1,4 @@
-import { TEMPLATES_PADRAO, VARIAVEIS_DISPONIVEIS, VARIAVEIS_HTML, blocoPixDoBoleto } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, VARIAVEIS_DISPONIVEIS, VARIAVEIS_HTML, blocoPixDaEmpresa, blocoPixDoBoleto } from "@/lib/email-templates";
 import { htmlParaTexto } from "@/lib/email-texto";
 
 /**
@@ -64,7 +64,7 @@ export const AMOSTRA_EMAIL: Record<VariavelEmail, string> = {
   obra: "Obra Edifício Exemplo", medicao: "Medição 2", periodo: "01/06/2026 a 30/06/2026", aditivo: "Aditivo 1",
   autor_comentario: "Maria Souza", mensagem_comentario: "A visita ficou para quinta-feira.", anexos_comentario: "",
   agendamento_nome: "Fechamento do mês", mensagem_pacote: "<p>O pacote tem 12 notas e 3 extratos.</p>", link_pacote: "#",
-  numero_nota: "1234", referencia: "Junho/2026",
+  numero_nota: "1234", referencia: "Junho/2026", pix_empresa: blocoPixDaEmpresa("financeiro@empresa.com.br"),
   data_visita: "terça-feira, 23/12/2026 às 14:00",
   valor_atual: "R$ 1.250,00", valor_novo: "R$ 1.305,75", indice_reajuste: "IPCA", percentual_reajuste: "4,46%",
 };

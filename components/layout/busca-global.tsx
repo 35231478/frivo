@@ -13,7 +13,7 @@ import type { GrupoResultado, RespostaBusca } from "@/lib/busca/global";
 const ESPERA_MS = 300;
 
 /**
- * Busca do topo (auditoria 05/12, D1): clientes, OS, equipamentos e orçamentos numa caixa só, agrupados.
+ * Busca do topo (auditoria 05/12, D1): telas, clientes, OS, equipamentos, orçamentos, contas e fornecedores numa caixa só, agrupados.
  * O servidor (/api/busca) decide o que cada pessoa vê (permissão, módulo ligado, escopo "Ver só os próprios").
  * Teclado: setas sobem e descem, Enter abre o escolhido, Esc fecha. No celular, a lupa abre o campo por cima do topo.
  */
@@ -106,7 +106,7 @@ export function BuscaGlobal() {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
         <input
           ref={campo} type="search" value={valor} placeholder="Pesquisar..." autoComplete="off"
-          aria-label="Pesquisar clientes, OS, equipamentos e orçamentos"
+          aria-label="Pesquisar telas e registros"
           role="combobox" aria-expanded={mostrarPainel} aria-controls="busca-global-resultados" aria-autocomplete="list"
           onChange={(e) => { setValor(e.target.value); setAberto(true); }}
           onFocus={() => setAberto(true)}

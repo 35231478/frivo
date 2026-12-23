@@ -142,6 +142,24 @@ describe("Inadimplentes: as ações", () => {
     expect($("[data-modal-lembrete]")).toBeNull();
   });
 
+  it("Enviar lembrete por e-mail: com o e-mail da empresa ativo o Frivo envia; a falha aparece e não fecha", async () => {
+    const chamadas: any[] = [];
+    let resposta = new Response(JSON.stringify({ erro: "O e-mail não saiu." }), { status: 422 });
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { chamadas.push([url, init?.method, init?.body && JSON.parse(String(init.body))]); return resposta; }));
+    await montar({ analise: analisarInadimplentes([conta("cr-1", { clienteEmail: "financeiro@a.exemplo" })], AGORA), remetente: { empresa: "Polar", pix: null, emailAtivo: true } });
+    await menuCliente("a");
+    await clicar($("[data-enviar-lembrete=a]"));
+    expect(txt($("[data-lembrete-email]"))).toBe("Enviar por e-mail");
+    await clicar($("[data-lembrete-email]"));
+    await esperar();
+    expect(txt($("[data-erro-lembrete]"))).toBe("O e-mail não saiu.");
+    resposta = new Response(JSON.stringify({ registradas: 1, para: "financeiro@a.exemplo" }), { status: 200 });
+    await clicar($("[data-lembrete-email]"));
+    await esperar();
+    expect($("[data-modal-lembrete]")).toBeNull();
+    expect(semPreferencias(chamadas)[1]).toEqual(["/api/financeiro/inadimplentes/lembrete", "POST", { clienteId: "a", contas: ["cr-1"], canal: "email", enviar: true }]);
+  });
+
   it("caçada K-1: duplo clique no WhatsApp abre uma janela e registra uma vez; o erro destrava", async () => {
     const abrir = vi.fn();
     vi.stubGlobal("open", abrir);

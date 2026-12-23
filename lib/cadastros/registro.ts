@@ -939,7 +939,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Igual às categorias financeiras (a outra classificação da despesa): qualquer usuário logado lê
     // (seletor da conta a pagar e da nota de compra); gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/financeiro/centros-custo",
-    busca: ["nome", "codigo"], criarOutro: true,
+    busca: ["nome", "codigo"], detalheSugestao: "codigo", criarOutro: true,
     incluir: { _count: { select: { contasPagar: true } } },
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Obra Shopping Norte, Frota, Administrativo" },

@@ -364,6 +364,7 @@ export const MSG_INADIMPLENTES = {
   semEmail: "Sem e-mail de cobrança no cadastro do cliente.",
   nadaEscolhido: "Escolha ao menos uma conta.",
   lembreteRegistrado: (n: number) => (n === 1 ? "Lembrete registrado no histórico da conta." : `Lembrete registrado no histórico das ${n} contas.`),
+  lembreteEnviado: (para: string) => `Lembrete enviado para ${para}.`,
   semHistorico: "Nenhuma cobrança registrada para este cliente.",
   falhaHistorico: "Não foi possível ler o histórico. Tente de novo.",
   vazioAndamento: "Nenhuma cobrança em andamento.",
