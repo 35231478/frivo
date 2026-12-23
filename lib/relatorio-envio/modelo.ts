@@ -17,9 +17,14 @@ export const CORPO_ANTIGO_OS_CONCLUIDA =
 
 const fabrica = (tipo: string) => TEMPLATES_PADRAO.find((t) => t.tipo === tipo)!;
 
+/** O mesmo texto de fábrica depois da revisão de linguagem de 22/12/2026, ainda sem a mensagem da empresa */
+export const CORPO_ANTIGO_OS_CONCLUIDA_REVISADO =
+  "<p>Olá, <strong>{{cliente_nome}}</strong>.</p><p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; a confirmação do recebimento fica no fim da página.</p>";
+const CORPOS_ANTIGOS: readonly string[] = [CORPO_ANTIGO_OS_CONCLUIDA, CORPO_ANTIGO_OS_CONCLUIDA_REVISADO];
+
 /** A cópia nunca editada do texto antigo vale como o texto de fábrica de hoje, na tela e no envio. O editado fica como está. */
 export function modeloAtual<T extends { tipo: string; corpo: string }>(t: T): T {
-  return t.tipo === TEMPLATE_AUTOMATICO && t.corpo === CORPO_ANTIGO_OS_CONCLUIDA ? { ...t, corpo: fabrica(t.tipo).corpo } : t;
+  return t.tipo === TEMPLATE_AUTOMATICO && CORPOS_ANTIGOS.includes(t.corpo) ? { ...t, corpo: fabrica(t.tipo).corpo } : t;
 }
 
 const editado = (t: ModeloSalvo) => { const a = modeloAtual(t), f = fabrica(t.tipo); return a.assunto !== f.assunto || a.corpo !== f.corpo; };

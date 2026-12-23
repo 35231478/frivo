@@ -220,7 +220,7 @@ describe.skipIf(!URL_PG)("Números que saem do sistema: comissão, estoque e lic
       expect(r.status, r.texto).toBe(201);
       return r.json.id as string;
     };
-    // 21h de Brasília = meia-noite UTC do dia seguinte
+    // 21h de Brasília = meia-noite UTC do dia seguinte: o instante leva 1 milésimo, para não ser lido como dia sem hora (lib/fuso)
     const hoje = await nova({ numero: "PE 1/2026", sessaoEm: "2026-12-31T21:00", valorEstimado: "100.000,01", valorProposta: "91.333,33" });
     await nova({ numero: "PE 2/2026", sessaoEm: "2026-12-31T23:30", valorEstimado: "5.000,00" });
     const lista = (await chamar("licitacoes", "GET")).json.licitacoes;

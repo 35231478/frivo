@@ -63,7 +63,7 @@ export const temDespesaDeCampo = (c: { despesaCampo?: { id: string } | null; _co
  */
 export function motivoNaoCancelarContaPagar(c: ContaPagarSituacao): string | null {
   if (c.status === "CANCELADO") return "Esta conta já está cancelada.";
-  if (c.status === "PAGO_TOTAL") return "Conta paga não pode ser cancelada.";
+  if (c.status === "PAGO_TOTAL") return "Conta paga: estorne o pagamento antes de cancelar.";
   if (c.status === "PAGO_PARCIAL" || Number(c.valorPago ?? 0) > 0) return MSG_CANCELAR_COM_PAGAMENTO;
   return null;
 }
@@ -260,6 +260,8 @@ export interface SaidaContrato {
   /** a cobrança do mês corrente e as de antes, ainda não faturadas: ficam (como no Conta Azul, a parcela atual fica) */
   ficam?: number;
   valorFicam?: number;
+  /** D5: o modal do Encerrar já sugere o proporcional (a dica de editar a parcela não aparece) */
+  proporcionalSugerido?: boolean;
   /** OS do contrato que já andaram: seguem */
   osSeguem: string[];
 }
@@ -281,7 +283,8 @@ export function avisosSaidaContrato(s: SaidaContrato): string[] {
     const um = s.ficam === 1, qtd = pl(s.ficam, "cobrança", "cobranças"), valor = formatarMoeda(s.valorFicam ?? 0);
     const fica = um ? "Fica" : "Ficam", faturada = um ? "faturada" : "faturadas", sai = um ? "sai" : "saem";
     a.push(`${fica} ${qtd} deste mês ou de antes (${valor}), ainda não ${faturada}: ${sai} no Faturar o mês.`);
-    a.push("Para cobrar só a parte usada do mês, edite o valor só desta parcela antes de faturar.");
+    // D5: ao Encerrar, o proporcional já vem sugerido no modal (a dica fica para Suspenso e os outros)
+    if (!s.proporcionalSugerido) a.push("Para cobrar só a parte usada do mês, edite o valor só desta parcela antes de faturar.");
   }
   if (seguem.length) {
     const qtd = pl(seguem.length, "OS já em andamento", "OS já em andamento");

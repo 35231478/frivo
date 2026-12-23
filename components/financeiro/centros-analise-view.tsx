@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SalvarPersonalizado } from "@/components/financeiro/relatorios-personalizados";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,7 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
             <p className="text-sm text-ink-muted">{SUB_CENTROS}</p>
           </div>
         </div>
-        <Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link>
+        <div className="flex items-center gap-2"><SalvarPersonalizado nome={TITULO_CENTROS} /><Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link></div>
       </div>
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-centros>
@@ -146,7 +147,7 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
                   <tr>
                     <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 min-w-[11rem]">Centro de custo</th>
                     {p.meses.map((m) => <th key={m.mes} className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">{m.rotulo}</th>)}
-                    <th className="text-right font-semibold px-3 py-2 border-l border-surface-border">Total</th>
+                    <th className="text-right font-semibold px-3 py-2 border-l border-surface-border" data-total-preso="">Total</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-border">
@@ -154,14 +155,14 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
                     <tr key={l.id} data-saldo-centro={l.id}>
                       <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink whitespace-nowrap">{l.nome}</th>
                       {l.saldoMes.map((v, i) => <td key={i} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", v < 0 && "text-atrasado")}>{valor(v)}</td>)}
-                      <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border font-semibold", l.saldo < 0 && "text-atrasado")}>{valor(l.saldo)}</td>
+                      <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border font-semibold", l.saldo < 0 && "text-atrasado")} data-total-preso="">{valor(l.saldo)}</td>
                     </tr>
                   ))}
                   {p.linhas.length > 1 && (
                     <tr className="bg-surface-alt/60 font-semibold">
                       <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2">Total</th>
                       {p.meses.map((m) => <td key={m.mes} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", m.saldo < 0 && "text-atrasado")}>{valor(m.saldo)}</td>)}
-                      <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", p.total.saldo < 0 && "text-atrasado")}>{valor(p.total.saldo)}</td>
+                      <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", p.total.saldo < 0 && "text-atrasado")} data-total-preso="">{valor(p.total.saldo)}</td>
                     </tr>
                   )}
                 </tbody>

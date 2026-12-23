@@ -3,7 +3,7 @@
  * NFS-e PR3 — tela: o card "Notas fiscais (NFS-e)" (medição e OS) e o modal "Emitir NFS-e", num DOM
  * de verdade:
  *  - cada nota com status, nº + código de verificação e PDF/XML (só autorizada), motivo da rejeição
- *    com o convite a reemitir, "Atualizar status" enquanto processa, Homologação, conta a receber;
+ *    com o convite a reemitir, "Atualizar situação" enquanto processa, Homologação, conta a receber;
  *  - o botão só com Financeiro › Fiscal; OS sem medição explica o caminho;
  *  - o modal: ambiente, tomador, o que falta (com o link), item sem serviço → escolher o serviço,
  *    "vão sair N notas" (uma por código), discriminação editável com o limite, o envio e o 409;
@@ -29,9 +29,9 @@ const base = {
   itens: [{ descricao: "Higienização", valorTotal: 300 }, { descricao: "Manutenção", valorTotal: 100 }],
   eventos: [{ tipo: "ENVIO", status: "PROCESSANDO", mensagem: "Enviada ao PlugNotas (Homologação (testes)) · protocolo p-1.", criadoEm: "2026-10-29T13:00:00Z", usuario: { nome: "Ana" } }],
 };
-const AUTORIZADA = { ...base, id: "n1", status: "CONCLUIDO", statusLabel: "Autorizada", numero: "1001", codigoVerificacao: "AB12-CD34" };
-const REJEITADA = { ...base, id: "n2", status: "REJEITADO", statusLabel: "Rejeitada", codigoTributacao: "140601", codigoLc116: "14.06", valorDesconto: 0, valorServicos: 600, motivo: "Código de tributação inválido para o município" };
-const PROCESSANDO = { ...base, id: "n3", status: "PROCESSANDO", statusLabel: "Processando na prefeitura", contaReceber: null };
+const AUTORIZADA = { ...base, id: "n1", status: "CONCLUIDO", statusLabel: "Emitida", numero: "1001", codigoVerificacao: "AB12-CD34" };
+const REJEITADA = { ...base, id: "n2", status: "REJEITADO", statusLabel: "Falha na emissão", codigoTributacao: "140601", codigoLc116: "14.06", valorDesconto: 0, valorServicos: 600, motivo: "Código de tributação inválido para o município" };
+const PROCESSANDO = { ...base, id: "n3", status: "PROCESSANDO", statusLabel: "Em transmissão", contaReceber: null };
 
 const PREVIA = {
   medicao: { id: "m1", numero: "MED-2026-0012", status: "PC_RECEBIDO" }, ambiente: "HOMOLOGACAO", ambienteLabel: "Homologação (testes)",
@@ -100,7 +100,7 @@ describe("as notas da medição", () => {
   it("autorizada: nº, código de verificação, PDF/XML pelo nosso servidor; valor com desconto; Homologação; conta a receber", async () => {
     await montar();
     const n = nota("n1");
-    expect(texto(n.querySelector("p"))).toBe("Código 140101 (LC 116 14.01)AutorizadaHomologação");
+    expect(texto(n.querySelector("p"))).toBe("Código 140101 (LC 116 14.01)EmitidaHomologação");
     expect(texto(n.querySelector("[data-autorizada]"))).toContain("NFS-e nº 1001Código de verificação AB12-CD34");
     expect((n.querySelector('[data-baixar="pdf"]') as HTMLAnchorElement).getAttribute("href")).toBe("/api/fiscal/notas/n1/arquivo?tipo=pdf");
     expect((n.querySelector('[data-baixar="xml"]') as HTMLAnchorElement).getAttribute("href")).toBe("/api/fiscal/notas/n1/arquivo?tipo=xml");
@@ -128,10 +128,10 @@ describe("as notas da medição", () => {
     expect(texto(n)).toContain("Código 140601 (LC 116 14.06)");
   });
 
-  it("processando: 'Atualizar status' consulta o PlugNotas e recarrega", async () => {
+  it("processando: 'Atualizar situação' consulta o PlugNotas e recarrega", async () => {
     await montar();
     const antes = (fetch as any).mock.calls.length;
-    lista = { ...lista, notas: [AUTORIZADA, REJEITADA, { ...PROCESSANDO, status: "CONCLUIDO", statusLabel: "Autorizada", numero: "1003" }] };
+    lista = { ...lista, notas: [AUTORIZADA, REJEITADA, { ...PROCESSANDO, status: "CONCLUIDO", statusLabel: "Emitida", numero: "1003" }] };
     // processando: sem nº, sem PDF/XML e sem motivo
     expect(nota("n3").querySelector("[data-autorizada]")).toBeNull();
     expect(nota("n3").querySelector("[data-baixar]")).toBeNull();
@@ -148,7 +148,7 @@ describe("as notas da medição", () => {
     await montar();
     await act(async () => { await vi.advanceTimersByTimeAsync(5_900); });
     expect(enviados).toEqual([]);
-    lista = { ...lista, notas: [AUTORIZADA, { ...PROCESSANDO, status: "CONCLUIDO", statusLabel: "Autorizada", numero: "1003" }] };
+    lista = { ...lista, notas: [AUTORIZADA, { ...PROCESSANDO, status: "CONCLUIDO", statusLabel: "Emitida", numero: "1003" }] };
     await act(async () => { await vi.advanceTimersByTimeAsync(200); });
     await esperar();
     expect(enviados.map((e) => e.url)).toEqual(["/api/fiscal/notas/n3/consultar"]);
@@ -162,7 +162,7 @@ describe("as notas da medição", () => {
     await montar();
     for (let i = 0; i < 31; i++) { await act(async () => { await vi.advanceTimersByTimeAsync(6_000); }); await esperar(); }
     expect(enviados).toHaveLength(30);
-    expect(texto(document.querySelector("[data-nfse-notas]"))).toContain("A prefeitura ainda está processando. Use “Atualizar status” daqui a pouco.");
+    expect(texto(document.querySelector("[data-nfse-notas]"))).toContain("A prefeitura ainda está processando. Use “Atualizar situação” daqui a pouco.");
     // o botão volta a contar do zero
     await clicar(nota("n3").querySelector('[data-acao="atualizar-status"]'));
     await act(async () => { await vi.advanceTimersByTimeAsync(6_000); });
@@ -287,10 +287,10 @@ describe("o modal Emitir NFS-e", () => {
     await abrirModal();
     const p = modal()!.querySelector("[data-pendencias]")!;
     expect([...p.querySelectorAll("[data-pendencia]")].map((li) => [li.getAttribute("data-pendencia"), texto(li)])).toEqual([
-      ["tomador", "• Endereço do cliente: CEP.Editar o cliente"],
+      ["tomador", "• Endereço do cliente: CEP.Exige a permissão Clientes › Editar."],
       ["emitente", "• A integração com o PlugNotas não está configurada neste servidor (falta o token). Avise o suporte."],
     ]);
-    expect((p.querySelector('a[href="/clientes/c1/editar"]') as HTMLAnchorElement).target).toBe("_blank");
+    expect(p.querySelector('[data-completar-sem-permissao]')).not.toBeNull(); // 22/12: o cliente se completa ali mesmo (completar-cliente-ui)
     expect(confirmar().disabled).toBe(true);
     // o serviço do item é o campo COM BUSCA da casa: escolher é abrir a lista e clicar
     const sel = p.querySelector('[data-item-sem-servico="i9"] [data-seletor-cadastro]')!;

@@ -247,6 +247,7 @@ const ordemLinha = (a: LinhaExtrato, b: LinhaExtrato) =>
  * O extrato do período para as contas escolhidas (ids e/ou CONTA_EM_BRANCO).
  * - `contas`: TODAS as contas da empresa (a data do "(Em branco)" sai de todas, como no saldo da Parte 1);
  * - `realizados`: os movimentos realizados até o fim do período (desde o começo do saldo);
+ * - `anteriores`: o realizado de antes do período já somado por dia (movimentosSomadosPorDia), só para o saldo anterior;
  * - `abertos`: as linhas em aberto (linhasEmAberto), de todas as datas.
  * O saldo final bate com saldosNoDia no último dia do período (o teste confere).
  */
@@ -257,7 +258,7 @@ export function montarExtrato(p: {
    * Os realizados de ANTES do período já somados por conta e dia (lib/financeiro/movimentos-server ›
    * movimentosSomadosPorDia): só entram no saldo anterior, então não precisam vir um a um
    */
-  anteriores?: Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[];
+  anteriores?: readonly Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[];
   /** O saldo do "(Em branco)" antes do primeiro movimento dele (lib/financeiro/movimentos › abrirContas) */
   aberturaEmBranco?: AberturaEmBranco | null;
 }): Extrato {

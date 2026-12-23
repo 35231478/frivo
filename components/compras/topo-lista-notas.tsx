@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
-import { BuscaUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { BuscaSimplesUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { Drawer } from "@/components/ui/drawer";
 import { ImportarNota } from "@/components/compras/importar-nota";
 import { LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
@@ -50,7 +50,7 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, verRe
     <>
       <CabecalhoLista
         titulo="Notas de compra" ajuda={ajuda} total={total} carregando={pendente}
-        busca={<BuscaUrl lista="notas-compra" placeholder="Pesquisar notas" rotulo="Pesquisar nº, fornecedor, CNPJ ou chave" />}
+        busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar nº, fornecedor, CNPJ ou chave" />}
         filtros={<BotaoFiltros tela="notas-compra" filtros={filtros} navegar={navegar} paramsExtras={["semObra"]} />}
         novo={podeImportar ? (
           <BotaoNovo rotulo="Importar NF de compra" onClick={() => setImportando(true)} dados={{ "data-importar-xml": "" }}

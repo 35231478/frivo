@@ -151,8 +151,15 @@ export const clienteSchema = z.object({
   tipoPessoa: z.nativeEnum(TipoPessoa),
   // VO-30: sem teto, a lista e os PDFs recebiam o texto inteiro (o robô cadastrou 5.000 letras)
   nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).transform(caixaNome),
-  nomeFantasia: z.string().max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).optional().transform(caixaNome),
-  cpfCnpj: z.string().min(11, "CPF/CNPJ inválido"),
+  // Em branco grava nulo, como no cadastro rápido: "" no lugar do nome deixava o cliente sem nome nas listas e seletores
+  nomeFantasia: z.string().max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).nullish()
+    .transform((v) => (v === undefined ? v : caixaNome(v) || null)),
+  // Frente F, item 5: o cadastro estrangeiro tem documento livre (o CPF/CNPJ é conferido em lib/clientes/documento-server).
+  // Tela única (22/12): não é obrigatório; vazio grava sem documento (a nota e o boleto pedem na hora de emitir)
+  cpfCnpj: z.string().trim().max(40, "Documento longo demais").nullish().transform((v) => v || null),
+  pais: z.string().trim().max(60).optional().nullable(),
+  /** Frente F, item 5: o perfil Transportadora do cadastro único (o Fornecedor vem à parte: `perfilFornecedor`) */
+  perfilTransportadora: z.boolean().optional(),
   inscricaoEstadual: z.string().optional(),
   // Informações fiscais (todas opcionais/nulas; alimentam a NFS-e). Salvas no create e no edit.
   optanteSimples: z.boolean().optional().nullable(),
@@ -310,6 +317,8 @@ export const contratoSchema = z.object({
   clienteId: z.string({ required_error: "Cliente é obrigatório" }).min(1, "Cliente é obrigatório"),
   /** OR-07: só ao criar, o orçamento aprovado de onde o contrato nasce (a edição ignora; lib/contratos/do-orcamento-server) */
   origemOrcamentoId: z.string().trim().optional().nullable().transform((v) => v || null),
+  /** Só ao criar: a licitação ganha de onde o contrato nasce (lib/licitacoes/contrato-server) */
+  origemLicitacaoId: z.string().trim().optional().nullable().transform((v) => v || null),
   numero: z.string().min(1, "Número é obrigatório"),
   tipo: z.nativeEnum(TipoContrato),
   status: z.nativeEnum(StatusContrato).default(StatusContrato.ATIVO),
@@ -416,8 +425,13 @@ export const contratoSchema = z.object({
   reajusteIndice: z.preprocess((v) => (v === "" || v == null ? null : v), z.nativeEnum(IndiceReajuste).nullable()).default(null),
   reajustePercentual: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(null),
   reajusteMesAniversario: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).max(12).nullable()).default(null),
+  reajusteExigeAceite: z.boolean().default(false),
   reajusteNotificar: z.boolean().default(false),
   reajusteNotificarDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(null),
+
+  // D5: a multa de rescisão (só a sugestão do Encerrar a usa). Ausente = não mexe; vazio = sem multa
+  multaRescisaoTipo: z.preprocess((v) => (v === "" ? null : v), z.enum(["VALOR", "PERCENTUAL"]).nullable()).optional(),
+  multaRescisao: z.preprocess((v) => (v === "" ? null : v == null ? v : Number(v)), z.number().nonnegative("A multa não pode ser negativa.").max(99999999, "Multa muito alta.").nullable()).optional(),
 
   // Alertas e renovação
   alertaDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(30),
@@ -893,6 +907,8 @@ export const acaoMedicaoSchema = z.object({
   acao: z.enum([
     "ENVIAR", "APROVAR_MANUAL", "REGISTRAR_PC", "REGISTRAR_NF",
     "REGISTRAR_BOLETO", "REGISTRAR_PAGAMENTO", "CANCELAR",
+    // CE-07: desfazer o último passo registrado à mão
+    "VOLTAR_RASCUNHO", "DESFAZER_NF", "DESFAZER_BOLETO",
   ]),
   // Campos contextuais conforme a ação
   pcNumero: z.string().optional().nullable(),
@@ -1221,7 +1237,11 @@ export type OsPrazoInput = z.infer<typeof osPrazoSchema>;
  * Só os campos que se corrigem de dentro da OS e do orçamento, sem abrir o cadastro. Parciais (só o que
  * mudou vem no corpo) e estritos (campo fora da lista = 400): a edição completa continua no cadastro.
  */
-export const clienteContextoSchema = clienteSchema.pick({ telefone: true, celular: true, email: true }).partial().strict();
+export const clienteContextoSchema = clienteSchema.pick({
+  telefone: true, celular: true, email: true,
+  // 22/12: o que a nota fiscal e o boleto exigem, completado de dentro da emissão (components/clientes/completar-cliente)
+  tipoPessoa: true, cpfCnpj: true, cep: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true,
+}).partial().strict();
 export const contatoContextoSchema = contatoClienteSchema.pick({ nome: true, cargo: true, telefone: true, email: true }).partial().strict();
 export const unidadeContextoSchema = unidadeSchema
   .pick({ nome: true, cep: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true }).partial().strict();

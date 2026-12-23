@@ -28,7 +28,9 @@ import { textoDeErroParaTela } from "@/lib/ui/erro-generico";
  */
 
 export type TipoToast = "sucesso" | "erro" | "info";
-interface ItemToast { id: number; mensagem: string; tipo: TipoToast }
+/** Um botão no toast (ex.: "Desfazer"): clicar roda a ação e fecha o toast */
+export interface AcaoToast { rotulo: string; onClick: () => void }
+interface ItemToast { id: number; mensagem: string; tipo: TipoToast; acao?: AcaoToast }
 export interface OpcoesConfirmar {
   mensagem: string;
   titulo?: string;
@@ -37,6 +39,8 @@ export interface OpcoesConfirmar {
   cancelarTexto?: string;
   /** Ação destrutiva: botão vermelho. */
   perigo?: boolean;
+  /** Só avisa (o motivo de não poder): um botão para fechar */
+  soAviso?: boolean;
   /** D15: sem entrada própria no histórico (a pergunta do voltar de uma camada: quem a chamou trata o voltar) */
   semVoltar?: boolean;
 }
@@ -62,15 +66,15 @@ let hosts = 0;
 const avisar = () => ouvintes.forEach((f) => f());
 
 /** Mostra um toast no canto da tela (some sozinho; "erro" fica mais tempo). */
-export function toast(mensagem: string, tipo: TipoToast = "sucesso") {
+export function toast(mensagem: string, tipo: TipoToast = "sucesso", acao?: AcaoToast) {
   const id = proximoId++;
   // O erro genérico da API ("Não autorizado", "Dados inválidos") sai com a frase da casa e a ação
-  estado.toasts = [...estado.toasts, { id, mensagem: tipo === "erro" ? textoDeErroParaTela(mensagem) : mensagem, tipo }];
+  estado.toasts = [...estado.toasts, { id, mensagem: tipo === "erro" ? textoDeErroParaTela(mensagem) : mensagem, tipo, acao }];
   avisar();
   setTimeout(() => {
     estado.toasts = estado.toasts.filter((t) => t.id !== id);
     avisar();
-  }, tipo === "erro" ? 7000 : 4000);
+  }, tipo === "erro" || acao ? 7000 : 4000);
 }
 
 /** Confirmação no padrão da casa. Resolve true (confirmou) ou false (cancelou/fechou). */
@@ -169,6 +173,12 @@ export function Avisos({ noCorpo = false }: {
               className={cn("pointer-events-auto flex items-start gap-2 max-w-sm text-sm font-medium rounded-card px-4 py-3 shadow-card-hover animate-in fade-in slide-in-from-top-2", COR[t.tipo])}>
               <Icone className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="whitespace-pre-wrap">{t.mensagem}</span>
+              {t.acao && (
+                <button type="button" data-toast-acao className="shrink-0 font-semibold underline underline-offset-2 hover:opacity-80"
+                  onClick={() => { estado.toasts = estado.toasts.filter((x) => x.id !== t.id); avisar(); t.acao!.onClick(); }}>
+                  {t.acao.rotulo}
+                </button>
+              )}
               <button type="button" aria-label="Fechar" className="opacity-70 hover:opacity-100 shrink-0 relative before:absolute before:-inset-[14px] before:content-['']"
                 onClick={() => { estado.toasts = estado.toasts.filter((x) => x.id !== t.id); avisar(); }}>
                 <X className="w-4 h-4" />
@@ -181,7 +191,8 @@ export function Avisos({ noCorpo = false }: {
       {/* Confirmação */}
       {c && (
         // O padrão das janelas (lib/ui/janela.ts), na largura pequena: o título com a linha embaixo, a mensagem, e o
-        // rodapé com a linha em cima, o Cancelar à esquerda e a ação à direita
+        // rodapé com a linha em cima, o Cancelar à esquerda e a ação à direita. No celular, os dois na largura toda, a
+        // ação em cima (app/globals.css, data-confirmacao)
         <div className={`fixed inset-0 ${CAMADA.confirmacao} flex items-center justify-center p-4`} role="dialog" aria-modal="true" aria-label={c.titulo ?? "Confirmar"} data-confirmacao>
           <div className="absolute inset-0 bg-ink/40" onClick={() => responder(false)} />
           <div ref={caixa} className={cn("relative bg-white border border-surface-border rounded-card shadow-elevated w-full text-left whitespace-normal", CLASSE_JANELA.pequena)}>
@@ -192,11 +203,11 @@ export function Avisos({ noCorpo = false }: {
               <h3 className="font-display text-base font-semibold text-ink">{c.titulo ?? "Confirmar"}</h3>
             </div>
             <p className="px-5 py-4 text-sm text-ink-muted whitespace-pre-wrap">{c.mensagem}</p>
-            <div className="flex items-center justify-between gap-2 px-5 py-4 border-t border-surface-border" data-rodape-janela="">
-              <button type="button" autoFocus={confirmacaoQuePerde(c)} data-confirmar-nao data-cancelar-janela onClick={() => responder(false)}
+            <div className={cn("flex items-center gap-2 px-5 py-4 border-t border-surface-border", c.soAviso ? "justify-end" : "justify-between")} data-rodape-janela="">
+              {!c.soAviso && <button type="button" autoFocus={confirmacaoQuePerde(c)} data-confirmar-nao data-cancelar-janela onClick={() => responder(false)}
                 className="min-h-[44px] px-4 py-2.5 text-sm font-medium rounded-lg border border-surface-border text-ink hover:bg-surface-alt">
                 {c.cancelarTexto ?? "Cancelar"}
-              </button>
+              </button>}
               <button type="button" autoFocus={!confirmacaoQuePerde(c)} data-confirmar-sim onClick={() => responder(true)}
                 className={cn("min-h-[44px] px-4 py-2.5 text-sm font-semibold rounded-lg text-white",
                   c.perigo ? "bg-atrasado hover:brightness-95" : "bg-primary-500 hover:bg-primary-600")}>

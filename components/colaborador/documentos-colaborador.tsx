@@ -22,6 +22,8 @@ import {
 import { TIPO_CONTRATO_ASSINADO } from "@/lib/admissao/admissao-entrega-regras";
 import { GerarDocumento, type EmitidoDaTela, type ModeloDaLista } from "@/components/colaborador/gerar-documento";
 import { CancelarDocumento } from "@/components/colaborador/cancelar-documento";
+import { TIPOS_IMAGEM } from "@/lib/anexos";
+import { prepararDataUrl } from "@/lib/anexos-enviar";
 import type { DocumentoLinha } from "@/lib/colaborador/documentos-server";
 
 /** O contrato congelado no momento da assinatura, quando a pessoa veio pela admissão digital. */
@@ -31,7 +33,6 @@ export interface ContratoAssinado {
   assinadoPor: string | null;
 }
 
-const TAMANHO_MAX_MB = 8;
 
 /** A planilha dos documentos (TabelaPro: largura, mostrar/esconder e ordem por usuário); no celular, cartões */
 const COLUNAS_DOCUMENTOS: ColunaPro[] = [
@@ -45,16 +46,6 @@ const COLUNAS_DOCUMENTOS: ColunaPro[] = [
 export const AJUDA_DOCUMENTOS =
   "Os papéis desta pessoa num lugar só: o que o RH anexa aqui e o que o próprio colaborador mandou "
   + "pela admissão digital. Excluir tira o documento da ficha e guarda quem tirou e quando.";
-
-/** Lê o arquivo escolhido como data URL. O tipo real é conferido no servidor, pelos bytes. */
-function lerArquivo(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => (typeof r.result === "string" ? resolve(r.result) : reject(new Error("falhou")));
-    r.onerror = () => reject(new Error("falhou"));
-    r.readAsDataURL(file);
-  });
-}
 
 function SeloValidade({ data }: { data: string | null }) {
   const v = situacaoValidade(data);
@@ -515,17 +506,11 @@ function ModalAnexar({ colaboradorId, podeDisciplinar, onFechar, onPronto }: {
     const f = e.target.files?.[0];
     if (campo.current) campo.current.value = "";
     if (!f) return;
-    if (f.size > TAMANHO_MAX_MB * 1024 * 1024) {
-      setErro(`Arquivo muito grande. O limite é ${TAMANHO_MAX_MB} MB.`);
-      return;
-    }
     setErro("");
-    try {
-      setArquivo({ nome: f.name, dataUrl: await lerArquivo(f) });
-      if (!nome.trim()) setNome(f.name.slice(0, NOME_MAX));
-    } catch {
-      setErro("Não foi possível ler o arquivo.");
-    }
+    const p = await prepararDataUrl(f, { tipos: ["application/pdf", ...TIPOS_IMAGEM], mensagemTipo: "Envie um PDF ou uma imagem." });
+    if (!p.ok) { setErro(p.erro); return; }
+    setArquivo({ nome: p.nome, dataUrl: p.dataUrl });
+    if (!nome.trim()) setNome(p.nome.slice(0, NOME_MAX));
   }
 
   async function salvar() {

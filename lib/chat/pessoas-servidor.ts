@@ -91,9 +91,9 @@ export const citavelNaConversa = (u: QuemEscritorio, p: { usuarioId: string; tec
  * mensagem). A regra: se o técnico VÊ a OS no dia dele, conversa sobre ela; se não vê, o chip não aparece. A gravação
  * confere a mesma atribuição (`filtroEscopo`): o que o seletor oferece, o servidor aceita.
  */
-export const ondeAtividadesDoDia = (empresaId: string, tecnicoId: string, agora: Date = new Date()): Prisma.AtividadeOsWhereInput => ({
+export const ondeAtividadesDoDia = async (empresaId: string, tecnicoId: string, agora: Date = new Date()): Promise<Prisma.AtividadeOsWhereInput> => ({
   // Antes: um 2º OR na mesma chave apagava o filtro do técnico, e o seletor mostrava as OS dos outros (recusadas)
-  AND: [ondeMeuDia(empresaId, tecnicoId, agora), { ordemServico: { status: { not: "CANCELADA" } } }],
+  AND: [await ondeMeuDia(empresaId, tecnicoId, agora), { ordemServico: { status: { not: "CANCELADA" } } }],
 });
 
 /**
@@ -104,7 +104,7 @@ export const ondeAtividadesDoDia = (empresaId: string, tecnicoId: string, agora:
  */
 export async function osDoDiaDoTecnico(empresaId: string, tecnicoId: string, agora: Date = new Date()): Promise<OsDoDia[]> {
   const as = await prisma.atividadeOs.findMany({
-    where: ondeAtividadesDoDia(empresaId, tecnicoId, agora),
+    where: await ondeAtividadesDoDia(empresaId, tecnicoId, agora),
     orderBy: [{ dataAgendada: "asc" }, { criadoEm: "asc" }],
     select: {
       id: true, status: true, iniciadaEm: true, titulo: true, tipoOs: { select: { nome: true } },

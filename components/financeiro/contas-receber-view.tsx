@@ -44,7 +44,7 @@ import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelec
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
 import { CHAVES_RECEBER, totaisReceber } from "@/lib/listagem/totais-selecao";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
-import { recebidaEmParte, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { numeroNoConjunto, recebidaEmParte, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
 import {
   ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO, ROTULO_SITUACAO_FILTRO, SITUACOES_FILTRO_RECEBER, TELA_TABELA_RECEBER, TELA_TABELA_RECEBER_ANTIGA,
   migrarPreferenciaReceber, valorAReceber,
@@ -485,7 +485,7 @@ function ContasReceberCorpo({
       <BarraFiltros
         compacto
         periodo={<BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de vencimento." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar contas a receber" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         campos={<SeletorContas contas={opcoesConta} escolhidas={escolhidasConta} navegar={navegar} />}
         paramBusca="q" navegar={navegar}
         filtros={maisFiltros}
@@ -509,8 +509,9 @@ function ContasReceberCorpo({
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
                 { id: "vencimento", titulo: "Vencimento", largura: 132, ordenar: "vencimento" },
-                // Sem espaço (zoom de 125%, menu fixo), depois de as colunas de texto encolherem: sai a Forma, depois o Recebimento
                 { id: "recebimento", titulo: "Recebimento", largura: 140, ordenar: "recebimento", saiSemEspaco: 2 },
+                // Número da parcela: "3/12" (parcelado, repetição, contrato); contrato sem fim, só "7". Ordena pelo número; sem espaço, é a primeira a sair (o resumo já traz o número)
+                { id: "parcela", titulo: "Parcela", largura: 84, ordenar: "parcela", saiSemEspaco: 0, dica: "A posição da conta na série: parcela da venda, repetição ou cobrança do contrato. Contrato sem fim mostra só o número." },
                 { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
                 { id: "total", titulo: "Total (R$)", alinhar: "direita", largura: 112, obrigatoria: true, ordenar: "total" },
                 { id: "aReceber", titulo: "A receber (R$)", alinhar: "direita", largura: 124, ordenar: "aReceber" },
@@ -539,6 +540,7 @@ function ContasReceberCorpo({
                     sel: caixa(c),
                     vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{c.dataVencimento ? formatarData(c.dataVencimento) : "—"}</span>,
                     recebimento: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-recebimento>{c.dataRecebimento ? formatarData(c.dataRecebimento) : "—"}</span>,
+                    parcela: <span className={cn(PLANILHA.data, "text-ink")} data-parcela-coluna>{numeroNoConjunto(c) ?? "—"}</span>,
                     resumo: <ResumoLancamento c={c} categorias={categorias} origem={origem} onAbrir={() => abrirDetalhe(c.id)} />,
                     total: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor title={dicaDaParte(c.parte, c.valor)}>{valorSemMoeda(v.valor)}</span>,
                     // O que falta: igual ao valor sem baixa; menor na baixa parcial; 0 na recebida; "—" na cancelada,

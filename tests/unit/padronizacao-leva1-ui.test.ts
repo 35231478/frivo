@@ -600,7 +600,7 @@ describe("Tipos de OS no padrão", () => {
     // Decisão do Edione (#1347 com #1344): rodapé com Fechar à esquerda e Salvar à direita; o resto no Mais ações
     expect(painel()!.querySelector("[data-situacao-no-rodape]")).toBeNull();
     await clicar(painel()!.querySelector("[data-mais-acoes-registro='t2']"));
-    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Inativar", "Excluir"]);
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Inativar", "Excluir"]);
     await clicar(botao("Fechar"));
     act(() => root.unmount()); caixa.remove();
     await abrir(SEM_CONFIG);
@@ -665,7 +665,7 @@ describe("Tipos de OS no padrão", () => {
     // o inativo: no Mais ações do editor, sem "Inativar", com "Reativar"
     await clicar($("table tr[data-linha='t3'] button[aria-label='Editar Instalação antiga']"));
     await clicar(painel()!.querySelector("[data-mais-acoes-registro='t3']"));
-    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Reativar", "Excluir"]);
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Reativar", "Excluir"]);
     respostas["PATCH /api/cadastros/tipos-os/t3"] = { status: 200, corpo: { ...T3, ativo: true } };
     await clicar($("[role='menu'] [data-situacao-registro='t3']"));
     await clicar(botao("Reativar"));

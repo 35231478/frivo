@@ -13,6 +13,7 @@
  *   situacao     AGENDADA, EM_DESLOCAMENTO, EM_ANDAMENTO, CONCLUIDA, CANCELADA
  *   de, ate      o dia do agendamento (aaaa-mm-dd)
  *   atrasadas=1  só as atrasadas (condAtividadeAtrasada) — o "Precisa da sua atenção" do Painel abre aqui
+ *   passouHorario=1  só as de hoje com a hora marcada já passada e sem início (lib/despacho/regras)
  *   arquivadas=1 mostra também as arquivadas (como o "Arquivadas" do filtro da OS)
  *   sort, dir    identificador | agendamento | cliente; asc | desc (padrão: o agendamento mais novo em cima, como
  *                no Field)
@@ -20,6 +21,7 @@
 import type { Prisma } from "@prisma/client";
 import { hojeDiaCivil, inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
+import { condPassouDoHorario } from "@/lib/despacho/regras";
 
 /**
  * A ATIVIDADE ATRASADA (o "Precisa da sua atenção" do Painel e o filtro `atrasadas=1` da lista): aberta (agendada ou
@@ -73,14 +75,23 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
 
   const w: Prisma.AtividadeOsWhereInput = { ordemServico: os };
   if (um(sp.arquivadas) !== "1") w.arquivadaEm = null;
+  const ands: Prisma.AtividadeOsWhereInput[] = [];
+  // O responsável ou um dos outros técnicos da visita (o técnico que faltou aparece em todas as dele)
   const tecnicoId = um(sp.tecnicoId);
-  if (tecnicoId) w.tecnicoId = tecnicoId;
+  if (tecnicoId) ands.push({ OR: [{ tecnicoId }, { tecnicosEquipe: { some: { tecnicoId } } }] });
   const situacao = um(sp.situacao);
   if ((SITUACOES_ATIVIDADE as readonly string[]).includes(situacao)) w.status = situacao as SituacaoAtividadeLista;
 
   if (um(sp.atrasadas) === "1") {
-    w.AND = [condAtividadeAtrasada(agora)];
+    ands.push(condAtividadeAtrasada(agora));
     os.status = { not: "CANCELADA" };
+    os.NOT = { ...SOLICITACAO_PENDENTE };
+  }
+
+  // Lote 9: "Passou do horário" (hora marcada de hoje já passou e a visita não começou)
+  if (um(sp.passouHorario) === "1") {
+    ands.push(condPassouDoHorario(agora));
+    os.status = { notIn: ["CANCELADA", "CONCLUIDA"] };
     os.NOT = { ...SOLICITACAO_PENDENTE };
   }
 
@@ -93,6 +104,7 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
     const ate = diaBR(um(sp.ate));
     if (de || ate) w.dataAgendada = { ...(de && { gte: de }), ...(ate && { lt: new Date(ate.getTime() + MAIS_UM_DIA) }) };
   }
+  if (ands.length) w.AND = ands;
   return w;
 }
 
@@ -120,6 +132,8 @@ export const ROTULO_SITUACAO_ATIVIDADE: Record<SituacaoAtividadeLista, string> =
 /** O que o banco traz de cada atividade para a lista e para a planilha */
 export interface AtividadeDoBanco {
   id: string; titulo: string; status: string; dataAgendada: Date | null; semHorario: boolean; arquivadaEm: Date | null;
+  /** O responsável (o "De" do "Trocar técnico" da lista) */
+  tecnicoId?: string | null;
   tecnico: { nome: string; avatar?: string | null } | null;
   tipoOs: { nome: string } | null;
   ordemServico: {
@@ -142,6 +156,8 @@ export interface LinhaAtividade {
   endereco: string | null;
   titulo: string; tipo: string | null;
   situacao: string; colaborador: string | null; colaboradorAvatar: string | null;
+  /** Lote 9: o id do responsável (o "Trocar técnico" sugere quem sai) */
+  colaboradorId?: string | null;
   arquivada: boolean;
 }
 
@@ -158,6 +174,7 @@ export function linhaAtividade(a: AtividadeDoBanco): LinhaAtividade {
     titulo: a.titulo, tipo: a.tipoOs?.nome ?? null,
     situacao: a.status, colaborador: a.tecnico?.nome ?? null, colaboradorAvatar: a.tecnico?.avatar ?? null,
     arquivada: !!a.arquivadaEm,
+    ...(a.tecnicoId !== undefined && { colaboradorId: a.tecnicoId }),
   };
 }
 

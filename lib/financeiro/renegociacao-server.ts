@@ -179,7 +179,6 @@ export async function renegociaveisDoCliente(empresaId: string, clienteId: strin
       dataVencimento: true, parcelaNumero: true, parcelaTotal: true, clienteId: true,
     },
     orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
-    take: 200,
   });
   return contas.map((c) => ({
     id: c.id, numero: c.numero, descricao: c.descricao, status: c.status, dataVencimento: c.dataVencimento?.toISOString() ?? null,

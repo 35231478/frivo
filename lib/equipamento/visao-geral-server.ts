@@ -26,7 +26,7 @@ export async function visaoGeralDoEquipamento(empresaId: string, equipamentoId: 
     // A condensadora a que ele está ligado e as internas ligadas a ele: o bloco Unidade externa
     prisma.equipamento.findMany({
       where: { empresaId, OR: [...(eq.ligadaAId ? [{ id: eq.ligadaAId }] : []), { ligadaAId: eq.id }] },
-      select: SELECT_EQUIP_EXECUCAO, orderBy: [{ localizacao: "asc" }, { criadoEm: "asc" }], take: 200,
+      select: SELECT_EQUIP_EXECUCAO, orderBy: [{ localizacao: "asc" }, { criadoEm: "asc" }],
     }),
     fichasDeEquipamentos(empresaId, [eq.id], { foraDaAtividade: null, esconderValores: !verValores, quem, rotaFoto: ROTA_FOTO.escritorio }),
     verValores ? valoresDoEquipamento(empresaId, eq.id) : Promise.resolve(null),

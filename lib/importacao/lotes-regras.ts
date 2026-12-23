@@ -100,6 +100,11 @@ export const NOMES_VINCULO: Record<string, string> = {
   comissaoTetos: "tetos de comissão",
   // NF-e de produto (PR3): a nota emitida para o cliente, o orçamento, a receita ou o usuário segura o desfazer
   notasProduto: "NF-e de produto",
+  // Frente F (#1328): cadastro único (o cliente que também é fornecedor) e impostos do serviço por cidade de prestação
+  fornecedor: "cadastro como fornecedor",
+  municipios: "impostos por cidade",
+  // Importações (#1291): o arquivo da fila que virou esta despesa
+  documentosImportados: "arquivos importados",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
   orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
@@ -146,10 +151,10 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Formulários, modelo único (22/12): o formulário preenchido no equipamento ou no veículo, e o vínculo do tipo
   formulariosPreenchimentos: "formulários preenchidos", formulariosVinculos: "vínculos de formulário",
   checklistItens: "itens de checklist do tipo", checklistModelos: "modelos de checklist do tipo", atividadesModelo: "checklists das OS que já começaram", materiaisCampo: "materiais usados em campo", despesasCampo: "despesas de campo",
-  relatorios: "relatórios", reajustes: "reajustes", historicoStatus: "histórico de situação", recorrenciasLocais: "recorrências por local",
+  relatorios: "relatórios", reajustes: "reajustes", reajustesPreparo: "reajustes em preparo", historicoStatus: "histórico de situação", recorrenciasLocais: "recorrências por local",
   prazosAtendimento: "prazos de atendimento", execucoesFaturamento: "faturamentos do contrato", cronograma: "cronograma do PMOC",
   execucoes: "execuções do PMOC", historico: "histórico", ocorrencias: "ocorrências do PMOC", avisos: "avisos enviados",
-  ambientes: "ambientes climatizados do PMOC",
+  ambientes: "ambientes climatizados do PMOC", aprovacoesMes: "aprovações do mês do PMOC",
   // C3 (cadastros iguais ao Field): o histórico do cadastro do cliente (de e para)
   alteracoesCadastro: "alterações do cadastro",
   // COM-1.2: o contrato com comissão (do vendedor) não é apagado pelo desfazer

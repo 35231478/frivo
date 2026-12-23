@@ -72,8 +72,9 @@ describe("prioridade 1: o que mexe em dinheiro só aparece para quem pode", () =
     expect(src).toContain('const podeMexer = usePermissoes().pode("financeiro", "fluxoCaixa");');
     // PR C: o ⋮ da lista e o Outras ações ▾ do painel saem dos MESMOS itens (useAcoesContaPagar().itens); no painel,
     // pagar é o botão do rodapé. Atrás da permissão: pagar no ⋮ da lista (com `o.comPagar &&` na frente), editar,
-    // (P7) marcar/desmarcar como agendado, adicionar boleto, repetir lançamento e cancelar.
-    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(5);
+    // (P7) marcar/desmarcar como agendado, adicionar boleto, repetir, clonar, reabrir (CE-04)
+    // e cancelar; na paga, Editar e Cancelar desligados, com o motivo (CE-06).
+    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(8);
     expect(src).toContain("{o.comPagar && podeMexer && !finalizada && <ItemMenu icone={DollarSign}");
     // o rodapé do painel só mostra Informar pagamento com a mesma permissão (acoes.podeMexer)
     expect(ler(FICHA)).toMatch(/acoes\.podeMexer/);
@@ -128,7 +129,7 @@ describe("quando o servidor recusa, a tela não muda", () => {
 describe("toda gravação confirma por toast", () => {
   it("pagamento: toast com o valor e o saldo que fica", () => {
     const src = ler(ACOES);
-    expect(src).toContain('import { toast } from "@/components/ui/avisos";');
+    expect(src).toMatch(/import \{[^}]*\btoast\b[^}]*\} from "@\/components\/ui\/avisos";/);
     expect(src).toMatch(/Pagamento de \$\{formatarMoeda\(corpo\.valor\)\} registrado\. Saldo de/);
     expect(src).toMatch(/Conta quitada\./);
   });
@@ -181,7 +182,8 @@ describe("cadastro inline e editar no contexto", () => {
   it("fornecedor e centro de custo abrem o cadastro rápido e o lápis; a categoria é a de despesa, com cadastro rápido", () => {
     // Nova e Editar despesa são o formulário comum (P1 e P9): o fornecedor tem o lápis fora da conta travada
     const src = ler(COBRANCA_FORM);
-    const fornecedor = src.match(/<SeletorCadastro entidade="fornecedores"[\s\S]*?\/>/)?.[0] ?? "";
+    // Cadastro único, fase 2: o fornecedor é o campo único, com o mesmo lápis
+    const fornecedor = src.match(/<CampoCadastro papel="fornecedor"[\s\S]*?\/>/)?.[0] ?? "";
     expect(fornecedor).toContain("editavel={!edicao?.contraparteTravada}");
     expect(src.match(/<SeletorCadastro entidade="centros-custo"[^>]*>/)?.[0]).toContain(" editavel ");
     expect(src).not.toMatch(/<SeletorCadastro entidade="categorias-financeiras"/);

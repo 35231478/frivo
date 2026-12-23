@@ -46,6 +46,8 @@ beforeEach(() => {
     "/api/cadastros/categorias-financeiras": { status: 200, corpo: CATEGORIAS },
     "/api/cadastros/centros-custo": { status: 200, corpo: CENTROS },
     "/api/cadastros/fornecedores": { status: 200, corpo: [{ id: "fA", nome: "Elétrica Central", ativo: true }] },
+    // Cadastro único, fase 2: o campo de fornecedor busca em todos os cadastros (com o tipo ao lado do nome)
+    "/api/escolha-cadastro": { status: 200, corpo: [{ valor: "fA", nome: "Elétrica Central", cpfCnpj: null, tipo: "Fornecedor", falta: false }] },
   };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const corpo = init.body instanceof FormData ? init.body : init.body ? JSON.parse(String(init.body)) : null;
@@ -308,7 +310,10 @@ describe("atalho e conta a pagar manual", () => {
     ]);
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(NovaDespesa, { contaPadraoId: "cb1" }) }));
     await esperarMais();
-    await escolher($('[data-seletor-cadastro="fornecedores"]'), "fA");
+    // O fornecedor é o campo único de cadastro: digita o nome e clica na opção
+    await digitar($('input[aria-label="Pesquisar fornecedor"]'), "Elétrica");
+    await clicar($('[data-opcao-cadastro="fA"]'));
+    await esperarMais();
     await digitar($('[data-campo-nome="descricao"] input'), "Peças");
     await digitar($("[data-input-dinheiro]"), "214,03");
     await escolher($('[data-seletor-cadastro="categorias-financeiras"]'), "catMat");

@@ -81,7 +81,7 @@ export async function dadosDoColaborador(empresaId: string, tecnicoId: string, d
 export async function dadosPagamentoParaFicha(empresaId: string, tecnicoId: string) {
   const [c, trilha] = await Promise.all([
     dadosDoColaborador(empresaId, tecnicoId),
-    prisma.colaboradorPagamentoEvento.findMany({ where: { empresaId, tecnicoId }, orderBy: { criadoEm: "desc" }, take: 30, select: { id: true, criadoEm: true, detalhes: true, pixTrocado: true, usuarioId: true } }),
+    prisma.colaboradorPagamentoEvento.findMany({ where: { empresaId, tecnicoId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, criadoEm: true, detalhes: true, pixTrocado: true, usuarioId: true } }),
   ]);
   if (!c) return null;
   const ids = [...new Set(trilha.map((t) => t.usuarioId).filter((x): x is string => !!x))];
@@ -169,7 +169,7 @@ async function categoriaDoGrupo(tx: Prisma.TransactionClient, empresaId: string)
 async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, contaId: string, nome: string, semDespesas = "Sem despesas: todas foram antecipadas para contas próprias.") {
   const conta = await tx.contaPagar.findUniqueOrThrow({ where: { id: contaId }, select: { reembolsoTipo: true, categoriaId: true } });
   const ds = await tx.despesaCampo.findMany({
-    where: { reembolsoContaId: contaId, empresaId, status: "APROVADA" }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
+    where: { reembolsoContaId: contaId, empresaId, status: "APROVADA" }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
     select: { categoria: true, valor: true, data: true, descricao: true, ordemServico: { select: { numero: true, chamadoNumero: true } } },
   });
   if (!ds.length) {
@@ -196,6 +196,23 @@ async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, con
   });
   // Rateio (P3): a conta que alguém rateou acompanha o valor novo, na proporção (e a categoria segue a maior linha)
   await acompanharValorNoRateioPagar(tx, { empresaId, contaId, novoTotal: total });
+}
+
+/**
+ * O escritório corrigiu uma despesa já aprovada: a conta do reembolso é refeita. A conta só desta despesa segue a
+ * categoria nova (a do grupo o `refazerConta` já acerta). false = a conta foi paga no meio: quem chama desfaz tudo.
+ * Quem chama já travou o colaborador.
+ */
+export async function recalcularReembolso(tx: Prisma.TransactionClient, p: { empresaId: string; contaId: string; tecnicoId: string; categoriaNova: CategoriaDespesa | null }): Promise<boolean> {
+  await tx.$queryRaw`SELECT id FROM contas_pagar WHERE id = ${p.contaId} AND empresa_id = ${p.empresaId} FOR UPDATE`;
+  const conta = await tx.contaPagar.findFirst({ where: { id: p.contaId, empresaId: p.empresaId }, select: { status: true, valorPago: true, reembolsoTipo: true } });
+  if (!conta || conta.status !== "PENDENTE" || Number(conta.valorPago) > 0) return false;
+  if (p.categoriaNova && conta.reembolsoTipo !== "AGRUPADO") {
+    await tx.contaPagar.update({ where: { id: p.contaId }, data: { categoriaId: await categoriaDaDespesa(tx, p.empresaId, p.categoriaNova) } });
+  }
+  const t = await tx.tecnico.findFirst({ where: { id: p.tecnicoId, empresaId: p.empresaId }, select: { nome: true } });
+  await refazerConta(tx, p.empresaId, p.contaId, t?.nome ?? "Colaborador");
+  return true;
 }
 
 /** A conta aberta do grupo do colaborador naquele dia (não paga, nem em parte) */

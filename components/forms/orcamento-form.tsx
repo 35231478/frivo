@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +17,9 @@ import { ItensTabela, type ItemTabela, type CatalogoItem, type CadastroCatalogo 
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { itemDisponivelParaCliente } from "@/lib/precos/catalogo-cliente";
 import { SugestoesItens, useSugestoesItens, type ItemSugerido } from "@/components/orcamento/sugestoes-itens";
-import { EditarNoContexto, SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
+import { EditarNoContexto } from "@/components/ui/select-cadastro-rapido";
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { CLIENTE, CONTATO, PRODUTO, SERVICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { OsVinculadas } from "@/components/orcamento/os-vinculadas";
 import { TotaisBloco, type DescontoGrupoState } from "@/components/orcamento/totais-bloco";
@@ -23,7 +27,7 @@ import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
-import { Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy } from "lucide-react";
+import { Sparkles, RefreshCw, MessageCircle, Camera, ClipboardList, CalendarClock, Copy } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
@@ -40,6 +44,7 @@ import { nomeAutomaticoOrcamento, type ContextoNomeOrcamento } from "@/lib/orcam
 import { Select } from "@/components/ui/select";
 import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
 import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
+import { aplicarMetros } from "@/lib/orcamentos/metros-linha";
 import { ItensSugeridosDaOs } from "@/components/orcamento/itens-sugeridos-da-os";
 import { ItensDosDocumentos } from "@/components/orcamento/itens-dos-documentos";
 import { linhasDosDocumentos, type LinhaDosDocumentos } from "@/lib/ia/orcamento/itens";
@@ -187,6 +192,8 @@ interface OrcamentoFormProps {
   nomeInicial?: string;
   /** R5: os itens do catálogo que o que foi visto na OS pede (entram como linhas editáveis, com o motivo) */
   itensDaOs?: ItemSugeridoDaOs[];
+  /** Vistoria: quantas fotos da OS de origem entram na proposta ao criar */
+  fotosDaVistoria?: number;
   /** A34: as ocorrências escolhidas no painel (mesmo local); ao criar, ficam ligadas ao orçamento */
   ocorrencias?: { ids: string[]; resumo: string };
   /** Retorno programado: o cliente confirmou a manutenção em Pendências; ao criar, o retorno fica Confirmado */
@@ -210,7 +217,7 @@ export interface PadroesOrcamentoForm {
 }
 
 interface OpcoesDestinatario {
-  unidades: { id: string; nome: string; principal: boolean; cidade: string | null; estado: string | null }[];
+  unidades: { id: string; nome: string; principal: boolean; cidade: string | null; estado: string | null; ativo?: boolean }[];
   contatos: { id: string; nome: string; cargo: string | null; principal: boolean; email: string | null }[];
   /** A cidade do cadastro do cliente (local do ISS sem unidade); undefined = ainda não leu */
   cliente?: { cidade: string | null; estado: string | null } | null;
@@ -284,16 +291,17 @@ export function OrcamentoForm({
   descricaoInicial,
   nomeInicial,
   itensDaOs,
+  fotosDaVistoria = 0,
   ocorrencias,
   retornoProgramado,
   copiaDe,
   emailAtivo = false,
 }: OrcamentoFormProps) {
   const router = useRouter();
-  const idForm = useId();
+  const idForm = useIdDoForm();
 
   // Listas locais: itens criados no cadastro rápido entram aqui sem recarregar a página
-  const [clientes, setClientes] = useState<ClienteOpt[]>(clientesIniciais);
+  const [clientes] = useState<ClienteOpt[]>(clientesIniciais);
   const [catalogoServicos, setCatalogoServicos] = useState<CatalogoItem[]>(servicosIniciais);
   const [catalogoProdutos, setCatalogoProdutos] = useState<CatalogoItem[]>(produtosIniciais);
   const cadastroServico: CadastroCatalogo = {
@@ -330,7 +338,8 @@ export function OrcamentoForm({
   // recorrente (vira contrato em Contratos ao salvar; ou, marcado, vai ao cliente como proposta antes). Abrir um
   // orçamento que já existe nunca aprova nada sozinho: abre como Orçamento ou como proposta aguardando o cliente.
   const [modoVenda, setModoVenda] = useState<ModoVenda>(vendaPedida ?? (tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : "ORCAMENTO"));
-  const [aguardarCliente, setAguardarCliente] = useState(mode !== "novo" && tipo === "PROPOSTA_CONTRATO");
+  // A cópia de uma proposta de contrato ("Clonar orçamento") também abre aguardando o cliente: clonar não cria contrato
+  const [aguardarCliente, setAguardarCliente] = useState((mode !== "novo" || !!copiaDe) && tipo === "PROPOSTA_CONTRATO");
   // Venda avulsa: à vista (1) ou em N parcelas mensais na aprovação
   const [parcelas, setParcelas] = useState<number>(inicial?.parcelas && inicial.parcelas > 1 ? inicial.parcelas : 1);
   // Enviar ao cliente por e-mail logo depois de salvar (pede Orçamentos › editar, como o Compartilhar)
@@ -343,7 +352,11 @@ export function OrcamentoForm({
   const patchProposta = (patch: Partial<PropostaState>) => setProposta((p) => ({ ...p, ...patch }));
 
   const [nome, setNome] = useState(inicial?.nome ?? nomeInicial ?? "");
-  const [clienteId, setClienteId] = useState(inicial?.clienteId ?? clienteIdInicial ?? "");
+  // Cadastro único, fase 2: o valor do campo (pode vir com prefixo de quem ainda não é Cliente) e o cliente que já
+  // existe por trás dele, para buscar locais, contatos e a tabela de preço
+  const [escolhaCliente, setClienteId] = useState(inicial?.clienteId ?? clienteIdInicial ?? "");
+  const clienteId = clienteDaEscolha(escolhaCliente);
+  const [nomeEscolhido, setNomeEscolhido] = useState<string | null>(null);
   // Anotações 01/12 (D): trocou o cliente — a ART escolhida era do outro (o efeito fica depois do estado da proposta)
   const clienteDaArt = useRef(clienteId);
   useEffect(() => {
@@ -387,7 +400,7 @@ export function OrcamentoForm({
     const c = s.tipo === tipo ? catalogo.find((x) => x.id === s.catalogoId) : undefined;
     if (!c) return [];
     const padrao = c.valorPadrao == null ? 0 : Number(c.valorPadrao);
-    return [{ id: novoId(), catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade: s.quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, sugeridaDaOs: s.motivo }];
+    return [{ id: novoId(), catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade: s.quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, sugeridaDaOs: s.motivo, observacao: s.observacao ?? null, metrosMedidos: s.metros ?? null }];
   }));
   const [servicos, setServicos] = useState<ItemTabela[]>(
     // valorGravado: o preço já salvo (a tabela do cliente não o troca ao abrir; ver lib/precos/trava-tabela)
@@ -417,7 +430,7 @@ export function OrcamentoForm({
     if (clienteAnterior.current !== clienteId) { setUnidadeId(""); setContatoClienteId(""); clienteAnterior.current = clienteId; }
     if (!clienteId) { setDestinos({ unidades: [], contatos: [], cliente: null }); return; }
     let ativo = true;
-    fetch(`/api/orcamentos/destinatario?clienteId=${encodeURIComponent(clienteId)}`)
+    fetch(comManter(`/api/orcamentos/destinatario?clienteId=${encodeURIComponent(clienteId)}`, [inicial?.unidadeId]))
       .then((r) => (r.ok ? r.json() : { unidades: [], contatos: [], cliente: null }))
       .then((d: OpcoesDestinatario) => { if (ativo) setDestinos({ unidades: d.unidades ?? [], contatos: d.contatos ?? [], cliente: d.cliente ?? null }); })
       .catch(() => { if (ativo) setDestinos({ unidades: [], contatos: [], cliente: null }); });
@@ -443,14 +456,14 @@ export function OrcamentoForm({
   useEffect(() => {
     if (!clienteId) { setEquipamentos([]); return; }
     let ativo = true;
-    fetch(`/api/equipamentos?clienteId=${clienteId}`)
+    fetch(comManter(`/api/equipamentos?clienteId=${clienteId}`, inicial?.proposta?.equipamentosCobertos ?? []))
       .then((r) => r.json())
       .then((d: any[]) => {
         if (!ativo) return;
         setEquipamentos(
           (Array.isArray(d) ? d : []).map((e) => ({
             id: e.id,
-            rotulo: rotuloEquipamentoCoberto(e),
+            rotulo: `${rotuloEquipamentoCoberto(e)}${e.ativo === false ? " (inativo)" : ""}`,
           })),
         );
       })
@@ -534,9 +547,12 @@ export function OrcamentoForm({
       const res = await fetch(`/api/orcamentos/materiais-padrao?servicoId=${encodeURIComponent(c.id)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" });
       const d = await res.json().catch(() => null);
       if (!res.ok || !Array.isArray(d?.materiais)) { toast(d?.erro ?? "Não foi possível carregar os materiais do serviço.", "erro"); return; }
-      const materiais = d.materiais.map((m: any, i: number) => ({ ...m, id: `${item.id}:m${i}` }));
+      const padrao = d.materiais.map((m: any, i: number) => ({ ...m, id: `${item.id}:m${i}` }));
+      // Vistoria: os metros medidos valem no lugar do comprimento do kit (os materiais já entram recalculados)
+      const medidos = d.metros ? item.metrosMedidos ?? null : null;
+      const materiais = medidos != null ? aplicarMetros<any>(padrao, medidos) : padrao;
       // Parte 3: o kit com comprimento traz os metros de linha (padrão = o comprimento do kit)
-      const metros = d.metros ? { metrosLinha: d.metros.metrosPadrao, metrosPadrao: d.metros.metrosPadrao, valorMetroAdicional: d.metros.valorMetroAdicional } : { metrosLinha: null, metrosPadrao: null, valorMetroAdicional: null };
+      const metros = d.metros ? { metrosLinha: medidos ?? d.metros.metrosPadrao, metrosPadrao: d.metros.metrosPadrao, valorMetroAdicional: d.metros.valorMetroAdicional } : { metrosLinha: null, metrosPadrao: null, valorMetroAdicional: null };
       setServicos((prev) => prev.map((s) => (s.id === item.id ? { ...s, materiais, ...metros } : s)));
     } catch { toast("Sem conexão: os materiais do serviço não foram carregados. Tente de novo.", "erro"); }
   }
@@ -553,7 +569,7 @@ export function OrcamentoForm({
   }, []);
 
   // Prévia do nome automático: tipo da OS, equipamento, cliente/unidade ou os itens
-  const clienteSel = clientes.find((c) => c.id === clienteId);
+  const clienteSel = clientes.find((c) => c.id === clienteId) ?? (nomeEscolhido ? { nome: nomeEscolhido, nomeFantasia: null } : undefined);
   const nomeAuto = nomeAutomaticoOrcamento({
     ...contextoNome,
     cliente: clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : null,
@@ -608,7 +624,7 @@ export function OrcamentoForm({
 
     // Tudo o que falta de uma vez, cada um no campo dele; o primeiro recebe o foco
     const faltando: ErrosDeCampo = {};
-    if (!clienteId) faltando.clienteId = "Selecione um cliente.";
+    if (!escolhaCliente) faltando.clienteId = "Selecione um cliente.";
     if (servicos.length === 0 && produtos.length === 0) faltando.servicos = "Adicione ao menos um serviço ou produto.";
     // Linha com descrição e sem quantidade: o servidor recusaria sem dizer qual
     servicos.forEach((s, i) => { if (s.descricao.trim() && !(Number(s.quantidade) > 0)) faltando[`servicos.${i}.quantidade`] = "Quantidade maior que zero."; });
@@ -669,7 +685,7 @@ export function OrcamentoForm({
       responsavelTecnicoId: proposta.responsavelTecnicoId || null,
       artNumero: proposta.artNumero?.trim() || null,
       artId: proposta.artId || null,
-      clienteId,
+      clienteId: escolhaCliente,
       tipo,
       descricao: descricao?.trim() || null,
       observacao: observacao?.trim() || null,
@@ -835,6 +851,12 @@ export function OrcamentoForm({
           Orçamento da {rotuloDaOs(osOrigem.numero)}. Ao criar, o orçamento a fazer da OS é fechado.
         </p>
       )}
+      {mode === "novo" && osOrigem && fotosDaVistoria > 0 && (
+        <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-fotos-da-vistoria={fotosDaVistoria}>
+          <Camera className="w-4 h-4 text-acento shrink-0" aria-hidden />
+          {fotosDaVistoria === 1 ? "1 foto da vistoria entra na proposta." : `${fotosDaVistoria} fotos da vistoria entram na proposta.`}
+        </p>
+      )}
 
       {mode === "novo" && ocorrencias && (
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-das-ocorrencias={ocorrencias.ids.length}>
@@ -850,7 +872,7 @@ export function OrcamentoForm({
 
 
       <div className="card-padded space-y-6">
-        <FormSection title="Identificação">
+        <FormSection title="Informações">
           {!embutido && <TipoDeVenda valor={modoVenda} onChange={(m) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); }}
             podeAprovar={podeAprovarVenda} podeContrato={podeCriarContrato}
             aguardarCliente={aguardarCliente || !podeCriarContrato || !podeAprovarVenda} onAguardarCliente={setAguardarCliente} />}
@@ -858,31 +880,27 @@ export function OrcamentoForm({
             <FormField label="Nome do orçamento" dica="Gerado automaticamente a partir do tipo da OS, do equipamento, do cliente ou dos itens. Pode ser editado; apague o texto para voltar ao nome automático.">
               <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={nomeAuto} data-nome-orcamento />
             </FormField>
-            <FormField label="Cliente" required name="clienteId" valor={clienteId}>
-              <SelectCadastroRapido
-                value={clienteId}
-                onChange={setClienteId}
-                disabled={!!embutido}
-                textoDesabilitado={embutido ? clientes.filter((c) => c.id === clienteId).map((c) => CLIENTE.opcao(c).label)[0] ?? "Cliente da OS" : undefined}
-                opcoes={clientes.map(CLIENTE.opcao)}
-                entidade={CLIENTE.entidade}
-                placeholder="Selecione..."
-                campos={CLIENTE.campos}
-                valoresIniciais={CLIENTE.valoresIniciais}
-                campoBusca="nome"
-                permissao={CLIENTE.permissao}
-                linkCadastroCompleto={CLIENTE.link}
-                criar={async (v) => {
-                  const c = await CLIENTE.criar(v);
-                  setClientes((l) => [...l, c]);
-                  return CLIENTE.opcao(c);
-                }}
-                // Referência: corrige o CADASTRO do cliente (telefone, e-mail, contatos) sem sair do orçamento
-                edicao={CLIENTE.edicao({ aoMudarContatos: recarregarDestinos })}
-              />
+            <FormField label="Cliente" required name="clienteId" valor={escolhaCliente}>
+              {/* Cadastro único, fase 2: o campo único busca em todos os cadastros e mostra o tipo ao lado do nome */}
+              <div className="flex gap-2">
+                <div className="flex-1 min-w-0">
+                  <ClienteCombobox
+                    value={escolhaCliente}
+                    onChange={(v, c) => { setClienteId(v); setNomeEscolhido(c ? (c.nomeFantasia || c.nome) : null); }}
+                    disabled={!!embutido}
+                    initialLabel={clientes.filter((c) => c.id === clienteId).map((c) => CLIENTE.opcao(c).label)[0] ?? (embutido ? "Cliente da OS" : undefined)}
+                    placeholder="Selecione..."
+                    nome="clienteId"
+                  />
+                </div>
+                {/* Referência: corrige o CADASTRO do cliente (telefone, e-mail, contatos) sem sair do orçamento */}
+                {!embutido && clienteId === escolhaCliente && clienteId && (
+                  <EditarNoContexto comMoldura id={clienteId} rotulo="Editar o cliente selecionado" edicao={CLIENTE.edicao({ aoMudarContatos: recarregarDestinos })} />
+                )}
+              </div>
             </FormField>
-            <FormField label="Validade" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
-              <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade" />
+            <FormField label="Validade do orçamento" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
+              <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade do orçamento" />
             </FormField>
           </FormGrid>
           {tipo !== "PROPOSTA_CONTRATO" && clienteId && (
@@ -898,7 +916,7 @@ export function OrcamentoForm({
                         disabled={!!osOrigem} data-unidade-da-os={osOrigem ? "" : undefined}>
                         {unidadeId && !destinos.unidades.some((u) => u.id === unidadeId) && <option value={unidadeId}>Unidade atual</option>}
                         {destinos.unidades.map((u) => (
-                          <option key={u.id} value={u.id}>{u.nome}{u.cidade ? ` — ${u.cidade}${u.estado ? `/${u.estado}` : ""}` : ""}</option>
+                          <option key={u.id} value={u.id}>{nomeComSituacao(u)}{u.cidade ? ` — ${u.cidade}${u.estado ? `/${u.estado}` : ""}` : ""}</option>
                         ))}
                       </Select>
                     </div>
@@ -1102,7 +1120,7 @@ export function OrcamentoForm({
         <div className="card-padded">
           <FormSection title="Ordens de serviço vinculadas">
             <OsVinculadas
-              clienteId={clienteId || null}
+              clienteId={clienteId || null} semCadastroCliente={!clienteId && !!escolhaCliente}
               selecionadas={ordensIds}
               onChange={setOrdensIds}
               osPreCarregadas={osPreCarregadas}

@@ -130,6 +130,9 @@ export async function cancelarPrevistasDoOrcamento(
   return n;
 }
 
+/** Obra em que ainda se trabalha (nem cancelada, nem entregue, nem encerrada) */
+const OBRA_ABERTA = { ativo: true, situacao: { notIn: ["ENTREGUE", "ENCERRADO", "CANCELADO"] } };
+
 /* ───────── Colaborador / técnico (inativar = ativo=false + status INATIVO) ───────── */
 export async function impactoColaborador(id: string, empresaId: string): Promise<Impacto | null> {
   const t = await prisma.tecnico.findFirst({
@@ -161,6 +164,14 @@ export async function impactoColaborador(id: string, empresaId: string): Promise
   if (t.equipesLideradas.length) avisos.push(`Lidera ${forma(t.equipesLideradas.length, "a equipe", "as equipes")} ${lista(t.equipesLideradas.map((e) => e.nome))} — defina outro líder.`);
   if (t.equipesMembro.length) avisos.push(`Continua listado como membro de ${lista(t.equipesMembro.map((e) => e.nome))}.`);
   if (t.veiculosResponsavel.length) avisos.push(`É responsável ${forma(t.veiculosResponsavel.length, "pelo veículo", "pelos veículos")} ${lista(t.veiculosResponsavel.map((v) => v.placa))}.`);
+  const [planos, obras, contas] = await Promise.all([
+    prisma.pmoc.findMany({ where: { empresaId, ativo: true, OR: [{ responsavelTecnicoId: id }, { tecnicoPadraoId: id }] }, select: { nome: true }, orderBy: { nome: "asc" } }),
+    prisma.projeto.findMany({ where: { empresaId, ...OBRA_ABERTA, etapas: { some: { tecnicoId: id } } }, select: { numero: true }, orderBy: { numero: "asc" } }),
+    prisma.contaPagar.count({ where: { empresaId, tecnicoId: id, status: { in: ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] } } }),
+  ]);
+  if (planos.length) avisos.push(`É responsável técnico ou técnico padrão ${forma(planos.length, "do plano", "dos planos")} ${lista(planos.map((p) => p.nome))}.`);
+  if (obras.length) avisos.push(`Executa etapas ${forma(obras.length, "da obra", "das obras")} ${lista(obras.map((o) => o.numero))}: escolha outra pessoa antes de gerar novas OS.`);
+  if (contas) avisos.push(`Tem ${plural(contas, "conta a pagar em aberto", "contas a pagar em aberto")}: continuam valendo.`);
   if (t.clientesResponsavel.length) avisos.push(`É o técnico responsável de ${plural(t.clientesResponsavel.length, "cliente", "clientes")}.`);
   // Também é usuário do sistema? Inativar só o colaborador não bloqueia o login: o modal oferece
   // inativar o usuário junto, pela MESMA regra de Configurações › Usuários (definirAtivoCadastro)
@@ -179,11 +190,12 @@ export async function impactoEquipe(id: string, empresaId: string): Promise<Impa
     select: {
       membros: { select: { id: true } },
       veiculos: { where: { status: { not: "INATIVO" } }, select: { placa: true } },
+      pmocsPadrao: { where: { ativo: true }, select: { nome: true } },
     },
   });
   if (!e) return null;
   const avisos: string[] = [];
-  // A OS não guarda a equipe: o vínculo é pelo técnico de cada atividade
+  // O responsável pela OS é sempre o técnico; a atividade guarda também a equipe escolhida, que segue nela
   const abertas = e.membros.length
     ? await prisma.ordemServico.count({
         where: {
@@ -195,7 +207,10 @@ export async function impactoEquipe(id: string, empresaId: string): Promise<Impa
         },
       })
     : 0;
-  if (abertas) avisos.push(`Os membros desta equipe têm ${plural(abertas, "OS em aberto", "OS em aberto")}. As OS são atribuídas aos técnicos (não à equipe), então nada muda nelas.`);
+  if (abertas) avisos.push(`Os membros desta equipe têm ${plural(abertas, "OS em aberto", "OS em aberto")}. Elas continuam com os mesmos técnicos.`);
+  const obras = await prisma.projeto.findMany({ where: { empresaId, ...OBRA_ABERTA, etapas: { some: { equipeId: id } } }, select: { numero: true }, orderBy: { numero: "asc" } });
+  if (obras.length) avisos.push(`Executa etapas ${forma(obras.length, "da obra", "das obras")} ${lista(obras.map((o) => o.numero))}: escolha outra equipe antes de gerar novas OS.`);
+  if (e.pmocsPadrao.length) avisos.push(`É a equipe padrão ${forma(e.pmocsPadrao.length, "do plano", "dos planos")} ${lista(e.pmocsPadrao.map((p) => p.nome))}.`);
   if (e.membros.length) avisos.push(`${plural(e.membros.length, "membro continua ativo como colaborador", "membros continuam ativos como colaboradores")}; só o agrupamento é inativado.`);
   if (e.veiculos.length) avisos.push(`${forma(e.veiculos.length, "O veículo", "Os veículos")} ${lista(e.veiculos.map((v) => v.placa))} ${forma(e.veiculos.length, "continua vinculado", "continuam vinculados")} a esta equipe — troque a equipe no cadastro do veículo se for o caso.`);
   return { bloqueio: null, avisos };

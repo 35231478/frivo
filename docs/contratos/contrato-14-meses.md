@@ -73,10 +73,37 @@ O teste confere:
 | Reativar encerrado | não pode; cria-se outro contrato | pode voltar a Ativo | Diferente |
 | DRE | pela data da venda (a data da parcela) | pelo mês de referência da cobrança (corrigido aqui) | Igual (antes era Diferente) |
 
+## D5: Encerrar com proporcional e multa sugeridos (decisão do Edione, 23/12)
+
+"Nada cobrado sozinho." Ao Encerrar, o Frivo calcula e sugere duas cobranças:
+
+- **O proporcional dos dias usados no mês.** Vai só na cobrança deste mês que fica, e só enquanto ela ainda é
+  previsão. A conta é valor × dias usados ÷ dias do mês: R$ 1.320,00 × 14 de 29 = R$ 637,24.
+- **A multa de rescisão, só se o contrato tiver multa cadastrada.** O campo novo fica em Gestão › Multa de rescisão e
+  aceita um % do que falta da vigência ou um valor fixo. O % incide sobre as cobranças que o Encerrar cancela: 20% de
+  R$ 13.200,00 = R$ 2.640,00.
+
+Como funciona:
+
+- **Editáveis:** os valores e o vencimento da multa podem ser mudados no modal. A conta aparece no (i).
+- **Só no Confirmar:** nada muda até a pessoa confirmar.
+- **Na hora de confirmar:**
+  - o proporcional muda só esta cobrança, com o evento na linha do tempo dela;
+  - a multa nasce como conta a receber avulsa do cliente, na categoria Multas recebidas, com competência no dia do
+    encerramento.
+- **Desmarcado não é cobrado.**
+- **Permissão:** quem não tem Financeiro › Contas a receber não vê a multa, e a gravação a recusa.
+- **Mês já faturado:** não há proporcional a sugerir.
+- **Suspenso e Cancelado:** não sugerem nada.
+
+Testes: `tests/unit/contrato-encerrar-d5-pg.test.ts` (banco), `tests/unit/contrato-encerrar-ui.test.ts` (modal) e o
+roteiro de 14 meses, que agora encerra pelo D5.
+
+SQL a aplicar antes do merge: `prisma/sql/2027-07-03_contrato_multa_rescisao.sql`. São duas colunas novas e vazias em
+`contratos`, só aditivo.
+
 ## Para decidir (não mudei)
 
-- **D5: Encerrar com proporcional e multa.** Hoje é manual, como no Conta Azul. O modal de Encerrar poderia sugerir o
-  proporcional dos dias usados e lançar a multa.
 - **D-03: encargos na competência.** Multa e juros de atraso entram no fluxo de caixa, mas não na DRE de competência. É
   decisão já registrada em `docs/financeiro/conferencia-numeros.md`.
 - **Vencimento da fatura do mês que acabou.** O vencimento da competência é o dia do cliente no próprio mês. Faturado no mês
@@ -90,3 +117,12 @@ Estão em `docs/prints/contrato-14-meses/`, nas larguras 1440 e 390, antes e dep
 1. DRE de 2027.
 2. Modal de Encerrar.
 3. Faturar o mês de dezembro/2026 depois de encerrar.
+
+Prints do D5 (`d5-*`), nas larguras 1440 e 390:
+
+1. A visualização e o formulário com a multa.
+2. O modal do Encerrar e a conta no (i).
+3. O resultado:
+   - o contrato encerrado;
+   - o Faturar o mês com o proporcional;
+   - a multa em Contas a receber.

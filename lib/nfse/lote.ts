@@ -51,7 +51,7 @@ export interface NotaDoLote {
 /** O que faltou de uma nota (o PlugNotas não devolveu o PDF ou o XML) */
 export interface FaltaDoLote { notaId: string; tipo: "pdf" | "xml"; motivo: string }
 
-const ROTULO_SITUACAO: Record<string, string> = { CONCLUIDO: "Autorizada", CANCELADO: "Cancelada" };
+const ROTULO_SITUACAO: Record<string, string> = { CONCLUIDO: "Emitida", CANCELADO: "Cancelada" };
 const celula = (v: string) => (/[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 const dataBr = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 const valorBr = (v: number) => v.toFixed(2).replace(".", ",");

@@ -1,10 +1,12 @@
 "use client";
 
+import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Ban, CalendarClock, ChevronDown, FilePlus2, FileText, Gauge, MapPin, Pencil, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { Modal } from "@/components/ui/modal";
 import { Tabs } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -135,7 +137,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
             {!projeto.ativo && pode("projetos", "editar") && (
               <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo={false} nome={`${projeto.numero} — ${projeto.titulo}`} entidade="obra" feminino variante="botao" />
             )}
-            {(podeEditar || (projeto.ativo && pode("projetos", "excluir"))) && (
+            {(podeEditar || pode("projetos", "excluir")) && (
               <MenuAcoes rotulo="Mais ações da obra" largura="min-w-64" dadosGatilho={{ "data-menu-mais": "" }}
                 classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
                 gatilho={<>Mais <ChevronDown className="w-4 h-4" aria-hidden /></>}>
@@ -156,6 +158,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
                         <ItemMenu id="inativar" icone={Ban} perigo onClick={() => { fechar(); setInativando(true); }}>Inativar obra</ItemMenu>
                       </>
                     )}
+                    <ItemExcluirRegistro fechar={fechar} tipo="obra" id={projeto.id} nome={`${projeto.numero} — ${projeto.titulo}`} voltarPara="/projetos" />
                   </>
                 )}
               </MenuAcoes>
@@ -377,15 +380,17 @@ const SITUACOES_COM_ANDAMENTO: readonly Situacao[] = ["APROVADO", "EM_EXECUCAO",
 /* ───────── Histórico ───────── */
 
 function Historico({ projeto }: { projeto: Projeto }) {
+  const { visiveis, rodape } = useAosPoucos(projeto.historico);
   if (!projeto.historico.length) return <p className="text-sm text-ink-muted py-8 text-center" data-historico-vazio>Nenhum registro.</p>;
   return (
     <ol className="card divide-y divide-surface-border" data-historico>
-      {projeto.historico.map((h) => (
+      {visiveis.map((h) => (
         <li key={h.id} className="p-3 sm:p-4 space-y-0.5" data-historico-acao={h.acao}>
           <p className="text-sm text-ink"><span className="font-semibold">{labelAcao(h.acao)}</span>{h.detalhes && <span className="text-ink-muted"> — {h.detalhes}</span>}</p>
           <p className="text-xs text-ink-muted">{h.usuarioNome} · {new Date(h.criadoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</p>
         </li>
       ))}
+      {rodape && projeto.historico.length > visiveis.length && <li>{rodape}</li>}
     </ol>
   );
 }

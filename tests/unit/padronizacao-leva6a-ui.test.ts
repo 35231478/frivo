@@ -150,8 +150,8 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
       await abrirLista(permissoesTotais());
       const etiquetas = $$("[data-etiqueta-filtro]").map((e) => txt(e));
       expect(etiquetas).toEqual(expect.arrayContaining([
-        expect.stringContaining("Status: Vencido"), expect.stringContaining("Frequência: Trimestral"),
-        expect.stringContaining("Início da vigência: a partir de 01/01/2026"), expect.stringContaining("Valor: a partir de R$"),
+        expect.stringContaining("Situação: Vencido"), expect.stringContaining("Frequência: Trimestral"),
+        expect.stringContaining("Data de início: a partir de 01/01/2026"), expect.stringContaining("Valor: a partir de R$"),
         expect.stringContaining("Com os cancelados"),
       ]));
       await clicar($("[data-abrir-filtros]"));
@@ -266,7 +266,8 @@ describe("Leva 6A — /contratos/relatorio: a OS do mês vem do plano de manuten
 
 const linhaReajuste = (extra: Record<string, unknown> = {}) => ({
   contratoId: "ct1", numero: "CT-18", cliente: "Hospital Santa Clara", situacao: "PENDENTE" as const,
-  aniversario: { ano: 2026, mes: 3 }, percentual: 5, valorAtual: 1200, valorNovo: 1260, adiadoAte: null, ...extra,
+  aniversario: { ano: 2026, mes: 3 }, percentual: 5, valorAtual: 1200, valorNovo: 1260, adiadoAte: null,
+  indice: "PERCENTUAL_FIXO", semRegra: false, falta: null, aplicavel: true, valeDesde: { ano: 2026, mes: 3 }, jaCobradas: [], carta: null, aceite: null, exigeAceite: false, ...extra,
 });
 async function abrirReajustes(permissoes: Permissoes, linhas = [linhaReajuste()]) {
   const { ReajustesView } = await import("@/components/contratos/reajustes-view");
@@ -298,7 +299,7 @@ describe("Leva 6A — /contratos/reajustes: a decisão é de quem edita contrato
     await clicar($("[data-aplicar='ct1']"));
     const { confirmar } = await import("@/components/ui/avisos");
     expect(vi.mocked(confirmar)).toHaveBeenCalled();
-    expect(gravacoes()).toEqual([{ url: "/api/contratos/ct1/reajuste", metodo: "POST", corpo: { ano: 2026, acao: "APLICAR", valorEsperado: 1200 } }]);
+    expect(gravacoes()).toEqual([{ url: "/api/contratos/ct1/reajuste", metodo: "POST", corpo: { ano: 2026, acao: "APLICAR", valorEsperado: 1200, valorNovoEsperado: 1260 } }]);
     expect(await toasts()).toEqual([["Reajuste aplicado.", "sucesso"]]);
   });
 
@@ -318,8 +319,8 @@ describe("Leva 6A — /contratos/reajustes: a decisão é de quem edita contrato
     expect($$("[data-linha-reajuste='ct1']").length, "linha da tabela + cartão do celular").toBe(2);
   });
 
-  it("'vem chegando' não oferece decisão nenhuma: diz de quando vale", async () => {
-    await abrirReajustes(permissoesTotais(), [linhaReajuste({ situacao: "EM_BREVE" })]);
+  it("'vem chegando' ainda longe não oferece Aplicar: diz a partir de quando", async () => {
+    await abrirReajustes(permissoesTotais(), [linhaReajuste({ situacao: "EM_BREVE", aplicavel: false })]);
     expect($("[data-aplicar='ct1']")).toBeNull();
     expect(txt($("[data-linha-reajuste='ct1']"))).toContain("Aplica a partir de");
   });
@@ -343,7 +344,7 @@ describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualiz
     await abrirFicha(permissoesTotais());
     expect(botao("Salvar")).toBeTruthy();
     // o status muda pela visualização (ação, como o inativar do cliente): aqui é só a pílula
-    expect($("[title='Mudar status do contrato']")).toBeNull();
+    expect($("[title='Mudar situação do contrato']")).toBeNull();
     expect($("[data-status-contrato='ATIVO']")).toBeTruthy();
     expect($("[data-somente-leitura]")).toBeNull();
     expect($("fieldset[disabled]")).toBeNull();
@@ -355,11 +356,12 @@ describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualiz
   });
 
   it("o cliente escolhido pode ser editado no contexto (sem sair do contrato)", async () => {
-    respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara", cpfCnpj: "1", ativo: true }] };
+    // Cadastro único, fase 2: o cliente é o campo único (busca em todos os cadastros); o lápis fica ao lado dele
+    respostas["GET /api/escolha-cadastro"] = { status: 200, corpo: [{ valor: "c1", nome: "Hospital Santa Clara", cpfCnpj: "1", tipo: "Cliente", falta: false }] };
     await abrirFicha(permissoesTotais());
     const painel = $("[data-painel-contrato='contrato']")!;
-    expect($("[data-select-com-edicao]", painel), "o seletor de cliente vem com o lápis").toBeTruthy();
     const lapis = $("[data-editar-no-contexto]", painel);
+    expect(lapis, "o seletor de cliente vem com o lápis").toBeTruthy();
     expect(lapis!.getAttribute("aria-label")).toBe("Editar o cliente selecionado");
 
     // abre o painel de edição e lê os valores do cadastro do cliente (sem sair da ficha)

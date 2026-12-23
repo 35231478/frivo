@@ -127,9 +127,9 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
     for (const status of ["RECEBIDO", "CANCELADO"]) { await abrirEditar({ status }); expect($("[data-marcar-perda-edicao]")).toBeNull(); }
   });
 
-  it("em perda: Editar mostra 'Desmarcar perda' (apagado sem permissão); o ⋮ não tem mais perda nem reverter", async () => {
+  it("em perda: Editar mostra 'Reverter perda' (apagado sem permissão); o ⋮ não tem mais perda nem reverter", async () => {
     await menu({ status: "PERDA", valorRecebido: 400, valorPerda: 600, whatsapp: "11999990000", email: "a@b.com" });
-    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "clonar", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
     await clicar(itemMenu("editar"));
     expect(txt($("[data-perda-edicao]"))).toMatch(/Conta em perda · R\$\s?600,00/);
     expect($<HTMLButtonElement>("[data-reverter-perda-edicao]")!.disabled).toBe(false);
@@ -156,7 +156,7 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
     expect(enviados("POST")).toEqual([{ url: "/api/contas-receber/cr1/perda", metodo: "POST", corpo: { motivo: "Cliente faliu" } }]);
   });
 
-  it("Desmarcar perda: do Editar abre o Reverter (o cliente pagou — valor = o perdido, mais trava, menos avisa — ou voltar a cobrar)", async () => {
+  it("Reverter perda: do Editar abre o Reverter (o cliente pagou — valor = o perdido, mais trava, menos avisa — ou voltar a cobrar)", async () => {
     await abrirEditar({ status: "PERDA", valorRecebido: 400, valorPerda: 600 });
     await clicar($("[data-reverter-perda-edicao]"));
     expect($<HTMLInputElement>('[data-modo-reverter="RECUPERAR"]')!.checked).toBe(true);

@@ -352,7 +352,7 @@ export async function enviarRelatorio(
     if (alvos.length !== 1) throw new ErroEnvio("O WhatsApp abre um contato por vez.", 422);
     return [await prepararWhatsapp(a, alvos[0], ator.usuarioId, origem, modelo)];
   }
-  if (!(await emailConfigAtiva(ator.empresaId))) throw new ErroEnvio("O e-mail da empresa não está configurado (Configurações › E-mail transacional).", 409);
+  if (!(await emailConfigAtiva(ator.empresaId))) throw new ErroEnvio("O e-mail da empresa não está configurado (Configurações › E-mails automáticos).", 409);
   const resultados: ResultadoEnvio[] = [];
   for (const alvo of alvos) {
     const r = await enviarUmEmail(a, alvo, { usuarioId: ator.usuarioId, automatico: false }, origem, modelo);
@@ -492,7 +492,7 @@ export async function contarRelatoriosSemContato(empresaId: string, agora: Date 
     cliente: { comunicacaoPreferencias: { none: { tipo: TipoComunicacao.ORDENS, contato: { ativo: true } } } },
   }, eo);
   const clientes = await prisma.ordemServico.findMany({
-    where, distinct: ["clienteId"], orderBy: [{ clienteId: "asc" }, { dataConclusao: "desc" }], take: 500,
+    where, distinct: ["clienteId"], orderBy: [{ clienteId: "asc" }, { dataConclusao: "desc" }],
     select: { clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } },
   });
   const um = clientes.length === 1 ? clientes[0] : null;

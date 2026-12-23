@@ -9,6 +9,7 @@ import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timb
 import { rotuloDocumento } from "@/lib/documento";
 import { enderecoEmLinha, quantidadesAlinhadas } from "@/lib/orcamentos/proposta";
 import { aPagarDaFatura, baseRetencoes, calcularRetencoes, retencoesDaMedicao, type CampoRetencao } from "@/lib/financeiro/retencoes";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 interface ItemDoc {
   descricao: string;
@@ -69,7 +70,7 @@ export interface MedicaoDocumentoProps {
     tipoFaturamento?: string | null;
     nome: string;
     nomeFantasia?: string | null;
-    cpfCnpj: string;
+    cpfCnpj: string | null;
     email?: string | null;
     telefone?: string | null;
     endereco?: string | null;
@@ -151,8 +152,8 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
       {/* Cliente */}
       <div className="py-5 border-b border-surface-border break-inside-avoid">
         <p className="text-xs uppercase tracking-wider text-ink-muted mb-2">Cliente</p>
-        <p className="font-semibold text-ink">{cliente.nomeFantasia ?? cliente.nome}</p>
-        {cliente.nomeFantasia && cliente.nomeFantasia.trim() !== cliente.nome.trim() && <p className="text-xs text-ink-muted">{cliente.nome}</p>}
+        <p className="font-semibold text-ink">{nomeExibido(cliente)}</p>
+        {cliente.nomeFantasia?.trim() && cliente.nomeFantasia.trim() !== cliente.nome.trim() && <p className="text-xs text-ink-muted">{cliente.nome}</p>}
         {cliente.cpfCnpj?.trim() && <p className="text-sm text-ink-muted" data-documento-cliente>{rotuloDocumento(cliente.cpfCnpj)} {formatarCpfCnpj(cliente.cpfCnpj)}</p>}
         {enderecoCliente && <p className="text-sm text-ink-muted mt-1">{enderecoCliente}</p>}
         {contatoCliente && <p className="text-sm text-ink-muted [overflow-wrap:anywhere]" data-contato-cliente>{contatoCliente}</p>}

@@ -9,7 +9,8 @@
  *  - A vencer e vencido: o saldo das cobranças faturadas, pelo vencimento em relação a hoje;
  *  - Recebido: o que entrou (com juros e multa, menos desconto e tarifa).
  * A situação do contrato: Vencido se tem algo vencido; senão Em aberto se falta receber algo (a faturar ou a vencer);
- * senão Pago. Regras puras; o servidor em situacao-contratos-server.ts.
+ * senão Perda ou renegociado se o que não entrou foi dado como perda ou renegociado para outra conta (caçada FC3-6: antes
+ * esse contrato aparecia como Pago, com Recebido 0,00); senão Pago. Regras puras; o servidor em situacao-contratos-server.ts.
  */
 import type { ParcelaRelacao } from "@/lib/financeiro/relacao-contas";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
@@ -22,9 +23,9 @@ export const API_SITUACAO_CONTRATOS = "/api/financeiro/relatorios/situacao-contr
 export const AJUDA_SITUACAO_CONTRATOS =
   "As contas a receber do contrato com vencimento no período: as previsões mensais e as faturas dele. A faturar: as previsões que ainda não viraram fatura. Vencido: o saldo das faturas vencidas antes de hoje. Recebido: o que entrou, com juros e multa, menos desconto e tarifa.";
 
-export const SITUACOES_CONTRATO = ["vencido", "aberto", "pago"] as const;
+export const SITUACOES_CONTRATO = ["vencido", "aberto", "perda", "pago"] as const;
 export type SituacaoContrato = (typeof SITUACOES_CONTRATO)[number];
-export const ROTULO_SITUACAO_CONTRATO: Record<SituacaoContrato, string> = { vencido: "Vencido", aberto: "Em aberto", pago: "Pago" };
+export const ROTULO_SITUACAO_CONTRATO: Record<SituacaoContrato, string> = { vencido: "Vencido", aberto: "Em aberto", perda: "Perda ou renegociado", pago: "Pago" };
 export const situacaoContratoDaUrl = (v: string | null | undefined): SituacaoContrato | null =>
   (SITUACOES_CONTRATO as readonly string[]).includes(v ?? "") ? (v as SituacaoContrato) : null;
 
@@ -34,7 +35,11 @@ export const ROTULO_STATUS_CONTRATO: Record<string, string> = {
   AGUARDANDO_ASSINATURA: "Aguardando assinatura", EM_RENOVACAO: "Em renovação",
 };
 
-export interface ValoresContrato { cobrancas: number; aFaturar: number; aVencer: number; vencido: number; recebido: number; perda: number }
+export interface ValoresContrato {
+  cobrancas: number; aFaturar: number; aVencer: number; vencido: number; recebido: number; perda: number;
+  /** O saldo que saiu por renegociação (a conta nova não é do contrato) */
+  renegociado: number;
+}
 
 export interface ContratoSituacao { id: string; numero: string; cliente: string; status: string; valorMensal: number | null }
 
@@ -53,9 +58,13 @@ export interface SituacaoContratos {
 }
 
 /** A cobrança do contrato: a parcela da Relação, o contrato e se é uma previsão (status Previsto) */
-export interface CobrancaContrato { parcela: ParcelaRelacao; contratoId: string; prevista: boolean }
+export interface CobrancaContrato {
+  parcela: ParcelaRelacao; contratoId: string; prevista: boolean;
+  /** Centavos do saldo levado para a renegociação (conta Renegociada); 0 nas outras */
+  renegociado?: number;
+}
 
-const zerado = (): ValoresContrato => ({ cobrancas: 0, aFaturar: 0, aVencer: 0, vencido: 0, recebido: 0, perda: 0 });
+const zerado = (): ValoresContrato => ({ cobrancas: 0, aFaturar: 0, aVencer: 0, vencido: 0, recebido: 0, perda: 0, renegociado: 0 });
 const reais = (c: number) => Math.round(c) / 100;
 const DIA = 86_400_000;
 const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / DIA);
@@ -63,11 +72,13 @@ const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00
 export function situacaoDe(v: ValoresContrato): SituacaoContrato {
   if (v.vencido > 0) return "vencido";
   if (v.aFaturar > 0 || v.aVencer > 0) return "aberto";
+  if (v.perda > 0 || v.renegociado > 0) return "perda";
   return "pago";
 }
 
 /** O valor que define a situação: o vencido, o que falta receber ou o recebido */
-const valorDaSituacao = (l: ValoresContrato, s: SituacaoContrato) => (s === "vencido" ? l.vencido : s === "aberto" ? l.aFaturar + l.aVencer : l.recebido);
+const valorDaSituacao = (l: ValoresContrato, s: SituacaoContrato) =>
+  (s === "vencido" ? l.vencido : s === "aberto" ? l.aFaturar + l.aVencer : s === "perda" ? l.perda + l.renegociado : l.recebido);
 
 /**
  * Soma as cobranças de cada contrato (centavos inteiros; reais na saída). Contrato de outra empresa (o campo gravado
@@ -86,6 +97,7 @@ export function montarSituacaoContratos(o: {
     g.v.cobrancas += 1;
     g.v.recebido += p.baixado;
     g.v.perda += p.perda;
+    g.v.renegociado += c.renegociado ?? 0;
     if (c.prevista) g.v.aFaturar += aberto;
     else if (aberto && p.vencimento && p.vencimento < o.hoje) {
       g.v.vencido += aberto;
@@ -93,8 +105,8 @@ export function montarSituacaoContratos(o: {
     } else g.v.aVencer += aberto;
     soma.set(c.contratoId, g);
   }
-  const ordem: Record<SituacaoContrato, number> = { vencido: 0, aberto: 1, pago: 2 };
-  const porSituacao = { vencido: { contratos: 0, valor: 0 }, aberto: { contratos: 0, valor: 0 }, pago: { contratos: 0, valor: 0 } };
+  const ordem: Record<SituacaoContrato, number> = { vencido: 0, aberto: 1, perda: 2, pago: 3 };
+  const porSituacao = { vencido: { contratos: 0, valor: 0 }, aberto: { contratos: 0, valor: 0 }, perda: { contratos: 0, valor: 0 }, pago: { contratos: 0, valor: 0 } };
   const todas: LinhaSituacaoContrato[] = [...soma.entries()].map(([id, g]) => {
     const situacao = situacaoDe(g.v);
     porSituacao[situacao].contratos += 1;
@@ -102,7 +114,7 @@ export function montarSituacaoContratos(o: {
     return {
       ...contratos.get(id)!, situacao,
       cobrancas: g.v.cobrancas, aFaturar: reais(g.v.aFaturar), aVencer: reais(g.v.aVencer), vencido: reais(g.v.vencido),
-      recebido: reais(g.v.recebido), perda: reais(g.v.perda),
+      recebido: reais(g.v.recebido), perda: reais(g.v.perda), renegociado: reais(g.v.renegociado),
       maiorAtraso: g.maisAntigo ? diasEntre(g.maisAntigo, o.hoje) : null,
     };
   });
@@ -112,9 +124,9 @@ export function montarSituacaoContratos(o: {
   const total = zerado();
   for (const l of linhas) {
     total.cobrancas += l.cobrancas;
-    for (const k of ["aFaturar", "aVencer", "vencido", "recebido", "perda"] as const) total[k] += Math.round(l[k] * 100);
+    for (const k of ["aFaturar", "aVencer", "vencido", "recebido", "perda", "renegociado"] as const) total[k] += Math.round(l[k] * 100);
   }
-  for (const k of ["aFaturar", "aVencer", "vencido", "recebido", "perda"] as const) total[k] = reais(total[k]);
+  for (const k of ["aFaturar", "aVencer", "vencido", "recebido", "perda", "renegociado"] as const) total[k] = reais(total[k]);
   for (const s of SITUACOES_CONTRATO) porSituacao[s].valor = reais(porSituacao[s].valor);
   return { linhas, total, porSituacao, situacao: o.situacao ?? null };
 }
@@ -153,7 +165,7 @@ export function tabelaSituacaoContratos(s: SituacaoContratos, o: { rotuloPeriodo
       colunas: [
         { titulo: "Contrato", largura: 14 },
         { titulo: "Cliente", largura: 30 },
-        { titulo: "Status", largura: 14 },
+        { titulo: "Situação", largura: 14 },
         { titulo: "Situação", largura: 11 },
         { titulo: "A faturar", tipo: "valor" },
         { titulo: "A vencer", tipo: "valor" },

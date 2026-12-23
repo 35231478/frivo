@@ -29,9 +29,10 @@ const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l bor
 const PILULA: Record<SituacaoContrato, string> = {
   vencido: "bg-atrasado-claro text-atrasado-texto",
   aberto: "bg-atencao-claro text-atencao-texto",
+  perda: "bg-ink/10 text-ink",
   pago: "bg-ok-claro text-ok-texto",
 };
-const SUB_CARD: Record<SituacaoContrato, string> = { vencido: "vencido", aberto: "a receber", pago: "recebido" };
+const SUB_CARD: Record<SituacaoContrato, string> = { vencido: "vencido", aberto: "a receber", perda: "não recebido", pago: "recebido" };
 
 /**
  * Situação dos contratos (lib/financeiro/situacao-contratos.ts): o período pelo vencimento das cobranças (padrão: o
@@ -59,7 +60,7 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefSituacaoContratos(params, f)} /></div>
       </div>
 
-      <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-situacao-contratos>
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-5" data-resumo-situacao-contratos>
         {SITUACOES_CONTRATO.map((s) => {
           const n = p.porSituacao[s].contratos;
           return (
@@ -89,7 +90,7 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>
                   <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-36 sm:min-w-[260px]">Contrato</th>
-                  <th className="text-left font-semibold px-3 py-2">Status</th>
+                  <th className="text-left font-semibold px-3 py-2">Situação</th>
                   <th className="text-left font-semibold px-3 py-2">Situação</th>
                   <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">A faturar</th>
                   <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">A vencer</th>

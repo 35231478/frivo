@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth";
@@ -64,7 +65,6 @@ export async function GET(req: NextRequest) {
       where: { ...where, fornecedorId, ...(status ? {} : { status: { not: "CANCELADO" } }) },
       select: { id: true, numero: true },
       orderBy: { criadoEm: "desc" },
-      take: 50,
     });
     return NextResponse.json(resumo);
   }
@@ -81,7 +81,8 @@ export async function GET(req: NextRequest) {
       projeto: { select: { id: true, numero: true, titulo: true } },
     },
     orderBy: { criadoEm: "desc" },
-    take: 200,
+    // Dentro de uma OS, orçamento, obra ou situação: todos. Sem filtro, os 200 mais recentes (nenhuma tela pede a lista solta)
+    ...(ordemServicoId || orcamentoId || projetoId || status ? {} : { take: 200 }),
   });
   return NextResponse.json(pedidos);
 }
@@ -134,6 +135,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ erro: "Obra não encontrada." }, { status: 404 });
   }
 
+  // Cadastro único, fase 2: quem é só Cliente vem com prefixo; confere sem gravar (permissão no servidor) e marca a
+  // etiqueta Fornecedor logo antes de criar o pedido
+  const escolha = await prepararEscolha(u, "fornecedor", data.fornecedorId, "fornecedorId");
+  if (!escolha.ok) return escolha.resposta;
+  if (escolha.marca) data.fornecedorId = null;
   // Produtos do catálogo e fornecedor: da empresa e ativos (pedido novo = escolha nova)
   try {
     await validarRefsEmpresa("produto", data.itens.map((it) => it.produtoId), empresaId, "Produto", { novoAtivo: true });
@@ -141,6 +147,12 @@ export async function POST(req: NextRequest) {
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   if (!(await compradorValido(empresaId, data.compradorId))) {
     return NextResponse.json({ erro: "O comprador precisa ser um usuário ativo com acesso a Compras." }, { status: 400 });
+  }
+
+  if (escolha.marca) {
+    const g = await escolha.gravar();
+    if (!g.ok) return g.resposta;
+    data.fornecedorId = g.id;
   }
 
   const criar = () => prisma.$transaction(async (tx) => {

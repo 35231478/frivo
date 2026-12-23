@@ -15,6 +15,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-06-28_formularios_modelo_unico.sql");
 // Aplicado depois do de 28/06: unidade e faixa da medição em formulario_respostas (passo 6)
 const FAIXA = path.join(RAIZ, "prisma/sql/2027-07-02_formularios_resposta_faixa.sql");
+// Biblioteca de climatização: de que modelo o formulário foi importado
+const BIBLIOTECA = path.join(RAIZ, "prisma/sql/2027-07-04_formularios_biblioteca.sql");
 const SCHEMA = `teste_sql_form_unico_${process.pid}`;
 const PRISMA = `teste_sql_form_unico_prisma_${process.pid}`;
 
@@ -53,6 +55,10 @@ describe("SQL de produção: formulários, modelo único (texto)", () => {
     expect(comandos).toHaveLength(3);
     for (const c of comandos) expect(c).toMatch(/^ALTER TABLE "formulario_respostas" ADD COLUMN IF NOT EXISTS "/);
   });
+  it("o de 04/07 só acrescenta a coluna origem_biblioteca, com IF NOT EXISTS", () => {
+    const comandos = fs.readFileSync(BIBLIOTECA, "utf8").replace(/^--.*$/gm, "").split(";").map((c) => c.trim()).filter(Boolean);
+    expect(comandos).toEqual([`ALTER TABLE "formulario_templates" ADD COLUMN IF NOT EXISTS "origem_biblioteca" TEXT`]);
+  });
 });
 
 describe.skipIf(!URL)("SQL de produção: formulários, modelo único (PostgreSQL real)", () => {
@@ -71,6 +77,7 @@ describe.skipIf(!URL)("SQL de produção: formulários, modelo único (PostgreSQ
       INSERT INTO "formulario_campos" VALUES ('c1', 'f1', 'Filtros limpos?', 'SIM_NAO');`);
     for (let i = 0; i < 3; i++) psql(["-f", ARQUIVO]); // 3×: idempotente
     for (let i = 0; i < 3; i++) psql(["-f", FAIXA]); // o de 02/07 por cima, também 3×
+    for (let i = 0; i < 3; i++) psql(["-f", BIBLIOTECA]); // o de 04/07 também
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 240_000);
@@ -84,7 +91,7 @@ describe.skipIf(!URL)("SQL de produção: formulários, modelo único (PostgreSQ
   });
 
   it("as colunas novas de formulario_templates e formulario_campos são as do Prisma", () => {
-    const novasTpl = "AND column_name IN ('visibilidade','avaliado','arquivado_em','atualizado_em','origem_legado')";
+    const novasTpl = "AND column_name IN ('visibilidade','avaliado','arquivado_em','atualizado_em','origem_legado','origem_biblioteca')";
     const novasCampo = "AND column_name IN ('descricao','config','origem_legado')";
     expect(colunas(SCHEMA, "formulario_templates", novasTpl)).toBe(colunas(PRISMA, "formulario_templates", novasTpl));
     expect(colunas(SCHEMA, "formulario_campos", novasCampo)).toBe(colunas(PRISMA, "formulario_campos", novasCampo));
@@ -100,7 +107,7 @@ describe.skipIf(!URL)("SQL de produção: formulários, modelo único (PostgreSQ
   });
 
   it("o formulário que já existia fica igual: Público, não avaliado, sem origem; a pergunta também", () => {
-    expect(sql(`SELECT nome || '|' || visibilidade || '|' || avaliado || '|' || coalesce(origem_legado, '-') || '|' || (arquivado_em IS NULL) FROM formulario_templates`))
+    expect(sql(`SELECT nome || '|' || visibilidade || '|' || avaliado || '|' || coalesce(origem_legado, origem_biblioteca, '-') || '|' || (arquivado_em IS NULL) FROM formulario_templates`))
       .toBe("Checklist Manutenção Preventiva|PUBLICO|false|-|true");
     expect(sql(`SELECT label || '|' || tipo || '|' || coalesce(descricao, '-') || '|' || coalesce(config::text, '-') FROM formulario_campos`))
       .toBe("Filtros limpos?|SIM_NAO|-|-");

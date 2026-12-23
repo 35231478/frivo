@@ -121,6 +121,9 @@ try {
         await page.mouse.move(Math.round(w / zoom) - 5, 300); // tira o mouse de cima do menu solto
         await page.waitForTimeout(500);
         const r = await page.evaluate(medirNaPagina);
+        // A página de erro não conta como "coube" (o banco local sem uma tabela nova dava falso ok)
+        const erro = await page.evaluate(() => /Página indisponível|Não foi possível carregar/.test(document.querySelector("main")?.textContent ?? ""));
+        if (erro) { console.log(`ERR ${m} ${w}@${z}% ${nome} página de erro`); saida.push({ menu: m, largura: w, zoom: z, tela: nome, erro: true }); continue; }
         const ok = r.ladoPagina === 0 && r.cortados.length === 0 && r.rolam.length === 0 && r.reticencias.length === 0;
         const linha = { menu: m, largura: w, zoom: z, tela: nome, ok, ...r };
         saida.push(linha);

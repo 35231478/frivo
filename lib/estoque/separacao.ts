@@ -50,6 +50,33 @@ export function faltaSeparar(m: MaterialSeparavel): number {
 /** O material ainda tem o que separar (é isto que põe a OS na fila "A separar"). */
 export const precisaSeparar = (m: MaterialSeparavel) => faltaSeparar(m) > 0;
 
+/**
+ * O mesmo produto em duas linhas da OS (um ambiente em cada: 8 m no salão, 5 m na recepção) conta junto:
+ *  - `faltaPorProduto`: o que falta separar, na ordem das linhas, sem repetir o nome;
+ *  - `produtosSemSaldo`: os produtos cujo saldo não cobre a SOMA do que vai ser separado agora (linha a linha,
+ *    10 m em estoque pareciam cobrir 8 m e 5 m).
+ */
+export function faltaPorProduto(materiais: readonly MaterialSeparavel[]): { descricao: string; falta: number; unidade: string }[] {
+  const por = new Map<string, { descricao: string; falta: number; unidade: string }>();
+  for (const m of materiais) {
+    const falta = faltaSeparar(m), chave = `${m.produtoId}|${m.unidade}`, ja = por.get(chave);
+    if (falta <= 0) continue;
+    if (ja) ja.falta = arred(ja.falta + falta);
+    else por.set(chave, { descricao: m.descricao, falta, unidade: m.unidade });
+  }
+  return [...por.values()];
+}
+export function produtosSemSaldo(linhas: readonly { produtoId: string | null; descricao: string; saldo: number | null; agora: number }[]): string[] {
+  const por = new Map<string, { descricao: string; saldo: number; agora: number }>();
+  for (const l of linhas) {
+    if (!l.produtoId || l.saldo == null || !(l.agora > 0)) continue;
+    const ja = por.get(l.produtoId);
+    if (ja) ja.agora = arred(ja.agora + l.agora);
+    else por.set(l.produtoId, { descricao: l.descricao, saldo: l.saldo, agora: l.agora });
+  }
+  return [...por.values()].filter((p) => p.saldo < p.agora).map((p) => p.descricao);
+}
+
 /** E4.2: a sobra separada que ainda não voltou ao estoque (separado − consumido, com o consumo já informado). A E4.3 devolve. */
 export function pendenteDevolucao(m: MaterialSeparavel): number {
   if (m.estadoSeparacao !== "CONSUMIDO") return 0;

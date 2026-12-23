@@ -11,7 +11,7 @@ import { cliqueAbreLinha, destinoDoClique, teclaAbreLinha } from "@/lib/listagem
 import { PLANILHA } from "@/lib/planilha";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
-import { colunasQueSaem, largurasQueCabem, pisoDaColuna } from "@/lib/listagem/caber";
+import { colunasQueSaem, largurasQueCabem, ordemDeSaida, pisoDaColuna } from "@/lib/listagem/caber";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
   ajustarPreferencia, chaveTabela, LARGURA_MIN, lerPreferenciaTabela, moverColuna, ocultasEfetivas, ordenarColunas, PREFERENCIA_VAZIA,
@@ -83,6 +83,8 @@ export interface ColunaPro {
   /**
    * Sai quando a tabela não cabe na tela (1 sai primeiro; lib/listagem/caber), para não rolar na horizontal. Só para
    * quem não escolheu as colunas: a coluna continua no menu "Colunas", desmarcada, e quem a liga passa a vê-la sempre.
+   * Sem ordem declarada, a coluna sai na ordem automática (ordemDeSaida): texto antes de valor, da direita para a
+   * esquerda; a declarada vem antes da automática.
    */
   saiSemEspaco?: number;
   /**
@@ -334,9 +336,13 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
     // Quem escolheu as colunas no menu vê exatamente o que escolheu (as de texto ainda encolhem, abaixo)
     if (pref.ocultas) return base;
     const candidatas = ordenadas.filter((c) => c.fixa || !base.has(c.id));
-    // Sai coluna só se nem encolhidas as colunas de texto couberem
+    // Sai coluna só se nem encolhidas as colunas couberem: a ordem da lista (saiSemEspaco) e depois a automática
+    // (lib/listagem/caber, ordemDeSaida), para nenhuma lista rolar para o lado
+    const fila = ordemDeSaida(candidatas.map((c) => ({
+      id: c.id, sai: c.saiSemEspaco, fixa: c.fixa, obrigatoria: c.obrigatoria, semTitulo: c.semTitulo, valor: c.alinhar === "direita",
+    })));
     const saem = colunasQueSaem(
-      candidatas.map((c) => ({ id: c.id, largura: pisoDe(c) ?? larguraDesenho(c), sai: c.fixa || c.obrigatoria ? undefined : c.saiSemEspaco })),
+      candidatas.map((c) => ({ id: c.id, largura: pisoDe(c) ?? larguraDesenho(c), sai: fila.get(c.id) })),
       larguraCaixa,
     );
     return saem.size ? new Set([...base, ...saem]) : base;
@@ -604,7 +610,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                       // O título que não cabe quebra em até duas linhas (antes saía cortado com reticências)
                       className={cn(PLANILHA.th, al, "relative overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
-                      // o título inteiro no passar do mouse: a coluna estreita corta o título com reticências
+                      // o título inteiro no passar do mouse: a coluna muito estreita ainda corta a segunda linha
                       title={c.dica ?? (c.cabecalho !== undefined || c.semTitulo ? undefined : c.titulo)}
                       aria-sort={ativa ? (ordenacao!.dir === "asc" ? "ascending" : "descending") : undefined}
                     >

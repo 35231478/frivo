@@ -181,7 +181,21 @@ export function trechoDaCitacao(texto: string, temFoto = false, max = TRECHO_CIT
 }
 
 /** Dá para responder esta mensagem? A recusada ("Não enviada") não: nunca chegou e pode ser descartada. */
-export const podeResponder = (m: Pick<ComentarioTela, "id" | "clientId" | "falhou">) => !m.falhou && !!(m.id || m.clientId);
+export const podeResponder = (m: Pick<ComentarioTela, "id" | "clientId" | "falhou" | "apagada">) => !m.falhou && !m.apagada && !!(m.id || m.clientId);
+
+// ── Apagar a própria mensagem (decisão do Edione, 22/12: sem editar) ─────────
+
+/** Até quando o autor apaga a própria mensagem, contado da hora em que ela chegou ao servidor */
+export const MINUTOS_APAGAR = 15;
+export const MSG_APAGADA = "Mensagem apagada";
+export const MSG_PRAZO_APAGAR = `O prazo de ${MINUTOS_APAGAR} minutos para excluir a mensagem acabou.`;
+export const MSG_APAGAR_SO_AUTOR = "Só quem escreveu exclui a mensagem.";
+export const MSG_APAGAR_NO_RELATORIO = "A foto está no relatório da atividade. Para excluir, tire do relatório antes.";
+export const dentroDoPrazoDeApagar = (criadoEm: Date | string, agora: Date = new Date()) =>
+  agora.getTime() - new Date(criadoEm).getTime() < MINUTOS_APAGAR * 60_000;
+/** A mensagem mostra "Excluir"? Só a minha, já no servidor, dentro do prazo (o servidor confere de novo). */
+export const podeApagar = (m: Pick<ComentarioTela, "id" | "meu" | "pendente" | "apagada" | "criadoEm">, agora: Date = new Date()) =>
+  m.meu && !!m.id && !m.pendente && !m.apagada && dentroDoPrazoDeApagar(m.criadoEm, agora);
 
 /** Como a resposta aponta para a citada: pelo id (já no servidor) ou, ainda "Enviando…", pelo clientId. */
 export function refDaCitada(m: Pick<ComentarioTela, "id" | "clientId">): RefCitacao | null {

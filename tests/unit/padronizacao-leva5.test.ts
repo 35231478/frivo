@@ -237,9 +237,8 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
     expect(f).toMatch(/toast\(`\$\{rotuloDaOs\(card\.numero\)\} movida para \$\{dataCurta\(destino\)\}\.`\);/);
     // a recusa volta o cartão para o dia de origem antes de avisar
     // (#1349: a volta saiu para voltarNaTela, chamada antes do aviso)
-    expect(f).toMatch(/\/\*\* Reverte o movimento otimista \*\/\s+function voltarNaTela\([^)]*\) \{\s+setEventos\(\(prev\) => \{/);
     expect(f).toMatch(/catch \(err: any\) \{\s+voltarNaTela\(card, fromDay, destino\);\s+toast\(err\.message \?\? "Não foi possível reagendar a OS\.", "erro"\);/);
-    expect(f).toMatch(/function voltarNaTela\(card: CardOs, fromDay: string, destino: string\) \{\s+setEventos\(\(prev\) => \{/);
+    expect(f).toMatch(/function voltarNaTela\(card: CardOs, fromDay: string, destino: string\) \{\s+\/\/ Reverte\s+setEventos\(\(prev\) => \{/);
     expect(f).toMatch(/\[destino\]: alvo, \[fromDay\]: origem/);
   });
 

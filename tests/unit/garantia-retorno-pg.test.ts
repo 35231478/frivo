@@ -16,7 +16,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais, PRESETS, type Permissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_garantia_retorno_${process.pid}`;
@@ -134,7 +134,7 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
     // Outra empresa: nada
     logar("e2");
     const x = await chamar("garantia/consulta", "GET", {}, undefined, "?equipamentoIds=eqA&unidadeId=un1");
-    expect(x.json).toEqual({ servico: null, equipamentos: [] });
+    expect(x.json).toEqual({ servico: null, equipamentos: [], podeCortesia: true });
   });
 
   it("dentro do prazo: a OS nasce de garantia, ligada à original, com o Histórico", async () => {
@@ -151,7 +151,8 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
     logar();
     const r = await novaOs(["eqB"], { emGarantia: true });
     expect(r.status).toBe(409);
-    expect(r.json.erro).toMatch(/^A garantia do serviço da OS-101 venceu em \d{2}\/\d{2}\/\d{4}\. A OS é cobrada\.$/);
+    // (quem tem "Dar garantia fora do prazo" lê também como dar por cortesia)
+    expect(r.json.erro).toMatch(/^A garantia do serviço da OS-101 venceu em \d{2}\/\d{2}\/\d{4}\. (A OS é cobrada|Para dar por cortesia, informe o motivo)/);
     const ok = await novaOs(["eqB"]);
     expect(ok.status).toBe(201);
     expect(await prisma.ordemServico.findUnique({ where: { id: ok.json.id }, select: { emGarantia: true, garantiaDeOsId: true } })).toEqual({ emGarantia: false, garantiaDeOsId: null });
@@ -216,6 +217,64 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
     expect((await prisma.ordemServico.findUnique({ where: { id }, select: { emGarantia: true } })).emGarantia).toBe(false);
   });
 
+  it("garantia por cortesia: sem a permissão, recusa; com ela, pede o motivo; com o motivo, marca e grava no Histórico", async () => {
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    const semCortesia = montarPermissoes({ ordens: ["visualizar", "criar", "editar"] });
+    const comCortesia = montarPermissoes({ ordens: ["visualizar", "criar", "editar", "garantiaCortesia"] });
+    logar("e1", semCortesia);
+    expect((await chamar("garantia/consulta", "GET", {}, undefined, "?equipamentoIds=eqC")).json.podeCortesia).toBe(false);
+    const c = await novaOs(["eqC"]);
+    expect(c.status).toBe(201);
+    const id = c.json.id;
+    const sem = await chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: true, motivo: "Cliente antigo" });
+    expect([sem.status, sem.json.erro]).toEqual([409, expect.stringMatching(/OS-102 venceu em .* A OS é cobrada\.$/)]);
+    logar("e1", comCortesia);
+    const semMotivo = await chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: true, motivo: " ok " });
+    expect([semMotivo.status, semMotivo.json.erro]).toEqual([409, expect.stringMatching(/OS-102 venceu em .*\. Para dar por cortesia, informe o motivo \(mínimo de 5 caracteres\)\.$/)]);
+    const ok = await chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: true, motivo: "  Cliente   antigo, mesmo defeito " });
+    expect(ok.status, JSON.stringify(ok.json)).toBe(200);
+    expect(await prisma.ordemServico.findUnique({ where: { id }, select: { emGarantia: true, garantiaDeOsId: true, garantiaCortesiaMotivo: true } }))
+      .toEqual({ emGarantia: true, garantiaDeOsId: "osC", garantiaCortesiaMotivo: "Cliente antigo, mesmo defeito" });
+    const h = await prisma.osHistorico.findFirst({ where: { ordemServicoId: id, acao: "Marcada como garantia por cortesia" }, select: { detalhes: true } });
+    expect(h.detalhes).toMatch(/^Cortesia: garantia da OS-102 venceu em \d{2}\/\d{2}\/\d{4}\. Motivo: Cliente antigo, mesmo defeito\.$/);
+    // O topo da OS mostra o motivo; "Cobrar normalmente" apaga o motivo
+    const { garantiaNaOs } = await import("@/lib/garantia/servidor");
+    const os = await prisma.ordemServico.findUnique({ where: { id } });
+    expect(await garantiaNaOs("e1", os, { verCusto: false, temFatura: false, podeCortesia: true })).toMatchObject({ emGarantia: true, cortesiaMotivo: "Cliente antigo, mesmo defeito", podeCortesia: false });
+    await chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: false });
+    expect((await prisma.ordemServico.findUnique({ where: { id }, select: { garantiaCortesiaMotivo: true } })).garantiaCortesiaMotivo).toBeNull();
+    // Na Nova OS, a mesma regra: com a permissão e o motivo, nasce de garantia por cortesia
+    const nova = await novaOs(["eqC"], { emGarantia: true, garantiaCortesiaMotivo: "Defeito no mesmo ponto" });
+    expect(nova.status, JSON.stringify(nova.json)).toBe(201);
+    expect(await prisma.ordemServico.findUnique({ where: { id: nova.json.id }, select: { emGarantia: true, garantiaCortesiaMotivo: true } })).toEqual({ emGarantia: true, garantiaCortesiaMotivo: "Defeito no mesmo ponto" });
+    logar("e1", semCortesia);
+    expect((await novaOs(["eqC"], { emGarantia: true, garantiaCortesiaMotivo: "Defeito no mesmo ponto" })).status).toBe(409);
+    logar();
+  });
+
+  it("por perfil: a consulta pede Criar OS; marcar pede Editar OS, e o papel Técnico não marca", async () => {
+    logar();
+    const { id } = (await novaOs(["eqA"])).json;
+    const ver = () => chamar("garantia/consulta", "GET", {}, undefined, "?equipamentoIds=eqA&unidadeId=un1").then((r) => r.status);
+    const marcar = () => chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: false }).then((r) => r.status);
+    const esperado: [string, number, number][] = [
+      ["ADMINISTRADOR", 200, 200], ["SUPERVISOR", 200, 200], ["ADMINISTRATIVO", 403, 200],
+      ["FINANCEIRO", 403, 403], ["AUXILIAR", 403, 403], ["CONTADOR", 403, 403],
+    ];
+    try {
+      for (const [perfil, consulta, marca] of esperado) {
+        logar("e1", PRESETS[perfil]);
+        expect([perfil, await ver(), await marcar()]).toEqual([perfil, consulta, marca]);
+      }
+      logar("e1", PRESETS.TECNICO);
+      sessao.atual.user.role = "TECNICO";
+      expect(await marcar()).toBe(403);
+      // "Ver só os próprios": a OS de outra pessoa não existe para quem tem a marca
+      logar("e1", montarPermissoes({ ordens: ["visualizar", "editar", "verSoProprios"] }), "u3");
+      expect(await marcar()).toBe(404);
+    } finally { logar(); }
+  });
+
   it("portal: a reclamação vai ligada à OS do serviço em garantia, com a garantia no evento", async () => {
     sessao.portal = { user: { id: "ct1", name: "Contato Fictício", empresaId: "e1", clienteId: "c1", clienteNome: "Clínica", permissoes: { verEquipamentos: true, abrirChamados: true } } };
     const r = await chamar("portal/reclamacoes", "POST", {}, { descricao: "O ar voltou a pingar", equipamentoId: "eqA" });
@@ -232,8 +291,37 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
     const { sincronizarPenalidades } = await import("@/lib/desempenho/penalidades-server");
     await sincronizarPenalidades("e1");
     const itens = await prisma.desempenhoPenalidade.findMany({ where: { empresaId: "e1", tipo: "RETORNO" }, select: { tecnicoId: true, ordemServicoId: true, osRetornoId: true, situacao: true, descricao: true } });
-    expect(itens).toEqual([expect.objectContaining({ tecnicoId: "t1", ordemServicoId: "osA", osRetornoId: id, situacao: "A_REVISAR" })]);
-    expect(itens[0].descricao).toMatch(/\(garantia\) aberta \d+ dias? depois do serviço da OS-100$/);
+    // A de garantia da OS-100 é do Carlos (t1); a por cortesia da OS-102 é da Bia (t2), que fez aquele serviço
+    const doT1 = itens.filter((i: any) => i.tecnicoId === "t1");
+    expect(doT1).toEqual([expect.objectContaining({ tecnicoId: "t1", ordemServicoId: "osA", osRetornoId: id, situacao: "A_REVISAR" })]);
+    expect(itens.filter((i: any) => i.tecnicoId === "t2").map((i: any) => i.ordemServicoId)).toEqual(["osC"]);
+    expect(doT1[0].descricao).toMatch(/\(garantia\) aberta \d+ dias? depois do serviço da OS-100$/);
     expect(await sincronizarPenalidades("e1")).toBe(0);
+  });
+
+  it("contrato: a OS de garantia não entra na medição por serviço; a mensalidade e a OS cobrada continuam", async () => {
+    const { partesBR } = await import("@/lib/fuso");
+    const { ano, mes: mes0 } = partesBR(new Date());
+    await prisma.contrato.create({ data: { id: "ctG", empresaId: "e1", clienteId: "c1", numero: "CT-G", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-01-01T12:00:00Z"), valorMensal: 1000, faturamentoAdicionais: "CONSOLIDADO" } });
+    const osK = (id: string, numero: string, extra: Record<string, unknown>) => prisma.ordemServico.create({ data: {
+      id, empresaId: "e1", numero, clienteId: "c1", unidadeId: "un1", contratoId: "ctG", criadoPorId: "u1", descricao: "Contrato", status: "CONCLUIDA", dataConclusao: new Date(), ...extra,
+    } });
+    await osK("osKg", "OS-900", { emGarantia: true, garantiaDeOsId: "osA" });
+    await osK("osKn", "OS-901", {});
+    const item = (ordemServicoId: string, descricao: string, valor: number) => ({ ordemServicoId, descricao, quantidade: 1, valorUnitario: valor, valorTotal: valor, valorBase: valor, executado: true });
+    await prisma.osItemOrcamento.createMany({ data: [item("osKg", "Troca do sensor", 300), item("osKn", "Limpeza extra", 200)] });
+    const { montarFatura } = await import("@/lib/faturamento/medicao-contrato-server");
+    const [cliente, contrato] = await Promise.all([prisma.cliente.findUnique({ where: { id: "c1" } }), prisma.contrato.findUnique({ where: { id: "ctG" } })]);
+    const { itens } = await montarFatura({ empresaId: "e1", cliente, contratos: [contrato], ano, mes: mes0 + 1, porContrato: true });
+    const das = (osId: string) => itens.filter((i: any) => i.ordemServicoId === osId).map((i: any) => i.valorTotal);
+    expect(das("osKg")).toEqual([]);
+    expect(das("osKn")).toEqual([200]);
+    expect(itens.some((i: any) => !i.ordemServicoId && i.valorTotal === 1000)).toBe(true); // a mensalidade não muda
+    // O botão da OS recusa com a mensagem da garantia (antes da do contrato)
+    logar();
+    const r = await chamar("ordens/[id]/gerar-medicao", "POST", { id: "osKg" });
+    expect([r.status, r.json.erro]).toEqual([409, "OS de garantia não gera cobrança."]);
+    const { motivoNaoFaturarOs } = await import("@/lib/faturamento/fatura");
+    expect(motivoNaoFaturarOs({ status: "CONCLUIDA", contratoId: "ctG", emGarantia: true })).toBe("OS de garantia não gera cobrança.");
   });
 });

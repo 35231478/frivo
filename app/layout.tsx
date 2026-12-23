@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { archivo, inter } from "./fonts";
 import "./fonts/subconjuntos.css";
 import "./globals.css";
+import { SoltarTrocaDeTela } from "@/components/navegacao/soltar-troca-de-tela";
 
 // Sistema de design: Inter no corpo e nos dados; Archivo em títulos e números. As fontes são
 // arquivos do projeto (app/fonts) — o build não busca nada no Google.
@@ -38,7 +39,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" className={`${inter.variable} ${archivo.variable}`}>
-      <body className="font-sans antialiased bg-surface-page text-ink">{children}</body>
+      <body className="font-sans antialiased bg-surface-page text-ink">{children}<SoltarTrocaDeTela /></body>
     </html>
   );
 }

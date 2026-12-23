@@ -187,15 +187,14 @@ describe.skipIf(!URL_PG)("O ano inteiro de uma empresa (PostgreSQL real)", () =>
     expect.soft(cobradas("RENOVA"), "renovado em junho").toEqual(todoMes());
     expect.soft(cobradas("ENCERRA"), "encerrado em 01/09").toEqual(todoMes(undefined, COMPETENCIAS.slice(0, 8)));
     expect.soft(cobradas("SUSPENSO"), "suspenso em maio e junho").toEqual(todoMes(undefined, COMPETENCIAS.filter((m) => m !== "2027-05" && m !== "2027-06")));
-    // A parcela do mês em que parou (maio) continua a faturar; só a do mês seguinte sai (docs/contratos/contrato-14-meses.md)
+    // A parcela do mês em que o contrato parou (suspenso em 03/05) fica em aberto, para Faturar o mês; só as seguintes saem (#1427)
     expect.soft(doAno("SUSPENSO").filter((c: any) => c.status === "CANCELADO").map(comp)).toEqual(["2027-06"]);
-    expect.soft(doAno("SUSPENSO").filter((c: any) => c.status === "PREVISTO").map(comp)).toEqual(["2027-05"]);
     // Dois contratos do mesmo cliente numa fatura só: a parte de cada um na conta dele
     expect.soft(cobradas("MES")).toEqual(todoMes());
     expect.soft(cobradas("FERIADO")).toEqual(todoMes());
     expect.soft(doAno("ENCERRA").filter((c: any) => c.refMes > 8 && c.status !== "CANCELADO")).toEqual([]);
     expect.soft(ids.vencimentoFeriado, "21/04 é feriado nacional: posterga para 22/04").toBe("2027-04-22");
-    // Ninguém paga duas vezes; ficaram em aberto só setembro do c2 e o mês da suspensão
+    // Ninguém paga duas vezes; só setembro do c2 e a parcela do contrato suspenso ficaram em aberto
     expect.soft(contas.filter((c: any) => c.status !== "RECEBIDO" && c.dataVencimento < new Date("2028-01-08") && c.status !== "CANCELADO").map((c: any) => `${c.contratoId === ids.MES ? "MES" : c.contratoId === ids.FERIADO ? "FERIADO" : c.contratoId === ids.SUSPENSO ? "SUSPENSO" : "?"} ${comp(c)}`).sort())
       .toEqual(["FERIADO 2027-09", "MES 2027-09", "SUSPENSO 2027-05"]);
     const faturas = await prisma.medicao.findMany({ where: { empresaId: "e1" }, include: { itens: true } });

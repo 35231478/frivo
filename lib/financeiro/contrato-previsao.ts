@@ -170,6 +170,18 @@ export const valorMensalDe = (c: Pick<CobrancaContrato, "valorMensal">) => (c.va
 export const diaFaturamentoDe = (c: Pick<CobrancaContrato, "diaFaturamento" | "diaFixoMes" | "diaVencimento">, diaCliente?: number | null) =>
   c.diaFaturamento ?? c.diaFixoMes ?? c.diaVencimento ?? diaCliente ?? 1;
 
+/**
+ * Os dias depois do dia de faturamento. Os dias informados valem (até 0). Sem dias, vence no próprio dia, como sempre:
+ * o de faturamento do contrato, o dia fixo ou de vencimento dele, ou o do cliente. Só o dia de faturamento 1 (o de
+ * fábrica no cliente) não é prazo: 30 dias depois, e não o 1º dia da competência (padrão Conta Azul).
+ */
+export const PRAZO_PADRAO_DIAS = 30;
+export function diasDoPrazo(c: Pick<CobrancaContrato, "diasAposVencimento" | "diaFaturamento" | "diaFixoMes" | "diaVencimento">, diaCliente?: number | null): number {
+  if (c.diasAposVencimento != null) return c.diasAposVencimento;
+  if (c.diaFaturamento == null && (c.diaFixoMes ?? c.diaVencimento) != null) return 0;
+  return (c.diaFaturamento ?? diaCliente ?? 1) > 1 ? 0 : PRAZO_PADRAO_DIAS;
+}
+
 /** Vencimento da previsão de uma competência (mes 1–12): dia de faturamento + regra de vencimento + dia não útil */
 export function vencimentoDaCompetencia(
   c: Omit<CobrancaContrato, "numero" | "dataInicio" | "dataFim" | "valorMensal" | "periodicidade"> & { dataInicio?: Date | null },
@@ -184,7 +196,7 @@ export function vencimentoDaCompetencia(
   const diaFat = diaFaturamentoDe(c, diaCliente);
   const venc = c.tipoVencimento === "DIA_FIXO_MES" && c.diaFixoMes
     ? diaDoMes(ano, mes0, c.diaFixoMes)
-    : addDays(diaDoMes(ano, mes0, diaFat), c.diasAposVencimento ?? 0);
+    : addDays(diaDoMes(ano, mes0, diaFat), diasDoPrazo(c, diaCliente));
   return ajustarDiaNaoUtil(venc, c.ajusteFinsDeSemana);
 }
 
@@ -236,6 +248,8 @@ export type PrevisaoAberta = { id: string; refAno: number | null; refMes: number
 export type PlanoSincronizacao = {
   atualizar: { id: string; valor?: number; dataVencimento?: Date; detalhe: string }[];
   cancelar: { id: string; motivo: string }[];
+  /** Reajuste: as parcelas com valor combinado só para elas, que ficaram como estavam */
+  preservadas: number;
 };
 
 /**
@@ -244,6 +258,8 @@ export type PlanoSincronizacao = {
  * Da competência corrente em diante → acompanha o valor e/ou o vencimento novos, só no que
  * mudou no contrato (o ajuste feito à mão numa previsão não é desfeito por outra edição).
  * Competências passadas ainda abertas ficam como estão (o mês antigo não é reprecificado).
+ * `reajuste`: o valor novo só alcança as competências de `desde` em diante, e a parcela que não estava no valor anterior
+ * do contrato (combinado só para ela) fica como está.
  */
 export function planoSincronizacao(
   previsoes: PrevisaoAberta[],
@@ -251,8 +267,9 @@ export function planoSincronizacao(
   mudou: { valor: boolean; vencimento: boolean },
   hoje: { ano: number; mes: number },
   diaCliente?: number | null,
+  reajuste?: { desde: { ano: number; mes: number }; valorAnterior: number },
 ): PlanoSincronizacao {
-  const plano: PlanoSincronizacao = { atualizar: [], cancelar: [] };
+  const plano: PlanoSincronizacao = { atualizar: [], cancelar: [], preservadas: 0 };
   const valor = valorMensalDe(contrato);
   for (const p of previsoes) {
     if (p.refAno == null || p.refMes == null) continue; // conta antiga sem competência: não é nossa
@@ -269,7 +286,10 @@ export function planoSincronizacao(
     if (p.refAno * 12 + p.refMes < hoje.ano * 12 + hoje.mes) continue;
     const partes: string[] = [];
     const item: PlanoSincronizacao["atualizar"][number] = { id: p.id, detalhe: "" };
-    if (mudou.valor && centavos(p.valor) !== centavos(valor)) {
+    const alcanca = !reajuste || p.refAno * 12 + p.refMes >= reajuste.desde.ano * 12 + reajuste.desde.mes;
+    const combinado = !!reajuste && centavos(p.valor) !== centavos(reajuste.valorAnterior);
+    if (mudou.valor && alcanca && centavos(p.valor) !== centavos(valor)) {
+      if (combinado) { plano.preservadas++; continue; }
       item.valor = valor;
       partes.push(`valor ${formatarMoeda(Number(p.valor))} → ${formatarMoeda(valor)}`);
     }

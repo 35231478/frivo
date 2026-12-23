@@ -60,6 +60,8 @@ beforeEach(() => {
   chamadas.length = 0;
   respostas = {
     "GET /api/clientes/c1/tabela-preco": { status: 200, corpo: null },
+    // Fase 2 do cadastro único: o campo de cliente lê /api/escolha-cadastro
+    "GET /api/escolha-cadastro": { status: 200, corpo: BASE.clientes.map((c) => ({ valor: c.id, nome: c.nome, nomeFantasia: (c as { nomeFantasia?: string }).nomeFantasia ?? null, tipo: "Cliente", falta: false })) },
     "GET /api/orcamentos/destinatario?clienteId=c1": { status: 200, corpo: DESTINOS_C1 },
     "GET /api/arts?escolher=1&clienteId=c1": { status: 200, corpo: [{ id: "art1", numero: "2620261234567", tipo: "INDIVIDUAL", termino: null, situacao: "SEM_TERMINO", dias: null, encerrada: false }] },
     "GET /api/orcamentos/destinatario?clienteId=c2": { status: 200, corpo: { unidades: [{ id: "un2", nome: "Loja", principal: true, cidade: null, estado: null }], contatos: [] } },
@@ -125,9 +127,9 @@ describe("construtor: padrões, destinatário e campos corporativos", () => {
   it("o novo abre com os padrões de Configurações (validade em dias, garantias, não incluso, normas, RT) e tudo vai no payload", async () => {
     await montarForm();
     const alvo = validadePadrao(chaveHojeBR(), 15);
-    expect($<HTMLInputElement>("input[aria-label='Validade']")!.value).toBe(`${alvo.slice(8, 10)}/${alvo.slice(5, 7)}/${alvo.slice(0, 4)}`);
+    expect($<HTMLInputElement>("input[aria-label='Validade do orçamento']")!.value).toBe(`${alvo.slice(8, 10)}/${alvo.slice(5, 7)}/${alvo.slice(0, 4)}`);
     // Princípio 7: a regra da validade fica no ⓘ do campo (balão no body), não no formulário
-    const dicaValidade = document.querySelector('[data-dica][aria-label="Ajuda: Validade"]')!;
+    const dicaValidade = document.querySelector('[data-dica][aria-label="Ajuda: Validade do orçamento"]')!;
     expect(document.getElementById(dicaValidade.getAttribute("aria-describedby")!)!.textContent).toContain("Padrão: 15 dias após a data do orçamento");
     expect(document.querySelector("[data-orcamento-form]")!.textContent).not.toContain("dias após a data do orçamento");
     expect($<HTMLInputElement>("[data-garantia-servico]")!.value).toBe("90 dias");
@@ -173,9 +175,9 @@ describe("construtor: padrões, destinatário e campos corporativos", () => {
   it("garantia apagada vai nula; trocar de cliente solta unidade/contato e carrega as opções do novo cliente", async () => {
     await montarForm();
     await digitar($("[data-garantia-servico]"), "  ");
-    // Seletor de cliente (lista própria): abre e escolhe o outro cliente
+    // Seletor de cliente (campo único, fase 2): abre e escolhe o outro cliente
     await clicar($$("button").find((b) => b.textContent?.includes("Hospital Santa Clara")));
-    await clicar($$("button").find((b) => b.textContent?.trim() === "Padaria Pão Quente"));
+    await clicar($('[data-cliente-opcao="c2"]'));
     expect(chamadas.some((c) => c.url === "/api/orcamentos/destinatario?clienteId=c2")).toBe(true);
     expect($<HTMLSelectElement>("[data-unidade-orcamento]")!.value).toBe("");
     expect($<HTMLSelectElement>("[data-contato-orcamento]")!.value).toBe("");
