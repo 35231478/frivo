@@ -17,7 +17,7 @@ import path from "node:path";
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
-const ESTOQUE = "app/(dashboard)/estoque/page.tsx";
+const ESTOQUE = "components/estoque/estoque-barra.tsx";
 const PRODUTO = "app/(dashboard)/estoque/[produtoId]/page.tsx";
 const SEPARACAO = "app/(dashboard)/estoque/separacao/page.tsx";
 const DEVOLUCAO = "app/(dashboard)/estoque/devolucao/page.tsx";
@@ -29,7 +29,7 @@ const ROTA_MOV = "app/api/estoque/[produtoId]/movimentacoes/route.ts";
 
 describe("o ⓘ e o vocabulário", () => {
   it("as duas telas de estoque explicam no ⓘ do título", () => {
-    for (const [arq, rotulo] of [[ESTOQUE, "Estoque"], [PRODUTO, "Histórico de movimentações"]] as const) {
+    for (const [arq, rotulo] of [[ESTOQUE, "Situação de estoque"], [PRODUTO, "Histórico de movimentações"]] as const) {
       const src = ler(arq);
       expect(src, arq).toContain('import { Dica } from "@/components/ui/dica";');
       expect(src, arq).toContain(`<Dica texto={AJUDA} rotulo="${rotulo}" lado="direita" />`);

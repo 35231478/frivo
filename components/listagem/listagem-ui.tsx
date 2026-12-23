@@ -279,6 +279,8 @@ export function lerTamanhoPreferido(): number | null {
  */
 export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo, padrao = TAMANHO_PADRAO, irPara = false }: {
   total: number; pagina: number; porPagina: number; rotulo?: string;
+  /** O campo "Ir para página", como no Conta Azul (só com mais de uma página) */
+  irPara?: boolean;
   /** O tamanho com que a lista abre (sem ?por= na URL): 25 no operacional, 50 no resto. */
   padrao?: number;
   onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
@@ -335,7 +337,7 @@ function IrParaPagina({ totalPaginas, onIr }: { totalPaginas: number; onIr: (pag
   const n = Number(texto);
   const valida = texto.trim() !== "" && Number.isInteger(n) && n >= 1;
   return (
-    <form className="flex items-center gap-1.5 ml-2 print:hidden" data-ir-para-pagina
+    <form className="flex items-center gap-1.5 ml-2 print:hidden" data-ir-para data-ir-para-pagina data-sem-aviso
       onSubmit={(e) => { e.preventDefault(); if (!valida) return; onIr(Math.min(n, totalPaginas)); setTexto(""); }}>
       <label className="flex items-center gap-1.5 text-ink-muted whitespace-nowrap">
         Ir para página

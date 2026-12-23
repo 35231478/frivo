@@ -89,7 +89,7 @@ describe.skipIf(!URL_PG)("ciclo completo de Compras e Estoque com 30 produtos (P
       movimentar: (await import("@/lib/estoque/servidor")).movimentar,
     };
     await prisma.empresa.create({ data: { id: "e1", nome: "Clima Total", cnpj: "12345678000190", email: "e@x.com" } });
-    await prisma.configuracao.create({ data: { empresaId: "e1", controlarEstoqueVeiculo: true, appOsSimultaneas: "LIVRE" } });
+    await prisma.configuracao.create({ data: { empresaId: "e1", controlarEstoqueVeiculo: true, aprovarInventario: true, appOsSimultaneas: "LIVRE" } });
     const PERM_CONTAR = montarPermissoes({ ordens: ["visualizar"], estoque: ["contar"] });
     await prisma.perfilAcesso.create({ data: { id: "pConta", empresaId: "e1", nome: "Contador", tipo: "PERSONALIZADO", permissoes: PERM_CONTAR } });
     await prisma.usuario.createMany({ data: [

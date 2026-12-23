@@ -87,7 +87,7 @@ describe("2. estoque: sem estoque não é OK", () => {
   it("a lista filtra por Sem estoque, e os contadores da faixa vêm da contagem de alertas (um por situação)", async () => {
     const { FILTROS_SITUACAO } = await import("@/lib/estoque/servidor");
     expect(FILTROS_SITUACAO).toEqual({ zerado: "Sem estoque", abaixo: "Abaixo do mínimo", negativo: "Saldo negativo" });
-    expect(fonte("app/(dashboard)/estoque/page.tsx")).toContain("<ContadoresEstoque negativo={alertas.negativo} semEstoque={alertas.semEstoque} abaixo={alertas.abaixo} />");
+    expect(fonte("components/estoque/lista-estoque.tsx")).toContain("<ContadoresEstoque negativo={alertas.negativo} semEstoque={alertas.semEstoque} abaixo={alertas.abaixo} />");
   });
 });
 

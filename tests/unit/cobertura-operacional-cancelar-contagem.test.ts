@@ -43,7 +43,7 @@ describe("VO-20: Cancelar contagem", () => {
 
   it("o título é uma pergunta e o aviso de motivo vazio é anunciado", async () => {
     await abrir();
-    expect(texto(document.body)).toContain("Cancelar a contagem CNT-7?");
+    expect(texto(document.body)).toContain("Cancelar o inventário CNT-7?");
     await clicar($("[data-confirmar-cancelamento]"));
     expect(texto($('[role="alert"]'))).toBe("Informe o motivo.");
     expect($('[data-campo-nome="motivoCancelamento"]')).toBeTruthy();

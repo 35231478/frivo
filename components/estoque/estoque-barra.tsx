@@ -1,58 +1,71 @@
 "use client";
 
 import { acoesDeExportar } from "@/components/relatorios/exportar-da-tela";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, ClipboardCheck, FileText, FileUp, MinusCircle, PackageX, Sheet } from "lucide-react";
+import { AlertTriangle, ClipboardCheck, FileText, FileUp, MinusCircle, PackagePlus, PackageX, Sheet } from "lucide-react";
 import { BarraFiltros, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { CampoBusca, type Opcao } from "@/components/listagem/listagem-ui";
-import { CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { acoesDosBotoes, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { NovaMovimentacao } from "@/components/estoque/nova-movimentacao";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
-import { AbasSituacao } from "@/components/listagem/abas-situacao";
+import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
+import { Dica } from "@/components/ui/dica";
+import { ABAS_ESTOQUE, type AbaEstoque } from "@/lib/estoque/abas";
+import { temMaisDeUmLocal, type LocalDaEmpresa } from "@/lib/estoque/locais";
 
-/**
- * O ALTO DA TELA ESTOQUE (o cabeçalho padrão das listas): título com o ⓘ, total e busca por produto numa linha; à
- * direita Filtros (situação, uso, inativos), Mais ações (Importar planilha; Exportar para o Excel; Notas de compra para quem não lança) e,
- * para quem lança, o primário Nova movimentação, com o tipo na seta. Os filtros aplicados viram etiquetas logo abaixo. A busca acha
- * pelo nome, descrição, código (número), código de origem e local (lib/estoque/servidor › whereEstoque).
- */
-export function TopoListaEstoque({ total, ajuda, podeLancar, veCusto, podeExportar = false, podeInventario = false, situacoes, usos }: {
-  total: number; ajuda?: ReactNode; podeLancar: boolean;
+export interface TopoEstoqueProps {
+  total: number; podeLancar: boolean;
   /** Quem vê custo de compra tem o ajuste de custo médio em Nova movimentação */
   veCusto: boolean;
-  /** Frente F (item 5): "Novo inventário" (Estoque › Aprovar contagem) abre a Nova contagem, pelo celular ou por planilha */
+  /** Novo inventário (Estoque › Aprovar contagem) */
   podeInventario?: boolean;
-  /** Exportar para o Excel: os saldos (o custo só sai para quem vê custo; quem decide é a rota da planilha) */
+  /** Cadastro de produto (a permissão de criar do cadastro) */
+  podeCadastrar?: boolean;
+  /** Exportar os saldos (o custo só sai para quem vê custo; quem decide é a rota da planilha) */
   podeExportar?: boolean;
-  situacoes: Opcao[]; usos: Opcao[];
-}) {
+  situacoes: Opcao[]; usos: Opcao[]; categorias?: Opcao[]; locais?: readonly LocalDaEmpresa[];
+}
+
+const AJUDA = "O saldo de cada produto que controla estoque. Compra, venda, OS e inventário mudam o saldo sozinhos; Nova movimentação é para o que se lança à mão.";
+
+/**
+ * O ALTO DA SITUAÇÃO DE ESTOQUE, com os botões do Conta Azul à vista: Novo inventário, Cadastro de produto, Exportar ▾ e
+ * Nova movimentação ▾. O que é só do Frivo (Importar planilha, Importar NF de compra) fica em Mais ações. No celular os
+ * botões entram no mesmo menu. A busca acha pelo nome, descrição, código, código de origem e local.
+ */
+export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = false, podeInventario = false, podeCadastrar = false, situacoes, usos, categorias = [], locais = [] }: TopoEstoqueProps) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
   const [importando, setImportando] = useState(false);
-  const get = (k: string) => sp.get(k) ?? "";
-  const rotuloDe = (ops: Opcao[], v: string) => ops.find((o) => o.value === v)?.label ?? v;
+  const seletor = (param: string, label: string, vazio: string, opcoes: Opcao[]): FiltroDef => ({
+    id: param, label, params: [param], etiqueta: () => `${label}: ${opcoes.find((o) => o.value === sp.get(param))?.label ?? sp.get(param)}`,
+    render: () => <FiltroSelectUrl param={param} vazio={vazio} opcoes={opcoes} rotulo={label} className="w-full" />,
+  });
   const filtros: FiltroDef[] = [
-    {
-      id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => `Situação: ${rotuloDe(situacoes, get("situacao"))}`,
-      render: () => <FiltroSelectUrl param="situacao" vazio="Todas as situações" opcoes={situacoes} rotulo="Situação" className="w-full" />,
-    },
-    {
-      id: "uso", label: "Uso", params: ["uso"], etiqueta: () => `Uso: ${rotuloDe(usos, get("uso"))}`,
-      render: () => <FiltroSelectUrl param="uso" vazio="Material e Peça" opcoes={usos} rotulo="Uso" className="w-full" />,
-    },
+    ...(categorias.length ? [seletor("categoria", "Categoria", "Todas as categorias", categorias)] : []),
+    seletor("situacao", "Saldo de estoque", "Todos os saldos", situacoes),
+    ...(temMaisDeUmLocal(locais) ? [seletor("local", "Local de estoque", "Todos os locais", locais.map((l) => ({ value: l.id, label: l.nome })))] : []),
+    seletor("uso", "Uso", "Todos os usos", usos),
     { id: "inativos", label: "Inativos", params: ["inativos"], etiqueta: () => "Com os inativos", render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar inativos" /> },
   ];
-  // Mais ações: a importação por planilha (antes um botão solto) e, para quem só vê, as Notas de compra
+  const botoes: BotaoDoTopo[] = [
+    ...(podeInventario ? [{ id: "inventario", rotulo: "Novo inventário", icone: ClipboardCheck, href: "/estoque/contagens/nova", dados: { "data-novo-inventario": "" } } satisfies BotaoDoTopo] : []),
+    ...(podeCadastrar ? [{ id: "produto", rotulo: "Cadastro de produto", icone: PackagePlus, href: "/estoque/produtos?novo=1", dados: { "data-cadastro-produto": "" } } satisfies BotaoDoTopo] : []),
+    ...(podeExportar ? [{
+      id: "exportar", rotulo: "Exportar", icone: Sheet, opcoes: [
+        // O relatório da lista, com os filtros dela; a planilha é a que volta pela importação
+        ...acoesDeExportar("posicao-estoque", sp),
+        { id: "exportar", rotulo: "Planilha de saldos para importação", icone: Sheet, href: "/api/importacao/estoque/exportar", download: true, dados: { "data-exportar-estoque": "" } },
+      ],
+    } satisfies BotaoDoTopo] : []),
+  ];
+  // As notas de compra: quem lança importa (?importar=1 abre a gaveta de lá), quem só vê consulta
   const maisAcoes: AcaoLista[] = [
-    ...(podeInventario ? [{ id: "inventario", rotulo: "Novo inventário", icone: ClipboardCheck, href: "/estoque/contagens?nova=1", dados: { "data-novo-inventario": "" } } satisfies AcaoLista] : []),
     ...(podeLancar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "estoque" } } satisfies AcaoLista] : []),
-    // VO-05: a planilha dos saldos já existia no servidor, sem o item na tela
-    ...(podeExportar ? acoesDeExportar("posicao-estoque", sp) : []),
-    ...(podeExportar ? [{ id: "exportar", rotulo: "Planilha de saldos para importação", icone: Sheet, href: "/api/importacao/estoque/exportar", download: true, dados: { "data-exportar-estoque": "" } } satisfies AcaoLista] : []),
     podeLancar
       ? { id: "notas", rotulo: "Importar NF de compra", icone: FileText, href: "/estoque/notas?importar=1", dados: { "data-ir-notas": "" } }
       : { id: "notas", rotulo: "Notas de compra", icone: FileText, href: "/estoque/notas", dados: { "data-ir-notas": "" } },
@@ -60,15 +73,15 @@ export function TopoListaEstoque({ total, ajuda, podeLancar, veCusto, podeExport
   return (
     <>
       <CabecalhoLista
-        titulo="Estoque" ajuda={ajuda} total={total} carregando={pendente}
-        busca={<BuscaUrl lista="estoque" placeholder="Pesquisar produtos" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" />}
-        filtros={<BotaoFiltros tela="estoque" filtros={filtros} navegar={navegar} />}
-        maisAcoes={<MaisAcoes acoes={maisAcoes} />}
-        // A movimentação é a ação principal de quem lança; as notas de compra ficam no Mais ações.
-        // `?importar=1`: as Notas de compra abrem já com a gaveta de importação (TopoListaNotas)
+        titulo="Situação de estoque" ajuda={<Dica texto={AJUDA} rotulo="Situação de estoque" lado="direita" />} total={total} carregando={pendente}
+        maisAcoes={<><BotoesTopo botoes={botoes} /><MaisAcoes acoes={maisAcoes} soCelular={acoesDosBotoes(botoes)} /></>}
         novo={podeLancar ? <NovaMovimentacao veCusto={veCusto} /> : null}
       />
       {podeLancar && <GavetaImportacao entidade="estoque" aberto={importando} onFechar={() => setImportando(false)} />}
+      <div className="mt-3 flex items-center gap-2">
+        <div className="min-w-0 flex-1 sm:flex-none sm:w-80"><BuscaUrl lista="estoque" placeholder="Pesquisar produtos" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" /></div>
+        <BotaoFiltros tela="estoque" filtros={filtros} navegar={navegar} rotulo="Mais filtros" />
+      </div>
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
     </>
   );
@@ -83,7 +96,7 @@ export function ContadoresEstoque({ negativo, semEstoque, abaixo }: { negativo: 
   const sp = useSearchParams();
   const situacao = sp.get("situacao") ?? "";
   const item = (id: string, rotulo: string, valor: number, icone: Contador["icone"], cor: string): Contador => ({
-    id, rotulo, valor, icone, cor, ativo: situacao === id, onClick: () => navegar({ situacao: situacao === id ? null : id }),
+    id, rotulo, valor, icone, cor, ativo: situacao === id, onClick: () => navegar({ situacao: situacao === id ? null : id, aba: null }),
   });
   return (
     <ContadoresLista contadores={[
@@ -110,18 +123,20 @@ export function BarraExtrato({ periodo, tipos, origens }: { periodo: PeriodoTela
   );
 }
 
+const COR_ABA: Record<AbaEstoque, string> = { disponivel: "text-ok-texto", reservado: "text-atencao-texto", esgotado: "text-atrasado-texto", todos: "text-ink" };
+
 /**
- * Lacunas de Compras e Estoque: as abas da lista (Disponível, Reservado, Esgotado, Todos), com a contagem de cada uma,
- * como no Conta Azul. A aba vai na URL (`aba`; Todos = sem o parâmetro) e volta para a página 1.
+ * As abas Disponível, Reservado, Esgotado e Todos com a contagem de cada uma, na faixa do Conta Azul. A aba vai na URL
+ * (`aba`; a `padrao` fica sem o parâmetro) e volta para a página 1.
  */
-export function AbasEstoque<T extends string>({ abas, contagem }: { abas: readonly { id: T; label: string }[]; contagem: Record<T, number> }) {
+export function AbasEstoque({ contagem, padrao }: { contagem: Record<AbaEstoque, number>; padrao: AbaEstoque }) {
   const { navegar } = useListaUrl();
-  const sp = useSearchParams();
-  const atual = (sp.get("aba") ?? "todos") as T;
+  const pedida = useSearchParams().get("aba");
+  const atual = ABAS_ESTOQUE.find((a) => a.id === pedida)?.id ?? padrao;
   return (
-    <div className="overflow-x-auto" data-abas-estoque>
-      <AbasSituacao abas={abas} valor={abas.some((a) => a.id === atual) ? atual : ("todos" as T)} contagem={contagem} rotulo="Situação do estoque"
-        onChange={(aba) => navegar({ aba: aba === "todos" ? null : aba, pagina: null })} className="w-full sm:w-auto" />
+    <div data-abas-estoque>
+      <FaixaQuantidade rotuloAcessivel="Situação do estoque" ativa={atual} onEscolher={(aba) => navegar({ aba: aba === padrao ? null : aba })}
+        partes={ABAS_ESTOQUE.map((a) => ({ id: a.id, rotulo: a.label, cor: COR_ABA[a.id], q: contagem[a.id] }))} />
     </div>
   );
 }
