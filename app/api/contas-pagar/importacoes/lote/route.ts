@@ -13,6 +13,8 @@ const schema = z.object({
   /** Transformar em: para receita ou para despesa */
   para: z.enum(TIPOS_LANCAMENTO).optional(),
   ids: z.array(z.string().max(50)).min(1).max(MAX_LOTE_LINHAS),
+  /** Lançar: a pessoa já confirmou criar o que tem conta parecida */
+  mesmoAssim: z.boolean().optional(),
 });
 
 /**
@@ -27,9 +29,9 @@ export async function POST(req: NextRequest) {
   const u = guard.session.user!;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return erroDeValidacao(parsed.error);
-  const { acao, ids, para } = parsed.data;
+  const { acao, ids, para, mesmoAssim } = parsed.data;
   try {
-    if (acao === "lancar") return NextResponse.json({ resultados: await lancarEmLote(u.empresaId, u.id ?? null, ids, { podeReceber: pode(u.permissoes, "financeiro", "contasReceber", u.role), semFolha: semFolhaPara(u) }) });
+    if (acao === "lancar") return NextResponse.json({ resultados: await lancarEmLote(u.empresaId, u.id ?? null, ids, { mesmoAssim, podeReceber: pode(u.permissoes, "financeiro", "contasReceber", u.role), semFolha: semFolhaPara(u) }) });
     if (acao === "descartar") return NextResponse.json({ alterados: await descartar(u.empresaId, u.id ?? null, ids) });
     if (acao === "transformar") {
       if (!para) return NextResponse.json({ erro: "Escolha receita ou despesa." }, { status: 400 });

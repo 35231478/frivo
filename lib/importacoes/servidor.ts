@@ -54,6 +54,8 @@ import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 export class ErroFila extends Error {
   constructor(msg: string, public status = 400) { super(msg); }
 }
+/** Criar em lote sem abrir o documento: já existe uma conta parecida, e a pessoa precisa confirmar */
+class ErroParecido extends ErroFila {}
 
 /* ───────── Receber ───────── */
 
@@ -471,7 +473,8 @@ async function fornecedorDoDocumento(empresaId: string, l: LeituraDocumento | nu
   }
 }
 
-export interface ResultadoLancar { id: string; ok: boolean; contaId?: string; numero?: string; erro?: string }
+/** `parecido`: ficou na fila porque já existe uma conta parecida; criar mesmo assim pede a confirmação da pessoa */
+export interface ResultadoLancar { id: string; ok: boolean; contaId?: string; numero?: string; erro?: string; parecido?: boolean }
 
 /** O arquivo vira o anexo da conta (a mesma chave no armazenamento; sem ele, o conteúdo pendente) */
 export async function anexarArquivo(tx: Prisma.TransactionClient, p: { empresaId: string; usuarioId: string | null; documentoId: string; conta: { id: string; tipo: TipoLancamentoFila } }) {
@@ -498,7 +501,7 @@ export async function anexarArquivo(tx: Prisma.TransactionClient, p: { empresaId
  * Contas a receber (`podeReceber`). Fornecedor fora da transação (a chave única recusada lá dentro desfaria tudo); a
  * linha é "pega" e a conta nasce na mesma transação. `regra`: gravado sozinho por ela, e o nome fica na linha.
  */
-type OpcoesLancar = { podeReceber?: boolean; regra?: string; semFolha?: boolean };
+type OpcoesLancar = { podeReceber?: boolean; regra?: string; semFolha?: boolean; /** Recusa quando já existe conta parecida, fora estas */ recusarParecido?: ReadonlySet<string> };
 export function lancarDocumento(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> = {}, o: OpcoesLancar = {}): Promise<ResultadoLancar> {
   return recusaComo((m) => new ErroFila(m, 409), () => lancarDocumentoSemTrava(empresaId, usuarioId, id, ajuste, o));
 }
@@ -516,6 +519,10 @@ async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | nu
   const motivo = motivoNaoLancar({ situacao: det.situacao, tipoLancamento: det.tipoLancamento, contraparteId: receita ? det.cliente?.id ?? regra?.contraparteId ?? null : undefined, ...dados });
   if (motivo) throw new ErroFila(motivo, 409);
   if (receita && !o.podeReceber) throw new ErroFila("Para criar receita, é preciso a permissão de Contas a receber.", 403);
+  if (o.recusarParecido) {
+    if (det.encontrados.some((x) => !o.recusarParecido!.has(x.id))) throw new ErroParecido("Já existe conta parecida.", 409);
+    if (det.duplicadas.length) throw new ErroParecido("A nota já está em Notas de compra.", 409);
+  }
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>, centroCustoId: string | null;
   try {
     categoria = await categoriaParaGravar(dados.categoriaId || null, empresaId, null, det.tipoLancamento);
@@ -562,18 +569,31 @@ async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | nu
   }, { timeout: 20_000, maxWait: 10_000 });
 }
 
-/** Lança vários (a revisão em lote): cada um com o que a leitura e a regra trouxeram; o que falha não para os outros */
-export async function lancarEmLote(empresaId: string, usuarioId: string | null, ids: string[], o: { podeReceber?: boolean; semFolha?: boolean } = {}): Promise<ResultadoLancar[]> {
+/**
+ * Lança vários (a revisão em lote): cada um com o que a leitura e a regra trouxeram; o que falha não para os outros. O que
+ * já tem conta parecida fica na fila (`parecido`) até a pessoa confirmar (`mesmoAssim`): sem abrir o documento, ela não viu
+ * o "Encontramos". Também vale entre os escolhidos: a foto e o PDF da mesma conta. As linhas de um mesmo arquivo não contam
+ * entre si (a fatura pode ter dois lançamentos iguais).
+ */
+export async function lancarEmLote(empresaId: string, usuarioId: string | null, ids: string[], opcoes: { podeReceber?: boolean; semFolha?: boolean; mesmoAssim?: boolean } = {}): Promise<ResultadoLancar[]> {
+  const { mesmoAssim, ...o } = opcoes;
   const unicos = [...new Set(ids)];
   if (!unicos.length) throw new ErroFila("Escolha pelo menos um documento.");
   if (unicos.length > MAX_LOTE) throw new ErroFila(`Escolha até ${MAX_LOTE} lançamentos por vez.`);
   const r: ResultadoLancar[] = [];
+  const linhas = mesmoAssim ? [] : await prisma.documentoImportado.findMany({ where: { empresaId, id: { in: unicos } }, select: { id: true, documentoOrigemId: true } });
+  const arquivoDe = new Map(linhas.map((l) => [l.id, l.documentoOrigemId ?? l.id]));
+  const criadasDoArquivo = new Map<string, Set<string>>();
   for (const id of unicos) {
+    const arquivo = arquivoDe.get(id) ?? id;
+    const irmas = criadasDoArquivo.get(arquivo) ?? new Set<string>();
     try {
-      r.push(await lancarDocumento(empresaId, usuarioId, id, {}, o));
+      const feito = await lancarDocumento(empresaId, usuarioId, id, {}, { ...o, ...(!mesmoAssim && { recusarParecido: irmas }) });
+      if (feito.contaId) criadasDoArquivo.set(arquivo, irmas.add(feito.contaId));
+      r.push(feito);
     } catch (e) {
       if (!(e instanceof ErroFila)) console.error("[importacoes] lançar em lote", e instanceof Error ? e.message : e);
-      r.push({ id, ok: false, erro: e instanceof ErroFila ? e.message : "Não foi possível lançar agora." });
+      r.push({ id, ok: false, erro: e instanceof ErroFila ? e.message : "Não foi possível lançar agora.", ...(e instanceof ErroParecido && { parecido: true }) });
     }
   }
   return r;
