@@ -17,7 +17,7 @@ Só o texto exibido muda. Rota, enum, coluna, permissão e dado gravado ficam co
 | Título das páginas do portal | Portal — Faturas | Portal · Faturas |
 | OS pausada (escritório, app e chat) | Pausada — Falta de peça — há 2 h | Pausada: Falta de peça, há 2 h |
 | Urgência informada pelo cliente | Urgente — Equipamento parado | Urgente: Equipamento parado |
-| PDF do PMOC, laudo | Vigente — vence em 40 dias | Vigente, vence em 40 dias |
+| PDF do PMOC, laudo | Vigente — vence em 40 dias | Vigente · vence em 40 dias |
 | PDF do PMOC, anexo | Anexo — ART nº 123 | Anexo: ART nº 123 |
 | PDF da obra (boletim, aditivo, relatório, termo) | Obra: OBR-1 — Nome | Obra: OBR-1 · Nome |
 | Relatório da OS, foto do serviço adicional | Adicional — foto 1 | Adicional, foto 1 |
