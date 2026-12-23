@@ -16,6 +16,7 @@ import { decode } from "next-auth/jwt";
 import { URL_PG, bancoDeTeste } from "../util/modulos-pg";
 import { codigoDoPasso, deBase32, passoDoInstante } from "@/lib/acesso/totp";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+import { linhaDaSessao } from "./helpers/cookie-da-resposta";
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), auth: vi.fn(async () => sessao.atual) }));
@@ -76,7 +77,7 @@ describe.skipIf(!URL_PG)("2FA exigido pelo perfil e zerado pelo administrador (P
   afterEach(() => vi.restoreAllMocks());
 
   const lerToken = async (valor: string | undefined) => (valor ? ((await decode({ salt: COOKIE, secret: SEGREDO, token: valor })) as any) : null);
-  const valorDoCookie = (res: Response) => res.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1).split(";")[0];
+  const valorDoCookie = (res: Response) => linhaDaSessao(res, COOKIE).slice(COOKIE.length + 1).split(";")[0] || undefined;
 
   /** O formulário de login (signIn("credentials")) */
   async function entrar(email: string, codigo?: string) {

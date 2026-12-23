@@ -17,6 +17,7 @@ import { decode, encode } from "next-auth/jwt";
 import type { Banco } from "./helpers/banco-memoria";
 import { PRESETS } from "@/lib/permissoes";
 import { API_TROCAR_SENHA, MENSAGEM_TROCA_PENDENTE, ROTA_TROCAR_SENHA, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
+import { linhaDaSessao } from "./helpers/cookie-da-resposta";
 
 const SEGREDO = "segredo-de-teste-troca-senha-com-32-caracteres!";
 process.env.AUTH_SECRET = SEGREDO;
@@ -79,7 +80,7 @@ async function entrar(email: string, senha: string) {
     headers: { "content-type": "application/x-www-form-urlencoded", "x-auth-return-redirect": "1", cookie: cookieCsrf, "x-forwarded-for": "200.1.1.9" },
   }));
   const url = new URL((await res.json()).url);
-  const linha = res.headers.getSetCookie().find((x) => x.startsWith(`${COOKIE}=`)) ?? "";
+  const linha = linhaDaSessao(res, COOKIE);
   return { ok: !url.searchParams.get("error"), cookie: linha.split(";")[0] };
 }
 const lerToken = async (cookie: string) => decode({ token: cookie.slice(COOKIE.length + 1), secret: SEGREDO, salt: COOKIE });
@@ -90,7 +91,7 @@ async function abrir(caminho: string, cookie: string, metodo = "GET") {
 async function trocar(cookie: string, corpo: Record<string, string>) {
   const { PATCH } = await import("@/app/api/perfil/senha/route");
   const res = await PATCH(new NextRequest(`http://localhost${API_TROCAR_SENHA}`, { method: "PATCH", body: JSON.stringify(corpo), headers: { "content-type": "application/json", cookie } }));
-  const linha = res.headers.getSetCookie().find((x) => x.startsWith(`${COOKIE}=`)) ?? "";
+  const linha = linhaDaSessao(res, COOKIE);
   return { status: res.status, json: await res.json(), cookie: linha.split(";")[0] };
 }
 

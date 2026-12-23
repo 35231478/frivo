@@ -12,6 +12,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { decode, encode } from "next-auth/jwt";
 import { montarPermissoes, permissoesVazias, portaoBarra } from "@/lib/permissoes";
+import { linhaDaSessao } from "./helpers/cookie-da-resposta";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_acesso_${process.pid}`;
@@ -59,7 +60,7 @@ describe.skipIf(!URL_PG)("acesso do cadastro de agora (PostgreSQL real + Auth.js
 
   async function lerSessao(cookie: string) {
     const res = await handlers.GET(new NextRequest("http://localhost/api/auth/session", { headers: { cookie } }));
-    const valor = res.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1).split(";")[0];
+    const valor = linhaDaSessao(res, COOKIE).slice(COOKIE.length + 1).split(";")[0] || undefined;
     return { sessao: await res.json(), token: valor ? ((await decode({ salt: COOKIE, secret: SEGREDO, token: valor })) as any) : null };
   }
 

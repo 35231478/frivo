@@ -215,28 +215,29 @@ linhas = [
     ("03.1 Custos dos serviços", "=B13", "=C13"),
     ("Material", f"={comp('Material')}", f"={caixa('Material')}"),
     ("03T (=) Lucro bruto", "=B10+B11", "=C10+C11"),
-    ("04 (−) Despesas operacionais", "=B16+B19", "=C16+C19"),
+    ("04 (−) Despesas operacionais", "=B16", "=C16"),
     ("04.1 Despesas administrativas", "=B17+B18", "=C17+C18"),
     ("Aluguel", f"={comp('Aluguel')}", f"={caixa('Aluguel')}"),
     ("Escritório", f"={comp('Escritório')}", f"={caixa('Escritório')}"),
-    # D-13: a perda entra só na competência, no mês em que foi dada; a Visão de caixa não muda (perda não é dinheiro)
-    ("04.2 Perdas com contas a receber", "=B20", "=C20"),
-    ("Contas dadas como perda", f"=-{perda}", 0),
     ("04T (=) Resultado operacional", "=B14+B15", "=C14+C15"),
     # 22/12: os encargos das baixas do mês, cada um na categoria dele; na Visão de caixa, vão com a própria conta
-    ("05 (+) Receitas financeiras", "=B23", 0),
-    ("05.1 Juros, multas e descontos recebidos", "=B24+B25+B26", 0),
+    ("05 (+) Receitas financeiras", "=B21", 0),
+    ("05.1 Juros, multas e descontos recebidos", "=B22+B23+B24", 0),
     ("Descontos financeiros obtidos", enc("Descontos financeiros obtidos"), 0),
     ("Juros recebidos", enc("Juros recebidos"), 0),
     ("Multas recebidas", enc("Multas recebidas"), 0),
-    ("06 (−) Despesas financeiras", "=B28", 0),
-    ("06.1 Juros, multas, descontos e tarifas", "=B29+B30+B31", 0),
+    ("06 (−) Despesas financeiras", "=B26", 0),
+    ("06.1 Juros, multas, descontos e tarifas", "=B27+B28+B29", 0),
     ("Descontos financeiros concedidos", enc("Descontos financeiros concedidos"), 0),
     ("Juros pagos", enc("Juros pagos"), 0),
     ("Multas pagas", enc("Multas pagas"), 0),
     ("07 (+) Outras receitas", 0, 0),
-    ("08 (−) Outras despesas", 0, 0),
-    ("08T (=) Resultado líquido", "=B21+B22+B27+B32+B33", "=C21+C22+C27+C32+C33"),
+    # D-13: a perda entra só na competência, no mês em que foi dada; a Visão de caixa não muda (perda não é dinheiro).
+    # 22/12: como despesa não operacional, igual ao Conta Azul (docs/financeiro/diferencas-de-regra.md)
+    ("08 (−) Outras despesas", "=B32", "=C32"),
+    ("08.1 Perdas com contas a receber", "=B33", "=C33"),
+    ("Contas dadas como perda", f"=-{perda}", 0),
+    ("08T (=) Resultado líquido", "=B19+B20+B25+B30+B31", "=C19+C20+C25+C30+C31"),
 ]
 for l in linhas:
     DR.append(list(l))
@@ -245,14 +246,15 @@ for l in linhas:
 moeda(DR)
 
 # ───────────────────────── DRE por centro (resumo) ─────────────────────────
-DC = aba("DRE por centro", ["Centro de custo", "Receita líquida", "Custos", "Lucro bruto", "Despesas operacionais", "Encargos das baixas", "Resultado líquido"], [16, 16, 14, 14, 20, 16, 16])
+DC = aba("DRE por centro", ["Centro de custo", "Receita líquida", "Custos", "Lucro bruto", "Despesas operacionais", "Encargos das baixas", "Perdas", "Resultado líquido"], [16, 16, 14, 14, 20, 16, 14, 16])
 for i, centro in enumerate(["Campo", "Sede"], start=2):
     q = Q(centro)
     rec = f'SUMIFS({FAIXA("Competência de março")},{FAIXA("Centro de custo")},{q},{FAIXA("Linha da DRE")},"Receita bruta")'
     cus = f'SUMIFS({FAIXA("Competência de março")},{FAIXA("Centro de custo")},{q},{FAIXA("Linha da DRE")},"Custos")'
-    des = f'SUMIFS({FAIXA("Competência de março")},{FAIXA("Centro de custo")},{q},{FAIXA("Linha da DRE")},"Despesas operacionais")-SUMIFS({FAIXA("Valor da perda")},{FAIXA("Centro de custo")},{q})'
-    DC.append([centro, f"={rec}", f"={cus}", f"=B{i}+C{i}", f"={des}", f'=SUMIFS({EF("D")},{EF("E")},{q})', f"=D{i}+E{i}+F{i}"])
-DC.append(["Total"] + [f"=SUM({k}2:{k}3)" for k in "BCDEFG"])
+    des = f'SUMIFS({FAIXA("Competência de março")},{FAIXA("Centro de custo")},{q},{FAIXA("Linha da DRE")},"Despesas operacionais")'
+    per = f'-SUMIFS({FAIXA("Valor da perda")},{FAIXA("Centro de custo")},{q})'
+    DC.append([centro, f"={rec}", f"={cus}", f"=B{i}+C{i}", f"={des}", f'=SUMIFS({EF("D")},{EF("E")},{q})', f"={per}", f"=D{i}+E{i}+F{i}+G{i}"])
+DC.append(["Total"] + [f"=SUM({k}2:{k}3)" for k in "BCDEFGH"])
 moeda(DC)
 
 # ───────────────────────── Fluxo de caixa diário ─────────────────────────
@@ -395,7 +397,7 @@ for r in [
     ("Transferência mexe no saldo de cada conta, mas não é receita nem despesa.", "Fluxo de caixa e DRE"),
     ("Competência: a conta pelo valor dela, na data de competência. Juros, multa e desconto entram à parte, na data da baixa, cada um na categoria dele.", "Decisão de 22/12 (Conta Azul)"),
     ("Retenção na fonte: a receita bruta é o valor da nota; o ISS e o IR retidos saem em Deduções. Só na competência.", "Retenções (17/12)"),
-    ("Perda: a receita fica onde estava e a perda entra como despesa operacional no mês em que a conta foi dada como perda. O caixa não muda.", "D-13"),
+    ("Perda: a receita fica onde estava e a perda entra como despesa não operacional no mês em que a conta foi dada como perda. O caixa não muda.", "D-13"),
     ("Contas por vencimento: a conta entra pelo vencimento; a despesa aparece negativa; baixado é o dinheiro, perda é o que ficou perdido.", "Relação de contas"),
     ("Fluxo diário: até hoje, o que entrou e saiu; de hoje em diante, o que vence e está em aberto. O que já venceu e não foi pago não entra.", "Fluxo de caixa diário"),
     ("Fluxo mensal, previsto: cada conta do mês pelo valor dela (a despesa paga já com os encargos); a perda não entra.", "Fluxo de caixa mensal"),

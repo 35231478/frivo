@@ -1,6 +1,6 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { decode, encode, type JWT } from "next-auth/jwt";
-import { COOKIE_SESSAO, apagarCookiesDaSessao, atributosDaSessao, nomeBaseDaSessao } from "@/lib/acesso/cookie-sessao";
+import { COOKIE_SESSAO, apagarCookiesDaSessao, atributosDaSessao, nomeBaseDaSessao, pedacosDaSessao } from "@/lib/acesso/cookie-sessao";
 import { SESSAO_LONGA_SEG } from "@/lib/acesso/sessao";
 
 const segredo = () => process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
@@ -28,14 +28,18 @@ export async function lerTokenDoPedido(req: NextRequest): Promise<{ nome: string
  * impressão antiga — caem. Devolve false se não havia sessão legível no pedido (nada é gravado).
  *
  * Os pedaços antigos são apagados e o novo é gravado com os atributos do Auth.js (lib/acesso/cookie-sessao):
- * sem `Secure`, o navegador recusaria o Set-Cookie de nome `__Secure-…`.
+ * sem `Secure`, o navegador recusaria o Set-Cookie de nome `__Secure-…`. O token grande (quem tem muitas permissões)
+ * vai em pedaços, como no login: inteiro, o navegador o descartaria e a pessoa sairia ao trocar a senha.
  */
 export async function regravarSessaoAtual(req: NextRequest, res: NextResponse, ajustar: (t: JWT) => JWT): Promise<boolean> {
   const atual = await lerTokenDoPedido(req);
   if (!atual) return false;
   const { nome, token } = atual;
   const novo = await encode({ token: ajustar(token), secret: segredo()!, salt: nome, maxAge: SESSAO_LONGA_SEG });
-  apagarCookiesDaSessao(res, req.cookies.getAll().map((c) => c.name).filter((n) => n !== nome));
-  res.cookies.set(nome, novo, { ...atributosDaSessao(nome), expires: new Date(Date.now() + SESSAO_LONGA_SEG * 1000) });
+  const pedacos = pedacosDaSessao(nome, novo);
+  // Um cookie inteiro velho ao lado dos pedaços novos (ou o contrário) confundiria a leitura: tudo o que veio sai antes
+  apagarCookiesDaSessao(res, req.cookies.getAll().map((c) => c.name).filter((n) => pedacos.length > 1 || n !== nome));
+  const expires = new Date(Date.now() + SESSAO_LONGA_SEG * 1000);
+  for (const p of pedacos) res.cookies.set(p.nome, p.valor, { ...atributosDaSessao(nome), expires });
   return true;
 }

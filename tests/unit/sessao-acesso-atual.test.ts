@@ -12,6 +12,7 @@ import { NextRequest } from "next/server";
 import { decode, encode } from "next-auth/jwt";
 import type { Banco } from "./helpers/banco-memoria";
 import { montarPermissoes, permissoesTotais, permissoesVazias, portaoBarra } from "@/lib/permissoes";
+import { linhaDaSessao } from "./helpers/cookie-da-resposta";
 
 const SEGREDO = "segredo-de-teste-acesso-atual-32-caracteres!";
 process.env.AUTH_SECRET = SEGREDO;
@@ -58,7 +59,7 @@ async function cookieDoLogin(permissoes = SO_ORDENS, role = "OPERADOR") {
 /** Uma "requisição": lê a sessão como `auth()` faz; devolve também o cookie que o servidor regravou. */
 async function lerSessao(cookie: string) {
   const res = await handlers.GET(new NextRequest("http://localhost/api/auth/session", { headers: { cookie } }));
-  const novo = res.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`));
+  const novo = linhaDaSessao(res, COOKIE);
   const valor = novo?.slice(COOKIE.length + 1).split(";")[0];
   return {
     sessao: await res.json(),
