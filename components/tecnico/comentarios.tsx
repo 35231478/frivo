@@ -150,7 +150,7 @@ export function ComentariosDaOs({ x, registrar, semTitulo, textoInicial = "", ao
               </p>
               {/* CHAT-1: a resposta mostra a citação, igual à do Chat (responder é pelo Chat) */}
               {c.respostaA && <Citacao c={c.respostaA} />}
-              <p className="text-base text-ink whitespace-pre-line break-words">{c.texto}</p>
+              <p className={cn("text-base whitespace-pre-line break-words", c.apagada ? "italic text-ink-muted" : "text-ink")}>{c.texto}</p>
             </li>
           ))}
         </ul>

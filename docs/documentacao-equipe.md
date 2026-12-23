@@ -74,7 +74,7 @@ venceu durante o prazo continua visível, **marcado como vencido**.
   de um em "Para", cópia, e cópia para quem está enviando. "Responder para" é o que a empresa
   configurou no e-mail transacional e, sem isso, o e-mail da empresa — a resposta do cliente chega
   na empresa, não no remetente do sistema. O texto é o modelo **"Documentação da equipe"**,
-  editável por empresa em Configurações › E-mail transacional.
+  editável por empresa em Configurações › E-mails automáticos.
 
 As pastas do pacote: uma por colaborador (padrão), uma por tipo, ou colaborador e, dentro, tipo. O
 nome do arquivo sempre diz de quem é e o que é.

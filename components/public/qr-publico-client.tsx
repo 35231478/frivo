@@ -4,7 +4,7 @@ import { useState } from "react";
 import { MessageCircle, Globe, ClipboardList, FileText, Wrench, CalendarClock, MapPin, CheckCircle2, Copy, Upload, X, ShieldCheck } from "lucide-react";
 import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { MSG_VIDEO_DESLIGADO, pareceVideo } from "@/lib/portal/video";
-import { reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
+import { mensagemDaFoto, reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
 
 type Botao = "login" | "form" | null;
 type Dados = {
@@ -233,8 +233,8 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
       try {
         const { imagem } = await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade);
         novas.push({ nome: f.name, tipo: "image/jpeg", tamanho: imagem.bytes, conteudo: imagem.dataUrl });
-      } catch {
-        setErro(`Não foi possível ler a imagem "${f.name}". Envie fotos JPG, PNG ou WEBP.`);
+      } catch (e) {
+        setErro(`“${f.name}”: ${mensagemDaFoto(e, "não foi possível abrir. Envie fotos JPG, PNG ou WEBP.")}`);
       }
     }
     setFotos((p) => [...p, ...novas].slice(0, 6));

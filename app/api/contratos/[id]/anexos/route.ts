@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { validarArquivoUpload } from "@/lib/anexos-server";
+import { anexoRepetido } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const contrato = await prisma.contrato.findFirst({ where: { id, empresaId } });
   if (!contrato) return NextResponse.json({ erro: "Contrato não encontrado" }, { status: 404 });
 
-  const formData = await req.formData();
+  const formData = await req.formData().catch(() => new FormData());
   const file = formData.get("arquivo") as File | null;
   const categoria = (formData.get("categoria") as string | null) || "ANEXO";
 
@@ -43,6 +44,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const v = await validarArquivoUpload(file);
   if (!v.ok) return NextResponse.json({ erro: v.erro }, { status: 400 });
   const { nome, tipo, tamanho, conteudo } = v.arquivo;
+  // O mesmo arquivo de novo, na mesma categoria (reenvio depois de uma queda, clique dobrado): devolve o que já está
+  const igual = await anexoRepetido("CONTRATO", empresaId, id, v.arquivo, { categoria });
+  if (igual) return NextResponse.json({ ...(await prisma.anexoContrato.findUnique({ where: { id: igual }, select: { id: true, nome: true, tipo: true, tamanho: true, categoria: true, criadoEm: true } })), repetido: true });
 
   const anexo = await prisma.anexoContrato.create({
     data: { empresaId, contratoId: id, nome, tipo, tamanho, conteudo, categoria },
