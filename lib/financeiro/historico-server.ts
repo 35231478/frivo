@@ -47,58 +47,58 @@ export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date 
     conciliacoes, desfeitas, transferencias, excluidas, trilha,
   ] = await Promise.all([
     prisma.contaReceber.findMany({
-      where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: { empresaId, criadoEm: quando }, orderBy: [{ criadoEm: desc }, { id: desc }], take,
       select: {
         id: true, descricao: true, valor: true, criadoEm: true,
-        eventos: { where: { tipo: "CRIADA" }, orderBy: { criadoEm: "asc" }, take: 1, select: { usuario: nome } },
+        eventos: { where: { tipo: "CRIADA" }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], take: 1, select: { usuario: nome } },
       },
     }),
     prisma.contaReceberEvento.findMany({
-      where: { empresaId, tipo: { in: TIPOS_EVENTO_RECEITA }, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: { empresaId, tipo: { in: TIPOS_EVENTO_RECEITA }, criadoEm: quando }, orderBy: [{ criadoEm: desc }, { id: desc }], take,
       select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: nome, contaReceber: { select: { id: true, descricao: true, valor: true } } },
     }),
     prisma.contaReceberRecebimento.findMany({
-      where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: { empresaId, criadoEm: quando }, orderBy: [{ criadoEm: desc }, { id: desc }], take,
       select: { id: true, valor: true, jurosMulta: true, desconto: true, tarifa: true, criadoEm: true, origem: true, usuario: nome, contaReceber: { select: { id: true, descricao: true } } },
     }),
     prisma.contaReceberRecebimento.findMany({
-      where: { empresaId, estornadoEm: quando ?? { not: null } }, orderBy: { estornadoEm: desc }, take,
+      where: { empresaId, estornadoEm: quando ?? { not: null } }, orderBy: [{ estornadoEm: desc }, { id: desc }], take,
       select: { id: true, valor: true, estornadoEm: true, motivoEstorno: true, estornadoPor: nome, contaReceber: { select: { id: true, descricao: true } } },
     }),
     prisma.contaPagar.findMany({
-      where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: { empresaId, criadoEm: quando }, orderBy: [{ criadoEm: desc }, { id: desc }], take,
       select: { id: true, descricao: true, valorTotal: true, criadoEm: true, criadoPor: nome },
     }),
     prisma.contaPagarEvento.findMany({
-      where: { empresaId, tipo: { in: TIPOS_EVENTO_DESPESA }, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: { empresaId, tipo: { in: TIPOS_EVENTO_DESPESA }, criadoEm: quando }, orderBy: [{ criadoEm: desc }, { id: desc }], take,
       select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: nome, contaPagar: { select: { id: true, descricao: true, valorTotal: true } } },
     }),
     prisma.pagamentoContaPagar.findMany({
-      where: { contaPagar: { empresaId }, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: { contaPagar: { empresaId }, criadoEm: quando }, orderBy: [{ criadoEm: desc }, { id: desc }], take,
       select: { id: true, valor: true, criadoEm: true, usuario: nome, contaPagar: { select: { id: true, descricao: true } } },
     }),
     prisma.pagamentoContaPagar.findMany({
-      where: { contaPagar: { empresaId }, estornadoEm: quando ?? { not: null } }, orderBy: { estornadoEm: desc }, take,
+      where: { contaPagar: { empresaId }, estornadoEm: quando ?? { not: null } }, orderBy: [{ estornadoEm: desc }, { id: desc }], take,
       select: { id: true, valor: true, estornadoEm: true, motivoEstorno: true, estornadoPor: nome, contaPagar: { select: { id: true, descricao: true } } },
     }),
     prisma.conciliacao.findMany({
-      where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: { empresaId, criadoEm: quando }, orderBy: [{ criadoEm: desc }, { id: desc }], take,
       select: { id: true, criadoEm: true, criadoPor: nome, ...ladosConciliacao },
     }),
     prisma.conciliacao.findMany({
-      where: { empresaId, desfeitaEm: quando ?? { not: null } }, orderBy: { desfeitaEm: desc }, take,
+      where: { empresaId, desfeitaEm: quando ?? { not: null } }, orderBy: [{ desfeitaEm: desc }, { id: desc }], take,
       select: { id: true, desfeitaEm: true, desfeitaPor: nome, ...ladosConciliacao },
     }),
     prisma.transferenciaConta.findMany({
-      where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: { empresaId, criadoEm: quando }, orderBy: [{ criadoEm: desc }, { id: desc }], take,
       select: { id: true, descricao: true, valor: true, criadoEm: true, criadoPor: nome, contaOrigem: nome, contaDestino: nome },
     }),
     prisma.transferenciaConta.findMany({
-      where: { empresaId, excluidaEm: quando ?? { not: null } }, orderBy: { excluidaEm: desc }, take,
+      where: { empresaId, excluidaEm: quando ?? { not: null } }, orderBy: [{ excluidaEm: desc }, { id: desc }], take,
       select: { id: true, descricao: true, valor: true, excluidaEm: true, excluidaPor: nome, contaOrigem: nome, contaDestino: nome },
     }),
     tiposTrilha.length ? prisma.empresaEvento.findMany({
-      where: { empresaId, tipo: { in: tiposTrilha }, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      where: { empresaId, tipo: { in: tiposTrilha }, criadoEm: quando }, orderBy: [{ criadoEm: desc }, { id: desc }], take,
       select: { id: true, tipo: true, detalhe: true, usuarioId: true, criadoEm: true },
     }) : [],
   ]);
