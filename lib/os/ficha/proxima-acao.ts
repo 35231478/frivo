@@ -68,8 +68,8 @@ export interface EntradaProximaAcao {
   contrato: boolean;
   /** Concluída sem nada a cobrar (QA-04): não oferece faturar */
   nadaACobrar: boolean;
-  /** Já faturada por inteiro (a fatura saiu na aprovação do orçamento): conferir não oferece faturar */
-  faturada?: boolean;
+  /** O valor inteiro já está em fatura (lib/faturamento/fatura › tudoFaturado): conferir não oferece faturar */
+  jaFaturada?: boolean;
 }
 
 /** Pendências que a frase da situação já diz (não repetem em "Também falta") */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, Calculator, ChevronDown, ClipboardList, FileSignature, Plus, UserPlus } from "lucide-react";
+import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, Calculator, ChevronDown, ClipboardList, FileSignature, Package, Plus, ShoppingCart, Truck, UserPlus, Wrench } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
 import { toast } from "@/components/ui/avisos";
@@ -20,6 +20,10 @@ const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus
   orcamento: { rotulo: "Orçamento", href: HREF_NOVO.orcamento, icone: Calculator },
   cliente: { rotulo: "Cliente", href: HREF_NOVO.cliente, icone: UserPlus },
   contrato: { rotulo: "Contrato", href: HREF_NOVO.contrato, icone: FileSignature },
+  fornecedor: { rotulo: "Fornecedor", href: HREF_NOVO.fornecedor, icone: Truck },
+  produto: { rotulo: "Produto", href: HREF_NOVO.produto, icone: Package },
+  servico: { rotulo: "Serviço", href: HREF_NOVO.servico, icone: Wrench },
+  compra: { rotulo: "Compra", href: HREF_NOVO.compra, icone: ShoppingCart },
   receber: { rotulo: "Conta a receber", href: HREF_NOVO.receber, icone: ArrowDownCircle },
   pagar: { rotulo: "Conta a pagar", href: HREF_NOVO.pagar, icone: ArrowUpCircle },
 };

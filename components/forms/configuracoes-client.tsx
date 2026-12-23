@@ -9,7 +9,7 @@ import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDoCep } from "@/lib/cep";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { useRouter } from "next/navigation";
@@ -109,6 +109,14 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   const raizRef = useRef<HTMLDivElement>(null);
   useAvisoSairSemSalvar(raizRef);
 
+  // Vindo da cobrança sem forma de pagamento (#chave-pix): para no campo, que fica no fim da tela. A espera é a do foco
+  // que o painel dá ao primeiro campo quando abre
+  const campoPix = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== "#chave-pix") return;
+    const t = setTimeout(() => { campoPix.current?.focus({ preventScroll: true }); campoPix.current?.scrollIntoView?.({ block: "center" }); }, 400);
+    return () => clearTimeout(t);
+  }, []);
   // Os dados gravados na forma do formulário: o começo da tela e o que o Cancelar devolve
   const gravados = () => ({
     nome: initialEmpresa.nome,
@@ -425,7 +433,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
             <FormField label="Titular" dica="Em branco, é exibida a razão social." className="sm:col-span-2"><Input caixa="nome" value={emp.bancoTitular} onChange={(e) => updateEmp("bancoTitular", e.target.value)} maxLength={120} /></FormField>
           </FormGrid>
-          <FormField label="Chave PIX"><Input value={emp.pixChave} onChange={(e) => updateEmp("pixChave", e.target.value)} placeholder="CNPJ, e-mail, telefone ou chave aleatória" maxLength={120} className="max-w-md" /></FormField>
+          <FormField label="Chave PIX"><Input ref={campoPix} value={emp.pixChave} onChange={(e) => updateEmp("pixChave", e.target.value)} placeholder="CNPJ, e-mail, telefone ou chave aleatória" maxLength={120} className="max-w-md" /></FormField>
         </FormSection>
 
         </fieldset>

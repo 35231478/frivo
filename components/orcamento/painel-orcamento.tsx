@@ -250,6 +250,13 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
           </button>
         )}
         <ReabrirVencido orcamentoId={topo.id} aberto={reabrindoVencido} onFechar={() => setReabrindoVencido(false)} onReaberto={() => router.refresh()} />
+        {/* Rascunho ou enviado: aprovar é o próximo passo (a OS e a cobrança nascem daí); no celular fica nas abas vazias e em Mais ações */}
+        {resposta.aprovou && (
+          <button type="button" onClick={() => setAprovando(true)} disabled={ocupado} data-registrar-aprovacao="topo"
+            className={cn(BOTAO, "hidden lg:inline-flex text-primary-700 border-primary-200 hover:bg-primary-50")}>
+            <CheckCircle2 className="w-4 h-4" aria-hidden /> Cliente aprovou
+          </button>
+        )}
         <MenuAcoes rotulo="Mais ações" ocupado={ocupado} classeGatilho={BOTAO} dadosGatilho={{ "data-mais-acoes": "" }}
           gatilho={<><span aria-hidden>···</span> <span className="hidden sm:inline">Mais ações</span></>}>
           {(f) => (

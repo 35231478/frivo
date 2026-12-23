@@ -3,6 +3,7 @@
  * Puro: serve à página, aos componentes e ao servidor. Cada número CONTA pelo mesmo filtro que o link abre, para o
  * número do painel e as linhas da lista não se separarem.
  */
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { LISTA_PAGAR, LISTA_RECEBER, hrefLista, type ParamsLista } from "@/lib/financeiro/painel-links";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 
@@ -52,12 +53,16 @@ export function textoOrigens(o: { portal: number; whatsapp: number }): string {
 }
 
 /** O que o "Novo" de cada painel cria (o perfil vê só o que pode criar) e as telas de cadastro */
-export type ItemNovo = "os" | "orcamento" | "cliente" | "contrato" | "receber" | "pagar";
+export type ItemNovo = "os" | "orcamento" | "cliente" | "contrato" | "fornecedor" | "produto" | "servico" | "compra" | "receber" | "pagar";
 export const HREF_NOVO: Record<ItemNovo, string> = {
   os: "/ordens/nova",
   orcamento: "/orcamentos/novo",
   cliente: "/clientes/novo",
   contrato: "/contratos/novo",
+  fornecedor: "/clientes/novo?perfil=fornecedor",
+  produto: `${hrefSecaoConfig("produtos")}&novo=1`,
+  servico: `${hrefSecaoConfig("servicos")}&novo=1`,
+  compra: "/compras/pedidos/novo",
   receber: "/financeiro/contas-receber/nova",
   pagar: "/financeiro/contas-pagar/nova",
 };

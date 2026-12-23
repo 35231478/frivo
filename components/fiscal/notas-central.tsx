@@ -15,6 +15,7 @@ import { AcoesComBotao, ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { Paginacao, ListaVazia } from "@/components/listagem/listagem-ui";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
@@ -150,8 +151,8 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         {/* Os botões do topo do Conta Azul: Nova venda, Exportar, Imprimir e Mais ações */}
         <BotoesTopoNotas />
         {/* Frente F, item 2: Mais ações com o zip das NFS-e do período (PDF e XML) */}
-        {/* o zip leva as autorizadas e as canceladas do período inteiro: sem nenhuma, o item fica desligado */}
-        <LoteNotas vazio={resumo.emitidas.q + resumo.canceladas.q === 0 && !filtros.ambiente} />
+        {/* o zip é do período inteiro: só o período sem nota (sem outro filtro) deixa o item desligado */}
+        <LoteNotas vazio={!dados.temNoLote} />
       </div>
 
       {/* Lacunas do Conta Azul (linha 127): a situação da emissão onde as notas saem, com o que falta e o atalho */}
@@ -265,6 +266,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
             {/* Celular: a barra da seleção só com algo marcado */}
             {selecionados.size > 0 && <div className="md:hidden px-3 py-2 border-b border-surface-border">{barraSelecao(true)}</div>}
             {/* Celular: cartões (nada de tabela cortada) */}
+            <LugarBarraCartoes tela="notas-fiscais" className="md:hidden print:hidden" />
             <ul className="md:hidden print:hidden divide-y divide-surface-border" data-cartoes>
               {dados.notas.map((n) => (
                 <li key={n.id} className={cn("p-3 space-y-2", notaComFalha(n.status) && "border-l-4 border-l-atrasado", selecionados.has(n.id) && "bg-primary-50")} data-nota={n.id} data-status={n.status} data-selecionada={selecionados.has(n.id) ? "" : undefined}>

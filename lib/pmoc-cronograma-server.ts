@@ -25,6 +25,7 @@ import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-serv
 import { cobertoPeloPlano, dataBR, dataISO, hojeISO } from "@/lib/pmoc";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { plural } from "@/lib/texto/plural";
+import { SELECT_COMECOU, visitaComecou } from "@/lib/os/comecou";
 import {
   descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, execucaoPendente, execucoesDesejadas, periodoDaOs, planejarCronograma,
   nomeComPmoc, resumirPlano, soCriar, soDoEquipamento, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type MotivoSemGerar, type OsDaExecucao,
@@ -102,13 +103,13 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
 }
 
 /** As OS das execuções, com a atividade gerada (a primeira) e os equipamentos dela */
-export async function carregarOs(db: Db, ids: string[]): Promise<Map<string, OsDaExecucao>> {
+export async function carregarOs(db: Db, ids: string[], agora: Date = new Date()): Promise<Map<string, OsDaExecucao>> {
   if (!ids.length) return new Map();
   const ordens = await db.ordemServico.findMany({
     where: { id: { in: ids } },
     select: {
       id: true, numero: true, status: true, planoVisitas: { select: { id: true } },
-      atividades: { orderBy: { criadoEm: "asc" }, select: { id: true, status: true, dataAgendada: true, equipamentos: { select: { equipamentoId: true, feito: true } } } },
+      atividades: { orderBy: { criadoEm: "asc" }, select: { id: true, ...SELECT_COMECOU, equipamentos: { select: { equipamentoId: true, feito: true } } } },
     },
   });
   return new Map(ordens.map((o) => {
@@ -123,6 +124,7 @@ export async function carregarOs(db: Db, ids: string[]): Promise<Map<string, OsD
       dataAgendada: a?.dataAgendada?.toISOString() ?? null,
       equipamentoIds: [...new Set(vinculos.map((e) => e.equipamentoId))], feitos: [...new Set(vinculos.filter((e) => e.feito).map((e) => e.equipamentoId))],
       ...(emVisitas ? { emVisitas } : {}),
+      ...(consideradas.some((x) => visitaComecou(x, agora)) ? { comecou: true } : {}),
     }];
   }));
 }

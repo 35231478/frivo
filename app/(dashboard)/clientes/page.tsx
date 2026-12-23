@@ -31,6 +31,7 @@ import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { PLANILHA } from "@/lib/planilha";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
@@ -201,6 +202,7 @@ export default async function ClientesPage({
         ) : (
         <>
         {/* Celular: um cartão por cliente */}
+        <LugarBarraCartoes tela="clientes" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {linhasLista.map((l) => {
             if (l.tipo === "fornecedor") return <CartaoFornecedor key={`f:${l.f.id}`} f={l.f} perfis={l.perfis} massa={massa} />;
@@ -346,7 +348,7 @@ function CartaoFornecedor({ f, perfis, massa }: { f: Avulso; perfis: Perfis; mas
     <li data-cartao={`f:${f.id}`} data-fornecedor-avulso={f.id} className={cn("flex items-start gap-3 px-4 py-3", !f.ativo && "opacity-60")}>
       {massa && <span className="pt-0.5"><CheckboxLinha id={`f:${f.id}`} rotulo={f.nome} /></span>}
       <div className="min-w-0 flex-1">
-        <Link prefetch={false} href={href} className="font-semibold text-ink hover:text-primary-600 block truncate">{f.nome}</Link>
+        <Link prefetch={false} href={href} className="font-semibold text-ink hover:text-primary-600 block truncate" title={f.nome}>{f.nome}</Link>
         <p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(perfis)}</p>
         {f.documento && <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(f.documento)}</p>}
         {f.telefone && <p className="mt-0.5 text-xs text-ink-muted tabular-nums">{formatarTelefone(f.telefone)}</p>}

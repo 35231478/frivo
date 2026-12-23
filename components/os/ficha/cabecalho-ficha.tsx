@@ -16,6 +16,7 @@ import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { motivoDaTrava, situacaoDaOs } from "@/lib/edicao-contexto";
 import { entradaDaSituacao, fraseDaSituacao, type TomSituacao } from "@/lib/os/ficha/situacao";
 import { comQuemEsta, passosDaTrilha, ROTULO_ETAPA_TRILHA, type SituacaoConferir } from "@/lib/os/conferencia";
+import { tudoFaturado } from "@/lib/faturamento/fatura";
 import { proximaAcao, type DestinoAcao, type ProximaAcao } from "@/lib/os/ficha/proxima-acao";
 import { destinoDaPendencia } from "@/lib/os/abas";
 import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
@@ -84,7 +85,7 @@ function useSituacaoDaOs(os: any, central: CentralOs) {
 
   // A próxima ação (lib/os/ficha/proxima-acao): o momento E o que quem olha pode fazer
   const { acao, tambem, aguardando } = proximaAcao({
-    estagio: status.exibido, falta: central.falta, contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar, faturada: faturadaPorInteiro(os),
+    estagio: status.exibido, falta: central.falta, contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar, jaFaturada: tudoFaturado(os.faturamento) || faturadaPorInteiro(os),
     adicionaisAAvaliar: (os.servicosAdicionais ?? []).filter((s: any) => s.statusCobranca === "A_AVALIAR").length,
   }, {
     editar: podeEditar, concluir: pode("ordens", "concluir"),

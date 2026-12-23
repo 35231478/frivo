@@ -16,6 +16,7 @@
  * Nenhuma chamada à Produção do PlugNotas nesta fase: a nota de Produção só é cancelada com a emissão em Produção
  * liberada (NFSE_EMISSAO_PRODUCAO=liberada), a mesma chave da emissão.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { comMesAberto, ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
@@ -384,11 +385,12 @@ export async function desistirDaSubstituicao(ator: Ator, notaId: string) {
 
 /**
  * A emissão pela fatura pergunta: estes serviços estão numa nota que vai ser substituída? Devolve a nota antiga (o id
- * do PlugNotas vai na nota nova como `idNotaSubstituida`).
+ * do PlugNotas vai na nota nova como `idNotaSubstituida`). `db` é a transação da emissão: outra conexão, com a medição
+ * travada e muitos pedidos ao mesmo tempo, esperaria por uma vaga que não vem.
  */
-export async function notaASubstituir(medicaoId: string, medicaoItemIds: string[]) {
+export async function notaASubstituir(db: Prisma.TransactionClient, medicaoId: string, medicaoItemIds: string[]) {
   if (!medicaoItemIds.length) return null;
-  return prisma.notaFiscal.findFirst({
+  return db.notaFiscal.findFirst({
     where: { medicaoId, status: "CONCLUIDO", cancelamentoStatus: "SUBSTITUINDO", itens: { some: { medicaoItemId: { in: medicaoItemIds } } } },
     select: { id: true, plugnotasId: true, numero: true, cancelamentoCodigo: true, cancelamentoMotivo: true },
   });

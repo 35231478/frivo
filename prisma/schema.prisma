@@ -13250,7 +13250,7 @@ model NotaFiscalProduto {
   clienteId                 String    @map("cliente_id")
   contaReceberId            String?   @map("conta_receber_id")
   orcamentoId               String?   @map("orcamento_id")
-  /// RECEITA | ORCAMENTO (de que tela partiu)
+  /// RECEITA | ORCAMENTO (de que tela partiu) | DEVOLUCAO (partiu da nota em notaReferenciada)
   origem                    String
   /// HOMOLOGACAO (só ele nesta fase) | PRODUCAO
   ambiente                  String    @default("HOMOLOGACAO")
@@ -13260,6 +13260,11 @@ model NotaFiscalProduto {
   naturezaNome              String    @map("natureza_nome")
   /// 1 = normal; 4 = devolução
   finalidade                Int       @default(1)
+  /// Nota de ENTRADA (a devolução de venda); as outras são de saída
+  entrada                   Boolean   @default(false)
+  /// Na devolução: a nota que está sendo devolvida e a chave dela (vai no XML)
+  notaReferenciadaId        String?   @map("nota_referenciada_id")
+  chaveReferenciada         String?   @map("chave_referenciada") @db.VarChar(44)
   consumidorFinal           Boolean   @default(false) @map("consumidor_final")
   serieId                   String?   @map("serie_id")
   serie                     Int
@@ -13312,6 +13317,10 @@ model NotaFiscalProduto {
   cancelamentoMotivo        String?   @map("cancelamento_motivo")
   canceladaEm               DateTime? @map("cancelada_em")
   canceladaPorId            String?   @map("cancelada_por_id")
+  /// O que cancelar junto quando a SEFAZ confirmar: "VENDA" (a venda com o financeiro); vazio = só a nota
+  cancelamentoEfeitos       String[]  @default([]) @map("cancelamento_efeitos")
+  /// Quando os efeitos foram aplicados (uma vez só)
+  cancelamentoEfeitosEm     DateTime? @map("cancelamento_efeitos_em")
   criadoEm                  DateTime  @default(now()) @map("criado_em")
   atualizadoEm              DateTime  @updatedAt @map("atualizado_em")
 
@@ -13322,12 +13331,15 @@ model NotaFiscalProduto {
   itens        NotaFiscalProdutoItem[]
   eventos      NotaFiscalProdutoEvento[]
   correcoes    NotaFiscalProdutoCce[]
+  notaReferenciada NotaFiscalProduto?  @relation("DevolucaoNfe", fields: [notaReferenciadaId], references: [id], onDelete: SetNull)
+  devolucoes       NotaFiscalProduto[] @relation("DevolucaoNfe")
 
   @@unique([empresaId, ambiente, serie, numero])
   @@index([empresaId, status])
   @@index([clienteId])
   @@index([contaReceberId])
   @@index([orcamentoId])
+  @@index([notaReferenciadaId])
   @@map("notas_fiscais_produto")
 }
 

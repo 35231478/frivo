@@ -17,6 +17,7 @@
  *    registrado nas atividades em que ele foi atendido. OS antiga concluída sem nenhum vínculo: o
  *    equipamento principal da OS conta como atendido (era assim que se registrava).
  */
+import { variosLocais } from "@/lib/listagem/em-lotes";
 import { SELECT_PMOC_DA_OS, pmocDaOs, rtDoRelatorio, type PmocDaOs, type RtRelatorio } from "@/lib/pmoc-rt-relatorio";
 import { prisma } from "@/lib/prisma";
 import { comConteudo, conteudoComoDataUrl, type LinhaArquivo } from "@/lib/arquivos/servidor";
@@ -217,6 +218,8 @@ type Equip = {
   id: string; tipo: string; marca: string; modelo: string; numeroSerie: string | null; patrimonio: string | null; nome: string | null;
   capacidade: string | null; setor: string | null; localizacao: string | null;
   tipoEquipamento?: { nome: string; icone?: string | null; chaveEnum?: string | null } | null;
+  /** O local do equipamento: vai ao relatório só quando a OS atendeu mais de um */
+  unidade?: { nome: string } | null;
   /** R4: a etiqueta QR (ausente em quem monta sem carregá-la) */
   qrcode?: { codigo: string; ativo: boolean; canceladoEm?: Date | null } | null;
 };
@@ -417,6 +420,15 @@ export function blocosAtendidos(ativs: Atividade[], unidade: string | null, prin
   if (principal && !equips.has(principal.id))
     equips.set(principal.id, { e: principal, atividades: new Set(legado && equips.size === 0 ? ["*", ...ativs.map((a) => a.id)] : []) });
 
+  // OS em várias lojas: a "Sala 01" existe em todas. O local entra no lugar do setor ("Loja 01 · Bloco A"), que já sai no
+  // resumo, na ordem, no cartão e no PDF de cada relatório
+  const comLocal = variosLocais([...equips.values()].map((x) => x.e.unidade?.nome));
+  const identificar = (e: Equip) => {
+    const b = blocoEquipamento(e, unidade);
+    if (!comLocal || !e.unidade) return b;
+    return { ...b, local: { principal: b.local.principal ?? b.titulo, complemento: [e.unidade.nome, b.local.complemento].filter(Boolean).join(" · "), unidade: e.unidade.nome } };
+  };
+
   const servico = fotosServicoDe(ativs, new Set([...equips.values()].filter((x) => x.atividades.size).map((x) => x.e.id)));
 
   const blocos: BlocoEquipamento[] = [...equips.values()].filter((x) => x.atividades.size).map(({ e, atividades }) => {
@@ -475,11 +487,11 @@ export function blocosAtendidos(ativs: Atividade[], unidade: string | null, prin
     }
     // Por último, as "Fotos do serviço" deste equipamento (com a legenda que o técnico escreveu)
     fotos.push(...(servico.doEquipamento.get(e.id) ?? []));
-    return { ...blocoEquipamento(e, unidade), checklistTipo, resumoChecklist, checklist, fotos, observacoes, situacao, necessidade };
+    return { ...identificar(e), checklistTipo, resumoChecklist, checklist, fotos, observacoes, situacao, necessidade };
   }).sort(ordemDosEquipamentos); // setor, sala e nome (a mesma ordem do resumo do Concluir no app)
 
   const naoAtendidos = [...equips.values()].filter((x) => !x.atividades.size).map(({ e }) => {
-    const b = blocoEquipamento(e, unidade);
+    const b = identificar(e);
     return { id: e.id, titulo: b.titulo, local: localTexto(b.local) };
   }).sort((a, b) => comparaNatural(a.titulo, b.titulo));
 
@@ -648,7 +660,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
 /* ───────── Carga ───────── */
 const SELECT_EQUIP = {
   id: true, tipo: true, marca: true, modelo: true, numeroSerie: true, patrimonio: true, nome: true, capacidade: true,
-  setor: true, localizacao: true, tipoEquipamento: { select: { nome: true } },
+  setor: true, localizacao: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true } },
   // R4: a etiqueta QR do equipamento (o código sai junto da TAG)
   qrcode: { select: { codigo: true, ativo: true, canceladoEm: true } },
 } as const;

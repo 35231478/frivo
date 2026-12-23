@@ -19,6 +19,8 @@ import { SecaoOperacao } from "@/components/dashboard/operacao-dia";
 import { DestaqueImplantacao } from "@/components/dashboard/destaque-implantacao";
 import { carregarImplantacao } from "@/lib/implantacao/servidor";
 import { destaqueNoPainel } from "@/lib/implantacao/etapas";
+import { PrimeirosPassos } from "@/components/dashboard/primeiros-passos";
+import { carregarPrimeirosPassos, empresaComecouAgora } from "@/lib/implantacao/primeiros-passos-servidor";
 import { SuaSemana } from "@/components/ia/sua-semana";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 
@@ -47,15 +49,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const pref = lerPreferencia(jar.get(COOKIE_PAINEL.operacional)?.value);
   // Implantação em destaque até 100% — só para quem configura a empresa. Se a contagem falhar, o painel segue sem ela
   const podeConfigurar = podeVer("configuracoes", "gerenciar");
-  const implantacaoP = podeConfigurar ? carregarImplantacao(user.empresaId).catch(() => null) : Promise.resolve(null);
+  // Empresa nova: os Primeiros passos (6 itens) no lugar da faixa da Implantação. Empresa que já existia: só a faixa
+  const novaP = podeConfigurar ? empresaComecouAgora(user.empresaId).catch(() => false) : Promise.resolve(false);
+  const implantacaoP = novaP.then((nova) => (podeConfigurar && !nova ? carregarImplantacao(user.empresaId).catch(() => null) : null));
+  const passosP = novaP.then((nova) => (nova ? carregarPrimeirosPassos(user).catch(() => null) : null));
   const { todos, visiveis } = aplicarPreferencia(blocosPermitidos("operacional", permissoes, user.role, desligados), pref);
   const fontesVencimento = new Set(FONTES_VENCIMENTOS.filter((m) => podeVer(m) && temModulo(m)));
   const dia = lerDia(sp.dia) ?? hojeBR();
 
   // Só consulta o que vai aparecer; uma seção com erro não derruba a página
-  const [dados, implantacao] = await Promise.all([
+  const [dados, implantacao, primeirosPassos] = await Promise.all([
     carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user, fontesVencimento, dia }),
     implantacaoP,
+    passosP,
   ]);
 
   // A triagem é de quem edita a OS (a mesma regra da caixa de solicitações da Agenda)
@@ -83,6 +89,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <ConviteNotificacoes />
         {destaqueNoPainel(podeConfigurar, implantacao?.progresso) && <DestaqueImplantacao progresso={implantacao!.progresso} />}
       </div>
+      {primeirosPassos && <PrimeirosPassos dados={primeirosPassos} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-medium text-ink" data-painel-titulo>Painel operacional</h1>

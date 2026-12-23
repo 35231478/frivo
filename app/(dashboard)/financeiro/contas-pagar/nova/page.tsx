@@ -18,12 +18,12 @@ const AJUDA = "Despesa que não vem de nota de compra (serviço, aluguel, taxa).
  * Nova despesa: o formulário comum da Nova receita no tipo despesa (docs/contas-pagar/proposta.md, P1).
  * Criar conta a pagar é mexer em dinheiro: Financeiro › fluxo de caixa (a mesma permissão da rota).
  */
-export default async function NovaContaPagarPage({ searchParams }: { searchParams: Promise<{ clonar?: string; documento?: string; importacao?: string }> }) {
+export default async function NovaContaPagarPage({ searchParams }: { searchParams: Promise<{ clonar?: string; documento?: string; importacao?: string; ler?: string }> }) {
   const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
   // Clonar lançamento (Extrato › Ações): abre preenchida com a despesa da empresa; de outra empresa, abre em branco
   // documento: o lido no chat da Frivo IA (só um id; a leitura mora na memória da aba, nunca na URL)
-  const { clonar, documento, importacao } = await searchParams;
+  const { clonar, documento, importacao, ler } = await searchParams;
   const copia = clonar && !(await recusaFolha(u, clonar)) ? await camposParaClonar(u.empresaId, "pagar", clonar) : null;
 
   return (
@@ -31,7 +31,7 @@ export default async function NovaContaPagarPage({ searchParams }: { searchParam
     // de dentro da Nova despesa para a barra do título
     <TelaCheia titulo="Nova despesa" dica={AJUDA} nomeDaDica="Ajuda rápida" lista="/financeiro/contas-pagar">
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
-        <NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined} documentoId={documento ?? null} importacaoId={importacao ?? null}
+        <NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined} documentoId={documento ?? null} importacaoId={importacao ?? null} lerAoEntrar={ler === "1"}
           cabecalho={{ titulo: "Nova despesa", dica: AJUDA, voltar: "/financeiro/contas-pagar" }} />
       </ProtegerSaida>
     </TelaCheia>

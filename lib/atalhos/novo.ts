@@ -1,10 +1,11 @@
 import { HREF_NOVO, type ItemNovo } from "@/lib/dashboard/visao-geral";
+import { podePerfilFornecedor } from "@/lib/clientes/perfis";
 import type { Acao } from "@/lib/permissoes";
 
 /**
  * Atalhos de teclado do menu Novo (paridade com o Conta Azul), em qualquer tela do painel: Alt + a letra do que criar,
  * como no "Novo registro" do Conta Azul (mesmas letras onde o item existe lá: Alt+R receita, Alt+D despesa, Alt+O
- * orçamento, Alt+L cliente, Alt+B contrato; a OS é Alt+S). No Mac é Option + a letra: vale a TECLA física (e.code), porque
+ * orçamento, Alt+L cliente, Alt+B contrato, Alt+F fornecedor, Alt+X produto, Alt+Q serviço, Alt+P compra; a OS é Alt+S). No Mac é Option + a letra: vale a TECLA física (e.code), porque
  * Option+letra digita outro caractere (Option+R = ®). Ctrl+Alt (o AltGr do Windows) é de digitar: passa direto.
  * Também vale N e depois a letra (dois toques), para quem tem o Alt preso pelo navegador ou pelo sistema.
  * Não valem com o foco num campo de texto (lá a tecla é texto) nem com uma janela aberta. Cada pessoa só tem o atalho do
@@ -20,6 +21,10 @@ export const ATALHOS_NOVO: { item: ItemNovo; tecla: string; rotulo: string }[] =
   { item: "orcamento", tecla: "o", rotulo: "Orçamento" },
   { item: "cliente", tecla: "l", rotulo: "Cliente" },
   { item: "contrato", tecla: "b", rotulo: "Contrato" },
+  { item: "fornecedor", tecla: "f", rotulo: "Fornecedor" },
+  { item: "produto", tecla: "x", rotulo: "Produto" },
+  { item: "servico", tecla: "q", rotulo: "Serviço" },
+  { item: "compra", tecla: "p", rotulo: "Compra" },
   { item: "receber", tecla: "r", rotulo: "Conta a receber" },
   { item: "pagar", tecla: "d", rotulo: "Conta a pagar" },
 ];
@@ -37,7 +42,7 @@ export const textoAtalhoDoisToques = (item: ItemNovo) => {
 
 /**
  * O que a pessoa pode criar, com as mesmas regras do Novo dos painéis: OS com Ordens › criar; orçamento com o módulo e
- * Orçamentos › criar; receita e despesa com Contas a receber / Fluxo de caixa (o `pode` da tela já responde "não" ao
+ * Orçamentos › criar; fornecedor, produto e serviço como nos cadastros deles; compra com Compras › gerenciar; receita e despesa com Contas a receber / Fluxo de caixa (o `pode` da tela já responde "não" ao
  * perfil somente leitura).
  */
 export function itensNovoPermitidos(p: (modulo: string, acao?: Acao) => boolean, temModulo: (m: string) => boolean): ItemNovo[] {
@@ -46,6 +51,10 @@ export function itensNovoPermitidos(p: (modulo: string, acao?: Acao) => boolean,
     orcamento: temModulo("orcamentos") && p("orcamentos", "criar"),
     cliente: p("clientes", "criar"),
     contrato: temModulo("contratos") && p("contratos", "criar"),
+    fornecedor: podePerfilFornecedor(p),
+    produto: p("configuracoes", "gerenciar"),
+    servico: p("configuracoes", "gerenciar"),
+    compra: temModulo("compras") && p("compras", "gerenciar"),
     receber: p("financeiro", "contasReceber"),
     pagar: p("financeiro", "fluxoCaixa"),
   };

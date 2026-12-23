@@ -1,5 +1,6 @@
 "use client";
 
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -459,6 +460,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
         ) : (
           <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>
             {/* Celular: cada registro vira um cartão */}
+            <LugarBarraCartoes tela={`cadastro-${entidade}`} className="sm:hidden [&>div]:border-0 [&>div]:px-3" />
             <ul className={cn("sm:hidden space-y-2", padraoCa && "pt-3")} data-cartoes>
               {itens.map((item) => (
                 <li key={item.id} data-cartao={item.id} className={cn("relative border border-surface-border rounded-lg bg-white p-3", !item.ativo && "text-ink-muted")}>

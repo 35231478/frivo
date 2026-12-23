@@ -69,6 +69,13 @@ Rio Branco, UTC−5). Tudo rodou em base local, com dados fictícios.
 - **Reproduzir:** renovar por 12 meses um contrato que termina em 28/02/2027. O fim sugerido era 28/02/2028, e 29/02 ficava fora da vigência.
 - **Correção:** a vigência que termina no último dia do mês continua no último dia. O número de cobranças não muda.
 
+### DT-13. Visita em andamento virava "1 dia de atraso" à meia-noite
+- **Reproduzir:** visita das 23:00 iniciada às 23:50. Às 00:02 ela contava como atrasada no painel, no sino, nas pendências, na lista de OS e na de Atividades, na planilha, na Agenda e nos relatórios.
+- **Decisão (23/12/2026):** atrasada é a visita que não começou e passou do dia. A regra única fica em `lib/os/comecou.ts` e vale também para o PMOC e o relatório de manutenções do contrato.
+- **Começou:** em andamento, pausada, ou com o "Cheguei" de ontem ou de hoje. A chegada mais antiga sem início volta a contar.
+- **Prazo próprio da OS vencido:** continua como atraso, porque é compromisso, não horário de visita.
+- **Desempenho:** não mudou. A atividade concluída depois do dia continua fora do prazo na nota do colaborador.
+
 ### Robô das rotinas que aprovava sem conferir
 - **Situação:** a coluna da planilha de contas a receber passou de "Status" para "Situação", e a conferência de dias vencidos deixou de olhar qualquer linha. A tela `/agenda`, que não existe, respondia 404 e contava como certa.
 - **Correção:** o robô lê a coluna "Situação", acusa a falta dela, acusa a conta vencida que ainda aparece em aberto e só aceita tela que abre.

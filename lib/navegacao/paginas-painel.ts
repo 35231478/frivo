@@ -23,7 +23,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/configuracoes/retornos", "/configuracoes/servicos", "/configuracoes/tabelas-preco", "/configuracoes/termos", "/configuracoes/tipos-equipamento",
   "/configuracoes/tipos-os", "/configuracoes/usuarios", "/configuracoes/whatsapp",
   "/contratos", "/contratos/[id]", "/contratos/[id]/editar", "/contratos/novo", "/contratos/reajustes", "/contratos/relatorio",
-  "/conversas", "/dashboard",
+  "/compartilhar", "/conversas", "/dashboard",
   "/desempenho", "/desempenho/colaborador/[id]", "/desempenho/configuracao", "/desempenho/fechamento",
   "/desempenho/premiacoes", "/desempenho/revisao",
   "/documentacao-equipe", "/documentacao-equipe/novo", "/documentos-empresa",

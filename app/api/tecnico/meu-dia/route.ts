@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
+import { pode } from "@/lib/permissoes";
+import { empresaComecouAgora } from "@/lib/implantacao/primeiros-passos-servidor";
 import { meuDia } from "@/lib/tecnico/dia";
 import { MSG_SEM_TECNICO, tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { aplicarPrivacidade } from "@/lib/tecnico/cartao";
@@ -23,7 +25,12 @@ export async function GET(req: NextRequest) {
   const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
   if (semApp) return semApp;
   const tecnico = await tecnicoDaSessao(guard.session);
-  if (!tecnico) return NextResponse.json({ usuarioId: guard.session.user.id, tecnico: null, aviso: MSG_SEM_TECNICO, dia: null, atividades: [], anteriores: [] });
+  if (!tecnico) {
+    // Empresa nova: quem administra e também atende faz a própria ficha dali (não tem escritório com quem falar)
+    const { empresaId, permissoes, role } = guard.session.user;
+    const euAtendo = pode(permissoes, "equipes", "gerenciar", role) && (await empresaComecouAgora(empresaId));
+    return NextResponse.json({ usuarioId: guard.session.user.id, tecnico: null, aviso: MSG_SEM_TECNICO, ...(euAtendo && { euAtendo }), dia: null, atividades: [], anteriores: [] });
+  }
   const empresaId = guard.session.user.empresaId;
   // Fotos do veículo pelo app: os pedidos abertos do escritório para este colaborador (sem o módulo Veículos: nenhum;
   // erro na leitura: o dia segue sem eles)

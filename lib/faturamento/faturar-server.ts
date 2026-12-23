@@ -26,6 +26,8 @@ import { proximoNumero } from "@/lib/numeracao-server";
 import { travaFaturarOrcamento, travaFaturarOs } from "@/lib/pedido-cliente/server";
 import { travaFaturarCampoDaOs } from "@/lib/os/material-campo-cobranca-server";
 import { rotuloDaOs } from "@/lib/os/aceite";
+import { formatarMoeda } from "@/lib/utils";
+import { JANELA_DINHEIRO_MS, msgRepetida, REPETIDA } from "@/lib/ao-mesmo-tempo/repetida";
 import type { Prisma } from "@prisma/client";
 import type { ParcelaPlano } from "@/lib/financeiro/parcelas";
 import { lerPlano, planoNoTotal } from "@/lib/orcamentos/venda";
@@ -40,7 +42,7 @@ export interface FaturaResumo { id: string; numero: string }
 export interface ParteFaturada { percentual: number; valor: number; saldoRestante: number }
 export type ResultadoFaturar =
   | { tipo: "nao-encontrado" }
-  | { tipo: "bloqueado"; erro: string }
+  | { tipo: "bloqueado"; erro: string; repetida?: true }
   | { tipo: "vazio"; erro: string }
   | { tipo: "existente"; fatura: FaturaResumo }
   | { tipo: "criada"; fatura: FaturaResumo; parcelas?: number; avisoParcelas?: string; avisoEstoque?: string; parcial?: ParteFaturada };
@@ -53,6 +55,23 @@ export interface ParcelamentoFaturar {
 }
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/** A mesma parte desta origem, já faturada hoje: quem faturou e a hora (a origem está travada por quem chama) */
+async function parteRepetida(tx: Tx, origem: { orcamentoId?: string; osId?: string }, valorLiquido: number): Promise<string | null> {
+  const igual = await tx.medicao.findFirst({
+    where: {
+      faturaParcial: true, valorLiquido, status: { not: "CANCELADA" }, criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) },
+      itens: { some: origem.osId ? { ordemServicoId: origem.osId } : { orcamentoId: origem.orcamentoId } },
+    },
+    orderBy: { criadoEm: "desc" }, select: { criadoEm: true },
+  });
+  if (!igual) return null;
+  const feito = origem.osId
+    ? await tx.osHistorico.findFirst({ where: { ordemServicoId: origem.osId, acao: "OS faturada" }, orderBy: { criadoEm: "desc" }, select: { usuario: { select: { nome: true } } } })
+    : await tx.orcamentoEvento.findFirst({ where: { orcamentoId: origem.orcamentoId, tipo: "FATURADO" }, orderBy: { criadoEm: "desc" }, select: { usuario: { select: { nome: true } } } });
+  return msgRepetida(`Fatura parcial de ${formatarMoeda(valorLiquido)}`, feito?.usuario?.nome, igual.criadoEm);
+}
+
 interface Origem {
   empresaId: string;
   usuarioId: string;
@@ -107,6 +126,10 @@ async function criarFaturaComConta(o: Origem): Promise<ResultadoFaturar> {
     const percentual = percentualDoTotal(valor, fat.total);
     const fatura = ehParcial ? faturaParcial(o.fatura, valor, rotuloParcial(percentual)) : o.fatura;
     if (!fatura.linhas.length || fatura.valorLiquido <= 0) return { tipo: "vazio" as const, erro: "Nada a faturar nesta parte." };
+    if (o.parcial && !o.parcial.confirmarRepetida) {
+      const repetida = await parteRepetida(tx, o.origem, fatura.valorLiquido);
+      if (repetida) return { tipo: "bloqueado" as const, erro: repetida, ...REPETIDA };
+    }
     const descricao = (ehParcial ? `Parcial ${rotuloParcial(percentual).replace(/^parcial /, "")} — ${o.descricao}` : o.descricao).slice(0, 300);
     // Retenções herdadas dos serviços, sobre o valor desta fatura (parcial: proporcional, pela mesma regra)
     const ret = await retencoesHerdadas(o.empresaId, { valorTotal: fatura.valorTotal, valorLiquido: fatura.valorLiquido, linhas: fatura.linhas }, { clienteId: o.clienteId });

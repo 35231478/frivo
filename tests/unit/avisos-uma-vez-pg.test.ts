@@ -352,4 +352,72 @@ describe.skipIf(!URL_PG)("avisos: uma vez, para a pessoa certa (PostgreSQL real,
       expect(h.emails).toHaveLength(1);
     });
   });
+  // App do gestor no celular (5): pagamento recebido e contas que vencem hoje
+  describe("avisos do financeiro no celular", () => {
+    const conta = (id: string, extra: Record<string, unknown> = {}) => prisma.contaReceber.create({ data: {
+      id, empresaId: "e1", numero: `REC-${id}`, clienteId: "c1", descricao: "Manutenção", valor: 480, dataVencimento: dia(20, 0), status: "A_RECEBER", ...extra } });
+    const agora = dia(20, 13);
+    beforeAll(async () => {
+      const semReceber = permissoesTotais(); (semReceber as any).financeiro = { ...(semReceber as any).financeiro, contasReceber: false };
+      await prisma.perfilAcesso.create({ data: { id: "pfSemReceber", empresaId: "e1", nome: "Só a pagar", permissoes: semReceber } });
+      await prisma.usuario.createMany({ data: [
+        { id: "uDono", empresaId: "e1", nome: "Dono", email: "dono@clima.exemplo", senha: "x", role: "ADMIN" },
+        { id: "uPagar", empresaId: "e1", nome: "Pagar", email: "pagar@clima.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pfSemReceber" },
+      ] });
+      await prisma.pushSubscription.createMany({ data: ["uDono", "uPagar"].map((userId) => ({ id: userId, userId, empresaId: "e1", endpoint: `https://push.exemplo/${userId}`, p256dh: "p", auth: "a" })) });
+    });
+    afterAll(async () => { await prisma.usuario.deleteMany({ where: { id: { in: ["uDono", "uPagar"] } } }); });
+
+    it("boleto pago: avisa quem vê o Contas a receber, uma vez, com o valor que entrou; o técnico e a outra empresa, não", async () => {
+      const { notificarRecebimento } = await import("@/lib/push/eventos-financeiro");
+      await conta("b1", { status: "RECEBIDO", valorRecebido: 480 });
+      const r = await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: "b1", valor: 480, jurosMulta: 9.6, data: dia(20, 0), origem: "BOLETO" } });
+      await notificarRecebimento("e1", r.id, agora);
+      await notificarRecebimento("e1", r.id, agora);
+      expect(h.push.map((p) => p.endpoint.split("/").pop()).sort()).toEqual(["ana", "uDono"]);
+      const [m] = para("ana");
+      expect(m.titulo.replace(/\u00a0/g, " ")).toBe("Pagamento recebido: R$ 489,60");
+      expect(m.corpo).toBe("Mercado Exemplo · REC-b1 · boleto pago");
+      expect(m.url).toBe("/financeiro/contas-receber?conta=b1");
+    });
+
+    it("registrado à mão: avisa os outros, nunca quem registrou; o antigo e o estornado não avisam", async () => {
+      const { notificarRecebimento } = await import("@/lib/push/eventos-financeiro");
+      await conta("m1", { valorRecebido: 100 });
+      const base = { empresaId: "e1", contaReceberId: "m1", valor: 100, origem: "MANUAL", usuarioId: "uAna" };
+      const r = await prisma.contaReceberRecebimento.create({ data: { ...base, data: dia(19, 0) } });
+      const antigo = await prisma.contaReceberRecebimento.create({ data: { ...base, data: dia(2, 0) } });
+      const estornado = await prisma.contaReceberRecebimento.create({ data: { ...base, data: dia(20, 0), estornadoEm: agora } });
+      for (const x of [r, antigo, estornado]) await notificarRecebimento("e1", x.id, agora);
+      expect(para("ana")).toEqual([]);
+      expect(para("uDono").map((m) => [m.titulo.replace(/\u00a0/g, " "), m.corpo])).toEqual([["Recebimento parcial: R$ 100,00", "Mercado Exemplo · REC-m1 · registrado por uAna"]]);
+    });
+
+    it("30 boletos pagos na mesma conferência: um resumo por pessoa, que abre o Contas a receber", async () => {
+      const { notificarRecebimento } = await import("@/lib/push/eventos-financeiro");
+      const { agendarPush, comLoteDePush } = await import("@/lib/push/eventos");
+      await conta("l1", { status: "RECEBIDO", valor: 3000, valorRecebido: 3000 });
+      const rs = await Promise.all(Array.from({ length: 30 }, () => prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: "l1", valor: 100, data: dia(20, 0), origem: "BOLETO" } })));
+      await comLoteDePush(async () => { for (const r of rs) agendarPush(() => notificarRecebimento("e1", r.id, agora)); });
+      await depoisDaResposta();
+      expect(para("ana").map((m) => [m.titulo, m.url])).toEqual([["30 pagamentos recebidos", "/financeiro/contas-receber"]]);
+      expect(para("uDono")).toHaveLength(1);
+    });
+
+    it("contas que vencem hoje: um aviso por dia, e cada pessoa só com o lado que vê", async () => {
+      const { avisarContasDoDia } = await import("@/lib/push/eventos-financeiro");
+      await prisma.contaReceber.deleteMany({ where: { empresaId: "e1", id: { in: ["b1", "m1"] }, recebimentos: { none: {} } } });
+      await prisma.contaReceber.updateMany({ where: { empresaId: "e1" }, data: { dataVencimento: dia(1, 0) } });
+      await conta("v1"); await conta("v2", { valor: 20 });
+      await prisma.contaPagar.create({ data: { id: "p1", empresaId: "e1", numero: "PAG-1", descricao: "Aluguel", fornecedor: "Imobiliária Exemplo", valorTotal: 300, saldoRestante: 300, dataVencimento: dia(20, 0), status: "PENDENTE" } });
+      await avisarContasDoDia("e1", agora); await avisarContasDoDia("e1", dia(20, 18));
+      const limpo = (m: any) => [m.titulo, m.corpo.replace(/\u00a0/g, " "), m.url];
+      expect(para("uDono").map(limpo)).toEqual([["3 contas vencem hoje", "A pagar: R$ 300,00 (1) · A receber: R$ 500,00 (2)", "/financeiro"]]);
+      expect(para("uPagar").map(limpo)).toEqual([["1 conta vence hoje", "A pagar: R$ 300,00 (1)", "/financeiro/contas-pagar?card=VENCE_HOJE"]]);
+      expect(para("carlos")).toEqual([]);
+      h.push.length = 0;
+      await avisarContasDoDia("e2", agora);
+      expect(h.push).toEqual([]);
+    });
+  });
 });

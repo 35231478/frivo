@@ -21,7 +21,6 @@ import { garantiaNaOs } from "@/lib/garantia/servidor";
 import { osTemNotaEmitida } from "@/lib/os/trava-edicao-server";
 import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
 import { competenciasDosAtrasos } from "@/lib/os/prazo-execucao";
-import { hojeDiaCivil } from "@/lib/fuso";
 import { mesesFechadosEntre } from "@/lib/desempenho/fechamento-estado";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosItensOs } from "@/lib/os/custo";
@@ -34,6 +33,7 @@ import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia
 import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
 import { faturaSemValor, orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
+import { whereToquesDaVisita } from "@/lib/os/comecou";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
@@ -87,7 +87,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
           // equipamentoId: o cabeçalho conta equipamento DISTINTO (igual ao card e ao relatório); o nome vai para a gaveta "Editar OS"
           equipamentos: { select: { feito: true, equipamentoId: true, equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } } } },
           // Os toques "A caminho"/"Cheguei" de HOJE: o painel deriva "Em deslocamento" deles (lib/os/estado-atividade)
-          avisosCliente: { where: { dia: hojeDiaCivil() }, select: { evento: true, registradoEm: true } },
+          avisosCliente: { where: whereToquesDaVisita(), select: { evento: true, registradoEm: true } },
           // D1: as pausas (a aberta vira "Pausada — motivo — há X h"; todas descontam do tempo de execução)
           pausas: { orderBy: { inicio: "asc" }, select: { id: true, motivo: true, impedimento: true, inicio: true, fim: true, observacao: true, naoConcluida: true } },
         },

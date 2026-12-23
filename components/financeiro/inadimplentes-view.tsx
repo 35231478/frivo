@@ -10,6 +10,7 @@ import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
+import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import {
   ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, csvInadimplentes, csvResolvidas, ehFaixaAtraso, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
   hrefVencidasDoCliente, mensagemLembreteCliente, MSG_INADIMPLENTES, ROTULO_RESOLVEU, URL_INADIMPLENTES,
@@ -188,7 +189,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
             {analise.parcelas > 0 && <> · atraso médio de {dias(analise.atrasoMedio)}</>}
           </p>
         </div>
-        <p className="text-sm text-ink-muted whitespace-nowrap sm:text-right" data-numero="total">Total em aberto <span className="block text-xl font-semibold tabular-nums text-atrasado">{formatarMoeda(analise.total)}</span></p>
+        <p className="text-sm text-ink-muted whitespace-nowrap sm:text-right" data-numero="total">Total em aberto <span className="block text-xl font-semibold tabular-nums text-atrasado"><ValorQueCabe texto={formatarMoeda(analise.total)} /></span></p>
       </div>
 
       {/* As abas e, à direita na mesma linha, a pesquisa (no celular, a pesquisa vem embaixo) */}
@@ -338,7 +339,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                         <span className="min-w-0 break-words">{c.nome}</span>
                       </span>
                       <span className="block pl-5 text-xs text-ink-muted">
-                        {plural(c.parcelas.length, "conta", "contas")} · maior atraso <span className="text-atrasado whitespace-nowrap">{dias(c.maiorAtraso)}</span>
+                        {plural(c.parcelas.length, "conta", "contas")} · maior atraso <span className="text-atrasado whitespace-nowrap">{dias(c.maiorAtraso)}</span> · <span className="whitespace-nowrap" data-percentual-cartao>{c.percentual.toLocaleString("pt-BR")}% do total</span>
                       </span>
                     </button>
                     <span className="pt-0.5 font-semibold tabular-nums whitespace-nowrap text-atrasado">{formatarMoeda(c.total)}</span>

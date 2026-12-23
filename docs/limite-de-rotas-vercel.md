@@ -22,7 +22,8 @@ Rotas fixas ficam como estão. Não agrupam: Auth.js, `[[...x]]`, `runtime = "ed
 ## Ao criar uma rota
 
 - Nada muda: `route.ts` na pasta de sempre.
-- `maxDuration` vai como número escrito. Vale o maior do grupo para todas as rotas dele.
+- `maxDuration` vai como número escrito. Se todas as rotas do grupo declaram, vale o maior. Se alguma não declara,
+  vale o maior entre o declarado e 300 s, o padrão do projeto na Vercel (`functionDefaultTimeout`).
 - O nome `rota.ts` em `app/api` é reservado para o build.
 
 ## Conta e guarda

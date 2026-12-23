@@ -24,6 +24,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
 import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
@@ -189,6 +190,7 @@ export default async function OrcamentosPage({
         ) : (
         <>
         {/* Celular: um cartão por orçamento */}
+        <LugarBarraCartoes tela="orcamentos" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {orcamentos.map((o) => (
             <li key={o.id} data-cartao={o.id} className="flex items-start gap-3 px-4 py-3">

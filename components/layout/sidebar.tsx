@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from "react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { LinkMenu } from "@/components/layout/link-menu";
 import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
+import { NovoCelular } from "@/components/layout/novo-celular";
 import { usePathname, useRouter } from "next/navigation";
 import { sair } from "@/lib/sair";
 import { cn } from "@/lib/utils";
@@ -131,7 +132,10 @@ const OPERACIONAL: Secao[] = [
         tipo: "grupo", label: "Estoque", icone: Package, itens: [
           { href: "/estoque", icone: Package, label: "Saldos e extrato" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
-          { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque" },
+          // Notas recebidas mora no Financeiro; aqui ela é aba de Notas de compra (o atalho em Compras, linha 436)
+          { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque", abas: [
+            { href: "/financeiro/notas-recebidas", modulo: "financeiro" },
+          ] },
           // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela
           { href: "/estoque/separacao", icone: PackageOpen, label: "Separar e devolver", modulo: "estoque", acao: "separar", somenteAcao: true, abas: [
             { href: "/estoque/devolucao", modulo: "estoque", acao: "separar", somenteAcao: true },
@@ -591,6 +595,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
 
       {/* Navegação principal */}
       <nav className="flex-1 px-3 py-4 overflow-y-auto overflow-x-hidden">
+        {variant === "mobile" && <NovoCelular />}
         {itensFavoritos.length > 0 && !colapsada && (
           <div className="mb-4 pb-3 border-b border-surface-linha" data-menu-favoritos>
             <button type="button" onClick={() => setFavoritosAbertos((v) => !v)} aria-expanded={favoritosAbertos}

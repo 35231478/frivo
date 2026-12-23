@@ -13,6 +13,7 @@ import { rotuloBancoDoBoleto } from "@/lib/bancos/registro";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
+import { JANELA_DINHEIRO_MS, msgRepetida, REPETIDA } from "@/lib/ao-mesmo-tempo/repetida";
 import { faixasDiaOuInstante, lerPeriodo } from "@/lib/periodo";
 import { formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { ErroConta, corpoErroConta } from "@/lib/financeiro/erro-conta";
@@ -78,6 +79,8 @@ export interface NovoRecebimento {
   multa?: number;
   /** PR B do detalhe: a tarifa que o banco descontou (entra a menos no caixa; a conta quita assim mesmo) */
   tarifa?: number;
+  /** A pessoa informou na tela: o mesmo valor, na mesma data e na mesma conta, já registrado hoje, é recusado com quem e a hora */
+  conferirRepetida?: boolean;
 }
 
 /**
@@ -105,6 +108,16 @@ async function registrarRecebimentoSemTrava(tx: Prisma.TransactionClient, p: Nov
   if (p.origem === "MANUAL" || p.origem === "RECUPERACAO") {
     const comBoleto = motivoParcialComBoleto(conta, valor);
     if (comBoleto) throw new ErroConta(409, comBoleto);
+  }
+  if (p.conferirRepetida) {
+    const igual = await tx.contaReceberRecebimento.findFirst({
+      where: {
+        contaReceberId: conta.id, estornadoEm: null, valor, data: p.data, contaBancariaId: p.contaBancariaId ?? conta.contaBancariaId ?? null,
+        criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) },
+      },
+      orderBy: { criadoEm: "desc" }, select: { criadoEm: true, usuario: { select: { nome: true } } },
+    });
+    if (igual) throw new ErroConta(409, msgRepetida(`Recebimento de ${formatarMoeda(valor)}`, igual.usuario?.nome, igual.criadoEm), { ...REPETIDA });
   }
   const quitou = quitaConta(conta, valor);
   const recebidoDepois = Math.round((Number(conta.valorRecebido) + valor) * 100) / 100;

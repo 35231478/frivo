@@ -1,5 +1,6 @@
 "use client";
 
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { saudacao } from "@/lib/mensagens/saudacao";
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -240,6 +241,9 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
     pixBoleto: boletoEmitido ? boleto.pix : null, vencida: conta.status === "ATRASADO",
   });
 
+  // Empresa nova: sem boleto e sem a chave PIX, o cliente recebe a cobrança sem saber como pagar
+  const semFormaDePagar = !!conta.remetente && !conta.remetente.pix?.trim() && !(boletoEmitido && boleto.linhaDigitavel);
+
   async function registrarCobranca(canal: "whatsapp" | "email") {
     try { await fetch(`/api/contas-receber/${conta.id}/notificar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) }); } catch {}
     router.refresh();
@@ -319,6 +323,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
       <Modal aberto={modal === "whatsapp"} onFechar={fechar} titulo="Enviar cobrança por WhatsApp" tamanho="sm">
         <p className="text-sm text-ink-muted mb-2">Prévia da mensagem para <strong>{conta.clienteNome}</strong>:</p>
         <div className="bg-surface-alt rounded-lg p-3 text-sm text-ink whitespace-pre-wrap">{msg}</div>
+        {semFormaDePagar && <SemFormaDePagar />}
         <div className="flex justify-end gap-2 mt-4">
           <Button variant="secondary" onClick={fechar}>Cancelar</Button>
           <Button onClick={() => { registrarCobranca("whatsapp"); window.open(whatsappLink(conta.whatsapp, msg), "_blank"); fechar(); }}><MessageCircle className="w-4 h-4" /> Abrir WhatsApp</Button>
@@ -339,6 +344,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
           <>
             <p className="text-sm text-ink-muted mb-2">Prévia para <strong>{conta.email}</strong>:</p>
             <div className="bg-surface-alt rounded-lg p-3 text-sm text-ink whitespace-pre-wrap">{msg}</div>
+            {semFormaDePagar && <SemFormaDePagar />}
           </>
         )}
         <div className="flex flex-wrap justify-end gap-2 mt-4">
@@ -543,7 +549,7 @@ async function enviar(url: string, method: string, corpo: unknown): Promise<stri
 /** O mesmo envio, com o que o servidor respondeu (a edição da repetição conta quantas próximas mudaram) */
 async function enviarComResposta(url: string, method: string, corpo: unknown): Promise<{ erro: string | null; dados: Record<string, unknown> }> {
   try {
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    const res = await enviarConferindoRepetida(url, corpo as Record<string, unknown>, method);
     const dados = await res.json().catch(() => ({}));
     return res.ok ? { erro: null, dados } : { erro: dados.erro ?? "Não foi possível salvar. Tente de novo.", dados };
   } catch { return { erro: "Sem conexão. Tente de novo.", dados: {} }; }
@@ -1164,6 +1170,16 @@ function DesfazerRenegociacao({ conta, onPronto, onCancelar }: { conta: ContaAco
         <Button variant="danger" loading={salvando} onClick={desfazer} data-confirmar-desfazer><Unlink className="w-4 h-4" /> Desfazer renegociação</Button>
       </div>
     </div>
+  );
+}
+
+/** A prévia da cobrança sem boleto nem chave PIX: avisa e leva ao campo */
+function SemFormaDePagar() {
+  return (
+    <p className="mt-2 text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" role="status" data-sem-forma-de-pagar>
+      Mensagem sem forma de pagamento.{" "}
+      <Link href={`${hrefSecaoConfig("empresa")}#chave-pix`} className="font-semibold underline">Informar chave PIX</Link>
+    </p>
   );
 }
 

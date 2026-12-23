@@ -3,6 +3,7 @@
 import { useMemo, type ReactNode } from "react";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { NenhumResultado } from "@/components/listagem/nenhum-resultado";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -541,6 +542,7 @@ function ContasPagarCorpo({
 
         {/* Celular: a seleção em cima (só com alguma marcada) e um cartão por conta (toque abre o detalhe; ações no ⋮) */}
         {n > 0 && <div className="md:hidden print:hidden px-4 py-2 border-b border-surface-border">{barraSelecao(true)}</div>}
+        {comStatus.length > 0 && <LugarBarraCartoes tela={TELA_TABELA_PAGAR} className="md:hidden print:hidden" />}
         <ul className="md:hidden print:hidden divide-y divide-surface-border" data-cartoes-pagar>
           {comStatus.length === 0 ? (
             <li><Vazio /></li>
