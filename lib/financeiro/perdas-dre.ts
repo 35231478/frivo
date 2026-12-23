@@ -1,7 +1,7 @@
 /**
  * D-13 (aprovada pelo Edione): a perda de contas a receber entra na DRE de competência como despesa, numa linha
- * própria ("Perdas com contas a receber", em 04 Despesas operacionais), no mês em que a conta foi dada como perda, pelo
- * valor que continua perdido (valor_perda). A receita original fica onde estava (a perda não a estorna); o resultado
+ * própria ("Perdas com contas a receber", em 08 Outras despesas: as despesas não operacionais do Conta Azul, 23/12), no
+ * mês em que a conta foi dada como perda, pelo valor que continua perdido (valor_perda). A receita original fica onde estava (a perda não a estorna); o resultado
  * passa a mostrar o que de fato não vai entrar. Na recuperação parcial, o que o cliente pagou sai da perda e o resto
  * continua perda (lib/financeiro/perda-estorno-server). A Visão de caixa não muda: perda não é dinheiro.
  *
@@ -15,10 +15,10 @@ export const CATEGORIA_PERDAS_DRE = `${GRUPO_PERDAS_DRE}:contas`;
 export const ROTULO_GRUPO_PERDAS_DRE = "Perdas com contas a receber";
 export const ROTULO_CATEGORIA_PERDAS_DRE = "Contas dadas como perda";
 
-/** O grupo e a categoria da perda: código 4.09.99 = 04 Despesas operacionais, depois dos grupos do plano */
+/** O grupo e a categoria da perda: código 4.11.99 = 08 Outras despesas (não operacionais), depois dos grupos do plano */
 export function categoriasDePerda(): CategoriaDre[] {
   return [
-    { id: GRUPO_PERDAS_DRE, nome: ROTULO_GRUPO_PERDAS_DRE, grupo: true, codigo: "4.09.99", rotulo: ROTULO_GRUPO_PERDAS_DRE },
+    { id: GRUPO_PERDAS_DRE, nome: ROTULO_GRUPO_PERDAS_DRE, grupo: true, codigo: "4.11.99", rotulo: ROTULO_GRUPO_PERDAS_DRE },
     { id: CATEGORIA_PERDAS_DRE, nome: ROTULO_CATEGORIA_PERDAS_DRE, grupoId: GRUPO_PERDAS_DRE },
   ];
 }

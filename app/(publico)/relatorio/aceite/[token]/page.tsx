@@ -8,6 +8,7 @@ import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDaOs } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { AceitePublico } from "@/components/os/aceite-publico";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { getPortalBranding } from "@/lib/portal-server";
 import { getPortalSession } from "@/lib/auth-portal";
@@ -48,7 +49,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
   if (!r) notFound();
   const dados = linkarDocumento(r.dados, { base: `/relatorio/aceite/${encodeURIComponent(token)}/foto` });
   const [config, executadoPor, marca] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId), getPortalBranding(aceite.empresaId)]);
-  const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
+  const empresaNome = nomeExibido(dados.empresa);
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta
   const sessao = await getPortalSession().catch(() => null);
   const noPortal = !!sessao?.user && sessao.user.clienteId === os.clienteId && sessao.user.empresaId === aceite.empresaId;

@@ -8,6 +8,7 @@ import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PARAMS_PERIODO } from "@/lib/periodo";
+import { MSG_LOTE_VAZIO } from "@/lib/nfse/lote";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { cn } from "@/lib/utils";
 
@@ -84,7 +85,7 @@ export function LoteNotas({ vazio = false }: { vazio?: boolean } = {}) {
               <ItemMenu id="exportar" icone={Download} onClick={() => { fechar(); exportar(); }}>Exportar</ItemMenu>
               <ItemMenu id="imprimir" icone={Printer} onClick={() => { fechar(); imprimir(); }}>Imprimir</ItemMenu>
             </div>
-            <ItemMenu id="baixar-periodo" icone={FileArchive} dados={{ "data-lote-baixar": "" }} desabilitado={baixando || vazio} motivo={baixando ? "Montando o zip…" : vazio ? "O período não tem nota." : null}
+            <ItemMenu id="baixar-periodo" icone={FileArchive} dados={{ "data-lote-baixar": "" }} desabilitado={baixando || vazio} motivo={baixando ? "Montando o zip…" : vazio ? MSG_LOTE_VAZIO : null}
               onClick={() => { fechar(); void baixar(); }}>
               Baixar as NFS-e do período
             </ItemMenu>

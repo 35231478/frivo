@@ -90,7 +90,7 @@ describe("cancelar a NF-e", () => {
     rotas["POST /api/fiscal/nfe/nf1/cancelar"] = { status: 200, corpo: { nota: cancelada } };
     rotas[LISTA] = { status: 200, corpo: { notas: [cancelada] } };
     await clicar(botao("cancelar-nfe"));
-    expect(pedidos.find((p) => p.url === "/api/fiscal/nfe/nf1/cancelar")?.corpo).toEqual({ justificativa: "Nota emitida com o cliente errado" });
+    expect(pedidos.find((p) => p.metodo === "POST" && p.url === "/api/fiscal/nfe/nf1/cancelar")?.corpo).toEqual({ justificativa: "Nota emitida com o cliente errado" });
     expect($("[data-cancelar-nfe]")).toBeNull();
     expect(txt($("[data-nfe-canceladas]"))).toMatch(/Cancelada em .*: Nota emitida com o cliente errado/);
     expect(botao("abrir-emitir-nfe")).toBeTruthy();

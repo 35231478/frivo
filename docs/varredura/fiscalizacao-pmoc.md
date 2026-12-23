@@ -82,17 +82,23 @@ Testes:
 | D-26 Links das OS no PDF | Como está | Nada muda: o link vence depois de 180 dias sem envio (SEG-12). |
 | D-27 Plano encerrado no portal | 5 anos | O plano encerrado fica no portal por 5 anos depois do fim, com o selo. |
 | D-28 Aprovação do RT no sistema | Sim, opcional | No "Enviar ao cliente" do plano, o RT aprova o mês encerrado. O PDF do mês mostra nome, registro, data e hora. As linhas de assinatura continuam; o texto não diz que substitui a assinatura. |
+| D-29 Registro que muda depois da aprovação | Sim | O PDF e a tela dizem a data e o que mudou. O RT aprova de novo em um clique. |
+| D-30 Equipamento de proposta recusada | Manter | O equipamento fica no cadastro do cliente. |
+| D-31 Assinatura do RT no plano pelo sistema | Esperar a J2 | Nada muda até a resposta do RT. |
 
 Limites da RE 9/2003 usados na D-25 (conferir com o RT, pergunta J9): CO₂ até 1.000 ppm; temperatura 23 a 26 °C no
 verão e 20 a 22 °C no inverno; umidade 40 a 65% no verão e 35 a 65% no inverno; velocidade do ar até 0,25 m/s;
 aerodispersoides até 80 µg/m³; fungos até 750 ufc/m³; relação interno/externo até 1,5. Temperatura e umidade marcam
 fora só quando passam das duas faixas.
 
-### Em aberto
+### Registro que muda depois da aprovação (D-29)
 
-- **D-29 Registro que muda depois da aprovação do RT.** O PDF do mês é gerado na hora. Se uma OS do mês mudar depois da
-  aprovação, o PDF novo ainda mostra "Aprovado no sistema". Recomendação: guardar a versão aprovada e, quando o conteúdo
-  mudar, trocar o texto por "Alterado depois da aprovação de dd/mm/aaaa", até o RT aprovar de novo.
+- Ao aprovar, o Frivo guarda o que o RT viu no mês. Quando o registro muda, o plano, a janela "Enviar ao cliente" e o PDF
+  mostram "Alterado depois da aprovação em DD/MM" e a lista do que mudou. O RT usa "Aprovar de novo", em um clique.
+- Conta como alteração: situação, data, técnico e observação de cada equipamento; equipamento incluído ou retirado;
+  respostas do formulário; ocorrência registrada, alterada ou excluída.
+- Não conta: a visita prevista que ficou atrasada com o tempo, o nome corrigido no cadastro e a ocorrência resolvida.
+- A aprovação feita antes do SQL `2027-07-06_pmoc_aprovacao_conteudo.sql` continua valendo, sem comparação.
 
 ## Perguntas para o responsável técnico
 
@@ -109,6 +115,7 @@ Quadro para o Edione levar ao RT. Uma pergunta por linha.
 | J7 | É preciso nomear uma pessoa física como responsável pelo estabelecimento? | O documento usa o cliente e o local. |
 | J8 | A NBR 13971 exige algum campo de registro além de data, executor, atividade e aprovação? | A norma é paga e não foi lida. |
 | J9 | Os limites da RE 9/2003 da D-25 estão corretos e atualizados? | A tela marca o valor fora do limite. |
+| J10 | A assinatura do cliente no plano pelo link (nome, CPF, desenho, data e IP) é aceita na fiscalização, ou é preciso a via em papel? | O sistema oferece as duas e não diz que uma substitui a outra. |
 
 ## Medição (QA, 22/12)
 

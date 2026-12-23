@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { anoBR, mesBR } from "@/lib/fuso";
 import { contratoCobraNaCompetencia, passoCobranca } from "@/lib/financeiro/contrato-previsao";
 import { cobrancaDoContrato, contaLancadaDoContrato, contratosQueCobram, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest) {
 
   for (const [clienteId, contratosDoCliente] of porCliente) {
     const cliente = contratosDoCliente[0].cliente;
-    const nome = cliente.nomeFantasia ?? cliente.nome;
+    const nome = nomeExibido(cliente);
 
     // Evita duplicar: a medição do CLIENTE no período (consolidada, sem contrato único) segura todos;
     // a de um contrato só segura aquele contrato

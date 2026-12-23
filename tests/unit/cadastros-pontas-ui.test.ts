@@ -73,6 +73,28 @@ const CLIENTE: any = {
   ativo: true, statusFinanceiro: "ADIMPLENTE", unidades: [], anexos: [], contatosCliente: [], interacoes: [], _count: { contratos: 0 },
 };
 
+describe("edição do cliente por quem só vê", () => {
+  const abrir = async (acoes: string[]) => {
+    const { ClienteForm } = await import("@/components/forms/cliente-form");
+    await montar(createElement(ClienteForm, { initialData: CLIENTE, abaInicial: "documentos" } as any), montarPermissoes({ clientes: acoes } as any));
+  };
+  const pediuExcluidos = () => chamadas.some((c) => c.url.startsWith("/api/anexos-excluidos"));
+
+  it("sem editar: não oferece enviar anexos, não pede os excluídos e trava a comunicação", async () => {
+    await abrir(["visualizar"]);
+    expect(txt(document.body)).toContain("Somente leitura");
+    expect(botao("Enviar anexos")).toBeNull();
+    expect(pediuExcluidos()).toBe(false);
+    expect($$("fieldset").some((f) => (f as HTMLFieldSetElement).disabled && f.closest("[data-aba-painel=comunicacao]"))).toBe(true);
+  });
+
+  it("com editar: envia anexos e lê os excluídos, como hoje", async () => {
+    await abrir(["visualizar", "editar"]);
+    expect(botao("Enviar anexos")).not.toBeNull();
+    expect(pediuExcluidos()).toBe(true);
+  });
+});
+
 describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
   async function ficha(consulta: boolean, permissoes: Permissoes, dados: any = CLIENTE) {
     const { ClienteForm } = await import("@/components/forms/cliente-form");

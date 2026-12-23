@@ -97,7 +97,7 @@ describe("Chat da Frivo IA: anexar documento", () => {
     const id = new URL(abrir.href, "http://x").searchParams.get("documento");
     expect(abrir.getAttribute("href")).toBe(`/financeiro/contas-pagar/nova?documento=${id}`);
     const guardado = documentoPendente(id)!;
-    expect(guardado.leitura.leitura.chaveNfe).toBe("35261011222333000181550010000045211000045217");
+    expect(guardado.leitura!.leitura.chaveNfe).toBe("35261011222333000181550010000045211000045217");
     expect(guardado.arquivo!.name).toBe("nfe-4521.xml");
     expect(txt(cartao)).toContain("Nada é gravado antes do Salvar.");
     // Sem cara de IA

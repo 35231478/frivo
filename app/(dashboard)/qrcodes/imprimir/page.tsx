@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { gerarQrDataUrl } from "@/lib/portal-server";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { rotaInternaSegura } from "@/lib/permissoes";
@@ -49,7 +50,7 @@ export default async function ImprimirQrPage({ searchParams }: { searchParams: P
   );
 
   const empresaInfo = {
-    nome: empresa?.nomeFantasia ?? empresa?.nome ?? "",
+    nome: empresa ? nomeExibido(empresa) : "",
     telefone: empresa?.telefone ?? empresa?.celular ?? "",
     email: empresa?.email ?? "",
     site: empresa?.site ?? "",

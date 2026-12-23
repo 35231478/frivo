@@ -165,22 +165,23 @@ describe.skipIf(!URL_PG)("conferência do estoque e da frota (PostgreSQL real)",
 
   /* ───────── nota de compra ───────── */
 
-  it("nota com fator, frete, desconto e IPI: o estoque entra pelo valor do item ÷ fator; a conta a pagar, pelo total da nota", async () => {
+  it("nota com fator, frete, desconto e IPI: o estoque entra pelo custo com frete, IPI e desconto ÷ fator; a conta a pagar, pelo total da nota", async () => {
     // Item 1: 1 cilindro de 1.360,00 = 13,6 kg a 100,00. Item 2: 6 válvulas a 15,50 = 93,00.
-    // Nota: 1.453,00 + frete 40,00 + IPI 25,30 − desconto 18,30 = 1.500,00
+    // Nota: 1.453,00 + frete 40,00 + IPI 25,30 − desconto 18,30 = 1.500,00. Os 47,00 a mais vão pelo valor de cada item:
+    // 43,99 no gás (1.403,99 ÷ 13,6 = 103,2346 o kg) e 3,01 nas válvulas (96,01 ÷ 6 = 16,0017 cada), como no Conta Azul
     const xml = readFileSync(path.resolve(__dirname, "fixtures/nfe/nfe-4800-refrigas.xml"), "utf8")
       .replace("<vFrete>0.00</vFrete><vDesc>0.00</vDesc>", "<vFrete>40.00</vFrete><vDesc>18.30</vDesc><vIPI>25.30</vIPI>")
       .replace("<vNF>1453.00</vNF>", "<vNF>1500.00</vNF>").replace("<vLiq>1453.00</vLiq>", "<vLiq>1500.00</vLiq>").replace("<vDup>1453.00</vDup>", "<vDup>1500.00</vDup>");
     const notas = await import("@/lib/compras/notas");
     await produto("r404", { unidade: "kg" }); await produto("valv");
-    // Já havia 6,4 kg a 90,00: (6,4 × 90 + 13,6 × 100) ÷ 20 = 1.936 ÷ 20 = 96,80
+    // Já havia 6,4 kg a 90,00: (576,00 + 13,6 × 103,2346) ÷ 20 = 1.979,99 ÷ 20 = 98,9995
     await mover("r404", "ENTRADA", 6.4, { custoUnitario: 90 }, "2026-10-01T12:00:00Z");
     const { nota } = await notas.importarNota({ empresaId: "e1", usuarioId: "u-e1", xml });
     const itens = await prisma.notaCompraItem.findMany({ where: { notaId: nota.id }, orderBy: { numeroItem: "asc" } });
     const escolhas = [{ itemId: itens[0].id, produtoId: "r404", fator: 13.6 }, { itemId: itens[1].id, produtoId: "valv" }];
     const r = await notas.lancarNota({ empresaId: "e1", usuarioId: "u-e1", notaId: nota.id, escolhas });
-    expect(r.entradas.map((e) => [e.quantidade, e.custoUnitario])).toEqual([[13.6, 100], [6, 15.5]]);
-    expect(await emTodoLugar("r404")).toMatchObject({ lista: [20, 96.8], extrato: [20, 20], orcamento: 96.8, notaDeCompra: 96.8 });
+    expect(r.entradas.map((e) => [e.quantidade, e.custoUnitario])).toEqual([[13.6, 103.2346], [6, 16.0017]]);
+    expect(await emTodoLugar("r404")).toMatchObject({ lista: [20, 98.9995], extrato: [20, 20], orcamento: 98.9995, notaDeCompra: 98.9995 });
     expect((await prisma.contaPagar.findMany({ where: { notaCompraId: nota.id } })).map((c: any) => Number(c.valorTotal))).toEqual([1500]);
   });
 

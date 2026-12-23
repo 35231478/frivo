@@ -1,6 +1,7 @@
-import { quebraDaLinha, TextoCorrido } from "@/components/documento/texto-corrido";
+import { linhaLonga, quebraDaLinha, TextoCorrido } from "@/components/documento/texto-corrido";
 import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
-import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
+import { CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
+import { CorpoTabela, DOC, ValorTotal } from "@/components/documento/estilo-documento";
 import { EditarLinhaOrcamento } from "@/components/orcamento/editar-linha-orcamento";
 import { formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone, cn } from "@/lib/utils";
 import { calcularOrcamento, versaoCliente, type EntradaCalculo, type TipoDesconto } from "@/lib/orcamentos/calculo";
@@ -201,7 +202,7 @@ const FORMATOS = { doc: formatarCpfCnpj, tel: formatarTelefone };
 
 /** Título de seção do documento: não fica sozinho no pé da página (vai junto com o conteúdo) */
 function Rotulo({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs uppercase tracking-wider text-ink-muted mb-2 font-semibold break-after-avoid">{children}</p>;
+  return <p className={DOC.titulo}>{children}</p>;
 }
 
 function tamanhoLegivel(bytes: number) {
@@ -250,6 +251,24 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
   const fotos = anexos.filter((a) => a.tipo === "FOTO");
   const arquivos = anexos.filter((a) => a.tipo === "ARQUIVO");
 
+  // O total geral vai dentro da tabela do último grupo: sai sempre na folha da última linha
+  const totalGeral = (
+    <section className="mt-4 print:mt-3 py-4 print:py-3 border-t-2 border-primary-500 flex justify-end break-inside-avoid" data-totais-documento>
+      <div className="w-full md:w-80 space-y-1.5 text-sm print:text-xs">
+        {/* DOC-51: sem "Total serviços / Total produtos" aqui: cada grupo já fecha com o seu subtotal logo acima */}
+        {/* Destacado e sóbrio: fundo leve da identidade, valor no tom primário (nada de verde gigante) */}
+        <ValorTotal rotulo="Total geral" valor={formatarMoeda(t.totalGeral)} atributos={{ "data-total-geral": "" }} />
+        {vc?.impostosInclusos && (
+          <p className="text-right text-[11px] text-ink-subtle" data-impostos-inclusos>Valores com impostos inclusos.</p>
+        )}
+        {versao === "interna" && t.valorIss > 0 && (
+          <p className="text-right text-[11px] text-ink-subtle print:hidden">Versão interna: no documento do cliente o ISS vem embutido nos preços dos serviços.</p>
+        )}
+      </div>
+    </section>
+  );
+  const ultimoGrupo = despesas.length ? "despesas" : orcamento.produtos.length ? "produtos" : "serviços";
+
   return (
     <div className="bg-white text-ink print:text-[12px]" data-documento-orcamento={versao}>
       <MarcaCancelado status={orcamento.status} />
@@ -265,7 +284,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       </CabecalhoDocumento>
 
       {/* Para: (cliente destinatário) + datas */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-5 py-5 border-b border-surface-border break-inside-avoid">
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-5 py-5 print:py-3.5 border-b border-surface-border break-inside-avoid">
         <div className="md:col-span-2 min-w-0" data-para>
           <Rotulo>Para</Rotulo>
           {/* Hierarquia: razão social em destaque; documentos numa linha; A/C e local alinhados */}
@@ -276,19 +295,19 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
             <dl className="mt-2.5 grid grid-cols-[4.25rem_1fr] gap-x-2 gap-y-1.5 text-xs leading-snug">
               {(para.aosCuidados || para.contato) && (
                 <>
-                  <dt className="text-ink-muted uppercase tracking-wide text-[10px] pt-px">{para.aosCuidados ? "A/C" : "Contato"}</dt>
+                  <dt className="text-ink-muted text-xs">{para.aosCuidados ? "A/C" : "Contato"}</dt>
                   <dd className="min-w-0" {...(para.aosCuidados ? { "data-para-ac": "" } : {})}>
                     {para.aosCuidados && <span className="block font-medium text-ink">{para.aosCuidados}</span>}
-                    {para.contato && <span className="block text-ink-muted [overflow-wrap:anywhere]">{para.contato}</span>}
+                    {para.contato && <span className="block text-ink-muted [overflow-wrap:anywhere]"><EmPartes texto={para.contato} /></span>}
                   </dd>
                 </>
               )}
               {(para.unidade || para.endereco) && (
                 <>
-                  <dt className="text-ink-muted uppercase tracking-wide text-[10px] pt-px">Local</dt>
+                  <dt className="text-ink-muted text-xs">Local</dt>
                   <dd className="min-w-0" data-para-endereco>
                     {para.unidade && <span className="block font-medium text-ink">{para.unidade}</span>}
-                    {para.endereco && <span className="block text-ink-muted">{para.endereco}</span>}
+                    {para.endereco && <span className="block text-ink-muted">{semCepSolto(para.endereco)}</span>}
                   </dd>
                 </>
               )}
@@ -329,7 +348,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       </section>
 
       {/* Objeto */}
-      <section className="py-5 border-b border-surface-border">
+      <section className="py-5 print:py-3.5 border-b border-surface-border">
         <Rotulo>{orcamento.dataVenda ? "Descrição da venda" : "Objeto da proposta"}</Rotulo>
         <p className="text-base print:text-[13px] font-semibold text-ink">{orcamento.nome}</p>
         {/* DOC-50: a descrição igual ao nome não sai duas vezes */}
@@ -339,43 +358,27 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       </section>
 
       {orcamento.servicos.length > 0 && (
-        <TabelaGrupo titulo="Serviços" rotulo="serviços" tipoCatalogo="servico" itens={orcamento.servicos} grupo={grupoServicos} edicao={edicao} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} unico={qtdGrupos === 1} />
+        <TabelaGrupo titulo="Serviços" rotulo="serviços" fecho={ultimoGrupo === "serviços" && totalGeral} tipoCatalogo="servico" itens={orcamento.servicos} grupo={grupoServicos} edicao={edicao} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} unico={qtdGrupos === 1} />
       )}
 
       {orcamento.produtos.length > 0 && (
         <div className="border-t border-surface-border">
-          <TabelaGrupo titulo="Produtos" rotulo="produtos" tipoCatalogo="produto" itens={orcamento.produtos} grupo={grupoProdutos} edicao={edicao} unico={qtdGrupos === 1} />
+          <TabelaGrupo titulo="Produtos" rotulo="produtos" fecho={ultimoGrupo === "produtos" && totalGeral} tipoCatalogo="produto" itens={orcamento.produtos} grupo={grupoProdutos} edicao={edicao} unico={qtdGrupos === 1} />
         </div>
       )}
 
       {/* Parte 18c: as despesas (deslocamento, estadia...), como foram lançadas; o lápis delas fica na aba Itens */}
       {despesas.length > 0 && (
         <div className="border-t border-surface-border">
-          <TabelaGrupo titulo="Despesas" rotulo="despesas" tipoCatalogo="despesa" itens={despesas} grupo={grupoDespesas} unico={qtdGrupos === 1} />
+          <TabelaGrupo titulo="Despesas" rotulo="despesas" fecho={ultimoGrupo === "despesas" && totalGeral} tipoCatalogo="despesa" itens={despesas} grupo={grupoDespesas} unico={qtdGrupos === 1} />
         </div>
       )}
 
-      {/* Totais */}
-      <section className="py-4 border-t-2 border-primary-500 flex justify-end break-inside-avoid" data-totais-documento>
-        <div className="w-full md:w-80 space-y-1.5 text-sm print:text-xs">
-          {/* DOC-51: sem "Total serviços / Total produtos" aqui: cada grupo já fecha com o seu subtotal logo acima */}
-          {/* Destacado e sóbrio: fundo leve da identidade, valor no tom primário (nada de verde gigante) */}
-          <div className="flex justify-between items-center gap-3 rounded-md bg-primary-50 px-3 py-2 print:[print-color-adjust:exact]">
-            <span className="text-xs font-bold uppercase tracking-wider text-primary-700">Total geral</span>
-            <span className="text-lg print:text-base font-bold text-primary-700 tabular-nums" data-total-geral>{formatarMoeda(t.totalGeral)}</span>
-          </div>
-          {vc?.impostosInclusos && (
-            <p className="text-right text-[11px] text-ink-subtle" data-impostos-inclusos>Valores com impostos inclusos.</p>
-          )}
-          {versao === "interna" && t.valorIss > 0 && (
-            <p className="text-right text-[11px] text-ink-subtle print:hidden">Versão interna: no documento do cliente o ISS vem embutido nos preços dos serviços.</p>
-          )}
-        </div>
-      </section>
+      {qtdGrupos === 0 && totalGeral}
 
       {/* Condições: prazo, pagamento, garantias e validade (só os preenchidos) */}
       {temCondicoes && (
-        <section className="py-5 border-t border-surface-border break-inside-avoid" data-condicoes-documento>
+        <section className="py-5 print:py-3.5 border-t border-surface-border break-inside-avoid" data-condicoes-documento>
           <Rotulo>Condições</Rotulo>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm print:text-xs">
             {/* DOC-51: a validade não se repete aqui; ela já está no cabeçalho ("Válido até") */}
@@ -404,7 +407,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
 
       {/* Não incluso (exclusões do escopo) */}
       {naoIncluso.length > 0 && (
-        <section className="py-5 border-t border-surface-border break-inside-avoid" data-nao-incluso-documento>
+        <section className="py-5 print:py-3.5 border-t border-surface-border break-inside-avoid" data-nao-incluso-documento>
           <Rotulo>Não incluso</Rotulo>
           <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm print:text-xs text-ink list-disc pl-5">
             {naoIncluso.map((l) => <li key={l}>{l}</li>)}
@@ -414,7 +417,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
 
       {/* Responsável técnico + ART e normas atendidas */}
       {(rt || normas.length > 0) && (
-        <section className="py-5 border-t border-surface-border grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 break-inside-avoid">
+        <section className="py-5 print:py-3.5 border-t border-surface-border grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 break-inside-avoid">
           {rt && (
             <div data-rt-documento>
               <Rotulo>Responsável técnico</Rotulo>
@@ -442,7 +445,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
 
       {/* Dados bancários (do cadastro da empresa) */}
       {banco && (
-        <section className="py-5 border-t border-surface-border break-inside-avoid" data-dados-bancarios>
+        <section className="py-5 print:py-3.5 border-t border-surface-border break-inside-avoid break-before-avoid" data-dados-bancarios>
           <Rotulo>Dados para pagamento</Rotulo>
           {/* Duas colunas alinhadas: conta (banco, agência, conta) | favorecido (titular, CNPJ, PIX) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 rounded-md border border-surface-border px-4 py-3 text-sm print:text-xs">
@@ -465,7 +468,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
 
       {/* Registro fotográfico (fotos da OS / enviadas para a proposta) */}
       {fotos.length > 0 && (
-        <section className="py-5 border-t border-surface-border" data-fotos-documento>
+        <section className="py-5 print:py-3.5 border-t border-surface-border" data-fotos-documento>
           <Rotulo>Registro fotográfico</Rotulo>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {fotos.map((f) => (
@@ -484,7 +487,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
 
       {/* Arquivos anexos (datasheet, catálogo) */}
       {arquivos.length > 0 && (
-        <section className="py-5 border-t border-surface-border break-inside-avoid" data-arquivos-documento>
+        <section className="py-5 print:py-3.5 border-t border-surface-border break-inside-avoid" data-arquivos-documento>
           <Rotulo>Anexos</Rotulo>
           <ul className="space-y-1 text-sm">
             {arquivos.map((a) => (
@@ -499,7 +502,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
 
       {/* Observações internas: só na tela do escritório (o campo do construtor é "Observações internas") */}
       {orcamento.observacao && variante === "completa" && versao === "interna" && (
-        <section className="py-5 border-t border-surface-border" data-observacoes-internas>
+        <section className="py-5 print:py-3.5 border-t border-surface-border" data-observacoes-internas>
           <Rotulo>Observações internas</Rotulo>
           <p className="text-sm text-ink whitespace-pre-wrap">{orcamento.observacao}</p>
         </section>
@@ -508,9 +511,9 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       {/* Bloco de assinatura */}
       {orcamento.status === "APROVADO" && orcamento.assinaturaUrl && (
         <section className="py-5 border-t-2 border-success-500 break-inside-avoid">
-          <p className="text-xs uppercase tracking-wider text-success-700 mb-2 font-bold">Aprovação digital</p>
+          <p className={cn(DOC.titulo, "text-success-700")}>Aprovação digital</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1 text-sm">
+            <div className="space-y-1 text-sm print:text-xs">
               <div>
                 <span className="text-ink-muted">Aprovado por:</span>{" "}
                 <span className="font-semibold text-ink">{orcamento.assinadoPor}</span>
@@ -540,7 +543,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       {orcamento.status === "APROVADO" && !orcamento.assinaturaUrl && orcamento.assinadoPor && (
         <section className="py-5 border-t-2 border-success-500 break-inside-avoid" data-aprovacao-equipe>
           {/* DOC-52: "registrada pela equipe" é detalhe interno; ao cliente, só "Aprovação" com quem e quando */}
-          <p className="text-xs uppercase tracking-wider text-success-700 mb-2 font-bold">Aprovação</p>
+          <p className={cn(DOC.titulo, "text-success-700")}>Aprovação</p>
           <div className="space-y-1 text-sm">
             <div>
               <span className="text-ink-muted">Aprovado por:</span>{" "}
@@ -557,7 +560,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       )}
 
       {/* DOC-09: o rodapé único */}
-      <RodapeDocumento empresa={empresa}>{orcamento.dataVenda ? "Venda" : "Orçamento"} Nº {numeroFormalOrcamento(orcamento.codigo)}</RodapeDocumento>
+      <RodapeDocumento empresa={empresa} documento={`${orcamento.dataVenda ? "Venda" : "Orçamento"} Nº ${numeroFormalOrcamento(orcamento.codigo)}`} />
     </div>
   );
 }
@@ -594,13 +597,15 @@ export interface GrupoDoc {
 
 /**
  * Tabela de um grupo. Na impressão: o cabeçalho se repete em cada página (thead) e nenhuma linha
- * é cortada ao meio; os subtotais ficam FORA da tabela (num tfoot o navegador repetiria o
- * "Subtotal" em toda página) e não se separam da última linha.
+ * é cortada ao meio; os subtotais (e o total geral, no último grupo) ficam no mesmo grupo da última linha
+ * (CorpoTabela) e não num tfoot, que o navegador repetiria em toda página.
  */
-export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoes, regraMateriais, unico = false, cabecalho, acaoLinha }: {
+export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoes, regraMateriais, unico = false, cabecalho, acaoLinha, fecho }: {
   titulo: string; rotulo: string; tipoCatalogo: "servico" | "produto" | "despesa"; itens: ItemDoc[]; grupo: GrupoDoc; edicao?: { orcamentoId: string; faturado: boolean; status: string; naTabela?: string[] };
   /** Aba Itens (parte 18c): o título com a contagem e o botão do grupo, no lugar do rótulo do documento */
   cabecalho?: React.ReactNode;
+  /** O total geral, depois do subtotal do último grupo */
+  fecho?: React.ReactNode;
   /** Aba Itens: o lápis próprio da linha (a despesa), no lugar do lápis das linhas de serviço e produto */
   acaoLinha?: (it: ItemDoc) => React.ReactNode;
   /** DOC-51: o único grupo do orçamento, sem desconto nem ISS, não repete o subtotal (é o próprio total geral) */
@@ -614,28 +619,54 @@ export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao
   const mostrarTotal = grupo.desconto > 0 || comIss;
   const qtds = quantidadesAlinhadas(itens.map((it) => n(it.quantidade)));
   // O estilo de planilha da casa (lib/planilha.ts), com o ajuste de impressão
-  const th = PLANILHA.th;
-  const td = cn(PLANILHA.td, "print:py-1");
+  const th = DOC.th;
+  const td = DOC.td;
+  const subtotais = !(unico && !mostrarTotal) && (
+    <dl className="mt-1 ml-auto w-full sm:w-80 text-[13px] print:text-[11px]" data-subtotais-grupo={rotulo}>
+      <div className="flex justify-between gap-3 px-2 py-1">
+        <dt className="font-semibold text-ink-muted">Subtotal {rotulo}</dt>
+        <dd className="font-bold text-ink tabular-nums">{formatarMoeda(grupo.subtotal)}</dd>
+      </div>
+      {grupo.desconto > 0 && (
+        <div className="flex justify-between gap-3 px-2 py-0.5">
+          <dt className="text-ink-muted">Desconto {rotulo}</dt>
+          <dd className="text-atrasado tabular-nums">− {formatarMoeda(grupo.desconto)}</dd>
+        </div>
+      )}
+      {comIss && (
+        <div className="flex justify-between gap-3 px-2 py-0.5" data-linha-iss-documento>
+          <dt className="font-semibold text-primary-700">ISS ({String(grupo.issAliquota).replace(".", ",")}%)</dt>
+          <dd className="font-semibold text-primary-700 tabular-nums">+ {formatarMoeda(grupo.valorIss!)}</dd>
+        </div>
+      )}
+      {mostrarTotal && (
+        <div className="flex justify-between gap-3 px-2 py-1 border-t border-surface-linha">
+          <dt className="font-semibold text-ink">Total {rotulo}{comIss ? " (com ISS)" : ""}</dt>
+          <dd className="font-bold text-ink tabular-nums">{formatarMoeda(grupo.total)}</dd>
+        </div>
+      )}
+    </dl>
+  );
+  const ultimo = itens.at(-1);
   return (
-    <section className="py-4" data-grupo-documento={rotulo}>
+    <section className="py-4 print:py-3" data-grupo-documento={rotulo}>
       {cabecalho ?? <Rotulo>{titulo}</Rotulo>}
       <div className="print:overflow-visible">
         {/* Estilo planilha: linhas baixas, fios finos, zebrado leve; números à direita, alinhados pela vírgula */}
-        <table className={cn(PLANILHA.tabela, "print:text-[11px]")} data-tabela-planilha>
+        <table className={DOC.tabela} data-tabela-planilha>
           <thead className="[display:table-header-group]">
-            <tr className={cn(PLANILHA.cabecalho, "print:[print-color-adjust:exact]")}>
-              <th scope="col" className={cn(th, "text-right w-8")}>#</th>
+            <tr className={DOC.cabecalho}>
+              <th scope="col" className={cn(th, "text-right w-8 print:w-7")}>#</th>
               <th scope="col" className={cn(th, "text-left")}>Descrição</th>
               {/* Celular: Qtd e Unitário vão para baixo da descrição (a tabela não rola nem corta) */}
-              <th scope="col" className={cn(th, "hidden sm:table-cell text-right w-16")}>Qtd</th>
-              <th scope="col" className={cn(th, "hidden sm:table-cell text-right w-28")}>Unitário (R$)</th>
-              <th scope="col" className={cn(th, "text-right w-28 sm:w-32")}>Total (R$)</th>
+              <th scope="col" className={cn(th, "hidden sm:table-cell text-right w-24 print:w-20")}>Quantidade</th>
+              <th scope="col" className={cn(th, "hidden sm:table-cell text-right w-36 print:w-[7.25rem] whitespace-nowrap")}>Valor unitário (R$)</th>
+              <th scope="col" className={cn(th, "text-right w-28 sm:w-32 print:w-[6.25rem]")}>Valor total (R$)</th>
               {(edicao || acaoLinha) && <th scope="col" className={cn(th, "w-12 print:hidden")}><span className="sr-only">Editar</span></th>}
             </tr>
           </thead>
-          <tbody>
-            {itens.map((it, i) => (
-              <tr key={i} className={cn(PLANILHA.linha, quebraDaLinha(it.descricao, it.observacao), "print:[print-color-adjust:exact]")} data-linha-item>
+          <CorpoTabela colunas={edicao || acaoLinha ? 6 : 5} partir={linhaLonga(ultimo?.descricao, ultimo?.observacao)} fecho={(subtotais || fecho) && <>{subtotais}{fecho}</>} linhas={itens.map((it, i) => (
+              <tr key={i} className={cn(DOC.linha, DOC.zebra(i), quebraDaLinha(it.descricao, it.observacao))} data-linha-item>
                 <td className={cn(td, "text-right text-ink-subtle tabular-nums")}>{i + 1}</td>
                 <td className={cn(td, "text-ink [overflow-wrap:anywhere]")}>
                   <TextoItemDocumento item={it} />
@@ -660,34 +691,9 @@ export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao
                   </td>
                 )}
               </tr>
-            ))}
-          </tbody>
+            ))} />
         </table>
       </div>
-      {!(unico && !mostrarTotal) && <dl className="mt-1 ml-auto w-full sm:w-80 text-[13px] print:text-[11px] break-inside-avoid break-before-avoid" data-subtotais-grupo={rotulo}>
-        <div className="flex justify-between gap-3 px-2 py-1">
-          <dt className="font-semibold text-ink-muted">Subtotal {rotulo}</dt>
-          <dd className="font-bold text-ink tabular-nums">{formatarMoeda(grupo.subtotal)}</dd>
-        </div>
-        {grupo.desconto > 0 && (
-          <div className="flex justify-between gap-3 px-2 py-0.5">
-            <dt className="text-ink-muted">Desconto {rotulo}</dt>
-            <dd className="text-atrasado tabular-nums">− {formatarMoeda(grupo.desconto)}</dd>
-          </div>
-        )}
-        {comIss && (
-          <div className="flex justify-between gap-3 px-2 py-0.5" data-linha-iss-documento>
-            <dt className="font-semibold text-primary-700">ISS ({String(grupo.issAliquota).replace(".", ",")}%)</dt>
-            <dd className="font-semibold text-primary-700 tabular-nums">+ {formatarMoeda(grupo.valorIss!)}</dd>
-          </div>
-        )}
-        {mostrarTotal && (
-          <div className="flex justify-between gap-3 px-2 py-1 border-t border-surface-linha">
-            <dt className="font-semibold text-ink">Total {rotulo}{comIss ? " (com ISS)" : ""}</dt>
-            <dd className="font-bold text-ink tabular-nums">{formatarMoeda(grupo.total)}</dd>
-          </div>
-        )}
-      </dl>}
     </section>
   );
 }

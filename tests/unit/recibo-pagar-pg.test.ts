@@ -85,7 +85,7 @@ describe.skipIf(!URL_PG)("Recibo do pagamento (PostgreSQL real)", () => {
     expect(t).toContain("18/12/2026");
     expect(t).toContain("São Paulo/SP, 18 de dezembro de 2026.");
     expect(html).toMatch(/data-recibo-assinatura[\s\S]*?>João da Silva \(técnico autônomo\)</);
-    expect(t).toContain("CPF/CNPJ 123.456.789-09");
+    expect(t).toContain("CPF 123.456.789-09");
     expect(html).toMatch(/>RECIBO</);
     expect(t).toContain(`Nº ${paga.numero}`);
   });

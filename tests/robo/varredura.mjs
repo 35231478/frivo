@@ -6,6 +6,7 @@
 //   node tests/robo/varredura.mjs --modo rapido       (o subconjunto do PR: telas principais de cada perfil)
 //
 // Opções: --perfis admin,tecnico  --porta 3399  --dev (next dev em vez do build)  --saida <pasta>  --relatorio <pasta>
+//         --telas 390 (só o celular, ou 1440, só o computador: refazer a parte que faltou de uma rodada interrompida)
 //         --limite-rotas N (para testar o próprio robô)  --rotas /a,/b (só estas, pelo padrão: refazer achados)  --sem-servidor (usa ROBO_BASE_URL já no ar; ver README)
 //         --paralelo N (trilhas ao mesmo tempo; padrão 4 no completo, 2 no rápido)
 //         --prazo M (minutos: passado o prazo, só checa as telas, sem cliques nem links; o relatório sai sempre)
@@ -31,7 +32,7 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, "../..");
 
 function opcoes(argv) {
-  const o = { modo: "completo", cenario: "normal", prazo: null, paralelo: null, porta: 3399, dev: false, semServidor: false, perfis: null, limiteRotas: Infinity, saida: path.join(RAIZ, "tests/robo/saida"), relatorio: path.join(RAIZ, "docs/varredura/robo") };
+  const o = { modo: "completo", cenario: "normal", prazo: null, paralelo: null, porta: 3399, dev: false, semServidor: false, perfis: null, telas: ["1440", "390"], limiteRotas: Infinity, saida: path.join(RAIZ, "tests/robo/saida"), relatorio: path.join(RAIZ, "docs/varredura/robo") };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const v = () => argv[++i];
@@ -40,6 +41,7 @@ function opcoes(argv) {
     else if (a === "--dev") o.dev = true;
     else if (a === "--sem-servidor") o.semServidor = true;
     else if (a === "--perfis") o.perfis = v().split(",");
+    else if (a === "--telas") o.telas = v().split(",");
     else if (a === "--limite-rotas") o.limiteRotas = Number(v());
     else if (a === "--rotas") o.rotas = v().split(",");
     else if (a === "--prazo") o.prazo = Number(v());
@@ -50,6 +52,7 @@ function opcoes(argv) {
     else throw new Error(`Opção desconhecida: ${a}`);
   }
   if (!["completo", "rapido"].includes(o.modo)) throw new Error("--modo completo | rapido");
+  if (!o.telas.length || o.telas.some((t) => t !== "1440" && t !== "390")) throw new Error("--telas 1440 | 390 | 1440,390");
   if (!CENARIOS[o.cenario]) throw new Error(`--cenario ${Object.keys(CENARIOS).join(" | ")}`);
   // cada cenário tem a sua pasta de prints (um não apaga o do outro)
   if (o.cenario !== "normal" && !argv.includes("--saida")) o.saida = path.join(o.saida, o.cenario);
@@ -165,7 +168,7 @@ async function main() {
       porPerfil.set(perfil.id, estado);
       // a trilha da tela larga do administrador é longa: vai em partes (módulos inteiros em cada parte)
       const partes = o.modo === "completo" && fila.length > 40 ? Math.max(1, o.paralelo) : 1;
-      for (const tela of ["1440", "390"]) {
+      for (const tela of o.telas) {
         const fatias = Array.from({ length: tela === "1440" ? partes : 1 }, () => []);
         const modulos = [...new Set(fila.map((c) => c.split("/")[1]))];
         fila.forEach((c) => fatias[modulos.indexOf(c.split("/")[1]) % fatias.length].push(c));

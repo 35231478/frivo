@@ -7,6 +7,7 @@ import { osCancelada } from "@/lib/publico/cancelado";
 import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { executadoPorDoRelatorio } from "@/lib/relatorio-os/executado-por-server";
 import { AprovacaoRelatorio } from "@/components/relatorio/aprovacao-relatorio";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { RelatorioEnvio } from "@/components/relatorio/relatorio-envio";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { getPortalBranding } from "@/lib/portal-server";
@@ -57,7 +58,7 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
           {/* Jornada 20/12: o link vai para o cliente: o topo é o da empresa da OS, nunca o do Frivo */}
           <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
-          <RelatorioEnvio token={token} numero={os.numero} empresaNome={empresa.nomeFantasia ?? empresa.nome} comEnvio={comEnvio} emailDestino={comEnvio ? emailDestino : null} whatsappDestino={comEnvio ? whatsappDestino : null} />
+          <RelatorioEnvio token={token} numero={os.numero} empresaNome={nomeExibido(empresa)} comEnvio={comEnvio} emailDestino={comEnvio ? emailDestino : null} whatsappDestino={comEnvio ? whatsappDestino : null} />
         </div>
       </header>
 

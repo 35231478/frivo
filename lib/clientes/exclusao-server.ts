@@ -9,6 +9,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /** Partes do próprio cadastro: saem junto com o cliente (não são histórico) */
 const PARTES_DO_CLIENTE = new Set(["ClienteAlteracao", "ContatoCliente", "ComunicacaoPreferencia", "AnexoCliente", "Unidade", "Fornecedor"]);
@@ -111,7 +112,7 @@ export async function excluirCliente(empresaId: string, id: string): Promise<Res
     await tx.anexoCliente.deleteMany({ where: { clienteId: id, empresaId } });
     await tx.fornecedor.updateMany({ where: { clienteId: id, empresaId }, data: { clienteId: null } });
     await tx.cliente.delete({ where: { id } });
-    return { ok: true as const, nome: c.nomeFantasia ?? c.nome };
+    return { ok: true as const, nome: nomeExibido(c) };
   });
 }
 

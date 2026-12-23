@@ -26,6 +26,7 @@ import type { Prisma } from "@prisma/client";
 import { periodoOrdens } from "@/lib/listas/filtros";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { periodoTela } from "@/lib/periodo";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { janela, lerPaginacao, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { comparaNatural } from "@/lib/utils";
 import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, situacaoPrazoExecucao, temPrazoProprio } from "@/lib/os/prazo-execucao";
@@ -40,6 +41,7 @@ import { configConferencia } from "@/lib/materiais/conferencia-server";
 import { FILTRO_A_FATURAR } from "@/lib/os/a-faturar";
 import { pode } from "@/lib/permissoes";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
+import { SELECT_COMECOU } from "@/lib/os/comecou";
 
 export type SPOrdens = Record<string, string | undefined>;
 
@@ -120,7 +122,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     doIds(ordens.map((o) => o.clienteId), (i) => prisma.cliente.findMany({ where: { id: { in: i } }, select: { id: true, nome: true, nomeFantasia: true, logo: true } })),
     doIds(ordens.map((o) => o.unidadeId), (i) => prisma.unidade.findMany({ where: { id: { in: i } }, select: { id: true, nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } })),
     doIds(ordens.map((o) => o.responsavelId), (i) => prisma.usuario.findMany({ where: { id: { in: i } }, select: { id: true, nome: true } })),
-    prisma.atividadeOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { id: true, ordemServicoId: true, status: true, dataAgendada: true, iniciadaEm: true, tecnicoId: true, tipoOsId: true, equipeId: true } }),
+    prisma.atividadeOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { id: true, ordemServicoId: true, status: true, dataAgendada: true, iniciadaEm: true, tecnicoId: true, tipoOsId: true, equipeId: true, avisosCliente: SELECT_COMECOU.avisosCliente } }),
     prisma.atividadeTecnico.findMany({ where: { atividade: { ordemServicoId: { in: ids } } }, select: { atividadeId: true, tecnicoId: true } }),
     // os técnicos das atividades (responsáveis e membros das equipes), numa consulta só
     prisma.tecnico.findMany({
@@ -194,14 +196,14 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     const ids = ats.flatMap((a) => [a.tecnicoId, ...(equipeDa.get(a.id) ?? [])]).filter((x): x is string => !!x);
     const tecnicosOs = [...new Set(ids)].map((id) => tecnico.get(id)).filter((t): t is NonNullable<typeof t> => !!t)
       .sort((a, b) => comparaNatural(a.nome, b.nome));
-    const situacao = situacaoPrazoExecucao(o, agora);
+    const situacao = situacaoPrazoExecucao({ ...o, atividades: ats }, agora);
     const cli = cliente.get(o.clienteId);
     return {
       id: o.id,
       numero: o.numero,
       chamadoNumero: o.chamadoNumero,
       origem: o.origem,
-      cliente: cli ? cli.nomeFantasia ?? cli.nome : "",
+      cliente: cli ? nomeExibido(cli) : "",
       clienteLogo: cli?.logo ?? null,
       unidade: (o.unidadeId && unidade.get(o.unidadeId)?.nome) || null,
       // Colunas que vieram do Field: o endereço do local (a unidade), a descrição e os marcadores
