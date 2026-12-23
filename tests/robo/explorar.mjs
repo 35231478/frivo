@@ -273,6 +273,8 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       // ficou ativo depois de entrar na fila (o "Salvar" com erro abre a aba do campo): clicar de novo não muda nada
       if (await loc.evaluate((el, ativo) => el.matches(ativo), JA_ATIVO, { timeout: 500 }).catch(() => false)) { naFila.delete(c.chave); jaVistos.delete(c.chave); continue; }
       const tClique = Date.now();
+      // a página pode ter recarregado sozinha: sem isto, o "Imprimir" abria a impressão de verdade e parecia não fazer nada
+      await page.evaluate(SCRIPT_ACOES).catch(() => {});
       const antes = await page.evaluate(estadoDaTela, alvo).catch(() => null);
       if (!antes) continue;
       const giros0 = await page.evaluate(contarGiros).catch(() => 0);
