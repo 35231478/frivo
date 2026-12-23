@@ -40,7 +40,7 @@ const urlDoSchema = (schema = SCHEMA) => { const u = new globalThis.URL(URL!); u
 const REBOBINAR = `
   ALTER TABLE "configuracoes" DROP COLUMN "comissao_equipe_desde";
   ALTER TABLE "contratos" DROP COLUMN "vendedor_id"; ALTER TABLE "configuracoes" DROP COLUMN "comissao_renovacao_gera";
-  DROP TABLE "comissao_revisoes"; DROP TABLE "comissao_tetos";
+  DROP TABLE "comissao_revisao_trocas"; DROP TABLE "comissao_revisoes"; DROP TABLE "comissao_tetos";
   ALTER TABLE "configuracoes" DROP COLUMN "comissao_executor_quando", DROP COLUMN "comissao_retorno_dias";
   DROP TABLE "comissao_lancamentos"; DROP TABLE "comissoes"; DROP TABLE "comissao_regras";
   ALTER TABLE "orcamentos" DROP COLUMN "vendedor_id"; ALTER TABLE "ordens_servico" DROP COLUMN "vendedor_id"; ALTER TABLE "medicoes" DROP COLUMN "vendedor_id";
@@ -118,6 +118,7 @@ describe.skipIf(!URL)("SQL de produção: COM-1 — comissões do vendedor (Post
     psql(["-f", ARQUIVO_COM2]);
     psql(["-f", ARQUIVO_COM12]);
     psql(["-f", ARQUIVO_EQUIPE]);
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-07-02_decisoes_portal_chat_comissao.sql")]); // quem trocou a decisão da revisão
     psql(["-f", ARQUIVO_EQUIPE]); // rodar de novo não muda nada
     // QA-59: a empresa que já existia ganha a data de corte (a hora em que o SQL rodou): o passado fica como estava
     expect(sql(`SELECT count(*) FROM "configuracoes" WHERE "comissao_equipe_desde" IS NULL`)).toBe("0");

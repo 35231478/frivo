@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { reais } from "@/lib/pedido-cliente/regra";
-import { MSG_MOTIVO_RECUSA, MSG_PEDIDO_RESOLVIDO, limparMotivoRecusa } from "@/lib/pedido-cliente/lembretes";
+import { MSG_MOTIVO_RECUSA, MSG_PEDIDO_RESOLVIDO, MSG_PEDIDO_RETIRADO, limparMotivoRecusa } from "@/lib/pedido-cliente/lembretes";
 
 interface PedidoConferir {
   id: string; numero: string; data: string; valor: number | null; observacao: string | null; situacao: string;
@@ -91,7 +91,7 @@ export function GavetaConferir({ aberto, onFechar, pedidoId }: { aberto: boolean
             <p className="text-sm text-ink-muted">
               {conferindo
                 ? <>O comprador do cliente anexou este pedido no portal. Confira o número, o valor e o arquivo. Ao confirmar, as OS ficam com o pedido e o faturamento segue.</>
-                : p.situacao === "RESOLVIDO" ? <>{MSG_PEDIDO_RESOLVIDO}</> : <>Este pedido já foi conferido.</>}
+                : p.situacao === "RESOLVIDO" ? <>{MSG_PEDIDO_RESOLVIDO}</> : p.situacao === "RETIRADO" ? <>{MSG_PEDIDO_RETIRADO}</> : <>Este pedido já foi conferido.</>}
             </p>
             <dl className="rounded-lg bg-surface-page px-3 py-2.5 text-sm grid grid-cols-[auto,1fr] gap-x-3 gap-y-1.5" data-pedido-conferir>
               <dt className="text-ink-muted">Cliente</dt><dd className="text-ink font-semibold">{p.cliente}</dd>

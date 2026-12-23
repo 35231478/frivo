@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Eye, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -205,7 +206,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
       {msg && <p role="alert" className="text-sm font-medium text-atrasado">{msg}</p>}
       {podeEditar ? (
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={() => { setCfg(CONFIG_RELATORIO_PADRAO); setEspecialidades(true); setMsg(null); }}>Restaurar padrão</Button>
+          <VoltarAoPadrao aplicar={() => { setCfg(CONFIG_RELATORIO_PADRAO); setEspecialidades(true); setMsg(null); }} />
           <Button type="button" onClick={salvar} loading={salvando}>Salvar</Button>
         </div>
       ) : (

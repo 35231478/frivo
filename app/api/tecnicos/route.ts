@@ -1,4 +1,5 @@
 import { grafiasDoCpf } from "@/lib/documento";
+import { idsManter } from "@/lib/cadastros/manter";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
@@ -36,16 +37,18 @@ export async function GET(req: NextRequest) {
   const tipo = searchParams.get("tipo");
   const tipoOsId = searchParams.get("tipoOsId");
 
+  // manter=: a pessoa que o registro em edição já usa vem junto, mesmo inativa
+  const manter = idsManter(searchParams);
+  const filtro = {
+    ativo: true,
+    ...(tipo && { tipo: tipo as any }),
+    ...(tipoOsId && { competencias: { some: { id: tipoOsId } } }),
+  };
   const tecnicos = await prisma.tecnico.findMany({
-    where: {
-      empresaId,
-      ativo: true,
-      ...(tipo && { tipo: tipo as any }),
-      ...(tipoOsId && { competencias: { some: { id: tipoOsId } } }),
-    },
+    where: { empresaId, ...(manter.length ? { OR: [filtro, { id: { in: manter } }] } : filtro) },
     orderBy: { nome: "asc" },
     select: {
-      id: true, nome: true, telefone: true, especialidades: true, tipo: true, crea: true, formacao: true, atualizadoEm: true,
+      id: true, nome: true, telefone: true, especialidades: true, tipo: true, crea: true, formacao: true, atualizadoEm: true, ativo: true,
       competencias: { select: { id: true } },
       veiculoId: true,
     },
@@ -54,7 +57,7 @@ export async function GET(req: NextRequest) {
   // Os responsáveis técnicos vêm com o principal da empresa marcado (o padrão dos documentos novos) e na frente
   if (tipo === "RESPONSAVEL_TECNICO") {
     const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { responsavelTecnicoId: true } });
-    const comPrincipal = ordenarRts(tecnicos.map((t) => ({ ...t, ativo: true, principal: t.id === empresa?.responsavelTecnicoId })));
+    const comPrincipal = ordenarRts(tecnicos.map((t) => ({ ...t, principal: t.id === empresa?.responsavelTecnicoId })));
     return NextResponse.json(await comFotoPorEndereco(comPrincipal));
   }
 

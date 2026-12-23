@@ -52,7 +52,7 @@ export function fotoDeAnexo(osId: string, a: {
   const legenda = a.legenda ?? LEGENDA_ANEXO_SEM;
   const src = `/api/ordens/${osId}/anexos/${a.id}`;
   return {
-    chave: `ANEXO:${a.id}`, origem: "ANEXO", id: a.id, src: `${src}?inline=1`, baixar: src, legenda,
+    chave: `ANEXO:${a.id}`, origem: "ANEXO", id: a.id, src: `${src}?inline=1`, mini: `${src}?tam=mini&inline=1`, baixar: src, legenda,
     equipamentoId: a.equipamentoId, atividade: atividadeInfo(a.atividade), item: null, momento: null,
     enviadoPor: a.criadoPor?.nome ?? null, enviadoEm: a.criadoEm.toISOString(),
     // Anexo antigo (sem referência): sem equipamento, sem legenda e sem atividade. A foto do app sem legenda (T2) é
@@ -122,7 +122,7 @@ export async function carregarGaleria(empresaId: string, osId: string): Promise<
     ...adicionais.map((f): FotoGaleria => {
       const src = `/api/servicos-adicionais/fotos/${f.id}`;
       return {
-        chave: `ADICIONAL:${f.id}`, origem: "ADICIONAL", id: f.id, src, baixar: src, legenda: f.legenda ?? legendaAdicional(f.servico.descricao),
+        chave: `ADICIONAL:${f.id}`, origem: "ADICIONAL", id: f.id, src, mini: `${src}?tam=mini`, baixar: src, legenda: f.legenda ?? legendaAdicional(f.servico.descricao),
         equipamentoId: f.servico.equipamentoId, atividade: atividadeInfo(f.servico.atividade), item: null, momento: null,
         enviadoPor: f.criadoPor?.nome ?? null, enviadoEm: f.criadoEm.toISOString(),
         legendaSistema: legendaDoSistema({ origem: "ADICIONAL", servico: f.servico.descricao }),

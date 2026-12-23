@@ -258,7 +258,7 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
         data-destaque={c.atividadeId} data-cartao={c.atividadeId} data-estado={estado} data-proxima={(!emAndamento && !outraEmAndamento) || undefined}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold" data-chip-destaque={emAndamento ? "andamento" : estado}>
-            <span className={cn("w-2 h-2 rounded-full", emAndamento ? "bg-success-300 animate-pulse motion-reduce:animate-none" : "bg-white/70")} aria-hidden />
+            <span className={cn("w-2 h-2 rounded-full", emAndamento ? "bg-success-300" : "bg-white/70")} aria-hidden />
             {chip}
             {esquecida?.alerta && <>{" "}<span className="font-normal text-white/85" data-tempo-andamento={`há ${duracaoTexto(esquecida.minutos)}`}>há {duracaoTexto(esquecida.minutos)}</span></>}
           </span>

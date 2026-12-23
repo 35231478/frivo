@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -202,7 +203,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
       {erro && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-ocorrencias-config>{erro}</p>}
       {podeEditar ? (
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={restaurar}>Restaurar o padrão de fábrica</Button>
+          <VoltarAoPadrao aplicar={restaurar} />
           <Button type="button" onClick={salvar} loading={salvando} data-salvar-ocorrencias>Salvar</Button>
         </div>
       ) : (

@@ -230,21 +230,38 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       expect(await prisma.notaFiscal.count()).toBe(0);
     });
 
-    it("cliente em outra cidade: o código IBGE vem do CEP (ViaCEP); não achado vira pendência", async () => {
+    it("cliente em outra cidade: o código IBGE do cadastro, depois a lista do IBGE; o CEP (ViaCEP) só para nome fora da lista", async () => {
+      // anotado N2 do Pacote F: a cidade da lista oficial não depende de serviço de fora
       await prisma.cliente.update({ where: { id: "c1" }, data: { cidade: "São Paulo", estado: "SP", cep: "01310-100" } });
       expect((await previa()).json.previa.pendencias).toEqual([]);
+      expect(pn.viacep).toEqual([]);
+      // nome fora da lista: o CEP responde (a ViaCEP falsa diz São Paulo/SP)
+      await prisma.cliente.update({ where: { id: "c1" }, data: { cidade: "Sampa" } });
+      expect((await previa()).json.previa.pendencias).toEqual([]);
       expect(pn.viacep).toEqual(["https://viacep.com.br/ws/01310100/json/"]);
-      await prisma.cliente.update({ where: { id: "c1" }, data: { cidade: "Campinas", cep: "13010-000" } });
+      // nome fora da lista e o CEP não acha: pendência
+      await prisma.cliente.update({ where: { id: "c1" }, data: { cidade: "Campinass", cep: "13010-000" } });
       vi.stubGlobal("fetch", vi.fn(async (u: string, i?: RequestInit) => (String(u).includes("viacep") || String(u).includes("brasilapi") ? resposta(200, { erro: true }) : fetchFalso(u, i))));
       const p = (await previa()).json.previa;
-      expect(p.pendencias.map((x: any) => x.texto)).toEqual(["Não achamos o código IBGE da cidade do cliente (Campinas/SP, CEP 13010000): confira o CEP e a cidade."]);
+      expect(p.pendencias.map((x: any) => x.texto)).toEqual(["Não achamos o código IBGE da cidade do cliente (Campinass/SP, CEP 13010000): confira o CEP e a cidade."]);
     });
 
     it("cliente em OUTRA cidade da mesma UF do emitente: não herda o código do emitente; IBGE de outra UF não vale", async () => {
+      // Goiânia está na lista: o código dela, não o de Senador Canedo (o emitente)
       await prisma.cliente.update({ where: { id: "c1" }, data: { cidade: "Goiânia", estado: "GO", cep: "74000-000" } });
+      expect((await previa()).json.previa.pendencias).toEqual([]);
+      expect(pn.viacep).toEqual([]);
+      // código gravado de outra UF não vale; nome fora da lista e o CEP responde outra UF (a ViaCEP falsa diz SP): pendência
+      await prisma.cliente.update({ where: { id: "c1" }, data: { cidade: "Goiania Velha", codigoIbge: "3550308" } });
       const p = (await previa()).json.previa;
-      expect(pn.viacep).toEqual(["https://viacep.com.br/ws/74000000/json/"]); // a ViaCEP falsa responde São Paulo/SP
-      expect(p.pendencias.map((x: any) => x.texto)).toEqual(["Não achamos o código IBGE da cidade do cliente (Goiânia/GO, CEP 74000000): confira o CEP e a cidade."]);
+      expect(pn.viacep).toEqual(["https://viacep.com.br/ws/74000000/json/"]);
+      expect(p.pendencias.map((x: any) => x.texto)).toEqual(["Não achamos o código IBGE da cidade do cliente (Goiania Velha/GO, CEP 74000000): confira o CEP e a cidade."]);
+    });
+
+    it("o código IBGE gravado no cliente vale, sem lista nem CEP", async () => {
+      await prisma.cliente.update({ where: { id: "c1" }, data: { cidade: "Nome Antigo", estado: "SP", cep: "01310-100", codigoIbge: "3550308" } });
+      expect((await previa()).json.previa.pendencias).toEqual([]);
+      expect(pn.viacep).toEqual([]);
     });
 
     it("NF registrada à mão bloqueia; Produção fechada nesta fase; certificado vencido; sem token no servidor", async () => {

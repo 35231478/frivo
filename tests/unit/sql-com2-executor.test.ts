@@ -29,7 +29,7 @@ describe.skipIf(!URL)("SQL de produção: COM-2A — comissão do técnico (Post
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: urlDo(SCHEMA) }, stdio: "pipe",
     });
     // O banco de hoje: com a COM-1, sem nada da COM-2
-    sql(`DROP TABLE comissao_revisoes; DROP TABLE comissao_tetos;
+    sql(`DROP TABLE comissao_revisao_trocas; DROP TABLE comissao_revisoes; DROP TABLE comissao_tetos;
       DROP INDEX comissoes_empresa_id_chave_key; DROP INDEX comissoes_ordem_servico_id_idx; DROP INDEX comissao_lancamentos_empresa_id_teto_competencia_idx;
       ALTER TABLE comissoes DROP COLUMN ordem_servico_id, DROP COLUMN atividade_id, DROP COLUMN equipamento_id, DROP COLUMN parte, DROP COLUMN divisao, DROP COLUMN chave;
       ALTER TABLE comissoes ALTER COLUMN orcamento_id SET NOT NULL;
@@ -46,6 +46,7 @@ describe.skipIf(!URL)("SQL de produção: COM-2A — comissão do técnico (Post
     psql(["-f", ARQUIVO]);
     sql(`UPDATE configuracoes SET comissao_retorno_dias = 15 WHERE id = 'cfg1'`); // gravado entre as rodadas
     psql(["-f", ARQUIVO]);
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-07-02_decisoes_portal_chat_comissao.sql")]); // quem trocou a decisão da revisão
   });
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" }); });
 

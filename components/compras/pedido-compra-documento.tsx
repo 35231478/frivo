@@ -14,7 +14,8 @@ export interface DadosDocumentoPedido {
   origem: Origem;
   comprador: { nome: string; email?: string | null; telefone?: string | null } | null;
   fornecedor: { nome: string; documento?: string | null; email?: string | null; telefone?: string | null } | null;
-  itens: { descricao: string; produtoNome?: string | null; quantidade: number; unidade: string }[];
+  /** A descrição gravada no pedido: renomear o produto depois não muda o documento que o fornecedor recebeu */
+  itens: { descricao: string; quantidade: number; unidade: string }[];
 }
 
 const th = "px-2 py-1.5 font-semibold text-ink-muted text-[10px] uppercase tracking-wider";
@@ -83,7 +84,6 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
                   <td className={cn(td, "text-right text-ink-subtle tabular-nums")}>{i + 1}</td>
                   <td className={cn(td, "text-ink [overflow-wrap:anywhere]")}>
                     {it.descricao}
-                    {it.produtoNome && it.produtoNome !== it.descricao && <p className="text-[11px] print:text-[10px] text-ink-muted">{it.produtoNome}</p>}
                   </td>
                   <td className={cn(td, "text-right tabular-nums whitespace-nowrap")} data-qtd>{qtds[i]}{it.unidade && <span className="sm:hidden"> {it.unidade}</span>}</td>
                   <td className={cn(td, "hidden sm:table-cell text-ink-muted")}>{it.unidade}</td>

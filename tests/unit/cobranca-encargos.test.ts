@@ -84,9 +84,10 @@ describe("a sugestão do Informar recebimento", () => {
 });
 
 describe("onde fica e quem vê", () => {
-  it("Configurações › Comercial e financeiro › Configurar cobranças; vê quem vê as Configurações", () => {
+  it("Configurações › Comercial e financeiro › Cobrança; vê quem vê as Configurações", () => {
     const i = itemConfig("cobrancas")!;
-    expect(i.label).toBe("Configurar cobranças");
+    expect(i.label).toBe("Multa e juros");
+    expect(i.cartao?.label).toBe("Cobrança");
     expect(podeVerItemConfig(i, montarPermissoes({ configuracoes: ["visualizar"] }))).toBe(true);
     expect(podeVerItemConfig(i, montarPermissoes({ financeiro: ["visualizar"] }))).toBe(false);
   });

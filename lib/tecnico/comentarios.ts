@@ -3,7 +3,7 @@
  *
  * Conversa INTERNA da OS: o cliente nunca vê. O técnico escreve pelo app com ou sem sinal (o `clientId` gerado no
  * aparelho faz o comentário reenviado não duplicar) e lê os das OS em que tem atividade; o escritório lê e responde
- * pela OS. Nada se edita nem se apaga. "Novos" no app = escritos por OUTRA pessoa depois da última vez que o técnico
+ * pela OS. Nada se edita; o autor apaga a própria mensagem em até 15 minutos ("Mensagem apagada"). "Novos" no app = escritos por OUTRA pessoa depois da última vez que o técnico
  * abriu a OS neste aparelho; no escritório, o sino conta os do campo depois da última leitura de cada pessoa.
  */
 import { z } from "zod";
@@ -106,6 +106,8 @@ export interface ComentarioTela {
   papel?: "encarregado" | "tecnico";
   /** CHAT-1: a mensagem que esta responde (a citação no topo do balão) */
   respostaA?: CitacaoTela | null;
+  /** O autor apagou (até 15 minutos depois de enviar): o texto já vem "Mensagem apagada", sem foto */
+  apagada?: boolean;
 }
 
 /** Em ordem de criação (mais antigo primeiro); o que ainda está no aparelho vai por último. */

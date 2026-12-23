@@ -44,3 +44,10 @@ export function janelaParaFocar<T extends { url: string }>(janelas: T[], destino
   const alvo = new URL(destino, origem).href;
   return janelas.find((j) => j.url === alvo) ?? janelas.find((j) => j.url.startsWith(origem)) ?? null;
 }
+
+/**
+ * Aparelho fraco (22/12): o push chegou com o app aberto. O service worker avisa as janelas com esta mensagem, e o app
+ * pergunta as novidades do chat na hora (o contador da barra espera a pausa de fundo entre as perguntas).
+ */
+export const MENSAGEM_PUSH_ABA = "frivo:push";
+export const ehAvisoDePush = (dados: unknown): boolean => !!dados && typeof dados === "object" && (dados as { tipo?: unknown }).tipo === MENSAGEM_PUSH_ABA;
