@@ -16,6 +16,7 @@ import { contaAcompanhaDocumento, despesaDoDocumento, diasAvisoVeiculo } from "@
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { ErroMesFechado, comMesAberto, exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 export async function diasAvisoVeiculoDaEmpresa(empresaId: string): Promise<number> {
   const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { veiculoAvisoDias: true } }).catch(() => null);
@@ -29,7 +30,8 @@ export async function contasDosDocumentos(veiculoId: string | null): Promise<Set
   return new Set(docs.map((d) => d.contaPagarId!));
 }
 
-export interface ResultadoDespesas { criadas: number; atualizadas: number }
+/** `aviso`: a despesa que não foi lançada nem mudada, porque o mês dela está fechado */
+export interface ResultadoDespesas { criadas: number; atualizadas: number; aviso?: string }
 
 export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId: string): Promise<ResultadoDespesas> {
   const r: ResultadoDespesas = { criadas: 0, atualizadas: 0 };
@@ -43,53 +45,67 @@ export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId:
   for (const doc of veiculo.documentos) {
     const despesa = despesaDoDocumento(doc, veiculo);
     if (!despesa) continue;
-    const conta = doc.contaPagarId
-      ? await prisma.contaPagar.findFirst({ where: { id: doc.contaPagarId, empresaId }, select: { id: true, status: true, valorPago: true, valorTotal: true, dataVencimento: true, descricao: true } })
-      : null;
-    if (conta) {
-      if (!contaAcompanhaDocumento(conta)) continue;
-      const mudou = Number(conta.valorTotal) !== despesa.valor || conta.dataVencimento?.getTime() !== despesa.vencimento.getTime() || conta.descricao !== despesa.descricao;
-      if (!mudou) continue;
-      await prisma.contaPagar.update({
+    try {
+      await lancarDocumento(veiculoId, empresaId, doc, despesa, r);
+    } catch (e) {
+      if (!(e instanceof ErroMesFechado)) throw e;
+      r.aviso = `Despesa de ${despesa.descricao} não lançada. ${e.message}`;
+    }
+  }
+  return r;
+}
+
+async function lancarDocumento(
+  veiculoId: string, empresaId: string, doc: { id: string; contaPagarId: string | null }, despesa: NonNullable<ReturnType<typeof despesaDoDocumento>>, r: ResultadoDespesas,
+) {
+  const conta = doc.contaPagarId
+    ? await prisma.contaPagar.findFirst({ where: { id: doc.contaPagarId, empresaId }, select: { id: true, status: true, valorPago: true, valorTotal: true, dataVencimento: true, descricao: true } })
+    : null;
+  if (conta) {
+    if (!contaAcompanhaDocumento(conta)) return;
+    const mudou = Number(conta.valorTotal) !== despesa.valor || conta.dataVencimento?.getTime() !== despesa.vencimento.getTime() || conta.descricao !== despesa.descricao;
+    if (!mudou) return;
+    await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id: conta.id } }, async () => {
+      await tx.contaPagar.update({
         where: { id: conta.id },
         data: { valorTotal: despesa.valor, saldoRestante: despesa.valor, dataVencimento: despesa.vencimento, descricao: despesa.descricao },
       });
       // Rateio (P3): a conta que alguém rateou acompanha o valor novo, na proporção
-      await acompanharValorNoRateioPagar(prisma, { empresaId, contaId: conta.id, novoTotal: despesa.valor });
-      await recalcularContaPagar(conta.id);
-      r.atualizadas++;
-      continue;
-    }
-    const nova = await prisma.$transaction(async (tx) => {
-      // Um salvar por vez no veículo: cada documento gera uma conta só, mesmo com dois cliques
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`veiculo-despesas:${veiculoId}`}))`;
-      const atual = await tx.veiculoDocumento.findUnique({ where: { id: doc.id }, select: { contaPagarId: true } });
-      if (!atual || atual.contaPagarId !== doc.contaPagarId) return null; // outro salvar regravou o documento ou já gerou a conta
-      // A tela mandou o documento sem a conta que ele já tinha (salva de novo antes de recarregar): religa, não cria outra
-      const iguais = await tx.contaPagar.findMany({
-        where: { empresaId, fornecedor: despesa.fornecedor, descricao: despesa.descricao, valorTotal: despesa.valor, dataVencimento: despesa.vencimento, status: { not: "CANCELADO" } }, select: { id: true },
-      });
-      const ligadas = new Set((await tx.veiculoDocumento.findMany({ where: { contaPagarId: { in: iguais.map((x) => x.id) } }, select: { contaPagarId: true } })).map((d) => d.contaPagarId));
-      const solta = iguais.find((x) => !ligadas.has(x.id));
-      const criada = solta ?? await tx.contaPagar.create({
-        data: {
-          empresaId, numero: await proximoNumeroContaPagar(empresaId, tx), fornecedor: despesa.fornecedor, descricao: despesa.descricao,
-          valorTotal: despesa.valor, valorPago: 0, saldoRestante: despesa.valor, status: "PENDENTE", dataVencimento: despesa.vencimento,
-          contaBancariaId: await contaPadraoDaEmpresa(empresaId, tx),
-          // P2 do contas a pagar: a categoria padrão "Despesa de veículo" (sem configuração, sem categoria, como antes)
-          categoriaId: await categoriaPadraoId(tx, empresaId, "VEICULO"),
-        },
-        select: { id: true },
-      });
-      await tx.veiculoDocumento.updateMany({ where: { id: doc.id }, data: { contaPagarId: criada.id } });
-      return { id: criada.id, nasceu: !solta };
-    });
-    if (!nova?.nasceu) continue;
-    // Vencimento que já passou: o recálculo do Financeiro marca "Vencida"
-    await recalcularContaPagar(nova.id);
-    r.criadas++;
+      await acompanharValorNoRateioPagar(tx, { empresaId, contaId: conta.id, novoTotal: despesa.valor });
+      await recalcularContaPagar(conta.id, tx);
+    }));
+    r.atualizadas++;
+    return;
   }
-  return r;
+  const nova = await prisma.$transaction(async (tx) => {
+    // Um salvar por vez no veículo: cada documento gera uma conta só, mesmo com dois cliques
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`veiculo-despesas:${veiculoId}`}))`;
+    const atual = await tx.veiculoDocumento.findUnique({ where: { id: doc.id }, select: { contaPagarId: true } });
+    if (!atual || atual.contaPagarId !== doc.contaPagarId) return null; // outro salvar regravou o documento ou já gerou a conta
+    // A tela mandou o documento sem a conta que ele já tinha (salva de novo antes de recarregar): religa, não cria outra
+    const iguais = await tx.contaPagar.findMany({
+      where: { empresaId, fornecedor: despesa.fornecedor, descricao: despesa.descricao, valorTotal: despesa.valor, dataVencimento: despesa.vencimento, status: { not: "CANCELADO" } }, select: { id: true },
+    });
+    const ligadas = new Set((await tx.veiculoDocumento.findMany({ where: { contaPagarId: { in: iguais.map((x) => x.id) } }, select: { contaPagarId: true } })).map((d) => d.contaPagarId));
+    const solta = iguais.find((x) => !ligadas.has(x.id));
+    if (!solta) await exigirMesAberto(tx, empresaId, [despesa.vencimento]);
+    const criada = solta ?? await tx.contaPagar.create({
+      data: {
+        empresaId, numero: await proximoNumeroContaPagar(empresaId, tx), fornecedor: despesa.fornecedor, descricao: despesa.descricao,
+        valorTotal: despesa.valor, valorPago: 0, saldoRestante: despesa.valor, status: "PENDENTE", dataVencimento: despesa.vencimento,
+        contaBancariaId: await contaPadraoDaEmpresa(empresaId, tx),
+        // P2 do contas a pagar: a categoria padrão "Despesa de veículo" (sem configuração, sem categoria, como antes)
+        categoriaId: await categoriaPadraoId(tx, empresaId, "VEICULO"),
+      },
+      select: { id: true },
+    });
+    await tx.veiculoDocumento.updateMany({ where: { id: doc.id }, data: { contaPagarId: criada.id } });
+    return { id: criada.id, nasceu: !solta };
+  });
+  if (!nova?.nasceu) return;
+  // Vencimento que já passou: o recálculo do Financeiro marca "Vencida"
+  await recalcularContaPagar(nova.id);
+  r.criadas++;
 }
 
 /** As contas dos documentos para a ficha (número e situação), de quem pode ver o Financeiro */

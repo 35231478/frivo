@@ -37,7 +37,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/financeiro/contas-pagar/[id]/editar", "/financeiro/contas-pagar/duplicadas", "/financeiro/contas-pagar/importar", "/financeiro/contas-pagar/nova", "/financeiro/contas-receber", "/financeiro/relatorios/baixas", "/financeiro/relatorios/vendas-clientes", "/financeiro/relatorios/vendas-vendedores", "/financeiro/relatorios/vendas-relacao", "/financeiro/relatorios/vendas-itens",
   "/financeiro/contas-receber/importar", "/financeiro/contas-receber/nova", "/financeiro/custo-pessoal", "/financeiro/custo-pessoal/colaborador",
   "/financeiro/relatorios/impostos-notas",
-  "/financeiro/custo-pessoal/colaborador/[id]", "/financeiro/custo-pessoal/encargos", "/financeiro/custo-pessoal/importar",
+  "/financeiro/custo-pessoal/colaborador/[id]", "/financeiro/custo-pessoal/encargos", "/financeiro/custo-pessoal/importar", "/financeiro/custo-pessoal/lancar", "/financeiro/custo-pessoal/configurar-lancamento",
   "/financeiro/competencia", "/financeiro/competencia/imprimir", "/financeiro/despesas-campo", "/financeiro/extrato", "/financeiro/extrato/imprimir", "/financeiro/faturamento-contratos", "/financeiro/faturar", "/financeiro/faturas", "/financeiro/faturas/[id]", "/financeiro/faturas/[id]/editar", "/financeiro/faturas/nova", "/financeiro/relatorios/margem", "/financeiro/relatorios/analise-centros", "/financeiro/relatorios/categorias-mensal",
   "/financeiro/fiscal", "/financeiro/fluxo-caixa", "/financeiro/fluxo-caixa/categorias", "/financeiro/fluxo-caixa/imprimir", "/financeiro/fornecedores", "/financeiro/historico", "/financeiro/importacoes", "/financeiro/relatorios/dre", "/financeiro/relatorios/visao-de-caixa","/financeiro/medicoes",
   "/financeiro/agendador", "/financeiro/fechamento", "/financeiro/notas-fiscais", "/financeiro/notas-fiscais/[id]", "/financeiro/notas-recebidas", "/financeiro/relatorios", "/financeiro/relatorios/dre-centro-custo", "/financeiro/relatorios/inadimplentes", "/financeiro/relatorios/relacao-contas", "/financeiro/relatorios/posicao-contas", "/financeiro/relatorios/situacao-contratos", "/financeiro/relatorios/situacao-orcamentos", "/financeiro/relatorios/retencoes",
@@ -46,7 +46,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/imprimir", "/orcamentos/novo",
   "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",
   "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
-  "/qrcodes", "/qrcodes/imprimir", "/retornos", "/retornos/confirmar","/sem-permissao", "/servicos",
+  "/qrcodes", "/qrcodes/imprimir", "/relatorios", "/retornos", "/retornos/confirmar","/sem-permissao", "/servicos",
   "/tecnicos", "/tecnicos/[id]/editar", "/tecnicos/novo",
   "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo",
 ];

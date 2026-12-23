@@ -67,7 +67,9 @@ export const PainelConferir = forwardRef<HTMLElement, {
   const resumo = useMemo(() => painelConferir({
     itens: os.itensOrcamento ?? [], adicionais: os.servicosAdicionais ?? [],
     lancados: item?.lancados ?? [], destaques: item?.destaques ?? [],
-  }), [os.itensOrcamento, os.servicosAdicionais, item]);
+    precosAprovados: os.precosAprovados ?? undefined, faturado: os.faturamento?.faturado,
+  }), [os.itensOrcamento, os.servicosAdicionais, os.precosAprovados, os.faturamento?.faturado, item]);
+  const faturado = Number(os.faturamento?.faturado ?? 0);
   const falta = faltaAntesDeAprovar(resumo);
   const pendente = dados?.conferencia?.situacao === "pendente";
 
@@ -169,7 +171,8 @@ export const PainelConferir = forwardRef<HTMLElement, {
                 {" "}As fotos e o relato do técnico estão logo abaixo, no atendimento.
               </p>
               {verValores && (
-                <p className="text-sm text-ink-muted whitespace-nowrap" data-a-cobrar={resumo.aCobrar}>
+                <p className="text-sm text-ink-muted whitespace-nowrap" data-a-cobrar={resumo.aCobrar} data-ja-faturado={faturado || undefined}>
+                  {faturado > 0 && <span className="tabular-nums mr-3">Já faturado {formatarMoeda(faturado)}</span>}
                   A cobrar <strong className="text-lg text-ink tabular-nums ml-1">{formatarMoeda(resumo.aCobrar)}</strong>
                 </p>
               )}

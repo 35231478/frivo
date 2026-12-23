@@ -3,7 +3,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil } from "@/lib/fuso";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { mudancasDeCompetencia, type CobrancaDaCadeia, type MudancaDeCompetencia } from "@/lib/financeiro/renegociacao-competencia";
@@ -23,17 +23,6 @@ export async function mudancasDaEmpresa(empresaId: string, db: Db = prisma): Pro
   const cobrancasDe = new Map(renegociadas.flatMap(({ renegociadaEm: n }) =>
     (n ? [[n.id, (n.status === "PARCELADO" ? n.parcelas : [n]).map(daCadeia)] as const] : [])));
   return mudancasDeCompetencia(renegociadas.map(daCadeia), cobrancasDe);
-}
-
-/**
- * Os meses fechados ("AAAA-MM"): os que o contador já recebeu no pacote do mês, enviado depois de o mês terminar. É o
- * único registro de fechamento do financeiro; o pacote enviado com o mês em andamento não fecha o mês.
- */
-export async function mesesFechados(empresaId: string, db: Db = prisma): Promise<Set<string>> {
-  const envios = await db.pacoteContadorEnvio.findMany({
-    where: { empresaId, situacao: { in: ["ENVIADO", "PARCIAL"] } }, select: { competencia: true, criadoEm: true },
-  });
-  return new Set(envios.filter((e) => chaveDiaBR(e.criadoEm).slice(0, 7) > e.competencia).map((e) => e.competencia));
 }
 
 const DATAS = { id: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, refAno: true, refMes: true } as const;

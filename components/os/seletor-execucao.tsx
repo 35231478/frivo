@@ -9,7 +9,7 @@ import { rotuloVeiculo, sufixoStatusVeiculo, sugerirVeiculo, type VeiculoResumo 
 import { useModulos } from "@/components/providers/modulos-provider";
 import {
   SeletorTecnicos, VALOR_TECNICOS_VAZIO, corpoTecnicos, valorDaAtividade, valorDaEquipe,
-  type EquipeOpcao, type TecnicoOpcao, type ValorTecnicos,
+  type Conhecidos, type EquipeOpcao, type TecnicoOpcao, type ValorTecnicos,
 } from "@/components/os/seletor-tecnicos";
 
 /** Quem executa (equipe e/ou colaboradores) + o veículo desta atividade. */
@@ -107,13 +107,17 @@ export function useExecutorUnico(ligado: boolean, opcoes: OpcoesExecucao, tipoOs
  * cadastro rápido e competências) + veículo puxado automaticamente e editável só nesta OS:
  * equipe → veículo da equipe; colaborador(es) → veículo padrão do responsável; sem vínculo → vazio.
  */
-export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro }: {
+export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhecidos, cartoes }: {
   opcoes: OpcoesExecucao;
   tipoOsId: string;
   valor: ValorExecucao;
   onChange: (v: ValorExecucao) => void;
   /** Destaca a falta de executor (ao tentar salvar sem escolher). */
   erro?: boolean;
+  /** Os nomes que a atividade já traz (conhecidosDaAtividade): nada de nome provisório enquanto a lista carrega */
+  conhecidos?: Conhecidos;
+  /** Editar atividade: cartão do responsável e lista dos outros colaboradores */
+  cartoes?: boolean;
 }) {
   // CAMPO-PONTE (Loja de Módulos): quem executa é do núcleo; o veículo é da Frota. Frota
   // desligada: o campo some da OS (e nada é sugerido). O veículo já gravado na atividade fica.
@@ -144,6 +148,7 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro }: {
         <SeletorTecnicos
           tecnicos={opcoes.tecnicos} equipes={opcoes.equipes} tipoOsId={tipoOsId} valor={valor} onChange={mudarTecnicos}
           carregando={opcoes.carregando} onTecnicoCriado={opcoes.adicionarTecnico} onCompetencia={(id) => opcoes.marcarCompetencia(id, tipoOsId)}
+          conhecidos={conhecidos} cartoes={cartoes}
         />
       </div>
       {temFrota && (

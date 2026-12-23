@@ -61,6 +61,8 @@ const GRAVAM: [string, string, Record<string, string>, unknown][] = [
   [`${BASE}/automacoes`, "POST", {}, { tipo: "DESPESA", texto: "TARIFA" }],
   [`${BASE}/automacoes/[id]`, "PUT", { id: "a" }, { tipo: "DESPESA", texto: "TARIFA" }],
   [`${BASE}/automacoes/[id]`, "DELETE", { id: "a" }, undefined],
+  [`${BASE}/automacoes/ordem`, "PUT", {}, { ids: ["a"] }],
+  [`${BASE}/automaticas/desfazer`, "POST", {}, { importacaoId: "i" }],
   [`${BASE}/desfazer`, "POST", {}, { movimento: "x" }],
   [`${BASE}/[itemId]/conciliar`, "POST", { itemId: "i" }, { chave: "x" }],
   [`${BASE}/[itemId]/desfazer`, "POST", { itemId: "i" }, {}],

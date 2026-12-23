@@ -17,6 +17,7 @@ import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltroMarcadores, nomesEscolhidos } from "@/components/listagem/marcadores-lista";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import type { MapaDeClientes } from "@/lib/clientes/mapa";
 
@@ -40,8 +41,8 @@ const DICA_SITUACAO = "Ativo aparece nos campos de escolher. Inativo sai deles, 
  * "Customizados" do Field não tem par no Frivo (não há cadastro de campos customizados): fica escrito em
  * docs/os-field/cliques-cadastros.md.
  */
-export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar, situacoes, lugares = { cidades: [], paises: [] } }: {
-  podeCriar: boolean; etiquetas?: string[]; total: number;
+export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar, situacoes, lugares = { cidades: [], paises: [] } }: {
+  podeCriar: boolean; marcadores?: { value: string; label: string; cor: string }[]; total: number;
   /** Tela única (22/12): a aba aberta e as que a pessoa vê, com a contagem de cada uma */
   aba?: AbaPerfil; abas?: { id: AbaPerfil; n: number }[];
   /** "Novo cadastro" aparece para quem cria cliente ou grava fornecedor */
@@ -103,7 +104,7 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
     },
   ];
   const segmento = sp.get("segmento") ?? "";
-  const etiqueta = sp.get("etiqueta") ?? "";
+  const marcadorId = sp.get("marcadorId") ?? "";
   const filtros: FiltroDef[] = [
     {
       id: "segmento", label: "Segmento", params: ["segmento"], etiqueta: () => `Segmento: ${LABELS_SEGMENTO[segmento] ?? segmento}`,
@@ -115,17 +116,13 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
         </select>
       ),
     },
-    // Etiquetas do cliente (Geral › Adicionar etiquetas): as que a empresa usa; sem nenhuma, o filtro não aparece
-    ...(etiquetas.length || etiqueta ? [{
-      id: "etiqueta", label: "Etiqueta", params: ["etiqueta"], etiqueta: () => `Etiqueta: ${etiqueta}`,
-      render: () => (
-        <select value={etiqueta} onChange={(e) => navegar({ etiqueta: e.target.value || null })} aria-label="Etiqueta" data-filtro-etiqueta
-          className="w-full h-9 rounded-lg border border-surface-border bg-white px-2 text-sm">
-          <option value="">Todas as etiquetas</option>
-          {[...new Set([...etiquetas, ...(etiqueta ? [etiqueta] : [])])].map((e) => <option key={e} value={e}>{e}</option>)}
-        </select>
-      ),
+    // Os marcadores do cliente (a mesma lista da OS e do orçamento); sem nenhum cadastrado, o filtro não aparece
+    ...(marcadores.length || marcadorId ? [{
+      id: "marcadorId", label: "Marcador", params: ["marcadorId"], largo: true, etiqueta: () => `Marcador: ${nomesEscolhidos(marcadores, marcadorId)}`,
+      render: () => <FiltroMarcadores opcoes={marcadores} valor={marcadorId} onChange={(v) => navegar({ marcadorId: v })} />,
     } satisfies FiltroDef] : []),
+    // O link antigo por nome (?etiqueta=): aparece só para dar para tirar
+    ...(sp.get("etiqueta") ? [{ id: "etiqueta", label: "Marcador", params: ["etiqueta"], etiqueta: () => `Marcador: ${sp.get("etiqueta")}`, render: () => <span className="text-sm text-ink-muted">{sp.get("etiqueta")}</span> } satisfies FiltroDef] : []),
     {
       id: "inadimplentes", label: "Situação financeira", params: ["inadimplentes", "status"],
       etiqueta: () => (sp.get("inadimplentes") === "1" ? "Só inadimplentes" : ROTULO_STATUS_FINANCEIRO[sp.get("status") ?? ""] ?? "Situação financeira"),

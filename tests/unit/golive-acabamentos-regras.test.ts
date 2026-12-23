@@ -236,6 +236,8 @@ describe("f) trilha do topo: o nome do registro, não o id", () => {
     expect(gerarBreadcrumb("/clientes/novo", new Map([["novo", "x"]])).map((i) => i.label)).toEqual(["Clientes e fornecedores", "Novo"]);
     // palavra sem rótulo fixo também não: só segmento com cara de id troca pelo nome
     expect(gerarBreadcrumb("/clientes/importados", new Map([["importados", "x"]])).map((i) => i.label)).toEqual(["Clientes e fornecedores", "Importados"]);
+    // código que não existe: nunca o código como nome
+    expect(gerarBreadcrumb("/ordens/os-1270").map((i) => i.label)).toEqual(["Ordens de serviço", "Detalhes"]);
   });
 
   it("as três telas informam o nome; o registro do nome é só no navegador (efeito, não render)", () => {

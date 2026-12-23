@@ -18,6 +18,7 @@ import { visitaComecou, whereVisitaComecou, type VisitaLida } from "@/lib/os/com
 import { situacaoPrazo, textoPrazo } from "@/lib/os/prazos";
 import { competenciaCurta, competenciaDe, concluidaNoPrazo, diaDeReferencia } from "@/lib/desempenho/regras";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import type { Prisma } from "@prisma/client";
 
 export interface DatasDaOs {
   prazoExecucao?: Date | string | null;
@@ -107,8 +108,12 @@ export const ROTULO_FILTRO_PRAZO: Record<FiltroPrazo, string> = {
 };
 export const ehFiltroPrazo = (v: unknown): v is FiltroPrazo => (FILTROS_PRAZO as readonly unknown[]).includes(v);
 
-/** O filtro "Prazo" como condição do banco (para entrar num AND). null = sem filtro (ou valor desconhecido). */
-export function wherePrazo(filtro: string | null | undefined, agora: Date = new Date()) {
+/** O filtro "Prazo" como condição do banco (para entrar num AND). Várias situações, com vírgula: qualquer uma delas. null = sem filtro (ou valor desconhecido). */
+export function wherePrazo(filtro: string | null | undefined, agora: Date = new Date()): Prisma.OrdemServicoWhereInput | null {
+  if (filtro?.includes(",")) {
+    const conds = filtro.split(",").map((f) => wherePrazo(f, agora)).filter((c): c is Prisma.OrdemServicoWhereInput => !!c);
+    return conds.length ? { OR: conds } : null;
+  }
   if (filtro === "atrasadas") return whereOsAtrasada(agora);
   if (filtro === "hoje") return whereOsVenceHoje(agora);
   if (filtro === "justificadas") return { atrasoJustificadoMotivo: { not: null } };

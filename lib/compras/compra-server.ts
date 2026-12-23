@@ -19,6 +19,7 @@ import { diaBaseDaRegra, textoFrequencia, type Frequencia } from "@/lib/compras/
 import { podeVincularNf, type CompraDoPedidoTela, type ItemPedidoTela, type UsuarioPedido } from "@/lib/compras/pedido";
 import { ErroRecebimento, receberNaTransacao } from "@/lib/compras/recebimento-server";
 import { ErroEstoque } from "@/lib/estoque/servidor";
+import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { errosNosCampos } from "@/lib/forms/erros-server";
 
 type Tx = Prisma.TransactionClient;
@@ -178,6 +179,7 @@ export async function recusaDaCompra(u: UsuarioPedido & { empresaId: string }, d
 export function respostaDaCompra(e: unknown): NextResponse {
   if (e instanceof ErroRecebimento) return NextResponse.json({ erro: e.message }, { status: e.status });
   if (e instanceof ErroEstoque) return NextResponse.json({ erro: e.message }, { status: 400 });
+  if (e instanceof ErroMesFechado) return NextResponse.json({ erro: e.message, ...e.extra }, { status: e.status });
   throw e;
 }
 

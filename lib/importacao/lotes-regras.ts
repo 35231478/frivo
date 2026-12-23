@@ -85,6 +85,11 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
   },
 };
 
+/** O lote da planilha única (lib/importacao/lancamentos): os itens são receitas e despesas, cada um com a regra dele */
+export const LOTE_LANCAMENTOS = "lancamentos";
+/** O lote cujo desfazer EXCLUI (conta lançada não se apaga) em vez de apagar */
+export const loteDeContas = (entidade: string) => entidade === LOTE_LANCAMENTOS || !!CADASTROS_DO_LOTE[entidade]?.exclusaoLogica;
+
 /** Tolerância entre o fim da gravação e o registro do lote (o lote é criado logo depois de gravar tudo) */
 export const TOLERANCIA_ALTERADO_MS = 2000;
 
@@ -107,6 +112,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   fotos: "fotos", conversoesCompra: "conversões de unidade na compra",
   // Importações (#1291): o arquivo da fila que virou esta despesa
   documentosImportados: "arquivos importados",
+  // Os marcadores do cliente (field, linha 137): marcado depois da importação, o cadastro já está em uso
+  marcadores: "marcadores",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
   orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
@@ -192,6 +199,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Contas a pagar (importação de despesas): o pagamento de fora, o reembolso e o fechamento de desempenho
   pagamentos: "pagamentos", despesaCampo: "despesa de campo", despesasReembolso: "despesas de campo reembolsadas",
   fechamentoLinhas: "fechamentos de desempenho",
+  folhaItem: "folha no financeiro",
   // Mudança de sistema: categorias, centros de custo e contas financeiras importados (o desfazer só apaga o que não tem uso)
   categoriasDoGrupo: "categorias do grupo",
   padroes: "padrões de lançamento",

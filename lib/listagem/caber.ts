@@ -54,6 +54,16 @@ export function largurasQueCabem(colunas: ColunaQueEncolhe[], disponivel: number
 }
 
 /**
+ * Tabela com largura real (lista de OS e Atividades, como no Field; pedido do Edione, 23/12): nada encolhe nem sai, a
+ * tabela rola. Só quando sobra espaço (tela larga) a coluna `quem` fica com ele, para o navegador não esticar todas.
+ */
+export function larguraQueSobra(colunas: ColunaQueEncolhe[], quem: string | undefined, disponivel: number): Map<string, number> {
+  const sobra = disponivel - colunas.reduce((s, c) => s + (c.largura ?? LARGURA_ELASTICA), 0);
+  const alvo = colunas.find((c) => c.id === quem);
+  return alvo && disponivel > 0 && sobra > 0 ? new Map([[alvo.id, (alvo.largura ?? LARGURA_ELASTICA) + sobra]]) : new Map();
+}
+
+/**
  * O piso de uma coluna que encolhe. O título quebra em até duas linhas (TabelaPro), então conta a metade dele (10 px, caixa
  * alta, espaçado: ~7 px por letra) ou a palavra mais longa, inteira; mais o respiro da célula (16 px) e a seta de ordenar
  * com o espaço dela (20 px).

@@ -59,7 +59,7 @@ describe("período na virada do mês em Brasília", () => {
   });
 
   it("a lista de OS (e a sugestão da busca, que usa o mesmo where) filtra a previsão por essas faixas", () => {
-    const w = whereOrdens("e1", {}, AGORA);
+    const w = whereOrdens("e1", { mes: "2026-12" }, AGORA); // sem o mês, a lista abre com todas (linha 20)
     const ou = JSON.parse(JSON.stringify(w.AND ?? w)).flatMap((c: any) => c.OR ?? []);
     const previsoes = ou.filter((c: any) => c.previsaoConclusao).map((c: any) => c.previsaoConclusao);
     expect(previsoes).toEqual([

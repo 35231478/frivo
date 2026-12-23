@@ -236,6 +236,23 @@ describe.skipIf(!URL_PG)("NF-e: devolução, cancelar com a venda, prévia e con
     expect(await estado(v)).toEqual(["RECEBIDO", "APROVADO", "NF_EMITIDA"]);
   });
 
+  it("mês fechado: a pergunta já diz; se o mês fecha enquanto a SEFAZ responde, a nota sai e a venda fica", async () => {
+    const naoMuda = /janeiro de 2027.*fechado/i;
+    const v = await venda({ fatura: true });
+    sefaz(v.id, "PROCESSANDO");
+    await cancelar(v.id);
+    const ato = await prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: "2027-01", acao: "FECHAR", usuarioId: "u1", usuarioNome: "Ana" } });
+    try {
+      sefaz(v.id, "CONCLUIDO");
+      const c = await consultar(v.id);
+      expect(c.corpo.nota).toMatchObject({ status: "CANCELADO", eventos: [{ status: "MANTIDA", mensagem: expect.stringMatching(naoMuda) }] });
+      expect(await estado(v)).toEqual(["A_RECEBER", "APROVADO", "NF_EMITIDA"]);
+      const outra = await venda();
+      expect((await opcoes(outra.id)).corpo.venda.bloqueio).toMatch(naoMuda);
+      expect((await cancelar(outra.id)).status).toBe(409);
+    } finally { await prisma.financeiroFechamento.delete({ where: { id: ato.id } }); }
+  });
+
   it("o servidor caiu depois da SEFAZ: a consulta seguinte cancela a venda", async () => {
     const v = await venda({ nota: { status: "CANCELADO", cancelamentoStatus: "CONCLUIDO", cancelamentoEfeitos: ["VENDA"], canceladaPorId: "u1" } });
     await consultar(v.id);

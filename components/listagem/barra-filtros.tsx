@@ -51,7 +51,12 @@ const reaisCurto = (v: number) => v.toLocaleString("pt-BR", { style: "currency",
  * Um filtro com valor na URL aparece sozinho (já marcado). "Limpar filtros" zera todos e a busca; o
  * período fica (é navegação, não filtro). No celular tudo empilha.
  */
-export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [], paramsGaveta = [] }: {
+export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [], paramsGaveta = [], etiquetas = false }: {
+  /**
+   * Como no Conta Azul: o filtro com valor vira uma etiqueta em "Mais filtros selecionados" ("Cliente: Hospital
+   * Central ×") e o campo dele fecha; clicar na etiqueta reabre o campo. Usa FiltroDef.etiqueta para o texto
+   */
+  etiquetas?: boolean;
   /** Os parâmetros dos filtros que moram na gaveta Filtros (GavetaFiltros): contam e saem no "Limpar filtros" daqui */
   paramsGaveta?: string[];
   /** O seletor de período (BarraPeriodo) — opcional nas listas sem período */
@@ -88,12 +93,30 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
     return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); soltarVoltar(); };
   }, [menu]);
 
+  // Com etiquetas: escolheu o valor, o campo fecha (fica a etiqueta). O de dois campos (de/até) e o largo ficam abertos
+  const valorDe = (f: FiltroDef) => f.params.map((k) => sp.get(k) ?? "").join("|");
+  const valores = filtros.map((f) => `${f.id}=${valorDe(f)}`).join("&");
+  const antes = useRef<Record<string, string> | null>(null);
+  useEffect(() => {
+    if (!etiquetas) return;
+    const agora = Object.fromEntries(filtros.map((f) => [f.id, valorDe(f)]));
+    const velhos = antes.current;
+    antes.current = agora;
+    if (!velhos) return;
+    const prontos = filtros.filter((f) => f.params.length === 1 && !f.largo && agora[f.id] && agora[f.id] !== velhos[f.id]).map((f) => f.id);
+    if (prontos.length) setEscolhidos((e) => e.filter((id) => !prontos.includes(id)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valores, etiquetas]);
+
   const ativo = (f: FiltroDef) => f.params.some((k) => (sp.get(k) ?? "") !== "");
   const rapidoLigado = (f: FiltroRapido) => sp.get(f.param) === f.valor;
   const ativos = filtros.filter(ativo).length + rapidos.filter(rapidoLigado).length + paramsGaveta.filter((k) => (sp.get(k) ?? "") !== "").length;
   const temBusca = (sp.get(paramBusca) ?? "") !== "";
   // Visíveis: os com valor na URL + os escolhidos no menu (na ordem do menu)
-  const visiveis = filtros.filter((f) => ativo(f) || escolhidos.includes(f.id));
+  const marcados = filtros.filter((f) => ativo(f) || escolhidos.includes(f.id));
+  // Os campos abertos embaixo: com etiquetas, só os que a pessoa abriu (o valor já está na etiqueta)
+  const visiveis = etiquetas ? marcados.filter((f) => escolhidos.includes(f.id)) : marcados;
+  const comEtiqueta = etiquetas ? filtros.filter(ativo) : [];
   const escolher = (f: FiltroDef) => {
     setMenu(false);
     setEscolhidos((e) => [...e, f.id]); // repetido não duplica na tela: `visiveis` filtra pela lista dos filtros
@@ -161,7 +184,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
                 // passava da tela e os últimos filtros ("Mostrar cancelados") ficavam sob a barra. Do sm para cima, igual.
                 <ul role="menu" aria-label="Mais filtros" className="absolute z-40 left-0 sm:left-auto sm:right-0 mt-1 w-64 max-h-[70vh] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-elevated py-1 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto max-sm:mt-0 max-sm:bottom-[calc(4.5rem+var(--area-segura-baixo))] max-sm:max-h-[55dvh]" data-menu-filtros>
                   {filtros.map((f) => {
-                    const v = visiveis.includes(f);
+                    const v = marcados.includes(f);
                     return (
                       <li key={f.id} role="none">
                         <button type="button" role="menuitem" onClick={() => escolher(f)} data-filtro-opcao={f.id}
@@ -183,6 +206,24 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
       </div>
       {/* Linha 2 (só no modo normal): Limpar filtros (zera os filtros e a busca; o período fica) */}
       {!compacto && <div className="mt-2">{botaoLimpar}</div>}
+      {/* Como no Conta Azul: uma etiqueta por filtro com valor; o × tira e o nome reabre o campo */}
+      {comEtiqueta.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-1" data-filtros-selecionados>
+          <span className="text-xs font-medium text-ink-muted mr-1">Mais filtros selecionados</span>
+          {comEtiqueta.map((f) => {
+            const texto = f.etiqueta?.() ?? f.label;
+            const aberto = escolhidos.includes(f.id);
+            return (
+              <span key={f.id} className="inline-flex items-center gap-1 max-w-full h-7 pl-2.5 pr-1 rounded-full bg-primary-50 border border-primary-200 text-xs font-medium text-primary-700" data-etiqueta-filtro={f.id}>
+                <button type="button" onClick={() => setEscolhidos((e) => (aberto ? e.filter((id) => id !== f.id) : [...e, f.id]))} aria-expanded={aberto} title="Editar este filtro" className="truncate hover:underline">{texto}</button>
+                <button type="button" onClick={() => tirar(f)} aria-label={`Tirar o filtro ${texto}`} title="Tirar este filtro" data-tirar-etiqueta={f.id} className="p-0.5 rounded-full hover:bg-primary-100 shrink-0">
+                  <X className="w-3.5 h-3.5" aria-hidden />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
       {/* Os filtros escolhidos (e os que já têm valor), cada um com rótulo e × */}
       {visiveis.length > 0 && (
         <div className="mt-3 pt-3 border-t border-surface-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-painel-filtros>
@@ -190,7 +231,11 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
             <div key={f.id} className={cn("flex flex-col gap-1 min-w-0", f.largo && "sm:col-span-2 lg:col-span-4")} data-filtro-caixa={f.id} data-filtro-ativo={ativo(f) || undefined}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-ink-muted">{f.label}</span>
-                <button type="button" onClick={() => tirar(f)} aria-label={`Tirar o filtro ${f.label}`} title="Tirar este filtro" data-fechar-filtro={f.id}
+                <button type="button" data-fechar-filtro={f.id}
+                  // Com etiquetas, o × do campo só fecha: quem tira o filtro com valor é o × da etiqueta
+                  {...(etiquetas && ativo(f)
+                    ? { onClick: () => setEscolhidos((e) => e.filter((id) => id !== f.id)), "aria-label": `Fechar o campo ${f.label}`, title: "Fechar" }
+                    : { onClick: () => tirar(f), "aria-label": `Tirar o filtro ${f.label}`, title: "Tirar este filtro" })}
                   className="text-ink-subtle hover:text-ink rounded p-0.5"><X className="w-3.5 h-3.5" /></button>
               </div>
               {f.render()}
@@ -213,6 +258,12 @@ export function FiltroCanceladosUrl({ navegar, rotulo = "Mostrar cancelados", pa
     </label>
   );
 }
+
+/** O texto da etiqueta: "Cliente: Hospital Central"; sem o nome do valor, só o rótulo do filtro */
+export const textoEtiqueta = (rotulo: string, valor: string | null | undefined) => (valor ? `${rotulo}: ${valor}` : rotulo);
+/** A etiqueta de um intervalo (datas ou valores): "de X até Y", "a partir de X" ou "até Y" */
+export const textoIntervalo = (rotulo: string, de: string | null | undefined, ate: string | null | undefined, formatar: (v: string) => string) =>
+  textoEtiqueta(rotulo, de && ate ? `${formatar(de)} a ${formatar(ate)}` : de ? `a partir de ${formatar(de)}` : ate ? `até ${formatar(ate)}` : null);
 
 /** FiltroDef pronto de "Mostrar cancelados" para o menu "Mais filtros" (Receber, Pagar, Notas, Orçamentos…). */
 export const filtroCancelados = (navegar: Navegar, rotulo = "Mostrar cancelados", param = "cancelados"): FiltroDef => ({

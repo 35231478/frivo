@@ -1,7 +1,7 @@
 /**
  * Extrato e Competência › Importar ▾ (docs/financeiro/paridade-passagem.md, item 3): no Conta Azul o Importar ▾ tem
- * "Com ajuda da IA" e "Por planilha manualmente" (não é OFX). O Frivo liga o "Por planilha manualmente" à importação
- * de receitas que já existe, voltando para a tela de origem; a IA fica para depois.
+ * "Com ajuda da IA" e "Por planilha manualmente" (não é OFX). O Frivo liga o "Por planilha manualmente" à planilha
+ * única de receitas e despesas, voltando para a tela de origem; a IA fica para depois.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -33,10 +33,10 @@ describe("o Importar ▾ nas duas telas", () => {
     ["components/financeiro/competencia-view.tsx", "competencia"],
   ] as const;
 
-  it.each(casos)("%s: só 'Por planilha manualmente', com a permissão do Nova receita", (arquivo, de) => {
+  it.each(casos)("%s: só 'Por planilha manualmente', para quem lança um dos dois lados", (arquivo, de) => {
     const src = ler(arquivo);
     // o perfil somente leitura (Contador) não importa (acesso e contador, PR 3)
-    expect(src).toMatch(/\{p\.podeReceber && !somenteLeitura && \(\s*<MenuAcoes rotulo="Importar"/);
+    expect(src).toMatch(/\{\(p\.podeReceber \|\| p\.podeVerPagar\) && !somenteLeitura && \(\s*<MenuAcoes rotulo="Importar"/);
     expect(src).toContain(`<ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("${de}")}>Por planilha manualmente</ItemMenu>`);
     expect(src).not.toMatch(/OFX|ajuda da IA<\/ItemMenu>/);
   });

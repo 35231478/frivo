@@ -150,6 +150,25 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     expect(await vivas()).toHaveLength(0);
   });
 
+  it("mês fechado pela data da compra: não lança, não refaz, não cancela nem exclui; nada muda", async () => {
+    const ANTIGA = somarDias(HOJE, -40);
+    const p = await nova({ dataCompra: ANTIGA });
+    const ato = await prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: ANTIGA.slice(0, 7), acao: "FECHAR", usuarioId: "uAdm", usuarioNome: "Ana" } });
+    try {
+      const recusas = [
+        await chamar("pedidos-compra", "POST", corpo({ dataCompra: ANTIGA })),
+        await editar(p, { dataCompra: ANTIGA, frete: 40, parcelas: [{ vencimento: VENC[0], valor: 140 }] }),
+        await editar(p, { dataCompra: ANTIGA, movimento: "CANCELADA", motivoCancelamento: "Compra em dobro" }),
+      ];
+      for (const r of recusas) { expect(r.status, JSON.stringify(r.json)).toBe(409); expect(r.json.erro).toMatch(/fechado/i); }
+      const { excluirRegistro } = await import("@/lib/exclusao/servidor");
+      expect(await excluirRegistro("pedido-compra", p.id, { id: "uAdm", empresaId: "e1", permissoes: permissoesTotais() } as any)).toMatchObject({ ok: false, status: 409, erro: expect.stringMatching(/fechado/i) });
+      expect(await prisma.pedidoCompraInterno.count({ where: { empresaId: "e1" } })).toBe(1);
+      expect(await saldo()).toEqual([10, 12]);
+      expect(await vivas()).toHaveLength(2);
+    } finally { await prisma.financeiroFechamento.delete({ where: { id: ato.id } }); }
+  });
+
   it("serviço gera só o financeiro; Gerar financeiro desligado mexe só no estoque", async () => {
     await nova({ tipoCompra: "SERVICO", frete: 0, itens: [{ descricao: "Frete de retorno", quantidade: 1, unidade: "un", valorEstimado: 120 }] });
     expect(await prisma.movimentacaoEstoque.count()).toBe(0);

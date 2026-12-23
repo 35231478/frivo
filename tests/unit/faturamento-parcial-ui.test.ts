@@ -114,7 +114,7 @@ describe("Bloco de faturamento (P5)", () => {
     expect(txt($("[data-resumo-faturamento]"))).toMatch(/^Total R\$\s?1\.000,00$/);
     expect(txt($("[data-secao-faturamento] .flex")).match(/Faturado/g)).toHaveLength(1);
     expect($$("[data-historico-faturas] [data-fatura]").map((l) => txt(l.querySelector("[data-rotulo-fatura]")))).toEqual(["Fatura 2026-0012", "Fatura 2026-0015"]);
-    expect($$("[data-historico-faturas] [data-tom]").map(txt)).toEqual(["Pago", "Pedido recebido"]);
+    expect($$("[data-historico-faturas] [data-tom]").map(txt)).toEqual(["Pago", "A emitir"]);
     expect($("[data-faturar]")).toBeNull();
     expect($("[data-faturar-parcial]")).toBeNull();
     expect($("[data-faturar-parcelas]")).toBeNull();

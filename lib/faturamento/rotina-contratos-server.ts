@@ -67,6 +67,7 @@ async function avancar(ex: Execucao): Promise<boolean> {
       const r = await gerarMedicaoDeContratos({ empresaId: ct.empresaId, cliente: ct.cliente, contratos: [ct], ano, mes, porContrato: true });
       if (r.status === "sem-itens") { await encerrar(ex.id, "CANCELADA", "O contrato está sem valor de cobrança."); return false; }
       if (r.status === "conta-lancada") { await encerrar(ex.id, "CANCELADA", `Já cobrado na conta ${r.conta.numero}.`); return false; }
+      if (r.status === "mes-fechado") { await pendencia(ex, r.erro); return false; }
       if (r.status === "item-faturado") throw new Error("Uma OS do contrato entrou em outra medição enquanto esta era montada.");
       if (r.status === "ja-cobrado" && r.medicao.contratoId !== ct.id) {
         await encerrar(ex.id, "CANCELADA", `Cobrado à mão na medição ${r.medicao.numero}, junto com outros contratos do cliente.`);

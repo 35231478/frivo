@@ -62,6 +62,7 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 5: ações pelo chat (PostgreSQL real)"
       await prisma.cliente.create({ data: { id: `c-${e}`, empresaId: e, nome: "Padaria Pão Quente", cpfCnpj: `1${e}` } });
       await prisma.unidade.create({ data: { id: `un-${e}`, empresaId: e, clienteId: `c-${e}`, nome: "Loja Centro" } });
       await prisma.tecnico.create({ data: { id: `t-${e}`, empresaId: e, nome: "Rafael Souza", cpf: `9${e}`, telefone: "1", email: `rafael-${e}@x.com` } });
+      await prisma.tipoOs.create({ data: { id: `to-${e}`, empresaId: e, nome: "Corretiva", colaboradoresCompetentes: { connect: { id: `t-${e}` } } } });
       await prisma.empresaModulo.create({ data: { empresaId: e, modulo: "frivoIa", ativo: true } });
     }
     await prisma.usuario.create({ data: { id: "uT", empresaId: "e1", nome: "Rafael", email: "uT@x.com", senha: "x", role: "TECNICO" } });
@@ -92,7 +93,7 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 5: ações pelo chat (PostgreSQL real)"
       const p = r.dados.proposta;
       expect(p.tipo).toBe("criar_os");
       expect(p.token).toMatch(/\./);
-      expect(p.linhas).toEqual(expect.arrayContaining(["Cliente: Padaria Pão Quente", "Local: Loja Centro", "Quem executa: Rafael Souza", "Prioridade: Normal"]));
+      expect(p.linhas).toEqual(expect.arrayContaining(["Cliente: Padaria Pão Quente", "Local: Loja Centro", "Tipo de OS: Corretiva", "Quem executa: Rafael Souza", "Prioridade: Normal"]));
       expect(p.linhas.find((l: string) => l.startsWith("Quando:"))).toMatch(/às 10:00$/);
       expect(p.avisos[0]).toBe(`Rafael Souza já tem 1 visita em ${AMANHA.slice(8, 10)}/${AMANHA.slice(5, 7)}: 08:00.`);
       expect(await prisma.ordemServico.count()).toBe(antes);
@@ -112,6 +113,15 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 5: ações pelo chat (PostgreSQL real)"
       expect(r.dados).toEqual({ escolher: "cliente", opcoes: ["Mercado Bom Preço (Cliente)", "Mercado Bom Preço Filial (Cliente)"] });
       expect((await preparar("preparar_os", { cliente: "Padaria", descricao: "Câmara fria parada" })).dados.faltando).toMatch(/quem executa/);
       expect((await preparar("preparar_os", { cliente: "Padaria", descricao: "Câmara fria", tecnico: "Rafael", data: AMANHA })).dados.faltando).toMatch(/horário/);
+    });
+
+    it("com mais de um tipo de OS: vale o que a pessoa disse; sem dizer e sem histórico no cliente, a pessoa escolhe", async () => {
+      await prisma.tipoOs.create({ data: { id: "to-prev", empresaId: "e1", nome: "Preventiva", colaboradoresCompetentes: { connect: { id: "t-e1" } } } });
+      try {
+        const base = { cliente: "Padaria", descricao: "Ar da loja pingando", tecnico: "Rafael" };
+        expect((await preparar("preparar_os", base)).dados).toEqual({ escolher: "tipo de OS", opcoes: ["Corretiva", "Preventiva"] });
+        expect((await preparar("preparar_os", { ...base, tipo: "preventiva" })).dados.proposta.linhas).toContain("Tipo de OS: Preventiva");
+      } finally { await prisma.tipoOs.delete({ where: { id: "to-prev" } }); }
     });
 
     it("isolamento: o cliente de outra empresa não é achado", async () => {

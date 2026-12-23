@@ -96,12 +96,14 @@ describe.skipIf(!URL_PG)("Conciliação: saldo do dia banco x Frivo (PostgreSQL 
     expect(r!.primeiroDiferente).toBe("2026-12-05");
   });
 
-  it("OFX em dobro (outro identificador): a linha repetida desarruma o banco até ser arquivada", async () => {
-    expect(await importar("c1", ofx([["B1-DUP", "20261203", "300.00", "PIX JOAO"]]))).toMatchObject({ ok: true });
+  it("OFX em dobro (outro identificador): a linha repetida já entra arquivada e não desarruma o banco; restaurada, desarruma", async () => {
+    expect(await importar("c1", ofx([["B1-DUP", "20261203", "300.00", "PIX JOAO"]]))).toMatchObject({ ok: true, novos: 0, arquivados: 1 });
+    const dup = await prisma.extratoItem.findFirst({ where: { idBanco: "B1-DUP" } });
+    expect(dup).toMatchObject({ situacao: "ARQUIVADO", arquivadoMotivo: "REPETIDA" });
+    await prisma.extratoItem.update({ where: { id: dup.id }, data: { situacao: "PENDENTE" } });
     let r = await saldo.saldoDoBancoDaConta("e1", "c1", DEZ, AGORA);
     expect(r!.dias[0]).toMatchObject({ dia: "2026-12-01", banco: 700, diferenca: -300 });
     expect(r!.primeiroDiferente).toBe("2026-12-01");
-    const dup = await prisma.extratoItem.findFirst({ where: { idBanco: "B1-DUP" } });
     await prisma.extratoItem.update({ where: { id: dup.id }, data: { situacao: "ARQUIVADO" } });
     r = await saldo.saldoDoBancoDaConta("e1", "c1", DEZ, AGORA);
     expect(r!.dias[0]).toMatchObject({ banco: 1000, diferenca: 0 });

@@ -18,6 +18,7 @@ import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
  */
 
 import { agendarPush, notificarAtribuicao } from "@/lib/push/eventos";
+import { notificarSaidaDaVisita } from "@/lib/push/saida-visita";
 
 export class ErroTecnicos extends Error {}
 
@@ -121,8 +122,10 @@ export async function resolverTecnicos(
  */
 export async function gravarTecnicos(
   tx: Prisma.TransactionClient, atividadeId: string, r: { responsavel: string | null; outros: string[]; equipeId: string | null; equipeIds?: string[] },
+  /** `avisarSaida: false`: quem chama junta as saídas da ação num aviso só (a troca em lote) */
+  opcoes: { avisarSaida?: boolean } = {},
 ): Promise<string[]> {
-  const antes = await tx.atividadeOs.findUnique({ where: { id: atividadeId }, select: { tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } });
+  const antes = await tx.atividadeOs.findUnique({ where: { id: atividadeId }, select: { empresaId: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } });
   const jaEstavam = new Set([antes?.tecnicoId, ...(antes?.tecnicosEquipe ?? []).map((t) => t.tecnicoId)].filter(Boolean));
   await tx.atividadeOs.update({ where: { id: atividadeId }, data: { tecnicoId: r.responsavel, equipeId: r.equipeId } });
   await tx.atividadeTecnico.deleteMany({ where: { atividadeId } });
@@ -136,6 +139,12 @@ export async function gravarTecnicos(
   await tx.atividadePresente.deleteMany({ where: { atividadeId, tecnicoId: { notIn: ficam } } });
   const novos = [r.responsavel, ...r.outros].filter((t): t is string => !!t && !jaEstavam.has(t));
   if (novos.length) agendarPush(() => notificarAtribuicao(atividadeId, novos));
+  // Quem saiu também é avisado, para não ir ao cliente à toa (relê a atividade, como o de cima)
+  if (antes && opcoes.avisarSaida !== false) {
+    for (const tecnicoId of jaEstavam) {
+      if (tecnicoId && !ficam.includes(tecnicoId)) agendarPush(() => notificarSaidaDaVisita({ empresaId: antes.empresaId, tecnicoId, atividadeIds: [atividadeId], trocou: novos.length > 0 }));
+    }
+  }
   return novos;
 }
 

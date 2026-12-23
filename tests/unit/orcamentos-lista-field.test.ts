@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { condicoesChips, escreverLista, lerLista, OPCOES_SITUACOES, pedeCancelados, valorDaEtiqueta } from "@/lib/orcamentos/filtros-chips";
+import { condicoesChips, escreverLista, lerLista, OPCOES_SITUACOES, pedeCancelados } from "@/lib/orcamentos/filtros-chips";
 import { whereOrcamentos } from "@/lib/listas/filtros";
 
 const raiz = path.resolve(__dirname, "../..");
@@ -43,10 +43,10 @@ describe("chips da lista de orçamentos", () => {
     ]);
   });
 
-  it("Etiquetas do cliente: qualquer uma das escolhidas, também a que tem vírgula ou porcentagem no nome", () => {
-    const nomes = ["Condomínio, síndico", "100%", "50%2C", "VIP"];
-    expect(condicoesChips({ etiquetaCliente: escreverLista(nomes.map(valorDaEtiqueta)) ?? undefined }, hoje)).toEqual([{ cliente: { etiquetas: { hasSome: nomes } } }]);
-    expect(whereOrcamentos("e1", { etiquetaCliente: "VIP" }, hoje).AND).toContainEqual({ cliente: { etiquetas: { hasSome: ["VIP"] } } });
+  it("Marcadores do cliente: qualquer um dos escolhidos", () => {
+    const doCliente = { cliente: { marcadores: { some: { marcadorId: { in: ["m1", "m2"] } } } } };
+    expect(condicoesChips({ marcadorClienteId: "m1,m2" }, hoje)).toEqual([doCliente]);
+    expect(whereOrcamentos("e1", { marcadorClienteId: "m1,m2" }, hoje).AND).toContainEqual(doCliente);
   });
 
   it("sem Situações, o cancelado fica fora; com Situações, elas decidem", () => {
@@ -83,7 +83,7 @@ describe("alto da lista", () => {
     expect(p).toContain("<BarraDaLista esquerda={faixa} />");
     expect(p).toContain("barra={barraSelecao}");
     expect(p).not.toContain("slotColunas");
-    const ordem = ["situacoes", "moeda", "clienteId", "etiquetaCliente", "marcadorId", "contratanteId", "criadoPorId"].map((param) => p.indexOf(`param: "${param}"`));
+    const ordem = ["situacoes", "moeda", "clienteId", "marcadorId", "marcadorClienteId", "contratanteId", "criadoPorId"].map((param) => p.indexOf(`param: "${param}"`));
     expect(ordem.every((i) => i > 0)).toBe(true);
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
   });

@@ -7,6 +7,8 @@ import { regraDeCobranca } from "@/lib/orcamentos/materiais";
 import { regraDoContrato } from "@/lib/contratos/materiais-campo";
 import { contratoDaOs, materiaisConferidosDaOs } from "@/lib/contratos/materiais-campo-server";
 import { notFound } from "next/navigation";
+import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
+import { fotosDosUsuarios } from "@/lib/usuario/foto-server";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
@@ -76,7 +78,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
           tipoOs: { select: { id: true, nome: true, cor: true } },
           // Parte 7: a Classificação (Editar atividade)
           classificacao: { select: { id: true, nome: true } },
-          tecnico: { select: { id: true, nome: true, especialidades: true, avatar: true } },
+          tecnico: { select: { id: true, nome: true, especialidades: true } },
           equipe: { select: { id: true, nome: true, cor: true } },
           tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
           // A9: todas as equipes escolhidas e quem estava (informado pelo app)
@@ -119,7 +121,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
           fotos: { orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true } },
         },
       },
-      historico: { include: { usuario: { select: { nome: true } } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
+      historico: { include: { usuario: { select: { id: true, nome: true } } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
       // Etapas com prazo (modelos de etapas): o Resumo conta as atrasadas e traz a gestão (cartão "Etapas com prazo")
       prazos: { select: { id: true, status: true } },
       orcamentos: {
@@ -159,6 +161,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const [
     [galeria, pedidos], contasReceber, despesasQtd, formulariosQtd, cobranca, cfg, comissaoExecutor, conferencia, pmoc,
     foraDoPlano, obra, vinculosQtd, mesesFechadosDoAtraso, materiaisAFaturar, conversasWhatsapp, avisosChegada, podeFaturarMateriais, garantia,
+    fotosTecnicos, fotosUsuarios,
   ] = await Promise.all([
     // Fotos & anexos do serviço (só metadados; as imagens são servidas à parte)
     Promise.all([carregarGaleria(empresaId, os.id), pedidoDasOs(empresaId, [os.id])]),
@@ -187,7 +190,10 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       const nadaACobrar = os.status === "CONCLUIDA" && !fatura && (os.emGarantia || (
         faturamento ? faturamento.total <= 0 && faturamento.faturas.length === 0
           : !!os.contrato && (await itensFaturaveisDaOs(os.id).then(({ itens, adicionais }) => itens.length === 0 && adicionais.length === 0))));
-      return { fatura: veCobranca ? fatura : faturaSemValor(fatura), notaEmitida, faturamento, nadaACobrar };
+      // Os itens executados pelo preço que a fatura usa (o aprovado no orçamento de origem): o painel Conferir soma por ele
+      const precosAprovados = veCobranca && os.orcamentoOrigem && os.status === "CONCLUIDA"
+        ? Object.fromEntries((await itensFaturaveisDaOs(os.id)).itens.map((i) => [i.id, { valorUnitario: Number(i.valorUnitario), valorTotal: Number(i.valorTotal) }])) : null;
+      return { fatura: veCobranca ? fatura : faturaSemValor(fatura), notaEmitida, faturamento, nadaACobrar, precosAprovados };
     })(),
     // E4.2: a amarra da empresa (a central mostra "não conclui sem isso" quando ligada)
     prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true, orcamentoCobrancaMateriais: true, conversaOsAtiva: true, osAndamentoAoVivo: true } }),
@@ -230,8 +236,13 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     pode(u.permissoes, "financeiro", "medicoes", u.role) ? temModulo(empresaId, "financeiro") : false,
     // Lote 8: a garantia no topo da OS (OS de garantia, serviço anterior em garantia, equipamento e peças). Tolerante
     osJaFaturada(os.id).then((f) => garantiaNaOs(empresaId, os, { verCusto: usuarioVeCustoDeCompra(u), temFatura: !!f, podeCortesia: pode(u.permissoes, "ordens", "garantiaCortesia", u.role) })).catch(() => null),
+    // As fotos de quem executa e de quem fez cada registro do Histórico, por endereço (nunca o base64 dentro da página)
+    fotosDosColaboradores(os.atividades.flatMap((a) => [a.tecnico?.id, ...a.tecnicosEquipe.map((t) => t.tecnico.id)]).filter((x): x is string => !!x)).catch(() => new Map<string, string>()),
+    fotosDosUsuarios(empresaId, os.historico.map((h) => h.usuarioId)).catch(() => new Map<string, string>()),
   ]);
   const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;
+  for (const a of os.atividades) for (const t of [a.tecnico, ...a.tecnicosEquipe.map((x) => x.tecnico)]) if (t) Object.assign(t, { avatar: fotosTecnicos.get(t.id) ?? null });
+  for (const h of os.historico) if (h.usuario) Object.assign(h.usuario, { avatar: fotosUsuarios.get(h.usuario.id) ?? null });
   // A19: o "Em andamento" ao vivo no cabeçalho (a atividade correndo sem pausa; chave da empresa, padrão ligada)
   const aoVivoDesde = (cfg?.osAndamentoAoVivo ?? true)
     ? inicioAoVivo(os.atividades.map((a) => ({ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, pausada: a.pausas.some((p) => !p.fim) })))
@@ -242,7 +253,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, garantia, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { contaPagarSchema, diaDoCalendario } from "@/lib/validations";
+import { comDocumento } from "@/lib/importacoes/vincular-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { marcarFornecedorAoLancar } from "@/lib/clientes/perfis-server";
 import { podePerfilFornecedor } from "@/lib/clientes/perfis";
@@ -26,6 +27,8 @@ import { criarRepeticaoPagar } from "@/lib/financeiro/conta-pagar-recorrencia-se
 import { condicoesDaFolha, recusaVirarFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
+import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
+import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 /**
  * O corpo + o rateio (P3): a conta dividida entre categorias (e cada linha entre centros). Com ele, a categoria e o
@@ -77,8 +80,17 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  return comRecusaDaConta(() => lancar(req));
+}
+
+async function lancar(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
+  // Salvo a partir de um documento de Importações (documentoImportadoId): o arquivo vira o anexo da conta
+  return comDocumento(req, "DESPESA", guard.session.user, () => criarConta(req, guard));
+}
+
+async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<typeof exigirPermissao>>, { session: unknown }>) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json());
@@ -197,6 +209,7 @@ export async function POST(req: NextRequest) {
   if (!parcelado) {
     // Com rateio: a conta e as linhas na MESMA transação. "Pago": o pagamento também (ou tudo, ou nada)
     const conta = await prisma.$transaction(async (tx) => {
+      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento]);
       const c = await tx.contaPagar.create({ data: { ...dados, ...boleto.dados } });
       if (rateios[0]) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas: rateios[0] });
       if (!d.baixaEm) return c;
@@ -215,6 +228,7 @@ export async function POST(req: NextRequest) {
   // Parcelado: cada parcela é uma conta a pagar inteira, todas na MESMA transação (ou todas, ou nenhuma), apontando
   // para a 1ª (lib/financeiro/nova-despesa.ts)
   const contas = await prisma.$transaction(async (tx) => {
+    await exigirMesAberto(tx, empresaId, parcelasDaDespesa(numero, d.parcelas!).map((p) => dados.dataCompetencia ?? p.dataVencimento));
     const criadas: Awaited<ReturnType<typeof tx.contaPagar.create>>[] = [];
     for (const [i, p] of parcelasDaDespesa(numero, d.parcelas!).entries()) {
       const lancamentoId: string | undefined = criadas[0]?.id;
