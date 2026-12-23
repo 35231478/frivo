@@ -1,6 +1,6 @@
 # Caçada, 10ª volta: assinatura do Frivo, contrato vindo de proposta, comissões e reembolso
 
-Base: a branch da 9ª volta (`claude/cacada-financeiro9`) com o master. Sem SQL.
+Base: a branch da 9ª volta (`claude/cacada-financeiro9`). Sem SQL.
 
 | Item | Gravidade | Onde | O que acontecia | Agora |
 |---|---|---|---|---|
