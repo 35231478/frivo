@@ -151,6 +151,7 @@ describe.skipIf(!URL_PG)("NFS-e: cancelar nota autorizada (PostgreSQL real, Plug
     vi.stubGlobal("fetch", vi.fn(fetchFalso));
     vi.stubEnv("PLUGNOTAS_API_TOKEN", TOKEN);
     vi.stubEnv("PLUGNOTAS_API_URL", "");
+    vi.stubEnv("PLUGNOTAS_API_TOKEN_PRODUCAO", "tok-producao-NAO-USAR");
     vi.stubEnv("NFSE_EMISSAO_PRODUCAO", "");
     (await import("@/lib/nfse/cidade-server")).limparCacheCidades();
     pn.notas.clear(); pn.envios = []; pn.chamadas = []; pn.seq = 0; pn.cancelamentos = [];
@@ -320,6 +321,16 @@ describe.skipIf(!URL_PG)("NFS-e: cancelar nota autorizada (PostgreSQL real, Plug
     expect((await medicao()).nfNumero).toBe("1002");
   });
 
+  it("cancelada sem marcar efeito nenhum: a fatura fica como está e os serviços ficam livres para uma nota nova", async () => {
+    const [n1] = await autorizarAsDuas();
+    await acao(n1.id, { acao: "cancelar", codigo: "1", motivo: MOTIVO });
+    expect((await medicao()).nfNumero).toBe("1001, 1002");
+    const r = await emitir();
+    expect([r.status, r.json?.pendencias ?? null]).toEqual([201, null]);
+    expect(pn.envios.at(-1)).toHaveLength(1);
+    expect(pn.envios.at(-1)[0].idNotaSubstituida).toBeUndefined();
+  });
+
   it("cidade sem cancelamento pelo emissor: a via é a prefeitura", async () => {
     pn.cidades["5220454"] = { nome: "Senador Canedo", uf: "GO", cancelamento: false };
     const [n1] = await autorizarAsDuas();
@@ -387,7 +398,13 @@ describe.skipIf(!URL_PG)("NFS-e: cancelar nota autorizada (PostgreSQL real, Plug
     const r = await acao(n1.id, { acao: "cancelar", codigo: "1", motivo: MOTIVO });
     expect([r.status, r.json.erro]).toEqual([409, "O cancelamento em Produção ainda não está liberado: nesta fase, só notas de Homologação."]);
     expect(pn.cancelamentos).toEqual([]);
+    // NENHUMA chamada ao PlugNotas de Produção, nem de leitura (o servidor engole a falha: conta o que tentou sair)
+    expect((fetch as any).mock.calls.map((c: any[]) => String(c[0])).filter((u: string) => !u.startsWith(BASE))).toEqual([]);
     expect((await prisma.notaFiscal.findUnique({ where: { id: n1.id } })).cancelamentoStatus).toBeNull();
+    // Pedido que ficou aberto: a consulta também não sai
+    await prisma.notaFiscal.update({ where: { id: n1.id }, data: { cancelamentoStatus: "PENDENTE", cancelamentoProtocolo: "prot-x" } });
+    await acao(n1.id, { acao: "consultar" });
+    expect((fetch as any).mock.calls.map((c: any[]) => String(c[0])).filter((u: string) => !u.startsWith(BASE))).toEqual([]);
     logar(SO_FISCAL);
     expect((await contexto(n1.id)).status).toBe(403);
     expect((await acao(n1.id, { acao: "cancelar", codigo: "1", motivo: MOTIVO })).status).toBe(403);

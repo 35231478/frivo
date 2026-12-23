@@ -36,6 +36,8 @@ export class ErroCancelamento extends Error {
 interface Ator { id: string | null; empresaId: string }
 
 const producaoLiberada = () => process.env.NFSE_EMISSAO_PRODUCAO === "liberada";
+/** Nota de Produção com a Produção fechada: nenhuma chamada sai daqui, nem de leitura */
+const producaoFechada = (n: { ambiente: string }) => n.ambiente === "PRODUCAO" && !producaoLiberada();
 const MAX_PROTOCOLO = 60;
 
 const SELECT_NOTA = {
@@ -91,12 +93,13 @@ async function regrasDaNota(n: NotaCarregada) {
     where: { empresaId: n.empresaId }, select: { codigoMunicipio: true, emitenteCnpj: true, cancelamentoPrazoTipo: true, cancelamentoPrazoValor: true },
   });
   const ambiente = n.ambiente as Ambiente;
+  const fechada = producaoFechada(n);
   const regra: RegraPrazo = { tipo: (fiscal?.cancelamentoPrazoTipo as TipoPrazo | null) ?? null, valor: fiscal?.cancelamentoPrazoValor ?? null };
   // O emissor fora do ar não impede o pedido: sem a regra da cidade, quem decide é a prefeitura (a resposta volta aqui)
-  const cidade = fiscal?.codigoMunicipio
+  const cidade = !fechada && fiscal?.codigoMunicipio
     ? ((await cidadeDoEmissor(ambiente, fiscal.codigoMunicipio).catch(() => null)) as CidadeCancelamento | null)
     : null;
-  const padraoNacional = fiscal?.emitenteCnpj ? await consultarEmpresa(ambiente, fiscal.emitenteCnpj).then(emiteNoPadraoNacional, () => false) : false;
+  const padraoNacional = !fechada && fiscal?.emitenteCnpj ? await consultarEmpresa(ambiente, fiscal.emitenteCnpj).then(emiteNoPadraoNacional, () => false) : false;
   return { regra, cidade, padraoNacional };
 }
 
@@ -125,7 +128,7 @@ export async function contextoCancelamento(empresaId: string, notaId: string, ag
     situacao: { ...situacao, prazoAte: situacao.prazoAte?.toISOString() ?? null },
     efeitos: opcoesDeEfeito(contextoDosEfeitos(n)),
     motivos: MOTIVOS_CANCELAMENTO,
-    producaoFechada: n.ambiente === "PRODUCAO" && !producaoLiberada(),
+    producaoFechada: producaoFechada(n),
   };
 }
 export type ContextoCancelamento = Awaited<ReturnType<typeof contextoCancelamento>>;
@@ -156,7 +159,7 @@ export async function pedirCancelamento(ator: Ator, notaId: string, corpo: { cod
   const s = situacaoDoCancelamento(n, cidade, regra, { padraoNacional, agora });
   if (!s.pode) throw new ErroCancelamento(s.motivo ?? "Esta nota não pode ser cancelada.", 409);
   if (s.via !== "EMISSOR") throw new ErroCancelamento(s.motivo ?? "O cancelamento desta nota é feito na prefeitura.", 409);
-  if (n.ambiente === "PRODUCAO" && !producaoLiberada()) {
+  if (producaoFechada(n)) {
     throw new ErroCancelamento("O cancelamento em Produção ainda não está liberado: nesta fase, só notas de Homologação.", 409);
   }
   conferirEfeitos(n, efeitos);
@@ -205,6 +208,7 @@ export async function pedirCancelamento(ator: Ator, notaId: string, corpo: { cod
 export async function atualizarCancelamento(notaId: string, usuarioId: string | null, agora = new Date(), o: { forcar?: boolean } = {}) {
   const n = await prisma.notaFiscal.findUnique({ where: { id: notaId }, select: SELECT_NOTA });
   if (!n || !pedidoEmAndamento(n.cancelamentoStatus)) return n?.cancelamentoStatus ?? null;
+  if (producaoFechada(n)) return n.cancelamentoStatus;
   if (!o.forcar && n.ultimaConsultaEm && agora.getTime() - n.ultimaConsultaEm.getTime() < INTERVALO_CONSULTA_CANCELAMENTO_MS) return n.cancelamentoStatus;
   await prisma.notaFiscal.update({ where: { id: n.id }, data: { consultas: { increment: 1 }, ultimaConsultaEm: agora } });
   const ambiente = n.ambiente as Ambiente;
@@ -345,7 +349,7 @@ export async function iniciarSubstituicao(ator: Ator, notaId: string, corpo: { c
   const s = situacaoDoCancelamento(n, cidade, regra, { padraoNacional, agora });
   if (!s.pode) throw new ErroCancelamento(s.motivo ?? "Esta nota não pode ser substituída.", 409);
   if (s.via !== "EMISSOR" || !s.substituir) throw new ErroCancelamento("Esta prefeitura não aceita nota substituta (ou o prazo terminou): use o cancelamento.", 409);
-  if (n.ambiente === "PRODUCAO" && !producaoLiberada()) throw new ErroCancelamento("A substituição em Produção ainda não está liberada: nesta fase, só notas de Homologação.", 409);
+  if (producaoFechada(n)) throw new ErroCancelamento("A substituição em Produção ainda não está liberada: nesta fase, só notas de Homologação.", 409);
   const { count } = await prisma.notaFiscal.updateMany({
     where: { id: n.id, empresaId: ator.empresaId, status: "CONCLUIDO", OR: [{ cancelamentoStatus: null }, { cancelamentoStatus: "REJEITADO" }] },
     data: {
