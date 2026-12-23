@@ -57,7 +57,7 @@ export function PortalDefinirSenhaForm({ erroDoLink, convite }: { erroDoLink?: s
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="space-y-5" noValidate>
       <div>
-        <h2 className="text-lg font-semibold text-ink" data-titulo-senha={convite ? "convite" : "recuperacao"}>{convite ? "Criar sua senha" : "Criar nova senha"}</h2>
+        <h2 className="text-lg font-semibold text-ink" data-titulo-senha={convite ? "convite" : "recuperacao"}>{convite ? "Criar a senha" : "Criar nova senha"}</h2>
         <p className="text-sm text-ink-muted mt-1">{convite ? `Primeiro acesso de ${primeiroNome(convite.nome)}. Escolha a senha de entrada no portal.` : "Escolha a senha de acesso ao portal."}</p>
       </div>
       <ResumoDeErros className="py-2.5 px-3" />

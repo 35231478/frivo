@@ -136,7 +136,10 @@ describe("clientes (dedup por CNPJ/CPF)", () => {
   });
 
   it("CSV com ; e cabeçalho por apelido (CPF/CNPJ, Razão Social) também funciona", async () => {
-    const arq = new File([`Razão Social;CPF/CNPJ;UF\nPadaria Pão Quente;${formatarDocumento(CNPJ_B)};mg\n`], "x.csv");
+    // O CNPJ_B é também do fornecedor Frigelar desta empresa: sem a coluna perfil, não vira cliente (mudança de sistema)
+    const soCliente = await previa("clientes", new File([`Razão Social;CPF/CNPJ;UF\nPadaria Pão Quente;${formatarDocumento(CNPJ_B)};mg\n`], "x.csv"));
+    expect(soCliente.json.analise.linhas[0].erros).toEqual(["cnpj_cpf: é do fornecedor “Frigelar”, que não é cliente. Se ele também é cliente, acrescente a coluna perfil com “Cliente e fornecedor”."]);
+    const arq = new File([`Razão Social;CPF/CNPJ;UF;Perfil\nPadaria Pão Quente;${formatarDocumento(CNPJ_B)};mg;Cliente e fornecedor\n`], "x.csv");
     const p = await previa("clientes", arq);
     expect(p.status).toBe(200);
     // CNPJ_B existe só na OUTRA empresa: aqui vira "criar", nunca "atualizar" o cadastro dela
