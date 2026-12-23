@@ -118,7 +118,7 @@ describe("o alto da lista", () => {
   const abrir = async (busca = "", aba: "clientes" | "fornecedores" = "clientes") => {
     nav.busca = busca;
     const topo = createElement(TopoListaClientes, { podeCriar: true, total: 3, aba, abas: [{ id: "todos", n: 5 }, { id: "clientes", n: 3 }, { id: "fornecedores", n: 2 }], situacoes: { ativo: 3, inativo: 1 }, lugares: { cidades: ["Campinas"], paises: ["Brasil"] } });
-    await montar(createElement(PermissoesProvider, { permissoes: montarPermissoes("ADMIN" as never, null), role: "ADMIN", children: createElement(ListaUrl, { chave: "clientes", paramBusca: "busca", qAtual: "", rota: "/clientes", children: topo }) } as never));
+    await montar(createElement(PermissoesProvider, { permissoes: montarPermissoes({}), role: "ADMIN", children: createElement(ListaUrl, { chave: "clientes", paramBusca: "busca", qAtual: "", rota: "/clientes", children: topo }) } as never));
     await esperar();
   };
   const links = () => [...document.querySelectorAll("[data-exportar-cadastros]")].map((a) => a.getAttribute("href"));
