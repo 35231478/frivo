@@ -8,7 +8,7 @@ import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
 /** O PDF ou a foto do pedido do cliente (?inline=1 abre no navegador) */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barreira = barreiraPedidos(session); // SEG-18
   if (barreira) return barreira;
   const { id } = await params;

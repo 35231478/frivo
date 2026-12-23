@@ -19,7 +19,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { tipoOsId } = parsed.data;
 
   const [tecnico, tipo] = await Promise.all([

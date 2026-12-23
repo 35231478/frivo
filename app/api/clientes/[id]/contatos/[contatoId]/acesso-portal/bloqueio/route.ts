@@ -18,7 +18,7 @@ type Params = { params: Promise<{ id: string; contatoId: string }> };
  */
 async function trocarBloqueio(bloquear: boolean, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, contatoId } = await params;

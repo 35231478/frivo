@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "IA não configurada. Fale com o administrador." }, { status: 503 });
 
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { osId, ...entrada } = parsed.data;
 
   const os = osId && (await noEscopo(u, "ordem", osId)) ? await contextoDaOs(osId, ctx.empresaId) : null; // COM-1

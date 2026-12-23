@@ -7,7 +7,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schemaAutomacao.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { id } = await params;
   const u = g.session.user!;
   const r = await salvarAutomacao({ empresaId: u.empresaId, usuarioId: u.id ?? null, id, dados: parsed.data });

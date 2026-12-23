@@ -79,7 +79,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!ator) return resposta;
   const pedido = await req.json().catch(() => null);
   const texto = typeof pedido?.texto === "string" ? pedido.texto.trim() : null;
-  if (texto === null) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (texto === null) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (texto.length > RESUMO_MAX) return NextResponse.json({ erro: `O resumo tem no máximo ${RESUMO_MAX} caracteres.` }, { status: 400 });
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId: ator.empresaId }, select: { id: true } });
   if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });

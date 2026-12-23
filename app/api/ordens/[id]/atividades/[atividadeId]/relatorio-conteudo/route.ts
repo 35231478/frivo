@@ -112,7 +112,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
 
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { equipamentos, relatorioTexto, ...campos } = lido.data;
 
   const atual = await daEmpresa(empresaId, id, atividadeId);

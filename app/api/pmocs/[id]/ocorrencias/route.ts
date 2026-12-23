@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const parsed = ocorrenciaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const user = guard.session.user!;
   return responder(() => criarOcorrencia(id, { empresaId: user.empresaId, usuarioId: user.id, escopoOrdens: filtroOrdensQueVe(user) }, parsed.data), 201);
 }

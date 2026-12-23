@@ -66,7 +66,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+    return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   }
   const d = parsed.data;
 

@@ -48,7 +48,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!ve) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   }
   const parsed = comentarioSchema.safeParse({ clientId: randomUUID().replace(/-/g, ""), ...resto });
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   // CHAT-2 (PR B): na conversa de um setor (quem atende; setor inativo: só leitura)
   if (setorId) {
     const s = await escreverNoSetor({ empresaId: g.quem.empresaId, usuarioId: g.quem.id, origem: "ESCRITORIO", setorId: setorId as string, paraUsuarioId: usuarioId,

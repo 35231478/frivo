@@ -28,6 +28,6 @@ export async function POST(req: NextRequest, { params }: Params) {
   const corpo = await req.json().catch(() => ({}));
   if (corpo?.sugeridos === true) return responderAmbiente(() => incluirSugeridos(id, ator));
   const parsed = ambienteSchema.safeParse(corpo);
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   return responderAmbiente(() => criarAmbiente(id, ator, parsed.data), 201);
 }

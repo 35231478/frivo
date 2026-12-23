@@ -161,7 +161,7 @@ describe.skipIf(!URL_PG)("Leva 7B — Comprar (PostgreSQL real)", () => {
     expect((await pedirSugestoes()).status).toBe(403);
     sessao.atual = null;
     const semSessao = await pedirSugestoes();
-    expect([semSessao.status, semSessao.json.erro]).toEqual([401, "Acesso não autorizado. Entre de novo."]);
+    expect([semSessao.status, semSessao.json.erro]).toEqual([401, "Sessão encerrada. Entre de novo."]);
   });
 
   it("nada atravessa de outra empresa: a nota da e1 não é vista pela e2", async () => {

@@ -19,7 +19,7 @@ const NA_VISUALIZACAO = 3;
  */
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user!;
   const podeVer = (modulo: string, acao: Acao) => pode(u.permissoes, modulo, acao, u.role);
   if (!podeVer("clientes", "visualizar")) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });

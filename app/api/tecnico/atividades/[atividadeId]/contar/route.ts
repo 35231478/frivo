@@ -40,7 +40,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const { atividadeId } = await params;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const ctx = await carregarContexto(atorDaSessao(guard.session), atividadeId, corpo.data.equipamentoId ? { equipamentoId: corpo.data.equipamentoId } : {});
   if (!ctx.ok) return ctx.resposta;
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {

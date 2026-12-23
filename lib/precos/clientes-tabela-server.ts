@@ -62,7 +62,7 @@ export type ResultadoVinculo =
  * novo (a mesma regra do cadastro do cliente), mas pode perder os que tem.
  */
 export async function gravarClientesDaTabela(empresaId: string, tabelaId: string, clienteIds: unknown): Promise<ResultadoVinculo> {
-  if (!Array.isArray(clienteIds) || clienteIds.some((x) => typeof x !== "string")) return { ok: false, status: 400, erro: "Dados inválidos. Revise os campos e tente de novo." };
+  if (!Array.isArray(clienteIds) || clienteIds.some((x) => typeof x !== "string")) return { ok: false, status: 400, erro: "Dados inválidos. Confira os campos e tente de novo." };
   const ids = [...new Set(clienteIds as string[])];
   const tabela = await prisma.tabelaPreco.findFirst({ where: { id: tabelaId, empresaId }, select: { id: true, ativo: true } });
   if (!tabela) return { ok: false, status: 404, erro: "Tabela não encontrada. Atualize a página." };

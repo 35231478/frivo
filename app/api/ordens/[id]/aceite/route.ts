@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { ator, resposta } = await guardaDoAceite(id, "editar");
   if (!ator) return resposta;
   const parsed = aceiteLocalSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   return responderAceite(async () => {
     const r = await registrarAceiteLocal(
       { empresaId: ator.empresaId, usuarioId: ator.usuarioId, osId: id, exigirOsConcluida: true, vistoPeloEscritorio: !ator.restrito }, parsed.data,

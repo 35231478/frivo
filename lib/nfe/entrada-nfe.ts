@@ -53,4 +53,4 @@ export const loteNfeSchema = z.object({
 });
 
 /** A primeira mensagem de erro da validação, para a tela */
-export const erroDaValidacao = (e: z.ZodError) => e.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.";
+export const erroDaValidacao = (e: z.ZodError) => e.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.";

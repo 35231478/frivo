@@ -17,7 +17,7 @@ const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta a
 
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return barrado;
   const { id } = await params;
@@ -36,7 +36,7 @@ export async function GET(_: NextRequest, { params }: Params) {
  */
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return barrado;
   const { id } = await params;

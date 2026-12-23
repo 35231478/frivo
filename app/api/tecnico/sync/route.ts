@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   // CHAT-1.2: o app falou com o servidor (a presença que o escritório vê)
   await registrarContato(guard.session.user.id);
   const parsed = loteSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const ator = atorDaSessao(guard.session);
   const { permissoes, role } = guard.session.user;
   const gravaOs = pode(permissoes as Permissoes, "ordens", "editar", role) || pode(permissoes as Permissoes, "ordens", "concluir", role);

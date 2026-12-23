@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   const d = parsed.data;
   let contaBancaria: Awaited<ReturnType<typeof contaBancariaParaGravar>> | null = null;
   if (d.contaBancariaId !== undefined) {

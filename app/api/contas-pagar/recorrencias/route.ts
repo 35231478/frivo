@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
   const folha = await recusaVirarFolha(guard.session.user, d);
   if (folha) return folha;

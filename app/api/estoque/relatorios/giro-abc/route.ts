@@ -16,7 +16,7 @@ import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user!;
   if (!pode(u.permissoes, "estoque", "visualizar", u.role) || !usuarioVeCustoDeCompra(u)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   if (!(await temModulo(u.empresaId, "estoque"))) return NextResponse.json({ erro: "Módulo desligado. Ligue em Configurações › Módulos." }, { status: 403 });

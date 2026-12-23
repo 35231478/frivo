@@ -10,7 +10,7 @@ type Params = { params: Promise<{ id: string }> };
 // Lista as preferências de comunicação do cliente (contato × tipo × canal).
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "visualizar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
@@ -30,7 +30,7 @@ export async function GET(_: NextRequest, { params }: Params) {
 // Substitui todas as preferências de comunicação do cliente (bulk replace).
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;

@@ -68,7 +68,7 @@ const CAMPOS_LISTA_MINIMA = { id: true, nome: true, nomeFantasia: true, cpfCnpj:
 
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const { permissoes, role } = session.user!;
   // PMOC: o editor do plano escolhe o cliente (a lista é só o básico: nome, documento, telefone e cidade)
   const listaBasica = LEITURA_CLIENTES.some(([m, a]) => pode(permissoes, m, a, role));
@@ -102,7 +102,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "criar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 

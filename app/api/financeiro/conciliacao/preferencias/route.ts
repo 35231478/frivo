@@ -17,7 +17,7 @@ export async function PUT(req: NextRequest) {
   const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const u = g.session.user!;
   await salvarPreferencias(u.empresaId, u.id ?? null, parsed.data);
   return NextResponse.json(parsed.data);

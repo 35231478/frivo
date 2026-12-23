@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
   const g = await guardaDoDono();
   if (g.erro) return g.resposta;
   const parsed = novaSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
   const r = await criarAnotacao(g.quem, {
     tela: d.tela, rota: d.rota, tituloTela: d.tituloTela ?? null, texto: d.texto,

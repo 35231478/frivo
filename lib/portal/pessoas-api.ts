@@ -12,7 +12,7 @@ export const MSG_SEM_PESSOAS = "Só o Administrador do cliente gerencia as pesso
 
 export async function portaDasPessoas(): Promise<{ user: PortalSession["user"] } | { resposta: Response }> {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return { resposta: NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 }) };
+  if (!sessao?.user) return { resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   if (sessao.user.trocarSenha) return { resposta: NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 }) };
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return { resposta: semModulo };

@@ -160,7 +160,7 @@ describe.skipIf(!URL_PG)("Leva 9 — Desempenho: o dinheiro atrás da permissão
     sessao.atual = null;
     for (const [nome, chamada] of ROTAS_DE_DINHEIRO()) {
       const r = await chamada();
-      expect([nome, r.status, r.json?.erro]).toEqual([nome, 401, "Acesso não autorizado. Entre de novo."]);
+      expect([nome, r.status, r.json?.erro]).toEqual([nome, 401, "Sessão encerrada. Entre de novo."]);
     }
     expect(await retrato()).toEqual(antes);
   });

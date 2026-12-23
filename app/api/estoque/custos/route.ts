@@ -14,7 +14,7 @@ import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 export async function GET(req: NextRequest) {
   const session = await auth();
   const u = session?.user;
-  if (!u) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!u) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!podeVerCustoDeCompra((m, a) => pode(u.permissoes as Permissoes, m, a, u.role))) {
     return NextResponse.json({ erro: "Sem permissão para ver custo de compra. Fale com o administrador." }, { status: 403 });
   }

@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!form) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const unidadeId = String(form.get("unidadeId") ?? "");
   if (!unidadeId || !(await localDaEmpresa(empresaId, unidadeId))) return NextResponse.json({ erro: MSG_LOCAL_NAO_ENCONTRADO }, { status: 404 });
   const texto = (k: string) => (typeof form.get(k) === "string" ? String(form.get(k)) : undefined);

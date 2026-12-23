@@ -94,7 +94,7 @@ export type ConfigDocumentosInput = z.infer<typeof configSchema>;
 export function errosDoZod(issues: readonly z.ZodIssue[]): { erro: string; campos: Record<string, string> } {
   const campos: Record<string, string> = {};
   for (const i of issues) { const k = i.path.length ? i.path.join(".") : "geral"; if (!campos[k]) campos[k] = i.message; }
-  return { erro: Object.values(campos)[0] ?? "Dados inválidos. Revise os campos e tente de novo.", campos };
+  return { erro: Object.values(campos)[0] ?? "Dados inválidos. Confira os campos e tente de novo.", campos };
 }
 
 /** Os sites gravados (JSON do banco) como mapa limpo: só texto, só tipos com site */

@@ -23,7 +23,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (!modelo) return NextResponse.json({ erro: "Modelo de checklist não encontrado. Atualize a página." }, { status: 404 });
 
   const parsed = editarSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
 
   if ("ativo" in d) {

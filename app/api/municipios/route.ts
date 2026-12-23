@@ -9,7 +9,7 @@ import { ufDaBusca } from "@/lib/municipios/municipios";
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const ufPedida = req.nextUrl.searchParams.get("uf");
   const uf = ufDaBusca(ufPedida);
   if (ufPedida && !uf) return NextResponse.json({ erro: "UF inválida. Confira o campo." }, { status: 400 });

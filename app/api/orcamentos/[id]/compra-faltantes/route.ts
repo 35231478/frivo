@@ -44,7 +44,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 export async function POST(_req: NextRequest, { params }: Params) {
   const session = await auth();
   const u = session?.user;
-  if (!u) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!u) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!podeSolicitarCompraDoOrcamento(u)) return NextResponse.json({ erro: "Sem permissão para solicitar compra. Fale com o administrador." }, { status: 403 });
   for (const modulo of ["orcamentos", "compras", "estoque"]) {
     const semModulo = await exigirModuloNaApi(u.empresaId, modulo);

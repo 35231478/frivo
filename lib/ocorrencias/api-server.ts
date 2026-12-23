@@ -14,7 +14,7 @@ export const MSG_SEM_TIPO = "Sem permissão para tratar pendências técnicas. F
 
 export async function exigirOcorrencias(): Promise<{ erro: true; resposta: NextResponse } | { erro: false; ator: Ator }> {
   const session = await auth();
-  if (!session?.user?.empresaId || !session.user.id) return { erro: true, resposta: NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 }) };
+  if (!session?.user?.empresaId || !session.user.id) return { erro: true, resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   const tipos = tiposQuePodeTratar(session.user.permissoes as Permissoes, session.user.role);
   if (!tipos.length) return { erro: true, resposta: NextResponse.json({ erro: MSG_SEM_TIPO }, { status: 403 }) };
   if (!(await ocorrenciasLigadas(session.user.empresaId))) return { erro: true, resposta: NextResponse.json({ erro: MSG_DESLIGADAS }, { status: 403 }) };

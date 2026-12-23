@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const body = await req.json();
   const parsed = atividadeSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   // A26: a anterior é da mesma OS; os equipamentos, do cliente da OS e ativos, cada um contando para uma atividade só
   const { atividadeAnteriorId } = parsed.data;
   if (atividadeAnteriorId && !(await prisma.atividadeOs.findFirst({ where: { id: atividadeAnteriorId, ordemServicoId: id, empresaId }, select: { id: true } }))) {

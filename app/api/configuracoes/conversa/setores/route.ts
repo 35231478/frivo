@@ -18,7 +18,7 @@ export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
   const v = setoresSchema.safeParse(await req.json().catch(() => null));
-  if (!v.success) return NextResponse.json({ erro: v.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!v.success) return NextResponse.json({ erro: v.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const erro = await salvarSetores(guard.session.user!.empresaId, v.data);
   if (erro) return NextResponse.json({ erro }, { status: 400 });
   return NextResponse.json(await configuracaoDosSetores(guard.session.user!.empresaId));

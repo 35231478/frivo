@@ -13,7 +13,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const guard = await exigirObraEOs("editar", "criar");
   if (guard.erro) return guard.resposta;
   const parsed = gerarSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { id } = await params;
   return tratar(async () => NextResponse.json(await gerarOs(id, atorDa(guard.session), parsed.data), { status: parsed.data.confirmar ? 201 : 200 }));
 }

@@ -151,7 +151,7 @@ describe("salvar com erro", () => {
   });
 
   it("a resposta antiga do zod (detalhes) também cai no campo", async () => {
-    rotas["POST /api/clientes"] = { status: 400, corpo: { erro: "Dados inválidos. Revise os campos e tente de novo.", detalhes: { formErrors: [], fieldErrors: { nome: ["Nome deve ter pelo menos 2 caracteres"] } } } };
+    rotas["POST /api/clientes"] = { status: 400, corpo: { erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: { formErrors: [], fieldErrors: { nome: ["Nome deve ter pelo menos 2 caracteres"] } } } };
     await montar();
     await digitar(campo("cpfCnpj"), "11.222.333/0001-81");
     await digitar(campo("nome"), "Polar");

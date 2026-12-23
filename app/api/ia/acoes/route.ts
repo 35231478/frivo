@@ -152,7 +152,7 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string): Pro
 
 export async function POST(req: NextRequest) {
   const ctx = await contextoDaSessao();
-  if (!ctx) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!ctx) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!iaLigada(ctx)) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 });
 
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));

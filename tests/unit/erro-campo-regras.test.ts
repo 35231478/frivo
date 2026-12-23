@@ -34,7 +34,7 @@ describe("resumo da faixa do topo", () => {
     expect(r.quantos).toBe("1 campo para corrigir");
   });
   it("o \"Dados inválidos\" genérico (ou a mesma frase do campo) não vira faixa à parte", () => {
-    expect(resumoDosErros({ geral: "Dados inválidos. Revise os campos e tente de novo.", campos: { nome: "Informe o nome." } })!.texto).toBe("Informe o nome.");
+    expect(resumoDosErros({ geral: "Dados inválidos. Confira os campos e tente de novo.", campos: { nome: "Informe o nome." } })!.texto).toBe("Informe o nome.");
     expect(resumoDosErros({ geral: "Informe o nome.", campos: { nome: "Informe o nome." } })!.quantos).toBeNull();
   });
   it("plural e singular", () => {
@@ -49,7 +49,7 @@ describe("resposta de erro da API", () => {
       .toEqual({ geral: null, campos: { cpfCnpj: "CPF/CNPJ já cadastrado" } });
   });
   it("o `detalhes` do zod que as rotas já devolvem vira campos", () => {
-    const e = lerErroDaApi({ erro: "Dados inválidos. Revise os campos e tente de novo.", detalhes: { formErrors: [], fieldErrors: { nome: ["Nome curto"], email: [] } } });
+    const e = lerErroDaApi({ erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: { formErrors: [], fieldErrors: { nome: ["Nome curto"], email: [] } } });
     expect(e).toEqual({ geral: null, campos: { nome: "Nome curto" } });
   });
   it("só o `erro` de sempre: vai para a faixa", () => {
@@ -78,7 +78,7 @@ describe("helpers do servidor: { erro, campos } sem quebrar quem lê só o `erro
     const p = s.safeParse({ nome: "a", itens: [{ quantidade: 1 }, { quantidade: 0 }] });
     expect(p.success).toBe(false);
     const corpo = await erroDeValidacao(p.error!).json();
-    expect(corpo.erro).toBe("Dados inválidos. Revise os campos e tente de novo.");
+    expect(corpo.erro).toBe("Dados inválidos. Confira os campos e tente de novo.");
     expect(corpo.detalhes.fieldErrors.nome).toEqual(["Nome curto"]);
     expect(corpo.campos).toEqual({ nome: "Nome curto", "itens.1.quantidade": "Quantidade maior que zero" });
     expect(lerErroDaApi(corpo).campos["itens.1.quantidade"]).toBe("Quantidade maior que zero");

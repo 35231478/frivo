@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   const parsed = modeloSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    return NextResponse.json({ erro: issue?.message ?? "Dados inválidos. Revise os campos e tente de novo.", campo: issue?.path.join(".") }, { status: 400 });
+    return NextResponse.json({ erro: issue?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campo: issue?.path.join(".") }, { status: 400 });
   }
   const r = await criarModelo(guard.session.user.empresaId, guard.session.user.id ?? null, parsed.data);
   if (!r.ok) return NextResponse.json({ erro: r.erro, campo: r.campo }, { status: r.status });

@@ -204,7 +204,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const body = await req.json().catch(() => null);
   // SEG-21 (varredura de segurança 18/12): corpo, status e prioridade conferidos antes de gravar (antes, um status ou
   // uma prioridade fora da lista chegava ao banco e a rota respondia 500)
-  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (body.status !== undefined && !(Object.values(StatusOS) as unknown[]).includes(body.status)) return erroNoCampo("status", "Status inválido.");
   if (body.prioridade !== undefined && !(Object.values(Prioridade) as unknown[]).includes(body.prioridade)) return erroNoCampo("prioridade", "Prioridade inválida.");
   const { status, prioridade, descricao, observacoes, unidadeId, contratoId, responsavelId, previsaoConclusao, prazoExecucao } = body;

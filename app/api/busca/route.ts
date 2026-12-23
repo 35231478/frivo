@@ -13,7 +13,7 @@ import type { RespostaBusca } from "@/lib/busca/global";
 export async function GET(req: NextRequest) {
   const session = await auth();
   const u = session?.user;
-  if (!u) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!u) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const bloqueio = bloqueioPainelTecnico(session); // SEG-03: a busca do topo é do painel (achava as OS de todos)
   if (bloqueio) return bloqueio;
   const quem = { id: u.id, empresaId: u.empresaId, permissoes: u.permissoes as Permissoes, role: u.role };

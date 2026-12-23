@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     const msg = Object.values(parsed.error.flatten().fieldErrors).flat()[0];
-    return erroDeValidacao(parsed.error, msg ?? "Dados inválidos. Revise os campos e tente de novo.");
+    return erroDeValidacao(parsed.error, msg ?? "Dados inválidos. Confira os campos e tente de novo.");
   }
   const d = parsed.data;
   const [y, mo, di, h, mi] = d.dataHora.split(/[-T:]/).map(Number);

@@ -18,7 +18,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const semModulo = await exigirModuloNaApi(u.empresaId, "projetos");
   if (semModulo) return semModulo;
   const parsed = reservaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { id } = await params;
   return tratar(async () => NextResponse.json(await reservarParaObra(u.empresaId, id, quemDa(guard.session), parsed.data)));
 }

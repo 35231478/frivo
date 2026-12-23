@@ -395,7 +395,7 @@ describe("App do técnico: a vista Desempenho", () => {
     await abrir({ participa: true, ficha: ficha({ regra: null }) });
     expect(texto($("[data-sem-regra]"))).toBe("O perfil Preventiva ainda não tem regra neste mês: não há escore.");
     act(() => root.unmount()); caixa.remove();
-    await abrir({ erro: "Acesso não autorizado. Entre de novo." }, 401);
+    await abrir({ erro: "Sessão encerrada. Entre de novo." }, 401);
     expect(texto($("[data-erro-desempenho]"))).toBe("Não foi possível carregar o desempenho. Tente de novo.");
     act(() => root.unmount()); caixa.remove();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));

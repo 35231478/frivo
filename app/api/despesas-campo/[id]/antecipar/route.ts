@@ -17,7 +17,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const fora = soEscritorio(guard.session);
   if (fora) return fora;
   const parsed = antecipacaoSchema.safeParse((await req.json().catch(() => null)) ?? {});
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { id } = await params;
   const r = await anteciparReembolso(guard.session.user.empresaId, id, guard.session.user.id, parsed.data);
   return r.ok ? NextResponse.json(r.dados) : NextResponse.json({ erro: r.erro }, { status: r.status });

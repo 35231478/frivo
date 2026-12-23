@@ -59,7 +59,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const parsed = atrasoJustificadoSchema.safeParse(await req.json().catch(() => null));
   // O mesmo `erro` de antes (a 1ª mensagem) + `campos` (motivo, responsavel, observacao: os nomes da gaveta)
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   // Nenhum prazo descumprido (nem atividade atrasada): não há o que justificar
   if (!haDescumprimentoParaJustificar(e.os)) return NextResponse.json({ erro: MSG_ATRASO_NAO_ATRASADA }, { status: 409 });
 

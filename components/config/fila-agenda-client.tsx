@@ -24,7 +24,7 @@ export function FilaAgendaClient({ inicial, podeEditar }: { inicial: FilaDaAgend
   const lido = filaDaAgendaSchema.safeParse({ folgaMin: folga.trim() === "" ? NaN : Number(folga), almocoInicio: almocoInicio || null, almocoFim: almocoFim || null });
 
   async function salvar() {
-    if (!lido.success) { setMsg(lido.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo."); return; }
+    if (!lido.success) { setMsg(lido.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo."); return; }
     setSalvando(true); setMsg(null);
     try {
       const r = await fetch("/api/configuracoes/agenda/fila", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lido.data) });

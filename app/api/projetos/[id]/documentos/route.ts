@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("projetos", "editar");
   if (guard.erro) return guard.resposta;
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!form) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const texto = (k: string) => (typeof form.get(k) === "string" ? String(form.get(k)) : undefined);
   const parsed = documentoSchema.safeParse({ tipo: texto("tipo"), descricao: texto("descricao") });
   const arquivo = form.get("arquivo");

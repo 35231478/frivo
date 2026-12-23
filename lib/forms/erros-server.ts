@@ -17,7 +17,7 @@ export function erroNoCampo(campo: string, mensagem: string, status = 400) {
 /** Vários campos de uma vez; `erro` é a frase geral (sem ela, a do primeiro campo) */
 export function errosNosCampos(campos: ErrosDeCampo, erro?: string, status = 400) {
   const primeira = Object.values(campos)[0];
-  return NextResponse.json({ erro: erro ?? primeira ?? "Dados inválidos. Revise os campos e tente de novo.", campos }, { status });
+  return NextResponse.json({ erro: erro ?? primeira ?? "Dados inválidos. Confira os campos e tente de novo.", campos }, { status });
 }
 
 /**

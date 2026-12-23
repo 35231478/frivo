@@ -24,7 +24,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const semModulo = await exigirModuloNaApi(u.empresaId, "estoque");
   if (semModulo) return semModulo;
   const p = schema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { veiculoId } = await params;
   try {
     const r = await transferirManual(u.empresaId, u.id, { veiculoId, ...p.data });

@@ -19,7 +19,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (g.resposta) return g.resposta;
   const { comentarioId } = await params;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const podeVer = await ondeEscritorioVeComCanais(g.quem);
   const r = parsed.data.noRelatorio !== undefined
     ? await fotoNoRelatorio({ empresaId: g.quem.empresaId, usuarioId: g.quem.id, comentarioId, noRelatorio: parsed.data.noRelatorio, podeVer })

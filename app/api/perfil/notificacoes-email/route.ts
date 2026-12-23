@@ -10,7 +10,7 @@ import { lerPreferenciaEmailDe } from "@/lib/notificacoes-email/servidor";
  */
 export async function GET() {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   const pref = await lerPreferenciaEmailDe(u.id);
   return NextResponse.json(tiposEmailDoUsuario(u.permissoes, u.role).map((t) => ({ id: t.id, rotulo: t.rotulo, dica: t.dica, ligado: emailLigado(pref, t.id) })));
@@ -19,7 +19,7 @@ export async function GET() {
 /** PUT { TIPO: boolean, … }: liga/desliga; tipos que a pessoa não recebe são ignorados. */
 export async function PUT(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   const pedido = lerPreferenciaEmail(await req.json().catch(() => null));
   const permitidos = new Set(tiposEmailDoUsuario(u.permissoes, u.role).map((t) => t.id));

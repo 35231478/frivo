@@ -15,7 +15,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const corpo = z.object({ parcelas: planoSchema }).safeParse(await req.json().catch(() => ({})));
-  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo.", detalhes: corpo.error.flatten() }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: corpo.error.flatten() }, { status: 400 });
   try {
     const parcelas = await prisma.$transaction((tx) => parcelarConta(tx, {
       empresaId: guard.session.user!.empresaId, contaId: id, parcelas: corpo.data.parcelas, usuarioId: guard.session.user!.id,

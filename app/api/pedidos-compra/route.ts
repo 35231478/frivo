@@ -15,7 +15,7 @@ import { MSG_FORA_DO_ESCOPO, noEscopo } from "@/lib/escopo/proprios-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
 
-const naoAutorizado = () => NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+const naoAutorizado = () => NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
 const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
 /** "Ver só os próprios": a OS e o orçamento citados são da pessoa (sem a marca, sempre) */

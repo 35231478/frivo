@@ -19,7 +19,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const fora = soEscritorio(guard.session);
   if (fora) return fora;
   const parsed = aprovacaoSchema.safeParse((await req.json().catch(() => null)) ?? {});
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (parsed.data.antecipar && !pode(guard.session.user.permissoes, "financeiro", "anteciparReembolso", guard.session.user.role)) {
     return NextResponse.json({ erro: "Sem permissão para antecipar reembolso. Fale com o administrador." }, { status: 403 });
   }

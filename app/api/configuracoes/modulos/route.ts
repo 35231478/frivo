@@ -33,7 +33,7 @@ export async function PUT(req: NextRequest) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = corpo.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { modulo, ativo } = parsed.data;
   if (!MODULOS_COM_GATE.includes(modulo)) {
     return NextResponse.json({ erro: "Este módulo não pode ser ligado ou desligado por aqui." }, { status: 400 });
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
   const parsed = corpo.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   const desligados = await modulosDesligados(guard.session.user.empresaId);
   const arrastados = parsed.data.ativo ? [] : dependentesLigados(desligados, parsed.data.modulo);

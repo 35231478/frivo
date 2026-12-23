@@ -19,7 +19,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await guarda();
   if (guard.erro) return guard.resposta;
   const parsed = pendenciaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { id, pendenciaId } = await params;
   return tratar(async () => NextResponse.json(await editarPendencia(guard.session.user!.empresaId, id, pendenciaId, parsed.data, quemDa(guard.session))));
 }
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const guard = await guarda();
   if (guard.erro) return guard.resposta;
   const parsed = acaoPendenciaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { id, pendenciaId } = await params;
   return tratar(async () => NextResponse.json(await acaoPendencia(guard.session.user!.empresaId, id, pendenciaId, parsed.data.acao, parsed.data.justificativa, quemDa(guard.session))));
 }

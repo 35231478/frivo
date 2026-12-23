@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (erro) return erro;
 
   const parsed = itemCronogramaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const invalido = await validarItem(pmoc!, empresaId, parsed.data);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
   const executorInvalido = await validarExecutorDoItem(empresaId, parsed.data, pmoc);

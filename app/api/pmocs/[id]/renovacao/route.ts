@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { session } = guard;
   const { id } = await params;
   const parsed = renovacaoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await renovarPmoc(id, { empresaId: session.user!.empresaId, usuarioId: session.user!.id }, parsed.data);
   if (!r) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({

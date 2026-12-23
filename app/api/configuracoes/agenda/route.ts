@@ -21,7 +21,7 @@ export async function PUT(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const parsed = horaPadraoAgendaSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const dados = { agendaHoraPadrao: parsed.data.horaPadrao };
   await prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados });
   return NextResponse.json({ horaPadrao: parsed.data.horaPadrao });

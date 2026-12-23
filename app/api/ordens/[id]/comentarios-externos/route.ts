@@ -48,7 +48,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!form) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const texto = String(form.get("texto") ?? "").trim().slice(0, TEXTO_MAX_COMENTARIO + 1);
   const arquivos = form.getAll("anexos").filter((f): f is File => typeof f === "object" && f !== null && "arrayBuffer" in f);
   const erro = erroDoComentario(texto, arquivos.map((f) => ({ tamanho: f.size })));

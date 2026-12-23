@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const g = await exigirCadastro(CADASTROS["tabelas-preco"], "editar");
   if ("resposta" in g) return g.resposta;
   const corpo = await req.json().catch(() => null);
-  if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await reajustarTabela({ empresaId: g.sessao.user.empresaId, usuarioId: g.sessao.user.id, tabelaId: id, corpo });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json(r, { status: r.previa ? 200 : 201 });

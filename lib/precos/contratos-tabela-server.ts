@@ -57,7 +57,7 @@ export type ResultadoVinculoContratos =
  * quem estava e saiu volta à tabela do cliente. Tabela inativa não recebe contrato novo, mas pode perder os que tem.
  */
 export async function gravarContratosDaTabela(empresaId: string, tabelaId: string, contratoIds: unknown): Promise<ResultadoVinculoContratos> {
-  if (!Array.isArray(contratoIds) || contratoIds.some((x) => typeof x !== "string")) return { ok: false, status: 400, erro: "Dados inválidos. Revise os campos e tente de novo." };
+  if (!Array.isArray(contratoIds) || contratoIds.some((x) => typeof x !== "string")) return { ok: false, status: 400, erro: "Dados inválidos. Confira os campos e tente de novo." };
   const ids = [...new Set(contratoIds as string[])];
   const tabela = await prisma.tabelaPreco.findFirst({ where: { id: tabelaId, empresaId }, select: { id: true, ativo: true } });
   if (!tabela) return { ok: false, status: 404, erro: "Tabela não encontrada. Atualize a página." };

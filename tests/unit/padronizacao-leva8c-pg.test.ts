@@ -173,7 +173,7 @@ describe.skipIf(!URL_PG)("Leva 8C — folha e fiscal (PostgreSQL real)", () => {
     sessao.atual = null;
     for (const chamar of [() => fecharMes("2026-10"), () => importar(), () => salvarFolha(CORPO_FOLHA), () => salvarEmitente(), () => emitirNota()]) {
       const r = await chamar();
-      expect([r.status, r.json?.erro]).toEqual([401, "Acesso não autorizado. Entre de novo."]);
+      expect([r.status, r.json?.erro]).toEqual([401, "Sessão encerrada. Entre de novo."]);
     }
     expect(await retrato()).toEqual(antes);
   });

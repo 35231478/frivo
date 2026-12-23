@@ -12,7 +12,7 @@ export const ehAdminDaEmpresa = (role: unknown) => role === "ADMIN" || role === 
 
 export async function guardaDaAssinatura(): Promise<{ erro: NextResponse; session?: undefined } | { erro?: undefined; session: Session & { user: { empresaId: string } } }> {
   const session = await auth();
-  if (!session?.user?.empresaId) return { erro: NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401, headers: SEM_CACHE }) };
+  if (!session?.user?.empresaId) return { erro: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401, headers: SEM_CACHE }) };
   if (!ehAdminDaEmpresa(session.user.role)) return { erro: NextResponse.json({ erro: MSG_SO_ADMIN_ASSINATURA }, { status: 403, headers: SEM_CACHE }) };
   return { session: session as Session & { user: { empresaId: string } } };
 }

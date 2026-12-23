@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const parsed = osPrazoSchema.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   }
 
   // Cada prazo novo é uma escolha NOVA: o modelo precisa ser da empresa e estar ativo. Prazos já

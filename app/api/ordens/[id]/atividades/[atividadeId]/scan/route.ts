@@ -20,6 +20,6 @@ export async function POST(req: NextRequest, { params }: Params) {
   const ctx = await contextoExecucao(id, atividadeId);
   if (!ctx.ok) return ctx.resposta;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   return respostaAcao(await vincularPorQr(ctx, parsed.data.valor));
 }

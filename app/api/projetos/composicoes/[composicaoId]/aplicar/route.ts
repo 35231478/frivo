@@ -14,6 +14,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ com
   if (guard.erro) return guard.resposta;
   const { composicaoId } = await params;
   const parsed = aplicarComposicaoSchema.safeParse({ ...(await req.json().catch(() => ({}))), composicaoId });
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   return tratar(async () => NextResponse.json(await aplicarComposicaoDaEmpresa(guard.session.user!.empresaId, composicaoId, parsed.data.multiplicador)));
 }

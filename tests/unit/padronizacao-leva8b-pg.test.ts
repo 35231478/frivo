@@ -130,7 +130,7 @@ describe.skipIf(!URL_PG)("Leva 8B — faturar e medições (PostgreSQL real)", (
     const antes = await retrato();
     sessao.atual = null;
     const r = await acao("m1", { acao: "CANCELAR" });
-    expect([r.status, r.json.erro]).toEqual([401, "Acesso não autorizado. Entre de novo."]);
+    expect([r.status, r.json.erro]).toEqual([401, "Sessão encerrada. Entre de novo."]);
     expect(await retrato()).toEqual(antes);
   });
 

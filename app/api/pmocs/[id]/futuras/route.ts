@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!podeCancelar(s)) return NextResponse.json({ erro: MSG_SEM_PERMISSAO }, { status: 403 });
   const { id } = await params;
   const parsed = cancelarFuturasSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const r = await cancelarFuturas(id, { empresaId: s.empresaId, usuarioId: s.id, podeCancelarOs: true }, parsed.data);
   if (!r) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(r);

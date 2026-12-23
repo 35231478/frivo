@@ -23,13 +23,13 @@ const schema = z.object({
 
 export async function PATCH(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const userId = session.user.id;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     // ERRO NO CAMPO: o mesmo `erro` de antes (a 1ª mensagem) + `campos` (senhaAtual, novaSenha, confirmar)
-    return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+    return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   }
   const { senhaAtual, novaSenha, confirmar } = parsed.data;
 

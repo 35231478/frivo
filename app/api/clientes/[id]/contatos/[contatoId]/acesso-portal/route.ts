@@ -24,7 +24,7 @@ type Params = { params: Promise<{ id: string; contatoId: string }> };
 // Concede/atualiza acesso ao portal para um contato do cliente.
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, contatoId } = await params;
@@ -39,7 +39,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const parsed = acessoPortalSchema.safeParse(await req.json());
   if (!parsed.success) {
     // A mensagem do campo (ex.: "E-mail inválido"), não um "Dados inválidos" genérico
-    return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   }
   const d = parsed.data;
 
@@ -129,7 +129,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 // vai só nesta resposta. As sessões abertas do contato caem (a senha mudou).
 export async function POST(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, contatoId } = await params;
@@ -179,7 +179,7 @@ export async function POST(_: NextRequest, { params }: Params) {
 // Revoga o acesso ao portal (apaga hash e qualquer senha em texto antiga). Revogar também tira o bloqueio: a vaga volta.
 export async function DELETE(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, contatoId } = await params;

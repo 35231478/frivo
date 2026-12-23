@@ -102,7 +102,7 @@ export async function excluirPersonalizado(u: QuemPersonaliza, id: string): Prom
 export async function quemPersonaliza(): Promise<{ u: QuemPersonaliza; resposta?: undefined } | { u?: undefined; resposta: NextResponse }> {
   const session = await auth();
   const user = session?.user;
-  if (!user?.id || !user.empresaId) return { resposta: NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 }) };
+  if (!user?.id || !user.empresaId) return { resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   const barra = await exigirModuloNaApi(user.empresaId, "financeiro");
   if (barra) return { resposta: barra };
   return { u: { id: user.id, empresaId: user.empresaId, role: user.role, permissoes: user.permissoes } };

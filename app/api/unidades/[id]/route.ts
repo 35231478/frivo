@@ -103,7 +103,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json(reativado);
   }
   const parsed = unidadeContextoSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const dados = dadosParciais(parsed.data);
   if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
   // Mudou a cidade ou a UF: o código IBGE acompanha (o que não veio é o que está gravado)

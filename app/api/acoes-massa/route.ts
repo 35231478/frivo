@@ -54,7 +54,7 @@ function registrar(dados: Record<string, unknown>) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const user = session.user;
   const permissoes = user.permissoes as Permissoes;
 

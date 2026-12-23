@@ -17,7 +17,7 @@ type Params = { params: Promise<{ id: string; cotacaoId: string; acao: string }>
  */
 export async function POST(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return barrado;
   const u = session.user!;
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     if (acao === "resposta") {
       const p = respostaCotacaoSchema.safeParse(await req.json().catch(() => null));
-      if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+      if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
       return NextResponse.json(await digitarResposta(u.empresaId, u.id, id, cotacaoId, p.data));
     }
     if (acao === "escolher") return NextResponse.json(await escolherCotacao(u.empresaId, u.id, id, cotacaoId));

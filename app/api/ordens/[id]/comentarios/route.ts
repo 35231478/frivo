@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const bruto = await req.json().catch(() => null);
   const parsed = comentarioSchema.safeParse(bruto && typeof bruto === "object" ? { clientId: randomUUID().replace(/-/g, ""), ...bruto } : bruto);
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await comentarDoEscritorio(guard.session.user.empresaId, id, guard.session.user.id, parsed.data);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json({ comentario: r.dados.comentario }, { status: r.status });

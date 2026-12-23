@@ -21,6 +21,6 @@ export async function PUT(req: NextRequest) {
   const desligado = await exigirModuloNaApi(empresaId, "retornos");
   if (desligado) return desligado;
   const parsed = configRetornoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Configuração inválida. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Configuração inválida. Confira os campos e tente de novo." }, { status: 400 });
   return NextResponse.json(await salvarConfigRetorno(empresaId, parsed.data));
 }

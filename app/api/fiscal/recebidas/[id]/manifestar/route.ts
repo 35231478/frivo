@@ -22,7 +22,7 @@ export async function POST(req: Request, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fiscal");
   if (guard.erro) return guard.resposta;
   const corpo = Corpo.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { id } = await params;
   try {
     return NextResponse.json(await manifestar(guard.session.user!.empresaId, id, corpo.data.operacao, corpo.data.justificativa));

@@ -14,7 +14,7 @@ export async function guardaDoAgendador(gravar: boolean):
   Promise<{ ator: AtorAgendador; ligado: (m: string) => boolean; resposta?: undefined } | { ator?: undefined; ligado?: undefined; resposta: Response }> {
   const session = await auth();
   const u = session?.user;
-  if (!u?.empresaId) return { resposta: NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401, headers: SEM_CACHE }) };
+  if (!u?.empresaId) return { resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401, headers: SEM_CACHE }) };
   const ator: AtorAgendador = { id: u.id, nome: u.name ?? "", empresaId: u.empresaId, permissoes: u.permissoes as Permissoes, role: u.role };
   const ligado = await moduloLigadoDe(u.empresaId);
   if (!agendaveisDe(ator, ligado).length) return { resposta: NextResponse.json({ erro: "Sem acesso aos relatórios." }, { status: 403, headers: SEM_CACHE }) };

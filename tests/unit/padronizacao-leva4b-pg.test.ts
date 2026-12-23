@@ -299,7 +299,7 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
         ["item de outro modelo", { itens: [{ itemTemplateId: "i9", valor: "OK" }] }, 400, "Item de checklist inválido. Atualize a página e tente de novo."],
         ["item do modelo que este checklist não tem", { itens: [{ itemTemplateId: "i5", valor: "OK" }] }, 400, "Item de checklist inválido. Atualize a página e tente de novo."],
         ["colaborador de outra empresa", { colaboradorId: "t9", itens: [] }, 400, "Colaborador: opção inválida. Escolha de novo."],
-        ["corpo que não é um checklist", { itens: "tudo" }, 400, "Dados inválidos. Revise os campos e tente de novo."],
+        ["corpo que não é um checklist", { itens: "tudo" }, 400, "Dados inválidos. Confira os campos e tente de novo."],
       ];
       for (const [nome, corpo, status, erro] of casos) {
         const r = await chamar("checklists/[id]", "PUT", corpo, { id: "p1" });

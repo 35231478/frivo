@@ -11,12 +11,12 @@ import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barreira = barreiraPedidos(session); // SEG-18
   if (barreira) return barreira;
   if (!podeLiberarSemPedido(session)) return NextResponse.json({ erro: MSG_SEM_PERMISSAO_LIBERAR }, { status: 403 });
   const corpo = await req.json().catch(() => null);
-  if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const osIds = ids(corpo.osIds), orcamentoIds = ids(corpo.orcamentoIds);
   // COM-1: "Ver só os próprios" — OS/orçamento de outro vendedor não existe para a pessoa
   if (await algumForaDoEscopo(session.user, osIds, orcamentoIds)) return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 404 });

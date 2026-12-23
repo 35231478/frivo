@@ -170,7 +170,7 @@ describe("regras", () => {
     expect(msg({ operacao: "ENTRADA", quantidade: 1e10 })).toBe("Quantidade grande demais.");
     expect(msg({ operacao: "ENTRADA", quantidade: 1, custoUnitario: -1 })).toBe("O custo não pode ser negativo.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3 })).toBe("Ajuste exige o motivo (observação).");
-    expect(msg(null)).toBe("Dados inválidos. Revise os campos e tente de novo.");
+    expect(msg(null)).toBe("Dados inválidos. Confira os campos e tente de novo.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3, observacao: "x".repeat(501) })).toBe("Observação: no máximo 500 caracteres.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3, observacao: "  " })).toBe("Ajuste exige o motivo (observação).");
     expect(msg({ operacao: "AJUSTE", novoSaldo: -1, observacao: "perda" })).toBe("O saldo correto não pode ser negativo.");
@@ -310,7 +310,7 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
       [{ operacao: "RESERVA", quantidade: 1 }, "Escolha entrada, saída, ajuste ou custo médio."],
       [{ operacao: "ENTRADA", quantidade: 1, empresaId: "e2" }, "Campo não permitido: empresaId."],
       [{ operacao: "ENTRADA", quantidade: 1, usuarioId: "uB" }, "Campo não permitido: usuarioId."],
-      [null, "Dados inválidos. Revise os campos e tente de novo."],
+      [null, "Dados inválidos. Confira os campos e tente de novo."],
     ];
     for (const [corpo, erro] of casos) {
       const r = await lancarApi("p1", corpo);

@@ -77,7 +77,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id);
   if (foraDoEscopo) return foraDoEscopo;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { vinculadaId } = corpo.data;
   if (vinculadaId === id) return NextResponse.json({ erro: "Escolha outra OS." }, { status: 400 });
   const { empresaId, id: usuarioId } = guard.session.user;

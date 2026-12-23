@@ -20,7 +20,7 @@ export async function PUT(req: NextRequest) {
   const fora = soEscritorio(guard.session);
   if (fora) return fora;
   const parsed = reembolsoConfigSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await salvarConfigReembolso(guard.session.user.empresaId, parsed.data);
   return r.ok ? NextResponse.json(r.dados) : NextResponse.json({ erro: r.erro }, { status: r.status });
 }

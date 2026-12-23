@@ -14,7 +14,7 @@ const schema = z.object({ email: z.string().trim().max(200).email("Informe um e-
 
 export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { email } = parsed.data;
 
   const alvos = { email, ip: ipDaRequisicao(req.headers) };

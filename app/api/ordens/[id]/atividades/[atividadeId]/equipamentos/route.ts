@@ -65,7 +65,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!ctx.ok) return ctx.resposta;
 
   const parsed = postSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   const r = await vincularEquipamentos(ctx, parsed.data.equipamentoIds, { refazer: parsed.data.refazer });
   // A26: a recusa por equipamento já atendido traz os conflitos (a tela oferece "Atender de novo")

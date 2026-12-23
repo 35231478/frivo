@@ -16,7 +16,7 @@ const SEM_CACHE = { "Cache-Control": "private, no-store" };
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ ok: false, erro: "Acesso não autorizado. Entre de novo." }, { status: 401, headers: SEM_CACHE });
+  if (!session?.user) return NextResponse.json({ ok: false, erro: "Sessão encerrada. Entre de novo." }, { status: 401, headers: SEM_CACHE });
   const u = session.user;
   if (!(await temModulo(u.empresaId, "veiculos"))) return NextResponse.json({ ok: true, acao: "ignorado", registro: null }, { headers: SEM_CACHE });
   if (!pode(u.permissoes, "veiculos", "checklist", u.role)) return NextResponse.json({ ok: false, erro: "Sem permissão para o checklist de veículo. Fale com o administrador." }, { status: 403, headers: SEM_CACHE });

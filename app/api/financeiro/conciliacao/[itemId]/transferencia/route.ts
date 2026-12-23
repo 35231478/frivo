@@ -13,7 +13,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ite
   const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { itemId } = await params;
   const u = g.session.user!;
   const r = await novaTransferencia({ empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, ...parsed.data });

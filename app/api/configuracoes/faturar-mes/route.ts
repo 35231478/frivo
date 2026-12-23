@@ -19,7 +19,7 @@ export async function PUT(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const user = guard.session.user!;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { corte, auto, dia } = parsed.data;
   const atual = await prisma.configuracao.findUnique({ where: { empresaId: user.empresaId }, select: { faturarMesAuto: true, faturarMesAutoPorId: true, faturarMesDia: true, faturarMesUltima: true } });
   // Quem já ligou continua respondendo pelas faturas enquanto ficar ligado e puder (ativo e com Financeiro › Medições);

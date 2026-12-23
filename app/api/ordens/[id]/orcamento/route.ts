@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (fechada) return NextResponse.json({ erro: fechada }, { status: 400 });
   const body = await req.json();
   const parsed = itemOsSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   // Custo na OS: o custo dos materiais é decidido aqui (custo médio), nunca o que veio do navegador
   await fixarCustosDosMateriaisOs(empresaId, null, parsed.data.materiais);

@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const user = guard.session.user!;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const comp = lerCompetencia(parsed.data.competencia);
   if (!comp) return NextResponse.json({ erro: "Competência inválida (use AAAA-MM)." }, { status: 400 });
   if (!parsed.data.clientes.some((c) => c.chaves.length)) return NextResponse.json({ erro: "Marque ao menos um item para faturar." }, { status: 400 });

@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("projetos", "criar");
   if (guard.erro) return guard.resposta;
   const parsed = projetoNovoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   // PRJ-09: "Ver só os próprios" vale também aqui (o orçamento de outro vendedor responde 404)
   if (parsed.data.orcamentoId) {
     const foraDoEscopo = await escopoBarra("orcamento", parsed.data.orcamentoId);

@@ -16,6 +16,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const ctx = await contextoExecucao(id, atividadeId, equipamentoId);
   if (!ctx.ok) return ctx.resposta;
   const parsed = equipamentoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   return respostaAcao(await marcarEquipamento(ctx, parsed.data));
 }

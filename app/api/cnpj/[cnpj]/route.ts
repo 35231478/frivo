@@ -91,7 +91,7 @@ async function consultarReceitaWs(cnpj: string) {
 
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
 
   const { cnpj } = await params;
   const cnpjLimpo = cnpj.replace(/\D/g, "");

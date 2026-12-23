@@ -124,7 +124,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   // da edição completa (conferida acima); tipo, unidade, fotos e dados técnicos seguem no cadastro.
   if (body && typeof body === "object" && !Array.isArray(body) && !("ativo" in body)) {
     const parsed = equipamentoContextoSchema.safeParse(body);
-    if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
     const dados = dadosParciais(parsed.data);
     if (typeof dados.numeroSerie === "string") dados.numeroSerie = dados.numeroSerie.trim() || (null as unknown as string);
     if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });

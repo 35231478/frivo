@@ -16,7 +16,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ osId
   const barrado = await exigirModuloNaApi(empresaId, "projetos");
   if (barrado) return barrado;
   const parsed = quantidadeSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { osId } = await params;
   return tratar(async () => NextResponse.json(await definirQuantidade(empresaId, osId, parsed.data.quantidadeExecutada, quemDa(guard.session))));
 }

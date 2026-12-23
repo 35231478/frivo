@@ -25,6 +25,6 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { ator, resposta } = await guardaDoEnvio(id, "enviarRelatorio");
   if (!ator) return resposta;
   const parsed = pedidoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   return responderEnvio(async () => ({ envios: await enviarRelatorio(ator, id, atividadeId, parsed.data, new URL(req.url).origin) }), 201);
 }

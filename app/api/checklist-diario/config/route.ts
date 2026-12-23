@@ -30,7 +30,7 @@ export async function PUT(req: NextRequest) {
   const semFrota = await exigirModuloNaApi(guard.session.user!.empresaId, "veiculos");
   if (semFrota) return semFrota;
   const parsed = corpo.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Configuração inválida. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Configuração inválida. Confira os campos e tente de novo." }, { status: 400 });
   const c = parsed.data;
   try {
     const salva = await salvarConfigDiario(guard.session.user!.empresaId, { ...c, dias: diasValidos(c.dias), tecnicos: [...new Set(c.tecnicos)] });

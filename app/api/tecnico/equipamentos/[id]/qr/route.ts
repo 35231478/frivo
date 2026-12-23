@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (semQr) return semQr;
   const { id } = await params;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   // Como as outras ações da ficha (foto, ler etiqueta): só com a atividade aberta e o equipamento nela
   const ctx = await carregarContexto(atorDaSessao(session), parsed.data.atividadeId, { equipamentoId: id });

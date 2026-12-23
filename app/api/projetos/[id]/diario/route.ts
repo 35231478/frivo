@@ -28,7 +28,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "projetos");
   if (semModulo) return semModulo;
   const parsed = notaDiarioSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { id } = await params;
   return tratar(async () => NextResponse.json(await anotarDia(guard.session.user!.empresaId, id, parsed.data, quemDa(guard.session))));
 }

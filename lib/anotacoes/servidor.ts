@@ -86,7 +86,7 @@ export async function criarAnotacao(quem: Quem, dados: NovaAnotacao): Promise<Re
       avisoPrint = "O print ficou grande demais e não foi guardado; a anotação foi salva.";
     } else {
       const v = validarFoto(dados.print.conteudo, { tamanhoMax: PRINT_MAX_BYTES });
-      if (!v.ok) avisoPrint = `O print não pôde ser guardado (${v.erro}); a anotação foi salva.`;
+      if (!v.ok) avisoPrint = `O print não pôde ser guardado (${v.erro.replace(/\.$/, "")}); a anotação foi salva.`;
       else print = {
         conteudo: v.arquivo.conteudo,
         largura: Math.max(1, Math.round(dados.print.largura || 1)),

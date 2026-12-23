@@ -30,7 +30,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const pessoa = (await pessoasDaEmpresa(g.quem.empresaId)).find((p) => p.usuarioId === usuarioId);
   if (!pessoa) return NextResponse.json({ erro: MSG_SEM_CONVERSA }, { status: 404 });
   const d = corpo.safeParse(await req.json().catch(() => null));
-  if (!d.success) return NextResponse.json({ erro: d.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!d.success) return NextResponse.json({ erro: d.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await transferirConversa({
     empresaId: g.quem.empresaId, usuarioId: g.quem.id, role: g.quem.role, dono: usuarioId,
     de: { setorId: d.data.deSetorId }, para: { setorId: d.data.paraSetorId }, motivo: d.data.motivo,

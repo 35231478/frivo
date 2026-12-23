@@ -40,7 +40,7 @@ async function moduloBarra(empresaId: string | undefined, modulo: string, acao: 
 export async function exigirPermissao(modulo: string, acao: Acao = "visualizar") {
   const session = await auth();
   if (!session) {
-    return { erro: true as const, resposta: NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 }) };
+    return { erro: true as const, resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   }
   const user = session.user;
   if (!pode(user.permissoes as Permissoes, modulo, acao, user.role)) {
@@ -87,7 +87,7 @@ export async function exigirDadosPessoais(acao: "gerenciar" | "excluir" = "geren
 export async function exigirAlgumaPermissao(lista: [modulo: string, acao: Acao][]) {
   const session = await auth();
   if (!session) {
-    return { erro: true as const, resposta: NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 }) };
+    return { erro: true as const, resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   }
   const user = session.user;
   const aceita = lista.filter(([m, a]) => pode(user.permissoes as Permissoes, m, a, user.role));

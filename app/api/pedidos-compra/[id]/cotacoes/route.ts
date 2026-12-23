@@ -18,7 +18,7 @@ const pedirSchema = z.object({ fornecedorIds: z.array(z.string().min(1).max(64))
  */
 export async function GET(_req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return barrado;
   const u = session.user!;
@@ -34,7 +34,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 
 export async function POST(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return barrado;
   const u = session.user!;
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const semModulo = await exigirModuloNaApi(u.empresaId, "compras");
   if (semModulo) return semModulo;
   const p = pedirSchema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   try {
     return NextResponse.json(await pedirCotacoes(u.empresaId, u.id, id, p.data.fornecedorIds), { status: 201 });
   } catch (e) {

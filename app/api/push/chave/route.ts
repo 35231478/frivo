@@ -7,7 +7,7 @@ import { chavesVapid } from "@/lib/push/config";
  * Sem as chaves no ambiente: { ligado: false } e a tela nem oferece ativar.
  */
 export async function GET() {
-  if (!(await auth())) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!(await auth())) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const chaves = chavesVapid();
   return NextResponse.json(chaves ? { ligado: true, chave: chaves.publica } : { ligado: false, chave: null });
 }

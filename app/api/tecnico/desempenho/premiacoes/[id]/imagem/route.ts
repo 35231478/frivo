@@ -12,7 +12,7 @@ import { temModulo } from "@/lib/modulos/servidor";
  */
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const semApp = await exigirModuloNaApi(session.user.empresaId, "app-tecnico");
   if (semApp) return semApp;
   const negado = NextResponse.json({ erro: "Imagem não encontrada. Atualize a página." }, { status: 404 });

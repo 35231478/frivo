@@ -20,7 +20,7 @@ export async function PUT(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const parsed = configPmocSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   // Igual ao texto do sistema não precisa ser gravado: vazio já significa "o padrão do sistema"
   const textoPadrao = parsed.data.textoPadrao === DESCRICAO_PADRAO_PMOC.trim() ? null : parsed.data.textoPadrao;
   const dados = { diasAviso: parsed.data.diasAviso, textoPadrao, ...(parsed.data.diasAvisoLaudo !== undefined && { diasAvisoLaudo: parsed.data.diasAvisoLaudo }) };

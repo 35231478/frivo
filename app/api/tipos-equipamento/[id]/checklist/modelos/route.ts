@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!tipo) return NextResponse.json({ erro: "Tipo de equipamento não encontrado. Atualize a página." }, { status: 404 });
 
   const parsed = criarSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { nome, tiposOsIds, copiarDoGeral } = parsed.data;
   const invalido = await validarTiposDoModelo(empresaId, id, tiposOsIds);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });

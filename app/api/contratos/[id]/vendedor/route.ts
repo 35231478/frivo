@@ -19,7 +19,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!pode(u0.permissoes, "contratos", "visualizar", u0.role)) return NextResponse.json({ erro: "Sem permissão para ver contratos. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const parsed = trocarVendedorSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const u = guard.session.user!;
   const r = await trocarVendedorDoContrato({ empresaId: u.empresaId, contratoId: id, vendedorId: parsed.data.vendedorId, motivo: parsed.data.motivo, quem: { id: u.id!, nome: u.name ?? "" } });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

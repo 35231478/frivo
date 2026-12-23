@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   const corpo = await req.json().catch(() => null);
   const parsed = corpoSchema.safeParse(corpo);
   if (!parsed.success) {
-    const msg = parsed.error.issues.find((i) => i.path.includes("nome"))?.message ?? "Dados inválidos. Revise os campos e tente de novo.";
+    const msg = parsed.error.issues.find((i) => i.path.includes("nome"))?.message ?? "Dados inválidos. Confira os campos e tente de novo.";
     return NextResponse.json({ erro: msg }, { status: 400 });
   }
   const { equipes } = parsed.data;

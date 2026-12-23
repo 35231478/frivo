@@ -46,7 +46,7 @@ export type ResultadoLead =
 /** Primeiro erro de campo do zod, em mensagem única e clara (padrão do manifesto). */
 function primeiroErro(err: z.ZodError): { erro: string; campo?: string } {
   const issue = err.issues[0];
-  return { erro: issue?.message ?? "Dados inválidos. Revise os campos e tente de novo.", campo: issue?.path?.[0] != null ? String(issue.path[0]) : undefined };
+  return { erro: issue?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campo: issue?.path?.[0] != null ? String(issue.path[0]) : undefined };
 }
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");

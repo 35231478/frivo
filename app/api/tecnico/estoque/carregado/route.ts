@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   if (semApp) return semApp;
   if (!(await temModulo(empresaId, "estoque"))) return NextResponse.json({ erro: "O módulo Estoque está desligado." }, { status: 409 });
   const parsed = carregadoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
   const veiculoId = d.veiculoId ?? await veiculoDoTecnico(empresaId, (await tecnicoDaSessao(guard.session))?.id);
   if (!veiculoId) return NextResponse.json({ erro: "Sem veículo: escolha o veículo ou ligue um ao seu cadastro." }, { status: 400 });

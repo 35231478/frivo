@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (equip.qrcode) return NextResponse.json({ erro: "Equipamento já possui um QR Code vinculado." }, { status: 400 });
 
   const parsed = postSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   // Vincular um QR existente
   if (parsed.data.qrcodeId) {

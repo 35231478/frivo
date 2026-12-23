@@ -34,9 +34,9 @@ Cada mensagem diz o que aconteceu e o que fazer.
 
 | Caso | Antes | Depois |
 |---|---|---|
-| Login vencido | Não autorizado | Acesso não autorizado. Entre de novo. |
+| Login vencido | Não autorizado | Sessão encerrada. Entre de novo. |
 | Sem permissão | Sem permissão para esta ação | Sem permissão para esta ação. Fale com o administrador. |
-| Formulário recusado | Dados inválidos | Dados inválidos. Revise os campos e tente de novo. |
+| Formulário recusado | Dados inválidos | Dados inválidos. Confira os campos e tente de novo. |
 | Registro excluído ou de outra empresa | OS não encontrada | OS não encontrada. Atualize a página. |
 | Falha ao gravar, carregar ou enviar | Não foi possível cancelar. | Não foi possível cancelar. Tente de novo. |
 | Sem internet | Erro de conexão: nada foi salvo. | Sem conexão: nada foi salvo. Tente de novo. |

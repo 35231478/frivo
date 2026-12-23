@@ -34,7 +34,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = "ligadaAId" in parsed.data
     ? await ligarUnidadeExterna(empresaId, id, parsed.data.ligadaAId)
     : await ligarEvaporadoras(empresaId, id, parsed.data);

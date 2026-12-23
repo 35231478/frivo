@@ -24,7 +24,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const parsed = editarEmpresaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     const primeira = parsed.error.issues[0];
-    return NextResponse.json({ erro: primeira?.message ?? "Dados inválidos. Revise os campos e tente de novo.", campo: primeira?.path.join(".") ?? null }, { status: 400 });
+    return NextResponse.json({ erro: primeira?.message ?? "Dados inválidos. Confira os campos e tente de novo.", campo: primeira?.path.join(".") ?? null }, { status: 400 });
   }
   const r = await editarEmpresa({ id: (await params).id, dados: parsed.data, autorId: g.session.user.id });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

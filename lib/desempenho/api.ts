@@ -14,7 +14,7 @@ export function mesPedido(req: NextRequest, agora: Date = new Date()): string {
 
 export const corpo = (req: NextRequest) => req.json().catch(() => ({}));
 
-export const invalido = (erro: ZodError) => NextResponse.json({ erro: erro.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
+export const invalido = (erro: ZodError) => NextResponse.json({ erro: erro.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
 export const atorDa = (session: Session): Ator => ({ empresaId: session.user.empresaId, usuarioId: session.user.id });
 
