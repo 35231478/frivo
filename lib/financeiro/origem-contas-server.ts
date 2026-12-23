@@ -12,16 +12,16 @@ import type { ContaDoValor } from "@/lib/financeiro/rateio-categorias-server";
 import type { MovimentoDaConta } from "@/lib/financeiro/dre-centros-server";
 import type { MovimentoComOrigem, OrigemLancamento } from "@/lib/financeiro/centros-lancamentos";
 import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-caixa-server";
-import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 const DA_CONTA = { id: true, numero: true, descricao: true, dataVencimento: true, categoriaId: true, centroCustoId: true } as const;
 const DO_RECEBER = { ...DA_CONTA, valor: true, cliente: { select: { nome: true, nomeFantasia: true } } } as const;
 const DO_PAGAR = { ...DA_CONTA, valorTotal: true, ...FORNECEDOR_DA_CONTA } as const;
 
-type Receber = { id: string; numero: string; descricao: string; valor: unknown; cliente: { nome: string; nomeFantasia: string | null } };
+type Receber = { id: string; numero: string; descricao: string; valor: unknown; cliente: { nome: string; nomeFantasia: string | null } | null };
 type Pagar = { id: string; numero: string; descricao: string; valorTotal: unknown } & Parameters<typeof fornecedorDaConta>[0];
 const origemReceber = (c: Receber): OrigemLancamento => ({
-  lista: "receber", contaId: c.id, numero: c.numero, descricao: c.descricao, nome: nomeExibido(c.cliente), href: hrefContaReceber(c.id), valorConta: Number(c.valor),
+  lista: "receber", contaId: c.id, numero: c.numero, descricao: c.descricao, nome: nomeDoCliente(c.cliente), href: hrefContaReceber(c.id), valorConta: Number(c.valor),
 });
 const origemPagar = (c: Pagar): OrigemLancamento => ({
   lista: "pagar", contaId: c.id, numero: c.numero, descricao: c.descricao, nome: fornecedorDaConta(c).nome, href: hrefContaPagar(c.id), valorConta: Number(c.valorTotal),

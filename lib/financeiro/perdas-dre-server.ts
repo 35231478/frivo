@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, inicioDiaBR } from "@/lib/fuso";
 import type { Db } from "@/lib/financeiro/movimentos-server";
-import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import type { PerdaDaConta } from "@/lib/financeiro/perdas-dre";
 
 const instante = (dia: string, desloc = 0) => { const [a, m, d] = dia.split("-").map(Number); return inicioDiaBR(a, m - 1, d + desloc); };
@@ -13,5 +13,5 @@ export async function perdasDoPeriodo(empresaId: string, dias: { de: string; ate
     select: { id: true, perdaEm: true, valorPerda: true, centroCustoId: true, numero: true, descricao: true, cliente: { select: { nome: true, nomeFantasia: true } } },
     orderBy: [{ perdaEm: "asc" }, { id: "asc" }],
   });
-  return contas.map((c) => ({ contaId: c.id, dia: chaveDiaBR(c.perdaEm!), valor: Number(c.valorPerda), centroCustoId: c.centroCustoId, numero: c.numero, descricao: c.descricao, cliente: nomeExibido(c.cliente) }));
+  return contas.map((c) => ({ contaId: c.id, dia: chaveDiaBR(c.perdaEm!), valor: Number(c.valorPerda), centroCustoId: c.centroCustoId, numero: c.numero, descricao: c.descricao, cliente: nomeDoCliente(c.cliente) }));
 }

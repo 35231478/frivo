@@ -34,7 +34,7 @@ export function NovoPersonalizado({ tipos, comIa }: { tipos: TipoPersonalizado[]
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6" data-novo-personalizado>
+    <div className="space-y-6" data-novo-personalizado>
       <fieldset>
         <legend className="text-base font-semibold text-ink mb-3">Tipo de relatório</legend>
         <div className="grid gap-3 sm:grid-cols-2">

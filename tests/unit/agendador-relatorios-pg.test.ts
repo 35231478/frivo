@@ -321,7 +321,7 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
     como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
     const { RELATORIOS_AGENDAVEIS } = await import("@/lib/relatorios/agendador");
     const { PERIODOS_ENVIO } = await import("@/lib/relatorios/agendador-periodos");
-    const empresa = { nome: "Clima Total", logo: null }, quem = { id: "uAdm", permissoes: PRESETS.ADMINISTRADOR, role: "ADMIN" };
+    const empresa = { nome: "Clima Total", cnpj: "", logo: null }, quem = { id: "uAdm", permissoes: PRESETS.ADMINISTRADOR, role: "ADMIN" };
     const c = { empresaId: "e1", hoje: "2026-12-23", empresa, agora: new Date("2026-12-23T09:51:00Z"), quem };
     let n = 0;
     for (const r of RELATORIOS_AGENDAVEIS) {

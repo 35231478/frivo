@@ -46,8 +46,8 @@ const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l bor
  * desconto, a tarifa e o que entrou ou saiu. O Exportar leva as duas tabelas.
  */
 export function BaixasView(p: BaixasViewProps) {
-  const contas = useQuadroRelatorio({ titulo: TITULO_BAIXAS });
-  const lista = useQuadroRelatorio({ titulo: TITULO_BAIXAS });
+  const contas = useQuadroRelatorio({ titulo: TITULO_LADO_BAIXAS[p.lado] });
+  const lista = useQuadroRelatorio({ titulo: TITULO_LADO_BAIXAS[p.lado] });
   const router = useRouter();
   const sp = useSearchParams();
   const cols = colunasBaixas(p.lado);

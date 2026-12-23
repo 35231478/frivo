@@ -48,7 +48,7 @@ export async function detalhesDasVendas(empresaId: string, vendas: readonly Vend
         : m?.itens.some((i) => i.ordemServicoId) ? "Ordem de serviço" : c.projetoId ? "Obra" : "Avulsa";
     return [c.id, {
       ...notaDaVenda(semRepetir([...c.notasFiscais, ...(m?.notasFiscais ?? [])]), semRepetir([...c.notasProduto, ...(o?.notasProduto ?? [])]), m?.nfNumero),
-      cidade: c.cliente.cidade ? `${c.cliente.cidade}${c.cliente.estado ? `/${c.cliente.estado}` : ""}` : null,
+      cidade: c.cliente?.cidade ? `${c.cliente.cidade}${c.cliente.estado ? `/${c.cliente.estado}` : ""}` : null,
       negociacao, desconto: desconto > 0 ? Math.round(desconto * (parte >= 0.995 ? 1 : parte) * 100) / 100 : 0,
     }];
   }));

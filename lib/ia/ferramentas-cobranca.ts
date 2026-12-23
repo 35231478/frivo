@@ -35,6 +35,7 @@ import { avisosDoFechamento } from "@/lib/contador/fechamento";
 import { conferirMes, MSG_SEM_EMAIL, MSG_SEM_PERMISSAO } from "@/lib/contador/pacote";
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
 import { permissoesExcedentes, PRESETS } from "@/lib/permissoes";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 type ResultadoAcao = Proposta | Pendencia;
 const cent = (n: number) => Math.round(n * 100);
@@ -102,7 +103,7 @@ async function prepararBoleto(i: z.infer<typeof entradaBoleto>, ctx: ContextoIA)
 
   const semBoleto = motivoSemBoleto(conta);
   if (semBoleto) return { erro: `${c.numero}: ${semBoleto}`, listas: citada };
-  const faltas = faltasDoPagador({ nome: cli.nomeFantasia ?? cli.nome, cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj ?? "", cep: cli.cep, endereco: cli.endereco, cidade: cli.cidade, uf: cli.estado });
+  const faltas = faltasDoPagador({ nome: nomeExibido(cli), cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj ?? "", cep: cli.cep, endereco: cli.endereco, cidade: cli.cidade, uf: cli.estado });
   if (faltas.length) return { erro: textoFaltasDoPagador(faltas), listas: citada };
   const banco = await bancoDeEmissao(ctx.empresaId, conta.contaBancariaId);
   const bloqueio = await banco.bloqueioDeEmissao(ctx.empresaId);

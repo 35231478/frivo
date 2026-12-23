@@ -148,7 +148,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
 
   return (
     <div className="space-y-3">
-      <CabecalhoRelatorio semVolta id="inadimplentes" icone={<UserX className="w-5 h-5 text-ink-muted" />} titulo={NOME_TELA}
+      <CabecalhoRelatorio id="inadimplentes" semVolta icone={<UserX className="w-5 h-5 text-ink-muted" />} titulo={NOME_TELA}
         sub={<span data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</span>}
         acoes={<><AtualizarRelatorio /><div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
           {pode("financeiro", "fluxoCaixa") && <Link href="/financeiro/extrato" className={botao} data-abrir-extrato><ScrollText className="w-4 h-4" /> Extrato</Link>}
