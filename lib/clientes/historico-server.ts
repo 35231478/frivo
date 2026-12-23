@@ -18,6 +18,11 @@ import { formatarInstante, formatarMoeda, LABELS_STATUS_CONTRATO } from "@/lib/u
 import { ROTULO_SITUACAO_PORTAL } from "@/lib/pedido-cliente/lembretes";
 import { LIMITE_HISTORICO, paginaDoHistorico, ROTULO_NOTA, type EventoCliente } from "./historico";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
+import { SELECT_SERIE_RECEBER, serieDaConta } from "@/lib/financeiro/serie";
+
+/** A conta como nas listas do financeiro: o número na série na frente ("3/12 - Locação"; contrato sem fim, "7 - ...") */
+const resumoDaConta = (c: Parameters<typeof serieDaConta>[0] & { descricao: string }) => resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) });
 import { nomeDoSolicitante, tituloAberturaCliente } from "@/lib/os/quem-abriu";
 
 export interface OpcoesHistorico {
@@ -85,7 +90,7 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     ? { OR: [{ dataInicio: o.periodo }, { atividades: { some: { status: { not: "CANCELADA" }, dataAgendada: o.periodo } } }] }
     : {};
   const doCliente = { empresaId, clienteId };
-  const desc = { criadoEm: "desc" as const };
+  const desc = [{ criadoEm: "desc" as const }, { id: "desc" as const }];
   const comOs = o.comOrdens !== false, comOrc = o.comOrcamentos !== false, comCt = o.comContratos !== false, comDoc = o.comDocumentacao !== false;
   const eo = o.escopo?.ordens ?? {};
   const eorc = o.escopo?.orcamentos ?? {};
@@ -112,30 +117,30 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
         atividades: { where: { status: { not: "CANCELADA" }, dataAgendada: { not: null } }, orderBy: { dataAgendada: "asc" }, take: 1, select: { dataAgendada: true } },
       },
     }),
-    !comOs ? [] : prisma.osAceite.findMany({ where: { empresaId, ordemServico: comEscopo<Prisma.OrdemServicoWhereInput>({ clienteId }, eo), confirmadoEm: { not: null, ...faixa } }, orderBy: { confirmadoEm: "desc" }, take, select: { id: true, confirmadoEm: true, avaliacao: true, ordemServico: { select: { id: true, numero: true } } } }),
+    !comOs ? [] : prisma.osAceite.findMany({ where: { empresaId, ordemServico: comEscopo<Prisma.OrdemServicoWhereInput>({ clienteId }, eo), confirmadoEm: { not: null, ...faixa } }, orderBy: [{ confirmadoEm: "desc" }, { id: "desc" }], take, select: { id: true, confirmadoEm: true, avaliacao: true, ordemServico: { select: { id: true, numero: true } } } }),
     !comOrc ? [] : prisma.orcamento.findMany({ where: comEscopo<Prisma.OrcamentoWhereInput>({ ...doCliente, ...ateEm("criadoEm") }, eorc), orderBy: desc, take, select: { id: true, codigo: true, nome: true, criadoEm: true, criadoPor: { select: { nome: true } } } }),
     !comOrc ? [] : prisma.orcamentoEvento.findMany({
       where: { empresaId, ...ateEm("criadoEm"), orcamento: comEscopo<Prisma.OrcamentoWhereInput>({ clienteId }, eorc), tipo: { in: ["ENVIADO", "ENVIADO_EMAIL", "ENVIADO_WHATSAPP", "APROVADO", "RECUSADO", "VISUALIZADO"] } },
       orderBy: desc, take: take * 2, select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } }, orcamento: { select: { id: true, codigo: true } } },
     }),
     prisma.pedidoCliente.findMany({ where: comEscopo<Prisma.PedidoClienteWhereInput>({ ...doCliente, ...ateEm("criadoEm") }, pedidoNoEscopo), orderBy: desc, take, select: { id: true, numero: true, criadoEm: true, origem: true, situacao: true, conferidoEm: true, motivoRecusa: true } }),
-    prisma.pedidoClienteLembrete.findMany({ where: comEscopo<Prisma.PedidoClienteLembreteWhereInput>({ ...doCliente, ...ateEm("enviadoEm") }, lembreteNoEscopo), orderBy: { enviadoEm: "desc" }, take, select: { id: true, para: true, enviadoEm: true, etapa: true } }),
+    prisma.pedidoClienteLembrete.findMany({ where: comEscopo<Prisma.PedidoClienteLembreteWhereInput>({ ...doCliente, ...ateEm("enviadoEm") }, lembreteNoEscopo), orderBy: [{ enviadoEm: "desc" }, { id: "desc" }], take, select: { id: true, para: true, enviadoEm: true, etapa: true } }),
     !comCt ? [] : prisma.contrato.findMany({ where: { ...doCliente, ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, numero: true, criadoEm: true } }),
-    !comCt ? [] : prisma.contratoHistoricoStatus.findMany({ where: { empresaId, contrato: { clienteId }, ...ateEm("createdAt") }, orderBy: { createdAt: "desc" }, take, select: { id: true, statusAnterior: true, statusNovo: true, motivo: true, createdAt: true, usuario: { select: { nome: true } }, contrato: { select: { id: true, numero: true } } } }),
+    !comCt ? [] : prisma.contratoHistoricoStatus.findMany({ where: { empresaId, contrato: { clienteId }, ...ateEm("createdAt") }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take, select: { id: true, statusAnterior: true, statusNovo: true, motivo: true, createdAt: true, usuario: { select: { nome: true } }, contrato: { select: { id: true, numero: true } } } }),
     !comDoc ? [] : prisma.documentacaoEnvioEvento.findMany({
       where: { envio: { empresaId, clienteId }, ...ateEm("criadoEm"), OR: [{ tipo: "EMAIL_ENVIADO" }, { tipo: { in: ["ACESSO", "DOWNLOAD", "DOWNLOAD_ZIP"] }, usuarioId: null }] },
       orderBy: desc, take, select: { id: true, tipo: true, criadoEm: true, envioId: true },
     }),
     prisma.interacaoCliente.findMany({ where: { ...doCliente, ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, tipo: true, descricao: true, criadoEm: true, usuario: { select: { nome: true } } } }),
     o.comFinanceiro ? prisma.medicao.findMany({ where: { ...doCliente, ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, numero: true, criadoEm: true, atualizadoEm: true, dataEnvio: true, dataPagamento: true, valorLiquido: true, status: true } }) : [],
-    o.comFinanceiro ? prisma.contaReceberRecebimento.findMany({ where: { empresaId, contaReceber: { clienteId }, ...ateEm("data") }, orderBy: { data: "desc" }, take, select: { id: true, valor: true, data: true, estornadoEm: true, contaReceber: { select: { descricao: true } } } }) : [],
-    o.comFinanceiro ? prisma.contaReceberEvento.findMany({ where: { empresaId, contaReceber: { clienteId }, tipo: "COBRANCA_ENVIADA", ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, criadoEm: true, detalhe: true, contaReceber: { select: { descricao: true } } } }) : [],
+    o.comFinanceiro ? prisma.contaReceberRecebimento.findMany({ where: { empresaId, contaReceber: { clienteId }, ...ateEm("data") }, orderBy: [{ data: "desc" }, { id: "desc" }], take, select: { id: true, valor: true, data: true, estornadoEm: true, contaReceber: { select: { descricao: true, ...SELECT_SERIE_RECEBER } } } }) : [],
+    o.comFinanceiro ? prisma.contaReceberEvento.findMany({ where: { empresaId, contaReceber: { clienteId }, tipo: "COBRANCA_ENVIADA", ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, criadoEm: true, detalhe: true, contaReceber: { select: { descricao: true, ...SELECT_SERIE_RECEBER } } } }) : [],
   ]);
 
   // E-mails do sistema ligados às OS deste cliente (o envio do orçamento já vem pelos eventos do orçamento)
   const idsOs = oss.map((x) => x.id);
   const emails = idsOs.length
-    ? await prisma.emailLog.findMany({ where: { empresaId, referenciaTipo: "OrdemServico", referenciaId: { in: idsOs }, ...ateEm("enviadoEm") }, orderBy: { enviadoEm: "desc" }, take, select: { id: true, assunto: true, para: true, status: true, enviadoEm: true } })
+    ? await prisma.emailLog.findMany({ where: { empresaId, referenciaTipo: "OrdemServico", referenciaId: { in: idsOs }, ...ateEm("enviadoEm") }, orderBy: [{ enviadoEm: "desc" }, { id: "desc" }], take, select: { id: true, assunto: true, para: true, status: true, enviadoEm: true } })
     : [];
 
   const ev: EventoCliente[] = [];
@@ -192,10 +197,10 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     if (m.dataPagamento) ev.push({ id: `fatura-pag-${m.id}`, tipo: "financeiro", titulo: `Fatura ${m.numero} paga`, detalhe: valor, quando: m.dataPagamento, href });
   }
   for (const r of recebimentos) {
-    ev.push({ id: `receb-${r.id}`, tipo: "financeiro", titulo: `Pagamento recebido · ${formatarMoeda(Number(r.valor))}`, detalhe: r.contaReceber.descricao, quando: r.data });
-    if (r.estornadoEm) ev.push({ id: `receb-est-${r.id}`, tipo: "financeiro", titulo: `Pagamento estornado · ${formatarMoeda(Number(r.valor))}`, detalhe: r.contaReceber.descricao, quando: r.estornadoEm });
+    ev.push({ id: `receb-${r.id}`, tipo: "financeiro", titulo: `Pagamento recebido · ${formatarMoeda(Number(r.valor))}`, detalhe: resumoDaConta(r.contaReceber), quando: r.data });
+    if (r.estornadoEm) ev.push({ id: `receb-est-${r.id}`, tipo: "financeiro", titulo: `Pagamento estornado · ${formatarMoeda(Number(r.valor))}`, detalhe: resumoDaConta(r.contaReceber), quando: r.estornadoEm });
   }
-  for (const c of cobrancas) ev.push({ id: `cobranca-${c.id}`, tipo: "comunicacao", titulo: "Cobrança enviada", detalhe: c.detalhe ?? c.contaReceber.descricao, quando: c.criadoEm });
+  for (const c of cobrancas) ev.push({ id: `cobranca-${c.id}`, tipo: "comunicacao", titulo: "Cobrança enviada", detalhe: c.detalhe ?? resumoDaConta(c.contaReceber), quando: c.criadoEm });
   for (const e of emails) ev.push({ id: `email-${e.id}`, tipo: "comunicacao", titulo: e.status === "ERRO" ? `E-mail não entregue: ${e.assunto}` : `E-mail enviado: ${e.assunto}`, detalhe: e.para, quando: e.enviadoEm });
 
   // As fontes que vieram CHEIAS podem ter mais antigos: a página só vai até o mais recente dos cortes delas

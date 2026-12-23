@@ -28,6 +28,8 @@ describe("Impostos por nota (regras puras)", () => {
   it("endereços, arquivos e o Exportar", () => {
     expect(hrefImpostosNotas({ iss: "retido", mes: "2026-03" })).toBe("/financeiro/relatorios/impostos-notas?iss=retido&mes=2026-03");
     expect(hrefImpostosNotas({}, "csv")).toBe("/api/financeiro/relatorios/impostos-notas?formato=csv");
+    expect(hrefImpostosNotas({ situacao: "canceladas", cliente: "c1", mes: "2026-03" }, "pdf")).toBe("/api/financeiro/relatorios/impostos-notas?formato=pdf&cliente=c1&mes=2026-03&situacao=canceladas");
+    expect(hrefImpostosNotas({ situacao: "autorizadas" })).toBe("/financeiro/relatorios/impostos-notas");
     expect(arquivoImpostosNotas(null, "2026-03")).toBe("impostos-por-nota-2026-03");
     expect(arquivoImpostosNotas({ de: "2026-01-01", ate: "2026-12-31" })).toBe("impostos-por-nota-2026");
     const t = tabelaImpostosNotas(montarImpostosNotas([]), { rotuloPeriodo: "março de 2026", filtro: "retido", arquivo: "x" });

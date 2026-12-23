@@ -108,7 +108,7 @@ export function condOrigemReceber(origem: string): Prisma.ContaReceberWhereInput
 /* ───────── Ordem ───────── */
 
 /** As colunas ordenáveis (o `ordem` da URL) */
-export const ORDENS_RECEBER = ["vencimento", "recebimento", "resumo", "total", "aReceber", "situacao", "forma", "numero", "competencia", "previsao"] as const;
+export const ORDENS_RECEBER = ["vencimento", "recebimento", "parcela", "resumo", "total", "aReceber", "situacao", "forma", "numero", "competencia", "previsao"] as const;
 export type OrdemReceber = (typeof ORDENS_RECEBER)[number];
 export type Direcao = "asc" | "desc";
 
@@ -122,8 +122,9 @@ export function lerOrdemReceber(sp: { ordem?: string; dir?: string }): { chave: 
 type Ordem = Prisma.ContaReceberOrderByWithRelationInput;
 const DESEMPATE: Ordem[] = [{ dataVencimento: "asc" }, { criadoEm: "desc" }, { id: "asc" }];
 
-/** As que só a regra sabe calcular (o saldo, a situação pelo dia de hoje, o nome da forma): ordenadas em memória */
-export const ORDEM_NA_REGRA: ReadonlySet<OrdemReceber> = new Set(["aReceber", "situacao", "forma"]);
+/** As que só a regra sabe calcular (o saldo, a situação pelo dia de hoje, o nome da forma, o número na série, que no
+ * contrato sai da vigência e da competência): ordenadas em memória */
+export const ORDEM_NA_REGRA: ReadonlySet<OrdemReceber> = new Set(["aReceber", "situacao", "forma", "parcela"]);
 
 /** orderBy do Prisma das colunas do banco (as vazias vão para o fim, nos dois sentidos) */
 export function ordemNoBanco(o: { chave: OrdemReceber; dir: Direcao }): Ordem[] {
@@ -151,6 +152,8 @@ const ORDEM_SITUACAO = ["VENCIDO", "VENCE_HOJE", "A_VENCER", "PREVISTO", "PAGO",
 
 export interface LinhaOrdem {
   id: string; status: string; valor: unknown; valorRecebido?: unknown; dataVencimento: Date | string | null; formaPagamento: string | null;
+  /** A posição na série (parcela, ocorrência ou contrato), só na ordem pela coluna "Parcela" */
+  parcela?: number | null;
 }
 
 /**
@@ -162,6 +165,7 @@ export function ordenarNaRegra<T extends LinhaOrdem>(linhas: T[], o: { chave: Or
   const chave = (c: T): number | string | null => {
     if (o.chave === "aReceber") return valorAReceber(c);
     if (o.chave === "total") return Number(c.valor);
+    if (o.chave === "parcela") return c.parcela ?? null;
     if (o.chave === "forma") return c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : null;
     const sv = statusVisualReceber(c.status, c.dataVencimento, agora);
     const i = ORDEM_SITUACAO.indexOf(sv.chave);

@@ -26,6 +26,9 @@ export async function GET(req: NextRequest) {
     impostosNotasDaEmpresa(u.empresaId, sp, agora),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
   ]);
-  const tabela = tabelaImpostosNotas(r, { rotuloPeriodo: r.periodo.rotulo, filtro: r.filtro, arquivo: arquivoImpostosNotas(r.periodo.dias, r.periodo.mes) });
+  const tabela = tabelaImpostosNotas(r, {
+    rotuloPeriodo: r.periodo.rotulo, filtro: r.filtro, situacao: r.situacao, cliente: r.cliente?.nome ?? null,
+    arquivo: arquivoImpostosNotas(r.periodo.dias, r.periodo.mes),
+  });
   return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

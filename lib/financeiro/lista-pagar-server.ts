@@ -5,6 +5,7 @@
  * P8: o filtro e a ordem da tela num lugar só (fim do arquivo).
  */
 import { prisma } from "@/lib/prisma";
+import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { origemPedeVeiculo } from "@/lib/financeiro/lista-pagar";
 import type { Prisma } from "@prisma/client";
 import { whereListaPagar, type ExtrasPagar } from "@/lib/listas/filtros";
@@ -98,28 +99,41 @@ export async function consultaNaOrdemPagar(
   if (!pelaParte && !ORDEM_NA_REGRA_PAGAR.has(f.ordem.chave)) {
     return { where: f.where, orderBy: ordemNoBancoPagar(f.ordem) as Prisma.ContaPagarOrderByWithRelationInput[], skip: janela.skip, take: janela.take, ids: null };
   }
-  const leves = await prisma.contaPagar.findMany({
+  const comSerie = f.ordem.chave === "parcela";
+  const doBanco = await prisma.contaPagar.findMany({
     where: f.where, orderBy: ordemNoBancoPagar({ chave: "vencimento", dir: "asc" }) as Prisma.ContaPagarOrderByWithRelationInput[],
-    select: { id: true, status: true, saldoRestante: true, dataVencimento: true, dataPagamento: true, previsaoPagamento: true, formaPagamento: true, agendadoEm: true, valorTotal: true, valorPago: true, rateios: { ...SELECT_RATEIO_PARTE, ...(!pelaParte && { take: 0 }) } },
+    select: {
+      id: true, status: true, saldoRestante: true, dataVencimento: true, dataPagamento: true, previsaoPagamento: true, formaPagamento: true, agendadoEm: true, valorTotal: true, valorPago: true,
+      rateios: { ...SELECT_RATEIO_PARTE, ...(!pelaParte && { take: 0 }) },
+      ...(comSerie ? { empresaId: true, parcelaNumero: true, recorrenciaId: true } : {}),
+    },
   });
+  // A coluna "Parcela": o número da parcela ou da duplicata; na repetição, o da ocorrência (o mesmo "5/12" da lista)
+  let leves: (typeof doBanco[number] & { parcela?: number | null })[] = doBanco;
+  if (comSerie && doBanco.length) {
+    const linhas = doBanco as (typeof doBanco[number] & { empresaId: string; parcelaNumero: number | null; recorrenciaId: string | null })[];
+    const repeticao = await numerosDaRepeticao(linhas[0].empresaId, linhas);
+    leves = linhas.map((c) => ({ ...c, parcela: c.parcelaNumero ?? repeticao.get(c.id)?.numero ?? null }));
+  }
   const linhas = leves.map((c) => ({ ...c, ...(pelaParte && parteDaContaPagar(c, c.rateios, f.parte!)) }));
   const ids = ordenarNaRegraPagar(linhas, f.ordem, agora).slice(janela.skip, janela.skip + janela.take).map((c) => c.id);
   return { where: { AND: [f.where, { id: { in: ids } }] }, ids };
 }
 
 /** O total e o que falta pagar das contas do filtro (com categoria ou centro, só a parte filtrada da conta com rateio) */
-export async function somaDoFiltroPagar(f: Pick<FiltroListaPagar, "where" | "parte">): Promise<{ total: number; aberto: number }> {
+export async function somaDoFiltroPagar(f: Pick<FiltroListaPagar, "where" | "parte">): Promise<{ total: number; pago: number; aberto: number }> {
   const comParte = temFiltroDeClassificacao(f.parte);
   const [grupos, comRateio] = await Promise.all([
-    prisma.contaPagar.groupBy({ by: ["status"], where: comParte ? { AND: [f.where, { rateios: { none: {} } }] } : f.where, _sum: { valorTotal: true, saldoRestante: true } }),
+    prisma.contaPagar.groupBy({ by: ["status"], where: comParte ? { AND: [f.where, { rateios: { none: {} } }] } : f.where, _sum: { valorTotal: true, valorPago: true, saldoRestante: true } }),
     comParte ? prisma.contaPagar.findMany({ where: { AND: [f.where, { rateios: { some: {} } }] }, select: { status: true, valorTotal: true, valorPago: true, saldoRestante: true, rateios: SELECT_RATEIO_PARTE } }) : [],
   ]);
   const partes = somaDasPartesPagar(comRateio, f.parte);
   const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
-  let total = cent(partes.total), aberto = cent(partes.aberto);
+  let total = cent(partes.total), pago = cent(partes.pago), aberto = cent(partes.aberto);
   for (const g of grupos) {
     total += cent(g._sum.valorTotal);
+    pago += cent(g._sum.valorPago);
     if (g.status === "PENDENTE" || g.status === "PAGO_PARCIAL" || g.status === "VENCIDO") aberto += cent(g._sum.saldoRestante);
   }
-  return { total: total / 100, aberto: aberto / 100 };
+  return { total: total / 100, pago: pago / 100, aberto: aberto / 100 };
 }

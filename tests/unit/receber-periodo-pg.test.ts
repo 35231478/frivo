@@ -153,21 +153,28 @@ describe.skipIf(!URL_PG)("Contas a Receber — período e cards (PostgreSQL real
     expect(await linhas("?card=VENCIDO")).toBe(1);
   });
 
-  it("caçada FI-3: status financeiro do cliente: valores só para quem vê o financeiro; quem só vê Clientes recebe o status", async () => {
+  it("caçada FI-3 e FI-8: status financeiro do cliente: valores (e o R$ das perdas) só para quem vê o financeiro; quem só vê Clientes recebe o status", async () => {
     const { GET } = await import("@/app/api/clientes/[id]/status-financeiro/route");
     const { montarPermissoes } = await import("@/lib/permissoes");
     const ler = async () => (await GET(new NextRequest("http://localhost/api/clientes/c1/status-financeiro"), { params: Promise.resolve({ id: "c1" }) })).json();
-    const comTudo = await ler();
-    expect(comTudo).toMatchObject({ status: "INADIMPLENTE", valorEmAtraso: 500 });
-    expect(comTudo).toHaveProperty("totalProximos30Dias");
+    // FI-8: uma perda recente, para o alerta de perdas
+    const perda = await prisma.contaReceber.create({ data: {
+      empresaId: "e1", clienteId: "c1", numero: "CR-PERDA", descricao: "Perda (fictícia)", valor: 340, status: "PERDA", valorPerda: 340, perdaEm: new Date(),
+    } });
     const antes = sessao.atual;
-    sessao.atual = { user: { ...antes.user, permissoes: montarPermissoes({ clientes: ["visualizar"] }) } };
     try {
+      const comTudo = await ler();
+      expect(comTudo).toMatchObject({ status: "INADIMPLENTE", valorEmAtraso: 500, perdas12m: { qtd: 1, valor: 340 } });
+      expect(comTudo).toHaveProperty("totalProximos30Dias");
+      sessao.atual = { user: { ...antes.user, permissoes: montarPermissoes({ clientes: ["visualizar"] }) } };
       const soClientes = await ler();
       expect(soClientes.status).toBe("INADIMPLENTE");
       expect(soClientes).not.toHaveProperty("valorEmAtraso");
       expect(soClientes).not.toHaveProperty("totalProximos30Dias");
-    } finally { sessao.atual = antes; }
+      // FI-8: quem só vê Clientes sabe que houve perda, sem o valor em R$
+      expect(soClientes.perdas12m).toMatchObject({ qtd: 1 });
+      expect(soClientes.perdas12m).not.toHaveProperty("valor");
+    } finally { sessao.atual = antes; await prisma.contaReceber.delete({ where: { id: perda.id } }); }
   });
 
   it("caçada FI-2: com o módulo Financeiro desligado, exportar é recusado como a tela", async () => {

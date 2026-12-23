@@ -50,7 +50,7 @@ export async function guardar(empresaId: string, tipo: TipoArquivo, bytes: Uint8
 
 /** Alguma linha aponta para esta chave? */
 async function chaveReferenciada(chave: string): Promise<boolean> {
-  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, pdfsRelatorioOs, assinaturasHistorico, assinaturasAtuais, documentosEmpresa, editais, documentosIaOrcamento] = await Promise.all([
+  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, pdfsRelatorioOs, assinaturasHistorico, assinaturasAtuais, documentosEmpresa, editais, documentosIaOrcamento, documentosFila] = await Promise.all([
     prisma.osAnexo.count({ where: { chaveArquivo: chave } }),
     prisma.osComentarioFoto.count({ where: { OR: [{ chaveArquivo: chave }, { chaveMiniatura: chave }] } }),
     // PMOC PR C: o arquivo do laudo da qualidade do ar
@@ -81,8 +81,10 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     prisma.licitacao.count({ where: { chaveArquivo: chave } }),
     // Frivo IA, Fase 3: o documento do "Elaborar com a IA" no orçamento
     prisma.orcamentoIaDocumento.count({ where: { chaveArquivo: chave } }),
+    // Importações: o arquivo da fila (o mesmo vira o anexo da conta a pagar). Antes do SQL rodar, a tabela não existe
+    prisma.documentoImportado.count({ where: { chaveArquivo: chave } }).catch(() => 0),
   ]);
-  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + pdfsRelatorioOs + assinaturasHistorico + assinaturasAtuais + documentosEmpresa + editais + documentosIaOrcamento > 0;
+  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + pdfsRelatorioOs + assinaturasHistorico + assinaturasAtuais + documentosEmpresa + editais + documentosIaOrcamento + documentosFila > 0;
 }
 
 /** Apaga o arquivo SÓ se nenhuma linha do banco aponta para ele (o que já foi referenciado nunca se apaga aqui) */

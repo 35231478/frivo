@@ -66,6 +66,12 @@ nos relatórios, na impressão e nos PDFs do financeiro, nada pode sair cortado 
     - Contas financeiras: Tipo, depois Conciliações.
     - Competência: Origem.
     - Custo de pessoal: Custo-hora, Benefícios, Adicionais e Encargos.
+  - Lista sem ordem declarada tem corte automático (`ordemDeSaida`), e a ordem declarada vem antes dele:
+    - saem as colunas opcionais de texto, da direita para a esquerda, e as de valor por último;
+    - nunca saem a fixa, a obrigatória, a sem título e a 1ª coluna de dados;
+    - vale para toda lista da TabelaPro: no financeiro, Extrato, Histórico, Faturas, Faturamento de contratos, Fluxo
+      diário e Notas.
+    - Prova fora da matriz: a 150 e 175% em 1366 com o menu fixo, as 12 listas do financeiro cabem.
   - A escolha de colunas da pessoa continua valendo.
 - **Topo de Contas a receber e Contas a pagar:** sem espaço, os botões descem para a linha de baixo. Antes empurravam
   a página ou cortavam o título.
@@ -91,7 +97,8 @@ nos relatórios, na impressão e nos PDFs do financeiro, nada pode sair cortado 
 
 ## Depois
 
-- **Zoom:** 546 de 560 casos sem nada cortado, sem rolagem para o lado e sem rótulo com reticências. Em nenhum caso a
+- **Zoom:** 546 de 560 casos sem nada cortado, sem rolagem para o lado, sem rótulo com reticências e sem página de erro.
+  A medida foi refeita depois de juntar a master, com o banco local sincronizado. Em nenhum caso a
   página rola para o lado. As listas cabem em todos os casos.
 - **Impressão:** Contas a receber (12 colunas) e Contas a pagar (14 colunas) com todas as colunas na folha. Extrato,
   Competência, Fluxo de caixa e recibo sem mudança e sem corte.
