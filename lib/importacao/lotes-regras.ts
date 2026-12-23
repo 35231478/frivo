@@ -151,10 +151,10 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Formulários, modelo único (22/12): o formulário preenchido no equipamento ou no veículo, e o vínculo do tipo
   formulariosPreenchimentos: "formulários preenchidos", formulariosVinculos: "vínculos de formulário",
   checklistItens: "itens de checklist do tipo", checklistModelos: "modelos de checklist do tipo", atividadesModelo: "checklists das OS que já começaram", materiaisCampo: "materiais usados em campo", despesasCampo: "despesas de campo",
-  relatorios: "relatórios", reajustes: "reajustes", historicoStatus: "histórico de situação", recorrenciasLocais: "recorrências por local",
+  relatorios: "relatórios", reajustes: "reajustes", reajustesPreparo: "reajustes em preparo", historicoStatus: "histórico de situação", recorrenciasLocais: "recorrências por local",
   prazosAtendimento: "prazos de atendimento", execucoesFaturamento: "faturamentos do contrato", cronograma: "cronograma do PMOC",
   execucoes: "execuções do PMOC", historico: "histórico", ocorrencias: "ocorrências do PMOC", avisos: "avisos enviados",
-  ambientes: "ambientes climatizados do PMOC",
+  ambientes: "ambientes climatizados do PMOC", aprovacoesMes: "aprovações do mês do PMOC",
   // C3 (cadastros iguais ao Field): o histórico do cadastro do cliente (de e para)
   alteracoesCadastro: "alterações do cadastro",
   // COM-1.2: o contrato com comissão (do vendedor) não é apagado pelo desfazer

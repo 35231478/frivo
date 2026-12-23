@@ -10,6 +10,7 @@ import { limparNumeroPedido, reais } from "@/lib/pedido-cliente/regra";
 import { DICA_RESOLVIDO_PORTAL, ROTULO_SITUACAO_PORTAL, ehSituacaoPedido } from "@/lib/pedido-cliente/lembretes";
 import { Dica } from "@/components/ui/dica";
 import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
+import { RetirarPedido } from "@/components/portal/retirar-pedido";
 import { comOrigemDoPortal } from "@/lib/portal/paginas-publicas";
 
 export interface ItemPortal {
@@ -217,7 +218,7 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
                     <span className="shrink-0 inline-flex items-center gap-1">
                       <span className={cn("text-xs font-semibold rounded-full px-2.5 py-1",
                         situacao === "CONFIRMADO" ? "bg-ok-claro text-ok-texto" : situacao === "RECUSADO" ? "bg-atrasado-claro text-atrasado-texto"
-                          : situacao === "RESOLVIDO" ? "bg-surface-alt text-ink-muted" : "bg-primary-50 text-primary-700")}
+                          : situacao === "RESOLVIDO" || situacao === "RETIRADO" ? "bg-surface-alt text-ink-muted" : "bg-primary-50 text-primary-700")}
                         data-situacao-pedido>
                         {ROTULO_SITUACAO_PORTAL[situacao]}
                       </span>
@@ -225,11 +226,14 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
                     </span>
                   </div>
                   {situacao === "RECUSADO" && p.motivoRecusa && <p className="text-xs text-atrasado-texto mt-1" data-motivo-recusa-portal>Motivo: {p.motivoRecusa}</p>}
+                  <div className="flex flex-wrap items-center gap-x-4">
                   {p.anexoNome && (
                     <a href={`/api/portal/pedidos-compra/${p.id}/anexo?inline=1`} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs text-acento hover:underline min-h-[44px]" data-arquivo-enviado>
                       <ExternalLink className="w-3.5 h-3.5" aria-hidden /> Ver o arquivo enviado
                     </a>
                   )}
+                  {situacao === "CONFERIR" && <RetirarPedido id={p.id} numero={p.numero} />}
+                  </div>
                 </li>
               );
             })}

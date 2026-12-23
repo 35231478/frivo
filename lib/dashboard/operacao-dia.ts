@@ -23,6 +23,8 @@ export interface AtividadePainel {
   duracaoMin: number | null;
   situacao: Situacao;
   tecnicoIds: string[];
+  /** Em curso desde outro dia ("31/12"): a hora agendada não é de hoje */
+  desde?: string | null;
 }
 
 /** O endereço do painel num dia (hoje = sem o parâmetro) */
@@ -69,13 +71,14 @@ export interface FaixaHora { rotulo: string; grupos: GrupoHorario[] }
 
 /**
  * A lista por horário: faixas pela hora cheia (no relógio de Brasília) e, dentro delas, as atividades que começam no
- * mesmo minuto juntas. As sem horário vão para o fim, numa faixa só.
+ * mesmo minuto juntas. As sem horário vão para o fim, numa faixa só. As em curso desde outro dia abrem a lista.
  */
 export function faixasDoDia(atividades: readonly AtividadePainel[]): FaixaHora[] {
-  const comHora = atividades.filter((a) => a.inicio && !a.semHorario)
+  const antes = atividades.filter((a) => a.desde);
+  const comHora = atividades.filter((a) => !a.desde && a.inicio && !a.semHorario)
     .map((a) => ({ a, hora: horaBR(a.inicio!) }))
     .sort((x, y) => x.hora.localeCompare(y.hora));
-  const faixas: FaixaHora[] = [];
+  const faixas: FaixaHora[] = antes.length ? [{ rotulo: "Começadas antes", grupos: antes.map((a) => ({ hora: null, atividades: [a] })) }] : [];
   for (const { a, hora } of comHora) {
     const rotulo = `${Number(hora.slice(0, 2))} h`;
     let faixa = faixas.at(-1);
@@ -84,14 +87,14 @@ export function faixasDoDia(atividades: readonly AtividadePainel[]): FaixaHora[]
     if (grupo && grupo.hora === hora) grupo.atividades.push(a);
     else faixa.grupos.push({ hora, atividades: [a] });
   }
-  const semHora = atividades.filter((a) => !a.inicio || a.semHorario);
+  const semHora = atividades.filter((a) => !a.desde && (!a.inicio || a.semHorario));
   if (semHora.length) faixas.push({ rotulo: "Sem horário", grupos: [{ hora: null, atividades: [...semHora] }] });
   return faixas;
 }
 
 /** O fim previsto ("~09:30"): o início mais a duração; sem duração, nada */
-export function fimPrevisto(a: Pick<AtividadePainel, "inicio" | "semHorario" | "duracaoMin">): string | null {
-  if (!a.inicio || a.semHorario || !a.duracaoMin) return null;
+export function fimPrevisto(a: Pick<AtividadePainel, "inicio" | "semHorario" | "duracaoMin" | "desde">): string | null {
+  if (a.desde || !a.inicio || a.semHorario || !a.duracaoMin) return null;
   return horaBR(new Date(new Date(a.inicio).getTime() + a.duracaoMin * 60_000));
 }
 

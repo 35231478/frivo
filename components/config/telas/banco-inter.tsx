@@ -4,7 +4,7 @@ import Link from "next/link";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { MSG_COBRANCAS } from "@/lib/financeiro/cobranca-encargos";
 
-/** Configurações › Integrações bancárias: um cartão por banco. A multa e os juros do boleto mudaram para Configurar cobranças */
+/** Configurações › Integrações bancárias: um cartão por banco. A multa e os juros do boleto mudaram para Multa e juros */
 export function TelaBancoInter() {
   return (
     <div >
@@ -17,7 +17,7 @@ export function TelaBancoInter() {
       <IntegracoesBancarias />
       <p className="mt-6 text-sm text-ink-muted" data-encargos-em-cobrancas>
         {MSG_COBRANCAS.bancoInter}{" "}
-        <Link href={hrefSecaoConfig("cobrancas")} className="font-semibold text-acento hover:underline">Abrir Configurar cobranças</Link>
+        <Link href={hrefSecaoConfig("cobrancas")} className="font-semibold text-acento hover:underline">Abrir Multa e juros</Link>
       </p>
     </div>
   );

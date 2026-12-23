@@ -111,7 +111,9 @@ describe("emitir a partir do orçamento", () => {
     await montar();
     expect(($("[data-acao=emitir-nfe]") as HTMLButtonElement).disabled).toBe(true);
     const links = [...document.body.querySelectorAll("[data-pendencias-nfe] a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(links).toEqual([["Editar o cliente", "/clientes/c1/editar"], ["Abrir o produto", "/configuracoes?aba=cadastros&secao=produtos&q=Suporte"]]);
+    expect(links).toEqual([["Abrir o produto", "/configuracoes?aba=cadastros&secao=produtos&q=Suporte"]]);
+    // 22/12: o que falta no cadastro do cliente se completa ali mesmo, sem sair da emissão
+    expect(document.querySelector("[data-completar-cadastro], [data-completar-sem-permissao]")).not.toBeNull();
   });
 
   it("frete vai na proposta; a transportadora fica recolhida até abrir", async () => {

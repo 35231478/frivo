@@ -5,6 +5,7 @@ import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/s
 import { SELECT_ARQUIVO_ANEXO_PAGAR, contaPagarParaAnexos } from "@/lib/financeiro/anexos-pagar-server";
 import { contasDeFolha, recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { excluirAnexo } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
@@ -37,8 +38,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (folha) return folha;
   if (!(await contaPagarParaAnexos(empresaId, id))) return NAO_ENCONTRADO();
   const era = await prisma.contaPagarAnexo.findFirst({ where: { id: anexoId, contaPagarId: id, empresaId }, select: { nome: true } });
-  const r = await prisma.contaPagarAnexo.deleteMany({ where: { id: anexoId, contaPagarId: id, empresaId } });
-  if (!r.count) return NAO_ENCONTRADO();
+  if (!(await excluirAnexo({ origem: "CONTA_PAGAR", empresaId, donoId: id, anexoId, usuarioId: guard.session.user!.id }))) return NAO_ENCONTRADO();
   await registrarTrilha({ empresaId, usuarioId: guard.session.user!.id, grupo: (await contasDeFolha(empresaId, [id])).size ? "FOLHA" : "DESPESA", acao: "Excluiu o anexo da despesa", nome: era?.nome });
   return NextResponse.json({ ok: true });
 }

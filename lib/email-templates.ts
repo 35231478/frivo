@@ -39,6 +39,10 @@ export const VARIAVEIS_DISPONIVEIS = [
   "mensagem_pacote", "link_pacote",
   // NFS-e "Enviar por e-mail" (Frente F, item 3b): o número da nota e a referência
   "numero_nota", "referencia",
+  // Auditoria Field, lote 9: a nova data da visita remarcada pela lista de Atividades
+  "data_visita",
+  // Contratos › Reajustes: a carta de reajuste
+  "valor_atual", "valor_novo", "indice_reajuste", "percentual_reajuste",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -150,9 +154,15 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico está a caminho do atendimento.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
   { tipo: "TECNICO_CHEGOU", nome: "Técnico no local", assunto: "Técnico no local — {{empresa_nome}}",
     corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
+  // Auditoria Field, lote 9: a visita remarcada pela lista de Atividades (chuva, técnico que faltou, cliente que pediu)
+  { tipo: "VISITA_REMARCADA", nome: "Visita remarcada", assunto: "Visita remarcada — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> foi remarcada para <strong>{{data_visita}}</strong>.</p><p style="${APOIO}">Para outro horário, responda a este e-mail.</p>` },
   { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,
     botaoLabel: "Assinar contrato", botaoVar: "link_documento" },
+  // Contratos › Reajustes: a carta de reajuste do contrato, com o PDF anexo
+  { tipo: "CARTA_REAJUSTE", nome: "Carta de reajuste do contrato", assunto: "Reajuste do contrato {{numero_contrato}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>O contrato <strong>{{numero_contrato}}</strong> passa de {{valor_atual}} para <strong>{{valor_novo}}</strong> a partir da cobrança de {{mes_referencia}} ({{indice_reajuste}}, {{percentual_reajuste}}).</p><p>A carta de reajuste está anexa.</p>` },
   // Usuário novo do sistema (Configurações › Usuários): a senha é definida por ele, pelo link
   { tipo: "CONVITE_USUARIO", nome: "Convite de usuário do sistema", assunto: "Acesso ao sistema — {{empresa_nome}}",
     corpo: `${SAUDACAO("usuario_nome")}<p>O acesso ao sistema de <strong>{{empresa_nome}}</strong> foi criado. Defina a senha pelo botão abaixo para entrar.</p><p style="${APOIO}">O link vale por {{validade_convite}} e só pode ser usado uma vez. Quem não esperava este convite pode ignorar este e-mail.</p>`,

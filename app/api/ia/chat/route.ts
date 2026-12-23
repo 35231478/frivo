@@ -10,6 +10,7 @@ import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/
 import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
+import { MSG_FALHA } from "@/lib/ia/falhas";
 
 /**
  * Chat do Frivo IA. Empresa, usuário e permissões vêm SÓ da sessão do servidor; o corpo
@@ -61,13 +62,13 @@ export async function POST(req: NextRequest) {
   const { pergunta, historico } = parsed.data;
 
   if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ erro: "O Frivo IA está indisponível: a chave da Anthropic não está configurada." }, { status: 503 });
+    return NextResponse.json({ erro: MSG_FALHA.sem_chave, falha: "sem_chave" }, { status: 503 });
   }
   // Teste grátis da assinatura do Frivo: o limite de uso da IA do plano (configurável no painel do dono)
   const limiteDoTeste = await conferirIaNoTeste(ctx.empresaId);
   if (limiteDoTeste) return NextResponse.json({ erro: limiteDoTeste }, { status: 429 });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
-    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} perguntas por hora atingido. Tente mais tarde.` }, { status: 429 });
+    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} perguntas por hora atingido. Tente de novo mais tarde; as telas seguem normais.`, falha: "limite" }, { status: 429 });
   }
 
   const inicio = Date.now();
@@ -76,9 +77,13 @@ export async function POST(req: NextRequest) {
     // sem inventar (Fase 7): o número que a resposta cita e as ferramentas não trouxeram fica no log do servidor
     if (resultado.semFonte?.length) console.warn("[frivo-ia] resposta com número sem fonte:", resultado.semFonte.join(", "));
     await registrarUso({ ctx, pergunta, resultado, duracaoMs: Date.now() - inicio });
-    return NextResponse.json({ resposta: resultado.resposta, ferramentas: resultado.ferramentas, listas: resultado.listas ?? [], propostas: resultado.propostas ?? [] });
+    if (resultado.acoesRecusadas?.length) console.warn("[frivo-ia] preparar sem pedido da pessoa, recusado:", resultado.acoesRecusadas.join(", "));
+    return NextResponse.json({
+      resposta: resultado.resposta, ferramentas: resultado.ferramentas, listas: resultado.listas ?? [], propostas: resultado.propostas ?? [],
+      avisos: resultado.avisos ?? [], ...(resultado.falha && { falha: resultado.falha }),
+    });
   } catch (e) {
-    const erro = e instanceof ErroIA ? e : new ErroIA("O Frivo IA está indisponível no momento.", 502);
+    const erro = e instanceof ErroIA ? e : new ErroIA(MSG_FALHA.fora_do_ar, 502);
     if (!(e instanceof ErroIA)) console.error("[frivo-ia] erro inesperado:", e);
     await registrarUso({ ctx, pergunta, erro: erro.message, duracaoMs: Date.now() - inicio });
     return NextResponse.json({ erro: erro.message }, { status: erro.status });

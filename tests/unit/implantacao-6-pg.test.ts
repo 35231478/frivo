@@ -166,7 +166,8 @@ describe.skipIf(!URL_PG)("Implantação, leva 6 — contratos e PMOC por planilh
     expect(e[2]).toMatch(/nenhum cliente com o documento 45\.723\.174\/0001-10 nesta empresa/);
     expect(e[3]).toMatch(/“Filial Sul” não é uma unidade ativa deste cliente/);
     expect(e[4]).toMatch(/“Filial Norte” não é uma unidade ativa deste cliente/);
-    expect(e[5]).toMatch(/o contrato ct-2026-001 já existe\. A planilha só cadastra contratos novos/);
+    // O número que já existe é comparado: aqui o tipo e o início mudaram (igual ficaria de fora)
+    expect(e[5]).toMatch(/o ct-2026-001 já está no Frivo e mudou: tipo: Instalação no Frivo, Manutenção Preventiva na planilha; início: 01\/01\/2026 no Frivo, 01\/02\/2026 na planilha\. A planilha não altera contrato/);
     expect(e[6]).toBeUndefined();
     expect(e[7]).toMatch(/Repete a linha 6/); // o motor barra a mesma chave (o número) duas vezes
     expect(e[8]).toMatch(/tipo “pintura” não existe/);
