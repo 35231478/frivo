@@ -216,17 +216,17 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       ],
     },
     {
-      // Frente E, item 11: a compra é a nota de compra lançada (a NF-e do fornecedor que deu entrada e virou conta a pagar)
+      // Frente E, item 11: a compra é a nota lançada (a NF-e que deu entrada e virou conta a pagar) ou a recebida sem nota
       id: "compras", nome: "Compras", relatorios: [
         { id: "compras-categorias", nome: TITULO_COMPRAS, href: URL_COMPRAS, modo: "pagina", exige: PAGAR,
-          descricao: "O que a empresa comprou em cada categoria mês a mês, pelas notas de compra lançadas, em gráfico e tabela." },
+          descricao: "O que a empresa comprou em cada categoria mês a mês, com nota lançada ou recebida sem nota, em gráfico e tabela." },
         { id: "compras-produtos", nome: TITULO_VISAO_COMPRAS.produtos, href: `${URL_COMPRAS}?visao=produtos`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
-          descricao: "Cada produto comprado no período: a quantidade, o valor, as notas, os fornecedores e o custo médio." },
+          descricao: "Cada produto comprado no período: a quantidade, o valor, as compras, os fornecedores e o custo médio." },
         { id: "compras-notas", nome: TITULO_VISAO_COMPRAS.notas, href: `${URL_COMPRAS}?visao=notas`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
-          descricao: "Cada nota de compra lançada no período, com o fornecedor, a categoria e o valor." },
+          descricao: "Cada compra do período, com nota lançada ou recebida sem nota: o fornecedor, a categoria e o valor." },
         doModelo("compras-fornecedor", PAGAR),
         { id: "compras-itens", nome: TITULO_VISAO_COMPRAS.itens, href: `${URL_COMPRAS}?visao=itens`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
-          descricao: "Cada item das notas de compra do período, com o fornecedor, a quantidade, o valor unitário, o desconto e o valor líquido." },
+          descricao: "Cada item comprado no período, com o fornecedor, a quantidade, o valor unitário, o desconto e o valor líquido." },
       ],
     },
     {

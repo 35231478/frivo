@@ -4,9 +4,9 @@ import Link from "next/link";
 import { FileText, Package, ShoppingCart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { URL_COMPRAS } from "@/lib/financeiro/compras-relatorio";
+import { DICA_DATA_COMPRA, URL_COMPRAS } from "@/lib/financeiro/compras-relatorio";
 import {
-  AJUDA_ITENS_COMPRA, ROTULO_VISAO_COMPRAS, SUB_VISAO_COMPRAS, TITULO_VISAO_COMPRAS, VISOES_COMPRAS, dataBrCompra, hrefComprasVisao, unitarioDaCompra,
+  AJUDA_ITENS_COMPRA, ROTULO_VISAO_COMPRAS, SUB_VISAO_COMPRAS, TITULO_VISAO_COMPRAS, VISOES_COMPRAS, dataBrCompra, hrefComprasVisao, hrefDaCompra, unitarioDaCompra,
   type ItemCompra, type LinhaNotaCompra, type LinhaProdutoCompra, type VisaoCompras,
 } from "@/lib/financeiro/compras-detalhe";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -62,7 +62,7 @@ export function ComprasDetalheView(p: ComprasDetalheViewProps) {
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-compras>
         <VisoesCompras visao={p.visao} navegar={navegar} />
-        <BarraPeriodo atualizar periodo={p.periodo} navegar={filtrar} permitirTodos rotulo="Emissão" dica="Pela data de emissão da nota de compra." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={filtrar} permitirTodos rotulo="Data" dica={DICA_DATA_COMPRA} />
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefComprasVisao(params, f)} /></div>
       </div>
 
@@ -79,9 +79,9 @@ function Produtos({ linhas, total, comprado, semItens }: NonNullable<ComprasDeta
     <>
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-compras-produtos>
         <CartaoResumo rotulo="Total comprado" valor={valorSemMoeda(comprado)} forte data-cartao-compras="total" />
-        <CartaoResumo rotulo="Produtos diferentes" valor={String(total.produtos)} sub={`${total.notas} ${total.notas === 1 ? "nota" : "notas"}`} data-cartao-compras="produtos" />
+        <CartaoResumo rotulo="Produtos diferentes" valor={String(total.produtos)} sub={`${total.notas} ${total.notas === 1 ? "compra" : "compras"}`} data-cartao-compras="produtos" />
         <CartaoResumo rotulo="Fornecedores" valor={String(total.fornecedores)} data-cartao-compras="fornecedores" />
-        <CartaoResumo rotulo="Notas sem itens" valor={valorSemMoeda(semItens.valor)} sub={`${semItens.notas} ${semItens.notas === 1 ? "nota" : "notas"}`} data-cartao-compras="sem-itens" />
+        <CartaoResumo rotulo="Compras sem itens" valor={valorSemMoeda(semItens.valor)} sub={`${semItens.notas} ${semItens.notas === 1 ? "compra" : "compras"}`} data-cartao-compras="sem-itens" />
       </div>
       {linhas.length === 0 ? <Vazio texto="Nenhuma compra com itens no período." /> : (
         <section className="card overflow-hidden" data-tabela-compras-produtos>
@@ -92,7 +92,7 @@ function Produtos({ linhas, total, comprado, semItens }: NonNullable<ComprasDeta
                 <tr>
                   <th className={primeira}>Produto</th>
                   <th className={th}>Quantidade</th>
-                  <th className={th}>Notas</th>
+                  <th className={th}>Compras</th>
                   <th className={th}>Fornecedores</th>
                   <th className={th}>Valor</th>
                   <th className="text-left font-semibold px-3 py-2 border-l border-surface-border min-w-[180px]">% do total</th>
@@ -143,23 +143,23 @@ function Notas({ linhas, linhasTotal, pagina, porPagina, total, navegar }: NonNu
     <>
       <div className="grid gap-3 grid-cols-2 md:grid-cols-3" data-resumo-compras-notas>
         <CartaoResumo rotulo="Total comprado" valor={valorSemMoeda(total.valor)} forte data-cartao-compras="total" />
-        <CartaoResumo rotulo="Notas lançadas" valor={String(total.notas)} data-cartao-compras="notas" />
+        <CartaoResumo rotulo="Compras" valor={String(total.notas)} data-cartao-compras="notas" />
         <CartaoResumo rotulo="Fornecedores" valor={String(total.fornecedores)} data-cartao-compras="fornecedores" />
       </div>
       {linhasTotal === 0 ? <Vazio texto="Nenhuma compra no período." /> : (
         <section className="card overflow-hidden" data-tabela-compras-notas>
-          <Titulo titulo="Notas de compra" contagem={`${linhasTotal} ${linhasTotal === 1 ? "nota" : "notas"}`} />
+          <Titulo titulo="Compras" contagem={`${linhasTotal} ${linhasTotal === 1 ? "compra" : "compras"}`} />
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
-                <tr><th className={primeira}>Fornecedor</th><th className={thE}>Emissão</th><th className={thE}>Nota</th><th className={thE}>Categoria</th><th className={th}>Itens</th><th className={th}>Valor</th></tr>
+                <tr><th className={primeira}>Fornecedor</th><th className={thE}>Data</th><th className={thE}>Nota ou pedido</th><th className={thE}>Categoria</th><th className={th}>Itens</th><th className={th}>Valor</th></tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
                 {linhas.map((l) => (
                   <tr key={l.notaId} className="hover:bg-surface-alt/40" data-nota-compra={l.notaId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink max-sm:text-xs">{l.fornecedor}</th>
                     <td className={cn(tdE, "tabular-nums")}>{dataBrCompra(l.dia)}</td>
-                    <td className={tdE}><Link href={`/estoque/notas/${l.notaId}`} className="hover:text-acento hover:underline">{l.numero}</Link></td>
+                    <td className={tdE}><Link href={hrefDaCompra(l)} className="hover:text-acento hover:underline">{l.numero}</Link></td>
                     <td className={tdE}>{l.categoria}</td>
                     <td className={cn(celula, "text-ink-muted")}>{l.itens}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
@@ -173,7 +173,7 @@ function Notas({ linhas, linhasTotal, pagina, porPagina, total, navegar }: NonNu
               </tbody>
             </table>
           </div>
-          <Paginacao total={linhasTotal} pagina={pagina} porPagina={porPagina} rotulo="notas" onNavegar={(m) => navegar(m)} />
+          <Paginacao total={linhasTotal} pagina={pagina} porPagina={porPagina} rotulo="compras" onNavegar={(m) => navegar(m)} />
         </section>
       )}
     </>
@@ -185,22 +185,22 @@ function Itens({ linhas, linhasTotal, pagina, porPagina, total, comprado, navega
     <>
       <div className="grid gap-3 grid-cols-2 md:grid-cols-3" data-resumo-compras-itens>
         <CartaoResumo rotulo="Valor dos itens" valor={valorSemMoeda(total.valor)} sub={`de ${valorSemMoeda(comprado)} comprados`} forte data-cartao-compras="total" />
-        <CartaoResumo rotulo="Itens" valor={String(total.itens)} sub={`${total.notas} ${total.notas === 1 ? "nota" : "notas"}`} data-cartao-compras="itens" />
+        <CartaoResumo rotulo="Itens" valor={String(total.itens)} sub={`${total.notas} ${total.notas === 1 ? "compra" : "compras"}`} data-cartao-compras="itens" />
       </div>
       {linhasTotal === 0 ? <Vazio texto="Nenhum item no período." /> : (
         <section className="card overflow-hidden" data-tabela-compras-itens>
-          <Titulo titulo="Itens das notas" contagem={`${linhasTotal} ${linhasTotal === 1 ? "item" : "itens"}`} />
+          <Titulo titulo="Itens das compras" contagem={`${linhasTotal} ${linhasTotal === 1 ? "item" : "itens"}`} />
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
-                <tr><th className={primeira}>Produto</th><th className={thE}>Emissão</th><th className={thE}>Nota</th><th className={thE}>Fornecedor</th><th className={th}>Quantidade</th><th className={th}>Valor unitário</th><th className={th}>Valor bruto</th><th className={th}>Desconto</th><th className={th}>Frete e outros</th><th className={th}>Valor líquido</th></tr>
+                <tr><th className={primeira}>Produto</th><th className={thE}>Data</th><th className={thE}>Nota ou pedido</th><th className={thE}>Fornecedor</th><th className={th}>Quantidade</th><th className={th}>Valor unitário</th><th className={th}>Valor bruto</th><th className={th}>Desconto</th><th className={th}>Frete e outros</th><th className={th}>Valor líquido</th></tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
                 {linhas.map((l) => (
                   <tr key={`${l.notaId}-${l.numeroItem}`} className="hover:bg-surface-alt/40" data-item-compra>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink max-sm:text-xs">{l.nome}</th>
                     <td className={cn(tdE, "tabular-nums")}>{dataBrCompra(l.dia)}</td>
-                    <td className={tdE}><Link href={`/estoque/notas/${l.notaId}`} className="hover:text-acento hover:underline">{l.numero}</Link></td>
+                    <td className={tdE}><Link href={hrefDaCompra(l)} className="hover:text-acento hover:underline">{l.numero}</Link></td>
                     <td className={tdE}>{l.fornecedor}</td>
                     <td className={cn(celula, "text-ink-muted")}>{qtd(l.quantidade, l.unidade)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(unitarioDaCompra(l))}</td>

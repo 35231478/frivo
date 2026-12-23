@@ -77,9 +77,9 @@ async function digitar(sel: string, valor: string) {
   await act(async () => { setter.call(el, valor); el.dispatchEvent(new Event("input", { bubbles: true })); });
 }
 
-async function montarSecao(podeCotar = true) {
+async function montarSecao(podeCotar = true, inicial: unknown = DADOS) {
   const { CotacoesPedido } = await import("@/components/compras/cotacoes-pedido");
-  await act(async () => { root.render(createElement(CotacoesPedido, { pedidoId: "pc1", numero: "PCI-2027-0001", empresa: "Clima Teste", prazo: null, inicial: DADOS as any, podeCotar, encerrado: false, fornecedores: FORNECEDORES })); });
+  await act(async () => { root.render(createElement(CotacoesPedido, { pedidoId: "pc1", numero: "PCI-2027-0001", empresa: "Clima Teste", prazo: null, inicial: inicial as any, podeCotar, encerrado: false, fornecedores: FORNECEDORES })); });
 }
 
 describe("Cotações do pedido", () => {
@@ -114,6 +114,23 @@ describe("Cotações do pedido", () => {
     expect(toast.mock.calls[0][0]).toMatch(/2 fornecedores/);
     expect(chamadas.some((c) => c.metodo === "GET" && c.url === "/api/pedidos-compra/pc1/cotacoes")).toBe(true);
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("o escolhido desistiu: a descartada que respondeu ainda pode ser escolhida; a que não respondeu volta em Pedir cotação", async () => {
+    await montarSecao(true, { ...DADOS, cotacoes: [
+      cot("A", "Frio Sul", "ESCOLHIDA", [55, 8], { total: 154, frete: 20 }), cot("B", "Gelo Norte", "DESCARTADA", [50, 9], { total: 127 }),
+      cot("D", "Distribuidora Leste", "DESCARTADA", [null, null], { respondidaEm: null }),
+    ] });
+    expect($('[data-cotacao="B"]')).toBeNull();
+    await clicar($("[data-ver-descartadas]"));
+    expect($('[data-cotacao="D"]')!.textContent).toContain("Ainda sem resposta");
+    expect($('[data-cotacao="D"] [data-acoes-cotacao]')).toBeNull();
+    // Na descartada, só Escolher: o link dela está fechado
+    expect($$('[data-cotacao="B"] [data-acoes-cotacao] button')).toHaveLength(1);
+    await clicar($('[data-cotacao="B"] [data-escolher-cotacao]'));
+    expect(chamadas.find((c) => c.metodo === "POST")!.url).toBe("/api/pedidos-compra/pc1/cotacoes/B/escolher");
+    await clicar($("[data-pedir-cotacao]"));
+    expect($$("[data-fornecedor-cotacao]").map((e) => e.getAttribute("data-fornecedor-cotacao"))).toEqual(["fD", "fE"]);
   });
 
   it("escolher: pergunta, chama a API e avisa; o erro da API vira aviso", async () => {
