@@ -26,3 +26,48 @@ export function colunasQueSaem(colunas: ColunaQueCabe[], disponivel: number): Se
   }
   return saem;
 }
+
+/**
+ * Antes de tirar colunas, as colunas encolhem (zoom do navegador em 110 e 125%, menu fixo: pedido do Edione, 22/12):
+ * cada uma cede o que tem acima do seu piso (pisoDaColuna), na proporção do que tem para ceder, até a soma caber. O
+ * texto e o título quebram linha; o valor fica inteiro. Coluna sem `piso` (ações, caixa de marcar) não encolhe.
+ * Devolve a largura nova só das que encolheram (vazio se já cabe ou se a largura é desconhecida).
+ */
+export interface ColunaQueEncolhe { id: string; largura?: number; piso?: number }
+export function largurasQueCabem(colunas: ColunaQueEncolhe[], disponivel: number): Map<string, number> {
+  const novas = new Map<string, number>();
+  if (!(disponivel > 0)) return novas;
+  const soma = colunas.reduce((s, c) => s + (c.largura ?? LARGURA_ELASTICA), 0);
+  let excesso = soma - disponivel;
+  if (excesso <= 0) return novas;
+  const cedem = colunas.filter((c) => typeof c.largura === "number" && typeof c.piso === "number" && c.largura > c.piso);
+  const folga = cedem.reduce((s, c) => s + ((c.largura as number) - (c.piso as number)), 0);
+  if (!(folga > 0)) return novas;
+  const parte = Math.min(1, excesso / folga);
+  for (const c of cedem) {
+    const corte = Math.ceil(((c.largura as number) - (c.piso as number)) * parte);
+    const nova = Math.max(c.piso as number, (c.largura as number) - corte);
+    novas.set(c.id, nova);
+    excesso -= (c.largura as number) - nova;
+  }
+  return novas;
+}
+
+/**
+ * O piso de uma coluna que encolhe. O título quebra em até duas linhas (TabelaPro), então conta a metade dele (10 px, caixa
+ * alta, espaçado: ~7 px por letra) ou a palavra mais longa, inteira; mais o respiro da célula (16 px) e a seta de ordenar
+ * com o espaço dela (20 px).
+ * - Texto: nunca menos de 96 px (cabe uma data, dd/mm/aaaa, que não quebra linha) nem de 55% da largura de desenho (o
+ *   texto quebra, mas não vira uma tira).
+ * - Valor (à direita, sem quebra): nunca menos de 112 px (cabe 1.234.567,89) nem de 70% da largura de desenho.
+ */
+export const PISO_TEXTO = 96;
+export const PISO_VALOR = 112;
+export function pisoDaColuna(titulo: string, largura: number, opcoes: { ordenavel?: boolean; minimo?: number; valor?: boolean } = {}): number {
+  // A palavra mais longa não quebra: ela cabe inteira na linha ("RECEBIMENTO", ~8 px por letra em caixa alta espaçada)
+  const maiorPalavra = Math.max(0, ...titulo.split(/\s+/).map((p) => p.length));
+  const texto = Math.max((titulo.length * 7) / 2, maiorPalavra * 8);
+  const doTitulo = Math.ceil(texto + 16 + (opcoes.ordenavel ? 20 : 0));
+  const base = opcoes.valor ? Math.max(PISO_VALOR, Math.round(largura * 0.7)) : Math.max(PISO_TEXTO, Math.round(largura * 0.55));
+  return Math.min(largura, Math.max(opcoes.minimo ?? 0, doTitulo, base));
+}

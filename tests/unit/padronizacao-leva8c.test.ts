@@ -273,7 +273,7 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     // Linguagem (6, #1354): em lib/folha/importacao.ts só as instruções da planilha modelo mudaram (sem "você").
     // Auditoria (#1417): app/api/folha/colaboradores/[id]/route.ts passou a registrar quem mudou, com o antes e o depois; o
     // que é gravado na folha e o cálculo continuam iguais.
-    const mudouDeProposito = ["lib/folha/calculo.ts", "app/api/folha/colaboradores/[id]/route.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts", "app/api/folha/fechar-mes/route.ts", "lib/folha/importacao.ts"];
+    const mudouDeProposito = ["app/api/folha/colaboradores/[id]/route.ts", "lib/folha/calculo.ts", "app/api/folha/fechar-mes/route.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts", "lib/folha/importacao.ts"];
     expect(mudados.filter((arq) => !mudouDeProposito.includes(arq))).toEqual([]);
   });
 

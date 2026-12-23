@@ -119,6 +119,7 @@ export async function POST(req: NextRequest) {
   if (!("gravou" in res)) {
     return NextResponse.json({ erro: `Conflito de horário: ${conflitos.map(textoDoConflito).join(", ")}.`, conflitos: conflitos.map(textoDoConflito) }, { status: 409 });
   }
+  const { novos } = res;
   const nomes = trocaTecnico ? await prisma.tecnico.findMany({ where: { id: { in: [de, para].filter((x): x is string => !!x) }, empresaId }, select: { id: true, nome: true } }) : [];
   const nome = (id: string | null) => nomes.find((t) => t.id === id)?.nome ?? "sem técnico";
   const detalhes = `Movida para ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${a} às ${hora} na Linha do tempo`
