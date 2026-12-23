@@ -40,7 +40,7 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
   return (
     <div className="space-y-4" data-ficha-localizacao={local.id}>
       <header className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex items-start gap-2 min-w-0">
+        <div className="flex flex-1 items-start gap-2 min-w-0">
           {!painel && <Link href="/localizacoes" aria-label="Voltar às localizações" className="p-2 -ml-2 rounded-lg text-ink-muted hover:text-ink hover:bg-white"><ChevronLeft className="w-5 h-5" aria-hidden /></Link>}
           <div className="min-w-0">
             <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight break-words flex items-baseline gap-x-3 flex-wrap" data-nome-local>
@@ -50,7 +50,13 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
             <Link href={`/clientes/${cliente.id}`} className="text-sm text-ink-muted hover:text-primary-600 hover:underline break-words" data-cliente-do-local>{nomeCliente}</Link>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        {painel && (
+          <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-local
+            className="sm:order-last inline-flex items-center justify-center w-11 h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink">
+            <X className="w-5 h-5" aria-hidden />
+          </button>
+        )}
+        <div className="flex w-full sm:w-auto items-center gap-2 flex-wrap empty:hidden">
           {verEtiquetas && (
             <Link href={`/qrcodes/imprimir?unidades=${local.id}&de=${encodeURIComponent(`/localizacoes/${local.id}`)}`} className="btn-secondary min-h-[44px]" title="Imprimir as etiquetas dos equipamentos deste local" data-etiquetas-local>
               <QrCode className="w-4 h-4" aria-hidden /> QR Code
@@ -62,12 +68,6 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
                 ativo={local.ativo} nome={local.nome} entidade="local" variante="botao" comMotivo={false} />
               <ExcluirLocal local={local} aoExcluir={() => router.push("/localizacoes")} aoInativar={() => router.refresh()} />
             </>
-          )}
-          {painel && (
-            <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-local
-              className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink">
-              <X className="w-5 h-5" aria-hidden />
-            </button>
           )}
         </div>
       </header>
@@ -85,7 +85,7 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
 
       <div role="tabpanel" hidden={aba !== "geral"} data-painel-aba="geral">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
-          <div className="space-y-4 min-w-0">
+          <div className="flex flex-col gap-4 min-w-0">
             {local.principal && local.ativo && (
               <p className="flex items-start gap-2 rounded-card border border-acento/20 bg-acento-claro text-ink px-4 py-3 text-sm" data-aviso-principal>
                 <Info className="w-4 h-4 mt-0.5 shrink-0 text-acento" aria-hidden /> Local principal do cliente: não pode ser inativado. Para inativar, torne outro local o principal.

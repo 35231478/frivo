@@ -9,7 +9,7 @@ export interface GrupoVinculos { id: "equipamentos" | "contratos" | "pmoc" | "pr
 
 /** Itens de cada grupo na aba Vínculos (o resto abre pela lista) */
 const MAX_ITENS = 50;
-const junta = (...partes: (string | null | undefined)[]) => partes.map((x) => (x ?? "").trim()).filter(Boolean).join(" · ");
+const junta = (...partes: (string | null | undefined)[]) => partes.map((x) => (x ?? "").trim()).filter((x, i, todas) => x && todas.indexOf(x) === i).join(" · ");
 
 /** O local com o cliente, os contatos, os vínculos que o perfil pode ver e os anexos. null = não é desta empresa */
 export async function carregarLocal(empresaId: string, id: string, ve: Record<GrupoVinculos["id"], boolean>) {
