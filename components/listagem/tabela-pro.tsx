@@ -76,6 +76,8 @@ export interface ColunaPro {
   largura?: number;
   /** Largura mínima ao arrastar (px) */
   minimo?: number;
+  /** Coluna elástica: o espaço que as outras deixam para ela quando falta largura (padrão: LARGURA_ELASTICA) */
+  reserva?: number;
   /** Não pode ser escondida */
   obrigatoria?: boolean;
   /** Escondida por padrão (o usuário liga no menu) */
@@ -350,7 +352,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
       id: c.id, sai: c.saiSemEspaco, fixa: c.fixa, obrigatoria: c.obrigatoria, semTitulo: c.semTitulo, valor: c.alinhar === "direita",
     })));
     const saem = colunasQueSaem(
-      candidatas.map((c) => ({ id: c.id, largura: pisoDe(c) ?? larguraDesenho(c), sai: fila.get(c.id) })),
+      candidatas.map((c) => ({ id: c.id, largura: pisoDe(c) ?? larguraDesenho(c) ?? c.reserva, sai: fila.get(c.id) })),
       larguraCaixa,
     );
     return saem.size ? new Set([...base, ...saem]) : base;
@@ -360,7 +362,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   // As de texto encolhem até a soma caber
   const encolhidas = useMemo(
     () => {
-      const medidas = visiveis.map((c) => ({ id: c.id, largura: larguraDesenho(c), piso: pisoDe(c) }));
+      const medidas = visiveis.map((c) => ({ id: c.id, largura: larguraDesenho(c) ?? c.reserva, piso: pisoDe(c) }));
       if (!larguraReal) return largurasQueCabem(medidas, larguraCaixa);
       // Largura real: ninguém encolhe; o que sobra vai para uma coluna só (a que a pessoa ajustou fica como ela deixou)
       const quem = visiveis.find((c) => c.cresce && pref.larguras[c.id] === undefined) ?? visiveis.filter((c) => !c.fixa).at(-1);
@@ -375,7 +377,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   };
   const minimo = (c: ColunaPro) => c.minimo ?? LARGURA_MIN;
   // Soma das larguras fixas (+ um respiro para a elástica): abaixo disso a tabela rola na horizontal
-  const minWidth = visiveis.reduce((s, c) => s + (largura(c) ?? 160), 0);
+  const minWidth = visiveis.reduce((s, c) => s + (largura(c) ?? c.reserva ?? 160), 0);
 
   const iniciarArraste = (c: ColunaPro) => (e: PointerEventReact<HTMLSpanElement>) => {
     if (e.button !== 0) return;

@@ -233,7 +233,7 @@ export default async function ClientesPage({
           tela="clientes" padrao="nome" atributos={{ "data-tabela-clientes": true }}
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-            { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220 },
+            { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220, reserva: 250 }, // cabem o nome, "Inadimplente" e o ícone do contrato, com qualquer coluna ligada
             // Tela única (22/12, retorno do Edione: discreto): "Tipo", estreita, texto simples (Cliente, Fornecedor ou
             // Cliente e fornecedor). Marcar ou desmarcar fica no cadastro aberto e, em lote, em Mais ações da seleção
             { id: "perfis", titulo: "Tipo", largura: 150, classe: "truncate" },

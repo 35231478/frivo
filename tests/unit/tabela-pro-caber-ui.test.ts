@@ -71,6 +71,15 @@ describe("TabelaPro: as colunas que não cabem saem (saiSemEspaco)", () => {
     expect(["sel", "cliente", "responsavel", "local", "status"].reduce((t, id) => t + larg(id), 0)).toBeLessThanOrEqual(600);
   });
 
+  it("a elástica com reserva: as outras encolhem mais, e sobra para ela o espaço pedido (Clientes: nome, aviso e contrato)", async () => {
+    larguraArea = 640;
+    await tabela({}, COLUNAS.map((c) => (c.id === "cliente" ? { ...c, reserva: 250 } : c)));
+    const outras = ["sel", "responsavel", "local", "status"].reduce((t, id) => t + parseInt(($(`col[data-col="${id}"]`) as HTMLElement).style.width, 10), 0);
+    expect(cabecalhos()).toEqual(["sel", "cliente", "responsavel", "local", "status"]);
+    expect(($('col[data-col="cliente"]') as HTMLElement).style.width, "continua elástica").toBe("");
+    expect(640 - outras).toBeGreaterThanOrEqual(250);
+  });
+
   it("nem encolhidas cabem: só a primeira da fila sai, e fica desmarcada no menu", async () => {
     larguraArea = 450;
     await tabela();
