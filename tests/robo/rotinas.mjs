@@ -1,13 +1,13 @@
 /**
  * Robô de varredura: rotinas automáticas (cron) com o relógio simulado (suíte própria, mesmo relatório, ROBO-xx).
  *
- * Para cada instante crítico (dia comum, 23:30 em Brasília com o UTC já no dia seguinte, 31/12 às 23:30 em Brasília com
- * o UTC já no ano novo, 1º/01 de manhã e 29/02), o robô sobe um servidor com o relógio naquele instante
+ * Para cada instante crítico (dia comum, 23:30 em Brasília com o UTC já no dia seguinte, 31/12 às 23:50 em Brasília com
+ * o UTC já no ano novo, 1º/01 às 00:10 e de manhã, 02/01 (sábado) e 29/02), o robô sobe um servidor com o relógio naquele instante
  * (tests/robo/relogio.cjs) e um segredo de cron local, e:
  *  - roda cada rotina do vercel.json (e a do push) DUAS vezes: as duas respondem 200, a primeira sem falha, e a
  *    segunda não cria nem envia nada de novo (as rotinas são idempotentes no mesmo dia);
  *  - confere a rotina sem o segredo (401);
- *  - "Faturar o mês sozinho" (ligado pelo robô no dia 1): em 31/12 às 23:30 de Brasília ainda não fatura; no dia 1º
+ *  - "Faturar o mês sozinho" (ligado pelo robô no dia 1): em 31/12 às 23:50 de Brasília ainda não fatura; no dia 1º
  *    fatura uma vez só;
  *  - o "Vencido há N dias" de contas a receber conta os dias pelo dia de Brasília;
  *  - as telas que dependem da data (painel, agenda, financeiro) abrem sem erro.
@@ -34,8 +34,10 @@ const SEGREDO_CRON = "robo-cron-local-nao-e-de-producao";
 export const CENARIOS = [
   { id: "dia-comum", nome: "Dia comum (21/12, 09:00 em Brasília)", agora: "2026-12-21T12:00:00Z", rapido: true },
   { id: "virada-dia", nome: "21/12 às 23:30 em Brasília (em UTC já é dia 22)", agora: "2026-12-22T02:30:00Z" },
-  { id: "virada-ano-br", nome: "31/12 às 23:30 em Brasília (em UTC já é 2027)", agora: "2027-01-01T02:30:00Z", faturarMes: "nao" },
+  { id: "virada-ano-br", nome: "31/12 às 23:50 em Brasília (em UTC já é 2027)", agora: "2027-01-01T02:50:00Z", faturarMes: "nao" },
+  { id: "meia-noite", nome: "1º/01/2027 às 00:10 em Brasília (20 minutos depois)", agora: "2027-01-01T03:10:00Z", faturarMes: "sim" },
   { id: "ano-novo", nome: "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)", agora: "2027-01-01T11:30:00Z", faturarMes: "sim", rapido: true },
+  { id: "sabado", nome: "02/01/2027, sábado, às 08:30 em Brasília", agora: "2027-01-02T11:30:00Z", faturarMes: "sim" },
   { id: "bissexto", nome: "29/02/2028 (ano bissexto)", agora: "2028-02-29T12:00:00Z" },
 ];
 
@@ -48,13 +50,19 @@ export const ROTINAS = [
   { url: "/api/cron/ocorrencias" },
   { url: "/api/cron/municipios" },
   { url: "/api/cron/push" },
+  { url: "/api/cron/compras-recorrentes" },
+  { url: "/api/cron/regua-cobranca" },
+  { url: "/api/cron/relatorios-agendados" },
+  { url: "/api/cron/resumo-financeiro" },
+  { url: "/api/cron/ia-autonomia" },
   { url: "/api/email/processar-lembretes" },
   { url: "/api/cron/conferir-boletos", fora: true },
   { url: "/api/fiscal/reconciliar", fora: true },
+  { url: "/api/cron/notas-recebidas", fora: true },
 ];
 
 /** Os contadores do que a rotina CRIA ou ENVIA: na segunda rodada do mesmo dia, todos têm de ser zero. */
-const CRIA = /^(novas|previsoes|contas|enviados|inseridos|escalonadas|lembretes|resumos|faturarMes|faturas|processadas|itens)$/;
+const CRIA = /^(novas|previsoes|contas|enviados|inseridos|escalonadas|lembretes|resumos|faturarMes|faturas|processadas|itens|geradas|pedidos|executadas)$/;
 /** Os contadores de falha: na primeira rodada, zero (menos nas rotinas que dependem de serviço de fora). */
 const FALHA = /^(falhas|erros)$/;
 
@@ -75,6 +83,17 @@ export const falhasDe = (json) => Object.entries(contadores(json)).filter(([k, v
 export function diasDesde(vencimentoBr, hojeIso) {
   const [d, m, a] = vencimentoBr.split("/").map(Number);
   return Math.round((Date.parse(`${hojeIso}T00:00:00Z`) - Date.UTC(a, m - 1, d)) / 86_400_000);
+}
+
+/**
+ * As contas vencidas da planilha de contas a receber ("Vencido 7 dias" na coluna Situação) e as erradas: as que contam
+ * outro número de dias e as que venceram antes de `hojeIso` e ainda não aparecem vencidas.
+ */
+export function vencidosErrados(todas, hojeIso) {
+  const dias = (l) => /^Vencid[ao] (?:há )?(\d+) dias?$/i.exec(l["Situação"] ?? "")?.[1];
+  const linhas = todas.filter((l) => dias(l) !== undefined);
+  const esquecidas = todas.filter((l) => /^(A receber|Em aberto|Vence)/i.test(l["Situação"] ?? "") && diasDesde(l.Vencimento, hojeIso) > 0);
+  return { linhas, erradas: [...linhas.filter((l) => Number(dias(l)) !== diasDesde(l.Vencimento, hojeIso)), ...esquecidas] };
 }
 
 function opcoes(argv) {
@@ -141,7 +160,7 @@ async function main() {
           }
           if (rot.url === "/api/cron/faturar-contratos" && c.faturarMes && r1.status === 200) {
             const n = r1.json?.faturarMes ?? 0;
-            if (c.faturarMes === "nao" && n > 0) problemas.push(`faturou o mês às 23:30 de 31/12 em Brasília (o mês ainda não acabou): faturarMes=${n}`);
+            if (c.faturarMes === "nao" && n > 0) problemas.push(`faturou o mês às 23:50 de 31/12 em Brasília (o mês ainda não acabou): faturarMes=${n}`);
             // a competência fica marcada na base: numa rodada local repetida, a rotina (certa) não fatura de novo
             const marca = path.join(o.saida, "rotinas", "faturar-mes-feito.json");
             const jaFeito = fs.existsSync(marca);
@@ -158,17 +177,20 @@ async function main() {
         const csv = await chamar(admin, "GET", "/api/contas-receber/exportar?periodo=todos");
         if (csv.status !== 200) falha(c.nome, "vencidos pelo dia de Brasília", `GET /api/contas-receber/exportar → HTTP ${csv.status}`, csv.status >= 500 ? "Alta" : "Média");
         else {
-          const linhas = lerCsv(csv.corpo).filter((l) => /^Vencid[ao] (há )?\d+ dias?$/i.test(l.Status ?? ""));
-          const erradas = linhas.filter((l) => Number(/\d+/.exec(l.Status)[0]) !== diasDesde(l.Vencimento, hoje));
-          if (erradas.length) falha(c.nome, "vencidos pelo dia de Brasília", `${erradas.length} de ${linhas.length}: ${erradas.slice(0, 3).map((l) => `${l["Número"]} vence ${l.Vencimento} e mostra "${l.Status}" (em Brasília é dia ${hoje.split("-").reverse().join("/")}: ${diasDesde(l.Vencimento, hoje)} dias)`).join("; ")}`);
+          const todas = lerCsv(csv.corpo);
+          const { linhas, erradas } = vencidosErrados(todas, hoje);
+          // coluna com outro nome: antes a conferência passava sem olhar linha nenhuma
+          if (todas.length && !("Situação" in todas[0])) falha(c.nome, "vencidos pelo dia de Brasília", "a planilha de contas a receber não tem a coluna Situação");
+          else if (erradas.length) falha(c.nome, "vencidos pelo dia de Brasília", `${erradas.length} de ${linhas.length}: ${erradas.slice(0, 3).map((l) => `${l["Número"]} vence ${l.Vencimento} e mostra "${l["Situação"]}" (em Brasília é dia ${hoje.split("-").reverse().join("/")}: ${diasDesde(l.Vencimento, hoje)} dias)`).join("; ")}`);
           else ok(c.nome, "vencidos pelo dia de Brasília", `${linhas.length} conta(s) vencida(s), os dias contados pelo dia de Brasília`);
         }
 
         // as telas que dependem da data
-        for (const tela of ["/dashboard", "/agenda", "/calendario", "/financeiro", "/financeiro/fluxo-caixa", "/financeiro/faturar"]) {
+        for (const tela of ["/dashboard", "/linha-do-tempo", "/calendario", "/financeiro", "/financeiro/fluxo-caixa", "/financeiro/faturar"]) {
           const r = await admin.get(tela, { failOnStatusCode: false, maxRedirects: 0, timeout: 60_000 }).catch((e) => ({ status: () => 0, text: async () => String(e.message) }));
           const corpo = r.status() === 200 ? await r.text() : "";
           if (r.status() >= 500 || r.status() === 0 || /Application error|Erro inesperado|Internal Server Error/.test(corpo)) falha(c.nome, `tela ${tela}`, `HTTP ${r.status()}${corpo ? ": erro na tela" : ""}`, "Alta");
+          else if (r.status() !== 200) falha(c.nome, `tela ${tela}`, `HTTP ${r.status()}: a tela não abriu`);
           else ok(c.nome, `tela ${tela}`, `HTTP ${r.status()}`);
         }
       } finally {
@@ -189,8 +211,8 @@ async function main() {
     }
     await ultimo?.parar();
     const descricao = [
-      "Cada rotina automática roda com o relógio do servidor simulado em instantes críticos: dia comum, 23:30 em Brasília com o UTC já no dia seguinte, 31/12 às 23:30 em Brasília com o UTC já no ano novo, 1º/01 de manhã e 29/02. O relógio simulado vale para o que o código calcula em JavaScript; o `now()` do banco continua o de verdade.",
-      "Em cada instante: cada rotina roda duas vezes (200 nas duas, a primeira sem falha, a segunda sem criar nem enviar nada de novo), a rotina sem o segredo dá 401, o Faturar o mês sozinho (ligado pelo robô no dia 1 e desligado no fim) não fatura em 31/12 às 23:30 de Brasília e fatura uma vez no dia 1º, o \"Vencido há N dias\" conta pelo dia de Brasília e as telas que dependem da data abrem. E-mail e rede de fora ficam bloqueados: nada sai.",
+      "Cada rotina automática roda com o relógio do servidor simulado em instantes críticos: dia comum, 23:30 em Brasília com o UTC já no dia seguinte, 31/12 às 23:50 em Brasília com o UTC já no ano novo, 1º/01 às 00:10 e de manhã, 02/01 (sábado) e 29/02. O relógio simulado vale para o que o código calcula em JavaScript; o `now()` do banco continua o de verdade.",
+      "Em cada instante: cada rotina roda duas vezes (200 nas duas, a primeira sem falha, a segunda sem criar nem enviar nada de novo), a rotina sem o segredo dá 401, o Faturar o mês sozinho (ligado pelo robô no dia 1 e desligado no fim) não fatura em 31/12 às 23:50 de Brasília e fatura uma vez no dia 1º, o \"Vencido há N dias\" conta pelo dia de Brasília e as telas que dependem da data abrem. E-mail e rede de fora ficam bloqueados: nada sai.",
     ].join("\n\n");
     const { json } = gravarSuite([o.relatorio, o.saida], "rotinas", { titulo: "rotinas automáticas com o relógio simulado", descricao, modo: o.modo, inicio, verificacoes });
     log(`fim: ${json.resumo.verificacoes} verificações, ${json.resumo.achados} achados`);

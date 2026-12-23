@@ -378,12 +378,12 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
     expect(await fiscal("e1")).toMatchObject({ emitenteCnpj: "12345678000190" });
   });
 
-  it("município pelo endereço da empresa (ViaCEP); sem achar = 404 com a orientação", async () => {
+  it("município pelo endereço da empresa (ViaCEP); sem achar = 200 sem código e com a orientação", async () => {
     plug.estado.viacep["01001000"] = { ibge: "3550308", localidade: "São Paulo", uf: "SP" };
     expect((await chamar("fiscal/municipio", "GET")).json).toEqual({ codigo: "3550308", nome: "São Paulo", uf: "SP", fonte: "cep" });
     plug.estado.viacep = {};
     const r = await chamar("fiscal/municipio", "GET");
-    expect([r.status, r.json.erro]).toEqual([404, "Código IBGE não encontrado pelo endereço da empresa. Confira CEP, cidade e UF em Dados da empresa, ou digite o código."]);
+    expect([r.status, r.json.codigo, r.json.erro]).toEqual([200, null, "Código IBGE não encontrado pelo endereço da empresa. Confira CEP, cidade e UF em Dados da empresa, ou digite o código."]);
     // o endereço é o da empresa da sessão
     plug.estado.viacep["13010000"] = { ibge: "3509502", localidade: "Campinas", uf: "SP" };
     logar(FISCAL, "uOutra", "e2");

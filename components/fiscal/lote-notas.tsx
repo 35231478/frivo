@@ -50,7 +50,7 @@ const notas = (q: number) => (q === 1 ? "1 nota" : `${q} notas`);
  * cada nota de produção autorizada ou cancelada do período da tela, e um resumo.csv (lib/nfse/lote-server). O
  * contador (somente leitura) também baixa; "Dados fiscais e certificado" não aparece para ele (a tela não abre).
  */
-export function LoteNotas() {
+export function LoteNotas({ vazio = false }: { vazio?: boolean } = {}) {
   const searchParams = useSearchParams();
   const qs = useMemo(() => new URLSearchParams(paramsDoPeriodo(searchParams)).toString(), [searchParams]);
   const { somenteLeitura, pode } = usePermissoes();
@@ -70,7 +70,7 @@ export function LoteNotas() {
       const q = Number(r.headers.get("X-Notas") ?? 0);
       const faltando = Number(r.headers.get("X-Arquivos-Faltando") ?? 0);
       toast(faltando ? `${notas(q)} no zip. Faltou ${faltando === 1 ? "1 arquivo" : `${faltando} arquivos`}: veja o resumo.csv.` : `${notas(q)} no zip.`, faltando ? "info" : "sucesso");
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setBaixando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setBaixando(false); }
   }
 
   return (
@@ -84,7 +84,7 @@ export function LoteNotas() {
               <ItemMenu id="exportar" icone={Download} onClick={() => { fechar(); exportar(); }}>Exportar</ItemMenu>
               <ItemMenu id="imprimir" icone={Printer} onClick={() => { fechar(); imprimir(); }}>Imprimir</ItemMenu>
             </div>
-            <ItemMenu id="baixar-periodo" icone={FileArchive} dados={{ "data-lote-baixar": "" }} desabilitado={baixando} motivo={baixando ? "Montando o zip…" : null}
+            <ItemMenu id="baixar-periodo" icone={FileArchive} dados={{ "data-lote-baixar": "" }} desabilitado={baixando || vazio} motivo={baixando ? "Montando o zip…" : vazio ? "O período não tem nota." : null}
               onClick={() => { fechar(); void baixar(); }}>
               Baixar as NFS-e do período
             </ItemMenu>

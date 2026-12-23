@@ -2,7 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { chaveDiaCivil, relogioBR } from "@/lib/fuso";
+import { chaveDiaCivil, ehDiaCivil, relogioBR } from "@/lib/fuso";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -18,6 +18,16 @@ export function formatarData(data: Date | string | null | undefined, mascara = "
   const d = new Date(data);
   if (Number.isNaN(d.getTime())) return "—";
   return format(relogioBR(d), mascara, { locale: ptBR });
+}
+
+/**
+ * Data/hora de uma coluna que é SEMPRE um instante (a visita agendada, a sessão da licitação). A meia-noite UTC aqui é
+ * 21:00 da véspera em Brasília, e não um dia sem hora: vale para o que foi gravado antes de `instanteBR` marcar as 21:00.
+ */
+export function formatarInstante(data: Date | string | null | undefined, mascara = "dd/MM/yyyy"): string {
+  if (!data) return "—";
+  const d = new Date(data);
+  return formatarData(ehDiaCivil(d) ? new Date(d.getTime() + 1) : d, mascara);
 }
 
 export function formatarDataHora(data: Date | string | null | undefined): string {
@@ -140,7 +150,7 @@ export const LABELS_TIPO_SERVICO: Record<string, string> = {
   MANUTENCAO_PREVENTIVA: "Manutenção Preventiva",
   MANUTENCAO_CORRETIVA: "Manutenção Corretiva",
   LIMPEZA: "Limpeza",
-  RECARGA_GAS: "Recarga de Gás",
+  RECARGA_GAS: "Recarga de fluido refrigerante",
   VISITA_TECNICA: "Visita Técnica",
   GARANTIA: "Garantia",
   ORCAMENTO: "Orçamento",

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { MSG_EXCLUIR_NOTA, STATUS_NOTA_EXCLUIVEL } from "@/lib/nfse/central";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 /**
  * "Excluir nota com falha" da central de notas (lacuna do Conta Azul: o CA exclui a nota que falhou). Só a nota
@@ -32,6 +33,10 @@ export async function excluirNotaComFalha(empresaId: string, notaId: string, usu
       const detalhes = `${nota.tomadorNome}${nota.motivo ? `. Motivo da falha: ${nota.motivo}` : ""}`.slice(0, 1000);
       await tx.osHistorico.createMany({ data: osIds.map((ordemServicoId) => ({ ordemServicoId, usuarioId, acao: MSG_EXCLUIR_NOTA.historico, detalhes })) });
     }
+    if (count) await registrarTrilha({
+      empresaId, usuarioId, grupo: "NOTA", acao: "Excluiu a NFS-e com falha de", nome: nota.tomadorNome,
+      mudancas: nota.motivo ? [`Motivo da falha: ${nota.motivo}`] : [],
+    }, tx);
     return count;
   });
   if (!apagou) return { ok: false, status: 409, erro: MSG_EXCLUIR_NOTA.soComFalha };

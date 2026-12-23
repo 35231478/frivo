@@ -178,7 +178,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
   return (
     <div data-tela="despesas-campo" className="space-y-3">
       <PageHeader title="Despesas de campo" backHref="/financeiro"
-        dica="Despesas que os técnicos lançaram pelo app, com a foto do cupom. Aprovar a paga do bolso do colaborador põe o reembolso na conta a pagar dele (no dia de reembolso da empresa); a paga pela empresa vira conta a pagar já paga na conta ou no cartão que pagou, com o comprovante (o custo da OS e a conta são o mesmo registro). Os alertas pedem um segundo olhar e tiram a despesa da aprovação em massa. Até a decisão, o colaborador pode corrigir ou excluir pelo app."
+        dica="Aprovada, a despesa paga pelo colaborador vira reembolso na conta a pagar dele; a paga pela empresa vira conta a pagar já paga. Despesa com alerta fica fora da aprovação em massa."
         // FIN-91 e FIN-93: os dois atalhos num ⋮ (no celular alargavam a página), cada um com o seu ícone
         // VF-20: o Exportar leva o recorte da tela inteiro (não só a página); quem só visualiza também exporta
         actions={(
@@ -449,7 +449,7 @@ export async function enviar(url: string, corpo: unknown, method = "POST"): Prom
   try {
     const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     if (r.ok) return null;
-    return (await r.json().catch(() => null))?.erro ?? "Não foi possível salvar.";
+    return (await r.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo.";
   } catch { return "Sem conexão. Tente de novo."; }
 }
 

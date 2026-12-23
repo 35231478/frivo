@@ -220,7 +220,7 @@ export async function gerarDescricaoOrcamento(opts: { entrada: EntradaDescricao;
     if (e instanceof Anthropic.APIConnectionTimeoutError) throw new ErroIA("A IA demorou demais para responder. Tente de novo.", 504);
     if (e instanceof Anthropic.AuthenticationError) throw new ErroIA("IA não configurada: chave da Anthropic inválida.", 503);
     if (e instanceof Anthropic.RateLimitError) throw new ErroIA("Muitos pedidos à IA ao mesmo tempo. Tente de novo em instantes.", 429);
-    if (e instanceof Anthropic.APIError) throw new ErroIA("A IA está indisponível no momento.", 502);
+    if (e instanceof Anthropic.APIError) throw new ErroIA("A IA está indisponível no momento. Tente de novo em alguns minutos.", 502);
     throw e;
   }
 

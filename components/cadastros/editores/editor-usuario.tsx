@@ -34,7 +34,7 @@ export function ModalAcessoUsuario({ usuario, inicial = null, linkInicial = null
     let vivo = true;
     fetch(`/api/usuarios/${usuario.id}/acesso`)
       .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setEstado(d); else setErro(d.erro ?? "Não foi possível carregar o acesso."); })
-      .catch(() => vivo && setErro("Erro de conexão."));
+      .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
   }, [usuario?.id, inicial]);
   return (
@@ -81,7 +81,7 @@ function DoisFatoresDoUsuario({ usuarioId, nome, inicial }: { usuarioId: string;
       if (!r.ok) { toast(d.erro ?? "Não foi possível zerar.", "erro"); return; }
       if (d.doisFatores) setDf(d.doisFatores);
       toast("Verificação em duas etapas zerada.");
-    } catch { toast("Erro de conexão: nada foi alterado.", "erro"); }
+    } catch { toast("Sem conexão: nada foi alterado. Tente de novo.", "erro"); }
     finally { setZerando(false); }
   }
   return (

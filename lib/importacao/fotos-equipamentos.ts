@@ -93,7 +93,7 @@ export function analisarFotos(tabela: Tabela, ctx: ContextoFotos): AnaliseFotos 
     const porP = !porS.e && !porS.n && pat ? escolher(porPat.get(chaveCodigo(pat))) : { e: undefined, n: 0 };
     const achado = porS.e ?? porP.e;
     const nAmbiguo = porS.n > 1 ? porS.n : porP.n > 1 ? porP.n : 0;
-    if (!achado && nAmbiguo) return { ...base, situacao: "repetido", motivo: `${porS.n > 1 ? "o nº de série" : "o patrimônio"} “${porS.n > 1 ? serie : pat}” está em ${nAmbiguo} equipamentos: não dá para saber qual` };
+    if (!achado && nAmbiguo) return { ...base, situacao: "repetido", motivo: `${porS.n > 1 ? "o nº de série" : "o patrimônio"} “${porS.n > 1 ? serie : pat}” está em ${nAmbiguo} equipamentos: não é possível saber qual. Use o id_sistema` };
     if (!achado) return { ...base, situacao: "nao_achado", motivo: `nenhum equipamento com ${serie ? `o nº de série “${serie}”` : `o patrimônio “${pat}”`}` };
     const comEquip = { ...base, equipamentoId: achado.id, equipamento: achado.rotulo };
     if (!url) return { ...comEquip, situacao: "link_erro", motivo: "sem link da foto" };

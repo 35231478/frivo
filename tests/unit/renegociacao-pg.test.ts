@@ -262,7 +262,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
 
     // Entrou dinheiro numa parcela: não desfaz
     await receber(p2.id, { valor: 100, data: "2026-11-15" });
-    expect(await desfazer(p1.id)).toMatchObject({ status: 409, json: { erro: `Já entrou dinheiro em ${p2.numero}: não dá para desfazer.` } });
+    expect(await desfazer(p1.id)).toMatchObject({ status: 409, json: { erro: `Já entrou dinheiro em ${p2.numero}: a renegociação não pode ser desfeita.` } });
     const rec = (await prisma.contaReceberRecebimento.findFirst({ where: { contaReceberId: p2.id } })).id;
     expect((await chamar("contas-receber/[id]/recebimentos/estornar", "POST", { id: p2.id }, { recebimentoId: rec, motivo: "Lançado errado" })).status).toBe(200);
 

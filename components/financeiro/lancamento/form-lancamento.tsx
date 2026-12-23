@@ -492,7 +492,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     setSalvando(true);
     if (!edicao && confirmarAntesDeSalvar && !(await confirmarAntesDeSalvar().catch(() => false))) { setSalvando(false); return; }
     if (edicao) {
-      try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
+      try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
       return;
     }
     try {
@@ -538,7 +538,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
-    } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const botoesDoRodape = (

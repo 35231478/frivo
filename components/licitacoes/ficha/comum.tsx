@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/avisos";
 import type { FichaLicitacao } from "@/lib/licitacoes/ficha-servidor";
 
 /** A ficha como a rota devolve (com o que a pessoa vê de contratos e documentos) */
-export type Ficha = FichaLicitacao & { veContratos: boolean; veDocumentos: boolean };
+export type Ficha = FichaLicitacao & { veContratos: boolean; veObras: boolean; veDocumentos: boolean };
 
 /** O que a casca passa para cada aba */
 export interface PropsAba {

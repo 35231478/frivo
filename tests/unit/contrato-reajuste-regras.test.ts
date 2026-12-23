@@ -92,12 +92,12 @@ describe("a sugestão de hoje", () => {
 
 describe("horizonte", () => {
   it("contrato indeterminado com mais de 10 anos continua com a janela de ~12 meses (antes parava em 120 meses do início)", () => {
-    const hoje = new Date(2026, 10, 15);
-    const lista = competenciasDoContrato(new Date(2014, 2, 1), null, hoje);
+    const hoje = new Date(Date.UTC(2026, 10, 15));
+    const lista = competenciasDoContrato(new Date(Date.UTC(2014, 2, 1)), null, hoje);
     const futuras = lista.filter((c) => c.ano * 12 + c.mes >= 2026 * 12 + 11);
     expect(futuras).toHaveLength(13);
     expect(futuras.at(-1)).toEqual({ ano: 2027, mes: 11 });
-    expect(competenciasDoContrato(new Date(2014, 2, 1), null, hoje, 3).filter((c) => c.ano >= 2027).map((c) => c.mes)).toEqual([3, 6, 9]);
+    expect(competenciasDoContrato(new Date(Date.UTC(2014, 2, 1)), null, hoje, 3).filter((c) => c.ano >= 2027).map((c) => c.mes)).toEqual([3, 6, 9]);
   });
 });
 

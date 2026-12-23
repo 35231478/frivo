@@ -34,7 +34,7 @@ export function PlanosDaProposta({ contratoId, locais, podeCriar }: { contratoId
       setCriados(d.criados ?? []);
       toast(resumoDosRascunhos(d));
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setCriando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCriando(false); }
   }
 
   const novos = new Set(criados.map((c) => c.id));
@@ -44,7 +44,7 @@ export function PlanosDaProposta({ contratoId, locais, podeCriar }: { contratoId
         <div className="min-w-0">
           <h3 className="card-title flex items-center gap-2">
             <FileBadge className="w-4 h-4 text-primary-500" aria-hidden /> Planos de manutenção
-            <Dica rotulo="Planos de manutenção" texto="A OS periódica do contrato vem do plano de manutenção. O plano nasce em rascunho, com o cliente, o local, o contrato, a vigência e a frequência da proposta, o RT e a ART do contrato e os equipamentos ativos do local. Rascunho não gera OS: confira e publique." />
+            <Dica rotulo="Planos de manutenção" texto="O plano nasce em rascunho com os dados da proposta e os equipamentos ativos do local. Rascunho não gera OS: confira e publique." />
           </h3>
           {podeCriar && faltam.length > 0 && (
             <p className="text-sm text-ink-muted mt-0.5" data-locais-sem-plano={faltam.length}>

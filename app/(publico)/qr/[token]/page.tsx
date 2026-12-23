@@ -17,6 +17,7 @@ import { formatarData } from "@/lib/utils";
 import { pmocDoEquipamento } from "@/lib/pmoc-qr-server";
 import { dataBR as dataBRDoPlano } from "@/lib/pmoc";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { inicioHojeBR } from "@/lib/fuso";
 
 export const dynamic = "force-dynamic";
 
@@ -146,7 +147,7 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
   const proxima = cfg.mostrarProximaManutencao
     ? await prisma.atividadeOs.findFirst({
         where: {
-          empresaId, status: "AGENDADA", dataAgendada: { gte: new Date() },
+          empresaId, status: "AGENDADA", dataAgendada: { gte: inicioHojeBR() }, // a visita de hoje continua sendo a próxima, mesmo depois da hora
           OR: [{ ordemServico: { equipamentoId: equip.id } }, { equipamentos: { some: { equipamentoId: equip.id } } }],
         },
         orderBy: { dataAgendada: "asc" },

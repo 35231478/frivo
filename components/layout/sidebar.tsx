@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from "react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { LinkMenu } from "@/components/layout/link-menu";
 import { usePathname, useRouter } from "next/navigation";
-import { signOut } from "next-auth/react";
+import { sair } from "@/lib/sair";
 import { cn } from "@/lib/utils";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao } from "@/lib/permissoes";
 import { FrivoLogo, FrivoMark } from "./frivo-logo";
@@ -542,7 +542,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
               </LinkMenu>
             )}
             <button
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              onClick={() => void sair()}
               className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-atrasado hover:bg-atrasado-claro"
             >
               <LogOut className="w-4 h-4" /> Sair

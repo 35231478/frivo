@@ -2,6 +2,21 @@
 // O robô clica em tudo e, nos formulários, grava de verdade: só pode rodar contra um servidor NESTE computador e um banco
 // de teste NESTE computador. Qualquer outra coisa é recusada antes de abrir o navegador ou subir o servidor.
 
+/**
+ * As empresas dos cenários difíceis (tests/robo/seed-cenarios.ts): a vazia e a sem módulos, cada uma com os quatro perfis.
+ * Domínios .exemplo (nenhum e-mail sai para fora); senha: a de demonstração.
+ */
+export const CENARIOS_EMPRESA = {
+  vazia: {
+    nome: "Robô Empresa Vazia", emailEmpresa: "contato@robo-vazia.exemplo",
+    usuarios: { admin: "admin@robo-vazia.exemplo", financeiro: "financeiro@robo-vazia.exemplo", supervisor: "supervisor@robo-vazia.exemplo", tecnico: "tecnico@robo-vazia.exemplo" },
+  },
+  modulos: {
+    nome: "Robô Sem Módulos", emailEmpresa: "contato@robo-semmodulos.exemplo",
+    usuarios: { admin: "admin@robo-semmodulos.exemplo", financeiro: "financeiro@robo-semmodulos.exemplo", supervisor: "supervisor@robo-semmodulos.exemplo", tecnico: "tecnico@robo-semmodulos.exemplo" },
+  },
+};
+
 /** Os perfis que o tests/robo/seed-robo.ts acrescenta à empresa de demonstração (senha: a de demonstração). */
 export const ROBO_FINANCEIRO = { nome: "Fernanda Financeiro (robô)", email: "financeiro.robo@polarclima.exemplo" };
 /** Gestor só do operacional (perfil Supervisor) e o usuário com o mínimo (só o painel): app do gestor (tests/robo/app-gestor.mjs). */

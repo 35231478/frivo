@@ -247,6 +247,20 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
     expect(correio.enviados).toHaveLength(0);
   }, 60_000);
 
+  it("caçada dos avisos: ex-usuário que ficou na lista não recebe; o contato de fora segue recebendo", async () => {
+    como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
+    const saiu = await prisma.usuario.create({ data: { empresaId: "e1", nome: "Saiu", email: "saiu@avisos.exemplo", senha: "x", role: "GERENTE", ativo: false } });
+    const d = await criar(base({ nome: "Diário com ex-usuário", relatorios: ["baixas"], frequencia: "DIARIA", destinatarios: ["Saiu@avisos.exemplo", "contador@fora.exemplo"] }));
+    expect(d.status).toBe(201);
+    correio.enviados = [];
+    const e = await servidor.enviarAgendamento({ empresaId: "e1", agendamentoId: d.d.agendamento.id, agora: new Date("2026-12-04T09:51:00Z") });
+    expect(correio.enviados.map((x: any) => x.para)).toEqual(["contador@fora.exemplo"]);
+    expect(e).toMatchObject({ situacao: "PARCIAL" });
+    expect(e!.pendencias.join()).toMatch(/não tem mais acesso ao sistema/);
+    await prisma.agendamentoRelatorio.delete({ where: { id: d.d.agendamento.id } });
+    await prisma.usuario.delete({ where: { id: saiu.id } });
+  }, 60_000);
+
   it("caçada FI2-1: empresa desativada não manda o agendado (nem pela rotina, nem pelo responsável)", async () => {
     como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
     const diario = await criar(base({ nome: "Diário da empresa parada", relatorios: ["dre"], frequencia: "DIARIA" }));

@@ -40,7 +40,7 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
     try {
       const r = await fetch("/api/configuracoes/faturar-mes", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast(cfg.auto ? `Salvo. As faturas saem sozinhas no dia ${cfg.dia}.` : "Salvo.");
       if (cfg.auto && responsavelSemAcesso) setAssumiu(true);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }

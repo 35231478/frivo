@@ -173,7 +173,7 @@ function ReajustesCorpo({ linhas, ligados, podeDecidir, situacao, setSituacao, m
       toast(d.texto ?? sucesso);
       router.refresh();
       return true;
-    } catch { toast("Erro de conexão.", "erro"); return false; } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); return false; } finally { setOcupado(null); }
   }
 
   async function aplicar(l: LinhaReajuste) {

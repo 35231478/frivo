@@ -14,7 +14,7 @@ import { lerRegra } from "@/lib/financeiro/regra-retencao";
 
 export const metadata: Metadata = { title: "Nova receita" };
 
-const AJUDA = "Receita avulsa: o que não nasce de fatura de OS, orçamento ou contrato. Em parcelas, cada uma vira uma conta a receber com o seu vencimento. O boleto é emitido depois, na lista de Contas a receber.";
+const AJUDA = "Receita que não nasce de fatura de OS, orçamento ou contrato. O boleto é emitido depois, na lista de Contas a receber.";
 
 /**
  * Nova receita: a "Receita diversa" do botão Nova receita ▾ (pergunta 9). A "Receita de produto" abre aqui também,

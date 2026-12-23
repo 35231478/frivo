@@ -387,7 +387,7 @@ describe.skipIf(!URL_PG)("OS em campanha — visitas (PostgreSQL real)", () => {
     expect(await status()).toBe("CONCLUIDA");
     expect((await chamar("GET", osId)).json.progresso).toEqual({ feitos: 60, total: 60, visitas: 3, concluidas: 3 });
     // OS concluída: não dá mais para planejar
-    expect(await chamar("POST", osId, P25)).toMatchObject({ status: 409, json: { erro: "OS concluída: não dá para planejar visitas." } });
+    expect(await chamar("POST", osId, P25)).toMatchObject({ status: 409, json: { erro: "OS concluída: visitas não podem ser planejadas. Reabra a OS antes." } });
   });
 
   it("MOVER uma visita de dia, INCLUIR um dia e TIRAR um dia — com o histórico de cada um", async () => {
@@ -430,7 +430,7 @@ describe.skipIf(!URL_PG)("OS em campanha — visitas (PostgreSQL real)", () => {
     vs = await visitas(osId);
     expect(forma(vs)).toEqual([["2026-11-12", 36], ["2026-11-13", 24]]);
     expect(vs.flatMap(lote).sort()).toEqual(faixa(1, 60));
-    expect((await chamar("POST", osId, { acao: "MOVER_EQUIPAMENTOS", equipamentoIds: ["qE2a"], paraVisitaId: vs[0].id })).json.erro).toBe("Só dá para mover equipamento de uma visita pendente.");
+    expect((await chamar("POST", osId, { acao: "MOVER_EQUIPAMENTOS", equipamentoIds: ["qE2a"], paraVisitaId: vs[0].id })).json.erro).toBe("Só a visita pendente permite mover equipamento.");
   });
 
   it("uma atividade avulsa da mesma OS (fora do plano) NUNCA entra no planejamento", async () => {
@@ -454,7 +454,7 @@ describe.skipIf(!URL_PG)("OS em campanha — visitas (PostgreSQL real)", () => {
 
   it("quando não dá para planejar: OS cancelada, sem atividade com 2 equipamentos, ajuste sem plano → 409 com a mensagem", async () => {
     const cancelada = await novaOs({ os: { status: "CANCELADA" } });
-    expect(await chamar("POST", cancelada.osId, P25)).toMatchObject({ status: 409, json: { erro: "OS cancelada: não dá para planejar visitas." } });
+    expect(await chamar("POST", cancelada.osId, P25)).toMatchObject({ status: 409, json: { erro: "OS cancelada: visitas não podem ser planejadas." } });
     const pequena = await novaOs({ equipamentos: ["q001"] });
     const semOrigem = "Para planejar visitas, a OS precisa de uma atividade agendada, ainda não iniciada, com 2 equipamentos ou mais.";
     expect((await chamar("GET", pequena.osId)).json).toMatchObject({ bloqueio: semOrigem, origem: null });

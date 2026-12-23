@@ -25,6 +25,8 @@ export async function idsAFaturar(empresaId: string, quem: QuemVe): Promise<stri
   // Com algo a cobrar (ALGO_A_COBRAR, basta um) — um ramo por "algo", que o banco resolve como junção (idsAteOTeto)
   const base: Prisma.OrdemServicoWhereInput = {
     empresaId, status: "CONCLUIDA", ...filtroOrdens(quem),
+    // Lote 8: a OS de garantia não gera cobrança
+    emGarantia: false,
     dataConclusao: { gte: cfg.desde },
     ...(modo === "CONFERIDAS" && { materiaisConferidosEm: { not: null } }),
     medicaoItens: { none: { medicao: VIVA } },

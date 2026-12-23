@@ -9,6 +9,7 @@ import {
   desenharRelacaoContas, FORMATOS_EXPORTAR, geradoEmBR, linhasPlanilha, nomeDoArquivo, numeroCsv, titulosPlanilha, type FormatoExportar,
 } from "@/lib/financeiro/relacao-contas-exportar";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 const TIPOS: Record<FormatoExportar, string> = {
   pdf: "application/pdf",
@@ -54,6 +55,7 @@ export async function GET(req: NextRequest) {
       ? gerarXlsx([{ nome: "Relação", linhas: [titulos, ...linhas], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }])
       : Buffer.from(gerarCsv([titulos, ...linhas.map((l) => l.map((v) => (typeof v === "number" ? numeroCsv(v) : v)))]), "utf8");
   }
+  await registrarExportacao(u, "Relação de contas", { formato, filtro: params.mes });
   return new NextResponse(new Uint8Array(corpo), {
     status: 200,
     headers: {

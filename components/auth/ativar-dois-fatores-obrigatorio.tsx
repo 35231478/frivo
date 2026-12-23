@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { signOut } from "next-auth/react";
+import { sair } from "@/lib/sair";
 import { ShieldCheck } from "lucide-react";
 import { DoisFatores } from "@/components/perfil/dois-fatores";
 import { SincronizarAcesso } from "@/components/acesso/sincronizar-acesso";
@@ -40,7 +40,7 @@ export function AtivarDoisFatoresObrigatorio({ nome, destino, cookieDesatualizad
         </div>
       </div>
       <DoisFatores aoConcluir={() => window.location.assign(destino)} />
-      <button type="button" onClick={() => signOut({ callbackUrl: "/login" })} className="w-full min-h-[44px] text-sm font-semibold text-ink-muted hover:text-ink" data-sair>
+      <button type="button" onClick={() => void sair()} className="w-full min-h-[44px] text-sm font-semibold text-ink-muted hover:text-ink" data-sair>
         Sair
       </button>
     </div>

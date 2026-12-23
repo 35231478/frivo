@@ -11,14 +11,17 @@ export type Frequencia = "SEMANAL" | "QUINZENAL" | "MENSAL";
 export const FREQUENCIAS: readonly Frequencia[] = ["SEMANAL", "QUINZENAL", "MENSAL"];
 export const LABEL_FREQUENCIA: Record<Frequencia, string> = { SEMANAL: "Toda semana", QUINZENAL: "A cada 15 dias", MENSAL: "Todo mês" };
 
-/** "2027-01-31" + período (dias em UTC; o mês fica no último dia quando o dia não existe: 31/01 → 28/02) */
-export function somarPeriodo(dia: string, frequencia: Frequencia, intervalo = 1): string {
+/**
+ * "2027-01-31" + período (dias em UTC; o mês fica no último dia quando o dia não existe: 31/01 → 28/02). `diaBase` é o
+ * dia escolhido na regra: sem ele, a regra do dia 31 passava por 28/02 e ficava no dia 28 para sempre.
+ */
+export function somarPeriodo(dia: string, frequencia: Frequencia, intervalo = 1, diaBase?: number | null): string {
   const [a, m, d] = dia.split("-").map(Number);
   const n = Math.max(1, Math.floor(intervalo));
   if (frequencia === "MENSAL") {
     const alvo = new Date(Date.UTC(a, m - 1 + n, 1));
     const ultimo = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate();
-    alvo.setUTCDate(Math.min(d, ultimo));
+    alvo.setUTCDate(Math.min(diaBase ?? d, ultimo));
     return alvo.toISOString().slice(0, 10);
   }
   const dias = (frequencia === "SEMANAL" ? 7 : 15) * n;
@@ -29,11 +32,18 @@ export function somarPeriodo(dia: string, frequencia: Frequencia, intervalo = 1)
  * A próxima data depois de gerar no dia `hoje`: a partir da data que venceu, soma períodos até passar de hoje. O mês
  * conta sempre do dia original (31/01 → 28/02 → 31/03), por isso a conta parte da data de origem.
  */
-export function proximaDepoisDe(origem: string, hoje: string, frequencia: Frequencia, intervalo = 1): string {
+export function proximaDepoisDe(origem: string, hoje: string, frequencia: Frequencia, intervalo = 1, diaBase?: number | null): string {
   let k = 1;
-  let p = somarPeriodo(origem, frequencia, intervalo);
-  while (p <= hoje && k < 1000) { k++; p = somarPeriodo(origem, frequencia, intervalo * k); }
+  let p = somarPeriodo(origem, frequencia, intervalo, diaBase);
+  while (p <= hoje && k < 1000) { k++; p = somarPeriodo(origem, frequencia, intervalo * k, diaBase); }
   return p;
+}
+
+/** O dia do mês da regra: o guardado, enquanto a próxima data combina com ele (31 → 28/02); senão, o da próxima data */
+export function diaBaseDaRegra(proximaEm: string, guardado: number | null | undefined): number {
+  const [a, m, d] = proximaEm.split("-").map(Number);
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  return guardado != null && Math.min(guardado, ultimo) === d ? guardado : d;
 }
 
 /** Vence hoje? Ativa, com a próxima data até hoje e dentro do fim (inclusivo) */

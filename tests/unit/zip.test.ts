@@ -127,7 +127,7 @@ describe("zip: o arquivo é um zip de verdade", () => {
   });
 
   it.skipIf(!TEM_UNZIP)("a data do arquivo vai para dentro do zip", () => {
-    const zip = gravar(montarZip([{ nome: "antigo.txt", bytes: texto("x"), data: new Date("2024-03-10T14:30:00") }]));
+    const zip = gravar(montarZip([{ nome: "antigo.txt", bytes: texto("x"), data: new Date("2024-03-10T14:30:00-03:00") }]));
     expect(execFileSync("unzip", ["-l", zip], { encoding: "utf8" })).toContain("2024-03-10 14:30");
   });
 });

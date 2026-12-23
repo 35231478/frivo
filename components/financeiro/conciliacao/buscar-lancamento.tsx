@@ -60,7 +60,7 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível buscar."); return; }
       setLista(d.candidatos);
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }, [linha, de, ate, q]);
   useEffect(() => {
     const t = setTimeout(() => void carregar(), 250);
@@ -88,7 +88,7 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
       const boleto = escolhidos.some(temBoletoEmitido);
       toast(boleto ? `Lançamento conciliado. ${MSG_BOLETO_AO_CONCILIAR.depois}` : "Lançamento conciliado.", boleto ? "info" : "sucesso");
       onConciliado();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setEnviando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
 
   if (!linha) return null;

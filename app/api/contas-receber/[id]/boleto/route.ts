@@ -43,7 +43,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json(conta, { status: 201 });
   } catch (e) {
     if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });
-    return NextResponse.json({ erro: (e as Error)?.message ?? "Erro ao emitir boleto." }, { status: 502 });
+    return NextResponse.json({ erro: (e as Error)?.message ?? "Não foi possível emitir o boleto. Tente de novo." }, { status: 502 });
   }
 }
 
@@ -61,7 +61,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json(conta);
   } catch (e) {
     if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });
-    return NextResponse.json({ erro: (e as Error)?.message ?? "Erro ao alterar o vencimento." }, { status: 502 });
+    return NextResponse.json({ erro: (e as Error)?.message ?? "Não foi possível alterar o vencimento. Tente de novo." }, { status: 502 });
   }
 }
 
@@ -84,7 +84,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
     const r = await conferirBoletoDaConta(empresaId, id);
     if (r.conferencia === "PAGO") return NextResponse.json({ erro: "O banco informa que este boleto já foi pago. A conta foi baixada." }, { status: 409 });
     if (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO") return NextResponse.json({ ok: true, boletoStatus: r.conferencia });
-    return NextResponse.json({ erro: e?.message ?? "Erro ao cancelar boleto." }, { status: 502 });
+    return NextResponse.json({ erro: e?.message ?? "Não foi possível cancelar o boleto. Tente de novo." }, { status: 502 });
   }
   await prisma.contaReceber.update({ where: { id }, data: { boletoStatus: "CANCELADO" } });
   await voltarFaturaSemBoleto(id);

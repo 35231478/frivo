@@ -63,7 +63,7 @@ export function perfisPadrao(): PerfilPadrao[] {
     { nome: "Administrador", tipo: "ADMINISTRADOR", descricao: "Acesso total ao sistema", cor: CORES_PERFIL.ADMINISTRADOR, permissoes: copia(PRESETS.ADMINISTRADOR) },
     { nome: "Gestor", tipo: "SUPERVISOR", descricao: "OS, clientes, equipes, estoque e relatórios", cor: CORES_PERFIL.SUPERVISOR, permissoes: comConversas(PRESETS.SUPERVISOR) },
     { nome: "Financeiro", tipo: "FINANCEIRO", descricao: "Financeiro, contratos, orçamentos e clientes", cor: CORES_PERFIL.FINANCEIRO, permissoes: comConversas(PRESETS.FINANCEIRO) },
-    { nome: "Técnico", tipo: "TECNICO", descricao: "OS, equipamentos, calendário e veículos (app do técnico)", cor: CORES_PERFIL.TECNICO, permissoes: copia(PRESETS.TECNICO) },
+    { nome: "Técnico", tipo: "TECNICO", descricao: "OS, equipamentos, agenda e veículos (app do colaborador)", cor: CORES_PERFIL.TECNICO, permissoes: copia(PRESETS.TECNICO) },
     { nome: "Vendas", tipo: "PERSONALIZADO", descricao: "Clientes, orçamentos e leads (sem aprovar e sem ver custo)", cor: CORES_PERFIL.PERSONALIZADO, permissoes: copia(PRESET_VENDAS) },
     { nome: "Administrativo", tipo: "ADMINISTRATIVO", descricao: DESCRICAO_ADMINISTRATIVO, cor: CORES_PERFIL.ADMINISTRATIVO, permissoes: comConversas(PRESETS.ADMINISTRATIVO) },
   ];
@@ -79,6 +79,8 @@ export interface TipoOsPadrao {
    * Visita Técnica e Orçamento/Vistoria; desligado nos demais). Tipo que já existe fica como está (faltando).
    */
   pedirOrcamento: boolean;
+  /** Menos toques (22/12): "Avisar equipamentos não atendidos" no Concluir do app (ligado na preventiva e no PMOC) */
+  avisarNaoAtendidos: boolean;
 }
 
 /**
@@ -86,12 +88,12 @@ export interface TipoOsPadrao {
  * do estado. As antigas (#22c55e, #ef4444, #0d9488, #f59e0b) caem nestas mesmas pelo de-para da família.
  */
 export const TIPOS_OS_PADRAO: readonly TipoOsPadrao[] = [
-  { nome: "Instalação", descricao: "Instalação de novos equipamentos", cor: corDado.azulForte, exigeEquipamento: false, pedirOrcamento: false },
-  { nome: "Manutenção Preventiva", descricao: "Manutenção programada periódica", cor: corDado.azul, exigeEquipamento: true, pedirOrcamento: false },
-  { nome: "Manutenção Corretiva", descricao: "Reparo de falhas e defeitos", cor: corDado.rosa, exigeEquipamento: false, pedirOrcamento: false },
-  { nome: "Visita Técnica", descricao: "Diagnóstico e avaliação no local", cor: corDado.roxo, exigeEquipamento: false, pedirOrcamento: true },
-  { nome: "PMOC", descricao: "Execução do Plano de Manutenção, Operação e Controle", cor: corDado.marinho, exigeEquipamento: true, pedirOrcamento: false },
-  { nome: "Orçamento/Vistoria", descricao: "Levantamento para orçamento", cor: corDado.fucsia, exigeEquipamento: false, pedirOrcamento: true },
+  { nome: "Instalação", descricao: "Instalação de novos equipamentos", cor: corDado.azulForte, exigeEquipamento: false, pedirOrcamento: false, avisarNaoAtendidos: false },
+  { nome: "Manutenção Preventiva", descricao: "Manutenção programada periódica", cor: corDado.azul, exigeEquipamento: true, pedirOrcamento: false, avisarNaoAtendidos: true },
+  { nome: "Manutenção Corretiva", descricao: "Reparo de falhas e defeitos", cor: corDado.rosa, exigeEquipamento: false, pedirOrcamento: false, avisarNaoAtendidos: false },
+  { nome: "Visita Técnica", descricao: "Diagnóstico e avaliação no local", cor: corDado.roxo, exigeEquipamento: false, pedirOrcamento: true, avisarNaoAtendidos: false },
+  { nome: "PMOC", descricao: "Execução do Plano de Manutenção, Operação e Controle", cor: corDado.marinho, exigeEquipamento: true, pedirOrcamento: false, avisarNaoAtendidos: true },
+  { nome: "Orçamento/Vistoria", descricao: "Levantamento para orçamento", cor: corDado.fucsia, exigeEquipamento: false, pedirOrcamento: true, avisarNaoAtendidos: false },
 ];
 
 /** Nome comparável (sem acento, caixa e espaços extras): "Manutenção  preventiva" = "manutencao preventiva" */

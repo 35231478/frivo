@@ -12,7 +12,7 @@ import { MAX_CODIGO } from "@/lib/financeiro/plano-categorias";
 export async function sessaoPlano(acao: AcaoCadastro) {
   const r = await exigirCadastro(CADASTROS["categorias-financeiras"], acao);
   if ("resposta" in r) return { resposta: r.resposta };
-  return { empresaId: r.sessao.user.empresaId };
+  return { empresaId: r.sessao.user.empresaId, usuarioId: r.sessao.user.id };
 }
 
 export const json = (corpo: unknown, status = 200) => NextResponse.json(corpo, { status });

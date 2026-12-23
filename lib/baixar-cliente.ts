@@ -25,6 +25,6 @@ export async function baixarArquivo(url: string, nomePadrao: string, erroPadrao 
     setTimeout(() => URL.revokeObjectURL(href), 2000);
     return { ok: true };
   } catch {
-    return { ok: false, erro: "Erro de conexão. Tente de novo." };
+    return { ok: false, erro: "Sem conexão. Tente de novo." };
   }
 }

@@ -110,8 +110,8 @@ export async function POST(req: NextRequest) {
     );
     if (conflitos.length && !confirmarConflito) return { conflitos };
     await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: false } });
-    if (tecnicos) await gravarTecnicos(tx, ativ.id, tecnicos);
-    return { conflitos, gravou: true as const };
+    const novos = tecnicos ? await gravarTecnicos(tx, ativ.id, tecnicos) : [];
+    return { conflitos, gravou: true as const, novos };
   });
   if ("mudou" in res) return NextResponse.json({ erro: MSG_LINHA_MUDOU, codigo: "MUDOU" }, { status: 409 });
   const { conflitos } = res;
@@ -123,6 +123,6 @@ export async function POST(req: NextRequest) {
   const detalhes = `Movida para ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${a} às ${hora} na Linha do tempo`
     + (trocaTecnico ? ` (de ${nome(de)} para ${nome(para)})` : "")
     + (conflitos.length ? `, com conflito confirmado: ${conflitos.map(textoDoConflito).join(", ")}` : "");
-  await aposReagendarVisita({ empresaId, usuarioId, osId: os.id, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes });
+  await aposReagendarVisita({ empresaId, usuarioId, osId: os.id, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes, novos });
   return NextResponse.json({ ok: true });
 }

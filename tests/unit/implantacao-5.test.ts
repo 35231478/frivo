@@ -234,7 +234,7 @@ describe("tela: importações na Implantação", () => {
   });
 
   it("conta da importação conciliada com o extrato do banco: a prévia diz por quê e não há botão de desfazer", async () => {
-    const bloqueio = "Não dá para desfazer: a conta CR-7 tem baixa conciliada com o extrato do banco. Desfaça a conciliação antes, na conta financeira (Conciliação bancária), e desfaça a importação depois.";
+    const bloqueio = "A importação não pode ser desfeita: a conta CR-7 tem baixa conciliada com o extrato do banco. Desfaça a conciliação antes, na conta financeira (Conciliação bancária), e desfaça a importação depois.";
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...PREVIA, lote: { ...PREVIA.lote, entidade: "receitas" }, bloqueio }), { status: 200 })));
     await render([L({ entidade: "receitas" })]);
     await clicar("[data-acao='ver-lote']");

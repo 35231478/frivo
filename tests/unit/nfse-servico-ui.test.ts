@@ -133,9 +133,9 @@ describe("Layout da seção fiscal", () => {
     const grade = (rotulo: string) => campo(rotulo).closest(".grid")!.className;
     for (const r of ["Código municipal", "Tributação do ISS", "Alíquota de ISS (%)"]) expect(grade(r)).toContain("grid-cols-1 sm:grid-cols-2");
     expect(campo("Código do serviço (LC 116)").closest(".grid")).toBeNull();
-    // seção abaixo do título; "Outros tributos" (só a observação, na largura toda) logo depois
+    // seção abaixo do título; "Outros tributos" (só a observação, na largura toda) logo depois; o histórico de preço fecha a ficha
     const titulos = [...document.querySelectorAll("h4")].map(texto);
-    expect(titulos.slice(-2)).toEqual(["Dados fiscais (NFS-e)", "Outros tributos"]);
+    expect(titulos.slice(-3)).toEqual(["Dados fiscais (NFS-e)", "Outros tributos", "Histórico de preço"]);
     expect(campo("Observação fiscal").closest("[data-grupo-colunas]")!.className).toContain("sm:grid-cols-2");
     expect(campo("Observação fiscal").closest(".flex-col")!.className).toContain("sm:col-span-2");
   });

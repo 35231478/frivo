@@ -48,7 +48,7 @@ export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId
     select: {
       id: true, numero: true, tipo: true, inicio: true, termino: true, encerradaEm: true, clienteId: true,
       cliente: { select: { nome: true, cpfCnpj: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
-      responsavelTecnico: { select: { nome: true, email: true, whatsapp: true, celular: true } },
+      responsavelTecnico: { select: { ativo: true, nome: true, email: true, whatsapp: true, celular: true } },
       itens: {
         where: alvo.itemId ? { id: alvo.itemId } : { encerradoEm: null },
         select: {
@@ -57,7 +57,7 @@ export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId
           contrato: {
             select: {
               id: true, numero: true, status: true, dataInicio: true, dataFim: true, valorMensal: true, valorTotal: true, descricaoServicos: true,
-              responsavelTecnico: { select: { nome: true, email: true, whatsapp: true, celular: true } },
+              responsavelTecnico: { select: { ativo: true, nome: true, email: true, whatsapp: true, celular: true } },
               unidades: { select: { unidade: { select: { id: true, nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } } } },
               anexos: { where: { categoria: "ASSINADO" }, orderBy: { criadoEm: "desc" }, take: 1, select: { nome: true, conteudo: true, tipo: true } },
             },
@@ -79,9 +79,10 @@ export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId
 
   const empresa = await prisma.empresa.findUnique({
     where: { id: empresaId },
-    select: { nome: true, nomeFantasia: true, email: true, responsavelTecnico: { select: { nome: true, email: true, whatsapp: true, celular: true } } },
+    select: { nome: true, nomeFantasia: true, email: true, responsavelTecnico: { select: { ativo: true, nome: true, email: true, whatsapp: true, celular: true } } },
   });
-  const rt = art.responsavelTecnico ?? contrato?.responsavelTecnico ?? empresa?.responsavelTecnico ?? null;
+  // O RT inativo (que saiu da empresa) não recebe a renovação, que leva dados do cliente e o contrato: vale o próximo
+  const rt = [art.responsavelTecnico, contrato?.responsavelTecnico, empresa?.responsavelTecnico].find((x) => x?.ativo) ?? null;
 
   const equips = locais.length
     ? await prisma.equipamento.findMany({ where: { empresaId, unidadeId: { in: locais.map((l) => l.id) }, ativo: true }, select: { capacidade: true, tipo: true, tipoEquipamento: { select: { nome: true } } } })

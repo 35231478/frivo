@@ -136,7 +136,7 @@ describe("editor aberto por Levar ao orçamento", () => {
   });
 
   it("o salvar que falha não marca nada; sem a lista, o editor fica como era", async () => {
-    respostas["PUT /api/orcamentos/o1"] = { status: 400, corpo: { erro: "Erro ao salvar." } };
+    respostas["PUT /api/orcamentos/o1"] = { status: 400, corpo: { erro: "Não foi possível salvar. Tente de novo." } };
     await montar();
     expect((await salvar()).levar).toHaveLength(0);
     act(() => root.unmount()); caixa.remove(); chamadas.length = 0;

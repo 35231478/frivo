@@ -206,10 +206,10 @@ describe.skipIf(!URL_PG)("G1: resumo da conclusão pela IA (PostgreSQL real)", (
     expect(sem.status).toBe(503);
     expect(sem.json).toMatchObject({ fallback: true });
     process.env.ANTHROPIC_API_KEY = "sk-teste";
-    ia.resposta = new Error("A IA está indisponível no momento.");
+    ia.resposta = new Error("A IA está indisponível no momento. Tente de novo em alguns minutos.");
     const erro = await pedir("aA");
     expect(erro.status).toBe(502);
-    expect(erro.json).toEqual({ erro: "A IA está indisponível no momento.", fallback: true });
+    expect(erro.json).toEqual({ erro: "A IA está indisponível no momento. Tente de novo em alguns minutos.", fallback: true });
     expect(await prisma.iaUso.count({ where: { empresaId: "e1", sucesso: false } })).toBe(1);
   });
 

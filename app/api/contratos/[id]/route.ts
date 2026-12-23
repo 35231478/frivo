@@ -19,6 +19,8 @@ import { APLICAR_VALOR, motivoDoValor, valorMudou, type AplicarValor } from "@/l
 import { campoTravadoMudou } from "@/lib/contratos/edicao";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { proximaParcelaPrevista, valorSoNaParcela } from "@/lib/contratos/valor-contrato-server";
+import { diferencas } from "@/lib/auditoria/trilha";
+import { LABELS_PERIODICIDADE } from "@/lib/utils";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -180,6 +182,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (motivoValor) {
       await tx.contratoHistoricoStatus.create({
         data: { empresaId, contratoId: id, statusAnterior: existente.status, statusNovo: existente.status, motivo: motivoValor.slice(0, 500), usuarioId: session.user!.id },
+      });
+    }
+    // Vigência, cliente e periodicidade: o antes e o depois, na mesma linha do tempo
+    const alteracoes = diferencas([
+      { key: "dataInicio", label: "Início da vigência", formato: "data" }, { key: "dataFim", label: "Fim da vigência", formato: "data" },
+      { key: "periodicidade", label: "Periodicidade" }, { key: "diaVencimento", label: "Dia do vencimento" },
+    ], existente, c).map((m) => m.replace(/[A-Z_]{5,}/g, (v) => LABELS_PERIODICIDADE[v] ?? v));
+    if (existente.clienteId !== c.clienteId) {
+      const nomes = new Map((await tx.cliente.findMany({ where: { empresaId, id: { in: [existente.clienteId, c.clienteId] } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]));
+      alteracoes.push(`Cliente: ${nomes.get(existente.clienteId) ?? "—"} → ${nomes.get(c.clienteId) ?? "—"}`);
+    }
+    if (alteracoes.length) {
+      await tx.contratoHistoricoStatus.create({
+        data: { empresaId, contratoId: id, statusAnterior: existente.status, statusNovo: existente.status, motivo: alteracoes.join("; ").slice(0, 500), usuarioId: session.user!.id },
       });
     }
     if (soNaParcela && proxima) {

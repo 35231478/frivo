@@ -118,8 +118,9 @@ describe("SEG-05: as telas de entrar apagam o que ficou da sessão anterior", ()
     await expect(limparCachesDaSessao(undefined)).resolves.toEqual([]);
   });
 
-  it.each(["app/(auth)/login/page.tsx", "app/(portal)/portal/login/page.tsx"])("%s monta a limpeza", (arquivo) => {
+  // A entrada do sistema apaga também as cópias do app do técnico (`app`)
+  it.each([["app/(auth)/login/page.tsx", "<LimparCachesDaSessao app />"], ["app/(portal)/portal/login/page.tsx", "<LimparCachesDaSessao />"]])("%s monta a limpeza", (arquivo, limpeza) => {
     const texto = readFileSync(path.join(process.cwd(), arquivo), "utf8");
-    expect(texto).toMatch(/<LimparCachesDaSessao \/>/);
+    expect(texto).toContain(limpeza);
   });
 });

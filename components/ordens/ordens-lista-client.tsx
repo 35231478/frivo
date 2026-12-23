@@ -129,7 +129,7 @@ const PARAMS_RAPIDOS_OS = ["pedido", "material", "conferencia", "faturar", "orca
 
 /** Princípio 7: o que a lista mostra fica no ⓘ do título, não num parágrafo acima da tabela. É o único lugar
  * com essa explicação (17/12, OP M8: a gaveta Filtros e o ⓘ do período a repetiam). */
-const AJUDA = "As OS do período, pela data agendada ou de execução das atividades e pela data prevista (não pela abertura). OS sem data ficam em Sem agendamento. Status é o estágio da OS e avisa quando vence hoje ou atrasou. Canceladas ficam fora até o filtro de status pedir.";
+const AJUDA = "As OS do período, pela data agendada ou de execução e pela prevista, não pela abertura. Canceladas ficam fora até o filtro de status pedir.";
 
 
 /** A situação do prazo que merece destaque na lista: só o que pede ação (o resto não ganha selo) */
@@ -197,6 +197,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   const { pode } = usePermissoes();
   const pathname = usePathname();
   const sp = useSearchParams();
+  // Lote 7 (auditoria Field): da lista "OS a conferir", a OS já abre com o painel Conferir (um clique a menos por OS)
+  const hrefOs = (id: string) => (sp.get("conferencia") === FILTRO_MATERIAIS_A_CONFERIR ? `/ordens/${id}?conferir=1` : `/ordens/${id}`);
   const get = (k: string) => sp.get(k) ?? "";
 
   const massa = useAcoesMassaDisponiveis("ordens");
@@ -464,7 +466,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             {ordens.map((os) => (
               <div key={os.id} className="relative">
               {massa && <CheckboxLinha id={os.id} rotulo={os.chamadoNumero ?? os.numero} className="absolute top-3 right-3 z-10 bg-white rounded" />}
-              <Link href={`/ordens/${os.id}`} prefetch={false} className="block h-full bg-white border border-surface-border rounded-card p-4 shadow-card hover:border-acento/40 hover:shadow-card-hover transition-shadow">
+              <Link href={hrefOs(os.id)} prefetch={false} className="block h-full bg-white border border-surface-border rounded-card p-4 shadow-card hover:border-acento/40 hover:shadow-card-hover transition-shadow">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-display font-semibold tabular-nums text-acento">{os.chamadoNumero ?? os.numero}</span>
                   {os.origem === "PORTAL_CLIENTE" && <span className="pill-acento text-[11px] px-2"><Headset className="w-3 h-3" aria-hidden="true" /> Portal</span>}
@@ -524,17 +526,17 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               { id: "equipe", titulo: "Equipe", largura: 168, alinhar: "direita" },
               { id: "marcadores", titulo: "Marcadores", largura: 180, oculta: true },
               // Só o Editar (o lápis do Field). Cancelar fica no Mais opções da OS aberta, como no Field.
-              { id: "acoes", titulo: "Editar", fixa: true, largura: 52, alinhar: "direita", classe: "py-0.5" },
+              { id: "acoes", titulo: "Editar", fixa: true, largura: 60, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={ordens.map((os) => ({
               id: os.id,
-              href: `/ordens/${os.id}`,
+              href: hrefOs(os.id),
               titulos: { cliente: os.cliente, tecnico: os.responsavel ?? undefined, tipo: os.tipos?.join(", ") || undefined, localizacao: os.unidade ?? undefined, endereco: os.endereco ?? undefined, descricao: os.descricao ?? undefined },
               celulas: {
                 sel: massa ? <CheckboxLinha id={os.id} rotulo={os.chamadoNumero ?? os.numero} /> : null,
                 numero: (
                   <span className="whitespace-nowrap">
-                    <Link href={`/ordens/${os.id}`} prefetch={false} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{os.chamadoNumero ?? os.numero}</Link>
+                    <Link href={hrefOs(os.id)} prefetch={false} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{os.chamadoNumero ?? os.numero}</Link>
                     {os.origem === "PORTAL_CLIENTE" && <span className="ml-2 pill-acento text-[11px] px-2"><Headset className="w-3 h-3" aria-hidden="true" /> Portal</span>}
                     {os.origem === "WHATSAPP" && <span className="ml-2 pill-ok text-[11px] px-2" data-origem-whatsapp><MessageCircle className="w-3 h-3" aria-hidden="true" /> WhatsApp</span>}
                     {os.obra && <SeloObra obra={os.obra} />}
@@ -563,12 +565,12 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                   <span className="inline-flex items-center justify-end gap-0.5">
                     {/* Sem `ordens.editar` o lápis vira "Abrir" (o mesmo destino, a ficha): o servidor já recusa a edição */}
                     {pode("ordens", "editar") ? (
-                      <Link href={`/ordens/${os.id}`} prefetch={false} aria-label={`Editar a ${os.chamadoNumero ?? os.numero}`} title="Editar a OS" data-editar-os-lista
+                      <Link href={hrefOs(os.id)} prefetch={false} aria-label={`Editar a ${os.chamadoNumero ?? os.numero}`} title="Editar a OS" data-editar-os-lista
                         className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-primary-200 text-primary-700 hover:bg-primary-50">
                         <Pencil className="w-3.5 h-3.5" aria-hidden />
                       </Link>
                     ) : (
-                      <Link href={`/ordens/${os.id}`} prefetch={false} aria-label={`Abrir a ${os.chamadoNumero ?? os.numero}`} title="Abrir a OS" data-abrir-os-lista
+                      <Link href={hrefOs(os.id)} prefetch={false} aria-label={`Abrir a ${os.chamadoNumero ?? os.numero}`} title="Abrir a OS" data-abrir-os-lista
                         className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-surface-border text-ink-muted hover:bg-surface-alt">
                         <Eye className="w-3.5 h-3.5" aria-hidden />
                       </Link>

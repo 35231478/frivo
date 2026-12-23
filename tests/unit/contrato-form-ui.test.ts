@@ -348,7 +348,7 @@ describe("itens do contrato: valor e serviço da nota derivados; prévia cobran�
     expect(aviso.textContent).toContain("Sem serviço do catálogo nos itens, a nota da cobrança fica pendente até alguém escolher o serviço.");
     const dica = aviso.querySelector<HTMLButtonElement>('button[aria-label*="Serviço padrão"]')!;
     expect(dica.parentElement!.closest("button, a")).toBeNull();
-    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toContain("libera a emissão automática");
+    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toContain("a emissão automática fica liberada");
     expect(previas()).toHaveLength(0);
   });
 
@@ -485,7 +485,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
       expect(dica.parentElement!.closest("button, a")).toBeNull();
     }
     const dicaAuto = $<HTMLButtonElement>('[data-automacao] button[aria-label*="Faturamento automático"]')!;
-    expect(document.getElementById(dicaAuto.getAttribute("aria-describedby")!)!.textContent).toContain("tenta de novo nos 2 dias seguintes e depois avisa no sino");
+    expect(document.getElementById(dicaAuto.getAttribute("aria-describedby")!)!.textContent).toContain("tenta por 2 dias e avisa no sino");
     const ref = $<HTMLSelectElement>('select[name="nfseReferencia"]')!;
     await act(async () => { ref.value = "ANTERIOR"; ref.dispatchEvent(new Event("change", { bubbles: true })); });
     await flush();
