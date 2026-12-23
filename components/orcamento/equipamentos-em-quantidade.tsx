@@ -66,8 +66,8 @@ export function EquipamentosEmQuantidade({ clienteId, locais: iniciais, onFechar
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setCampos(d.campos ?? {}); setErro(d.erro ?? "Não foi possível cadastrar os equipamentos."); return; }
       onCadastrados(d.ids);
-      toast(d.ids.length === 1 ? "1 equipamento cadastrado e marcado." : `${d.ids.length} equipamentos cadastrados e marcados.`);
-      if (modo === "fechar") { onFechar(); return; }
+      // No "Adicionar e continuar", a contagem fica na própria janela: um aviso por lote cobriria os campos no celular
+      if (modo === "fechar") { toast(d.ids.length === 1 ? "1 equipamento cadastrado e marcado." : `${d.ids.length} equipamentos cadastrados e marcados.`); onFechar(); return; }
       setAdicionados((n) => n + d.ids.length);
       mudar({ nome: "", quantidade: "1" });
     } catch (e) { setErro(e instanceof Error && e.message ? e.message : "Erro de conexão."); } finally { ocupado.current = false; setSalvando(""); }

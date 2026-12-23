@@ -65,7 +65,7 @@ export function EquipamentosCobertos({ clienteId, equipamentos, locais, selecion
           <>
             <div className="relative w-full sm:w-72">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
-              <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar equipamento, sala ou local" aria-label="Pesquisar equipamento"
+              <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Equipamento, sala ou local" aria-label="Pesquisar equipamento"
                 className="pl-9" data-busca-equipamento onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
             </div>
             <Button type="button" size="sm" variant="secondary" disabled={!visiveis.length} onClick={() => marcar(visiveis.map((e) => e.id), !todosVisiveis)} data-marcar-todos>

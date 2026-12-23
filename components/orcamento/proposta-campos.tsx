@@ -225,7 +225,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
           </FormGrid>
           {/* Campo-ponte: sem o módulo Equipamentos, a empresa não tem parque a cobrir — o campo some */}
           {temEquipamentos && (
-          <FormField label="Equipamentos cobertos">
+          <FormField label="Equipamentos cobertos" className="!max-w-full lg:!max-w-[75%]">
             <EquipamentosCobertos clienteId={clienteId} equipamentos={equipamentos} locais={locais} selecionados={proposta.equipamentosCobertos}
               onChange={(ids) => onChange({ equipamentosCobertos: ids })} onCadastrados={onCadastrados} />
           </FormField>

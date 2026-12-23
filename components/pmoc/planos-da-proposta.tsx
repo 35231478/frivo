@@ -84,11 +84,11 @@ export function PlanosDaProposta({ contratoId, clienteId, locais, podeCriar, pod
         <ul className="divide-y divide-surface-border border border-surface-border rounded-lg">
           {comPlano.map((l) => (
             <li key={l.unidadeId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-              <span className="min-w-0 truncate"><span className="text-ink-muted">{l.nome}:</span> <span className="font-medium text-ink">{l.plano!.nome}</span>
-                {l.plano!.status && <span className="block truncate text-xs text-ink-muted" data-situacao-do-plano={l.plano!.status}>{situacaoDoPlano(l.plano!)}</span>}
+              <span className="min-w-0 break-words sm:truncate"><span className="text-ink-muted">{l.nome}:</span> <span className="font-medium text-ink">{l.plano!.nome}</span>
+                {l.plano!.status && <span className="block text-xs text-ink-muted sm:truncate" data-situacao-do-plano={l.plano!.status}>{situacaoDoPlano(l.plano!)}</span>}
               </span>
               <Link href={`/pmoc/${l.plano!.id}`} className="inline-flex items-center gap-1 font-medium text-primary-600 hover:underline shrink-0" data-plano-do-local={l.plano!.id}>
-                {novos.has(l.plano!.id) ? "Conferir e publicar" : "Abrir o plano"} <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+                {novos.has(l.plano!.id) && l.plano!.status !== "PUBLICADO" ? "Conferir e publicar" : "Abrir o plano"} <ArrowRight className="w-3.5 h-3.5" aria-hidden />
               </Link>
             </li>
           ))}
