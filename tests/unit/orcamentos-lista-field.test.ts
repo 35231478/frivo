@@ -45,7 +45,7 @@ describe("chips da lista de orçamentos", () => {
 
   it("Etiquetas do cliente: qualquer uma das escolhidas, também a que tem vírgula ou porcentagem no nome", () => {
     const nomes = ["Condomínio, síndico", "100%", "50%2C", "VIP"];
-    expect(condicoesChips({ etiquetaCliente: escreverLista(nomes.map(valorDaEtiqueta)) }, hoje)).toEqual([{ cliente: { etiquetas: { hasSome: nomes } } }]);
+    expect(condicoesChips({ etiquetaCliente: escreverLista(nomes.map(valorDaEtiqueta)) ?? undefined }, hoje)).toEqual([{ cliente: { etiquetas: { hasSome: nomes } } }]);
     expect(whereOrcamentos("e1", { etiquetaCliente: "VIP" }, hoje).AND).toContainEqual({ cliente: { etiquetas: { hasSome: ["VIP"] } } });
   });
 

@@ -39,7 +39,7 @@ export default async function ImprimirOrcamentosPage({ searchParams }: { searchP
       )}
       {documentos.map((o, i) => (
         <div key={o.id} data-documento={o.codigo}
-          className={`max-w-4xl mx-auto mb-6 bg-white p-6 md:p-10 rounded-2xl shadow-card print:mb-0 print:shadow-none print:rounded-none print:p-0 ${i ? "print:break-before-page" : ""}`}>
+          /* largura-propria: impressão: a folha do documento (lib/layout/largura-conteudo.ts) */ className={`max-w-4xl mx-auto mb-6 bg-white p-6 md:p-10 rounded-2xl shadow-card print:mb-0 print:shadow-none print:rounded-none print:p-0 ${i ? "print:break-before-page" : ""}`}>
           {o.tipo === "PROPOSTA_CONTRATO" ? (
             <PropostaDocumento orcamento={o} empresa={o.empresa} cliente={o.cliente} responsavelTecnico={o.responsavelTecnico}
               equipamentos={o.equipamentosCobertos.flatMap((id) => equipamentos.get(id) ?? [])} />

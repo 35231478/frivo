@@ -13,7 +13,8 @@ export type DepoisDeSalvar = "emitir" | "imprimir" | "outra" | null;
  * nota fiscal" ao lado quando a venda está aprovada (no celular, dentro da seta).
  */
 export function SalvarDividido({ idForm, salvando, depois, emitir, opcoes, outra, rotuloOutra }: {
-  idForm: string; salvando: boolean; depois: MutableRefObject<DepoisDeSalvar>;
+  /** Vazio até a tela montar (useIdDoForm) */
+  idForm: string | undefined; salvando: boolean; depois: MutableRefObject<DepoisDeSalvar>;
   emitir: boolean;
   /** Dentro da OS, só o Salvar */
   opcoes: boolean;
@@ -21,7 +22,7 @@ export function SalvarDividido({ idForm, salvando, depois, emitir, opcoes, outra
 }) {
   const salvarE = (d: DepoisDeSalvar) => {
     depois.current = d;
-    (document.getElementById(idForm) as HTMLFormElement | null)?.requestSubmit();
+    if (idForm) (document.getElementById(idForm) as HTMLFormElement | null)?.requestSubmit();
   };
   const salvar = (
     <Button type="submit" form={idForm} loading={salvando} onClick={() => { depois.current = null; }} className={opcoes ? "rounded-r-none" : undefined} data-salvar-orcamento>Salvar</Button>

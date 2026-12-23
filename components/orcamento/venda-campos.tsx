@@ -275,7 +275,7 @@ export function VendaPagamento({ venda: v, recorrente = false, campoForma, comCo
                 </Button>
               )}
             </div>
-            {n > 1 && (aberto || !!erroPlano) && <div className="max-w-3xl"><TabelaParcelas plano={v.plano} total={total} onMudar={v.mudarParcela} comForma comPercentual /></div>}
+            {n > 1 && (aberto || !!erroPlano) && <div className="lg:w-3/4"><TabelaParcelas plano={v.plano} total={total} onMudar={v.mudarParcela} comForma comPercentual /></div>}
           </div>
         )}
       </FormSection>

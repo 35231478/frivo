@@ -43,7 +43,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/financeiro/agendador", "/financeiro/fechamento", "/financeiro/notas-fiscais", "/financeiro/notas-fiscais/[id]", "/financeiro/notas-recebidas", "/financeiro/relatorios", "/financeiro/relatorios/dre-centro-custo", "/financeiro/relatorios/inadimplentes", "/financeiro/relatorios/relacao-contas", "/financeiro/relatorios/posicao-contas", "/financeiro/relatorios/situacao-contratos", "/financeiro/relatorios/situacao-orcamentos", "/financeiro/relatorios/retencoes",
   "/frivo-ia", "/instalar", "/leads-site", "/licitacoes", "/licitacoes/[id]", "/linha-do-tempo", "/mapa",
   "/ocorrencias",
-  "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/novo",
+  "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/imprimir", "/orcamentos/novo",
   "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",
   "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
   "/qrcodes", "/qrcodes/imprimir", "/retornos", "/retornos/confirmar","/sem-permissao", "/servicos",

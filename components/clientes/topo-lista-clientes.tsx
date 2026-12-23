@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { FileCode, FileSpreadsheet, FileText, FileUp, Map as IconeMapa, Printer, Sheet, Upload } from "lucide-react";
 import { LABELS_SEGMENTO } from "@/lib/utils";
+import { InputData } from "@/components/ui/input-data";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { FiltroBusca, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
@@ -76,8 +77,7 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
   });
   const iguais = (l: readonly string[]) => l.map((v) => ({ value: v, label: v }));
   const dia = (param: string, rotulo: string) => (
-    <input type="date" value={valor(param)} aria-label={rotulo} data-filtro={param} className={inputFiltro(valor(param))}
-      onChange={(e) => navegar({ [param]: e.target.value || null })} />
+    <span data-filtro={param}><InputData value={valor(param)} aria-label={rotulo} className="w-36" onChange={(v) => navegar({ [param]: v || null })} /></span>
   );
   // Os filtros de cadastro do Conta Azul, depois dos que já existiam
   const doCadastro: FiltroDef[] = [
