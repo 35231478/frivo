@@ -93,19 +93,18 @@ describe("Baixar planilha", () => {
 });
 
 describe("código na lista", () => {
-  it("coluna Código em fonte mono; no celular, o título do cartão é código + nome", async () => {
+  it("coluna Código em fonte mono; no celular, o título do cartão é o nome, com o código embaixo", async () => {
     const { CadastroPadrao } = await import("@/components/cadastros/cadastro-padrao");
     await renderizar(createElement(CadastroPadrao, { entidade: "produtos" }));
     const cabecalho = $$("thead th").map((th) => texto(th));
-    expect(cabecalho[1]).toContain("Cód.");
+    expect(cabecalho.slice(1, 3)).toEqual(["Nome", "Código"]);
     const cartao = $('[data-cartao="p2"]')!;
     const titulo = cartao.querySelector(".text-sm")!;
-    const cod = titulo.querySelector("[data-codigo]")!;
+    expect(texto(titulo)).toBe("Capacitor 35uF");
+    const cod = cartao.querySelector("[data-codigo]")!;
     expect(cod.textContent).toBe("15");
     expect(cod.className).toContain("font-mono");
-    expect(texto(titulo)).toBe("15Capacitor 35uF"); // código (span separado, com margem) + nome
-    // Código e nome não se repetem embaixo
-    expect([...cartao.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["Formato", "Estoque disponível", "Custo médio (R$)", "Valor de venda (R$)"]); // E3.1: a categoria do produto; "Orçamento E": o Uso; Frente F (item 6): o Formato
+    expect([...cartao.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["Código", "Formato", "Estoque disponível", "Custo médio (R$)", "Valor de venda (R$)"]);
   });
 });
 

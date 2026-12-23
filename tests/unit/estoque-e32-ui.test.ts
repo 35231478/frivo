@@ -178,14 +178,15 @@ describe("Serviço › Materiais padrão", () => {
   const abrirServico = async (i: number) => {
     const { TelaServicos } = await import("@/components/config/telas/servicos");
     await montar(createElement(TelaServicos));
-    await clicar($$('button[aria-label^="Editar"]')[i]);
+    await clicar($$('[data-linha] button[aria-label^="Editar"]')[i]);
     await esperar();
   };
 
   it("lista: coluna Materiais (contagem); seção carrega a composição com o kit aberto × quantidade e o resumo do custo dos inclusos; salvar sem mexer NÃO manda `materiais`", async () => {
     await abrirServico(0);
-    expect($$("[data-cadastro=servicos] thead th").map(txt)).toContain("Materiais");
-    expect($$("[data-cadastro=servicos] tbody tr").map((l) => txt(l.querySelector("[data-materiais]")) || "—")).toEqual(["2 linhas", "—"]);
+    // Como no Conta Azul, a lista abre com menos colunas: Materiais fica no menu Colunas
+    const { CADASTROS } = await import("@/lib/cadastros/registro");
+    expect(CADASTROS.servicos.colunas.find((c) => c.key === "materiais")).toMatchObject({ label: "Materiais", oculta: true });
     const secao = $("[data-secao-materiais]")!;
     expect(secao).not.toBeNull();
     expect(secao.getAttribute("data-linhas")).toBe("2");
@@ -238,7 +239,7 @@ describe("Serviço › Materiais padrão", () => {
       { produtoId: null, kitId: "k1", quantidade: 1, comportamento: null },
     ]);
     // Tirar as duas linhas e salvar manda [] (limpa a composição)
-    await clicar($$('button[aria-label^="Editar"]')[1]);
+    await clicar($$('[data-linha] button[aria-label^="Editar"]')[1]);
     await esperar();
     await clicar($("[data-acao=add-material]"));
     await clicar($('[data-linha-material] button[aria-label^="Tirar"]'));
