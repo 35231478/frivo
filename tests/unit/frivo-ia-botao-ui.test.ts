@@ -82,7 +82,10 @@ describe("o ícone do Frivo IA no topo", () => {
 
   it("18/12 (Visão geral): o painel não traz a IA; a chave nunca vai para a tela", () => {
     const pagina = ler("app/(dashboard)/dashboard/page.tsx");
-    expect(pagina).not.toMatch(/FrivoIA|ANTHROPIC_API_KEY/);
+    expect(pagina).not.toMatch(/FrivoIA/);
+    // O servidor só diz se há chave (sim ou não); a chave em si não vai para nenhum componente
+    expect(pagina.match(/process\.env\.ANTHROPIC_API_KEY/g)).toHaveLength(1);
+    expect(pagina).toContain("iaNoTopo(!!process.env.ANTHROPIC_API_KEY,");
     expect(ler("components/ia/frivo-ia.tsx")).not.toMatch(/ANTHROPIC|process\.env/);
   });
 });

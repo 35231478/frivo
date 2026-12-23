@@ -273,8 +273,10 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — PR 5: alarmes, resposta autom
       const msg = push.envios.find((p) => p.chave.startsWith("whatsapp-sem-resposta")).mensagem;
       expect(msg.url).toBe("/atendimento?c=cvFila");
       // o sino puxa a conferência no máximo uma vez a cada 5 minutos por empresa
-      expect(eventos.conferirAlarmesWhatsappPeloSino("e1", 1_000_000)).toBe(true);
-      expect(eventos.conferirAlarmesWhatsappPeloSino("e1", 1_000_000 + 60_000)).toBe(false);
+      // (a rota do sino, chamada nos testes acima, já conferiu no relógio simulado: parte de um instante bem à frente)
+      const bemDepois = Date.UTC(2100, 0, 1);
+      expect(eventos.conferirAlarmesWhatsappPeloSino("e1", bemDepois)).toBe(true);
+      expect(eventos.conferirAlarmesWhatsappPeloSino("e1", bemDepois + 60_000)).toBe(false);
       depois.fila.splice(0);
     });
   });
