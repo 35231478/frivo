@@ -1,0 +1,135 @@
+// @vitest-environment happy-dom
+/**
+ * O dia do despachante (auditoria Field, lote 9) na lista de Atividades:
+ *  - marcar visitas mostra a barra com "Remarcar" e "Trocar técnico"; sem "ordens › editar" não há caixa nem barra;
+ *  - "Trocar técnico" já vem com quem sai (o colaborador filtrado); sem quem entra, o Confirmar diz o que falta;
+ *  - "Remarcar" pede o dia; "Avisar os clientes por e-mail" vem marcado (o envio e o resultado: despacho-lote-pg);
+ *  - "Passou do horário" ao lado do "Ver hoje" liga o filtro e vira etiqueta.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.setConfig({ testTimeout: 30_000 });
+
+const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), qs: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: nav.replace, back: () => {} }),
+  usePathname: () => "/atividades", useSearchParams: () => new URLSearchParams(nav.qs),
+}));
+
+let root: Root | null = null;
+let caixa: HTMLDivElement | null = null;
+const pedidos: { url: string; corpo: any }[] = [];
+let respostaLote: unknown = { itens: [] };
+beforeEach(() => {
+  nav.replace.mockClear(); nav.refresh.mockClear(); nav.qs = ""; pedidos.length = 0; localStorage.clear();
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    pedidos.push({ url: String(url), corpo: init?.body ? JSON.parse(String(init.body)) : null });
+    const corpo = String(url) === "/api/atividades/lote" ? respostaLote : { valor: null };
+    return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
+  }));
+});
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); root = null; caixa = null; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+
+const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
+const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as T | null;
+const $$ = (sel: string) => [...document.querySelectorAll(sel)] as HTMLElement[];
+const txt = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const clicar = async (el: Element | null | undefined) => { expect(el, "elemento a clicar").toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+
+const linha = (id: string, identificador: string, colaboradorId = "t1") => ({
+  id, osId: `os-${id}`, identificador, agendada: "2026-12-11T13:00:00.000Z", semHorario: false, cliente: "Hospital (fictício)",
+  localizacao: "Bloco B", endereco: null, titulo: "Preventiva", tipo: null, situacao: "AGENDADA", colaborador: "João", colaboradorAvatar: null,
+  colaboradorId, arquivada: false,
+});
+const ATIVIDADES = [linha("a1", "OS-0012"), linha("a2", "OS-0013"), linha("a3", "OS-0014", "t2")];
+const OPCOES = { clientes: [], colaboradores: [{ value: "t1", label: "João" }, { value: "t2", label: "Rita" }, { value: "t3", label: "Caio" }] };
+
+async function montar(qs = "", { podeEditar = true } = {}) {
+  nav.qs = qs;
+  const [{ AtividadesListaClient }, { PermissoesProvider }] = await Promise.all([
+    import("@/components/atividades/atividades-lista-client"), import("@/components/providers/permissoes-provider"),
+  ]);
+  const permissoes = podeEditar ? permissoesTotais() : montarPermissoes({ ordens: ["visualizar"] });
+  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+  await act(async () => {
+    root!.render(createElement(PermissoesProvider, { role: podeEditar ? "ADMIN" : "TECNICO", permissoes, children:
+      createElement(AtividadesListaClient as any, { atividades: ATIVIDADES, total: ATIVIDADES.length, pagina: 1, porPagina: 25, opcoes: OPCOES }),
+    }));
+  });
+  await esperar();
+}
+const marcar = async (id: string) => {
+  const cx = $(`[data-tabela-pro] [data-selecao-linha="${id}"]`) ?? $(`[data-selecao-linha="${id}"]`);
+  await clicar(cx);
+};
+
+describe("o dia do despachante na lista de Atividades", () => {
+  it("sem marcar, sem barra; marcar mostra Remarcar e Trocar técnico; sem ordens › editar, sem caixas", async () => {
+    await montar();
+    expect($("[data-barra-lote-atividades]")).toBeNull();
+    await marcar("a1"); await marcar("a2");
+    expect(txt($("[data-contagem-lote]"))).toBe("2 marcadas");
+    expect($("[data-lote-remarcar]")).toBeTruthy();
+    expect($("[data-lote-trocar-tecnico]")).toBeTruthy();
+
+    act(() => root?.unmount()); caixa?.remove(); document.body.innerHTML = "";
+    await montar("", { podeEditar: false });
+    expect($$("[data-selecao-linha]")).toHaveLength(0);
+    expect($("[data-selecao-pagina]")).toBeNull();
+  });
+
+  it("técnico faltou: marcar a página e trocar; quem sai vem do filtro; sem quem entra, o Confirmar diz o que falta", async () => {
+    respostaLote = { itens: [{ id: "a1", rotulo: "OS-0012", ok: true }, { id: "a2", rotulo: "OS-0013", ok: true }, { id: "a3", rotulo: "OS-0014", ok: false, motivo: "A visita não é deste técnico." }] };
+    await montar("tecnicoId=t1&hoje=1");
+    await clicar($("[data-selecao-pagina]"));
+    expect(txt($("[data-contagem-lote]"))).toBe("3 marcadas");
+    await clicar($("[data-lote-trocar-tecnico]"));
+    expect(txt($("[data-janela-lote]"))).toContain("O dia e a hora não mudam");
+    expect(txt($("[data-janela-lote]"))).toContain("João"); // quem sai: o filtrado
+    // Sem quem entra, o Confirmar fica parado e diz o que falta
+    expect($<HTMLButtonElement>("[data-confirmar-lote]")!.disabled).toBe(true);
+    expect($("[data-confirmar-lote]")!.getAttribute("title")).toBe("Escolha quem sai e quem entra.");
+    expect(txt(document.body)).toContain("Trocar técnico de 3 visitas");
+  });
+
+  it("técnico faltou, sem filtro: a visita de outro técnico é contada à parte, não como falha", async () => {
+    respostaLote = { itens: [{ id: "a1", rotulo: "OS-0012", ok: true }, { id: "a2", rotulo: "OS-0013", ok: true }, { id: "a3", rotulo: "OS-0014", ok: false, motivo: "A visita não é deste técnico." }] };
+    await montar();
+    await clicar($("[data-selecao-pagina]"));
+    await clicar($("[data-lote-trocar-tecnico]"));
+    expect(txt($("[data-janela-lote]"))).toContain("João"); // quem sai: o técnico com mais visitas marcadas
+    await clicar($$('[data-janela-lote] [role="combobox"]')[1]);
+    await clicar($('[data-opcao="t3"]'));
+    await clicar($("[data-confirmar-lote]"));
+    const pedido = pedidos.find((p) => p.url === "/api/atividades/lote")!;
+    expect(pedido.corpo).toMatchObject({ acao: "trocar-tecnico", ids: ["a1", "a2", "a3"], de: "t1", para: "t3" });
+    expect(txt($("[data-de-outros]"))).toBe("1 visita de outro técnico ficou como estava.");
+    expect($$("[data-item-lote]")).toHaveLength(2);
+    expect(txt(document.body)).not.toContain("não puder");
+  });
+
+  it("chuva: Remarcar pede o dia e vem com Avisar os clientes marcado", async () => {
+    await montar();
+    await marcar("a1");
+    await clicar($("[data-lote-remarcar]"));
+    expect($<HTMLInputElement>("[data-lote-avisar] input")!.checked).toBe(true);
+    expect($<HTMLButtonElement>("[data-confirmar-lote]")!.disabled).toBe(true);
+    expect($("[data-confirmar-lote]")!.getAttribute("title")).toBe("Informe o novo dia.");
+  });
+
+  it("Passou do horário fica ao lado do Ver hoje, liga o filtro e vira etiqueta", async () => {
+    await montar();
+    const botao = $("[data-passou-horario]")!;
+    expect(txt(botao)).toBe("Passou do horário");
+    await clicar(botao);
+    expect(String(nav.replace.mock.calls.at(-1)?.[0])).toContain("passouHorario=1");
+    act(() => root?.unmount()); caixa?.remove(); document.body.innerHTML = "";
+    await montar("passouHorario=1");
+    expect(txt(document.body)).toContain("Passou do horário");
+    expect($("[data-passou-horario]")!.getAttribute("aria-pressed")).toBe("true");
+  });
+});

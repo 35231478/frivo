@@ -610,9 +610,10 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-B — NFS-e e boleto automáti
 
   it("corrida certa: a tela emite no meio da preparação da rotina → a rotina recebe \"outra emissão começou\" e espera (sem contar tentativa, sem nota em dobro)", async () => {
     em("2026-11-10T11:23:00.000Z");
-    // Cliente fora do município da empresa: a emissão consulta o CEP (é aí que a tela entra)
+    // Cliente com cidade fora da lista do IBGE: a emissão consulta o CEP (é aí que a tela entra). Cidade da lista não
+    // consulta o CEP (anotado N2 do Pacote F)
     const cli = await novoCliente();
-    await prisma.cliente.update({ where: { id: cli }, data: { cidade: "Goiânia", cep: "74000-000" } });
+    await prisma.cliente.update({ where: { id: cli }, data: { cidade: "Goiania Velha", cep: "74000-000" } });
     const z = await criar({ clienteId: cli, emitirBoletoAuto: false });
     let daTela: unknown = null;
     pn.aoConsultarCep = async () => {

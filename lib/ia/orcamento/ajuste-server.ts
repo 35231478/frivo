@@ -245,7 +245,7 @@ export async function pedirAjuste(op: {
   const texto = resp.content.find((b) => b.type === "text");
   let bruta: unknown = null;
   try { bruta = texto && "text" in texto ? JSON.parse(texto.text) : null; } catch { bruta = null; }
-  if (!bruta) return { ...base, ajuste: null, erro: "Não consegui entender o pedido. Tente de outro jeito." };
+  if (!bruta) return { ...base, ajuste: null, erro: "Não foi possível entender o pedido. Tente de outro jeito." };
   const resposta = conferirResposta(bruta);
 
   // "A margem que costuma fechar": a do histórico da própria empresa (item 7), só com amostra suficiente

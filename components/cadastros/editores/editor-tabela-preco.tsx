@@ -64,7 +64,7 @@ function paraEdicao(itens: unknown): ItemEdit[] {
  * Frente F (item 1): regra automática (% sobre o catálogo para os itens sem linha), vigência, rascunho (a tabela nova
  * pode ser guardada sem valer: "Salvar rascunho" / "Salvar e ativar") e os contratos da tabela (lib/precos/tabela-vigente).
  */
-export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
+export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: EditorCadastroProps) {
   const [catalogo, setCatalogo] = useState<CatalogoItem[]>([]);
   const [erroCatalogo, setErroCatalogo] = useState(false);
   const [nome, setNome] = useState("");
@@ -149,26 +149,28 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
   useEffect(() => {
     if (!aberto) return;
     setErro("");
-    setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? ""); setRegra(regraVigenciaDoItem(item));
-    setItens([]); setItensOk(!item); setSelReajuste(new Set()); setUltimoLote(null); setCarregados(assinatura([])); setRecarga(0);
-  }, [aberto, item]);
+    const base = item ?? copiaDe ?? null;
+    setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : "")); setDescricao((base?.descricao as string | null) ?? ""); setRegra(regraVigenciaDoItem(base));
+    setItens([]); setItensOk(!base); setSelReajuste(new Set()); setUltimoLote(null); setCarregados(assinatura([])); setRecarga(0);
+  }, [aberto, item, copiaDe]);
 
   // Os itens (a lista não os traz: busca o registro completo) e o último reajuste. `recarga`: depois de reajustar ou
   // desfazer, vêm de novo do servidor (nome e descrição digitados ficam)
   useEffect(() => {
-    if (!aberto || !item) return;
+    const base = item ?? copiaDe;
+    if (!aberto || !base) return;
     let cancelado = false;
     setCarregando(true);
-    fetch(`/api/cadastros/tabelas-preco/${item.id}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = paraEdicao(d.itens); setItens(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela."); })
+    fetch(`/api/cadastros/tabelas-preco/${base.id}`, { cache: "no-store" })
+      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = paraEdicao(d.itens).map((i) => (item ? i : { ...i, dbId: undefined })); setItens(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela."); })
       .catch(() => { if (!cancelado) setErro("Erro de conexão ao carregar os itens."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
-    if (podeReajustar) {
+    if (item && podeReajustar) {
       fetch(`/api/cadastros/tabelas-preco/${item.id}/reajustes`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelado) setUltimoLote(d?.ultimo ?? null); }).catch(() => {});
     }
     return () => { cancelado = true; };
-  }, [aberto, item, recarga, podeReajustar]);
+  }, [aberto, item, copiaDe, recarga, podeReajustar]);
 
   const aposReajuste = () => { setReajustando(false); setRecarga((n) => n + 1); };
   const alternarReajuste = (dbId: string) => setSelReajuste((s) => { const n = new Set(s); if (n.has(dbId)) n.delete(dbId); else n.add(dbId); return n; });

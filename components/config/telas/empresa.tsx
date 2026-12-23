@@ -1,11 +1,11 @@
 import { semDecimal } from "@/lib/decimal";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { ConfiguracoesClient } from "@/components/forms/configuracoes-client";
+import { ConfiguracoesClient, type ParteConfig } from "@/components/forms/configuracoes-client";
 import { responsaveisTecnicos } from "@/lib/rt/responsaveis-server";
 
-/** Configurações › Conta › Dados da empresa / Preferências (a mesma tela, um bloco em cada cartão). */
-export async function TelaEmpresa({ parte }: { parte: "empresa" | "preferencias" }) {
+/** Configurações › Conta › Dados da empresa e as preferências por assunto (a mesma tela, um bloco em cada cartão). */
+export async function TelaEmpresa({ parte }: { parte: ParteConfig }) {
   const session = await auth();
   const empresaId = session!.user!.empresaId;
 

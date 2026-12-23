@@ -83,12 +83,37 @@ export const msgGarantiaVencida = (s: Pick<ServicoAnterior, "rotulo" | "fim">) =
  * Pode marcar esta OS como garantia? Só com serviço anterior AINDA em garantia (na data de abertura da OS), sem fatura e
  * não cancelada. Devolve a mensagem do motivo, ou null quando pode.
  */
-export function motivoNaoMarcarGarantia(ctx: { servico: Pick<ServicoAnterior, "rotulo" | "fim" | "situacao"> | null; temFatura: boolean; cancelada: boolean }): string | null {
+export function motivoNaoMarcarGarantia(ctx: {
+  servico: Pick<ServicoAnterior, "rotulo" | "fim" | "situacao"> | null; temFatura: boolean; cancelada: boolean;
+  /** Garantia por cortesia (fora do prazo): quem tem a permissão e o motivo escrito (lerMotivoCortesia) */
+  cortesia?: { pode: boolean; motivo: string | null };
+}): string | null {
   if (ctx.cancelada) return MSG_GARANTIA_CANCELADA;
   if (ctx.temFatura) return MSG_GARANTIA_COM_FATURA;
   if (!ctx.servico) return MSG_GARANTIA_SEM_SERVICO;
-  if (ctx.servico.situacao !== "vigente") return msgGarantiaVencida(ctx.servico);
+  if (ctx.servico.situacao !== "vigente") {
+    if (!ctx.cortesia?.pode) return msgGarantiaVencida(ctx.servico);
+    if (!ctx.cortesia.motivo) return `A garantia do serviço da ${ctx.servico.rotulo} venceu em ${formatarData(ctx.servico.fim)}. ${MSG_CORTESIA_SEM_MOTIVO}`;
+  }
   return null;
+}
+
+/**
+ * GARANTIA POR CORTESIA (decisão do Edione): fora do prazo, a OS pode ser de garantia com o motivo escrito e a permissão
+ * "Ordens de serviço › Dar garantia fora do prazo" (Administrador e Supervisor por padrão). O motivo fica na OS e no
+ * Histórico.
+ */
+export const MOTIVO_CORTESIA_MIN = 5;
+export const MOTIVO_CORTESIA_MAX = 500;
+export const MSG_CORTESIA_SEM_MOTIVO = `Para dar por cortesia, informe o motivo (mínimo de ${MOTIVO_CORTESIA_MIN} caracteres).`;
+/** O que o Histórico da OS diz da garantia por cortesia */
+export const historicoCortesia = (s: Pick<ServicoAnterior, "rotulo" | "fim">, motivo: string) =>
+  `Cortesia: garantia da ${s.rotulo} venceu em ${formatarData(s.fim)}. Motivo: ${motivo}.`;
+/** O motivo limpo (espaços juntados), ou null quando curto demais */
+export function lerMotivoCortesia(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const t = v.replace(/\s+/g, " ").trim().slice(0, MOTIVO_CORTESIA_MAX);
+  return t.length >= MOTIVO_CORTESIA_MIN ? t : null;
 }
 
 /**

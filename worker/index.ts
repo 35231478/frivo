@@ -5,7 +5,7 @@
  *  - toque: foca a janela do Frivo que já está aberta (e navega para o destino) ou abre uma nova;
  *  - pushsubscriptionchange: o navegador trocou a inscrição sozinho — reinscreve com a mesma chave.
  */
-import { janelaParaFocar, lerPush, urlSegura } from "../lib/push/sw";
+import { MENSAGEM_PUSH_ABA, janelaParaFocar, lerPush, urlSegura } from "../lib/push/sw";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sw = self as any;
@@ -13,6 +13,10 @@ const sw = self as any;
 sw.addEventListener("push", (event: any) => {
   const n = lerPush(event.data ? event.data.text() : null);
   event.waitUntil(sw.registration.showNotification(n.titulo, n.opcoes));
+  // Aparelho fraco (22/12): o app aberto pergunta as novidades do chat na hora (o contador não fica esperando)
+  event.waitUntil(sw.clients.matchAll({ type: "window", includeUncontrolled: true })
+    .then((janelas: { postMessage: (m: unknown) => void }[]) => { for (const j of janelas) { try { j.postMessage({ tipo: MENSAGEM_PUSH_ABA }); } catch { /* janela fechando */ } } })
+    .catch(() => null));
 });
 
 sw.addEventListener("notificationclick", (event: any) => {

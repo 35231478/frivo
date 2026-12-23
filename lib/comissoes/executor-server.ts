@@ -11,6 +11,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { chaveDiaBR } from "@/lib/fuso";
 import { relatoriosDasAtividades } from "@/lib/desempenho/medicao-server";
 import { descricaoDaRegra, fracaoRecebida, liberacaoPorMes, movimentoNecessario, round2, type QuandoExecutor } from "./regras";
 import {
@@ -446,41 +447,80 @@ async function tetoParaTrilha(empresaId: string, id: string) {
 export interface RevisaoNaTela {
   id: string; situacao: "A_REVISAR" | "ESTORNAR" | "MANTER"; descricao: string; beneficiario: string; usuarioId: string | null;
   osNumero: string; valor: number; motivo: string | null; decididoPorNome: string | null; decididoEm: string | null; criadoEm: string;
+  /** Decidida e o mês ainda aberto: a decisão pode ser trocada */
+  podeTrocar: boolean;
+  /** As decisões trocadas, da mais recente para a mais antiga */
+  trocas: { em: string; por: string; de: "ESTORNAR" | "MANTER"; para: "ESTORNAR" | "MANTER"; motivo: string; motivoAnterior: string | null }[];
 }
+
+/** O mês fechou para a decisão: a competência em que foi decidida está fechada, ou o acerto dela já entrou num fechamento */
+const mesDaDecisao = (em: Date) => chaveDiaBR(em).slice(0, 7);
+const LANCAMENTOS_FECHADOS = { where: { fechamento: { situacao: "FECHADO" } }, select: { criadoEm: true } } as const;
+const decisaoFechada = (r: { decididoEm: Date | null; comissao: { lancamentos: { criadoEm: Date }[] } }, fechados: Set<string>) =>
+  !!r.decididoEm && (fechados.has(mesDaDecisao(r.decididoEm)) || r.comissao.lancamentos.some((l) => l.criadoEm >= r.decididoEm!));
 
 /** As revisões da empresa: as abertas primeiro, depois as últimas decididas (as 30 mais recentes) */
 export async function revisoesDaEmpresa(empresaId: string): Promise<RevisaoNaTela[]> {
   const sel = {
     id: true, situacao: true, descricao: true, motivo: true, decididoPorNome: true, decididoEm: true, criadoEm: true,
-    comissao: { select: { beneficiarioNome: true, usuarioId: true, valor: true, ordemServico: { select: { numero: true, chamadoNumero: true } } } },
-  } as const;
-  const [abertas, decididas] = await Promise.all([
+    comissao: { select: { beneficiarioNome: true, usuarioId: true, valor: true, ordemServico: { select: { numero: true, chamadoNumero: true } }, lancamentos: LANCAMENTOS_FECHADOS } },
+    trocas: { orderBy: { criadoEm: "desc" }, select: { criadoEm: true, porNome: true, de: true, para: true, motivo: true, motivoAnterior: true } },
+  } satisfies Prisma.ComissaoRevisaoSelect;
+  const [abertas, decididas, fechados] = await Promise.all([
     prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: "A_REVISAR" }, orderBy: { criadoEm: "asc" }, select: sel }),
     prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: { not: "A_REVISAR" } }, orderBy: { decididoEm: "desc" }, take: 30, select: sel }),
+    prisma.desempenhoFechamento.findMany({ where: { empresaId, situacao: "FECHADO" }, select: { competencia: true } }).then((l) => new Set(l.map((f) => f.competencia))),
   ]);
   return [...abertas, ...decididas].map((r) => ({
     id: r.id, situacao: r.situacao as RevisaoNaTela["situacao"], descricao: r.descricao, beneficiario: r.comissao.beneficiarioNome, usuarioId: r.comissao.usuarioId,
     osNumero: r.comissao.ordemServico?.chamadoNumero ?? r.comissao.ordemServico?.numero ?? "", valor: num(r.comissao.valor), motivo: r.motivo,
     decididoPorNome: r.decididoPorNome, decididoEm: r.decididoEm?.toISOString() ?? null, criadoEm: r.criadoEm.toISOString(),
+    podeTrocar: r.situacao !== "A_REVISAR" && !decisaoFechada(r, fechados),
+    trocas: r.trocas.map((t) => ({ em: t.criadoEm.toISOString(), por: t.porNome, de: t.de as "ESTORNAR" | "MANTER", para: t.para as "ESTORNAR" | "MANTER", motivo: t.motivo, motivoAnterior: t.motivoAnterior })),
   }));
 }
 
 /**
  * O encarregado decide: ESTORNAR (o retorno conta: a comissão vai a zero, o que já foi pago desconta no mês seguinte)
- * ou MANTER (libera normalmente). Com motivo; ninguém decide a própria; decidida não muda de novo. A conta da OS é
- * refeita na hora.
+ * ou MANTER (libera normalmente). Com motivo; ninguém decide a própria. A decisão pode ser trocada até o mês fechar
+ * (decisão do Edione, 22/12), com o registro de quem trocou. A conta da OS é refeita na hora.
  */
 export async function decidirRevisao(empresaId: string, id: string, d: { decisao: "ESTORNAR" | "MANTER"; motivo: string }, autor: { usuarioId: string; nome: string }, agora: Date = new Date()):
   Promise<{ ok: true } | { ok: false; status: number; erro: string }> {
-  const { MSG_REVISAR_PROPRIA, MSG_REVISAO_DECIDIDA } = await import("./executor");
-  const r = await prisma.comissaoRevisao.findFirst({ where: { id, empresaId }, select: { id: true, situacao: true, comissao: { select: { usuarioId: true, ordemServicoId: true } } } });
+  const { MSG_REVISAR_PROPRIA, MSG_REVISAO_DECIDIDA, MSG_REVISAO_MES_FECHADO, MSG_REVISAO_MUDOU } = await import("./executor");
+  const r = await prisma.comissaoRevisao.findFirst({
+    where: { id, empresaId },
+    select: {
+      id: true, situacao: true, motivo: true, decididoPorNome: true, decididoEm: true,
+      comissao: { select: { usuarioId: true, ordemServicoId: true, lancamentos: LANCAMENTOS_FECHADOS } },
+    },
+  });
   if (!r) return { ok: false, status: 404, erro: "Revisão não encontrada" };
   if (r.comissao.usuarioId === autor.usuarioId) return { ok: false, status: 403, erro: MSG_REVISAR_PROPRIA };
-  const { count } = await prisma.comissaoRevisao.updateMany({
-    where: { id, empresaId, situacao: "A_REVISAR" },
-    data: { situacao: d.decisao, motivo: d.motivo.trim(), decididoPorId: autor.usuarioId, decididoPorNome: autor.nome, decididoEm: agora },
+  if (r.situacao === d.decisao) return { ok: false, status: 409, erro: MSG_REVISAO_DECIDIDA };
+  const troca = r.situacao !== "A_REVISAR";
+  if (troca && r.decididoEm) {
+    const competencia = mesDaDecisao(r.decididoEm);
+    const fechado = await prisma.desempenhoFechamento.count({ where: { empresaId, competencia, situacao: "FECHADO" } });
+    if (decisaoFechada(r, new Set(fechado ? [competencia] : []))) return { ok: false, status: 409, erro: MSG_REVISAO_MES_FECHADO };
+  }
+  const motivo = d.motivo.trim();
+  const mudou = await prisma.$transaction(async (tx) => {
+    // A decisão lida é a condição: duas pessoas ao mesmo tempo não gravam uma por cima da outra
+    const { count } = await tx.comissaoRevisao.updateMany({
+      where: { id, empresaId, situacao: r.situacao, decididoEm: r.decididoEm },
+      data: { situacao: d.decisao, motivo, decididoPorId: autor.usuarioId, decididoPorNome: autor.nome, decididoEm: agora },
+    });
+    if (!count) return false;
+    if (troca) await tx.comissaoRevisaoTroca.create({
+      data: {
+        empresaId, revisaoId: id, de: r.situacao, para: d.decisao, motivo, porId: autor.usuarioId, porNome: autor.nome, criadoEm: agora,
+        motivoAnterior: r.motivo, decididoPorAnterior: r.decididoPorNome, decididoEmAnterior: r.decididoEm,
+      },
+    });
+    return true;
   });
-  if (!count) return { ok: false, status: 409, erro: MSG_REVISAO_DECIDIDA };
+  if (!mudou) return { ok: false, status: 409, erro: MSG_REVISAO_MUDOU };
   if (r.comissao.ordemServicoId) await sincronizarExecutor(empresaId, { osIds: [r.comissao.ordemServicoId] }, agora);
   return { ok: true };
 }

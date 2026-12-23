@@ -239,6 +239,12 @@ export async function desfazerReajuste(empresaId: string, contratoId: string, an
   const feito = await prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
     if (!trava) throw new ErroReajuste("Contrato não encontrado.", 404);
+    // CE-11: o dispensado por engano volta a sugerir; o valor do contrato não mudou, então só a decisão se desfaz
+    const dispensado = await tx.reajusteContrato.findFirst({ where: { contratoId, situacao: "DISPENSADO", desfeitoEm: null, anoReferencia: ano }, select: { id: true } });
+    if (dispensado) {
+      await tx.reajusteContrato.update({ where: { id: dispensado.id }, data: { anoReferencia: null, anoDesfeito: ano, desfeitoEm: agora, desfeitoPorNome: usuario.nome?.trim() || null } });
+      return null;
+    }
     const r = await ultimoAplicado(tx, contratoId);
     if (!r || r.anoReferencia !== ano) throw new ErroReajuste(`Não há reajuste aplicado de ${ano} para desfazer (só o último aplicado se desfaz). Atualize a tela.`);
     const antes = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId } });
@@ -263,6 +269,7 @@ export async function desfazerReajuste(empresaId: string, contratoId: string, an
     });
     return { antes, valorNovo: Number(r.valorNovo), valorAnterior: v.liquido };
   });
+  if (!feito) return { situacao: "DESFEITO" as const, texto: `Dispensa do reajuste de ${ano} desfeita: o reajuste volta a ser sugerido.` };
   const sinc = await sincronizarPrevisoesDoContrato(contratoId, feito.antes, usuario.id).catch((e) => {
     console.error("[reajuste] previsões não sincronizadas ao desfazer", contratoId, e);
     return { atualizadas: 0, canceladas: 0 };

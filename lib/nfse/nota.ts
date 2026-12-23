@@ -130,7 +130,9 @@ export function pendenciasMedicao(m: MedicaoEmissao, rotuloStatus: string): Pend
 }
 
 export interface TomadorEmissao {
-  id: string; nome: string; cpfCnpj: string; email?: string | null;
+  id: string; nome: string; cpfCnpj: string | null; email?: string | null;
+  /** O tipo do cadastro: o que a tela mostra enquanto o cliente está sem documento */
+  tipoPessoa?: string | null;
   endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null;
   cidade?: string | null; estado?: string | null; cep?: string | null;
   /** Código IBGE da cidade (resolvido pelo servidor a partir do CEP/cidade); null = não achado */
@@ -410,7 +412,7 @@ export function corpoNotaPlugNotas(n: DadosNota) {
     idIntegracao: n.id,
     prestador: { cpfCnpj: digitos(n.prestadorCnpj) },
     tomador: {
-      cpfCnpj: digitos(t.cpfCnpj),
+      cpfCnpj: digitos(t.cpfCnpj ?? ""),
       razaoSocial: t.nome.trim(),
       ...(email ? { email } : {}),
       endereco: {

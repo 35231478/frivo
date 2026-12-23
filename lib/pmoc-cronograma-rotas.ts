@@ -9,7 +9,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { dataISO } from "@/lib/pmoc";
 import { FIM_SEMANA_PADRAO, type FimSemana, type ItemCronogramaInput } from "@/lib/pmoc-cronograma";
 import { executarCronograma, type AtorCronograma, type ResultadoCronograma } from "@/lib/pmoc-cronograma-server";
-import { validarExecutor } from "@/lib/pmoc-executor-server";
+import { executorMantidoInativo, validarExecutor } from "@/lib/pmoc-executor-server";
 import { ErroPmoc, respostaErroPmoc } from "@/lib/pmoc-server";
 
 export const atorDoCronograma = (session: Session): AtorCronograma => ({
@@ -61,18 +61,21 @@ export const MSG_PLANO_SEM_COMPETENCIA = "Quem executa o plano não atende este 
  * só aparecia depois, ao salvar a identificação do plano). `atual`: o que o item já tem gravado (edição sem o campo).
  */
 export async function validarExecutorDoItem(
-  empresaId: string, d: ItemCronogramaInput, plano?: PlanoDoItem, atual?: { tecnicoId: string | null; equipeId: string | null },
+  empresaId: string, d: ItemCronogramaInput, plano?: PlanoDoItem, atual?: { tecnicoId: string | null; equipeId: string | null; tipoOsId: string },
 ): Promise<NextResponse | null> {
   const campos = { tecnico: "executor", equipe: "executor" };
   const veio = d.tecnicoId !== undefined || d.equipeId !== undefined;
   const doItem = veio ? { tecnicoId: d.tecnicoId ?? null, equipeId: d.equipeId ?? null } : { tecnicoId: atual?.tecnicoId ?? null, equipeId: atual?.equipeId ?? null };
   try {
+    const mesmoTipo = atual?.tipoOsId === d.tipoOsId; // trocar o tipo de OS é escolha nova: confere tudo
     if (doItem.tecnicoId || doItem.equipeId || !plano) {
+      if (mesmoTipo && await executorMantidoInativo(empresaId, doItem, atual!)) return null;
       await validarExecutor(empresaId, doItem, d.tipoOsId, campos);
       return null;
     }
     const doPlano = { tecnicoId: plano.tecnicoPadraoId ?? null, equipeId: plano.equipePadraoId ?? null };
     if (!doPlano.tecnicoId && !doPlano.equipeId) return null; // o plano não tem executor: a OS nasce para atribuir
+    if (mesmoTipo && !atual!.tecnicoId && !atual!.equipeId && await executorMantidoInativo(empresaId, doPlano, doPlano)) return null;
     try { await validarExecutor(empresaId, doPlano, d.tipoOsId, campos); } catch (e) {
       if (e instanceof ErroPmoc) throw new ErroPmoc(`${MSG_PLANO_SEM_COMPETENCIA} ${e.message}`, e.status, campos.equipe);
       throw e;

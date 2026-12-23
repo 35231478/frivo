@@ -11,9 +11,9 @@
  * tela (permissão do perfil e módulo ligado na empresa); senão passa para o seguinte. Nada aqui é fixo por empresa.
  */
 import { z } from "zod";
-import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { PRESETS, permissoesExcedentes, pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { empresaTemModulo, type ModulosDesligados } from "@/lib/modulos/catalogo";
-import { ROTA_TECNICO, emModoTecnico, type UsuarioModo } from "@/lib/tecnico/modo";
+import { ROTA_TECNICO, ehTecnicoPuro, emModoTecnico, type UsuarioModo } from "@/lib/tecnico/modo";
 
 export { ROTA_INICIO } from "./rota";
 
@@ -76,8 +76,17 @@ export const rotuloTelaInicial = (contexto: ContextoInicio, id: string | null | 
 /** Quem entra: o que importa para decidir (papel, permissões e, no app, o vínculo com um técnico). */
 export type QuemInicia = UsuarioModo & { role?: string | null; permissoes?: Permissoes | null };
 
+/**
+ * O perfil padrão de Técnico (as permissões dele, nem mais nem menos) sem ficha de técnico ligada ao login: entra no
+ * app, que mostra o aviso "não está ligado a um colaborador ativo" com o porquê. Antes caía na Agenda do escritório, sem
+ * explicação. Um perfil só de consulta (menos que o de Técnico) segue no escritório.
+ */
+export const tecnicoSemFicha = (u: QuemInicia | null | undefined): boolean =>
+  !!u && !u.tecnicoId && u.role !== "TECNICO" && ehTecnicoPuro(u.role, u.permissoes)
+  && permissoesExcedentes(u.permissoes, PRESETS.TECNICO).length === 0;
+
 /** Escritório ou app de campo? É o modo técnico (o mesmo que trava o técnico no app), não o aparelho. */
-export const contextoDoUsuario = (u: QuemInicia | null | undefined): ContextoInicio => (emModoTecnico(u) ? "campo" : "escritorio");
+export const contextoDoUsuario = (u: QuemInicia | null | undefined): ContextoInicio => (emModoTecnico(u) || tecnicoSemFicha(u) ? "campo" : "escritorio");
 
 /** A pessoa pode abrir esta tela? (permissão do perfil e módulo ligado na empresa) */
 export function podeVerOpcao(o: OpcaoTelaInicial, quem: QuemInicia | null | undefined, desligados?: ModulosDesligados | null): boolean {

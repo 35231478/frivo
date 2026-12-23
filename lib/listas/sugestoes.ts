@@ -18,6 +18,7 @@ import { ocultaDadosPessoais, pode, type Acao, type Permissoes } from "@/lib/per
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { enderecoDaGaveta } from "@/lib/equipes/endereco";
+import { hojeISO, lerFiltrosProjetos, whereProjetos } from "@/lib/projetos/regras";
 
 /** Quantos candidatos o banco devolve antes de ranquear (os 5 melhores saem daqui) */
 const CANDIDATOS = 50;
@@ -106,6 +107,14 @@ export const SUGESTOES: Record<string, DefSugestao> = {
       where: wherePedidosCompra(empresaId, { q }), select: { id: true, numero: true, itens: { select: { descricao: true }, take: 2, orderBy: { id: "asc" } }, fornecedor: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((x: any) => ({ id: x.id, rotulo: `${x.numero} · ${x.itens.map((i: any) => i.descricao).join(", ")}`, detalhe: x.fornecedor?.nome ?? null, href: `/compras/pedidos/${x.id}` })),
+  },
+  // VO-32 (varredura de 22/12): a busca de Obras pedia "projetos" e recebia 404 (erro no console a cada letra)
+  projetos: {
+    modulo: "projetos",
+    buscar: async (empresaId, q) => (await p.projeto.findMany({
+      where: whereProjetos(empresaId, lerFiltrosProjetos({ busca: q }), hojeISO()), select: { id: true, numero: true, titulo: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+      orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
+    })).map((x: any) => ({ id: x.id, rotulo: `${x.numero} · ${x.titulo}`, detalhe: x.cliente?.nomeFantasia ?? x.cliente?.nome ?? null, href: `/projetos/${x.id}` })),
   },
   estoque: {
     modulo: "estoque",
