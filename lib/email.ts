@@ -71,6 +71,13 @@ export async function enviarEmail(empresaId: string, p: {
   responderPara?: string | null;
   /** Anotações 01/12 (D3): arquivos anexos (ex.: o contrato vigente no e-mail da renovação da ART) */
   anexos?: { nome: string; conteudo: Uint8Array }[];
+  /**
+   * Mensagem que não pode sair duas vezes (a régua): o provedor recusa a repetição desta chave por 24 h. Com ela, a queda
+   * da conexão no meio é tentada de novo na hora: se a primeira já tinha sido aceita, o provedor só confirma.
+   */
+  chaveUnica?: string;
+  /** Roda imediatamente antes de entregar ao provedor (dali em diante a mensagem pode ter saído) */
+  antesDeEnviar?: () => Promise<unknown>;
 }): Promise<ResultadoEmail> {
   const cfg = await carregarConfig(empresaId);
   if (!cfg?.completo) return { ok: false, erro: "E-mail não configurado ou inativo." };
@@ -122,7 +129,11 @@ export async function enviarEmail(empresaId: string, p: {
       ...(logo ? [{ filename: "logo.png", content: logo, contentType: "image/png", contentId: CID_LOGO }] : []),
     ];
     const attachments = anexos.length ? anexos : undefined;
-    const res = await resend.emails.send({ from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments } as any);
+    const mensagem = { from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments } as any;
+    await p.antesDeEnviar?.();
+    const mandar = () => (p.chaveUnica ? resend.emails.send(mensagem, { idempotencyKey: p.chaveUnica }) : resend.emails.send(mensagem));
+    let res = await mandar();
+    if (p.chaveUnica && (res as any)?.error?.name === "application_error") res = await mandar();
     if ((res as any)?.error) { ok = false; erro = (res as any).error.message ?? "Erro no envio."; }
   } catch (e: any) { ok = false; erro = e?.message ?? "Erro no envio."; }
 
@@ -352,7 +363,7 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
  * vencimento"; depois, o "Cobrança em atraso". Os destinatários são os da cobrança (os mesmos do boleto) e a preferência
  * "receber lembretes" do cliente vale. Só LÊ o boleto (o link, quando há): a emissão não muda.
  */
-export async function enviarLembreteRegua(contaReceberId: string, etapa: number): Promise<ResultadoEmail & { semDestinatario?: boolean }> {
+export async function enviarLembreteRegua(contaReceberId: string, etapa: number, unico?: { chaveUnica: string; antesDeEnviar: (para: string) => Promise<unknown> }): Promise<ResultadoEmail & { semDestinatario?: boolean }> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada." };
   if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "O cliente não recebe lembretes por e-mail (cadastro do cliente).", semDestinatario: true };
@@ -362,6 +373,7 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number)
   const r = await enviarEmail(c.empresaId, {
     // FX-28: o lembrete "no dia" que só sai no dia seguinte já é cobrança em atraso
     tipo: dias < 0 ? "COBRANCA_ATRASO" : modeloDaEtapa(etapa), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
+    ...(unico ? { chaveUnica: unico.chaveUnica, antesDeEnviar: () => unico.antesDeEnviar([dest.para, ...(dest.cc ?? [])].filter(Boolean).join(", ")) } : {}),
     variaveis: {
       cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)),
       vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",

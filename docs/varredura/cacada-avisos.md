@@ -31,8 +31,20 @@ Prova principal: `tests/unit/avisos-uma-vez-pg.test.ts` (PostgreSQL real, 22 cas
 | 21 | E-mail | Dois contatos com o mesmo endereço recebiam dois relatórios da OS | Um |
 | 22 | E-mail e WhatsApp | Falha ao registrar um envio já entregue virava "não enviado", e a rotina mandava outra vez | Conta como enviado |
 | 23 | WhatsApp | Mensagens seguidas do cliente podiam gerar mais de uma resposta automática | Uma por conversa (trava) |
+| 24 | E-mail e WhatsApp | Régua: a rotina ou a conexão caía logo depois de entregar a mensagem, e a mesma parcela saía de novo | Não sai de novo; o histórico da parcela mostra "Entrega não confirmada" |
 
 Os casos 17, 21, 22 e 23 estão em `agendador-relatorios-pg`, `r2-envio-relatorio-pg` e `whatsapp-pr5-pg`; o 12, em `pmoc-b1-pg`, `pmoc-cronograma-pg` e `projetos-os-pg`. Sem caso próprio: no 20, a empresa inativa nos detalhes do contrato; no 7, os alarmes do WhatsApp (a mesma função das atividades esquecidas); no 6, a repetição do aceite e do orçamento.
+
+### Régua de cobrança: uma mensagem por parcela
+
+Decisão de 22/12: a régua segue por parcela, como no Conta Azul. O que impede a mesma parcela de chegar duas vezes:
+
+- a chave única por parcela, canal, etapa e vencimento, reservada antes do envio;
+- no e-mail, a mesma chave vai ao provedor, que recusa a repetição por 24 horas; queda de conexão é tentada de novo na hora, com a chave;
+- o destinatário é gravado antes da entrega: se a rotina cair depois disso, o lembrete conta como enviado, sem confirmação;
+- no WhatsApp, a falta de resposta da Meta conta como enviado, sem confirmação. Recusa da Meta continua tentando no dia seguinte.
+
+Casos em `regua-cobranca-pg` e `regua-whatsapp-pg`.
 
 ### Como funciona o resumo do push
 
@@ -103,7 +115,6 @@ Os demais botões de WhatsApp abrem a conversa com o texto pronto; nada sai sozi
 
 ## 6. O que ficou como está, para decidir
 
-- **Régua de cobrança**: cliente com várias parcelas na mesma etapa recebe um e-mail e um WhatsApp por parcela. A regra atual está escrita assim, e cada mensagem leva o seu boleto. Juntar por cliente muda o modelo (no WhatsApp, exige novo modelo aprovado pela Meta).
 - **Login do ex-colaborador**: inativar a ficha não encerra o login. Os avisos do push param; o acesso continua até alguém inativar o usuário.
 - **OS geradas em lote pelo PMOC e pela obra**: a criação não avisa o colaborador (só mudança, cancelamento e troca de quem executa).
 - **"Enviar agora" do relatório agendado e do pacote do contador**: sem trava no servidor contra dois cliques simultâneos.

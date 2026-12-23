@@ -41,7 +41,7 @@ async function chamar(rota: string, metodo: string, corpo?: unknown) {
 }
 
 /* ───────── a Meta simulada: só o envio de modelo ───────── */
-const meta = vi.hoisted(() => ({ envios: [] as { para: string; nome: string; idioma: string; variaveis: string[] }[], falhar: false, seq: 0 }));
+const meta = vi.hoisted(() => ({ envios: [] as { para: string; nome: string; idioma: string; variaveis: string[] }[], falhar: false, semResposta: false, seq: 0 }));
 async function fetchFalso(entrada: string | URL | Request, init?: RequestInit) {
   const url = new URL(String(entrada));
   const resp = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
@@ -54,6 +54,7 @@ async function fetchFalso(entrada: string | URL | Request, init?: RequestInit) {
       para: corpo.to, nome: corpo.template.name, idioma: corpo.template.language.code,
       variaveis: (corpo.template.components?.[0]?.parameters ?? []).map((p: any) => p.text),
     });
+    if (meta.semResposta) throw new TypeError("fetch failed");
     return resp(200, { messages: [{ id: `wamid.teste${++meta.seq}` }] });
   }
   return resp(400, { error: { message: "inesperado" } });
@@ -223,6 +224,18 @@ describe.skipIf(!URL_PG)("Cobrança C3: régua de cobrança por WhatsApp (Postgr
     meta.falhar = false;
     await srv.processarReguaCobranca({ agora: new Date(Date.now() + DIA_MS) });
     expect(await lembretes("crN")).toEqual(["3 ENVIADO"]);
+  });
+
+  it("a Meta não respondeu (pode ter saído): conta como enviado, sem confirmação, e não sai de novo", async () => {
+    await prisma.contaReceber.create({ data: { id: "crSR", empresaId: "e1", clienteId: "kDed", numero: "R-SR", descricao: "Sem resposta", valor: 90, status: "ATRASADO", dataVencimento: venc(3) } });
+    const antes = meta.envios.length;
+    meta.semResposta = true;
+    await srv.processarReguaCobranca();
+    meta.semResposta = false;
+    await srv.processarReguaCobranca({ agora: new Date(Date.now() + DIA_MS) });
+    expect(meta.envios.slice(antes).filter((e) => e.variaveis.join().includes("R$") && e.para === "5562999990001")).toHaveLength(1);
+    expect(await lembretes("crSR")).toEqual(["3 ENVIADO"]);
+    expect((await eventos("crSR")).at(-1).detalhe).toMatch(/Entrega não confirmada$/);
   });
 
   it("WhatsApp da régua desligado: só o e-mail; empresa sem o módulo: nada por WhatsApp", async () => {
