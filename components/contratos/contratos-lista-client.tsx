@@ -259,8 +259,9 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               ),
               frequencia: <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", COR_FREQ[ct.periodicidade])}>{LABELS_PERIODICIDADE[ct.periodicidade] ?? ct.periodicidade}</span>,
               valor: (
-                <span className={PLANILHA.numero} title={passoCobranca(ct.periodicidade) > 1 ? `Cobrança ${textoFrequencia(passoCobranca(ct.periodicidade))}` : undefined}>
+                <span className={PLANILHA.numero}>
                   {ct.valorMensal != null ? valorSemMoeda(ct.valorMensal) : "—"}
+                  {passoCobranca(ct.periodicidade) > 1 && <span className="block text-[11px] font-normal text-ink-muted">{textoFrequencia(passoCobranca(ct.periodicidade))}</span>}
                 </span>
               ),
               ano: <span className={cn(PLANILHA.numero, PLANILHA.apagado)}>{ct.valorMensal != null ? formatarMoeda(ct.valorMensal * 12 / passoCobranca(ct.periodicidade)) : "—"}</span>,
