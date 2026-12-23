@@ -45,6 +45,8 @@ export default async function FinanceiroDashboardPage() {
     pagar: podeVer("financeiro", "fluxoCaixa") && gravaAqui,
   };
   const acao = (k: ItemNovo, rotulo: string) => (podeCriar[k] ? { rotulo, href: HREF_NOVO[k] } : null);
+  // Como o "+ Nova venda" do Conta Azul, em cima do gráfico de vendas (a mesma permissão da tela da Nova fatura)
+  const novaFatura = podeVer("financeiro", "medicoes") && gravaAqui ? { rotulo: "Nova fatura", href: "/financeiro/faturas/nova" } : null;
   const largura = larguraNaGrade(visiveis);
   // O A faturar abre a lista de orçamentos: só com a permissão dela e o módulo ligado
   const verOrcamentos = podeVer("orcamentos") && empresaTemModulo(desligados, "orcamentos");
@@ -69,7 +71,7 @@ export default async function FinanceiroDashboardPage() {
       case "saldo": return <SecaoSaldo d={d as DadosBloco["saldo"]} verExtrato={podeVer("financeiro", "fluxoCaixa")} />;
       case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} />;
       // A barra abre a Visão de competência (a mesma soma) para quem a vê: Financeiro › Fluxo de caixa
-      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} naCompetencia={podeVer("financeiro", "fluxoCaixa")} />;
+      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} naCompetencia={podeVer("financeiro", "fluxoCaixa")} novaFatura={novaFatura} />;
       default: return null;
     }
   }

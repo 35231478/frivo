@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ValoresDoPainel, BotaoOcultarValores } from "@/components/dashboard/valores";
-import { SecaoAtencao, SecaoEquipe, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
+import { SecaoAtencao, SecaoEquipe, SecaoFaturamento, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
 import { SecaoOperacao } from "@/components/dashboard/operacao-dia";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import { NovoRegistro } from "@/components/dashboard/novo-registro";
@@ -370,6 +370,44 @@ describe("Topo", () => {
     expect(document.body.textContent).not.toContain("Orçamento");
     render(createElement(NovoRegistro, { itens: [] }));
     expect($('[data-acao="novo-painel"]')).toBeNull();
+  });
+
+  it("Novo › Transferência abre a gaveta no próprio painel e escreve a descrição pelas contas", async () => {
+    const fetchDeAntes = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => Response.json({ contas: [
+      { id: "a", nome: "Banco Fictício", ativo: true, saldo: 100 }, { id: "b", nome: "Caixa", ativo: true, saldo: 0 },
+    ] })) as any;
+    try {
+      render(createElement(NovoRegistro, { itens: ["receber", "transferencia"] }));
+      act(() => $('[data-acao="novo-painel"]').click());
+      await act(async () => { (document.querySelector('[data-item="novo-transferencia"]') as HTMLElement).click(); });
+      // A gaveta baixa só quando pedida
+      await vi.waitFor(async () => { await act(async () => {}); expect(document.querySelector("[data-campo-origem]")).not.toBeNull(); }, { timeout: 20_000 });
+      const campo = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
+      const escolher = (s: string, v: string) => act(() => {
+        const el = campo<HTMLSelectElement>(s);
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v);
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      const descricao = () => campo<HTMLInputElement>("[data-campo-descricao]").value;
+      escolher("[data-campo-origem]", "a"); escolher("[data-campo-destino]", "b");
+      expect(descricao()).toBe("Origem: Banco Fictício / Destino: Caixa");
+      act(() => {
+        const el = campo<HTMLInputElement>("[data-campo-descricao]");
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, "Reserva");
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      escolher("[data-campo-destino]", "");
+      expect(descricao()).toBe("Reserva"); // a escrita pela pessoa fica
+    } finally { globalThis.fetch = fetchDeAntes; }
+  });
+
+  it("a seção do gráfico de vendas leva à Nova fatura, só para quem pode faturar", () => {
+    const d = { ano: 2026, mesAtual: 12, meses: [] } as any;
+    render(createElement(SecaoFaturamento, { d, novaFatura: { rotulo: "Nova fatura", href: "/financeiro/faturas/nova" } }));
+    expect(href('[data-link-secao="faturamento"]')).toBe("/financeiro/faturas/nova");
+    render(createElement(SecaoFaturamento, { d }));
+    expect($('[data-link-secao="faturamento"]')).toBeNull();
   });
 
   it("a implantação é uma faixa fina, sem barra de progresso", () => {

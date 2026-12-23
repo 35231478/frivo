@@ -61,6 +61,8 @@ export const HREF_NOVO: Record<ItemNovo, string> = {
   receber: "/financeiro/contas-receber/nova",
   pagar: "/financeiro/contas-pagar/nova",
 };
+/** A transferência entre contas abre a gaveta ali mesmo (como no "Novo registro" do Conta Azul): não tem tela própria nem atalho */
+export type ItemDoPainel = ItemNovo | "transferencia";
 
 /**
  * O extrato só dos lançamentos sem conta financeira (o "(Em branco)" do extrato, `contas=branco`, CONTA_EM_BRANCO de
