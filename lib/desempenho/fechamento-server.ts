@@ -35,6 +35,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_INATIVO, desempenhoAtivo, painelAoVivo, premiacoesDoMes } from "./servidor";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { comMesAberto, exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 export const MSG_FECHAMENTO_NAO_ENCONTRADO = "Fechamento não encontrado.";
@@ -301,10 +302,14 @@ async function reabrirMesSemTrava(autor: Autor, id: string, motivo: string, agor
     // As contas (sem pagamento) são canceladas; as comissões voltam a "liberada" e entram no próximo fechamento
     if (contas.length) {
       const ids = contas.map((c) => c.id);
+      const motivoCancelamento = `O fechamento do mês ${competenciaCurta(compReaberta)} foi reaberto.`;
       await comMesAberto(tx, autor.empresaId, { pagar: { id: { in: ids } } }, () => tx.contaPagar.updateMany({
-        where: { id: { in: ids }, empresaId: autor.empresaId, valorPago: 0 },
-        data: { status: "CANCELADO", observacao: `Cancelada: o fechamento do mês ${competenciaCurta(compReaberta)} foi reaberto.` },
+        where: { id: { in: ids }, empresaId: autor.empresaId, valorPago: 0, status: { not: "CANCELADO" } }, data: { status: "CANCELADO", motivoCancelamento },
       }));
+      // A que a pessoa já tinha cancelado tem o registro dela
+      for (const c of contas.filter((x) => x.status !== "CANCELADO")) {
+        await registrarEventoCP({ empresaId: autor.empresaId, contaPagarId: c.id, tipo: "CANCELADA", detalhe: motivoCancelamento, usuarioId: autor.usuarioId }, tx);
+      }
     }
     await tx.comissaoLancamento.updateMany({ where: { fechamentoId: id, empresaId: autor.empresaId }, data: { fechamentoId: null } });
   });

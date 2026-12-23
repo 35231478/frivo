@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     motivo = lido.motivo;
   }
   try {
-    return NextResponse.json(await pularOcorrencia(guard.session.user.empresaId, id, motivo));
+    return NextResponse.json(await pularOcorrencia(guard.session.user.empresaId, id, motivo, guard.session.user.id));
   } catch (e) {
     if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });

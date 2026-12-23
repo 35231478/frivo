@@ -416,9 +416,12 @@ describe.skipIf(!URL_PG)("COM-1 — comissões (PostgreSQL real)", () => {
     logar("uV", montarPermissoes({ orcamentos: ["visualizar"] }));
     expect((await chamar("perfil/comissoes", "GET")).json.totais.paga).toBe(aberto);
 
-    // Reabrir: a conta (sem pagamento) é cancelada e as comissões voltam a "liberada"
+    // Reabrir: a conta (sem pagamento) é cancelada e as comissões voltam a "liberada". F5-7: a observação escrita na conta fica
+    await prisma.contaPagar.update({ where: { id: gravada.contaPagar.id }, data: { observacao: "Pagar junto com a folha" } });
     await fech.reabrirMes(autor, f.id, "Conferir a comissão do Vitor de novo");
-    expect((await prisma.contaPagar.findUnique({ where: { id: gravada.contaPagar.id } })).status).toBe("CANCELADO");
+    const cancelada = await prisma.contaPagar.findUnique({ where: { id: gravada.contaPagar.id }, include: { eventos: true } });
+    expect(cancelada).toMatchObject({ status: "CANCELADO", observacao: "Pagar junto com a folha", motivoCancelamento: expect.stringMatching(/^O fechamento do mês .+ foi reaberto\.$/) });
+    expect(cancelada.eventos.map((e: any) => [e.tipo, e.usuarioId, e.detalhe])).toEqual([["CANCELADA", autor.usuarioId, cancelada.motivoCancelamento]]);
     expect(await prisma.comissaoLancamento.count({ where: { usuarioId: "uV", fechamentoId: null } })).toBeGreaterThan(0);
 
     // Loja de Módulos (PR 7): com o FINANCEIRO desligado o mês fecha do mesmo jeito (a folha e as comissões pagas

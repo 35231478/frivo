@@ -297,6 +297,25 @@ describe("Editar despesa no formulário comum", () => {
     await clicar($("[data-salvar]"));
     expect(puts()[0].corpo).not.toHaveProperty("projetoId");
   });
+
+  it("a conta de um mês fechado avisa ao abrir, com o caminho para reabrir (F5-4)", async () => {
+    await editar({ mesFechado: "2026-11" });
+    expect($("[data-aviso-mes-fechado]")?.textContent).toContain("Novembro de 2026 está fechado");
+    expect($("[data-aviso-mes-fechado] a")?.getAttribute("href")).toBe("/financeiro/fechamento?mes=2026-11");
+  });
+
+  it("F5-5: a conta da despesa de campo mostra o valor parado, com o motivo; o resto continua editável", async () => {
+    await editar({ valorTravado: "O valor vem da despesa de campo. Para mudar, desaprove a despesa na OS." });
+    expect($$("input:disabled").map((i) => i.getAttribute("name") ?? i.id).length).toBe(1);
+    expect(document.body.textContent).toContain("O valor vem da despesa de campo.");
+    await clicar($("[data-salvar]"));
+    expect(puts()).toHaveLength(1);
+  });
+
+  it("mês aberto: sem aviso", async () => {
+    await editar();
+    expect($("[data-aviso-mes-fechado]")).toBeNull();
+  });
 });
 
 describe("Editar a conta de uma despesa recorrente: o alcance", () => {
