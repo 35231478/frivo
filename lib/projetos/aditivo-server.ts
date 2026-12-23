@@ -32,7 +32,7 @@ import {
   valorDoAditivo, valorLinhaAditivo, valorVigente, type AditivoInput, type CanalEnvioAditivo, type SituacaoAditivo, type TipoAditivo, type TipoLinha,
 } from "@/lib/projetos/aditivo";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, enviarDocumento, registrar, type Autor, type QuemFez } from "@/lib/projetos/servidor";
-import { ErroLinhas, sincronizarRascunhoComPlanilha } from "@/lib/projetos/medicao-server";
+import { ErroLinhas, atualizarRascunhos, sincronizarRascunhoComPlanilha } from "@/lib/projetos/medicao-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -649,6 +649,8 @@ export async function cancelarAditivo(empresaId: string, projetoId: string, adit
     if (!podeCancelarAditivo(a.situacao)) throw new ErroProjeto(null, MSG_NAO_CANCELA_ADITIVO, 409);
     const prazo = a.situacao === "APROVADO" ? await desfazer(tx, empresaId, projetoId, a.id) : null;
     await tx.projetoAditivo.update({ where: { id: a.id }, data: { situacao: "CANCELADO", canceladoEm: agora, cancelamentoMotivo: motivo } });
+    // Com o aditivo já cancelado: o desconto da entrada do rascunho volta ao valor vigente de agora
+    if (a.situacao === "APROVADO") await atualizarRascunhos(tx, empresaId, projetoId);
     const desfeito = a.situacao === "APROVADO" ? ` Desfeito: ${reais(Number(a.valor))} sai do valor vigente${prazo ? `; ${prazo}` : ""}.` : "";
     await evento(tx, empresaId, a.id, quem, "Cancelou", `De ${LABEL_SITUACAO_ADITIVO[a.situacao as SituacaoAditivo]}. Motivo: ${motivo}.${desfeito}`);
     await registrar(tx, empresaId, projetoId, quem, "ADITIVO", `${tituloAditivo(a.numero)} cancelado. Motivo: ${motivo}.${desfeito}`);

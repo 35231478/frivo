@@ -210,13 +210,14 @@ export function opcoesColaboradores(colaboradores: readonly { id: string; nome: 
 
 /**
  * O campo Obra no Editar da despesa (Projetos O-3, o custo real da obra): com o módulo e a permissão de ver obras, e só
- * na conta lançada à mão. A conta da nota, do reembolso e do colaborador não leva obra.
+ * na conta lançada à mão. A conta da nota, da compra de um pedido da obra, do
+ * reembolso e do colaborador não leva obra.
  */
 export function aceitaObraNoEditar(
-  c: { notaCompraId?: string | null; reembolsoTipo?: string | null; tecnicoId?: string | null; despesaCampo?: { id: string } | null }, comProjetos: boolean, podeVerObras: boolean,
+  c: { notaCompraId?: string | null; recebimentoCompra?: { pedido: { projetoId: string | null } } | null; reembolsoTipo?: string | null; tecnicoId?: string | null; despesaCampo?: { id: string } | null }, comProjetos: boolean, podeVerObras: boolean,
 ): boolean {
   // A mesma regra do servidor (contaAceitaObra): a da despesa de campo também não leva obra
-  return comProjetos && podeVerObras && !c.notaCompraId && !c.reembolsoTipo && !c.tecnicoId && !c.despesaCampo;
+  return comProjetos && podeVerObras && !c.notaCompraId && !c.recebimentoCompra?.pedido.projetoId && !c.reembolsoTipo && !c.tecnicoId && !c.despesaCampo;
 }
 
 /**

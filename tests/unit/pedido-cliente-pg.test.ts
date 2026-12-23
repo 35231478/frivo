@@ -371,4 +371,62 @@ describe.skipIf(!URL_PG)("pedido do cliente (PostgreSQL real)", () => {
     const status = async (osId: string) => (await prisma.medicao.findFirst({ where: { itens: { some: { ordemServicoId: osId } } } }))?.status;
     expect([await status("sFatAberta"), await status("oNao3")]).toEqual(["AGUARDANDO_PC", "PC_RECEBIDO"]);
   });
+
+  describe("caçada do pedido do cliente (20ª volta)", () => {
+    const fatura = async (id: string, status: string, osIds: string[], extra: Record<string, unknown> = {}) => {
+      await prisma.medicao.create({ data: { id, empresaId: "e1", clienteId: "cFat", numero: `MED-${id}`, tokenPublico: `tk-${id}`, status, valorTotal: 100, ...extra } });
+      for (const o of osIds) await prisma.medicaoItem.create({ data: { id: `${id}-${o}`, medicaoId: id, ordemServicoId: o, descricao: "x", quantidade: 1, valorUnitario: 100, valorTotal: 100 } });
+    };
+    const novaOs = (id: string, extra: Record<string, unknown> = {}) => prisma.ordemServico.create({ data: { id, empresaId: "e1", numero: `OS-${id}`, clienteId: "cFat", unidadeId: "unFat", criadoPorId: "uA", descricao: "x", status: "CONCLUIDA", ...extra } });
+    const ler = (id: string) => prisma.medicao.findUnique({ where: { id }, select: { status: true, pcNumero: true } });
+    const pedir = async (numero: string, osIds: string[]) => (await chamar("pedidos-cliente", "POST", {}, { numero, osIds })).json.pedidoId as string;
+
+    it("C1: a fatura com duas OS e pedido só de uma continua esperando: a outra OS segue 'Aguardando pedido' e a fatura não avança sozinha", async () => {
+      comoAdmin();
+      await novaOs("c1a"); await novaOs("c1b");
+      await fatura("mC1", "AGUARDANDO_PC", ["c1a", "c1b"]);
+      const p = await pedir("PC-A", ["c1a"]);
+      expect(await ler("mC1")).toEqual({ status: "AGUARDANDO_PC", pcNumero: "PC-A" });
+      expect(await aguardando()).toContain("c1b");
+      expect(await srv.travaFaturarOs("e1", "c1b")).toBe(MSG_TRAVA_FATURAR);
+      // mexer de novo no pedido da primeira não libera a nota da segunda
+      expect((await chamar("pedidos-cliente/[id]", "PATCH", { id: p }, { numero: "PC-A" })).status).toBe(200);
+      expect((await ler("mC1")).status).toBe("AGUARDANDO_PC");
+    });
+
+    it("C2: o pedido registrado pela fatura cobre só a OS que ainda espera; a que já tinha pedido fica com o dela, e a nota leva os dois números", async () => {
+      comoAdmin();
+      const antes = (await prisma.ordemServico.findUnique({ where: { id: "c1a" } })).pedidoClienteId;
+      // a gaveta aberta pela fatura mostra só o que falta
+      expect((await chamar("pedidos-cliente/alvos", "GET", {}, undefined, "?med=mC1")).json.itens.map((i: any) => i.id)).toEqual(["c1b"]);
+      const r = await chamar("medicoes/[id]/acao", "POST", { id: "mC1" }, { acao: "REGISTRAR_PC", pcNumero: "PC-B" });
+      expect(r.json).toMatchObject({ ok: true, status: "PC_RECEBIDO" });
+      expect((await prisma.ordemServico.findUnique({ where: { id: "c1a" } })).pedidoClienteId).toBe(antes);
+      expect((await prisma.ordemServico.findUnique({ where: { id: "c1b" }, include: { pedidoCliente: true } })).pedidoCliente.numero).toBe("PC-B");
+      const m = await ler("mC1");
+      expect(m.status).toBe("PC_RECEBIDO");
+      expect(m.pcNumero.split(", ").sort()).toEqual(["PC-A", "PC-B"]);
+    });
+
+    it("C3: corrigir o número do pedido corrige a fatura que ainda não teve nota; a que já teve fica como saiu", async () => {
+      comoAdmin();
+      await novaOs("c3a"); await novaOs("c3b");
+      const p = await pedir("ERRADO-1", ["c3a", "c3b"]);
+      await fatura("mC3", "PC_RECEBIDO", ["c3a"], { pcNumero: "ERRADO-1" });
+      await fatura("mC3nf", "NF_EMITIDA", ["c3b"], { pcNumero: "ERRADO-1" });
+      expect((await chamar("pedidos-cliente/[id]", "PATCH", { id: p }, { numero: "CERTO-1" })).status).toBe(200);
+      expect(await ler("mC3")).toEqual({ status: "PC_RECEBIDO", pcNumero: "CERTO-1" });
+      expect(await ler("mC3nf")).toEqual({ status: "NF_EMITIDA", pcNumero: "ERRADO-1" });
+    });
+
+    it("C4: liberar o orçamento sem pedido libera também a OS que já saiu dele (como o pedido informado faz)", async () => {
+      comoAdmin();
+      await prisma.orcamento.create({ data: { id: "orcC4", empresaId: "e1", codigo: "ORC-C4", nome: "Instalação", clienteId: "cExe", criadoPorId: "uA", tokenPublico: "tk-c4", status: "APROVADO", assinadoEm: DIA(2), totalGeral: 100 } });
+      await novaOs("c4os", { clienteId: "cExe", unidadeId: "unExe", status: "ABERTA", orcamentoOrigemId: "orcC4" });
+      const r = await chamar("pedidos-cliente/liberar", "POST", {}, { orcamentoIds: ["orcC4"], motivo: "Emergência autorizada" });
+      expect(r.json).toMatchObject({ ok: true });
+      expect(await srv.travaIniciarOs("e1", "c4os")).toBeNull();
+      expect(await hist("c4os")).toContainEqual(["Liberada sem pedido do cliente", "Emergência autorizada"]);
+    });
+  });
 });

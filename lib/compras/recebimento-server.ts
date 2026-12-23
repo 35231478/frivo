@@ -313,13 +313,15 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
       id: i.id, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), devolvido: Number(i.quantidadeDevolvida), devolver: voltam.get(i.id) ?? 0,
     })), { frete: Number(rec.frete), seguro: Number(rec.seguro), impostos: Number(rec.impostos), outrasDespesas: Number(rec.outrasDespesas), desconto: Number(rec.desconto) });
     const bloquear = await bloqueiaSaidaSemEstoque(empresaId, tx);
+    // O que não entrou no razão (serviço, ou módulo Estoque desligado na época) não sai dele: a devolução só abate a conta
+    const entrou = new Set((await tx.movimentacaoEstoque.findMany({ where: { empresaId, origem: "COMPRA", refId: rec.id, quantidade: { gt: 0 } }, select: { produtoId: true } })).map((m) => m.produtoId));
     for (const d of pedidos) {
       const it = doRec.get(d.itemId);
       if (!it) throw new ErroRecebimento(400, "Item não pertence a este recebimento.");
       const pode = quatro(Number(it.quantidade) - Number(it.quantidadeDevolvida));
       if (d.quantidade > pode + 1e-6) throw new ErroRecebimento(400, `${it.pedidoItem.descricao}: dá para devolver até ${qtd(pode)} ${it.pedidoItem.unidade}.`);
       const custo = Number(it.custoUnitario), qProduto = quatro(d.quantidade);
-      if (it.produtoId) {
+      if (it.produtoId && entrou.has(it.produtoId)) {
         await movimentar({
           empresaId, produtoId: it.produtoId, operacao: "DEVOLUCAO_COMPRA", valor: qProduto, usuarioId, custoUnitario: custo, refId: rec.id, bloquearNegativo: bloquear,
           observacao: `Devolução ao fornecedor — compra ${rec.pedido.numero} · ${rec.pedido.fornecedor?.nome ?? ""} · ${corpo.motivo}`.slice(0, 500),

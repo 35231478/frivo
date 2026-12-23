@@ -29,7 +29,7 @@ const SEM_GUARDA: Record<string, string> = {
   "lib/importacao/despesas-server.ts": "estorna pelo estornarPagamentoPagar (com a guarda) antes de cancelar",
   "lib/inativacao-server.ts": "cancela só previsões do orçamento (PREVISTO, sem medição nem boleto)",
   "lib/nfse/cancelamento-server.ts": "o cancelamento da nota só cancela a conta em aberto, sem recebimento e sem boleto (valorRecebido: 0 no próprio UPDATE)",
-  "lib/projetos/recebimento-server.ts": "o plano da obra recusa antes a linha com recebimento, boleto ou nota (motivoContaTravada)",
+  "lib/projetos/conta-prevista-server.ts": "o plano da obra recusa antes a linha com recebimento, boleto ou nota (motivoContaTravada)",
   "lib/reembolso/servidor.ts": "a conta do reembolso só é refeita em aberto, sem pagamento",
 };
 

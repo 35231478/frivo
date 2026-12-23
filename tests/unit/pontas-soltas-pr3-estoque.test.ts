@@ -148,7 +148,7 @@ describe("E11: nota lançada com o Financeiro desligado", () => {
     id: "n1", numero: "4610", serie: "1", status: "LANCADA", fornecedor: { nome: "Frigelar" }, emitenteCnpj: "12345678000190",
     dataEmissao: new Date("2026-11-20T12:00:00Z"), valorTotal: 20, chaveAcesso: "3526".padEnd(44, "0"),
     criadoEm: new Date("2026-11-21T12:00:00Z"), usuario: { nome: "Ana Lima" }, lancadaEm: new Date("2026-11-21T13:00:00Z"),
-    itens: [], contasPagar: [], categoria: null, centroCusto: null, formaPagamento: null, pedidoCompra: { id: "pc1", numero: "PCI-2026-0001" },
+    itens: [], contasPagar: [], notasRecebidas: [], categoria: null, centroCusto: null, formaPagamento: null, pedidoCompra: { id: "pc1", numero: "PCI-2026-0001" },
   };
   const abrir = async () => {
     como(montarPermissoes({ estoque: ["visualizar", "gerenciar"] }));

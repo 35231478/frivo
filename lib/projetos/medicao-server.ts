@@ -167,7 +167,8 @@ async function calcularValores(db: Tx | typeof prisma, obra: Obra, numero: numbe
 async function evento(db: Tx, empresaId: string, medicaoId: string, quem: QuemFez, acao: string, detalhes?: string | null) {
   await db.projetoMedicaoEvento.create({ data: { empresaId, medicaoId, usuarioId: quem.usuarioId, usuarioNome: quem.usuarioNome, acao, detalhes: detalhes || null } });
 }
-const travar = (tx: Tx, projetoId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-medicao:${projetoId}`}))`;
+/** A trava das medições da obra: aprovar, recusar, cancelar e salvar entram um de cada vez */
+export const travar = (tx: Tx, projetoId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-medicao:${projetoId}`}))`;
 const novoToken = () => randomBytes(24).toString("base64url");
 
 /* ───────── ler ───────── */
@@ -420,6 +421,7 @@ export async function cancelarMedicao(empresaId: string, projetoId: string, medi
     const desfeitas = await desfazerContasDaMedicao(tx, empresaId, m.id, motivo, quem);
     const contas = desfeitas.length ? ` Conta a receber cancelada: ${desfeitas.join(", ")}.` : "";
     await tx.projetoMedicao.update({ where: { id: m.id }, data: { situacao: "CANCELADA", canceladaEm: agora, cancelamentoMotivo: motivo } });
+    await atualizarRascunhos(tx, empresaId, projetoId);
     await evento(tx, empresaId, m.id, quem, "Cancelou", `De ${LABEL_SITUACAO_MEDICAO[m.situacao as SituacaoMedicao] ?? m.situacao}. Motivo: ${motivo}${contas}`);
     await registrar(tx, empresaId, projetoId, quem, "MEDICAO", `${tituloMedicao(m.numero)} cancelada. Motivo: ${motivo}${contas}`);
     return { ok: true };
@@ -441,46 +443,83 @@ export async function salvarConfigMedicao(empresaId: string, projetoId: string, 
   if (d.diasAlerta !== null && antes.diasAlerta !== d.diasAlerta) partes.push(`Aviso de aprovação pendente: ${antes.diasAlerta} → ${d.diasAlerta} dias`);
   if (!partes.length) return { ok: true, mudou: false };
   await prisma.$transaction(async (tx) => {
+    await travar(tx, projetoId);
     await tx.projeto.update({ where: { id: projetoId }, data: novo });
+    await atualizarRascunhos(tx, empresaId, projetoId);
     await registrar(tx, empresaId, projetoId, quem, "MEDICAO", `Configuração das medições: ${partes.join("; ")}.`);
   });
   return { ok: true, mudou: true };
 }
 
 /**
+ * Os valores gravados do rascunho acompanham a obra: o acumulado anterior (outra medição cancelada), a retenção, a entrada
+ * do plano e os aditivos. A tela já mostrava a conta de agora; sem isto, o boletim e a conta a receber saíam pela antiga.
+ * Só grava o que mudou (a versão que a pessoa tem aberta continua valendo).
+ */
+export async function atualizarRascunhos(tx: Tx, empresaId: string, projetoId: string) {
+  const rascunhos = await tx.projetoMedicao.findMany({
+    where: { projetoId, empresaId, situacao: "RASCUNHO" }, orderBy: { numero: "asc" },
+    select: {
+      id: true, numero: true, valorBruto: true, descontoEntrada: true, retencaoPercentual: true, retencaoValor: true, valorLiquido: true,
+      itens: { select: { id: true, itemId: true, etapaId: true, quantidadeContratada: true, valorUnitario: true, quantidadeAnterior: true, quantidadePeriodo: true, valorPeriodo: true } },
+    },
+  });
+  if (!rascunhos.length) return;
+  const obra = await obraDaMedicao(tx, empresaId, projetoId);
+  for (const m of rascunhos) {
+    if (!m.itens.length) continue; // sem linhas não há o que refazer
+    const { anterior } = await medidoPelasOutras(tx, projetoId, m.id, m.numero);
+    const brutos: number[] = [];
+    for (const l of m.itens) {
+      const quantidadeAnterior = anterior.get(chaveLinha(l)) ?? 0;
+      const valorPeriodo = valorPeriodoLinha({ quantidadeContratada: Number(l.quantidadeContratada), valorUnitario: Number(l.valorUnitario), quantidadeAnterior, quantidadePeriodo: Number(l.quantidadePeriodo) });
+      brutos.push(valorPeriodo);
+      if (quantidadeAnterior !== Number(l.quantidadeAnterior) || valorPeriodo !== Number(l.valorPeriodo)) {
+        await tx.projetoMedicaoItem.update({ where: { id: l.id }, data: { quantidadeAnterior, valorPeriodo } });
+      }
+    }
+    const valores = await calcularValores(tx, obra, m.numero, brutos);
+    if ((Object.keys(valores) as (keyof typeof valores)[]).some((k) => valores[k] !== num(m[k]))) await tx.projetoMedicao.update({ where: { id: m.id }, data: valores });
+  }
+}
+
+/** Na vez da obra (a trava das medições): para quem chama de fora de uma transação */
+export const atualizarRascunhosDaObra = (empresaId: string, projetoId: string) =>
+  prisma.$transaction(async (tx) => { await travar(tx, projetoId); await atualizarRascunhos(tx, empresaId, projetoId); }, { timeout: 60_000 });
+
+/**
  * O-6: a medição em RASCUNHO (base planilha) acompanha a planilha do contrato quando um aditivo é aprovado ou cancelado:
  * o contratado de cada linha passa a ser a quantidade de agora do item, o item novo ganha a sua linha (zerada, com o
  * anterior das outras medições) e os valores são refeitos (o desconto da entrada usa o valor vigente). As medições já
- * enviadas ou aprovadas ficam como foram emitidas.
+ * enviadas ou aprovadas ficam como foram emitidas. Vale para todos os rascunhos (a recusada volta a ser um deles).
  */
 export async function sincronizarRascunhoComPlanilha(tx: Tx, empresaId: string, projetoId: string) {
-  const m = await tx.projetoMedicao.findFirst({
-    where: { projetoId, empresaId, situacao: "RASCUNHO", base: "PLANILHA" },
-    select: { id: true, numero: true, itens: { select: { id: true, itemId: true, ordem: true, quantidadeContratada: true, valorPeriodo: true } } },
+  const rascunhos = await tx.projetoMedicao.findMany({
+    where: { projetoId, empresaId, situacao: "RASCUNHO", base: "PLANILHA" }, orderBy: { numero: "asc" },
+    select: { id: true, numero: true, itens: { select: { id: true, itemId: true, ordem: true, quantidadeContratada: true } } },
   });
-  if (!m) return;
+  if (!rascunhos.length) return;
   const fonte = await linhasDaObra(tx, projetoId, "PLANILHA");
   if (!fonte) return;
-  const { anterior } = await medidoPelasOutras(tx, projetoId, m.id, m.numero);
-  const porItem = new Map(m.itens.filter((l) => l.itemId).map((l) => [l.itemId!, l]));
-  let ordem = m.itens.reduce((x, l) => Math.max(x, l.ordem), -1);
-  for (const l of fonte.linhas) {
-    const ex = porItem.get(l.itemId!);
-    if (ex) {
-      if (Number(ex.quantidadeContratada) !== l.quantidadeContratada) await tx.projetoMedicaoItem.update({ where: { id: ex.id }, data: { quantidadeContratada: l.quantidadeContratada } });
-      continue;
+  for (const m of rascunhos) {
+    const { anterior } = await medidoPelasOutras(tx, projetoId, m.id, m.numero);
+    const porItem = new Map(m.itens.filter((l) => l.itemId).map((l) => [l.itemId!, l]));
+    let ordem = m.itens.reduce((x, l) => Math.max(x, l.ordem), -1);
+    for (const l of fonte.linhas) {
+      const ex = porItem.get(l.itemId!);
+      if (ex) {
+        if (Number(ex.quantidadeContratada) !== l.quantidadeContratada) await tx.projetoMedicaoItem.update({ where: { id: ex.id }, data: { quantidadeContratada: l.quantidadeContratada } });
+        continue;
+      }
+      await tx.projetoMedicaoItem.create({
+        data: {
+          empresaId, medicaoId: m.id, ordem: ++ordem, itemId: l.itemId, etapaId: null, capitulo: l.capitulo, codigo: l.codigo, descricao: l.descricao, unidade: l.unidade,
+          quantidadeContratada: l.quantidadeContratada, valorUnitario: l.valorUnitario, quantidadeAnterior: anterior.get(chaveLinha(l)) ?? 0, quantidadePeriodo: 0, valorPeriodo: 0,
+        },
+      });
     }
-    await tx.projetoMedicaoItem.create({
-      data: {
-        empresaId, medicaoId: m.id, ordem: ++ordem, itemId: l.itemId, etapaId: null, capitulo: l.capitulo, codigo: l.codigo, descricao: l.descricao, unidade: l.unidade,
-        quantidadeContratada: l.quantidadeContratada, valorUnitario: l.valorUnitario, quantidadeAnterior: anterior.get(chaveLinha(l)) ?? 0, quantidadePeriodo: 0, valorPeriodo: 0,
-      },
-    });
   }
-  const obra = await obraDaMedicao(tx, empresaId, projetoId);
-  const linhas = await tx.projetoMedicaoItem.findMany({ where: { medicaoId: m.id }, select: { valorPeriodo: true } });
-  const valores = await calcularValores(tx, obra, m.numero, linhas.map((l) => Number(l.valorPeriodo)));
-  await tx.projetoMedicao.update({ where: { id: m.id }, data: valores });
+  await atualizarRascunhos(tx, empresaId, projetoId);
 }
 
 /** O que a linha mostra (para a tela e o boletim): acumulado atual e saldo */

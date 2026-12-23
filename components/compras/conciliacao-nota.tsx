@@ -85,7 +85,7 @@ function fatorEfetivo(i: ItemConciliacao, e: Escolha, txt: string): number | nul
  *    parcelas editáveis, com o boleto de cada uma.
  * "Salvar rascunho" grava tudo sem lançar; "Confirmar e lançar" faz tudo numa transação.
  */
-export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, podeLancar, motivoSemLancar, financeiro, podePrecificar = false, sugestoes = [], automaticoId = null }: {
+export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, podeLancar, motivoSemLancar, cancelada = false, financeiro, podePrecificar = false, sugestoes = [], automaticoId = null }: {
   notaId: string; itens: ItemConciliacao[];
   /** De quem é a nota: a conversão do cadastro pode ser só deste fornecedor */
   fornecedorId?: string | null;
@@ -94,7 +94,7 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
   /** Pedidos que combinam com a NF e por quê; `automaticoId` = o idêntico, que vincula sozinho ao lançar */
   sugestoes?: SugestaoPedidoTela[]; automaticoId?: string | null;
   /** Financeiro › fluxo de caixa: lança e mexe no financeiro */
-  podeLancar: boolean; motivoSemLancar?: string | null;
+  podeLancar: boolean; motivoSemLancar?: string | null; cancelada?: boolean;
   financeiro: FinanceiroNota;
   /** Configurações › gerenciar (cadastro de produtos): define o preço de venda na linha */
   podePrecificar?: boolean;
@@ -206,7 +206,7 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
         </ul>
       </div>
 
-      {temFinanceiro && <FinanceiroNotaEditor nota={financeiro} valor={fin} onChange={(v) => { setFin(v); setMsg(null); }} podeEditar={podeLancar} />}
+      {temFinanceiro && <FinanceiroNotaEditor nota={financeiro} valor={fin} onChange={(v) => { setFin(v); setMsg(null); }} podeEditar={podeLancar} cancelada={cancelada} />}
 
       {(pedidos.length > 0 || sugestoes.length > 0) && (
         <div className="card p-4 space-y-3" data-pedido-compra>

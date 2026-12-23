@@ -19,6 +19,7 @@ import { custosMedios } from "@/lib/estoque/custo";
 import { ErroSeparacao, separarNaTransacao } from "@/lib/estoque/separacao-server";
 import { proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
+import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import { planoDaSolicitacao, type Faltante, type PedidoAbertoResumo } from "@/lib/orcamentos/compra-faltantes";
 import { chaveDiaBR } from "@/lib/fuso";
 import { dataISO } from "@/lib/projetos/regras";
@@ -85,7 +86,7 @@ export async function movimentosDasObras(db: Db, empresaId: string, projetoIds: 
     }) : Promise.resolve([]),
     projetoIds.length ? db.pedidoCompraInterno.findMany({
       where: { empresaId, projetoId: { in: projetoIds } }, orderBy: { criadoEm: "desc" },
-      select: { id: true, numero: true, status: true, projetoId: true, itens: { select: { produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } } } } },
+      select: { id: true, numero: true, status: true, projetoId: true, itens: { select: { produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
     }) : Promise.resolve([]),
     projetoIds.length ? db.notaCompraItem.findMany({
       where: { projetoId: { in: projetoIds }, produtoId: { not: null }, nota: { empresaId, status: "LANCADA" } },
@@ -126,7 +127,15 @@ export async function movimentosDasObras(db: Db, empresaId: string, projetoIds: 
       for (const i of p.itens) {
         if (!i.produtoId) continue;
         const m = de(i.produtoId);
-        m[campoDe] = arred(m[campoDe]! + pendenteDoItem(i.quantidade, i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0)));
+        m[campoDe] = arred(m[campoDe]! + pendenteDoItem(i.quantidade, recebidoDoItem(i)));
+      }
+    }
+    // O que chegou sem nota nos pedidos da obra (até do pedido já encerrado), menos o devolvido
+    for (const p of pedidos) {
+      if (p.projetoId !== projetoId) continue;
+      for (const i of p.itens) {
+        const q = i.produtoId ? recebidoDoItem({ recebimentos: i.recebimentos }) : 0;
+        if (q > 0) { const m = de(i.produtoId!); m.recebido = arred(m.recebido! + q); }
       }
     }
     for (const x of recebidos) {
@@ -136,7 +145,7 @@ export async function movimentosDasObras(db: Db, empresaId: string, projetoIds: 
     // O resumo dos pedidos abertos (para o "acrescentar" no pedido Solicitado): o pendente de cada item
     const pedidosAbertos: PedidoAbertoResumo[] = abertos.map((p) => ({
       id: p.id, numero: p.numero, status: p.status,
-      itens: p.itens.map((i) => ({ produtoId: i.produtoId, quantidade: pendenteDoItem(i.quantidade, i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0)) })),
+      itens: p.itens.map((i) => ({ produtoId: i.produtoId, quantidade: pendenteDoItem(i.quantidade, recebidoDoItem(i)) })),
     }));
     resultado.set(projetoId, { movimentos: [...por.values()], pedidosAbertos, livres: [...livres.values()] });
   }

@@ -12,6 +12,7 @@
  * se a chave for desta empresa (lerFotoAtendimento, lerFotoEquipamento e lerBytes já recusam a de outra).
  */
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { armazenamento } from "@/lib/arquivos/armazenamento";
 import { novaChave } from "@/lib/arquivos/chave";
@@ -42,23 +43,29 @@ export type ParteDoPedido = Parte | typeof PARTE_COMPLETA;
 
 export async function pedirExportacao(o: { empresaId: string; usuario: { id: string; nome: string }; parte: ParteDoPedido; comFotos: boolean; agora?: Date }) {
   const agora = o.agora ?? new Date();
-  const abertas = await prisma.exportacaoDados.findMany({
+  // Uma por vez em cada empresa: dois pedidos juntos (duplo clique, duas abas) entram um depois do outro
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`exportar-dados:${o.empresaId}`}))`;
+    return pedirNaVez(tx, o, agora);
+  });
+}
+
+async function pedirNaVez(tx: Prisma.TransactionClient, o: Parameters<typeof pedirExportacao>[0], agora: Date) {
+  const abertas = await tx.exportacaoDados.findMany({
     where: { empresaId: o.empresaId, situacao: { in: ["NA_FILA", "GERANDO"] } },
     select: { id: true, situacao: true, criadoEm: true, iniciadaEm: true, expiraEm: true },
   });
   for (const a of abertas) {
     if (emAndamento(situacaoNaTela(a, agora))) throw new ErroExportacao(MSG_JA_GERANDO, 409);
     // A que caiu no meio (passou do prazo): marca como falha e libera
-    await prisma.exportacaoDados.updateMany({ where: { id: a.id, empresaId: o.empresaId, situacao: a.situacao }, data: { situacao: "FALHOU", erro: MSG_CAIU } });
+    await tx.exportacaoDados.updateMany({ where: { id: a.id, empresaId: o.empresaId, situacao: a.situacao }, data: { situacao: "FALHOU", erro: MSG_CAIU } });
   }
   const dados = { empresaId: o.empresaId, usuarioId: o.usuario.id, usuarioNome: o.usuario.nome, parte: o.parte, comFotos: o.comFotos, situacao: "NA_FILA", criadoEm: agora };
-  if (o.parte !== PARTE_COMPLETA) return prisma.exportacaoDados.create({ data: dados, select: { id: true } });
+  if (o.parte !== PARTE_COMPLETA) return tx.exportacaoDados.create({ data: dados, select: { id: true } });
   // Sem o registro no histórico, a completa não é pedida: os dois gravam juntos
-  return prisma.$transaction(async (tx) => {
-    const e = await tx.exportacaoDados.create({ data: dados, select: { id: true } });
-    await historicoDaCompleta(tx, { empresaId: o.empresaId, usuarioId: o.usuario.id, acao: "Pediu o Backup da conta", mudancas: [`Fotos: ${o.comFotos ? "Sim" : "Não"}`] });
-    return e;
-  });
+  const e = await tx.exportacaoDados.create({ data: dados, select: { id: true } });
+  await historicoDaCompleta(tx, { empresaId: o.empresaId, usuarioId: o.usuario.id, acao: "Pediu o Backup da conta", mudancas: [`Fotos: ${o.comFotos ? "Sim" : "Não"}`] });
+  return e;
 }
 
 /* ───────── as fotos ───────── */

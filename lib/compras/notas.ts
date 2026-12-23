@@ -124,6 +124,12 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
     avisos.push(`As duplicatas somam R$ ${somaDup.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} e a nota R$ ${nfe.totais.nota.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}: as contas a pagar seguem as duplicatas.`);
   if (!nfe.status) avisos.push("XML sem protocolo de autorização da SEFAZ (veio só a NF-e).");
 
+  // A NF-e já ligada a uma conta (Vincular): a compra nasce sem gerar conta, para a dívida não entrar duas vezes
+  const daSefaz = await prisma.notaRecebida.findFirst({
+    where: { empresaId, chave: nfe.chave, contaPagar: { status: { not: "CANCELADO" } } }, select: { contaPagar: { select: { numero: true } } },
+  });
+  if (daSefaz?.contaPagar) avisos.push(`Esta NF já está ligada à conta ${daSefaz.contaPagar.numero}. Gerar financeiro veio desligado para a conta não se repetir.`);
+
   try {
     const nota = await prisma.notaCompra.create({
       data: {
@@ -136,14 +142,19 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
         categoriaId: fornecedor.categoriaPadrao?.ativo ? fornecedor.categoriaPadrao.id : await categoriaPadraoId(prisma, empresaId, "NOTA_COMPRA"),
         centroCustoId: fornecedor.centroCustoPadrao?.ativo ? fornecedor.centroCustoPadrao.id : null,
         formaPagamento: formaDaNota(nfe.pagamentos),
+        ...(daSefaz?.contaPagar && { gerarFinanceiro: false }),
         itens: { create: itens },
       },
       select: { id: true, status: true, categoriaId: true, centroCustoId: true, formaPagamento: true },
     });
     // Notas recebidas (PR4): a mesma NF-e que chegou da SEFAZ deixa de ser "A informar" (ligada a esta compra)
+    // A vinculada continua com a conta dela e ganha a compra; a conta excluída não vale mais como ligação
     await prisma.notaRecebida.updateMany({
-      where: { empresaId, chave: nfe.chave, notaCompraId: null, contaPagarId: null },
-      data: { notaCompraId: nota.id, situacao: "IMPORTADA" },
+      where: { empresaId, chave: nfe.chave, notaCompraId: null, contaPagar: { status: { not: "CANCELADO" } } }, data: { notaCompraId: nota.id },
+    });
+    await prisma.notaRecebida.updateMany({
+      where: { empresaId, chave: nfe.chave, notaCompraId: null },
+      data: { notaCompraId: nota.id, contaPagarId: null, situacao: "IMPORTADA" },
     });
     return { nota, fornecedor: { id: fornecedor.id, nome: fornecedor.nome }, preVinculados: itens.filter((i) => i.produtoId).length, totalItens: itens.length, avisos };
   } catch (e) {
@@ -188,6 +199,8 @@ export async function carregarNota(empresaId: string, id: string) {
       },
       pedidoCompra: { select: { id: true, numero: true } },
       usuario: { select: { nome: true } },
+      // A mesma NF-e que chegou da SEFAZ: cancelada pelo emitente ou já vinculada a uma conta
+      notasRecebidas: { select: { situacaoFiscal: true, contaPagar: { select: { id: true, numero: true, status: true } } } },
     },
   });
 }
@@ -559,6 +572,9 @@ async function lancarNotaSemTrava({ empresaId, usuarioId, notaId, escolhas = [],
         fornecedor: { select: { id: true, nome: true, documento: true } },
       },
     });
+    // O fornecedor cancelou a NF-e depois que ela virou compra: não há mercadoria nem dívida
+    if (await tx.notaRecebida.count({ where: { empresaId, chave: nota.chaveAcesso, situacaoFiscal: "CANCELADA" } }))
+      throw new ErroNota("A NF-e foi cancelada pelo emitente: não entra no estoque nem gera conta. Descarte a nota.", 409);
     const semProduto = nota.itens.filter((i) => !i.produtoId);
     if (semProduto.length) throw new ErroNota(`Falta escolher o produto de ${semProduto.length === 1 ? "1 item" : `${semProduto.length} itens`}: ${semProduto.map((i) => i.descricaoFornecedor).join("; ")}.`);
     // Preço de venda definido na linha (quem lança sem poder precificar já foi barrado lá em cima)

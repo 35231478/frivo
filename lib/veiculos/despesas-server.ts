@@ -12,7 +12,7 @@
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { proximoNumeroContaPagar, recalcularContaPagar } from "@/lib/financeiro-server";
-import { contaAcompanhaDocumento, despesaDoDocumento, diasAvisoVeiculo } from "@/lib/veiculos/despesas";
+import { contaAcompanhaDocumento, despesaDoDocumento, diasAvisoVeiculo, documentoRenovado, mudancasDaConta, type DespesaDoDocumento } from "@/lib/veiculos/despesas";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
@@ -23,17 +23,23 @@ export async function diasAvisoVeiculoDaEmpresa(empresaId: string): Promise<numb
   return diasAvisoVeiculo(c?.veiculoAvisoDias);
 }
 
+/** O que cada documento com conta pedia ANTES deste salvar (conta → despesa): os documentos são regravados a cada salvar */
+export type DespesasDeAntes = Map<string, DespesaDoDocumento | undefined>;
+
 /** As contas que os documentos deste veículo já tinham: a tela só pode devolver uma delas (nunca uma conta qualquer) */
-export async function contasDosDocumentos(veiculoId: string | null): Promise<Set<string>> {
-  if (!veiculoId) return new Set();
-  const docs = await prisma.veiculoDocumento.findMany({ where: { veiculoId, contaPagarId: { not: null } }, select: { contaPagarId: true } });
-  return new Set(docs.map((d) => d.contaPagarId!));
+export async function contasDosDocumentos(veiculoId: string | null): Promise<DespesasDeAntes> {
+  if (!veiculoId) return new Map();
+  const docs = await prisma.veiculoDocumento.findMany({
+    where: { veiculoId, contaPagarId: { not: null } },
+    select: { contaPagarId: true, tipo: true, nome: true, valor: true, dataVencimento: true, veiculo: { select: { placa: true, modelo: true } } },
+  });
+  return new Map(docs.map((d) => [d.contaPagarId!, despesaDoDocumento(d, d.veiculo) ?? undefined]));
 }
 
 /** `aviso`: a despesa que não foi lançada nem mudada, porque o mês dela está fechado */
 export interface ResultadoDespesas { criadas: number; atualizadas: number; aviso?: string }
 
-export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId: string): Promise<ResultadoDespesas> {
+export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId: string, antes: DespesasDeAntes = new Map()): Promise<ResultadoDespesas> {
   const r: ResultadoDespesas = { criadas: 0, atualizadas: 0 };
   if (!(await temModulo(empresaId, "financeiro"))) return r;
   const veiculo = await prisma.veiculo.findFirst({
@@ -46,7 +52,7 @@ export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId:
     const despesa = despesaDoDocumento(doc, veiculo);
     if (!despesa) continue;
     try {
-      await lancarDocumento(veiculoId, empresaId, doc, despesa, r);
+      await lancarDocumento(veiculoId, empresaId, doc, despesa, r, antes);
     } catch (e) {
       if (!(e instanceof ErroMesFechado)) throw e;
       r.aviso = `Despesa de ${despesa.descricao} não lançada. ${e.message}`;
@@ -56,22 +62,23 @@ export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId:
 }
 
 async function lancarDocumento(
-  veiculoId: string, empresaId: string, doc: { id: string; contaPagarId: string | null }, despesa: NonNullable<ReturnType<typeof despesaDoDocumento>>, r: ResultadoDespesas,
+  veiculoId: string, empresaId: string, doc: { id: string; contaPagarId: string | null }, despesa: DespesaDoDocumento, r: ResultadoDespesas, antes: DespesasDeAntes,
 ) {
   const conta = doc.contaPagarId
     ? await prisma.contaPagar.findFirst({ where: { id: doc.contaPagarId, empresaId }, select: { id: true, status: true, valorPago: true, valorTotal: true, dataVencimento: true, descricao: true } })
     : null;
-  if (conta) {
+  const deAntes = conta ? antes.get(conta.id) : undefined;
+  if (conta && !documentoRenovado(conta, deAntes, despesa)) {
     if (!contaAcompanhaDocumento(conta)) return;
-    const mudou = Number(conta.valorTotal) !== despesa.valor || conta.dataVencimento?.getTime() !== despesa.vencimento.getTime() || conta.descricao !== despesa.descricao;
-    if (!mudou) return;
+    const { valor, vencimento, descricao } = mudancasDaConta(conta, deAntes, despesa);
+    if (valor === undefined && !vencimento && !descricao) return;
     await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id: conta.id } }, async () => {
       await tx.contaPagar.update({
         where: { id: conta.id },
-        data: { valorTotal: despesa.valor, saldoRestante: despesa.valor, dataVencimento: despesa.vencimento, descricao: despesa.descricao },
+        data: { ...(valor !== undefined && { valorTotal: valor, saldoRestante: valor }), ...(vencimento && { dataVencimento: vencimento }), ...(descricao && { descricao }) },
       });
       // Rateio (P3): a conta que alguém rateou acompanha o valor novo, na proporção
-      await acompanharValorNoRateioPagar(tx, { empresaId, contaId: conta.id, novoTotal: despesa.valor });
+      if (valor !== undefined) await acompanharValorNoRateioPagar(tx, { empresaId, contaId: conta.id, novoTotal: valor });
       await recalcularContaPagar(conta.id, tx);
     }));
     r.atualizadas++;

@@ -59,6 +59,8 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   // Visualizar, a mesma barreira da lista); os outros veem o número em texto (varredura 16/12, ES-06)
   const veContasPagar = financeiroLigado && pode(u.permissoes, "financeiro", "visualizar", u.role);
   const lancada = nota.status === "LANCADA";
+  const cancelada = nota.notasRecebidas.some((r) => r.situacaoFiscal === "CANCELADA");
+  const contaVinculada = nota.notasRecebidas.map((r) => r.contaPagar).find((c) => c && c.status !== "CANCELADO");
   // Conciliação com o pedido de compra: quem vê a nota vê a sugestão; confirmar/desvincular = Compras › gerenciar
   const compras = pode(u.permissoes, "compras", "gerenciar", u.role);
   const conc = await sugestoesDaNota(u.empresaId, nota.id);
@@ -95,6 +97,14 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
         <p className="text-[11px] text-ink-subtle">Importada em {dataHoraBr(nota.criadoEm)}{nota.usuario && ` por ${nota.usuario.nome}`}{nota.lancadaEm && ` · lançada em ${dataHoraBr(nota.lancadaEm)}`}</p>
       </div>
 
+      {(cancelada || contaVinculada) && (
+        <div className="flex items-start gap-2 rounded-lg border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" role="status" data-aviso-nota={cancelada ? "cancelada" : "vinculada"}>
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+          {cancelada ? <span>{lancada ? "O emitente cancelou esta NF depois do lançamento. Confira o estoque e as contas a pagar." : "O emitente cancelou esta NF. Ela não pode ser lançada: descarte a nota."}</span>
+            : <span>Esta NF já está ligada à conta {veContasPagar ? <Link href={`/financeiro/contas-pagar/${contaVinculada!.id}`} className="font-semibold underline">{contaVinculada!.numero}</Link> : contaVinculada!.numero}.{!lancada && " Com Gerar financeiro ligado, a conta se repete."}</span>}
+        </div>
+      )}
+
       {lancada ? (
         <Resultado nota={nota} financeiroLigado={financeiroLigado} veContasPagar={veContasPagar} movs={await entradasDaNota(u.empresaId, nota.id)} avisos={await avisosDeCusto(u.empresaId, nota)}
           vinculos={vinculos} pedido={<PedidoDaNota notaId={nota.id} vinculos={vinculos} sugestoes={paraTela(conc?.sugestoes ?? [])} podeGerenciar={compras} />} />
@@ -105,8 +115,9 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
           pedidos={financeiro && compras ? await pedidosAbertos(u.empresaId) : []}
           sugestoes={paraTela(conc?.sugestoes ?? [])}
           automaticoId={conc?.automatico?.pedidoId ?? null}
-          podeLancar={financeiro}
-          motivoSemLancar={financeiro ? null : u.somenteLeitura ? MENSAGEM_SOMENTE_LEITURA : "Lançar requer a permissão Financeiro › fluxo de caixa."}
+          podeLancar={financeiro && !cancelada}
+          cancelada={financeiro && cancelada}
+          motivoSemLancar={financeiro ? (cancelada ? "A NF foi cancelada pelo emitente." : null) : u.somenteLeitura ? MENSAGEM_SOMENTE_LEITURA : "Lançar requer a permissão Financeiro › fluxo de caixa."}
           financeiro={financeiroDaNota(nota)}
           podePrecificar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
         />

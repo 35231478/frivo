@@ -87,8 +87,10 @@ const INTERVALOS: { valor: string; rotulo: string }[] = [
  * (redistribui o valor da nota), vencimento de cada uma ou de todas de uma vez, valores e o boleto de
  * cada parcela. Soma diferente do valor da nota: só avisa.
  */
-export function FinanceiroNotaEditor({ nota, valor, onChange, podeEditar }: {
+export function FinanceiroNotaEditor({ nota, valor, onChange, podeEditar, cancelada = false }: {
   nota: FinanceiroNota; valor: FinanceiroUi; onChange: (v: FinanceiroUi) => void; podeEditar: boolean;
+  /** Cancelada pelo emitente: travado por isso, e não por falta de permissão */
+  cancelada?: boolean;
 }) {
   const [qtdTxt, setQtdTxt] = useState(String(valor.parcelas.length));
   const [primeiro, setPrimeiro] = useState(valor.parcelas[0]?.vencimento ?? nota.hoje);
@@ -228,7 +230,7 @@ export function FinanceiroNotaEditor({ nota, valor, onChange, podeEditar }: {
         </div>
       </div>
       </>)}
-      {!podeEditar && <p className="px-4 pb-3 text-xs text-ink-muted" data-somente-leitura>Somente leitura: requer a permissão Financeiro › fluxo de caixa.</p>}
+      {!podeEditar && !cancelada && <p className="px-4 pb-3 text-xs text-ink-muted" data-somente-leitura>Somente leitura: requer a permissão Financeiro › fluxo de caixa.</p>}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import type { QuemVe } from "@/lib/escopo/proprios";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { ORIGENS_ENTRADA_COM_PRECO } from "@/lib/estoque/regras";
+import { recebimentosDesfeitos } from "@/lib/compras/desfeitos-server";
 import {
   RECEBIMENTO_DESFEITO, impedimentoConcluirSemNf, impedimentoReabrir, origemDoPedido, pedidoEditavel, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras,
   type CompraDoPedidoTela, type NotaDoPedidoTela, type PedidoAcesso, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
@@ -44,14 +45,19 @@ export function registrarEventoPedido(
  * o fornecedor e a data. Fontes, a mais recente vence:
  *  - entrada de estoque com custo, pela NF (traz o fornecedor e a data de emissão) ou manual (ES-03: ORIGENS_ENTRADA_COM_PRECO);
  *  - item de NF já vinculado ao produto (valor ÷ fator de conversão), mesmo antes de lançar.
+ * A compra recebida sem NF traz o fornecedor do pedido; a desfeita (alterada ou cancelada) não conta.
  * Sem histórico, o produto não aparece no mapa.
  */
 export async function ultimasCompras(empresaId: string, produtoIds: string[]): Promise<Record<string, UltimaCompra>> {
   const ids = [...new Set(produtoIds.filter(Boolean))];
   if (!ids.length) return {};
+  const desfeitos = await recebimentosDesfeitos(empresaId, ids);
   const [movs, itensNf] = await Promise.all([
     prisma.movimentacaoEstoque.findMany({
-      where: { empresaId, produtoId: { in: ids }, tipo: "ENTRADA", origem: { in: [...ORIGENS_ENTRADA_COM_PRECO] }, custoUnitario: { gt: 0 } },
+      where: {
+        empresaId, produtoId: { in: ids }, tipo: "ENTRADA", origem: { in: [...ORIGENS_ENTRADA_COM_PRECO] }, custoUnitario: { gt: 0 },
+        ...(desfeitos.length && { OR: [{ refId: null }, { refId: { notIn: desfeitos } }] }),
+      },
       orderBy: [{ produtoId: "asc" }, { data: "desc" }, { criadoEm: "desc" }],
       distinct: ["produtoId"],
       select: { produtoId: true, custoUnitario: true, data: true, refId: true },
@@ -63,10 +69,15 @@ export async function ultimasCompras(empresaId: string, produtoIds: string[]): P
       select: { produtoId: true, valorUnitario: true, fatorConversao: true, nota: { select: { dataEmissao: true, emitenteNome: true, fornecedor: { select: { nome: true } } } } },
     }),
   ]);
-  const notas = await prisma.notaCompra.findMany({
-    where: { empresaId, id: { in: movs.map((m) => m.refId).filter((x): x is string => !!x) } },
-    select: { id: true, dataEmissao: true, emitenteNome: true, fornecedor: { select: { nome: true } } },
-  });
+  const refs = movs.map((m) => m.refId).filter((x): x is string => !!x);
+  const [notas, semNota] = await Promise.all([
+    prisma.notaCompra.findMany({
+      where: { empresaId, id: { in: refs } },
+      select: { id: true, dataEmissao: true, emitenteNome: true, fornecedor: { select: { nome: true } } },
+    }),
+    prisma.pedidoCompraRecebimento.findMany({ where: { empresaId, id: { in: refs } }, select: { id: true, pedido: { select: { fornecedor: { select: { nome: true } } } } } }),
+  ]);
+  const fornecedorSemNota = new Map(semNota.map((r) => [r.id, r.pedido.fornecedor?.nome ?? null]));
   const notaPorId = new Map(notas.map((n) => [n.id, n]));
 
   const r: Record<string, UltimaCompra> = {};
@@ -78,7 +89,7 @@ export async function ultimasCompras(empresaId: string, produtoIds: string[]): P
     const nota = m.refId ? notaPorId.get(m.refId) : undefined;
     ficar(m.produtoId, {
       valorUnitario: Number(m.custoUnitario),
-      fornecedor: nota ? nota.fornecedor?.nome ?? nota.emitenteNome : null,
+      fornecedor: nota ? nota.fornecedor?.nome ?? nota.emitenteNome : (m.refId && fornecedorSemNota.get(m.refId)) || null,
       data: nota?.dataEmissao ?? m.data,
     });
   }

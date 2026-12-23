@@ -238,7 +238,7 @@ const clientes: DefImportacao = {
   chavesQueExistem: [chaveIdQueExiste("cliente")],
   msgRepetida: (n) => `Repete a linha ${n} (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades).`,
   exportar: (c, refs) => ({
-    nome: txt(c.nome), cnpj_cpf: txt(c.cpfCnpj), nome_fantasia: txt(c.nomeFantasia),
+    nome: txt(c.nome), cnpj_cpf: formatarDocumento(txt(c.cpfCnpj)), nome_fantasia: txt(c.nomeFantasia),
     tipo_pessoa: c.tipoPessoa === "FISICA" ? "Física" : c.tipoPessoa === "JURIDICA" ? "Jurídica" : "",
     inscricao_estadual: txt(c.inscricaoEstadual), email: txt(c.email), telefone: txt(c.telefone), celular: txt(c.celular), contato: txt(c.contato),
     cep: txt(c.cep), endereco: txt(c.endereco), numero: txt(c.numero), complemento: txt(c.complemento), bairro: txt(c.bairro),
@@ -254,7 +254,7 @@ const clientes: DefImportacao = {
     else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
     // O documento que já é o do cadastro não é conferido de novo (cadastro antigo com documento inválido também volta)
-    const docIgual = mesmoValor(v.cnpj_cpf, atual?.cnpj_cpf);
+    const docIgual = mesmoValor(v.cnpj_cpf, atual?.cnpj_cpf) || (!!digitos(texto(v.cnpj_cpf)) && digitos(texto(v.cnpj_cpf)) === digitos(atual?.cnpj_cpf));
     const doc = docIgual ? undefined : lerDocumento(v.cnpj_cpf, erros, false);
     const semDoc = !id && !texto(v.cnpj_cpf);
     const kNome = `nome:${chaveNome(rotulo)}`;
@@ -997,7 +997,7 @@ const colaboradores: DefImportacao = {
   chavesQueExistem: [chaveIdQueExiste("colaborador")],
   conferirPlanilha: emailRepetidoNaPlanilha,
   exportar: (t, refs) => ({
-    nome: txt(t.nome), cpf: txt(t.cpf), telefone: txt(t.telefone), email: txt(t.email), funcao: LABELS_FUNCAO[t.tipo as string] ?? txt(t.tipo),
+    nome: txt(t.nome), cpf: formatarDocumento(txt(t.cpf)), telefone: txt(t.telefone), email: txt(t.email), funcao: LABELS_FUNCAO[t.tipo as string] ?? txt(t.tipo),
     equipe: rotuloDe(OPCOES_TIPO_EQUIPE, t.tipoEquipe), cargo: nomeLigado(t.cargo) || (t.cargoId ? rotuloDe(refs.cargo ?? [], t.cargoId) : ""), crea: txt(t.crea),
     especialidades: Array.isArray(t.especialidades) ? (t.especialidades as string[]).join("; ") : "",
     endereco: txt(t.endereco), numero: txt(t.numero), complemento: txt(t.complemento), bairro: txt(t.bairro), cidade: txt(t.cidade),
@@ -1118,7 +1118,7 @@ const veiculos: DefImportacao = {
     return {
       placa: txt(x.placa), modelo: txt(x.modelo), marca: txt(x.marca), ano: txt(x.ano), ano_modelo: txt(x.anoModelo),
       tipo: rotuloDe(OPCOES_TIPO_VEICULO, x.tipo), combustivel: txt(x.combustivel), cor: txt(x.cor), chassi: txt(x.chassi), renavam: txt(x.renavam),
-      quilometragem: num(x.quilometragemAtual), responsavel_cpf: txt(r?.cpf), observacoes: txt(x.observacoes), id_sistema: txt(x.id),
+      quilometragem: num(x.quilometragemAtual), responsavel_cpf: formatarDocumento(txt(r?.cpf)), observacoes: txt(x.observacoes), id_sistema: txt(x.id),
     };
   },
   validar(v, ctx, atual) {
