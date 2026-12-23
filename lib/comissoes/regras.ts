@@ -15,6 +15,7 @@
  */
 import { z } from "zod";
 import { chaveDiaCivil, inicioDiaBR } from "@/lib/fuso";
+import { repartir } from "@/lib/orcamentos/calculo";
 
 export const QUEM = ["PESSOA", "CARGO", "TODOS"] as const;
 export const PAPEIS = ["VENDEDOR", "EXECUTOR", "RESPONSAVEL"] as const;
@@ -64,7 +65,8 @@ export const ROTULO_VISTA: Record<Vista, string> = { EMISSAO: "Por data de emiss
 /** A vista que abre: a do "quando é devida" (aprovação e conclusão da OS contam a partir da emissão da venda) */
 export const vistaPadrao = (quando: Quando): Vista => (quando === "RECEBIMENTO" ? "RECEBIMENTO" : "EMISSAO");
 
-export const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+/** Em centavos, meio centavo para cima (a folga segura o ponto flutuante: 5% de 201,50 = 10,075 → 10,08) */
+export const round2 = (v: number) => Math.round(v * 100 + (v >= 0 ? 1e-7 : -1e-7)) / 100;
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 
 /* ───────── a regra ───────── */
@@ -232,7 +234,8 @@ export interface LinhaOrcamento {
 
 /**
  * Os itens da venda com o desconto de cada grupo repartido pelo valor da linha, e o ISS (dos serviços) somado à
- * parte de cada um — o "valor com desconto" é o que o cliente paga por aquele item.
+ * parte de cada um — o "valor com desconto" é o que o cliente paga por aquele item. Pelo maior resto: a soma das
+ * linhas é o total do grupo, sem centavo a mais nem a menos.
  */
 export function itensDaVenda(o: {
   servicos: readonly LinhaOrcamento[]; produtos: readonly LinhaOrcamento[];
@@ -240,16 +243,18 @@ export function itensDaVenda(o: {
 }): ItemVenda[] {
   const subS = o.servicos.reduce((s, l) => s + num(l.valorTotal), 0);
   const subP = o.produtos.reduce((s, l) => s + num(l.valorTotal), 0);
-  const fatorS = subS > 0 ? Math.max(0, subS - num(o.descontoServicos)) / subS : 0;
-  const fatorP = subP > 0 ? Math.max(0, subP - num(o.descontoProdutos)) / subP : 0;
+  const totalS = round2(Math.max(0, subS - num(o.descontoServicos)));
   const iss = Math.min(100, Math.max(0, num(o.issAliquota))) / 100;
+  const liquidasS = repartir(totalS, o.servicos.map((l) => num(l.valorTotal)));
+  const comIss = repartir(round2(totalS * (1 + iss)), liquidasS);
+  const liquidasP = repartir(round2(Math.max(0, subP - num(o.descontoProdutos))), o.produtos.map((l) => num(l.valorTotal)));
   return [
-    ...o.servicos.map((l): ItemVenda => {
-      const liquida = round2(num(l.valorTotal) * fatorS);
-      return { tipo: "SERVICO", id: l.id, servicoId: l.servicoId ?? null, categoria: l.categoria ?? null, descricao: l.descricao, quantidade: num(l.quantidade), venda: round2(liquida * (1 + iss)), vendaLiquida: liquida, custo: l.custo };
+    ...o.servicos.map((l, i): ItemVenda => {
+      const liquida = liquidasS[i];
+      return { tipo: "SERVICO", id: l.id, servicoId: l.servicoId ?? null, categoria: l.categoria ?? null, descricao: l.descricao, quantidade: num(l.quantidade), venda: comIss[i], vendaLiquida: liquida, custo: l.custo };
     }),
-    ...o.produtos.map((l): ItemVenda => {
-      const liquida = round2(num(l.valorTotal) * fatorP);
+    ...o.produtos.map((l, i): ItemVenda => {
+      const liquida = liquidasP[i];
       return { tipo: "PRODUTO", id: l.id, servicoId: null, categoria: null, descricao: l.descricao, quantidade: num(l.quantidade), venda: liquida, vendaLiquida: liquida, custo: l.custo };
     }),
   ];
@@ -392,15 +397,25 @@ export const antesDoDia = (d: Date, limite: Date) => chaveDiaCivil(d) < chaveDia
 /** A data está no período [ini, fim) — pelo dia em Brasília (veja `antesDoDia`) */
 export const noPeriodo = (d: Date, ini: Date, fim: Date) => !antesDoDia(d, ini) && antesDoDia(d, fim);
 
-/** Quanto da venda (0 a 1) entrou ENTRE os dias [ini, fim) (em Brasília): o relatório "por data de recebimento" */
-export function fracaoRecebidaNoPeriodo(entradas: readonly EntradaDaVenda[], totalVenda: number, ini: Date, fim: Date): number {
-  if (num(totalVenda) <= 0) return 0;
+/** Quanto da venda (0 a 1) já tinha entrado ANTES do período e ATÉ o fim dele (dias [ini, fim), em Brasília) */
+export interface FracoesDoPeriodo { antes: number; ate: number }
+export function fracoesDoPeriodo(entradas: readonly EntradaDaVenda[], totalVenda: number, ini: Date, fim: Date): FracoesDoPeriodo {
+  if (num(totalVenda) <= 0) return { antes: 0, ate: 0 };
   const antes = entradas.filter((e) => antesDoDia(e.data, ini)).reduce((s, e) => s + num(e.valor), 0);
   const ate = entradas.filter((e) => antesDoDia(e.data, fim)).reduce((s, e) => s + num(e.valor), 0);
   // O que passa do total da venda (recebido a mais) não gera comissão a mais
   const cap = (v: number) => Math.min(1, Math.max(0, v / num(totalVenda)));
-  return Math.max(0, cap(ate) - cap(antes));
+  return { antes: cap(antes), ate: cap(ate) };
 }
+
+/** Quanto da venda (0 a 1) entrou ENTRE os dias [ini, fim) (em Brasília): o relatório "por data de recebimento" */
+export function fracaoRecebidaNoPeriodo(entradas: readonly EntradaDaVenda[], totalVenda: number, ini: Date, fim: Date): number {
+  const f = fracoesDoPeriodo(entradas, totalVenda, ini, fim);
+  return Math.max(0, f.ate - f.antes);
+}
+
+/** A parte de uma comissão no período, pelo acumulado (a mesma conta de `liberacaoPorMes`): a soma dos meses é o valor */
+export const valorNoPeriodo = (valor: number, f: FracoesDoPeriodo) => Math.max(0, round2(round2(num(valor) * f.ate) - round2(num(valor) * f.antes)));
 
 /* ───────── as faturas da venda: cancelada? emitida quando? (COM-1.1) ───────── */
 
@@ -412,6 +427,10 @@ export interface FaturaDaVenda {
   emitidaEm: Date | null;
   /** Em reais, o que a fatura cobra desta venda */
   daVenda: number;
+  /** Cobre a venda inteira ou só uma parte (`vendaTodaFaturada`) */
+  avulsa?: boolean;
+  faturaParcial?: boolean | null;
+  percentualFaturado?: unknown;
 }
 
 /**
@@ -442,8 +461,20 @@ export function dataDeEmissao(f: { nfseAutorizadas?: readonly (Date | null)[]; n
  * acumuladas na ordem da emissão sem passar do total da venda (faturar a mais não gera comissão a mais).
  */
 export function fracaoEmitidaNoPeriodo(faturas: readonly FaturaDaVenda[], totalVenda: number, ini: Date, fim: Date): number {
-  const emitidas = faturas.filter((f) => !f.cancelada && f.emitidaEm).map((f) => ({ data: f.emitidaEm as Date, valor: num(f.daVenda) }));
-  return fracaoRecebidaNoPeriodo(emitidas, totalVenda, ini, fim);
+  return fracaoRecebidaNoPeriodo(emissoes(faturas), totalVenda, ini, fim);
+}
+const emissoes = (faturas: readonly FaturaDaVenda[]): EntradaDaVenda[] =>
+  faturas.filter((f) => !f.cancelada && f.emitidaEm).map((f) => ({ data: f.emitidaEm as Date, valor: num(f.daVenda) }));
+
+/**
+ * O emitido antes e até o fim do período, sobre a mesma base do recebimento (`baseDaFracao`): com a venda toda
+ * faturada, o total faturado (a fatura sem o ISS do orçamento emite 100% da venda).
+ */
+export function fracoesEmitidas(faturas: readonly FaturaDaVenda[], totalVenda: number, ini: Date, fim: Date): FracoesDoPeriodo {
+  const vivas = faturas.filter((f) => !f.cancelada);
+  const todaFaturada = vendaTodaFaturada(vivas.map((f) => ({ avulsa: f.avulsa ?? true, faturaParcial: f.faturaParcial, percentualFaturado: f.percentualFaturado })));
+  const base = baseDaFracao(totalVenda, { todaFaturada, faturado: vivas.reduce((s, f) => s + num(f.daVenda), 0) });
+  return fracoesDoPeriodo(emissoes(faturas), base, ini, fim);
 }
 
 /** A última emissão de fatura viva da venda no período (a data que o relatório mostra) */

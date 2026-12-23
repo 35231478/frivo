@@ -66,7 +66,7 @@ describe("contrato-form", () => {
 });
 
 describe("lista de contratos", () => {
-  const base = { contratos: [], total: 0, pagina: 1, porPagina: 25, somaMensalFiltrada: 0, opcoesClientes: [] };
+  const base = { contratos: [], total: 0, pagina: 1, porPagina: 25, somaMensalFiltrada: 0, somaAnualFiltrada: 0, opcoesClientes: [] };
   it("cartões do alto: a cor de alerta só quando há vencendo/vencidos; 'Novo contrato' em caixa de frase", async () => {
     const { ContratosListaClient } = await import("@/components/contratos/contratos-lista-client");
     await montar(createElement(ContratosListaClient, { ...base, resumo: { ativos: 3, valorMensalTotal: 1000, valorAnualTotal: 12000, vencendo: 0, vencidos: 0, diasAviso: 30 } } as any));
