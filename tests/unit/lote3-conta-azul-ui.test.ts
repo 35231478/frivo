@@ -66,7 +66,7 @@ describe("avisos e confirmações", () => {
   it("a confirmação tem o × no canto (responde como Cancelar) e o título sem ícone", async () => {
     await desenhar(createElement(Avisos));
     let resposta: boolean | null = null;
-    await act(async () => { void confirmar({ titulo: "Excluir a conta?", mensagem: "Texto", perigo: true, confirmar: "Excluir" }).then((r) => { resposta = r; }); });
+    await act(async () => { void confirmar({ titulo: "Excluir a conta?", mensagem: "Texto", perigo: true }).then((r) => { resposta = r; }); });
     const janela = $("[data-confirmacao]")!;
     expect(txt(janela.querySelector("h3"))).toBe("Excluir a conta?");
     expect(janela.querySelector("h3")!.parentElement!.querySelectorAll("svg")).toHaveLength(1);
@@ -109,9 +109,9 @@ describe("a lista", () => {
   });
 
   it("colunas: o ⊕ no fim do cabeçalho, sem o botão Colunas em cima; sem coluna de serviço no fim, o botão continua", async () => {
-    const texto = (id: string) => ({ id, titulo: id, largura: 160, celula: () => id }) as unknown as ColunaPro<any>;
-    const acoes = { id: "acoes", titulo: "Ações", largura: 120, fixa: true, celula: () => null } as unknown as ColunaPro<any>;
-    const tabela = (colunas: ColunaPro<any>[]) => createElement(TabelaPro as any, { tela: "teste-lote3", colunas, linhas: [{ id: "1", celulas: { Cliente: "Clínica", Valor: "10", acoes: null } }], colunasNoCabecalho: true });
+    const texto = (id: string) => ({ id, titulo: id, largura: 160, celula: () => id }) as unknown as ColunaPro;
+    const acoes = { id: "acoes", titulo: "Ações", largura: 120, fixa: true, celula: () => null } as unknown as ColunaPro;
+    const tabela = (colunas: ColunaPro[]) => createElement(TabelaPro as any, { tela: "teste-lote3", colunas, linhas: [{ id: "1", celulas: { Cliente: "Clínica", Valor: "10", acoes: null } }], colunasNoCabecalho: true });
     await desenhar(tabela([texto("Cliente"), texto("Valor"), acoes]));
     expect($$("[data-colunas-menu]")).toHaveLength(1);
     expect($("thead [data-colunas-menu]")!.getAttribute("aria-label")).toBe("Colunas");
