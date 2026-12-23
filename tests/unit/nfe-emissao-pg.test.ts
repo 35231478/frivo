@@ -19,6 +19,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+import { chaveDiaBR } from "@/lib/fuso";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_nfe_emissao_${process.pid}`;
@@ -207,7 +208,8 @@ describe.skipIf(!URL_PG)("NF-e de produto: emissão pelo PlugNotas sandbox (Post
     const { status, corpo } = await consultar(notaOrc);
     expect(status).toBe(200);
     expect(corpo.nota).toMatchObject({ status: "CONCLUIDO", chave: "35261212345678000190550010000000011000000017", protocolo: "135260000000001" });
-    expect(corpo.nota.autorizadaEm.slice(0, 10)).toBe("2026-12-22");
+    // O dia de Brasília: consultada no próprio dia 22 depois das 21 h, a hora da consulta já é dia 23 em UTC
+    expect(chaveDiaBR(corpo.nota.autorizadaEm)).toBe("2026-12-22");
     expect(await prisma.notaFiscalProdutoEvento.count({ where: { notaId: notaOrc, tipo: "STATUS", status: "CONCLUIDO" } })).toBe(1);
     // emitida não consulta de novo
     plug.chamadas = [];
