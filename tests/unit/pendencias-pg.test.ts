@@ -243,7 +243,8 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
     expect(antes.osSemTecnico).toBe(4);
     expect(antes.orcamentosVencendo).toBe(1);
     expect(antes.orcamentoVencendoId).toBe("oHoje");
-    expect(antes).not.toHaveProperty("foraDoNumero");
+    // Na lista do sino só as contas vencidas (liberado 22/12), fora do número; as contas do dia ficam no painel
+    expect(Object.keys(antes.foraDoNumero).sort()).toEqual(["contasPagarVencidas", "contasReceberVencidas"]);
     // atribuir o técnico tira a OS do número
     await prisma.atividadeOs.update({ where: { id: "a2" }, data: { tecnicoId: "t1" } });
     const atribuida = await (await GET()).json();

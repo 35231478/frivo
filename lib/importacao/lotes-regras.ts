@@ -90,9 +90,6 @@ export const TOLERANCIA_ALTERADO_MS = 2000;
 
 /** Nome de cada vínculo, no motivo do "fica". O que não está aqui vira o nome do campo em palavras. */
 export const NOMES_VINCULO: Record<string, string> = {
-  // Frente F, itens 5 e 7: o fornecedor ligado ao cadastro (etiqueta Fornecedor) e as regras do serviço por cidade
-  fornecedor: "fornecedor ligado",
-  municipios: "regras por cidade do serviço",
   // Conciliação bancária (F11): regra de "Configurar conciliação › Automações" que sugere o cliente ou fornecedor
   conciliacaoAutomacoes: "automações da conciliação bancária",
   // Acessos por local (#607): o local de um Usuário de local do portal (Unidade.contatosPortal, ContatoCliente.locaisPortal)
@@ -103,6 +100,11 @@ export const NOMES_VINCULO: Record<string, string> = {
   comissaoTetos: "tetos de comissão",
   // NF-e de produto (PR3): a nota emitida para o cliente, o orçamento, a receita ou o usuário segura o desfazer
   notasProduto: "NF-e de produto",
+  // Frente F (#1328): cadastro único (o cliente que também é fornecedor) e impostos do serviço por cidade de prestação
+  fornecedor: "cadastro como fornecedor",
+  municipios: "impostos por cidade",
+  // Importações (#1291): o arquivo da fila que virou esta despesa
+  documentosImportados: "arquivos importados",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
   orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
