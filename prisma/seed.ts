@@ -414,6 +414,19 @@ async function main() {
     console.log(`Perfis de acesso padrão criados: ${perfisPadrao.length}`);
   }
 
+  // ───────────── Cupom FUNDADOR (só na base local; em produção o dono cria no painel) ─────────────
+  // 60 dias de teste no total (não 30 + 60), o preço do dia garantido por 12 meses, até 10 empresas, uma vez por CNPJ
+  if (process.env.NODE_ENV !== "production") {
+    await prisma.cupomFrivo.upsert({
+      where: { codigo: "FUNDADOR" },
+      update: {},
+      create: {
+        codigo: "FUNDADOR", diasTeste: 60, tipoDesconto: "PRECO_GARANTIDO", meses: 12, limiteUsos: 10, primeiraContratacao: true,
+      },
+    });
+    console.log("Cupom FUNDADOR (exemplo local) pronto.");
+  }
+
   console.log("\nSeed concluído!");
   console.log("Login: admin@climatotal.com.br / admin123");
 }
