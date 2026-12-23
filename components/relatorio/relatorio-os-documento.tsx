@@ -54,7 +54,8 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
   const executores = ve("executadoPor") ? executadoPor : [];
   // O RT que também executou e assinou já está em "Executado por": sem uma segunda célula, vazia, com o mesmo nome
   const rtAssinou = (nome: string) => executores.some((e) => !!e.assinatura && mesmoNome(e.nome, nome));
-  const linhaRt = d.assinaturas.responsavel && !rtAssinou(d.assinaturas.responsavel.nome) ? d.assinaturas.responsavel : null;
+  const rt = d.assinaturas.responsavel, nomeRt = (rt?.nome ?? "").trim();
+  const linhaRt = nomeRt && !rtAssinou(nomeRt) ? { nome: nomeRt, registro: rt?.registro ?? null } : null;
   const linhaCliente = !d.aceite && !d.assinaturas.coletadas.some((a) => assinaturaDoCliente(a.rotulo));
   const visitaDa = (url: string) => (d.secoes.length > 1 ? d.secoes.find((s) => s.assinaturas.some((a) => a.url === url))?.numero ?? null : null);
   const aceiteNoBloco = blocoAssinaturas && d.aceite?.assinatura ? { nome: d.aceite.nome, url: d.aceite.assinatura, data: d.aceite.confirmadoEm } : null;
