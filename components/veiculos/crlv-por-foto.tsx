@@ -7,7 +7,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { reduzirImagem, type QualidadeImagem } from "@/lib/imagem-cliente";
+import { mensagemDaFoto, reduzirImagem, type QualidadeImagem } from "@/lib/imagem-cliente";
 import { CAMPOS_CRLV, CAMPOS_CRLV_CADASTRO, COMBUSTIVEIS, type CampoCrlv } from "@/lib/veiculo-campos";
 import { plural } from "@/lib/texto/plural";
 
@@ -66,8 +66,8 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
       // Documento: um pouco mais de resolução que a foto do veículo, para os dígitos do chassi/RENAVAM
       const r = await reduzirImagem(file, 1800, 0.85);
       imagem = r.imagem.dataUrl; setFoto(imagem); setQualidade(r.qualidade);
-    } catch {
-      setErro("Não foi possível abrir esta imagem. Tente outra foto ou preencha manualmente.");
+    } catch (e) {
+      setErro(mensagemDaFoto(e, "Não foi possível abrir esta imagem. Tente outra foto ou preencha manualmente."));
       setEtapa("inicio"); return;
     }
     const r = await lerCrlvComIa(imagem);

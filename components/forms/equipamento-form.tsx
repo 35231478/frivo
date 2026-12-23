@@ -1,5 +1,6 @@
 "use client";
 
+import { comManter } from "@/lib/cadastros/manter";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { abrirFichaCriada, usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
@@ -223,7 +224,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
   useEffect(() => {
     if (!clienteId) { setUnidades([]); return; }
     setCarregandoUnidades(true);
-    fetch(`/api/unidades?clienteId=${clienteId}`)
+    fetch(comManter(`/api/unidades?clienteId=${clienteId}`, [initialData?.unidadeId]))
       .then((r) => r.json())
       .then((lista: UnidadeItem[]) => {
         setUnidades(Array.isArray(lista) ? lista : []);

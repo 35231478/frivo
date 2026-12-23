@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, X } from "lucide-react";
@@ -8,8 +8,12 @@ import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import {
-  ITENS_SEM_CARTAO, SECOES_CONFIGURACOES, hrefAbaConfig, hrefSecaoConfig, itemCasaComBusca, itemConfig, type ItemConfig, type SecaoConfigId,
+  SECOES_CONFIGURACOES, hrefAbaConfig, hrefSecaoConfig, itemConfig, telasDoCartao, temCartao, type ItemConfig, type SecaoConfigId,
 } from "@/lib/navegacao/configuracoes";
+import { buscarNoItem } from "@/lib/navegacao/busca-config";
+import { ONDE_VALE } from "@/lib/navegacao/onde-vale";
+import { moduloDaRota } from "@/lib/permissoes";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 interface Props {
   /** Itens que o perfil pode abrir (ids) — a filtragem por permissão é feita no servidor */
@@ -25,6 +29,19 @@ interface Props {
   children?: ReactNode;
 }
 
+/** Rola até a opção (pelo nome que a tela mostra) e a marca por dois segundos. false = a tela ainda não a desenhou */
+function levarAteOpcao(raiz: HTMLElement | null, nome: string): boolean {
+  const texto = (e: Element) => (e.textContent ?? "").replace(/\s+/g, " ").trim();
+  const el = [...(raiz?.querySelectorAll<HTMLElement>("label, h2, h3, h4, legend, span, p") ?? [])]
+    .filter((e) => texto(e) === nome || (e.matches("label, h2, h3, h4") && texto(e).startsWith(nome))).pop();
+  if (!el) return false;
+  const linha = el.closest<HTMLElement>("label") ?? el;
+  linha.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  linha.setAttribute("data-opcao-achada", "");
+  window.setTimeout(() => linha.removeAttribute("data-opcao-achada"), 2500);
+  return true;
+}
+
 /**
  * Página de Configurações (D12; 16/12 na ordem de uso e sem ícones coloridos): seis grupos — no computador numa coluna à esquerda, no celular numa lista — e a
  * busca no topo, que acha o cartão pelo rótulo de qualquer opção de dentro dele. Clicar num cartão abre a tela
@@ -33,6 +50,7 @@ interface Props {
 export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNegada, moduloDesligado, children }: Props) {
   const router = useRouter();
   const pode = new Set(visiveis);
+  const { pode: permitido } = usePermissoes();
   const abas = SECOES_CONFIGURACOES
     .map((s) => ({ ...s, subgrupos: s.subgrupos.map((g) => ({ ...g, itens: g.itens.filter((i) => pode.has(i.id)) })).filter((g) => g.itens.length > 0) }))
     .filter((s) => s.subgrupos.length > 0);
@@ -49,13 +67,29 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
 
   const abaAtual = abas.find((s) => s.id === aba) ?? abas[0];
   const itemAberto = itemConfig(alvo);
-  // C13: item sem cartão aberto na gaveta → link de volta para a tela de origem (se o perfil a vê)
-  const idOrigem = ITENS_SEM_CARTAO.find((i) => i.id === alvo)?.origem;
-  const origemAberta = idOrigem && pode.has(idOrigem) ? itemConfig(idOrigem) : null;
-  // A busca olha todos os grupos, avançado incluído
+  // As telas do mesmo cartão (Impressão da OS e Envio do relatório…): a troca fica no topo da gaveta
+  const telas = alvo ? telasDoCartao(alvo).filter((i) => pode.has(i.id)) : [];
+  const lugares = (alvo && ONDE_VALE[alvo]) || [];
+  // A busca olha todos os grupos, avançado incluído; o nome da tela vem antes da opção de dentro, e ela, da linha de ajuda
   const achados = busca.trim()
-    ? abas.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.filter((i) => itemCasaComBusca(i, busca, s.label)).map((i) => ({ ...i, grupo: s.label }))))
+    ? abas.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.flatMap((i) => {
+        const a = buscarNoItem(i, busca, s.label);
+        return a ? [{ ...i, grupo: s.label, ...a }] : [];
+      }))).sort((a, b) => a.ordem - b.ordem)
     : null;
+
+  // A opção achada na busca: quando a tela chega, rola até ela e marca por um instante
+  const [opcaoAlvo, setOpcaoAlvo] = useState<string | null>(null);
+  const gavetaRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!opcaoAlvo || !alvo || alvo !== secaoAberta) return;
+    let tentativas = 0;
+    const t = window.setInterval(() => {
+      const achou = levarAteOpcao(gavetaRef.current, opcaoAlvo);
+      if (achou || ++tentativas > 25) { window.clearInterval(t); setOpcaoAlvo(null); }
+    }, 200);
+    return () => window.clearInterval(t);
+  }, [opcaoAlvo, alvo, secaoAberta]);
 
   function trocarAba(id: SecaoConfigId) {
     setAba(id);
@@ -63,7 +97,8 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
     // Só o grupo: troca na hora, sem ida ao servidor (a URL acompanha para o refresh)
     window.history.replaceState(null, "", hrefAbaConfig(id));
   }
-  function abrir(id: string) {
+  function abrir(id: string, opcao: string | null = null) {
+    setOpcaoAlvo(opcao);
     setAlvo(id);
     router.push(hrefSecaoConfig(id), { scroll: false });
   }
@@ -75,7 +110,8 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
     setAvancadoAberto((a) => { const n = new Set(a); if (n.has(chave)) n.delete(chave); else n.add(chave); return n; });
   }
 
-  const cartao = (i: ItemConfig, grupo?: string) => (
+  /** `achado` = o resultado da busca (o nome da tela, o grupo e a opção que casou); sem ele, o cartão do grupo */
+  const cartao = (i: ItemConfig, achado?: { grupo: string; opcao: string | null }) => (
     <Link
       key={i.id}
       href={i.pagina ? i.href : hrefSecaoConfig(i.id)}
@@ -89,18 +125,20 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
         // Ctrl/⌘/meio: abre em outra aba normalmente; clique simples: gaveta na hora
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
-        abrir(i.id);
+        abrir(i.id, achado?.opcao);
       }}
       className={cn(
         "group flex items-center gap-3.5 rounded-lg border bg-white px-4 py-3.5 hover:border-acento/50 hover:shadow-card transition-[border-color,box-shadow] min-w-0 text-left",
-        alvo === i.id ? "border-primary-400" : "border-surface-border",
+        alvo && (alvo === i.id || (!achado && itemConfig(alvo)?.juntoDe === i.id)) ? "border-primary-400" : "border-surface-border",
       )}
     >
       <i.icone className="w-5 h-5 text-ink-muted shrink-0 group-hover:text-acento" aria-hidden />
       <span className="min-w-0 flex-1">
-        {grupo && <span className="block text-xs text-ink-subtle" data-grupo-do-achado>{grupo}</span>}
-        <span className="block text-sm font-semibold text-ink group-hover:text-primary-700">{i.label}</span>
-        <span className="block text-xs text-ink-muted leading-snug">{i.dica}</span>
+        {achado && <span className="block text-xs text-ink-subtle" data-grupo-do-achado>{achado.grupo}</span>}
+        <span className="block text-sm font-semibold text-ink group-hover:text-primary-700">{achado ? i.label : (i.cartao?.label ?? i.label)}</span>
+        {achado?.opcao
+          ? <span className="block text-xs text-ink leading-snug" data-opcao-do-achado>{achado.opcao}</span>
+          : <span className="block text-xs text-ink-muted leading-snug">{achado ? i.dica : (i.cartao?.dica ?? i.dica)}</span>}
       </span>
       <ChevronRight className="w-4 h-4 text-ink-subtle shrink-0 group-hover:text-primary-500" />
     </Link>
@@ -157,7 +195,7 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
             {achados.length === 0 ? (
               <p className="py-10 text-center text-sm text-ink-muted" data-busca-vazia>Nenhuma configuração encontrada.</p>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{achados.map((i) => cartao(i, i.grupo))}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{achados.map((i) => cartao(i, i))}</div>
             )}
           </section>
         ) : (
@@ -214,12 +252,12 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
                       <button type="button" onClick={() => alternarAvancado(chave)} aria-expanded={aberto} data-mostrar-avancado={abaAtual.id}
                         className="inline-flex items-center gap-1 text-sm font-semibold text-primary-600 hover:text-primary-700">
                         <ChevronDown className={cn("w-4 h-4 transition-transform", aberto && "rotate-180")} aria-hidden />
-                        {aberto ? "Esconder avançado" : `Mostrar avançado (${g.itens.length})`}
+                        {aberto ? "Esconder avançado" : `Mostrar avançado (${g.itens.filter((i) => temCartao(i, pode)).length})`}
                       </button>
                     ) : g.titulo ? (
                       <h3 className="text-sm font-semibold text-ink-muted" data-subgrupo>{g.titulo}</h3>
                     ) : null}
-                    {aberto && <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">{g.itens.map((i) => cartao(i))}</div>}
+                    {aberto && <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">{g.itens.filter((i) => temCartao(i, pode)).map((i) => cartao(i))}</div>}
                   </div>
                 );
               })}
@@ -234,20 +272,35 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
         titulo={itemAberto ? (
           <span className="flex items-center gap-1.5 min-w-0">
             <span className="hidden sm:inline text-ink-muted font-normal">Configurações ›</span>
-            <span className="truncate">{itemAberto.label}</span>
+            <span className="truncate">{telas.length > 1 ? (telas[0].cartao?.label ?? telas[0].label) : itemAberto.label}</span>
           </span>
         ) : ""}
         largura="w-full sm:w-[88vw] md:w-[76vw] lg:w-[64vw] lg:min-w-[720px] lg:max-w-[1200px]"
       >
         {/* A tela completa do item; o "voltar" da página some (quem fecha é a gaveta) */}
-        <div className="[&_[data-voltar]]:hidden" data-gaveta-config={alvo ?? undefined}>
-          {/* Tela sem cartão (ex.: Modelos de e-mail): o caminho de volta para a tela de onde se chega a ela */}
-          {origemAberta && (
-            <Link href={hrefSecaoConfig(origemAberta.id)} scroll={false} data-voltar-origem={origemAberta.id}
-              onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); abrir(origemAberta.id); }}
-              className="inline-flex items-center gap-1 mb-4 text-sm font-semibold text-primary-600 hover:text-primary-700">
-              <ChevronLeft className="w-4 h-4" aria-hidden /> {origemAberta.label}
-            </Link>
+        <div className="[&_[data-voltar]]:hidden" data-gaveta-config={alvo ?? undefined} ref={gavetaRef}>
+          {telas.length > 1 && (
+            <div role="tablist" aria-label={telas[0].cartao?.label ?? telas[0].label} className="flex gap-1 mb-4 border-b border-surface-border overflow-x-auto" data-telas-do-cartao>
+              {telas.map((t) => (
+                <Link key={t.id} href={hrefSecaoConfig(t.id)} scroll={false} role="tab" aria-selected={t.id === alvo} data-tela-do-cartao={t.id}
+                  onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); if (t.id !== alvo) abrir(t.id); }}
+                  className={cn("shrink-0 min-h-[44px] inline-flex items-center px-3 text-sm font-semibold border-b-2 -mb-px",
+                    t.id === alvo ? "border-acento text-acento" : "border-transparent text-ink-muted hover:text-ink")}>
+                  {t.label}
+                </Link>
+              ))}
+            </div>
+          )}
+          {lugares.length > 0 && (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-4 text-xs text-ink-muted" data-onde-vale={alvo ?? undefined}>
+              <span className="font-semibold">Vale em</span>
+              {lugares.map((l) => {
+                const m = l.href ? moduloDaRota(l.href) : null;
+                return l.href && (!m || permitido(m))
+                  ? <Link key={l.rotulo} href={l.href} className="rounded-full bg-surface-alt px-2.5 py-1 text-acento hover:underline">{l.rotulo}</Link>
+                  : <span key={l.rotulo} className="rounded-full bg-surface-alt px-2.5 py-1">{l.rotulo}</span>;
+              })}
+            </p>
           )}
           {alvo && alvo === secaoAberta ? children : (
             <div className="flex items-center justify-center gap-2 py-16 text-sm text-ink-muted" role="status" data-carregando-config>

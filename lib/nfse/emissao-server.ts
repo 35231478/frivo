@@ -21,6 +21,8 @@ import { emailsSugeridos } from "@/lib/nfse/emails-server";
 import { digitos } from "@/lib/documento";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
+import { codigoCidadeTomador, type EnderecoTomador, type FiscalEmitente } from "@/lib/nfse/cidade-tomador";
+import { codigoIbgeDaCidade } from "@/lib/municipios/municipios-server";
 import { rotuloMunicipio, SELECT_REGRA_SERVICO, servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
 import { locaisDasLinhas, municipioDoPrestador, municipiosDosLocais, regrasIss } from "@/lib/fiscal/iss-municipio-server";
 import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
@@ -59,21 +61,20 @@ const SELECT_SERVICO = {
 const cacheIbge = new Map<string, { codigo: string | null; ate: number }>();
 const HORA = 3_600_000;
 
-async function codigoCidadeTomador(c: { cep?: string | null; cidade?: string | null; estado?: string | null }, fiscal: { codigoMunicipio: string | null; municipioNome: string | null; municipioUf: string | null } | null) {
-  const cidade = c.cidade?.trim() ?? "";
-  const uf = c.estado?.trim().toUpperCase() ?? "";
-  if (!cidade || !/^[A-Z]{2}$/.test(uf)) return null;
-  // Mesma cidade do emitente (o caso mais comum): o código já está nos Dados fiscais
-  if (fiscal?.codigoMunicipio && fiscal.municipioUf?.toUpperCase() === uf && normalizarNome(fiscal.municipioNome ?? "") === normalizarNome(cidade)) {
-    return fiscal.codigoMunicipio;
-  }
-  const chave = `${digitos(c.cep ?? "")}|${uf}|${normalizarNome(cidade)}`;
-  const guardado = cacheIbge.get(chave);
-  if (guardado && guardado.ate > Date.now()) return guardado.codigo;
-  const m = await buscarMunicipio({ cep: c.cep, cidade, uf });
-  const codigo = m && m.uf === uf ? m.codigo : null;
-  cacheIbge.set(chave, { codigo, ate: Date.now() + (codigo ? 24 * HORA : HORA / 12) });
-  return codigo;
+/** O código IBGE da cidade do cliente (ver lib/nfse/cidade-tomador.ts); a busca de fora fica em cache */
+function codigoDoTomador(c: EnderecoTomador, fiscal: FiscalEmitente | null) {
+  return codigoCidadeTomador(c, fiscal, {
+    daLista: codigoIbgeDaCidade,
+    deFora: async ({ cep, cidade, uf }) => {
+      const chave = `${digitos(cep ?? "")}|${uf}|${normalizarNome(cidade)}`;
+      const guardado = cacheIbge.get(chave);
+      if (guardado && guardado.ate > Date.now()) return guardado.codigo;
+      const m = await buscarMunicipio({ cep, cidade, uf });
+      const codigo = m && m.uf === uf ? m.codigo : null;
+      cacheIbge.set(chave, { codigo, ate: Date.now() + (codigo ? 24 * HORA : HORA / 12) });
+      return codigo;
+    },
+  });
 }
 
 /* ───────── Carregar e preparar ───────── */
@@ -162,7 +163,7 @@ async function tomadorDe(c: Carga, codigoCidade: string | null): Promise<Tomador
   return {
     id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj ?? "", email: await emailCobranca(cl),
     endereco: cl.endereco, numero: cl.numero, complemento: cl.complemento, bairro: cl.bairro,
-    cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade,
+    cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade, tipoPessoa: cl.tipoPessoa,
   };
 }
 
@@ -182,7 +183,7 @@ async function preparar(empresaId: string, medicaoId: string) {
   const retencoes = calcularRetencoes(baseRetencoes(c.medicao), retencoesDaMedicao(c.medicao));
   const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa, retencoes, ibscbsPadrao: c.fiscal };
   const grupos = agruparNotas(itens, Number(c.medicao.valorTotal) - Number(c.medicao.valorLiquido), opcoes, { medicaoNumero: c.medicao.numero, osNumeros: numerosOs(c), referencia: referenciaDaNota(c), observacao: observacaoDaNota(c) });
-  const tomador = await tomadorDe(c, await codigoCidadeTomador(c.medicao.cliente, c.fiscal));
+  const tomador = await tomadorDe(c, await codigoDoTomador(c.medicao.cliente, c.fiscal));
   const pendencias = [
     ...pendenciasEmitente(emitente),
     ...pendenciasMedicao({ id: c.medicao.id, numero: c.medicao.numero, status: c.medicao.status, nfManual: nfManual(c) }, LABELS_STATUS_MEDICAO[c.medicao.status] ?? c.medicao.status),
@@ -218,7 +219,7 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
     ambienteLabel: LABEL_AMBIENTE[p.ambiente],
     // Para o bloco "Informações do Cliente" da emissão (o que vai como tomador na nota)
     tomador: {
-      nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj, email: p.tomador.email ?? null, cep: p.tomador.cep ?? null, endereco: p.tomador.endereco ?? null,
+      id: p.tomador.id, nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj, tipoPessoa: p.tomador.tipoPessoa ?? null, email: p.tomador.email ?? null, cep: p.tomador.cep ?? null, endereco: p.tomador.endereco ?? null,
       numero: p.tomador.numero ?? null, complemento: p.tomador.complemento ?? null, bairro: p.tomador.bairro ?? null,
       cidade: p.tomador.cidade ?? null, estado: p.tomador.estado ?? null,
       // Frente F, item 3b: os e-mails que vão receber a nota (não vão ao PlugNotas; o tomador leva só o `email`)
@@ -309,7 +310,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
           // a classificação do IBS/CBS que vai na nota (só no Padrão Nacional)
           ...(levaIbsCbs({ padraoNacional, ibscbs: g.ibscbs }) ? { ibscbsClassTrib: g.ibscbs!.classTrib, ibscbsIndOp: g.ibscbs!.indOp } : {}),
           valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
-          tomadorCpfCnpj: digitos(p.tomador.cpfCnpj), tomadorNome: p.tomador.nome.trim(), emitidaPorId: ator.id,
+          tomadorCpfCnpj: digitos(p.tomador.cpfCnpj ?? ""), tomadorNome: p.tomador.nome.trim(), emitidaPorId: ator.id,
           emailsEnvio: normalizarEmails(o.emails),
           itens: {
             create: g.itens.map(({ item, desconto }) => ({

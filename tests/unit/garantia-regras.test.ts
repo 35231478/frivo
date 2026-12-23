@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  fimGarantiaPeca, fimGarantiaServico, motivoNaoMarcarGarantia, mostrarServicoAnterior, nomesDosTecnicos, situacaoDoFim,
+  fimGarantiaPeca, fimGarantiaServico, lerMotivoCortesia, motivoNaoMarcarGarantia, mostrarServicoAnterior, nomesDosTecnicos, situacaoDoFim,
   textoDepoisDaOsOriginal, textoPeca, textoServicoAnterior,
 } from "@/lib/garantia/regras";
 import { motivoNaoFaturarOs } from "@/lib/faturamento/fatura";
@@ -40,6 +40,20 @@ describe("garantia do serviço e da peça", () => {
     expect(motivoNaoMarcarGarantia({ servico: null, temFatura: false, cancelada: false })).toMatch(/Nenhum serviço concluído/);
   });
 
+  it("garantia por cortesia: fora do prazo, só com a permissão e o motivo (5 caracteres ou mais)", () => {
+    const vencida = { rotulo: "OS-100", fim: "2027-04-10T00:00:00.000Z", situacao: "vencida" as const };
+    const base = { servico: vencida, temFatura: false, cancelada: false };
+    expect(motivoNaoMarcarGarantia({ ...base, cortesia: { pode: false, motivo: "Cliente antigo" } })).toMatch(/venceu em 10\/04\/2027/);
+    expect(motivoNaoMarcarGarantia({ ...base, cortesia: { pode: true, motivo: null } })).toBe("A garantia do serviço da OS-100 venceu em 10/04/2027. Para dar por cortesia, informe o motivo (mínimo de 5 caracteres).");
+    expect(motivoNaoMarcarGarantia({ ...base, cortesia: { pode: true, motivo: "Cliente antigo" } })).toBeNull();
+    // Com fatura ou cancelada, nem a cortesia passa
+    expect(motivoNaoMarcarGarantia({ ...base, temFatura: true, cortesia: { pode: true, motivo: "Cliente antigo" } })).toMatch(/já tem fatura/);
+    expect(lerMotivoCortesia("  Cliente   antigo ")).toBe("Cliente antigo");
+    expect(lerMotivoCortesia(" ok ")).toBeNull();
+    expect(lerMotivoCortesia(42)).toBeNull();
+    expect(lerMotivoCortesia("x".repeat(900))).toHaveLength(500);
+  });
+
   it("topo da OS: em garantia sempre aparece; vencida só até 30 dias depois do fim", () => {
     const ref = new Date("2027-05-01T15:00:00Z");
     expect(mostrarServicoAnterior({ fim: "2027-04-10T00:00:00.000Z", situacao: "vencida" }, ref)).toBe(true);
@@ -48,9 +62,11 @@ describe("garantia do serviço e da peça", () => {
     expect(mostrarServicoAnterior(null, ref)).toBe(false);
   });
 
-  it("Faturar recusa a OS de garantia (o contrato continua pela medição)", () => {
+  it("Faturar recusa a OS de garantia, também a de contrato", () => {
     expect(motivoNaoFaturarOs({ status: "CONCLUIDA", emGarantia: true })).toBe("OS de garantia não gera cobrança.");
     expect(motivoNaoFaturarOs({ status: "CONCLUIDA", emGarantia: false })).toBeNull();
-    expect(motivoNaoFaturarOs({ status: "CONCLUIDA", contratoId: "ct1", emGarantia: true })).toMatch(/medição do contrato/);
+    // Decisão do Edione: a OS de garantia de contrato também não cobra (fica fora da medição por serviço)
+    expect(motivoNaoFaturarOs({ status: "CONCLUIDA", contratoId: "ct1", emGarantia: true })).toBe("OS de garantia não gera cobrança.");
+    expect(motivoNaoFaturarOs({ status: "CONCLUIDA", contratoId: "ct1", emGarantia: false })).toMatch(/medição do contrato/);
   });
 });

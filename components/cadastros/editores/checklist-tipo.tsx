@@ -1,5 +1,6 @@
 "use client";
 
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Calculator, Camera, Check, Gauge, Layers, ListChecks, MessageSquareText, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -412,9 +413,12 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onS
         {erro && <p role="alert" className="text-sm rounded-lg px-3 py-2 border bg-atrasado-claro border-atrasado/20 text-atrasado-texto">{erro}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           {modelo?.id ? (
+            <span className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" onClick={alternarAtivo} disabled={salvando} data-alternar-modelo>
               {modelo.ativo ? "Inativar modelo" : "Reativar modelo"}
             </Button>
+            <ExcluirRegistro tipo="checklist-equipamento" id={modelo.id} nome={modelo.nome} variante="botao" aoExcluir={() => onSalvo(null, "Modelo excluído.")} />
+            </span>
           ) : <span />}
           <div className="flex gap-2">
             <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>

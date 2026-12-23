@@ -3,16 +3,20 @@
 import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { Download, FileText, Image as ImageIcon, Loader2, Paperclip, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DIAS_ANEXO_EXCLUIDO, ROTULO_LIMITE_ANEXO } from "@/lib/anexos";
+import { enviarArquivo, prepararArquivo } from "@/lib/anexos-enviar";
+import { SituacaoDoEnvio, useEnvioAnexos } from "@/components/anexos/envio";
+import { AnexosExcluidos } from "@/components/anexos/excluidos";
 import { confirmar } from "@/components/ui/avisos";
 import { FormField } from "@/components/ui/form-field";
 import { Tabs } from "@/components/ui/tabs";
 import { tamanhoEmPalavras } from "@/lib/colaborador/documentos";
 import {
-  ACCEPT_ANEXO_RECEBER, ROTA_RECEBER, TAMANHO_MAX_ANEXO_RECEBER, erroDoArquivo, hrefAnexo, motivoAnexoRecusado, type AnexoReceberView,
+  ACCEPT_ANEXO_RECEBER, MSG_TIPO_ANEXO_RECEBER, ROTA_RECEBER, TIPOS_ANEXO_RECEBER, erroDoArquivo, hrefAnexo, motivoAnexoRecusado, type AnexoReceberView,
   type RotaContas,
 } from "@/lib/financeiro/anexos-receber";
 
-const LIMITE_MB = Math.round(TAMANHO_MAX_ANEXO_RECEBER / 1024 / 1024);
+const PREPARAR_CONTA = { tipos: TIPOS_ANEXO_RECEBER, mensagemTipo: MSG_TIPO_ANEXO_RECEBER };
 
 /**
  * Separa o que a tela aceita do que ela recusa (tipo e tamanho), com a mensagem do primeiro recusado já com o nome do
@@ -37,14 +41,12 @@ export async function enviarAnexos(contaId: string, arquivos: readonly File[], r
   const enviados: AnexoReceberView[] = [];
   const falhas: { nome: string; erro: string }[] = [];
   for (const f of arquivos) {
-    try {
-      const fd = new FormData();
-      fd.append("arquivo", f, f.name);
-      const res = await fetch(`${rota}/${contaId}/anexos`, { method: "POST", body: fd });
-      const j = await res.json().catch(() => null);
-      if (res.ok && Array.isArray(j)) enviados.push(...j);
-      else falhas.push({ nome: f.name, erro: semNome(j?.campos?.anexos ?? j?.erro ?? "Não foi possível anexar.") });
-    } catch { falhas.push({ nome: f.name, erro: "Sem conexão" }); }
+    // O XML da NF-e lido em "Ler documento" acompanha a despesa: quem confere que é uma nota é o servidor
+    const p = /\.xml$/i.test(f.name) ? { ok: true as const, arquivo: f } : await prepararArquivo(f, PREPARAR_CONTA);
+    if (!p.ok) { falhas.push({ nome: f.name, erro: p.erro }); continue; }
+    const r = await enviarArquivo<AnexoReceberView[]>(`${rota}/${contaId}/anexos`, p.arquivo);
+    if (r.ok) enviados.push(...r.dados);
+    else falhas.push({ nome: f.name, erro: semNome(r.erro) });
   }
   return { enviados, falhas };
 }
@@ -77,7 +79,7 @@ export function EscolherAnexos({ onEscolher, ocupado = false }: { onEscolher: (a
       </span>
       <span className="min-w-0 text-sm">
         <span className="block font-medium text-ink">Arraste os arquivos aqui ou clique para escolher</span>
-        <span className="block text-xs text-ink-muted">PDF ou imagem, até {LIMITE_MB} MB cada</span>
+        <span className="block text-xs text-ink-muted">PDF ou imagem, até {ROTULO_LIMITE_ANEXO} cada</span>
       </span>
     </label>
   );
@@ -171,7 +173,7 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
   // A aba "Anexo" mostra quantos arquivos a conta tem, como na Nova receita
   useEffect(() => { if (anexos) onQuantidade?.(anexos.length); }, [anexos, onQuantidade]);
   const [erro, setErro] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
+  const [excluidos, setExcluidos] = useState(0);
   const [removendo, setRemovendo] = useState<string | null>(null);
 
   useEffect(() => {
@@ -182,24 +184,20 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
     return () => { vivo = false; };
   }, [contaId, rota]);
 
-  async function adicionar(lista: File[]) {
-    const { aceitos, erro: recusado } = conferirArquivos(lista);
-    setErro(recusado);
-    if (!aceitos.length) return;
-    setEnviando(true);
-    const r = await enviarAnexos(contaId, aceitos, rota);
-    setEnviando(false);
-    setAnexos((xs) => [...(xs ?? []), ...r.enviados]);
-    if (r.falhas.length) setErro(r.falhas.map((f) => erroDoArquivo(f.nome, f.erro)).join(" "));
+  const envio = useEnvioAnexos<AnexoReceberView[]>({ url: `${rota}/${contaId}/anexos`, preparar: PREPARAR_CONTA, aoEnviar: (novos) => setAnexos((xs) => [...(xs ?? []), ...novos]) });
+  const adicionar = (lista: File[]) => { setErro(null); void envio.enviar(lista); };
+  async function recarregar() {
+    const j = await fetch(`${rota}/${contaId}/anexos`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (Array.isArray(j)) setAnexos(j);
   }
 
   async function remover(id: string) {
     const a = anexos?.find((x) => x.id === id);
-    if (!a || !(await confirmar({ titulo: "Remover o anexo?", mensagem: `“${a.nome}” sai desta conta. Esta ação não pode ser desfeita.`, confirmarTexto: "Remover", perigo: true }))) return;
+    if (!a || !(await confirmar({ titulo: "Remover o anexo?", mensagem: `“${a.nome}” sai desta conta e pode ser recuperado por ${DIAS_ANEXO_EXCLUIDO} dias.`, confirmarTexto: "Remover", perigo: true }))) return;
     setRemovendo(id);
     try {
       const res = await fetch(hrefAnexo(rota, contaId, id), { method: "DELETE" });
-      if (res.ok) { setAnexos((xs) => (xs ?? []).filter((x) => x.id !== id)); setErro(null); }
+      if (res.ok) { setAnexos((xs) => (xs ?? []).filter((x) => x.id !== id)); setErro(null); setExcluidos((n) => n + 1); }
       else setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível remover o anexo.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setRemovendo(null); }
   }
@@ -207,12 +205,14 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
   return (
     <div className="space-y-3" data-anexos-conta={contaId}>
       <FormField label="Anexos" rotuloOculto error={erro ?? undefined}>
-        <EscolherAnexos onEscolher={adicionar} ocupado={enviando} />
+        <EscolherAnexos onEscolher={adicionar} ocupado={envio.enviando} />
       </FormField>
+      <SituacaoDoEnvio envio={envio} />
       {anexos === null
         ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>
         : <ListaAnexos itens={anexos.map((a) => ({ chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexo(rota, contaId, a.id) }))}
             onRemover={remover} removendo={removendo} vazio="Nenhum anexo." />}
+      <AnexosExcluidos origem={rota === ROTA_RECEBER ? "CONTA_RECEBER" : "CONTA_PAGAR"} donoId={contaId} versao={excluidos} aoRecuperar={() => void recarregar()} />
     </div>
   );
 }

@@ -18,7 +18,7 @@ import {
 } from "@/lib/pmoc-cronograma";
 import { LABELS_GRAVIDADE, ROTULO_GERAL, contarOcorrencias, resumoDasOcorrencias, textoDaSituacao, type GravidadeOcorrencia } from "@/lib/pmoc-ocorrencias";
 import { chaveDiaBR } from "@/lib/fuso";
-import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, situacaoLaudo, textoSituacaoLaudo, type ResultadoLaudo } from "@/lib/pmoc-laudos";
+import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, linhasDosParametros, situacaoLaudo, textoSituacaoLaudo, type ParametrosLaudo, type ResultadoLaudo } from "@/lib/pmoc-laudos";
 import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj } from "@/lib/utils";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
@@ -66,7 +66,7 @@ export interface OcorrenciaDoDocumento {
 /** O último laudo da qualidade do ar de um local do plano (null = nenhum registrado) */
 export interface LaudoDoDocumento {
   local: string;
-  laudo: { dataColeta: string; laboratorio: string; validade: string; resultado: string; observacao: string | null } | null;
+  laudo: { dataColeta: string; laboratorio: string; validade: string; resultado: string; observacao: string | null; parametros?: ParametrosLaudo | null } | null;
 }
 export interface DadosDocumento {
   empresa: EmpresaDoDocumento;
@@ -139,7 +139,11 @@ export interface CumprimentoDoc {
   totalMes: string[];
   pendencias: PendenciaDoc[];
 }
-export interface LinhaLaudoDoc { local: string; coleta: string; laboratorio: string; validade: string; resultado: string; situacao: string; observacao: string }
+export interface LinhaLaudoDoc {
+  local: string; coleta: string; laboratorio: string; validade: string; resultado: string; situacao: string; observacao: string;
+  /** D-25: os valores medidos com o limite da RE 9 ("" = não informados) */
+  valores?: string;
+}
 export interface LinhaAmbienteDoc {
   /** O nome e, na linha de baixo, o setor */
   ambiente: string; equipamentos: string; capacidade: string;
@@ -371,6 +375,7 @@ export function linhasDosLaudos(d: Pick<DadosDocumento, "laudos" | "diasAvisoLau
       local, coleta: dataBR(laudo.dataColeta), laboratorio: txt(laudo.laboratorio) || "—", validade: dataBR(laudo.validade),
       resultado: LABEL_RESULTADO[laudo.resultado as ResultadoLaudo] ?? laudo.resultado,
       situacao: `${LABEL_SITUACAO_LAUDO[s.situacao]} — ${textoSituacaoLaudo(s).replace(/^V/, "v")}`, observacao: txt(laudo.observacao),
+      valores: linhasDosParametros(laudo.parametros).map((p) => `${p.rotulo}: ${p.valor} (${p.fora ? "fora do limite: " : ""}${p.limite})`).join("\n") || undefined,
     };
   });
 }

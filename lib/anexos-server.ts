@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import {
-  identificarTipo, MSG_TIPO_NAO_PERMITIDO, nomeSeguro, podeVisualizarInline, TAMANHO_MAX_ANEXO, TIPOS_ANEXO, TIPOS_IMAGEM,
+  identificarTipo, motivoEspecifico, MSG_TIPO_NAO_PERMITIDO, nomeSeguro, podeVisualizarInline, TAMANHO_MAX_ANEXO, TIPOS_ANEXO, TIPOS_IMAGEM,
 } from "@/lib/anexos";
 
-export type ArquivoValidado = { nome: string; tipo: string; tamanho: number; conteudo: string };
+export type ArquivoValidado = { nome: string; tipo: string; tamanho: number; conteudo: string; sha256: string };
 export type ResultadoValidacao = { ok: true; arquivo: ArquivoValidado } | { ok: false; erro: string };
 
 interface Opcoes {
@@ -23,10 +24,11 @@ function validarBytes(bytes: Uint8Array, nomeOriginal: string, op: Opcoes): Resu
   const nome = nomeSeguro(nomeOriginal);
   const tipo = identificarTipo(bytes, nome);
   if (!tipo || !(op.tipos ?? TIPOS_ANEXO).includes(tipo)) {
-    return { ok: false, erro: op.mensagemTipo ?? MSG_TIPO_NAO_PERMITIDO };
+    const comum = op.mensagemTipo ?? MSG_TIPO_NAO_PERMITIDO, motivo = tipo ? null : motivoEspecifico(bytes);
+    return { ok: false, erro: motivo ? `${motivo} ${comum.replace(/^Tipo de arquivo não permitido\.\s*/, "")}` : comum };
   }
   const conteudo = `data:${tipo};base64,${Buffer.from(bytes).toString("base64")}`;
-  return { ok: true, arquivo: { nome, tipo, tamanho: bytes.length, conteudo } };
+  return { ok: true, arquivo: { nome, tipo, tamanho: bytes.length, conteudo, sha256: createHash("sha256").update(bytes).digest("hex") } };
 }
 
 /** Valida um arquivo vindo de multipart/form-data. O tipo gravado é o detectado pelo conteúdo. */
