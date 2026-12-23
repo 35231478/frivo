@@ -87,6 +87,10 @@
     {
       "path": "/api/cron/resumo-manha",
       "schedule": "2 12 * * *"
+    },
+    {
+      "path": "/api/cron/encerramentos",
+      "schedule": "59 11 * * *"
     }
   ]
 }

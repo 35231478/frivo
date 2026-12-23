@@ -6,12 +6,13 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { ErroPlanilha, MAX_BYTES_PLANILHA, lerPlanilha } from "@/lib/folha/planilha";
 import { analisarPlanilha, chaveNome, funcaoPeloCargo, type LinhaImportada } from "@/lib/folha/importacao";
 import { conferirEmailsDoLoginNaFolha } from "@/lib/folha/email-login-server";
+import { textoComErros } from "@/lib/importacao/erro-linha";
 import type { Permissoes } from "@/lib/permissoes";
 
 /**
  * Importação de colaboradores por planilha (CSV/XLSX) para o MESMO cadastro de colaboradores.
  * - etapa=previa: só analisa e devolve o que vai acontecer (nada é gravado);
- * - etapa=confirmar: analisa o arquivo DE NOVO no servidor e grava as linhas válidas numa transação.
+ * - etapa=confirmar: analisa o arquivo DE NOVO no servidor e grava tudo numa transação (com uma linha em erro, nada entra).
  * Só "Financeiro › Custo de pessoal"; tudo na empresa da sessão (CPF de outra empresa não conta).
  */
 
@@ -58,6 +59,8 @@ export async function POST(req: NextRequest) {
 
   if (etapa === "previa") return NextResponse.json({ analise });
 
+  // Tudo ou nada, como as outras planilhas: com uma linha em erro, nenhuma entra
+  if (analise.resumo.erros > 0) return NextResponse.json({ erro: textoComErros(analise.resumo.erros), analise }, { status: 400 });
   const gravar = analise.linhas.filter((l) => l.status === "novo" || l.status === "atualizar");
   if (gravar.length === 0) return NextResponse.json({ erro: "Nenhuma linha para gravar (confira a prévia)." }, { status: 400 });
 

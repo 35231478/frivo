@@ -16,6 +16,7 @@
  *
  * Sem diferença de maiúsculas; o próprio registro não conflita consigo (`exceto`).
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export const MSG_EMAIL_LOGIN_EM_USO = "Este e-mail já é login de outro usuário do Frivo. Use outro e-mail.";
@@ -33,15 +34,15 @@ export function filtroEmailEmUso(email: string, exceto?: string | null) {
 }
 
 /** Já existe OUTRO usuário (de qualquer empresa) com este e-mail de login? */
-export async function emailDeLoginEmUso(email: string | null | undefined, exceto?: string | null): Promise<boolean> {
+export async function emailDeLoginEmUso(email: string | null | undefined, exceto?: string | null, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<boolean> {
   const e = normalizarEmailLogin(email);
   if (!e) return false;
-  return !!(await prisma.usuario.findFirst({ where: filtroEmailEmUso(e, exceto), select: { id: true } }));
+  return !!(await db.usuario.findFirst({ where: filtroEmailEmUso(e, exceto), select: { id: true } }));
 }
 
 /** Já existe OUTRO contato com acesso ao portal (de qualquer empresa) com este e-mail? */
-export async function emailDePortalEmUso(email: string | null | undefined, exceto?: string | null): Promise<boolean> {
+export async function emailDePortalEmUso(email: string | null | undefined, exceto?: string | null, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<boolean> {
   const e = normalizarEmailLogin(email);
   if (!e) return false;
-  return !!(await prisma.contatoCliente.findFirst({ where: { ...filtroEmailEmUso(e, exceto), senha: { not: null } }, select: { id: true } }));
+  return !!(await db.contatoCliente.findFirst({ where: { ...filtroEmailEmUso(e, exceto), senha: { not: null } }, select: { id: true } }));
 }

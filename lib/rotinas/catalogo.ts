@@ -104,6 +104,11 @@ export const ROTINAS = {
     cron: ["2 8 * * *", "2 9 * * *", "2 10 * * *", "2 11 * * *", "2 12 * * *"],
     acao: "Confira o resumo da manhã em Meu perfil.", href: "/perfil",
   },
+  encerramentos: {
+    nome: "Contas em encerramento", origem: "AGENDADA", caminho: "/api/cron/encerramentos", cron: "59 11 * * *",
+    acao: "Gere o Backup da conta ou reative em Configurações › Encerrar conta.", href: "/configuracoes?secao=encerrar-conta",
+    observacao: "Avisa e lista o que seria apagado. Não apaga nada.",
+  },
   "aviso-plugnotas": {
     nome: "Aviso do PlugNotas (NFS-e)", origem: "AVISO", caminho: "/api/webhooks/plugnotas",
     acao: "Confira a ligação com o PlugNotas em Dados fiscais.", href: "/configuracoes/dados-fiscais",

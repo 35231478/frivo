@@ -97,7 +97,7 @@ describe("regra automática", () => {
 describe("editor: regra e vigência ida e volta", () => {
   it("desconto de 20% vira −20; acréscimo vira positivo; sem sentido, sem regra", () => {
     const base = { percentual: "20", aplicaEm: "PRODUTOS" as const, inicio: "2027-01-01", fim: "" };
-    expect(camposRegraVigencia({ ...base, sentido: "DESCONTO" })).toEqual({ regraPercentual: -20, regraAplicaEm: "PRODUTOS", vigenciaInicio: "2027-01-01", vigenciaFim: null });
+    expect(camposRegraVigencia({ ...base, sentido: "DESCONTO" })).toEqual({ regraPercentual: -20, regraValor: null, regraAplicaEm: "PRODUTOS", vigenciaInicio: "2027-01-01", vigenciaFim: null });
     expect(camposRegraVigencia({ ...base, sentido: "ACRESCIMO" }).regraPercentual).toBe(20);
     expect(camposRegraVigencia({ ...base, sentido: "" })).toMatchObject({ regraPercentual: null, regraAplicaEm: null });
   });

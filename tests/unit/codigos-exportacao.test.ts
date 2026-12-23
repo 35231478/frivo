@@ -129,9 +129,9 @@ describe("motor: chave que precisa existir, conflito e mensagens", () => {
   });
   it("repetida na planilha e sem permissão de editar: a mensagem diz QUAL chave", () => {
     const a = analisar(tab(linhaP({ codigo: "1", nome: "A" }), linhaP({ codigo: "1", nome: "B" })), IMPORTACOES.produtos, ctx({ "cod:1": ID_P }));
-    expect(a.linhas[1].erros).toEqual(["Repete a linha 2 (mesmo código)."]);
+    expect(a.linhas[1].erros).toEqual(["Repete a linha 2 (mesmo código). Apague uma das duas ou corrija a chave."]);
     const b = analisar(tab(linhaP({ codigo: "1", nome: "A" })), IMPORTACOES.produtos, ctx({ "cod:1": ID_P }, {}, false));
-    expect(b.linhas[0].erros).toEqual(["Já existe produto com este código e o perfil não tem permissão para editar: a atualização não é possível. Peça a permissão ou importe só os novos."]);
+    expect(b.linhas[0].erros).toEqual(["Já existe produto com este código e falta a permissão de editar. Retire a linha da planilha."]);
     expect(tipoChave("doc:1")).toBe("CNPJ/CPF");
     expect(tipoChave("nome:x")).toBe("nome");
     expect(tipoChave("zz:1")).toBe("identificador");
@@ -212,9 +212,9 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
     const [cab, gas, filtro] = linhasExportacao(IMPORTACOES.produtos, REG.produtos as any);
     const v = Object.fromEntries(cab.map((c, i) => [c, gas[i]]));
     // local_estoque e codigo_origem (Anotações 02/12) e os dados fiscais da NF-e (PR6): vazios neste cadastro
-    expect(v).toEqual({ codigo: "1", nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "Quilograma (kg)", valor_padrao: "1250,50", estoque_minimo: "2", uso: "Material", local_estoque: "", codigo_origem: "",
+    expect(v).toEqual({ codigo: "1", nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "Quilograma (kg)", valor_padrao: "1250,50", estoque_minimo: "2", estoque_maximo: "", uso: "Material", local_estoque: "", codigo_origem: "",
       ncm: "", cest: "", origem: "", unidade_tributavel: "", ean: "", id_sistema: ID_P });
-    expect(filtro).toEqual(["2", "Filtro", "", "Unidade (un)", "", "", "Peça", "", "", "", "", "", "", "", ID_Q]);
+    expect(filtro).toEqual(["2", "Filtro", "", "Unidade (un)", "", "", "", "Peça", "", "", "", "", "", "", "", ID_Q]);
     const a = analisar([cab, gas], IMPORTACOES.produtos, ctx({ [`id:${ID_P}`]: ID_P, "cod:1": ID_P }));
     expect(a.linhas[0].dados).toMatchObject({ nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "kg", valorPadrao: 1250.5, estoqueMinimo: 2, uso: "MATERIAL" });
     const [, s] = linhasExportacao(IMPORTACOES.servicos, REG.servicos as any);
@@ -230,8 +230,8 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
   it("cada valor vai na coluna do seu título (a ordem é a das colunas, não a do exportar; faltou = vazio)", () => {
     const def = { ...IMPORTACOES.produtos, exportar: () => ({ id_sistema: "X1", nome: "Gás", codigo: "7" }) };
     const [cab, l] = linhasExportacao(def, [{}]);
-    expect(cab).toEqual(["codigo", "nome", "descricao", "unidade", "valor_padrao", "estoque_minimo", "uso", "local_estoque", "codigo_origem", "ncm", "cest", "origem", "unidade_tributavel", "ean", "id_sistema"]);
-    expect(l).toEqual(["7", "Gás", "", "", "", "", "", "", "", "", "", "", "", "", "X1"]);
+    expect(cab).toEqual(["codigo", "nome", "descricao", "unidade", "valor_padrao", "estoque_minimo", "estoque_maximo", "uso", "local_estoque", "codigo_origem", "ncm", "cest", "origem", "unidade_tributavel", "ean", "id_sistema"]);
+    expect(l).toEqual(["7", "Gás", "", "", "", "", "", "", "", "", "", "", "", "", "", "X1"]);
   });
 
   it("instruções: a planilha exportada explica o id_sistema; o modelo, a linha de exemplo; nada é apagado", () => {

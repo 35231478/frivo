@@ -52,16 +52,11 @@ async function doNumero(empresaId: string, id: string) {
   return prisma.whatsappModelo.findFirst({ where: { id, empresaId, contaId: conta.id } });
 }
 
-export async function editarModelo(empresaId: string, id: string, d: Partial<ModeloEntrada>): Promise<ResultadoCadastro> {
+/** Inativo: some da lista de quem atende. O texto não muda (é o que a Meta aprovou) */
+export async function mudarSituacaoModelo(empresaId: string, id: string, ativo: boolean): Promise<ResultadoCadastro> {
   const atual = await doNumero(empresaId, id);
   if (!atual) return { ok: false, status: 404, erro: "Modelo não encontrado." };
-  try {
-    const m = await prisma.whatsappModelo.update({ where: { id: atual.id }, data: d });
-    return { ok: true, modelo: modeloParaTela(m) };
-  } catch (e) {
-    if (repetido(e)) return { ok: false, status: 409, erro: MSG_MODELO_REPETIDO, campo: "nome" };
-    throw e;
-  }
+  return { ok: true, modelo: modeloParaTela(await prisma.whatsappModelo.update({ where: { id: atual.id }, data: { ativo } })) };
 }
 
 /**

@@ -10,6 +10,7 @@ import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
 import { baseUrl, enviarEmailInterno } from "@/lib/email";
 import { escaparHtml } from "@/lib/email-templates";
+import { registrarUsoServico } from "@/lib/custos/registrar";
 import { DIAS_AVISO_FIM_DO_TESTE, dataBR } from "@/lib/assinatura/regras";
 import { chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
 import { cobrancaLigada } from "@/lib/assinatura/ligada";
@@ -24,7 +25,10 @@ export const enviarEmailDoFrivo: EnviarEmail = async (empresaId, para, assunto, 
   try {
     const res = await new Resend(chave).emails.send({ from: `Frivo <${remetente}>`, to: para, subject: assunto, html } as never);
     const erro = (res as { error?: { message?: string } } | null)?.error;
-    return erro ? { ok: false, erro: erro.message ?? "Erro no envio." } : { ok: true };
+    if (erro) return { ok: false, erro: erro.message ?? "Erro no envio." };
+    // O e-mail saiu pela conta do Frivo: entra no custo da empresa (painel do dono, Custos)
+    await registrarUsoServico({ empresaId, item: "email-frivo" });
+    return { ok: true };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Erro no envio." };
   }
@@ -51,7 +55,7 @@ export async function avisarFimDoTeste(agora: Date = new Date(), enviar: EnviarE
   // Sem a cobrança ligada não há o que assinar: nenhum aviso
   if (!cobrancaLigada()) return { avisosEnviados: 0, avisosSoNoSistema: 0 };
   const emTeste = await prisma.assinaturaFrivo.findMany({
-    where: { situacao: "TESTE", primeiroPagamentoEm: null, testeAte: { not: null } },
+    where: { situacao: "TESTE", primeiroPagamentoEm: null, testeAte: { not: null }, empresa: { ativo: true } },
     select: { id: true, empresaId: true, testeAte: true, avisosTeste: true, empresa: { select: { nome: true, nomeFantasia: true } } },
   });
   let enviados = 0, semEmail = 0;

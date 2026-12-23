@@ -146,7 +146,7 @@ describe.skipIf(!URL_PG)("Orçamento E — Material × Peça (PostgreSQL real)",
   });
 
   it("planilha de produtos: coluna uso cria e atualiza; vazia não muda o que existe; valor desconhecido = erro na linha", async () => {
-    const r = await importarProdutos([
+    const planilha = (...mais: string[][]) => [
       ["nome", "unidade", "uso", "id_sistema"],
       ["Motor ventilador", "un", "Peça", ""],
       ["Tubo de cobre 1/4", "m", "", ""],
@@ -154,8 +154,14 @@ describe.skipIf(!URL_PG)("Orçamento E — Material × Peça (PostgreSQL real)",
       ["Capacitor 35uF", "un", "Material", ids["Capacitor 35uF"]],
       ["Compressor rotativo 12k", "un", "", ids["Compressor rotativo"]],
       ["Isolamento térmico", "m", "consumo", ""],
-      ["Coisa", "un", "serviço", ""],
-    ]);
+      ...mais,
+    ];
+    // Tudo ou nada (#1418): a linha com uso desconhecido segura a planilha inteira e diz o motivo
+    const ruim = await importarProdutos(planilha(["Coisa", "un", "serviço", ""]));
+    expect(ruim.status).toBe(400);
+    expect(JSON.stringify(ruim.json)).toMatch(/uso “serviço” não existe/);
+    expect(await porNome("Motor ventilador")).toBeNull();
+    const r = await importarProdutos(planilha());
     expect(r.status).toBe(200);
     expect((await porNome("Motor ventilador")).uso).toBe("PECA");
     expect((await porNome("Tubo de cobre 1/4")).uso).toBe("MATERIAL");
@@ -164,7 +170,6 @@ describe.skipIf(!URL_PG)("Orçamento E — Material × Peça (PostgreSQL real)",
     expect(await usoDe(ids["Capacitor 35uF"])).toBe("MATERIAL");
     expect(await usoDe(ids["Compressor rotativo"])).toBe("PECA");
     expect(await porNome("Coisa")).toBeNull();
-    expect(JSON.stringify(r.json)).toMatch(/uso “serviço” não existe/);
   });
 
   it("lista do estoque: filtro por Uso (só da empresa; valor estranho = sem filtro)", async () => {

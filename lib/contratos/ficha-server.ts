@@ -10,8 +10,8 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { CAMPOS_REGRA_ATENDIMENTO } from "@/lib/atendimento/prazo";
 import { hrefNovoPlanoDoContrato, type PlanoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
 import { locaisDoContrato } from "@/lib/pmoc-do-contrato-server";
-import { locaisSemPlano } from "@/lib/pmoc-do-contrato";
-import { dataISO } from "@/lib/pmoc";
+import { locaisSemPlano, type LocalDoContrato } from "@/lib/pmoc-do-contrato";
+import { dataISO, efeitoDoContrato } from "@/lib/pmoc";
 
 /** Os relacionamentos que a edição usa (a visualização soma os dela por cima) */
 export const INCLUIR_CONTRATO = {
@@ -41,19 +41,23 @@ interface Quem { permissoes: Permissoes | null | undefined; role?: string; empre
  * (só leitura) não gera mais OS: o aviso pede o plano.
  */
 export async function planosDoContrato(u: Quem, c: { id: string; clienteId: string; status?: string; dataFim?: Date | null; recorrencia: boolean; unidades: { unidadeId: string }[]; recorrenciasLocais: { ativa: boolean }[] }):
-  Promise<{ planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga: boolean; locaisSemPlano: { contratoId: string; nomes: string[] } | null; contratoFim: string | null; contratoStatus: string | null } | null> {
+  Promise<{ planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga: boolean; locaisSemPlano: { contratoId: string; nomes: string[] } | null; contratoFim: string | null; contratoStatus: string | null; publicar: { contratoId: string; clienteId: string; locais: LocalDoContrato[] } | null } | null> {
   const vePmoc = pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(u.empresaId, "pmoc"));
   if (!vePmoc) return null;
   const planos = await prisma.pmoc.findMany({
-    where: { empresaId: u.empresaId, contratoId: c.id, ativo: true }, orderBy: { dataInicio: "desc" },
+    where: { empresaId: u.empresaId, contratoId: c.id, ativo: true }, orderBy: [{ dataInicio: "desc" }, { nome: "asc" }],
     select: { id: true, nome: true, status: true, unidadeId: true, dataInicio: true, dataExpiracao: true },
   });
   const podeCriarPlano = pode(u.permissoes, "pmoc", "criar", u.role);
   // Item 3 (PMOC 12/2026): os locais cobertos que ainda não têm plano ligado a este contrato (o "Criar planos para os
   // locais sem plano" cria um rascunho por local, de uma vez; só para quem cria plano)
-  const semPlano = podeCriarPlano ? locaisSemPlano((await locaisDoContrato(u.empresaId, c.id)) ?? []).map((l) => l.nome) : [];
+  const podeEditarPlano = pode(u.permissoes, "pmoc", "editar", u.role);
+  const locais = podeCriarPlano || (podeEditarPlano && planos.length) ? (await locaisDoContrato(u.empresaId, c.id)) ?? [] : [];
+  const semPlano = podeCriarPlano ? locaisSemPlano(locais).map((l) => l.nome) : [];
   return {
     planos,
+    // PMOC do zero: publicar todos os rascunhos e pedir a assinatura do cliente, também daqui (contrato em vigor)
+    publicar: podeEditarPlano && planos.length && !efeitoDoContrato(c.status ? { status: c.status } : null) ? { contratoId: c.id, clienteId: c.clienteId, locais } : null,
     locaisSemPlano: semPlano.length ? { contratoId: c.id, nomes: semPlano } : null,
     novoHref: podeCriarPlano ? hrefNovoPlanoDoContrato({ id: c.id, clienteId: c.clienteId, unidadeIds: c.unidades.map((x) => x.unidadeId) }) : null,
     recorrenciaAntiga: c.recorrencia || c.recorrenciasLocais.some((r) => r.ativa),

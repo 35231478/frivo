@@ -24,7 +24,7 @@ export const OPCOES_CONFIG: Record<string, readonly string[]> = {
   ],
   comissoes: ["Pagamento das comissões", "Teto mensal"],
   "faturar-mes": ["Dia de corte", "Gerar as faturas sozinho"],
-  cobrancas: ["Multa por atraso (%)", "Juros ao mês (%)"],
+  cobrancas: ["Multa por atraso", "Juros ao mês"],
   "regua-cobranca": ["Mandar os lembretes automáticos por e-mail", "Quando mandar", "Clientes fora da régua"],
   "despesas-reembolso": ["Quando reembolsar", "Exigir a OS", "Exigir a foto do cupom", "Dia do salário"],
   "dados-fiscais": ["Certificado digital A1", "Inscrição municipal", "Regime tributário", "Reforma tributária (IBS/CBS)"],

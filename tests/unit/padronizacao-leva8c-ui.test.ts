@@ -200,12 +200,17 @@ describe("importar planilha", () => {
   });
 
   it("uma linha de cada: singular na prévia", async () => {
-    previa({ total: 3, novos: 1, atualizar: 1, erros: 1, gravaveis: 2 });
+    previa({ total: 2, novos: 1, atualizar: 1, erros: 0, gravaveis: 2 });
     await montarImportar();
     await anexar($('input[type="file"]'), planilha());
     const t = tela();
     expect(t).toContain("1 colaborador novo");
-    expect(t).toContain("1 linha com erro fica de fora");
+    // Tudo ou nada (#1418): com uma linha em erro, a confirmação fecha e diz o que corrigir
+    await act(async () => root?.unmount());
+    previa({ total: 3, novos: 1, atualizar: 1, erros: 1, gravaveis: 2 });
+    await montarImportar();
+    await anexar($('input[type="file"]'), planilha());
+    expect(tela()).toContain("Corrija a linha marcada");
   });
 
   it("confirmar grava e o resultado também fala no plural escrito", async () => {

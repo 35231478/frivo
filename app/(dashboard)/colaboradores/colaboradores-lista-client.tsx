@@ -27,7 +27,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { textoSemNotificacoes } from "@/lib/push/regras-app";
 import { toast } from "@/components/ui/avisos";
 import type { FiltrosColaboradores, OrdemColaboradores } from "@/lib/colaborador-listagem";
-import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { Button } from "@/components/ui/button";
 import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/colaborador/funcao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
@@ -37,7 +37,7 @@ export type ColaboradorLinha = {
   id: string; nome: string; funcao: string; funcaoLabel: string; cargo: string | null;
   telefone: string; email: string | null; ativo: boolean; status: string; demitidoEm?: string | null; especialidades: string[];
   /** Colunas opcionais do Field. O CPF vem nulo para quem não gerencia a equipe */
-  cpf?: string | null; admitidoEm?: string | null;
+  cpf?: string | null; endereco?: string | null; admitidoEm?: string | null;
   foto: string | null; equipes: { id: string; nome: string; cor: string }[]; lider: boolean; semEquipe: boolean;
   atividades: number; documento: { nome: string; data: string; vencido: boolean } | null;
   /** Aviso obrigatório pela empresa e o celular não recebe: há quantos dias (null = recebe, ou nada é obrigatório) */
@@ -340,6 +340,7 @@ const COLUNAS: ColunaPro[] = [
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
   { id: "cpf", titulo: "CPF", largura: 130, classe: "truncate", oculta: true },
   { id: "email", titulo: "E-mail", largura: 190, classe: "truncate", oculta: true },
+  { id: "endereco", titulo: "Endereço", largura: 240, classe: "truncate", oculta: true },
   { id: "admissao", titulo: "Admissão", largura: 96, oculta: true },
   { id: "demissao", titulo: "Demissão", largura: 96, oculta: true },
   { id: "acoes", titulo: "Editar", fixa: true, largura: 60, alinhar: "direita", classe: "py-0.5" },
@@ -384,6 +385,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
             status: <StatusColaboradorSelo status={c.status} demitidoEm={c.demitidoEm} />,
             cpf: c.cpf ? <span className="tabular-nums" data-cpf>{formatarCpfCnpj(c.cpf)}</span> : <span className="text-ink-subtle">—</span>,
             email: c.email ? <span className={PLANILHA.apagado} title={c.email}>{c.email}</span> : <span className="text-ink-subtle">—</span>,
+            endereco: c.endereco ? <span className={PLANILHA.apagado} title={c.endereco}>{c.endereco}</span> : <span className="text-ink-subtle">—</span>,
             admissao: c.admitidoEm ? <span className={PLANILHA.data}>{formatarData(c.admitidoEm)}</span> : <span className="text-ink-subtle">—</span>,
             demissao: c.demitidoEm ? <span className={PLANILHA.data}>{formatarData(c.demitidoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: (

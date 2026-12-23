@@ -8,7 +8,7 @@ import { inadimplentesDaEmpresa, resolvidasDaEmpresa } from "@/lib/financeiro/in
 import { ehAbaInadimplentes, ehFaixaAtraso } from "@/lib/financeiro/inadimplentes";
 import { InadimplentesView } from "@/components/financeiro/inadimplentes-view";
 
-export const metadata: Metadata = { title: "Análise de inadimplentes" };
+export const metadata: Metadata = { title: "Inadimplentes" };
 
 /**
  * Análise de inadimplentes (docs/financeiro/relatorios.md): as contas a receber vencidas em aberto por cliente, com os

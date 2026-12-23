@@ -3,6 +3,7 @@
  * OS igual ao Field, parte 3, num DOM de verdade (happy-dom), API simulada:
  *  - aba Formulários: "Tipo de formulário", Responder, a busca, Atualizar, os cartões (situação, pontos, nome, Público
  *    ou Privado, quem respondeu e editou), "Respostas (n)" com as perguntas numeradas, as opções e "(0 pts.)", as fotos;
+ *    corrigir as respostas, as fotos e as legendas ali mesmo; a atividade concluída fica só leitura, com o motivo;
  *    Visibilidade + Salvar e Arquivar gravam o estado; "Equipamentos da visita" leva à visita; sem editar, só olha;
  *  - aba Anexos: "Lista de anexos (n/20)", a faixa do limite, a grade com "Sem título" e a assinatura, a busca e o
  *    "Adicionar anexo" com foto ou documento; as fotos por equipamento ficam recolhidas embaixo.
@@ -71,7 +72,7 @@ async function escolher(el: Element | null, v: string) {
   await esperar();
 }
 async function digitar(el: Element | null, v: string) {
-  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { Object.getOwnPropertyDescriptor(el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
   await esperar();
 }
 
@@ -92,7 +93,7 @@ describe("aba Formulários (igual ao Field)", () => {
     expect(onContagem).toHaveBeenCalledWith(2);
     expect($$("[data-cartao-formulario]").map((c) => c.getAttribute("data-cartao-formulario"))).toEqual(["chk:a1:e1", "feq:a1:e2:fv"]);
     const primeiro = $("[data-cartao-formulario='chk:a1:e1']")!;
-    expect(txt(primeiro)).toContain("Respondido");
+    expect(txt(primeiro)).toContain("Concluído");
     expect(txt(primeiro)).toContain("Pontos: 0");
     expect(txt(primeiro)).toContain("Split sala 2");
     expect(txt(primeiro)).toContain("Público");
@@ -102,7 +103,6 @@ describe("aba Formulários (igual ao Field)", () => {
     expect(txt($("[data-titulo-respostas]"))).toBe("Respostas (2)");
     expect(txt($("[data-pergunta='1']"))).toContain("1. Filtro limpo");
     // o checklist não pontua: as opções aparecem sem "(0 pts.)"
-    expect(txt($("[data-pergunta='1']"))).toContain("1. Filtro limpoOKAtençãoNão se aplica");
     expect(txt($("[data-pergunta='1']"))).not.toContain("pts.");
     expect($("[data-pergunta='1'] [data-opcao-marcada]")?.textContent).toContain("OK");
     expect($("[data-pergunta='1'] [data-fotos-pergunta] img")?.getAttribute("src")).toBe("/f1");
@@ -154,6 +154,73 @@ describe("aba Formulários (igual ao Field)", () => {
     await act(async () => { caixa!.click(); }); await esperar();
     expect($$("[data-cartao-formulario]").map((c) => c.getAttribute("data-cartao-formulario"))).toEqual(["chk:a1:e1", "feq:a1:e2:fv"]);
     expect($("[data-mostrar-arquivados]")).toBeNull();
+  });
+
+  /** O checklist com o que a edição precisa: um item respondido, uma medição e uma foto */
+  function comEditor(extra: Partial<FormularioDaOs> = {}) {
+    const [f] = lista;
+    f.editavel = true; f.fotosGerais = []; f.fotosRestantes = 39;
+    const item = { de: "item" as const, calculada: false, pedirObservacao: false, pedirFoto: true, esperado: null, observacao: null };
+    f.perguntas[0].editor = { ...item, tipo: "OK_ATENCAO_NA", status: "OK", valor: null, unidade: null };
+    f.perguntas[1].editor = { ...item, tipo: "MEDICAO", status: null, valor: 22.4, unidade: "A", pedirFoto: false };
+    Object.assign(f, extra);
+  }
+
+  it("corrige as respostas ali mesmo: a opção, a medição e a legenda vão no Salvar, num pedido só de respostas", async () => {
+    comEditor();
+    await montarFormularios();
+    expect($<HTMLButtonElement>("[data-salvar-formulario]")!.disabled).toBe(true);
+    await clicar($("[data-pergunta='1'] [data-opcao='Atenção']"));
+    expect(txt($("[data-pergunta='1'] [data-opcao-marcada]"))).toBe("Atenção");
+    // a Atenção pede a observação
+    expect($("[data-pergunta='1'] [data-observacao-editar]")).not.toBeNull();
+    await digitar($("[data-valor-medicao]"), "23,1");
+    await digitar($("[data-pergunta='1'] [data-legenda-foto]"), "Filtro antes da limpeza");
+    await clicar($("[data-salvar-formulario]"));
+    expect(chamadas.find((c) => c.metodo === "PATCH")).toMatchObject({ url: "/api/ordens/os1/fotos/f1?origem=EXECUCAO", corpo: { legenda: "Filtro antes da limpeza" } });
+    // gravada: continua na tela, sem esperar a OS recarregar as fotos
+    expect($<HTMLTextAreaElement>("[data-pergunta='1'] [data-legenda-foto]")!.value).toBe("Filtro antes da limpeza");
+    expect($<HTMLButtonElement>("[data-salvar-formulario]")!.disabled).toBe(true);
+    expect(chamadas.filter((c) => c.metodo === "PUT")).toEqual([
+      { url: "/api/ordens/os1/formularios/respostas", metodo: "PUT", corpo: { chave: "chk:a1:e1", respostas: [{ id: "i1", status: "ATENCAO" }, { id: "i2", valor: 23.1 }] } },
+    ]);
+    // a lista se refaz no servidor
+    expect(chamadas.filter((c) => c.url === "/api/ordens/os1/formularios")).toHaveLength(2);
+    expect(avisos.toast).toHaveBeenCalledWith("Formulário salvo.");
+  });
+
+  it("número inválido não sai da tela: o aviso fica na pergunta e nada é gravado", async () => {
+    comEditor();
+    await montarFormularios();
+    await digitar($("[data-valor-medicao]"), "vinte");
+    await clicar($("[data-salvar-formulario]"));
+    expect(txt($("[data-pergunta='2'] [data-erro-pergunta]"))).toContain("Informe um número");
+    expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+  });
+
+  it("excluir a foto pede confirmação e grava na hora; trocar de cartão com resposta sem salvar pergunta antes", async () => {
+    comEditor();
+    await montarFormularios();
+    expect(txt($("[data-pergunta='1'] [data-imagens-restantes]"))).toBe("Você ainda pode adicionar 39 imagens.");
+    await clicar($("[data-foto-pergunta='f1'] [data-excluir-imagem]"));
+    expect(chamadas.find((c) => c.metodo === "DELETE")?.url).toBe("/api/ordens/os1/fotos/f1?origem=EXECUCAO");
+    await clicar($("[data-pergunta='1'] [data-opcao='Não se aplica']"));
+    avisos.confirmar.mockResolvedValueOnce(false);
+    await clicar($("[data-cartao-formulario='feq:a1:e2:fv']"));
+    expect(txt($("[data-titulo-respostas]"))).toBe("Respostas (2)");
+    await clicar($("[data-cartao-formulario='feq:a1:e2:fv']"));
+    expect(txt($("[data-titulo-respostas]"))).toBe("Respostas (1)");
+  });
+
+  it("atividade concluída: só leitura, com o motivo e o caminho para a atividade", async () => {
+    comEditor({ editavel: false, motivoTravado: "Atividade concluída." });
+    const { onVerVisita } = await montarFormularios();
+    expect(txt($("[data-motivo-travado]"))).toContain("Atividade concluída.");
+    expect($<HTMLButtonElement>("[data-pergunta='1'] [data-opcao='Atenção']")!.disabled).toBe(true);
+    expect($("[data-valor-medicao]")).toBeNull();
+    expect($("[data-excluir-imagem]")).toBeNull();
+    await clicar($("[data-ver-atividade]"));
+    expect(onVerVisita).toHaveBeenCalledWith("a1");
   });
 
   it("sem editar: só olha (sem Responder, Arquivar e Salvar)", async () => {
