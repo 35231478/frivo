@@ -16,6 +16,7 @@ import { whereClientes, whereContratos, whereFornecedoresAvulsos, whereMedicoes,
 import { lerPeriodo } from "@/lib/periodo";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { ocultaDadosPessoais, pode, type Acao } from "@/lib/permissoes";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
@@ -302,7 +303,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
       return [["Número", "Cliente", "CPF/CNPJ", "Tipo", "Referência", "Situação", "Valor (R$)", "Retenções (R$)", "A receber (R$)", "Criada em"],
         ...rs.map((r) => {
           const semAprovacao = faturaSemAprovacao({ ...r, tipoFaturamento: r.cliente.tipoFaturamento });
-          return [numeroFatura(r.numero), r.cliente.nomeFantasia ?? r.cliente.nome, documentoCsv(r.cliente.cpfCnpj), r.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[r.tipo] ?? r.tipo,
+          return [numeroFatura(r.numero), nomeExibido(r.cliente), documentoCsv(r.cliente.cpfCnpj), r.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[r.tipo] ?? r.tipo,
             r.mes ? `${nomeMes(r.mes)}/${r.ano}` : "", rotuloStatusMedicao({ ...r, semAprovacao }, LABELS_STATUS_MEDICAO),
             n(r.valorLiquido), n(r.valorRetencoes), n(Math.round((Number(r.valorLiquido) - Number(r.valorRetencoes)) * 100) / 100), d(r.criadoEm)];
         })];

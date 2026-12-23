@@ -2,6 +2,7 @@
 
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CampoBusca, ListaVazia, Paginacao, SelectFiltro, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
@@ -180,6 +181,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           </div>
         ) : (<>
         {/* Celular: os contadores e um cartão por contrato */}
+        <LugarBarraCartoes tela="contratos" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {contratos.map((ct) => (
             <li key={ct.id} data-cartao={ct.id} className={cn("flex items-start gap-3 px-4 py-3", ct.vencido && "bg-atrasado-claro/60", (ct.status === "ENCERRADO" || ct.status === "CANCELADO") && "opacity-60")}>
@@ -219,7 +221,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 200, classe: "truncate" },
             // 1366: as colunas do dia a dia à vista; Frequência, Valor/ano e Próxima OS ligam no menu Colunas
             { id: "frequencia", titulo: "Frequência", largura: 128, oculta: true },
-            { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 164, alinhar: "direita" },
+            { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 172, alinhar: "direita" },
             { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
             ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 172 }] : []),
             { id: "fim", titulo: "Data de término", ordenar: "dataFim", largura: 150 },

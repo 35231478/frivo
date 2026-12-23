@@ -39,10 +39,12 @@ export const VARIAVEIS_DISPONIVEIS = [
   "mensagem_pacote", "link_pacote",
   // NFS-e "Enviar por e-mail" (Frente F, item 3b): o número da nota e a referência
   "numero_nota", "referencia",
-  // Contratos › Reajustes: a carta de reajuste
-  "valor_atual", "valor_novo", "indice_reajuste", "percentual_reajuste",
   // Auditoria Field, lote 9: a nova data da visita remarcada pela lista de Atividades
   "data_visita",
+  // Contratos › Reajustes: a carta de reajuste
+  "valor_atual", "valor_novo", "indice_reajuste", "percentual_reajuste",
+  // Enviar lembrete dos Inadimplentes: como pagar pela chave PIX da empresa (já em HTML)
+  "pix_empresa",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -75,6 +77,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "COBRANCA_ATRASO", nome: "Cobrança em atraso", assunto: "Cobrança em atraso — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong> (<strong>{{valor}}</strong>), com vencimento em {{vencimento}}, está em aberto. O pagamento pode ser feito pelo botão abaixo.</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
     botaoLabel: "Ver cobrança", botaoVar: "link_boleto" },
+  // Prova das funções (68): o "Enviar por e-mail" dos Inadimplentes, uma mensagem só com as vencidas escolhidas
+  { tipo: "LEMBRETE_CONTAS_VENCIDAS", nome: "Lembrete de contas vencidas (Inadimplentes)", assunto: "Cobranças em aberto — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>Consta em aberto, com vencimento já passado:</p>{{lista_pendencias}}<p>Total em aberto: <strong>{{total_pendente}}</strong></p>{{pix_empresa}}<p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>` },
   // Varredura POR-20: para o cliente, a cobrança do mês é a "fatura" (no portal, no e-mail e no WhatsApp)
   { tipo: "MEDICAO_DISPONIVEL", nome: "Fatura do mês disponível", assunto: "Fatura de {{mes_referencia}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A fatura de <strong>{{mes_referencia}}</strong>, no valor de <strong>{{valor}}</strong>, está disponível para conferência e aprovação.</p>`,
@@ -111,6 +116,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "PACOTE_CONTADOR", nome: "Pacote mensal do contador", assunto: "Pacote do contador de {{mes_referencia}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("usuario_nome")}<p>Segue o pacote de <strong>{{mes_referencia}}</strong> de <strong>{{empresa_nome}}</strong>.</p><p>Ele traz o XML e o PDF das notas emitidas e recebidas, a DRE e a relação de contas a receber e a pagar do mês.</p>{{mensagem_pacote}}<p style="${APOIO}">O LEIA-ME do pacote diz o que há em cada pasta.</p>`,
     botaoLabel: "Baixar o pacote", botaoVar: "link_pacote" },
+  // NF-e de produto › Ações › Enviar NF-e ao contador: só as notas do período da tela, em anexo
+  { tipo: "NFE_CONTADOR", nome: "NF-e ao contador", assunto: "NF-e de {{mes_referencia}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("usuario_nome")}<p>Seguem o XML e o DANFE das NF-e de <strong>{{mes_referencia}}</strong> de <strong>{{empresa_nome}}</strong>.</p>{{mensagem_pacote}}` },
   { tipo: "DOCUMENTACAO_EQUIPE", nome: "Documentação da equipe", assunto: "Documentação da equipe — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue a documentação da equipe de <strong>{{empresa_nome}}</strong> que atende a sua empresa.</p><p>Os arquivos estão organizados em pastas e podem ser baixados um a um ou todos de uma vez, pelo botão abaixo.</p><p style="${APOIO}">O link vale até {{validade_link}}. Depois disso, peça um novo respondendo a este e-mail.</p>`,
     botaoLabel: "Abrir a documentação", botaoVar: "link_documento" },
@@ -216,7 +224,7 @@ export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["CONTRATO_ASSINATUR
 export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));
 
 /** Os campos que já chegam em HTML (montados pelo sistema); todo o resto é texto e entra escapado no corpo */
-export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto", "mensagem_pacote"]);
+export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto", "pix_empresa", "mensagem_pacote"]);
 
 export const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
@@ -225,6 +233,17 @@ export function blocoPixDoBoleto(copiaECola: string | null | undefined): string 
   const c = copiaECola?.trim();
   if (!c) return "";
   return `<p>Ou pague por Pix, com o código copia e cola:</p><p style="font-family:monospace;font-size:12px;word-break:break-all">${escaparHtml(c)}</p>`;
+}
+
+/** As cobranças vencidas do lembrete, uma por linha, escapadas */
+export function listaDeCobrancas(itens: readonly { descricao: string; numero: string; valor: string; vencimento: string }[]): string {
+  return `<ul>${itens.map((i) => `<li>${escaparHtml(`${i.descricao.trim()} (${i.numero}): ${i.valor}, venceu em ${i.vencimento}`)}</li>`).join("")}</ul>`;
+}
+
+/** A chave PIX da empresa no lembrete; sem chave cadastrada: nada */
+export function blocoPixDaEmpresa(chave: string | null | undefined): string {
+  const c = chave?.trim();
+  return c ? `<p>Chave PIX: <strong>${escaparHtml(c)}</strong></p>` : "";
 }
 
 /** O prazo pronto para a frase: "hoje", "amanhã", "em 3 dias" (nunca "em 0 dias" ou "em 1 dias") */

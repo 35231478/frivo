@@ -8,6 +8,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
 import { Stepper } from "@/components/ui/stepper";
 import { Dica } from "@/components/ui/dica";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
@@ -311,7 +312,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
               <>
                 <FormField label="Cliente" required>
                   <div data-cliente>
-                    <ClienteCombobox soDoTipo value={unico?.clienteId ?? ""} initialLabel={unico?.clienteNome} onChange={(id, c) => escolherCliente(id, c ? c.nomeFantasia ?? c.nome : "")} />
+                    <ClienteCombobox soDoTipo value={unico?.clienteId ?? ""} initialLabel={unico?.clienteNome} onChange={(id, c) => escolherCliente(id, c ? nomeExibido(c) : "")} />
                   </div>
                 </FormField>
                 {unico && blocoQuem(unico)}
@@ -320,7 +321,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
               <>
                 <FormField label="Clientes do lote" required hint={`Até ${CLIENTES_NO_LOTE_MAX} por vez. Cada cliente recebe o próprio link.`}>
                   <div data-cliente-lote>
-                    <ClienteCombobox soDoTipo key={chaveCombo} value="" onChange={(id, c) => escolherCliente(id, c ? c.nomeFantasia ?? c.nome : "")} />
+                    <ClienteCombobox soDoTipo key={chaveCombo} value="" onChange={(id, c) => escolherCliente(id, c ? nomeExibido(c) : "")} />
                   </div>
                 </FormField>
                 {destinos.length > 0 && (

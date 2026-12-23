@@ -24,6 +24,7 @@ import { registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 export { recebidoDoItem };
 import { formatarMoeda } from "@/lib/utils";
+import { hojeDiaCivil } from "@/lib/fuso";
 
 type Tx = Prisma.TransactionClient;
 export class ErroRecebimento extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
@@ -137,6 +138,8 @@ export async function receberPedido(p: { empresaId: string; usuarioId: string; p
             empresaId, numero: numeros[k], fornecedorId: pedido.fornecedor.id, fornecedor: pedido.fornecedor.nome, fornecedorCnpj: pedido.fornecedor.documento,
             descricao: `Compra ${pedido.numero}`, ...(parcelas.length > 1 && { parcelaNumero: k + 1, parcelaTotal: parcelas.length }),
             valorTotal: pa.valor, valorPago: 0, saldoRestante: pa.valor, status: "PENDENTE", dataVencimento: new Date(`${pa.vencimento}T12:00:00.000Z`),
+            // Competência: o dia da compra recebida (como no Conta Azul), não o vencimento de cada parcela
+            dataCompetencia: hojeDiaCivil(),
             // Sem pedidoCompraId: a NF do resto do pedido recusa vincular pedido com "conta lançada à mão" (lib/compras/notas).
             // O elo com o pedido é o recebimento (recebimentoCompraId → pedido).
             recebimentoCompraId: rec.id, contaBancariaId,

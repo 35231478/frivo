@@ -347,6 +347,10 @@ const SEM_LIGACAO: Prisma.NotaRecebidaWhereInput = { notaCompraId: null, OR: [{ 
 const naSituacao = (s: SituacaoRecebida): Prisma.NotaRecebidaWhereInput =>
   s === "A_INFORMAR" ? { OR: [{ situacao: "A_INFORMAR" }, SEM_LIGACAO] } : { situacao: s, NOT: SEM_LIGACAO };
 
+/** As notas válidas que ainda não estão em Contas a pagar nem em Notas de compra (o alerta da Frivo IA): o filtro "A informar" */
+export const whereNotasSemDespesa = (empresaId: string): Prisma.NotaRecebidaWhereInput =>
+  ({ AND: [{ empresaId, situacaoFiscal: { not: "CANCELADA" } }, naSituacao("A_INFORMAR")] });
+
 export async function carregarRecebidas(empresaId: string, sp: ParamsUrl, agora = new Date()) {
   const filtros = lerFiltrosRecebidas(sp, agora);
   const base = whereRecebidas(empresaId, filtros, filtros.tipo);

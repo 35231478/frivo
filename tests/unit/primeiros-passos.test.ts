@@ -1,0 +1,67 @@
+/** PRIMEIROS PASSOS (empresa nova): as regras puras — o corte pela data, os itens (no máximo 6), o próximo, o que some. */
+import { describe, expect, it } from "vitest";
+import { empresaNova, HREF_EU_ATENDO, montarPrimeirosPassos, PRIMEIROS_PASSOS_DESDE, resumirPrimeirosPassos, type ContagemPrimeirosPassos } from "@/lib/implantacao/primeiros-passos";
+import { completarVazios, sugestaoComEndereco } from "@/lib/cadastros/autofill-cnpj";
+import { conferirEFaturar } from "@/lib/os/painel-conferir";
+import { tudoFaturado } from "@/lib/faturamento/fatura";
+
+const NADA: ContagemPrimeirosPassos = {
+  dadosEmpresa: false, comApp: false, euAtendo: false, orcamento: null, aguardandoAprovacao: null, osSemVisita: null, temOs: false, temVisita: false, osConcluida: false, recebeu: false,
+};
+const TUDO = { equipe: true, orcamentos: true, ordens: true, financeiro: true };
+const passos = (c: Partial<ContagemPrimeirosPassos> = {}, pode = TUDO) => montarPrimeirosPassos({ ...NADA, ...c }, pode);
+
+describe("Primeiros passos", () => {
+  it("só a empresa criada a partir do corte é nova; a que já usava o Frivo, não", () => {
+    expect(empresaNova(new Date(PRIMEIROS_PASSOS_DESDE.getTime() - 1))).toBe(false);
+    expect(empresaNova(PRIMEIROS_PASSOS_DESDE)).toBe(true);
+    expect(empresaNova(null)).toBe(false);
+  });
+  it("6 itens, na ordem do trabalho, com um próximo só e título curto", () => {
+    expect(passos().map((p) => p.id)).toEqual(["empresa", "campo", "orcamento", "agendar", "concluir", "receber"]);
+    expect(passos().every((p) => p.titulo.length <= 40)).toBe(true);
+    expect(resumirPrimeirosPassos(passos({ dadosEmpresa: true }))).toMatchObject({ feitos: 1, total: 6, proximo: { id: "campo" } });
+  });
+  it("quem trabalha sozinho tem o segundo caminho; com a própria ficha, a OS conclui no app", () => {
+    const campo = (c: Partial<ContagemPrimeirosPassos>) => passos(c).find((p) => p.id === "campo")!;
+    expect(campo({}).outro?.href).toBe(HREF_EU_ATENDO);
+    expect(campo({ euAtendo: true }).outro).toBeUndefined();
+    expect(passos({ euAtendo: true }).find((p) => p.id === "concluir")!.href).toBe("/tecnico");
+  });
+  it("orçamento esperando resposta leva à aprovação; a OS sem visita leva à própria OS", () => {
+    expect(passos({ orcamento: { id: "o1" }, aguardandoAprovacao: { id: "o1" } }).find((p) => p.id === "orcamento")).toMatchObject({ feito: false, href: "/orcamentos/o1" });
+    expect(passos({ temOs: true }).find((p) => p.id === "orcamento")!.feito).toBe(true);
+    expect(passos({ temOs: true, osSemVisita: { id: "s1" } }).find((p) => p.id === "agendar")!.href).toBe("/ordens/s1");
+  });
+  it("sem a permissão, o item não aparece; tudo feito, o cartão some", () => {
+    expect(passos({}, { ...TUDO, financeiro: false }).map((p) => p.id)).not.toContain("receber");
+    expect(resumirPrimeirosPassos(passos({ dadosEmpresa: true, comApp: true, temOs: true, temVisita: true, osConcluida: true, recebeu: true }))).toBeNull();
+    expect(resumirPrimeirosPassos([])).toBeNull();
+  });
+});
+
+describe("Empresa nova: o que a Receita já trouxe não se digita de novo", () => {
+  it("o cadastro rápido do cliente aproveita o endereço, com a rua no campo que o CEP também preenche", () => {
+    expect(sugestaoComEndereco({ nome: "PADARIA LTDA", cep: "74083-010", endereco: " RUA 10 ", numero: "45", bairro: "", cidade: "GOIANIA", estado: "GO", optanteSimples: true }))
+      .toEqual({ nome: "PADARIA LTDA", cep: "74083-010", logradouro: "RUA 10", numero: "45", cidade: "GOIANIA", estado: "GO" });
+    expect(sugestaoComEndereco(null)).toEqual({});
+  });
+  it("em Dados da empresa, só o que está vazio", () => {
+    expect(completarVazios({ nome: "Clima", telefone: "", email: null }, { nome: "OUTRO", telefone: "(62) 3333-0000", email: "a@b.c" }, ["nome", "telefone", "email"]))
+      .toEqual({ telefone: "(62) 3333-0000", email: "a@b.c" });
+  });
+});
+
+describe("OS que veio do orçamento já faturado", () => {
+  it("o painel Conferir só aprova: não oferece faturar o que já está em fatura", () => {
+    const quem = { conferir: true, faturar: true, concluir: true }, os = { contrato: false, nadaACobrar: false };
+    expect(conferirEFaturar(quem, os)).toBe(true);
+    expect(conferirEFaturar(quem, { ...os, jaFaturada: true })).toBe(false);
+  });
+  it("tudo faturado é o saldo zerado, e não a fatura em partes nem a origem sem fatura", () => {
+    expect(tudoFaturado({ total: 250, faturado: 250 })).toBe(true);
+    expect(tudoFaturado({ total: 250, faturado: 100 })).toBe(false);
+    expect(tudoFaturado({ total: 250, faturado: 0 })).toBe(false);
+    expect(tudoFaturado(null)).toBe(false);
+  });
+});

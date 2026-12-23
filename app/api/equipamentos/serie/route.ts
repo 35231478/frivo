@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prisma } from "@/lib/prisma";
 import { descricaoEquipamento } from "@/lib/equipamento-descricao";
 
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest) {
       id: e.id,
       descricao: descricaoEquipamento(e),
       fabricanteModelo: [e.marca, e.modelo].filter(Boolean).join(" "),
-      local: [e.unidade?.cliente?.nomeFantasia ?? e.unidade?.cliente?.nome, e.unidade?.nome, e.localizacao].filter(Boolean).join(" › "),
+      local: [e.unidade?.cliente ? nomeExibido(e.unidade.cliente) : null, e.unidade?.nome, e.localizacao].filter(Boolean).join(" › "),
       ativo: e.ativo,
     })),
   });

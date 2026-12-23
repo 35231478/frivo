@@ -81,7 +81,8 @@ describe("relatório de vistoria", () => {
   it("cliente pessoa física: CPF", () => {
     documento({ cliente: { ...CLIENTE, cpfCnpj: "123.456.789-09" } });
     expect(texto()).toMatch(/CPF/);
-    expect(texto()).not.toMatch(/CNPJ\b(?! 11)/);
+    // o único CNPJ é o da empresa: no cabeçalho e no rodapé de cada página impressa (o CSS da página usa \a0)
+    expect(texto()).not.toMatch(/CNPJ(?!(?:\s|\\a0 )11\.222)/);
   });
 
   it("resumo no topo: totais, escopo e a tabela numerada (com defeito primeiro) que leva a cada equipamento; quem acompanhou na execução", () => {

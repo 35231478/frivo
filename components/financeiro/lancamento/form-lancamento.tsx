@@ -30,6 +30,7 @@ import {
   type ConfigRepeticao, type RegraComFim,
 } from "@/lib/financeiro/recorrencia";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { ROTULO_BAIXA, diaDaBaixa, motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { GradeRetencoes, alvoDasLinhas, detalheDasLinhas, linhasCompletas, linhasIniciais, type LinhasRetencao } from "@/components/medicao/medicao-retencoes";
 import { motivoRetencaoInvalida } from "@/lib/financeiro/retencoes";
@@ -252,6 +253,8 @@ export interface FormLancamentoProps {
   copia?: CamposDaConta;
   /** Ler documento (Frivo IA, Fase 2): a Nova abre com o que foi lido, cada campo marcado (lido, conferir, não achado) */
   documento?: PreenchimentoDocumento;
+  /** O arquivo que já entra no Anexo sem ter sido lido (compartilhado do celular) */
+  anexoInicial?: File | null;
   /** Depois de gravar (antes de sair ou de abrir a próxima): quem abriu pela leitura limpa o que leu */
   aoSalvar?: () => void;
   /** Para onde o Salvar leva (padrão: a lista). O Importar com ajuda da IA volta para a fila de documentos */
@@ -267,6 +270,11 @@ export interface FormLancamentoProps {
    * "Valor" é o da nota e a conta sai pelo líquido. `aliquotaIss`: a da empresa (a grade já a traz, desmarcada)
    */
   retencao?: { aliquotaIss: number | null; regra?: RegraRetencao | null };
+  /**
+   * A Nova por cima de outra tela (a conciliação bancária): Voltar volta para ela e salvar devolve o id da conta
+   * criada, sem ir para a lista. Uma conta só: sem parcelar, repetir nem o Salvar ▾; o cliente é opcional, como lá.
+   */
+  noPainelNova?: { onVoltar: () => void; onCriada: (id: string) => void };
 }
 
 /**
@@ -275,8 +283,8 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, voltarPara, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao }: FormLancamentoProps) {
-  const cfg = CONFIG_LANCAMENTO[tipo];
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, anexoInicial, aoSalvar, voltarPara, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao, noPainelNova }: FormLancamentoProps) {
+  const cfg = noPainelNova ? { ...CONFIG_LANCAMENTO[tipo], contraparteObrigatoria: false } : CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
@@ -285,7 +293,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   // Empilhado no detalhe (noPainel), o Esc é da camada do painel
   // Na tela cheia (components/ui/tela-cheia.tsx), o Esc, o X e o Voltar são dela: voltam para a tela de onde a pessoa veio
   const telaCheia = useTelaCheia();
-  const naPagina = !edicao?.noPainel && !telaCheia;
+  const voltarNoPainel = edicao?.noPainel?.onVoltar ?? noPainelNova?.onVoltar;
+  const naPagina = !voltarNoPainel && !telaCheia;
   useEffect(() => {
     if (!naPagina || salvando) return;
     const tecla = (e: KeyboardEvent) => {
@@ -336,7 +345,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const upd = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela). O documento
   // lido pelo Ler documento já entra aqui (a pessoa pode tirar antes de salvar)
-  const [anexos, setAnexos] = useState<File[]>(() => (cfg.temAnexo && comDocumento && documento?.arquivo ? [documento.arquivo] : []));
+  const [anexos, setAnexos] = useState<File[]>(() => (!cfg.temAnexo ? [] : comDocumento && documento?.arquivo ? [documento.arquivo] : anexoInicial ? [anexoInicial] : []));
   const escolherAnexos = (lista: File[]) => {
     const { aceitos, erro } = conferirArquivos(lista);
     erros.definirCampo("anexos", erro);
@@ -350,6 +359,15 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const vencimento = f.vencimento ?? vencimentoPadrao(f.competencia, f.parcelamento);
   const intervalo: IntervaloParcelas = f.intervalo === "DIAS" ? { tipo: "DIAS", dias: Number(f.dias) } : { tipo: "MENSAL" };
   const motivoIntervalo = parcelado ? motivoIntervaloInvalido(intervalo) : null;
+
+  // "Pago" (despesa) e "Recebido" (receita), como no Conta Azul: só à vista, sem repetir. A data segue o vencimento (até
+  // hoje) enquanto a pessoa não escolher outra
+  const lado = tipo === "receita" ? "receber" : "pagar";
+  const aceitaBaixa = !edicao && !repetir && !parcelado;
+  const [baixado, setBaixado] = useState(false);
+  const [diaBaixa, setDiaBaixa] = useState<string | null>(null);
+  const comBaixa = aceitaBaixa && baixado;
+  const baixaEm = diaBaixa ?? diaDaBaixa(vencimento, chaveHojeBR());
 
   // Retenções na fonte (Nova receita): o "Valor" é o da nota; a conta, as parcelas e o rateio vão pelo líquido
   // Com a regra automática da empresa (Dados fiscais), a grade vem marcada pelo regime do cliente e pelo valor, até o
@@ -452,6 +470,10 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       if (motivo) c.retencao = motivo;
     }
     if (cfg.temNsu && f.informarNsu && !f.nsu.trim()) c.nsu = "Informe o NSU ou desmarque a opção.";
+    if (comBaixa) {
+      const m = motivoBaixaAoLancar(lado, { dia: baixaEm, contaBancariaId: f.contaBancariaId, parcelado, repetindo: repetir });
+      if (m) c[m.campo] = m.erro;
+    }
     // A regra só se confere com o resto em ordem (a descrição, o valor e as datas já têm o erro no campo deles)
     if (regra && f.competencia && !c.descricao && !c.valor) {
       const motivo = motivoRegraComFim({ ...regra, descricao: f.descricao, valor: f.valor }, "Informe a descrição.");
@@ -516,10 +538,13 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           ...dados,
           ...(repetir && { repeticao: { ...f.repeticao, ...(diaCobranca && { diaVencimento: diaCobranca }) } }),
         }, typeof extras === "function" ? extras(estado) : extras),
+        ...(comBaixa && { baixaEm }),
         ...(comRetencao && { retencao: { valorBruto: f.valor, aliquotas: alvoDasLinhas(linhasRet) } }),
+        ...(noPainelNova && tipo === "receita" && !f.contraparteId && { clienteId: null, semCliente: true }),
       };
       const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
+      const avisoUma = comBaixa ? ROTULO_BAIXA[lado].aviso : cfg.avisoUma;
       // Os anexos vão para a conta que o POST devolveu (no parcelado, o lançamento; na repetição, a 1ª ocorrência).
       // Arquivo que falhar não desfaz a conta: o aviso diz qual não foi
       const criada = await res.json().catch(() => null);
@@ -534,15 +559,16 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         const lista = guardarUltima(ultimas, f.repeticao);
         setUltimas(lista);
         try { window.localStorage.setItem(chaveUltimasRepeticoes(tipo), JSON.stringify(lista)); } catch { /* navegador sem armazenamento */ }
-      } else if (falhas.length) toast(avisoAnexosNaoEnviados(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma, falhas), "erro");
-      else toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
+      } else if (falhas.length) toast(avisoAnexosNaoEnviados(parcelado ? avisoParcelas(plano.length) : avisoUma, falhas), "erro");
+      else toast(parcelado ? avisoParcelas(plano.length) : avisoUma);
       marcarFormularioSalvo();
       aoSalvar?.();
+      if (noPainelNova) { if (criada?.id) noPainelNova.onCriada(criada.id); else noPainelNova.onVoltar(); return; }
       if (depois === "voltar") return sairDepoisDeSalvar();
       // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
       setAnexos([]);
       setComDocumento(false);
-      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
+      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setBaixado(false); setDiaBaixa(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -550,7 +576,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
   const botoesDoRodape = (
     <>
-            <Button type="button" variant="secondary" onClick={() => (edicao?.noPainel ? edicao.noPainel.onVoltar() : telaCheia ? telaCheia.voltar() : router.back())} disabled={salvando && !!edicao?.noPainel} data-voltar>Voltar</Button>
+            <Button type="button" variant="secondary" onClick={() => (voltarNoPainel ? voltarNoPainel() : telaCheia ? telaCheia.voltar() : router.back())} disabled={salvando && !!voltarNoPainel} data-voltar>Voltar</Button>
             {edicao?.noPainel?.informar ? (
               <div className="flex items-center justify-end gap-2 min-w-0">
                 <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" ocupado={false} dadosGatilho={{ "data-mais-salvar": "" }}
@@ -565,7 +591,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 </MenuAcoes>
                 <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
               </div>
-            ) : edicao ? (
+            ) : edicao || noPainelNova ? (
               <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
             ) : (
             <div className="inline-flex" data-salvar-dividido>
@@ -586,7 +612,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   );
   // O rodapé de antes: o cartão preso ao pé da página (e do detalhe, empilhado)
   const rodapeDaPagina = (
-    <div className={cn("sticky z-20", edicao?.noPainel ? "bottom-0" : "bottom-0 lg:bottom-4")} data-rodape-lancamento>
+    <div className={cn("sticky z-20", voltarNoPainel ? "bottom-0" : "bottom-0 lg:bottom-4")} data-rodape-lancamento>
       <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
         {botoesDoRodape}
       </div>
@@ -707,10 +733,10 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
         <section className={CARD} aria-labelledby="titulo-condicao" data-bloco="condicao">
           {/* Repetir lançamento?: no alto do cartão, logo acima do título Condição de pagamento (a posição do CA, a11) */}
-          {cfg.temRepeticao && !edicao && <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />}
+          {cfg.temRepeticao && !edicao && !noPainelNova && <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />}
           <h2 id="titulo-condicao" className={TITULO}>Condição de pagamento</h2>
-          <div className={cn("grid grid-cols-2 gap-4", parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : edicao ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
-            {edicao ? null : repetir ? (
+          <div className={cn("grid grid-cols-2 gap-4", parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : edicao || noPainelNova ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
+            {edicao || noPainelNova ? null : repetir ? (
               <FormField label="Configurações de repetição" name="repeticao" valor={f.repeticao} required className="col-span-2 lg:col-span-1">
                 <ConfiguracaoRepeticao valor={f.repeticao} ultimas={ultimas} onChange={(c) => upd("repeticao", c)} />
               </FormField>
@@ -756,13 +782,28 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </FormField>
-            <FormField label={cfg.rotuloConta} className="col-span-2 lg:col-span-1"
+            <FormField label={cfg.rotuloConta} name="contaBancariaId" valor={f.contaBancariaId} required={comBaixa} className="col-span-2 lg:col-span-1"
               hint={contaPadraoId && f.contaBancariaId === contaPadraoId ? "Conta padrão da empresa" : undefined}>
               <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
             </FormField>
           </div>
           {repetir && mostrar(encaixes.naRepeticao, estado) && <div data-encaixe="repeticao">{mostrar(encaixes.naRepeticao, estado)}</div>}
           {mostrar(encaixes.abaixoDaForma, estado) && <div data-encaixe="forma">{mostrar(encaixes.abaixoDaForma, estado)}</div>}
+          {aceitaBaixa && (
+            <div className="flex flex-wrap items-start gap-x-8 gap-y-2">
+              <div className="w-fit" data-baixa-ao-lancar>
+                <label className="inline-flex h-[38px] items-center gap-2 text-sm text-ink cursor-pointer select-none">
+                  <input type="checkbox" checked={baixado} onChange={(e) => setBaixado(e.target.checked)} data-pago />
+                  {ROTULO_BAIXA[lado].chave}
+                </label>
+              </div>
+              {comBaixa && (
+                <FormField label={ROTULO_BAIXA[lado].data} name="baixaEm" valor={baixaEm} required className="w-[190px]">
+                  <InputData value={baixaEm} onChange={setDiaBaixa} aria-label={ROTULO_BAIXA[lado].data} />
+                </FormField>
+              )}
+            </div>
+          )}
           {cfg.temNsu && <div className="space-y-3">
             <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-informar-nsu>
               <input type="checkbox" checked={f.informarNsu} onChange={(e) => upd("informarNsu", e.target.checked)} />
@@ -828,7 +869,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         {/* No celular, bottom-0: o sticky conta a partir do padding do <main> (pb-24, que já passa da barra de baixo). Com
             bottom-20 ele subia mais 80px e, no fim da rolagem, cobria o fim do último cartão (a aba Anexo) */}
                 {/* Na tela cheia, o rodapé fixo dela (Voltar à esquerda e Salvar à direita, nas bordas do conteúdo) */}
-        {edicao?.noPainel ? rodapeDaPagina : (
+        {voltarNoPainel ? rodapeDaPagina : (
           <RodapeTelaCheia fora={rodapeDaPagina}>
             <div className="flex items-center justify-between gap-3" data-rodape-lancamento="tela-cheia">{botoesDoRodape}</div>
           </RodapeTelaCheia>

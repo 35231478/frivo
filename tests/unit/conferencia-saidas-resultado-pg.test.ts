@@ -37,9 +37,10 @@ const ESPERADO = {
   e1: {
     ano: "2026", meses: ["2026-10", "2026-11", "2026-12"],
     saldo: 10105.72, contas: { "Banco Fictício": 8211.62, "Caixa da loja": 2014.6, "Cartão Fictício": -120.5 },
-    // Competência: receitas e despesas do mês, com os encargos na data da baixa
-    competencia: [[4082.34, -1252.5], [11890, -2885.5], [1279.45, -3775.4]],
-    receitaBruta: [4050, 12500, 1223.45], receitaLiquida: [4050, 11850, 1223.45], resultado: [2829.84, 9004.5, -2745.95],
+    // Competência: receitas e despesas do mês, com os encargos na data da baixa. Os 800,00 da R9, de outubro, foram
+    // renegociados em dezembro: contam em dezembro, e a venda continua em outubro
+    competencia: [[3282.34, -1252.5], [11890, -2885.5], [2079.45, -3775.4]],
+    receitaBruta: [3250, 12500, 2023.45], receitaLiquida: [3250, 11850, 2023.45], resultado: [2029.84, 9004.5, -1945.95],
     resultadoAno: 9088.39, brutaAno: 17773.45,
     // As vendas: a receita líquida do imposto retido, sem encargo
     vendas: [4050, 11850, 1223.45],
@@ -370,12 +371,12 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
       }
     });
 
-    it("vendas do mês: o gráfico da Visão geral, o relatório de vendas e o faturado da IA são os lançamentos da competência", async () => {
+    it("vendas do mês: o gráfico da Visão geral, o relatório de vendas e o faturado da IA são a competência, com a renegociada no mês da venda", async () => {
       const { dadosFaturamento } = await import("@/lib/dashboard/visao-geral-server");
       const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
       for (const [i, mes] of x.meses.entries()) {
         const c = await competenciaDaEmpresa(e, { mes }, HOJE[e]);
-        expect(soma(c.todas.filter((l) => l.tipo === "ENTRADA" && !l.encargo).map((l) => l.valor)), `competência ${mes}`).toBe(x.vendas[i]);
+        expect(soma(c.todas.filter((l) => l.tipo === "ENTRADA" && !l.encargo).map((l) => l.valor)), `competência ${mes}`).toBe(x.receitaLiquida[i]);
       }
       expect((await dadosFaturamento(e, HOJE[e])).meses.slice(9).map((m) => m.valor), "gráfico").toEqual(x.vendas);
       expect((await ia(e, "resumo_financeiro")).faturadoMes, "IA").toBe(x.vendas[2]);

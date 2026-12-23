@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { portalLoginSchema } from "@/lib/validations";
 import { apagarTentativas, conferirBloqueio, HASH_FICTICIO, ipDaRequisicao, limparTentativas, registrarTentativa } from "@/lib/acesso/limite";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { conferirTokenPortal } from "@/lib/sessao-portal";
 import { escopoDoCadastro, permissoesDoPapel, type PapelPortal } from "@/lib/portal/escopo-local";
@@ -99,7 +100,7 @@ export const {
           email: contato.email ?? email,
           name: contato.nome,
           clienteId: contato.clienteId,
-          clienteNome: contato.cliente.nomeFantasia ?? contato.cliente.nome,
+          clienteNome: nomeExibido(contato.cliente),
           empresaId: contato.cliente.empresaId,
           permissoes: permissoesDoPapel(escopo.papel, (contato.permissoes as Record<string, boolean> | null) ?? {}),
           papel: escopo.papel,

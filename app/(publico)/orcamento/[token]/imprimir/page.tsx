@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
 import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
+import { EstiloFolha } from "@/components/documento/estilo-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { orcamentoCancelado } from "@/lib/publico/cancelado";
@@ -45,13 +46,7 @@ export default async function ImprimirOrcamentoPage({
 
   return (
     <>
-      <style>{`
-        @page { size: A4; margin: 1.5cm; }
-        @media print {
-          html, body { background: white !important; }
-          .print-hide { display: none !important; }
-        }
-      `}</style>
+      <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
           {proposta ? (

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, BarChart3, Bell, ChevronDown, ChevronRight, Download, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, X,
+  BarChart3, Bell, ChevronDown, ChevronRight, Download, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, X,
 } from "lucide-react";
 import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -12,7 +12,7 @@ import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import {
-  ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, csvInadimplentes, csvResolvidas, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
+  ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, csvInadimplentes, csvResolvidas, ehFaixaAtraso, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
   hrefVencidasDoCliente, mensagemLembreteCliente, MSG_INADIMPLENTES, ROTULO_RESOLVEU, URL_INADIMPLENTES,
   type AbaInadimplentes, type AnaliseInadimplentes, type ClienteInadimplente, type ContaResolvida, type EventoCobranca, type FaixaAtraso,
   type ParcelaVencida,
@@ -21,19 +21,21 @@ import { motivoNaoMarcarPerda } from "@/lib/financeiro/perda-estorno";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { GavetaCobrancas } from "@/components/config/cobrancas-config";
 import { toast } from "@/components/ui/avisos";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 
 export interface InadimplentesViewProps {
   analise: AnaliseInadimplentes;
   /** C4: a aba Resolvidas (as vencidas resolvidas nos últimos dias) */
   resolvidas?: ContaResolvida[];
   /** Quem cobra e a chave PIX: vão no lembrete */
-  remetente?: { empresa: string; pix: string | null } | null;
+  remetente?: RemetenteLembrete | null;
   abaInicial?: AbaInadimplentes;
   /** Hoje (AAAA-MM-DD, Brasília): a data da posição e o nome da planilha */
   hoje: string;
@@ -44,11 +46,15 @@ export interface InadimplentesViewProps {
 const dia = (iso: string) => iso.split("-").reverse().join("/");
 const dias = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
 const NOME_TELA = "Inadimplentes";
+/** A etiqueta com o número de cada aba, na cor da situação (como no Conta Azul) */
+const COR_DA_ABA: Record<AbaInadimplentes, string> = {
+  atrasadas: "bg-atrasado-claro text-atrasado-texto", andamento: "bg-atencao-claro text-atencao-texto", resolvidas: "bg-ok-claro text-ok-texto",
+};
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /**
  * Inadimplentes (docs/financeiro/relatorios.md; no catálogo, "Análise de inadimplentes"): o resumo (total vencido, clientes, contas e o atraso médio),
- * as faixas de atraso (cada uma filtra a tabela; clicar de novo tira o filtro), a busca e os grupos por cliente. O nome do cliente leva às vencidas dele no Contas a receber; a conta abre o detalhe dela.
+ * o filtro por faixa de atraso, a busca e os grupos por cliente. O nome do cliente leva às vencidas dele no Contas a receber; a conta abre o detalhe dela.
  * Exportar baixa a planilha do que está na tela.
  *
  * C4 (tela de trabalho): as abas Atrasadas (vencidas sem cobrança depois do vencimento), Em andamento (cobradas ou com
@@ -56,7 +62,8 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  *
  * 23/12/2026, como no Conta Azul: os clientes já abertos, com o número de contas e o total; as caixas para renegociar só
  * as marcadas; o histórico na linha; e no Ações da conta, Enviar lembrete, Renegociar, Informar recebimento e Marcar
- * como perda. No topo, Extrato, Relatórios e Configurar cobranças (a gaveta da multa e dos juros).
+ * como perda. No topo, Extrato, Relatórios e Configurar cobranças (a gaveta da multa e dos juros). A tela é item do menu
+ * Financeiro; no alto, a chamada e o total em aberto; a pesquisa fica na linha das abas e a faixa de atraso é um filtro.
  */
 export function InadimplentesView({ analise, resolvidas = [], remetente = null, abaInicial = "atrasadas", hoje, faixaInicial, buscaInicial }: InadimplentesViewProps) {
   const router = useRouter();
@@ -94,12 +101,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
     const s = q.toString();
     window.history.replaceState(null, "", `${URL_INADIMPLENTES}${s ? `?${s}` : ""}`);
   };
-  // Na aba Resolvidas a faixa não vale: clicar numa faixa volta para as Atrasadas
-  const trocarFaixa = (f: FaixaAtraso) => {
-    const nova = faixa === f && !emResolvidas ? null : f;
-    const ab = emResolvidas ? "atrasadas" : aba;
-    setFaixa(nova); setAba(ab); guardar(nova, busca, ab);
-  };
+  const trocarFaixa = (f: FaixaAtraso | null) => { setFaixa(f); guardar(f, busca); };
   const trocarAba = (ab: AbaInadimplentes) => { setAba(ab); guardar(faixa, busca, ab); };
   const depoisDaAcao = () => { setAcao(null); setMarcadas(new Set()); router.refresh(); };
 
@@ -110,7 +112,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
   );
   const itemRenegociar = (c: ClienteInadimplente, fechar: () => void, dados: Record<`data-${string}`, string>, contas?: string[]) => (
     <ItemMenu id="renegociar" icone={Repeat} onClick={() => { fechar(); setAcao({ tipo: "renegociar", cliente: c, contas }); }}
-      desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} dados={dados}>Renegociar</ItemMenu>
+      desabilitado={!podePerdas || !c.clienteId} motivo={!podePerdas ? SEM_PERMISSAO_PERDAS : c.clienteId ? null : MSG_SEM_CLIENTE} dados={dados}>Renegociar</ItemMenu>
   );
   const itensCliente = (c: ClienteInadimplente) => (fechar: () => void) => (
     <>
@@ -154,7 +156,6 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
-          <Link href={URL_RELATORIOS} className="p-2 bg-surface-alt rounded-lg text-ink-muted hover:text-ink" aria-label="Voltar aos relatórios" data-voltar-relatorios><ArrowLeft className="w-5 h-5" /></Link>
           <div className="min-w-0">
             <TituloComEstrela id="inadimplentes" nome={NOME_TELA}>
               <h1 className="page-title">{NOME_TELA}</h1>
@@ -179,49 +180,45 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
       </div>
       <GavetaCobrancas aberta={cobrancas} onFechar={() => setCobrancas(false)} />
 
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4" data-resumo-inadimplentes>
-        <Numero rotulo="Total vencido" dado="total" texto={formatarMoeda(analise.total)} destaque />
-        <Numero rotulo="Clientes" dado="clientes" texto={String(analise.clientes.length)} />
-        <Numero rotulo="Contas vencidas" dado="contas" texto={String(analise.parcelas)} />
-        <Numero rotulo="Atraso médio (pelo valor)" dado="atraso" texto={dias(analise.atrasoMedio)} />
+      {/* Como no Conta Azul: a chamada da tela à esquerda e o total à direita (os oito cartões viraram esta linha e o filtro de atraso) */}
+      <div className="card px-4 py-3 flex items-center justify-between gap-x-6 gap-y-2 flex-wrap" data-resumo-inadimplentes>
+        <div className="min-w-0">
+          <h2 className="section-title">{MSG_INADIMPLENTES.chamada}</h2>
+          <p className="text-sm text-ink-muted" data-resumo-atraso>
+            {plural(analise.clientes.length, "cliente", "clientes")} · {plural(analise.parcelas, "conta vencida", "contas vencidas")}
+            {analise.parcelas > 0 && <> · atraso médio de {dias(analise.atrasoMedio)}</>}
+          </p>
+        </div>
+        <p className="text-sm text-ink-muted whitespace-nowrap sm:text-right" data-numero="total">Total em aberto <span className="block text-xl font-semibold tabular-nums text-atrasado"><ValorQueCabe texto={formatarMoeda(analise.total)} /></span></p>
       </div>
 
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4" role="group" aria-label="Faixas de atraso" data-faixas-atraso>
-        {analise.faixas.map((f) => (
-          <button key={f.id} type="button" onClick={() => trocarFaixa(f.id)} aria-pressed={faixa === f.id} data-faixa={f.id}
-            title={faixa === f.id ? "Tirar o filtro da faixa" : `Mostrar só as contas com ${f.rotulo.toLowerCase()} de atraso`}
-            className={cn("card px-4 py-3 text-left transition-colors hover:bg-surface-alt/60", faixa === f.id && "bg-primary-50 ring-2 ring-offset-1 ring-primary-200")}>
-            <p className="text-xs text-ink-muted">{f.rotulo}</p>
-            <p className="text-lg font-semibold tabular-nums text-ink"><ValorQueCabe texto={formatarMoeda(f.valor)} /></p>
-            <p className="text-xs text-ink-muted">{plural(f.parcelas, "conta", "contas")}</p>
-          </button>
-        ))}
-      </div>
-
-      <div role="tablist" aria-label="Situação da cobrança" className="flex gap-1 max-sm:gap-0 overflow-x-auto overflow-y-hidden border-b border-surface-border" data-abas-inadimplentes>
-        {ABAS_INADIMPLENTES.map((a) => (
-          <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => trocarAba(a.id)} data-aba={a.id}
-            className={cn("px-1.5 sm:px-3 py-2 -mb-px max-sm:grow border-b-2 text-[13px] sm:text-sm font-medium whitespace-nowrap transition-colors",
-              aba === a.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
-            {a.rotulo} <span className="tabular-nums text-xs text-ink-muted" data-numero-aba>({numeroDaAba[a.id]})</span>
-          </button>
-        ))}
+      {/* As abas e, à direita na mesma linha, a pesquisa (no celular, a pesquisa vem embaixo) */}
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:border-b sm:border-surface-border" data-linha-abas>
+        <div role="tablist" aria-label="Situação da cobrança" className="flex gap-1 max-sm:gap-0 overflow-x-auto overflow-y-hidden border-b border-surface-border sm:border-b-0" data-abas-inadimplentes>
+          {ABAS_INADIMPLENTES.map((a) => (
+            <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => trocarAba(a.id)} data-aba={a.id}
+              className={cn("px-1.5 sm:px-3 py-2 sm:-mb-px max-sm:grow border-b-2 text-[13px] sm:text-sm font-medium whitespace-nowrap transition-colors",
+                aba === a.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
+              {a.rotulo} <span className={cn("inline-block min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums", COR_DA_ABA[a.id])} data-numero-aba>{numeroDaAba[a.id]}</span>
+            </button>
+          ))}
+        </div>
+        <label className="relative w-full sm:w-80 sm:mb-1.5">
+          <span className="sr-only">Pesquisar cliente ou conta</span>
+          <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+          <input type="search" value={busca} onChange={(e) => trocarBusca(e.target.value)} placeholder="Pesquisar por cliente ou conta"
+            className="input-base w-full pl-9" data-busca-inadimplentes />
+        </label>
       </div>
 
       <section className="card overflow-hidden" data-tabela-inadimplentes>
-        {!emResolvidas && clientes.length > 0 && (
-          <div className="flex items-center justify-between gap-3 flex-wrap px-4 pt-3" data-titulo-lancamentos>
-            <h2 className="section-title">{aba === "andamento" ? "Lançamentos em andamento" : "Lançamentos atrasados"}</h2>
-            <p className="text-sm text-ink-muted">Total <span className="text-base font-semibold tabular-nums text-atrasado">{formatarMoeda(total)}</span></p>
-          </div>
-        )}
-        <header className="flex items-center gap-3 flex-wrap px-4 py-3 border-b border-surface-border">
-          <label className="relative flex-1 min-w-[14rem] max-w-md">
-            <span className="sr-only">Pesquisar cliente ou conta</span>
-            <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-            <input type="search" value={busca} onChange={(e) => trocarBusca(e.target.value)} placeholder="Pesquisar cliente ou conta"
-              className="input-base w-full pl-9" data-busca-inadimplentes />
-          </label>
+        {(!emResolvidas || filtrando) && <header className="flex items-center gap-3 flex-wrap px-4 py-3 border-b border-surface-border">
+          {!emResolvidas && (
+            <Select value={faixa ?? ""} onChange={(e) => trocarFaixa(ehFaixaAtraso(e.target.value) ? e.target.value : null)} aria-label="Dias de atraso" className="w-full sm:w-72" data-filtro-atraso>
+              <option value="">Qualquer atraso</option>
+              {analise.faixas.map((f) => <option key={f.id} value={f.id}>{f.rotulo} · {formatarMoeda(f.valor)} ({plural(f.parcelas, "conta", "contas")})</option>)}
+            </Select>
+          )}
           {filtrando && <button type="button" onClick={limpar} className={botao} data-limpar-filtro><X className="w-4 h-4" /> Limpar filtro</button>}
           {!emResolvidas && (
             <button type="button" onClick={() => setFechados(todosAbertos ? new Set(clientes.map((c) => c.clienteId)) : new Set())}
@@ -229,7 +226,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
               {todosAbertos ? "Recolher tudo" : "Expandir tudo"}
             </button>
           )}
-        </header>
+        </header>}
         {emResolvidas ? (
           <TabelaResolvidas lista={resolvidasNaTela} filtrando={filtrando} />
         ) : clientes.length === 0 ? (
@@ -342,7 +339,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                         <span className="min-w-0 break-words">{c.nome}</span>
                       </span>
                       <span className="block pl-5 text-xs text-ink-muted">
-                        {plural(c.parcelas.length, "conta", "contas")} · maior atraso <span className="text-atrasado whitespace-nowrap">{dias(c.maiorAtraso)}</span>
+                        {plural(c.parcelas.length, "conta", "contas")} · maior atraso <span className="text-atrasado whitespace-nowrap">{dias(c.maiorAtraso)}</span> · <span className="whitespace-nowrap" data-percentual-cartao>{c.percentual.toLocaleString("pt-BR")}% do total</span>
                       </span>
                     </button>
                     <span className="pt-0.5 font-semibold tabular-nums whitespace-nowrap text-atrasado">{formatarMoeda(c.total)}</span>
@@ -392,10 +389,8 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
         </Modal>
       )}
       {acao?.tipo === "renegociar" && (
-        <Modal aberto onFechar={() => setAcao(null)} titulo={`Renegociar — ${acao.cliente.nome}`} tamanho="lg">
-          <RenegociarCobrancas clienteId={acao.cliente.clienteId} clienteNome={acao.cliente.nome} iniciais={acao.contas ?? acao.cliente.parcelas.map((p) => p.id)}
-            onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
-        </Modal>
+        <RenegociarCobrancas clienteId={acao.cliente.clienteId} clienteNome={acao.cliente.nome} iniciais={acao.contas ?? acao.cliente.parcelas.map((p) => p.id)}
+          onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
       )}
       {acao?.tipo === "perda" && (
         <Modal aberto onFechar={() => setAcao(null)} titulo={`Marcar como perda — ${acao.parcela.numero}`} tamanho="sm">
@@ -411,6 +406,9 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
     </div>
   );
 }
+
+/** Quem cobra: o nome, a chave PIX e se o e-mail da empresa está ativo (o Frivo envia; sem ele, abre o programa de e-mail) */
+type RemetenteLembrete = { empresa: string; pix: string | null; emailAtivo?: boolean };
 
 type Acao =
   | { tipo: "lembrete" | "renegociar"; cliente: ClienteInadimplente; /** Só estas contas (sem isso, todas as do cliente) */ contas?: string[] }
@@ -432,11 +430,12 @@ function BarraSelecao({ marcadas, cliente, onRenegociar }: { marcadas: number; c
 }
 
 /**
- * Enviar lembrete: as vencidas do cliente (todas marcadas, ou só a da linha; dá para mudar), a prévia da mensagem e o canal. Abre o
- * WhatsApp ou o e-mail com a mensagem, como a cobrança da conta, e registra a cobrança no histórico de cada conta.
+ * Enviar lembrete: as vencidas do cliente (todas marcadas, ou só a da linha; dá para mudar), a prévia da mensagem e o canal. O WhatsApp
+ * abre com a mensagem; o e-mail sai pelo Frivo (sem o e-mail da empresa ativo, abre o programa de e-mail). A cobrança
+ * fica no histórico de cada conta.
  */
 function EnviarLembrete({ cliente, iniciais, remetente, onPronto, onCancelar }: {
-  cliente: ClienteInadimplente; iniciais?: string[]; remetente: { empresa: string; pix: string | null } | null; onPronto: () => void; onCancelar: () => void;
+  cliente: ClienteInadimplente; iniciais?: string[]; remetente: RemetenteLembrete | null; onPronto: () => void; onCancelar: () => void;
 }) {
   const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(iniciais ?? cliente.parcelas.map((p) => p.id)));
   const [erro, setErro] = useState("");
@@ -445,6 +444,7 @@ function EnviarLembrete({ cliente, iniciais, remetente, onPronto, onCancelar }: 
   const enviando = useRef(false);
   const [ocupado, setOcupado] = useState(false);
   const escolhidas = cliente.parcelas.filter((p) => marcadas.has(p.id));
+  const pelaEmpresa = !!remetente?.emailAtivo;
   const msg = mensagemLembreteCliente({ parcelas: escolhidas, formatar: formatarMoeda, pix: remetente?.pix, empresa: remetente?.empresa });
   const alternar = (id: string) => setMarcadas((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -456,14 +456,14 @@ function EnviarLembrete({ cliente, iniciais, remetente, onPronto, onCancelar }: 
     setErro("");
     // Abre primeiro (o navegador só deixa abrir a janela no clique) e registra em seguida
     if (canal === "whatsapp") window.open(whatsappLink(cliente.whatsapp!, msg), "_blank");
-    else window.location.href = `mailto:${cliente.email}?subject=${encodeURIComponent(escolhidas.length === 1 ? `Pendência financeira — ${escolhidas[0].numero}` : "Pendências financeiras")}&body=${encodeURIComponent(msg)}`;
+    else if (!pelaEmpresa) window.location.href = `mailto:${cliente.email}?subject=${encodeURIComponent(escolhidas.length === 1 ? `Pendência financeira — ${escolhidas[0].numero}` : "Pendências financeiras")}&body=${encodeURIComponent(msg)}`;
     fetch(`${API_INADIMPLENTES}/lembrete`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clienteId: cliente.clienteId, contas: escolhidas.map((p) => p.id), canal }),
+      body: JSON.stringify({ clienteId: cliente.clienteId, contas: escolhidas.map((p) => p.id), canal, ...(canal === "email" && pelaEmpresa && { enviar: true }) }),
     }).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { destravar(); setErro(d.erro ?? "Não foi possível registrar o lembrete."); return; }
-      toast(MSG_INADIMPLENTES.lembreteRegistrado(d.registradas ?? escolhidas.length), "sucesso");
+      toast(d.para ? MSG_INADIMPLENTES.lembreteEnviado(d.para) : MSG_INADIMPLENTES.lembreteRegistrado(d.registradas ?? escolhidas.length), "sucesso");
       onPronto();
     }).catch(() => { destravar(); setErro("Sem conexão: o lembrete não ficou no histórico. Tente de novo."); });
   }
@@ -489,7 +489,7 @@ function EnviarLembrete({ cliente, iniciais, remetente, onPronto, onCancelar }: 
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar}>Cancelar</Button>
         <Button variant="secondary" onClick={() => enviar("email")} disabled={!cliente.email || ocupado} title={cliente.email ? cliente.email : MSG_INADIMPLENTES.semEmail} data-lembrete-email>
-          <Mail className="w-4 h-4" /> Abrir e-mail
+          <Mail className="w-4 h-4" /> {pelaEmpresa ? "Enviar por e-mail" : "Abrir e-mail"}
         </Button>
         <Button onClick={() => enviar("whatsapp")} disabled={!cliente.whatsapp || ocupado} title={cliente.whatsapp ? undefined : MSG_INADIMPLENTES.semWhatsapp} data-lembrete-whatsapp>
           <MessageCircle className="w-4 h-4" /> Abrir WhatsApp
@@ -597,11 +597,3 @@ function TabelaResolvidas({ lista, filtrando }: { lista: ContaResolvida[]; filtr
   );
 }
 
-function Numero({ rotulo, dado, texto, destaque }: { rotulo: string; dado: string; texto: string; destaque?: boolean }) {
-  return (
-    <div className="card px-4 py-3" data-numero={dado}>
-      <p className="text-xs text-ink-muted">{rotulo}</p>
-      <p className={cn("text-lg font-semibold tabular-nums", destaque ? "text-atrasado" : "text-ink")}><ValorQueCabe texto={texto} /></p>
-    </div>
-  );
-}
