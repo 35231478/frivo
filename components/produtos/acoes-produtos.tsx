@@ -177,7 +177,7 @@ export function ReajustePrecoDoLote({ ids, onFechar, limpar, recarregar }: { ids
               <table className="w-full text-sm">
                 <thead className="bg-surface-page text-xs text-ink-muted border-b border-surface-border">
                   <tr>
-                    <th className={`${cel} text-left font-semibold`}>Produto</th>
+                    <th className={`${cel} text-left font-semibold sticky left-0 z-10 bg-surface-page`}>Produto</th>
                     {veCusto && <th className={`${cel} text-right font-semibold whitespace-nowrap`}>Custo médio</th>}
                     {veCusto && <th className={`${cel} text-right font-semibold whitespace-nowrap`}>Margem atual</th>}
                     <th className={`${cel} text-right font-semibold whitespace-nowrap`}>Preço atual</th>
@@ -192,7 +192,7 @@ export function ReajustePrecoDoLote({ ids, onFechar, limpar, recarregar }: { ids
                     const margem = margemSobreVenda(novo, l.custo);
                     return (
                       <tr key={l.produtoId} data-previa-linha={l.produtoId} data-muda={novo != null && novo !== l.antes ? "" : undefined}>
-                        <td className={cn(cel, "min-w-[180px]")}>
+                        <td className={cn(cel, "min-w-[120px] sm:min-w-[180px] sticky left-0 z-10 bg-white")}>
                           <span className="block text-ink">{l.nome}</span>
                           <span className="block text-xs text-ink-muted">{l.codigo ?? ""}{!a && l.depois == null && l.motivo ? `${l.codigo != null ? " · " : ""}${l.motivo}` : ""}</span>
                         </td>

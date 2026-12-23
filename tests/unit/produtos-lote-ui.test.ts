@@ -285,6 +285,7 @@ describe("Lista e cadastro como no Conta Azul", () => {
     await tela();
     await clicar($("[data-editar-na-lista]"));
     expect(($("[data-salvar-edicao]") as HTMLButtonElement).disabled).toBe(true);
+    expect(($('[data-editar-celula="p2:valorPadrao"]') as HTMLInputElement).value).toBe("38,90");
     await digitar($('[data-editar-celula="p1:valorPadrao"]'), "120,00");
     await digitar($('[data-editar-celula="p2:sku"]'), "REPETIDO");
     expect(txt($("[data-barra-edicao]"))).toContain("2 registros alterados");
