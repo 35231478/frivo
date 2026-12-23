@@ -195,9 +195,9 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
         <div role="tablist" aria-label="Situação da cobrança" className="flex gap-1 overflow-x-auto border-b border-surface-border sm:border-b-0" data-abas-inadimplentes>
           {ABAS_INADIMPLENTES.map((a) => (
             <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => trocarAba(a.id)} data-aba={a.id}
-              className={cn("px-2 sm:px-3 py-2 sm:-mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors",
+              className={cn("px-1.5 sm:px-3 py-2 sm:-mb-px border-b-2 text-[13px] sm:text-sm font-medium whitespace-nowrap transition-colors",
                 aba === a.id ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
-              {a.rotulo} <span className={cn("ml-0.5 inline-block min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums", COR_DA_ABA[a.id])} data-numero-aba>{numeroDaAba[a.id]}</span>
+              {a.rotulo} <span className={cn("inline-block min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums", COR_DA_ABA[a.id])} data-numero-aba>{numeroDaAba[a.id]}</span>
             </button>
           ))}
         </div>
@@ -210,13 +210,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
       </div>
 
       <section className="card overflow-hidden" data-tabela-inadimplentes>
-        {!emResolvidas && clientes.length > 0 && (
-          <div className="flex items-center justify-between gap-3 flex-wrap px-4 pt-3" data-titulo-lancamentos>
-            <h2 className="section-title">{aba === "andamento" ? "Lançamentos em andamento" : "Lançamentos atrasados"}</h2>
-            <p className="text-sm text-ink-muted">Total <span className="text-base font-semibold tabular-nums text-atrasado">{formatarMoeda(total)}</span></p>
-          </div>
-        )}
-        <header className="flex items-center gap-3 flex-wrap px-4 py-3 border-b border-surface-border">
+        {(!emResolvidas || filtrando) && <header className="flex items-center gap-3 flex-wrap px-4 py-3 border-b border-surface-border">
           {!emResolvidas && (
             <Select value={faixa ?? ""} onChange={(e) => trocarFaixa(ehFaixaAtraso(e.target.value) ? e.target.value : null)} aria-label="Dias de atraso" className="w-full sm:w-72" data-filtro-atraso>
               <option value="">Qualquer atraso</option>
@@ -230,7 +224,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
               {todosAbertos ? "Recolher tudo" : "Expandir tudo"}
             </button>
           )}
-        </header>
+        </header>}
         {emResolvidas ? (
           <TabelaResolvidas lista={resolvidasNaTela} filtrando={filtrando} />
         ) : clientes.length === 0 ? (
