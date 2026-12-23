@@ -14,6 +14,7 @@
  * DESLIGADO (local, CI) ou com FALHA: o PDF vai direto na resposta, como antes, e aí o teto é o tamanho da resposta
  * (fotos reduzidas até MAX_BYTES_FOTOS, divisão justa e o aviso no topo do PDF).
  */
+import { fluxoDeBytes } from "@/lib/pdf/fluxo";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { armazenamento } from "@/lib/arquivos/armazenamento";
@@ -34,9 +35,10 @@ import { rotuloEquipe } from "@/lib/atividade-equipe";
  * r4-2: o conteúdo do R4 (resumo organizado, cabeçalho do equipamento com miniatura) sobre as fotos leves do r1-2.
  * rel-cliente-1: a revisão do relatório ao cliente (REL-4453), erros e excesso. rel-cliente-2: o que faltava (produto
  * aplicado, conclusão automática, contrato, QR na tabela e o "Responsável técnico" no lugar da rubrica). rel-cliente-3:
- * "Quem atendeu" com a foto de perfil, o nome e a função de cada presente (anotação 07/12).
+ * "Quem atendeu" com a foto de perfil, o nome e a função de cada presente (anotação 07/12). rel-cliente-4: símbolos
+ * ("CO₂", "Δt"), acento separado da letra e texto maior que a folha.
  */
-export const VERSAO_GERADOR = "rel-cliente-3";
+export const VERSAO_GERADOR = "rel-cliente-4";
 
 type DadosAtividade = NonNullable<Awaited<ReturnType<typeof carregarAtividade>>>;
 
@@ -124,21 +126,6 @@ export type EntregaPdf =
   | { tipo: "bytes"; bytes: Uint8Array; nomeArquivo: string }
   | { tipo: "fluxo"; fluxo: ReadableStream<Uint8Array>; tamanho: number; nomeArquivo: string }
   | { tipo: "endereco"; url: string };
-
-/** Pedaços do fluxo feito de bytes já na memória */
-const PEDACO_FLUXO = 256 * 1024;
-
-/** Os bytes em fluxo, em pedaços (a resposta em fluxo não tem o teto de tamanho da resposta comum) */
-export function fluxoDeBytes(bytes: Uint8Array): ReadableStream<Uint8Array> {
-  let i = 0;
-  return new ReadableStream<Uint8Array>({
-    pull(c) {
-      if (i >= bytes.length) return c.close();
-      c.enqueue(bytes.subarray(i, i + PEDACO_FLUXO));
-      i += PEDACO_FLUXO;
-    },
-  });
-}
 
 /** Os bytes recém-gerados: na resposta até o limite; acima, em fluxo */
 const entregaDeBytes = (bytes: Uint8Array, nomeArquivo: string): EntregaPdf =>

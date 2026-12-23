@@ -413,7 +413,7 @@ describe("aba Cronograma: Reagendar atividades", () => {
     expect($$("[data-previa] li").map((li) => texto(li))).toEqual([
       "Criar 3 OS", "Incluir 1 equipamento em OS já geradas", "Mudar a data de 2 OS", "Retirar 4 equipamentos que saíram do cronograma", "Cancelar 1 OS que fica sem equipamento",
     ]);
-    expect(texto($("[data-mantidas]"))).toBe("1 OS com data ajustada à mão fica como está.");
+    expect(texto($("[data-mantidas]"))).toBe("1 OS em outro dia (à mão ou pela jornada) fica como está.");
     expect($("[data-sem-cancelar]")).toBeNull(); // quem está pedindo pode cancelar OS
     expect(pedidos.filter((p) => p.metodo === "POST")).toEqual([]);
     await clicar(botao("Voltar"));

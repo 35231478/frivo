@@ -14,7 +14,7 @@ export async function TelaOcorrencias() {
       <PageHeader
         title="Pendências técnicas"
         description="Quem trata equipamento parado, em atenção, reclamação e impedimento, e os lembretes"
-        dica="A pendência abre sozinha quando o técnico conclui a visita com o equipamento em Atenção ou Parado, ou não consegue concluir a visita. Só recebe quem tem a permissão do tipo (Perfis de acesso › Pendências técnicas)."
+        dica="A pendência abre sozinha quando o técnico conclui a visita com o equipamento em Atenção ou Parado, ou quando a visita não pode ser concluída. Só recebe quem tem a permissão do tipo (Perfis de acesso › Pendências técnicas)."
         backHref="/configuracoes/operacionais"
       />
       <OcorrenciasConfigClient inicial={inicial} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />

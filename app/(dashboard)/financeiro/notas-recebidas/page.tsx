@@ -16,7 +16,7 @@ const AJUDA = "As NFS-e e as NF-e emitidas contra o CNPJ da empresa, trazidas to
 /**
  * Financeiro › Notas recebidas (paridade com o Conta Azul): as notas de serviço que os fornecedores emitiram contra a
  * empresa, buscadas no PlugNotas (rotina diária e "Atualizar lista"), por período de emissão, com o XML e o PDF.
- * Módulo NFS-e (o certificado e o emitente moram lá); ver = Financeiro › visualizar; ligar a busca = Financeiro › Fiscal.
+ * Módulo NFS-e (o certificado e o emitente moram lá); ver = Financeiro › visualizar; ligar e atualizar a busca = Financeiro › Fiscal.
  */
 export default async function NotasRecebidasPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -35,7 +35,7 @@ export default async function NotasRecebidasPage({ searchParams }: { searchParam
   return (
     <ListaUrl chave="notas-recebidas" paramBusca="q" qAtual={dados.filtros.q}>
       <div className="space-y-3" data-notas-recebidas>
-        <TopoRecebidas total={dados.total} podeAtualizar={grava && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />}
+        <TopoRecebidas total={dados.total} podeAtualizar={podeAtivar && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />}
           podeReprocessar={podeAtivar && dados.busca.ativa && dados.nfeLigada} />
         <PainelBusca busca={dados.busca} podeAtivar={podeAtivar} />
         <RecebidasLista

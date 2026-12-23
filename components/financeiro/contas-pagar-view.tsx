@@ -2,6 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -214,6 +215,7 @@ function ContasPagarCorpo({
       ) : periodo.tipo !== "todos" && (
         <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>
       )}
+      {!card && podeLote && <AcaoVazio rotulo="Nova despesa" href="/financeiro/contas-pagar/nova" />}
     </div>
   );
 

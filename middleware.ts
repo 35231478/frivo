@@ -31,6 +31,7 @@ const rotasPublicas = [
   "/api/cron/faturar-contratos", // cron do faturamento automático dos contratos (valida CRON_SECRET internamente)
   "/api/cron/lembretes-pedido", // cron dos lembretes do pedido do cliente (valida CRON_SECRET internamente)
   "/api/cron/regua-cobranca", // Cobrança C2: cron da régua de cobrança por e-mail (valida CRON_SECRET internamente)
+  "/api/cron/resumo-financeiro", // lacunas 22/12: resumo financeiro do dia por e-mail (valida CRON_SECRET internamente)
   "/api/cron/push",  // agendador externo das notificações push (valida CRON_SECRET internamente)
   "/api/cron/arts",  // cron da renovação da ART (valida CRON_SECRET internamente)
   "/api/cron/orcamentos-a-fazer", // R5: cron do aviso de orçamento a fazer vencido (valida CRON_SECRET internamente)
@@ -38,9 +39,9 @@ const rotasPublicas = [
   "/api/cron/municipios", // a tabela da lista nacional de municípios igual à do código (valida CRON_SECRET internamente)
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
   "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
-  "/api/cron/ia-autonomia", // Frivo IA, Fase 6: a rotina do nível 3 de autonomia (valida CRON_SECRET internamente)
   "/api/cron/relatorios-agendados", // agendador de relatórios por e-mail (valida CRON_SECRET internamente)
   "/api/cron/compras-recorrentes", // Frente F, item 3: gera os pedidos de compra recorrentes do dia (valida CRON_SECRET internamente)
+  "/api/cron/ia-autonomia", // Frivo IA, Fase 6: a rotina do nível 3 de autonomia (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",

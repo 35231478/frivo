@@ -8,7 +8,7 @@
  * (ou entrada sem página) quebra o teste.
  */
 export const PAGINAS_DO_PAINEL: readonly string[] = [
-  "/admin/empresas", "/admissoes", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
+  "/admin/empresas", "/admin/rotinas", "/admissoes", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
   "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/novo",
   "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
   "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo", "/compras/recorrentes",
@@ -40,8 +40,8 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/financeiro/custo-pessoal/colaborador/[id]", "/financeiro/custo-pessoal/encargos", "/financeiro/custo-pessoal/importar",
   "/financeiro/competencia", "/financeiro/competencia/imprimir", "/financeiro/despesas-campo", "/financeiro/extrato", "/financeiro/extrato/imprimir", "/financeiro/faturamento-contratos", "/financeiro/faturar", "/financeiro/faturas", "/financeiro/faturas/[id]", "/financeiro/faturas/[id]/editar", "/financeiro/faturas/nova", "/financeiro/relatorios/margem", "/financeiro/relatorios/analise-centros", "/financeiro/relatorios/categorias-mensal",
   "/financeiro/fiscal", "/financeiro/fluxo-caixa", "/financeiro/fluxo-caixa/categorias", "/financeiro/fluxo-caixa/imprimir", "/financeiro/fornecedores", "/financeiro/historico", "/financeiro/relatorios/dre", "/financeiro/relatorios/visao-de-caixa","/financeiro/medicoes",
-  "/financeiro/agendador", "/financeiro/notas-fiscais", "/financeiro/notas-recebidas", "/financeiro/relatorios", "/financeiro/relatorios/dre-centro-custo", "/financeiro/relatorios/inadimplentes", "/financeiro/relatorios/relacao-contas", "/financeiro/relatorios/posicao-contas", "/financeiro/relatorios/situacao-contratos", "/financeiro/relatorios/situacao-orcamentos", "/financeiro/relatorios/retencoes",
-  "/frivo-ia", "/instalar", "/leads-site", "/licitacoes", "/linha-do-tempo", "/mapa",
+  "/financeiro/agendador", "/financeiro/fechamento", "/financeiro/notas-fiscais", "/financeiro/notas-recebidas", "/financeiro/relatorios", "/financeiro/relatorios/dre-centro-custo", "/financeiro/relatorios/inadimplentes", "/financeiro/relatorios/relacao-contas", "/financeiro/relatorios/posicao-contas", "/financeiro/relatorios/situacao-contratos", "/financeiro/relatorios/situacao-orcamentos", "/financeiro/relatorios/retencoes",
+  "/frivo-ia", "/instalar", "/leads-site", "/licitacoes", "/licitacoes/[id]", "/linha-do-tempo", "/mapa",
   "/ocorrencias",
   "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/novo",
   "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",

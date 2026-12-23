@@ -87,7 +87,7 @@ export async function veiculoDoTecnico(empresaId: string, tecnicoId: string | nu
 export class ErroCarregado extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
 
 export const MSG_VEICULO_FORA_DO_TECNICO = "Este veículo não é seu nem da sua equipe. Fale com o escritório.";
-export const MSG_OS_FORA_DO_TECNICO = "Esta OS não está atribuída a você. Fale com o escritório.";
+export const MSG_OS_FORA_DO_TECNICO = "Esta OS não está atribuída a este colaborador. Fale com o escritório.";
 
 /**
  * SEG-22 (varredura de segurança 18/12): no app do colaborador (modo técnico), o "Carregado" só vale para um veículo

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { ultimaAoLigar } from "@/lib/faturamento/faturar-mes";
 import { responsavelValido } from "@/lib/faturamento/faturar-mes-auto-server";
 
 /**
@@ -20,7 +21,7 @@ export async function PUT(req: NextRequest) {
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
   const { corte, auto, dia } = parsed.data;
-  const atual = await prisma.configuracao.findUnique({ where: { empresaId: user.empresaId }, select: { faturarMesAuto: true, faturarMesAutoPorId: true } });
+  const atual = await prisma.configuracao.findUnique({ where: { empresaId: user.empresaId }, select: { faturarMesAuto: true, faturarMesAutoPorId: true, faturarMesDia: true, faturarMesUltima: true } });
   // Quem já ligou continua respondendo pelas faturas enquanto ficar ligado e puder (ativo e com Financeiro › Medições);
   // ligar de novo, ou salvar quando ele não pode mais, passa para quem salvou. Antes o responsável inativo ficava
   // gravado e toda rodada falhava até alguém desligar, salvar, religar e salvar de novo (caçada de configurações C-2).
@@ -30,7 +31,10 @@ export async function PUT(req: NextRequest) {
   if (auto && !pode(user.permissoes as Permissoes, "financeiro", "medicoes", user.role)) {
     return NextResponse.json({ erro: "Sem permissão para faturar." }, { status: 403 });
   }
-  const dados = { faturarMesCorte: corte, faturarMesAuto: auto, faturarMesDia: dia, faturarMesAutoPorId: porId };
+  const dados = { faturarMesCorte: corte, faturarMesAuto: auto, faturarMesDia: dia, faturarMesAutoPorId: porId,
+    // FX-22: a última competência acompanha o ligar e a troca do dia, para a rotina saber se um dia ficou para trás
+    ...(auto && (!atual?.faturarMesAuto || atual.faturarMesDia !== dia) ? { faturarMesUltima: ultimaAoLigar(dia, atual?.faturarMesUltima ?? null) } : {}),
+  };
   await prisma.configuracao.upsert({ where: { empresaId: user.empresaId }, create: { empresaId: user.empresaId, ...dados }, update: dados });
   return NextResponse.json({ corte, auto, dia });
 }

@@ -191,8 +191,9 @@ export function VistaDespesas() {
     });
   }, [motor, estado.versao]);
   const lista = useMemo(() => minhasDespesas(fila, servidor ?? []), [fila, servidor]);
-  // N2 (decisão do Edione): lançamento desligado = só leitura (vê situação, aprovação e reembolso; sem Lançar, Corrigir e Excluir)
-  const soLeitura = !config.lancarDespesas;
+  // N2 (decisão do Edione): lançamento desligado = só leitura (vê situação, aprovação e reembolso; sem Lançar, Corrigir e Excluir).
+  // Segunda rodada (22/12): quem só consulta OS também (a fila recusa as despesas dele: o que o servidor recusa não aparece)
+  const soLeitura = !config.lancarDespesas || !usuario.podeGravar;
   // g4-16: a empresa pede a OS em toda despesa: aqui (fora de OS) não há "Lançar"; o atalho leva à OS do dia
   const exigeOs = config.politicaDespesas.exigeOs;
   const [osDoDia, setOsDoDia] = useState<CartaoTela | null>(null);

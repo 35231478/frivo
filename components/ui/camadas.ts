@@ -150,14 +150,22 @@ function aoVoltar(ev: PopStateEvent) {
   }, () => { topo.perguntando = false; });
 }
 
+/**
+ * O popstate chega direto na window: ali o navegador chama os ouvintes na ordem em que foram registrados, com captura
+ * ou sem. Por isso a pilha se registra ao carregar o módulo, antes de qualquer tela: registrada só na 1ª camada, ela
+ * vinha DEPOIS do aviso de sair sem salvar, e fechar um cadastro rápido no celular perguntava "Descartar edições?".
+ */
+function ouvir() {
+  if (ouvindo || typeof window === "undefined") return;
+  window.addEventListener("popstate", aoVoltar, true);
+  ouvindo = true;
+}
+ouvir();
+
 /** Liga o voltar a uma camada. Devolve o "soltar" (chamar ao fechar por qualquer caminho). */
 export function registrarVoltar(opcoes: OpcoesVoltar): () => void {
   if (typeof window === "undefined" || !ligado) return () => {};
-  if (!ouvindo) {
-    // Captura: roda antes do Next e da vista do app (que também ouvem o popstate)
-    window.addEventListener("popstate", aoVoltar, true);
-    ouvindo = true;
-  }
+  ouvir();
   const volta: Volta = { ...opcoes, marca: proximaMarca++ };
   voltas.push(volta);
   // A1 (auditoria 05/12): uma camada que FECHOU no mesmo toque (ex.: "Mais ações › Concluir atividade" fecha a folha e

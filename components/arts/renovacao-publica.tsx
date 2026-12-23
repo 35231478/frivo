@@ -1,5 +1,7 @@
 "use client";
 
+import { prepararArquivoArt } from "@/lib/arts/arquivo-cliente";
+import { numeroArt } from "@/lib/arts/rotulo";
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,25 +17,27 @@ export function RenovacaoArtPublica({ token, validade }: { token: string; valida
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  const [pronto, setPronto] = useState<string | null>(null);
+  const [pronto, setPronto] = useState<{ numero: string; avisado: boolean } | null>(null);
 
   async function enviar() {
     setOcupado(true); setErro(""); setErros({});
+    const anexo = await prepararArquivoArt(arquivo);
+    if (anexo.erro !== undefined) { setOcupado(false); setErros({ arquivo: anexo.erro }); return; }
     const f = new FormData();
     f.set("numero", numero); f.set("inicio", inicio); f.set("termino", termino);
-    if (arquivo) f.set("arquivo", arquivo);
+    if (anexo.arquivo) f.set("arquivo", anexo.arquivo);
     const r = await fetch(`/api/publico/arts/${encodeURIComponent(token)}`, { method: "POST", body: f }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setOcupado(false);
-    if (!r?.ok) { setErro(d?.erro ?? "Sem conexão. Tente de novo."); setErros(d?.campos ?? {}); return; }
-    setPronto(d.numero);
+    if (!r?.ok) { setErro(d?.campos && Object.keys(d.campos).length ? "" : d?.erro ?? (r ? "Não foi possível enviar. Tente de novo." : "Sem conexão. Tente de novo.")); setErros(d?.campos ?? {}); return; }
+    setPronto({ numero: d.numero, avisado: d.avisado !== false });
   }
 
   if (pronto) {
     return (
       <div className="card flex items-start gap-3 p-5 text-sm" data-renovacao-recebida>
         <CheckCircle2 className="h-5 w-5 shrink-0 text-ok" />
-        <p>ART {pronto} recebida. O escritório já foi avisado.</p>
+        <p>ART {numeroArt(pronto.numero)} recebida.{pronto.avisado ? " O escritório já foi avisado." : " O aviso ao escritório não saiu: informar a empresa."}</p>
       </div>
     );
   }
