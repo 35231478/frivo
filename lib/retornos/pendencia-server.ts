@@ -73,7 +73,6 @@ export async function retornosAConfirmar(empresaId: string, agora = new Date()):
   const linhas = await prisma.retornoProgramado.findMany({
     where: whereAConfirmar(empresaId, dataLimiteDoAviso(hoje, config.avisoDias)),
     orderBy: [{ dataPrevista: "asc" }, { criadoEm: "asc" }],
-    take: 200,
     select: {
       id: true, situacao: true, dataPrevista: true, dataOriginal: true, valorEstimado: true, observacao: true, clienteId: true, unidadeId: true,
       cliente: {

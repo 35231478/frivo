@@ -206,7 +206,7 @@ describe.skipIf(!URL_PG)("COM-1 — comissões (PostgreSQL real)", () => {
     expect((await chamar("contas-receber/[id]/recebimentos/estornar", "POST", { id: conta.id }, { recebimentoId: rec.id, motivo: "Cheque devolvido" })).status).toBe(200);
     await srv.sincronizarComissoes("e1");
     expect(await liberado(o.id)).toBe(0);
-    const movs = await prisma.comissaoLancamento.findMany({ where: { comissao: { orcamentoId: o.id } }, orderBy: { criadoEm: "asc" } });
+    const movs = await prisma.comissaoLancamento.findMany({ where: { comissao: { orcamentoId: o.id } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] });
     expect(movs.map((m: any) => [m.tipo, Number(m.valor)])).toEqual([["LIBERACAO", 20], ["ESTORNO", -20]]);
     expect(movs[1].motivo).toBe("Recebimento estornado ou fatura cancelada");
     // Quitado → libera tudo

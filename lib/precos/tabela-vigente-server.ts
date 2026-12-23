@@ -18,6 +18,12 @@ const SELECT_TABELA = {
   vigenciaInicio: true, vigenciaFim: true, regraPercentual: true, regraAplicaEm: true,
 } as const;
 
+/** A linha da tabela com o preço de hoje do catálogo (a base do desconto %) */
+const SELECT_ITEM = {
+  servicoId: true, produtoId: true, valorFinal: true, tipoPreco: true, descontoPercent: true, bloqueado: true,
+  servico: { select: { valorPadrao: true } }, produto: { select: { valorPadrao: true } },
+} as const;
+
 type LinhaTabela = Prisma.TabelaPrecoGetPayload<{ select: typeof SELECT_TABELA }>;
 
 /** O preço de um item no documento: o da tabela (linha ou regra), o tipo do item e a marca antiga "bloqueado" da linha */
@@ -56,14 +62,14 @@ export async function tabelaDoDocumento(
 export async function precosDaTabela(empresaId: string, tabela: LinhaTabela, db: Db = prisma): Promise<Map<string, PrecoDoDocumento>> {
   const regra: RegraTabela | null = regraDaTabela(tabela);
   const linhas = await db.tabelaPrecoItem.findMany({
-    where: { tabelaId: tabela.id }, select: { servicoId: true, produtoId: true, valorFinal: true, tipoPreco: true, descontoPercent: true, bloqueado: true },
+    where: { tabelaId: tabela.id }, select: SELECT_ITEM,
   });
   const mapa = new Map<string, PrecoDoDocumento>();
   for (const l of linhas) {
     const tipo = l.servicoId ? "SERVICO" as const : "PRODUTO" as const;
     const id = l.servicoId ?? l.produtoId;
     if (!id) continue;
-    mapa.set(id, { ...precoNaTabela({ tipo, valorCatalogo: 0 }, l, null)!, tipo, bloqueado: l.bloqueado });
+    mapa.set(id, { ...precoNaTabela({ tipo, valorCatalogo: Number((l.servico ?? l.produto)?.valorPadrao ?? 0) }, l, null)!, tipo, bloqueado: l.bloqueado });
   }
   if (regra) {
     const [servicos, produtos] = await Promise.all([
@@ -106,12 +112,12 @@ export async function precosDosItens(
   const produtoIds = [...new Set(itens.filter((i) => i.tipo === "PRODUTO").map((i) => i.id))];
   const linhas = await db.tabelaPrecoItem.findMany({
     where: { tabelaId: doc.ligada.id, OR: [{ servicoId: { in: servicoIds } }, { produtoId: { in: produtoIds } }] },
-    select: { servicoId: true, produtoId: true, valorFinal: true, tipoPreco: true, descontoPercent: true, bloqueado: true },
+    select: SELECT_ITEM,
   });
   for (const l of linhas) {
     const tipo = l.servicoId ? "SERVICO" as const : "PRODUTO" as const;
     const id = l.servicoId ?? l.produtoId;
-    if (id) mapa.set(id, { ...precoNaTabela({ tipo, valorCatalogo: 0 }, l, null)!, tipo, bloqueado: l.bloqueado });
+    if (id) mapa.set(id, { ...precoNaTabela({ tipo, valorCatalogo: Number((l.servico ?? l.produto)?.valorPadrao ?? 0) }, l, null)!, tipo, bloqueado: l.bloqueado });
   }
   const regra = regraDaTabela(doc.ligada);
   if (!regra) return mapa;

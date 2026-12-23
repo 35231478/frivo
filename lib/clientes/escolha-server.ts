@@ -13,9 +13,6 @@ import { lerEscolha, telefonesDoCadastro, PREFIXO_CADASTRO_CLIENTE, PREFIXO_SO_F
 
 type Tx = Prisma.TransactionClient;
 
-/** Quanto o campo carrega de uma vez (a busca é feita na tela, como no seletor de cliente de sempre) */
-const LIMITE = 5000;
-
 /** O que a pessoa pode marcar ao salvar (as mesmas permissões da troca de etiqueta na lista e no cadastro) */
 export function permiteDoUsuario(u: { permissoes: unknown; role: string }): Permite {
   const p = (m: string, a: string) => podeFn(u.permissoes as never, m as never, a as never, u.role as never);
@@ -23,7 +20,7 @@ export function permiteDoUsuario(u: { permissoes: unknown; role: string }): Perm
 }
 
 /**
- * As opções do campo: todo cadastro ativo da empresa, com o tipo ao lado do nome. Quem não tem o tipo do campo só
+ * As opções do campo: todo cadastro ativo da empresa (sem corte: a busca é feita na tela), com o tipo ao lado do nome. Quem não tem o tipo do campo só
  * aparece se a pessoa pode marcá-lo (senão não conseguiria salvar). `comTelefone`: só no papel cliente, para achar pelo
  * número; sem ele, o telefone nem sai do banco.
  */
@@ -34,13 +31,11 @@ export async function opcoesDeEscolha(empresaId: string, papel: PapelEscolha, pe
       where: { empresaId, ativo: true },
       select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, perfilCliente: true, telefone: fones, celular: fones, fornecedor: { select: { id: true, perfilFornecedor: true, ativo: true } } },
       orderBy: { nome: "asc" },
-      take: LIMITE,
     }),
     prisma.fornecedor.findMany({
       where: { empresaId, ativo: true, clienteId: null },
       select: { id: true, nome: true, documento: true, perfilFornecedor: true, telefone: fones },
       orderBy: { nome: "asc" },
-      take: LIMITE,
     }),
   ]);
   const opcoes: OpcaoEscolha[] = [];

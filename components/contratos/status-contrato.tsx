@@ -163,13 +163,13 @@ export function JanelaStatusContrato({ contratoId, alvo, onFechar, onMudou, titu
       if (!res.ok) { toast(d?.erro ?? "Não foi possível mudar a situação.", "erro"); onFechar(); return; }
       onMudou?.(alvo);
       router.refresh();
-      toast(d?.multa ? `Contrato encerrado. Multa lançada: ${d.multa.numero}.` : `Status alterado para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
+      toast(d?.multa ? `Contrato encerrado. Multa lançada: ${d.multa.numero}.` : `Situação alterada para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
       onFechar();
     } catch { toast("Erro de conexão: a situação não mudou.", "erro"); } finally { setSalvando(false); }
   }
 
   return (
-    <Modal aberto onFechar={() => { if (!salvando) onFechar(); }} tamanho="sm" titulo={titulo ?? `Mudar status para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?`}>
+    <Modal aberto onFechar={() => { if (!salvando) onFechar(); }} tamanho="sm" titulo={titulo ?? `Mudar a situação para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?`}>
       <div className="space-y-4" data-confirmar-status-contrato={alvo}>
         <p className="text-sm text-ink-muted">{STATUS_OPCOES.find((o) => o.valor === alvo)?.descricao}</p>
         {impacto === "carregando"

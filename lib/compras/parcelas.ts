@@ -56,19 +56,21 @@ export function dividir(total: number, n: number): number[] {
 
 /**
  * Muda o nº de parcelas: o valor da NOTA é redistribuído em partes iguais; os vencimentos que já
- * existem ficam e os novos seguem mês a mês depois do último. Boleto fica onde a parcela continua.
+ * existem ficam e os novos seguem mês a mês depois do último (as mensais do dia 31 voltam ao 31 depois de fevereiro). Boleto fica onde a parcela continua.
  * A numeração das duplicatas deixa de valer (as parcelas não são mais as da NF).
  */
 export function redistribuir(atuais: ParcelaRascunho[], n: number, totalNota: number, hoje: string): ParcelaRascunho[] {
   const qtd = Math.max(1, Math.min(MAX_PARCELAS, Math.trunc(n) || 1));
   const valores = dividir(totalNota, qtd);
   const base = atuais.length ? atuais : [{ duplicata: null, vencimento: hoje, valor: 0, boleto: null }];
+  const ultimo = base[base.length - 1];
+  // Já são mensais a partir da 1ª: a conta segue dela (31/01, 28/02, 31/03). De 28/02 em diante, cairia todo mês no 28
+  const mensais = base.every((p, i) => p.vencimento === somarMeses(base[0].vencimento, i));
   return valores.map((valor, i) => {
     const existente = base[i];
-    const ultimo = base[base.length - 1];
     return {
       duplicata: null,
-      vencimento: existente?.vencimento ?? somarMeses(ultimo.vencimento, i - (base.length - 1)),
+      vencimento: existente?.vencimento ?? (mensais ? somarMeses(base[0].vencimento, i) : somarMeses(ultimo.vencimento, i - (base.length - 1))),
       valor,
       boleto: existente?.boleto ?? null,
     };

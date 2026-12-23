@@ -47,9 +47,9 @@ describe("Histórico do financeiro: busca e ordem", () => {
     expect(filtrarHistorico(linhas, "recebimento da RECEITA").map((l) => l.id)).toEqual(["b"]);
   });
 
-  it("a mais recente primeiro; ao contrário com asc; empate pela chave, sempre na mesma ordem", () => {
-    expect(ordenarHistorico(linhas).map((l) => l.id)).toEqual(["a", "b", "c"]);
+  it("a mais recente primeiro; ao contrário com asc; no empate, o id na mesma direção", () => {
+    expect(ordenarHistorico(linhas).map((l) => l.id)).toEqual(["a", "c", "b"]);
     expect(ordenarHistorico(linhas, "asc").map((l) => l.id)).toEqual(["b", "c", "a"]);
-    expect(ordenarHistorico([...linhas].reverse()).map((l) => l.id)).toEqual(["a", "b", "c"]);
+    expect(ordenarHistorico([...linhas].reverse()).map((l) => l.id)).toEqual(["a", "c", "b"]);
   });
 });

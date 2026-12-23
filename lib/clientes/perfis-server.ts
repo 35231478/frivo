@@ -201,7 +201,6 @@ export async function cadastrosSoCliente(empresaId: string) {
     where: { empresaId, ativo: true, OR: [{ fornecedor: null }, { fornecedor: { perfilFornecedor: false } }] },
     select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true },
     orderBy: { nome: "asc" },
-    take: 2000,
   });
   return cs.map((c) => ({ id: c.id, nome: c.nomeFantasia || c.nome, documento: c.cpfCnpj }));
 }
