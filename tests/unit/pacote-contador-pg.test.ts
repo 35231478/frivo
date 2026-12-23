@@ -103,7 +103,7 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     ] });
     await prisma.cliente.createMany({ data: [{ id: "c1", empresaId: "e1", nome: "Cliente A", cpfCnpj: "1" }, { id: "c2", empresaId: "e2", nome: "Cliente B", cpfCnpj: "2" }] });
     const nota = (id: string, empresaId: string, clienteId: string, numero: string, status: string, autorizadaEm: string) =>
-      ({ id, empresaId, clienteId, numero, status, autorizadaEm: new Date(autorizadaEm), plugnotasId: `pn-${id}`, origem: "AVULSA", ambiente: "HOMOLOGACAO", grupo: "g", discriminacao: "Serviço",
+      ({ id, empresaId, clienteId, numero, status, autorizadaEm: new Date(autorizadaEm), plugnotasId: `pn-${id}`, origem: "AVULSA", ambiente: "PRODUCAO", grupo: "g", discriminacao: "Serviço",
         valorServicos: 100, tomadorCpfCnpj: "12345678000190", tomadorNome: "Cliente A" });
     await prisma.notaFiscal.createMany({ data: [
       nota("n101", "e1", "c1", "101", "CONCLUIDO", "2026-11-03T13:00:00Z"),
@@ -111,6 +111,7 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
       nota("n103", "e1", "c1", "103", "CONCLUIDO", "2026-12-01T02:30:00Z"), // 30/11 23h30 em Brasília: novembro
       nota("n104", "e1", "c1", "104", "CONCLUIDO", "2026-12-01T03:30:00Z"), // 01/12 00h30 em Brasília: dezembro
       nota("n900", "e2", "c2", "900", "CONCLUIDO", "2026-11-10T13:00:00Z"), // da outra empresa
+      { ...nota("n105", "e1", "c1", "105", "CONCLUIDO", "2026-11-20T13:00:00Z"), ambiente: "HOMOLOGACAO" }, // teste: fica fora
     ] });
     await prisma.fornecedor.create({ data: { id: "f1", empresaId: "e1", nome: "Refrigás" } });
     await prisma.notaCompra.create({ data: {
@@ -118,12 +119,13 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
       valorTotal: 100, xml: XML_4800, emitenteNome: "Refrigás", emitenteCnpj: "33444555000162",
     } });
     const recebida = (id: string, empresaId: string, tipo: string, numero: string, chave: string, extra: object = {}) =>
-      ({ id, empresaId, tipo, numero, chave, emitenteCnpj: "11222333000181", emitenteNome: "Prestador", dataEmissao: new Date("2026-11-12T15:00:00Z"), valor: 50, ambiente: "HOMOLOGACAO", ...extra });
+      ({ id, empresaId, tipo, numero, chave, emitenteCnpj: "11222333000181", emitenteNome: "Prestador", dataEmissao: new Date("2026-11-12T15:00:00Z"), valor: 50, ambiente: "PRODUCAO", ...extra });
     await prisma.notaRecebida.createMany({ data: [
       recebida("r1", "e1", "NFSE", "77", "1".repeat(50), { xml: "<CompNfse>77</CompNfse>", plugnotasId: "pn-r1" }),
       recebida("r2", "e1", "NFE", "4800", CHAVE_4800, { xml: XML_4800 }), // a mesma NF-e importada em Compras: não repete
       recebida("r3", "e1", "NFE", "5100", "2".repeat(44), { xml: "<nfeProc>5100</nfeProc>" }),
       recebida("r9", "e2", "NFSE", "88", "3".repeat(50), { xml: "<CompNfse>88</CompNfse>" }),
+      recebida("r4", "e1", "NFSE", "66", "4".repeat(50), { xml: "<CompNfse>66</CompNfse>", plugnotasId: "pn-r4", ambiente: "HOMOLOGACAO" }), // teste: fica fora
     ] });
   }, 180_000);
 
@@ -173,6 +175,47 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     expect(leia).toContain("NF-e recebidas no mês (2)");
     expect(leia).not.toContain("Ficou de fora");
     expect(plug.pedidos.some((p) => p.startsWith("pn-n900") || p.startsWith("pn-n104"))).toBe(false);
+    // As notas de homologação (teste) não vão: nem pedidas ao PlugNotas nem contadas no LEIA-ME
+    expect(plug.pedidos.some((p) => p.startsWith("pn-n105") || p.startsWith("pn-r4"))).toBe(false);
+  });
+
+  it("Financeiro desligado: sem pacote (enviar, baixar e o fechamento); só a NFS-e desligada, sai sem as notas emitidas", async () => {
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    const desligar = async (modulo: string) => { await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo, ativo: false } }); esquecerModulos("e1"); };
+    const religar = async () => { await prisma.empresaModulo.deleteMany({ where: { empresaId: "e1" } }); esquecerModulos("e1"); };
+    await prisma.usuario.create({ data: { id: "uCm", empresaId: "e1", nome: "Contador do módulo", email: "modulo@contabil.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pCont1" } });
+    try {
+      // Só a NFS-e desligada: o pacote vai, sem as notas emitidas (o Baixar da tela já pede a permissão da NFS-e)
+      await desligar("fiscal");
+      const r = await enviar("2026-11");
+      expect(r.status).toBe(201);
+      const z = lerZip(correio.enviados[0].anexos[0].conteudo);
+      expect(Object.keys(z).some((n) => n.startsWith("notas-emitidas/"))).toBe(false);
+      expect(z["notas-recebidas/nfse/nfse-77.xml"]).toBeDefined();
+      expect(z["relatorios/dre-2026-11.pdf"]).toBeDefined();
+      expect(plug.pedidos.some((p) => p.startsWith("pn-n1"))).toBe(false);
+      await religar();
+      correio.enviados = [];
+      plug.pedidos = [];
+
+      await desligar("financeiro");
+      const msg = "O módulo Financeiro está desligado para esta empresa. Ligue em Configurações para usar de novo.";
+      const antes = await prisma.pacoteContadorEnvio.count();
+      expect(await enviar("2026-11")).toEqual({ status: 403, d: { erro: msg } });
+      expect(await prisma.pacoteContadorEnvio.count()).toBe(antes);
+      expect((await baixar("2026-11")).status).toBe(403);
+      const rotaFech = await import("@/app/api/contador/fechamento/route");
+      expect((await rotaFech.GET(new NextRequest("http://localhost/api/contador/fechamento?mes=2026-11"))).status).toBe(403);
+      // O pacote direto (o link do e-mail e o envio automático passam por aqui) também não monta
+      const { montarPacote } = await import("@/lib/contador/pacote-server");
+      await expect(montarPacote("e1", "2026-11")).rejects.toThrow(msg);
+      expect(plug.pedidos).toEqual([]);
+      expect(correio.enviados).toEqual([]);
+    } finally {
+      await religar();
+      await prisma.pacoteContadorEnvio.deleteMany({ where: { empresaId: "e1" } });
+      await prisma.usuario.deleteMany({ where: { id: "uCm" } });
+    }
   });
 
   it("o PlugNotas não devolve um arquivo: o pacote sai assim mesmo e diz o que ficou de fora", async () => {
@@ -212,6 +255,22 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     correio.falhaPara = "joao@contabil.exemplo";
     const r = await enviar("2026-11");
     expect(r.d.envio).toMatchObject({ situacao: "PARCIAL", erro: "joao@contabil.exemplo: caixa cheia" });
+  });
+
+  it("o mesmo mês sendo enviado: o segundo clique é recusado (dois ao mesmo tempo, só um sai); terminado, reenviar vale", async () => {
+    // A conexão caiu há 1 minuto, com o envio ainda em andamento no servidor
+    const preso = await prisma.pacoteContadorEnvio.create({ data: { empresaId: "e1", competencia: "2026-10", destinatarios: [], situacao: "ENVIANDO", criadoEm: new Date(Date.now() - 60_000) } });
+    const r = await enviar("2026-10");
+    expect(r.status).toBe(409);
+    expect(r.d.erro).toMatch(/^O pacote de Outubro de 2026 já está sendo enviado \(começou às \d\d:\d\d\)\. Espere terminar/);
+    expect(correio.enviados).toEqual([]);
+    // Um que ficou preso além da janela (a rota já desistiu) não segura mais o mês
+    await prisma.pacoteContadorEnvio.update({ where: { id: preso.id }, data: { criadoEm: new Date(Date.now() - 11 * 60_000) } });
+    const [a, b] = await Promise.all([enviar("2026-10"), enviar("2026-10")]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect(correio.enviados.map((m) => m.para).sort()).toEqual(["joao@contabil.exemplo", "renata@contabil.exemplo"]);
+    // Terminado, reenviar de propósito vale
+    expect((await enviar("2026-10")).status).toBe(201);
   });
 
   it("ZIP grande: vai como link com validade de 7 dias; só o hash do token fica no banco; o link baixa sem login", async () => {
