@@ -164,6 +164,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
           {/* Assinatura do Frivo: os planos e a situação de cada empresa */}
           <Link href="/admin/assinaturas" className="btn-secondary" data-link-assinaturas>Assinaturas</Link>
           <Link href="/admin/empresas/encerramentos" className="btn-secondary" data-abrir-encerramentos>Encerramentos</Link>
+          <Link href="/admin/empresas/guarda" className="btn-secondary" data-abrir-guarda>Prazos de guarda</Link>
           <Button type="button" onClick={() => { setAberto(true); erros.limparTudo(); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>
         </div>} />
 
