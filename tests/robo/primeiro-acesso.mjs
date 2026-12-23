@@ -189,7 +189,7 @@ async function jornada(nav, base, o) {
     await e.digitar(j.getByPlaceholder("Somente números"), d.cliente);
     await e.clicar(j.getByRole("button", { name: "Consultar" }));
     await e.esperar(() => j.locator("[data-nota-consulta]").first().waitFor());
-    await e.clicar(j.getByRole("button", { name: /Salvar e selecionar/ }));
+    await e.clicar(j.getByRole("button", { name: /^Salvar/ }));
     await e.esperar(() => j.waitFor({ state: "hidden" }));
     await p.waitForTimeout(1200);
     await e.clicar(p.getByRole("button", { name: "Linha em branco" }));
@@ -206,7 +206,7 @@ async function jornada(nav, base, o) {
 
   await e.passo("Aprovação do orçamento", async () => {
     const p = e.p;
-    const direto = p.locator("[data-registrar-aprovacao]");
+    const direto = p.locator("[data-registrar-aprovacao]:visible");
     if (await e.tem(direto)) await e.clicar(direto);
     else {
       e.trava("a tela não diz o próximo passo: aprovar está em Mais ações");
@@ -224,7 +224,7 @@ async function jornada(nav, base, o) {
 
   const cadastrarTecnico = async (t, primeiro) => {
     const p = e.p;
-    await e.menu(p, d.sozinho && primeiro && o.fase === "depois" ? "/colaboradores/novo?eu=1" : "/colaboradores/novo", primeiro ? "tecnico-novo" : "tecnico-outro", p.locator('[name="nome"]'));
+    await e.menu(p, d.sozinho && primeiro && o.fase !== "antes" ? "/colaboradores/novo?eu=1" : "/colaboradores/novo", primeiro ? "tecnico-novo" : "tecnico-outro", p.locator('[name="nome"]'));
     const campo = async (n, v) => { const c = p.locator(`[name="${n}"]`).first(); if (!(await c.inputValue())) await e.digitar(c, v); };
     await campo("nome", t.nome); await campo("cpf", t.cpf); await campo("telefone", t.telefone);
     if (d.sozinho && !(await p.locator('[name="email"]').first().inputValue())) e.trava("quem trabalha sozinho não sabe que o e-mail do cadastro tem de ser o mesmo do login");
@@ -340,12 +340,12 @@ async function jornada(nav, base, o) {
   await e.passo("Baixa do recebimento", async () => {
     const p = e.p;
     await e.menu(p, "/financeiro/contas-receber", "contas-a-receber");
-    if (!(await e.tem(p.locator("tbody tr [data-abrir-detalhes]"), 1500))) {
+    if (!(await e.tem(p.locator("[data-abrir-detalhes]:visible"), 1500))) {
       if (!(await e.tem(p.locator("[data-noutro-periodo]:visible")))) e.trava("Contas a receber mostra o mês vazio: a conta criada vence no mês seguinte");
       await e.clicar(p.locator("[data-ver-todo-periodo]:visible"));
     }
-    await e.clicar(p.locator("[data-abrir-detalhes]"));
-    await e.clicar(p.locator("[data-detalhes-receber]"));
+    await e.clicar(p.locator("[data-abrir-detalhes]:visible"));
+    await e.clicar(p.locator("[data-detalhes-receber]:visible"));
     await e.tela(p, "baixa", p.locator("[data-confirmar-informar]"));
     if (!(await p.locator("[name=contaBancariaId]").first().innerText().catch(() => "")).match(/Caixa|Banco|Conta /)) {
       e.trava("a baixa pede uma conta financeira, e não há nenhuma");

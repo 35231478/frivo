@@ -713,6 +713,8 @@ describe("CNPJ no cadastro rápido de cliente — as regras puras", () => {
     const rotulos = { nome: "Nome / Razão social", nomeFantasia: "Nome fantasia", telefone: "Telefone", email: "E-mail" };
     expect(notaDaSugestao(["nome", "nomeFantasia", "telefone"], rotulos, "Dados da Receita Federal")).toBe("Dados da Receita Federal: nome / razão social, nome fantasia e telefone. Confira antes de salvar.");
     expect(notaDaSugestao(["nome", "nomeFantasia", "telefone", "email"], rotulos, "Dados da Receita Federal")).toBe("Dados da Receita Federal: nome / razão social, nome fantasia, telefone e e-mail. Confira antes de salvar.");
+    // Sigla fica em maiúsculas
+    expect(notaDaSugestao(["cep", "estado"], { cep: "CEP", estado: "UF" }, "Dados da Receita Federal")).toBe("Dados da Receita Federal: CEP e UF. Confira antes de salvar.");
     expect(notaDaSugestao(["telefone"], rotulos, "Dados da Receita Federal")).toBe("Dados da Receita Federal: telefone. Confira antes de salvar.");
     expect(notaDaSugestao(["nome", "telefone"], rotulos, "Dados da Receita Federal")).toBe("Dados da Receita Federal: nome / razão social e telefone. Confira antes de salvar.");
     expect(notaDaSugestao([], rotulos, "Dados da Receita Federal")).toBe("Dados da Receita Federal: nada a preencher, os campos já estavam preenchidos.");

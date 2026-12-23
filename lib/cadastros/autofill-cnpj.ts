@@ -105,7 +105,8 @@ export function completarVazios(atual: object, consulta: unknown, campos: readon
 /** A frase que acompanha o preenchimento: de onde veio e o que entrou. Vazia a lista, diz que nada mudou. */
 export function notaDaSugestao(preenchidos: readonly string[], rotulos: Record<string, string>, origem: string): string {
   if (!preenchidos.length) return `${origem}: nada a preencher, os campos já estavam preenchidos.`;
-  const nomes = preenchidos.map((c) => (rotulos[c] ?? c).toLowerCase());
+  // Sigla (CEP, UF) fica em maiúsculas
+  const nomes = preenchidos.map((c) => rotulos[c] ?? c).map((r) => (/^[A-Z]+$/.test(r) ? r : r.toLowerCase()));
   const lista = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
   return `${origem}: ${lista}. Confira antes de salvar.`;
 }

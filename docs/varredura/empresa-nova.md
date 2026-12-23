@@ -6,13 +6,43 @@ Prints: `prints/empresa-nova/`. O alvo era a primeira OS concluída e a primeira
 
 ## 1. Resultado
 
-@@RESULTADO@@
+<!-- resultado -->
+| Antes → depois | MEI sozinho | 5 técnicos, Simples | 15 técnicos, Presumido |
+|---|---|---|---|
+| Primeira OS concluída | 6 min 53 s → 6 min 26 s | 8 min 10 s → 8 min 00 s | 8 min 12 s → 8 min 01 s |
+| **Primeira cobrança feita** | 7 min 47 s → 7 min 22 s | 9 min 04 s → 8 min 56 s | 9 min 05 s → 8 min 57 s |
+| Até o primeiro relatório | 9 min 18 s → 8 min 21 s | 10 min 35 s → 9 min 55 s | 10 min 36 s → 9 min 56 s |
+| Telas | 36 → 36 | 40 → 40 | 40 → 40 |
+| Cliques | 76 → 61 | 87 → 74 | 87 → 74 |
+| Teclas | 229 → 168 | 282 → 261 | 284 → 263 |
+| Pontos em que travava | 9 → 1 | 9 → 2 | 9 → 2 |
+| Cobrança feita, com o dobro do tempo | 14 min 44 s | 17 min 52 s | 17 min 54 s |
+<!-- fim -->
 
 **Como o tempo é contado.** O robô aplica o modelo de tecla e clique (KLM): 0,3 s por tecla, 2,5 s por clique e 8 s para ler cada tela nova, mais a espera real do sistema. É o tempo de quem vai direto ao botão certo. Não houve teste com pessoas: quem nunca viu o sistema para, volta e lê mais. A última linha dobra o tempo como margem; é uma estimativa, não uma medida. O tempo do serviço em campo não entra.
 
 ## 2. Tempo por etapa
 
-@@ETAPAS@@
+<!-- etapas -->
+Em segundos, antes → depois.
+
+| Etapa | MEI | 5 técnicos | 15 técnicos |
+|---|---|---|---|
+| Cadastro | 82 → 82 | 80 → 80 | 80 → 81 |
+| Dados da empresa | 21 → 16 | 22 → 16 | 22 → 16 |
+| Primeiro usuário e perfil | não faz | 52 → 52 | 51 → 51 |
+| Primeiro cliente e orçamento | 62 → 64 | 63 → 66 | 64 → 66 |
+| Aprovação do orçamento | 30 → 28 | 30 → 28 | 30 → 28 |
+| Quem atende em campo | 53 → 36 | 54 → 54 | 54 → 54 |
+| Primeira OS: agendar | 54 → 49 | 54 → 49 | 54 → 49 |
+| Técnico entra no app | 76 → 76 | 101 → 101 | 102 → 101 |
+| Técnico atende e conclui a OS | 34 → 34 | 34 → 34 | 34 → 34 |
+| Relatório do cliente | 22 → 22 | 22 → 22 | 22 → 22 |
+| Cobrança | 32 → 35 | 32 → 35 | 32 → 35 |
+| Baixa do recebimento | 69 → 38 | 69 → 37 | 69 → 37 |
+| Primeiro relatório | 22 → 22 | 21 → 22 | 22 → 22 |
+| Resto da equipe (4 e 14 técnicos) | não faz | 211 → 212 | 743 → 739 |
+<!-- fim -->
 
 ## 3. Onde travava e o que mudou
 

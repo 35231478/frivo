@@ -179,6 +179,8 @@ export default async function OrcamentoDetalhePage({
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6" data-aba-conteudo="geral">
       <div className="space-y-6 min-w-0">
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
+        {/* No escritório o botão está no topo; no celular o topo só tem ícones, então o próximo passo fica aqui */}
+        {podeRegistrarAprovacao && <div className="lg:hidden"><RegistrarAprovacao orcamentoId={orcamento.id} mostrar /></div>}
         <section className="card-padded" data-dados-orcamento>
           <h3 className="card-title mb-4">Dados do orçamento</h3>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
