@@ -69,13 +69,13 @@ describe.skipIf(!URL_PG)("Cadastro único, fase 2: escolher em todos os cadastro
       { id: "catD", empresaId: "e1", nome: "Manutenção", tipo: "DESPESA" },
     ] });
     await prisma.cliente.createMany({ data: [
-      { id: "soCli", empresaId: "e1", nome: "Clínica Vitta", cpfCnpj: "11222333000181" },
+      { id: "soCli", empresaId: "e1", nome: "Clínica Vitta", cpfCnpj: "11222333000181", telefone: "(62) 90000-1040", celular: "(62) 98888-0001" },
       { id: "soCli2", empresaId: "e1", nome: "Padaria Sol", cpfCnpj: "22333444000190" },
       { id: "cliInativo", empresaId: "e1", nome: "Hotel Fechado", cpfCnpj: "33444555000101", ativo: false },
       { id: "cliOutra", empresaId: "e2", nome: "Cliente da outra", cpfCnpj: "44555666000102" },
     ] });
     await prisma.fornecedor.createMany({ data: [
-      { id: "soForn", empresaId: "e1", nome: "Frigelar", documento: "55666777000103" },
+      { id: "soForn", empresaId: "e1", nome: "Frigelar", documento: "55666777000103", telefone: "(62) 3000-2020" },
       { id: "soFornSemDoc", empresaId: "e1", nome: "Posto Avenida", documento: null },
       { id: "soFornRec", empresaId: "e1", nome: "Ar Peças", documento: "66777888000104" },
       { id: "soFornImp", empresaId: "e1", nome: "Gás Norte", documento: "77888999000181" },
@@ -130,6 +130,28 @@ describe.skipIf(!URL_PG)("Cadastro único, fase 2: escolher em todos os cadastro
     // Sem permissão de ler cadastros: 403
     logar("e1", montarPermissoes({ estoque: ["visualizar"] }), "OPERADOR");
     expect((await chamar("escolha-cadastro", "GET", {}, undefined, "?papel=cliente")).status).toBe(403);
+  });
+
+  it("telefone: o escritório acha pelo número; o técnico e quem só abre OS nunca recebem o número", async () => {
+    const ler = async (papel: string) => (await chamar("escolha-cadastro", "GET", {}, undefined, `?papel=${papel}`));
+    const com = (await ler("cliente")).json;
+    expect(com.find((o: any) => o.valor === "soCli").telefones).toEqual(["(62) 98888-0001", "(62) 90000-1040"]);
+    expect(com.find((o: any) => o.valor === "fornecedor:soForn").telefones).toEqual(["(62) 3000-2020"]);
+    logar("e1", montarPermissoes({ clientes: ["visualizar"], ordens: ["visualizar", "criar"] }), "OPERADOR");
+    expect(JSON.stringify((await ler("cliente")).json)).toContain("90000-1040");
+    // Papel Técnico, mesmo com perfil que vê clientes; quem só abre OS (lista mínima, D16); e o papel fornecedor
+    const semNumero = async (papel: string) => {
+      const r = await ler(papel);
+      expect(r.status).toBe(200);
+      expect(r.json.length).toBeGreaterThan(0);
+      expect(JSON.stringify(r.json)).not.toMatch(/telefone|celular|90000-1040|98888-0001|3000-2020/);
+    };
+    logar("e1", montarPermissoes({ clientes: ["visualizar"], ordens: ["visualizar", "criar"] }), "TECNICO");
+    await semNumero("cliente");
+    logar("e1", montarPermissoes({ ordens: ["visualizar", "criar"] }), "OPERADOR");
+    await semNumero("cliente");
+    logar();
+    await semNumero("fornecedor");
   });
 
   it("conciliação: a saída ligada a quem é só Cliente vira despesa dele e marca Fornecedor, com Histórico", async () => {
