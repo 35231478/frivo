@@ -789,7 +789,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "nome", label: "Nome", obrigatorio: true, caixa: "nome" },
       { key: "email", label: "E-mail", tipo: "email", obrigatorio: true },
     ],
-    colunas: [{ key: "nome", label: "Usuário", ordenar: "nome" }, { key: "perfil", label: "Perfil de acesso", ordenar: (dir) => ({ perfilAcesso: { nome: dir } }) }, { key: "ultimoAcesso", label: "Último acesso", ordenar: (dir) => ({ ultimoAcesso: { sort: dir, nulls: "last" } }) }],
+    colunas: [{ key: "nome", label: "Usuário", ordenar: "nome" }, { key: "perfil", label: "Perfil de acesso", largura: 250, ordenar: (dir) => ({ perfilAcesso: { nome: dir } }) }, { key: "ultimoAcesso", label: "Último acesso", ordenar: (dir) => ({ ultimoAcesso: { sort: dir, nulls: "last" } }) }],
     ...schemas({
       nome: z.string().trim().min(2, "Informe o nome (mín. 2 letras).").max(120).transform(padronizarNome),
       email: z.string().trim().toLowerCase().email("E-mail inválido.").max(160),
