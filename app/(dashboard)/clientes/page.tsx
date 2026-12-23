@@ -237,14 +237,14 @@ export default async function ClientesPage({
             // Tela única (22/12, retorno do Edione: discreto): "Tipo", estreita, texto simples (Cliente, Fornecedor ou
             // Cliente e fornecedor). Marcar ou desmarcar fica no cadastro aberto e, em lote, em Mais ações da seleção
             { id: "perfis", titulo: "Tipo", largura: 150, classe: "truncate" },
-            { id: "documento", titulo: "CPF/CNPJ", largura: 178, ordenar: "documento" },
+            { id: "documento", titulo: "CPF/CNPJ", largura: 178, encolhe: false, ordenar: "documento" },
             // Como no Field: as visitas (atividades concluídas) e a média de avaliação (as notas do aceite das OS)
             { id: "primeiraVisita", titulo: "Primeira visita", largura: 132, ordenar: "primeiraVisita", oculta: true }, // tela única: some do padrão (espaço da coluna Tipo)
             { id: "ultimaVisita", titulo: "Última visita", largura: 124, ordenar: "ultimaVisita" },
             { id: "visitas", titulo: "Total de visitas", largura: 132, alinhar: "centro", ordenar: "visitas" },
             { id: "satisfacao", titulo: "Média de avaliação", largura: 150 },
             // Só o Frivo: o telefone fica no padrão; segmento, locais e OS ligam em "Colunas"
-            { id: "telefone", titulo: "Telefone", largura: 156 },
+            { id: "telefone", titulo: "Telefone", largura: 156, encolhe: false },
             { id: "segmento", titulo: "Segmento", largura: 140, ordenar: "segmento", classe: "truncate", oculta: true },
             // O id de antes (etiquetas): quem já ligou a coluna continua com ela
             { id: "etiquetas", titulo: "Marcadores", largura: 200, oculta: true },
