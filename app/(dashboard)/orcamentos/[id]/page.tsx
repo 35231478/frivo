@@ -43,7 +43,8 @@ import { rotuloCondicaoPagamento, rotuloTipoDeVenda } from "@/lib/orcamentos/con
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import { AvisoAjustePedido } from "@/components/orcamento/aviso-ajuste-pedido";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
-import { MOTIVO_REABRA, lerAbaOrcamento, travadoPorVencer } from "@/lib/orcamentos/painel";
+import { MOTIVO_REABRA, lerAbaOrcamento, respostaPorFora, travadoPorVencer } from "@/lib/orcamentos/painel";
+import { RegistrarAprovacao } from "@/components/orcamento/aprovacao-equipe";
 import { LABELS_STATUS_OS, formatarData } from "@/lib/utils";
 import { pedidoDosOrcamentos } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
@@ -178,11 +179,16 @@ export default async function OrcamentoDetalhePage({
   // PC2-13: o cliente pediu ajuste pelo link e o orçamento voltou para rascunho
   const ajuste = ajusteEmAberto(orcamento.status, eventos);
 
+  // A mesma regra do "Cliente aprovou" (Mais ações), para a aba vazia ter o próximo passo
+  const podeRegistrarAprovacao = respostaPorFora(etapa, { aprova: pode(u.permissoes, "orcamentos", "aprovar", u.role), edita: pode(u.permissoes, "orcamentos", "editar", u.role) }).aprovou;
+
   const dadosDaVenda = await DadosDaVendaAberta({ orcamento });
   const geral = (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6" data-aba-conteudo="geral">
       <div className="space-y-6 min-w-0">
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
+        {/* No escritório o botão está no topo; no celular o topo só tem ícones, então o próximo passo fica aqui */}
+        {podeRegistrarAprovacao && <div className="lg:hidden"><RegistrarAprovacao orcamentoId={orcamento.id} mostrar /></div>}
         <section className="card-padded" data-dados-orcamento>
           <div className="mb-4 flex items-center justify-between gap-3">
             <h3 className="card-title">{orcamento.dataVenda ? "Identificação" : "Dados do orçamento"}</h3>
@@ -367,7 +373,10 @@ export default async function OrcamentoDetalhePage({
           </div>
         )}
       {!osDoOrcamento && orcamento.status !== "APROVADO" && (
-        <div className="card-padded text-sm text-ink-muted" data-os-vazio>Nenhuma OS ainda. Ela nasce sozinha quando o orçamento é aprovado.</div>
+        <div className="card-padded space-y-3 text-sm text-ink-muted" data-os-vazio>
+          <p>Nenhuma OS ainda. Ela nasce sozinha quando o orçamento é aprovado.</p>
+          <RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />
+        </div>
       )}
     </div>
   );
@@ -403,7 +412,10 @@ export default async function OrcamentoDetalhePage({
           </div>
         )}
       {contasReceber.length === 0 && !temFaturas && (
-        <div className="card-padded text-sm text-ink-muted" data-cobranca-vazio>Nenhuma cobrança ainda. A conta a receber nasce sozinha na aprovação.</div>
+        <div className="card-padded space-y-3 text-sm text-ink-muted" data-cobranca-vazio>
+          <p>Nenhuma cobrança ainda. A conta a receber nasce sozinha na aprovação.</p>
+          <RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />
+        </div>
       )}
     </div>
   );

@@ -21,6 +21,7 @@ import { formatarTelefone, telefoneParaWhatsapp } from "@/lib/whatsapp/telefone"
 import {
   MSG_REGUA_WHATSAPP, modeloWhatsappDaEtapa, valoresWhatsapp, type ConfigReguaWhatsapp,
 } from "@/lib/financeiro/regua-cobranca";
+import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 
 export interface ModeloRegua { id: string; nome: string; idioma: string; corpo: string; variaveis: number }
 
@@ -97,13 +98,15 @@ export async function enviarLembreteWhatsapp(empresaId: string, contaReceberId: 
     },
   });
   if (!c) return { ok: false, erro: "Conta não encontrada." };
-  const numeros = await destinatariosWhatsapp(c.cliente);
+  const cliente = c.cliente;
+  if (!cliente) return { ok: false, erro: MSG_SEM_CLIENTE, semDestinatario: true };
+  const numeros = await destinatariosWhatsapp(cliente);
   if (!numeros.length) return { ok: false, erro: "O cliente não tem WhatsApp de cobrança nem contato com o Financeiro por WhatsApp.", semDestinatario: true };
   const conta = await contaDaEmpresa(empresaId);
   if (!conta || !conta.ativo) return { ok: false, erro: MSG_REGUA_WHATSAPP.semNumero };
 
   const valores = valoresWhatsapp({
-    cliente: c.cliente.nomeFantasia || c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)),
+    cliente: cliente.nomeFantasia || cliente.nome, valor: formatarMoeda(saldoDaConta(c)),
     vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "-", descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }),
   }, modelo.variaveis);
   const conteudo = { tipo: "modelo" as const, nome: modelo.nome, idioma: modelo.idioma, variaveis: valores, textoExibido: preencher(modelo.corpo, valores) };
@@ -114,7 +117,7 @@ export async function enviarLembreteWhatsapp(empresaId: string, contaReceberId: 
     const conversa = await prisma.whatsappConversa.upsert({
       where: { contaId_telefone: { contaId: conta.id, telefone } },
       create: {
-        empresaId, contaId: conta.id, telefone, clienteId: c.cliente.id, situacao: "ENCERRADA", encerradaEm: agora,
+        empresaId, contaId: conta.id, telefone, clienteId: cliente.id, situacao: "ENCERRADA", encerradaEm: agora,
         motivoEncerramento: "Lembrete da régua de cobrança",
       },
       update: {},

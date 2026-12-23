@@ -116,6 +116,7 @@ describe("DRE e Visão de caixa no celular", () => {
       expect(l).toContain("sm:whitespace-nowrap max-sm:text-xs");
       expect(l).not.toMatch(/ whitespace-nowrap/);
     }
+    // Recuo pequeno no celular (23/12): o texto fica à esquerda, não no meio da coluna
     expect(c).toContain("max-sm:pl-4 max-sm:pr-2 sm:pl-8 sm:pr-3");
     expect(c).toContain("max-sm:pl-8 max-sm:pr-2 sm:pl-[4.25rem] sm:pr-3");
   });

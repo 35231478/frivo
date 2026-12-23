@@ -3,7 +3,7 @@
 Comparação do app do gestor em 390 e 360 px com o computador e com o Conta Azul (CA). Vale para todas as telas do
 financeiro e para o painel do início. Os dados são só os da base de demonstração.
 
-**Situação.** *Corrigido*: resolvido no PR do app do gestor no celular (4). *Corrigir*: falta algo que a pessoa usa no
+**Situação.** *Corrigido*: resolvido nos PRs do app do gestor no celular (4 e 5). *Corrigir*: falta algo que a pessoa usa no
 computador. *Fica por decisão*: diferente de propósito, com o motivo ao lado. As regras do celular estão em `docs/padrao-celular.md`.
 
 A regra de 12/12 (`paridade-passagem.md`: não desenhar versão de celular nas telas de gestão) foi substituída, para os
@@ -30,15 +30,15 @@ e Tela cheia.
 | Relação de contas a receber/pagar | A lista da engrenagem (ordem e valores) passava da tela, com o fim fora do alcance | Corrigido |
 | Relação de contas a receber/pagar | Na tela cheia do celular, os filtros não aparecem. No computador, aparecem | Fica por decisão: a tela inteira é da tabela |
 | Posição de contas | Não há Recolher: a tabela tem um nível só | Fica por decisão: igual ao computador |
-| Análise de inadimplentes | A tabela vira um cartão por cliente. O % do total por cliente não aparece | Corrigir: pôr o % na linha de baixo do cartão |
+| Análise de inadimplentes | A tabela vira um cartão por cliente. O % do total por cliente não aparecia. Agora fica embaixo do valor | Corrigido |
 | Análise de inadimplentes | O valor de nove dígitos passava da borda do cartão, as três abas não cabiam e o nome do cliente era cortado | Corrigido |
-| Análise de pagamentos e recebimentos | Tabela com rolagem e coluna presa, sem Tela cheia. A descrição da conta sai cortada | Corrigir depois do #1403 e do #1440, que mexem no arquivo |
-| Análise por centros de custo, Margem, Vendas por vendedor, Situação dos contratos | Tabela com rolagem e coluna presa, sem Tela cheia | Corrigir: usar o mesmo quadro (`useQuadroRelatorio`) |
-| Situação dos orçamentos | A primeira coluna do quadro de resumo não fica presa | Corrigir |
-| Margem | Não aparece o aviso de que o clique na linha abre o mês a mês | Corrigir |
-| Retenções na fonte | Um rótulo do resumo sai cortado ("Total de impostos retidos") | Corrigir |
-| Análise por categorias | O nome da categoria sai cortado na lista | Corrigir |
-| Custo de pessoal | O gráfico mostra os valores em R$ mil, e a linha do colaborador corta cargo, vínculo e equipe | Valores em mil: fica por decisão. Texto cortado: corrigir |
+| Análise de pagamentos e recebimentos | Não havia Tela cheia | Corrigido |
+| Análise por centros de custo, Margem, Vendas por vendedor, Situação dos contratos | Não havia Tela cheia. Agora usam o mesmo quadro dos outros relatórios | Corrigido |
+| Situação dos orçamentos | A primeira coluna do quadro de resumo não ficava presa, e não havia Tela cheia | Corrigido |
+| Margem | Não aparecia o aviso de que o toque na linha abre o mês a mês | Corrigido |
+| Retenções na fonte | Um rótulo do resumo saía cortado ("Total de impostos retidos"). Agora quebra a linha | Corrigido |
+| Análise por categorias | O nome da categoria saía cortado na lista | Corrigido |
+| Custo de pessoal | O gráfico mostra os valores em R$ mil, e a linha do colaborador cortava cargo, vínculo e equipe | Valores em mil: fica por decisão. Texto cortado: corrigido |
 
 ## Painéis
 
@@ -46,7 +46,7 @@ e Tela cheia.
 |---|---|---|
 | Painel financeiro | O valor de nove dígitos passava do cartão. Agora diminui até caber | Corrigido |
 | Painel do início, Atividades do dia | O serviço saía cortado. Agora quebra a linha | Corrigido |
-| Painel do início, Atividades do dia | O selo com a situação não aparece. Fica só a barra colorida ao lado do horário | Corrigir: a cor sozinha não diz a situação |
+| Painel do início, Atividades do dia | O selo com a situação não aparecia, só a barra colorida ao lado do horário | Corrigido |
 | Painel do início, Equipe hoje | A coluna Equipe não aparece. O horário desce para baixo da atividade | Fica por decisão: a equipe está na Agenda |
 | Painel do início e Painel financeiro | O botão Ocultar valores mostra só o ícone. No computador tem o texto | Fica por decisão: o nome continua para o leitor de tela |
 
@@ -58,15 +58,15 @@ e Tela cheia.
 | Contas a receber, Contas a pagar e Extrato | O Exportar do menu Mais opções não baixava nada: fechar o menu cancelava o download | Corrigido |
 | Extrato e Competência | A descrição, a categoria e o nome saíam cortados no cartão. Agora quebram a linha | Corrigido |
 | Contas a receber, Contas a pagar, Extrato, Competência, Contas financeiras, Histórico, Faturamento de contratos e Notas | A tabela vira cartões. No CA é uma lista de colunas | Fica por decisão: já era assim. Só relatório de vários meses fica em tabela |
-| As que ordenam pelo título da coluna no computador | Não há como ordenar | Corrigir: pôr Ordenar no menu ⋮ |
+| As que ordenam pelo título da coluna no computador | Não havia como ordenar. Agora há Ordenar acima dos cartões, com as colunas que estão à vista | Corrigido |
 | As que têm o menu Colunas no computador | Não há o menu | Fica por decisão: o cartão não tem colunas |
-| Contas a receber, Contas a pagar, Extrato, Competência e Notas fiscais | Não há Selecionar a página: os itens são marcados um a um | Corrigir: pôr na barra da seleção |
+| Contas a receber, Contas a pagar, Extrato, Competência e Notas fiscais | Não havia Selecionar a página. Agora fica acima dos cartões, ao lado de Ordenar | Corrigido |
 | Contas a receber | O cartão não mostra a data e a forma do recebimento | Fica por decisão: estão no detalhe, a um toque |
 | Contas a pagar | O cartão não mostra a data do pagamento | Fica por decisão: está no detalhe |
-| Contas financeiras | O cartão não mostra a situação da conta nem se ela recebe boleto | Corrigir: o problema do boleto precisa aparecer |
+| Contas financeiras | O cartão não mostra a situação da conta nem se ela recebe boleto | Corrigir, na sessão do detalhe do lançamento: o problema do boleto precisa aparecer |
 | Todas com faixa de resumo | A faixa de totais rola para o lado, e os últimos ficam fora da vista | Fica por decisão (`docs/contas-receber/proposta.md`). O CA também usa uma faixa só |
 | Todas com páginas | Aparecem só anterior, próxima e "2 / 10", sem o número de cada página | Fica por decisão: os números não cabem com área de toque de 44 px |
-| Despesas duplicadas | A linha não mostra a situação nem o "conferida", e corta a descrição | Corrigir |
+| Despesas duplicadas | A linha não mostrava a situação nem o "conferida", e cortava a descrição | Corrigido |
 
 ## Janelas e telas de impressão
 
@@ -74,7 +74,7 @@ e Tela cheia.
 |---|---|---|
 | Relatório da OS | Voltar à OS e Imprimir ficavam embaixo do relógio do iPhone | Corrigido |
 | Recibo e proposta de licitação | O mesmo: a barra do topo ficava embaixo do relógio | Corrigido |
-| Renegociar | Não aparecem o vencimento e o valor já recebido de cada conta | Corrigir: são dados da decisão |
+| Renegociar | Não aparecem o vencimento e o valor já recebido de cada conta | Corrigir, na sessão dos boletos: são dados da decisão |
 | Parcelas da receita e da despesa | Não aparece a descrição de cada parcela | Fica por decisão: é a mesma descrição da conta |
 | Detalhe da conta | Os botões do rodapé têm nome curto (Mais, Confirmar, Pagar) | Fica por decisão: a ação é a mesma |
 | Conciliação | As duas colunas (banco e Frivo) ficam uma embaixo da outra, sem o título das colunas | Fica por decisão: não cabem lado a lado |

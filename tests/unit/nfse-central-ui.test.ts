@@ -69,7 +69,7 @@ const NOTAS: NotaLinha[] = [
   linha({ id: "nF", status: "CANCELADO", numero: "2026000100", valorServicos: 40 }),
 ];
 const DADOS = (o: Partial<DadosCentral> = {}): DadosCentral => ({
-  notas: NOTAS, total: NOTAS.length, pagina: 1, porPagina: 50,
+  notas: NOTAS, total: NOTAS.length, pagina: 1, porPagina: 50, temNoLote: true,
   resumo: { aberto: { q: 2, v: 1500 }, transmissao: { q: 1, v: 70 }, emitidas: { q: 2, v: 1630 }, falha: { q: 1, v: 300 }, canceladas: { q: 1, v: 40 }, total: { q: 2, v: 1630 } },
   opcoes: { clientes: [{ value: "c1", label: "Hospital Santa Clara" }], servicos: [{ value: "s1", label: "Instalação split 18k" }] },
   filtros: { q: "", situacao: "", ambiente: "", clienteId: "", servicoId: "", venda: "", numero: "", rps: "", negociacao: "", ordem: "data", dir: "desc", periodo: { tipo: "mes", mes: "2026-03", de: null, ate: null, rotulo: "Março de 2026" } },
@@ -405,13 +405,15 @@ describe("linha em aberto (a fatura ainda sem NFS-e)", () => {
   const ABERTA = linha({ id: "fatura:m2", status: "EM_ABERTO", medicaoId: "m2", medicaoNumero: "MED-2026-0010", contratoId: "ct9", valorServicos: 1200, ambiente: "" });
   const RASCUNHO = linha({ id: "fatura:m3", status: "EM_ABERTO", statusLabel: "Rascunho", medicaoId: "m3", medicaoNumero: "MED-2026-0011", ambiente: "", temRascunho: true });
 
-  it("Ações: emitir pela fatura, ver o contrato e abrir a fatura; sem PDF, XML nem excluir", async () => {
+  it("Ações: emitir na própria lista, ver o contrato e abrir a fatura; sem PDF, XML nem excluir", async () => {
     await tela(DADOS({ notas: [ABERTA] }), true);
     expect(txt($("[data-situacao]", linhaTabela("fatura:m2")))).toBe("Em aberto");
     expect(txt($("[data-negociacao]", linhaTabela("fatura:m2")))).toBe("Contrato");
     const m = await abrirMenu("fatura:m2");
     expect(itens(m)).toEqual([["emitir", false], ["contrato", false], ["origem", false]]);
-    expect($('[data-item="emitir"]', m)!.getAttribute("href")).toBe("/financeiro/faturas/m2?nfse=emitir#nfse");
+    // Cliques, lote 4: a janela de emissão abre aqui mesmo, sem passar pela fatura
+    await clicar($('[data-item="emitir"]', m));
+    expect(chamadas.at(-1)!.url).toBe("/api/fiscal/notas?medicaoId=m2&previa=1");
   });
 
   it("sem permissão de Faturas, a linha em aberto aparece sem ação (a página da fatura recusaria)", async () => {

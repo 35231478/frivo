@@ -4,7 +4,7 @@ import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
   Boxes, Building2, CalendarCheck, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  BadgePercent, BellRing, History, Calculator, Hash, UserPlus, Blocks, ListTodo, DatabaseBackup, DoorClosed, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
+  BadgePercent, BellRing, History, Calculator, Hash, UserPlus, Blocks, ListTodo, FileUp, DatabaseBackup, DoorClosed, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
@@ -88,6 +88,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // Assinatura do Frivo: o plano, a forma de pagamento e as faturas (só o administrador da empresa)
           { id: "assinatura", href: "/configuracoes/assinatura", pagina: true, soAdmin: true, icone: Receipt, label: "Plano e faturamento", dica: "O plano do Frivo, a forma de pagamento e as faturas", termos: ["assinatura", "fatura", "plano", "pagamento", "cartão", "Pix", "boleto", "teste grátis"] },
           { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: ListTodo, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação", termos: ["primeiros passos", "importar", "planilha"] },
+          // Todas as planilhas num lugar só; cada linha segue a permissão da própria importação
+          { id: "importar-dados", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: FileUp, label: "Importar dados", dica: "As planilhas de clientes, produtos, receitas, despesas e demais cadastros", termos: ["planilha", "excel", "csv", "importação"] },
         ],
       },
       {

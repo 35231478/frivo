@@ -6,6 +6,7 @@
  * "Mais antigos"), como a fila do Conta Azul. A categoria, o fornecedor e o centro de custo sugeridos vêm das regras de
  * automação da conciliação (as de despesa), que casam pelo nome ou pelo CNPJ do fornecedor lido.
  */
+import type { FormaPagamento } from "@prisma/client";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { descricaoDaLeitura, type LeituraDocumento } from "@/lib/financeiro/documento-despesa";
 import type { Duplicidade } from "@/lib/financeiro/documento-despesa-server";
@@ -130,6 +131,22 @@ export interface DadosLancamento {
   vencimento: string | null;
   categoriaId: string | null;
 }
+
+/** "Mais campos": só vão quando a pessoa troca; ausente = o padrão (emissão, centro da regra e conta padrão da empresa) */
+export interface MaisCamposLancamento {
+  /** "AAAA-MM-DD" */
+  competencia?: string | null;
+  centroCustoId?: string | null;
+  contaBancariaId?: string | null;
+  formaPagamento?: FormaPagamento | null;
+}
+
+/** Os tipos de documento do filtro da fila, na ordem da lista; o que não foi lido entra em "Não lidos" */
+export const TIPOS_FILTRO_FILA = [
+  { id: "NFE", rotulo: "NF-e" }, { id: "NFSE", rotulo: "NFS-e" }, { id: "BOLETO", rotulo: "Boleto" }, { id: "RECIBO", rotulo: "Recibo" },
+  { id: "OUTRO", rotulo: "Outros" }, { id: "NAO_LIDO", rotulo: "Não lidos" },
+] as const;
+export const tipoParaFiltro = (tipo: string | null | undefined) => (!tipo ? "NAO_LIDO" : TIPOS_FILTRO_FILA.some((t) => t.id === tipo) ? tipo : "OUTRO");
 
 /** Os campos que a tela abre já preenchidos: a leitura e, por cima, a regra (a descrição dela, se tiver) */
 export function dadosIniciais(l: LeituraDocumento | null, o: { nomeFornecedor?: string | null; regra?: RegraFila | null; categoriaHistorico?: string | null } = {}): DadosLancamento {

@@ -66,10 +66,10 @@ describe.skipIf(!URL_PG)("Caçada dos relatórios, 2ª volta (PostgreSQL real)",
     expect(await receita()).toBe(10000);
     await prisma.contaBancaria.update({ where: { id: "antigo" }, data: { ativo: false } });
     expect(await receita()).toBe(10000);
-    // O seletor do Extrato continua só com as ativas
+    // O Extrato também continua com ele (o seletor é que oferece só as contas ativas)
     const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
     const e = await extratoDaEmpresa("e1", { de: "2026-02-01", ate: "2026-02-28" }, AGORA);
-    expect(e.linhas.some((l: any) => l.realizada && l.valor === 10000)).toBe(false);
+    expect(e.linhas.some((l: any) => l.realizada && l.valor === 10000)).toBe(true);
   });
 
   it("RL2-2: a previsão de contrato vencida fica a vencer na Posição de contas (não é Vencido nem atraso)", async () => {

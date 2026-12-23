@@ -238,20 +238,53 @@ export function inicioDoEmBranco(contas: Pick<ContaParaSaldo, "saldoInicialEm">[
   return datas[0] ?? null;
 }
 
+/** O saldo do "(Em branco)" antes do primeiro movimento sem conta, quando há movimento de antes de `inicioDoEmBranco` */
+export interface AberturaEmBranco { dia: string; saldo: number }
+
+/**
+ * A abertura das contas que têm movimento de ANTES da data do saldo inicial (histórico importado, baixa com data
+ * antiga). O saldo inicial informado vale na data dele e não muda; para trás, a conta abre no primeiro movimento com o
+ * saldo inicial menos o que se mexeu até a data dele. Assim o que entrou e saiu conta no mês em que aconteceu, o saldo
+ * de cada mês fecha (saldo anterior + recebimentos − pagamentos) e o saldo da data do saldo inicial em diante é o mesmo.
+ * Sem movimento anterior, a conta volta como veio. `anteriores`: os movimentos (ou as somas por dia) até a véspera da
+ * data de saldo inicial mais recente. O "(Em branco)" segue a mesma regra, a partir de `inicioDoEmBranco`.
+ */
+export function abrirContas<C extends ContaParaSaldo>(
+  contas: readonly C[], anteriores: readonly Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[],
+): { contas: (C & { abertura?: true })[]; emBranco: AberturaEmBranco | null } {
+  const inicio = new Map(contas.map((c) => [c.id, c.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null]));
+  const inicioEmBranco = inicioDoEmBranco([...contas]);
+  const antes = new Map<string | null, { dia: string; c: number }>();
+  for (const m of anteriores) {
+    const de = m.contaBancariaId ? inicio.get(m.contaBancariaId) : inicioEmBranco;
+    if (!de || m.dia >= de) continue;
+    const a = antes.get(m.contaBancariaId) ?? { dia: m.dia, c: 0 };
+    antes.set(m.contaBancariaId, { dia: m.dia < a.dia ? m.dia : a.dia, c: a.c + (m.tipo === "ENTRADA" ? 1 : -1) * cent(m.valor) });
+  }
+  const branco = antes.get(null);
+  return {
+    contas: contas.map((c) => {
+      const a = antes.get(c.id);
+      return a ? { ...c, saldoInicial: reais(cent(c.saldoInicial) - a.c), saldoInicialEm: a.dia, abertura: true as const } : c;
+    }),
+    emBranco: branco ? { dia: branco.dia, saldo: reais(-branco.c) } : null,
+  };
+}
+
 /**
  * O saldo de cada conta no fim do dia `dia` ("AAAA-MM-DD"): o saldo inicial do cadastro (quando a data dele já
  * chegou) mais os movimentos realizados da conta desde essa data até o dia. Sem data de saldo inicial, desde o
  * primeiro movimento. Os movimentos sem conta somam no "(Em branco)", desde `inicioDoEmBranco`. Movimento de uma
  * conta que não está na lista fica fora (o servidor só manda as contas da empresa).
  */
-export function saldosNoDia(contas: ContaParaSaldo[], movimentos: Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[], dia: string): Saldos {
+export function saldosNoDia(contas: ContaParaSaldo[], movimentos: Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[], dia: string, aberturaEmBranco: AberturaEmBranco | null = null): Saldos {
   const inicio = new Map(contas.map((c) => [c.id, c.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null]));
   const soma = new Map(contas.map((c) => {
     const de = inicio.get(c.id);
     return [c.id, !de || de <= dia ? cent(c.saldoInicial) : 0];
   }));
-  const inicioEmBranco = inicioDoEmBranco(contas);
-  let branco = 0;
+  const inicioEmBranco = aberturaEmBranco?.dia ?? inicioDoEmBranco(contas);
+  let branco = aberturaEmBranco && aberturaEmBranco.dia <= dia ? cent(aberturaEmBranco.saldo) : 0;
   for (const m of movimentos) {
     if (m.dia > dia) continue;
     const v = (m.tipo === "ENTRADA" ? 1 : -1) * cent(m.valor);

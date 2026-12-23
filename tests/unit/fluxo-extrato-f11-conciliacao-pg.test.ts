@@ -140,7 +140,8 @@ describe.skipIf(!URL_PG)("F11: Buscar, lote, desfazer, extrato e automações (P
     const r = await buscar(item.B1, "?de=2026-12-04&ate=2026-12-10");
     expect(r.status).toBe(200);
     expect(r.json.linha).toMatchObject({ id: item.B1, valor: -10 });
-    expect(r.json.candidatos.map((c: any) => c.chave)).toEqual(["cp:cp2", "cp:cp1"]);
+    // O mesmo valor primeiro; depois, a data mais perto da data do banco
+    expect(r.json.candidatos.map((c: any) => c.chave)).toEqual(["cp:cp1", "cp:cp2"]);
     expect((await buscar(item.B1, "?de=2026-12-04&ate=2026-12-31")).json.candidatos.map((c: any) => c.chave)).toContain("cp:cpX");
     expect((await buscar(item.B1, "?de=2026-12-04&ate=2026-12-10&q=cp1")).json.candidatos.map((c: any) => c.chave)).toEqual(["cp:cp1"]);
     // Entrada: o recebimento e a transferência que chegou, nunca as despesas

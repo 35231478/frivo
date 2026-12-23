@@ -9,11 +9,13 @@ import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
 import { BOM, dinheiro, documentoCsv, linhaCsv } from "@/lib/exportacao/arquivos";
 import { formatarData } from "@/lib/utils";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import {
   dataDaNota, NEGOCIACOES, negociacaoDaNota, notaComFalha, GRUPOS_SITUACAO, lerFiltros, STATUS_EM_ABERTO, whereAbertas, whereFaturaEmAberto,
   whereNotas, wherePeriodo, type FiltrosCentral, type GrupoSituacao,
 } from "@/lib/nfse/central";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
+import { temNotaNoLote } from "@/lib/nfse/lote-server";
 
 const SELECT_LINHA = {
   id: true, status: true, numero: true, autorizadaEm: true, criadoEm: true, tomadorNome: true, tomadorCpfCnpj: true,
@@ -93,7 +95,7 @@ function abertaParaTela(m: Awaited<ReturnType<typeof buscarAbertas>>[number]): N
   return {
     id: PREFIXO_ABERTA + m.id, status: STATUS_EM_ABERTO, statusLabel: m.nfseRascunho ? "Rascunho" : "Em aberto",
     numero: null, rpsNumero: null, rpsSerie: null, autorizadaEm: null, criadoEm: m.criadoEm.toISOString(),
-    tomadorNome: m.cliente.nomeFantasia ?? m.cliente.nome, tomadorCpfCnpj: m.cliente.cpfCnpj ?? "", origem: "MEDICAO",
+    tomadorNome: nomeExibido(m.cliente), tomadorCpfCnpj: m.cliente.cpfCnpj ?? "", origem: "MEDICAO",
     medicaoId: m.id, medicaoNumero: m.numero, medicaoRotulo: rotuloMedicao(m), contratoId: m.contratoId,
     ordemServicoId: null, osNumero: null, valorServicos: Number(m.valorLiquido), ambiente: "", motivo: null,
     temPdf: false, temXml: false, temRascunho: !!m.nfseRascunho, cancelamentoStatus: null,
@@ -138,7 +140,7 @@ async function opcoesDosFiltros(empresaId: string) {
     prisma.servico.findMany({ where: { empresaId }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
   return {
-    clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
+    clientes: clientes.map((c) => ({ value: c.id, label: nomeExibido(c) })),
     servicos: servicos.map((v) => ({ value: v.id, label: v.nome })),
   };
 }
@@ -149,7 +151,9 @@ async function opcoesDosFiltros(empresaId: string) {
  */
 export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = new Date(), o: { marcarVistos?: boolean } = {}) {
   const f = lerFiltros(sp, agora);
-  const [ordem, resumo, opcoes] = await Promise.all([idsOrdenados(empresaId, f), resumoDoPeriodo(empresaId, f), opcoesDosFiltros(empresaId)]);
+  const [ordem, resumo, opcoes, temNoLote] = await Promise.all([
+    idsOrdenados(empresaId, f), resumoDoPeriodo(empresaId, f), opcoesDosFiltros(empresaId), temNotaNoLote(empresaId, f.periodo),
+  ]);
   const total = ordem.length;
   const pagina = paginaValida(f.pagina, f.porPagina, total);
   const { skip, take } = janela(pagina, f.porPagina);
@@ -158,7 +162,7 @@ export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = 
   const soNotas = linhas.filter((n) => n.status !== STATUS_EM_ABERTO).map((n) => n.id);
   if (o.marcarVistos !== false) await marcarAvisosVistos(empresaId, soNotas, agora);
   return {
-    notas: linhas, opcoes, total, pagina, porPagina: f.porPagina, resumo,
+    notas: linhas, opcoes, total, pagina, porPagina: f.porPagina, resumo, temNoLote,
     filtros: {
       q: f.q, situacao: f.situacao ?? "", ambiente: f.ambiente ?? "", clienteId: f.clienteId, servicoId: f.servicoId,
       venda: f.venda, numero: f.numero, rps: f.rps, negociacao: f.negociacao ?? "", ordem: f.ordem, dir: f.dir,

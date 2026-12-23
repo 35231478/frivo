@@ -5,6 +5,7 @@
  *  - Informar recebimento atrasado por Pix: mostra a multa e os juros do padrão; "Aplicar" preenche os campos e o total;
  *    outra forma (dinheiro) ou no prazo: nada.
  */
+import { formatarData } from "@/lib/utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -71,6 +72,10 @@ describe("Informar recebimento atrasado", () => {
       vencimento: o.vencimento, encargosPadrao: o.encargosPadrao === undefined ? PADRAO : o.encargosPadrao,
       onCancelar: () => {}, onConfirmar: async () => null,
     }));
+    // A data abre no vencimento (como no Conta Azul): o cliente pagou hoje
+    const data = doc<HTMLInputElement>('[aria-label="Data do recebimento"]');
+    expect(data!.value).toBe(formatarData(o.vencimento));
+    await digitar(data, formatarData(chaveHojeBR()));
   }
 
   it("Pix 13 dias depois: mostra o padrão; Aplicar preenche multa, juros e o total", async () => {

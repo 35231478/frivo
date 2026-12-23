@@ -95,7 +95,7 @@ describe("F11: o extrato", () => {
 
 describe("F11: as telas da conciliação", () => {
   it("Conciliações pendentes: a seleção em lote, Desvincular, Buscar lançamento e a sugestão", () => {
-    const s = ler("components/financeiro/conciliacao/aba-pendentes.tsx");
+    const s = ler("components/financeiro/conciliacao/aba-pendentes.tsx") + ler("components/financeiro/conciliacao/par-conciliacao.tsx");
     for (const d of ["data-selecionar-todos", "data-lote-conciliar", "data-lote-desvincular", "data-lote-arquivar", "data-desvincular", "data-buscar-outro", "data-buscar-lancamento", "data-sugestao"]) expect(s).toContain(d);
     expect(s).toMatch(/\/api\/financeiro\/conciliacao\/lote/);
     expect(ler("app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx")).toMatch(/sugestoes=\{tela\?\.sugestoes/);

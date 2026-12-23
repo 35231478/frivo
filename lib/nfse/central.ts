@@ -96,22 +96,24 @@ export function wherePeriodo(p: Pick<Periodo, "gte" | "lt">) {
   return { OR: [{ autorizadaEm: faixa }, { autorizadaEm: null, criadoEm: faixa }] };
 }
 
+/** O texto pesquisado como está: "%" e "_" não valem por qualquer coisa (como literalNaBusca, em lib/listas/filtros) */
+const contem = (q: string) => ({ contains: q.replace(/[\\%_]/g, (c) => `\\${c}`), mode: "insensitive" as const });
+
 /** A busca: número da nota, tomador (nome ou CPF/CNPJ) ou a origem (nº da OS / da medição) */
 export function whereBusca(q: string) {
   if (!q) return {};
   const digitos = q.replace(/\D/g, "");
   const ou: object[] = [
-    { numero: { contains: q, mode: "insensitive" } },
-    { tomadorNome: { contains: q, mode: "insensitive" } },
-    { medicao: { numero: { contains: q, mode: "insensitive" } } },
-    { ordemServico: { numero: { contains: q, mode: "insensitive" } } },
+    { numero: contem(q) },
+    { tomadorNome: contem(q) },
+    { medicao: { numero: contem(q) } },
+    { ordemServico: { numero: contem(q) } },
   ];
   if (digitos.length >= 3) ou.push({ tomadorCpfCnpj: { contains: digitos } });
   return { OR: ou };
 }
 
 type FiltrosDaLista = Omit<FiltrosCentral, "ordem" | "dir" | "pagina" | "porPagina">;
-const contem = (q: string) => ({ contains: q, mode: "insensitive" as const });
 
 /** Os filtros do "Mais filtros" sobre a nota: cliente, serviço, números e tipo de negociação */
 function whereMaisFiltros(f: FiltrosDaLista): object[] {

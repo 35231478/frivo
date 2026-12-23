@@ -214,7 +214,7 @@ export function OperacaoNaoRealizada({ nota, onFechar }: { nota: NotaRecebidaLin
 }
 
 /**
- * "Reprocessar pela chave": a NF-e que não chegou sozinha (emitida há tempo, ou que o PlugNotas perdeu). Pede a busca
+ * "Importar nota › Pela chave": a NF-e que não chegou sozinha (emitida há tempo, ou que o PlugNotas perdeu). Pede a busca
  * de novo na SEFAZ; a nota entra na próxima atualização da lista.
  */
 export function ReprocessarChaves({ onFechar }: { onFechar: () => void }) {
@@ -232,14 +232,14 @@ export function ReprocessarChaves({ onFechar }: { onFechar: () => void }) {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaves: texto }),
     });
     setEnviando(false);
-    if (!ok) { setErro(String(dados.erro ?? "Não foi possível pedir o reprocessamento.")); return; }
+    if (!ok) { setErro(String(dados.erro ?? "Não foi possível pedir a nota.")); return; }
     const n = Number(dados.enviadas ?? validas.length);
     toast(`${n === 1 ? "Chave enviada" : `${n} chaves enviadas`} à SEFAZ. A nota entra na próxima atualização da lista.`);
     onFechar();
   }
 
   return (
-    <Modal aberto onFechar={onFechar} titulo="Reprocessar pela chave" tamanho="md">
+    <Modal aberto onFechar={onFechar} titulo="Importar pela chave" tamanho="md">
       <div className="space-y-3" data-reprocessar>
         <label className="block text-sm font-medium text-ink" htmlFor="chaves-reprocessar">Chaves de acesso da NF-e</label>
         <textarea id="chaves-reprocessar" className="input-base min-h-[120px] w-full font-mono text-xs" value={texto}
@@ -251,7 +251,7 @@ export function ReprocessarChaves({ onFechar }: { onFechar: () => void }) {
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className="btn-secondary" onClick={onFechar} disabled={enviando}>Cancelar</button>
           <button type="button" className="btn-primary" onClick={() => void reprocessar()} disabled={enviando || validas.length > MAX_CHAVES_REPROCESSAR} data-enviar-reprocessar>
-            {enviando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Reprocessar
+            {enviando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Importar
           </button>
         </div>
       </div>

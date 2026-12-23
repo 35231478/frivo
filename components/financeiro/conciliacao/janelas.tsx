@@ -417,7 +417,12 @@ const AUTOMACAO_VAZIA = { tipo: "DESPESA" as TipoAutomacao, texto: "", descricao
  * vem com a descrição, a categoria, o cliente ou fornecedor e o centro de custo da regra. Vale para a empresa toda;
  * nada é lançado sozinho (só sugere, quem concilia confere).
  */
-function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => void }) {
+export function Automacoes({ aberto, onFechar, deDocumentos = false }: {
+  aberto: boolean; onFechar: () => void;
+  /** Aberta em Importações: as mesmas regras, só as de despesa, com o texto procurado no fornecedor do documento */
+  deDocumentos?: boolean;
+}) {
+  const ondeProcura = deDocumentos ? "Quando o fornecedor do documento contiver" : "Quando a descrição do banco contiver";
   const podeConc = usePermissoes().pode("financeiro", "conciliar");
   const router = useRouter();
   const categorias = useCadastro("categorias-financeiras");
@@ -434,9 +439,9 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
       const r = await fetch("/api/financeiro/conciliacao/automacoes");
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as automações."); return; }
-      setLista(d.automacoes);
+      setLista(deDocumentos ? (d.automacoes as Automacao[]).filter((a) => a.tipo === "DESPESA") : d.automacoes);
     } catch { setErro("Sem conexão. Tente de novo."); }
-  }, []);
+  }, [deDocumentos]);
   useEffect(() => { if (aberto) { setForm(null); carregar(); } }, [aberto, carregar]);
 
   const nomeCategoria = (id: string | null) => (id ? categorias.itens.find((c) => c.id === id)?.nome ?? "—" : "—");
@@ -444,7 +449,7 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
   async function salvar() {
     if (!form) return;
     const e: Record<string, string> = {};
-    if (!form.texto.trim()) e.texto = "Informe o texto da descrição do banco.";
+    if (!form.texto.trim()) e.texto = deDocumentos ? "Informe o texto do fornecedor." : "Informe o texto da descrição do banco.";
     setErros(e);
     if (Object.keys(e).length) return;
     setSalvando(true);
@@ -481,14 +486,14 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
       <div className="space-y-4" data-form-automacao>
         <h3 className="text-sm font-semibold text-ink">{form.id ? "Editar automação" : "Nova automação"}</h3>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block">
+          {!deDocumentos && <label className="block">
             <span className="block text-sm font-medium text-ink mb-1">Tipo <span className="text-atrasado">*</span></span>
             <select value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value as TipoAutomacao, categoriaId: "", contraparteId: "" })} className={campoAut} data-campo-automacao="tipo">
               {TIPOS_AUTOMACAO.map((t) => <option key={t} value={t}>{ROTULO_TIPO_AUTOMACAO[t]}</option>)}
             </select>
-          </label>
+          </label>}
           <label className="block">
-            <span className="block text-sm font-medium text-ink mb-1">Quando a descrição do banco contiver <span className="text-atrasado">*</span></span>
+            <span className="block text-sm font-medium text-ink mb-1">{ondeProcura} <span className="text-atrasado">*</span></span>
             <input value={form.texto} onChange={(e) => setForm({ ...form, texto: e.target.value })} maxLength={120} placeholder="Ex.: POSTO SHELL" className={campoAut} data-campo-automacao="texto" />
             {msg("texto")}
           </label>
@@ -529,7 +534,7 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
   return (
     <div className="space-y-4" data-lista-automacoes>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-xs text-ink-muted max-w-md">Achou o texto na descrição do banco, o Novo lançamento já vem preenchido.</p>
+        <p className="text-xs text-ink-muted max-w-md">{deDocumentos ? "A regra preenche o documento da fila. Vale também na conciliação." : "Achou o texto na descrição do banco, o Novo lançamento já vem preenchido."}</p>
         <Button size="sm" onClick={() => { setErros({}); setForm({ ...AUTOMACAO_VAZIA }); }} disabled={!podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-nova-automacao><Plus className="w-4 h-4" />Nova automação</Button>
       </div>
       {erro && <p className="text-sm text-atrasado">{erro}</p>}
@@ -539,7 +544,7 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
         <div className="overflow-x-auto rounded-card border border-surface-border">
           <table className="w-full text-sm">
             <thead className="bg-surface-alt text-left text-xs text-ink-muted">
-              <tr><th className="px-3 py-2 font-medium">Tipo</th><th className="px-3 py-2 font-medium">Descrição do banco contém</th><th className="px-3 py-2 font-medium">Descrição</th><th className="px-3 py-2 font-medium">Categoria</th><th className="px-3 py-2" /></tr>
+              <tr><th className="px-3 py-2 font-medium">Tipo</th><th className="px-3 py-2 font-medium">{deDocumentos ? "Fornecedor contém" : "Descrição do banco contém"}</th><th className="px-3 py-2 font-medium">Descrição</th><th className="px-3 py-2 font-medium">Categoria</th><th className="px-3 py-2" /></tr>
             </thead>
             <tbody>
               {lista.map((a) => (

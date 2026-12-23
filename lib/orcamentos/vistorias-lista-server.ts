@@ -6,6 +6,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { janela, paginaValida } from "@/lib/listagem";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { WHERE_OS_ORCAMENTO_A_FAZER, estadoDaPendencia, textoDoPrazo } from "@/lib/orcamentos/pendencia";
 
 export const FILTRO_VISTORIAS = "sem-orcamento";
@@ -38,7 +39,7 @@ export async function vistoriasSemOrcamento(empresaId: string, escopo: Prisma.Or
   return {
     total, pagina,
     linhas: linhas.map((l): VistoriaSemOrcamento => ({
-      id: l.id, numero: l.numero, concluidaEm: l.dataConclusao, cliente: l.cliente.nomeFantasia ?? l.cliente.nome, clienteLogo: l.cliente.logo, local: l.unidade?.nome ?? "",
+      id: l.id, numero: l.numero, concluidaEm: l.dataConclusao, cliente: nomeExibido(l.cliente), clienteLogo: l.cliente.logo, local: l.unidade?.nome ?? "",
       prazo: l.pendenciaOrcamento ? textoDoPrazo(l.pendenciaOrcamento.prazoEm) : "", vencida: !!l.pendenciaOrcamento && estadoDaPendencia(l.pendenciaOrcamento, agora) === "VENCIDA",
     })),
   };

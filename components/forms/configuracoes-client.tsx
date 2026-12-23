@@ -9,7 +9,7 @@ import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDoCep } from "@/lib/cep";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { useRouter } from "next/navigation";
@@ -32,6 +32,10 @@ import { formatarCnae } from "@/lib/nfse/servico";
 import { LABEL_REGIME, type Regime } from "@/lib/nfse/regras";
 import { enderecoDaConsulta } from "@/lib/clientes/endereco-principal";
 import { InputData } from "@/components/ui/input-data";
+import { CampoCnae } from "@/components/fiscal/campo-cnae";
+import { CampoInscricaoEstadual } from "@/components/config/campo-inscricao-estadual";
+import { Ancora, IndiceEmpresa } from "@/components/config/indice-empresa";
+import { RecortarLogo } from "@/components/config/recortar-logo";
 import { Upload, Trash2, ImageIcon, Building2, SlidersHorizontal } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta } from "@/components/config/permissao-config";
@@ -98,11 +102,21 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   const errosConfig = useErrosDoFormulario();
   const [logo, setLogo] = useState<string | null>(initialEmpresa.logo);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  // A imagem escolhida passa pelo recorte; só o Salvar da janela grava
+  const [logoEscolhida, setLogoEscolhida] = useState<File | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   // Sair sem salvar (lib/ui/sair-sem-salvar): o aviso de toda tela de edição
   const raizRef = useRef<HTMLDivElement>(null);
   useAvisoSairSemSalvar(raizRef);
 
+  // Vindo da cobrança sem forma de pagamento (#chave-pix): para no campo, que fica no fim da tela. A espera é a do foco
+  // que o painel dá ao primeiro campo quando abre
+  const campoPix = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== "#chave-pix") return;
+    const t = setTimeout(() => { campoPix.current?.focus({ preventScroll: true }); campoPix.current?.scrollIntoView?.({ block: "center" }); }, 400);
+    return () => clearTimeout(t);
+  }, []);
   // Os dados gravados na forma do formulário: o começo da tela e o que o Cancelar devolve
   const gravados = () => ({
     nome: initialEmpresa.nome,
@@ -161,21 +175,21 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     }));
   }
 
-  async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  function escolherLogo(e: React.ChangeEvent<HTMLInputElement>) {
+    setLogoEscolhida(e.target.files?.[0] ?? null);
+    e.target.value = "";
+  }
+
+  async function gravarLogo(file: File) {
     setUploadingLogo(true);
     const fd = new FormData();
     fd.append("logo", file);
     try {
       const res = await fetch("/api/empresa/logo", { method: "PUT", body: fd });
       if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível enviar a logo."), "erro"); return; }
-      const d = await res.json(); setLogo(d.logo);
+      const d = await res.json(); setLogo(d.logo); setLogoEscolhida(null);
       toast(d.aviso ?? "Logo atualizada.", d.aviso ? "info" : undefined);
-    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally {
-      setUploadingLogo(false);
-      if (logoInputRef.current) logoInputRef.current.value = "";
-    }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setUploadingLogo(false); }
   }
 
   async function removerLogo() {
@@ -269,14 +283,17 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           <h2 className="text-lg font-semibold text-ink">Dados da empresa</h2>
         </div>
 
+        <IndiceEmpresa />
         <ResumoDeErros />
         {!podeEditar && <SomenteLeitura />}
         <fieldset disabled={!podeEditar} className="space-y-6 min-w-0">
 
         {/* Logo */}
         <FormSection title="Logomarca">
-          {/* A logo grava sozinha no envio: não arma o "Sair sem salvar?" */}
-          <input ref={logoInputRef} type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" data-sem-aviso />
+          {/* A logo grava no Salvar do recorte: não arma o "Sair sem salvar?" */}
+          <input ref={logoInputRef} type="file" accept="image/*" onChange={escolherLogo} className="hidden" data-sem-aviso />
+          {/* Fora do espaçamento entre os blocos: a margem empurraria o fundo da janela */}
+          <div className="contents"><RecortarLogo arquivo={logoEscolhida} salvando={uploadingLogo} onCancelar={() => setLogoEscolhida(null)} onSalvar={(f) => void gravarLogo(f)} /></div>
           {logo ? (
             <div className="flex items-center gap-4">
               <img src={logo} alt="Logo" className="w-20 h-20 object-contain rounded-lg border border-surface-border bg-white p-1" />
@@ -298,6 +315,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           )}
         </FormSection>
 
+        <Ancora id="empresa-dados" />
         <FormSection title="Informações">
           {/* A ordem do Conta Azul: o CNPJ primeiro (com Buscar dados), depois os nomes, o CNAE, a fundação e o regime */}
           <FormGrid>
@@ -323,10 +341,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
               dica="Usado na NFS-e dos serviços que não têm CNAE próprio. Formato: 0000-0/00."
               hint={podeFiscal ? undefined : "Somente leitura: requer a permissão Financeiro › Fiscal."}
             >
-              <Input
-                value={emp.cnaePrincipal} onChange={(e) => updateEmp("cnaePrincipal", e.target.value)}
-                disabled={!podeFiscal} maxLength={12} inputMode="numeric" placeholder="Ex.: 4322-3/02" data-campo="cnae-principal"
-              />
+              <CampoCnae value={emp.cnaePrincipal} onChange={(v) => updateEmp("cnaePrincipal", v)} disabled={!podeFiscal || !podeEditar} />
             </FormField>
             <FormField label="Data de fundação" name="dataFundacao" valor={emp.dataFundacao}>
               <InputData value={emp.dataFundacao} onChange={(iso) => updateEmp("dataFundacao", iso)} disabled={!podeEditar} />
@@ -346,8 +361,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </FormGrid>
           <div data-campos-timbre>
             <FormGrid>
-              <FormField label="Inscrição estadual" name="inscricaoEstadual" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida. Informe “Isento” quando for o caso.">
-                <Input value={emp.inscricaoEstadual} onChange={(e) => updateEmp("inscricaoEstadual", e.target.value)} maxLength={30} placeholder="Ex.: 123.456.789.110" />
+              <FormField label="Inscrição estadual" name="inscricaoEstadual" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
+                <CampoInscricaoEstadual value={emp.inscricaoEstadual} onChange={(v) => updateEmp("inscricaoEstadual", v)} />
               </FormField>
               {/* CF-08 (Edione, 17/12): a inscrição municipal se edita só em Dados fiscais; aqui ela só aparece */}
               <FormField label="Inscrição municipal" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
@@ -371,6 +386,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </FormGrid>
         </FormSection>
 
+        <Ancora id="empresa-endereco" />
         <FormSection title="Endereço" dica="Usado no cálculo da distância até os clientes e na busca do município da NFS-e.">
           <CampoCep nome="cep" valor={emp.cep} onValor={(v) => updateEmp("cep", v)}
             onEndereco={(d) => setEmp((e) => ({ ...e, ...enderecoDoCep(e, d, { logradouro: "endereco", bairro: "bairro", cidade: "cidade", estado: "estado" }) }))} />
@@ -402,6 +418,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           )}
         </FormSection>
 
+        <Ancora id="empresa-banco" />
         <FormSection title="Dados bancários" dica="Exibidos no orçamento enviado ao cliente (link e impressão). Campos em branco não são exibidos.">
           <FormGrid cols={3}>
             <FormField label="Banco"><Input value={emp.bancoNome} onChange={(e) => updateEmp("bancoNome", e.target.value)} placeholder="Ex.: Banco Inter (077)" maxLength={80} /></FormField>
@@ -416,13 +433,13 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
             <FormField label="Titular" dica="Em branco, é exibida a razão social." className="sm:col-span-2"><Input caixa="nome" value={emp.bancoTitular} onChange={(e) => updateEmp("bancoTitular", e.target.value)} maxLength={120} /></FormField>
           </FormGrid>
-          <FormField label="Chave PIX"><Input value={emp.pixChave} onChange={(e) => updateEmp("pixChave", e.target.value)} placeholder="CNPJ, e-mail, telefone ou chave aleatória" maxLength={120} className="max-w-md" /></FormField>
+          <FormField label="Chave PIX"><Input ref={campoPix} value={emp.pixChave} onChange={(e) => updateEmp("pixChave", e.target.value)} placeholder="CNPJ, e-mail, telefone ou chave aleatória" maxLength={120} className="max-w-md" /></FormField>
         </FormSection>
 
         </fieldset>
 
         {podeEditar && (
-          <div className="flex justify-end pt-2 border-t border-surface-linha">
+          <div className="flex justify-end py-3 -mx-6 px-6 border-t border-surface-linha sticky -bottom-5 z-20 bg-white" data-rodape-empresa>
             <Button type="button" variant="secondary" className="mr-auto" disabled={salvandoEmpresa} data-cancelar-empresa
               onClick={() => { setEmp(gravados()); errosEmpresa.limparTudo(); marcarFormularioSalvo(); }}>Cancelar</Button>
             <Button onClick={salvarEmpresa} loading={salvandoEmpresa} data-salvar-empresa>Salvar dados da empresa</Button>
@@ -430,6 +447,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         )}
 
         {/* A lista grava cada ação na hora (fora do "Salvar dados da empresa") */}
+        <Ancora id="empresa-rt" />
         <FormSection title="Responsáveis técnicos" dica={DICA_RTS}>
           <ResponsaveisTecnicos inicial={tecnicosRt} podeEditar={permissoes.pode("equipes", "gerenciar")} podePrincipal={podeEditar} />
         </FormSection>

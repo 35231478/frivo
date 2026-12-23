@@ -120,6 +120,30 @@ describe.skipIf(!URL_PG)("Extrato › Ações da linha (PostgreSQL real)", () =>
     expect(await prisma.contaPagar.count()).toBe(antes);
   });
 
+  it("Clonar a despesa sem vínculo: leva o fornecedor cadastrado com o mesmo CNPJ ou o mesmo nome; na dúvida, em branco", async () => {
+    const { camposParaClonar } = await import("@/lib/financeiro/clonar-lancamento-server");
+    await prisma.fornecedor.createMany({ data: [
+      { id: "fx1", empresaId: "e1", nome: "Aluguéis do Norte", documento: "11.222.333/0001-81" },
+      { id: "fx2", empresaId: "e1", nome: "Gases do Sul" }, { id: "fx3", empresaId: "e1", nome: "Gases do Sul" },
+      { id: "fx4", empresaId: "e2", nome: "Só da outra" }, { id: "fx5", empresaId: "e1", nome: "Parado", ativo: false },
+    ] });
+    const conta = (id: string, fornecedor: string, fornecedorCnpj: string | null = null) => ({
+      id, empresaId: "e1", numero: id, descricao: "Conta antiga", fornecedor, fornecedorCnpj, valorTotal: 10, saldoRestante: 10, dataVencimento: dia("2026-12-05"),
+    });
+    await prisma.contaPagar.createMany({ data: [
+      conta("cx1", "Outro nome", "11222333000181"), conta("cx2", "aluguéis do norte "), conta("cx3", "Gases do Sul"),
+      conta("cx4", "Só da outra"), conta("cx5", "Parado"),
+    ] });
+    const quem = async (id: string) => (await camposParaClonar("e1", "pagar", id))!.contraparteId;
+    expect(await quem("cx1")).toBe("fx1");
+    expect(await quem("cx2")).toBe("fx1");
+    expect(await quem("cx3")).toBe("");
+    expect(await quem("cx4")).toBe("");
+    expect(await quem("cx5")).toBe("");
+    await prisma.contaPagar.deleteMany({ where: { id: { startsWith: "cx" } } });
+    await prisma.fornecedor.deleteMany({ where: { id: { startsWith: "fx" } } });
+  });
+
   it("a linha do extrato marca o pagamento com comprovante", async () => {
     const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
     const e = await extratoDaEmpresa("e1", { de: "2026-12-01", ate: "2026-12-31" }, dia("2026-12-11"));

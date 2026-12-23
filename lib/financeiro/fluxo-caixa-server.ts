@@ -64,7 +64,7 @@ export interface FluxoMensalDaEmpresa extends FluxoMensal {
 
 /**
  * O fluxo mensal do ano da URL (`ano=AAAA`, `contas=`, `ver=`), Parte 4.2. O realizado e o saldo saem do extrato do ano
- * (a mesma conta do diário e do extrato); o previsto, das contas pela data de vencimento, só da empresa e das contas
+ * (a mesma conta do diário e do extrato); o previsto, das contas pela data de previsão (sem ela, a de vencimento), só da empresa e das contas
  * escolhidas (a conta da receita ou da despesa; sem ela, "(Em branco)").
  */
 export async function fluxoMensalDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<FluxoMensalDaEmpresa> {
@@ -100,30 +100,30 @@ export const categoriasDaEmpresa = (empresaId: string, db: Db = prisma): Promise
 export type PrevistoComConta = LancamentoMensal & { contaBancariaId: string | null; /** null = previsão do Pedido de compra (ainda não é conta) */ conta: ContaDoValor | null };
 
 /**
- * O previsto (Parte 4.2 e 4.3): as contas a receber e a pagar com vencimento nos dias ("AAAA-MM-DD", inclusivos), pelo
- * valor, pagas ou não, só da empresa. A cancelada, a perda, a renegociada e o lançamento parcelado ficam fora.
+ * O previsto (Parte 4.2 e 4.3): as contas a receber e a pagar com previsão nos dias ("AAAA-MM-DD", inclusivos), pelo
+ * valor, pagas ou não, só da empresa. Como no Conta Azul, vale a data de previsão; sem ela, a de vencimento. A cancelada, a perda, a renegociada e o lançamento parcelado ficam fora.
  */
 export async function previstosDaEmpresa(empresaId: string, dias: { de: string; ate: string }, db: Db = prisma): Promise<PrevistoComConta[]> {
   const gte = new Date(`${dias.de}T00:00:00Z`);
   const lt = new Date(new Date(`${dias.ate}T00:00:00Z`).getTime() + 86_400_000);
   const [receber, pagar, compras] = await Promise.all([
     db.contaReceber.findMany({
-      where: { empresaId, excluidaEm: null, status: { in: [...RECEBER_NO_PREVISTO] }, dataVencimento: { gte, lt } },
-      select: { id: true, valor: true, dataVencimento: true, contaBancariaId: true, ...CLASSIFICACAO_RECEBER },
+      where: { empresaId, excluidaEm: null, status: { in: [...RECEBER_NO_PREVISTO] }, OR: [{ previsaoRecebimento: { gte, lt } }, { previsaoRecebimento: null, dataVencimento: { gte, lt } }] },
+      select: { id: true, valor: true, dataVencimento: true, previsaoRecebimento: true, contaBancariaId: true, ...CLASSIFICACAO_RECEBER },
     }),
     db.contaPagar.findMany({
-      where: { empresaId, status: { in: [...PAGAR_NO_PREVISTO] }, dataVencimento: { gte, lt } },
-      select: { id: true, valorTotal: true, dataVencimento: true, contaBancariaId: true, categoriaId: true },
+      where: { empresaId, status: { in: [...PAGAR_NO_PREVISTO] }, OR: [{ previsaoPagamento: { gte, lt } }, { previsaoPagamento: null, dataVencimento: { gte, lt } }] },
+      select: { id: true, valorTotal: true, dataVencimento: true, previsaoPagamento: true, contaBancariaId: true, categoriaId: true },
     }),
     previsoesDeCompra(empresaId, dias.ate, db),
   ]);
   return [
     ...receber.map((c) => ({
-      dia: chaveDiaCivil(c.dataVencimento!), tipo: "ENTRADA" as const, valor: Number(c.valor), categoriaId: c.categoriaId, categoria: c.categoria,
+      dia: chaveDiaCivil((c.previsaoRecebimento ?? c.dataVencimento)!), tipo: "ENTRADA" as const, valor: Number(c.valor), categoriaId: c.categoriaId, categoria: c.categoria,
       contaBancariaId: c.contaBancariaId, conta: { lista: "receber" as const, id: c.id },
     })),
     ...pagar.map((c) => ({
-      dia: chaveDiaCivil(c.dataVencimento!), tipo: "SAIDA" as const, valor: Number(c.valorTotal), categoriaId: c.categoriaId, contaBancariaId: c.contaBancariaId,
+      dia: chaveDiaCivil((c.previsaoPagamento ?? c.dataVencimento)!), tipo: "SAIDA" as const, valor: Number(c.valorTotal), categoriaId: c.categoriaId, contaBancariaId: c.contaBancariaId,
       conta: { lista: "pagar" as const, id: c.id },
     })),
     // O Pedido de compra em aberto é previsão até a mercadoria chegar e virar conta a pagar

@@ -2,6 +2,8 @@ import { garantirLocalPrincipal, saldosPorLocal } from "@/lib/estoque/locais-ser
 import { chaveSigla, UNIDADES_PADRAO } from "@/lib/estoque/unidades-medida";
 import { garantirUnidades, produtosComUnidade } from "@/lib/estoque/unidades-medida-server";
 import type { Prisma } from "@prisma/client";
+import { NOME_CAIXA } from "@/lib/empresa/padroes-financeiros";
+import { PRIMEIROS_PASSOS_DESDE } from "@/lib/implantacao/primeiros-passos";
 import { erroVigencia } from "@/lib/precos/tabela-vigente";
 import { erroDasConversoes, type ConversaoCompra } from "@/lib/produtos/conversao-compra";
 import { prisma } from "@/lib/prisma";
@@ -82,6 +84,8 @@ export interface RegrasCadastro {
   editar?: (existente: Registro, dados: Record<string, unknown>, ator: Ator) => Promise<Gravacao>;
   /** Motivo que impede inativar (ativo=false) ou reativar (ativo=true); null = pode. */
   bloqueioAtivo?: (registro: Registro, ativo: boolean, ator: Pick<Ator, "id" | "empresaId" | "role" | "permissoes">) => Promise<string | null>;
+  /** Motivo que impede EXCLUIR de vez, além do que impede inativar e de estar em uso; null = pode */
+  bloqueioExcluir?: (registro: Registro) => string | null;
   impacto?: (registro: Registro, empresaId: string) => Promise<ImpactoEspecifico>;
   /** Depois de inativar ou reativar (na tela, na rota ou em lote): o que acompanha o registro */
   depoisDoAtivo?: (registro: Registro, ativo: boolean) => Promise<void>;
@@ -297,7 +301,7 @@ const usuarios: RegrasCadastro = {
   },
   async bloqueioAtivo(u, ativo, ator) {
     if (!ativo && u.id === ator.id) return "Não é possível inativar o próprio usuário.";
-    if (!ativo && u.role === "ADMIN") {
+    if (!ativo && u.ativo && u.role === "ADMIN") {
       const admins = await prisma.usuario.count({ where: { empresaId: ator.empresaId, role: "ADMIN", ativo: true } });
       if (admins <= 1) return "É o último administrador ativo da empresa: inativá-lo deixaria a empresa sem administrador.";
     }
@@ -313,6 +317,8 @@ const usuarios: RegrasCadastro = {
     }
     return null;
   },
+  // Quem já entrou deixou registro (acessos, assinaturas, avisos): sai com Inativar, e o histórico continua com o nome
+  bloqueioExcluir: (u) => (u.ultimoAcesso ? "Este usuário já acessou o sistema. Para tirar o acesso, inative." : null),
   async impacto(u, empresaId) {
     const [os, pedidos] = await Promise.all([
       prisma.ordemServico.count({ where: { empresaId, responsavelId: u.id, status: { notIn: ["CONCLUIDA", "CANCELADA"] } } }),
@@ -923,9 +929,17 @@ function dadosContaBancaria(dados: Record<string, unknown>): Record<string, unkn
   return d;
 }
 
-/** Uma conta padrão por empresa: marcar esta desmarca as outras (na mesma transação) */
+/**
+ * Uma conta padrão por empresa: marcar esta desmarca as outras (na mesma transação). A empresa nova nasce com a caixinha
+ * "Caixa" como padrão (lib/empresa/padroes-financeiros); a primeira conta corrente toma o lugar dela.
+ */
 async function gravarContaBancaria(empresaId: string, id: string | null, data: Record<string, unknown>) {
   return prisma.$transaction(async (tx) => {
+    if (!id && data.tipo === "CORRENTE" && !data.padrao
+      && await tx.contaBancaria.findFirst({
+        // Só a "Caixa" que nasceu com a empresa: quem já usava o Frivo e escolheu uma caixinha como padrão continua com ela
+        where: { empresaId, padrao: true, ativo: true, tipo: "CAIXINHA", nome: NOME_CAIXA, empresa: { criadoEm: { gte: PRIMEIROS_PASSOS_DESDE } } }, select: { id: true },
+      })) data = { ...data, padrao: true };
     const item = id
       ? await tx.contaBancaria.update({ where: { id }, data })
       : await tx.contaBancaria.create({ data: { ...(data as { nome: string }), empresaId, ativo: true } });
