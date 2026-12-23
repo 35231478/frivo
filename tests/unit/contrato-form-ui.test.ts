@@ -278,7 +278,7 @@ describe("1º local coberto vem do cadastro do cliente", () => {
   });
 
   it("contrato que já tem locais: não mexe", async () => {
-    rotas["GET /api/unidades?clienteId=c1"] = [{ id: "u-filial", nome: "Filial", logradouro: "Rua B", numero: "5" }];
+    rotas["GET /api/unidades?clienteId=c1&manter=u-filial"] = [{ id: "u-filial", nome: "Filial", logradouro: "Rua B", numero: "5" }];
     nav.sp = new URLSearchParams();
     await montar(permissoesTotais(), {
       id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "LOCACAO", status: "ATIVO", periodicidade: "TRIMESTRAL", dataInicio: new Date("2026-01-01"),

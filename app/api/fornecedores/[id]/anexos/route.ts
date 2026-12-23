@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { decodificarDataUrl, validarArquivoUpload } from "@/lib/anexos-server";
 import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { SELECT_ANEXO_FORNECEDOR, anexosDoFornecedor, exigirAnexosFornecedor, fornecedorDaEmpresa } from "@/lib/cadastros/fornecedor-anexos-server";
+import { anexoRepetido } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -36,6 +37,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   const v = await validarArquivoUpload(file);
   if (!v.ok) return NextResponse.json({ erro: v.erro }, { status: 400 });
   const a = v.arquivo;
+  const igual = await anexoRepetido("FORNECEDOR", empresaId, id, a);
+  if (igual) return NextResponse.json({ ...(await prisma.fornecedorAnexo.findUnique({ where: { id: igual }, select: SELECT_ANEXO_FORNECEDOR })), repetido: true });
 
   const gs = await guardar(empresaId, "fornecedor-anexo", decodificarDataUrl(a.conteudo) ?? new Uint8Array(), a.tipo);
   const anexo = await criarComArquivo([gs.ok ? gs : null], () => prisma.fornecedorAnexo.create({

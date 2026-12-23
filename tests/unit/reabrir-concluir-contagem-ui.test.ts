@@ -226,11 +226,14 @@ describe("app de campo, item 1: o resumo e o local sem registro", () => {
 });
 
 describe("menos toques (decisão do Edione, 22/12): a pergunta só no tipo com 'Avisar equipamentos não atendidos'", () => {
-  it("regra do tipo: a escolha vale; sem escolha, avisa quando o tipo exige equipamento; sem tipo, avisa", () => {
+  it("regra do tipo: a escolha vale; sem escolha, avisa o que exige equipamento e usa o checklist geral; sem tipo, avisa", () => {
     expect(avisaNaoAtendidosDoTipo({ avisarNaoAtendidos: false, exigeEquipamento: true })).toBe(false);
     expect(avisaNaoAtendidosDoTipo({ avisarNaoAtendidos: true, exigeEquipamento: false })).toBe(true);
     expect(avisaNaoAtendidosDoTipo({ avisarNaoAtendidos: null, exigeEquipamento: true })).toBe(true);
     expect(avisaNaoAtendidosDoTipo({ avisarNaoAtendidos: null, exigeEquipamento: false })).toBe(false);
+    // tipo novo de conserto ou vistoria: exige equipamento, mas sem o checklist geral
+    expect(avisaNaoAtendidosDoTipo({ avisarNaoAtendidos: null, exigeEquipamento: true, checklistGeral: false })).toBe(false);
+    expect(avisaNaoAtendidosDoTipo({ avisarNaoAtendidos: null, exigeEquipamento: true, checklistGeral: true })).toBe(true);
     expect(avisaNaoAtendidosDoTipo(null)).toBe(true);
     // a mesma regra para o nome que for: o nome do tipo não decide nada
     expect(avisaNaoAtendidosDoTipo({ nome: "Manutenção preventiva", avisarNaoAtendidos: false } as never)).toBe(false);

@@ -15,13 +15,14 @@ import { urlConversaApp, urlConversaEscritorio, urlConversaPessoa, urlConversaSe
 import { atendentesDoSetor, identidadeDoSetor, setorDaEmpresa } from "@/lib/chat/setores-dados";
 import { after } from "next/server";
 import type { Prisma } from "@prisma/client";
+import { NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import { prisma } from "@/lib/prisma";
 import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
 import { comResumoDePush, enviarPush, quemSao, usuarioDeCadaTecnico, usuariosComAparelho, usuariosDosTecnicos } from "@/lib/push/servidor";
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsReagendada, msgPedidoRecebido, msgRespostaOrcamento, msgAjusteOrcamento, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
+  msgAlarmeWhatsapp, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
@@ -510,6 +511,14 @@ export async function notificarDespesa(e: EventoDespesa) {
     mensagem: (q) => msgDespesa(e, q.restrito || q.temTecnico ? e.url : URL_DESPESAS_ESCRITORIO) });
 }
 
+/** O escritório corrigiu a despesa (lib/execucao/corrigir-despesa-server) → quem lançou. Um aviso por correção. */
+export async function notificarDespesaCorrigida(empresaId: string, despesaId: string, trilhaId: string, motivo: string) {
+  const d = await prisma.despesaCampo.findFirst({ where: { id: despesaId, empresaId }, select: { usuarioId: true, valor: true, categoria: true, descricao: true } });
+  if (!d) return null;
+  return enviarPush({ empresaId, tipo: "DESPESA", alcance: "pessoal", usuarios: [d.usuarioId], chave: `despesa-corrigida:${trilhaId}`,
+    mensagem: msgDespesaCorrigida({ despesaId, descricao: d.descricao || NOME_CATEGORIA[d.categoria as CategoriaDespesa], valor: Number(d.valor), motivo }, URL_DESPESAS_APP) });
+}
+
 /* ───────── Escritório: chamado do portal, resposta de orçamento, saldo negativo ───────── */
 
 export async function notificarSolicitacaoPortal(empresaId: string, osId: string) {
@@ -539,7 +548,7 @@ export async function notificarFaturaAprovada(empresaId: string, medicaoId: stri
 export async function notificarRelatorioAprovado(empresaId: string, relatorioId: string) {
   const r = await prisma.relatorioOs.findFirst({ where: { id: relatorioId, empresaId, status: "APROVADO" }, select: { id: true, assinadoPor: true, ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } } } });
   if (!r) return null;
-  return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `relatorio-aprovado:${r.id}`,
+  return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", registro: { tipo: "ordem", id: r.ordemServico.id }, usuarios: await usuariosComAparelho(empresaId), chave: `relatorio-aprovado:${r.id}`,
     mensagem: msgRelatorioAprovado({ osId: r.ordemServico.id, osNumero: r.ordemServico.numero, cliente: nomeCliente(r.ordemServico.cliente), quem: r.assinadoPor }) });
 }
 
@@ -560,17 +569,44 @@ export async function notificarAjusteOrcamento(empresaId: string, orcamentoId: s
     mensagem: msgAjusteOrcamento({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), quem }) });
 }
 
+/** Uma OS: ela; um orçamento só: ele (a lista de OS não mostra orçamento); o resto: `varios` */
+const urlDoPedidoDoPortal = (p: { osPropostas: string[]; orcamentosPropostos: string[] }, varios: string) =>
+  p.osPropostas.length === 1 && !p.orcamentosPropostos.length ? urlOs(p.osPropostas[0])
+    : !p.osPropostas.length && p.orcamentosPropostos.length === 1 ? `/orcamentos/${p.orcamentosPropostos[0]}` : varios;
 /** PC-2: o comprador anexou o pedido de compra no portal — o escritório confere (um aviso por pedido) */
 export async function notificarPedidoRecebido(empresaId: string, pedidoId: string) {
   const p = await prisma.pedidoCliente.findFirst({ where: { id: pedidoId, empresaId, situacao: "CONFERIR" }, select: { id: true, numero: true, osPropostas: true, orcamentosPropostos: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
   if (!p) return null;
   const itens = p.osPropostas.length + p.orcamentosPropostos.length;
-  // Uma OS: ela; um orçamento só: ele (a lista de OS não mostra orçamento); o resto: a lista de OS em conferência
-  const url = p.osPropostas.length === 1 && !p.orcamentosPropostos.length ? urlOs(p.osPropostas[0])
-    : !p.osPropostas.length && p.orcamentosPropostos.length === 1 ? `/orcamentos/${p.orcamentosPropostos[0]}`
-    : "/ordens?pedido=conferir&periodo=todos";
+  const url = urlDoPedidoDoPortal(p, "/ordens?pedido=conferir&periodo=todos");
   return enviarPush({ empresaId, tipo: "PEDIDO_CLIENTE", alcance: "escritorio", registro: { tipo: "pedido", id: p.id }, usuarios: await usuariosComAparelho(empresaId), chave: `pedido-cliente:${p.id}`,
     mensagem: msgPedidoRecebido({ pedidoId: p.id, numero: p.numero, cliente: nomeCliente(p.cliente), itens, url }) });
+}
+
+/* ───────── O cliente desfez no portal (lib/portal/voltas-server) ───────── */
+
+const osDoAviso = (empresaId: string, osId: string) =>
+  prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true, status: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+
+export async function notificarCancelamentoPortal(empresaId: string, osId: string, motivo: string) {
+  const os = await osDoAviso(empresaId, osId);
+  if (os?.status !== "CANCELADA") return null;
+  return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", registro: { tipo: "ordem", id: os.id }, usuarios: await usuariosComAparelho(empresaId), chave: `portal-cancelado:${os.id}`,
+    mensagem: msgCancelamentoPortal({ osId: os.id, osNumero: os.chamadoNumero ?? os.numero, cliente: nomeCliente(os.cliente), motivo }) });
+}
+
+export async function notificarComentarioCorrigido(empresaId: string, osId: string, comentarioId: string, texto: string, em: Date) {
+  const os = await osDoAviso(empresaId, osId);
+  if (!os) return null;
+  return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", registro: { tipo: "ordem", id: os.id }, usuarios: await usuariosComAparelho(empresaId), chave: `portal-corrigida:${comentarioId}:${em.getTime()}`,
+    mensagem: msgComentarioCorrigido({ osId: os.id, osNumero: os.chamadoNumero ?? os.numero, cliente: nomeCliente(os.cliente), texto }) });
+}
+
+export async function notificarPedidoRetirado(empresaId: string, pedidoId: string) {
+  const p = await prisma.pedidoCliente.findFirst({ where: { id: pedidoId, empresaId, situacao: "RETIRADO" }, select: { id: true, numero: true, osPropostas: true, orcamentosPropostos: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  if (!p) return null;
+  return enviarPush({ empresaId, tipo: "PEDIDO_CLIENTE", alcance: "escritorio", registro: { tipo: "pedido", id: p.id }, usuarios: await usuariosComAparelho(empresaId), chave: `pedido-cliente-retirado:${p.id}`,
+    mensagem: msgPedidoRetirado({ pedidoId: p.id, numero: p.numero, cliente: nomeCliente(p.cliente), url: urlDoPedidoDoPortal(p, "/ordens?periodo=todos") }) });
 }
 
 /** Pausa por IMPEDIMENTO no app do técnico: avisa o escritório (um aviso por pausa; almoço não avisa). */

@@ -1,0 +1,101 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { exigirPermissao } from "@/lib/permissoes-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
+import { lerDia } from "@/lib/operacao/atividades-do-dia-server";
+import { prisma } from "@/lib/prisma";
+import { rotuloDaOs } from "@/lib/os/rotulo";
+import { moverAtividade } from "@/lib/despacho/mover-server";
+import { avisarClienteRemarcacao } from "@/lib/despacho/aviso-cliente-server";
+import {
+  ACAO_HISTORICO_TROCA, ACOES_LOTE_ATIVIDADES, MAX_LOTE_ATIVIDADES, MSG_MESMO_TECNICO,
+} from "@/lib/despacho/regras";
+
+export const maxDuration = 60;
+const AVISOS_POR_VEZ = 5;
+
+const id = z.string().min(1).max(40);
+const corpoSchema = z.object({
+  acao: z.enum(ACOES_LOTE_ATIVIDADES),
+  ids: z.array(id).min(1).max(MAX_LOTE_ATIVIDADES),
+  /** Remarcar: o novo dia ("aaaa-mm-dd") e, se informada, a mesma hora para todas */
+  dia: z.string().optional(),
+  hora: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  /** Trocar técnico: quem sai e quem entra */
+  de: id.optional(),
+  para: id.optional(),
+  confirmarConflito: z.boolean().optional(),
+  avisarClientes: z.boolean().optional(),
+}).strict();
+
+/**
+ * LISTA DE ATIVIDADES — remarcar ou trocar o técnico de várias visitas de uma vez (auditoria Field, lote 9;
+ * lib/despacho/regras). "ordens › editar"; o painel do técnico não reagenda. Cada visita passa pela regra da Linha do
+ * tempo (lib/despacho/mover-server) e volta com o resultado dela: nunca falha o lote inteiro em silêncio. Visita de
+ * outra empresa ou fora do escopo = "não encontrada". Com `avisarClientes`, a visita remarcada (dia ou hora mudou)
+ * manda o e-mail "Visita remarcada" ao cliente; o resultado do aviso fica no Histórico da OS.
+ */
+export async function POST(req: NextRequest) {
+  const guard = await exigirPermissao("ordens", "editar");
+  if (guard.erro) return guard.resposta;
+  const { session } = guard;
+  const bloqueio = bloqueioPainelTecnico(session);
+  if (bloqueio) return bloqueio;
+  const empresaId = session.user!.empresaId;
+  const usuarioId = session.user!.id!;
+
+  const lido = corpoSchema.safeParse(await req.json().catch(() => null));
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  const { acao, dia: diaTexto, hora, de, para, confirmarConflito, avisarClientes } = lido.data;
+  const ids = [...new Set(lido.data.ids)];
+
+  let dia: string | null = null;
+  if (acao === "remarcar") {
+    dia = diaTexto ? lerDia(diaTexto) : null;
+    if (!dia) return NextResponse.json({ erro: "Informe o novo dia." }, { status: 400 });
+    if (hora) {
+      const [hh, mm] = hora.split(":").map(Number);
+      if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida." }, { status: 400 });
+    }
+  } else {
+    if (!de || !para) return NextResponse.json({ erro: "Escolha quem sai e quem entra." }, { status: 400 });
+    if (de === para) return NextResponse.json({ erro: MSG_MESMO_TECNICO }, { status: 400 });
+    // O técnico que entra é desta empresa e está ativo (o de outra empresa não existe)
+    const entra = await prisma.tecnico.findFirst({ where: { id: para, empresaId }, select: { id: true } });
+    if (!entra) return NextResponse.json({ erro: "Técnico não encontrado." }, { status: 404 });
+  }
+
+  // O rótulo de cada linha do resultado (a OS da visita, só desta empresa)
+  const rotulos = new Map((await prisma.atividadeOs.findMany({
+    where: { id: { in: ids }, empresaId }, select: { id: true, ordemServico: { select: { numero: true } } },
+  })).map((a) => [a.id, rotuloDaOs(a.ordemServico.numero)]));
+
+  const itens: { id: string; rotulo: string; ok: boolean; motivo?: string; conflito?: boolean; aviso?: string; avisado?: boolean }[] = [];
+  const avisos: { item: (typeof itens)[number]; osId: string; quando: Date }[] = [];
+  for (const atividadeId of ids) {
+    const rotulo = rotulos.get(atividadeId) ?? "Atividade";
+    const r = await moverAtividade({ empresaId, usuarioId }, {
+      atividadeId,
+      dia: acao === "remarcar" ? dia : null,
+      hora: acao === "remarcar" ? hora ?? null : null,
+      ...(acao === "trocar-tecnico" && { troca: { de: de!, para: para! }, exigirDe: true, acaoSoTroca: ACAO_HISTORICO_TROCA }),
+      confirmarConflito,
+      origem: "pela lista de Atividades",
+    });
+    if (!r.ok) { itens.push({ id: atividadeId, rotulo, ok: false, motivo: r.erro, ...(r.conflitos && { conflito: true }) }); continue; }
+    const item: (typeof itens)[number] = { id: atividadeId, rotulo, ok: true };
+    const mudouHorario = r.visita.dataAnterior?.getTime() !== r.visita.quando.getTime();
+    if (avisarClientes && mudouHorario) avisos.push({ item, osId: r.visita.osId, quando: r.visita.quando });
+    itens.push(item);
+  }
+  // Os e-mails só depois de todas as visitas gravadas (o envio lento não deixa visita sem remarcar), 5 de cada vez
+  for (let i = 0; i < avisos.length; i += AVISOS_POR_VEZ) {
+    await Promise.all(avisos.slice(i, i + AVISOS_POR_VEZ).map(async ({ item, osId, quando }) => {
+      const aviso = await avisarClienteRemarcacao(empresaId, usuarioId, { osId, quando });
+      item.avisado = aviso.ok;
+      if (!aviso.ok) item.aviso = aviso.motivo;
+    }));
+  }
+  console.info(`[atividades/lote] ${acao} empresa=${empresaId} usuario=${usuarioId} ids=${ids.length} feitas=${itens.filter((i) => i.ok).length}`);
+  return NextResponse.json({ itens });
+}

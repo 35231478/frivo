@@ -67,9 +67,9 @@ describe("o campo: digitar, setas e Enter", () => {
   let host: HTMLDivElement;
   afterEach(() => { act(() => root?.unmount()); root = null; host?.remove(); vi.unstubAllGlobals(); });
 
-  async function montar(onChange = vi.fn(), onSubmit = vi.fn()) {
+  async function montar(onChange = vi.fn(), onSubmit = vi.fn(), telefones: Record<string, string[]> = {}) {
     // Fase 2: o campo lê /api/escolha-cadastro (uma opção por cadastro, com o tipo)
-    const opcoesEscolha = CLIENTES.map((c) => ({ valor: c.id, nome: c.nome, nomeFantasia: c.nomeFantasia, cpfCnpj: c.cpfCnpj, tipo: "Cliente", falta: false }));
+    const opcoesEscolha = CLIENTES.map((c) => ({ valor: c.id, nome: c.nome, nomeFantasia: c.nomeFantasia, cpfCnpj: c.cpfCnpj, tipo: "Cliente", falta: false, ...(telefones[c.id] ? { telefones: telefones[c.id] } : {}) }));
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => opcoesEscolha })));
     host = document.createElement("div");
     document.body.appendChild(host);
@@ -112,6 +112,16 @@ describe("o campo: digitar, setas e Enter", () => {
     expect((await tecla(campo, "Enter")).defaultPrevented).toBe(true);
     expect(onChange).toHaveBeenCalledWith("c5", expect.objectContaining({ id: "c5" }));
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("com o cliente na ligação: o fim do número acha e o número aparece ao lado do documento", async () => {
+    const { campo, onChange } = await montar(vi.fn(), vi.fn(), { c3: ["(62) 98888-0001", "(62) 90000-1040"] });
+    expect(campo.placeholder).toBe("Nome, CNPJ ou telefone do cliente");
+    await digitar(campo, "1040");
+    expect(opcoes().map((o) => o.dataset.clienteOpcao)).toEqual(["c3"]);
+    expect(opcoes()[0].querySelector("[data-detalhe-opcao]")?.textContent).toBe("88.712.044/0001-96 · (62) 98888-0001 · (62) 90000-1040");
+    await tecla(campo, "Enter");
+    expect(onChange).toHaveBeenCalledWith("c3", expect.objectContaining({ id: "c3" }));
   });
 
   it("ArrowUp do primeiro vai para o último; Enter sem nenhuma opção não faz nada", async () => {
