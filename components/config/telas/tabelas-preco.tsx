@@ -1,14 +1,6 @@
-import { PageHeader } from "@/components/ui/page-header";
 import { TabelasPrecoTela } from "@/components/cadastros/telas/tabelas-preco";
 
+/** Tabelas de preços, no padrão do Conta Azul: a lista em página inteira (faixas por situação, Ações na linha e em lote). */
 export function TelaTabelasPreco() {
-  return (
-    <div>
-      <PageHeader title="Tabelas de preços" description="Preços por serviço e produto, vinculados a clientes" backHref="/configuracoes" />
-      {/* Cadastro padronizado (lib/cadastros): abas Ativas/Inativas/Todas, impacto, ações em massa */}
-      <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
-        <TabelasPrecoTela />
-      </div>
-    </div>
-  );
+  return <div data-tela-cadastro-lista><TabelasPrecoTela /></div>;
 }

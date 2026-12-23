@@ -25,7 +25,7 @@ export async function GET() {
   // A17: o saldo (e o aviso "vai ficar negativo") só com o controle de estoque do veículo ligado (lib/estoque/estoque-veiculo)
   const [linhas, comEstoque] = await Promise.all([
     prisma.produto.findMany({
-      where: { empresaId, ativo: true },
+      where: { empresaId, ativo: true, kit: { is: null } },
       orderBy: { nome: "asc" },
       select: { id: true, codigo: true, nome: true, unidade: true, gtin: true, controlaEstoque: true },
     }),

@@ -230,7 +230,7 @@ describe.skipIf(!URL_PG)("Tabela de preço com regra, vigência, rascunho e cont
     logar("e1", { contratos: ["visualizar", "editar"] });
     try { expect((await contratosGravar("t-serv", [])).status).toBe(403); } finally { logar(); }
   });
-  it("lista: filtro Situação (vigentes, agendadas, rascunhos, vencidas) pela rota genérica, só da empresa; valor fora da lista não filtra", async () => {
+  it("lista: faixas (ativas, agendadas, rascunhos, vencidas) pela rota genérica, só da empresa; faixa desconhecida mostra todas", async () => {
     await prisma.tabelaPreco.createMany({ data: [
       { id: "f-ag", empresaId: "e1", nome: "Filtro agendada", vigenciaInicio: new Date("2099-01-01T00:00:00Z") },
       { id: "f-ra", empresaId: "e1", nome: "Filtro rascunho", rascunho: true },
@@ -239,12 +239,12 @@ describe.skipIf(!URL_PG)("Tabela de preço com regra, vigência, rascunho e cont
       { id: "f-e2", empresaId: "e2", nome: "Filtro outra empresa", rascunho: true },
     ] });
     const mod = await import("@/app/api/cadastros/[entidade]/route");
-    const ids = async (situacao: string) => {
-      const res: Response = await mod.GET(new NextRequest(`http://localhost/api/cadastros/tabelas-preco?ativo=todos&pagina=1&por=100&q=Filtro&situacao=${situacao}`), { params: Promise.resolve({ entidade: "tabelas-preco" }) });
+    const ids = async (aba: string) => {
+      const res: Response = await mod.GET(new NextRequest(`http://localhost/api/cadastros/tabelas-preco?ativo=todos&pagina=1&por=100&q=Filtro&aba=${aba}`), { params: Promise.resolve({ entidade: "tabelas-preco" }) });
       expect(res.status).toBe(200);
       return ((await res.json()).itens as { id: string }[]).map((t) => t.id).sort();
     };
-    expect(await ids("vigentes")).toEqual(["f-vi"]);
+    expect(await ids("ativas")).toEqual(["f-vi"]);
     expect(await ids("agendadas")).toEqual(["f-ag"]);
     expect(await ids("rascunhos")).toEqual(["f-ra"]);
     expect(await ids("vencidas")).toEqual(["f-ve"]);

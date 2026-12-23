@@ -53,7 +53,7 @@ describe("cliente por cima da lista (como no Field)", () => {
 
   it("abas na consulta: Geral, Anexos e Histórico (com o antigo Atendimento, IN-20); depois Portal e Comunicação", () => {
     const form = fonte("components/forms/cliente-form.tsx");
-    const bloco = form.slice(form.indexOf("const ABAS = consulta ? ["), form.indexOf("] : [", form.indexOf("const ABAS = consulta ? [")));
+    const bloco = form.slice(form.indexOf("const ABAS = ["), form.indexOf("];", form.indexOf("const ABAS = [")));
     const ids = [...bloco.matchAll(/id: "(\w+)"/g)].map((m) => m[1]);
     expect(ids).toEqual(["geral", "documentos", "historico", "portal", "comunicacao"]);
     // o link antigo ?aba=atendimento abre o Histórico

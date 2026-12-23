@@ -92,7 +92,8 @@ describe("emitir a partir do orçamento", () => {
     rotas["POST /api/fiscal/nfe"] = { status: 201, corpo: { nota: NOTA } };
     await clicar(botao);
     const envio = pedidos.find((p) => p.metodo === "POST" && p.url === "/api/fiscal/nfe")!;
-    expect(envio.corpo).toMatchObject({ origem: { tipo: "ORCAMENTO", id: "orc1" }, naturezaId: "n2", serieId: "s1", valorFrete: 0 });
+    expect(envio.corpo).toMatchObject({ origem: { tipo: "ORCAMENTO", id: "orc1" }, naturezaId: "n2", serieId: "s1" });
+    expect(envio.corpo).not.toHaveProperty("valorFrete"); // sem mexer no campo, vale o frete da venda
     expect($("[data-resultado-nfe]")?.getAttribute("data-resultado-nfe")).toBe("PROCESSANDO");
     expect($("[data-situacao-nfe]")?.textContent).toBe("Em transmissão");
 

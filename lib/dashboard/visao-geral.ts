@@ -53,10 +53,11 @@ export function textoOrigens(o: { portal: number; whatsapp: number }): string {
 }
 
 /** O que o "Novo" de cada painel cria (o perfil vê só o que pode criar) e as telas de cadastro */
-export type ItemNovo = "os" | "orcamento" | "cliente" | "contrato" | "fornecedor" | "produto" | "servico" | "compra" | "receber" | "pagar";
+export type ItemNovo = "os" | "orcamento" | "venda" | "cliente" | "contrato" | "fornecedor" | "produto" | "servico" | "compra" | "receber" | "pagar";
 export const HREF_NOVO: Record<ItemNovo, string> = {
   os: "/ordens/nova",
   orcamento: "/orcamentos/novo",
+  venda: "/orcamentos/novo?venda=avulsa",
   cliente: "/clientes/novo",
   contrato: "/contratos/novo",
   fornecedor: "/clientes/novo?perfil=fornecedor",

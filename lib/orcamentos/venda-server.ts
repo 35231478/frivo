@@ -78,7 +78,7 @@ export function faturamentoDoContrato(o: VendaDoOrcamento & { observacaoNota: st
 
 /** O que o formulário mostra da venda: o próximo número (não reserva) e o vendedor (a lista só para quem pode trocar) */
 export async function vendaParaOFormulario(empresaId: string, p: { vendedorId: string | null; podeTrocar: boolean; codigo?: string | null }) {
-  const [codigo, vendedores, naturezas] = await Promise.all([
+  const [codigo, vendedores, { financeiro, naturezas }] = await Promise.all([
     p.codigo ?? espiarProximo(empresaId, "orcamento"),
     prisma.usuario.findMany({
       where: { empresaId, ...(p.podeTrocar ? { OR: [{ ativo: true }, ...(p.vendedorId ? [{ id: p.vendedorId }] : [])] } : { id: p.vendedorId ?? "" }) },
@@ -86,14 +86,14 @@ export async function vendaParaOFormulario(empresaId: string, p: { vendedorId: s
     }),
     // As naturezas da NF-e de produto (as de fábrica nascem na primeira leitura), só com o Financeiro ligado
     temModulo(empresaId, "financeiro").then(async (tem) => {
-      if (!tem) return [];
+      if (!tem) return { financeiro: false, naturezas: [] };
       await garantirNaturezas(empresaId);
-      return prisma.naturezaOperacao.findMany({
+      return { financeiro: true, naturezas: await prisma.naturezaOperacao.findMany({
         where: { empresaId, ativo: true }, select: { id: true, nome: true, tipo: true, destinatario: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }],
-      });
+      }) };
     }),
   ]);
-  return { codigo, vendedorId: p.vendedorId, vendedores, podeTrocar: p.podeTrocar, naturezas };
+  return { codigo, vendedorId: p.vendedorId, vendedores, podeTrocar: p.podeTrocar, naturezas, financeiro };
 }
 export type VendaDoFormulario = Awaited<ReturnType<typeof vendaParaOFormulario>>;
 

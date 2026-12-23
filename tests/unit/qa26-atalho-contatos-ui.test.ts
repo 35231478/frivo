@@ -67,20 +67,20 @@ describe("Ficha em consulta, aba Portal: o caminho para dar acesso", () => {
 
 describe("QA-26: Cadastrar contatos sem beco na ficha em consulta", () => {
   for (const aba of ["portal", "comunicacao"]) {
-    it(`consulta, aba ${aba}: link para a edição em Dados › Contatos, fora do bloqueio da consulta`, async () => {
+    it(`consulta, aba ${aba}: link para a edição em Contatos, fora do bloqueio da consulta`, async () => {
       await montar({ consulta: true, abaInicial: aba });
       const a = atalho(aba)!;
       expect(a).toBeTruthy();
       expect(a.tagName).toBe("A");
       expect(a.getAttribute("data-atalho-contatos")).toBe("editar");
-      expect(a.getAttribute("href")).toBe("/clientes/cl1/editar?aba=geral#contatos");
+      expect(a.getAttribute("href")).toBe("/clientes/cl1/editar#contatos");
       expect(a.textContent?.trim()).toBe("Cadastrar contatos");
       // um link não é desativado pelo fieldset da consulta (o botão era)
       expect(a.closest("fieldset[disabled]")).not.toBeNull();
       expect((a as any).disabled).toBeUndefined();
     });
 
-    it(`edição, aba ${aba}: botão que volta para Dados e rola até os contatos`, async () => {
+    it(`edição, aba ${aba}: botão que abre Contatos e rola até lá`, async () => {
       await montar({ abaInicial: aba });
       const b = atalho(aba)!;
       expect(b.tagName).toBe("BUTTON");
@@ -89,7 +89,7 @@ describe("QA-26: Cadastrar contatos sem beco na ficha em consulta", () => {
       await act(async () => { b.click(); });
       await flush();
       vi.unstubAllGlobals();
-      expect(caixa.querySelector("[data-aba='geral'][aria-current='true'], [data-aba='geral'][aria-selected='true'], [data-aba='geral'][aria-current='page']")).toBeTruthy();
+      expect(caixa.querySelector("[data-aba='contatos'][aria-expanded='true']")).toBeTruthy();
       expect(rolagens).toContain("contatos");
       expect(caixa.querySelector("#contatos h3")?.textContent).toBe("Contatos");
     });

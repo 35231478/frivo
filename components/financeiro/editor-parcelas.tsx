@@ -67,7 +67,7 @@ export const mudarParcela = (p: ParcelaPlano[], i: number, campo: keyof ParcelaP
  * A tabela das parcelas: "1/3", vencimento e valor editáveis, e a soma × o total. A mesma no Parcelar e na Nova
  * receita (lá com a coluna Descrição, como no Conta Azul).
  */
-export function TabelaParcelas({ plano, total, onMudar, descricao, comForma = false }: {
+export function TabelaParcelas({ plano, total, onMudar, descricao, comForma = false, comPercentual = false }: {
   plano: ParcelaPlano[];
   total: number;
   onMudar: (i: number, campo: keyof ParcelaPlano, v: string) => void;
@@ -75,6 +75,8 @@ export function TabelaParcelas({ plano, total, onMudar, descricao, comForma = fa
   descricao?: string | null;
   /** Cada parcela com a sua forma de pagamento (Nova venda); em branco, vale a da venda */
   comForma?: boolean;
+  /** A parte de cada parcela no total, em % (só leitura, a partir do tablet) */
+  comPercentual?: boolean;
 }) {
   const soma = somaParcelas(plano);
   const bate = Math.round(soma * 100) === Math.round(total * 100);
@@ -87,6 +89,7 @@ export function TabelaParcelas({ plano, total, onMudar, descricao, comForma = fa
             <th scope="col" className="text-left font-semibold px-1.5 sm:px-3 py-1.5">Vencimento</th>
             {descricao != null && <th scope="col" className="hidden md:table-cell text-left font-semibold px-3 py-1.5">Descrição</th>}
             {comForma && <th scope="col" className="hidden sm:table-cell text-left font-semibold px-3 py-1.5 w-[13rem]">Forma</th>}
+            {comPercentual && <th scope="col" className="hidden sm:table-cell text-right font-semibold px-3 py-1.5 w-[5.5rem]">Percentual</th>}
             {/* Valor estreito no celular: a data (dd/mm/aaaa) precisa caber inteira */}
             <th scope="col" className="text-right font-semibold px-1.5 sm:px-3 py-1.5 w-[6rem] sm:w-[9rem]">Valor (R$)</th>
           </tr>
@@ -104,6 +107,11 @@ export function TabelaParcelas({ plano, total, onMudar, descricao, comForma = fa
               {comForma && (
                 <td className="hidden sm:table-cell px-3 py-1"><FormaDaParcelaCampo i={i} valor={p.forma} onMudar={onMudar} /></td>
               )}
+              {comPercentual && (
+                <td className="hidden sm:table-cell px-3 py-1 text-right text-ink-muted tabular-nums" data-percentual-parcela={i + 1}>
+                  {(total > 0 ? (p.valor / total) * 100 : 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%
+                </td>
+              )}
               <td className="px-1.5 sm:px-3 py-1">
                 <InputDinheiro semPrefixo valor={p.valor} onChange={(v) => onMudar(i, "valor", String(v ?? 0))} aria-label={`Valor da parcela ${i + 1}`} />
               </td>
@@ -115,6 +123,7 @@ export function TabelaParcelas({ plano, total, onMudar, descricao, comForma = fa
             <td colSpan={2} className="px-3 py-1.5 text-xs text-ink-muted">Soma das parcelas</td>
             {descricao != null && <td className="hidden md:table-cell" />}
             {comForma && <td className="hidden sm:table-cell" />}
+            {comPercentual && <td className="hidden sm:table-cell" />}
             <td className={cn("px-1.5 sm:px-3 py-1.5 text-right font-semibold tabular-nums", bate ? "text-ink" : "text-atrasado-texto")} data-soma-parcelas>
               {formatarMoeda(soma)} <span className="block font-normal text-xs text-ink-muted">de {formatarMoeda(total)}</span>
             </td>

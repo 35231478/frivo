@@ -422,6 +422,7 @@ const ROTA_MODULO: Record<string, string> = {
   veiculos: "veiculos",
   estoque: "estoque",
   configuracoes: "configuracoes",
+  servicos: "configuracoes",
   compras: "compras",
   "leads-site": "orcamentos",   // leads do site são orçamentos (nome/WhatsApp/valores)
   atendimento: "atendimento",   // Atendimento WhatsApp: sem "visualizar" — entra quem tem alguma ação
@@ -467,6 +468,9 @@ export function moduloDaRota(pathname: string): string | null {
   // Exceção (ESTOQUE-CONTAGEM): as contagens são de quem tem "Estoque › Contar" ou "Aprovar contagem", mesmo sem
   // "Estoque › Visualizar" (quem só conta) — a página confere a ação sozinha
   if (seg === "estoque" && segs[1] === "contagens") return null;
+  // Estoque › Produtos é o cadastro das Configurações aberto pelo menu do Estoque: a mesma permissão
+  // (o mesmo vale para Tabelas de preços, Categorias de produto e Marcas)
+  if (seg === "estoque" && ["produtos", "tabelas-preco", "categorias-produto", "marcas"].includes(segs[1])) return "configuracoes";
   // Exceção (Acesso e contador, PR 3): as NOTAS RECEBIDAS (as NF-e de compra) são de quem tem "Estoque › Visualizar" OU
   // "Financeiro › Fiscal" (o contador vê as notas recebidas sem ver o estoque) — a página confere sozinha
   // (`podeVerNotasRecebidas`)

@@ -147,7 +147,7 @@ const itensDa = (notaId: string) => T("notaCompraItem").filter((i) => i.notaId =
 const contasDa = (notaId: string) => T("contaPagar").filter((c) => c.notaCompraId === notaId);
 const render = async (carregar: () => Promise<any>, props: unknown) => { const { default: P } = await carregar(); return renderToStaticMarkup(await P(props)); };
 const detalheNota = (id: string, de?: string) => render(() => import("@/app/(dashboard)/estoque/notas/[id]/page"), { params: Promise.resolve({ id }), searchParams: Promise.resolve(de ? { de } : {}) });
-const listaNotas = (de?: string) => render(() => import("@/app/(dashboard)/estoque/notas/page"), { searchParams: Promise.resolve(de ? { de } : {}) });
+const listaNotas = (de?: string) => render(() => import("@/app/(dashboard)/estoque/notas/page"), { searchParams: Promise.resolve({ periodo: "todos", ...(de && { de }) }) });
 const listaContas = (sp: Record<string, string> = {}) => render(() => import("@/app/(dashboard)/financeiro/contas-pagar/page"), { searchParams: Promise.resolve(sp) });
 // PR C: o detalhe é o painel da lista (?conta=); o que ele mostra vem de detalheContaPagar (a rota /detalhe)
 const detalheConta = async (id: string) => {

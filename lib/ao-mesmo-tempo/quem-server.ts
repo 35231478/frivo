@@ -4,6 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import type { QuemMudou } from "@/lib/ao-mesmo-tempo/edicao";
+import { TIPO_CAMPOS, mudancasDoEvento } from "@/lib/orcamentos/historico-campos";
 
 const lido = (e: { criadoEm: Date; usuario: { nome: string } | null } | null): QuemMudou | null => (e ? { nome: e.usuario?.nome ?? null, em: e.criadoEm } : null);
 const comNome = { criadoEm: true, usuario: { select: { nome: true } } } as const;
@@ -34,7 +35,20 @@ export async function quemEditouContrato(contratoId: string): Promise<{ quem: Qu
 }
 export const DADOS_ALTERADOS = "Dados do contrato alterados";
 
+const MAX_CAMPOS = 3;
+/** Os primeiros campos da edição, e quantos ficaram de fora */
+const resumo = (l: string[]) => (l.length > MAX_CAMPOS ? [...l.slice(0, MAX_CAMPOS), `mais ${l.length - MAX_CAMPOS}`] : l);
+
 export async function quemEditouOrcamento(orcamentoId: string): Promise<{ quem: QuemMudou | null; oque: string[] }> {
-  const e = await prisma.orcamentoEvento.findFirst({ where: { orcamentoId, tipo: { in: ["EDITADO", "VALOR", "VENDA_EDITADA", "VENDA_CRIADA"] } }, orderBy: maisNova, select: { ...comNome, detalhe: true } });
+  const e = await prisma.orcamentoEvento.findFirst({
+    where: { orcamentoId, tipo: { in: ["EDITADO", "VALOR", TIPO_CAMPOS, "VENDA_EDITADA", "VENDA_CRIADA"] } }, orderBy: maisNova, select: { ...comNome, tipo: true, detalhe: true },
+  });
+  if (e?.tipo === TIPO_CAMPOS) return { quem: lido(e), oque: resumo(mudancasDoEvento(e.tipo, e.detalhe).map((m) => `${m.campo}: ${m.depois || "vazio"}`)) };
   return { quem: lido(e), oque: e?.detalhe ? [e.detalhe] : [] };
+}
+
+/** O pedido de compra: o último registro da linha do tempo; numa edição, o que ela mudou */
+export async function quemEditouCompra(pedidoId: string): Promise<{ quem: QuemMudou | null; oque: string[] }> {
+  const e = await prisma.pedidoCompraEvento.findFirst({ where: { pedidoId }, orderBy: maisNova, select: { ...comNome, tipo: true, detalhe: true } });
+  return { quem: lido(e), oque: e?.tipo === "EDITADO" && e.detalhe ? resumo(e.detalhe.split("\n")) : [] };
 }

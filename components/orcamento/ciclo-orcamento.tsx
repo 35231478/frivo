@@ -1,5 +1,6 @@
 import { CheckCircle2, Circle, Eye, Mail, MessageCircle, Link2, Send, XCircle, Clock, FilePen, ArrowRightLeft, Tag, Tags, UserRound, Building2 } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
+import { motivoDoEvento, mudancasDoEvento } from "@/lib/orcamentos/historico-campos";
 import {
   CLASSE_ETAPA, LABELS_ETAPA, ROTULO_EVENTO, etapaCiclo, marcosCiclo, type EtapaCiclo, type OrcamentoCiclo,
 } from "@/lib/orcamentos/ciclo";
@@ -41,8 +42,8 @@ export function PilulaEtapa({ etapa, desde, compacta }: {
 
 /**
  * Ciclo do orçamento na tela interna: a trilha (Rascunho → Enviado → Visualizado → Aprovado, ou o
- * fim que aconteceu: Recusado/Vencido/Cancelado) com a data de cada marco, e a linha do tempo dos
- * envios e respostas (quem, quando, por qual canal, IP do cliente).
+ * fim que aconteceu: Recusado/Vencido/Cancelado) com a data de cada marco, e o histórico em linhas:
+ * quem mudou cada campo, com o antes e o depois, junto dos envios e respostas (canal, IP do cliente).
  */
 export function CicloOrcamento({ orcamento, eventos, agora = new Date() }: { orcamento: OrcamentoCiclo; eventos: EventoLinha[]; agora?: Date }) {
   const etapa = etapaCiclo(orcamento, agora);
@@ -88,33 +89,58 @@ export function CicloOrcamento({ orcamento, eventos, agora = new Date() }: { orc
       </ol>
 
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">Linha do tempo</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">Histórico de alterações</p>
         {eventos.length === 0 ? (
-          <p className="text-sm text-ink-muted" data-sem-eventos>Nenhum envio registrado ainda.</p>
+          <p className="text-sm text-ink-muted" data-sem-eventos>Nenhuma alteração registrada.</p>
         ) : (
-          <ul className="space-y-2" data-linha-do-tempo>
-            {eventos.map((ev) => {
-              const Icone = ICONE_EVENTO[ev.tipo] ?? FilePen;
-              return (
-                <li key={ev.id} className="flex items-start gap-2.5 text-sm" data-evento={ev.tipo}>
-                  <Icone className="w-4 h-4 mt-0.5 shrink-0 text-ink-subtle" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="text-ink">
-                      <span className="font-medium">{ROTULO_EVENTO[ev.tipo] ?? ev.tipo}</span>
-                      {ev.detalhe && <span className="text-ink-muted [overflow-wrap:anywhere]"> — {ev.detalhe}</span>}
-                    </p>
-                    <p className="text-xs text-ink-subtle tabular-nums">
-                      {formatarData(ev.criadoEm, "dd/MM/yyyy 'às' HH:mm")}
-                      {ev.usuario ? ` · ${ev.usuario.nome}` : " · cliente pelo link"}
-                      {ev.ip && ` · IP ${ev.ip}`}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="text-sm">
+            <div className={cn(COLUNAS, "hidden md:grid border-b border-surface-border pb-1.5 text-xs font-semibold text-ink-muted")} aria-hidden data-cabecalho-historico>
+              <span>Data</span><span>Quem</span><span className={SUBCOLUNAS}><span>O que mudou</span><span>Antes</span><span>Depois</span></span>
+            </div>
+            <ul className="divide-y divide-surface-border" data-linha-do-tempo>{eventos.map((ev) => <LinhaDoHistorico key={ev.id} ev={ev} />)}</ul>
+          </div>
         )}
       </div>
     </section>
+  );
+}
+
+/** Data, Quem e, na terceira parte, O que mudou, Antes e Depois. No celular, um embaixo do outro */
+const COLUNAS = "md:grid md:grid-cols-[8.5rem_10rem_minmax(0,1fr)] md:gap-x-4";
+const SUBCOLUNAS = "md:grid md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,1fr)] md:gap-x-4";
+
+/** Um evento: uma linha por campo que mudou, com o antes e o depois; envio, aprovação e OS gerada mostram o detalhe */
+function LinhaDoHistorico({ ev }: { ev: EventoLinha }) {
+  const Icone = ICONE_EVENTO[ev.tipo] ?? FilePen;
+  const mudancas = mudancasDoEvento(ev.tipo, ev.detalhe);
+  const motivo = motivoDoEvento(ev.tipo, ev.detalhe);
+  const valor = (rotulo: string, texto: string, classe: string) => (
+    <span className={cn("block min-w-0 [overflow-wrap:anywhere]", classe)} data-valor-historico={rotulo.toLowerCase()}>
+      <span className="text-xs text-ink-subtle md:sr-only">{rotulo}: </span>{texto || "—"}
+    </span>
+  );
+  return (
+    <li className={cn(COLUNAS, "py-2.5 space-y-1 md:space-y-0")} data-evento={ev.tipo}>
+      <p className="text-xs md:text-sm text-ink-muted tabular-nums md:whitespace-nowrap">{formatarData(ev.criadoEm, "dd/MM/yyyy HH:mm")}</p>
+      <p className="text-ink min-w-0 [overflow-wrap:anywhere]" data-quem>
+        {ev.usuario?.nome ?? "Cliente, pelo link"}
+        {ev.ip && <span className="block text-xs text-ink-subtle tabular-nums">IP {ev.ip}</span>}
+      </p>
+      <div className="min-w-0 space-y-2">
+        {mudancas.length ? mudancas.map((m, i) => (
+          <div key={i} className={SUBCOLUNAS} data-mudanca={m.campo}>
+            <span className="block font-medium text-ink [overflow-wrap:anywhere]">{m.campo}</span>
+            {valor("Antes", m.antes, "text-ink-muted")}
+            {valor("Depois", m.depois, "text-ink")}
+          </div>
+        )) : (
+          <p className="flex items-start gap-2 text-ink [overflow-wrap:anywhere]">
+            <Icone className="w-4 h-4 mt-0.5 shrink-0 text-ink-subtle" aria-hidden />
+            <span className="min-w-0"><span className="font-medium">{ROTULO_EVENTO[ev.tipo] ?? ev.tipo}</span>{ev.detalhe && <span className="text-ink-muted">: {ev.detalhe}</span>}</span>
+          </p>
+        )}
+        {motivo && <p className="text-xs text-ink-muted" data-motivo-historico>Motivo: {motivo}</p>}
+      </div>
+    </li>
   );
 }

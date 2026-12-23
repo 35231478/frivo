@@ -107,7 +107,7 @@ const FIN = {
   categoriaId: null, centroCustoId: null, formaPagamento: "BOLETO", parcelas: DUPS, parcelasNf: DUPS, valorNota: 1749.3,
   pagamentosNf: [{ tPag: "15", descricao: "Boleto bancário", valor: 1749.3, aPrazo: true }], padrao: { categoriaId: null, centroCustoId: null }, hoje: "2026-10-20",
 };
-const FIN_CORPO = { categoriaId: null, centroCustoId: null, formaPagamento: "BOLETO", parcelas: null };
+const FIN_CORPO = { categoriaId: null, centroCustoId: null, formaPagamento: "BOLETO", gerarFinanceiro: true, parcelas: null };
 const props = (extra: Record<string, unknown> = {}) => ({
   notaId: "n1", itens: ITENS, pedidos: [{ id: "ped1", numero: "PC-0312" }], podeLancar: true, financeiro: FIN,
   ...extra,

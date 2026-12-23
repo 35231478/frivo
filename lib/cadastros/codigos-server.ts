@@ -13,7 +13,12 @@ type Db = Prisma.TransactionClient | typeof prisma;
 /** Próximo código do produto: o MAIOR da empresa + 1 (nunca "total + 1") */
 export async function proximoCodigoProduto(empresaId: string, db: Db = prisma): Promise<number> {
   const r = await db.produto.aggregate({ where: { empresaId }, _max: { codigo: true } });
-  return (r._max.codigo ?? 0) + 1;
+  const proximo = (r._max.codigo ?? 0) + 1;
+  // O número que uma empresa já digitou como Código (SKU) de outro produto é pulado: o mesmo código não aparece em dois
+  const digitados = new Set((await db.produto.findMany({ where: { empresaId, sku: { not: null } }, select: { sku: true } })).map((p) => p.sku));
+  let codigo = proximo;
+  while (digitados.has(String(codigo))) codigo++;
+  return codigo;
 }
 
 /** Próximo código do serviço pelo nome ("LIMP" + o maior já usado com esse prefixo + 1) */

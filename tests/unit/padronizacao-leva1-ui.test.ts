@@ -749,7 +749,6 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     ["categorias-produto", "TelaCategoriasProduto", "Categorias de produto", "categorias-produto", "/configuracoes"],
     ["centros-custo", "TelaCentrosCusto", "Centros de custo", "centros-custo", "/configuracoes/financeiras"],
     ["cargos", "TelaCargos", "Cargos", "cargos", "/configuracoes"],
-    ["kits-material", "TelaKitsMaterial", "Kits de material", "kits-material", "/configuracoes"],
   ] as const;
 
   it.each(TELAS)("%s: cabeçalho → cartão → cadastro padrão; Novo só com permissão; nenhuma instrução solta", async (arquivo, exportado, titulo, entidade, voltar) => {
