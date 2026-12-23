@@ -250,7 +250,7 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
         <Link href={`/ordens/${osId}`} className="p-2 -ml-2 text-ink-muted hover:text-ink" aria-label="Voltar para a OS"><ArrowLeft className="w-5 h-5" /></Link>
         <div className="min-w-0">
           <p className="text-xs text-ink-muted font-mono">OS {osNumero}</p>
-          <h1 className="text-lg font-bold text-ink truncate">{titulo}</h1>
+          <h1 className="text-lg font-bold text-ink [overflow-wrap:anywhere]">{titulo}</h1>
         </div>
         {tipoOs && <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-muted bg-surface-page border border-surface-border px-2 py-0.5 rounded-full whitespace-nowrap"><span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: tipoOs.cor }} aria-hidden />{tipoOs.nome}</span>}
       </div>

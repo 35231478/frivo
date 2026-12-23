@@ -10,7 +10,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { janela, lerPaginacao, paginaValida, um, type ParamsUrl } from "@/lib/listagem";
-import { lerPeriodo } from "@/lib/periodo";
+import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { wherePeriodo } from "@/lib/nfse/central";
 import { LABEL_STATUS_NFE, rotuloSerieNf, type StatusNfe } from "@/lib/nfe/nota-nfe";
 import { atalhoDoMotivo } from "@/lib/nfe/arquivos-nfe";
@@ -191,7 +191,7 @@ export async function notasParaExportar(empresaId: string, sp: ParamsUrl, agora 
 export async function carregarCentralNfe(empresaId: string, sp: ParamsUrl, agora = new Date()) {
   const f = lerFiltrosNfe(sp, agora);
   const [resumo, semNcm, passos] = await Promise.all([cartoes(empresaId, f), produtosSemNcmPendentes(empresaId), configuracaoNfe(empresaId, agora)]);
-  const filtros = { q: f.q, situacao: f.situacao ?? "", periodo: { tipo: f.periodo.tipo, mes: f.periodo.mes, de: f.periodo.de, ate: f.periodo.ate, rotulo: f.periodo.rotulo } };
+  const filtros = { q: f.q, situacao: f.situacao ?? "", periodo: periodoTela(f.periodo) };
 
   if (f.situacao === "aberto") {
     const where = whereEmAberto(empresaId, f.q);

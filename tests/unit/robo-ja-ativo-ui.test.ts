@@ -65,4 +65,18 @@ describe("robô: o que conta como efeito e como girando", () => {
     document.body.innerHTML = `<div role="dialog"><button>${giro}</button></div>`; comTamanho();
     expect(contarGiros()).toBe(1);
   });
+
+  it("com duas janelas, vale a que está na frente, mesmo vindo antes na página", () => {
+    const giro = '<i class="animate-spin" style="visibility:visible;display:block;opacity:1"></i>';
+    document.body.innerHTML = `<div role="dialog" data-confirmacao>Excluir a equipe?</div><div role="dialog" id="gaveta"><button>${giro}</button></div>`;
+    document.querySelectorAll("*").forEach((e) => { (e as HTMLElement).getBoundingClientRect = () => ({ left: 0, top: 0, width: 80, height: 32 }) as DOMRect; });
+    const doc = document as unknown as { elementFromPoint?: () => Element | null };
+    const original = doc.elementFromPoint;
+    try {
+      doc.elementFromPoint = () => document.querySelector("[data-confirmacao]");
+      expect(contarGiros()).toBe(0);
+      doc.elementFromPoint = () => document.querySelector("#gaveta button");
+      expect(contarGiros()).toBe(1);
+    } finally { doc.elementFromPoint = original; }
+  });
 });

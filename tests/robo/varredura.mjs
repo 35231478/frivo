@@ -22,7 +22,7 @@ import { subirServidor } from "./servidor.mjs";
 import { descobrirRotas, resolverDinamicas, caminhoComTokenInexistente, regexDoPadrao } from "./rotas.mjs";
 import { contarGiros, lerTela, monitorar, LINK_PROIBIDO } from "./checagens.mjs";
 import { aplicarRedeLenta, novoContexto, entrar, REDE_LENTA } from "./navegador.mjs";
-import { explorarTela, esperarHidratacao } from "./explorar.mjs";
+import { explorarTela, esperarEstilos, esperarHidratacao } from "./explorar.mjs";
 import { caminhosDoBanco } from "./registros.mjs";
 import { exercitarCadastro } from "./formularios.mjs";
 import { PERFIS, SENHA_DEMO } from "./perfis.mjs";
@@ -226,6 +226,9 @@ async function main() {
           const modulo = rota?.modulo ?? "outros";
           const tokenFalso = caminho.includes("robo-token-inexistente") || caminho.includes("robo-nao-existe");
           monitor.colher();
+          // o mouse fica onde foi o último clique: parado sobre o menu lateral, ele o abre por cima do título da tela
+          const janela = page.viewportSize();
+          if (janela) await page.mouse.move(janela.width - 2, janela.height - 2).catch(() => {});
           const tRota = Date.now();
           let resp = await page.goto(base + caminho, { waitUntil: "load", timeout: cen.navegarMs }).catch((e) => ({ erro: e }));
           // o redirecionamento atrasado da tela anterior (ex.: /sem-permissao) interrompe esta navegação: tenta de novo
@@ -235,7 +238,7 @@ async function main() {
           }
           telasAbertas++;
           resumo.telas[tela] = (resumo.telas[tela] ?? 0) + 1;
-          if (!resp?.erro) await esperarHidratacao(page);
+          if (!resp?.erro) { await esperarHidratacao(page); await esperarEstilos(page); }
           await page.waitForTimeout(700);
           const registrar = async (lista, comPrint = true) => {
             if (!lista.length) return;

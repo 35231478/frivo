@@ -93,6 +93,17 @@ export async function esperarHidratacao(page, tetoMs = 10_000) {
 }
 
 /**
+ * Espera as folhas de estilo da página. Com a internet lenta, a medida saía antes delas: a página sem estilo tem a
+ * tabela do computador à vista no celular, e o robô acusava rolagem para o lado que ninguém vê.
+ */
+export async function esperarEstilos(page, tetoMs = 15_000) {
+  await page.waitForFunction(() => {
+    const folhas = [...document.querySelectorAll("link[rel=stylesheet]")];
+    return folhas.length > 0 && folhas.every((f) => f.sheet);
+  }, null, { timeout: tetoMs, polling: 100 }).catch(() => {});
+}
+
+/**
  * O clique levou o foco a outro lugar (um campo que abriu, a busca)? O foco sair do botão clicado ANTES não é efeito:
  * acontece em qualquer clique, e escondia todo botão morto que vinha depois de outro botão.
  */

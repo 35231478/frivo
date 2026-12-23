@@ -110,7 +110,7 @@ export function ImpostosNotasView(p: ImpostosNotasViewProps) {
                       <Link href={`/financeiro/notas-fiscais?q=${encodeURIComponent(l.numero ?? "")}&periodo=todos`} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-nota>
                         {rotuloNota(l.numero)}
                       </Link>
-                      <span className="block text-xs text-ink-muted truncate max-w-[8.5rem] sm:max-w-[16rem]">
+                      <span title={[dataBr(l.dia), l.cliente, l.fatura?.rotulo].filter(Boolean).join(" · ")} className="block text-xs text-ink-muted max-w-[8.5rem] sm:max-w-[16rem] [overflow-wrap:anywhere] sm:truncate">
                         {dataBr(l.dia)} · {l.cliente}
                         {l.fatura && <> · <Link href={`/financeiro/faturas/${l.fatura.id}`} className="hover:text-acento hover:underline">{l.fatura.rotulo}</Link></>}
                       </span>
