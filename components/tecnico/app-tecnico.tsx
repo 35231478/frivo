@@ -228,7 +228,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
         <div className="flex items-center justify-between gap-2 px-4 h-14 max-w-2xl mx-auto">
           {/* Prints 05/12: a 390 px, "Frivo · Técnico" saía cortado ("Frivo · Téc…") ao lado da localização, da
               sincronização e do avatar. A marca fica só "Frivo" com o ícone, inteira (nada com reticências) */}
-          <button type="button" onClick={() => irPara({ ver: "dia" })} aria-label="Frivo Técnico, Meu dia"
+          <button type="button" onClick={() => irPara({ ver: "dia" })} aria-label="Frivo, Meu dia"
             className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg font-display font-bold text-ink touch-target" data-marca-topo>
             <FrivoMark size={28} /> <span>Frivo</span>
           </button>

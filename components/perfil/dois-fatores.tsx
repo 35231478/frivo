@@ -153,7 +153,7 @@ export function DoisFatores({ aoConcluir }: { aoConcluir?: () => void } = {}) {
           {estado.ativo ? (
             <>
               <Button type="button" variant="outline" onClick={() => abrir("codigos")} data-novos-codigos>Gerar novos códigos</Button>
-              {!estado.exigido && <Button type="button" variant="outline" onClick={() => abrir("desativar")} data-desativar-2fa>Desativar</Button>}
+              {!estado.exigido && <Button type="button" variant="outline" onClick={() => abrir("desativar")} data-desativar-2fa>Desativar a verificação</Button>}
             </>
           ) : (
             <Button type="button" variant="primary" onClick={() => abrir("iniciar")} data-ativar-2fa>Ativar</Button>

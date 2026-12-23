@@ -174,7 +174,7 @@ function useGuardados(ids: string[]): Map<string, Guardado> {
 }
 
 /** Varredura g1-50: o porquê do "não está ligado a um técnico ativo" (o único aviso das listas), no (i) */
-export const PORQUE_SEM_TECNICO = "O app liga o login ao técnico pelo mesmo e-mail no cadastro de Colaboradores. O escritório confere esse cadastro.";
+export const PORQUE_SEM_TECNICO = "O app liga o login ao colaborador pelo mesmo e-mail do cadastro de Colaboradores. O escritório confere esse cadastro.";
 function AvisoDaLista({ aviso, ...dados }: { aviso: string } & Record<`data-${string}`, string | boolean | undefined>) {
   return (
     <p className="rounded-card bg-surface-alt border border-surface-border p-4 text-sm text-ink" {...dados}>

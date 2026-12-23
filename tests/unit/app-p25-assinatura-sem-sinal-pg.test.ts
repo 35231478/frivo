@@ -114,7 +114,7 @@ describe.skipIf(!URL_PG)("P-25: Minha assinatura pela fila (PostgreSQL real)", (
   it("as recusas, com o motivo: sem colaborador ligado, inválida, com OS; recusada não segura a despesa sem OS seguinte", async () => {
     ESCRITORIO(); // usuário do escritório sem colaborador: não há "minha assinatura"
     const [semTec, despesa] = await sync([op(A), { id: randomUUID(), tipo: "despesa", atividadeId: "sem-os", dados: {} }]);
-    expect(semTec).toMatchObject({ ok: false, status: 404, erro: "Seu usuário não está ligado a um técnico ativo. Fale com o escritório." });
+    expect(semTec).toMatchObject({ ok: false, status: 404, erro: "Seu usuário não está ligado a um colaborador ativo. Fale com o escritório." });
     // a despesa seguinte foi tentada (e recusada pelo esquema dela), não adiada pela assinatura recusada
     expect(despesa.ok).toBe(false);
     expect(despesa).not.toMatchObject({ adiada: true });

@@ -182,8 +182,8 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
         <Voltar />
         <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2">
           <WifiOff className="w-8 h-8 text-ink-subtle mx-auto" />
-          <p className="font-semibold text-ink">Esta OS ainda não está no aparelho</p>
-          <p className="text-sm text-ink-muted">Abra-a uma vez com sinal (ou abra o Meu dia com internet: as OS do dia já ficam guardadas).</p>
+          <p className="font-semibold text-ink">OS fora do aparelho</p>
+          <p className="text-sm text-ink-muted">Abra uma vez com sinal. O Meu dia com sinal já guarda as OS do dia.</p>
         </div>
       </div>
     );

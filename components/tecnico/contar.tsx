@@ -248,7 +248,7 @@ function FolhaContar({ x, contexto, equipamentoId, online, registrar, relato, on
               <div className="space-y-1" data-audio-relato>
                 <p className="text-sm font-semibold text-ink">Áudio guardado</p>
                 <audio controls src={audio} className="w-full" />
-                {online && !texto.trim() && <p className="text-sm text-ink-muted">Ouça e conte de novo pelo microfone, ou digite.</p>}
+                {online && !texto.trim() && <p className="text-sm text-ink-muted">Conte pelo microfone ou digite.</p>}
               </div>
             )}
             <div className="space-y-1">
@@ -418,7 +418,7 @@ export function ConferirEquipamento({ s, passo, total, onGravar, onPular }: {
       <div className="sticky bottom-0 -mx-4 px-4 pt-2 pb-2 bg-white border-t border-surface-border space-y-2">
         <button type="button" onClick={() => onGravar(conferencia)} disabled={!total_} data-confirmar-contar
           className={cn(BOTAO_GRANDE, "bg-acento text-white disabled:bg-surface-alt disabled:text-ink-muted")}>
-          {total_ ? `Confirmar e gravar (${total_})` : "Nada confirmado"}
+          {total_ ? `Confirmar e salvar (${total_})` : "Nada confirmado"}
         </button>
         <button type="button" onClick={onPular} data-pular-contar className="w-full py-2 text-sm font-semibold text-ink-muted touch-target">
           {total > 1 && passo + 1 < total ? "Pular este equipamento" : "Fechar sem gravar"}

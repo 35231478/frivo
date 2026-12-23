@@ -287,7 +287,7 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
         <div className="flex items-center gap-2 rounded-card bg-surface-alt border border-surface-border p-2" data-audio>
           <audio controls src={audio} className="h-9 flex-1 min-w-0" preload="none" />
           {onAudio && !desabilitado && (
-            <button type="button" onClick={() => onAudio(null)} aria-label="Apagar áudio" className="p-2 text-ink-muted hover:text-atrasado"><Trash2 className="w-4 h-4" /></button>
+            <button type="button" onClick={() => onAudio(null)} aria-label="Excluir áudio" className="p-2 text-ink-muted hover:text-atrasado"><Trash2 className="w-4 h-4" /></button>
           )}
         </div>
       )}

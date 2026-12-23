@@ -514,13 +514,13 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
     expect(await gravadas("gravarSerie")).toEqual([]);
   });
 
-  it("da localização, com série: 'Vincular e gravar a série no cadastro' vai na fila, o vínculo antes da série", async () => {
+  it("da localização, com série: 'Vincular e salvar a série no cadastro' vai na fila, o vínculo antes da série", async () => {
     respostaEtiqueta = ETIQUETA({ numero_serie: "2206HEFI00999" });
     await fotografarEtiqueta();
     await esperarAte(() => !!$('[data-leitor-resultado="candidatos"]'), "candidatos");
     await clicar($('[data-leitor-candidato="lf1"]'));
     expect($('[data-leitor-resultado="daUnidade"]')).toBeTruthy();
-    expect(texto($("[data-leitor-gravar-serie]"))).toBe("Vincular e gravar a série no cadastro");
+    expect(texto($("[data-leitor-gravar-serie]"))).toBe("Vincular e salvar a série no cadastro");
     await clicar($("[data-leitor-gravar-serie]"));
     const fila = [...(await banco.fila()), ...enviadas].filter((o: any) => o.tipo === "vincular" || o.tipo === "gravarSerie");
     expect(fila.map((o: any) => o.tipo)).toEqual(["vincular", "gravarSerie"]);
