@@ -129,6 +129,51 @@ describe("Plano e assinatura", () => {
     expect(div2.querySelector("[data-frase-situacao]")?.textContent).toMatch(/Nenhum dado foi apagado\.$/);
   });
 
+  it("cancelar pela tela: o botão fica à vista; a janela diz até quando usa, o motivo é opcional, Voltar não cancela", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const ativa = { situacao: "ATIVA", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: "PIX" as const, testeAte: null, assinou: true, cupom: null, reajuste: null,
+      cancelar: { ate: "2027-02-28", noTeste: false, perdeCupom: null, garantia: false } };
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: tela({ rotulo: "Em dia", estado: estado({ fase: "EM_DIA" }) as any, assinatura: ativa }) }));
+    expect(div.querySelector("[data-abrir-cancelar]")?.textContent?.trim()).toBe("Cancelar assinatura");
+    await clicar(div.querySelector("[data-abrir-cancelar]"));
+    const janela = () => document.querySelector("[data-janela-cancelar]");
+    expect(janela()?.querySelector("[data-cancelar-ate]")?.textContent).toBe("A cobrança para. Uso normal até 28/02/2027; depois, somente leitura.");
+    expect(janela()?.textContent).toContain("Nada é apagado. É possível assinar de novo a qualquer hora.");
+    expect(janela()?.querySelector("[data-cancelar-cupom]")).toBeNull();
+    // Voltar: nada é pedido
+    await clicar([...janela()!.querySelectorAll("button")].find((b) => b.textContent === "Voltar")!);
+    expect(janela()).toBeNull();
+    expect(chamadas).toHaveLength(0);
+    // Com o motivo
+    await clicar(div.querySelector("[data-abrir-cancelar]"));
+    const area = janela()!.querySelector("[data-motivo-cancelar]") as HTMLTextAreaElement;
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    await act(async () => { set.call(area, "Vamos parar por uns meses"); area.dispatchEvent(new Event("input", { bubbles: true })); });
+    resposta = { status: 200, corpo: tela({ rotulo: "Cancelada", estado: estado({ fase: "EM_DIA" }) as any,
+      assinatura: { ...ativa, situacao: "CANCELADA", assinou: false, acessoAte: "2027-02-28", cancelar: null } }) };
+    await clicar(janela()!.querySelector("[data-confirmar-cancelar]"));
+    expect(chamadas).toEqual([{ url: "/api/assinatura", metodo: "POST", corpo: { acao: "cancelar", motivo: "Vamos parar por uns meses" } }]);
+    expect(avisos.toast).toHaveBeenCalledWith("Assinatura cancelada.");
+    expect(div.querySelector("[data-frase-situacao]")?.textContent).toBe("Assinatura cancelada. Uso normal até 28/02/2027; depois, somente leitura.");
+    expect(div.querySelector("[data-abrir-cancelar]")).toBeNull();
+  });
+
+  it("cancelar no teste com o FUNDADOR: nada é cobrado e o aviso de que o preço garantido se perde; sem motivo, só a ação", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: tela({ rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 20 }) as any,
+      assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: null, testeAte: "2027-03-01", assinou: false,
+        cupom: { codigo: "FUNDADOR", resumo: "60 dias de teste no total · preço garantido por 12 meses", valorCheioCentavos: null, descontoAte: null, precoGarantidoAte: null }, reajuste: null,
+        cancelar: { ate: "2027-03-01", noTeste: true, perdeCupom: "FUNDADOR", garantia: true } } }) }));
+    await clicar(div.querySelector("[data-abrir-cancelar]"));
+    const j = document.querySelector("[data-janela-cancelar]")!;
+    expect(j.querySelector("[data-cancelar-ate]")?.textContent).toBe("No teste grátis nada é cobrado. Uso normal até 01/03/2027; depois, somente leitura.");
+    expect(j.querySelector("[data-cancelar-cupom]")?.textContent).toBe("O cupom FUNDADOR perde o preço garantido. Ao assinar de novo, vale o preço do dia.");
+    expect((j.querySelector("[data-confirmar-cancelar]") as HTMLButtonElement).className).toContain("btn-danger");
+    resposta = { status: 200, corpo: tela() };
+    await clicar(j.querySelector("[data-confirmar-cancelar]"));
+    expect(chamadas).toEqual([{ url: "/api/assinatura", metodo: "POST", corpo: { acao: "cancelar" } }]);
+  });
+
   it("a recusa da API aparece e a tela não muda; desligada não oferece nada; isenta não mostra planos", async () => {
     const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
     const div = await montar(createElement(PlanoEAssinatura, { inicial: tela() }));

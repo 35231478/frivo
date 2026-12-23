@@ -143,9 +143,21 @@ pede confirmação e entra no histórico da empresa, com data e quem fez:
   vence no dia seguinte ao "uso até".
   - A confirmação tem "Voltar" e "Cancelar assinatura" em vermelho. A recusa de gravar diz "Assinatura cancelada",
     não "Assinatura pendente".
-  - A própria empresa ainda não cancela pela tela: o Edione decide.
+  - A própria empresa também cancela: veja "Cancelamento pela empresa".
   - Assinatura removida no painel do Asaas também cancela, pelo aviso `SUBSCRIPTION_DELETED` (o Frivo relê a
     assinatura no Asaas antes) ou pelo cron diário. Assinatura não encontrada no Asaas (404) nunca cancela.
+
+**Cancelamento pela empresa** (Configurações › Plano e assinatura, só o administrador da empresa): o botão
+"Cancelar assinatura" fica à vista na Situação. A janela diz até quando a empresa usa, que nada é apagado e que pode
+assinar de novo a qualquer hora. O motivo é opcional (até 300 caracteres), sem segunda pergunta.
+
+- No teste grátis nada é cobrado: a assinatura e a fatura do fim do teste somem do Asaas. A empresa usa até o fim
+  do teste e depois fica somente leitura.
+- Com cupom, a janela avisa que o benefício se perde (FUNDADOR: "perde o preço garantido"). Qualquer
+  cancelamento encerra o preço garantido e o desconto; ao assinar de novo, vale o preço do plano no dia.
+- O dono do Frivo recebe um e-mail (empresa, plano, quem cancelou e motivo) e vê no painel o aviso "N empresas
+  cancelaram pela própria tela nos últimos 30 dias" e, na linha, "pela empresa em …. Motivo: …".
+- O histórico da empresa guarda o cancelamento com o motivo. Assinar de novo limpa o motivo da linha.
 
 **Estorno e contestação** não travam o acesso. A empresa aparece por 90 dias com o selo "Estorno" ou "Contestação",
 o valor e a data, e o resumo avisa quantas são. Se a contestação volta a paga, o selo da fatura some.
@@ -174,6 +186,9 @@ Corrigido com a prova:
 
 ## O que o Edione precisa fazer
 
+1. Aplicar `prisma/sql/2027-07-04_assinatura_cancelamento_pela_empresa.sql` (aditivo, idempotente: 2 colunas
+   novas em `assinaturas_frivo`, `cancelada_por` e `cancelamento_motivo`), antes do deploy deste PR. O
+   `2027-07-03_assinatura_cancelamento.sql` já está aplicado.
 1. Aplicar `prisma/sql/2027-07-03_assinatura_cancelamento.sql` (aditivo, idempotente: 2 colunas novas em
    `assinaturas_frivo`, `cancelada_em` e `acesso_ate`), antes do deploy. O do item 2 já está aplicado.
 2. Aplicar `prisma/sql/2027-07-01_assinatura_frivo_asaas.sql` no banco de produção **antes** do deploy. Ele é aditivo
@@ -221,3 +236,11 @@ Cancelamento (`depois-cancelar-*`, `depois-cancelada-*`):
 - `estorno-painel`: o aviso no resumo e o selo "Contestação" na linha da empresa;
 - `cancelada-painel`: a linha com "Cancelada" e "uso até", fora da receita e dos assinantes;
 - `cancelada-uso`, `cancelada-leitura`: a tela da empresa antes e depois do "uso até", com a faixa do topo.
+
+Cancelamento pela empresa (`depois-empresa-*`):
+
+- `cancelar-botao`: o botão "Cancelar assinatura" na Situação;
+- `cancelar-janela`: a janela com o motivo preenchido, "Voltar" e "Cancelar assinatura" em vermelho;
+- `cancelar-fundador`: no teste com o FUNDADOR, "nada é cobrado" e o aviso do preço garantido;
+- `cancelada`: a tela depois de cancelar;
+- `cancelada-painel`: o aviso no resumo do dono e a linha com "pela empresa" e o motivo.

@@ -256,6 +256,12 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
           <Kpi rotulo="Garantia acaba em 60 dias"><span data-garantias-acabando>{resumo.garantiasAcabando}</span></Kpi>
           <Kpi rotulo="Atrasados">{resumo.emAtraso}{resumo.somenteLeitura > 0 ? ` (${resumo.somenteLeitura} só leitura)` : ""}</Kpi>
         </dl>
+        {resumo.cancelamentosDaEmpresa > 0 && (
+          <p role="status" className="flex items-center gap-2 rounded-card border border-atencao/30 bg-atencao-claro px-4 py-2.5 text-sm text-atencao-texto" data-aviso-cancelamentos>
+            <CircleX className="w-4 h-4 shrink-0" aria-hidden />
+            {resumo.cancelamentosDaEmpresa === 1 ? "1 empresa cancelou" : `${resumo.cancelamentosDaEmpresa} empresas cancelaram`} pela própria tela nos últimos 30 dias.
+          </p>
+        )}
         {resumo.estornos > 0 && (
           <p role="status" className="flex items-center gap-2 rounded-card border border-atrasado/30 bg-atrasado-claro px-4 py-2.5 text-sm text-atrasado-texto" data-aviso-estornos>
             <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden />
@@ -314,6 +320,11 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                   <StatusPill tom={l.cancelada ? "atencao" : TOM_FASE[l.fase]} tamanho="sm" data-cancelada={l.cancelada ? "" : undefined}>{l.rotulo}</StatusPill>
                   {l.fase === "TESTE" && l.testeAte && <div className="text-xs text-ink-muted mt-0.5">até {dataBR(l.testeAte)}</div>}
                   {l.cancelada && l.acessoAte && <div className="text-xs text-ink-muted mt-0.5">{l.fase === "LEITURA" ? "somente leitura" : `uso até ${dataBR(l.acessoAte)}`}</div>}
+                  {l.cancelamento?.por === "EMPRESA" && (
+                    <div className="text-xs text-ink-muted mt-0.5 break-words" data-cancelada-pela-empresa>
+                      pela empresa{l.cancelamento.em ? ` em ${dataBR(l.cancelamento.em)}` : ""}{l.cancelamento.motivo ? `. Motivo: ${l.cancelamento.motivo}` : ""}
+                    </div>
+                  )}
                   {l.estorno && (
                     <div className="mt-1" data-estorno-empresa={l.estorno.tipo}>
                       <StatusPill tom="atrasado" tamanho="sm">{l.estorno.tipo === "CONTESTACAO" ? "Contestação" : "Estorno"}</StatusPill>

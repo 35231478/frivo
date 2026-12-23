@@ -399,6 +399,94 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
   });
 
   /* ── Nenhuma cobrança em dobro ── */
+  /* ── A empresa cancela pela própria tela ── */
+  it("a empresa cancela pela tela: só o administrador, motivo opcional, para no Asaas, usa até o fim do mês pago; o dono vê no painel; assina de novo", async () => {
+    dia("2028-06-01");
+    const e = await empresa("eSai");
+    expect((await assinarDo(e, PE, "PIX")).status).toBe(200);
+    const sub = await subDa(e);
+    const [jun] = asaas.cobrancasDa(sub);
+    asaas.pagar(jun.id, "2028-06-01", "RECEIVED");
+    await aviso(asaas.aviso("PAYMENT_RECEIVED", jun.id));
+    dia("2028-06-10");
+    // Quem não é administrador da empresa não cancela
+    como("uTec", e, "TECNICO");
+    expect((await json(await rota.POST(new NextRequest("http://localhost/api/assinatura", { method: "POST", body: JSON.stringify({ acao: "cancelar" }) })))).status).toBe(403);
+    expect((await ass(e))!.situacao).toBe("ATIVA");
+    // A tela mostra a prévia: até quando usa
+    como(`u_${e}`, e);
+    const t = await json(await rota.GET());
+    expect(t.d.assinatura.cancelar).toEqual({ ate: "2028-06-30", noTeste: false, perdeCupom: null, garantia: false });
+
+    const r = await cliente(e, { acao: "cancelar", motivo: "  Preço   alto para o momento  " });
+    expect(r.status).toBe(200);
+    expect(r.d.assinatura).toMatchObject({ situacao: "CANCELADA", acessoAte: "2028-06-30", cancelar: null });
+    expect(asaas.assinaturas.get(sub)!.deleted).toBe(true);
+    expect(await ass(e)).toMatchObject({ situacao: "CANCELADA", canceladaPor: "EMPRESA", cancelamentoMotivo: "Preço alto para o momento" });
+    expect((await faturas(e)).map((f: any) => f.situacao)).toEqual(["PAGA"]);
+    const ev = await prisma.assinaturaFrivoEvento.findFirst({ where: { empresaId: e, tipo: "CANCELAMENTO" } });
+    expect(ev.descricao).toContain("pela empresa");
+    expect(ev.descricao).toContain("Motivo: Preço alto para o momento");
+    // De novo: já está cancelada
+    expect((await cliente(e, { acao: "cancelar" })).status).toBe(409);
+    // O dono vê no painel: quem, quando e o motivo
+    const p = await srv.painelDoDono(new Date());
+    expect(p.linhas.find((l: any) => l.empresaId === e)!.cancelamento).toEqual({ por: "EMPRESA", em: "2028-06-10", motivo: "Preço alto para o momento" });
+    expect(p.resumo.cancelamentosDaEmpresa).toBeGreaterThanOrEqual(1);
+    // Usa até o fim do mês pago; depois, somente leitura
+    dia("2028-06-30");
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+    dia("2028-07-01");
+    expect(await fase(e)).toEqual({ fase: "LEITURA", bloqueada: true });
+    // Assina de novo a qualquer hora: o painel deixa de mostrar o cancelamento
+    expect((await cliente(e, { acao: "assinar", planoId: PE, forma: "PIX" })).status).toBe(200);
+    expect(await ass(e)).toMatchObject({ situacao: "ATIVA", canceladaPor: null, cancelamentoMotivo: null });
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+  });
+
+  it("cancelar no teste grátis não cobra nada; o fundador é avisado e perde o preço garantido; o dono recebe o e-mail", async () => {
+    dia("2028-06-01");
+    await prisma.cupomFrivo.create({ data: { codigo: "FUNDADOR2", diasTeste: 60, tipoDesconto: "PRECO_GARANTIDO", meses: 12, limiteUsos: 10 } });
+    const e = await empresa("eFundSai");
+    await srv.comecarTeste(e, PC, new Date(), "FUNDADOR2");
+    expect((await ass(e))!.testeAte.toISOString().slice(0, 10)).toBe("2028-07-30");
+    dia("2028-06-20");
+    expect((await cliente(e, { acao: "assinar", planoId: PC, forma: "BOLETO" })).status).toBe(200); // boleto escolhido no teste
+    const sub = await subDa(e);
+    expect(asaas.cobrancasDa(sub)).toMatchObject([{ dueDate: "2028-07-30" }]);
+    como(`u_${e}`, e);
+    const t = await json(await rota.GET());
+    expect(t.d.assinatura.cancelar).toEqual({ ate: "2028-07-30", noTeste: true, perdeCupom: "FUNDADOR2", garantia: true });
+
+    const enviados: { para: string; assunto: string; html: string }[] = [];
+    await srv.cancelarAssinatura(e, "EMPRESA", "Adm eFundSai", new Date(), {
+      motivo: "", enviar: async (_emp: string, para: string, assunto: string, html: string) => { enviados.push({ para, assunto, html }); return { ok: true }; },
+    });
+    // Nada cobrado: a assinatura e a fatura do fim do teste somem do Asaas; nenhuma fatura paga
+    expect(asaas.assinaturas.get(sub)!.deleted).toBe(true);
+    expect(asaas.cobrancasDa(sub).every((c) => c.deleted)).toBe(true);
+    expect((await faturas(e)).map((f: any) => f.situacao)).toEqual(["CANCELADA"]);
+    expect(await ass(e)).toMatchObject({ canceladaPor: "EMPRESA", cancelamentoMotivo: null });
+    // O dono do Frivo: empresa, plano e motivo
+    expect(enviados).toHaveLength(1);
+    expect(enviados[0].para).toBe("dono@frivo.exemplo");
+    expect(enviados[0].assunto).toBe("Frivo: eFundSai Climatização Ltda (fictícia) cancelou a assinatura");
+    expect(enviados[0].html).toContain("Plano: Completo");
+    expect(enviados[0].html).toContain("Motivo: não informado");
+    // Usa o resto do teste; depois, somente leitura, e a rotina diária não cria cobrança
+    dia("2028-07-30");
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false }); // cancelada: uso normal até o fim do teste
+    dia("2028-08-02");
+    expect((await cron()).status).toBe(200);
+    expect(await fase(e)).toEqual({ fase: "LEITURA", bloqueada: true });
+    expect((await faturas(e)).every((f: any) => f.situacao !== "PAGA" && f.situacao !== "PENDENTE")).toBe(true);
+    // Assinar de novo, com o Completo já mais caro: o preço do plano no dia (797), não o garantido do cupom (697)
+    await prisma.planoFrivo.update({ where: { id: PC }, data: { valorCentavos: 79700 } });
+    expect((await cliente(e, { acao: "assinar", planoId: PC, forma: "PIX" })).status).toBe(200);
+    expect(asaas.cobrancasDa(await subDa(e)).filter((c) => !c.deleted).map((c) => c.value)).toEqual([797]);
+    await prisma.planoFrivo.update({ where: { id: PC }, data: { valorCentavos: 69700 } });
+  });
+
   it("a resposta do Asaas se perde depois de criar a assinatura (ou a lista falha): o novo clique não cria outra", async () => {
     dia("2027-03-01");
     const e = await empresa("eRespostaPerdida");

@@ -381,6 +381,17 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/c1", metodo: "PATCH", corpo: { acao: "cancelar" } });
   });
 
+  it("cancelada pela empresa: aviso no resumo e, na linha, quando e o motivo", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const saiu = { ...linha, empresaId: "k1", nome: "Saiu", cupom: null, fase: "EM_DIA", rotulo: "Cancelada", testeAte: null, assinou: false, formaPagamento: "PIX",
+      cancelada: true, acessoAte: "2099-03-31", cancelamento: { por: "EMPRESA", em: "2099-03-10", motivo: "Preço alto" } };
+    const pelo = { ...saiu, empresaId: "k2", nome: "Pelo dono", cancelamento: { por: "FRIVO", em: "2099-03-11", motivo: null } };
+    const div = await montar(createElement(PainelAssinaturas, { inicial: { ...painel, resumo: { ...painel.resumo, cancelamentosDaEmpresa: 1 }, linhas: [saiu, pelo] } as any }));
+    expect(div.querySelector("[data-aviso-cancelamentos]")?.textContent).toBe("1 empresa cancelou pela própria tela nos últimos 30 dias.");
+    expect(div.querySelector('[data-linha-empresa="k1"] [data-cancelada-pela-empresa]')?.textContent).toBe("pela empresa em 10/03/2099. Motivo: Preço alto");
+    expect(div.querySelector('[data-linha-empresa="k2"] [data-cancelada-pela-empresa]')).toBeNull();
+  });
+
   it("estorno e contestação: aviso no resumo e o selo na linha da empresa, sem mudar a situação", async () => {
     const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
     const est = { ...linha, empresaId: "x1", nome: "Estornou", cupom: null, fase: "EM_DIA", rotulo: "Em dia", testeAte: null, assinou: true, formaPagamento: "CARTAO",

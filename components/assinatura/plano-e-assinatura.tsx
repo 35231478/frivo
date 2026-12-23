@@ -14,6 +14,9 @@ import type { TelaAssinatura } from "@/lib/assinatura/servidor";
 import type { PreviaCupom } from "@/lib/assinatura/cupons-servidor";
 import type { PreviaPlano } from "@/lib/assinatura/cupons";
 import { Input } from "@/components/ui/input";
+import { Modal, RodapeJanela } from "@/components/ui/modal";
+import { FormField } from "@/components/ui/form-field";
+import { Textarea } from "@/components/ui/textarea";
 
 const TOM_FASE: Record<FaseAcesso, TomStatus> = {
   SEM_ASSINATURA: "previsto", ISENTA: "acento", TESTE: "previsto", EM_DIA: "ok", CARENCIA: "atencao", LEITURA: "atrasado",
@@ -120,6 +123,8 @@ export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [forma, setForma] = useState<FormaPagamento>(inicial.assinatura?.formaPagamento ?? "PIX");
   const [enviando, setEnviando] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
+  const [motivo, setMotivo] = useState("");
   const { modo, estado, assinatura, planos, cobrancas } = tela;
   const desligada = modo === "desligado";
   const isenta = estado.fase === "ISENTA";
@@ -184,6 +189,12 @@ export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
     } finally {
       setEnviando(false);
     }
+  }
+
+  async function cancelarAssinatura() {
+    await pedir({ acao: "cancelar", ...(motivo.trim() ? { motivo: motivo.trim() } : {}) }, "Assinatura cancelada.");
+    setCancelando(false);
+    setMotivo("");
   }
 
   async function comecarTeste(p: PlanoTela) {
@@ -278,7 +289,41 @@ export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
           </div>
         )}
         {assinatura && !isenta && <UsoDoPlano vagas={tela.vagas} ia={tela.iaNoTeste} />}
+        {assinatura?.cancelar && !desligada && (
+          <div className="mt-4 pt-3 border-t border-surface-border">
+            <button type="button" className="btn-secondary text-atrasado-texto" disabled={enviando} onClick={() => setCancelando(true)} data-abrir-cancelar>
+              Cancelar assinatura
+            </button>
+          </div>
+        )}
       </section>
+      {assinatura?.cancelar && (
+        <Modal aberto={cancelando} onFechar={() => setCancelando(false)} titulo="Cancelar a assinatura?">
+          <div className="space-y-3 text-sm text-ink" data-janela-cancelar>
+            <p data-cancelar-ate>
+              {assinatura.cancelar.noTeste ? "No teste grátis nada é cobrado. " : "A cobrança para. "}
+              Uso normal até {dataBR(assinatura.cancelar.ate)}; depois, somente leitura.
+            </p>
+            <p>Nada é apagado. É possível assinar de novo a qualquer hora.</p>
+            {assinatura.cancelar.perdeCupom && (
+              <p className="rounded-lg bg-atencao-claro px-3 py-2 text-atencao-texto" data-cancelar-cupom={assinatura.cancelar.perdeCupom}>
+                {assinatura.cancelar.garantia
+                  ? `O cupom ${assinatura.cancelar.perdeCupom} perde o preço garantido. Ao assinar de novo, vale o preço do dia.`
+                  : `O desconto do cupom ${assinatura.cancelar.perdeCupom} se perde.`}
+              </p>
+            )}
+            <FormField label="Motivo (opcional)">
+              <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} rows={2} data-motivo-cancelar />
+            </FormField>
+            <RodapeJanela>
+              <button type="button" className="btn-secondary" disabled={enviando} onClick={() => setCancelando(false)}>Voltar</button>
+              <button type="button" className="btn-danger" disabled={enviando} onClick={cancelarAssinatura} data-confirmar-cancelar>
+                {enviando ? "Cancelando..." : "Cancelar assinatura"}
+              </button>
+            </RodapeJanela>
+          </div>
+        </Modal>
+      )}
 
       {!isenta && (
         <section data-planos>
