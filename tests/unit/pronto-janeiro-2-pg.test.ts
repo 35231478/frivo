@@ -138,7 +138,7 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
       // A lista mínima mostra a nova empresa, sem nada de dentro dela além do nº de usuários
       const lista = await chamar("admin/empresas", "GET");
       const linha = lista.json.empresas.find((e: any) => e.id === id);
-      expect(Object.keys(linha).sort()).toEqual(["ativo", "cnpj", "criadoEm", "id", "nome", "nomeFantasia", "usuarios"]);
+      expect(Object.keys(linha).sort()).toEqual(["ativo", "cnpj", "criadoEm", "encerraEm", "id", "nome", "nomeFantasia", "usuarios"]);
       expect(linha.usuarios).toBe(1);
     });
 

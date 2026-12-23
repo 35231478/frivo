@@ -222,8 +222,9 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
     for (const [id, empresaDoToken] of [["uA", "e1"], ["uB", "e1"], ["uC", "e2"], ["uB", "e2"], ["uA", null], ["naoExiste", "e1"]] as const) {
       // SEG-01: o cadastro traz também se o colaborador do token segue ativo (null = o token não traz colaborador).
       // Acesso e contador, PR 2: e se o perfil exige o 2FA que a pessoa não ligou (só o booleano, nunca o segredo)
+      // Encerramento da conta: e se a empresa está em encerramento, só com o administrador entrando (lib/encerramento)
       const esperado = await antigo(id);
-      expect(await lerUsuario(id, empresaDoToken), `${id} ${empresaDoToken}`).toEqual(esperado === "removido" ? esperado : { ...esperado, tecnicoAtivo: null, ativarDoisFatores: false });
+      expect(await lerUsuario(id, empresaDoToken), `${id} ${empresaDoToken}`).toEqual(esperado === "removido" ? esperado : { ...esperado, tecnicoAtivo: null, ativarDoisFatores: false, contaEncerrando: false });
     }
   });
 });

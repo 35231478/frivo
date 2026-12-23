@@ -34,7 +34,7 @@ export default async function EncerramentosAdminPage() {
                   <p className="text-sm font-semibold text-ink">{c.empresa}</p>
                   <p className="text-xs text-ink-muted">Pedido por {c.solicitadoPor} em {formatarData(c.solicitadoEm)} · prazo de {c.prazoDias} dias</p>
                 </div>
-                <div className="text-right">
+                <div className="sm:text-right">
                   <p className={`text-sm font-medium ${c.faltam < 0 ? "text-atrasado-texto" : "text-ink"}`}>{resta(c.faltam)}</p>
                   <p className="text-xs text-ink-muted">Reativar até {dataBR(c.reativarAte)}</p>
                 </div>

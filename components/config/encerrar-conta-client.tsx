@@ -102,7 +102,7 @@ function Backup({ confirmarCom, usuarioId, inicial }: { confirmarCom: "senha" | 
       <ExportacaoCompleta confirmarCom={confirmarCom} ocupado={andando} aoPedir={carregar} />
       {ultimo && (
         <div className="card px-4 py-3 flex flex-wrap items-center gap-3" data-ultimo-backup={ultimo.situacao}>
-          <p className="min-w-0 flex-1 text-sm text-ink">Último backup: {formatarDataHora(ultimo.criadoEm)} <span className="text-ink-muted">· {ROTULO_SITUACAO[ultimo.situacao]}</span></p>
+          <p className="min-w-0 flex-1 text-sm text-ink">Última geração: {formatarDataHora(ultimo.criadoEm)} <span className="text-ink-muted">· {ROTULO_SITUACAO[ultimo.situacao]}</span></p>
           {ultimo.situacao === "PRONTA" && ultimo.usuarioId === usuarioId && (
             <a href={hrefArquivo(ultimo.id)} className="btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px]" data-baixar-backup><Download className="w-4 h-4" aria-hidden /> Baixar</a>
           )}

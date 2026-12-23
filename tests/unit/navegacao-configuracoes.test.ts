@@ -60,7 +60,7 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
       ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Módulos", "Frivo IA", "Tela inicial", "Implantação"]],
       // O que quase ninguém muda fica atrás de "Mostrar avançado"
       // A Padronização de digitação saiu (08/12): a correção é na hora, ligada em Preferências
-      ["Avançado", true, ["Numeração de documentos", "Exportar dados"]],
+      ["Avançado", true, ["Numeração de documentos", "Exportar dados", "Encerrar conta"]],
     ]);
     // Usuário é quem administra o sistema; a equipe de campo (colaborador) tem a configuração dela
     // Acesso e contador, PR 4: o convite do contador fica junto de Usuários e Perfis

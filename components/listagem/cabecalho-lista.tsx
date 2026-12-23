@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, Loader2, MoreHorizontal, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 type Icone = ComponentType<{ className?: string }>;
 
@@ -148,6 +149,9 @@ export function BotaoNovo({ rotulo, href, onClick, opcoes = [], dados }: {
   opcoes?: AcaoLista[];
   dados?: Record<`data-${string}`, string | boolean>;
 }) {
+  // Somente leitura (contador, conta em encerramento): nada se cria, em nenhuma lista. O servidor recusa de qualquer jeito
+  const { somenteLeitura } = usePermissoes();
+  if (somenteLeitura) return null;
   const [classePrincipal, conteudo] = [
     cn("btn-primary shrink-0 h-9 py-0", opcoes.length > 0 && "rounded-r-none"),
     <><Plus className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">{rotulo}</span><span className="sm:hidden">Novo</span></>,

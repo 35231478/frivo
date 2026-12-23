@@ -74,7 +74,7 @@ export function linhasDePendencia(p: PendenciasDoEncerramento, moeda: (v: number
   if (p.notas) l.push({ id: "notas", rotulo: n(p.notas, "nota em transmissão", "notas em transmissão"), detalhe: "A conferência continua até a resposta da prefeitura ou da SEFAZ.", impede: false });
   if (p.portal.arquivos || p.portal.contatos) {
     l.push({
-      id: "portal", rotulo: `Portal do cliente: ${n(p.portal.arquivos, "arquivo", "arquivos")}, ${n(p.portal.contatos, "contato com acesso", "contatos com acesso")}`,
+      id: "portal", rotulo: `Portal do cliente: ${[p.portal.arquivos && n(p.portal.arquivos, "arquivo", "arquivos"), p.portal.contatos && n(p.portal.contatos, "contato com acesso", "contatos com acesso")].filter(Boolean).join(", ")}`,
       detalhe: "Os clientes deixam de entrar no portal.", impede: false,
     });
   }
