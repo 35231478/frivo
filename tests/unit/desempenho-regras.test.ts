@@ -262,10 +262,11 @@ describe("o escore: índice de qualidade de 0 a 100", () => {
   });
 
   it("métrica SEM medição não vira zero: sai da conta e o peso é repartido entre as outras", () => {
-    // Sem avaliação no mês: sobram prazo (40) e relatório (30) → 75×40/70 + 100×30/70 = 42,9 + 42,9 = 85,7
+    // Sem avaliação no mês: sobram prazo (40) e relatório (30) → 75×40/70 + 100×30/70 = 42,857 + 42,857 = 85,7; com uma casa, os pontos
+    // somam os mesmos 85,7 (42,9 + 42,8), não 85,8
     const e = calcularEscore(REGRA, entrada({ avaliacao: { media: null, avaliacoes: 0 } }));
     expect(e.escore).toBe(85.7);
-    expect(e.composicao.map((c) => `${c.metrica}:${c.valor}:${c.pontos}`)).toEqual(["prazo:75:42.9", "relatorio:100:42.9", "avaliacao:null:null"]);
+    expect(e.composicao.map((c) => `${c.metrica}:${c.valor}:${c.pontos}`)).toEqual(["prazo:75:42.9", "relatorio:100:42.8", "avaliacao:null:null"]);
     expect(e.composicao[2].detalhe).toBe("sem avaliação no mês");
     // Só a avaliação medida: ela sozinha é o escore
     const so = calcularEscore(REGRA, entrada({ prazo: SEM_MEDIDA, relatorio: SEM_MEDIDA, avaliacao: { media: 4, avaliacoes: 1 } }));
