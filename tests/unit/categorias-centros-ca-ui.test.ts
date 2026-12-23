@@ -115,7 +115,7 @@ describe("Categorias financeiras padrão", () => {
     expect(ops.slice(0, 3)).toEqual(["FRETES_RECEBIDOS", "FRETES_PAGOS", "IMPOSTOS_RETIDOS_VENDAS"]);
     expect(ops.indexOf("CONTRATO")).toBeGreaterThan(ops.indexOf("PERDAS"));
     expect($$("[data-operacao]").every((e) => e.querySelector("button[aria-label]:not([data-busca-select])"))).toBe(true);
-    expect($("[data-aviso-dre] a")!.getAttribute("href")).toBe("/financeiro/relatorios/dre?linhas=1");
+    expect($("[data-aviso-dre] a")!.getAttribute("href")).toBe("/financeiro/relatorios/dre/configurar");
     const linha = '[data-operacao="JUROS_RECEBIDOS"]';
     expect($(`${linha} [data-sugerida]`)).not.toBeNull();
     await clicar(`${linha} [data-limpar-busca]`);

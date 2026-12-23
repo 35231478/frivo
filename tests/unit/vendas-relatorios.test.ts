@@ -69,7 +69,7 @@ describe("Relação de vendas e itens vendidos (regras puras, vendas-detalhe.ts)
     ];
     const r = relacaoVendas(vs, { de: "2026-01-01", ate: "2026-03-31" });
     expect(r.meses.map((m) => [m.mes, m.vendas, m.valor])).toEqual([["2026-01", 2, 150], ["2026-02", 0, 0], ["2026-03", 1, 30]]);
-    expect(r.total).toEqual({ vendas: 3, valor: 180, recebido: 100, aberto: 80, vencido: 50 });
+    expect(r.total).toEqual({ vendas: 3, bruto: 180, desconto: 0, valor: 180, recebido: 100, aberto: 80, vencido: 50 });
     const x = relacaoVendas(vs, { de: "2026-01-01", ate: "2026-03-31" }, { vendedor: "x", situacao: "aberto" });
     expect(x.linhas.map((l) => [l.dia, l.situacao])).toEqual([["2026-03-01", "aberto"]]);
     expect(x.porSituacao).toEqual({ recebida: { vendas: 1, valor: 100 }, aberto: { vendas: 1, valor: 30 }, vencida: { vendas: 0, valor: 0 }, perda: { vendas: 0, valor: 0 } });

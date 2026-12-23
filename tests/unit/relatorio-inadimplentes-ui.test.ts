@@ -126,25 +126,12 @@ describe("Análise de inadimplentes: a tela", () => {
   it("sem vencidas: o aviso e o Exportar apagado", async () => {
     await montar({ analise: analisarInadimplentes([], AGORA) });
     expect(txt($("[data-sem-inadimplentes]"))).toBe("Nenhuma conta a receber vencida.");
-    expect(($("[data-exportar-inadimplentes]") as HTMLButtonElement).disabled).toBe(true);
+    expect(($("[data-exportar-relatorio]") as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("Exportar baixa a planilha do que está na tela", async () => {
-    let csv = "";
-    let nome = "";
-    vi.stubGlobal("URL", { ...URL, createObjectURL: (b: Blob) => { void b.text().then((t) => { csv = t; }); return "blob:x"; }, revokeObjectURL: () => {} });
-    const clique = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { nome = this.download; });
-    await montar({ faixaInicial: "ate90" });
-    await clicar($("[data-exportar-inadimplentes]"));
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-    clique.mockRestore();
-    expect(nome).toBe("inadimplentes-2026-12-11.csv");
-    expect(csv.replace(/^﻿/, "").split("\n")).toEqual([
-      "Cliente;Número;Descrição;Vencimento;Dias de atraso;Faixa;Saldo em aberto",
-      "Alfa Hospital;CR-2;Serviço cr-2;01/10/2026;71;61 a 90 dias;500,00",
-      // o arquivo leva os totais da tela (relatórios com volume grande)
-      "Total;;1 parcela;;;;500,00",
-      "Total 61 a 90 dias;;1 parcela;;;61 a 90 dias;500,00",
-    ]);
+  it("Exportar leva a aba, a faixa e a busca da tela, em PDF, Excel ou CSV", async () => {
+    await montar({ faixaInicial: "ate90", buscaInicial: "alfa" });
+    await clicar($("[data-exportar-relatorio]"));
+    expect($$("[data-exportar]").map((e) => e.getAttribute("href"))).toEqual(["pdf", "xlsx", "csv"].map((f) => `/api/financeiro/relatorios/inadimplentes?aba=atrasadas&formato=${f}&faixa=ate90&busca=alfa`));
   });
 });

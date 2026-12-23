@@ -161,6 +161,30 @@ describe.skipIf(!URL_PG)("OR-07: Gerar contrato do orçamento aprovado (PostgreS
     expect(await prisma.contrato.count({ where: { origemOrcamentoId: { in: ["oDeOutro", "oEnviado", "oProposta", "oOutra"] } } })).toBe(0);
   });
 
+  it("o número sugerido que alguém usou no meio do caminho vira o próximo; o digitado repetido é recusado", async () => {
+    como();
+    const n = "CT-2099-0001";
+    expect((await criarContrato(corpo({ numero: n }))).status).toBe(201);
+    const auto = await criarContrato(corpo({ numero: n, numeroAutomatico: true }));
+    expect(auto.status).toBe(201);
+    expect((await prisma.contrato.findUnique({ where: { id: auto.json.id }, select: { numero: true } })).numero).not.toBe(n);
+    const digitado = await criarContrato(corpo({ numero: n }));
+    expect([digitado.status, Object.keys(digitado.json.campos)]).toEqual([409, ["numero"]]);
+  });
+
+  it("o vendedor escolhido na criação: pede Trocar vendedor e uma pessoa ativa da empresa", async () => {
+    como();
+    const r = await criarContrato(corpo({ vendedorId: "uV" }));
+    expect(r.status).toBe(201);
+    expect((await prisma.contrato.findUnique({ where: { id: r.json.id } })).vendedorId).toBe("uV");
+    const outra = await criarContrato(corpo({ vendedorId: "uB" }));
+    expect([outra.status, Object.keys(outra.json.campos)]).toEqual([400, ["vendedorId"]]);
+    so({ contratos: ["visualizar", "criar"] });
+    expect((await criarContrato(corpo({ vendedorId: "uV" }))).status).toBe(403);
+    expect((await criarContrato(corpo({ vendedorId: "uA" }))).status).toBe(201);
+    como();
+  });
+
   it("a edição não muda a origem; sem origem, como antes", async () => {
     como();
     const r = await criarContrato(corpo());

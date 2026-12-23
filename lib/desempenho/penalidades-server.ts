@@ -19,16 +19,16 @@ import type { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { inicioMesBR, instanteBR } from "@/lib/fuso";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
-import { competenciaDe, descricaoDaRessalva, origemDoRetorno, type ServicoNoEquipamento, type SituacaoPenalidade, type TipoPenalidade, type decisaoSchema, type reclamacaoSchema } from "./regras";
+import { competenciaDe, descricaoDaRessalva, type SituacaoPenalidade, type TipoPenalidade, type decisaoSchema, type reclamacaoSchema } from "./regras";
 import { ErroDesempenho, type Ator } from "./erros";
 import { competenciasFechadas, exigirMesAberto } from "./fechamento-estado";
 import { ITENS_QUE_VALEM } from "./itens-validos";
+import { DIA_MS, osDeGarantia, retornosNoEquipamento } from "./retornos-server";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 /** Até quanto tempo para trás a detecção olha (além do início do módulo na empresa) */
 export const JANELA_DETECCAO_DIAS = 92;
-const DIA_MS = 86_400_000;
 
 export const MSG_PROPRIA = "Não é possível revisar a própria penalidade. Peça a outra pessoa da gestão.";
 export const MSG_PENALIDADE_NAO_ENCONTRADA = "Item não encontrado. Atualize a página.";
@@ -97,93 +97,16 @@ async function ressalvas(empresaId: string, desde: Date, participantes: Set<stri
   return novos;
 }
 
-/** Retorno: OS corretiva no mesmo equipamento até N dias depois do último serviço — de quem fez esse serviço. */
+/** Retorno (./retornos-server): um item por OS, equipamento e colaborador que fez o serviço anterior. */
 async function retornos(empresaId: string, desde: Date, dias: number, participantes: Set<string>): Promise<Novo[]> {
-  const tipos = (await prisma.desempenhoTipoRetorno.findMany({ where: { empresaId }, select: { tipoOsId: true } })).map((t) => t.tipoOsId);
-  if (!tipos.length) return [];
-  const corretivas = await prisma.atividadeOs.findMany({
-    where: {
-      empresaId, tipoOsId: { in: tipos }, status: { not: "CANCELADA" },
-      // OS nascida de ocorrência registrada ou de orçamento aprovado é serviço previsto, não retorno
-      ordemServico: { empresaId, status: { not: "CANCELADA" }, criadoEm: { gte: desde }, orcamentoOrigemId: null, pmocOcorrenciasCorretivas: { none: {} } },
-    },
-    select: { ordemServico: { select: { id: true, numero: true, criadoEm: true, equipamentoId: true } }, equipamentos: { select: { equipamentoId: true } } },
+  return (await retornosNoEquipamento(empresaId, { faixa: { gte: desde }, dias })).flatMap(({ os, equipamentoId, equipamento, origem }) => {
+    const diasDepois = Math.max(0, Math.round((os.criadoEm.getTime() - origem.feitoEm.getTime()) / DIA_MS));
+    const descricao = curto(`${os.numero} (corretiva) aberta ${diasDepois === 1 ? "1 dia" : `${diasDepois} dias`} depois do serviço da ${origem.numero} em ${rotuloDoEquipamento(equipamento)}`);
+    return [...new Set(origem.executores)].filter((id) => participantes.has(id)).map((tecnicoId): Novo => ({
+      tecnicoId, tipo: "RETORNO", chave: `RETORNO:${os.id}:${equipamentoId}:${tecnicoId}`,
+      ordemServicoId: origem.ordemServicoId, osRetornoId: os.id, equipamentoId, dataFato: os.criadoEm, descricao,
+    }));
   });
-  // Uma entrada por (OS corretiva, equipamento)
-  const alvos = new Map<string, { os: { id: string; numero: string; criadoEm: Date }; equipamentoId: string }>();
-  for (const c of corretivas) {
-    for (const equipamentoId of [c.ordemServico.equipamentoId, ...c.equipamentos.map((e) => e.equipamentoId)]) {
-      if (equipamentoId) alvos.set(`${c.ordemServico.id}:${equipamentoId}`, { os: c.ordemServico, equipamentoId });
-    }
-  }
-  if (!alvos.size) return [];
-
-  const equipamentoIds = [...new Set([...alvos.values()].map((a) => a.equipamentoId))];
-  const servicos = await prisma.atividadeEquipamento.findMany({
-    where: {
-      equipamentoId: { in: equipamentoIds }, feito: true, feitoEm: { gte: new Date(desde.getTime() - dias * DIA_MS) },
-      atividade: { empresaId, status: "CONCLUIDA", ordemServico: { status: { not: "CANCELADA" } } },
-    },
-    select: {
-      equipamentoId: true, feitoEm: true, atividadeId: true,
-      equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } },
-      atividade: { select: { ordemServicoId: true, ...SELECT_QUEM_CONTA, ordemServico: { select: { numero: true } } } },
-    },
-  });
-  const porEquipamento = new Map<string, typeof servicos>();
-  for (const s of servicos) porEquipamento.set(s.equipamentoId, [...(porEquipamento.get(s.equipamentoId) ?? []), s]);
-
-  // Para cada OS corretiva, o serviço de onde ela "volta"
-  const candidatos: { alvo: { os: { id: string; numero: string; criadoEm: Date }; equipamentoId: string }; origem: (typeof servicos)[number] }[] = [];
-  for (const alvo of alvos.values()) {
-    const lista = porEquipamento.get(alvo.equipamentoId) ?? [];
-    const pura: (ServicoNoEquipamento & { i: number })[] = lista.map((s, i) => ({ atividadeId: s.atividadeId, ordemServicoId: s.atividade.ordemServicoId, feitoEm: s.feitoEm!, i }));
-    const origem = origemDoRetorno(pura, { ordemServicoId: alvo.os.id, abertaEm: alvo.os.criadoEm }, dias) as (ServicoNoEquipamento & { i: number }) | null;
-    if (origem) candidatos.push({ alvo, origem: lista[origem.i] });
-  }
-  if (!candidatos.length) return [];
-
-  // Quem REGISTROU o problema no serviço anterior não é penalizado pelo retorno
-  const atividadeIds = [...new Set(candidatos.map((c) => c.origem.atividadeId))];
-  const osIds = [...new Set(candidatos.map((c) => c.origem.atividade.ordemServicoId))];
-  const [atencoes, ocorrencias, adicionais] = await Promise.all([
-    prisma.checklistResposta.findMany({ where: { atividadeId: { in: atividadeIds }, status: "ATENCAO" }, select: { atividadeId: true, equipamentoId: true } }),
-    prisma.pmocOcorrencia.findMany({
-      // A ocorrência automática da OS ("OS") é o problema RELATADO pelo cliente, não algo que o técnico registrou
-      // Lote 8: a RECLAMAÇÃO do cliente ligada à OS (portal, WhatsApp) também não: quem reclamou foi o cliente
-      // (tipo vazio é ocorrência antiga, que continua contando: `not` sozinho deixaria o vazio de fora)
-      where: {
-        empresaId, ativo: true, origem: { not: "OS" },
-        AND: [{ OR: [{ tipo: null }, { tipo: { not: "RECLAMACAO" } }] }, { OR: [{ atividadeId: { in: atividadeIds } }, { ordemServicoId: { in: osIds } }] }],
-      },
-      select: { atividadeId: true, ordemServicoId: true, equipamentoId: true },
-    }),
-    prisma.servicoAdicional.findMany({ where: { empresaId, atividadeId: { in: atividadeIds } }, select: { atividadeId: true, equipamentoId: true } }),
-  ]);
-  const registrou = (c: (typeof candidatos)[number]) => {
-    const { atividadeId, equipamentoId } = c.origem;
-    const doEquipamento = (x: { equipamentoId: string | null }) => !x.equipamentoId || x.equipamentoId === equipamentoId;
-    return atencoes.some((r) => r.atividadeId === atividadeId && r.equipamentoId === equipamentoId)
-      || ocorrencias.some((o) => (o.atividadeId === atividadeId || o.ordemServicoId === c.origem.atividade.ordemServicoId) && doEquipamento(o))
-      || adicionais.some((s) => s.atividadeId === atividadeId && doEquipamento(s));
-  };
-
-  const novos: Novo[] = [];
-  for (const c of candidatos) {
-    if (registrou(c)) continue;
-    const { alvo, origem } = c;
-    const diasDepois = Math.max(0, Math.round((alvo.os.criadoEm.getTime() - origem.feitoEm!.getTime()) / DIA_MS));
-    const descricao = curto(`${alvo.os.numero} (corretiva) aberta ${diasDepois === 1 ? "1 dia" : `${diasDepois} dias`} depois do serviço da ${origem.atividade.ordemServico.numero} em ${rotuloDoEquipamento(origem.equipamento)}`);
-    const executores = new Set(quemConta(origem.atividade));
-    for (const tecnicoId of executores) {
-      if (!participantes.has(tecnicoId)) continue;
-      novos.push({
-        tecnicoId, tipo: "RETORNO", chave: `RETORNO:${alvo.os.id}:${alvo.equipamentoId}:${tecnicoId}`,
-        ordemServicoId: origem.atividade.ordemServicoId, osRetornoId: alvo.os.id, equipamentoId: alvo.equipamentoId, dataFato: alvo.os.criadoEm, descricao,
-      });
-    }
-  }
-  return novos;
 }
 
 /**
@@ -192,34 +115,21 @@ async function retornos(empresaId: string, desde: Date, dias: number, participan
  * (ou já gravou) o retorno desta OS para o colaborador, não entra de novo.
  */
 async function retornosDeGarantia(empresaId: string, desde: Date, participantes: Set<string>, jaVindos: Novo[]): Promise<Novo[]> {
-  const oss = await prisma.ordemServico.findMany({
-    where: { empresaId, emGarantia: true, garantiaDeOsId: { not: null }, status: { not: "CANCELADA" }, criadoEm: { gte: desde } },
-    select: {
-      id: true, numero: true, criadoEm: true,
-      garantiaDeOs: { select: { id: true, numero: true, status: true, dataConclusao: true, atividades: { where: { status: "CONCLUIDA" }, select: SELECT_QUEM_CONTA } } },
-    },
-  });
-  if (!oss.length) return [];
+  const garantias = await osDeGarantia(empresaId, { faixa: { gte: desde } });
+  if (!garantias.length) return [];
   const existentes = await prisma.desempenhoPenalidade.findMany({
-    where: { empresaId, tipo: "RETORNO", osRetornoId: { in: oss.map((o) => o.id) } }, select: { osRetornoId: true, tecnicoId: true },
+    where: { empresaId, tipo: "RETORNO", osRetornoId: { in: garantias.map((g) => g.os.id) } }, select: { osRetornoId: true, tecnicoId: true },
   });
   const ja = new Set([...existentes, ...jaVindos.filter((n) => n.tipo === "RETORNO")].map((n) => `${n.osRetornoId}:${n.tecnicoId}`));
-  const novos: Novo[] = [];
-  for (const os of oss) {
-    const origem = os.garantiaDeOs;
-    if (!origem || origem.status === "CANCELADA") continue;
-    const dias = origem.dataConclusao ? Math.max(0, Math.round((os.criadoEm.getTime() - origem.dataConclusao.getTime()) / DIA_MS)) : null;
+  return garantias.flatMap(({ os, origem }) => {
+    const dias = origem.concluidaEm ? Math.max(0, Math.round((os.criadoEm.getTime() - origem.concluidaEm.getTime()) / DIA_MS)) : null;
     const quando = dias === null ? "" : ` aberta ${dias === 1 ? "1 dia" : `${dias} dias`} depois`;
     const descricao = curto(`${os.numero} (garantia)${quando} do serviço da ${origem.numero}`);
-    for (const tecnicoId of new Set(origem.atividades.flatMap(quemConta))) {
-      if (!participantes.has(tecnicoId) || ja.has(`${os.id}:${tecnicoId}`)) continue;
-      novos.push({
-        tecnicoId, tipo: "RETORNO", chave: `RETORNO:${os.id}:garantia:${tecnicoId}`,
-        ordemServicoId: origem.id, osRetornoId: os.id, equipamentoId: null, dataFato: os.criadoEm, descricao,
-      });
-    }
-  }
-  return novos;
+    return origem.executores.filter((id) => participantes.has(id) && !ja.has(`${os.id}:${id}`)).map((tecnicoId): Novo => ({
+      tecnicoId, tipo: "RETORNO", chave: `RETORNO:${os.id}:garantia:${tecnicoId}`,
+      ordemServicoId: origem.ordemServicoId, osRetornoId: os.id, equipamentoId: null, dataFato: os.criadoEm, descricao,
+    }));
+  });
 }
 
 /* ───────── a lista ───────── */

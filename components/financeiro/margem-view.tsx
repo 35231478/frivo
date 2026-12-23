@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Percent, X } from "lucide-react";
+import { Percent, X } from "lucide-react";
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
   ROTULO_VISAO, SUB_MARGEM, visaoNaFrase, TITULO_MARGEM, VISOES_MARGEM, colunasMargem, hrefMargem, rotuloMesLongo,
   type ColunaMargem, type EntidadeMargem, type LinhaMargem, type MesMargem, type ValoresMargem, type VisaoMargem,
@@ -15,8 +14,8 @@ import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { Dica } from "@/components/ui/dica";
-import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface MargemViewProps {
@@ -40,7 +39,7 @@ function Celula({ c, v, forte }: { c: ColunaMargem; v: ValoresMargem; forte?: bo
   return (
     <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", negativo && "text-atrasado", c.custo && "text-ink-muted", forte && "font-semibold", c.chave === "lucro" && "bg-surface-alt/40")}
       data-margem={c.chave}>
-      {c.tipo === "percentual" ? pct(x) : x ? valorSemMoeda(c.custo ? -x : x) : "–"}
+      {c.tipo === "percentual" ? pct(x) : x === null ? "–" : valorSemMoeda(c.custo ? -x || 0 : x)}
     </td>
   );
 }
@@ -56,7 +55,6 @@ export function MargemView(p: MargemViewProps) {
   const router = useRouter();
   const sp = useSearchParams();
   const cols = colunasMargem(p.visao);
-  const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const params = {
     visao: p.visao, item: p.item?.id ?? null,
     mes: p.periodo.mes, de: p.periodo.de, ate: p.periodo.ate, periodo: p.periodo.tipo === "mes" || p.periodo.tipo === "intervalo" ? null : p.periodo.tipo, ref: p.periodo.ref ?? null,
@@ -77,21 +75,10 @@ export function MargemView(p: MargemViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-margem>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><Percent className="w-5 h-5 text-ink-muted" /></div>
-          <div>
-            <TituloComEstrela id="margem" nome={TITULO_MARGEM}>
-              <h1 className="page-title">{TITULO_MARGEM}</h1>
-            </TituloComEstrela>
-            <p className="text-sm text-ink-muted">{SUB_MARGEM}</p>
-          </div>
-        </div>
-        <Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link>
-      </div>
+      <CabecalhoRelatorio id="margem" icone={<Percent className="w-5 h-5 text-ink-muted" />} titulo={TITULO_MARGEM} sub={SUB_MARGEM} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-margem>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} rotulo="Período" dica="A receita pela competência das contas, como a DRE; os custos pela data do consumo, da atividade ou da despesa." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo="Período" dica="A receita pela competência das contas, como a DRE; os custos pela data do consumo, da atividade ou da despesa." />
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="Visão" data-visao-margem>
           {VISOES_MARGEM.map((v) => (
             <button key={v} type="button" onClick={() => navegar({ visao: v === "os" ? null : v, item: null })} aria-pressed={p.visao === v} data-visao={v}
@@ -106,7 +93,7 @@ export function MargemView(p: MargemViewProps) {
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-margem>
         {[
           { k: "receita", rotulo: "Receita", v: valorSemMoeda(p.total.receita) },
-          { k: "custo", rotulo: "Custo total", v: p.total.custo ? valorSemMoeda(-p.total.custo) : "–" },
+          { k: "custo", rotulo: "Custo total", v: valorSemMoeda(-p.total.custo || 0) },
           { k: "lucro", rotulo: "Lucro bruto", v: valorSemMoeda(p.total.lucro), neg: p.total.lucro < 0 },
           { k: "margem", rotulo: "Margem", v: pct(p.total.margem), neg: (p.total.margem ?? 0) < 0 },
         ].map((c) => (

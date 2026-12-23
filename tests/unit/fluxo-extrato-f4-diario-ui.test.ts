@@ -103,18 +103,18 @@ describe("F4: a tela do fluxo diário", () => {
     expect($$("[data-cartao-dia]").map((c) => c.getAttribute("data-cartao-dia"))).toEqual(["2026-12-02", "2026-12-03", "2026-12-09", "2026-12-10", "2026-12-20"]);
   });
 
-  it("mês sem movimento: a frase e o Nova ▾, sem gráfico nem tabela", async () => {
+  it("mês sem movimento: a frase e o Nova ▾, com o gráfico e a tabela na tela (o saldo de cada dia)", async () => {
     await montar({ ...base, vazio: true });
     expect(txt($("[data-fluxo-vazio]"))).toContain("Nenhuma movimentação em dezembro de 2026.");
     expect($("[data-fluxo-vazio] [data-nova='menu']")).not.toBeNull();
-    expect($("[data-grafico-fluxo-diario]")).toBeNull();
-    expect($("[data-tabela-fluxo]")).toBeNull();
+    expect($("[data-grafico-fluxo-diario]")).not.toBeNull();
+    expect($$("[data-dia-fluxo]")).toHaveLength(base.dias.length);
+    expect(txt($("[data-dia-fluxo='2026-12-01'] [data-coluna='recebimentos']"))).toBe("0,00");
   });
 
-  it("Exportar ▾ com Planilha e PDF, do mês e da conta da tela", async () => {
+  it("Exportar ▾ com PDF, Excel e CSV, do mês e da conta da tela", async () => {
     await montar(base);
-    await act(async () => { ($("[data-exportar='menu']") as HTMLElement).click(); });
-    expect($("[data-item='exportar-planilha']")?.getAttribute("href")).toBe("/api/financeiro/fluxo-caixa/exportar?mes=2026-12&contas=inter");
-    expect($("[data-item='exportar-pdf']")).not.toBeNull();
+    await act(async () => { ($("[data-exportar-relatorio]") as HTMLElement).click(); });
+    for (const f of ["pdf", "xlsx", "csv"]) expect($(`[data-exportar='${f}']`)?.getAttribute("href")).toBe(`/api/financeiro/fluxo-caixa/exportar?mes=2026-12&contas=inter&formato=${f}`);
   });
 });

@@ -41,8 +41,6 @@ import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS, agendaDeHoj
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
-/** Lote 7: o cliente com o telefone, para achar pelo número */
-type ClienteItem = Item & { telefone?: string | null; celular?: string | null };
 type UnidadeItem = { id: string; nome: string; cidade?: string | null };
 type ContratoItem = { id: string; numero: string };
 

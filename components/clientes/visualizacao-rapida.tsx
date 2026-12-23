@@ -104,7 +104,7 @@ function Conteudo({ r, ficha }: { r: ResumoCliente; ficha: string }) {
             </Link>
           )}
           {r.contratosAtivos != null && (
-            <Link href={`/contratos?clienteId=${r.id}`} className="rounded-lg border border-surface-border px-3 py-2 hover:border-primary-300" data-rapida-contratos>
+            <Link href={`/contratos?clienteId=${r.id}&status=TODOS`} className="rounded-lg border border-surface-border px-3 py-2 hover:border-primary-300" data-rapida-contratos>
               <span className="flex items-center gap-1.5 text-ink-muted text-xs"><FileCheck className="w-3.5 h-3.5" aria-hidden /> Contratos ativos</span>
               <span className="text-lg font-bold text-ink tabular-nums">{r.contratosAtivos}</span>
             </Link>

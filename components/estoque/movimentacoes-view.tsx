@@ -42,10 +42,10 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-movimentacoes>
-      <CabecalhoRelatorio icone={<ArrowLeftRight className="w-5 h-5 text-ink-muted" />} titulo={TITULO_MOVIMENTACOES} sub={SUB_MOVIMENTACOES} />
+      <CabecalhoRelatorio id="movimentacoes-estoque" icone={<ArrowLeftRight className="w-5 h-5 text-ink-muted" />} titulo={TITULO_MOVIMENTACOES} sub={SUB_MOVIMENTACOES} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-movimentacoes>
-        <BarraPeriodo periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos dica="Pela data de cada movimento." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos dica="Pela data de cada movimento." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Tipo
           <select className="h-9 w-40 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink" value={p.tipo ?? ""} onChange={(e) => filtrar({ tipo: e.target.value || null })} data-filtro-tipo>

@@ -9,7 +9,7 @@ import { provaDoAceite, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
 import { FotosRelatorio, PRESO_AO_SEGUINTE, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
 import { TITULO_FOTOS_GERAIS } from "@/lib/relatorio-os/fotos";
-import { ExecutadoPor } from "@/components/relatorio/executado-por";
+import { CelulasExecutadoPor, ExecutadoPor } from "@/components/relatorio/executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import { documentoParaMostrar } from "@/lib/documento";
 import { nomesDoCliente } from "@/lib/relatorio-os/nome-cliente";
@@ -47,14 +47,18 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
   const t = textosRelatorio(idioma);
   const w = (s: string) => palavraNoIdioma(s, idioma);
   const ve = (s: SecaoRelatorioId) => mostraSecao(config, s);
-  // DOC-20: linha para assinar só de quem existe e ainda não assinou. Sem RT, sem a linha do RT;
-  // com aceite registrado ou aprovação assinada no relatório, sem a linha em branco do cliente.
-  const linhaRt = d.assinaturas.responsavel;
-  const clienteJaAssinou = !!d.aceite || d.assinaturas.coletadas.some((a) => a.rotulo === "Aprovação do cliente");
-  const linhaCliente = !clienteJaAssinou;
-  // a2: as assinaturas colhidas numa visita saem na seção dela; no fim, só as da OS (a aprovação no relatório)
-  const naVisita = new Set(d.secoes.flatMap((s) => s.assinaturas.map((a) => a.url)));
-  const assinaturasDaOs = d.assinaturas.coletadas.filter((a) => !naVisita.has(a.url));
+  // DOC-20: linha para assinar só de quem existe e ainda não assinou (sem RT, sem a linha do RT)
+  // Um bloco só (23/12), com todas as assinaturas lado a lado: as dos formulários, a aprovação, o aceite, a do RT, a de
+  // quem executou. A linha em branco do cliente só quando ninguém do cliente assinou (assinaturaDoCliente).
+  const blocoAssinaturas = ve("assinaturas");
+  const executores = ve("executadoPor") ? executadoPor : [];
+  // O RT que também executou e assinou já está em "Executado por": sem uma segunda célula, vazia, com o mesmo nome
+  const rtAssinou = (nome: string) => executores.some((e) => !!e.assinatura && mesmoNome(e.nome, nome));
+  const rt = d.assinaturas.responsavel, nomeRt = (rt?.nome ?? "").trim();
+  const linhaRt = nomeRt && !rtAssinou(nomeRt) ? { nome: nomeRt, registro: rt?.registro ?? null } : null;
+  const linhaCliente = !d.aceite && !d.assinaturas.coletadas.some((a) => assinaturaDoCliente(a.rotulo));
+  const visitaDa = (url: string) => (d.secoes.length > 1 ? d.secoes.find((s) => s.assinaturas.some((a) => a.url === url))?.numero ?? null : null);
+  const aceiteNoBloco = blocoAssinaturas && d.aceite?.assinatura ? { nome: d.aceite.nome, url: d.aceite.assinatura, data: d.aceite.confirmadoEm } : null;
 
   return (
     <article className="bg-white text-ink text-sm" data-relatorio-os>
@@ -154,7 +158,6 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
               const blocos = ve("equipamentos") || ve("fotos") ? s.equipamentos : [];
               const checklist = ve("checklistGeral") ? s.geral.checklist : [];
               const fotosGerais = ve("checklistGeral") && ve("fotos") ? s.geral.fotos : [];
-              const assinaturas = ve("assinaturas") ? s.assinaturas : [];
               return (
                 <div key={s.atividadeId} id={ancoraDaAtividade(s.atividadeId)} data-atividade-secao={s.numero} className="scroll-mt-4">
                   <div className="rounded-lg border border-surface-border p-3" style={{ breakInside: "avoid" }} data-atendimento-relatorio={s.numero} data-tempo={a.real ? "real" : "agendado"}>
@@ -223,16 +226,6 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
                       {s.conclusao.proximoPasso && <p className="text-sm text-ink whitespace-pre-wrap" data-proximo-passo><span className="font-semibold">{t.proximoPasso}:</span> {s.conclusao.proximoPasso}</p>}
                     </div>
                   )}
-
-                  {/* As assinaturas colhidas nesta visita (nos formulários) */}
-                  {assinaturas.length > 0 && (
-                    <div className="mt-5" style={{ breakInside: "avoid" }} data-parte="assinaturas-visita">
-                      <Titulo>{t.assinaturas}</Titulo>
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                        {assinaturas.map((x) => <Assinatura key={x.url} a={x} idioma={idioma} />)}
-                      </div>
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -292,7 +285,8 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
               </div>
             )}
           </div>
-          {d.aceite.assinatura && (
+          {/* A assinatura vai com as outras, no bloco Assinaturas; com o bloco desligado, fica aqui */}
+          {d.aceite.assinatura && !aceiteNoBloco && (
             <figure className="text-center shrink-0" data-aceite-relatorio-assinatura>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={d.aceite.assinatura} alt={`Assinatura de ${d.aceite.nome ?? "cliente"}`} className="h-16 max-w-[12rem] object-contain bg-white rounded" />
@@ -302,44 +296,47 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
         </section>
       )}
 
-      {/* ── Assinaturas ── */}
-      {ve("assinaturas") && (assinaturasDaOs.length > 0 || linhaRt || linhaCliente) && (
-        <section className="mt-8" style={{ breakInside: "avoid" }} data-secao="assinaturas">
+      {/* ── Assinaturas: um bloco só, todas lado a lado ── */}
+      {blocoAssinaturas && (d.assinaturas.coletadas.length > 0 || aceiteNoBloco || linhaRt || linhaCliente || executores.length > 0) && (
+        <section className="mt-8" style={SEM_QUEBRA} data-secao="assinaturas">
           <Titulo>{t.assinaturas}</Titulo>
-          {assinaturasDaOs.length > 0 && (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-              {assinaturasDaOs.map((a) => <Assinatura key={a.url} a={a} idioma={idioma} />)}
-            </div>
-          )}
-          {(linhaRt || linhaCliente) && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 mt-10">
-              {linhaRt && (
-                <div className="border-t border-ink/40 pt-1 text-center text-xs">
-                  <p className="text-ink" data-assinatura-rt>{linhaRt.nome}</p>
-                  {linhaRt.registro && <p className="text-ink-subtle">{linhaRt.registro}</p>}
-                </div>
-              )}
-              {linhaCliente && (
-                <div className="border-t border-ink/40 pt-1 text-center text-xs" data-assinatura-cliente-linha>
-                  <p className="text-ink">{d.assinaturas.clienteNome}</p>
-                  <p className="text-ink-subtle">{t.cliente}</p>
-                </div>
-              )}
-            </div>
-          )}
+          <div className="grid grid-cols-2 sm:grid-cols-3 print:grid-cols-3 gap-4" data-lista-assinaturas>
+            {d.assinaturas.coletadas.map((a) => {
+              const visita = visitaDa(a.url);
+              return <Assinatura key={a.url} a={a} idioma={idioma} detalhe={visita ? `${t.atividade} ${visita}` : null} />;
+            })}
+            {aceiteNoBloco && <div data-aceite-relatorio-assinatura><Assinatura a={{ ...aceiteNoBloco, rotulo: t.aceite }} idioma={idioma} /></div>}
+            {linhaRt && (
+              <LinhaParaAssinar nome={linhaRt.nome} atributos={{ "data-assinatura-rt": true }}>{linhaRt.registro}</LinhaParaAssinar>
+            )}
+            {linhaCliente && (
+              <LinhaParaAssinar nome={d.assinaturas.clienteNome} atributos={{ "data-assinatura-cliente-linha": true }}>{t.cliente}</LinhaParaAssinar>
+            )}
+            {/* R1: quem executou, com a assinatura congelada na conclusão; liga e desliga à parte na configuração */}
+            <CelulasExecutadoPor executores={executores} />
+          </div>
         </section>
       )}
-
-      {/* ── R1: Executado por (assinatura de cada técnico, congelada na conclusão) ── */}
-      {ve("executadoPor") && <ExecutadoPor executores={executadoPor} />}
+      {!blocoAssinaturas && <ExecutadoPor executores={executores} />}
 
       <RodapeDocumento empresa={d.empresa}>{t.documentoEletronico} · Frivo</RodapeDocumento>
     </article>
   );
 }
 
+/**
+ * O campo de assinatura do formulário é de alguém do cliente? Sim, menos quando o nome do campo diz que é da equipe
+ * ("Assinatura do técnico", "do executor", "da empresa"). "Responsável no local" é do cliente.
+ */
+export function assinaturaDoCliente(rotulo: string): boolean {
+  const r = rotulo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\bcliente\b/.test(r)) return true;
+  return !/\b(tecnic[oa]s?|executor(a|es)?|instalador(a|es)?|mecanic[oa]s?|auxiliar(es)?|ajudantes?|supervisor(a|es)?|encarregad[oa]s?|engenheir[oa]s?|colaborador(a|es)?|equipe|prestador(a|es)?|(da|pela) empresa|rt|art)\b/.test(r);
+}
+const mesmoNome = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /** Como no Field: o quadro com a assinatura e, embaixo, "Assinatura de ..." e quando foi assinada */
-function Assinatura({ a, idioma }: { a: { url: string; rotulo: string; nome: string | null; data: Date | null }; idioma: IdiomaRelatorio }) {
+function Assinatura({ a, idioma, detalhe }: { a: { url: string; rotulo: string; nome: string | null; data: Date | null }; idioma: IdiomaRelatorio; detalhe?: string | null }) {
   const p = ASSINADO[idioma];
   return (
     <figure className="min-w-0" data-assinatura>
@@ -350,9 +347,21 @@ function Assinatura({ a, idioma }: { a: { url: string; rotulo: string; nome: str
       <figcaption className="pt-1.5 text-xs">
         <span className="block font-semibold text-ink break-words">{a.nome ? `${p.de} ${a.nome}` : a.rotulo}</span>
         {a.nome && <span className="block text-ink-muted">{a.rotulo}</span>}
+        {detalhe && <span className="block text-ink-muted">{detalhe}</span>}
         {a.data && <span className="block text-ink-subtle">{p.em}: {formatarDataHora(a.data)}</span>}
       </figcaption>
     </figure>
+  );
+}
+
+/** Quem ainda não assinou: a linha, na mesma altura dos quadros, com o nome embaixo */
+function LinhaParaAssinar({ nome, children, atributos }: { nome: string; children?: React.ReactNode; atributos: Record<string, boolean> }) {
+  return (
+    <div className="min-w-0 text-xs" {...atributos}>
+      <div className="h-24 border-b border-ink/40" />
+      <p className="pt-1.5 font-semibold text-ink break-words">{nome}</p>
+      {children && <p className="text-ink-muted break-words">{children}</p>}
+    </div>
   );
 }
 const ASSINADO: Record<IdiomaRelatorio, { de: string; em: string }> = {

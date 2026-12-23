@@ -1,23 +1,23 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Scale } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Scale } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
-import { analiseVertical, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
+import { analiseVertical, type BaseDre, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
 import {
-  COLUNAS_RESUMO_CENTROS, SUB_DRE_CENTROS, TITULO_DRE_CENTROS, hrefDreCentros, type ColunaCentro, type ResumoCentro,
+  COLUNAS_RESUMO_CENTROS, SUB_DRE_CENTROS, SUB_VISAO_CENTROS, hrefDreCentros, tituloDreCentros, type ColunaCentro, type ResumoCentro,
 } from "@/lib/financeiro/dre-centros";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
-import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { FaixaPilulas } from "@/components/relatorios/pilulas-filtro";
+import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface DreCentrosViewProps {
@@ -28,6 +28,8 @@ export interface DreCentrosViewProps {
   resumo: ResumoCentro[];
   quantidade: number;
   comRateio: number;
+  base?: BaseDre;
+  filtros?: FiltroMontado[];
 }
 
 const pct = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
@@ -40,6 +42,7 @@ const pct = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-
 export function DreCentrosView(p: DreCentrosViewProps) {
   const router = useRouter();
   const sp = useSearchParams();
+  const base = p.base ?? "competencia", caixa = base === "caixa", filtros = p.filtros ?? [], titulo = tituloDreCentros(base);
   const [av, setAv] = useState(false);
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const alternar = (k: string) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -50,7 +53,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const colunas = [...p.colunas.map((c, i) => ({ i, rotulo: c.nome, inativo: !c.ativo })), { i: p.colunas.length, rotulo: "Total", inativo: false }];
   const total = p.colunas.length;
-  const params = { mes: p.periodo.mes, de: p.periodo.de, ate: p.periodo.ate, periodo: p.periodo.tipo === "mes" || p.periodo.tipo === "intervalo" ? null : p.periodo.tipo, ref: p.periodo.ref ?? null };
+  const params = { mes: p.periodo.mes, de: p.periodo.de, ate: p.periodo.ate, periodo: p.periodo.tipo === "mes" || p.periodo.tipo === "intervalo" ? null : p.periodo.tipo, ref: p.periodo.ref ?? null, regime: base, filtros: filtrosParaUrl(filtros) };
 
   const navegar = (m: Record<string, string | null>) => {
     const q = new URLSearchParams(sp.toString());
@@ -63,37 +66,28 @@ export function DreCentrosView(p: DreCentrosViewProps) {
     <Fragment key={`${chave}-${c.i}`}>
       <td className={cn("px-3 py-1.5 text-right tabular-nums whitespace-nowrap border-l border-surface-border", destaque && valores[c.i] < 0 && "text-atrasado", c.i === total && "bg-surface-alt/60")}
         data-coluna={c.i} data-valor-dre data-total-preso={c.i === total ? "" : undefined}>
-        {valores[c.i] ? valorSemMoeda(valores[c.i]) : "–"}
+        {valorSemMoeda(valores[c.i])}
       </td>
       {av && <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-av>{pct(analiseVertical(valores[c.i], p.receitaBruta[c.i]))}</td>}
     </Fragment>
   ));
 
   const vazio = p.quantidade === 0;
-  const quadro = useQuadroRelatorio({ titulo: TITULO_DRE_CENTROS, niveis: { algumAberto: abertos.size > 0, expandir: () => setAbertos(tudo()), recolher: () => setAbertos(new Set()) } });
+  const quadro = useQuadroRelatorio({ titulo, niveis: { algumAberto: abertos.size > 0, expandir: () => setAbertos(tudo()), recolher: () => setAbertos(new Set()) } });
 
   return (
     <div className="space-y-3" data-relatorio-dre-centros>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><Scale className="w-5 h-5 text-ink-muted" /></div>
-          <div>
-            <TituloComEstrela id="dre-centro-custo" nome={TITULO_DRE_CENTROS}>
-              <h1 className="page-title">{TITULO_DRE_CENTROS}</h1>
-            </TituloComEstrela>
-            <p className="text-sm text-ink-muted">{SUB_DRE_CENTROS}</p>
-          </div>
-        </div>
-        <Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link>
-      </div>
+      <CabecalhoRelatorio id={caixa ? "visao-caixa-centro" : "dre-centro-custo"} icone={<Scale className="w-5 h-5 text-ink-muted" />} titulo={titulo} sub={caixa ? SUB_VISAO_CENTROS : SUB_DRE_CENTROS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-dre-centros>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} rotulo="Competência" dica="Pela data de competência dos lançamentos, como a DRE." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={caixa ? "Data da baixa" : "Competência"} dica={caixa ? "Pela data em que o dinheiro entrou ou saiu, como a Visão de caixa." : "Pela data de competência dos lançamentos, como a DRE."} />
         <label className="inline-flex items-center gap-2 text-sm text-ink h-9">
           <input type="checkbox" checked={av} onChange={(e) => setAv(e.target.checked)} data-analise-vertical /> Análise vertical
         </label>
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefDreCentros(params, f)} /></div>
       </div>
+
+      <FaixaPilulas filtros={filtros} navegar={navegar} />
 
       {/* O resultado de cada centro de custo (a obra, na empresa que usa um centro por obra) */}
       <div className="card overflow-hidden" data-resumo-centros>
@@ -129,7 +123,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                         return (
                           <td key={c.chave} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", typeof v === "number" && v < 0 && (c.chave === "lucroBruto" || c.chave === "resultadoLiquido" || c.tipo === "percentual") && "text-atrasado")}
                             data-resumo={c.chave}>
-                            {c.tipo === "percentual" ? pct(v) : v ? valorSemMoeda(v) : "–"}
+                            {c.tipo === "percentual" ? pct(v) : v === null ? "–" : valorSemMoeda(v)}
                           </td>
                         );
                       })}
@@ -145,8 +139,8 @@ export function DreCentrosView(p: DreCentrosViewProps) {
       <div {...quadro.cartao}>
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink" data-legenda-dre>
-            DRE por centro de custo
-            <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem do grupo da categoria no plano (3.01, 4.01…), como na DRE. O total fecha com a DRE do mesmo período." />
+            {titulo}
+            <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem do grupo da categoria no plano (3.01, 4.01…), como na DRE. O total fecha com o relatório do mesmo período." />
           </h2>
           {temOQueAbrir && (
             <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={cn(botao, "max-lg:hidden")}

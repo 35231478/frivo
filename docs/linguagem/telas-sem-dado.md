@@ -98,8 +98,9 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 
 | Tela | Arquivo | Primeira vez | Sem resultado | Sem permissão | Erro ou sem internet |
 |---|---|---|---|---|---|
-| Agendador de relatórios | `components/financeiro/agendador-relatorios.tsx` | sim: “Nenhum envio feito.” | sem pesquisa | página | página |
+| Agendador de relatórios | `components/financeiro/agendador-relatorios.tsx` | sim: “Nenhum envio feito.” | sim | página | página |
 | Desempenho · Comissões do mês | `components/comissoes/relatorio-comissoes.tsx` | a mesma do período | sim | página | sim |
+| financeiro/relatorios/consulta · montado | `components/relatorios/montado-view.tsx` | a mesma do período | sim | página | página |
 | Frivo IA | `components/config/telas/frivo-ia.tsx` | sim: “Nenhuma pergunta neste mês.” | sem pesquisa | página | página |
 | Medição · Relatório mensal do contrato | `components/medicao/relatorio-mensal-contrato.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Meu perfil · Tela inicial | `components/inicio/preferencia-tela-inicial.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
@@ -109,15 +110,19 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Painel e Painel financeiro · Este bloco | `components/dashboard/ui.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Painel e Painel financeiro · Seções | `components/dashboard/secoes.tsx` | sim: “Nenhuma conta cadastrada.” | sem pesquisa | página | página |
 | Relatório de manutenções · Contratos | `components/contratos/relatorio-contratos-client.tsx` | a mesma do período | sim | página | página |
+| Relatórios · aba climatizacao | `components/relatorios-operacional/aba-climatizacao.tsx` | a mesma do período | sim | página | página |
 | Relatórios · aba pontuacao | `components/relatorios-operacional/aba-pontuacao.tsx` | sim: “Nenhum formulário vale pontos.” | sim | página | página |
 | Relatórios · aba prazos | `components/relatorios-operacional/aba-prazos.tsx` | a mesma do período | sim | página | página |
+| Relatórios · aba veiculos | `components/relatorios-operacional/aba-veiculos.tsx` | a mesma do período | sim | página | página |
 | Relatórios · Colaboradores | `components/relatorios-operacional/aba-colaboradores.tsx` | a mesma do período | sim | página | página |
 | Relatórios · Lista do número | `components/relatorios-operacional/lista-numero.tsx` | a mesma do período | sim | página | página |
 | Relatórios · tabela formularios | `components/relatorios-operacional/tabela-formularios.tsx` | não se aplica: a tela que abre a tabela mostra o caso | sem pesquisa | página | página |
 | Relatórios · tabelas lista | `components/relatorios-operacional/tabelas-lista.tsx` | não se aplica: a tela que abre a tabela mostra o caso | sem pesquisa | página | página |
+| Relatórios · tabelas lista frota | `components/relatorios-operacional/tabelas-lista-frota.tsx` | não se aplica: a tela que abre a tabela mostra o caso | sem pesquisa | página | página |
 | Relatórios | `components/financeiro/relatorios-view.tsx` | sim: “Nenhum relatório favorito.” | sem pesquisa | página | página |
 | Várias telas · Cabeçalho do relatório | `components/relatorio/cabecalho-relatorio.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Várias telas · Gráfico mensal | `components/relatorios/grafico-mensal.tsx` | a mesma do período | sim | página | página |
+| Várias telas · lancamentos valor | `components/relatorios/lancamentos-valor.tsx` | sim: “Nenhum lançamento neste valor.” | sem pesquisa | sim | sim |
 
 ## Financeiro
 
@@ -153,14 +158,13 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Dados fiscais · Regra de retenção | `components/fiscal/regra-retencao.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Despesas de campo · Despesas | `components/financeiro/despesas-campo-view.tsx` | sim: “Nenhuma despesa excluída nos últimos 90 dias.” | sim | sim | sim |
 | DRE e Visão de caixa · DRE | `components/financeiro/dre-view.tsx` | não se aplica: a DRE sempre mostra as linhas; o aviso fica no topo | sem pesquisa | página | página |
-| DRE e Visão de caixa · Grupos do DRE | `components/financeiro/grupos-dre-modal.tsx` | sim: “Nenhum grupo cadastrado.” | sem pesquisa | página | página |
 | Extrato · Impressão | `app/(dashboard)/financeiro/extrato/imprimir/page.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Fatura · Notas | `components/fiscal/nfse-notas.tsx` | sim: “Nenhuma nota emitida.” | sem pesquisa | sim | sim |
 | Faturamento de contratos | `components/financeiro/faturamento-contratos-view.tsx` | sim: “Nenhum contrato com faturamento automático.” | sim | página | página |
 | Faturar o mês | `components/financeiro/faturar-mes-view.tsx` | sim: “Nenhuma fatura gerada.” | sim | página | página |
 | Faturas | `app/(dashboard)/financeiro/faturas/page.tsx` | sim: “Nenhuma fatura emitida.” | sim | página | página |
 | Fechamento do mês · Conferência do mês | `components/contador/fechamento-mes.tsx` | não se aplica: sem pendência, diz "Nada pendente" | sem pesquisa | página | sim |
-| Fluxo de caixa · Fluxo diário | `components/financeiro/fluxo-diario-view.tsx` | a mesma do período | sim | página | página |
+| Fluxo de caixa · Fluxo diário | `components/financeiro/fluxo-diario-view.tsx` | não se aplica: sem movimento, a tabela segue com o saldo de cada dia | sem pesquisa | página | página |
 | Fluxo de caixa · Fluxo mensal | `components/financeiro/fluxo-mensal-view.tsx` | não se aplica: os meses aparecem sempre, com zero | sem pesquisa | página | página |
 | Fluxo de caixa · Impressão | `app/(dashboard)/financeiro/fluxo-caixa/imprimir/page.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Importações · fila importacoes | `components/financeiro/importacoes/fila-importacoes.tsx` | sim: “pendentes” | sim | página | página |
@@ -192,7 +196,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Relatórios · Lançamentos por centro de custo | `components/financeiro/centros-lancamentos-view.tsx` | a mesma do período | sim | página | página |
 | Relatórios · Margem | `components/financeiro/margem-view.tsx` | a mesma do período | sim | página | página |
 | Relatórios · Posição de contas | `components/financeiro/posicao-contas-view.tsx` | a mesma do período | sim | página | página |
-| Relatórios · Relação de contas | `components/financeiro/relacao-contas-view.tsx` | sim: “Nenhum valor neste mês.” | sim | página | página |
+| Relatórios · Relação de contas | `components/financeiro/relacao-contas-view.tsx` | sim: “Nenhum valor no período.” | sim | página | página |
 | Relatórios · Retenções | `components/financeiro/retencoes-view.tsx` | a mesma do período | sim | página | página |
 | Relatórios · Situação dos contratos | `components/financeiro/situacao-contratos-view.tsx` | a mesma do período | sim | página | página |
 | Relatórios · Situação dos orçamentos | `components/financeiro/situacao-orcamentos-view.tsx` | a mesma do período | sim | página | página |
@@ -275,6 +279,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Extrato do estoque | `app/(dashboard)/estoque/[produtoId]/page.tsx` | sim: “Nenhuma movimentação registrada.” | sim | página | página |
 | Materiais do serviço | `components/servicos/secao-materiais-servico.tsx` | sim: “Nenhum material padrão.” | sem pesquisa | página | sim |
 | Material por equipamento | `components/servicos/secao-material-equipamento.tsx` | sim: “Nenhum material do campo.” | sem pesquisa | página | sim |
+| Movimentações manuais · movimentacoes manuais | `components/estoque/movimentacoes-manuais.tsx` | a mesma do período | sim | página | página |
 | Nota de compra · Conciliação da nota | `components/compras/conciliacao-nota.tsx` | não se aplica: a nota sempre tem item | sem pesquisa | página | não se aplica: a pesquisa do produto repete a cada letra |
 | Nota de compra | `app/(dashboard)/estoque/notas/[id]/page.tsx` | não se aplica: a nota sempre tem item | sem pesquisa | página | página |
 | Notas de compra · Nota | `components/compras/gaveta-nota.tsx` | não se aplica: a nota sempre tem item | sem pesquisa | sim | sim |

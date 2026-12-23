@@ -36,15 +36,17 @@ export function Olho({ href, rotulo }: { href: string; rotulo: string }) {
 }
 
 /** Um número grande: o cartão inteiro abre a lista. A ⓘ fica fora do link. */
-export function CartaoNumero({ id, rotulo, valor, sub, dica, href, icone: Icone }: {
+export function CartaoNumero({ id, rotulo, valor, sub, dica, href, icone: Icone, longo }: {
   id: string; rotulo: string; valor: string; sub?: string; dica?: string; href: string; icone: ComponentType<{ className?: string }>;
+  /** Valor comprido em cartão estreito ("110h 20min"): letra menor no celular */
+  longo?: boolean;
 }) {
   return (
     <div className="relative min-w-0" data-cartao={id}>
       <Link href={href} prefetch={false} aria-label={`${rotulo}: ${valor}. Abrir a lista`} className="card block h-full px-4 py-3 transition-colors hover:border-acento/40 hover:bg-acento-claro/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento">
         <span className={cn("flex items-center gap-1.5 text-xs text-ink-muted", dica && "pr-5")}><Icone className="hidden sm:block w-3.5 h-3.5 text-ink-subtle shrink-0" /><span className="truncate">{rotulo}</span></span>
         <span className="mt-1 flex items-end justify-between gap-2">
-          <span className="font-display text-2xl font-semibold tabular-nums text-ink leading-tight" data-valor>{valor}</span>
+          <span className={cn("font-display font-semibold tabular-nums text-ink leading-tight whitespace-nowrap", longo ? "text-lg sm:text-2xl" : "text-2xl")} data-valor>{valor}</span>
           <Eye className="w-4 h-4 mb-1 text-ink-subtle shrink-0" aria-hidden />
         </span>
         {sub && <span className="block text-[11px] text-ink-subtle truncate">{sub}</span>}
@@ -72,7 +74,8 @@ export function Estrelas({ media, tamanho = "w-4 h-4" }: { media: number | null;
 }
 
 /** As barras deitadas de uma distribuição (por tipo, por nota): o nome, a barra, o número e o percentual. Cada linha abre a lista. */
-export function BarrasDistribuicao({ itens, total, rotulo }: { itens: { id: string; nome: ReactNode; texto: string; quantas: number; href: string }[]; total: number; rotulo: string }) {
+export function BarrasDistribuicao({ itens, total, rotulo, formatar }: { itens: { id: string; nome: ReactNode; texto: string; quantas: number; href: string }[]; total: number; rotulo: string; /** O valor em reais, no lugar da quantidade */ formatar?: (v: number) => string }) {
+  const escrever = formatar ?? ((v: number) => v.toLocaleString("pt-BR"));
   const maior = Math.max(1, ...itens.map((i) => i.quantas));
   return (
     <ul className="space-y-1" aria-label={rotulo} data-distribuicao>
@@ -82,7 +85,7 @@ export function BarrasDistribuicao({ itens, total, rotulo }: { itens: { id: stri
           <>
             <span className="w-28 sm:w-40 shrink-0 truncate text-ink" title={i.texto}>{i.nome}</span>
             <span className="flex-1 h-2.5 rounded-sm bg-surface-alt overflow-hidden"><span className="block h-full rounded-sm bg-acento" style={{ width: `${(i.quantas / maior) * 100}%` }} /></span>
-            <span className="w-10 text-right tabular-nums font-semibold text-ink">{i.quantas.toLocaleString("pt-BR")}</span>
+            <span className={cn("text-right tabular-nums font-semibold text-ink whitespace-nowrap", formatar ? "w-24" : "w-10")}>{escrever(i.quantas)}</span>
             <span className="w-12 text-right tabular-nums text-ink-muted">{pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span>
           </>
         );
@@ -90,7 +93,7 @@ export function BarrasDistribuicao({ itens, total, rotulo }: { itens: { id: stri
         return (
           <li key={i.id} data-item={i.id}>
             {i.quantas > 0
-              ? <Link href={i.href} prefetch={false} aria-label={`${i.texto}: ${i.quantas}. Abrir a lista`} className={cn(classe, "hover:bg-surface-alt")}>{corpo}</Link>
+              ? <Link href={i.href} prefetch={false} aria-label={`${i.texto}: ${formatar ? formatar(i.quantas) : i.quantas}. Abrir a lista`} className={cn(classe, "hover:bg-surface-alt")}>{corpo}</Link>
               : <span className={classe}>{corpo}</span>}
           </li>
         );

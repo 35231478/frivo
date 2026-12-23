@@ -152,6 +152,8 @@ describe("listas: cancelados fora do padrão; busca das notas", () => {
 
   it("notas de compra: situação válida filtra; a busca cobre número, fornecedor e, com dígitos, CNPJ e chave", () => {
     expect(whereNotasCompra("e1", { periodo: "todos" })).toEqual({ empresaId: "e1" });
+    // Como no Conta Azul, a lista abre no mês atual (pela emissão)
+    expect(whereNotasCompra("e1", {}, new Date("2026-12-23T12:00:00Z")).dataEmissao).toEqual({ gte: new Date("2026-12-01T03:00:00Z"), lt: new Date("2027-01-01T03:00:00Z") });
     expect(whereNotasCompra("e1", { status: "CONCILIADA" }).status).toBe("CONCILIADA");
     expect(whereNotasCompra("e1", { status: "QUALQUER" }).status).toBeUndefined();
     const texto = whereNotasCompra("e1", { q: "Paulista" }).OR;

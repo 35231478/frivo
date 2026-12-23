@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { URL_COMPRAS } from "@/lib/financeiro/compras-relatorio";
 import {
-  AJUDA_ITENS_COMPRA, ROTULO_VISAO_COMPRAS, SUB_VISAO_COMPRAS, TITULO_VISAO_COMPRAS, VISOES_COMPRAS, dataBrCompra, hrefComprasVisao,
+  AJUDA_ITENS_COMPRA, ROTULO_VISAO_COMPRAS, SUB_VISAO_COMPRAS, TITULO_VISAO_COMPRAS, VISOES_COMPRAS, dataBrCompra, hrefComprasVisao, unitarioDaCompra,
   type ItemCompra, type LinhaNotaCompra, type LinhaProdutoCompra, type VisaoCompras,
 } from "@/lib/financeiro/compras-detalhe";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -37,10 +37,10 @@ export interface ComprasDetalheViewProps {
   periodo: PeriodoTela;
   produtos: { linhas: LinhaProdutoCompra[]; total: { produtos: number; valor: number; notas: number; fornecedores: number }; comprado: number; semItens: { notas: number; valor: number } } | null;
   notas: (Pagina<LinhaNotaCompra> & { total: { notas: number; valor: number; fornecedores: number } }) | null;
-  itens: (Pagina<ItemCompra> & { total: { itens: number; valor: number; notas: number }; comprado: number }) | null;
+  itens: (Pagina<ItemCompra> & { total: { itens: number; bruto: number; desconto: number; acrescimo: number; valor: number; notas: number }; comprado: number }) | null;
 }
 
-const valor = (v: number | null) => (v ? valorSemMoeda(v) : "–");
+const valor = (v: number | null) => (v === null ? "–" : valorSemMoeda(v));
 const qtd = (v: number, un: string) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${un}`;
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
@@ -59,11 +59,11 @@ export function ComprasDetalheView(p: ComprasDetalheViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-compras={p.visao}>
-      <CabecalhoRelatorio icone={<Icone className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VISAO_COMPRAS[p.visao]} sub={SUB_VISAO_COMPRAS[p.visao]} />
+      <CabecalhoRelatorio id={`compras-${p.visao}`} icone={<Icone className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VISAO_COMPRAS[p.visao]} sub={SUB_VISAO_COMPRAS[p.visao]} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-compras>
         <VisoesCompras visao={p.visao} navegar={navegar} />
-        <BarraPeriodo periodo={p.periodo} navegar={filtrar} permitirTodos rotulo="Emissão" dica="Pela data de emissão da nota de compra." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={filtrar} permitirTodos rotulo="Emissão" dica="Pela data de emissão da nota de compra." />
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefComprasVisao(params, f)} /></div>
       </div>
 
@@ -194,7 +194,7 @@ function Itens({ linhas, linhasTotal, pagina, porPagina, total, comprado, navega
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
-                <tr><th className={primeira}>Produto</th><th className={thE}>Emissão</th><th className={thE}>Nota</th><th className={thE}>Fornecedor</th><th className={th}>Quantidade</th><th className={th}>Valor</th></tr>
+                <tr><th className={primeira}>Produto</th><th className={thE}>Emissão</th><th className={thE}>Nota</th><th className={thE}>Fornecedor</th><th className={th}>Quantidade</th><th className={th}>Valor unitário</th><th className={th}>Valor bruto</th><th className={th}>Desconto</th><th className={th}>Frete e outros</th><th className={th}>Valor líquido</th></tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
                 {linhas.map((l) => (
@@ -204,12 +204,19 @@ function Itens({ linhas, linhasTotal, pagina, porPagina, total, comprado, navega
                     <td className={tdE}><Link href={`/estoque/notas/${l.notaId}`} className="hover:text-acento hover:underline">{l.numero}</Link></td>
                     <td className={tdE}>{l.fornecedor}</td>
                     <td className={cn(celula, "text-ink-muted")}>{qtd(l.quantidade, l.unidade)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(unitarioDaCompra(l))}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.bruto)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.desconto)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.acrescimo)}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
                   </tr>
                 ))}
                 <tr className="bg-surface-alt/40 font-semibold" data-item-compra="total">
                   <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 text-ink max-sm:text-xs">Total</th>
-                  <td className="border-l border-surface-border" colSpan={4} />
+                  <td className="border-l border-surface-border" colSpan={5} />
+                  <td className={celula}>{valor(total.bruto)}</td>
+                  <td className={celula}>{valor(total.desconto)}</td>
+                  <td className={celula}>{valor(total.acrescimo)}</td>
                   <td className={celula}>{valor(total.valor)}</td>
                 </tr>
               </tbody>

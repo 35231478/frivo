@@ -1,6 +1,7 @@
 "use client";
 
 import { Dica } from "@/components/ui/dica";
+import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
 import { FiltroBusca } from "@/components/listagem/barra-filtros";
 import { acento, neutro, status } from "@/lib/ui/tokens";
 import { hrefManutencoes, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -91,7 +92,8 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
           <div className="p-2 bg-surface-alt rounded-lg"><CalendarDays className="w-5 h-5 text-ink-muted" aria-hidden /></div>
           <h1 className="page-title flex items-center gap-1.5">Relatório de manutenções — {nomeMes(mes)}/{ano} <Dica texto={AJUDA} rotulo="Relatório de manutenções" lado="direita" /></h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <ExportarDaTela id="manutencoes" extra={{ mes, ano, situacao: fStatus, tecnico: fTecnico, cliente: fCliente }} />
           <button type="button" aria-label="Mês anterior" onClick={() => irPara(mesAnterior.m, mesAnterior.a)} className="p-2 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronLeft className="w-4 h-4" aria-hidden /></button>
           <select aria-label="Mês" value={mes} onChange={(e) => irPara(Number(e.target.value), ano)} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm">
             {MESES_PT.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}

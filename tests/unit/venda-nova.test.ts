@@ -36,6 +36,11 @@ describe("vencimento sugerido", () => {
     expect(vencimentoSugerido("2026-12-23", 3, null)).toBe("2027-01-22");
     expect(vencimentoSugerido("", 1, 10)).toBe("");
   });
+  it("o dia 1, de fábrica no cadastro, vale como sem dia", () => {
+    expect(vencimentoSugerido("2026-12-23", 1, 1)).toBe("2026-12-23");
+    expect(vencimentoSugerido("2026-12-23", 3, 1)).toBe("2027-01-22");
+    expect(vencimentoSugerido("2026-12-23", 1, 2)).toBe("2027-01-02");
+  });
 });
 
 describe("parcelas da venda", () => {

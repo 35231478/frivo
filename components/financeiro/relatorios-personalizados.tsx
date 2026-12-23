@@ -8,10 +8,12 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
-import { MSG_PERSONALIZADO, NOME_MAX, urlParaSalvar, type LinhaPersonalizado } from "@/lib/financeiro/relatorios-personalizados";
+import { chavePersonalizado, MSG_PERSONALIZADO, NOME_MAX, urlParaSalvar, type LinhaPersonalizado } from "@/lib/financeiro/relatorios-personalizados";
+import { EstrelaDaLista } from "@/components/financeiro/estrela-da-lista";
 
-const API = "/api/financeiro/relatorios/personalizados";
-const SEM_CONEXAO = "Sem conexão. Tente de novo.";
+export const API_PERSONALIZADOS = "/api/financeiro/relatorios/personalizados";
+const API = API_PERSONALIZADOS;
+export const SEM_CONEXAO = "Sem conexão. Tente de novo.";
 
 /** O diálogo do nome: Salvar filtros (com a escolha do período) e Editar (só o nome) */
 function DialogoNome({ aberto, titulo, inicial, onFechar, onSalvar, ajuda, comPeriodo }: {
@@ -55,7 +57,7 @@ function DialogoNome({ aberto, titulo, inicial, onFechar, onSalvar, ajuda, comPe
   );
 }
 
-async function postar(corpo: object): Promise<{ ok: boolean; status: number; d: { erro?: string; podeSubstituir?: boolean; substituido?: boolean } }> {
+async function postar(corpo: object): Promise<{ ok: boolean; status: number; d: { id?: string; erro?: string; podeSubstituir?: boolean; substituido?: boolean } }> {
   const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
   return { ok: r.ok, status: r.status, d: await r.json().catch(() => ({})) };
 }
@@ -65,15 +67,20 @@ async function postar(corpo: object): Promise<{ ok: boolean; status: number; d: 
  * agora e um nome na aba Personalizados, para a empresa. Um nome que já existe troca os filtros dele, depois de
  * perguntar (só para quem criou ou o administrador).
  */
-export function SalvarPersonalizado({ nome }: { nome: string }) {
+export function SalvarPersonalizado({ nome, rotulo = MSG_PERSONALIZADO.botao, principal, aoSalvar }: {
+  nome: string; rotulo?: string;
+  /** O botão principal da edição do relatório */
+  principal?: boolean;
+  aoSalvar?: (id: string) => void;
+}) {
   const { somenteLeitura } = usePermissoes();
   const [aberto, setAberto] = useState(false);
   if (somenteLeitura) return null;
   return (
     <>
       <button type="button" onClick={() => setAberto(true)} data-abrir-salvar-personalizado title={MSG_PERSONALIZADO.ajuda}
-        className="inline-flex items-center gap-1.5 whitespace-nowrap max-sm:min-h-11 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors">
-        <BookmarkPlus className="w-4 h-4" aria-hidden /> {MSG_PERSONALIZADO.botao}
+        className={principal ? "btn-primary text-sm" : "inline-flex items-center gap-1.5 whitespace-nowrap max-sm:min-h-11 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors"}>
+        {!principal && <BookmarkPlus className="w-4 h-4" aria-hidden />} {rotulo}
       </button>
       <DialogoNome aberto={aberto} titulo={MSG_PERSONALIZADO.titulo} inicial={nome} ajuda={MSG_PERSONALIZADO.ajuda} comPeriodo onFechar={() => setAberto(false)}
         onSalvar={async (n, periodoAtual) => {
@@ -87,6 +94,7 @@ export function SalvarPersonalizado({ nome }: { nome: string }) {
             if (!r.ok) return r.d.erro ?? "Não foi possível salvar. Tente de novo.";
             setAberto(false);
             toast(r.d.substituido ? MSG_PERSONALIZADO.atualizado : MSG_PERSONALIZADO.salvo);
+            if (r.d.id) aoSalvar?.(r.d.id);
             return null;
           } catch { return SEM_CONEXAO; }
         }} />
@@ -98,7 +106,9 @@ export function SalvarPersonalizado({ nome }: { nome: string }) {
  * A aba Personalizados: os da empresa cujo relatório de base a pessoa abre. Cada um abre a tela com os filtros dele;
  * Editar troca o nome e Excluir tira da lista (quem criou ou o administrador).
  */
-export function ListaPersonalizados({ linhas, somenteLeitura }: { linhas: LinhaPersonalizado[]; somenteLeitura: boolean }) {
+export function ListaPersonalizados({ linhas, somenteLeitura, favoritos, alternar }: {
+  linhas: LinhaPersonalizado[]; somenteLeitura: boolean; favoritos: string[]; alternar: (id: string) => void;
+}) {
   const router = useRouter();
   const [editando, setEditando] = useState<LinhaPersonalizado | null>(null);
 
@@ -120,7 +130,7 @@ export function ListaPersonalizados({ linhas, somenteLeitura }: { linhas: LinhaP
         {linhas.map((l) => (
           <li key={l.id} className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface-alt/40" data-personalizado={l.id}>
             <div className="min-w-0 flex-1">
-              <Link href={l.url} className="text-sm font-medium text-ink hover:text-acento hover:underline" data-abrir-personalizado>{l.nome}</Link>
+              <Link href={l.href} className="text-sm font-medium text-ink hover:text-acento hover:underline" data-abrir-personalizado>{l.nome}</Link>
               <p className="text-xs text-ink-muted sm:truncate">
                 {l.relatorioNome} · {l.resumo}{l.criadoPor ? ` · por ${l.criadoPor}` : ""}
               </p>
@@ -133,6 +143,7 @@ export function ListaPersonalizados({ linhas, somenteLeitura }: { linhas: LinhaP
                   className="p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-surface-alt"><Trash2 className="w-4 h-4" aria-hidden /></button>
               </>
             )}
+            <EstrelaDaLista id={chavePersonalizado(l.id)} nome={l.nome} favorito={favoritos.includes(chavePersonalizado(l.id))} alternar={alternar} />
           </li>
         ))}
       </ul>

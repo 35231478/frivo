@@ -146,7 +146,7 @@ describe("os chips do CA", () => {
   it("chip sem valor no mês: avisa e não aplica", async () => {
     await tela({}, { linhas: [], total: zero, parcelas: 0, opcoes: { origens: [], categorias: [], centros: [] } });
     await clicar($("[data-chip=categorias]"));
-    expect(txt($("[data-chip-vazio]"))).toBe("Nenhum valor neste mês.");
+    expect(txt($("[data-chip-vazio]"))).toBe("Nenhum valor no período.");
     expect(($("[data-painel-chip=categorias] [data-aplicar-chip]") as HTMLButtonElement).disabled).toBe(true);
   });
 });

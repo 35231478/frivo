@@ -372,7 +372,7 @@ describe.skipIf(!URL_PG)("saídas: contas a receber, contas a pagar e faturas (P
 
   it("receber: inadimplentes (tela, planilha e lembrete), régua e e-mails", async () => {
     const { inadimplentesDaEmpresa } = await import("@/lib/financeiro/inadimplentes-server");
-    const { csvInadimplentes, mensagemLembreteCliente } = await import("@/lib/financeiro/inadimplentes");
+    const { tabelaInadimplentes, mensagemLembreteCliente } = await import("@/lib/financeiro/inadimplentes");
     const { formatarMoeda } = await import("@/lib/utils");
     const a: any = await inadimplentesDaEmpresa(E, AGORA);
     const parcelas = a.clientes.flatMap((c: any) => c.parcelas);
@@ -382,7 +382,8 @@ describe.skipIf(!URL_PG)("saídas: contas a receber, contas a pagar e faturas (P
       const p = parcelas.find((x: any) => x.id === cr[k]);
       expect([p.saldo, p.dias], k).toEqual([e[2], e[3]]);
     }
-    const arquivo = csvInadimplentes(a.clientes).split("\n").slice(1).map((l) => l.split(";"));
+    const { linhasDoCsv } = await import("@/lib/relatorios/tabela");
+    const arquivo = linhasDoCsv(tabelaInadimplentes(a.clientes, [], "2026-12-11")).slice(1);
     // As linhas "Total" repetem a soma no fim do arquivo
     const plan = arquivo.filter((l) => !l[0].startsWith("Total"));
     expect(num(arquivo.find((l) => l[0] === "Total")![6])).toBe(1985.39);

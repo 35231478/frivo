@@ -76,30 +76,28 @@ const dados = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("faixa da ficha", () => {
-  it("vencendo: a data, os dias e o aviso de que não é automática; o botão Renovar abre o diálogo", async () => {
-    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "faixa" }));
+  it("vencendo: a data, os dias e o aviso de que não é automática", async () => {
+    const { FaixaRenovacao } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(FaixaRenovacao, { dados: dados() as any }));
     const faixa = $("[data-faixa-renovacao='vencendo']")!;
     expect(txt(faixa)).toContain("Vigência termina em 31/12/2026 (em 23 dias).");
     expect(txt(faixa)).toContain("A renovação não é automática: renove ou mude a situação do contrato.");
     expect(faixa.className).toContain("atencao");
-    expect($("[data-dialogo-renovacao]")).toBeNull();
-    await clicar($("[data-renovar-faixa]"));
-    expect($("[data-dialogo-renovacao]")).toBeTruthy();
-    expect(txt(document.body)).toContain("Renovar o contrato CT-0001");
+    // O Renovar é um só: o do rodapé do contrato (CO-08)
+    expect(faixa.querySelector("button")).toBeNull();
   });
 
   it("vence hoje, vencido (com os dias) e fora dos dias de aviso (sem faixa)", async () => {
-    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados: dados({ dias: 0 }) as any, variante: "faixa" }));
+    const { FaixaRenovacao } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(FaixaRenovacao, { dados: dados({ dias: 0 }) as any }));
     expect(txt($("[data-faixa-renovacao]"))).toContain("Vigência termina hoje (31/12/2026).");
     act(() => root.unmount()); caixa.remove();
-    await montar(createElement(RenovarContrato, { dados: dados({ situacao: "vencido", dias: -1 }) as any, variante: "faixa" }));
+    await montar(createElement(FaixaRenovacao, { dados: dados({ situacao: "vencido", dias: -1 }) as any }));
     const faixa = $("[data-faixa-renovacao='vencido']")!;
     expect(txt(faixa)).toContain("Vigência terminou em 31/12/2026 (há 1 dia).");
     expect(faixa.className).toContain("atrasado");
     act(() => root.unmount()); caixa.remove();
-    await montar(createElement(RenovarContrato, { dados: dados({ situacao: null, dias: 200 }) as any, variante: "faixa" }));
+    await montar(createElement(FaixaRenovacao, { dados: dados({ situacao: null, dias: 200 }) as any }));
     expect($("[data-faixa-renovacao]")).toBeNull();
   });
 });
@@ -108,21 +106,24 @@ describe("diálogo Renovar", () => {
   it("o fim sugerido já vem; renovar manda o fim novo e o fim que a pessoa viu; sucesso avisa e recarrega", async () => {
     stubFetch(() => [200, { ok: true, fimNovo: "2027-12-31", reajuste: null }]);
     const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "botao" }));
+    await montar(createElement(RenovarContrato, { dados: dados() as any }));
     await clicar($("[data-renovar-contrato]"));
     expect(($("#renovacao-fim") as HTMLInputElement).value).toBe("31/12/2027");
     expect(txt($("[data-dialogo-renovacao]"))).toContain("Data de término atual: 31/12/2026");
+    // Sem o valor do contrato (nada a reajustar), só a chave Renovar
+    expect(document.querySelectorAll("[data-dialogo-renovacao] [role='switch']")).toHaveLength(1);
     await clicar($("[data-confirmar-renovacao]"));
     expect(chamadas).toEqual([{ url: "/api/contratos/ct-1/renovacao", metodo: "POST", corpo: { fimNovo: "2027-12-31", fimEsperado: "2026-12-31", reajuste: null } }]);
     expect(ctx.toasts).toEqual([["Contrato renovado até 31/12/2027.", undefined]]);
     expect(ctx.refresh).toBe(1);
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); }); // a gaveta desliza para fora antes de sair
     expect($("[data-dialogo-renovacao]")).toBeNull();
   });
 
   it("fim novo antes do atual: o erro aparece só depois da tentativa e nada é enviado", async () => {
     stubFetch(() => [200, {}]);
     const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "botao" }));
+    await montar(createElement(RenovarContrato, { dados: dados() as any }));
     await clicar($("[data-renovar-contrato]"));
     await digitar($("#renovacao-fim"), "30/06/2026");
     expect($("[data-erro-fim-novo]")).toBeNull();
@@ -136,23 +137,25 @@ describe("diálogo Renovar", () => {
   });
 
   it("o reajuste que já chegou vem ligado e vai junto; desligado, não vai; o retorno do reajuste vira aviso", async () => {
-    const reajuste = { aplicavel: true, ano: 2026, competencia: "dez/2026", percentual: "5%", valorAtual: 1000, valorNovo: 1050 };
+    const reajuste = { aplicavel: true, ano: 2026, competencia: "dez/2026", percentual: "5%", pct: 5, valorAtual: 1000, valorNovo: 1050 };
     stubFetch(() => [200, { ok: true, reajuste: { texto: "Reajuste de 5% aplicado: R$ 1.000,00 → R$ 1.050,00." } }]);
     const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados: dados({ reajuste }) as any, variante: "botao" }));
+    await montar(createElement(RenovarContrato, { dados: dados({ reajuste }) as any }));
     await clicar($("[data-renovar-contrato]"));
-    const chave = $("[data-dialogo-renovacao] [role='switch']")!;
+    const chave = $("[data-chave-reajustar] [role='switch']")!;
     expect(chave.getAttribute("aria-checked")).toBe("true");
-    expect(txt($("[data-dialogo-renovacao]"))).toContain("Aplicar o reajuste de 5% (dez/2026)");
+    expect(txt($("[data-dialogo-renovacao]"))).toContain("Previsto: 5% em dez/2026");
+    expect(txt($("[data-confirmar-renovacao]"))).toBe("Renovar e reajustar");
+    expect(txt($("[data-valor-reajustado]"))).toBe("Valor: R$ 1.000,00 → R$ 1.050,00");
     await clicar($("[data-confirmar-renovacao]"));
     expect(chamadas[0].corpo.reajuste).toEqual({ ano: 2026, valorEsperado: 1000 });
     expect(ctx.toasts.map((t) => t[0])).toContain("Reajuste de 5% aplicado: R$ 1.000,00 → R$ 1.050,00.");
 
     act(() => root.unmount()); caixa.remove();
     stubFetch(() => [200, { ok: true, reajuste: null }]);
-    await montar(createElement(RenovarContrato, { dados: dados({ reajuste }) as any, variante: "botao" }));
+    await montar(createElement(RenovarContrato, { dados: dados({ reajuste }) as any }));
     await clicar($("[data-renovar-contrato]"));
-    await clicar($("[data-dialogo-renovacao] [role='switch']"));
+    await clicar($("[data-chave-reajustar] [role='switch']"));
     await clicar($("[data-confirmar-renovacao]"));
     expect(chamadas[0].corpo.reajuste).toBeNull();
   });
@@ -161,18 +164,61 @@ describe("diálogo Renovar", () => {
     const reajuste = { aplicavel: false, ano: 2027, competencia: "mar/2027", percentual: "5%", valorAtual: 1000, valorNovo: 1050 };
     stubFetch(() => [200, { ok: true, reajuste: null }]);
     const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados: dados({ reajuste }) as any, variante: "botao" }));
+    await montar(createElement(RenovarContrato, { dados: dados({ reajuste }) as any }));
     await clicar($("[data-renovar-contrato]"));
-    expect($("[data-dialogo-renovacao] [role='switch']")).toBeNull();
-    expect(txt($("[data-reajuste-futuro]"))).toContain("Próximo reajuste: mar/2027");
+    expect($("[data-chave-reajustar] [role='switch']")!.getAttribute("aria-checked")).toBe("false");
+    expect(txt($("[data-chave-reajustar]"))).toContain("Previsto: 5% em mar/2027");
     await clicar($("[data-confirmar-renovacao]"));
     expect(chamadas[0].corpo.reajuste).toBeNull();
+  });
+
+  const valor = { mensal: 1000, itens: [{ descricao: "Mensalidade", quantidade: 1, valorUnitario: 1000, servicoId: null }], desconto: { tipo: null, valor: null } };
+
+  it("percentual avulso (386): sem reajuste previsto, a pessoa liga Reajustar, digita e vê o valor novo; vai junto da renovação", async () => {
+    stubFetch(() => [200, { ok: true, reajuste: { texto: "Reajuste de 7,5% aplicado: R$ 1.000,00 → R$ 1.075,00." } }]);
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: dados({ valor }) as any }));
+    await clicar($("[data-renovar-contrato]"));
+    await clicar($("[data-chave-reajustar] [role='switch']"));
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(chamadas).toHaveLength(0); // falta o percentual
+    expect(txt($("[data-chave-reajustar]"))).toContain("Informe um percentual maior que zero");
+    await digitar($("[data-renovar-percentual]"), "7,5");
+    expect(txt($("[data-valor-reajustado]"))).toBe("Valor: R$ 1.000,00 → R$ 1.075,00");
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(chamadas).toEqual([{ url: "/api/contratos/ct-1/renovacao", metodo: "POST", corpo: { fimNovo: "2027-12-31", fimEsperado: "2026-12-31", reajuste: { indice: "PERCENTUAL_FIXO", percentual: 7.5, valorEsperado: 1000 } } }]);
+    expect(ctx.toasts.map((t) => t[0])).toContain("Reajuste de 7,5% aplicado: R$ 1.000,00 → R$ 1.075,00.");
+  });
+
+  it("cada chave vale sozinha: só Reajustar vai para o reajuste (o previsto trocado vira o percentual digitado); as duas desligadas, nada", async () => {
+    const reajuste = { aplicavel: true, ano: 2026, competencia: "dez/2026", percentual: "5%", pct: 5, valorAtual: 1000, valorNovo: 1050 };
+    stubFetch(() => [200, { ok: true, texto: "Reajuste de 6% aplicado: R$ 1.000,00 → R$ 1.060,00." }]);
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: dados({ valor, reajuste }) as any }));
+    await clicar($("[data-renovar-contrato]"));
+    await clicar($("[data-chave-renovar] [role='switch']"));
+    expect($("[data-renovar-meses]")).toBeNull();
+    expect(txt($("[data-confirmar-renovacao]"))).toBe("Reajustar");
+    await digitar($("[data-renovar-percentual]"), "6");
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(chamadas).toEqual([{ url: "/api/contratos/ct-1/reajuste", metodo: "POST", corpo: { acao: "PERCENTUAL", indice: "PERCENTUAL_FIXO", percentual: 6, valorEsperado: 1000 } }]);
+    await clicar($("[data-renovar-contrato]"));
+    await clicar($("[data-chave-reajustar] [role='switch']"));
+    expect(($("[data-confirmar-renovacao]") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("contrato que pede o aceite do cliente: o percentual avulso não liga aqui, com o caminho escrito", async () => {
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: dados({ valor, exigeAceite: true }) as any }));
+    await clicar($("[data-renovar-contrato]"));
+    expect(($("[data-chave-reajustar] [role='switch']") as HTMLButtonElement).disabled).toBe(true);
+    expect(txt($("[data-chave-reajustar]"))).toContain("Este contrato pede o aceite do cliente");
   });
 
   it("recusa do servidor (outra pessoa renovou): o erro vira aviso e o diálogo fica aberto", async () => {
     stubFetch(() => [409, { erro: "O fim da vigência mudou (outra pessoa renovou ou editou). Atualize a tela." }]);
     const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "botao" }));
+    await montar(createElement(RenovarContrato, { dados: dados() as any }));
     await clicar($("[data-renovar-contrato]"));
     await clicar($("[data-confirmar-renovacao]"));
     expect(ctx.toasts).toEqual([["O fim da vigência mudou (outra pessoa renovou ou editou). Atualize a tela.", "erro"]]);
@@ -218,7 +264,7 @@ describe("formulário e ficha (CT-07 e CT-08)", () => {
   it("o status inicial do contrato novo oferece Aguardando assinatura", () => {
     expect(STATUS_CONTRATO_NOVO).toContain("AGUARDANDO_ASSINATURA");
     const src = ler("components/forms/contrato-form.tsx");
-    expect(src).toContain("STATUS_CONTRATO_NOVO.map");
+    expect(src).toContain('label="Aguardar a assinatura"');
     expect(src).toContain("As cobranças começam quando o contrato for ativado");
   });
   it("as opções sem rotina (alertas por e-mail e renovação automática) saíram do formulário e da ficha", () => {
@@ -237,7 +283,7 @@ describe("D3 (como no CA): por mais N meses e a numeração das parcelas na reno
   it("vem com 12 meses e a prévia: hoje 1 a 12, renovado 1 a 24, as novas de 13/24 a 24/24", async () => {
     stubFetch(() => [200, { ok: true }]);
     const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados: d3() as any, variante: "botao" }));
+    await montar(createElement(RenovarContrato, { dados: d3() as any }));
     await clicar($("[data-renovar-contrato]"));
     expect(($("[data-renovar-meses]") as HTMLInputElement).value).toBe("12");
     expect(txt($("[data-numeracao-renovacao]"))).toBe("Hoje: parcelas 1 a 12. Renovado até 31/12/2027: 1 a 24, e as novas seguem de 13/24 a 24/24.");
@@ -246,7 +292,7 @@ describe("D3 (como no CA): por mais N meses e a numeração das parcelas na reno
   it("por mais 6 meses leva o fim a 30/06/2027 (último dia do mês) e é ele que vai no POST; a data avulsa limpa o N", async () => {
     stubFetch(() => [200, { ok: true }]);
     const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados: d3() as any, variante: "botao" }));
+    await montar(createElement(RenovarContrato, { dados: d3() as any }));
     await clicar($("[data-renovar-contrato]"));
     await digitar($("[data-renovar-meses]"), "6");
     expect(($("#renovacao-fim") as HTMLInputElement).value).toBe("30/06/2027");
@@ -260,7 +306,7 @@ describe("D3 (como no CA): por mais N meses e a numeração das parcelas na reno
 
   it("trimestral conta por cobrança (4 por ano); fim inválido não mostra prévia", async () => {
     const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
-    await montar(createElement(RenovarContrato, { dados: d3({ periodicidade: "TRIMESTRAL" }) as any, variante: "botao" }));
+    await montar(createElement(RenovarContrato, { dados: d3({ periodicidade: "TRIMESTRAL" }) as any }));
     await clicar($("[data-renovar-contrato]"));
     expect(txt($("[data-numeracao-renovacao]"))).toBe("Hoje: parcelas 1 a 4. Renovado até 31/12/2027: 1 a 8, e as novas seguem de 5/8 a 8/8.");
     await digitar($("#renovacao-fim"), "30/06/2026");

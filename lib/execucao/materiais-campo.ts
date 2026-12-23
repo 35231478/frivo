@@ -70,7 +70,7 @@ async function acertarEstoque(tx: Prisma.TransactionClient, l: Linha, novaQtd: n
   if (!(await controlaEstoqueDoVeiculo(l.empresaId))) return acerto;
   const produto = await tx.produto.findFirst({ where: { id: l.produtoId, empresaId: l.empresaId }, select: { controlaEstoque: true } });
   if (!produto?.controlaEstoque) return acerto;
-  const base = { empresaId: l.empresaId, produtoId: l.produtoId, usuarioId, refId: l.ordemServicoId, localId: l.veiculoId };
+  const base = { empresaId: l.empresaId, produtoId: l.produtoId, usuarioId, refId: l.ordemServicoId, localId: l.veiculoId ?? undefined };
   const obs = `Uso em campo — ${rotuloDaOs(osNumero)} · ${l.descricao}`;
   const lancar = async (operacao: "SAIDA" | "ESTORNO_SAIDA" | "RESERVA" | "ESTORNO_RESERVA", valor: number) => {
     if (!(Math.abs(valor) > 0)) return null;

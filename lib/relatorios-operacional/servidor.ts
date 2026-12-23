@@ -19,14 +19,17 @@ import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import type { LinhaCumprimento, PrazoRelatado, ResumoCumprimento } from "@/lib/prazos/cumprimento";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
-import { CARTOES_ATIVIDADES, ehListaOrcamento, ehListaOs, SEM_TIPO, type CartaoAtividades, type RecorteLista } from "./abas";
+import { CARTOES_ATIVIDADES, ehListaDespesa, ehListaOrcamento, ehListaOs, ehListaVeiculo, SEM_TIPO, type CartaoAtividades, type RecorteLista } from "./abas";
 import { faixaCortada, situacaoNoRelatorio, whereCartao, whereColaborador, wherePeriodo, type Faixa, type SituacaoRelatorio } from "./atividades";
+import { listaDeRetornos, listaDoPmoc, type LinhaPmocRelatorio, type LinhaRetornoRelatorio } from "./climatizacao-server";
 import { faixaDoPeriodo, whereLocal, whereOs, whereTipo, type ContextoRelatorio } from "./contexto";
+import { listaDeDespesas, type LinhaDespesaRelatorio } from "./despesas-server";
 import { listaDeFormularios, type LinhaFormulario } from "./formularios-server";
 import { serieDoPeriodo, type SerieGrafico } from "./grafico";
 import { listaDeOrcamentos, type LinhaOrcamentoRelatorio, type ValoresOrcamento } from "./orcamentos-server";
 import { listaDeOrdens, type LinhaOsRelatorio } from "./ordens-server";
 import { listaDePrazos } from "./prazos-server";
+import { listaDeUsos, listaDeVeiculos, type LinhaUsoRelatorio, type LinhaVeiculoRelatorio } from "./veiculos-server";
 
 /* ───────── os filtros da tela ───────── */
 
@@ -230,6 +233,12 @@ export type ListaDoNumero = { pagina: number; total: number } & (
   | { tipo: "ordens"; linhas: LinhaOsRelatorio[] }
   | { tipo: "orcamentos"; linhas: LinhaOrcamentoRelatorio[]; valores: ValoresOrcamento }
   | { tipo: "prazos"; linhas: LinhaCumprimento[]; prazo: PrazoRelatado | null; resumo: ResumoCumprimento }
+  | { tipo: "veiculos"; linhas: LinhaVeiculoRelatorio[] }
+  | { tipo: "usos"; linhas: LinhaUsoRelatorio[]; horas: number }
+  | { tipo: "despesas"; linhas: LinhaDespesaRelatorio[]; valor: number }
+  | { tipo: "pmoc"; linhas: LinhaPmocRelatorio[] }
+  | { tipo: "retornos"; linhas: LinhaRetornoRelatorio[] }
+  | { tipo: "garantias"; linhas: LinhaRetornoRelatorio[] }
 );
 
 const selectLinha = (agora: Date) => ({
@@ -306,6 +315,31 @@ export async function listaDoNumero(ctx: ContextoRelatorio, r: RecorteLista, pag
   if (r.lista === "prazos") {
     const { todas, ...resto } = await listaDePrazos(ctx, r);
     return { tipo: "prazos", ...cortar(todas), ...resto };
+  }
+
+  if (r.lista === "vei-usos") {
+    const { todos, horas, detalhar } = await listaDeUsos(ctx, r);
+    const { linhas, ...resto } = cortar(todos);
+    return { tipo: "usos", ...resto, horas, linhas: await detalhar(linhas) };
+  }
+  if (ehListaVeiculo(r.lista)) return { tipo: "veiculos", ...cortar(await listaDeVeiculos(ctx, r)) };
+
+  if (ehListaDespesa(r.lista)) {
+    const { todas, valor, detalhar } = await listaDeDespesas(ctx, r);
+    const { linhas, ...resto } = cortar(todas);
+    return { tipo: "despesas", ...resto, valor, linhas: await detalhar(linhas) };
+  }
+
+  if (r.lista === "pmoc") {
+    const { todas, detalhar } = await listaDoPmoc(ctx, r);
+    const { linhas, ...resto } = cortar(todas);
+    return { tipo: "pmoc", ...resto, linhas: await detalhar(linhas) };
+  }
+
+  if (r.lista === "retornos" || r.lista === "garantias") {
+    const { todos, detalhar } = await listaDeRetornos(ctx, r);
+    const { linhas, ...resto } = cortar(todos);
+    return { tipo: r.lista, ...resto, linhas: await detalhar(linhas) };
   }
 
   const select = selectLinha(ctx.agora);

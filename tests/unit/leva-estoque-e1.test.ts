@@ -596,7 +596,7 @@ const extrato = (id: string, qs = "") => html(() => import("@/app/(dashboard)/es
 const attrs = (h: string, a: string) => [...h.matchAll(new RegExp(`${a}="([^"]+)"`, "g"))].map((m) => m[1]);
 
 describe("telas", () => {
-  it("lista: saldo com destaque (negativo/mínimo), contadores na faixa da tabela, Lançar só para quem gerencia", async () => {
+  it("lista: saldo com destaque (negativo/mínimo), contadores na faixa da tabela, Nova movimentação só para quem gerencia", async () => {
     await mov("p1", "ENTRADA", 8);
     await mov("p2", "SAIDA", 1.5);
     const h = await lista();
@@ -610,11 +610,13 @@ describe("telas", () => {
     expect(h).toMatch(/data-contador="negativo"[^>]*>.*?>1<\/span>Saldo negativo</);
     expect(h).toMatch(/data-contador="zerado"[^>]*>.*?>1<\/span>Sem estoque</);
     expect(h).not.toContain('data-contador="abaixo"');
-    expect(attrs(h, "data-lancar")).toEqual(["p3", "p2", "p1", "p3", "p2", "p1"]); // cartões + tabela
+    expect(attrs(h, "data-acoes-produto")).toEqual(["p3", "p2", "p1", "p3", "p2", "p1"]); // cartões + tabela
+    expect(h).toContain("data-nova-movimentacao");
     expect(h).toContain('href="/estoque/p1"');
     logar(so({ visualizar: true }));
     const v = await lista();
-    expect(attrs(v, "data-lancar")).toEqual([]);
+    // Quem só vê continua com o menu, só com o histórico
+    expect(v).not.toContain("data-nova-movimentacao");
     expect(attrs(v, "data-cartao")).toEqual(["p3", "p2", "p1"]);
   });
 
@@ -644,10 +646,10 @@ describe("telas", () => {
     expect(h).toContain("data-tabela-planilha"); // TabelaPro (padrão da casa) no extrato
     expect(h).toContain('data-tabela-extrato');
     expect(h).toContain("Bruno");
-    expect(attrs(h, "data-lancar")).toEqual(["p1"]);
+    expect(h).toContain("/estoque/movimentacoes/nova?tipo=ENTRADA&amp;produto=p1");
     await expect(extrato("pB")).rejects.toThrow("NEXT_NOT_FOUND");
     logar(so({ visualizar: true }));
-    expect(attrs(await extrato("p1"), "data-lancar")).toEqual([]);
+    expect(await extrato("p1")).not.toContain("data-nova-movimentacao");
   });
 
   it("extrato: se o cache divergir do razão, a tela mostra (não esconde) e quem gerencia tem o 'Recalcular pelo histórico'", async () => {

@@ -17,6 +17,7 @@ import { percentualDosPontos, textoPercentual } from "@/lib/relatorios-operacion
 import { ItemAvaliacao } from "./aba-avaliacoes";
 import { SemResultado } from "@/components/ui/sem-dado";
 import { TabelaFormularios } from "./tabela-formularios";
+import { TabelaDespesas, TabelaPmoc, TabelaRetornos, TabelaUsos, TabelaVeiculos } from "./tabelas-lista-frota";
 import { TabelaOrcamentos, TabelaOrdens } from "./tabelas-lista";
 
 const TOM: Record<SituacaoRelatorio, "previsto" | "acento" | "deslocamento" | "atencao" | "ok" | "atrasado"> = {
@@ -26,6 +27,7 @@ const quando = (l: LinhaAtividadeRelatorio) => (!l.quando ? "Sem data" : formata
 
 const NOMES: Record<ListaDoNumero["tipo"], [string, string]> = {
   atividades: ["atividade", "atividades"], avaliacoes: ["avaliação", "avaliações"], formularios: ["formulário", "formulários"], ordens: ["OS", "OS"], orcamentos: ["orçamento", "orçamentos"], prazos: ["OS", "OS"],
+  veiculos: ["veículo", "veículos"], usos: ["dia de uso", "dias de uso"], despesas: ["despesa", "despesas"], pmoc: ["manutenção", "manutenções"], retornos: ["retorno", "retornos"], garantias: ["OS", "OS"],
 };
 const quantos = ({ tipo, total }: ListaDoNumero) => `${total.toLocaleString("pt-BR")} ${NOMES[tipo][total === 1 ? 0 : 1]}`;
 
@@ -34,7 +36,9 @@ function detalheDoResumo(l: ListaDoNumero, qual: ListaRelatorio): string[] {
   if (l.tipo === "avaliacoes") return l.media === null ? [] : [`média ${textoMedia(l.media)}`];
   if (l.tipo === "formularios") return l.pontos === null || l.maximo === null ? [] : [`${l.pontos.toLocaleString("pt-BR")} de ${l.maximo.toLocaleString("pt-BR")} pontos`, textoPercentual(percentualDosPontos(l.pontos, l.maximo))];
   if (l.tipo === "atividades") return l.horas === null ? [] : [textoHorasMin(l.horas)];
-  if (l.tipo === "orcamentos") return [qual === "orc-produtos" ? `${formatarMoeda(l.valores.produtos)} em produtos` : qual === "orc-servicos" ? `${formatarMoeda(l.valores.servicos)} em serviços` : formatarMoeda(l.valores.total)];
+  if (l.tipo === "orcamentos") return [qual === "orc-produtos" ? `${formatarMoeda(l.valores.produtos)} em produtos` : qual === "orc-servicos" ? `${formatarMoeda(l.valores.servicos)} em serviços` : qual === "orc-despesas" ? `${formatarMoeda(l.valores.despesas)} em despesas` : formatarMoeda(l.valores.total)];
+  if (l.tipo === "usos") return l.horas > 0 ? [`${textoHorasMin(l.horas)} de deslocamento`] : [];
+  if (l.tipo === "despesas") return [formatarMoeda(l.valor)];
   return l.tipo === "prazos" && medidos(l.resumo[l.prazo ?? "geral"]) > 0 ? [textoDaContagem(l.resumo[l.prazo ?? "geral"])] : [];
 }
 
@@ -57,7 +61,12 @@ export function ListaNumero({ aba, sp, qual, titulo, lista, porPagina, abreOs }:
             : lista.tipo === "formularios" ? <TabelaFormularios lista={lista} abreOs={abreOs} />
               : lista.tipo === "ordens" ? <TabelaOrdens linhas={lista.linhas} abreOs={abreOs} />
                 : lista.tipo === "orcamentos" ? <TabelaOrcamentos linhas={lista.linhas} />
-                  : lista.tipo === "prazos" ? <TabelaCumprimento linhas={lista.linhas} abreOs={abreOs} /> : (
+                  : lista.tipo === "prazos" ? <TabelaCumprimento linhas={lista.linhas} abreOs={abreOs} />
+                    : lista.tipo === "veiculos" ? <TabelaVeiculos linhas={lista.linhas} />
+                      : lista.tipo === "usos" ? <TabelaUsos linhas={lista.linhas} />
+                        : lista.tipo === "despesas" ? <TabelaDespesas linhas={lista.linhas} />
+                          : lista.tipo === "pmoc" ? <TabelaPmoc linhas={lista.linhas} abreOs={abreOs} />
+                            : lista.tipo === "retornos" || lista.tipo === "garantias" ? <TabelaRetornos linhas={lista.linhas} abreOs={abreOs} porEquipamento={lista.tipo === "retornos"} /> : (
               <TabelaPro
                 tela="relatorio-lista-atividades"
                 colunas={[

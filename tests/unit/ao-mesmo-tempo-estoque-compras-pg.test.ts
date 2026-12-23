@@ -70,6 +70,23 @@ describe.skipIf(!URL_PG)("Ao mesmo tempo: estoque e compras (PostgreSQL real)", 
       soUmValeu(await juntos(N, () => chamar("estoque/[produtoId]/movimentacoes", "POST", { produtoId: p.id }, { operacao: "SAIDA", quantidade: 5, observacao: "Perda" })));
       expect(await saldo(p.id)).toBe(95);
     });
+    it("Nova movimentação: entrada, saída e transferência iguais gravam uma vez; confirmada, grava outra", async () => {
+      como("u1"); const p = await produto();
+      const deposito = await prisma.localEstoque.upsert({ where: { id: "dep" }, update: {}, create: { id: "dep", empresaId: "e1", nome: "Depósito" } });
+      const principal = (await prisma.localEstoque.findFirst({ where: { empresaId: "e1", principal: true } }))?.id ?? (await prisma.localEstoque.create({ data: { empresaId: "e1", nome: "Almoxarifado", principal: true, padrao: true } })).id;
+      const mover = (corpo: Record<string, unknown>) => chamar("estoque/movimentacoes", "POST", {}, { ...corpo, itens: [{ produtoId: p.id, quantidade: 5 }] });
+      soUmValeu(await juntos(N, () => mover({ tipo: "ENTRADA" })));
+      soUmValeu(await juntos(N, () => mover({ tipo: "SAIDA", observacao: "Perda" })));
+      soUmValeu(await juntos(N, () => mover({ tipo: "TRANSFERENCIA", localId: principal, paraLocalId: deposito.id })));
+      soUmValeu(await juntos(N, () => mover({ tipo: "TRANSFERENCIA", localId: principal, paraLocalId: "v1" })));
+      expect(await saldo(p.id)).toBe(100);
+      expect(await prisma.estoqueTransferenciaLocal.count({ where: { produtoId: p.id } })).toBe(1);
+      expect(await prisma.estoqueTransferencia.count({ where: { produtoId: p.id } })).toBe(1);
+      const deNovo = await mover({ tipo: "ENTRADA" });
+      expect(deNovo).toMatchObject({ status: 409, json: { repetida: true, erro: expect.stringMatching(/Entrada de 5 un já registrada por Ana Souza/) } });
+      expect((await mover({ tipo: "ENTRADA", localId: deposito.id })).status).toBe(201);
+      expect((await mover({ tipo: "ENTRADA", confirmarRepetida: true })).status).toBe(201);
+    });
     it("ajuste do saldo contado: o saldo é o contado, um lançamento", async () => {
       como("u1"); const p = await produto();
       const rs = await juntos(N, () => chamar("estoque/[produtoId]/movimentacoes", "POST", { produtoId: p.id }, { operacao: "AJUSTE", novoSaldo: 42, observacao: "Contagem" }));

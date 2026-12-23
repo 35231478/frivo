@@ -8,7 +8,7 @@
  *
  *  - BASE: a última contagem APROVADA daquele veículo com aquele produto (a quantidade contada, na hora em que foi
  *    contada). Sem contagem aprovada: sem base, saldo desconhecido (null): o app não mostra saldo nem aviso.
- *  - CARREGADO: o "Carregado" do "O que levar" (tabela estoque_transferencias), do estoque da empresa para o veículo.
+ *  - CARREGADO: a entrada ou saída manual feita no veículo e o "Carregado" do "O que levar" (tabela estoque_transferencias), do estoque da empresa para o veículo.
  *    Não mexe no saldo da empresa: o material continua da empresa, só muda de lugar.
  *  - USADO: o material lançado em campo com aquele veículo (atividade_materiais.veiculo_id), sem os estornados e sem o
  *    que saiu de uma separação da OS (esse saiu do almoxarifado para a OS, não do veículo).
@@ -50,6 +50,18 @@ export const saldoDoVeiculoPuro = (base: number, carregados: readonly number[], 
   arred(base + carregados.reduce((s, q) => s + q, 0) - usados.reduce((s, q) => s + q, 0));
 
 /**
+ * A entrada ou saída manual feita no veículo (Nova movimentação, com o veículo como local): conta como carregado, com o
+ * sinal dela. O uso em campo e a contagem também gravam o veículo no local_id, mas têm outra origem e outra conta.
+ */
+export async function entradasManuaisDoVeiculo(empresaId: string, veiculoId: string, produtoIds: readonly string[] | null, db: Db = prisma, data?: Prisma.DateTimeFilter) {
+  const movs = await db.movimentacaoEstoque.findMany({
+    where: { empresaId, localId: veiculoId, refId: null, origem: { in: ["ENTRADA_MANUAL", "AJUSTE"] }, ...(produtoIds && { produtoId: { in: [...produtoIds] } }), ...(data && { data }) },
+    select: { produtoId: true, quantidade: true, data: true },
+  });
+  return movs.map((m) => ({ produtoId: m.produtoId, quantidade: m.quantidade, criadoEm: m.data }));
+}
+
+/**
  * O saldo de cada produto no veículo (produtoId → saldo). Produto sem base fica de fora (saldo desconhecido).
  * `produtoIds` null = todos os que têm base. `ate`: o saldo naquele momento (a contagem do veículo); ausente = agora.
  */
@@ -61,13 +73,15 @@ export async function saldosDoVeiculo(
   const ids = [...bases.keys()];
   const desde = new Date(Math.min(...[...bases.values()].map((b) => b.em.getTime())));
   const criadoEm = ate ? { gt: desde, lte: ate } : { gt: desde };
-  const [carregados, usados] = await Promise.all([
+  const [transferidos, manuais, usados] = await Promise.all([
     db.estoqueTransferencia.findMany({ where: { empresaId, veiculoId, produtoId: { in: ids }, criadoEm }, select: { produtoId: true, quantidade: true, criadoEm: true } }),
+    entradasManuaisDoVeiculo(empresaId, veiculoId, ids, db, criadoEm),
     db.atividadeMaterial.findMany({
       where: { empresaId, veiculoId, produtoId: { in: ids }, removidoEm: null, osMaterialId: null, criadoEm },
       select: { produtoId: true, quantidade: true, criadoEm: true },
     }),
   ]);
+  const carregados = [...transferidos, ...manuais];
   const saida = new Map<string, number>();
   for (const [produtoId, b] of bases) {
     const depois = <T extends { produtoId: string | null; criadoEm: Date; quantidade: Prisma.Decimal }>(l: T[]) =>

@@ -91,6 +91,36 @@ describe("Chat da Frivo IA: proposta com confirmação na tela", () => {
     expect(JSON.stringify({ ...window.sessionStorage })).not.toContain("base64");
   });
 
+  it("extrato: o cartão pede o OFX, recusa outro arquivo e manda o do banco com o nome", async () => {
+    proposta = { ...PROPOSTA, tipo: "importar_extrato", titulo: "Importar extrato", linhas: ["Conta: Itaú movimento"], avisos: [], comprovante: "obrigatorio", arquivo: "ofx" };
+    await montar();
+    await perguntar("importa o extrato do Itaú");
+    expect(txt($("[data-proposta-ia]"))).toContain("Escolher arquivo OFX");
+    const campo = $<HTMLInputElement>("[data-anexar-comprovante]")!;
+    expect(campo.accept).toBe(".ofx");
+    const escolher = async (nome: string) => {
+      Object.defineProperty(campo, "files", { value: [new File(["OFXHEADER:100"], nome)], configurable: true });
+      await act(async () => { campo.dispatchEvent(new Event("change", { bubbles: true })); });
+      await esperar();
+    };
+    await escolher("extrato.pdf");
+    expect(txt($("[data-proposta-ia]"))).toContain("Escolha o arquivo OFX do banco.");
+    expect($<HTMLButtonElement>("[data-confirmar-proposta]")!.disabled).toBe(true);
+    await escolher("itau.ofx");
+    await vi.waitFor(() => expect($("[data-comprovante-anexado]")).not.toBeNull());
+    await clicar("[data-confirmar-proposta]");
+    expect(chamadas.find((c) => c.url === "/api/ia/acoes")!.corpo).toEqual({ token: "selo.assinado", comprovante: `data:application/x-ofx;base64,${btoa("OFXHEADER:100")}`, arquivoNome: "itau.ofx" });
+  });
+
+  it("comprovante da conta: aceita PDF ou imagem", async () => {
+    proposta = { ...PROPOSTA, tipo: "anexar_pagar", titulo: "Anexar comprovante", linhas: ["Conta: CP-12, Enel"], avisos: [], comprovante: "obrigatorio", arquivo: "documento" };
+    await montar();
+    await perguntar("anexa esse comprovante na conta da Enel");
+    expect(txt($("[data-proposta-ia]"))).toContain("Anexar comprovante");
+    expect($<HTMLInputElement>("[data-anexar-comprovante]")!.accept).toBe("image/*,application/pdf");
+    expect($<HTMLButtonElement>("[data-confirmar-proposta]")!.disabled).toBe(true);
+  });
+
   it("com a foto opcional, confirma sem ela", async () => {
     proposta = { ...PROPOSTA, tipo: "despesa_os", titulo: "Despesa da OS", comprovante: "opcional" };
     await montar();

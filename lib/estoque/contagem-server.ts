@@ -35,6 +35,10 @@ export class ErroContagem extends Error {
 export const podeAprovarContagem = (a: Pick<AtorContagem, "permissoes" | "role">) => pode(a.permissoes, "estoque", "aprovarContagem", a.role ?? undefined);
 export const podeContar = (a: Pick<AtorContagem, "permissoes" | "role">) => pode(a.permissoes, "estoque", "contar", a.role ?? undefined);
 
+/** A empresa tem local além do principal? O que está nele sai da conta de quem conta o principal */
+export const temOutroLocal = async (db: Tx | typeof prisma, empresaId: string) =>
+  !!(await db.localEstoque.findFirst({ where: { empresaId, principal: false }, select: { id: true } }));
+
 /** O saldo do razão num momento: o `saldo_apos` do último movimento até ali (sem movimento, 0). */
 export async function saldoEm(db: Tx | typeof prisma, empresaId: string, produtoId: string, quando: Date): Promise<number> {
   const m = await db.movimentacaoEstoque.findFirst({
@@ -67,8 +71,9 @@ async function saldosCorrigidos(
   const saldos = new Map(itens.map((i) => [i.id, i.saldoSistema == null ? null : arred(Number(i.saldoSistema))] as [string, number | null]));
   const pendentes = c.situacao === "CONFERENCIA" ? itens.filter((i) => i.situacao === "PENDENTE" && i.quantidade != null && i.contadoEm) : [];
   if (!pendentes.length) return saldos;
-  if (c.localTipo === "ALMOXARIFADO" && await controlaEstoqueVeiculo(c.empresaId, db)) {
-    const contas = await contasDoAlmoxarifado(db, c.empresaId, c.id, pendentes.map((i) => ({ id: i.id, produtoId: i.produtoId, contadoEm: i.contadoEm! })));
+  const comVeiculos = await controlaEstoqueVeiculo(c.empresaId, db);
+  if (c.localTipo === "ALMOXARIFADO" && (comVeiculos || await temOutroLocal(db, c.empresaId))) {
+    const contas = await contasDoAlmoxarifado(db, c.empresaId, c.id, pendentes.map((i) => ({ id: i.id, produtoId: i.produtoId, contadoEm: i.contadoEm! })), { comVeiculos });
     for (const [id, conta] of contas) saldos.set(id, conta.esperado);
     return saldos;
   }
@@ -223,10 +228,11 @@ export async function registrarContagem(ator: AtorContagem, id: string, itens: L
     // de sempre, o saldo do razão)
     const controla = await controlaEstoqueVeiculo(ator.empresaId, tx);
     const doVeiculo = c.localTipo === "VEICULO" && !!c.veiculoId && controla;
+    const descontaLocais = c.localTipo === "ALMOXARIFADO" && (controla || await temOutroLocal(tx, ator.empresaId));
     // Decisão de 22/12: no almoxarifado, com a mesma configuração ligada, o que está nos veículos sai da conta
     const saldoDoLocal = async (itemId: string, l: LancamentoContagem, quando: Date) => {
       if (doVeiculo) return saldoSistemaDoVeiculo(tx, ator.empresaId, c.veiculoId!, l.produtoId, l.quantidade, quando);
-      if (controla && c.localTipo === "ALMOXARIFADO") return (await contasDoAlmoxarifado(tx, ator.empresaId, id, [{ id: itemId, produtoId: l.produtoId, contadoEm: quando }])).get(itemId)!.esperado;
+      if (descontaLocais) return (await contasDoAlmoxarifado(tx, ator.empresaId, id, [{ id: itemId, produtoId: l.produtoId, contadoEm: quando }], { comVeiculos: controla })).get(itemId)!.esperado;
       return saldoEm(tx, ator.empresaId, l.produtoId, quando);
     };
     const gravados: { produtoId: string; quantidade: number; ignorado?: boolean }[] = [];
@@ -278,7 +284,7 @@ export async function concluirContagem(ator: AtorContagem, id: string, agora = n
 
 /* ───────── Conferência (gestor) ───────── */
 /**
- * A conta que a conferência do almoxarifado mostra (empresa − veículos = esperado), com a placa de cada veículo. No item
+ * A conta que a conferência do almoxarifado mostra (empresa − veículos − outros locais = esperado). No item
  * já aprovado, só quando ela ainda fecha com o saldo gravado: contagem de antes da regra, ou de quando o estoque do
  * veículo estava desligado, continua mostrando o saldo com que foi aprovada.
  */
@@ -286,15 +292,18 @@ async function contasDaTela(
   c: { id: string; empresaId: string; localTipo: string }, itens: { id: string; produtoId: string; quantidade: unknown; contadoEm: Date | null; situacao: string; aprovadoEm: Date | null }[],
   saldos: Map<string, number | null>,
 ) {
-  const porItem = new Map<string, { empresa: number; veiculos: number; porVeiculo: { placa: string; quantidade: number }[] }>();
-  if (c.localTipo !== "ALMOXARIFADO" || !(await controlaEstoqueVeiculo(c.empresaId))) return { desconta: false, porItem, semContagem: [] as string[] };
+  const porItem = new Map<string, { empresa: number; veiculos: number; locais: number; porVeiculo: { placa: string; quantidade: number }[] }>();
+  const nada = { desconta: false, porItem, semContagem: [] as string[] };
+  if (c.localTipo !== "ALMOXARIFADO") return nada;
+  const comVeiculos = await controlaEstoqueVeiculo(c.empresaId);
+  if (!comVeiculos && !(await temOutroLocal(prisma, c.empresaId))) return nada;
   const contas = await contasDoAlmoxarifado(prisma, c.empresaId, c.id, itens.filter((i) => i.quantidade != null && i.contadoEm)
-    .map((i) => ({ id: i.id, produtoId: i.produtoId, contadoEm: i.contadoEm!, ate: i.situacao === "APROVADO" ? i.aprovadoEm : null })));
+    .map((i) => ({ id: i.id, produtoId: i.produtoId, contadoEm: i.contadoEm!, ate: i.situacao === "APROVADO" ? i.aprovadoEm : null })), { comVeiculos });
   const validas = [...contas].filter(([id, k]) => k.esperado === saldos.get(id));
   const ids = [...new Set(validas.flatMap(([, k]) => k.porVeiculo.map((v) => v.veiculoId)))];
   const placas = new Map((await prisma.veiculo.findMany({ where: { empresaId: c.empresaId, id: { in: ids } }, select: { id: true, placa: true } })).map((v) => [v.id, v.placa]));
   const placa = (id: string) => placas.get(id) ?? "Veículo excluído";
-  for (const [id, k] of validas) porItem.set(id, { empresa: k.empresa, veiculos: k.veiculos, porVeiculo: k.porVeiculo.map((v) => ({ placa: placa(v.veiculoId), quantidade: v.quantidade })) });
+  for (const [id, k] of validas) porItem.set(id, { empresa: k.empresa, veiculos: k.veiculos, locais: k.locais, porVeiculo: k.porVeiculo.map((v) => ({ placa: placa(v.veiculoId), quantidade: v.quantidade })) });
   const semContagem = [...new Set(validas.flatMap(([, k]) => k.porVeiculo.filter((v) => v.semContagem).map((v) => placa(v.veiculoId))))].sort();
   return { desconta: porItem.size > 0, porItem, semContagem };
 }

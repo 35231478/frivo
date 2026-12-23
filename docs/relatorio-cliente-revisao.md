@@ -38,7 +38,8 @@ gerador do PDF guardado subiu (`rel-cliente-1`), então os PDFs antigos são ref
     de data, hora e GPS; a foto deitada fica inteira;
   - 3 por linha, no celular, no tablet e na impressão, em linhas que não se partem entre páginas (até 23/12 eram 4 a
     partir do tablet; passou a 3 para a foto ficar do tamanho da do Field);
-  - grupos "Antes do serviço (3)" e "Depois do serviço (3)";
+  - grupos "Antes do serviço (3)" e "Depois do serviço (3)", cada um começando em linha nova (23/12; na página, entre
+    08/12 e 23/12, seguiam na mesma linha para gastar menos folha: DOC-05);
   - o toque abre a galeria em tela cheia (`components/ui/lightbox.tsx`, a mesma do escritório), com setas, teclado e
     deslizar o dedo;
   - no PDF, 3 por linha, a foto em pé recortada na célula 3:4 (encostada embaixo) e sem o fundo cinza.

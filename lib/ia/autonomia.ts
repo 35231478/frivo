@@ -36,6 +36,7 @@ const NATUREZA_ATE_2: readonly Natureza[] = ["dinheiro", "nota", "boleto", "mens
 export const TIPOS_AUTONOMIA = [
   "gerar_os_pmoc", "abrir_os", "agendar_visita", "renovar_contrato", "criar_cobranca", "faturar_mes", "lembrete_cobranca",
   "lancar_despesa", "dar_baixa", "mudar_vencimento", "mudar_os", "fazer_orcamento", "cadastrar",
+  "transferir", "conciliar", "emitir_boleto", "emitir_nota", "renegociar", "mudar_conta", "enviar_contador",
 ] as const;
 export type TipoAutonomia = (typeof TIPOS_AUTONOMIA)[number];
 
@@ -62,6 +63,13 @@ export const AUTONOMIA: Record<TipoAutonomia, DefAutonomia> = {
   mudar_os: { rotulo: "Editar OS", onde: "Chat: cancelar visita, prioridade, prazo e comentário", natureza: ["operacao"], temRotina: false },
   fazer_orcamento: { rotulo: "Orçamento", onde: "Chat: novo orçamento e aprovação do cliente", natureza: ["dinheiro"], temRotina: false },
   cadastrar: { rotulo: "Cadastrar", onde: "Chat: cliente, local e equipamento", natureza: ["operacao"], temRotina: false },
+  transferir: { rotulo: "Transferir entre contas", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
+  conciliar: { rotulo: "Conciliar extrato", onde: "Chat: importar, conciliar, lançar e desfazer", natureza: ["dinheiro"], temRotina: false },
+  emitir_boleto: { rotulo: "Emitir boleto", onde: "Chat: emissão e envio por e-mail", natureza: ["boleto", "mensagem"], temRotina: false },
+  emitir_nota: { rotulo: "Emitir NFS-e", onde: "Chat", natureza: ["nota"], temRotina: false },
+  renegociar: { rotulo: "Renegociar", onde: "Chat: contas vencidas do cliente", natureza: ["dinheiro"], temRotina: false },
+  mudar_conta: { rotulo: "Editar conta a pagar ou a receber", onde: "Chat: conta bancária, exclusão e anexo", natureza: ["dinheiro"], temRotina: false },
+  enviar_contador: { rotulo: "Enviar o mês ao contador", onde: "Chat", natureza: ["mensagem"], temRotina: false },
 };
 
 export const ehTipoAutonomia = (v: unknown): v is TipoAutonomia => typeof v === "string" && (TIPOS_AUTONOMIA as readonly string[]).includes(v);
@@ -141,6 +149,22 @@ export const AUTONOMIA_DA_ACAO: Record<string, TipoAutonomia> = {
   novo_cliente: "cadastrar",
   novo_local: "cadastrar",
   novo_equipamento: "cadastrar",
+  transferir: "transferir",
+  importar_extrato: "conciliar",
+  conciliar: "conciliar",
+  lancar_extrato: "conciliar",
+  desfazer_conciliacao: "conciliar",
+  gerar_boleto: "emitir_boleto",
+  enviar_boleto: "emitir_boleto",
+  emitir_nota: "emitir_nota",
+  renegociar: "renegociar",
+  trocar_conta_pagar: "mudar_conta",
+  trocar_conta_receber: "mudar_conta",
+  excluir_pagar: "mudar_conta",
+  excluir_receber: "mudar_conta",
+  anexar_pagar: "mudar_conta",
+  anexar_receber: "mudar_conta",
+  enviar_contador: "enviar_contador",
 };
 
 export const MSG_NIVEL_SEM_PREPARO = "A empresa deixou esta ação só para mostrar. Faça pela tela de origem.";

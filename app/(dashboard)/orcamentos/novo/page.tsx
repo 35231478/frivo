@@ -20,6 +20,8 @@ import { copiaDoOrcamento } from "@/lib/orcamentos/copia";
 import { tituloDoFormulario } from "@/lib/orcamentos/venda";
 import { vendaParaOFormulario } from "@/lib/orcamentos/venda-server";
 import { chaveHojeBR } from "@/lib/fuso";
+import { NovaVendaOuContrato } from "@/components/contratos/nova-venda-contrato";
+import { dadosDoNovoContrato } from "@/lib/contratos/novo-server";
 
 /** ?venda=avulsa|recorrente abre como venda: o título da aba também (lib/orcamentos/venda) */
 const tipoPedido = (venda?: string) => (venda === "avulsa" ? "AVULSA" as const : venda === "recorrente" ? "RECORRENTE" as const : undefined);
@@ -96,5 +98,10 @@ export default async function NovoOrcamentoPage({
       </ProtegerSaida>
     );
   }
-  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><OrcamentoForm mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} itemInicial={itemInicial} conversaWhatsapp={conversaWhatsapp} {...dados} /></ProtegerSaida>;
+  // Venda recorrente = o contrato, no mesmo formulário (components/contratos/nova-venda-contrato). Fora da conversa, da OS e
+  // das ocorrências: nelas o que nasce fica ligado ao orçamento
+  const soVenda = !conversaWhatsapp && !osVisivel && !ocorrencias && pode(session.user.permissoes, "contratos", "criar", session.user.role)
+    && empresaTemModulo(await modulosDesligados(empresaId), "contratos");
+  const contrato = soVenda ? await dadosDoNovoContrato(session.user) : null;
+  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaVendaOuContrato mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} itemInicial={itemInicial} conversaWhatsapp={conversaWhatsapp} contrato={contrato} {...dados} /></ProtegerSaida>;
 }

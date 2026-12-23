@@ -143,7 +143,7 @@ export async function respostaTabela(formato: FormatoTabela, r: RelatorioTabela,
   let bytes: Uint8Array;
   if (formato === "pdf") bytes = (await desenharTabela({ relatorio: r, empresa: (await empresaDoTimbre(o.quem.empresaId)) ?? { nome: o.empresa, cnpj: "", logo: o.logo }, geradoEm })).pdf;
   else if (formato === "xlsx") bytes = new Uint8Array(planilhaDaTabela(r, geradoEm));
-  else bytes = new Uint8Array(Buffer.from(gerarCsv(linhasDoCsv(r)), "utf8"));
+  else bytes = new Uint8Array(Buffer.from(gerarCsv(linhasDoCsv(r, geradoEm)), "utf8"));
   await registrarExportacao(o.quem, r.titulo, { formato, filtro: r.filtros.join("; ") });
   return respostaArquivo({ bytes, nomeArquivo: `${r.arquivo}.${formato}` }, TIPOS[formato], formato === "pdf");
 }

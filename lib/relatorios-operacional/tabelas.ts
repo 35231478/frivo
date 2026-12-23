@@ -6,14 +6,20 @@ import type { RelatorioTabela, SecaoTabela } from "@/lib/relatorios/tabela";
 import { formatarData, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
 import { lerPrazo, lerSituacaoPrazo, medidos, percentualCumprimento, PRAZOS, ROTULO_RECORTE_SITUACAO, ROTULO_SITUACAO_PRAZO, SEM_MOTIVO, SITUACOES_PRAZO, type LinhaCumprimento, type PrazoRelatado } from "@/lib/prazos/cumprimento";
 import { rotuloMotivoAtraso } from "@/lib/os/prazo-execucao";
-import { CARTOES_ATIVIDADES, ehListaOrcamento, ehListaOs, ROTULO_CARTAO, textoHorasMin, type AbaRelatorio, type ListaOrcamento, type ListaOs, type RecorteLista } from "./abas";
+import { CARTOES_ATIVIDADES, ehListaDespesa, ehListaOrcamento, ehListaOs, ehListaVeiculo, ROTULO_CARTAO, textoHorasMin, type AbaRelatorio, type ListaDespesa, type ListaOrcamento, type ListaOs, type ListaVeiculo, type RecorteLista } from "./abas";
 import { ROTULO_SITUACAO_RELATORIO } from "./atividades";
+import { ROTULO_SITUACAO as ROTULO_SITUACAO_PMOC } from "@/lib/pmoc-cumprimento";
+import { lerSituacaoPmoc, ROTULO_PMOC, SITUACOES_PMOC } from "./climatizacao";
+import type { LinhaPmocRelatorio, LinhaRetornoRelatorio, PainelClimatizacao } from "./climatizacao-server";
+import type { LinhaDespesaRelatorio, PainelDespesasNaTela } from "./despesas-server";
 import type { LinhaFormulario, PainelFormularios, PainelPontuacao } from "./formularios-server";
 import type { PainelMapa } from "./mapa-server";
+import type { NomesRelatorio } from "./opcoes-server";
 import type { LinhaOrcamentoRelatorio, PainelOrcamentos } from "./orcamentos-server";
 import type { LinhaOsRelatorio, PainelOrdens } from "./ordens-server";
 import type { PainelPrazos } from "./prazos-server";
 import type { LinhaAvaliacao, ListaDoNumero, PainelAtividades, PainelAvaliacoes, PainelColaboradores, SerieGrafico } from "./servidor";
+import type { LinhaUsoRelatorio, LinhaVeiculoRelatorio, PainelVeiculos } from "./veiculos-server";
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 /** "2026-12-20" → "20/12/2026"; "2026-12" → "dez/2026" */
@@ -191,6 +197,70 @@ export function secoesPrazos(p: PainelPrazos): SecaoTabela[] {
   ];
 }
 
+const COLUNAS_VEICULO = [{ titulo: "Placa", largura: 14 }, { titulo: "Modelo", largura: 34 }, { titulo: "Situação", largura: 18 }, { titulo: "Dias de uso", tipo: "numero" as const }, { titulo: "Tempo percorrido" }];
+/** A situação do veículo no período, como nos cartões */
+export const situacaoVeiculo = (v: Pick<LinhaVeiculoRelatorio, "usado" | "status">) => (v.usado ? "Em uso" : v.status === "MANUTENCAO" ? "Em manutenção" : "Sem uso");
+const linhaVeiculo = (v: LinhaVeiculoRelatorio) => ({ celulas: [v.placa, v.modelo, situacaoVeiculo(v), v.dias, textoHorasMin(v.horas)] });
+
+export function secoesVeiculos(p: PainelVeiculos): SecaoTabela[] {
+  return [
+    {
+      titulo: "Veículos no período", colunas: [{ titulo: "" }, { titulo: "Veículos", tipo: "numero" }],
+      linhas: [...([["Em uso", p.emUso], ["Sem uso", p.parados], ["Em manutenção", p.manutencao]] as const).map(([r, v]) => ({ celulas: [r, v] })), { celulas: ["Total", p.total], estilo: "total" as const }],
+    },
+    {
+      titulo: "Uso por veículo", vazio: VAZIO, colunas: COLUNAS_VEICULO,
+      linhas: p.veiculos.length ? [...p.veiculos.map(linhaVeiculo), { celulas: ["Total", "", "", p.usos, textoHorasMin(p.horas)], estilo: "total" as const }] : [],
+    },
+    secaoSerie("Veículos usados por dia", "Dias de uso", p.serie),
+  ];
+}
+
+export const ROTULO_DESPESA: Record<Exclude<ListaDespesa, "des-total">, string> = { "des-reembolsadas": "Reembolsada", "des-pendentes": "Pendente de reembolso", "des-empresa": "Paga pela empresa" };
+
+export function secoesDespesas(p: PainelDespesasNaTela): SecaoTabela[] {
+  const grupo = (titulo: string, coluna: string, l: PainelDespesasNaTela["porTipo"]): SecaoTabela => ({
+    titulo, vazio: VAZIO, colunas: [{ titulo: coluna }, { titulo: "Despesas", tipo: "numero" }, { titulo: "Valor (R$)", tipo: "valor" }],
+    linhas: l.length ? [...l.map((x) => ({ celulas: [x.nome, x.quantas, x.valor] })), { celulas: ["Total", p.total.quantas, p.total.valor], estilo: "total" as const }] : [],
+  });
+  return [
+    {
+      titulo: "Despesas do período", colunas: [{ titulo: "" }, { titulo: "Quantidade", tipo: "numero" }, { titulo: "Valor (R$)", tipo: "valor" }],
+      linhas: [
+        ...([["Reembolsadas", p.reembolsadas], ["Pendentes de reembolso", p.pendentes], ["Pagas pela empresa", p.empresa]] as const).map(([r, v]) => ({ celulas: [r, v.quantas, v.valor] })),
+        { celulas: ["Total do período", p.total.quantas, p.total.valor], estilo: "total" as const },
+        ...(p.orcamentos ? [{ celulas: ["Em orçamentos aprovados", p.orcamentos.quantos, p.orcamentos.valor] }] : []),
+      ],
+    },
+    grupo("Despesas por tipo", "Tipo de despesa", p.porTipo), grupo("Despesas por colaborador", "Colaborador", p.porColaborador),
+  ];
+}
+
+/** "dez/2026", "out/2026 a dez/2026" ou "até dez/2026" */
+export const textoMeses = (m: { de: string | null; ate: string }) => (m.de === m.ate ? textoPonto(m.ate) : m.de ? `${textoPonto(m.de)} a ${textoPonto(m.ate)}` : `até ${textoPonto(m.ate)}`);
+
+export function secoesClimatizacao(p: PainelClimatizacao): SecaoTabela[] {
+  const { pmoc } = p;
+  return [
+    ...(pmoc ? [{
+      titulo: `Manutenções do PMOC: ${textoMeses(pmoc.meses)}`, vazio: VAZIO, larguraPrimeiraPdf: 120,
+      colunas: [{ titulo: "Cliente", largura: 34 }, { titulo: "Local", largura: 30 }, ...SITUACOES_PMOC.map((s) => ({ titulo: ROTULO_PMOC[s], tipo: "numero" as const }))],
+      linhas: pmoc.total ? [...pmoc.locais.map((l) => ({ celulas: [l.cliente, l.local, ...SITUACOES_PMOC.map((s) => l.situacoes[s])] })), { celulas: ["Total", "", ...SITUACOES_PMOC.map((s) => pmoc.situacoes[s])], estilo: "total" as const }] : [],
+    }] : []),
+    {
+      titulo: "Equipamentos com mais retorno", vazio: VAZIO, colunas: [{ titulo: "Equipamento", largura: 36 }, { titulo: "Cliente", largura: 34 }, { titulo: "Local", largura: 26 }, { titulo: "Retornos", tipo: "numero" }],
+      linhas: p.equipamentos.map((e) => ({ celulas: [e.nome, e.cliente, e.local, e.retornos] })),
+    },
+    { titulo: "Retornos em garantia por técnico", vazio: VAZIO, colunas: [{ titulo: "Técnico", largura: 36 }, { titulo: "OS de garantia", tipo: "numero" }], linhas: p.tecnicos.map((t) => ({ celulas: [t.nome, t.quantas] })) },
+  ];
+}
+
+export const textoDias = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "dia" : "dias"}`;
+const linhaUso = (u: LinhaUsoRelatorio) => ({ celulas: [textoPonto(u.dia), u.placa, u.modelo, u.colaboradores.join(", "), u.ordens.join(", "), u.checklist ? "Feito" : "", textoHorasMin(u.horas)] });
+const linhaDespesa = (d: LinhaDespesaRelatorio) => ({ celulas: [textoPonto(d.dia), d.colaborador, d.tipo, d.descricao ?? "", d.os ?? "", d.cliente ?? "", ROTULO_DESPESA[d.situacao], d.valor] });
+const linhaPmoc = (x: LinhaPmocRelatorio) => ({ celulas: [textoPonto(x.dia), x.cliente, x.local, x.equipamento, x.servico, x.numero ?? "", ROTULO_SITUACAO_PMOC[x.situacao]] });
+const linhaRetorno = (x: LinhaRetornoRelatorio) => ({ celulas: [x.numero, x.cliente, x.local ?? "", x.equipamento ?? "", formatarData(x.aberta), x.garantia ? "Sim" : "", x.origem, x.dias === null ? "" : textoDias(x.dias), x.tecnicos.join(", ")] });
+
 const linhaOs = (o: LinhaOsRelatorio) => ({
   celulas: [o.numero, o.cliente, o.local ?? "", o.tipo ?? "", o.colaboradores.join(", "), LABELS_STATUS_OS[o.status] ?? o.status, formatarData(o.abertura), o.conclusao ? formatarData(o.conclusao) : ""],
 });
@@ -226,6 +296,16 @@ export function secoesLista(titulo: string, l: ListaDoNumero): SecaoTabela[] {
       linhas: l.total ? [...l.linhas.map(linhaOrcamento), { celulas: ["Total", "", "", "", "", "", l.valores.servicos, l.valores.produtos, l.valores.total], estilo: "total" as const }] : [],
     }];
   }
+  const lista = (colunas: SecaoTabela["colunas"], linhas: SecaoTabela["linhas"]): SecaoTabela[] => [{ titulo, vazio: VAZIO, larguraPrimeiraPdf: 80, colunas, linhas }];
+  if (l.tipo === "veiculos") return lista(COLUNAS_VEICULO, l.linhas.map(linhaVeiculo));
+  if (l.tipo === "usos") return lista([{ titulo: "Dia", largura: 14 }, { titulo: "Placa", largura: 14 }, { titulo: "Modelo", largura: 26 }, { titulo: "Colaboradores", largura: 34 }, { titulo: "OS", largura: 26 }, { titulo: "Checklist", largura: 12 }, { titulo: "Tempo percorrido", largura: 16 }],
+    l.total ? [...l.linhas.map(linhaUso), { celulas: ["Total", "", "", "", "", "", textoHorasMin(l.horas)], estilo: "total" }] : []);
+  if (l.tipo === "despesas") return lista([{ titulo: "Data", largura: 14 }, { titulo: "Colaborador", largura: 28 }, { titulo: "Tipo", largura: 20 }, { titulo: "Descrição", largura: 34 }, { titulo: "OS", largura: 14 }, { titulo: "Cliente", largura: 30 }, { titulo: "Situação", largura: 22 }, { titulo: "Valor (R$)", tipo: "valor" }],
+    l.total ? [...l.linhas.map(linhaDespesa), { celulas: ["Total", "", "", "", "", "", "", l.valor], estilo: "total" }] : []);
+  if (l.tipo === "pmoc") return lista([{ titulo: "Data", largura: 14 }, { titulo: "Cliente", largura: 32 }, { titulo: "Local", largura: 26 }, { titulo: "Equipamento", largura: 32 }, { titulo: "Serviço", largura: 24 }, { titulo: "OS", largura: 14 }, { titulo: "Situação", largura: 16 }], l.linhas.map(linhaPmoc));
+  if (l.tipo === "retornos" || l.tipo === "garantias") return lista([
+    { titulo: "OS", largura: 14 }, { titulo: "Cliente", largura: 32 }, { titulo: "Local", largura: 24 }, { titulo: "Equipamento", largura: 30 }, { titulo: "Abertura", largura: 14 }, { titulo: "Garantia", largura: 10 },
+    { titulo: "OS anterior", largura: 14 }, { titulo: "Depois de", largura: 12 }, { titulo: "Quem fez", largura: 30 }], l.linhas.map(linhaRetorno));
   if (l.tipo === "prazos") return [{ titulo, vazio: VAZIO, larguraPrimeiraPdf: 80, colunas: COLUNAS_PRAZO, linhas: l.linhas.map(linhaPrazo) }];
   if (l.tipo === "avaliacoes") return [{ titulo, vazio: VAZIO, larguraPrimeiraPdf: 80, colunas: COLUNAS_AVALIACAO, linhas: l.linhas.map(linhaAvaliacao) }];
   return [{
@@ -246,10 +326,14 @@ export function secoesLista(titulo: string, l: ListaDoNumero): SecaoTabela[] {
 const ROTULO_LISTA_OS: Record<ListaOs, string> = { "os-abertas": "OS abertas", "os-concluidas": "OS concluídas", "os-atrasadas": "OS atrasadas" };
 const ROTULO_LISTA_ORCAMENTO: Record<ListaOrcamento, string> = {
   "orc-aprovados": "Orçamentos aprovados", "orc-recusados": "Orçamentos recusados", "orc-produtos": "Orçamentos aprovados com produtos", "orc-servicos": "Orçamentos aprovados com serviços",
+  "orc-despesas": "Orçamentos aprovados com despesas",
 };
 
+const ROTULO_LISTA_VEICULO: Record<ListaVeiculo, string> = { "vei-uso": "Veículos em uso", "vei-parados": "Veículos sem uso no período", "vei-manutencao": "Veículos em manutenção", "vei-todos": "Veículos", "vei-usos": "Dias de uso" };
+const ROTULO_LISTA_DESPESA: Record<ListaDespesa, string> = { "des-total": "Despesas do período", "des-reembolsadas": "Despesas reembolsadas", "des-pendentes": "Despesas pendentes de reembolso", "des-empresa": "Despesas pagas pela empresa" };
+
 /** O nome da lista aberta: "Concluídas · 20/12/2026", "Avaliações · Nota 5", "Concluídas · Marcos Silva" */
-export function tituloDaLista(r: RecorteLista, nomes: { colab?: string | null; tipo?: string | null; form?: string | null; pergunta?: string | null; local?: string | null }): string {
+export function tituloDaLista(r: RecorteLista, nomes: { colab?: string | null; tipo?: string | null; form?: string | null; pergunta?: string | null; local?: string | null; veiculo?: string | null; categoria?: string | null; equipamento?: string | null }): string {
   if (r.lista === "formularios" || r.lista === "pontuados") {
     return [r.lista === "pontuados" ? "Formulários avaliados" : "Formulários respondidos", nomes.form, nomes.pergunta, r.valor, nomes.colab].filter(Boolean).join(" · ");
   }
@@ -260,14 +344,25 @@ export function tituloDaLista(r: RecorteLista, nomes: { colab?: string | null; t
   }
   if (ehListaOs(r.lista)) return [ROTULO_LISTA_OS[r.lista], nomes.tipo, em].filter(Boolean).join(" · ");
   if (ehListaOrcamento(r.lista)) return [ROTULO_LISTA_ORCAMENTO[r.lista], em].filter(Boolean).join(" · ");
+  if (ehListaVeiculo(r.lista)) return [ROTULO_LISTA_VEICULO[r.lista], nomes.veiculo, em].filter(Boolean).join(" · ");
+  if (ehListaDespesa(r.lista)) return [ROTULO_LISTA_DESPESA[r.lista], nomes.categoria, nomes.colab].filter(Boolean).join(" · ");
+  if (r.lista === "pmoc") { const sit = lerSituacaoPmoc(r.sit); return ["Manutenções do PMOC", sit && ROTULO_PMOC[sit], nomes.local].filter(Boolean).join(" · "); }
+  if (r.lista === "retornos") return ["Retornos", nomes.equipamento].filter(Boolean).join(" · ");
+  if (r.lista === "garantias") return ["OS de garantia", nomes.colab].filter(Boolean).join(" · ");
   const base = r.lista === "avaliacoes" ? "Avaliações" : r.lista === "periodo" ? "Atividades do período" : `Atividades ${ROTULO_CARTAO[r.lista].toLowerCase()}`;
   return [base, r.nota && `Nota ${r.nota}`, nomes.tipo, nomes.local, nomes.colab, r.em && textoPonto(r.em)].filter(Boolean).join(" · ");
 }
+
+/** Os nomes que vão no título da lista: os do recorte, não os dos filtros da tela */
+export const nomesDaListaAberta = (n: NomesRelatorio) => ({
+  form: n.form, pergunta: n.pergunta, local: n.local, colab: n.listaColab, tipo: n.listaTipo, veiculo: n.listaVeiculo, categoria: n.listaCategoria, equipamento: n.listaEquipamento,
+});
 
 export const TITULO_ABA: Record<AbaRelatorio, string> = {
   atividades: "Relatório de atividades", avaliacoes: "Relatório de avaliações", colaboradores: "Relatório de colaboradores",
   formularios: "Relatório de formulários", pontuacao: "Pontuação de formulários", mapa: "Mapa de calor das atividades",
   orcamentos: "Relatório de orçamentos", ordens: "Relatório de ordens de serviço", prazos: "Cumprimento de prazos",
+  veiculos: "Relatório de veículos", despesas: "Relatório de despesas", climatizacao: "Relatório de climatização",
 };
 
 export function relatorioTabela(aba: AbaRelatorio, titulo: string | null, secoes: SecaoTabela[], filtros: string[], dia: string): RelatorioTabela {

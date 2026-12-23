@@ -21,6 +21,9 @@ export const ABAS = [
   { id: "orcamentos", label: "Orçamentos" },
   { id: "ordens", label: "Ordens de serviço" },
   { id: "prazos", label: "Prazos" },
+  { id: "veiculos", label: "Veículos" },
+  { id: "despesas", label: "Despesas" },
+  { id: "climatizacao", label: "Climatização" },
 ] as const;
 export type AbaRelatorio = (typeof ABAS)[number]["id"];
 
@@ -30,12 +33,15 @@ export const lerAba = (v: string | string[] | undefined): AbaRelatorio => {
 };
 
 /** Os filtros da tela. Trocar de aba mantém todos; cada aba mostra e usa os seus (`filtrosDaAba`) */
-export const PARAMS_FILTRO = ["clienteId", "tecnicoId", "tipoOsId", "vendedorId", "contratoId"] as const;
+export const PARAMS_FILTRO = ["clienteId", "tecnicoId", "tipoOsId", "vendedorId", "contratoId", "veiculoId", "categoria"] as const;
 export type ParamFiltro = (typeof PARAMS_FILTRO)[number];
 
 /** O orçamento não tem colaborador nem tipo de OS: a aba filtra pelo vendedor. Os prazos são os do contrato. */
-export const filtrosDaAba = (aba: AbaRelatorio): readonly ParamFiltro[] =>
-  aba === "orcamentos" ? ["clienteId", "vendedorId"] : aba === "prazos" ? ["clienteId", "contratoId", "tecnicoId", "tipoOsId"] : ["clienteId", "tecnicoId", "tipoOsId"];
+const FILTROS_DA_ABA: Partial<Record<AbaRelatorio, readonly ParamFiltro[]>> = {
+  orcamentos: ["clienteId", "vendedorId"], prazos: ["clienteId", "contratoId", "tecnicoId", "tipoOsId"],
+  veiculos: ["tecnicoId", "veiculoId"], despesas: ["clienteId", "tecnicoId", "categoria"], climatizacao: ["clienteId", "tecnicoId"],
+};
+export const filtrosDaAba = (aba: AbaRelatorio): readonly ParamFiltro[] => FILTROS_DA_ABA[aba] ?? ["clienteId", "tecnicoId", "tipoOsId"];
 
 export interface FiltrosRelatorio {
   periodo: Periodo;
@@ -46,6 +52,9 @@ export interface FiltrosRelatorio {
   /** O vendedor do orçamento (aba Orçamentos) e o contrato da OS (aba Prazos) */
   vendedorId: string | null;
   contratoId: string | null;
+  /** O veículo (aba Veículos) e o tipo de despesa (aba Despesas) */
+  veiculoId: string | null;
+  categoria: string | null;
 }
 
 /** A atividade sem tipo de OS (a fatia "Sem tipo" da distribuição) */
@@ -60,6 +69,7 @@ export function lerFiltros(sp: ParamsUrl, agora: Date): FiltrosRelatorio {
     periodo: lerPeriodo(sp, agora, { permitirTodos: true, padrao: "7d" }),
     clienteId: texto("clienteId"), tecnicoId: texto("tecnicoId"), tipoOsId: texto("tipoOsId"),
     vendedorId: texto("vendedorId"), contratoId: texto("contratoId"),
+    veiculoId: texto("veiculoId"), categoria: texto("categoria"),
   };
 }
 
@@ -100,16 +110,23 @@ export const ROTULO_CARTAO: Record<CartaoAtividades, string> = {
 /**
  * `periodo`: todas as atividades do período (a distribuição por tipo de OS e o mapa) · `avaliacoes`: as OS avaliadas ·
  * `formularios`: os formulários respondidos · `pontuados`: os respondidos que valem pontos ·
- * `os-*`: as ordens de serviço · `orc-*`: os orçamentos · `prazos`: as OS com prazo
+ * `os-*`: as ordens de serviço · `orc-*`: os orçamentos · `prazos`: as OS com prazo · `vei-*`: os veículos (e `vei-usos`,
+ * os dias de uso) · `des-*`: as despesas de campo · `pmoc`: as manutenções do plano · `retornos` e `garantias`: as OS que voltaram
  */
 export const LISTAS_OS = ["os-abertas", "os-concluidas", "os-atrasadas"] as const;
 export type ListaOs = (typeof LISTAS_OS)[number];
-export const LISTAS_ORCAMENTO = ["orc-aprovados", "orc-recusados", "orc-produtos", "orc-servicos"] as const;
+export const LISTAS_ORCAMENTO = ["orc-aprovados", "orc-recusados", "orc-produtos", "orc-servicos", "orc-despesas"] as const;
 export type ListaOrcamento = (typeof LISTAS_ORCAMENTO)[number];
-export const LISTAS = [...CARTOES_ATIVIDADES, "periodo", "avaliacoes", "formularios", "pontuados", ...LISTAS_OS, ...LISTAS_ORCAMENTO, "prazos"] as const;
+export const LISTAS_VEICULO = ["vei-uso", "vei-parados", "vei-manutencao", "vei-todos", "vei-usos"] as const;
+export type ListaVeiculo = (typeof LISTAS_VEICULO)[number];
+export const LISTAS_DESPESA = ["des-total", "des-reembolsadas", "des-pendentes", "des-empresa"] as const;
+export type ListaDespesa = (typeof LISTAS_DESPESA)[number];
+export const LISTAS = [...CARTOES_ATIVIDADES, "periodo", "avaliacoes", "formularios", "pontuados", ...LISTAS_OS, ...LISTAS_ORCAMENTO, "prazos", ...LISTAS_VEICULO, ...LISTAS_DESPESA, "pmoc", "retornos", "garantias"] as const;
 export type ListaRelatorio = (typeof LISTAS)[number];
 export const ehListaOs = (l: ListaRelatorio): l is ListaOs => (LISTAS_OS as readonly string[]).includes(l);
 export const ehListaOrcamento = (l: ListaRelatorio): l is ListaOrcamento => (LISTAS_ORCAMENTO as readonly string[]).includes(l);
+export const ehListaVeiculo = (l: ListaRelatorio): l is ListaVeiculo => (LISTAS_VEICULO as readonly string[]).includes(l);
+export const ehListaDespesa = (l: ListaRelatorio): l is ListaDespesa => (LISTAS_DESPESA as readonly string[]).includes(l);
 
 /** O recorte de uma lista além dos filtros da tela */
 export interface RecorteLista {
@@ -129,16 +146,20 @@ export interface RecorteLista {
   valor?: string | null;
   /** O mapa: o id do local, COM_LOCAL (as que estão no mapa) ou SEM_LOCAL (as que não têm o endereço no mapa) */
   local?: string | null;
-  /** Os prazos (lib/prazos/cumprimento): qual deles, em que situação e com que motivo */
+  /** Os prazos (lib/prazos/cumprimento): qual deles, em que situação e com que motivo. `sit` é também a situação no PMOC */
   prazo?: string | null;
   sit?: string | null;
   motivo?: string | null;
+  /** O veículo da linha, o tipo de despesa da barra e o equipamento que voltou */
+  veiculo?: string | null;
+  cat?: string | null;
+  equip?: string | null;
 }
 export const COM_LOCAL = "com";
 export const SEM_LOCAL = "sem";
 
 /** O recorte que vai no endereço, além de `lista` */
-const RECORTES = ["em", "nota", "colab", "tipo", "form", "campo", "valor", "local", "prazo", "sit", "motivo"] as const;
+const RECORTES = ["em", "nota", "colab", "tipo", "form", "campo", "valor", "local", "prazo", "sit", "motivo", "veiculo", "cat", "equip"] as const;
 
 const RE_EM = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 
@@ -150,7 +171,7 @@ export function lerLista(sp: ParamsUrl): RecorteLista | null {
   return {
     lista, em: RE_EM.test(um(sp.em)) ? um(sp.em) : null, nota: Number.isInteger(nota) && nota >= 1 && nota <= 5 ? nota : null,
     colab: um(sp.colab).slice(0, 64) || null, tipo: um(sp.tipo).slice(0, 64) || null,
-    ...Object.fromEntries((["form", "campo", "valor", "local", "prazo", "sit", "motivo"] as const).flatMap((k) => { const v = um(sp[k]).slice(0, 300); return v ? [[k, v]] : []; })),
+    ...Object.fromEntries((["form", "campo", "valor", "local", "prazo", "sit", "motivo", "veiculo", "cat", "equip"] as const).flatMap((k) => { const v = um(sp[k]).slice(0, 300); return v ? [[k, v]] : []; })),
   };
 }
 

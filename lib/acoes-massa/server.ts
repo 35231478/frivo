@@ -12,7 +12,7 @@ import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
 import { LABELS_STATUS_VEICULO, TIPOS_VEICULO, lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
 import { LABELS_FUNCAO, LABELS_STATUS_COLABORADOR, lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
-import { whereClientes, whereContratos, whereFornecedoresAvulsos, whereMedicoes, whereOrcamentos } from "@/lib/listas/filtros";
+import { spDaListaContratos, whereClientes, whereContratos, whereFornecedoresAvulsos, whereMedicoes, whereOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo } from "@/lib/periodo";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
@@ -178,7 +178,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     case "contratos": {
       // "Vencendo" usa os dias de aviso da empresa, como a lista
       const dias = sp.status === "VENCENDO" ? await diasAvisoContratoDaEmpresa(empresaId) : undefined;
-      const where = whereContratos(empresaId, sp, new Date(), dias);
+      const where = whereContratos(empresaId, spDaListaContratos(sp), new Date(), dias);
       return pegar(prisma.contrato.findMany({ where, select: { id: true }, take }), prisma.contrato.count({ where }));
     }
     case "veiculos": {

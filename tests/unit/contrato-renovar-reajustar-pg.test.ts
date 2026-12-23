@@ -1,0 +1,167 @@
+/**
+ * 386 (auditoria do Conta Azul): Renovar e Reajustar na mesma gaveta, com percentual avulso, num PostgreSQL real.
+ *
+ *  - longe do aniversário, o percentual digitado entra como reajuste avulso: valor, itens e previsões do mês atual em
+ *    diante; o aniversário seguinte continua valendo; o Desfazer volta tudo;
+ *  - com o aniversário em aberto, é ele que se decide com o percentual digitado (o ano não pede reajuste outra vez);
+ *  - junto da renovação, na mesma chamada; o que já virou cobrança e a parcela com valor combinado não mudam;
+ *  - valor mudou no meio, contrato que pede aceite, sem permissão e outra empresa: recusa, sem gravar.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { montarPermissoes, type Permissoes } from "@/lib/permissoes";
+import { partesBR } from "@/lib/fuso";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_renovar_reajustar_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+
+const EDITA = montarPermissoes({ contratos: ["visualizar", "editar"] });
+const como = (permissoes: Permissoes = EDITA, empresaId = "e1") => {
+  sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: empresaId === "e1" ? "Ana Souza" : "Beto", email: "x@x.com", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
+};
+
+async function reajuste(id: string, corpo: unknown) {
+  const mod = await import("@/app/api/contratos/[id]/reajuste/route");
+  const req = new NextRequest("http://localhost/api/contratos/x/reajuste", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  const res: Response = await mod.POST(req, { params: Promise.resolve({ id }) });
+  return { status: res.status, json: await res.json().catch(() => null) };
+}
+
+describe.skipIf(!URL_PG)("386 — Renovar e reajustar com percentual avulso (PostgreSQL real)", () => {
+  let prisma: any;
+  let desfazivel: (empresaId: string, contratoId: string) => Promise<{ id: string; ano: number | null } | null>;
+  const agora = partesBR(new Date());
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    process.env.DATABASE_URL = url;
+    process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+    ({ reajusteDesfazivel: desfazivel } = await import("@/lib/contratos/reajuste-server"));
+    await import("@/app/api/contratos/[id]/reajuste/route");
+
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Clima Total", cnpj: "12.345.678/0001-90", email: "e@x.com" },
+      { id: "e2", nome: "Outra", cnpj: "98.765.432/0001-10", email: "o@x.com" },
+    ] });
+    await prisma.usuario.createMany({ data: [
+      { id: "uA", empresaId: "e1", nome: "Ana Souza", email: "ana@x.com", senha: "x" },
+      { id: "uB", empresaId: "e2", nome: "Beto", email: "beto@x.com", senha: "x" },
+    ] });
+    await prisma.cliente.createMany({ data: [{ id: "c1", empresaId: "e1", nome: "Hospital Santa Clara", cpfCnpj: "1" }] });
+  }, 240_000);
+
+  afterAll(async () => {
+    if (!URL_PG) return;
+    await prisma.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
+    await prisma.$disconnect();
+  });
+
+  // O contrato começou há 18 meses: o aniversário mais perto fica a 6 meses de hoje (nem devido há pouco, nem chegando)
+  const mesesAtras = (n: number, dia = 1) => new Date(Date.UTC(agora.ano, agora.mes - n, dia));
+  const fim = (meses: number) => new Date(Date.UTC(agora.ano, agora.mes + meses, 0));
+  const chave = (d: Date) => d.toISOString().slice(0, 10);
+  const criar = (id: string, extra: Record<string, unknown> = {}) => prisma.contrato.create({ data: {
+    id, empresaId: "e1", clienteId: "c1", numero: id.toUpperCase(), tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL", diaFaturamento: 1,
+    valorMensal: 1000, dataInicio: mesesAtras(18), dataFim: fim(4), reajusteAtivo: false,
+    itens: { create: [{ descricao: "Manutenção", quantidade: 2, valorUnitario: 300, ordem: 0 }, { descricao: "Plantão", quantidade: 1, valorUnitario: 400, ordem: 1 }] }, ...extra,
+  } });
+  const previsao = (id: string, contratoId: string, mais: number, extra: Record<string, unknown> = {}) => {
+    const d = new Date(Date.UTC(agora.ano, agora.mes + mais, 1));
+    return prisma.contaReceber.create({ data: { id, empresaId: "e1", clienteId: "c1", contratoId, refAno: d.getUTCFullYear(), refMes: d.getUTCMonth() + 1, dataVencimento: d, numero: id, descricao: "Mensalidade", valor: 1000, status: "PREVISTO", ...extra } });
+  };
+  const valorDe = async (id: string) => Number((await prisma.contrato.findUnique({ where: { id }, select: { valorMensal: true } })).valorMensal);
+  const conta = async (id: string) => Number((await prisma.contaReceber.findUnique({ where: { id }, select: { valor: true } })).valor);
+  async function renovar(id: string, corpo: unknown) {
+    const mod = await import("@/app/api/contratos/[id]/renovacao/route");
+    const req = new NextRequest("http://localhost/api/contratos/x/renovacao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    const res: Response = await mod.POST(req, { params: Promise.resolve({ id }) });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  }
+  const PCT = { indice: "PERCENTUAL_FIXO", percentual: 10, valorEsperado: 1000 };
+
+  beforeEach(async () => {
+    await prisma.contaReceber.deleteMany({});
+    await prisma.reajusteContrato.deleteMany({});
+    await prisma.contrato.deleteMany({});
+    como();
+  });
+
+  it("avulso: valor, itens e previsões do mês em diante; o cobrado não muda; sem aniversário decidido; Desfazer volta tudo", async () => {
+    await criar("ct1");
+    await previsao("p0", "ct1", 0, { status: "A_RECEBER" });
+    await previsao("p1", "ct1", 1); await previsao("p2", "ct1", 2);
+    const r = await reajuste("ct1", { acao: "PERCENTUAL", ...PCT });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(r.json.texto).toContain("Reajuste de 10% aplicado");
+    expect(await valorDe("ct1")).toBe(1100);
+    const itens = await prisma.contratoItem.findMany({ where: { contratoId: "ct1" }, orderBy: { ordem: "asc" } });
+    expect(itens.map((i: any) => Number(i.valorUnitario))).toEqual([330, 440]);
+    expect([await conta("p0"), await conta("p1"), await conta("p2")]).toEqual([1000, 1100, 1100]);
+    const h = await prisma.reajusteContrato.findMany({ where: { contratoId: "ct1" } });
+    expect(h.map((x: any) => [x.situacao, x.anoReferencia, Number(x.percentual), x.usuarioId])).toEqual([["APLICADO", null, 10, "uA"]]);
+
+    expect(await desfazivel("e1", "ct1")).toEqual({ id: h[0].id, ano: null });
+    const d = await reajuste("ct1", { acao: "DESFAZER", ano: null });
+    expect(d.status, JSON.stringify(d.json)).toBe(200);
+    expect(d.json.texto).toMatch(/^Reajuste desfeito: o contrato volta a R\$\s?1\.000,00\.$/);
+    expect(await valorDe("ct1")).toBe(1000);
+    expect([await conta("p0"), await conta("p1"), await conta("p2")]).toEqual([1000, 1000, 1000]);
+    expect((await prisma.contratoItem.findMany({ where: { contratoId: "ct1" }, orderBy: { ordem: "asc" } })).map((i: any) => Number(i.valorUnitario))).toEqual([300, 400]);
+    expect(await desfazivel("e1", "ct1")).toBeNull();
+  });
+
+  it("com o aniversário em aberto, o percentual digitado decide aquele ano: não pede outra vez", async () => {
+    // Começou há 12 meses: o aniversário é este mês
+    await criar("ct2", { dataInicio: mesesAtras(12), reajusteAtivo: true, reajusteIndice: "IPCA", reajustePercentual: null });
+    const r = await reajuste("ct2", { acao: "PERCENTUAL", ...PCT, indice: "IPCA", percentual: 4.5 });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(await valorDe("ct2")).toBe(1045);
+    const h = await prisma.reajusteContrato.findFirst({ where: { contratoId: "ct2" } });
+    expect([h.anoReferencia, h.mesReferencia, h.indice]).toEqual([agora.ano, agora.mes + 1, "IPCA"]);
+    const { listarReajustes } = await import("@/lib/contratos/reajuste-server");
+    expect((await listarReajustes("e1")).filter((l) => l.contratoId === "ct2")).toEqual([]);
+  });
+
+  it("junto da renovação: a vigência nova, as previsões novas já no valor novo e o texto no histórico", async () => {
+    await criar("ct3");
+    await previsao("q1", "ct3", 1);
+    const novo = chave(fim(16));
+    const r = await renovar("ct3", { fimNovo: novo, fimEsperado: chave(fim(4)), reajuste: PCT });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(r.json.reajuste.texto).toContain("Reajuste de 10% aplicado");
+    const c = await prisma.contrato.findUnique({ where: { id: "ct3" } });
+    expect([chave(c.dataFim), Number(c.valorMensal)]).toEqual([novo, 1100]);
+    expect(await conta("q1")).toBe(1100);
+    const abertas = await prisma.contaReceber.findMany({ where: { contratoId: "ct3", status: "PREVISTO" }, select: { valor: true } });
+    expect(new Set(abertas.map((x: any) => Number(x.valor)))).toEqual(new Set([1100]));
+    const hist = await prisma.contratoHistoricoStatus.findFirst({ where: { contratoId: "ct3" } });
+    expect(hist.motivo).toContain("Reajuste de 10% aplicado");
+  });
+
+  it("recusas: o valor mudou, pede aceite, encerrado, percentual inválido, sem permissão e outra empresa; nada gravado", async () => {
+    await criar("ct4"); await criar("ct5", { reajusteExigeAceite: true }); await criar("ct6", { status: "ENCERRADO" });
+    const p = { acao: "PERCENTUAL", ...PCT };
+    const mudou = await reajuste("ct4", { ...p, valorEsperado: 900 });
+    expect([mudou.status, mudou.json.erro]).toEqual([409, expect.stringContaining("O valor do contrato mudou")]);
+    const aceite = await reajuste("ct5", p);
+    expect([aceite.status, aceite.json.erro]).toEqual([409, expect.stringContaining("aceite do cliente")]);
+    expect((await reajuste("ct6", p)).status).toBe(409);
+    expect((await reajuste("ct4", { ...p, percentual: 0 })).status).toBe(400);
+    expect((await reajuste("ct4", { ...p, percentual: 120 })).status).toBe(400);
+    como(montarPermissoes({ contratos: ["visualizar"] }));
+    expect((await reajuste("ct4", p)).status).toBe(403);
+    como(EDITA, "e2");
+    expect((await reajuste("ct4", p)).status).toBe(404);
+    expect(await prisma.reajusteContrato.count()).toBe(0);
+    expect([await valorDe("ct4"), await valorDe("ct5"), await valorDe("ct6")]).toEqual([1000, 1000, 1000]);
+  });
+});

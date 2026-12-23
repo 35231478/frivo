@@ -13,7 +13,8 @@ import { controlaEstoqueVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
 import { arred } from "@/lib/estoque/regras";
 import { textoComErros } from "@/lib/importacao/erro-linha";
 import type { Tabela } from "@/lib/folha/planilha";
-import { ErroContagem, podeAprovarContagem, saldoEm, type AtorContagem } from "@/lib/estoque/contagem-server";
+import { contasDoAlmoxarifado } from "@/lib/estoque/contagem-almoxarifado";
+import { ErroContagem, podeAprovarContagem, saldoEm, temOutroLocal, type AtorContagem } from "@/lib/estoque/contagem-server";
 import { lerInventario, type LeituraInventario, type ProdutoDoInventario } from "@/lib/estoque/inventario-planilha";
 import { numeroContagem } from "@/lib/estoque/contagem";
 
@@ -82,7 +83,12 @@ export async function criarInventarioPorPlanilha(ator: AtorContagem, e: EscopoIn
     // A17: no veículo com o estoque do veículo ligado, compara com o saldo DO VEÍCULO (a primeira contagem vira a base)
     const doVeiculo = esc.localTipo === "VEICULO" && !!esc.veiculoId && await controlaEstoqueVeiculo(empresaId, tx);
     const saldosVeiculo = doVeiculo ? await saldosDoVeiculo(empresaId, esc.veiculoId!, ids, tx, agora) : null;
+    // Os veículos (com o estoque deles ligado) e os outros locais saem da conta de quem conta o almoxarifado
+    const comVeiculos = await controlaEstoqueVeiculo(empresaId, tx);
+    const contas = esc.localTipo === "ALMOXARIFADO" && (comVeiculos || await temOutroLocal(tx, empresaId))
+      ? await contasDoAlmoxarifado(tx, empresaId, c.id, ids.map((id) => ({ id, produtoId: id, contadoEm: agora })), { comVeiculos }) : null;
     const saldo = async (produtoId: string, contado: number) => {
+      if (contas) return contas.get(produtoId)!.esperado;
       if (saldosVeiculo) return saldosVeiculo.get(produtoId) ?? arred(contado);
       return saldoEm(tx, empresaId, produtoId, agora);
     };
