@@ -13,7 +13,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
+import { salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/salvar-cadastro";
 import { BANCOS, CODIGO_INTER, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
 import {
   BANDEIRAS, MODALIDADES, ROTULO_BANDEIRA, ROTULO_MODALIDADE, ROTULO_TIPO, TIPOS_DESTAQUE, TIPOS_OUTRAS,

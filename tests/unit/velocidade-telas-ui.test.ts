@@ -4,6 +4,7 @@
  * painel abre, sem perder o nome do já escolhido, e a lista comprida completa sozinha.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { PEDACO, PRIMEIRAS, useAosPoucos } from "@/lib/ui/aos-poucos";
@@ -82,6 +83,25 @@ describe("muitos campos de cliente na mesma tela (Conciliação)", () => {
     await act(async () => { root.render(createElement(CadastrosCompartilhados, null, ...campos)); }); await esperar();
     expect(pedidos).toEqual(["/api/escolha-cadastro?papel=cliente"]);
     expect(caixa.textContent!.match(/Hospital Santa Luzia/g)).toHaveLength(30);
+  });
+});
+
+describe("o que cada tela carrega", () => {
+  it("a tabela de quem baixa a planilha é igual ao registro dos cadastros", async () => {
+    const { PERMISSOES_EXPORTACAO } = await import("@/lib/importacao/permissoes-exportacao");
+    const { CADASTROS } = await import("@/lib/cadastros/registro");
+    for (const c of ["categorias-financeiras", "centros-custo", "contas-bancarias"] as const) expect(PERMISSOES_EXPORTACAO[c]).toEqual(CADASTROS[c].permissoes.listar);
+  });
+
+  it("o campo de cadastro não traz a tela de cadastros nem a importação de planilha", () => {
+    for (const f of ["components/cadastros/editores/editor-conta-financeira.tsx", "components/cadastros/salvar-cadastro.ts", "components/cadastros/seletor-cadastro.tsx", "components/cadastros/campo-cadastro.tsx"])
+      expect(readFileSync(f, "utf8"), f).not.toMatch(/^import (?!type).*(cadastro-padrao|importacao\/)/m);
+  });
+
+  it("o valor em reais sai igual com o formatador único", async () => {
+    const { formatarMoeda } = await import("@/lib/utils");
+    for (const v of [0, -0.001, 0.004, 0.005, -1234.5, 1e9, 19.999]) expect(formatarMoeda(v)).toBe(new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Math.abs(v) < 0.005 ? 0 : v));
+    expect(formatarMoeda(null)).toBe("—");
   });
 });
 

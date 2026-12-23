@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Enviados } from "@/lib/ui/texto-na-hora";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 
 export type Visao = "lista" | "cards";
@@ -72,13 +73,17 @@ export function useListagemUrl({ chave, qAtual, paramBusca = "q", lembrarFiltros
   }
 
   // Busca com debounce (servidor)
+  const enviados = useRef(new Enviados()).current;
   useEffect(() => {
-    if (busca.trim() === qAtual) return;
-    const t = setTimeout(() => navegar({ [paramBusca]: busca.trim() || null }), DEBOUNCE_BUSCA_MS);
+    const termo = busca.trim();
+    if (termo === (enviados.ultimo ?? qAtual)) return;
+    const t = setTimeout(() => { enviados.mandar(termo); navegar({ [paramBusca]: termo || null }); }, DEBOUNCE_BUSCA_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busca]);
-  useEffect(() => { setBusca(qAtual); }, [qAtual]);
+  // A resposta de uma busca que chega com a pessoa ainda digitando (4G) não apaga as letras que vieram depois dela
+  useEffect(() => { if (!enviados.ehEco(qAtual)) setBusca(qAtual); }, [qAtual, enviados]);
+  useEffect(() => { if (!pendente) enviados.esquecer(); }, [pendente, enviados]);
 
   function limpar() {
     setBusca("");

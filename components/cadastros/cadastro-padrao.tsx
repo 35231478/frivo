@@ -32,6 +32,7 @@ import { CampoBusca, ListaVazia, Paginacao, SkeletonLista, sugerirPorUrl } from 
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
+import { salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/salvar-cadastro";
 import { GavetaImportacao, ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
 import { ehEntidadeImportacao, PERMISSOES_EXPORTACAO, type EntidadeImportacao } from "@/lib/importacao/entidades";
@@ -52,7 +53,7 @@ import { opcoesCadastro } from "@/lib/cadastros/opcoes";
  * ordenação pelo cabeçalho e cartões no celular. Tudo na URL (?aba=&q=&pagina=&por=&ordem=&dir=):
  * o "selecionar todos do filtro" usa o mesmo filtro no servidor (paginação/ordem não contam).
  */
-export type ItemCadastroTela = Record<string, any> & { id: string; nome: string; ativo: boolean };
+export { salvarCadastro, type ItemCadastroTela };
 type Item = ItemCadastroTela;
 
 /** Editor próprio (perfis, modelos de encargos, usuários): abre/fecha e grava pela rota genérica. */
@@ -101,19 +102,6 @@ export interface GrupoFormProps {
   copiaDe?: ItemCadastroTela | null;
 }
 
-/** Grava pela rota genérica (POST cria / PATCH edita) — usado pelos editores próprios. */
-export async function salvarCadastro(entidade: EntidadeCadastro, id: string | null, corpo: Record<string, unknown>):
-  Promise<{ ok: true; item: Item } | { ok: false; erro: string; campos?: Record<string, string> }> {
-  try {
-    const res = await fetch(id ? `/api/cadastros/${entidade}/${id}` : `/api/cadastros/${entidade}`, {
-      method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
-    });
-    const d = await res.json().catch(() => null);
-    // `campos` (ERRO NO CAMPO): o editor próprio marca o campo certo (e-mail de login em uso, nome repetido…)
-    if (!res.ok || !d?.id) return { ok: false, erro: d?.erro ?? "Não foi possível salvar.", ...(d?.campos ? { campos: d.campos } : {}) };
-    return { ok: true, item: d };
-  } catch { return { ok: false, erro: "Erro de conexão: nada foi salvo." }; }
-}
 type Aba = "ativos" | "inativos" | "todos";
 const ABAS: { id: Aba; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Inativos" }, { id: "todos", label: "Todos" }];
 

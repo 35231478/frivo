@@ -98,6 +98,7 @@ function formatarDoc(doc?: string | null) {
   if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
   return doc;
 }
+const NENHUMA: OpcaoEscolha[] = [];
 const rotuloDe = (o: OpcaoBuscavel) => o.nomeFantasia || o.nome;
 
 /** Opção extra, fora dos cadastros (ex.: os colaboradores na despesa), num grupo próprio no fim da lista */
@@ -196,10 +197,11 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
   const [comSugestao, setComSugestao] = useState(false);
   const criado = useRef<CadastroEscolhido | null>(null);
 
-  const doTipo = useMemo(() => opcoes.filter((o) => (!soDoTipo || !o.falta) && o.valor !== excluirId), [opcoes, soDoTipo, excluirId]);
+  // Fechado, o campo não mostra lista nenhuma: não varre os milhares de cadastros (a Conciliação tem um campo por linha)
+  const doTipo = useMemo(() => (aberto ? opcoes.filter((o) => (!soDoTipo || !o.falta) && o.valor !== excluirId) : NENHUMA), [aberto, opcoes, soDoTipo, excluirId]);
   const extras: (OpcaoBuscavel & { valor: string; grupo: string; detalhe?: string })[] = useMemo(
     () => (adicionais ?? []).map((a) => ({ valor: a.valor, nome: a.nome, grupo: a.grupo, detalhe: a.detalhe })), [adicionais]);
-  const escolhida = opcoes.find((o) => o.valor === value);
+  const escolhida = useMemo(() => (value ? opcoes.find((o) => o.valor === value) : undefined), [opcoes, value]);
   const extraEscolhido = extras.find((o) => o.valor === value);
 
   // O rótulo do escolhido, quando a lista chega (ou o valor muda por fora)

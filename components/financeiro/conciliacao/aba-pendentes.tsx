@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowDownUp, Archive, Check, FileUp, Search, Unlink } from "lucide-react";
@@ -18,6 +18,7 @@ import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janel
 import { BuscarLancamento } from "@/components/financeiro/conciliacao/buscar-lancamento";
 import { AvisoBoletoConciliar } from "@/components/financeiro/conciliacao/aviso-boleto";
 import { plural } from "@/lib/texto/plural";
+import { useTextoNaHora } from "@/lib/ui/texto-na-hora";
 import { useAosPoucos } from "@/lib/ui/aos-poucos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SEM_PERMISSAO_CONCILIAR, SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO, SO_VER_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
@@ -92,11 +93,10 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const [lote, setLote] = useState<"" | "conciliar" | "arquivar">("");
 
   // A letra aparece na hora no campo; a lista, que pode ter centenas de formulários, acompanha logo depois
-  const qDaLista = useDeferredValue(q);
   const visiveis = useMemo(() => {
     const porId = new Map(pares.map((p) => [p.linha.id, p]));
-    return ordenarPendentes(filtrarPendentes(pares.map((p) => p.linha), tipo, qDaLista), ordem).map((l) => porId.get(l.id)!);
-  }, [pares, tipo, qDaLista, ordem]);
+    return ordenarPendentes(filtrarPendentes(pares.map((p) => p.linha), tipo, q), ordem).map((l) => porId.get(l.id)!);
+  }, [pares, tipo, q, ordem]);
   // Os primeiros já na abertura; os demais entram sozinhos em seguida (marcar todos e os contadores valem para todos)
   const desenhar = useAosPoucos(visiveis.length);
 
@@ -179,8 +179,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
               <span className="block text-sm font-medium text-ink mb-1">Pesquise o lançamento do banco</span>
               <span className="relative block">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle" aria-hidden />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Descrição ou valor" data-busca-banco
-                  className="w-full h-10 pl-9 pr-3 rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                <BuscaDoBanco valor={q} onChange={setQ} />
               </span>
             </label>
             {(q || tipo !== "TODOS") && <button type="button" onClick={() => { setQ(""); setTipo("TODOS"); }} className="h-10 text-sm text-primary-600 hover:underline">Limpar filtros</button>}
@@ -245,6 +244,15 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
       </div>
       <BuscarLancamento linha={buscando} conta={conta} hoje={hoje} onFechar={() => setBuscando(null)} onConciliado={() => { setBuscando(null); atualizar(); }} />
     </div>
+  );
+}
+
+/** O texto fica no próprio campo: a letra não espera os formulários da lista, que pode ter centenas */
+function BuscaDoBanco({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
+  const [texto, mudar] = useTextoNaHora(valor, onChange);
+  return (
+    <input value={texto} onChange={(e) => mudar(e.target.value)} placeholder="Descrição ou valor" data-busca-banco
+      className="w-full h-10 pl-9 pr-3 rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500" />
   );
 }
 

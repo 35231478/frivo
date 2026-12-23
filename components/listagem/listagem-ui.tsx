@@ -6,6 +6,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTextoNaHora } from "@/lib/ui/texto-na-hora";
 import { CHAVE_TAMANHO_PAGINA, faixa, MAX_SUGESTOES, paginasVisiveis, TAMANHO_PADRAO, TAMANHOS_PAGINA, type Sugestao } from "@/lib/listagem";
 import type { Visao } from "@/components/listagem/use-listagem-url";
 
@@ -129,10 +130,11 @@ export function AlternarVisao({ visao, onTrocar }: { visao: Visao; onTrocar: (v:
  * Escolher uma sugestão: `onEscolher` (abre o registro) ou, sem ele, aplica o nome como filtro.
  * Quem chama faz o debounce do filtro da lista; as sugestões têm o próprio debounce (300 ms).
  */
-export function CampoBusca({ valor, onChange, placeholder, rotulo, sugerir, onEscolher, carregando, atalho = true }: {
+export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, rotulo, sugerir, onEscolher, carregando, atalho = true }: {
   valor: string; onChange: (v: string) => void; placeholder: string; rotulo?: string;
   sugerir?: (q: string) => Promise<Sugestao[]>; onEscolher?: (s: Sugestao) => void; carregando?: boolean; atalho?: boolean;
 }) {
+  const [valor, onChange] = useTextoNaHora(daTela, avisarTela);
   const ref = useRef<HTMLInputElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const [focado, setFocado] = useState(false);
