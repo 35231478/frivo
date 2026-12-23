@@ -11,7 +11,7 @@ Aprovado pelo Edione em 16/12. Nenhuma tela foi apagada; só mudaram de lugar. O
 | Equipamentos | Equipamentos, PMOC, ARTs, QR Codes |
 | Estoque | Saldos e extrato, Notas de compra, Separar e devolver, Contagens, Pedidos de compra |
 | Comercial | Orçamentos, Contratos, Reajustes, Leads do site, Licitações |
-| Equipes | Colaboradores, Equipes, Admissões, Documentação da equipe, Desempenho |
+| Equipes | Colaboradores, Admissões, Documentação da equipe, Desempenho |
 | Frota | Veículos |
 | Relatórios | Cumprimento de prazos, Conferir materiais |
 
