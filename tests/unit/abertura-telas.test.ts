@@ -20,6 +20,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => roteador, usePathname: () =
 // O Link do Next fora do App Router: um <a> que mostra o prefetch que recebeu
 vi.mock("next/link", () => ({
   default: ({ prefetch, href, children, ...resto }: any) => createElement("a", { href, "data-prefetch": String(prefetch), ...resto }, children),
+  useLinkStatus: () => ({ pending: false }),
 }));
 
 const RAIZ = path.resolve(__dirname, "../..");

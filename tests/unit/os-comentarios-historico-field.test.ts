@@ -236,6 +236,22 @@ describe("Histórico igual ao Field: a tela", () => {
     expect([...($("[data-historico-alvo]") as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(["Ordem de serviço OS-7", "Preventiva"]);
   });
 
+  it("os dados técnicos do registro (<>) aparecem só para o Administrador", async () => {
+    const [{ HistoricoOs }, { PermissoesProvider }, { permissoesTotais }] = await Promise.all([
+      import("@/components/os/ficha/historico-os"), import("@/components/providers/permissoes-provider"), import("@/lib/permissoes"),
+    ]);
+    const ver = async (role: string) => {
+      await montar(createElement(PermissoesProvider, { role, permissoes: permissoesTotais(), children: createElement(HistoricoOs, { historico: HIST, numero: "OS-7" }) } as any));
+      const n = $$("[data-historico-tecnico]").length;
+      if (n) { await act(async () => { ($("[data-historico-tecnico]") as HTMLElement).click(); }); expect($("[data-historico-dado-tecnico]")).not.toBeNull(); }
+      act(() => root!.unmount()); caixa.remove();
+      return n;
+    };
+    for (const role of ["OPERADOR", "GERENTE", "TECNICO"]) expect(await ver(role), role).toBe(0);
+    expect(await ver("ADMIN")).toBe(HIST.length);
+    root = null as any;
+  });
+
   it("escolher a atividade mostra só os registros dela", async () => {
     const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: HIST, numero: "OS-7", atividades: [{ id: "at1", titulo: "Preventiva" }] }));

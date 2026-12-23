@@ -43,6 +43,7 @@ describe.skipIf(!URL_PG)("OS aberta pelo escritório sem hora nasce sem horário
     await prisma.empresa.create({ data: { id: "e1", nome: "Clima Total", cnpj: "12.345.678/0001-90", email: "e@x.com" } });
     await prisma.usuario.create({ data: { id: "u1", empresaId: "e1", nome: "Ana", email: "a@x.com", senha: "x" } });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "João Silva", cpf: "11122233344", telefone: "11999990000" } });
+    await prisma.tipoOs.create({ data: { id: "tp1", empresaId: "e1", nome: "Corretiva", colaboradoresCompetentes: { connect: { id: "t1" } } } });
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Hospital Santa Luzia", cpfCnpj: "11222333000181" } });
     logar();
   }, 120_000);
@@ -60,7 +61,7 @@ describe.skipIf(!URL_PG)("OS aberta pelo escritório sem hora nasce sem horário
     const antes = await prisma.ordemServico.count();
     const r = await criarOs({
       clienteId: "c1", descricao: "Visita técnica", prioridade: "NORMAL",
-      execucao: { dataAgendada: "2026-12-10T15:00:00.000Z", semHorario: true, tecnicoIds: ["t1"], responsavelId: "t1" },
+      execucao: { tipoOsId: "tp1", dataAgendada: "2026-12-10T15:00:00.000Z", semHorario: true, tecnicoIds: ["t1"], responsavelId: "t1" },
     });
     expect(r.status).toBe(400);
     expect(JSON.stringify(r.json)).toContain("Informe o horário do agendamento.");
@@ -70,7 +71,7 @@ describe.skipIf(!URL_PG)("OS aberta pelo escritório sem hora nasce sem horário
   it("com hora: a hora escolhida, sem a marca", async () => {
     const r = await criarOs({
       clienteId: "c1", descricao: "Visita técnica", prioridade: "NORMAL",
-      execucao: { dataAgendada: "2026-12-10T17:30:00.000Z", semHorario: false, tecnicoIds: ["t1"], responsavelId: "t1" },
+      execucao: { tipoOsId: "tp1", dataAgendada: "2026-12-10T17:30:00.000Z", semHorario: false, tecnicoIds: ["t1"], responsavelId: "t1" },
     });
     const at = await atividadeDa(r.json.id);
     expect(at.dataAgendada.toISOString()).toBe("2026-12-10T17:30:00.000Z");
@@ -78,7 +79,7 @@ describe.skipIf(!URL_PG)("OS aberta pelo escritório sem hora nasce sem horário
   });
 
   it("sem data: a marca não fica ligada sozinha", async () => {
-    const r = await criarOs({ clienteId: "c1", descricao: "Visita", prioridade: "NORMAL", execucao: { dataAgendada: null, semHorario: true, tecnicoIds: ["t1"], responsavelId: "t1" } });
+    const r = await criarOs({ clienteId: "c1", descricao: "Visita", prioridade: "NORMAL", execucao: { tipoOsId: "tp1", dataAgendada: null, semHorario: true, tecnicoIds: ["t1"], responsavelId: "t1" } });
     const at = await atividadeDa(r.json.id);
     expect(at.dataAgendada).toBeNull();
     expect(at.semHorario).toBe(false);

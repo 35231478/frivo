@@ -1210,6 +1210,8 @@ export const pedidoCompraSchema = z.object({
 export const pedidoCompraEdicaoSchema = z.object({
   /** A versão que a tela abriu (outra pessoa pode ter mudado o pedido depois) */
   versao: z.string().optional().nullable(),
+  /** Confirmado na tela: substitui o que outra pessoa salvou no meio (lib/ao-mesmo-tempo/edicao) */
+  gravarPorCima: z.boolean().optional(),
   motivo: z.string().trim().max(200).optional().nullable(),
   ...pedidoCompraCampos,
 });

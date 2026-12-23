@@ -337,8 +337,12 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
     }
     // OS igual ao Field (parte 12): o marcador marcado em OS e a classificação escolhida em atividades
     case "os-marcadores": {
-      const os = await prisma.osMarcadorVinculo.count({ where: { empresaId, marcadorId: id } });
-      return [{ rotulo: pl(os, "OS", "OS"), total: os }];
+      const where = { empresaId, marcadorId: id };
+      const [os, orcs, clientes] = await Promise.all([prisma.osMarcadorVinculo.count({ where }), prisma.orcamentoMarcadorVinculo.count({ where }), prisma.clienteMarcadorVinculo.count({ where })]);
+      return [
+        { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(orcs, "orçamento", "orçamentos"), total: orcs },
+        { rotulo: pl(clientes, "cliente", "clientes"), total: clientes },
+      ];
     }
     // NF-e de produto (PR1): as regras fiscais que valem só nesta natureza
     case "naturezas-operacao": {

@@ -27,7 +27,7 @@ const DECIDIR: Record<string, string[]> = {
   ],
   "Escrituração contábil e financeira: prazo a confirmar (Código Civil, art. 1.194)": [
     "ContaReceber", "ContaReceberRecebimento", "ContaReceberEvento", "ContaReceberAnexo", "ContaReceberRateio", "ContaReceberRateioCentro", "ContaPagar", "PagamentoContaPagar",
-    "ContaPagarEvento", "ContaPagarAnexo", "ContaPagarRateio", "ContaPagarRateioCentro", "ContaBancaria", "TransferenciaConta", "ExtratoImportacao", "ExtratoItem", "Conciliacao",
+    "ContaPagarEvento", "ContaPagarAnexo", "ContaPagarRateio", "ContaPagarRateioCentro", "ContaBancaria", "TransferenciaConta", "TransferenciaContaAnexo", "ExtratoImportacao", "ExtratoItem", "Conciliacao",
     "CategoriaFinanceira", "CentroCusto", "DreGrupo", "Medicao", "MedicaoItem", "DespesaCampo", "DespesaCampoHistorico", "DespesaCampoFoto", "FaturamentoContratoExecucao",
     "PacoteContadorEnvio", "Fornecedor",
   ],

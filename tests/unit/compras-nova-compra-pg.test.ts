@@ -150,6 +150,54 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     expect(await vivas()).toHaveLength(0);
   });
 
+  it("mês fechado pela data da compra: não lança, não refaz, não cancela nem exclui; nada muda", async () => {
+    const ANTIGA = somarDias(HOJE, -40);
+    const p = await nova({ dataCompra: ANTIGA });
+    const ato = await prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: ANTIGA.slice(0, 7), acao: "FECHAR", usuarioId: "uAdm", usuarioNome: "Ana" } });
+    try {
+      const recusas = [
+        // Confirmar o repetido ou o gravar por cima não passa pelo mês fechado
+        await chamar("pedidos-compra", "POST", { ...corpo({ dataCompra: ANTIGA }), confirmarRepetida: true }),
+        await chamar("pedidos-compra/[id]", "PUT", { ...corpo({ dataCompra: ANTIGA, frete: 40, parcelas: [{ vencimento: VENC[0], valor: 140 }] }), versao: "2020-01-01T00:00:00.000Z", gravarPorCima: true }, { id: p.id }),
+        await editar(p, { dataCompra: ANTIGA, frete: 40, parcelas: [{ vencimento: VENC[0], valor: 140 }] }),
+        await editar(p, { dataCompra: ANTIGA, movimento: "CANCELADA", motivoCancelamento: "Compra em dobro" }),
+      ];
+      for (const r of recusas) { expect(r.status, JSON.stringify(r.json)).toBe(409); expect(r.json.erro).toMatch(/fechado/i); }
+      const { excluirRegistro } = await import("@/lib/exclusao/servidor");
+      expect(await excluirRegistro("pedido-compra", p.id, { id: "uAdm", empresaId: "e1", permissoes: permissoesTotais() } as any)).toMatchObject({ ok: false, status: 409, erro: expect.stringMatching(/fechado/i) });
+      expect(await prisma.pedidoCompraInterno.count({ where: { empresaId: "e1" } })).toBe(1);
+      expect(await saldo()).toEqual([10, 12]);
+      expect(await vivas()).toHaveLength(2);
+    } finally { await prisma.financeiroFechamento.delete({ where: { id: ato.id } }); }
+  });
+
+  it("clique duplo na Nova compra: uma compra só; quem chega depois sabe quem lançou e confirma se quer outra", async () => {
+    const rs = await Promise.all([1, 2, 3, 4].map(() => chamar("pedidos-compra", "POST", corpo())));
+    expect(rs.map((r) => r.status).sort()).toEqual([201, 409, 409, 409]);
+    for (const r of rs.filter((x) => x.status === 409)) expect([r.json.repetida, /^Compra \S+ já registrada por Ana às \d\d:\d\d\.$/.test(r.json.erro)], r.json.erro).toEqual([true, true]);
+    expect(await saldo()).toEqual([10, 12]);
+    expect(await vivas()).toHaveLength(2);
+    // Outro código ou outra quantidade é outra compra; igual, só com a confirmação
+    expect((await chamar("pedidos-compra", "POST", corpo({ codigoReferencia: "REF-78" }))).status).toBe(201);
+    expect((await chamar("pedidos-compra", "POST", { ...corpo(), confirmarRepetida: true })).status).toBe(201);
+    expect((await saldo())[0]).toBe(30);
+  });
+
+  it("duas pessoas na mesma compra: diz quem mudou e o quê; só grava por cima com a confirmação", async () => {
+    const p = await nova();
+    expect((await editar(p, { codigoReferencia: "REF-80" })).status).toBe(200);
+    const atrasada = { frete: 40, parcelas: [{ vencimento: VENC[0], valor: 140 }] };
+    for (const extra of [atrasada, { movimento: "CANCELADA", motivoCancelamento: "Compra em dobro" }]) {
+      const r = await editar(p, extra);
+      expect([r.status, r.json.mudou], JSON.stringify(r.json)).toEqual([409, true]);
+      expect(r.json.erro).toMatch(/^Alterado por Ana às \d\d:\d\d\. .*REF-80/);
+    }
+    expect((await vivas()).map((c: any) => Number(c.valorTotal))).toEqual([50, 70]);
+    expect((await chamar("pedidos-compra/[id]", "PUT", { ...corpo(atrasada), versao: p.versao, gravarPorCima: true }, { id: p.id })).status).toBe(200);
+    expect((await vivas()).map((c: any) => Number(c.valorTotal))).toEqual([140]);
+    expect((await saldo())[0]).toBe(10);
+  });
+
   it("serviço gera só o financeiro; Gerar financeiro desligado mexe só no estoque", async () => {
     await nova({ tipoCompra: "SERVICO", frete: 0, itens: [{ descricao: "Frete de retorno", quantidade: 1, unidade: "un", valorEstimado: 120 }] });
     expect(await prisma.movimentacaoEstoque.count()).toBe(0);
@@ -205,7 +253,9 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     // A outra metade (5 de 10 unidades e metade do frete de R$ 20) continua prevista no fluxo de caixa
     const { previsoesDeCompra } = await import("@/lib/compras/previsao-server");
     expect((await previsoesDeCompra("e1", null, prisma)).reduce((t: number, x: any) => t + x.valor, 0)).toBe(60);
-    const b = await receber({ gerarFinanceiro: false });
+    // A segunda metade é igual à primeira: pergunta antes, e só entra com a confirmação
+    expect((await receber({ gerarFinanceiro: false })).json.repetida).toBe(true);
+    const b = await receber({ gerarFinanceiro: false, confirmarRepetida: true });
     expect(b.status, JSON.stringify(b.json)).toBeLessThan(300);
     expect(await vivas()).toHaveLength(2);
     expect((await saldo())[0]).toBe(10);

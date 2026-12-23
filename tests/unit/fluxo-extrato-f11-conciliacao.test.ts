@@ -16,7 +16,7 @@ import { linhaPassa, type LinhaExtrato } from "@/lib/financeiro/extrato";
 
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (f: string) => readFileSync(path.join(RAIZ, f), "utf8");
-const aut = (a: Partial<Automacao>): Automacao => ({ id: "a", tipo: "DESPESA", texto: "", descricao: null, categoriaId: null, contraparteId: null, centroCustoId: null, ativo: true, ...a });
+const aut = (a: Partial<Automacao>): Automacao => ({ id: "a", tipo: "DESPESA", nome: null, texto: "", condicoes: [], ordem: 0, conciliar: false, descricao: null, categoriaId: null, contraparteId: null, centroCustoId: null, ativo: true, ...a });
 
 describe("F11: Buscar lançamento", () => {
   it("3 dias antes e depois, como o Conta Azul", () => expect(DIAS_BUSCA).toBe(3));
@@ -108,10 +108,10 @@ describe("F11: as telas da conciliação", () => {
     expect(s).toContain("data-diferenca");
   });
 
-  it("Configurar conciliação tem Preferências e Automações", () => {
-    const s = ler("components/financeiro/conciliacao/janelas.tsx");
-    expect(s).toMatch(/"automacoes", "Automações"/);
-    expect(s).toMatch(/Quando a descrição do banco contiver/);
+  it("Configuração da conciliação automática: Automações (com condições) e Preferências", () => {
+    const s = ler("components/financeiro/conciliacao/configurar-conciliacao.tsx");
+    expect(s).toMatch(/\["automacoes", "Automações"\], \["preferencias", "Preferências"\]/);
+    expect(s).toMatch(/Adicionar condição/);
     expect(s).toMatch(/\/api\/financeiro\/conciliacao\/automacoes/);
   });
 });

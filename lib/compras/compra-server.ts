@@ -19,7 +19,9 @@ import { diaBaseDaRegra, textoFrequencia, type Frequencia } from "@/lib/compras/
 import { podeVincularNf, type CompraDoPedidoTela, type ItemPedidoTela, type UsuarioPedido } from "@/lib/compras/pedido";
 import { ErroRecebimento, receberNaTransacao } from "@/lib/compras/recebimento-server";
 import { ErroEstoque } from "@/lib/estoque/servidor";
+import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { errosNosCampos } from "@/lib/forms/erros-server";
+import { JANELA_DINHEIRO_MS, REPETIDA, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 
 type Tx = Prisma.TransactionClient;
 
@@ -176,12 +178,29 @@ export async function recusaDaCompra(u: UsuarioPedido & { empresaId: string }, d
 
 /** O erro do recebimento ou do estoque como resposta (o resto sobe) */
 export function respostaDaCompra(e: unknown): NextResponse {
-  if (e instanceof ErroRecebimento) return NextResponse.json({ erro: e.message }, { status: e.status });
+  if (e instanceof ErroRecebimento) return NextResponse.json({ erro: e.message, ...(e.repetida && REPETIDA) }, { status: e.status });
   if (e instanceof ErroEstoque) return NextResponse.json({ erro: e.message }, { status: 400 });
+  if (e instanceof ErroMesFechado) return NextResponse.json({ erro: e.message, ...e.extra }, { status: e.status });
   throw e;
 }
 
+/**
+ * A mesma compra chegando de novo (clique duplo, duas abas, duas pessoas): mesmo fornecedor, data, código e itens, há
+ * menos de um dia. Chamar depois de reservar o número: a trava do contador põe as compras novas em fila.
+ */
+export async function recusarCompraRepetida(tx: Tx, p: { empresaId: string; dados: CompraEscolhida; fornecedorId: string | null; itens: readonly ItemDaCompra[] }): Promise<void> {
+  const { movimento, dataCompra, codigoReferencia } = colunasDaCompra(p.dados);
+  const recentes = await tx.pedidoCompraInterno.findMany({
+    where: { empresaId: p.empresaId, fornecedorId: p.fornecedorId, movimento, dataCompra, codigoReferencia, status: { not: "CANCELADO" }, criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) } },
+    orderBy: { criadoEm: "desc" }, select: { numero: true, criadoEm: true, solicitante: { select: { nome: true } }, itens: { select: { produtoId: true, descricao: true, quantidade: true, valorEstimado: true } } },
+  });
+  const chave = (l: readonly ItemDaCompra[]) => JSON.stringify(l.map((i) => [i.produtoId || i.descricao.trim(), Number(i.quantidade), Number(i.valorEstimado ?? 0)].join("|")).sort());
+  const igual = recentes.find((r) => chave(r.itens) === chave(p.itens));
+  if (igual) throw new ErroRecebimento(409, msgRepetida(`${LABEL_MOVIMENTO[p.dados.movimento]} ${igual.numero}`, igual.solicitante?.nome, igual.criadoEm), true);
+}
+interface ItemDaCompra { produtoId?: string | null; descricao: string; quantidade: unknown; valorEstimado?: unknown }
+
 /** Salvar como Compra, depois do pedido gravado: recebe tudo na mesma transação e devolve os avisos do recebimento */
 export async function lancarCompra(tx: Tx, p: { empresaId: string; usuarioId: string; pedidoId: string; dados: CompraEscolhida; modulos: { financeiro: boolean; estoque: boolean } }) {
-  return receberNaTransacao(tx, { empresaId: p.empresaId, usuarioId: p.usuarioId, pedidoId: p.pedidoId, modulos: p.modulos, corpo: await corpoParaReceberTudo(tx, p.pedidoId, p.dados) });
+  return receberNaTransacao(tx, { empresaId: p.empresaId, usuarioId: p.usuarioId, pedidoId: p.pedidoId, modulos: p.modulos, confirmarRepetida: true, corpo: await corpoParaReceberTudo(tx, p.pedidoId, p.dados) });
 }

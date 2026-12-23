@@ -110,10 +110,12 @@ export function AcoesTelaCheia({ children }: { children: ReactNode }) {
   return ctx?.acoes ? createPortal(children, ctx.acoes) : null;
 }
 
-export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children, dados }: {
+export function TelaCheia({ titulo, dica, nomeDaDica, lista, aoLadoDoTitulo, acoes, children, dados }: {
   titulo: string;
   /** O (i) ao lado do título, como nas páginas */
   dica?: ReactNode;
+  /** O nome à vista ao lado do (i): "Ajuda rápida" */
+  nomeDaDica?: string;
   /** A lista de quem a tela é (para onde o X leva quando a tela foi aberta por link ou recarregada) */
   lista: string;
   /** Ao lado do título: o número, a origem ("Venda: N"), um botão como Ler documento */
@@ -237,7 +239,7 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
               <h1 id={idTitulo} className="min-w-0 flex items-center font-display text-lg sm:text-[22px] font-semibold text-ink"
                 title={titulo} data-titulo-tela-cheia>
                 <span className="truncate">{titulo}</span>
-                {dica && <Dica texto={dica} rotulo={titulo} className="ml-1.5 shrink-0" lado="direita" />}
+                {dica && <Dica texto={dica} rotulo={titulo} nome={nomeDaDica} className="ml-1.5 shrink-0" lado="direita" />}
               </h1>
               {aoLadoDoTitulo && <div className="hidden sm:flex items-center gap-2 min-w-0 text-xs text-ink-muted" data-ao-lado-do-titulo>{aoLadoDoTitulo}</div>}
             </div>
@@ -248,7 +250,7 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
             </button>
           </div>
         </header>
-        <div ref={corpoRef} className="flex-1 overflow-y-auto overscroll-contain print:overflow-visible" data-tela-cheia-corpo>
+        <div ref={corpoRef} className="relative flex-1 overflow-y-auto overscroll-contain print:overflow-visible" data-tela-cheia-corpo>
           <div className={cn(FAIXA_TELA_CHEIA, "pt-4", comRodape ? "pb-4" : "pb-[calc(1rem+var(--area-segura-baixo))]")} style={faixa}>{children}</div>
         </div>
         <footer className={cn("shrink-0 pb-[var(--area-segura-baixo)] bg-white border-t border-surface-border print:hidden", !comRodape && "hidden")} data-rodape-tela-cheia>

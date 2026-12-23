@@ -99,6 +99,8 @@ export interface LinhaFolha {
   /** Os lançamentos do mês (hora extra, bônus, desconto) que já estão dentro do `custo` */
   lancamentos: SomaLancamentos;
   custo: CustoColaborador;
+  /** Os benefícios do `custo`, separados: cada um vira uma conta em Lançar no financeiro */
+  beneficios: { vt: number; va: number; plano: number; outros: number };
 }
 
 export function montarLinha(c: ColaboradorComFolha, modelos: ModeloResumo[], competencia?: string, lancamentos: SomaLancamentos = SOMA_VAZIA): LinhaFolha {
@@ -116,6 +118,7 @@ export function montarLinha(c: ColaboradorComFolha, modelos: ModeloResumo[], com
     admitidoNoMes: !!competencia && adm === competencia,
     lancamentos,
     custo,
+    beneficios: { vt: dados.valeTransporte ?? 0, va: dados.valeAlimentacao ?? 0, plano: dados.planoSaude ?? 0, outros: dados.outrosBeneficios ?? 0 },
   };
 }
 
@@ -159,13 +162,15 @@ export async function fecharMes(empresaId: string, competencia: string, criadoPo
     base: l.custo.base, adicionais: l.custo.adicional + l.custo.horasExtras, encargos: l.custo.encargos,
     beneficios: l.custo.beneficios, descontos: l.custo.descontos, custoTotal: l.custo.total,
     horasMes: l.custo.horasMes, custoHora: l.custo.custoHora,
-    detalhe: { modelo: l.modelo, percentualEncargos: l.custo.percentualEncargos, encargos: l.custo.encargosItens, semDados: l.semDados, lancamentos: l.lancamentos } as any,
+    detalhe: { modelo: l.modelo, percentualEncargos: l.custo.percentualEncargos, encargos: l.custo.encargosItens, semDados: l.semDados, lancamentos: l.lancamentos, adicional: l.custo.adicional, horasExtras: l.custo.horasExtras, beneficios: l.beneficios } as any,
     criadoPor,
   }));
-  await prisma.$transaction([
-    prisma.folhaSnapshot.deleteMany({ where: { empresaId, competencia } }),
-    prisma.folhaSnapshot.createMany({ data }),
-  ]);
+  // Duas pessoas fechando juntas: uma foto por vez (a última vale), sem a segunda cair na chave única
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`folha-mes:${empresaId}:${competencia}`}))`;
+    await tx.folhaSnapshot.deleteMany({ where: { empresaId, competencia } });
+    await tx.folhaSnapshot.createMany({ data });
+  }, { timeout: 20_000, maxWait: 10_000 });
   // `comDados` só conta: a foto grava todo colaborador ativo, inclusive quem entra com custo zero
   return {
     colaboradores: data.length,

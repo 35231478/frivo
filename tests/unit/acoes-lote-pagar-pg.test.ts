@@ -17,6 +17,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { MOTIVO_EM_ABERTO_LOTE } from "@/lib/financeiro/acoes-lote";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_lote_pagar_pg_${process.pid}`;
@@ -134,8 +135,11 @@ describe.skipIf(!URL_PG)("Ações em lote do pagar, P7 (PostgreSQL real)", () =>
     const l = await conta(igual.id);
     expect([l.status, Number(l.valorTotal), Number(l.saldoRestante), l.pagamentos[0].estornadoPorId]).toEqual(["PENDENTE", 1000, 1000, "u1"]);
 
-    // O motivo é obrigatório (o mesmo mínimo da linha)
-    expect((await lote({ acao: "emAberto", ids: [comJuros.id], motivo: "x" })).status).toBe(400);
+    // Sem motivo, como no Conta Azul: o estorno fica registrado com o motivo do lote
+    const semMotivo = await cp(); await pagar(semMotivo.id, 1000); await recalcular(semMotivo.id);
+    expect((await lote({ acao: "emAberto", ids: [semMotivo.id] })).json.resumo.feitas).toBe(1);
+    const s = await conta(semMotivo.id);
+    expect([s.status, s.pagamentos[0].motivoEstorno]).toEqual(["PENDENTE", MOTIVO_EM_ABERTO_LOTE]);
   });
 
   it("Marcar e Desmarcar como agendado: quando e quem; saldo e status ficam; o filtro acha as agendadas em aberto", async () => {

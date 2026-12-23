@@ -13,7 +13,7 @@ import { cacheDoServiceWorker } from "@/next.config";
 import { cachesDaSessao, limparCachesDaSessao } from "@/lib/pwa/caches-da-sessao";
 
 type Regra = (typeof cacheDoServiceWorker)[number];
-type Padrao = (ctx: { url: URL; request: { mode: string; destination: string } }) => boolean;
+type Padrao = (ctx: { url: URL; request: { mode: string; destination: string }; sameOrigin: boolean }) => boolean;
 
 /** O sw.js gerado leva cada urlPattern como TEXTO: a função tem de funcionar sozinha, sem nada de fora dela */
 function comoNoSw(regra: Regra): Padrao {
@@ -22,7 +22,8 @@ function comoNoSw(regra: Regra): Padrao {
 }
 
 function regraDe(caminho: string, modo: "navigate" | "cors" = "navigate", destino = modo === "navigate" ? "document" : "") {
-  const ctx = { url: new URL(`https://app.frivo.com.br${caminho}`), request: { mode: modo, destination: destino } };
+  const url = new URL(caminho, "https://app.frivo.com.br");
+  const ctx = { url, request: { mode: modo, destination: destino }, sameOrigin: url.origin === "https://app.frivo.com.br" };
   return cacheDoServiceWorker.find((r) => comoNoSw(r)(ctx));
 }
 
@@ -31,6 +32,20 @@ function cacheDe(caminho: string, modo: "navigate" | "cors" = "navigate", destin
   if (!r || r.handler === "NetworkOnly") return null;
   return r.options?.cacheName ?? "(sem nome)";
 }
+
+describe("arquivo de outro site: o navegador busca sozinho", () => {
+  it.each([
+    ["https://a.tile.openstreetmap.org/5/11/17.png", "image"],
+    ["https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png", "image"],
+    ["https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", "style"],
+  ])("%s não passa pelo service worker (a CSP dele não libera, e o mapa ficava em branco)", (url, destino) => {
+    expect(regraDe(url, "cors", destino)).toBeUndefined();
+  });
+  it("a imagem e o CSS do Frivo continuam guardados", () => {
+    expect(cacheDe("/icons/icon-192.png", "cors", "image")).toBe("frivo-imagens");
+    expect(cacheDe("/_next/static/css/a.css", "cors", "style")).toBe("frivo-assets");
+  });
+});
 
 describe("SEG-05: o que o service worker NÃO guarda", () => {
   it.each([

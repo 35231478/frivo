@@ -65,6 +65,22 @@ export const aceiteLocalSchema = z.object({ nome, assinatura, avaliacao, avaliac
 export type AceiteLocal = z.infer<typeof aceiteLocalSchema>;
 
 /**
+ * O cliente estava no local e NÃO ASSINOU: o técnico registra o motivo (um da lista, com o detalhe se houver). O aceite
+ * continua pendente, o link continua valendo e o escritório vê o motivo na OS.
+ */
+export const MOTIVOS_SEM_ASSINATURA = ["Prefere não assinar", "Discorda do serviço", "Quer falar com a empresa", "Sem autorização para assinar"] as const;
+export const RECUSA_MAX = 300;
+export const MSG_MOTIVO_RECUSA = "Escolha ou escreva o motivo.";
+export const recusaLocalSchema = z.object({
+  motivo: z.string({ required_error: MSG_MOTIVO_RECUSA, invalid_type_error: MSG_MOTIVO_RECUSA }).trim().min(3, MSG_MOTIVO_RECUSA).max(RECUSA_MAX, `O motivo vai até ${RECUSA_MAX} caracteres.`),
+}).strict();
+export type RecusaLocal = z.infer<typeof recusaLocalSchema>;
+/** O motivo da lista e o detalhe, num texto só: "Discorda do serviço: a sala 2 não gela" */
+export const motivoDaRecusa = (motivo: string | null, detalhe: string) => [motivo ?? "", detalhe.trim()].filter(Boolean).join(": ").slice(0, RECUSA_MAX);
+/** A última recusa registrada na OS (só enquanto o cliente não confirma) */
+export interface RecusaDaOs { motivo: string; em: string; por: string | null }
+
+/**
  * Remoto (link público): nome de quem confirma e, se houver, a RESSALVA — o serviço fica confirmado,
  * mas o cliente registra o que ficou pendente ou diferente do combinado, e o escritório é avisado.
  */
@@ -177,6 +193,8 @@ export interface AceiteRetrato {
   ultimaDaOs: boolean;
   /** A empresa pede a avaliação do cliente no aceite (ausente em retratos antigos = não pede) */
   pedirAvaliacao?: boolean;
+  /** O cliente não assinou no local: o motivo registrado (ausente em retratos antigos) */
+  recusa?: RecusaDaOs | null;
 }
 
 /**
@@ -225,6 +243,12 @@ const dataHoraBR = (d: Date | string) => {
 export function textoDoAceite(a: Pick<AceiteResumo, "nome" | "confirmadoEm">): string {
   const quando = a.confirmadoEm ? dataHoraBR(a.confirmadoEm) : null;
   return `Confirmado por ${(a.nome ?? "").trim() || "cliente"}${quando ? ` em ${quando.dia} às ${quando.hora}` : ""}`;
+}
+
+/** "Discorda do serviço · 23/12/2026 às 16:05 · Caio" */
+export function textoDaRecusa(r: RecusaDaOs): string {
+  const q = dataHoraBR(r.em);
+  return [r.motivo, `${q.dia} às ${q.hora}`, r.por ?? ""].filter(Boolean).join(" · ");
 }
 
 /**
@@ -314,6 +338,8 @@ export { rotuloDaOs };
 export const ACAO_PEDIDO = "Confirmação do cliente pedida";
 export const ACAO_ACEITE = "Serviço confirmado pelo cliente";
 export const ACAO_ACEITE_RESSALVA = "Serviço confirmado pelo cliente, com ressalva";
+/** O cliente não assinou no local (o motivo vai nos detalhes; a tela da OS e o app leem daqui) */
+export const ACAO_RECUSA = "Cliente não assinou";
 export const ACAO_EMERGENCIA = "Chamado aberto em emergência";
 
 /** O canal do pedido, pelo que de fato saiu */

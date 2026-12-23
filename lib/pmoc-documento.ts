@@ -22,6 +22,7 @@ import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, linhasDosParametros, situacaoLau
 import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj, formatarDataHora } from "@/lib/utils";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
+import type { EmpresaTimbre } from "@/lib/orcamentos/proposta";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { linhasDosAmbientes, textoArea, textoBtuh, totaisDosAmbientes, type AmbienteDados } from "@/lib/pmoc-ambientes";
 
@@ -33,6 +34,22 @@ export interface EmpresaDoDocumento {
   endereco?: string | null;
   /** Logo em data URL (só PNG ou JPG entram no PDF) */
   logo?: string | null;
+  /** O cadastro da empresa para o timbre dos documentos (sem a logo, que já vai em `logo`) */
+  cadastro?: EmpresaTimbre;
+}
+/** A empresa como sai no papel: as linhas do cabeçalho da tela e o cadastro para o timbre do PDF */
+export interface EmpresaNoPapel { nome: string; linhas: string[]; logo: string | null; timbre: EmpresaTimbre }
+export function empresaNoPapel(e: EmpresaDoDocumento): EmpresaNoPapel {
+  return {
+    nome: e.nome,
+    linhas: [
+      txt(e.cnpj) ? `CNPJ ${formatarCpfCnpj(txt(e.cnpj))}` : "",
+      txt(e.endereco),
+      [txt(e.telefone), txt(e.email), txt(e.site)].filter(Boolean).join(" · "),
+    ].filter(Boolean),
+    logo: e.logo ?? null,
+    timbre: e.cadastro ?? { nome: e.nome, cnpj: txt(e.cnpj), telefone: e.telefone, email: e.email, site: e.site, endereco: e.endereco },
+  };
 }
 export interface EquipamentoDoDocumento {
   id: string; ativo: boolean; patrimonio: string | null; nome: string | null; marca: string; modelo: string;
@@ -173,7 +190,7 @@ export interface ModeloDocumento {
   nome: string;
   status: StatusExibidoPmoc | "INATIVO"; statusRotulo: string;
   vigencia: string;
-  empresa: { nome: string; linhas: string[]; logo: string | null };
+  empresa: EmpresaNoPapel;
   identificacao: { grupo: string; campos: CampoDoc[] }[];
   rt: { nome: string; crea: string; registroUf?: string; rnp?: string }; art: { numero: string; arquivo: string | null };
   /** Parágrafos do texto técnico (cada um pode ter quebras de linha) */
@@ -522,15 +539,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
 
   return {
     nome: d.pmoc.nome, status, statusRotulo, vigencia,
-    empresa: {
-      nome: d.empresa.nome,
-      linhas: [
-        txt(d.empresa.cnpj) ? `CNPJ ${formatarCpfCnpj(txt(d.empresa.cnpj))}` : "",
-        txt(d.empresa.endereco),
-        [txt(d.empresa.telefone), txt(d.empresa.email), txt(d.empresa.site)].filter(Boolean).join(" · "),
-      ].filter(Boolean),
-      logo: d.empresa.logo ?? null,
-    },
+    empresa: empresaNoPapel(d.empresa),
     identificacao: [
       { grupo: "Estabelecimento", campos: [
         { rotulo: "Cliente", valor: cliente || "—" },

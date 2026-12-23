@@ -25,6 +25,7 @@ import {
   bloqueiosDoDesfazer, MSG_DESFAZER, msgOrigemProtegida, origemProtegidaDespesa, origemProtegidaReceita,
   type LancamentoDesfazer, type ModoDesfazer, type PreviaDesfazer,
 } from "@/lib/financeiro/conciliacao-desfazer";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -151,7 +152,7 @@ export interface ResultadoDesfazer { itemId: string; modo: ModoDesfazer; estorna
 
 /**
  * Desfaz a conciliação da linha do banco no modo escolhido (MANTER, ESTORNAR ou EXCLUIR), numa transação só. ESTORNAR e
- * EXCLUIR pedem o motivo (fica no estorno e na exclusão) e conferem de novo o que a prévia mostrou: um lançamento que não
+ * EXCLUIR gravam o motivo no estorno e na exclusão (sem um, "Conciliação desfeita") e conferem de novo o que a prévia mostrou: um lançamento que não
  * pode trava a opção inteira. A exclusão da transferência desfaz também a linha da outra conta (as duas voltam para as
  * pendentes).
  */
@@ -159,11 +160,11 @@ export async function desfazerComModo(
   p: { empresaId: string; usuarioId: string | null; itemId: string; modo: ModoDesfazer; motivo?: string | null; podeReceber: boolean },
   agora = new Date(), db: typeof prisma = prisma,
 ): Promise<Resultado<ResultadoDesfazer>> {
-  if (p.modo !== "MANTER") {
+  if (p.modo !== "MANTER" && p.motivo?.trim()) {
     const invalido = motivoTextoInvalido(p.motivo, "o motivo");
     if (invalido) return falha(400, invalido);
   }
-  const motivo = (p.motivo ?? "").trim().slice(0, 500);
+  const motivo = (p.motivo ?? "").trim().slice(0, 500) || MSG_DESFAZER.motivoPadrao;
   try {
     const r = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM extrato_itens WHERE id = ${p.itemId} AND empresa_id = ${p.empresaId} FOR UPDATE`;
@@ -220,7 +221,11 @@ async function excluirReceita(tx: Tx, empresaId: string, id: string, usuarioId: 
 }
 
 /** A despesa, já sem o pagamento: cancelada como no Excluir lançamento de sempre (o motivo fica na conta e no evento) */
-async function cancelarDespesa(tx: Tx, empresaId: string, id: string, usuarioId: string | null, motivo: string) {
+function cancelarDespesa(tx: Tx, empresaId: string, id: string, usuarioId: string | null, motivo: string) {
+  return comMesAberto(tx, empresaId, { pagar: { id } }, () => cancelarDespesaSemTrava(tx, empresaId, id, usuarioId, motivo));
+}
+
+async function cancelarDespesaSemTrava(tx: Tx, empresaId: string, id: string, usuarioId: string | null, motivo: string) {
   const conta = await tx.contaPagar.findFirst({ where: { id, empresaId }, select: { id: true, numero: true, status: true } });
   if (!conta) throw new ErroConta(404, MSG.parNaoEncontrado);
   const m = motivoNaoCancelarContaPagar(conta);

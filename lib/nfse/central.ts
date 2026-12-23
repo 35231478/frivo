@@ -6,7 +6,7 @@
  */
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { aguardandoResposta, whereMedicaoSemNota, type StatusNota } from "@/lib/nfse/nota";
-import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
+import { lerPaginacao, literalNaBusca, um, type ParamsUrl } from "@/lib/listagem";
 
 /* ───────── Situação (grupos dos cards e do filtro) ───────── */
 export const GRUPOS_SITUACAO = {
@@ -96,9 +96,7 @@ export function wherePeriodo(p: Pick<Periodo, "gte" | "lt">) {
   return { OR: [{ autorizadaEm: faixa }, { autorizadaEm: null, criadoEm: faixa }] };
 }
 
-/** O texto pesquisado como está: "%" e "_" não valem por qualquer coisa (como literalNaBusca, em lib/listas/filtros) */
-const contem = (q: string) => ({ contains: q.replace(/[\\%_]/g, (c) => `\\${c}`), mode: "insensitive" as const });
-
+const contem = (q: string) => ({ contains: literalNaBusca(q), mode: "insensitive" as const });
 /** A busca: número da nota, tomador (nome ou CPF/CNPJ) ou a origem (nº da OS / da medição) */
 export function whereBusca(q: string) {
   if (!q) return {};

@@ -96,7 +96,8 @@ export function PainelDetalhe({ aberto, onFechar, titulo, documento, rodape, chi
             <X className="w-5 h-5" />
           </button>
         </header>
-        <div className={cn("flex-1 overflow-y-auto overscroll-contain py-4 space-y-4", BORDAS_MIOLO)} data-miolo-detalhe>{children}</div>
+        {/* relative: rótulo e campo invisíveis (sr-only) ficam dentro da área que rola; fora dela, o foco empurrava o painel inteiro */}
+        <div className={cn("relative flex-1 overflow-y-auto overscroll-contain py-4 space-y-4", BORDAS_MIOLO)} data-miolo-detalhe>{children}</div>
         {rodape && (
           <footer className={cn("flex flex-wrap items-center justify-between gap-2 py-3 bg-white border-t border-surface-border pb-[max(0.75rem,var(--area-segura-baixo))]", BORDAS_TELA_CHEIA)} data-rodape-detalhe>
             {rodape}

@@ -4,109 +4,55 @@
  * pendências justificadas, a garantia da obra e o bloco de assinatura (assinado: o nome, o documento, a data e a imagem
  * da assinatura). Gerado na hora, sempre com o estado guardado do termo. NUNCA custos nem valores.
  */
-import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
-import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
 import { embutirFoto } from "@/lib/pdf/imagem";
-import { escreverEmpresa } from "@/lib/projetos/cabecalho-documento";
-import { embutirLogo } from "@/lib/pmoc-documento-pdf";
+import type { Desenho } from "@/lib/pdf/desenho";
 import type { TermoEntrega } from "@/lib/projetos/entrega-server";
+import { abrirPdfDaObra, alturaAssinatura, assinaturaDoCliente, dataBR, dataHoraBR } from "@/lib/projetos/pdf-comum";
 
 export interface TermoPdf { bytes: Uint8Array; paginas: number; nomeArquivo: string }
 
-const dataBR = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
-
-function topo(d: Desenho, t: TermoEntrega, logo: PDFImage | null) {
-  d.novaPagina();
-  d.caixa(0, 0, d.largura, 104, C.acento);
-  let x = MARGEM;
-  if (logo) {
-    const escala = Math.min(96 / logo.width, 40 / logo.height);
-    const w = logo.width * escala, h = logo.height * escala;
-    d.caixa(MARGEM, 22, w + 12, h + 12, C.branco);
-    d.pagina.drawImage(logo, { x: MARGEM + 6, y: d.altura - 28 - h, width: w, height: h });
-    x = MARGEM + w + 24;
-  }
-  const larguraEmpresa = d.largura * 0.55 - x;
-  escreverEmpresa(d, t.empresa, { x, y: 26, largura: larguraEmpresa, tamanho: 11, apoio: 7.5, cor: C.branco, faixa: 104 });
-  const titulo = "Termo de entrega";
-  d.escrever(titulo, d.largura - MARGEM - d.negrito.widthOfTextAtSize(titulo, 16), 26, { tamanho: 16, fonte: d.negrito, cor: C.branco });
-  const sub = t.situacao === "ASSINADO" ? "Assinado" : "Para assinatura";
-  d.escrever(sub, d.largura - MARGEM - d.normal.widthOfTextAtSize(sub, 9.5), 50, { tamanho: 9.5, cor: C.branco });
-  d.y = 122;
-  d.campos([
-    { rotulo: "Obra", valor: `${t.obra.numero} — ${t.obra.titulo}` },
-    { rotulo: "Cliente", valor: [t.obra.cliente, t.obra.cpfCnpj].filter(Boolean).join(" · ") },
-    ...(t.obra.local ? [{ rotulo: "Local", valor: t.obra.local }] : []),
-    { rotulo: "Data da entrega", valor: t.obra.dataEntrega ? dataBR(t.obra.dataEntrega) : "Na assinatura deste termo" },
-  ]);
-  d.paragrafo(t.equipamentos.length
-    ? "Declaramos entregues a obra e os equipamentos relacionados abaixo, instalados e em funcionamento, nas condições descritas neste termo."
-    : "Declaramos entregue a obra identificada acima, nas condições descritas neste termo.", { tamanho: 9.5, depois: 8 });
-}
-
 function equipamentos(d: Desenho, t: TermoEntrega) {
-  d.secao(1, "Equipamentos entregues");
+  d.titulo("Equipamentos entregues");
   const u = d.util;
   d.tabela(
     [
-      { titulo: "Equipamento", largura: u - 70 - 52 - 62 - 50 - 72 - 58 - 68 }, { titulo: "Marca e modelo", largura: 70 }, { titulo: "Capacidade", largura: 52 },
-      { titulo: "Nº de série", largura: 62 }, { titulo: "TAG", largura: 50 }, { titulo: "Ambiente", largura: 72 }, { titulo: "Garantia até", largura: 58 },
-      { titulo: "Start-up", largura: 68 },
+      { titulo: "Equipamento", largura: u - 432 }, { titulo: "Marca e modelo", largura: 70 }, { titulo: "Capacidade", largura: 62 },
+      { titulo: "Nº de série", largura: 70 }, { titulo: "TAG", largura: 48 }, { titulo: "Ambiente", largura: 56 }, { titulo: "Garantia até", largura: 62 },
+      { titulo: "Start-up", largura: 64 },
     ],
     t.equipamentos.map((e) => [e.nome, e.fabricante || "—", e.capacidade ?? "—", e.numeroSerie ?? "—", e.tag ?? "—", e.ambiente ?? "—", dataBR(e.garantiaAte), e.startup]),
-    { tamanho: 7.5 },
   );
 }
 
-function pendencias(d: Desenho, t: TermoEntrega, n: number) {
-  d.secao(n, "Pendências justificadas");
+function pendencias(d: Desenho, t: TermoEntrega) {
+  d.titulo("Pendências justificadas");
   d.tabela([{ titulo: "Pendência", largura: d.util / 2 }, { titulo: "Justificativa", largura: d.util / 2 }], t.pendenciasJustificadas.map((p) => [p.descricao, p.justificativa]));
 }
 
-function garantia(d: Desenho, t: TermoEntrega, n: number) {
-  d.secao(n, "Garantia da obra");
+function garantia(d: Desenho, t: TermoEntrega) {
+  d.titulo("Garantia da obra");
   if (!t.garantia) { d.paragrafo(t.equipamentos.length ? "Sem garantia da obra. Valem as garantias dos fabricantes informadas na tabela dos equipamentos." : "Sem garantia da obra.", { tamanho: 9.5, depois: 8 }); return; }
   const m = t.garantia.meses;
   d.paragrafo(`${m} ${m === 1 ? "mês" : "meses"} contados da entrega, até ${dataBR(t.garantia.ate)}${t.garantia.prevista ? " (se assinado hoje)" : ""}.${t.equipamentos.length ? " Os equipamentos com garantia do fabricante seguem a data informada na tabela." : ""}`, { tamanho: 9.5, depois: 8 });
 }
 
-function assinatura(d: Desenho, t: TermoEntrega, n: number, imagem: PDFImage | null) {
-  d.secao(n, "Assinatura do cliente");
-  d.garantir(120);
-  const a = t.assinatura;
-  if (a) {
-    const quando = a.assinadoEm ? new Date(a.assinadoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—";
-    d.paragrafo(`Assinado por ${a.nome ?? "—"}${a.documento ? ` (${a.documento})` : ""} em ${quando}, ${a.origem === "LINK" ? "pelo link eletrônico" : "no documento anexado pela empresa"}.`, { tamanho: 9.5, depois: 6 });
-    if (imagem) {
-      const escala = Math.min(200 / imagem.width, 70 / imagem.height);
-      const w = imagem.width * escala, h = imagem.height * escala;
-      d.pagina.drawImage(imagem, { x: MARGEM, y: d.altura - d.y - h, width: w, height: h });
-      d.y += h + 4;
-      d.reta(MARGEM, d.y, MARGEM + 220, d.y, C.borda);
-      d.y += 10;
-    }
-    return;
-  }
-  d.y += 40;
-  d.reta(MARGEM, d.y, MARGEM + 240, d.y, C.borda);
-  d.escrever("Nome, documento e assinatura do cliente", MARGEM, d.y + 4, { tamanho: 8, cor: C.apoio });
-  d.reta(MARGEM + 290, d.y, d.largura - MARGEM, d.y, C.borda);
-  d.escrever("Data", MARGEM + 290, d.y + 4, { tamanho: 8, cor: C.apoio });
-  d.y += 20;
-}
-
 export async function gerarPdfTermo(t: TermoEntrega): Promise<TermoPdf> {
-  const doc = await PDFDocument.create();
-  doc.setTitle(`${t.obra.numero} — Termo de entrega`); doc.setAuthor(t.empresa.nome); doc.setSubject("Termo de entrega da obra");
-  doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
-  const d = new Desenho(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold),
-    { empresa: t.empresa.nome, titulo: `${t.obra.numero} · Termo de entrega`, geradoEm: dataBR(t.emitidoEm) });
-  topo(d, t, await embutirLogo(doc, t.empresa.logo));
-  let n = 1;
-  if (t.equipamentos.length) { equipamentos(d, t); n++; }
-  if (t.pendenciasJustificadas.length) pendencias(d, t, n++);
-  garantia(d, t, n++);
-  assinatura(d, t, n++, await embutirFoto(doc, t.assinatura?.assinaturaUrl));
+  const { doc, d } = await abrirPdfDaObra({
+    empresa: t.empresa, obra: t.obra, nome: "Termo de entrega", emitidoEm: t.emitidoEm, direita: [["Situação", t.situacao === "ASSINADO" ? "Assinado" : "Para assinatura"]],
+    campos: [{ rotulo: "Data da entrega", valor: t.obra.dataEntrega ? dataBR(t.obra.dataEntrega) : "Na assinatura deste termo" }],
+  });
+  d.paragrafo(t.equipamentos.length
+    ? "Declaramos entregues a obra e os equipamentos relacionados abaixo, instalados e em funcionamento, nas condições descritas neste termo."
+    : "Declaramos entregue a obra identificada acima, nas condições descritas neste termo.", { tamanho: 9.5, depois: 8 });
+  if (t.equipamentos.length) equipamentos(d, t);
+  if (t.pendenciasJustificadas.length) pendencias(d, t);
+  // A garantia vai com a assinatura: a folha final nunca tem só a assinatura
+  d.manterJunto(70 + alturaAssinatura(!!t.assinatura, !!t.assinatura?.assinaturaUrl));
+  garantia(d, t);
+  const a = t.assinatura;
+  assinaturaDoCliente(d, "Assinatura do cliente",
+    a && `Assinado por ${a.nome ?? "—"}${a.documento ? ` (${a.documento})` : ""} em ${a.assinadoEm ? dataHoraBR(a.assinadoEm) : "—"}, ${a.origem === "LINK" ? "pelo link eletrônico" : "no documento anexado pela empresa"}.`,
+    a ? await embutirFoto(doc, a.assinaturaUrl) : null, a);
   d.rodapes(d.paginas.length);
   return { bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: t.nomeArquivo };
 }

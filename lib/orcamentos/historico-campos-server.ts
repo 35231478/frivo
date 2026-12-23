@@ -112,10 +112,11 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
   };
 }
 
-/** Compara com o retrato de antes e grava o evento. Nada mudou = nada gravado */
-export async function registrarCampos(tx: Tx, p: { empresaId: string; orcamentoId: string; usuarioId?: string | null; antes: RetratoDoOrcamento }): Promise<void> {
+/** Compara com o retrato de antes e grava o evento. Nada mudou = nada gravado (devolve false) */
+export async function registrarCampos(tx: Tx, p: { empresaId: string; orcamentoId: string; usuarioId?: string | null; antes: RetratoDoOrcamento }): Promise<boolean> {
   const detalhe = detalheDasMudancas(mudancasDoOrcamento(p.antes, await retratoDoOrcamento(tx, p.orcamentoId)));
-  if (!detalhe) return;
+  if (!detalhe) return false;
   // Direto na tabela: registrarEvento corta o detalhe em 500 caracteres, e aqui cada linha é um campo
   await tx.orcamentoEvento.create({ data: { empresaId: p.empresaId, orcamentoId: p.orcamentoId, tipo: TIPO_CAMPOS, usuarioId: p.usuarioId ?? null, detalhe } });
+  return true;
 }

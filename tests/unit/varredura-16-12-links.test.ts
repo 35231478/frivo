@@ -59,8 +59,8 @@ describe("IN-03 e IN-04: o link da lista de OS abre o mesmo recorte do número",
     const abertas = sp(hrefOsDoCliente("c1", { abertas: true }));
     expect(whereOrdens("e1", abertas).status).toEqual({ in: [...OS_EM_ABERTO] });
     expect(periodoOrdens(abertas).gte ?? null).toBeNull();
-    // Sem o período no link, a lista abriria no mês
-    expect(periodoOrdens({ clienteId: "c1" }).gte).toBeInstanceOf(Date);
+    // Linha 20 (23/12): sem o período no link, a lista abre só com as criadas nos últimos 3 meses
+    expect(periodoOrdens({ clienteId: "c1" }).tipo).toBe("criadas");
   });
 
   it("a lista de clientes e a visualização rápida usam esses links", () => {

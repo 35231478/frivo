@@ -113,6 +113,21 @@ describe.skipIf(!URL_PG)("Nova venda (PostgreSQL real)", () => {
     expect(c).toMatchObject({ categoriaId: null, centroCustoId: null, contaBancariaId: null, formaPagamento: null });
   });
 
+  it("venda com data em mês fechado: a cobrança não nasce (nem a fatura), com o motivo; reaberto o mês, fatura", async () => {
+    const v = await criar({ dataVenda: "2026-10-20", parcelasPlano: [{ vencimento: "2026-12-28", valor: 1000 }] });
+    const marcar = (acao: string, criadoEm: string) => prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: "2026-10", acao, usuarioNome: "Ana", criadoEm: new Date(criadoEm) } });
+    await marcar("FECHAR", "2026-11-05T12:00:00Z");
+    expect((await aprovar(v.json.id)).status).toBe(200);
+    expect(await contas(v.json.id)).toEqual([]);
+    expect(await prisma.medicao.count({ where: { itens: { some: { orcamentoId: v.json.id } } } })).toBe(0);
+    const r = await chamar("orcamentos/[id]/faturar", "POST", { id: v.json.id }, {});
+    expect([r.status, r.json.erro]).toEqual([expect.any(Number), "Outubro de 2026 está fechado: nada muda nessa competência. Para alterar, reabra em Fechamento do mês."]);
+    expect(r.status).toBeLessThan(500);
+    await marcar("REABRIR", "2026-11-06T12:00:00Z");
+    expect((await chamar("orcamentos/[id]/faturar", "POST", { id: v.json.id }, {})).status).toBeLessThan(300);
+    expect((await contas(v.json.id)).map((c: any) => dia(c.dataCompetencia))).toEqual(["2026-10-20"]);
+  });
+
   it("editar: o que não veio fica, o nulo limpa, e as parcelas acompanham o total", async () => {
     const r = await criar({ dataVenda: "2026-12-20", ...CLASSIFICACAO, parcelasPlano: [{ vencimento: "2027-01-05", valor: 500 }, { vencimento: "2027-02-05", valor: 500 }] });
     const id = r.json.id;

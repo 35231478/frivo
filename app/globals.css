@@ -562,8 +562,13 @@ html:has(.app-tecnico-rolagem) body {
   [data-tabela-planilha] th .truncate,
   [data-tabela-planilha] td .truncate,
   [data-tabela-planilha] td.truncate { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+  /* O título que ordena é um botão, e o Chrome não repete botão no cabeçalho da 2ª folha em diante (saía em branco):
+     no papel ele vai como texto */
+  [data-tabela-planilha] th[data-titulo-papel] > button { display: none !important; }
+  [data-tabela-planilha] th[data-titulo-papel]::before { content: attr(data-titulo-papel); }
   /* O título que na tela quebra em até duas linhas, no papel mostra tudo */
   [data-tabela-planilha] th .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }
+  [data-tabela-planilha] td .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }
 }
 /* Formulário largo (components/ui/form-field.tsx, FormSection e FormGrid): alargar não é esticar campo. Com a seção
    acima de 60rem, como no Conta Azul, as linhas de campos ocupam 75% do cartão numa grade de 12 colunas:
@@ -678,3 +683,23 @@ html:has(.app-tecnico-rolagem) body {
 /* Splash do app instalado (components/pwa/splash-screen.tsx): no navegador comum não aparece nem antes de hidratar */
 .splash-app { display: none; }
 @media (display-mode: standalone) { .splash-app { display: flex; } }
+
+/* --- A linha fina no alto enquanto a tela escolhida no menu não chega (components/layout/link-menu) --- */
+@keyframes andamentoTela {
+  from { transform: scaleX(0.05); }
+  to { transform: scaleX(0.9); }
+}
+.andamento-tela {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 100;
+  pointer-events: none;
+  transform-origin: left;
+  background: currentColor;
+  animation: andamentoTela 6s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .andamento-tela { animation: none; }
+}
+@media print { .andamento-tela { display: none; } }

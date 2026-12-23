@@ -1,0 +1,73 @@
+/**
+ * O mês fechado do financeiro: regras puras, sem Prisma (o servidor é mes-fechado-server.ts).
+ *
+ *  - Fecha: "Fechar mês" em Fechamento do mês, ou o pacote enviado ao contador depois de o mês terminar.
+ *  - Reabre: "Reabrir mês", depois do fechamento ou do envio. Vale o ato mais recente.
+ *  - Só fecha mês que já terminou.
+ *  - Fechado, o que conta naquela competência não muda: lançar, mudar data de competência, valor, categoria, centro de
+ *    custo ou rateio, cancelar e excluir são recusados. Pagar e receber a conta do mês continua: o dinheiro entra na data
+ *    da baixa; só juros, multa, desconto, tarifa e perda com data dentro do mês fechado são recusados.
+ *  - O boleto pago avisado pelo banco sempre entra (é dinheiro que já caiu na conta).
+ */
+import { rotuloMes } from "@/lib/financeiro/relacao-contas";
+
+export type AcaoFechamento = "FECHAR" | "REABRIR";
+
+export interface AtoFechamento {
+  acao: AcaoFechamento;
+  /** ISO */
+  em: string;
+  /** Quem fez; no envio ao contador, quem enviou (vazio: o envio automático) */
+  quem: string | null;
+  motivo?: string | null;
+  /** O pacote enviado ao contador */
+  envio?: boolean;
+}
+
+export interface SituacaoDoMes {
+  mes: string;
+  fechado: boolean;
+  /** Os atos do mês, do mais recente para o mais antigo */
+  historico: AtoFechamento[];
+}
+
+/** A situação do mês pelos atos dele, em qualquer ordem. No empate de horário, reabrir vale */
+export function situacaoDoMes(mes: string, atos: readonly AtoFechamento[]): SituacaoDoMes {
+  const historico = [...atos].sort((a, b) => b.em.localeCompare(a.em) || (a.acao === "REABRIR" ? -1 : 1));
+  return { mes, fechado: historico[0]?.acao === "FECHAR", historico };
+}
+
+export const ROTULO_ATO = (a: AtoFechamento) => (a.envio ? "Fechado pelo envio ao contador" : a.acao === "FECHAR" ? "Fechado" : "Reaberto");
+
+export const MSG_MES_EM_ANDAMENTO = "O mês ainda não terminou. Feche a partir do dia 1º do mês seguinte.";
+export const msgJaFechado = (mes: string) => `${rotuloMes(mes)} já está fechado.`;
+export const msgNaoFechado = (mes: string) => `${rotuloMes(mes)} não está fechado.`;
+export const MSG_MOTIVO_REABRIR = "Informe o motivo para reabrir.";
+export const MSG_SEM_FECHAR_MES = "Fechar e reabrir o mês pede a permissão Fechar e reabrir o mês.";
+
+/** A recusa única: o problema e a ação. `meses`: os meses fechados que a gravação mudaria */
+export function msgMesFechado(meses: readonly string[]): string {
+  const unicos = [...new Set(meses)].sort();
+  if (unicos.length === 1) return `${rotuloMes(unicos[0])} está fechado: nada muda nessa competência. Para alterar, reabra em Fechamento do mês.`;
+  const lista = `${unicos.slice(0, 3).map(rotuloMes).join(", ")}${unicos.length > 3 ? ` e mais ${unicos.length - 3}` : ""}`;
+  return `Meses fechados: ${lista}. Nada muda nessas competências. Para alterar, reabra em Fechamento do mês.`;
+}
+
+/** Na linha do tempo da conta: o vencimento mudou e a competência ficou */
+export const msgCompetenciaMantida = (dia: string) => `Competência mantida em ${dia.split("-").reverse().join("/")}: o mês está fechado.`;
+
+/** O que muda na competência se a conta mudar: cada parte com o dia em que conta e a assinatura do que ela vale */
+export type FotoDaCompetencia = ReadonlyMap<string, { mes: string; valor: string }>;
+
+/** Os meses fechados que uma gravação mexeu: o que mudou, nasceu ou sumiu entre a foto de antes e a de depois */
+export function mesesMexidos(antes: FotoDaCompetencia, depois: FotoDaCompetencia, fechados: ReadonlySet<string>): string[] {
+  const meses = new Set<string>();
+  for (const [chave, a] of antes) {
+    const d = depois.get(chave);
+    if (d && d.mes === a.mes && d.valor === a.valor) continue;
+    if (fechados.has(a.mes)) meses.add(a.mes);
+    if (d && fechados.has(d.mes)) meses.add(d.mes);
+  }
+  for (const [chave, d] of depois) if (!antes.has(chave) && fechados.has(d.mes)) meses.add(d.mes);
+  return [...meses].sort();
+}

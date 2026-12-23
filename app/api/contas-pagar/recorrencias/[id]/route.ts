@@ -6,6 +6,7 @@ import { validarRegra } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { atualizarRecorrencia, encerrarRecorrencia, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { recorrenciaUpdateSchema } from "@/lib/validations";
 import { recusaRepeticaoDeFolha, recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/erro-conta";
 
 /**
  * Uma despesa recorrente: ver, editar a regra e ENCERRAR.
@@ -93,6 +94,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const r = await atualizarRecorrencia(empresaId, id, { ...d, ...(favorecidoNome ? { favorecidoNome } : {}) }, guard.session.user.id);
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
   }
@@ -110,6 +112,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const r = await encerrarRecorrencia(guard.session.user.empresaId, id, motivo, guard.session.user.id);
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
   }

@@ -84,6 +84,7 @@ vi.mock("@/lib/prisma", () => {
     get: (_t, nome: string) => {
       if (nome === "$transaction") return async (arg: any) => (typeof arg === "function" ? arg(prisma) : Promise.all(arg));
       if (nome === "$queryRaw") return async () => [];
+      if (nome === "$executeRaw") return async () => 0; // a trava do fechamento; a prova dela é a do PostgreSQL
       return (modelos[nome] ??= model(nome));
     },
   });

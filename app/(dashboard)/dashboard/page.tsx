@@ -21,12 +21,15 @@ import { carregarImplantacao } from "@/lib/implantacao/servidor";
 import { destaqueNoPainel } from "@/lib/implantacao/etapas";
 import { PrimeirosPassos } from "@/components/dashboard/primeiros-passos";
 import { carregarPrimeirosPassos, empresaComecouAgora } from "@/lib/implantacao/primeiros-passos-servidor";
+import { ResumoDeHoje } from "@/components/dashboard/resumo-de-hoje";
 import { SuaSemana } from "@/components/ia/sua-semana";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 
 export const metadata: Metadata = { title: "Painel" };
 
 /** A largura na grade de 6 colunas do computador (classes escritas por inteiro, para o Tailwind achá-las) */
+/** No celular, quem está em campo e quem atrasou vêm antes da lista do dia; no computador, a ordem de sempre */
+const ORDEM_CELULAR: Partial<Record<BlocoId, string>> = { atencao: "max-lg:order-1", equipe: "max-lg:order-2", operacao: "max-lg:order-3", vencimentos: "max-lg:order-4" };
 const SPAN = { 2: "lg:col-span-2", 3: "lg:col-span-3", 4: "lg:col-span-4", 6: "lg:col-span-6" } as const;
 
 /**
@@ -83,7 +86,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   }
 
   return (
-    <div className="space-y-6" data-visao-geral data-painel="operacional">
+    <div className="max-lg:flex max-lg:flex-col max-lg:gap-6 lg:space-y-6" data-visao-geral data-painel="operacional">
       {/* As faixas finas do topo: o convite dos avisos (some depois de ativar) e a implantação até 100% */}
       <div className="space-y-2 empty:hidden">
         <ConviteNotificacoes />
@@ -93,6 +96,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-medium text-ink" data-painel-titulo>Painel operacional</h1>
+        {temModulo(MODULO_IA) && <ResumoDeHoje />}
         <div className="flex flex-wrap items-center gap-2">
           {todos.length > 0 && (
             <PersonalizarDashboard painel="operacional"
@@ -104,7 +108,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       {/* Frivo IA, Fase 6: Sua semana, só com o módulo ligado (cada cartão segue o perfil; sem nenhum, some) */}
-      {temModulo(MODULO_IA) && <SuaSemana />}
+      {temModulo(MODULO_IA) && <SuaSemana className="max-lg:order-last" />}
 
       {visiveis.length === 0 ? (
         <p className="bg-white rounded-card border border-surface-border p-10 text-center text-sm text-ink-muted">
@@ -115,7 +119,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-6 gap-x-5 gap-y-7" data-dashboard-blocos>
           {visiveis.map((b) => (
-            <div key={b.id} className={`min-w-0 ${SPAN[largura.get(b.id) ?? 6]}`} data-secao={b.id}>{renderizar(b.id)}</div>
+            <div key={b.id} className={`min-w-0 ${SPAN[largura.get(b.id) ?? 6]} ${ORDEM_CELULAR[b.id] ?? ""}`} data-secao={b.id}>{renderizar(b.id)}</div>
           ))}
         </div>
       )}

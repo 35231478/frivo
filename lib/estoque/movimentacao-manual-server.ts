@@ -1,10 +1,11 @@
 import { Prisma } from "@prisma/client";
+import { JANELA_ESTOQUE_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 import { prisma } from "@/lib/prisma";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { deLocalBR } from "@/lib/fuso";
 import { formatarDataHora } from "@/lib/utils";
 import { arred, formatarQtd } from "@/lib/estoque/regras";
-import { ErroEstoque, movimentar } from "@/lib/estoque/servidor";
+import { ErroEstoque, ErroEstoqueRepetido, movimentar } from "@/lib/estoque/servidor";
 import { bloqueiaSaidaSemEstoque } from "@/lib/estoque/bloqueio";
 import { ORIGEM_MANUAL } from "@/lib/estoque/veiculos-server";
 import { localPadrao, type LocalDaEmpresa } from "@/lib/estoque/locais";
@@ -76,6 +77,24 @@ async function transferir(tx: Tx, ator: AtorManual, o: { produtoId: string; de: 
   if (o.para.tipo === "VEICULO") await tx.estoqueTransferencia.create({ data: { ...noVeiculo, veiculoId: o.para.id, quantidade: o.quantidade, localId: o.de.tipo === "LOCAL" ? gravado(o.de) : null } });
 }
 
+/** A mesma transferência chegando quase junto (clique duplo, duas abas) é recusada com quem lançou e a hora */
+async function recusarTransferenciaRepetida(tx: Tx, empresaId: string, p: { id: string; unidade: string }, de: LocalDaEmpresa, para: LocalDaEmpresa, quantidade: number) {
+  const comum = { empresaId, produtoId: p.id };
+  const desde = { gte: new Date(Date.now() - JANELA_ESTOQUE_MS) };
+  const igual = de.tipo === "LOCAL" && para.tipo === "LOCAL"
+    ? await tx.estoqueTransferenciaLocal.findFirst({ where: { ...comum, deLocalId: de.id, paraLocalId: para.id, quantidade, criadoEm: desde }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true, criadoPorId: true } })
+    : await tx.estoqueTransferencia.findFirst({
+        where: {
+          ...comum, origem: ORIGEM_MANUAL, criadoEm: desde,
+          ...(para.tipo === "VEICULO" ? { veiculoId: para.id, quantidade, localId: de.tipo === "LOCAL" ? gravado(de) : null } : { veiculoId: de.id, quantidade: -quantidade, localId: gravado(para) }),
+        },
+        orderBy: { criadoEm: "desc" }, select: { criadoEm: true, criadoPorId: true },
+      });
+  if (!igual) return;
+  const quem = igual.criadoPorId ? await tx.usuario.findFirst({ where: { id: igual.criadoPorId, empresaId }, select: { nome: true } }) : null;
+  throw new ErroEstoqueRepetido(msgRepetida(`Transferência de ${formatarQtd(quantidade)} ${p.unidade}`, quem?.nome, igual.criadoEm));
+}
+
 /** Lança a movimentação com todos os produtos dela. Devolve os avisos (saldo que ficou negativo) */
 export async function lancarManual(ator: AtorManual, d: MovimentacaoManual, agora = new Date()): Promise<{ produtos: number; avisos: string[] }> {
   const quando = instanteManual(d.data, d.hora, agora);
@@ -96,6 +115,7 @@ export async function lancarManual(ator: AtorManual, d: MovimentacaoManual, agor
       const comum = { empresaId: ator.empresaId, produtoId: p.id, usuarioId: ator.id, localId: gravado(local), data: quando.data };
       try {
         if (d.tipo === "TRANSFERENCIA") {
+          if (!d.confirmarRepetida) await recusarTransferenciaRepetida(tx, ator.empresaId, p, local, para!, arred(i.quantidade!));
           await exigirSaldo(tx, ator.empresaId, p, local, i.quantidade!);
           await transferir(tx, ator, { produtoId: p.id, de: local, para: para!, quantidade: arred(i.quantidade!), data: quando.data ?? agora, observacao });
           continue;
@@ -117,11 +137,12 @@ export async function lancarManual(ator: AtorManual, d: MovimentacaoManual, agor
         const r = await movimentar({
           ...comum, operacao: d.tipo, valor: i.quantidade!, origem: d.tipo === "ENTRADA" ? "ENTRADA_MANUAL" : "AJUSTE",
           custoUnitario: d.tipo === "ENTRADA" ? i.custo ?? null : null, observacao, bloquearNegativo: d.tipo === "SAIDA" && bloqueia,
+          conferirRepetida: !d.confirmarRepetida,
         }, tx);
         if (r.aviso) avisos.push(`${p.nome}: ${r.aviso}`);
       } catch (e) {
         // A recusa diz de qual produto é
-        if (e instanceof ErroEstoque && !e.message.startsWith(p.nome)) throw new ErroEstoque(`${p.nome}: ${e.message}`);
+        if (e instanceof ErroEstoque && !e.message.startsWith(p.nome)) throw new (e instanceof ErroEstoqueRepetido ? ErroEstoqueRepetido : ErroEstoque)(`${p.nome}: ${e.message}`);
         throw e;
       }
     }

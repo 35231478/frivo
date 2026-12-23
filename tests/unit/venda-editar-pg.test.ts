@@ -111,6 +111,19 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     expect([e.status, Number(e.totalGeral)]).toEqual(["APROVADO", 2000]);
   });
 
+  it("mês fechado: a cobrança não é refeita, a venda não muda e a tela diz o mês", async () => {
+    const id = await vendaAprovada();
+    const antes = (await contas(id)).map((c: any) => [c.id, Number(c.valor)]);
+    const ato = await prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: "2026-12", acao: "FECHAR", usuarioId: "uA", usuarioNome: "Ana" } });
+    try {
+      const r = await editar(id, { servicos: dobro, parcelasPlano: null });
+      expect([r.status, r.json.error ?? r.json.erro]).toEqual([409, expect.stringMatching(/dezembro.*fechado/i)]);
+      expect((await contas(id)).map((c: any) => [c.id, Number(c.valor)])).toEqual(antes);
+      expect(Number((await orc(id)).totalGeral)).toBe(1000);
+      expect((await editar(id, { descricao: "Entrega na portaria" })).status).toBe(200);
+    } finally { await prisma.financeiroFechamento.delete({ where: { id: ato.id } }); }
+  });
+
   it("salvar sem mudar a cobrança (só a descrição) não refaz a fatura", async () => {
     const id = await vendaAprovada();
     const antes = (await contas(id)).map((c: any) => c.id);
@@ -167,7 +180,11 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     await recusa(link, /link/);
 
     const velha = await vendaAprovada();
-    await recusa(velha, /mudou/, { versao: "2020-01-01T00:00:00.000Z" });
+    // Outra pessoa editou enquanto isso: diz quem e pergunta; confirmando, grava
+    await recusa(velha, /^Alterado por /, { versao: "2020-01-01T00:00:00.000Z" });
+    const pergunta = await editar(velha, { servicos: dobro, parcelasPlano: null, versao: "2020-01-01T00:00:00.000Z" });
+    expect([pergunta.status, pergunta.json.mudou]).toEqual([409, true]);
+    expect((await editar(velha, { servicos: dobro, parcelasPlano: null, versao: "2020-01-01T00:00:00.000Z", gravarPorCima: true })).status).toBe(200);
     const semData = (await criar()).json.id; await aprovar(semData);
     expect((await chamar("orcamentos/[id]", "PUT", { id: semData }, BASE)).status).toBeGreaterThanOrEqual(400);
     const p = permissoesTotais() as any; p.orcamentos.aprovar = false; logar(p);
@@ -176,7 +193,7 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     sessao.atual.user.empresaId = "e2";
     expect((await editar(velha, {})).status).toBeGreaterThanOrEqual(400);
     logar();
-    expect(Number((await orc(velha)).totalGeral)).toBe(1000);
+    expect(Number((await orc(velha)).totalGeral)).toBe(2000); // o valor da edição confirmada
   });
 
   it("o histórico diz quem mudou cada campo, com o antes e o depois; salvar sem mudar não grava", async () => {

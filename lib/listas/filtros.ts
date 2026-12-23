@@ -5,7 +5,7 @@
  */
 
 import { whereOrigemOs } from "@/lib/solicitacoes";
-import { variantesDocumento } from "@/lib/listagem";
+import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
 import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
@@ -30,6 +30,8 @@ import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
 import { abaPerfil, whereClientesDaAba } from "@/lib/clientes/perfis";
+
+export { literalNaBusca };
 
 type SP = Record<string, string | undefined>;
 
@@ -66,8 +68,8 @@ export const numeroDaUrl = (valor: string | undefined) => {
 export const mostrarCancelados = (sp: SP) => sp.cancelados === "1" || sp.inativos === "1";
 
 /**
- * O período da lista de OS (seletor da tela): por padrão o MÊS ATUAL (o Zé pediu; antes era todo o período). Links antigos continuam
- * valendo: `?data=AAAA-MM-DD` (navegação por dia) vira "Hoje" navegado; `dataInicio`/`dataFim`
+ * O período da lista de OS (seletor da tela): por padrão TODAS as OS, da mais nova para a mais antiga, como no Field (decisão do
+ * Edione, 23/12; antes era o mês atual). Links antigos continuam valendo: `?data=AAAA-MM-DD` (navegação por dia) vira "Hoje" navegado; `dataInicio`/`dataFim`
  * viram o período personalizado.
  */
 /** Filtro rápido da lista de OS: as que não têm data agendada nenhuma (`?agenda=sem`) */
@@ -82,11 +84,21 @@ export const whereSemAgendamento = () => ({
   atividades: { none: { OR: [{ dataAgendada: { not: null } }, { iniciadaEm: { not: null } }, { concluidaEm: { not: null } }] } },
 });
 
+/**
+ * A busca, o número, a data de abertura da gaveta e as filas de trabalho (a conferir, a faturar, sem técnico, atrasadas…)
+ * olham TODAS as OS: o recorte de 3 meses esconderia justo a antiga que falta resolver ou que a pessoa procura.
+ */
+const SEM_RECORTE_OS = ["busca", "numero", "criadoDe", "criadoAte", "chamadoDe", "chamadoAte", "prazoDe", "prazoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento"];
+
+/** Com qualquer um dos marcadores escolhidos ("m1,m2") */
+const comMarcador = (ids: string) => ({ some: { marcadorId: { in: ids.split(",").filter(Boolean) } } });
+
+/** Sem período no endereço, a lista de OS abre como a do Field: as criadas nos últimos 3 meses (linha 20, decisão do Edione) */
 export function periodoOrdens(sp: SP, agora = new Date()) {
   const semPeriodo = !sp.periodo && !sp.de && !sp.ate && !sp.mes;
   return lerPeriodo(
     { ...sp, ...(sp.data && semPeriodo ? { periodo: "hoje", ref: sp.data } : {}), de: sp.de ?? sp.dataInicio, ate: sp.ate ?? sp.dataFim },
-    agora, { permitirTodos: true, padrao: "mes" },
+    agora, { permitirTodos: true, permitirCriadas: true, padrao: SEM_RECORTE_OS.some((k) => sp[k]) ? "todos" : "criadas" },
   );
 }
 
@@ -109,11 +121,13 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.contratoId) where.contratoId = sp.contratoId;
   // Projetos (O-1, PR B): as OS de uma obra (geradas pelas etapas e ligadas à mão)
   if (sp.projetoId) where.projetoVinculo = { projetoId: sp.projetoId };
-  if (sp.tipoOsId) where.atividades = { some: { tipoOsId: sp.tipoOsId } };
+  // Um ou mais tipos, separados por vírgula: "qualquer um deles", como no Field
+  if (sp.tipoOsId) where.atividades = { some: { tipoOsId: { in: sp.tipoOsId.split(",").filter(Boolean) } } };
   if (sp.numero) where.numero = { contains: sp.numero, mode: "insensitive" };
   // Os filtros da gaveta que vieram do Field: descrição, marcador (etiqueta), data de abertura, estado, localização e CEP
   if (sp.descricao) where.descricao = { contains: sp.descricao, mode: "insensitive" };
-  if (sp.marcadorId) where.marcadores = { some: { marcadorId: { in: sp.marcadorId.split(",").filter(Boolean) } } };
+  if (sp.marcadorId) where.marcadores = comMarcador(sp.marcadorId);
+  if (sp.marcadorClienteId) where.cliente = { marcadores: comMarcador(sp.marcadorClienteId) };
   const abertura = periodoInstanteBR(sp.criadoDe, sp.criadoAte);
   if (abertura) where.criadoEm = abertura;
   const unidade: any = {};
@@ -121,8 +135,26 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.localizacao) unidade.nome = { contains: sp.localizacao, mode: "insensitive" };
   const cep = (sp.cep ?? "").replace(/\D/g, "");
   if (cep) unidade.OR = [{ cep: { contains: cep } }, { cep: { contains: cep.length > 5 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep } }];
+  if (sp.bairro) unidade.bairro = { contains: sp.bairro, mode: "insensitive" };
+  if (sp.cidade) unidade.cidade = { contains: sp.cidade, mode: "insensitive" };
   if (Object.keys(unidade).length) where.unidade = unidade;
+  if (sp.criadorId) where.criadoPorId = { in: sp.criadorId.split(",").filter(Boolean) };
+  const chamado = periodoInstanteBR(sp.chamadoDe, sp.chamadoAte);
+  if (chamado) where.chamadoAbertoEm = chamado;
   const e: any[] = [];
+  // Quem executa: o responsável ou um dos outros técnicos de qualquer visita da OS (não o responsável do escritório)
+  const colaboradores = (sp.colaboradorId ?? "").split(",").filter(Boolean);
+  if (colaboradores.length) {
+    e.push({ atividades: { some: { OR: [{ tecnicoId: { in: colaboradores } }, { tecnicosEquipe: { some: { tecnicoId: { in: colaboradores } } } }] } } });
+  }
+  // O prazo que vale: o próprio (dia civil) ou, sem ele, o dia previsto (a mesma regra da coluna Prazo)
+  if (sp.prazoDe || sp.prazoAte) {
+    const p = lerPeriodo({ de: sp.prazoDe, ate: sp.prazoAte }, agora, { permitirTodos: true, padrao: "todos" });
+    if (p.dias) {
+      const dia = { ...(p.dias.de && { gte: new Date(`${p.dias.de}T00:00:00.000Z`) }), ...(p.dias.ate && { lte: new Date(`${p.dias.ate}T00:00:00.000Z`) }) };
+      e.push({ OR: [{ prazoExecucao: dia }, ...(faixasDiaOuInstante(p) ?? []).map((f) => ({ prazoExecucao: null, previsaoConclusao: f }))] });
+    }
+  }
   const semAgenda = sp.agenda === FILTRO_SEM_AGENDAMENTO;
   // "Sem agendamento" (filtro rápido): as OS sem data nenhuma — não cabem em período, então ele não se aplica
   if (semAgenda) e.push(whereSemAgendamento());
@@ -130,7 +162,8 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   // previsão da OS. A data de abertura não conta (a OS aberta em outubro e agendada para novembro é de novembro).
   // Instantes no fuso de Brasília; a previsão gravada como DIA CIVIL pela faixa de dia.
   const periodo = periodoOrdens(sp, agora);
-  if (!semAgenda && (periodo.gte || periodo.lt)) {
+  if (periodo.tipo === "criadas") e.push({ criadoEm: { gte: periodo.gte! } });
+  else if (!semAgenda && (periodo.gte || periodo.lt)) {
     const instante = { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) };
     // A previsão é gravada como DIA CIVIL (só a data) ou com hora (OS do calendário): faixas que não deixam a última
     // noite do mês anterior nem o dia civil seguinte entrarem no período (lib/periodo › faixasDiaOuInstante)
@@ -194,8 +227,9 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
     ];
   }
   if (sp.segmento) where.segmento = sp.segmento;
-  // Etiqueta do cliente (Geral › Adicionar etiquetas): a grafia é a da empresa (a rota de gravar unifica)
-  if (sp.etiqueta?.trim()) where.etiquetas = { has: sp.etiqueta.trim() };
+  // Os marcadores do cliente (com qualquer um dos escolhidos). O link antigo por nome (`?etiqueta=`) continua achando
+  if (sp.marcadorId) where.marcadores = comMarcador(sp.marcadorId);
+  else if (sp.etiqueta?.trim()) where.marcadores = { some: { marcador: { nome: { equals: sp.etiqueta.trim(), mode: "insensitive" } } } };
   const mais = whereCadastro(sp);
   if (mais.length) where.AND = [...(where.AND ?? []), ...mais];
   // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
@@ -246,11 +280,11 @@ export const situacaoDoCadastro = (inativos: string | undefined) => (inativos ==
 
 /**
  * Quem existe só como fornecedor (sem cliente ligado), com a mesma busca e os mesmos filtros da lista. Os que só existem
- * no cliente (segmento, etiqueta e situação financeira) deixam esses de fora: null. O tipo de pessoa vem do documento,
+ * no cliente (segmento, marcador e situação financeira) deixam esses de fora: null. O tipo de pessoa vem do documento,
  * gravado só com os dígitos: 14 = jurídica, 11 = física ("_" no LIKE é um caractere qualquer).
  */
 export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
-  if ([sp.segmento, sp.status, sp.inadimplentes, sp.etiqueta].some((v) => v?.trim())) return null;
+  if ([sp.segmento, sp.status, sp.inadimplentes, sp.etiqueta, sp.marcadorId].some((v) => v?.trim())) return null;
   const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
   if (tipo === "ESTRANGEIRA") return null;
   const pais = sp.pais?.trim();
@@ -388,12 +422,6 @@ export function condCardReceber(card: string, agora = new Date()) {
     default: return null;
   }
 }
-
-/**
- * O texto da busca como literal no LIKE (VF-29): o Prisma não escapa "%" nem "_", então buscar "%" trazia todas as contas
- * e "50%" achava "50" seguido de qualquer coisa. Com a barra na frente, o banco procura o próprio caractere.
- */
-export const literalNaBusca = (texto: string) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /**
  * Categoria e centro de custo juntos na conta com rateio: os dois na MESMA linha do rateio. A lista mostra só a parte

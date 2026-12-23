@@ -77,6 +77,8 @@ function conferir(d: Cabeca, itens: readonly Item[], ctx: z.RefinementCtx) {
 }
 
 export const movimentacaoManualSchema = base.extend({
+  /** Outra movimentação igual de propósito (lib/ao-mesmo-tempo/repetida) */
+  confirmarRepetida: z.boolean().optional(),
   itens: z.array(z.object({ produtoId: id, quantidade: quantidade.optional(), custo: custo.optional() }).strict()).min(1, "Adicione um produto.").max(200, "Uma movimentação tem até 200 produtos."),
 }).superRefine((d, ctx) => {
   conferir(d, d.itens, ctx);

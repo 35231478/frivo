@@ -4,6 +4,7 @@ import { CHAVE_MENU_ANTIGA, chaveMenuLateral, COOKIE_MENU_LATERAL, ESPERA_ABRIR_
 import { useState, useEffect, useRef } from "react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { LinkMenu } from "@/components/layout/link-menu";
+import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
 import { NovoCelular } from "@/components/layout/novo-celular";
 import { usePathname, useRouter } from "next/navigation";
 import { sair } from "@/lib/sair";
@@ -19,9 +20,9 @@ import { AlertTriangle, Stamp, ArrowLeftRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Boxes, Package, FileBadge, Tags,
-  CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
+  CalendarClock, PackageOpen, Trophy, UserPlus, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck, FileInput, FolderArchive, Inbox,
-  Target,
+  Target, Star,
   BarChart3,
   Shapes, BadgeCheck,
   Ruler, Warehouse
@@ -69,6 +70,8 @@ interface Secao {
 const ehGrupo = (e: Item | Grupo): e is Grupo => (e as Grupo).tipo === "grupo";
 
 const MODULO_KEY = "frivo:sidebar-modulo";
+/** A chave dos favoritos do menu (a rota das preferências, por usuário: "filtros:menu", uma lista de endereços) */
+export const TELA_FAVORITOS_MENU = "menu";
 
 // ─────────────────────────────────────────────
 // Estrutura de navegação por MÓDULO ("mundos")
@@ -182,15 +185,11 @@ const OPERACIONAL: Secao[] = [
           { href: "/veiculos", icone: Truck, label: "Veículos" },
         ],
       },
-      {
-        // Relatórios da operação (16/12): o SLA
-        tipo: "grupo", label: "Relatórios", icone: BarChart3, itens: [
-          // O relatório do SLA (prazo de atendimento e de execução): Relatórios › Visualizar
-          { href: "/ordens/cumprimento", icone: Timer, label: "Cumprimento de prazos", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
-          // OP M2 (18/12, Edione): Conferir materiais saiu daqui; a conferência é feita dentro da OS, e o endereço antigo
-          // abre a lista de OS filtrada "OS a conferir"
-        ],
-      },
+      // Relatórios da operação, como no Field: as abas com os números do período. O Cumprimento de prazos (o SLA) é a aba
+      // Prazos, com a mesma permissão (Relatórios › Visualizar); o endereço dele continua e acende o item
+      { href: "/relatorios", icone: BarChart3, label: "Relatórios", modulo: "relatorios", acao: "visualizar", somenteAcao: true, abas: [
+        { href: "/ordens/cumprimento", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
+      ] },
     ],
   },
 ];
@@ -205,6 +204,8 @@ const FINANCEIRO: Secao[] = [
     titulo: "fin-lista",
     entries: [
       { href: "/financeiro", icone: Wallet, label: "Painel", modulo: "financeiro" },
+      // Importações (21/12; no alto desde a auditoria de 23/12, linha 252): a fila única dos documentos que chegam
+      { href: "/financeiro/importacoes", icone: Inbox, label: "Importações", modulo: "financeiro" },
       // auditoria 05/12, N3: a mesma ação que a página exige (contas-receber/page.tsx)
       { href: "/financeiro/contas-receber", icone: Receipt, label: "Contas a receber", modulo: "financeiro", acao: "contasReceber" },
       // Inadimplentes (23/12): item do menu, como no Conta Azul. O endereço é o de sempre (os favoritos e os links valem)
@@ -224,8 +225,6 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
       // Notas recebidas (21/12, paridade com o Conta Azul): as NFS-e emitidas contra a empresa, trazidas do PlugNotas
       { href: "/financeiro/notas-recebidas", icone: FileInput, label: "Notas recebidas", modulo: "financeiro" },
-      // Importações (21/12, paridade com o Conta Azul): a fila única dos documentos de despesa (PDF, foto, XML)
-      { href: "/financeiro/importacoes", icone: Inbox, label: "Importações", modulo: "financeiro" },
       // Acesso e contador, PR 3: as notas de compra (NF-e) para quem tem o fiscal sem ver o estoque (o contador);
       // quem vê o estoque já as tem em Estoque › Notas de compra. Mesmo nome da tela que abre (o "Notas recebidas"
       // acima é a busca automática das NFS-e)
@@ -438,6 +437,13 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   const vistaAtiva: Vista = moduloEfetivo;
 
   const secoesVisiveis = filtrar(VISTAS[vistaAtiva]);
+  // Favoritos, como no Conta Azul: a estrela de cada tela junta as marcadas no alto do menu, das duas vistas, na ordem em
+  // que foram marcadas. Quem perde a permissão (ou o módulo) deixa de ver o favorito, como no resto do menu
+  const { favoritos, alternar: alternarFavorito } = useFiltrosFavoritos(TELA_FAVORITOS_MENU);
+  const [favoritosAbertos, setFavoritosAbertos] = useState(true);
+  const itensVisiveis = [...filtrar(OPERACIONAL), ...filtrar(FINANCEIRO)].flatMap((s) => s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e])));
+  const itensFavoritos = favoritos.map((id) => itensVisiveis.find((i) => baseHref(i) === id)).filter((i): i is Item => !!i);
+  const estrela = (i: Item) => <EstrelaMenu id={baseHref(i)} nome={i.label} favorito={favoritos.includes(baseHref(i))} alternar={alternarFavorito} />;
   const mostrarSeletor = operacionalDisponivel && financeiroDisponivel;
 
   // Sistema de design: um só tema (superfície clara, item ativo no acento claro) em todos os módulos.
@@ -600,6 +606,28 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
       {/* Navegação principal */}
       <nav className="flex-1 px-3 py-4 overflow-y-auto overflow-x-hidden">
         {variant === "mobile" && <NovoCelular />}
+        {itensFavoritos.length > 0 && !colapsada && (
+          <div className="mb-4 pb-3 border-b border-surface-linha" data-menu-favoritos>
+            <button type="button" onClick={() => setFavoritosAbertos((v) => !v)} aria-expanded={favoritosAbertos}
+              className="flex items-center justify-between w-full pl-4 pr-3 py-2 rounded-lg text-sm font-medium text-ink hover:bg-surface-page">
+              <span className="flex items-center gap-3"><Star className="w-[18px] h-[18px] shrink-0" /> Favoritos</span>
+              {favoritosAbertos ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+            {favoritosAbertos && (
+              <ul className="mt-1 space-y-0.5">
+                {itensFavoritos.map((i) => (
+                  <li key={i.href} className="relative group/estrela" data-favorito-menu={baseHref(i)}>
+                    <LinkMenu href={i.href} className={cn("flex items-center gap-2.5 pl-4 pr-10 py-2 rounded-lg text-sm transition-colors", itemAtivo(i) ? "bg-acento-claro text-acento font-semibold" : "text-ink-muted hover:bg-surface-page hover:text-ink")}>
+                      <i.icone className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{i.label}</span>
+                    </LinkMenu>
+                    {estrela(i)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {secoesVisiveis.map((sec, idx) => (
           <div key={sec.titulo} className={cn(idx > 0 && "mt-5")}>
             <div className="space-y-1">
@@ -639,11 +667,11 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
                       {abertos.has(e.label) && (
                         <div className="mt-1 ml-5 pl-2 pr-1 py-1 border-l border-surface-border space-y-0.5">
                           {e.itens.map((i) => (
-                            <div key={i.href + i.label}>
+                            <div key={i.href + i.label} className="relative group/estrela">
                               <LinkMenu
                                 href={i.href}
                                 className={cn(
-                                  "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors",
+                                  "flex items-center gap-2.5 pl-3 pr-9 py-2 rounded-lg text-sm transition-colors",
                                   itemAtivo(i)
                                     ? "bg-acento-claro text-acento font-semibold"
                                     : "text-ink-muted hover:bg-surface-page hover:text-ink",
@@ -654,6 +682,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
                                 <span className="truncate">{i.label}</span>
                                 <ContadorMenu valor={contador(i.href)} />
                               </LinkMenu>
+                              {estrela(i)}
                             </div>
                           ))}
                         </div>
@@ -661,7 +690,10 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
                     </div>
                   )
                 ) : (
-                  <SidebarLink key={e.href} href={e.href} icone={e.icone} label={e.label} ativo={itemAtivo(e)} ativoBg={ativoBg} colapsada={colapsada} />
+                  <div key={e.href} className="relative group/estrela">
+                    <SidebarLink href={e.href} icone={e.icone} label={e.label} ativo={itemAtivo(e)} ativoBg={ativoBg} colapsada={colapsada} />
+                    {!colapsada && estrela(e)}
+                  </div>
                 ),
               )}
             </div>
@@ -773,6 +805,18 @@ function SeletorBotao({ ativo, ativoBg, onClick, icone: Icone, label, colapsada 
 }
 
 
+/** A estrela do item: marca ou tira dos Favoritos. Aparece ao passar o mouse ou com o Tab; no celular e na marcada, sempre */
+function EstrelaMenu({ id, nome, favorito, alternar }: { id: string; nome: string; favorito: boolean; alternar: (id: string) => void }) {
+  const texto = favorito ? `Tirar ${nome} dos favoritos` : `Marcar ${nome} como favorito`;
+  return (
+    <button type="button" onClick={() => alternar(id)} aria-pressed={favorito} aria-label={texto} title={favorito ? "Tirar dos favoritos" : "Marcar como favorito"} data-favoritar-menu={id}
+      className={cn("absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-ink-subtle hover:text-ink transition-opacity focus-visible:opacity-100",
+        !favorito && "lg:opacity-0 lg:group-hover/estrela:opacity-100")}>
+      <Star className={cn("w-3.5 h-3.5", favorito && "fill-atencao text-atencao")} aria-hidden />
+    </button>
+  );
+}
+
 /** A34: o número ao lado do item (ex.: as ocorrências abertas); 0 não aparece */
 function ContadorMenu({ valor }: { valor: number }) {
   if (!valor) return null;
@@ -799,7 +843,7 @@ function SidebarLink({ href, icone: Icone, label, ativo, ativoBg, colapsada }: S
       title={colapsada ? label : undefined}
       className={cn(
         "relative flex items-center rounded-lg text-sm transition-all",
-        colapsada ? "justify-center py-2.5" : "gap-3 pl-4 pr-3 py-2.5",
+        colapsada ? "justify-center py-2.5" : "gap-3 pl-4 pr-10 py-2.5",
         ativo
           ? cn(ativoBg, "text-acento font-semibold")
           : "text-ink-muted hover:bg-surface-page hover:text-ink",

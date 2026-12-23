@@ -12,6 +12,7 @@
  *    mais do que está em aberto é recusado: o crédito com o fornecedor vai no Financeiro.
  */
 import type { FormaPagamento, Prisma } from "@prisma/client";
+import { JANELA_DINHEIRO_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 import { prisma } from "@/lib/prisma";
 import { movimentar, ErroEstoque } from "@/lib/estoque/servidor";
 import { bloqueiaSaidaSemEstoque } from "@/lib/estoque/bloqueio";
@@ -28,9 +29,10 @@ import { categoriaParaGravar, respostaRefEmpresa, validarRefEmpresa } from "@/li
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 export { recebidoDoItem };
 import { formatarMoeda } from "@/lib/utils";
+import { comMesAberto, exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
-export class ErroRecebimento extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
+export class ErroRecebimento extends Error { constructor(readonly status: number, msg: string, readonly repetida = false) { super(msg); } }
 
 const quatro = (n: number) => Math.round(n * 10_000) / 10_000;
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
@@ -89,14 +91,14 @@ export const modulosDaCompra = async (empresaId: string) => {
 };
 type Modulos = Awaited<ReturnType<typeof modulosDaCompra>>;
 
-export async function receberPedido(p: { empresaId: string; usuarioId: string; pedidoId: string; corpo: CorpoRecebimento }): Promise<ResultadoRecebimento> {
+export async function receberPedido(p: { empresaId: string; usuarioId: string; pedidoId: string; corpo: CorpoRecebimento; confirmarRepetida?: boolean }): Promise<ResultadoRecebimento> {
   const modulos = await modulosDaCompra(p.empresaId);
   await conferirRefs(p.empresaId, p.pedidoId, p.corpo);
-  return prisma.$transaction((tx) => receberNaTransacao(tx, { ...p, modulos }), { timeout: 30_000 });
+  return recusaComo((m) => new ErroRecebimento(409, m), () => prisma.$transaction((tx) => receberNaTransacao(tx, { ...p, modulos }), { timeout: 30_000 }));
 }
 
 /** O recebimento dentro da transação de quem chama (salvar como Compra grava o pedido e recebe de uma vez: ou tudo, ou nada) */
-export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuarioId: string; pedidoId: string; corpo: CorpoRecebimento; modulos: Modulos }): Promise<ResultadoRecebimento> {
+export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuarioId: string; pedidoId: string; corpo: CorpoRecebimento; modulos: Modulos; confirmarRepetida?: boolean }): Promise<ResultadoRecebimento> {
     const { empresaId, usuarioId, pedidoId, corpo, modulos } = p;
     // Trava o pedido (dois recebimentos ao mesmo tempo entram em fila e o segundo vê o que o primeiro recebeu)
     await tx.$executeRaw`SELECT id FROM pedidos_compra_interno WHERE id = ${pedidoId} AND empresa_id = ${empresaId} FOR UPDATE`;
@@ -130,6 +132,19 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
       if (!it.produtoId && !servico) throw new ErroRecebimento(400, `${it.descricao}: escolha o produto do item (Editar) para dar entrada no estoque.`);
       const falta = quatro(Number(it.quantidade) - recebidoDoItem(it));
       if (i.quantidade > falta + 1e-6) throw new ErroRecebimento(400, `${it.descricao}: falta receber ${qtd(Math.max(0, falta))} ${it.unidade}; informado ${qtd(i.quantidade)}.`);
+    }
+
+    // O mesmo recebimento chegando de novo (clique duplo, duas pessoas): diz quem registrou, e a tela pergunta
+    if (!p.confirmarRepetida) {
+      const ultimo = await tx.pedidoCompraRecebimento.findFirst({
+        where: { empresaId, pedidoId, criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) } }, orderBy: { criadoEm: "desc" },
+        select: { criadoEm: true, usuarioId: true, itens: { select: { pedidoItemId: true, quantidade: true, quantidadeDevolvida: true } } },
+      });
+      const chegou = new Map(ultimo?.itens.filter((i) => !Number(i.quantidadeDevolvida)).map((i) => [i.pedidoItemId, quatro(Number(i.quantidade))]));
+      if (ultimo && chegou.size === pedidos.length && pedidos.every((i) => chegou.get(i.pedidoItemId) === quatro(i.quantidade))) {
+        const quem = ultimo.usuarioId ? await tx.usuario.findUnique({ where: { id: ultimo.usuarioId }, select: { nome: true } }) : null;
+        throw new ErroRecebimento(409, msgRepetida(`Recebimento igual do pedido ${pedido.numero}`, quem?.nome, ultimo.criadoEm), true);
+      }
     }
 
     const valorProdutosBruto = pedidos.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0);
@@ -178,6 +193,9 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
     const contas: ResultadoRecebimento["contas"] = [];
     if (geraContas) {
       const parcelas = plano;
+      // A competência é a data da compra; sem ela, o dia em que chegou. É por ela que o mês fechado recusa
+      const dataCompetencia = pedido.dataCompra ?? diaCivilDeChave(chaveDiaBR(quando));
+      await exigirMesAberto(tx, empresaId, [dataCompetencia]);
       const numeros = await reservarNumeros(tx, empresaId, "conta_pagar", parcelas.length);
       const contaBancariaId = corpo.contaBancariaId ?? pedido.contaBancariaId ?? (await contaPadraoDaEmpresa(empresaId, tx));
       const escolhido = <T,>(mandado: T | null | undefined, doPedido: T | null, padrao: T | null = null) => (mandado === undefined ? doPedido ?? padrao : mandado);
@@ -193,8 +211,7 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
             categoriaId: escolhido(corpo.categoriaId, pedido.categoriaId, pedido.fornecedor.categoriaPadraoId),
             centroCustoId: escolhido(corpo.centroCustoId, pedido.centroCustoId, pedido.fornecedor.centroCustoPadraoId),
             formaPagamento: escolhido(corpo.formaPagamento as FormaPagamento | null | undefined, pedido.formaPagamento),
-            // A competência é a data da compra; sem ela, o dia em que chegou
-            dataCompetencia: pedido.dataCompra ?? diaCivilDeChave(chaveDiaBR(quando)), codigoReferencia: pedido.codigoReferencia, criadoPorId: usuarioId,
+            dataCompetencia, codigoReferencia: pedido.codigoReferencia, criadoPorId: usuarioId,
             observacao: `${parcelas.length > 1 ? `Parcela ${k + 1}/${parcelas.length}` : "Parcela única"} da compra ${pedido.numero} (recebida sem NF)`,
           },
           select: { numero: true },
@@ -250,20 +267,27 @@ export async function desfazerRecebimentos(tx: Tx, p: { empresaId: string; usuar
       await tx.pedidoCompraRecebimentoItem.update({ where: { id: i.id }, data: { quantidadeDevolvida: i.quantidade } });
     }
     await tx.pedidoCompraRecebimento.update({ where: { id: rec.id }, data: { observacao: RECEBIMENTO_DESFEITO } });
-    for (const c of rec.contasPagar.filter((x) => x.status !== "CANCELADO")) {
-      await tx.contaPagar.update({ where: { id: c.id }, data: { status: "CANCELADO", motivoCancelamento: motivo.slice(0, 500) } });
-      await tx.contaPagarEvento.create({ data: { empresaId, contaPagarId: c.id, tipo: "CANCELADA", usuarioId, detalhe: motivo.slice(0, 1000) } });
-    }
+    // Conta de mês fechado não sai: a recusa desfaz tudo
+    await comMesAberto(tx, empresaId, { pagar: { recebimentoCompraId: rec.id } }, async () => {
+      for (const c of rec.contasPagar.filter((x) => x.status !== "CANCELADO")) {
+        await tx.contaPagar.update({ where: { id: c.id }, data: { status: "CANCELADO", motivoCancelamento: motivo.slice(0, 500) } });
+        await tx.contaPagarEvento.create({ data: { empresaId, contaPagarId: c.id, tipo: "CANCELADA", usuarioId, detalhe: motivo.slice(0, 1000) } });
+      }
+    });
   }
   await registrarEventoPedido({ empresaId, pedidoId, tipo: "RECEBIMENTO_DESFEITO", usuarioId, detalhe: motivo }, tx);
 }
 
 export interface ResultadoDevolucao { valorDevolvido: number; status: string; abatimentos: { numero: string; valor: number }[] }
 
-export async function devolverAoFornecedor(p: { empresaId: string; usuarioId: string; pedidoId: string; recebimentoId: string; corpo: CorpoDevolucaoFornecedor }): Promise<ResultadoDevolucao> {
+export function devolverAoFornecedor(p: { empresaId: string; usuarioId: string; pedidoId: string; recebimentoId: string; corpo: CorpoDevolucaoFornecedor }): Promise<ResultadoDevolucao> {
+  return recusaComo((m) => new ErroRecebimento(409, m), () => devolverAoFornecedorSemTrava(p));
+}
+
+async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: string; pedidoId: string; recebimentoId: string; corpo: CorpoDevolucaoFornecedor }): Promise<ResultadoDevolucao> {
   const { empresaId, usuarioId, pedidoId, recebimentoId, corpo } = p;
   const temFinanceiro = await temModulo(empresaId, "financeiro");
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { recebimentoCompraId: recebimentoId } }, async () => {
     await tx.$executeRaw`SELECT id FROM pedidos_compra_recebimentos WHERE id = ${recebimentoId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const rec = await tx.pedidoCompraRecebimento.findFirst({
       where: { id: recebimentoId, empresaId, pedidoId },
@@ -326,5 +350,5 @@ export async function devolverAoFornecedor(p: { empresaId: string; usuarioId: st
       detalhe: `${pedidos.map((d) => `${doRec.get(d.itemId)!.pedidoItem.descricao}: ${qtd(d.quantidade)} ${doRec.get(d.itemId)!.pedidoItem.unidade}`).join("; ")} · ${formatarMoeda(valorDevolvido)} · ${corpo.motivo}`.slice(0, 1000),
     }, tx);
     return { valorDevolvido, status, abatimentos };
-  }, { timeout: 30_000 });
+  }), { timeout: 30_000 });
 }
