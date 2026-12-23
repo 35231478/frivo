@@ -1,3 +1,5 @@
+import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
+import { quemEditouOrcamento } from "@/lib/ao-mesmo-tempo/quem-server";
 import { NextRequest, NextResponse } from "next/server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
@@ -13,7 +15,7 @@ import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
 import { validarDestinatario } from "@/lib/orcamentos/padroes-server";
 import { msgEnvioVencido, podeMudarStatus } from "@/lib/orcamentos/ciclo";
 import { diaCivilPassou } from "@/lib/fuso";
-import { registrarEvento, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
+import { registrarEvento, registrarEdicao, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
 import { itensDoOrcamentoParaTrava, precosAnterioresDoOrcamento, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { LABELS_STATUS_ORCAMENTO } from "@/lib/utils";
@@ -224,7 +226,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   // FX-12: a situação e a versão que a tela abriu, conferidas com o orçamento trancado (o envio, a aprovação pelo link
   // ou outra edição podem ter chegado no meio). Sem a versão (integração, tela antiga), só a situação
-  const versao = typeof body.versao === "string" ? body.versao : null;
+  const versao = typeof body.versao === "string" && body.gravarPorCima !== true ? body.versao : null;
   if (escolha.marca) {
     const g = await escolha.gravar();
     if (!g.ok) return g.resposta;
@@ -262,9 +264,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       await registrarEvento({ empresaId, orcamentoId: id, tipo: "PRECO_TABELA", usuarioId: session.user!.id, detalhe: textoDaTrilha(trava.alteracoes, trava.veredito.motivo) }, tx);
     }
     await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId: session.user!.id, antes: existente.totalGeral, depois: o.totalGeral }, tx);
+    if (Number(existente.totalGeral) === Number(o.totalGeral)) await registrarEdicao({ empresaId, orcamentoId: id, usuarioId: session.user!.id }, tx);
     return o;
   });
-  if (!atualizado) return NextResponse.json({ erro: MSG_ORCAMENTO_MUDOU }, { status: 409 });
+  if (!atualizado) {
+    // Saiu de Rascunho no meio (enviado, aprovado): não há o que gravar por cima. Só outra edição: diz quem e pergunta
+    const agora = await prisma.orcamento.findUnique({ where: { id }, select: { status: true } });
+    if (agora?.status !== "RASCUNHO") return NextResponse.json({ erro: MSG_ORCAMENTO_MUDOU }, { status: 409 });
+    const { quem, oque } = await quemEditouOrcamento(id);
+    return NextResponse.json(corpoMudou(quem, [], oque), { status: 409 });
+  }
 
   return NextResponse.json(atualizado);
 }

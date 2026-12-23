@@ -31,6 +31,7 @@ import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
   TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock, Copy, ChevronDown, Send,
 } from "lucide-react";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { CompletarCliente } from "@/components/clientes/completar-cliente";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
@@ -566,6 +567,15 @@ function EscolhaAlcance({ conta, acao, valor, onChange }: { conta: ContaAcoes; a
   );
 }
 
+/** Salvar a edição: se outra pessoa mudou o mesmo campo enquanto isso, a tela pergunta antes de gravar por cima */
+async function salvarEdicao(contaId: string, corpo: Record<string, unknown>): Promise<{ erro: string | null; dados: Record<string, unknown> }> {
+  try {
+    const res = await gravarConferindoMudanca(`/api/contas-receber/${contaId}`, corpo);
+    const dados = await res.json().catch(() => ({}));
+    return res.ok ? { erro: null, dados } : { erro: dados.erro ?? "Não foi possível salvar. Tente de novo.", dados };
+  } catch { return { erro: "Sem conexão. Tente de novo.", dados: {} }; }
+}
+
 /**
  * "Editar lançamento" (PR B2), o painel do Conta Azul (r11, r12) empilhado por cima do detalhe: Informações do lançamento
  * (Cliente, Competência, Descrição, Valor e o "Saldo em aberto" grande; Habilitar rateio, Categoria, Centro de custo,
@@ -611,6 +621,11 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   // Rateio: o da conta é a base (mudar o valor leva o rateio junto, na proporção); mexeu nas linhas, elas viram a base
   const rateioOriginal: LinhaRateio[] = (conta.rateio ?? []).map((l) => ({ categoriaId: l.categoriaId, valor: l.valor, percentual: l.percentual, centros: l.centros.map((c) => ({ centroCustoId: c.centroCustoId, valor: c.valor, percentual: c.percentual })) }));
   const tinhaRateio = temRateio(rateioOriginal);
+  // O que esta tela abriu: o servidor avisa se outra pessoa mudou o mesmo campo enquanto isso
+  const [antes] = useState(() => ({
+    clienteId: conta.clienteId, descricao: conta.descricao, valor: conta.valor, dataVencimento: vencimento, formaPagamento: forma, categoriaId, centroCustoId,
+    contaBancariaId, observacao, dataCompetencia: competencia, codigoReferencia, nsu, previsaoRecebimento: previsao, rateio: tinhaRateio ? rateioOriginal : null,
+  }));
   const [comRateio, setComRateio] = useState(tinhaRateio);
   const [rateioBase, setRateioBase] = useState<BaseRateio>({ linhas: rateioOriginal, total: conta.valor });
   const [mexeuNoRateio, setMexeuNoRateio] = useState(false);
@@ -651,8 +666,9 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
       if (motivo) { setErro(motivo); return; }
     }
     setErro(""); setSalvando(true);
-    const { erro: e, dados } = await enviarComResposta(`/api/contas-receber/${conta.id}`, "PUT", {
+    const { erro: e, dados } = await salvarEdicao(conta.id, {
       ...(perguntaAlcance(conta) && { alcance }),
+      antes,
       descricao: descricao.trim(),
       ...(!travas.valor && { valor: Number(valor) }),
       ...(!travas.vencimento && { dataVencimento: vencimento || null }),

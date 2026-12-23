@@ -8,6 +8,7 @@ import {
   Barcode, Ban, CheckCircle2, ChevronDown, Download, ExternalLink, Eye, FileText, Handshake, Loader2, Mail, MessageSquare,
   Paperclip, Pencil, Receipt, RefreshCw, RotateCcw, Split, StickyNote, Trash2, TrendingDown, Undo2, Unlink,
 } from "lucide-react";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -371,7 +372,8 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
   const podeLapis = podeEditar && d.status !== "PARCELADO";
   async function gravar(campos: Record<string, unknown>, aviso: string): Promise<string | null> {
     try {
-      const res = await fetch(`/api/contas-receber/${d.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(campos) });
+      const antes = { descricao: d.descricao, observacao: d.observacao ?? "", categoriaId: d.categoriaId, centroCustoId: d.centroCustoId };
+      const res = await gravarConferindoMudanca(`/api/contas-receber/${d.id}`, { ...campos, antes });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) return j.erro ?? "Não foi possível salvar. Tente de novo.";
       toast(aviso, "sucesso");

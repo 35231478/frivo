@@ -259,6 +259,7 @@ describe("edição completa", () => {
     expect(put.corpo).toEqual({
       descricao: "Manutenção corretiva", valor: 1234.56, dataVencimento: "2026-11-20", formaPagamento: "PIX", observacao: null,
       clienteId: "c2", centroCustoId: "cc1", contaBancariaId: "cb1",
+      antes: expect.objectContaining({ descricao: expect.any(String), valor: expect.anything() }),
     });
     expect(avisos.toast).toHaveBeenCalledWith("CR-2026-0042 atualizada.", "sucesso");
     expect(nav.refresh).toHaveBeenCalled();

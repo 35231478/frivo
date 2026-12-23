@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, Copy, FilePlus2 } from "lucide-react";
 import { LABELS_FORMA_PAGAMENTO, cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
 import { InputData } from "@/components/ui/input-data";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
@@ -489,7 +490,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   }
 
   /** Editar: um PUT na conta. O rateio desligado numa conta que tinha vai como null (tira) */
-  async function salvarEdicao(e: EdicaoLancamento, depois: Depois) {
+  function corpoDaEdicao(e: EdicaoLancamento): Record<string, unknown> {
     const dados: DadosLancamento = {
       contraparteId: f.contraparteId, competencia: f.competencia, descricao: f.descricao, valor: f.valor ?? 0,
       categoriaId: f.categoriaId, centroCustoId: f.centroCustoId, codigoReferencia: f.codigoReferencia,
@@ -497,13 +498,19 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       nsu: cfg.temNsu && f.informarNsu ? f.nsu : null, observacao: f.observacao,
       ...(comRateio && { rateio: normalizarRateio(linhasRateio, f.valor ?? 0) }),
     };
-    const corpo = {
+    return {
       ...corpoDoLancamento(tipo, dados, typeof extras === "function" ? extras(estado) : extras),
       dataCompetencia: f.competencia || null,
       dataVencimento: vencimento || null,
       ...(!comRateio && temRateio(e.conta.rateio ?? []) && { rateio: null }),
     };
-    const res = await fetch(`${cfg.rota}/${e.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  }
+  // O que a tela abriu: o servidor avisa se outra pessoa mudou o mesmo campo enquanto isso
+  const antesDaEdicao = useRef<Record<string, unknown> | null>(null);
+  if (edicao && !antesDaEdicao.current) antesDaEdicao.current = { ...corpoDaEdicao(edicao), rateio: temRateio(edicao.conta.rateio ?? []) ? edicao.conta.rateio : null };
+
+  async function salvarEdicao(e: EdicaoLancamento, depois: Depois) {
+    const res = await gravarConferindoMudanca(`${cfg.rota}/${e.id}`, { ...corpoDaEdicao(e), antes: antesDaEdicao.current });
     if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar a conta."); return; }
     toast(e.aviso(await res.json().catch(() => null)));
     marcarFormularioSalvo();
