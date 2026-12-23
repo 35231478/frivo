@@ -3,24 +3,25 @@
 import { Dica } from "@/components/ui/dica";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { FileSpreadsheet } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { PLANILHA } from "@/lib/planilha";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import type { PeriodoTela } from "@/lib/periodo";
+import { textoDuracao } from "@/lib/viagens/duracao";
 import type { Viagem } from "@/lib/viagens/lista-server";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
-import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
+import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { SelectFiltro } from "@/components/listagem/listagem-ui";
 
-const textoDuracao = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`);
 const Traco = () => <span className="text-ink-subtle">—</span>;
 
-function Topo({ total, periodo, veiculos }: { total: number; periodo: PeriodoTela; veiculos: { valor: string; nome: string }[] }) {
+function Topo({ total, periodo, veiculos, exportar }: { exportar: boolean; total: number; periodo: PeriodoTela; veiculos: { valor: string; nome: string }[] }) {
   const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
   const veiculo = sp.get("veiculo") ?? "";
@@ -32,6 +33,7 @@ function Topo({ total, periodo, veiculos }: { total: number; periodo: PeriodoTel
   return (
     <>
       <CabecalhoLista titulo="Histórico de viagens" total={total} carregando={pendente} filtros={<BotaoFiltros tela="viagens" filtros={filtros} navegar={navegar} />}
+        maisAcoes={exportar && total > 0 && <MaisAcoes acoes={[{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: `/api/veiculos/viagens/exportar?${sp.toString()}`, download: true, dados: { "data-exportar-viagens": true } }]} />}
         ajuda={<Dica rotulo="Histórico de viagens" lado="direita" texto="Os deslocamentos registrados no app: a saída é o toque em A caminho; a chegada, o Cheguei ou o início do serviço." />} />
       <BarraPeriodo periodo={periodo} navegar={navegar} rotulo="Saída" />
       <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
@@ -40,13 +42,15 @@ function Topo({ total, periodo, veiculos }: { total: number; periodo: PeriodoTel
 }
 
 /** Frota › Histórico de viagens: um deslocamento por linha, do mais recente para o mais antigo */
-export function ViagensLista({ viagens, total, pagina, porPagina, veiculos, periodo }: {
+export function ViagensLista({ viagens, total, pagina, porPagina, veiculos, periodo, exportar = false }: {
+  /** Relatórios › Exportar */
+  exportar?: boolean;
   viagens: Viagem[]; total: number; pagina: number; porPagina: number; veiculos: { valor: string; nome: string }[]; periodo: PeriodoTela;
 }) {
   return (
     <ListaUrl chave="viagens" qAtual="" lembrarFiltros={false}>
       <div className="space-y-3" data-pagina-viagens>
-        <Topo total={total} periodo={periodo} veiculos={veiculos} />
+        <Topo exportar={exportar} total={total} periodo={periodo} veiculos={veiculos} />
         <div className="card overflow-hidden">
           <ConteudoUrl>
             {viagens.length === 0 ? <p className="py-12 text-center text-sm text-ink-muted" data-lista-vazia>Nenhuma viagem no período.</p> : (
