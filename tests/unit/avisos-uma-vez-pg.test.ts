@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais } from "@/lib/permissoes";
+import { chaveDiaBR } from "@/lib/fuso";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_avisos_uma_vez_${process.pid}`;
@@ -130,10 +131,10 @@ describe.skipIf(!URL_PG)("avisos: uma vez, para a pessoa certa (PostgreSQL real,
   });
 
   describe("push: uma vez", () => {
-    it("mover a visita trocando colaborador e data: quem entrou recebe um aviso só", async () => {
+    it("mover a visita trocando colaborador e horário: quem entrou recebe um aviso só", async () => {
       logarAna();
       const os = await novaOs(["tCarlos"]);
-      const r = await rota("api/linha-do-tempo/mover", "POST", { atividadeId: os.atividades[0], de: "tCarlos", para: "tRosa", dia: "2027-01-15", hora: "09:00", confirmarConflito: true });
+      const r = await rota("api/linha-do-tempo/mover", "POST", { atividadeId: os.atividades[0], de: "tCarlos", para: "tRosa", dia: chaveDiaBR(dia(10)), hora: "09:17", confirmarConflito: true });
       expect(r.status).toBe(200);
       await depoisDaResposta();
       expect(para("rosa").map((m) => m.titulo)).toHaveLength(1);
