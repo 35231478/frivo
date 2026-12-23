@@ -20,6 +20,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { BarraFiltros, FiltroBusca, inputFiltro } from "@/components/listagem/barra-filtros";
+import { valoresDe } from "@/components/listagem/painel-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
@@ -202,26 +203,30 @@ function CompetenciaTela(p: CompetenciaViewProps) {
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         navegar={navegar}
-        filtros={[
+        filtros={(l) => {
+          const { navegar } = l;
+          const f = valoresDe(filtros, l);
+          return [
           { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
-            <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
+            <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={f.categoria} onChange={(v) => navegar({ categoria: v || null })}
               opcoes={categorias.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
           ) },
           { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
-            <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
+            <FiltroBusca param="centro" rotulo="Centro de custo" valor={f.centro} onChange={(v) => navegar({ centro: v || null })}
               opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
           ) },
           { id: "pessoa", label: "Cliente/Fornecedor", params: ["pessoa"], render: () => (
-            <FiltroBusca param="pessoa" rotulo="Cliente/Fornecedor" valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })}
+            <FiltroBusca param="pessoa" rotulo="Cliente/Fornecedor" valor={f.pessoa} onChange={(v) => navegar({ pessoa: v || null })}
               opcoes={p.pessoas.map((x) => ({ value: x, label: x }))} />
           ) },
           { id: "origem", label: "Origem do lançamento", params: ["origem"], render: () => (
-            <select value={filtros.origem} onChange={(e) => navegar({ origem: e.target.value || null })} className={inputFiltro(filtros.origem)} data-filtro="origem" aria-label="Origem do lançamento">
+            <select value={f.origem} onChange={(e) => navegar({ origem: e.target.value || null })} className={inputFiltro(f.origem)} data-filtro="origem" aria-label="Origem do lançamento">
               <option value="">Todas</option>
               {ORIGENS_COMPETENCIA.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_COMPETENCIA[o]}</option>)}
             </select>
           ) },
-        ]}
+          ];
+        }}
       />
 
       <FaixaResumo itens={itensFaixa} ativo={card} unidade={["lançamento", "lançamentos"]}

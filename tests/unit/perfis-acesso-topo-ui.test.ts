@@ -66,14 +66,15 @@ describe("Perfis de acesso: o alto da lista em página inteira", () => {
     expect(txt(topo.querySelector("h1"))).toBe("Perfis de acesso");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("2");
     expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
-    expect(topo.querySelector("[data-abrir-filtros]")).toBeTruthy();
+    // um filtro só (Tipo): à vista ao lado da busca, sem o botão Mais filtros
+    expect(topo.querySelector("[data-mais-filtros]")).toBeNull();
+    expect(topo.querySelector("[data-filtro-unico='tipo'] select")).toBeTruthy();
     expect(topo.querySelector("[data-mais-acoes]")).toBeTruthy();
     const novo = topo.querySelector("[data-acao='novo-cadastro']")!;
     expect(novo.className).toContain("btn-primary");
     expect(novo.getAttribute("title")).toBe("Novo perfil de acesso");
-    // as abas seguem (fora do cabeçalho); o Tipo e o Atualizar saíram da barra solta
+    // as abas seguem (fora do cabeçalho); o Atualizar saiu da barra solta
     expect(txt(document.body)).toContain("Inativos");
-    expect(topo.querySelector("[data-filtro-vinculo]")).toBeNull();
     expect($("[data-atualizar-cadastro]")).toBeNull();
     expect($$("tr[data-linha]")).toHaveLength(2);
   });
@@ -93,11 +94,8 @@ describe("Perfis de acesso: o alto da lista em página inteira", () => {
     nav.qs = "tipo=SUPERVISOR";
     const { PerfisAcessoTela } = await import("@/components/cadastros/telas/perfis-acesso");
     await montar(createElement(PerfisAcessoTela, { titulo: "Perfis de acesso" }));
-    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Tipo: Supervisor"]);
-    await clicar($("[data-tirar-etiqueta='tipo']"));
-    expect(ultimaUrl()).not.toContain("tipo=");
-    await clicar($("[data-abrir-filtros]"));
-    expect($("[data-cartao-filtro='tipo'] select[data-filtro-vinculo='tipo']")).toBeTruthy();
+    expect($("[data-etiqueta-filtro]")).toBeNull();
+    expect(($("[data-filtro-unico='tipo'] select[data-filtro-vinculo='tipo']") as HTMLSelectElement).value).toBe("SUPERVISOR");
   });
 
   it("sem título (a gaveta de Configurações): a barra de sempre, com Atualizar e o Tipo à vista", async () => {

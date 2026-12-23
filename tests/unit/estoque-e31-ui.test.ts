@@ -124,6 +124,7 @@ describe("Produtos", () => {
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todas"], ["sem", "Sem categoria"], ["cPecas", "Peças de reposição"], ["cMat", "Materiais de instalação/consumo"]]);
     expect(ultimaLista()).not.toContain("categoria=");
     await escolher(sel, "cPecas");
+    await clicar($("[data-aplicar-filtros]"));
     expect(nav.replace).toHaveBeenLastCalledWith("/configuracoes?categoria=cPecas", { scroll: false });
     // A URL manda na lista: com ?categoria=sem só os sem categoria
     nav.qs = "categoria=sem";
@@ -134,6 +135,7 @@ describe("Produtos", () => {
     await clicar($("[data-abrir-filtros]"));
     expect($<HTMLSelectElement>("[data-filtro-vinculo=categoria]")!.value).toBe("sem");
     await escolher($("[data-filtro-vinculo=categoria]"), "");
+    await clicar($("[data-aplicar-filtros]"));
     expect(nav.replace).toHaveBeenLastCalledWith("/configuracoes", { scroll: false });
   });
 

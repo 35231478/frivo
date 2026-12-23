@@ -29,8 +29,6 @@ nomes	: não dá para suspender.	: a suspensão não é possível.	lib/acoes-mas
 nomes	: sem custo nesta nota não dá para calcular pela margem — defina um preço fixo.	: sem custo nesta nota, o cálculo pela margem não é possível. Defina um preço fixo.	lib/compras/notas.ts
 nomes	. Muda o “Valor padrão” (preço de venda) do cadastro; orçamentos e OS já feitos ficam como estão.	. Muda o preço de venda do cadastro; orçamentos e OS já feitos ficam como estão.	components/produtos/acoes-produtos.tsx
 nomes	. Os anexos só mudam com o orçamento em rascunho: o documento enviado fica como foi enviado.	. Os anexos só mudam com o orçamento em rascunho.	components/orcamento/anexos-proposta.tsx
-nomes	'Mais filtros' lista os NOMES; escolher um mostra o campo dele (com ×); o × tira o campo e zera o parâmetro	'Mais filtros' abre o painel com todos os campos em linha e, no fim, Limpar e Aplicar filtros; o botão de novo fecha	tests/unit/barra-filtros-ui.test.ts
-nomes	'Mais filtros': nenhum campo à vista por padrão; escolher 'Centro de custo' no menu mostra o select (inativos marcados) e a escolha vai na hora para a URL sem perder o período; os ativos aparecem sozinhos com o contador; 'Limpar filtros' tira	'Mais filtros': o painel nasce fechado e traz todos os campos; a escolha vai para a URL no Aplicar filtros, sem perder o período; o botão conta os ligados; 'Limpar filtros' tira	tests/unit/contas-pagar-ui.test.ts
 nomes	'Pausada — motivo — há X'	'Pausada: motivo, há X'	tests/unit/janeiro2-pausas-regras.test.ts
 nomes	" — em 	", em 	lib/pmoc-documento-pdf.ts
 nomes	” desta conta?	” sai desta conta. Esta ação não pode ser desfeita.	components/financeiro/lancamento/bloco-anexos.tsx
@@ -46,37 +44,13 @@ nomes	(mensagem de um tipo que o Frivo ainda não mostra — veja no celular)	(m
 nomes	(mensagem de um tipo que o Frivo ainda não mostra — veja no celular)	(mensagem que o Frivo ainda não mostra; abrir no WhatsApp do celular)	tests/unit/whatsapp-regras.test.ts
 nomes	) passa do saldo a faturar (	) passa do saldo a faturar (R$ 	lib/faturamento/fatura.ts
 nomes	). A conversa em alarme vai para as Pendências e o sino, e quem atende recebe o aviso no celular. Deixe vazio para desligar.	). A conversa em alarme vai para as Pendências, o sino e o celular de quem atende; vazio desliga.	components/config/whatsapp-preferencias.tsx
-nomes	[data-abrir-filtros]	[data-mais-filtros]	tests/unit/alteracoes-campo-a24-ui.test.ts
-nomes	[data-abrir-filtros]	[data-filtro-unico='situacao'] select	tests/unit/documentacao-equipe-topo-ui.test.ts
-nomes	[data-cartao-filtro=atendimento] h3	[data-cartao-filtro=atendimento] > span	tests/unit/ordens-lista-barra-ui.test.ts
-nomes	[data-cartao-filtro=prazo] h3	[data-cartao-filtro=prazo] > span	tests/unit/ordens-lista-barra-ui.test.ts
-nomes	[data-corpo-filtro='tipo'] option	[data-cartao-filtro='tipo'] option	tests/unit/orcamentos-tipo-lista-ui.test.ts
-nomes	[data-corpo-filtro=status] button[aria-pressed], [data-corpo-filtro=prioridade] button[aria-pressed]	[data-cartao-filtro=status] button[aria-pressed], [data-cartao-filtro=prioridade] button[aria-pressed]	tests/unit/ordens-lista-barra-ui.test.ts
-nomes	[data-corpo-filtro=tecnico] select[aria-label='Atribuição']	[data-cartao-filtro=tecnico] select[aria-label='Atribuição']	tests/unit/pendencias-ui.test.ts
 nomes	[data-dica][aria-label="Ajuda: Validade"]	[data-dica][aria-label="Ajuda: Validade do orçamento"]	tests/unit/orcamento-construtor-ui.test.ts tests/unit/proposta-corporativa-ui.test.ts
-nomes	[data-etiqueta-filtro]	[data-mais-filtros]	tests/unit/documentos-empresa-topo-ui.test.ts
-nomes	[data-fechar-filtro=clienteId]	[data-escolher]	tests/unit/barra-filtros-ui.test.ts
-nomes	[data-fechar-filtro=valor]	[data-escolher]	tests/unit/barra-filtros-ui.test.ts
-nomes	[data-filtro-caixa]	[data-filtro-caixa][data-ligado]	tests/unit/contas-pagar-ui.test.ts
-nomes	[data-filtro-caixa][data-filtro-ativo]	[data-mais-filtros]	tests/unit/barra-filtros-ui.test.ts
-nomes	[data-filtro-caixa=clienteId] [data-filtro=clienteId]	[data-limpar-painel]	tests/unit/barra-filtros-ui.test.ts
-nomes	[data-filtro-marcador=Garantia]	[data-aplicar-filtros]	tests/unit/lista-os-field-ui.test.ts
-nomes	[data-filtro-opcao]	[data-filtro-caixa] > span	tests/unit/barra-filtros-ui.test.ts tests/unit/contas-pagar-ui.test.ts
-nomes	[data-filtro-opcao]	[data-filtro-caixa]	tests/unit/contas-receber-gestao-ui.test.ts
-nomes	[data-filtro-opcao=ambiente]	[data-aplicar-filtros]	tests/unit/nfse-central-ui.test.ts
-nomes	[data-filtro-status]	status=cancelado	tests/unit/qrcodes-cancelar-ui.test.ts
-nomes	[data-menu-filtros]	[data-painel-filtros]	tests/unit/barra-filtros-ui.test.ts
-nomes	[data-sem-filtro]	[data-filtro-uf=GO]	tests/unit/lista-os-field-ui.test.ts
-nomes	[data-tirar-etiqueta='ver']	[data-ver-todas]	tests/unit/alteracoes-campo-a24-ui.test.ts
 nomes	[data]	22/12/2026	app/(publico)/(institucional)/faq/page.tsx
 nomes	[title='Mudar status do contrato']	[title='Mudar situação do contrato']	tests/unit/padronizacao-leva6a-ui.test.ts
 nomes	{{aditivo}} — obra {{obra}} — {{empresa_nome}}	{{aditivo}} da obra {{obra}} · {{empresa_nome}}	lib/email-templates.ts
 nomes	{{agendamento_nome}} — {{periodo}} — {{empresa_nome}}	{{agendamento_nome}} · {{periodo}} · {{empresa_nome}}	lib/email-templates.ts
 nomes	{{agendamento_nome}} — {{periodo}} — {{empresa_nome}}	{{agendamento_nome}} · {{periodo}} · {{empresa_nome}}	tests/unit/agendador-relatorios.test.ts
 nomes	{{medicao}} — obra {{obra}} — {{empresa_nome}}	{{medicao}} da obra {{obra}} · {{empresa_nome}}	lib/email-templates.ts
-nomes	/ordens?marcadorId=m1	/ordens?uf=GO&marcadorId=m1	tests/unit/lista-os-field-ui.test.ts
-nomes	/ordens?uf=GO	true	tests/unit/lista-os-field-ui.test.ts
-nomes	#filtros-calendario [aria-label], [data-filtros-extras] [aria-label]	#filtros-calendario [aria-label], [data-painel-filtros] [aria-label]	tests/unit/calendario-melhorias-ui.test.ts
 nomes	<p><strong>{{mensagem_escritorio}}</strong></p><p>ART <strong>{{art_numero}}</strong> (término {{art_termino}}) — {{cliente_nome}}.</p>{{dados_art}}	<p><strong>{{mensagem_escritorio}}</strong></p><p>ART <strong>{{art_numero}}</strong> (término {{art_termino}}), de {{cliente_nome}}.</p>{{dados_art}}	lib/email-templates.ts
 nomes	<ul><li>OS-0301 · concluída em 05/11/2026 · R$ 700,00 · há 8 dias — <a href="https://app.exemplo.test/relatorio/os/tk-rel-s1">Relatório da OS</a></li></ul>	<ul><li>OS-0301 · concluída em 05/11/2026 · R$ 700,00 · há 8 dias: <a href="https://app.exemplo.test/relatorio/os/tk-rel-s1">Relatório da OS</a></li></ul>	tests/unit/leva-i2c-pg.test.ts
 nomes	<ul><li>OS-1&lt;2 · concluída em 05/11/2026 · R$ 700,00 · há 8 dias — <a href="https://app.exemplo.test/relatorio/os/tk&quot;1">Relatório da OS</a></li><li>OS-2 · há 3 dias</li><li>Orçamento Nº 9 · R$ 100,00 · há 9 dias — <a href="https://app.exemplo.test/orcamento/tk-o">Orçamento</a></li></ul>	<ul><li>OS-1&lt;2 · concluída em 05/11/2026 · R$ 700,00 · há 8 dias: <a href="https://app.exemplo.test/relatorio/os/tk&quot;1">Relatório da OS</a></li><li>OS-2 · há 3 dias</li><li>Orçamento Nº 9 · R$ 100,00 · há 9 dias: <a href="https://app.exemplo.test/orcamento/tk-o">Orçamento</a></li></ul>	tests/unit/leva-i2c.test.ts
@@ -108,7 +82,6 @@ nomes	A prova de que o serviço foi entregue — e a nota do cliente.	A prova de
 nomes	A regra diz como o produto sai na nota: CFOP, CSOSN, PIS, COFINS e IBS/CBS. Vale para um produto, para um NCM ou para todos. Quando mais de uma serve, vale a de maior prioridade e, no empate, a mais específica.	Define CFOP, CSOSN, PIS, COFINS e IBS/CBS do produto na nota, para um produto, um NCM ou todos. Quando mais de uma serve, vale a de maior prioridade e, no empate, a mais específica.	*
 nomes	A renovação não é automática: renove ou mude o status do contrato.	A renovação não é automática: renove ou mude a situação do contrato.	*
 nomes	A renovação não é automática: renove ou mude o status do contrato.	A renovação não é automática: renove ou mude a situação do contrato.	testes
-nomes	a situação do link vira etiqueta e o X tira; o painel tem o select	a situação do link fica marcada no próprio campo, sem etiqueta repetindo	tests/unit/documentacao-equipe-topo-ui.test.ts
 nomes	Aberta em	Data de abertura	lib/acoes-massa/server.ts
 nomes	Abra-a uma vez com sinal (ou abra o Meu dia com internet: as OS do dia já ficam guardadas).	Abra uma vez com sinal. O Meu dia com sinal já guarda as OS do dia.	*
 nomes	Abrir sem gravar a série	Abrir sem salvar a série	*
@@ -122,7 +95,6 @@ nomes	Admissão — {{empresa_nome}}: preencha os seus dados	Admissão em {{empr
 nomes	Agende, distribua a equipe, acompanhe no calendário. O técnico recebe a agenda no celular, executa o checklist, tira fotos e registra medições — funciona até sem internet.	Agenda, equipe e acompanhamento num lugar só. O técnico recebe as OS no celular, faz o checklist, tira fotos e registra medições, mesmo sem sinal.	*
 nomes	Ajudamos a importar.	Por planilha, na Implantação.	*
 nomes	Alterar o kit atualiza todos os serviços que o usam	Alterar o kit muda os serviços que o usam	testes
-nomes	ambiente=PRODUCAO	situacao=transmissao	tests/unit/nfse-central-ui.test.ts
 nomes	Anexo — 	Anexo: 	lib/pmoc-documento-pdf.ts
 nomes	Anexo — ART	Anexo: ART	lib/pmoc-documento-pdf.ts
 nomes	Anexo — ART nº 28027230241234567	Anexo: ART nº 28027230241234567	testes
@@ -176,7 +148,6 @@ nomes	Cancelar estas etapas?	Os prazos destas etapas deixam de contar na OS. Est
 nomes	Cancelar este boleto no 	Cancelar o boleto no 	*
 nomes	Centro de custo	Nome	lib/cadastros/registro.ts
 nomes	Chat interno com o técnico pelo app, de todas as atividades da OS. Atualiza sozinha. O cliente não vê. A mesma conversa aparece em Conversas, no menu.	Chat interno com o técnico, de todas as atividades da OS; o cliente não vê. A mesma conversa aparece em Conversas, no menu.	*
-nomes	cliente e contrato entram na URL sem derrubar o período (no painel de Filtros do cabeçalho, com etiquetas)	cliente e contrato entram na URL sem derrubar o período (no painel Mais filtros do cabeçalho, com etiquetas)	tests/unit/prazos-pr5-ui.test.ts
 nomes	Cliente informou Urgente — Equipamento parado; escritório classificou como Normal.	Cliente informou Urgente: Equipamento parado; escritório classificou como Normal.	testes
 nomes	Cliente informou Urgente — Sala sem condição de uso; escritório classificou como Normal.	Cliente informou Urgente: Sala sem condição de uso; escritório classificou como Normal.	testes
 nomes	Cliente informou: Urgente — Equipamento parado	Cliente informou: Urgente: Equipamento parado	testes
@@ -230,7 +201,6 @@ nomes	Dashboard	Painel	components/marketing/conteudo.ts
 nomes	Dashboard financeiro com a receber, a pagar e entradas e saídas dos últimos meses	Painel financeiro com a receber, a pagar e entradas e saídas dos últimos meses	*
 nomes	Data abertura	Data de abertura	*
 nomes	Data abertura	Data de abertura	testes
-nomes	data-filtro-opcao	data-filtro-caixa	tests/unit/contas-receber-gestao-ui.test.ts tests/unit/lista-receber-ui.test.ts
 nomes	Data/hora agendada	Data/hora do agendamento	*
 nomes	Desmarcar perda	Reverter perda	*
 nomes	Desmarcar perda: do Editar abre o Reverter (o cliente pagou — valor = o perdido, mais trava, menos avisa — ou voltar a cobrar)	Reverter perda: do Editar abre o Reverter (o cliente pagou — valor = o perdido, mais trava, menos avisa — ou voltar a cobrar)	testes
@@ -242,7 +212,6 @@ nomes	Dias depois da OS concluída em que a conversa ainda aceita mensagem. Depo
 nomes	Digite o seu CPF: ele é conferido com o do convite que o RH abriu.	O CPF é conferido com o do convite aberto pelo RH.	*
 nomes	Divida o valor da conta entre categorias. Valor e % andam juntos, e a soma tem que dar o valor da conta. Os centavos que sobram vão para a primeira linha. Rateio de centro de custo divide o valor da linha entre centros.	Divida o valor entre categorias; a soma precisa dar o valor da conta. Os centavos que sobram vão para a primeira linha.	*
 nomes	Do dia 10/11/2026.	Do dia 10/11/2026. A despesa sai da lista e da aprovação do escritório.	testes
-nomes	docs/vocabulario.md	docs/glossario.md	tests/unit/despoluicao-ratchet.test.ts tests/unit/vocabulario-ordens.test.ts
 nomes	Documentação da equipe — {{empresa_nome}}	Documentação da equipe · {{empresa_nome}}	*
 nomes	Documentação da equipe — Clima Total	Documentação da equipe · Clima Total	testes
 nomes	Duração	Vigência total	components/contratos/contrato-visualizacao.tsx
@@ -282,9 +251,6 @@ nomes	Fatura de {{mes_referencia}} — {{empresa_nome}}	Fatura de {{mes_referenc
 nomes	Fica no histórico, com o seu nome.	Fica no histórico, com o nome de quem liberou.	*
 nomes	Ficam de fora, com o motivo: nota de compra (emitida por outro para a empresa) e nota de outra empresa. Também a nota para a própria empresa (transferência entre matriz e filial) e a sem destinatário identificado. O mesmo vale para arquivo que não é NF-e e para nota repetida.	Ficam de fora, com o motivo: nota de compra, de outra empresa, para a própria empresa, sem destinatário ou repetida. Arquivo que não é NF-e também fica de fora.	*
 nomes	Ficha de Admissão — 	Ficha de admissão · 	*
-nomes	filtro Prazo de atendimento na gaveta Filtros: vencendo e estourado vão para a URL (?atendimento=) — separado do Prazo de execução	filtro Prazo de atendimento no painel Mais filtros: vencendo e estourado vão para a URL (?atendimento=) — separado do Prazo de execução	tests/unit/ordens-lista-barra-ui.test.ts
-nomes	filtro Prazo na gaveta Filtros: atrasadas, vencem hoje e com atraso justificado vão para a URL (?prazo=) e contam como filtro ativo	filtro Prazo no painel Mais filtros: atrasadas, vencem hoje e com atraso justificado vão para a URL (?prazo=) e contam como filtro ativo	tests/unit/ordens-lista-barra-ui.test.ts
-nomes	filtros com valor na URL aparecem sozinhos e marcados; o botão conta os ativos (busca e período não contam); × num ativo zera os parâmetros dele	com um filtro só, ele fica à vista com o nome e vale na hora; o botão 'Mais filtros' não existe	tests/unit/barra-filtros-ui.test.ts
 nomes	Fim	Data de término	components/contratos/contrato-visualizacao.tsx lib/acoes-massa/server.ts
 nomes	Fim atual da vigência:	Data de término atual:	*
 nomes	Fim atual da vigência: 31/12/2026	Data de término atual: 31/12/2026	testes
@@ -301,7 +267,6 @@ nomes	Frivo Técnico, Meu dia	Frivo, Meu dia	*
 nomes	Frivo Técnico, Meu dia	Frivo, Meu dia	testes
 nomes	Funciona offline no campo?	Funciona sem sinal, no campo?	*
 nomes	Funciona offline no campo?	Funciona sem sinal, no campo?	testes
-nomes	gaveta Filtros: sem aviso fixo (17/12, OP M8: a explicação fica no ⓘ do título), Pesquisar filtros, os filtros do Field primeiro, cada um vale na hora e sai pelo X	painel Mais filtros: sem aviso fixo (17/12, OP M8: a explicação fica no ⓘ do título), os filtros do Field primeiro; as escolhas vão juntas no Aplicar	tests/unit/lista-os-field-ui.test.ts
 nomes	Gerir uma empresa de climatização não precisa ser um caos de papel e planilha.	Gestão de climatização sem papel e sem planilha solta.	*
 nomes	Grátis, sem cartão.	Teste grátis, sem cartão.	*
 nomes	Gravar a série no cadastro	Salvar a série no cadastro	*
@@ -344,7 +309,6 @@ nomes	libera a emissão automática	a emissão automática fica liberada	tests/u
 nomes	Ligado: cada OS ganha uma conversa com todos que tiveram atividade nela e o escritório. Quem entra numa atividade da OS passa a participar. Desligado: a conversa some do app e da OS.	Ligado: cada OS ganha uma conversa com o escritório e todos que tiveram atividade nela. Desligado: a conversa some do app e da OS.	*
 nomes	Ligado: na atividade com duas pessoas ou mais, o app pergunta uma vez quem está junto, com a equipe já marcada. As horas, o Executado por, o desempenho e a comissão contam só os presentes. Desligado: a pergunta some e contam todos os da atividade.	Ligado: com duas pessoas ou mais, o app pergunta quem está junto, e horas, desempenho e comissão contam só os presentes. Desligado: contam todos da atividade.	*
 nomes	Limpar busca	Limpar pesquisa	components/listagem/lista-url.tsx
-nomes	Mapa: o botão dos filtros se chama Filtros, como na Linha do tempo e nas listas	Mapa: o botão dos filtros é o Mais filtros de todas as listas	testes
 nomes	Medição de contrato: o que foi executado no mês vira um documento para o cliente aprovar. O desconto entra aqui, nos totais; as retenções entram depois, na ficha. Fatura de OS ou de orçamento nasce no botão Faturar da própria venda.	O executado no mês vira um documento para o cliente aprovar; o desconto entra aqui, e as retenções, depois, na ficha. Fatura de OS ou de orçamento nasce no Faturar da própria venda.	*
 nomes	Medição não pode ser enviada neste status	A medição não pode ser enviada nesta situação	*
 nomes	Mensagem sobre a OS {{numero_os}} — {{empresa_nome}}	Mensagem sobre a OS {{numero_os}} · {{empresa_nome}}	*
@@ -376,7 +340,6 @@ nomes	Não. O Frivo funciona na nuvem — você acessa pelo navegador, no comput
 nomes	Nas opções, a primeira é o estado saudável; as demais geram alerta. Ex.: “Cheio, Médio, Baixo” (e não “Baixo, Médio, Cheio”). Sem opções, vale “OK, NOK”. A ordem daqui é a ordem do preenchimento.	A primeira opção é o estado saudável e as demais geram alerta (ex.: “Cheio, Médio, Baixo”). Sem opções, vale “OK, NOK”.	*
 nomes	Nenhum documento cadastrado.	Nenhum documento cadastrado. Use Novo documento para incluir.	*
 nomes	Nenhum envio.	Nenhum envio. Use Novo envio para mandar os documentos da equipe a um cliente.	*
-nomes	Nenhum filtro	aria-pressed	testes
 nomes	Nenhum fornecedor ativo cadastrado.	Nenhum fornecedor ativo. Cadastre em Financeiro › Fornecedores.	*
 nomes	Nenhum grupo do ranking cadastrado.	Nenhum grupo do ranking. Use Novo grupo do ranking para começar.	*
 nomes	Nenhum item com preço próprio: vale a regra automática para todo o catálogo.	Nenhum item com preço próprio: vale a regra de ajuste para todo o catálogo.	*
@@ -393,7 +356,6 @@ nomes	NFS-e autorizadas3	NFS-e emitidas3	testes
 nomes	NFS-e não aceitas	NFS-e com falha	*
 nomes	NFS-e não aceitas	NFS-e com falha	testes
 nomes	NFS-e não aceitas2	NFS-e com falha2	testes
-nomes	no celular a faixa começa recolhida e \"Filtros\" abre; no computador os campos estão sempre à vista	no celular a faixa começa recolhida e \"Mais filtros\" abre; no computador os campos estão sempre à vista	tests/unit/calendario-melhorias-ui.test.ts
 nomes	No dia escolhido, todo mês, o cliente recebe por e-mail a cobrança em aberto do contrato que vence primeiro: com boleto, o e-mail do boleto; sem boleto, o lembrete com valor e vencimento. Em branco, não envia. Dia 29 a 31 em mês mais curto: no último dia do mês.	No dia escolhido, todo mês, o cliente recebe por e-mail a cobrança em aberto que vence primeiro, com o boleto ou o lembrete. Em branco, não envia; dia 29 a 31 em mês curto vai no último dia.	*
 nomes	no escritório: 'Urgente — motivo'; reclassificar fica registrado; manter não registra	no escritório: 'Urgente: motivo'; reclassificar fica registrado; manter não registra	tests/unit/portal-rodada2-bc.test.ts
 nomes	No mês de aniversário o contrato entra em Contratos › Reajustes (e no sino) com o valor novo; aplicar, adiar ou dispensar é manual. Aplicado, vale só para as cobranças futuras; o já cobrado não muda. O 1º reajuste vem após 12 meses.	A cada 12 meses, o contrato entra em Contratos › Reajustes e no sino com o valor novo; aplicar, adiar ou dispensar é manual. Aplicado, vale só para as cobranças futuras; o já cobrado não muda.	*
@@ -472,7 +434,6 @@ nomes	Os contratos com “Faturamento automático” ligado. Todo dia de manhã 
 nomes	Os contratos passam para Suspenso (a mudança entra no histórico de status de cada um). Encerrados e cancelados não mudam. Dá para reativar depois.	Os contratos passam para Suspenso (a mudança entra no histórico de situação de cada um). Encerrados e cancelados não mudam. Eles podem ser reativados depois.	*
 nomes	Os dados dos meus clientes são meus?	De quem são os dados dos clientes?	*
 nomes	Os equipamentos saem das listas e seletores. O histórico de atendimentos fica guardado e dá para reativar depois.	Os equipamentos saem das listas e seletores. O histórico de atendimentos fica guardado, e eles podem ser reativados depois.	*
-nomes	os filtros ligados contam no 'Filtrar' e ficam marcados na gaveta; 'Limpar filtros' zera os filtros e a busca, não o período	os filtros ligados contam no 'Mais filtros' e ficam marcados no painel; 'Limpar filtros' zera os filtros e a busca, não o período	tests/unit/ordens-lista-barra-ui.test.ts
 nomes	os termos: no portal 'Pedido de compra'; no escritório 'Pedido do cliente' / 'Pedido recebido — conferir'	os termos: no portal 'Pedido de compra'; no escritório 'Pedido do cliente' / 'Pedido recebido, a conferir'	tests/unit/pedido-cliente-portal.test.ts
 nomes	Os tipos de serviço que a empresa executa. Cada atividade de uma OS tem um tipo: ele define a cor na agenda, os formulários, se a conclusão exige equipamento, se pede orçamento ao concluir, o prazo padrão da OS (opcional) e as abas do app do colaborador. Inativar um tipo o retira das novas escolhas; as OS já lançadas não mudam.	O tipo de cada atividade define a cor na agenda, os formulários, o que a conclusão exige, o prazo padrão e as abas do app. Inativar retira o tipo das novas escolhas; as OS lançadas não mudam.	*
 nomes	Os valores da DRE por centro de custo: as contas pela competência e as retenções na fonte das faturas, com a conta dividida pelo rateio dela. Receitas são as entradas; despesas, as saídas (custos, despesas e deduções). O saldo é o resultado do centro.	As contas pela competência, divididas pelo rateio de cada uma. O saldo é o resultado do centro.	*
@@ -669,7 +630,6 @@ nomes	Teste grátis por 7 dias	Começar teste grátis	*	app/(publico)/(instituci
 nomes	Tipo	Tipo de OS	app/api/ordens/export/route.ts
 nomes	Tipo	Tipo de OS	tests/unit/prazos-pr2-pg.test.ts
 nomes	Tipo de lançamento	Tipo de movimentação	*
-nomes	Tipo vira etiqueta e o X tira; o painel tem o select do Tipo	Tipo fica à vista, marcado, sem etiqueta repetindo	testes
 nomes	Tirar 	Remover 	components/servicos/servico-municipios.tsx
 nomes	Tirar a etiqueta	Desmarcar etiqueta	*
 nomes	Tirar Anápolis/GO deste serviço?	Remover Anápolis/GO deste serviço?	testes
@@ -678,7 +638,6 @@ nomes	Tirar do serviço	Remover do serviço	testes
 nomes	Tirar mesmo assim	Desmarcar mesmo assim	*
 nomes	title: "Portal — Abrir chamado"	title: "Portal · Abrir chamado"	tests/unit/portal-varredura-1712-c-ui.test.ts
 nomes	title: "Portal — Faturas"	title: "Portal · Faturas"	tests/unit/portal-varredura-1712-b-ui.test.ts
-nomes	título, total e Filtros; o Status vira etiqueta e o X tira	título, total e a Situação à vista (um filtro só: sem botão nem etiqueta)	tests/unit/leads-site-topo-ui.test.ts
 nomes	Toda frequência	Todas as frequências	*
 nomes	Toda origem	Todas	components/compras/topo-lista-pedidos.tsx
 nomes	Todo dia de manhã a rotina confere os contratos com esta chave: no dia de faturamento cria a medição e segue para a aprovação. Se falhar, tenta de novo nos 2 dias seguintes e depois avisa no sino. Acompanhe em Financeiro › Faturamento de contratos.	No dia de faturamento, a rotina da manhã cria a medição e segue para a aprovação; se falhar, tenta por 2 dias e avisa no sino. Acompanhe em Financeiro › Faturamento de contratos.	*
@@ -1669,3 +1628,7 @@ erros	Veículo não encontrado.	Veículo não encontrado. Atualize a página.	te
 erros	Vencimento inválido.	Vencimento inválido. Confira o campo.	app/api/contas-receber/[id]/boleto/route.ts
 erros	Vínculo não encontrado	Vínculo não encontrado. Atualize a página.	*
 erros	Vínculo não encontrado.	Vínculo não encontrado. Atualize a página.	*
+nomes	Cód.	SKU	app/(dashboard)/estoque/page.tsx lib/cadastros/registro.ts
+nomes	Código do produto no Frivo	Código (SKU) do produto	app/(dashboard)/estoque/page.tsx
+nomes	Código do produto	Código (SKU)	app/(dashboard)/configuracoes/produtos/etiquetas/etiquetas-client.tsx
+nomes	Atualizar a cada minuto	Atualizar periodicamente	components/linha-do-tempo

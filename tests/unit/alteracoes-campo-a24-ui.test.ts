@@ -172,7 +172,7 @@ describe("Equipamentos › Conferir cadastro › Alterados em campo", () => {
     expect(txt($("[data-cabecalho-lista] h1"))).toBe("Conferir cadastro");
     expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("2");
     expect($("[data-etiqueta-filtro]")).toBeNull();
-    await clicar($("[data-mais-filtros]"));
+    await clicar($("[data-abrir-filtros]"));
     await clicar($("[data-ver-todas]"));
     expect(nav.replace).toHaveBeenLastCalledWith("/equipamentos/conferir?ver=todas", { scroll: false });
     act(() => root.unmount()); caixa.remove();
@@ -182,7 +182,7 @@ describe("Equipamentos › Conferir cadastro › Alterados em campo", () => {
     expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Com as já conferidas", "Equipamento: Split Recepção"]);
     await clicar($("[data-tirar-etiqueta='equipamentoId']"));
     expect(nav.replace).toHaveBeenLastCalledWith("/equipamentos/conferir?ver=todas", { scroll: false });
-    await clicar($("[data-ver-todas]"));
+    await clicar($("[data-tirar-etiqueta='ver']"));
     expect(nav.replace).toHaveBeenLastCalledWith("/equipamentos/conferir?equipamentoId=eq1", { scroll: false });
   });
 

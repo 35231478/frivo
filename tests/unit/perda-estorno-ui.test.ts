@@ -268,7 +268,7 @@ describe("lista, gaveta, relatório e alerta", () => {
     // O card "Perdas" saiu do topo (5 cards) e o botão "Perdas" do cabeçalho também: ver perdas = filtro de status
     expect($("[data-card=PERDA]")).toBeNull();
     expect($("[data-link-perdas]")).toBeNull();
-    await clicar($("[data-mais-filtros]")); await clicar($("[data-filtro-opcao=status]")); // os chips aparecem ao escolher "Status" no menu
+    await clicar($("[data-mais-filtros]"));
     expect(txt($("[data-chip-status=PERDA]"))).toBe("Perda");
     expect(txt($("[data-linha-conta=cr1] [data-situacao]"))).toBe("Perda");
     expect(txt($("[data-linha-conta=cr1] [data-em-aberto]"))).toBe("—");

@@ -203,7 +203,7 @@ describe("QR Codes — ações em massa na tela", () => {
     expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("4");
     expect(txt($('tr[data-qr="q3"] [data-motivo-qr]'))).toBe("Etiqueta riscada · Ana Gestora em 20/11/2026");
     await clicar($("[data-abrir-filtros]"));
-    await escolher($("status=cancelado"), "cancelado");
+    await escolher($("[data-filtro-status]"), "cancelado");
     expect($$("tr[data-qr]").map((l) => l.getAttribute("data-qr"))).toEqual(["q4"]);
     expect(txt($("[data-contagem-qr]"))).toBe("1 de 1");
     const q4 = $('tr[data-qr="q4"]')!;

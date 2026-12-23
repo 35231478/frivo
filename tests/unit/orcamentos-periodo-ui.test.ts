@@ -105,11 +105,12 @@ describe("Orçamentos: o alto da lista, o período e os contadores do funil", ()
     expect(ultimaUrl()).toBe("/orcamentos?busca=hospital&situacoes=APROVADO%2CRECUSADO&tipo=SERVICO&inativos=1&card=TOTAL");
     await clicar($("[data-limpar-filtros]"));
     expect(ultimaUrl()).toBe("/orcamentos?busca=hospital");
-    // no painel: marcar uma opção vale na hora
+    // no painel: marcar e aplicar
     act(() => root.unmount()); caixa.remove(); nav.qs = "";
     await montar();
     await clicar($("[data-abrir-filtros]"));
     await clicar($('[data-lista-chip="clienteId"] [data-opcao-chip="c1"]'));
+    await clicar($("[data-aplicar-filtros]"));
     expect(ultimaUrl()).toBe("/orcamentos?clienteId=c1");
   });
 

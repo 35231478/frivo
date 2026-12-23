@@ -1,4 +1,4 @@
-# Diferenças de nomes: Frivo, Conta Azul e Field (passadas 12 e 13, 23/12/2026)
+# Diferenças de nomes: Frivo, Conta Azul e Field (passadas 12 a 14, 23/12/2026)
 
 Comparação palavra por palavra de menu, título, botão, coluna, filtro, situação, ação da linha, ação em lote, campo e aviso.
 Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (CA). OS, atividades, equipamentos, formulários, equipes e frota usam a do Field.
@@ -12,7 +12,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 
 **Resultado**
 
-- **Corrigido:** trocado na passada 12 ou, quando a linha diz "(13)", na passada 13.
+- **Corrigido:** trocado na passada 12 ou, quando a linha diz "(13)" ou "(14)", na passada desse número.
 - **Fica:** diferente por decisão, com a decisão ao lado.
 - **Igual:** mesma palavra.
 - **Decidir:** duas regras apontam para lados diferentes. Fica como está até a resposta do Edione.
@@ -31,7 +31,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Contas a receber e a pagar, colunas (hoje) | Resumo do lançamento, A receber, A pagar, Situação, Ações | Os mesmos | Igual |
 | Situação da conta (hoje) | Em Aberto | Em aberto | Fica: só a primeira palavra em maiúscula (`docs/vocabulario.md`) |
 | Situação da conta (hoje) | Recebido, Pago | Os mesmos | Igual |
-| Conta vencida (doc) | Em aberto, com barra vermelha | Vencido N dias | Decidir: item G8 de `docs/financeiro/auditoria-padrao-ca.md` |
+| Conta vencida (print) | Em aberto, com barra vermelha na linha | Vencido N dias, com fundo rosa | **Decidido** em 23/12: Em aberto, barra vermelha à esquerda, sem fundo rosa, e "venceu há N dias" embaixo do vencimento, com o componente do 35231478/frivo#1478 em todo o financeiro |
 | Ações da linha (hoje) | Acessar cobrança, Download do boleto, Cancelar cobrança, Informar recebimento, Editar parcela, Marcar como perda | Os mesmos | Igual |
 | Ações da linha (hoje) | Enviar cobrança | Enviar cobrança por WhatsApp, Enviar cobrança por e-mail | Fica: o Frivo tem dois canais, e cada um abre a sua prévia |
 | Conta em perda | Falta print | Desmarcar perda no Editar, Reverter perda no menu, no detalhe e na janela | **Corrigido** para Reverter perda: um nome só dentro do Frivo |
@@ -104,7 +104,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Novo contrato (print) | Categoria financeira, Centro de custo, Classificação, Informações de pagamento | Os mesmos | Igual |
 | Novo contrato (print) | Vendedor responsável | Vendedor, no alto da tela | Fica: decisão COM-1.2 |
 | Contratos, faixa (doc) | Encerrados, Vencidos, Vencendo, Ativos, Todos | Os mesmos | Igual |
-| Todas as listas, botão dos filtros (print) | Mais filtros, com a seta, na linha da busca | Filtros | **Corrigido** em 23/12: Mais filtros em todas as listas, Mapa, Linha do tempo e Agenda; com um filtro só, ele fica à vista e o botão não existe |
+| Financeiro, Vendas, Compras, Estoque e Clientes, botão dos filtros (print) | Mais filtros, com a seta, na linha da busca | Filtros | **Corrigido** (13): Mais filtros; com um filtro só, ele fica à vista e o botão não existe. No operacional vale o jeito do Field |
 | Orçamentos, coluna, orçamento aberto e planilhas (doc) | Número | Código na tela, Identificador e Código nas planilhas | **Corrigido** (13): Número em todos |
 | Orçamentos, coluna (doc) | Data | Criado | **Corrigido** (13) |
 | Orçamentos, planilha da seleção (doc) | Situação | Status | **Corrigido** (13) |
@@ -129,7 +129,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 |---|---|---|---|
 | Produtos, coluna e campo (doc) | Preço de venda | Valor padrão | **Corrigido** (13), também no cadastro rápido e no reajuste em lote |
 | Serviços, coluna e campo | Falta print | Valor padrão | Fica até o print |
-| Produtos, coluna (doc) | SKU | Cód. | Decidir: Código é a palavra da busca, da etiqueta e da nota no Frivo |
+| Produtos e Estoque, coluna (doc) | SKU | Cód. | **Corrigido** (14): SKU nas listas, na contagem e na etiqueta. No cadastro do produto o campo se chama Código (SKU); ele chega com o 35231478/frivo#1497 |
 | Produtos, coluna (doc) | Formato, Estoque disponível, Situação | Formato, Disponível (no Estoque), abas Ativos, Inativos e Todos | Igual no nome |
 | Estoque, título (doc) | Situação de estoque | Estoque | Fica: menu aprovado em 16/12 |
 | Estoque, abas (doc) | Disponível, Reservado, Esgotado, Todos | Os mesmos | Igual |
@@ -150,7 +150,9 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Menu (print) | Localizações | Locais | Fica: Local é o nome do guia |
 | Menu (print) | Estoques, Ativos, Cadastros | Estoque, Equipamentos e Frota, Configurações | Fica: menu aprovado em 16/12 |
 | Listas, topo (print) | Colunas | Colunas | Igual |
-| Listas, topo (print) | Filtrar, Atualizar | Filtros, sem Atualizar | **Corrigido** para Mais filtros (decisão de 23/12, um nome em todo o sistema). Sem Atualizar: a lista se atualiza sozinha |
+| Listas, topo (print) | Filtrar, Atualizar | Filtros, sem Atualizar | **Corrigido** (14): Filtrar em todo o operacional. Sem Atualizar: a lista se atualiza sozinha |
+| Gaveta de filtros (print) | Filtros, abas Todos e Salvos, marcador para salvar, estrela e seta em cada filtro | Filtros, abas Todos e Favoritos, estrela e seta, Pesquisar filtros | **Corrigido** (14): abas Todos e Salvos, Salvar filtros no alto; a estrela sobe o filtro para o topo. Pesquisar filtros continua |
+| Gaveta de filtros, nome de cada filtro (print) | Por identificador, Por descrição, Por tipo de OS | Identificador, Descrição, Tipo de OS | Fica: o título da gaveta já diz Filtros |
 | Listas, exportar (print) | Exportar, Exportar Excel | Exportar para o Excel, no Mais ações | Fica: decisão de 12/12 |
 | Listas, rodapé (print) | Itens por página, Exibindo 1-25 de N | Itens por página, 1–25 de N | Igual no nome |
 | OS, lista, coluna e filtro (print) | Identificador | Número | **Corrigido**. A OS aberta e as Atividades já diziam Identificador |
@@ -181,7 +183,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | OS, filtro | Falta print | Técnico responsável; a coluna é Responsável | **Corrigido** (13) para Responsável |
 | Atividade, mensagens e histórico (print) | Situação | Status da atividade | **Corrigido** (13) |
 | Cumprimento de prazos, coluna (print) | Identificador | Nº | **Corrigido** (13) |
-| Linha do tempo e Mapa, filtro de quem executa | Falta print | Técnico; em Atividades e na Nova OS, Colaborador | Decidir: pergunta aberta desde 16/12 (OP M9) |
+| Linha do tempo e Mapa, quem executa (print) | Colaborador | Técnico | **Corrigido** (14): Colaborador no filtro, na coluna e nos avisos (decisão de 23/12) |
 | Equipamentos, etiqueta do filtro Local | Localização | Unidade: nome | **Corrigido** (13) para Local: nome |
 | Perfis de acesso (doc) | Grupos de permissões | Perfis de acesso | Fica: decisão de 11/12 (`docs/os-field/cliques-cadastros.md`) |
 | Perfis de acesso, coluna (doc) | Status | Situação | Fica: Situação é a palavra do guia quando não há regra do módulo |
@@ -192,7 +194,16 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Equipamento aberto, abas (doc) | Geral, Anexos, Atendimento, Histórico | Os mesmos, e Visão geral e Formulários | Igual |
 | Colaborador aberto (doc) | Inativar, Demitir, Habilidades, Jornada | Os mesmos, e Readmitir | Igual |
 | Orçamento aberto, abas (doc) | Geral, Itens, Anexos, Histórico | Os mesmos | Igual |
-| Agenda, Linha do tempo e Mapa, botões e legenda | Falta print | Mais filtros, Permitir arrastar atividades, Enquadrar todos | Falta print |
+| Linha do tempo, opções (print) | Permitir arrastar atividades, Atualizar periodicamente | Permitir arrastar atividades, Atualizar a cada minuto | **Corrigido** (14): Atualizar periodicamente |
+| Linha do tempo, opção (print) | Aplicar horário ao arrastar atividades sem hora marcada | Não existe | Não é nome: no Frivo a atividade sem hora já recebe o horário ao ser arrastada |
+| Mapa, topo e opções (print) | Otimizador, Filtrar, Atualizar, Nova atividade, Hoje, Opções, Tela cheia | Filtrar, Atualizar, Hoje, Tela cheia | Igual nos que existem |
+| Mapa, legenda (print) | Pendente, Agendada, Em deslocamento, Em andamento, Impedida, Concluída, Cancelada | As mesmas | Igual |
+| Calendário, título (print) | Calendário de atividades | Agenda | Fica: decisão do guia, repetida em 16/12 |
+| Calendário, visualização (print) | Visualização por semana; Dia, Semana, Mês; Mostrar fins de semana | Dia, Semana, Mês | Igual nos que existem |
+| Calendário, atividades sem data (print) | Atividades pendentes | Sem agendamento, na lista de OS | Não é nome: o Frivo mostra essas OS na lista, não na Agenda |
+| Atividades do dia (print) | Atividades do dia, Otimizador de rotas, Filtrar, Nova atividade | Atividades com Ver hoje, Otimizador de rotas, Filtrar | Igual no nome. A lista do dia é o Ver hoje |
+| Solicitações (print) | Lista, Quadro, Mais filtros e atalhos (Por situação, Por identificador, Por tipo de OS, Por abertura, Por responsável), Gerenciar, Nova solicitação | Solicitações na gaveta da Agenda e em Atendimento | Não é nome: o Frivo não tem a tela. Só nela o Field escreve Mais filtros |
+| Solicitações, situação (print) | Pendente | Pendente | Igual |
 | App do colaborador | Falta print | Todas as telas | Falta print. O app foi revisto só contra o glossário (`docs/linguagem/passada-app-campo.md`) |
 | Formulários, topo (print) | Exportar modelo, Exportar para Excel, Duplicar, Arquivar | Exportar modelo, Exportar planilha, Duplicar, Arquivar | **Corrigido** para Exportar para o Excel, o nome das outras listas |
 | Formulários, abas e campos (print) | Formulário, Vínculos, Histórico, Definições gerais, Nome, Visibilidade, Descrição, Formulário avaliado | Os mesmos | Igual |
@@ -214,16 +225,15 @@ Com estes prints, a comparação fecha.
 
 **Field**
 
-1. Lista de OS com o menu Colunas aberto e a gaveta Filtrar aberta.
+1. Lista de OS com o menu Colunas aberto.
 2. Lista de Veículos e o cadastro de um veículo.
 3. Cadastro de um equipamento e de um colaborador.
-4. Mapa, Linha do tempo e Calendário.
-5. Aviso que aparece depois de salvar uma OS.
-6. App do colaborador: início, OS do dia, execução e conclusão.
+4. Aviso que aparece depois de salvar uma OS.
+5. App do colaborador: início, OS do dia, execução e conclusão.
 
-## Para decidir
+## Decidido em 23/12
 
-1. **Botão dos filtros**: decidido em 23/12, Mais filtros em todas as listas.
-2. **Conta vencida:** Vencido N dias (hoje) ou Em aberto com a barra vermelha, como no CA? Sugestão: Vencido N dias, que informa mais.
-3. **Quem executa a OS, nos filtros da Linha do tempo e do Mapa:** Técnico (hoje) ou Colaborador, como em Atividades? Sugestão: Colaborador.
-4. **Código do produto:** Código (hoje) ou SKU, como no CA? Sugestão: Código, que o colaborador e o cliente entendem.
+1. **Filtros:** dois jeitos, um por módulo. Operacional, como no Field: Filtrar e a gaveta. Financeiro, Vendas, Compras e os cadastros do Conta Azul: Mais filtros e o painel. `tests/unit/filtros-por-modulo.test.ts` reprova a tela que trocar.
+2. **Conta vencida:** Em aberto, com a barra vermelha e "venceu há N dias".
+3. **Quem executa a OS:** Colaborador.
+4. **Código do produto:** Código (SKU) no cadastro, SKU nas listas.

@@ -244,16 +244,17 @@ describe("busca e painel de filtros", () => {
       "Pagamento", "Recorrência", "Situação", "Situação do agendamento", "Vinculado a boleto", "Valor da parcela", "Data de cadastro",
       "Mostrar cancelados",
     ]);
-    await clicar($("[data-filtro-opcao=centro]"));
     // o filtro virou o campo COM BUSCA: as opções (e o inativo marcado) vivem na lista aberta
     expect(opcoesDaBusca(await abrirBusca($("[data-filtro=centro]"), "centro de custo")))
       .toContain("Obra encerrada (inativo)");
     await escolher($("[data-filtro=centro]"), "ccObra");
+    await clicar($("[data-aplicar-filtros]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?mes=2026-10&card=VENCIDO&centro=ccObra");
     nav.qs = "mes=2026-10&centro=ccObra&origem=NF";
     await montarTela({ filtros: { ...props().filtros, centro: "ccObra", origem: "NF" } });
-    expect($$("[data-filtro-caixa][data-ligado]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["centro", "origem"]); // os ativos aparecem sozinhos
     expect(txt($("[data-filtros-ativos]"))).toBe("2");
+    await clicar($("[data-mais-filtros]"));
+    expect($$("[data-filtro-caixa][data-ligado]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["centro", "origem"]);
     expect(valorDaBusca($("[data-filtro=centro]"), "centro de custo")).toBe("ccObra"); // marcado
     await clicar($("[data-limpar-filtros]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?mes=2026-10");

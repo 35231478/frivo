@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-// @ts-expect-error — ferramenta em .mjs, sem tipos
 import { lerTabela, trocarFonte } from "../../scripts/linguagem/trocar.mjs";
 
 /** O script das trocas de palavra (scripts/linguagem/trocar.mjs): só texto lido pela pessoa, igual do começo ao fim, uma vez */

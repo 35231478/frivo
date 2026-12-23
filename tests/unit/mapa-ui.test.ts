@@ -84,7 +84,7 @@ describe("Mapa: última posição conhecida de cada técnico", () => {
   it("só quem tem posição vira marcador; quem nunca enviou fica na lista 'Sem localização', fora do mapa", async () => {
     await abrirMapa();
     expect(texto($("h1"))).toBe("Mapa");
-    expect(texto()).toContain("Última posição conhecida de cada técnico. Não é tempo real.");
+    expect(texto()).toContain("Última posição conhecida de cada colaborador. Não é tempo real.");
     expect(mapa().getAttribute("data-marcadores")).toBe("tCarlos,tBia,tEdu"); // do visto há menos tempo para o mais antigo
     expect(texto($("[data-total-no-mapa]"))).toBe("· 3");
     expect($$("[data-tecnico-no-mapa]").map((l) => l.getAttribute("data-tecnico-no-mapa"))).toEqual(["tCarlos", "tBia", "tEdu"]);

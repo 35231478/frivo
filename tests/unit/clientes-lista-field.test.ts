@@ -66,8 +66,8 @@ describe("Mapa dos clientes", () => {
 describe("alto e colunas da lista de clientes como no Field", () => {
   const topo = readFileSync("components/clientes/topo-lista-clientes.tsx", "utf8");
   const pagina = readFileSync("app/(dashboard)/clientes/page.tsx", "utf8");
-  it("cabeçalho padrão: Filtros, Mais ações (Importar, Exportar, Mapa) e Novo cadastro (tela única); sem Atualizar", () => {
-    const ordem = ['rotulo: "Importar planilha"', "data-exportar-clientes", "data-mapa-clientes", "<CabecalhoLista", "<BotaoFiltros", "<MaisAcoes", 'rotulo="Novo cadastro"'];
+  it("cabeçalho padrão: Mais filtros, Mais ações (Importar, Exportar, Mapa) e Novo cadastro (tela única); sem Atualizar", () => {
+    const ordem = ['rotulo: "Importar planilha"', "data-exportar-clientes", "data-mapa-clientes", "<CabecalhoLista", "<MaisFiltros", "<MaisAcoes", 'rotulo="Novo cadastro"'];
     const pos = ordem.map((t) => topo.indexOf(t));
     expect(pos.every((p) => p >= 0)).toBe(true);
     expect([...pos].sort((a, b) => a - b)).toEqual(pos);

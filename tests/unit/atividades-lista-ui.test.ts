@@ -69,7 +69,7 @@ describe("o alto da lista de Atividades", () => {
     expect(txt(topo.querySelector("h1"))).toBe("Atividades");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("1");
     expect(topo.querySelector('[data-busca-lista] input[aria-label="Pesquisar pelo número da OS"]')).not.toBeNull();
-    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtros");
+    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtrar");
     expect(topo.querySelector("[data-nova-os-atividades]")!.getAttribute("href")).toBe("/ordens/nova");
     expect(topo.querySelector("[data-ver-hoje]")).toBeNull();
     expect(topo.querySelector("[data-colunas-menu]")).toBeNull();

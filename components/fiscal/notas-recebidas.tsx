@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, FileBadge, KeyRound, Loader2, Power, RefreshCw } from "lucide-react";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
-import { BarraDaLista, BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { BarraDaLista, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { BuscaUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
@@ -63,7 +64,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
       <CabecalhoLista
         titulo="Notas recebidas" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="notas-recebidas" placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
-        filtros={<BotaoFiltros tela="notas-recebidas" filtros={filtros} navegar={navegar} />}
+        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeReprocessar ? (
           <MaisAcoes acoes={[{ id: "reprocessar", rotulo: "Reprocessar pela chave", icone: KeyRound, onClick: () => setReprocessando(true), dados: { "data-reprocessar-chave": "" } }]} />
         ) : null}
@@ -74,7 +75,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
           </button>
         ) : null}
       />
-      <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} />
       {reprocessando && <ReprocessarChaves onFechar={() => setReprocessando(false)} />}
     </>
   );

@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, ChevronDown, Trash2, X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
+import {
+  BotaoMaisFiltros, FiltroUnico, filtrosLigados, PainelFiltros, useLeituraUrl, usePainelFiltros, useRascunhoFiltros, type MontarFiltros,
+} from "@/components/listagem/painel-filtros";
 
 type Navegar = (m: Record<string, string | null>) => void;
 
-/** Um filtro do menu "Mais filtros": o nome, os parâmetros da URL que ele controla e o controle */
+/** Um filtro do painel "Mais filtros": o nome, os parâmetros da URL que ele controla e o controle */
 export interface FiltroDef {
   id: string;
   label: string;
@@ -43,24 +46,20 @@ const reaisCurto = (v: number) => v.toLocaleString("pt-BR", { style: "currency",
 /**
  * A barra enxuta das telas de lista (padrão da casa, estilo Conta Azul):
  *   Vencimento                 Pesquisar no período selecionado
- *   [‹ | Novembro de 2026 ⌄ | ›]   [Pesquisar…]   [Mais filtros ⌄] [extras]
- *   Limpar filtros
- *   [os filtros escolhidos, cada um com o rótulo em cima e um × para tirar]
- * "Mais filtros" abre a LISTA DOS NOMES dos filtros; escolher um faz o campo dele aparecer embaixo.
- * Um filtro com valor na URL aparece sozinho (já marcado). "Limpar filtros" zera todos e a busca; o
- * período fica (é navegação, não filtro). No celular tudo empilha.
+ *   [‹ | Novembro de 2026 ⌄ | ›]   [Pesquisar…]   [Mais filtros ⌄] [extras]   Limpar filtros
+ *   [o painel, quando aberto: os campos em linha e, à direita, Limpar e Aplicar filtros]
+ * O painel é o mesmo de todas as listas (components/listagem/painel-filtros). Com um filtro só, ele fica à vista e o
+ * botão não existe. "Limpar filtros" zera todos e a busca; o período fica (é navegação, não filtro).
  */
-export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [], paramsGaveta = [] }: {
-  /** Os parâmetros dos filtros que moram na gaveta Filtros (GavetaFiltros): contam e saem no "Limpar filtros" daqui */
-  paramsGaveta?: string[];
+export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [] }: {
   /** O seletor de período (BarraPeriodo) — opcional nas listas sem período */
   periodo?: ReactNode;
   /** O campo de busca (BuscaUrl / CampoBusca) */
   busca: ReactNode;
   /** Campos fixos entre a busca e "Mais filtros", cada um com o rótulo em cima (ex.: a Conta do extrato) */
   campos?: ReactNode;
-  /** Os filtros do menu "Mais filtros" */
-  filtros?: FiltroDef[];
+  /** Os filtros do painel "Mais filtros" */
+  filtros?: FiltroDef[] | MontarFiltros;
   /** O parâmetro da busca ("q", "busca", "fornecedor"…), limpo junto */
   paramBusca?: string;
   navegar: Navegar;
@@ -73,42 +72,21 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
   rapidos?: FiltroRapido[];
 }) {
   const sp = useSearchParams();
-  const [menu, setMenu] = useState(false);
-  const [escolhidos, setEscolhidos] = useState<string[]>([]);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setMenu(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
-    document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); };
-  }, [menu]);
+  const leitura = useLeituraUrl(navegar);
+  const painel = usePainelFiltros();
+  const lista = typeof filtros === "function" ? filtros(leitura) : filtros;
+  const unico = lista.length === 1 ? lista[0] : null;
 
-  const ativo = (f: FiltroDef) => f.params.some((k) => (sp.get(k) ?? "") !== "");
   const rapidoLigado = (f: FiltroRapido) => sp.get(f.param) === f.valor;
-  const ativos = filtros.filter(ativo).length + rapidos.filter(rapidoLigado).length + paramsGaveta.filter((k) => (sp.get(k) ?? "") !== "").length;
-  const temBusca = (sp.get(paramBusca) ?? "") !== "";
-  // Visíveis: os com valor na URL + os escolhidos no menu (na ordem do menu)
-  const visiveis = filtros.filter((f) => ativo(f) || escolhidos.includes(f.id));
-  const escolher = (f: FiltroDef) => {
-    setMenu(false);
-    setEscolhidos((e) => [...e, f.id]); // repetido não duplica na tela: `visiveis` filtra pela lista dos filtros
-  };
-  const tirar = (f: FiltroDef) => {
-    setEscolhidos((e) => e.filter((id) => id !== f.id));
-    if (ativo(f)) navegar(Object.fromEntries(f.params.map((k) => [k, null])));
-  };
-  const limpar = () => {
-    setEscolhidos([]);
-    navegar(Object.fromEntries([...filtros.flatMap((f) => f.params), ...rapidos.map((f) => f.param), ...paramsGaveta, paramBusca].map((k) => [k, null])));
-  };
+  const ligados = filtrosLigados(lista, sp);
+  const algum = ligados > 0 || rapidos.some(rapidoLigado) || (sp.get(paramBusca) ?? "") !== "";
+  const limpar = () => navegar(Object.fromEntries([...lista.flatMap((f) => f.params), ...rapidos.map((f) => f.param), paramBusca].map((k) => [k, null])));
 
   const botaoLimpar = (
     <button
-      type="button" onClick={limpar} disabled={!ativos && !temBusca && !escolhidos.length} data-limpar-filtros
+      type="button" onClick={limpar} disabled={!algum} data-limpar-filtros
       // desabilitado, diz por quê (varredura da OS: nenhum botão apagado sem o motivo)
-      title={!ativos && !temBusca && !escolhidos.length ? "Nenhum filtro aplicado" : undefined}
+      title={!algum ? "Nenhum filtro aplicado" : undefined}
       className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline"
     >
       <Trash2 className="w-4 h-4" aria-hidden /> Limpar filtros
@@ -128,6 +106,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
           </label>
         ) : <div className="flex-1 min-w-0" />}
         {campos}
+        {unico && <FiltroUnico filtro={unico} comRotulo className="sm:w-52" />}
         <div className="flex items-center gap-2 flex-wrap">
           {rapidos.filter((f) => f.quantidade > 0 || rapidoLigado(f)).map((f) => {
             const ligado = rapidoLigado(f);
@@ -142,37 +121,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
               </button>
             );
           })}
-          {filtros.length > 0 && (
-            <div ref={ref} className="relative">
-              <button
-                type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} data-mais-filtros
-                className={cn("inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-semibold border transition-colors",
-                  menu || ativos ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-surface-border text-primary-700 hover:bg-primary-50")}
-              >
-                Mais filtros
-                {ativos > 0 && <span className="text-[10px] font-bold bg-primary-500 text-white rounded-full min-w-4 h-4 px-1 flex items-center justify-center" data-filtros-ativos>{ativos}</span>}
-                <ChevronDown className={cn("w-4 h-4 transition-transform", menu && "rotate-180")} aria-hidden />
-              </button>
-              {menu && (
-                // No celular a lista abre presa embaixo, logo acima da barra de baixo (Início, OS...): solta abaixo do botão ela
-                // passava da tela e os últimos filtros ("Mostrar cancelados") ficavam sob a barra. Do sm para cima, igual.
-                <ul role="menu" aria-label="Mais filtros" className="absolute z-40 left-0 sm:left-auto sm:right-0 mt-1 w-64 max-h-[70vh] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-elevated py-1 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto max-sm:mt-0 max-sm:bottom-[calc(4.5rem+var(--area-segura-baixo))] max-sm:max-h-[55dvh]" data-menu-filtros>
-                  {filtros.map((f) => {
-                    const v = visiveis.includes(f);
-                    return (
-                      <li key={f.id} role="none">
-                        <button type="button" role="menuitem" onClick={() => escolher(f)} data-filtro-opcao={f.id}
-                          className={cn("w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-left hover:bg-surface-alt", v ? "text-primary-700 font-semibold" : "text-ink")}>
-                          {f.label}
-                          {v && <Check className="w-4 h-4 shrink-0" aria-hidden />}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
+          {lista.length > 1 && <BotaoMaisFiltros aberto={painel.aberto} ativos={ligados} onClick={painel.alternar} controla={painel.id} />}
           {extras}
           {/* Compacto: "Limpar filtros" discreto na mesma linha (sem ocupar uma linha só) */}
           {compacto && botaoLimpar}
@@ -180,20 +129,8 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
       </div>
       {/* Linha 2 (só no modo normal): Limpar filtros (zera os filtros e a busca; o período fica) */}
       {!compacto && <div className="mt-2">{botaoLimpar}</div>}
-      {/* Os filtros escolhidos (e os que já têm valor), cada um com rótulo e × */}
-      {visiveis.length > 0 && (
-        <div className="mt-3 pt-3 border-t border-surface-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-painel-filtros>
-          {visiveis.map((f) => (
-            <div key={f.id} className={cn("flex flex-col gap-1 min-w-0", f.largo && "sm:col-span-2 lg:col-span-4")} data-filtro-caixa={f.id} data-filtro-ativo={ativo(f) || undefined}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-ink-muted">{f.label}</span>
-                <button type="button" onClick={() => tirar(f)} aria-label={`Tirar o filtro ${f.label}`} title="Tirar este filtro" data-fechar-filtro={f.id}
-                  className="text-ink-subtle hover:text-ink rounded p-0.5"><X className="w-3.5 h-3.5" /></button>
-              </div>
-              {f.render()}
-            </div>
-          ))}
-        </div>
+      {painel.aberto && lista.length > 1 && (
+        <PainelFiltros id={painel.id} filtros={filtros} navegar={navegar} onFechar={painel.fechar} className={compacto ? undefined : "mt-3"} />
       )}
     </div>
   );
@@ -201,17 +138,18 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
 
 /** Checkbox "Mostrar cancelados" (padrão da casa, compartilhado) ligado a `?cancelados=1` na URL. */
 export function FiltroCanceladosUrl({ navegar, rotulo = "Mostrar cancelados", param = "cancelados" }: { navegar: Navegar; rotulo?: string; param?: string }) {
-  const sp = useSearchParams();
-  const marcado = sp.get(param) === "1";
+  const url = useLeituraUrl(navegar);
+  const l = useRascunhoFiltros() ?? url;
+  const marcado = l.get(param) === "1";
   return (
     <label className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-ink-muted bg-white border border-surface-border rounded-lg cursor-pointer select-none" data-filtro-cancelados>
-      <input type="checkbox" checked={marcado} onChange={(e) => navegar({ [param]: e.target.checked ? "1" : null })} className="accent-primary-600" data-check-cancelados />
+      <input type="checkbox" checked={marcado} onChange={(e) => l.navegar({ [param]: e.target.checked ? "1" : null })} className="accent-primary-600" data-check-cancelados />
       {rotulo}
     </label>
   );
 }
 
-/** FiltroDef pronto de "Mostrar cancelados" para o menu "Mais filtros" (Receber, Pagar, Notas, Orçamentos…). */
+/** FiltroDef pronto de "Mostrar cancelados" para o painel "Mais filtros" (Receber, Pagar, Notas, Orçamentos…). */
 export const filtroCancelados = (navegar: Navegar, rotulo = "Mostrar cancelados", param = "cancelados"): FiltroDef => ({
   id: param, label: rotulo, params: [param], render: () => <FiltroCanceladosUrl navegar={navegar} rotulo={rotulo} param={param} />,
 });
@@ -243,23 +181,28 @@ export function FiltroBusca({ valor, onChange, opcoes, rotulo, vazio = "Todos", 
   );
 }
 
-/** Texto ou número livre que vai para a URL com atraso (sem Enter) — "Banco", "Valor de", "Número da OS"… */
+/**
+ * Texto ou número livre — "Banco", "Valor de", "Número da OS"… No painel "Mais filtros" vai para o rascunho a cada
+ * tecla; fora dele, para a URL com atraso (sem Enter).
+ */
 export function FiltroTextoUrl({ param, navegar, placeholder, tipo = "text", rotulo }: {
   param: string; navegar: Navegar; placeholder?: string; tipo?: "text" | "number"; rotulo?: string;
 }) {
-  const sp = useSearchParams();
-  const naUrl = sp.get(param) ?? "";
+  const url = useLeituraUrl(navegar);
+  const rascunho = useRascunhoFiltros();
+  const naUrl = (rascunho ?? url).get(param);
   const [valor, setValor] = useState(naUrl);
   useEffect(() => { setValor(naUrl); }, [naUrl]);
   useEffect(() => {
-    if (valor.trim() === naUrl) return;
+    if (rascunho || valor.trim() === naUrl) return;
     const t = setTimeout(() => navegar({ [param]: valor.trim() || null }), DEBOUNCE_BUSCA_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valor]);
   return (
     <input
-      type={tipo} value={valor} onChange={(e) => setValor(e.target.value)} placeholder={placeholder} aria-label={rotulo ?? placeholder} data-filtro={param}
+      type={tipo} value={rascunho ? naUrl : valor} placeholder={placeholder}
+      onChange={(e) => (rascunho ? rascunho.navegar({ [param]: e.target.value || null }) : setValor(e.target.value))} aria-label={rotulo ?? placeholder} data-filtro={param}
       className={inputFiltro(naUrl)}
     />
   );

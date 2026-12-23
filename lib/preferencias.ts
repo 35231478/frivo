@@ -11,16 +11,27 @@ export const chaveTabela = (tela: string) => `tabela:${tela}`;
 
 /**
  * Os FILTROS FAVORITOS de uma lista (a estrela da gaveta Filtros, como no Field). Chave "filtros:<tela>";
- * valor { favoritos: [id do filtro] }, na ordem em que foram marcados.
+ * valor { favoritos: [id do filtro], salvos: [{ nome, params }] }, na ordem em que foram marcados e salvos.
  */
 export const CHAVE_FILTROS = /^filtros:[a-z0-9-]{1,60}$/;
 export const chaveFiltros = (tela: string) => `filtros:${tela}`;
-export const filtrosFavoritosSchema = z.object({ favoritos: z.array(z.string().min(1).max(60)).max(60) }).strict();
+/** Uma combinação de filtros guardada com nome (a aba Salvos da gaveta): os parâmetros da lista e os valores */
+export const MAX_FILTROS_SALVOS = 30;
+export const filtroSalvoSchema = z.object({
+  nome: z.string().trim().min(1).max(60),
+  params: z.record(z.string().min(1).max(60), z.string().min(1).max(2000)),
+}).strict();
+export type FiltroSalvo = z.infer<typeof filtroSalvoSchema>;
+export const filtrosFavoritosSchema = z.object({
+  favoritos: z.array(z.string().min(1).max(60)).max(60),
+  salvos: z.array(filtroSalvoSchema).max(MAX_FILTROS_SALVOS).optional(),
+}).strict();
 export type FiltrosFavoritos = z.infer<typeof filtrosFavoritosSchema>;
 /** O que vem do banco ou do navegador, sem confiar: ids de texto, sem repetir */
 export function lerFiltrosFavoritos(v: unknown): FiltrosFavoritos {
   const r = filtrosFavoritosSchema.safeParse(v);
-  return { favoritos: r.success ? [...new Set(r.data.favoritos)] : [] };
+  if (!r.success) return { favoritos: [] };
+  return { favoritos: [...new Set(r.data.favoritos)], ...(r.data.salvos?.length ? { salvos: r.data.salvos } : {}) };
 }
 
 /** Largura mínima e máxima de uma coluna, em px (a mínima é a do componente; a máxima evita JSON absurdo) */

@@ -52,7 +52,7 @@ describe("Documentação da equipe: o alto da lista", () => {
     expect(txt(topo.querySelector("h1"))).toBe("Documentação da equipe");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("4");
     expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
-    expect(topo.querySelector("[data-filtro-unico='situacao'] select")).toBeTruthy();
+    expect(topo.querySelector("[data-abrir-filtros]")).toBeTruthy();
     const novo = topo.querySelector("[data-novo-envio]")!;
     expect(novo.getAttribute("href")).toBe("/documentacao-equipe/novo");
     expect(novo.className).toContain("btn-primary");
@@ -62,13 +62,13 @@ describe("Documentação da equipe: o alto da lista", () => {
     expect(pagina).not.toContain("data-total-envios");
   });
 
-  it("a situação do link fica marcada no próprio campo, sem etiqueta repetindo", async () => {
+  it("a situação do link vira etiqueta e o X tira; a gaveta tem o select", async () => {
     nav.qs = "situacao=REVOGADO&q=Hospital";
     await montar();
     expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Link desativado"]);
     await clicar($("[data-tirar-etiqueta='situacao']"));
     expect(ultimaUrl()).not.toContain("situacao");
-    await clicar($("[data-filtro-unico='situacao'] select"));
+    await clicar($("[data-abrir-filtros]"));
     expect($("[data-cartao-filtro='situacao'] select")).toBeTruthy();
   });
 });

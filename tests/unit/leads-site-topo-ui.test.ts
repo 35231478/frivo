@@ -47,11 +47,9 @@ describe("Leads do site: o alto da lista", () => {
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Leads do site");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("4");
-    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Situação: Descartados"]);
-    await clicar($("[data-tirar-etiqueta='status']"));
-    expect(ultimaUrl()).not.toContain("status");
-    await clicar($("[data-abrir-filtros]"));
-    expect($("[data-cartao-filtro='status'] select")).toBeTruthy();
+    expect($("[data-etiqueta-filtro]")).toBeNull();
+    expect(topo.querySelector("[data-mais-filtros]")).toBeNull();
+    expect((topo.querySelector("[data-filtro-unico='status'] select") as HTMLSelectElement).value).toBe("descartados");
   });
 
   it("o contador dos novos em 24h filtra por eles; ativo, tocar de novo tira", async () => {
