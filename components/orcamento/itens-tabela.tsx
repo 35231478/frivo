@@ -139,8 +139,12 @@ export function lerNumeroBR(texto: string): number {
   const n = Number(normal);
   return Number.isFinite(n) ? n : 0;
 }
+/** Com casas fixas o campo mostra o milhar ("1.450,00"); por isso "1.450" digitado nele é mil quatrocentos e cinquenta */
+const lerComMilhar = (texto: string) => lerNumeroBR(/^\d{1,3}(\.\d{3})+$/.test(texto.trim()) ? texto.replace(/\./g, "") : texto);
 const mostrarNumero = (v: number, casas?: number) =>
-  !Number.isFinite(v) ? "" : (casas != null ? v.toFixed(casas) : String(round2(v))).replace(".", ",");
+  !Number.isFinite(v) ? "" : casas != null
+    ? v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })
+    : String(round2(v)).replace(".", ",");
 
 /**
  * Campo numérico em pt-BR (vírgula) que não "pula" enquanto se digita: guarda o texto digitado e
@@ -164,7 +168,7 @@ export function CampoNumero({ valor, onValor, casas, className, ...props }: {
       onChange={(e) => {
         const t = e.target.value.replace(/[^\d.,]/g, "");
         setTexto(t);
-        onValor(lerNumeroBR(t));
+        onValor(casas != null ? lerComMilhar(t) : lerNumeroBR(t));
       }}
       className={cn(
         "w-full text-right bg-white sm:bg-transparent border border-surface-border sm:border-transparent sm:hover:border-surface-border text-ink rounded-md px-2 py-1.5 sm:py-0.5",

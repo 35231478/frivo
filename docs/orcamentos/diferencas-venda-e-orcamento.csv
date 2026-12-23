@@ -1,0 +1,72 @@
+﻿número;tela;onde;como é na referência;como está no Frivo;peso;situação
+1;Venda: formulário;Título da tela;Muda com o tipo: Novo orçamento ou Nova venda;Ficava Novo orçamento em qualquer tipo;muda o trabalho da pessoa;corrigir: feito neste PR (Nova venda, Nova venda recorrente e Editar venda, também na aba do navegador)
+2;Venda: formulário;Situação da negociação;Campo obrigatório: a venda pode ficar em andamento ou aprovada;Não existia: a venda avulsa era sempre aprovada ao salvar;muda o trabalho da pessoa;"corrigir: feito neste PR (Aprovada gera OS e cobrança; Em andamento só grava)"
+3;Venda: formulário;Número da venda;Campo obrigatório, já preenchido, com numeração automática;Só aparecia depois de salvar;incomoda;"corrigir: feito neste PR (mostra o próximo número, sem edição; o número é confirmado ao salvar)"
+4;Venda: formulário;Editar o número na mão;O número pode ser trocado no campo;"Automático e único; muda só em Configurações, na numeração";detalhe;decisão a confirmar com o Edione: sugestão de manter automático, para não repetir nem pular número
+5;Venda: formulário;Data da venda;Campo obrigatório, com data passada permitida;Não existia: valia a data de criação;muda o trabalho da pessoa;corrigir: feito neste PR (vira a competência da conta a receber)
+6;Venda: formulário;Validade;Só no orçamento;Aparecia e valia também na venda avulsa;incomoda;"corrigir: feito neste PR (fora da venda; fica no orçamento e na recorrente que aguarda o cliente)"
+7;Venda: formulário;Nome do campo de nome;"Não há nome; há Descrição";Nome do orçamento, também na venda;detalhe;"corrigir: feito neste PR (Nome da venda; em branco, continua automático)"
+8;Venda: formulário;Categoria;Classificação com a categoria financeira;Não existia: a conta a receber saía com a categoria padrão;muda o trabalho da pessoa;corrigir: feito neste PR
+9;Venda: formulário;Centro de custo;Classificação com o centro de custo;Não existia: era preciso abrir a conta a receber depois;muda o trabalho da pessoa;corrigir: feito neste PR (com criação na hora)
+10;Venda: formulário;Vendedor responsável;Escolhido no formulário;"Sempre quem criou; trocar só depois de salvar";muda o trabalho da pessoa;corrigir: feito neste PR (escolher outro pede a permissão Trocar vendedor e fica no histórico)
+11;Venda: formulário;Itens;Um bloco só, produto e serviço juntos;Dois blocos: Serviços e Produtos;detalhe;fica, como registrado na tabela de nomes do #1454: o serviço traz os materiais, por isso os blocos são separados
+12;Venda: formulário;Item criado na hora;Selecione ou crie um novo item, no próprio campo;Pesquisa do catálogo, criação do serviço ou produto pela pesquisa e Linha em branco;detalhe;igual, com o nome Linha em branco para o item sem cadastro
+13;Venda: formulário;Desconto em R$ ou %;Um desconto para a venda, com a chave R$ ou %;Um desconto para serviços e outro para produtos, cada um com a chave R$ ou %;detalhe;fica: consequência dos blocos separados (o ISS incide só sobre serviços)
+14;Venda: formulário;Valor digitado no desconto;Com ponto no milhar;1250,5, sem ponto no milhar;incomoda;corrigir: feito neste PR (1.250,50)
+15;Venda e orçamento: formulário;Total;Barra com Itens − Desconto = Total líquido;Só a linha Total geral;incomoda;corrigir: feito neste PR (Itens, Desconto, ISS quando há, Total líquido)
+16;Venda e orçamento: formulário;Total da linha do item;1.450,00;1450,00;incomoda;em PR: #1453 (o mesmo acerto está neste PR, para os dois saírem iguais)
+17;Venda: formulário;Forma de pagamento;Boleto, PIX, transferência, dinheiro, cartão e outras;A lista da proposta (à vista, 30/60/90, entrada e saldo), que misturava forma e prazo;muda o trabalho da pessoa;"corrigir: feito neste PR (na venda, só a forma; o prazo fica em Condição de pagamento)"
+18;Venda: formulário;Conta de recebimento;Informada na venda;Não existia: definida depois, na conta a receber;muda o trabalho da pessoa;corrigir: feito neste PR
+19;Venda: formulário;Vencimento;Informado na venda;Calculado ao aprovar, sem aparecer na tela;muda o trabalho da pessoa;corrigir: feito neste PR (sugerido pelo dia de faturamento do cliente e editável)
+20;Venda: formulário;Editar parcelas;Data e valor de cada parcela, antes de salvar;"Só parcelas iguais; a troca era feita depois, no Contas a Receber";muda o trabalho da pessoa;corrigir: feito neste PR (a soma precisa bater com o total)
+21;Venda: formulário;Juros, multa e desconto da parcela;Configurados na forma de pagamento;Ficam no boleto e na conta a receber;detalhe;fica fora deste PR: é a parte de boleto, que não pode ser mexida aqui
+22;Venda: formulário;Observações de pagamento;Bloco recolhido no fim do formulário;Só Observações internas;incomoda;corrigir: feito neste PR (vai no documento da venda e na conta a receber)
+23;Venda: formulário;Informações fiscais;Observações complementares da nota fiscal;Digitadas só na hora de emitir a nota;muda o trabalho da pessoa;corrigir: feito neste PR (vão na NFS-e e na NF-e)
+24;Venda: formulário;Natureza da operação e dados da NF-e;Na própria venda;Na tela Emitir NF-e, aberta pela venda aprovada;detalhe;decisão a confirmar com o Edione: sugestão de manter na emissão, que já sugere a natureza pelo cliente
+25;Venda: formulário;Condições, garantias, responsável técnico e normas;Não existem na venda;Ocupavam metade da tela da venda avulsa;incomoda;corrigir: feito neste PR (recolhidos em Condições e responsável técnico)
+26;Venda: formulário;Previsão de entrega;Campo Previsão de entrega do produto ou serviço;Prazo de execução dos serviços, em texto livre;detalhe;"igual em função; fica o texto livre, usado na proposta"
+27;Venda: formulário;Consultar cliente no Serasa;Link ao lado do cliente;Não existe;detalhe;decisão a tomar pelo Edione: depende de contratar um serviço de consulta de crédito
+28;Venda: formulário;Depois de salvar;Abre a venda, com enviar, imprimir e emitir nota;"Abre a venda com OS e cobrança geradas; envio marcado antes de salvar";detalhe;em PR: #1440 (enviar a cobrança por e-mail ao salvar)
+29;Venda: editar;Editar venda em andamento;Abre como venda, com os dados dela;Abria como orçamento;muda o trabalho da pessoa;corrigir: feito neste PR (salvar a edição nunca aprova sozinho)
+30;Venda: editar;Editar venda aprovada;Permite editar e ajusta as parcelas;"Bloqueado; exige cancelar ou reabrir";muda o trabalho da pessoa;decisão a tomar pelo Edione: sugestão de manter bloqueado, porque a OS e a cobrança já nasceram
+31;Venda aberta;Dados da venda;Data, categoria, centro de custo, conta e vencimentos;Não apareciam;incomoda;corrigir: feito neste PR (bloco Dados da venda)
+32;Venda: impressão;Documento;Traz Venda, número, data da venda e observações;Saía como Orçamento e Proposta comercial;muda o trabalho da pessoa;"corrigir: feito neste PR (Pedido de venda; o arquivo se chama Venda e o número)"
+33;Venda recorrente;Título;Nova venda, com as Configurações de recorrência;Ficava Novo orçamento;muda o trabalho da pessoa;corrigir: feito neste PR
+34;Venda recorrente;Término personalizado;Personalizar: após N ocorrências;Só 6, 12, 24, 36 meses ou Indeterminado;muda o trabalho da pessoa;"corrigir: feito neste PR (após N ocorrências, até 120 meses; a vigência fora da lista voltava em branco ao editar)"
+35;Venda recorrente;Repetir a cada N;Qualquer intervalo: a cada N dias, semanas, meses ou anos;1, 2, 3, 6 meses ou 1 ano;incomoda;"decisão a tomar pelo Edione: exige mudar a periodicidade do contrato, usada em PMOC, agenda e faturamento; sugestão de fazer em PR próprio, se houver cliente que use"
+36;Venda recorrente;Classificação e pagamento;Categoria, vendedor, centro de custo, forma e conta na própria venda;Era preciso abrir o contrato depois de criado;muda o trabalho da pessoa;corrigir: feito neste PR (o contrato nasce com tudo)
+37;Venda recorrente;Valor mensal;1.450,00;Campo de número comum, sem ponto no milhar;incomoda;corrigir: feito neste PR
+38;Orçamentos: lista;Ordem das colunas;Identificador, Cliente, Contratante, Nome, Etiquetas, Ordem de serviço;Código, Nome, Cliente, Situação, Valor, Validade, Criado;incomoda;corrigir: feito neste PR (na ordem do Field, seguida de Situação, Valor, Validade e Criado)
+39;Orçamentos: lista;Coluna Contratante;Visível;Só no filtro e no orçamento aberto;incomoda;corrigir: feito neste PR (visível na empresa que usa contratante)
+40;Orçamentos: lista;Logo do cliente;Logo ou iniciais ao lado do nome (Field);Só o nome;detalhe;corrigir: feito neste PR
+41;Orçamentos: lista;Coluna Etiquetas;Visível;Só no filtro e no orçamento aberto;incomoda;corrigir: feito neste PR (visível na empresa que usa)
+42;Orçamentos: lista;Nome Etiquetas;Etiquetas;Marcadores;detalhe;fica por decisão do Edione (10/12): Etiqueta no Frivo é o adesivo do equipamento
+43;Orçamentos: lista;Coluna Ordem de serviço;Número da OS, com link;Só a quantidade, e escondida;muda o trabalho da pessoa;corrigir: feito neste PR
+44;Orçamentos: lista;Separar orçamento de venda;Etiqueta Orçamento ou Venda ao lado do cliente (Conta Azul);Sem diferença entre os dois;incomoda;"corrigir: feito neste PR (etiqueta Venda; sem etiqueta é orçamento)"
+45;Orçamentos: lista;Filtro Tipo de negociação;Todos, Vendas ou Orçamentos (Conta Azul);Não existia;incomoda;corrigir: feito neste PR (em Filtros)
+46;Orçamentos: lista;Filtro Tipo de item;Serviço ou Produto (Conta Azul);Não existia;incomoda;corrigir: feito neste PR (em Filtros)
+47;Orçamentos: lista;Nome do botão de filtros;Mais filtros (Conta Azul) e chips no alto (Field);Filtros, com as etiquetas dos aplicados e Limpar;detalhe;"fica por decisão do Edione (12/12) para todas as listas; o nome Filtros ou Mais filtros está a decidir no #1454"
+48;Orçamentos: lista;Atualizar e Exportar Excel no alto;Dois botões visíveis (Field);"Sem Atualizar; Exportar em Mais ações";detalhe;fica por decisão do Edione (12/12, passagem das listas)
+49;Orçamentos: lista;Filtro Etiquetas do cliente;Existe no Field;Não existe;detalhe;"decisão a tomar pelo Edione: o cadastro de clientes não tem etiquetas; depende de criar"
+50;Orçamentos: lista;Cartões do período;Cancelados, Previstos, Aprovados e Total (Conta Azul);Em aberto, Aprovados, Recusados, Vencidos e Total, com quantidade e valor;detalhe;"igual em função; as situações são as do Frivo"
+51;Orçamentos: lista;Coluna Nota Fiscal;Número da nota ou o link Emitir NF-e (Conta Azul);Não existe na lista;muda o trabalho da pessoa;corrigir: feito neste PR (NFS-e e NF-e autorizadas, ou Emitir NF-e na venda aprovada com produto)
+52;Orçamentos: lista;Situação Faturado;A venda passa de Aprovado para Faturado quando a nota sai (Conta Azul);"Continua Aprovado; a cobrança e a nota ficam na aba Cobrança";incomoda;corrigir: feito neste PR pela coluna Nota fiscal: a situação do Frivo segue o ciclo da proposta e não muda com a nota
+53;Orçamentos: lista;Ações da linha;Field: só o lápis Editar. Conta Azul: Editar, Enviar, Clonar, Imprimir, Excluir e Criar venda;"Editar na linha; PDF, e-mail, WhatsApp e Cancelar no orçamento aberto";muda o trabalho da pessoa;corrigido na master pelo #1347: a linha segue o Field
+54;Orçamentos: aberto;Enviar, Clonar e Imprimir;No menu da linha (Conta Azul);No orçamento aberto: Compartilhar, Mais ações › Clonar e PDF;detalhe;fica: a linha segue o Field (#1347, já na master)
+55;Orçamentos: aberto;Excluir;Exclui a negociação;Só Cancelar, que não apaga;incomoda;em PR: #1375 (excluir orçamento sem uso)
+56;Orçamentos: aberto;Criar venda;Transforma o orçamento em venda;Cliente aprovou faz o mesmo: gera a OS e a cobrança;detalhe;"igual em função, com outro nome; Clonar um orçamento e escolher Venda avulsa também atende"
+57;Orçamentos: lista;Ações em lote;Gerar notas fiscais de serviço, Imprimir e Excluir (Conta Azul);Cancelar, Reabrir e o pedido do cliente;incomoda;"decisão a tomar pelo Edione: o Field não tem lote na lista; notas em lote já existem em Faturar o mês e na central de notas"
+58;Orçamentos: lista;Botões de criar;Nova venda de produto, Nova venda de serviço e Novo orçamento (Conta Azul);Novo orçamento, com o tipo escolhido dentro;incomoda;em PR: #1345 (Vender abre a venda avulsa)
+59;Orçamentos: lista;Paginação;Por página 25 e 1 - 17 de 17;Igual;detalhe;igual
+60;Orçamentos: lista;Tela vazia;Frase curta e botão para criar;Frase com o período, Limpar, Ver todo o período e Novo orçamento;detalhe;igual em função
+61;Orçamentos: aberto;Abas;Geral, Itens, Anexos e Histórico;As mesmas, mais OS e Cobrança;detalhe;fica: a OS e a cobrança nascem do orçamento no Frivo
+62;Orçamentos: aberto;Editar;Campos editados na própria tela, pelo lápis;"Editar abre o formulário em tela cheia; itens têm lápis na linha";incomoda;decisão a confirmar com o Edione: o formulário em tela cheia foi pedido em 22/12, como no Conta Azul
+63;Orçamentos: aberto;Data de expiração;Data de expiração, obrigatória;Validade, com padrão da empresa e opcional;detalhe;"nome em PR: #1454 (Validade do orçamento); opcional fica, porque há cliente sem prazo"
+64;Orçamentos: aberto;Reabrir vencido;Aviso e Reabrir;Reabrir com a nova validade;detalhe;em PR: #1402
+65;Orçamentos: aberto;Modelo do documento;Campo Modelo, com Padrão do sistema;Modelo único, com as opções do documento;detalhe;decisão a tomar pelo Edione: criar modelos próprios só se algum cliente pedir
+66;Orçamentos: aberto;Contador de caracteres;8/150 no nome e 85/5000 na descrição;Limite aplicado sem contador;detalhe;"fica: detalhe sem efeito no trabalho; mostrar contador em todo campo enche a tela"
+67;Orçamentos: formulário;Tipo de venda e condição;Campos separados;Juntos em uma linha no orçamento aberto;incomoda;em PR: #1402
+68;Orçamentos: formulário;Vendedor responsável;No formulário (Conta Azul);Só depois de salvar;incomoda;corrigir: feito neste PR
+69;Orçamentos: formulário;Escolher ou criar o cliente;Pesquisa e criação no mesmo campo;Lista com pesquisa e cadastro rápido;incomoda;em PR: #1447
+70;Orçamentos: formulário;Nome da seção e da validade;"Informações; Validade do orçamento";"Identificação; Validade";detalhe;em PR: #1454
+71;Orçamentos: formulário;Data do orçamento;Campo obrigatório, com a data de hoje;Data de criação, sem campo;detalhe;fica, como registrado na tabela de nomes do #1454: número e data saem sozinhos

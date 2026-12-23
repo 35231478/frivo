@@ -19,6 +19,10 @@ import { EditarNoContexto, SelectCadastroRapido } from "@/components/ui/select-c
 import { CLIENTE, CONTATO, PRODUTO, SERVICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { OsVinculadas } from "@/components/orcamento/os-vinculadas";
 import { TotaisBloco, type DescontoGrupoState } from "@/components/orcamento/totais-bloco";
+import {
+  BlocoRecolhido, CampoVendedor, VendaClassificacao, VendaInformacoes, VendaObservacoes, VendaPagamento, corpoDaVenda, useVenda, type DadosDaVenda, type VendaInicial,
+} from "@/components/orcamento/venda-campos";
+import { tituloDoFormulario, type ModoVenda } from "@/lib/orcamentos/venda";
 import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
@@ -106,7 +110,7 @@ interface OsItem {
   status: string;
 }
 
-interface OrcamentoInicial {
+interface OrcamentoInicial extends VendaInicial {
   id?: string;
   /** A versão que a tela abriu: o servidor recusa gravar por cima do que outra pessoa mudou */
   versao?: string;
@@ -173,6 +177,8 @@ interface OrcamentoFormProps {
   embutido?: { osId: string; onSalvo: (orcamento: any) => void; onCancelar: () => void };
   /** Orçamento novo: abre com este tipo da venda (?venda=avulsa|recorrente na URL) */
   vendaInicial?: ModoVenda;
+  /** Nova venda: o número (automático) e o vendedor */
+  venda?: DadosDaVenda;
   /** Padrões de Configurações › Orçamentos (o orçamento NOVO abre com eles; cada um pode mudar) */
   padroes?: PadroesOrcamentoForm;
   /** Orçamento novo: destinatário sugerido (unidade da OS de origem, contato principal do cliente) */
@@ -213,7 +219,7 @@ interface OpcoesDestinatario {
   unidades: { id: string; nome: string; principal: boolean; cidade: string | null; estado: string | null }[];
   contatos: { id: string; nome: string; cargo: string | null; principal: boolean; email: string | null }[];
   /** A cidade do cadastro do cliente (local do ISS sem unidade); undefined = ainda não leu */
-  cliente?: { cidade: string | null; estado: string | null } | null;
+  cliente?: { cidade: string | null; estado: string | null; diaFaturamento?: number | null } | null;
 }
 
 function toInput(v: number | null | undefined): string {
@@ -277,6 +283,7 @@ export function OrcamentoForm({
   contextoNome,
   embutido,
   vendaInicial,
+  venda: dadosVenda,
   padroes,
   destinatarioInicial,
   conversaWhatsapp,
@@ -329,10 +336,19 @@ export function OrcamentoForm({
   // Tipo da venda (como no Conta Azul): Orçamento (aguarda o cliente), Venda avulsa (já aprovada ao salvar) ou Venda
   // recorrente (vira contrato em Contratos ao salvar; ou, marcado, vai ao cliente como proposta antes). Abrir um
   // orçamento que já existe nunca aprova nada sozinho: abre como Orçamento ou como proposta aguardando o cliente.
-  const [modoVenda, setModoVenda] = useState<ModoVenda>(vendaPedida ?? (tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : "ORCAMENTO"));
+  const [modoVenda, setModoVenda] = useState<ModoVenda>(vendaPedida ?? (tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : inicial?.dataVenda && !embutido ? "AVULSA" : "ORCAMENTO"));
+  const ehAvulsa = modoVenda === "AVULSA" && !embutido;
+  const ehRecorrente = modoVenda === "RECORRENTE" && !embutido;
+  // O título da aba do navegador acompanha o tipo (o da página nasce no servidor)
+  const titulo = tituloDoFormulario(mode, modoVenda, inicial?.codigo);
+  useEffect(() => {
+    if (!embutido && mode === "novo") document.title = document.title.replace(/^(Novo orçamento|Nova venda recorrente|Nova venda)/, titulo);
+  }, [titulo, embutido, mode]);
   const [aguardarCliente, setAguardarCliente] = useState(mode !== "novo" && tipo === "PROPOSTA_CONTRATO");
   // Venda avulsa: à vista (1) ou em N parcelas mensais na aprovação
   const [parcelas, setParcelas] = useState<number>(inicial?.parcelas && inicial.parcelas > 1 ? inicial.parcelas : 1);
+  // A validade é da proposta (o orçamento e a recorrente que espera o cliente); a venda fechada não vence
+  const temValidade = modoVenda === "ORCAMENTO" || !!embutido || (modoVenda === "RECORRENTE" && (aguardarCliente || !podeCriarContrato || !podeAprovarVenda));
   // Enviar ao cliente por e-mail logo depois de salvar (pede Orçamentos › editar, como o Compartilhar)
   const [enviarAoSalvar, setEnviarAoSalvar] = useState(false);
   // RT/ART valem nos dois tipos; o orçamento novo nasce com o RT padrão da empresa
@@ -524,6 +540,9 @@ export function OrcamentoForm({
     issAliquota,
   }), [servicos, produtos, pecasDerivadas, descontoServicos, descontoProdutos, issAliquota, regraMateriais]);
 
+  // Nova venda (23/12, como no Conta Azul): situação, data, classificação, vencimentos e observações
+  const venda = useVenda({ inicial, dados: dadosVenda, podeAprovar: podeAprovarVenda, retomar: mode !== "novo" || !!copiaDe, total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
+
   // Serviço do catálogo com composição (E3.2): materializa os materiais/peças com os preços deste cliente
   async function materializarServico(item: ItemTabela, c: CatalogoItem) {
     if (!c.temMateriais) return;
@@ -613,6 +632,8 @@ export function OrcamentoForm({
     if (tipo === "PROPOSTA_CONTRATO" && (!proposta.valorMensal || Number(proposta.valorMensal) <= 0)) {
       faltando.valorMensal = "Informe o valor mensal do contrato proposto.";
     }
+    if (ehAvulsa && !venda.dataVenda) faltando.dataVenda = "Informe a data da venda.";
+    if (ehAvulsa && venda.motivoPlano) faltando.parcelasPlano = venda.motivoPlano;
     if (pedirMotivo && motivoPrecoTabela.trim().length < MOTIVO_MIN) {
       faltando.motivoPrecoTabela = "Informe o motivo da alteração do preço de tabela.";
     }
@@ -670,7 +691,10 @@ export function OrcamentoForm({
       tipo,
       descricao: descricao?.trim() || null,
       observacao: observacao?.trim() || null,
-      validadeEm: validadeEm || null,
+      // A validade é da proposta: a venda não vence
+      validadeEm: (!temValidade ? null : validadeEm) || null,
+      ...(embutido ? {} : corpoDaVenda(venda, modoVenda)),
+      ...(mode === "novo" && !embutido && venda.vendedorId && venda.vendedorId !== dadosVenda?.vendedorId ? { vendedorId: venda.vendedorId } : {}),
       descontoServicos: descontoServicos.valor,
       tipoDescontoServicos: descontoServicos.tipo,
       descontoProdutos: descontoProdutos.valor,
@@ -762,7 +786,7 @@ export function OrcamentoForm({
       // Venda avulsa / venda recorrente direta: o salvar registra a aprovação (o mesmo "Cliente aprovou" da tela do
       // orçamento, que gera a OS e a conta a receber) e, na recorrente, cria o contrato em Contratos. Falhar aqui não
       // desfaz o salvar: o orçamento abre com o aviso do que faltou.
-      const direta = !embutido && saved?.id && (modoVenda === "AVULSA" ? podeAprovarVenda
+      const direta = !embutido && saved?.id && (modoVenda === "AVULSA" ? podeAprovarVenda && venda.situacao === "APROVADA"
         : modoVenda === "RECORRENTE" && !aguardarCliente && podeAprovarVenda && podeCriarContrato);
       if (direta) {
         const destino = await registrarVendaDireta(saved.id, modoVenda, clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : "Cliente");
@@ -783,6 +807,31 @@ export function OrcamentoForm({
     }
   }
 
+  const blocoTotais = (
+    <TotaisBloco
+      totais={totais}
+      rotuloTotal={ehAvulsa || ehRecorrente ? "Total da venda" : "Total do orçamento"}
+      descontoServicos={descontoServicos}
+      descontoProdutos={descontoProdutos}
+      onDescontoServicos={setDescontoServicos}
+      onDescontoProdutos={setDescontoProdutos}
+      issAliquotaEmpresa={mode === "editar" && (destinosLidos || !clienteId) ? issHoje.aliquota : undefined}
+      onUsarIssEmpresa={() => { setIssAliquota(issHoje.aliquota); setAtualizarIss(true); }}
+      // Onde o ISS é devido HOJE: só quando é a alíquota do orçamento (congelada diferente = o aviso "pela regra de hoje")
+      issFrase={issAliquota === issHoje.aliquota ? issHoje.frase : null}
+      margem={verCusto && situacao ? (
+        <ResumoCustoMargem resumo={resumoMargem(totais.totalGeral - totais.valorIss, custosDoOrcamento({ produtos, servicos }, (id) => situacao.produtos[id]?.custo))} />
+      ) : undefined}
+    />
+  );
+  const blocoOs = (
+    <OsVinculadas
+      clienteId={clienteId || null}
+      selecionadas={ordensIds}
+      onChange={setOrdensIds}
+      osPreCarregadas={osPreCarregadas}
+    />
+  );
   // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o título na barra; o X, o Cancelar e o Esc voltam
   // para onde a pessoa estava (sem origem, para a lista ou para o orçamento); o rodapé fixo leva o envio por e-mail, o
   // Cancelar e o Criar. Embutido na OS, fica como era (o formulário dentro da ficha)
@@ -795,6 +844,58 @@ export function OrcamentoForm({
         disabled={!podeEnviarAoSalvar} onChange={(e) => setEnviarAoSalvar(e.target.checked)} data-enviar-ao-salvar />
       Enviar ao cliente por e-mail ao salvar
     </label>
+  );
+  // Condições do documento: no orçamento, um cartão; na venda avulsa, recolhidas (o pagamento tem o bloco dele)
+  const condicoes = (
+    <div className={cn("space-y-6", !ehAvulsa && "card-padded")} data-condicoes-comerciais>
+      <FormSection title="Condições comerciais" dica="Exibidas no bloco “Condições” do documento do cliente. Campos em branco não são exibidos.">
+        <FormGrid cols={2}>
+          <FormField label="Prazo de execução dos serviços">
+            <Input value={prazoExecucao} onChange={(e) => setPrazoExecucao(e.target.value)} list="sugestoes-prazo-execucao" maxLength={200} placeholder="Ex.: 5 dias úteis após aprovação" data-prazo-execucao />
+          </FormField>
+          {!ehAvulsa && <FormField label="Forma de pagamento">
+            <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={setFormaPagamento} />
+          </FormField>}
+          {!ehAvulsa && <FormField label="Condição de pagamento" name="parcelas" dica="Na aprovação, a cobrança sai à vista (uma conta) ou já dividida em parcelas mensais, cada uma com o seu número (ex.: 2/6) em Contas a receber.">
+            <Select value={String(parcelas)} onChange={(e) => setParcelas(Number(e.target.value))} data-parcelas-orcamento>
+              <option value="1">À vista</option>
+              {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n} parcelas mensais</option>)}
+            </Select>
+          </FormField>}
+          <FormField label="Garantia dos serviços">
+            <Input value={garantiaServico} onChange={(e) => setGarantiaServico(e.target.value)} list="sugestoes-garantia-servico" maxLength={200} placeholder="Ex.: 90 dias" data-garantia-servico />
+          </FormField>
+          <FormField label="Garantia das peças">
+            <Input value={garantiaPecas} onChange={(e) => setGarantiaPecas(e.target.value)} list="sugestoes-garantia-pecas" maxLength={200} placeholder="Ex.: Conforme garantia do fabricante" data-garantia-pecas />
+          </FormField>
+        </FormGrid>
+        <datalist id="sugestoes-prazo-execucao">{PRAZOS_SUGERIDOS.map((v) => <option key={v} value={v} />)}</datalist>
+        <datalist id="sugestoes-garantia-servico">{GARANTIAS_SERVICO_SUGERIDAS.map((v) => <option key={v} value={v} />)}</datalist>
+        <datalist id="sugestoes-garantia-pecas">{GARANTIAS_PECAS_SUGERIDAS.map((v) => <option key={v} value={v} />)}</datalist>
+        <FormField label="Não incluso" dica="Uma exclusão por linha, exibida no documento como “Não incluso”.">
+          <NaoInclusoCampo id="nao-incluso-orcamento" valor={naoIncluso} onChange={setNaoIncluso} />
+        </FormField>
+      </FormSection>
+
+      <FormSection title="Responsável técnico e normas">
+        <FormGrid cols={2}>
+          <FormField label="Responsável técnico" dica="Da lista de responsáveis técnicos da empresa; o orçamento novo já vem com o principal. Nome, formação e registro impressos no documento. Em branco, o bloco não é exibido.">
+            <Select value={proposta.responsavelTecnicoId} onChange={(e) => patchProposta({ responsavelTecnicoId: e.target.value })} placeholder="Sem responsável técnico" data-rt-orcamento>
+              {tecnicos.map((t) => <option key={t.id} value={t.id}>{rotuloRt(t)}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="ART" dica={`Do cadastro de ARTs do cliente. Em branco, o documento exibe “${NOTA_ART_APOS_APROVACAO}”.`}>
+            <div data-art-orcamento>
+              <CampoArt clienteId={clienteId || null} artId={proposta.artId || null} numeroLegado={proposta.artNumero}
+                onChange={(id, numero) => patchProposta({ artId: id ?? "", artNumero: numero ?? "" })} />
+            </div>
+          </FormField>
+        </FormGrid>
+        <FormField label="Normas atendidas" dica="Marque apenas as normas aplicáveis. Sem nenhuma marcada, o bloco não é exibido.">
+          <NormasCampo valor={normas} onChange={setNormas} />
+        </FormField>
+      </FormSection>
+    </div>
   );
   const formulario = (
     <ErrosDoFormulario valor={erros}>
@@ -849,8 +950,9 @@ export function OrcamentoForm({
           {!embutido && <TipoDeVenda valor={modoVenda} onChange={(m) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); }}
             podeAprovar={podeAprovarVenda} podeContrato={podeCriarContrato}
             aguardarCliente={aguardarCliente || !podeCriarContrato || !podeAprovarVenda} onAguardarCliente={setAguardarCliente} />}
+          {ehAvulsa && <VendaInformacoes venda={venda} codigo={dadosVenda?.codigo} podeAprovar={podeAprovarVenda} />}
           <FormGrid cols={2}>
-            <FormField label="Nome do orçamento" dica="Gerado automaticamente a partir do tipo da OS, do equipamento, do cliente ou dos itens. Pode ser editado; apague o texto para voltar ao nome automático.">
+            <FormField label={ehAvulsa || ehRecorrente ? "Nome da venda" : "Nome do orçamento"} dica="Gerado automaticamente a partir do tipo da OS, do equipamento, do cliente ou dos itens. Pode ser editado; apague o texto para voltar ao nome automático.">
               <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={nomeAuto} data-nome-orcamento />
             </FormField>
             <FormField label="Cliente" required name="clienteId" valor={clienteId}>
@@ -876,9 +978,10 @@ export function OrcamentoForm({
                 edicao={CLIENTE.edicao({ aoMudarContatos: recarregarDestinos })}
               />
             </FormField>
-            <FormField label="Validade" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
+            {temValidade && <FormField label="Validade" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
               <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade" />
-            </FormField>
+            </FormField>}
+            {!embutido && !ehAvulsa && !ehRecorrente && dadosVenda && <CampoVendedor venda={venda} dados={dadosVenda} novo={mode === "novo"} />}
           </FormGrid>
           {tipo !== "PROPOSTA_CONTRATO" && clienteId && (
             <div data-destinatario>
@@ -961,6 +1064,8 @@ export function OrcamentoForm({
         </FormSection>
       </div>
 
+      {(ehAvulsa || ehRecorrente) && <VendaClassificacao venda={venda} dados={dadosVenda} novo={mode === "novo"} />}
+
       <ItensDosDocumentos linhas={[...servicos, ...produtos]} onTirar={() => {
         setServicos((prev) => prev.filter((s) => !s.daLista));
         setProdutos((prev) => prev.filter((p) => !p.daLista));
@@ -1031,57 +1136,7 @@ export function OrcamentoForm({
 
       {pedirMotivo && <MotivoPrecoTabela alterados={precosDeTabelaAlterados} valor={motivoPrecoTabela} onChange={setMotivoPrecoTabela} />}
 
-      {tipo !== "PROPOSTA_CONTRATO" && (
-        <div className="card-padded space-y-6" data-condicoes-comerciais>
-          <FormSection title="Condições comerciais" dica="Exibidas no bloco “Condições” do documento do cliente. Campos em branco não são exibidos.">
-            <FormGrid cols={2}>
-              <FormField label="Prazo de execução dos serviços">
-                <Input value={prazoExecucao} onChange={(e) => setPrazoExecucao(e.target.value)} list="sugestoes-prazo-execucao" maxLength={200} placeholder="Ex.: 5 dias úteis após aprovação" data-prazo-execucao />
-              </FormField>
-              <FormField label="Forma de pagamento">
-                <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={setFormaPagamento} />
-              </FormField>
-              <FormField label="Condição de pagamento" name="parcelas" dica="Na aprovação, a cobrança sai à vista (uma conta) ou já dividida em parcelas mensais, cada uma com o seu número (ex.: 2/6) em Contas a receber.">
-                <Select value={String(parcelas)} onChange={(e) => setParcelas(Number(e.target.value))} data-parcelas-orcamento>
-                  <option value="1">À vista</option>
-                  {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n} parcelas mensais</option>)}
-                </Select>
-              </FormField>
-              <FormField label="Garantia dos serviços">
-                <Input value={garantiaServico} onChange={(e) => setGarantiaServico(e.target.value)} list="sugestoes-garantia-servico" maxLength={200} placeholder="Ex.: 90 dias" data-garantia-servico />
-              </FormField>
-              <FormField label="Garantia das peças">
-                <Input value={garantiaPecas} onChange={(e) => setGarantiaPecas(e.target.value)} list="sugestoes-garantia-pecas" maxLength={200} placeholder="Ex.: Conforme garantia do fabricante" data-garantia-pecas />
-              </FormField>
-            </FormGrid>
-            <datalist id="sugestoes-prazo-execucao">{PRAZOS_SUGERIDOS.map((v) => <option key={v} value={v} />)}</datalist>
-            <datalist id="sugestoes-garantia-servico">{GARANTIAS_SERVICO_SUGERIDAS.map((v) => <option key={v} value={v} />)}</datalist>
-            <datalist id="sugestoes-garantia-pecas">{GARANTIAS_PECAS_SUGERIDAS.map((v) => <option key={v} value={v} />)}</datalist>
-            <FormField label="Não incluso" dica="Uma exclusão por linha, exibida no documento como “Não incluso”.">
-              <NaoInclusoCampo id="nao-incluso-orcamento" valor={naoIncluso} onChange={setNaoIncluso} />
-            </FormField>
-          </FormSection>
-
-          <FormSection title="Responsável técnico e normas">
-            <FormGrid cols={2}>
-              <FormField label="Responsável técnico" dica="Da lista de responsáveis técnicos da empresa; o orçamento novo já vem com o principal. Nome, formação e registro impressos no documento. Em branco, o bloco não é exibido.">
-                <Select value={proposta.responsavelTecnicoId} onChange={(e) => patchProposta({ responsavelTecnicoId: e.target.value })} placeholder="Sem responsável técnico" data-rt-orcamento>
-                  {tecnicos.map((t) => <option key={t.id} value={t.id}>{rotuloRt(t)}</option>)}
-                </Select>
-              </FormField>
-              <FormField label="ART" dica={`Do cadastro de ARTs do cliente. Em branco, o documento exibe “${NOTA_ART_APOS_APROVACAO}”.`}>
-                <div data-art-orcamento>
-                  <CampoArt clienteId={clienteId || null} artId={proposta.artId || null} numeroLegado={proposta.artNumero}
-                    onChange={(id, numero) => patchProposta({ artId: id ?? "", artNumero: numero ?? "" })} />
-                </div>
-              </FormField>
-            </FormGrid>
-            <FormField label="Normas atendidas" dica="Marque apenas as normas aplicáveis. Sem nenhuma marcada, o bloco não é exibido.">
-              <NormasCampo valor={normas} onChange={setNormas} />
-            </FormField>
-          </FormSection>
-        </div>
-      )}
+      {tipo !== "PROPOSTA_CONTRATO" && !ehAvulsa && condicoes}
 
       {tipo === "PROPOSTA_CONTRATO" && (
         <PropostaCampos
@@ -1093,35 +1148,28 @@ export function OrcamentoForm({
         />
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card-padded">
-          <FormSection title="Ordens de serviço vinculadas">
-            <OsVinculadas
-              clienteId={clienteId || null}
-              selecionadas={ordensIds}
-              onChange={setOrdensIds}
-              osPreCarregadas={osPreCarregadas}
-            />
-          </FormSection>
-        </div>
+      {(ehAvulsa || ehRecorrente) && (
+        <>
+          {ehAvulsa && blocoTotais}
+          <VendaPagamento venda={venda} avulsa={ehAvulsa} forma={formaPagamento} onForma={setFormaPagamento} parcelas={parcelas} onParcelas={setParcelas}
+            opcoesParcelas={OPCOES_PARCELAS} total={totais.totalGeral} erroPlano={erros.erroDe("parcelasPlano")} />
+          <VendaObservacoes venda={venda} recorrente={ehRecorrente} />
+        </>
+      )}
 
-        <div>
-          <TotaisBloco
-            totais={totais}
-            descontoServicos={descontoServicos}
-            descontoProdutos={descontoProdutos}
-            onDescontoServicos={setDescontoServicos}
-            onDescontoProdutos={setDescontoProdutos}
-            issAliquotaEmpresa={mode === "editar" && (destinosLidos || !clienteId) ? issHoje.aliquota : undefined}
-            onUsarIssEmpresa={() => { setIssAliquota(issHoje.aliquota); setAtualizarIss(true); }}
-            // Onde o ISS é devido HOJE: só quando é a alíquota do orçamento (congelada diferente = o aviso "pela regra de hoje")
-            issFrase={issAliquota === issHoje.aliquota ? issHoje.frase : null}
-            margem={verCusto && situacao ? (
-              <ResumoCustoMargem resumo={resumoMargem(totais.totalGeral - totais.valorIss, custosDoOrcamento({ produtos, servicos }, (id) => situacao.produtos[id]?.custo))} />
-            ) : undefined}
-          />
+      {ehAvulsa ? (
+        <>
+          <BlocoRecolhido titulo="Condições e responsável técnico" dado="condicoes">{condicoes}</BlocoRecolhido>
+          <BlocoRecolhido titulo="Ordens de serviço vinculadas" aberto={ordensIds.length > 0} dado="os-vinculadas">{blocoOs}</BlocoRecolhido>
+        </>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="card-padded">
+            <FormSection title="Ordens de serviço vinculadas">{blocoOs}</FormSection>
+          </div>
+          <div>{blocoTotais}</div>
         </div>
-      </div>
+      )}
 
       <RodapeTelaCheia fora={
         <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 pb-4">
@@ -1142,7 +1190,8 @@ export function OrcamentoForm({
   if (embutido) return formulario;
   return (
     <TelaCheia
-      titulo={mode === "novo" ? "Novo orçamento" : `Editar ${inicial?.codigo ?? "orçamento"}`}
+      titulo={titulo}
+      aoLadoDoTitulo={mode === "novo" && dadosVenda ? <span className="font-mono" title="Número automático, confirmado ao salvar" data-numero-novo>{dadosVenda.codigo}</span> : undefined}
       lista={mode === "novo" ? "/orcamentos" : `/orcamentos/${inicial?.id}`}>
       {formulario}
     </TelaCheia>
@@ -1164,8 +1213,6 @@ export function motivoSemEnviarAoSalvar(emailAtivo: boolean, podeEditar: boolean
   if (!emailAtivo) return "Ligue o e-mail da empresa em Configurações › E-mail. Sem ele, use Compartilhar no orçamento salvo.";
   return "";
 }
-
-type ModoVenda = "ORCAMENTO" | "AVULSA" | "RECORRENTE";
 
 /** O botão diz o que o salvar vai fazer */
 export function rotuloSalvar(mode: "novo" | "editar", modo: ModoVenda, aguardarCliente: boolean): string {

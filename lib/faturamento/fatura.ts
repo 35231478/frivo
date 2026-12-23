@@ -337,6 +337,8 @@ export const rotuloParcial = (percentual: number) => `parcial ${Number(percentua
 export const SELECT_ORC = {
   id: true, codigo: true, nome: true, status: true, tipo: true, clienteId: true, vendedorId: true,
   descontoServicos: true, tipoDescontoServicos: true, descontoProdutos: true, tipoDescontoProdutos: true, issAliquota: true,
+  // Nova venda (lib/orcamentos/venda-server): o que a conta a receber leva
+  dataVenda: true, categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, parcelasPlano: true, observacaoPagamento: true,
   cliente: { select: { diaFaturamento: true } },
   pedidoCliente: { select: { numero: true } },
   servicos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, servicoId: true } },
