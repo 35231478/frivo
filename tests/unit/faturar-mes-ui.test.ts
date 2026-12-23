@@ -7,7 +7,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { AFaturar } from "@/lib/faturamento/faturar-mes";
+import { abrirAFaturar, compactarAFaturar, type AFaturar } from "@/lib/faturamento/faturar-mes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -41,6 +41,15 @@ const dados: AFaturar = {
     },
   ],
 };
+
+describe("os dados compactos que a página manda", () => {
+  it("voltam iguais, com linha travada, OS dentro do contrato, retenção e endereço fora do padrão", () => {
+    const d: AFaturar = structuredClone(dados);
+    d.clientes[0].linhas.push({ chave: "os:z:2", tipo: "os", id: "z", titulo: "OS 9", detalhe: "", valor: 0, retencoes: 0, bloqueio: "", href: "/outra/z" });
+    d.clientes.push({ id: "c3", nome: 'Aspas "e" ção', comAprovacao: true, porContrato: true, linhas: [] });
+    expect(abrirAFaturar(compactarAFaturar(d))).toEqual(d);
+  });
+});
 
 beforeAll(async () => { await import("@/components/financeiro/faturar-mes-view"); }, 120_000);
 beforeEach(() => {

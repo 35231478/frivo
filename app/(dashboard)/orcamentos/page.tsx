@@ -39,6 +39,7 @@ import { AcoesDaNegociacao } from "@/components/orcamento/linha-da-lista";
 import { AcaoMassaPedido } from "@/components/pedido-cliente/acao-massa-pedido";
 import { AcaoMassaImprimir } from "@/components/orcamento/acao-massa-imprimir";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
+import { opcoesDosClientesEscolhidos } from "@/lib/clientes/opcoes-server";
 import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
 
 export const metadata: Metadata = { title: "Orçamentos" };
@@ -129,11 +130,7 @@ export default async function OrcamentosPage({
   const usaPedidoP = usaPedidoCliente(empresaId);
   const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos] = await Promise.all([
     prisma.orcamento.count({ where }),
-    prisma.cliente.findMany({
-      where: { empresaId, ativo: true },
-      select: { id: true, nome: true, nomeFantasia: true },
-      orderBy: { nome: "asc" },
-    }),
+    opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
     usaPedidoP,
     usaPedidoP.then((u) => (u ? resumoOrcamentosAguardando(where) : null)),
@@ -192,7 +189,7 @@ export default async function OrcamentosPage({
         chips={[
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
           { param: "moeda", rotulo: "Moeda", opcoes: [...MOEDAS] },
-          { param: "clienteId", rotulo: "Cliente", opcoes: opcoesDeClientes(clientes), busca: true },
+          { param: "clienteId", rotulo: "Cliente", opcoes: clientes, busca: true, clientes: true },
           { param: "marcadorId", rotulo: "Marcadores", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
           { param: "marcadorClienteId", rotulo: "Marcadores do cliente", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
           { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante ainda." },

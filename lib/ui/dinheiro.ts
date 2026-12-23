@@ -18,9 +18,11 @@ export function lerDinheiro(texto: string | null | undefined): number | null {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
 
+const DUAS_CASAS = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 /** 1850 → "1.850,00" (sem o R$, que fica fora do campo) */
 export const textoDinheiro = (n: number | null | undefined) =>
-  n == null || !Number.isFinite(n) ? "" : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n == null || !Number.isFinite(n) ? "" : DUAS_CASAS.format(n);
 
 /** Só o que pode aparecer num valor: dígitos, um separador e a pontuação de milhar */
 export const limparDigitacaoDinheiro = (t: string) => t.replace(/[^\d.,]/g, "");

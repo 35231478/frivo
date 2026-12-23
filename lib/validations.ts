@@ -1,3 +1,4 @@
+import { temCentavo } from "@/lib/valor-minimo";
 import "@/lib/forms/zod-ptbr";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { z } from "zod";
@@ -997,11 +998,7 @@ const vencimentoDoCalendario = z.string().refine(diaDoCalendario, "Data de venci
  */
 export const diaQueExiste = (v: string) => DIA_ISO.test(v) && diaDoCalendario(v) && !Number.isNaN(Date.parse(v));
 
-/**
- * Valor que chega a um centavo (VF-30). O banco guarda duas casas: 0,004 passava no "maior que zero" e virava
- * uma conta ou um pagamento de R$ 0,00.
- */
-export const temCentavo = (v: number) => Number.isFinite(v) && Math.round(v * 100) > 0;
+export { temCentavo };
 
 export const contaReceberUpdateSchema = z.object({
   status: z.nativeEnum(StatusContaReceber).optional(),

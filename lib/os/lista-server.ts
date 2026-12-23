@@ -43,7 +43,7 @@ import { FILTRO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { configConferencia } from "@/lib/materiais/conferencia-server";
 import { FILTRO_A_FATURAR } from "@/lib/os/a-faturar";
 import { pode } from "@/lib/permissoes";
-import { opcoesDeClientes } from "@/lib/clientes/opcoes";
+import { opcoesDosClientesEscolhidos } from "@/lib/clientes/opcoes-server";
 import { SELECT_COMECOU } from "@/lib/os/comecou";
 
 export type SPOrdens = Record<string, string | undefined>;
@@ -90,7 +90,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir, osAFaturar, [ufsDaEmpresa, marcadoresAtivos, projetosAtivos, colaboradores]] = await Promise.all([
     prisma.ordemServico.count({ where }),
     daPagina(pedida),
-    prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
+    opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true }, orderBy: { numero: "asc" } }),
@@ -282,7 +282,8 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     materiaisAConferir,
     osAFaturar,
     opcoes: {
-      clientes: opcoesDeClientes(clientes),
+      // Só o escolhido no endereço: a lista inteira vem quando o painel Filtros abre
+      clientes,
       usuarios: usuarios.map((u) => ({ value: u.id, label: u.nome })),
       tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
       colaboradores: colaboradores.map((t) => ({ value: t.id, label: t.nome })),

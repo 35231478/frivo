@@ -1,5 +1,6 @@
 "use client";
 
+import { FiltroCliente } from "@/components/clientes/filtro-cliente";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
@@ -25,7 +26,7 @@ import { acoesDaLinhaContrato, type IdAcaoContrato } from "@/lib/contratos/acoes
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
 import { InputData } from "@/components/ui/input-data";
-import { FiltroBusca, FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
@@ -418,7 +419,8 @@ function filtrosContratos({ get, navegar, diasAviso, hoje, opcoesClientes, opcoe
     },
     {
       id: "cliente", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoesClientes, get("clienteId"))}`,
-      render: () => <FiltroBusca valor={get("clienteId")} onChange={(v) => navegar({ clienteId: v || null })} opcoes={opcoesClientes} rotulo="Cliente" vazio="Todos os clientes" param="clienteId" />,
+      render: () => <FiltroCliente valor={get("clienteId")} onChange={(v) => navegar({ clienteId: v || null })} escolhidos={opcoesClientes} vazio="Todos os clientes" param="clienteId"
+        className={cn("[&>button]:px-2.5 [&>button]:py-1.5", get("clienteId") && "[&>button]:border-primary-300 [&>button]:bg-primary-50/50")} />,
     },
     {
       id: "servico", label: "Serviço", params: ["servicoId"], etiqueta: () => `Serviço: ${rotuloDe(opcoesServicos, get("servicoId"))}`,
