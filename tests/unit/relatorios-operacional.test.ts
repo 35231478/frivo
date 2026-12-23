@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { montarPermissoes, permissoesTotais, PRESETS } from "@/lib/permissoes";
 import { hrefAba, hrefExportar, hrefLista, lerAba, textoHorasMin, textoMedia } from "@/lib/relatorios-operacional/abas";
 import { relatorioTabela, secoesAtividades, secoesColaboradores, textoPonto, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
-import { lerChaveForm, maximoDaPergunta, numeroDaResposta, percentualDosPontos, pontosDoPreenchimento } from "@/lib/relatorios-operacional/formularios";
+import { lerChaveForm, maximoDaPergunta, numeroDaResposta, percentualDosPontos, pontosDoPreenchimento, type CampoRelatorio } from "@/lib/relatorios-operacional/formularios";
 import { eixoContagem } from "@/components/relatorios-operacional/grafico-pontos";
 
 const est = vi.hoisted(() => ({ user: null as any, qs: "" }));
@@ -238,7 +238,7 @@ describe("Relatórios: Formulários, Pontuação e Mapa de calor", () => {
   it("as regras: chave do formulário, número digitado, máximo e pontos", () => {
     expect([lerChaveForm("f.abc"), lerChaveForm("x.abc"), lerChaveForm("f.a'b"), lerChaveForm("f.a.b"), lerChaveForm("")]).toEqual([{ origem: "formulario", id: "abc" }, null, null, null, null]);
     expect(["12,5", "12.5", "R$ 1.234,56", "abc", "", null].map(numeroDaResposta)).toEqual([12.5, 12.5, 1234.56, null, null, null]);
-    const unica = { id: "a", label: "a", tipo: "SELECAO_UNICA", opcoes: ["Bom", "Ruim"], pontos: { Bom: 5 }, ordem: 1, ativo: true };
+    const unica: CampoRelatorio = { id: "a", label: "a", tipo: "SELECAO_UNICA", opcoes: ["Bom", "Ruim"], pontos: { Bom: 5 }, ordem: 1, ativo: true };
     const multipla = { ...unica, id: "b", tipo: "MULTIPLA_ESCOLHA", opcoes: ["x", "y"], pontos: { x: 2, y: 3 } };
     expect([maximoDaPergunta(unica), maximoDaPergunta(multipla)]).toEqual([5, 5]);
     const campos = new Map([["a", unica], ["b", multipla]]);
