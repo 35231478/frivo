@@ -108,3 +108,103 @@ a comparação foi feita pela descrição deles anotada no início ("O padrão d
 - Orçamento aberto, aba por aba (Geral, Itens, Anexos, Histórico).
 - Desempenho e Frivo IA (relatórios do operacional).
 - Filtros e colunas de cada lista, um por um, contra o print da lista de OS.
+
+## Prints de 23/12, descritos com as nossas palavras
+
+Os 18 prints que o Edione mandou em 23/12. Eles não entram no repositório; esta descrição é o que fica. Nomes, números
+de OS, documentos e contatos foram deixados de fora. "Cortado" quer dizer que o print não mostra o resto.
+
+### F0. Menu lateral
+- No alto: foto, nome e e-mail de quem entrou, um foguete (novidades, com ponto) e três pontos. Abaixo, "Pesquisar..." com Ctrl + K.
+- Itens: Início, Relatórios, Operações, Clientes, Estoques, Ativos, Cadastros, Loja, Treinamentos, Equipes, Configurações e mais um cortado.
+- Operações abre em: Atividades, Atividades do dia, Calendário, Contratos, Linha do tempo, Mapa, Orçamentos, Ordens de serviço e mais um cortado.
+- Clientes abre em: Clientes e Localizações. Ativos abre em: Equipamentos, Histórico de viagens e Veículos. Equipes abre em: Colaboradores e o resto cortado.
+- No rodapé: conversa com a IA (Ctrl + O), ajuda, sino com contagem (9+) e recolher o menu.
+
+### F1. Início (alto da página)
+- Título "Início" e, à direita, o botão "Personalizar". Uma faixa pede avaliação da página nova.
+- Saudação com o nome, a data por extenso e "N atividades para hoje".
+- Campo grande "Pergunte alguma coisa sobre seu dia..." com clipe de anexo e, embaixo, o aviso de que a IA pode errar.
+- "Precisa da sua atenção", com dois cartões que abrem ao clicar: "N atividades atrasadas" (com "Maior atraso registrado é de N dias") e "N solicitações aguardando triagem" (com quantas vieram da área do cliente).
+
+### F2. Início (Operação do dia)
+- Título "Operação do dia" e, à direita, "Ver no calendário".
+- Lado esquerdo: o dia em número grande, o mês, "Hoje, dia da semana", setas de dia anterior e seguinte, "N de N atividades concluídas", uma barra dividida pelas cores das situações e a lista com a contagem de cada uma: Agendada, Em deslocamento, Em andamento, Pausada, Impedida, Concluída e Cancelada.
+- Lado direito, com rolagem própria: as atividades separadas pela hora ("8 h", "10 h"). Quando várias começam juntas, uma faixa "N atividades em paralelo" com as fotos dos técnicos e "+2".
+- Cada atividade: hora de início e, abaixo, a hora prevista do fim; um traço na cor da situação; o tipo de serviço; o cliente; a situação numa etiqueta à direita.
+- Abaixo, "Acessados recentemente" com "Ver todas": cartões com o ícone do tipo de registro e "Há N dias". O campo da IA acompanha a rolagem, preso embaixo.
+
+### F3. Calendário de atividades
+- Só para registro: a Agenda fica como está por decisão do Edione.
+- Topo com Atualizar, Filtrar e Nova OS. Mês pequeno à esquerda e, abaixo, "Atividades pendentes (n)". Escolha de Dia, Semana, Mês e "Mostrar fins de semana". Legenda das situações no rodapé.
+
+### F4. Sino de notificações
+- Abre um painel ao lado do menu, por cima da tela: título "Notificações" e as abas "Todas (n)" e "Favoritas (n)".
+- Os avisos vêm agrupados por dia ("Ontem", depois a data). Cada um tem ícone, ponto verde de não lido, título numa linha, hora, estrela de favorito e envelope de marcar como lido.
+- No rodapé do painel: "Ir para a central de notificações".
+
+### F5. Atividades (lista)
+- Topo: título, "O que mudou?", Ver hoje, Exportar, Otimizador, Colunas, Filtrar, Atualizar e "+ Nova OS".
+- Colunas: caixa de seleção (com setinha de opções no cabeçalho), Identificador, Data do agendamento, Cliente, Localização e, presa à direita, Editar. Há rolagem para mais colunas, cortadas no print. As três primeiras ordenam. As bordas do cabeçalho mudam a largura.
+- A data do agendamento aparece sem a hora.
+- Rodapé: "Itens por página 25" e "1 - 25 de N", com primeira, anterior, próxima e última.
+
+### F6. Ordens de serviço (lista)
+- Topo: título, Colunas, Filtrar, Atualizar, um botão só com o ícone de planilha e "+ Nova OS".
+- Colunas: caixa de seleção (com setinha), Identificador, Tipo, Cliente, Localização e, presa à direita, Editar; mais colunas na rolagem.
+- Rodapé igual ao das outras listas, com o texto "Exibindo 1-25 de N".
+
+### F7. Ordens de serviço, gaveta Filtros
+- Gaveta à direita com o título "Filtros", X e a aba "Todos".
+- Aviso azul: por padrão, as atividades pendentes aparecem com qualquer data; para esconder, usar o filtro de situação.
+- "Buscar filtros..." e, abaixo, um cartão por filtro, todos já abertos, com estrela e seta de recolher. Visíveis: "Por identificador", "Por descrição" e "Por tipo de OS", cada um com o próprio "Buscar...". O resto está cortado.
+
+### F8. Ordens de serviço, menu Colunas
+- "Buscar...", "Todas as colunas" e a lista com alça de arrastar e caixa: Identificador (sempre ligada, não desmarca), Tipo, Cliente, Localização, Endereço, Territórios, Subterritórios, Descrição e outras cortadas. Embaixo, "Restaurar padrão".
+
+### F9. OS aberta: topo e abas
+- Painel por cima da lista. Lápis, "OS" e o número, "Atualizado em data às hora" (ou "Atualizado hoje às hora"). À direita: Compartilhar, Exportar em PDF, Mais opções e X.
+- Mais opções: Imprimir, Exportar para o Conta Azul, Arquivar atividades e Abrir relatório.
+- Abas: Geral, Formulários (n), Vínculos (n), Produtos, Serviços, Despesas (n), Movimentações, Anexos (n), Orçamentos (n), Comentários e Histórico. Só estas cinco têm contagem, e ela aparece também com 0.
+
+### F10. OS aberta: Geral
+- "Resumo da OS" em faixa azul, com refazer, editar e "Mostrar mais". Só aparece quando existe resumo.
+- "Dados do cliente": Cliente (obrigatório), que se troca ali mesmo, com nome e endereço na mesma linha e dois botões ao lado, copiar e editar. Abaixo, um cartão com logo, nome, CPF/CNPJ e "Ver mais detalhes".
+- "Localização do cliente" (obrigatória), também trocável, com copiar e editar. Abaixo, "Endereço da ordem de serviço" com botão de mapa.
+- "Dados da OS": Etiquetas ("+ Adicionar etiqueta"), Identificador (travado), Prazo (data), Tipo de OS com a duração ao lado, Descrição com contador de 10000 e "Acordo de atendimento" (escolha).
+- À direita, com rolagem própria: "Atividades (1/20)", "+ Nova atividade", "Filtrar por: Todas as situações" e um cartão por atividade. O cartão tem a situação, os botões compartilhar, editar e arquivar, a foto e o nome do técnico (estrela no responsável), Duração estimada, Duração real, Data/hora do agendamento e Observação ("Não atribuído" quando vazia).
+
+### F11. OS aberta: Serviços vazia
+- Círculo com ícone e 0, "Nenhum serviço adicionado.", uma frase e o botão "Adicionar serviço +" no meio da tela.
+
+### F12. OS aberta: Comentários
+- Dois botões no alto: "Comunicação interna" e "Comunicação externa". Vazio com ícone e 0, "Nenhum comentário." e uma frase.
+- Embaixo, o campo "Digite aqui", "Comentar para: Colaboradores" (escolha), "Adicionar anexo" (até 10 por resposta, 2 MB cada) e "Responder".
+
+### F13. Orçamento aberto
+- Painel por cima da lista. Lápis, o nome do orçamento como título e "Atualizado em". À direita: Reabrir (o orçamento está expirado), Mais ações, Compartilhar e X.
+- Abas: Geral, Itens (n), Anexos (n) e Histórico.
+- "Dados do orçamento": Identificador (obrigatório, contador de 50), Nome (obrigatório, contador de 150), Situação (com ⓘ), Data de expiração (obrigatória), Modelo, Descrição (contador de 5000) e Etiquetas; o resto está cortado.
+- À direita, "Dados do cliente": Cliente (obrigatório), Localização com o endereço num cartão, Moeda e Ordem de serviço (cortado).
+- Expirado: os campos ficam travados e o rodapé diz que o orçamento expirou e não pode mais ser editado.
+
+### F14. Equipamento aberto
+- Gaveta "Editar equipamento" com X, mais estreita que a da OS. Abas: Geral, Campos personalizados, Anexos, Atendimento e Histórico.
+- Já abre no formulário: imagem principal (selecionar, remover, até 2 MB), Cliente e Localização (obrigatórios, com X para limpar), Setor e Ambiente; o resto está cortado.
+- Rodapé preso: Salvar (apagado enquanto nada muda) e, à direita, um ícone de arquivar.
+- Atrás, a lista: Número de série (com ponto verde de ativo), Nome do modelo, Tipo e outras cortadas. Esta lista ainda é do desenho antigo do Field ("200 resultados por página").
+
+### F15. Veículos (lista)
+- Topo: título, "O que mudou?", Filtrar, Atualizar, Gerar QR Code e "+ Novo veículo". Sem caixa de seleção e sem Colunas.
+- Colunas: Nome, Status (etiqueta "Disponível"), Placa, Tipo, Modelo, Marca, Ano, Registro, Origem, Criado em (ordena) e Editar.
+
+### F16. Colaboradores (lista)
+- Topo: título, "N de N colaboradores habilitados", "O que mudou?", Exportar Excel, Colunas, Atualizar, Filtrar e "+ Novo colaborador" (apagado quando as licenças acabam).
+- Faixa vermelha acima da tabela quando 100% das licenças estão em uso.
+- Colunas: Situação, Nome (com foto ou iniciais, ordena), CPF/CNPJ, E-mail (com sinal de confirmado), Geolocalização (Ativa), Admissão, Demissão, mais uma cortada e Ações (só o lápis).
+
+### F17. Cliente aberto
+- Painel por cima da lista. Lápis, nome e "Atualizado". À direita: Exportar, Arquivar e X.
+- Abas: Geral, Atendimento, Modelos, Anexos (n), Campos customizados e Histórico.
+- "Dados do cliente": imagem (trocar, remover, até 2 MB), Etiquetas, Nome (obrigatório, contador de 150), CPF/CNPJ e Observações; o resto está cortado.
+- À direita, "Contatos (n)" com "Adicionar contato" (menu) e vazio com título e frase.
