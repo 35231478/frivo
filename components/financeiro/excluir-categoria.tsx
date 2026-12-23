@@ -51,7 +51,7 @@ export function ExcluirCategoriaEmUso({ categoria, itens, onFechar, aoConcluir, 
   const opcoes = itens.filter((c) => c.id !== categoria.id) as ItemCadastro[];
   return (
     <Modal aberto onFechar={onFechar} titulo="Excluir categoria" tamanho="media">
-      <div className="space-y-4" data-excluir-em-uso={categoria.id}>
+      <div className="space-y-4 pb-5" data-excluir-em-uso={categoria.id}>
         {!dados ? !erro && <p className="text-sm text-ink-muted">Conferindo onde ela é usada…</p> : padrao ? (
           <div className="flex items-start gap-2 text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2.5" data-aviso-padrao>
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
@@ -59,7 +59,7 @@ export function ExcluirCategoriaEmUso({ categoria, itens, onFechar, aoConcluir, 
           </div>
         ) : (
           <>
-            <p className="text-sm text-ink">“{categoria.nome}” está em uso: <span data-uso-categoria>{partesDoUso(dados.uso).join(", ")}</span>. Escolha para onde eles vão.</p>
+            <p className="text-sm text-ink">“{categoria.nome}” está em uso: <span data-uso-categoria>{partesDoUso(dados.uso).join(", ")}</span>. O que está nela passa para a nova categoria.</p>
             <FormField label="Nova categoria" required>
               <SeletorCategoria tipo={tipo} valor={nova} itens={opcoes} onChange={(v) => { setNova(v); setErro(""); }} placeholder="Selecione a categoria" semCriar />
             </FormField>

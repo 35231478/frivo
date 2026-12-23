@@ -803,7 +803,7 @@ function FormularioCadastro({
   if (telaCheia) {
     return (
       <Modal aberto={!!editando} onFechar={() => void fechar()} titulo={tituloForm} telaCheia>
-        {corpo}
+        <div className="pb-5">{corpo}</div>
         <RodapeJanela>{cancelar}{gravar}</RodapeJanela>
       </Modal>
     );
