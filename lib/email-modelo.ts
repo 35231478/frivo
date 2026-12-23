@@ -16,7 +16,7 @@ const TIPOS: [string, RegExp][] = [
   ["Pedido de compra", /^PEDIDO_/],
   ["Acesso", /^(CONVITE_USUARIO|RECUPERACAO_SENHA|PORTAL_)/],
   ["Admissão", /^ADMISSAO_/],
-  ["Contador", /^PACOTE_CONTADOR/],
+  ["Contador", /^(PACOTE|NFE)_CONTADOR/],
   ["Relatório", /^RELATORIO_AGENDADO/],
   ["Documentação", /^DOCUMENTACAO_/],
 ];
