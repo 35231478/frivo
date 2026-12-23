@@ -123,16 +123,18 @@ compra de novo.". A conta da compra cancelada à mão continua reabrindo.
 ## F5-7: pular ou encerrar a repetição cancelava contas sem registro
 
 **O que acontecia:** o Excluir comum grava quem cancelou e por quê. Pular uma ocorrência, pausar, retomar, encerrar ou encurtar a repetição
-mudava a situação das contas sem gravar nada no histórico delas.
+mudava a situação das contas sem gravar nada no histórico delas. Reabrir o fechamento do desempenho fazia o mesmo com as contas de comissão,
+e ainda trocava a observação escrita na conta por um texto fixo.
 
 **Como reproduzir:**
 1. Crie uma despesa que repete por 3 meses.
 2. Exclua só a 1ª, com o motivo "Mês sem uso", e encerre a repetição.
 3. Em Financeiro › Histórico, a exclusão da 1ª não aparece.
 
-**Correção:** cada conta cancelada ou reaberta pela repetição ganha a sua linha no histórico, com a pessoa e o motivo.
+**Correção:** cada conta cancelada ou reaberta por esses caminhos ganha a sua linha no histórico, com a pessoa e o motivo. O fechamento reaberto
+grava o motivo no campo próprio, e a observação fica.
 
-**Teste:** o mesmo arquivo › "F5-7".
+**Teste:** o mesmo arquivo › "F5-7", e `comissoes-pg.test.ts` (a reabertura do fechamento).
 
 **Prints:** `antes|depois-historico-repeticao-{1440,390}.png`.
 
