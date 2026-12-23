@@ -79,9 +79,10 @@ describe("Notas de compra: o alto da lista", () => {
 
   it("cada aba tem as suas situações; a Data do período é só da NF-e", async () => {
     await montar({ tipo: "NFSE" });
-    await clicar($("[data-abrir-filtros]"));
-    expect(txt($("[data-cartao-filtro='situacao']"))).toContain("Importada automaticamente");
-    expect($("[data-cartao-filtro='data']")).toBeNull();
+    // um filtro só: fica à vista e o botão Mais filtros não existe
+    expect($("[data-mais-filtros]")).toBeNull();
+    expect(txt($("[data-filtro-unico='situacao']"))).toContain("Importada automaticamente");
+    expect($("[data-filtro-unico='data']")).toBeNull();
   });
 
   it("ES-07: vindo do Estoque (?importar=1), a gaveta já abre; fechar tira o parâmetro e mantém os filtros", async () => {

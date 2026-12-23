@@ -227,6 +227,6 @@ describe("Vistorias sem orçamento: a lista de Orçamentos com o filtro ligado",
   });
   it("quem não cria orçamento só vê a lista; sem nenhuma, diz isso", async () => {
     expect((await montarLista({ podeCriar: false })).querySelector("[data-fazer-orcamento]")).toBeNull();
-    expect((await montarLista({ linhas: [] })).textContent).toBe("Nenhuma vistoria sem orçamento");
+    expect((await montarLista({ linhas: [] })).textContent).toBe("Nenhuma vistoria sem orçamento.");
   });
 });
