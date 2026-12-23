@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { servicosVendidos } from "@/lib/servicos/tipo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField, FormGrid } from "@/components/ui/form-field";
@@ -111,6 +112,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
     return !!(id && tabela?.[id]);
   };
   const doCliente = useMemo(() => filtroDoCliente(tabelaDoClienteId, tabela), [tabelaDoClienteId, tabela]);
+  const servicoDoCliente = useCallback((itens: ItemCadastro[], atual: string | null | undefined) => doCliente(servicosVendidos(itens), atual), [doCliente]);
 
   const total = itens.reduce((acc, i) => acc + num(i.valorTotal), 0);
   const totalExecutado = itens.filter((i) => i.executado).reduce((acc, i) => acc + num(i.valorTotal), 0);
@@ -350,7 +352,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
         <div className="border border-frivo-200 bg-frivo-50/30 rounded-lg p-4 space-y-3" data-novo-item>
           {!edicao && modo === "servico" && (
             <FormField label="Serviço do catálogo" dica="Preço da tabela do cliente, se ele tiver uma (senão o valor padrão). Serviço com composição entra com os materiais e peças.">
-              <SeletorCadastro entidade="servicos" filtrar={doCliente} valor="" onChange={(v) => v && void doCatalogo({ servicoId: v })} nome="servicoId" placeholder={salvando ? "Carregando…" : "Escolha o serviço…"} semCriar disabled={salvando} />
+              <SeletorCadastro entidade="servicos" filtrar={servicoDoCliente} valor="" onChange={(v) => v && void doCatalogo({ servicoId: v })} nome="servicoId" placeholder={salvando ? "Carregando…" : "Escolha o serviço…"} semCriar disabled={salvando} />
             </FormField>
           )}
           {!edicao && modo === "produto" && (

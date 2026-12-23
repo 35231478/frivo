@@ -166,7 +166,7 @@ export async function trocarPerfil(
   // Quem existe só como fornecedor (sem cliente ligado)
   const f = await tx.fornecedor.findFirst({
     where: { id: alvo.id, empresaId, clienteId: null },
-    select: { id: true, nome: true, documento: true, telefone: true, email: true, perfilFornecedor: true },
+    select: { id: true, nome: true, documento: true, telefone: true, email: true, perfilFornecedor: true, ...CADASTRO_COMPLETO_FORNECEDOR },
   });
   if (!f) return { status: "recusado", nome: "Cadastro", motivo: "Cadastro não encontrado. Atualize a página." };
   const nome = f.nome;
@@ -226,11 +226,27 @@ export async function marcarFornecedorAoLancar(tx: Tx, quem: QuemAlterou, client
   return { ok: true, fornecedorId: f.id, nome: f.nome, documento: f.documento, marcou: r.status === "feito" };
 }
 
-/** O cliente criado a partir de quem era só fornecedor: nome, documento e contato dele */
-export function dadosDoClienteDoFornecedor(empresaId: string, f: { nome: string; documento: string | null; telefone: string | null; email: string | null }) {
+/** O que o cadastro só de fornecedor tem além do nome, do documento e do contato (as mesmas colunas do cliente) */
+export const CADASTRO_COMPLETO_FORNECEDOR = {
+  codigo: true, rg: true, dataNascimento: true, razaoSocial: true, celular: true, pais: true, inscricaoEstadual: true, indicadorInscricaoEstadual: true,
+  inscricaoMunicipal: true, cep: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, codigoIbge: true,
+} as const;
+type CadastroCompleto = Partial<Record<Exclude<keyof typeof CADASTRO_COMPLETO_FORNECEDOR, "dataNascimento">, string | null>> & { dataNascimento?: Date | null };
+
+/** O cliente criado a partir de quem era só fornecedor: nome, documento, contato, endereço e informações fiscais dele */
+export function dadosDoClienteDoFornecedor(empresaId: string, f: { nome: string; documento: string | null; telefone: string | null; email: string | null } & CadastroCompleto) {
   const d = digitos(f.documento ?? "");
   const tipoPessoa = d.length === 11 ? "FISICA" as const : d.length === 14 ? "JURIDICA" as const : "ESTRANGEIRA" as const;
-  return { empresaId, nome: f.nome, cpfCnpj: d.length === 11 || d.length === 14 ? d : (f.documento?.trim() || null), tipoPessoa, telefone: f.telefone, email: f.email, perfilCliente: true };
+  const { razaoSocial, ...completo } = Object.fromEntries(Object.keys(CADASTRO_COMPLETO_FORNECEDOR).flatMap((k) => {
+    const v = f[k as keyof CadastroCompleto];
+    return v ? [[k, v]] : [];
+  })) as CadastroCompleto;
+  return {
+    ...completo, empresaId,
+    // No fornecedor, o nome é o de exibição; no cliente, "nome" é a razão social (a da nota) e o de exibição é o fantasia
+    nome: razaoSocial || f.nome, ...(razaoSocial && razaoSocial !== f.nome && { nomeFantasia: f.nome }),
+    cpfCnpj: d.length === 11 || d.length === 14 ? d : (f.documento?.trim() || null), tipoPessoa, telefone: f.telefone, email: f.email, perfilCliente: true,
+  };
 }
 
 /** Aplica o Desfazer (só a empresa de quem chama) */

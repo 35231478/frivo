@@ -3,6 +3,7 @@
  * percentual informados (um ou vários contratos), a carta ao cliente (PDF e e-mail) e o aceite de quem precisa aceitar.
  * Nada aqui muda o valor do contrato nem cobra: aplicar continua sendo a decisão de cada contrato (reajuste-server).
  */
+import { SELECT_EMPRESA_TIMBRE } from "@/lib/pdf/timbre";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -109,10 +110,7 @@ async function dadosDasCartas(empresaId: string, ids: string[], agora: Date): Pr
   return { linhas, cartas };
 }
 
-const empresaDaCarta = (id: string) => prisma.empresa.findUniqueOrThrow({
-  where: { id },
-  select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true },
-});
+const empresaDaCarta = (id: string) => prisma.empresa.findUniqueOrThrow({ where: { id }, select: SELECT_EMPRESA_TIMBRE });
 
 function registrarCarta(empresaId: string, l: LinhaReajuste, usuario: { nome: string | null }, email: string | null, agora: Date) {
   const dados = { cartaEm: agora, cartaPorNome: usuario.nome, cartaValorNovo: l.valorNovo, ...(email ? { cartaEmail: email } : l.carta?.email ? {} : { cartaEmail: null }) };

@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ErroMudouAgora, corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
+import { quemEditouCompra } from "@/lib/ao-mesmo-tempo/quem-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { pedidoCompraEdicaoSchema } from "@/lib/validations";
+import { colunasDaCompra, criarRepeticao, daTelaDaCompra, historicoDaCompra, lancarCompra, mexeNoLancamento, recusaDaCompra, respostaDaCompra } from "@/lib/compras/compra-server";
+import { ErroRecebimento, desfazerRecebimentos, modulosDaCompra } from "@/lib/compras/recebimento-server";
+import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
+import { statusDoMovimento } from "@/lib/compras/movimento";
+import { erroNoCampo } from "@/lib/forms/erros-server";
 import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, type PedidoComparavel } from "@/lib/compras/pedido";
-import { carregarPedido, compradorValido, pedidoNoEscopo, pedidoParaTela, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import { carregarPedido, compraDoPedido, compradorValido, impedimentoAlterar, pedidoNoEscopo, pedidoParaTela, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { recalcularPedido } from "@/lib/compras/conciliacao-server";
 import { chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
@@ -31,6 +38,10 @@ export async function GET(_: NextRequest, { params }: Params) {
 }
 
 /**
+ * Com `movimento` (a tela da compra): troca Cotação, Pedido, Compra e Cancelada a qualquer hora. Compra = entra no estoque
+ * e no financeiro. A já recebida sem NF de uma vez só também abre: o que mexe no estoque ou nas contas desfaz o
+ * recebimento e lança de novo, na mesma transação.
+ *
  * Edição inline do pedido (itens, prazo, comprador, fornecedor, observação, motivo do avulso) até concluir
  * ou cancelar. Cada mudança vai para o histórico. Itens com `id` deste pedido são atualizados (o custo
  * real fica), os sem `id` entram, os que sumiram saem.
@@ -49,21 +60,56 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!podeEditarPedido(u, await pedidoNoEscopo(u, pedido))) return semPermissao();
   const semModulo = await exigirModuloNaApi(empresaId, "compras");
   if (semModulo) return semModulo;
-  if (!pedidoEditavel(pedido.status)) {
-    return NextResponse.json({ erro: "Pedido concluído ou cancelado não pode mais ser editado." }, { status: 409 });
-  }
+  const lido = await req.json().catch(() => null);
+  const telaDaCompra = !!(lido as { movimento?: unknown } | null)?.movimento;
+  const impedimento = telaDaCompra ? impedimentoAlterar(pedido) : pedidoEditavel(pedido.status) ? null : "Pedido concluído ou cancelado não pode mais ser editado.";
+  if (impedimento) return NextResponse.json({ erro: impedimento }, { status: 409 });
 
-  const parsed = pedidoCompraEdicaoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = pedidoCompraEdicaoSchema.safeParse(lido);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
   const d = parsed.data;
+  const compra = daTelaDaCompra(d) ? d : null;
+  const recebida = !pedidoEditavel(pedido.status);
+  // Outra pessoa salvou depois que a tela abriu: diz quem e pergunta. Gravar por cima vale sobre o que esta gravação leu
+  const aberta = d.gravarPorCima ? pedido.atualizadoEm.toISOString() : d.versao || null;
+  const mudou = (atualizadoEm: Date) => !!aberta && aberta !== atualizadoEm.toISOString();
+  const recusar = async (e: unknown) => {
+    if (!(e instanceof ErroMudouAgora)) return respostaDaCompra(e);
+    const { quem, oque } = await quemEditouCompra(id);
+    return NextResponse.json(corpoMudou(quem, [], oque), { status: 409 });
+  };
+  const modulos = compra ? await modulosDaCompra(empresaId) : { financeiro: false, estoque: false };
   const compradorId = d.compradorId || null;
   // Cadastro único, fase 2: quem é só Cliente vem com prefixo; confere sem gravar e marca a etiqueta Fornecedor
   // depois das conferências abaixo
   const escolha = await prepararEscolha(u, "fornecedor", d.fornecedorId, "fornecedorId");
   if (!escolha.ok) return escolha.resposta;
   let fornecedorId = escolha.marca ? null : d.fornecedorId || null;
+  if (compra) {
+    const parcial = pedido.status === "PARCIAL";
+    if (parcial && compra.movimento === "COTACAO") return erroNoCampo("movimento", "Parte já chegou: o pedido não volta para Cotação.", 409);
+    if (parcial && compra.movimento === "COMPRA") return erroNoCampo("movimento", "Parte já chegou: para o restante, use Receber.", 409);
+    if (parcial && compra.movimento === "CANCELADA") return erroNoCampo("movimento", "Parte já chegou: para cancelar, devolva os itens antes.", 409);
+    const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : fornecedorId }, { modulos, recebida, atual: pedido });
+    if (recusa) return recusa;
+  }
+  if (compra?.movimento === "CANCELADA") {
+    const motivoCancelamento = compra.motivoCancelamento!.trim();
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM pedidos_compra_interno WHERE id = ${id} FOR UPDATE`;
+        const agora = await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
+        if (agora.status !== pedido.status) throw new ErroRecebimento(409, MSG_PEDIDO_MUDOU);
+        if (mudou(agora.atualizadoEm)) throw new ErroMudouAgora();
+        if (recebida) await desfazerRecebimentos(tx, { empresaId, usuarioId: u.id, pedidoId: id, motivo: motivoCancelamento, refaz: false });
+        await tx.pedidoCompraInterno.update({ where: { id }, data: { status: "CANCELADO", statusEm: new Date() } });
+        await registrarEventoPedido({ empresaId, pedidoId: id, tipo: "CANCELADO", detalhe: motivoCancelamento, usuarioId: u.id }, tx);
+      }, { timeout: 30_000 });
+    } catch (e) { return recusar(e); }
+    return NextResponse.json({ ...pedidoParaTela((await carregarPedido(id, empresaId))!, u), mudancas: [] });
+  }
 
   // Produto/fornecedor: da empresa; novo precisa estar ativo (o que já estava no pedido pode ficar)
   try {
@@ -102,18 +148,40 @@ export async function PUT(req: NextRequest, { params }: Params) {
     observacao: d.observacao?.trim() || null, motivo,
     itens: itens.map((i) => ({ id: i.id, produtoId: i.produtoId || null, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade })),
   };
+  const telaAntes = compra ? pedidoParaTela(pedido, u) : null;
+  if (compra) {
+    const h = await historicoDaCompra(empresaId, telaAntes!.compra!, compra);
+    antes.campos = h.antes; depois.campos = h.depois;
+  }
   const mudancas = mudancasPedido(antes, depois);
+  // A compra já lançada só sai e entra de novo quando muda o que mexe no estoque ou nas contas
+  const relancar = !!compra && recebida && mexeNoLancamento({ compra: telaAntes!.compra!, fornecedorId: pedido.fornecedorId, itens: telaAntes!.itens }, compra, fornecedorId);
+  let avisos: string[] = [];
 
-  const recusa = await prisma.$transaction(async (tx) => {
+  const gravar = () => prisma.$transaction(async (tx) => {
     // FX-13: com o pedido trancado (a NF pode entrar no meio), confere a versão da tela e o que já foi recebido
     await tx.$queryRaw`SELECT id FROM pedidos_compra_interno WHERE id = ${id} FOR UPDATE`;
     const agora = await tx.pedidoCompraInterno.findUniqueOrThrow({
       where: { id },
-      select: { status: true, atualizadoEm: true, itens: { select: { id: true, descricao: true, unidade: true, produtoId: true, vinculos: { select: { quantidade: true } } } } },
+      select: {
+        status: true, atualizadoEm: true,
+        itens: { select: { id: true, descricao: true, unidade: true, produtoId: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
+      },
     });
-    if (!pedidoEditavel(agora.status) || (d.versao && d.versao !== agora.atualizadoEm.toISOString())) return MSG_PEDIDO_MUDOU;
-    const recebidos = agora.itens.filter((i) => i.vinculos.length);
-    const problema = problemaDoRecebido(recebidos.map((i) => ({ ...i, recebido: i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0) })), itens);
+    if (recebida ? agora.status !== pedido.status : !pedidoEditavel(agora.status)) return MSG_PEDIDO_MUDOU;
+    if (mudou(agora.atualizadoEm)) throw new ErroMudouAgora();
+    if (recebida && !relancar) {
+      // Só o cabeçalho mudou (código, comprador, motivo, observação): o que entrou no estoque e nas contas fica como está
+      await tx.pedidoCompraInterno.update({ where: { id }, data: { compradorId, prazoNecessario: prazo, observacao: depois.observacao, motivo, codigoReferencia: compra!.codigoReferencia?.trim() || null } });
+      if (mudancas.length) await registrarEventoPedido({ empresaId, pedidoId: id, tipo: "EDITADO", detalhe: mudancas.join("\n"), usuarioId: u.id }, tx);
+      return null;
+    }
+    if (recebida) {
+      await desfazerRecebimentos(tx, { empresaId, usuarioId: u.id, pedidoId: id, motivo: `Compra ${pedido.numero} alterada`, refaz: compra!.movimento === "COMPRA" });
+    }
+    // Recebido pela NF e também sem NF: o item que já chegou não sai do pedido nem fica com menos do que veio
+    const recebidos = recebida ? [] : agora.itens.map((i) => ({ ...i, recebido: recebidoDoItem(i) })).filter((i) => i.recebido > 0);
+    const problema = problemaDoRecebido(recebidos, itens);
     if (problema) return problema;
     const manter = itens.filter((i) => i.id).map((i) => i.id!);
     await tx.pedidoCompraItem.deleteMany({ where: { pedidoId: id, id: { notIn: manter } } });
@@ -127,17 +195,27 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }
     await tx.pedidoCompraInterno.update({
       where: { id },
-      data: { compradorId, fornecedorId, prazoNecessario: prazo, observacao: depois.observacao, motivo },
+      data: {
+        compradorId, fornecedorId, prazoNecessario: prazo, observacao: depois.observacao, motivo,
+        ...(compra && colunasDaCompra(compra)),
+        ...(compra && !recebidos.length && { status: statusDoMovimento(compra.movimento, "SOLICITADO"), ...(recebida && { statusEm: new Date() }) }),
+      },
     });
     if (mudancas.length) {
       await registrarEventoPedido({ empresaId, pedidoId: id, tipo: "EDITADO", detalhe: mudancas.join("\n"), usuarioId: u.id }, tx);
     }
     // A quantidade pedida mudou com parte recebida: a situação acompanha (o resto que não vem mais conclui o pedido)
     if (recebidos.length) await recalcularPedido(tx, id, [], new Map());
+    if (compra) {
+      if (!pedido.recorrenciaId) await criarRepeticao(tx, { empresaId, usuarioId: u.id, pedidoId: id, numero: pedido.numero, dados: compra, fornecedorId });
+      if (compra.movimento === "COMPRA") avisos = (await lancarCompra(tx, { empresaId, usuarioId: u.id, pedidoId: id, dados: compra, modulos })).avisos;
+    }
     return null;
-  });
+  }, { timeout: 30_000 });
+  let recusa: string | null;
+  try { recusa = await gravar(); } catch (e) { return recusar(e); }
   if (recusa) return NextResponse.json({ erro: recusa }, { status: 409 });
 
   const atualizado = await carregarPedido(id, empresaId);
-  return NextResponse.json({ ...pedidoParaTela(atualizado!, u), mudancas });
+  return NextResponse.json({ ...pedidoParaTela(atualizado!, u), mudancas, avisos });
 }

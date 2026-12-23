@@ -225,14 +225,14 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
     const pdf = await chamar("pdf", "GET", { id: g.json.id });
     const texto = await textoDoPdf(pdf.bytes!);
     expect(texto).toContain("Dados do documento");
-    expect(texto).toContain("DATA DO OCORRIDO");
+    expect(texto).toContain("Data do ocorrido");
     expect(texto).toContain("10/11/2026");
-    expect(texto).toContain("MEDIDA APLICADA");
+    expect(texto).toContain("Medida aplicada");
     expect(texto).toContain("Advertência escrita");
-    expect(texto).toContain("MOTIVO");
+    expect(texto).toContain("Motivo");
     expect(texto).toContain("Ausência injustificada nos dias 10 e 11");
     // campo em branco não vira linha vazia no quadro
-    expect(texto).not.toContain("DIAS DE SUSPENSÃO");
+    expect(texto).not.toContain("Dias de suspensão");
   });
 
   it("o termo leva a previsão de devolução e chama a tabela de MATERIAL SOB GUARDA", async () => {
@@ -250,7 +250,7 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
     expect(g.status, JSON.stringify(g.json)).toBe(201);
 
     const texto = await textoDoPdf((await chamar("pdf", "GET", { id: g.json.id })).bytes!);
-    expect(texto).toContain("PREVISÃO DE DEVOLUÇÃO");
+    expect(texto).toContain("Previsão de devolução");
     expect(texto).toContain("31/03/2027");
     expect(texto).toContain("Material sob guarda");
     expect(texto, "no termo não se fala em entrega de EPI").not.toContain("Itens entregues");
@@ -272,11 +272,11 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
     expect(g.status, JSON.stringify(g.json)).toBe(201);
 
     const texto = await textoDoPdf((await chamar("pdf", "GET", { id: g.json.id })).bytes!);
-    expect(texto).toContain("A PARTIR DE");
+    expect(texto).toContain("A partir de");
     expect(texto).toContain("01/12/2026");
-    expect(texto).toContain("COMO ERA");
+    expect(texto).toContain("Como era");
     expect(texto.replace(/\s/g, " ")).toContain("Pleno — R$ 3.200,00");
-    expect(texto).toContain("COMO FICA");
+    expect(texto).toContain("Como fica");
     expect(texto.replace(/\s/g, " ")).toContain("Sênior — R$ 4.150,00");
   });
 
@@ -296,7 +296,7 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
 
     const texto = await textoDoPdf((await chamar("pdf", "GET", { id: g.json.id })).bytes!);
     expect(texto).toContain("Itens entregues");
-    for (const cabecalho of ["ITEM", "Nº DO CA", "QTD.", "ENTREGA"]) expect(texto, cabecalho).toContain(cabecalho);
+    for (const cabecalho of ["Item", "Nº do CA", "Quantidade", "Entrega"]) expect(texto, cabecalho).toContain(cabecalho);
     expect(texto).toContain("Luva de vaqueta");
     expect(texto).toContain("12345");
     expect(texto).toContain("Óculos de proteção");

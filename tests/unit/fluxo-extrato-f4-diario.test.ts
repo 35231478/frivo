@@ -161,7 +161,7 @@ describe("F4: a tela no lugar das abas", () => {
   it("a permissão é a do Fluxo de caixa, antes de buscar; o servidor é o do extrato (uma conta só), só da empresa", () => {
     expect(pagina.indexOf('"financeiro", "fluxoCaixa"')).toBeLessThan(pagina.indexOf("fluxoDiarioDaEmpresa("));
     expect(pagina).toMatch(/fluxoDiarioDaEmpresa\(empresaId, sp, agora\)/);
-    expect(servidor).toMatch(/await extratoDaEmpresa\(empresaId, \{ mes, contas: contasParam \|\| undefined \}, agora, db\)/);
+    expect(servidor).toMatch(/await extratoDaEmpresa\(empresaId, \{ mes, contas: contasParam \|\| undefined \}, agora, db, \{ comPedidosDeCompra: true \}\)/);
     expect(servidor).toMatch(/montarFluxoDiario\(e,/);
     for (const r of ["app/api/financeiro/fluxo-caixa/exportar/route.ts"]) expect(ler(r)).toMatch(/exigirPermissao\("financeiro", "fluxoCaixa"\)/);
     expect(ler("app/(dashboard)/financeiro/fluxo-caixa/imprimir/page.tsx")).toMatch(/pode\(u\.permissoes, "financeiro", "fluxoCaixa", u\.role\)/);

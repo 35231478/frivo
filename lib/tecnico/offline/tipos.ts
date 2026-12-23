@@ -9,7 +9,7 @@ import type { Operacao } from "@/lib/tecnico/sync";
 import type { CadastroCampo, TipoCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import type { UnidadeExterna } from "@/lib/equipamento-externa";
 import type { AvisoClienteRetrato, AvisosTela } from "@/lib/tecnico/aviso-cliente";
-import type { AceiteRetrato } from "@/lib/os/aceite";
+import type { AceiteRetrato, RecusaDaOs } from "@/lib/os/aceite";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
 import type { MaterialTela } from "@/lib/tecnico/materiais";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
@@ -233,6 +233,8 @@ export interface ExecucaoTela {
   avisos?: AvisosTela;
   /** Aceite do cliente colhido NESTE aparelho (ainda na fila ou já enviado) */
   aceiteLocal?: { nome: string; em: string };
+  /** O cliente não assinou, registrado neste aparelho (pode ainda não ter subido) */
+  recusaLocal?: RecusaDaOs;
   /** Materiais usados em campo (sem valores); ausente em retratos antigos */
   materiais?: MaterialTela[];
   /** D5 — separado para esta OS que o próximo uso de cada produto consome (produtoId → quantidade); ausente em retratos antigos */

@@ -108,7 +108,10 @@ const notaApi = async (id: string) => {
   const nota = await (await import("@/lib/compras/notas")).carregarNota(sessao.atual.user.empresaId, id);
   return { status: nota ? 200 : 404, json: nota ? JSON.parse(JSON.stringify(nota)) : null };
 };
-const listaNotas = async () => (await import("@/lib/compras/notas")).listarNotas(sessao.atual.user.empresaId);
+const listaNotas = async () => {
+  const r = await (await import("@/lib/compras/notas-lista-server")).carregarListaNotas(sessao.atual.user.empresaId, { periodo: "todos" }, { comRecebidas: false });
+  return { total: r.total, notas: r.linhas.map((l) => l.nota) };
+};
 const itensDa = (notaId: string) => T("notaCompraItem").filter((i) => i.notaId === notaId).sort((a, b) => a.numeroItem - b.numeroItem);
 const prod = (id: string) => T("produto").find((p) => p.id === id);
 /** Importa a nota 1 e concilia: Gás → existente, Capacitor → existente, Tubo → produto novo */
@@ -490,7 +493,7 @@ describe("empresa e permissão", () => {
 });
 
 // ═════════════════════════ Telas ═════════════════════════
-const lista = async () => { const { default: P } = await import("@/app/(dashboard)/estoque/notas/page"); return renderToStaticMarkup(await P({ searchParams: Promise.resolve({}) })); };
+const lista = async () => { const { default: P } = await import("@/app/(dashboard)/estoque/notas/page"); return renderToStaticMarkup(await P({ searchParams: Promise.resolve({ periodo: "todos" }) })); };
 const detalhe = async (id: string) => { const { default: P } = await import("@/app/(dashboard)/estoque/notas/[id]/page"); return renderToStaticMarkup(await P({ params: Promise.resolve({ id }) })); };
 const attrs = (h: string, a: string) => [...h.matchAll(new RegExp(`${a}="([^"]+)"`, "g"))].map((m) => m[1]);
 

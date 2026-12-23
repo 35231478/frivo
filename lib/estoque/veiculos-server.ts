@@ -13,6 +13,7 @@
  * permissão; a configuração é conferida aqui).
  */
 import type { Prisma } from "@prisma/client";
+import { JANELA_ESTOQUE_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 import { prisma } from "@/lib/prisma";
 import { arred } from "@/lib/estoque/regras";
 import { basesDoVeiculo, controlaEstoqueVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
@@ -20,7 +21,7 @@ import { basesDoVeiculo, controlaEstoqueVeiculo, saldosDoVeiculo } from "@/lib/e
 export const ORIGEM_MANUAL = "MANUAL";
 export type SentidoTransferencia = "PARA_VEICULO" | "PARA_ALMOXARIFADO";
 
-export class ErroTransferencia extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
+export class ErroTransferencia extends Error { constructor(readonly status: number, msg: string, readonly repetida = false) { super(msg); } }
 
 const rotuloVeiculo = (v: { placa: string; modelo: string }) => `${v.placa} · ${v.modelo}`;
 
@@ -145,6 +146,8 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
 
 export interface DadosTransferencia {
   veiculoId: string; produtoId: string; quantidade: number; sentido: SentidoTransferencia; observacao?: string | null;
+  /** Outra transferência igual de propósito (lib/ao-mesmo-tempo/repetida) */
+  confirmarRepetida?: boolean;
 }
 
 /**
@@ -166,6 +169,19 @@ export async function transferirManual(empresaId: string, usuarioId: string, d: 
   if (!produto.controlaEstoque) throw new ErroTransferencia(400, "Este produto não controla estoque.");
   const qtd = arred(d.quantidade);
   return db.$transaction(async (tx: Prisma.TransactionClient) => {
+    // As transferências do mesmo produto e veículo entram em fila: o saldo conferido é o que vale na hora de gravar
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`estoque-veiculo:${veiculo.id}:${produto.id}`}))`;
+    const quantidade = d.sentido === "PARA_VEICULO" ? qtd : -qtd;
+    if (!d.confirmarRepetida) {
+      const igual = await tx.estoqueTransferencia.findFirst({
+        where: { empresaId, veiculoId: veiculo.id, produtoId: produto.id, quantidade, origem: ORIGEM_MANUAL, criadoEm: { gte: new Date(Date.now() - JANELA_ESTOQUE_MS) } },
+        orderBy: { criadoEm: "desc" }, select: { criadoEm: true, criadoPorId: true },
+      });
+      if (igual) {
+        const quem = igual.criadoPorId ? await tx.usuario.findUnique({ where: { id: igual.criadoPorId }, select: { nome: true } }) : null;
+        throw new ErroTransferencia(409, msgRepetida(`Transferência de ${qtd.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${produto.unidade}`, quem?.nome, igual.criadoEm), true);
+      }
+    }
     if (d.sentido === "PARA_ALMOXARIFADO") {
       const saldo = (await saldosDoVeiculo(empresaId, veiculo.id, [produto.id], tx)).get(produto.id);
       if (saldo !== undefined && qtd > saldo + 1e-9)
@@ -173,12 +189,12 @@ export async function transferirManual(empresaId: string, usuarioId: string, d: 
     }
     const t = await tx.estoqueTransferencia.create({
       data: {
-        empresaId, veiculoId: veiculo.id, produtoId: produto.id, quantidade: d.sentido === "PARA_VEICULO" ? qtd : -qtd,
+        empresaId, veiculoId: veiculo.id, produtoId: produto.id, quantidade,
         origem: ORIGEM_MANUAL, observacao: d.observacao?.trim() || null, criadoPorId: usuarioId,
       },
       select: { id: true, criadoEm: true },
     });
     const saldoVeiculo = (await saldosDoVeiculo(empresaId, veiculo.id, [produto.id], tx)).get(produto.id) ?? null;
     return { id: t.id, criadoEm: t.criadoEm, saldoVeiculo };
-  }, { isolationLevel: "Serializable" });
+  }, { timeout: 20_000, maxWait: 10_000 });
 }

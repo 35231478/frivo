@@ -180,7 +180,11 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     await recusa(link, /link/);
 
     const velha = await vendaAprovada();
-    await recusa(velha, /mudou/, { versao: "2020-01-01T00:00:00.000Z" });
+    // Outra pessoa editou enquanto isso: diz quem e pergunta; confirmando, grava
+    await recusa(velha, /^Alterado por /, { versao: "2020-01-01T00:00:00.000Z" });
+    const pergunta = await editar(velha, { servicos: dobro, parcelasPlano: null, versao: "2020-01-01T00:00:00.000Z" });
+    expect([pergunta.status, pergunta.json.mudou]).toEqual([409, true]);
+    expect((await editar(velha, { servicos: dobro, parcelasPlano: null, versao: "2020-01-01T00:00:00.000Z", gravarPorCima: true })).status).toBe(200);
     const semData = (await criar()).json.id; await aprovar(semData);
     expect((await chamar("orcamentos/[id]", "PUT", { id: semData }, BASE)).status).toBeGreaterThanOrEqual(400);
     const p = permissoesTotais() as any; p.orcamentos.aprovar = false; logar(p);
@@ -189,7 +193,27 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     sessao.atual.user.empresaId = "e2";
     expect((await editar(velha, {})).status).toBeGreaterThanOrEqual(400);
     logar();
-    expect(Number((await orc(velha)).totalGeral)).toBe(1000);
+    expect(Number((await orc(velha)).totalGeral)).toBe(2000); // o valor da edição confirmada
+  });
+
+  it("o histórico diz quem mudou cada campo, com o antes e o depois; salvar sem mudar não grava", async () => {
+    const { mudancasDoEvento } = await import("@/lib/orcamentos/historico-campos");
+    const historico = async (id: string) => (await prisma.orcamentoEvento.findMany({ where: { orcamentoId: id, tipo: "CAMPOS" }, orderBy: { criadoEm: "asc" } }))
+      .map((e: any) => ({ quem: e.usuarioId, empresa: e.empresaId, m: mudancasDoEvento(e.tipo, e.detalhe).map((x) => [x.campo, x.antes, x.depois].map((v) => v.replace(/\u00a0/g, " "))) }));
+    // O rascunho, no formulário
+    const base = { validadeEm: "2026-12-30", dataOrcamento: "2026-12-20" };
+    const id = (await criar(base)).json.id;
+    const salvar = (d: object) => chamar("orcamentos/[id]", "PUT", { id }, { ...BASE, ...base, ...d });
+    expect((await salvar({})).status).toBe(200);
+    expect(await historico(id)).toEqual([]);
+    expect((await salvar({ validadeEm: "2027-01-15", descricao: "Troca dos filtros", servicos: dobro })).status).toBe(200);
+    expect(await historico(id)).toEqual([{ quem: "uA", empresa: "e1", m: [
+      ["Validade", "30/12/2026", "15/01/2027"], ["Descrição", "", "Troca dos filtros"], ["Serviço: Instalação", "1 × R$ 1.000,00", "2 × R$ 1.000,00"],
+    ] }]);
+    // A venda já aprovada
+    const v = await vendaAprovada();
+    expect((await editar(v, { centroCustoId: null })).status).toBe(200);
+    expect((await historico(v)).map((h: any) => h.m)).toEqual([[["Centro de custo", "Loja", ""]]]);
   });
 
   it("a lista filtra e ordena pela data; com ela vazia (registro antigo) vale a da criação, e só o arquivo à parte preenche", async () => {

@@ -233,7 +233,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
       <div className="card-padded">
         <FormSection title="Escopo dos serviços">
           <div className="flex items-center gap-2 text-xs text-ink-muted mb-1">
-            <Wrench className="w-3.5 h-3.5" /> Os serviços inclusos são os listados na tabela de <strong>Serviços</strong> acima.
+            <Wrench className="w-3.5 h-3.5" /> Os serviços inclusos são os listados em <strong>Itens inclusos no contrato</strong>.
           </div>
           <FormGrid cols={2}>
             <FormField label="Visitas por período" dica="Quantidade de visitas em cada ciclo de recorrência.">

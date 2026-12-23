@@ -9,6 +9,7 @@ import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { serieNumero } from "@/lib/notas-recebidas/regras";
+import { GerarCompra } from "@/components/fiscal/gerar-compra";
 import type { ContaParecida } from "@/lib/notas-recebidas/lancar-server";
 import type { NotaRecebidaLinha } from "@/lib/notas-recebidas/servidor";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -39,11 +40,14 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
   const [ocupado, setOcupado] = useState(false);
   const [vinculando, setVinculando] = useState(false);
   const [naoRealizada, setNaoRealizada] = useState(false);
+  const [gerandoCompra, setGerandoCompra] = useState(false);
   // Caçada FC-2: a conta cancelada (o Excluir só cancela) não vale; a nota volta a poder gerar ou vincular
   const semConta = (!n.conta || n.conta.cancelada) && !n.compra;
   const nfse = n.tipo !== "NFE";
 
   async function gerarCompra() {
+    // Quem lança no financeiro escolhe a categoria e o Gerar financeiro na janela; os outros geram com o padrão do fornecedor
+    if (podeLancar) { setGerandoCompra(true); return; }
     if (n.parecidas.length) {
       const ok = await confirmar({
         titulo: "Gerar compra",
@@ -160,6 +164,7 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
           </>
         )}
       </MenuAcoes>
+      {gerandoCompra && <GerarCompra nota={n} onFechar={() => setGerandoCompra(false)} />}
       {vinculando && <VincularConta nota={n} onFechar={() => setVinculando(false)} />}
       {naoRealizada && <OperacaoNaoRealizada nota={n} onFechar={() => setNaoRealizada(false)} />}
     </>

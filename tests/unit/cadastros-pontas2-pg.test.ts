@@ -15,7 +15,6 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais, montarPermissoes, type Permissoes } from "@/lib/permissoes";
-import { lerPaginacao } from "@/lib/listagem";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_cad_pontas2_${process.pid}`;
@@ -223,11 +222,11 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
 
     como();
     // ES-20: a rota GET /api/compras/notas saiu (nenhuma tela a chamava). A lista é a da tela Notas de compra
-    // (app/(dashboard)/estoque/notas/page.tsx): listarNotas com a empresa da sessão e os parâmetros da URL.
-    const { listarNotas } = await import("@/lib/compras/notas");
+    // (app/(dashboard)/estoque/notas/page.tsx): carregarListaNotas com a empresa da sessão e os parâmetros da URL.
+    const { carregarListaNotas } = await import("@/lib/compras/notas-lista-server");
     const lista = async (q: string) => {
-      const sp = Object.fromEntries(new URLSearchParams(q).entries());
-      return listarNotas(sessao.atual.user.empresaId, lerPaginacao(sp), sp);
+      const r = await carregarListaNotas(sessao.atual.user.empresaId, { periodo: "todos", ...Object.fromEntries(new URLSearchParams(q).entries()) }, { comRecebidas: false });
+      return { total: r.total, notas: r.linhas.map((l) => l.nota!) };
     };
     expect((await lista("")).total).toBe(3);
     expect((await lista("?q=45120")).notas.map((n: any) => n.id)).toEqual(["nfImp"]);

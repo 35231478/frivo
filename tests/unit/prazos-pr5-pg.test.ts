@@ -261,10 +261,10 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 5: relatório de cumprimento de pr
       const p = await pdf("clienteId=c1&contratoId=ct1&mes=2026-11");
       expect(p.status).toBe(200);
       expect(p.texto).toContain("Causa do cliente");
-      expect(p.texto).toContain("3 por causa do cliente, fora da conta");
+      expect(p.texto).toContain("Causa do cliente\n3, fora da conta");
       // o papel diz o motivo de cada pausa e explica a regra — nada sai da conta em silêncio
       expect(p.texto).toContain("Acesso ao local negado");
-      expect(p.texto).toMatch(/ficam fora do percentual,\s+como prevê o contrato/); // o papel quebra a linha
+      expect(p.texto).toMatch(/ficam fora\s+do\s+percentual,\s+como\s+prevê o contrato/); // o papel quebra a linha
       // e o jargão não vaza para o documento do cliente
       expect(p.texto).not.toMatch(/\bSLA\b/);
       expect(p.texto).not.toContain("ACESSO_NEGADO");
@@ -288,7 +288,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 5: relatório de cumprimento de pr
       expect(r.disposicao).toContain("Cumprimento de prazos");
 
       // o que o cliente lê no papel
-      expect(r.texto).toContain("Relatório de cumprimento de prazos");
+      expect(r.texto).toContain("RELATÓRIO DE CUMPRIMENTO DE PRAZOS");
       expect(r.texto).toContain("Hospital Santa Luzia");
       expect(r.texto).toContain("CT-2026/001");
       expect(r.texto).toContain("Novembro de 2026");
@@ -296,7 +296,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 5: relatório de cumprimento de pr
       // 4 cumpridos (comparecer, resolver, execução do 1º + resolver do 2º) de 4 medidos; 1 sem registro
       expect(r.texto).toContain("100%");
       expect(r.texto).toContain("4 de 4 prazos cumpridos");
-      expect(r.texto).toContain("1 sem registro");
+      expect(r.texto).toContain("Sem registro\n1, fora da conta");
       expect(r.texto).toContain("fora da conta");
       // o vocabulário: cada prazo com o seu nome
       expect(r.texto).toContain("Comparecer");
@@ -320,7 +320,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 5: relatório de cumprimento de pr
       expect(r.texto).toContain(`${resumo.geral.cumpridos} de ${resumo.geral.cumpridos + resumo.geral.descumpridos} prazos cumpridos`);
       // sem cliente escolhido, o papel é da operação inteira e mostra de quem é cada chamado
       expect(r.texto).toContain("Todos os clientes");
-      expect(r.texto).toContain("CLIENTE");
+      expect(r.texto).toContain("Cliente");
     });
 
     it("`ver=1` abre no navegador em vez de baixar", async () => {

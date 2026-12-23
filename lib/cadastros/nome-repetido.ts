@@ -9,7 +9,7 @@ import type { DefCadastro, EntidadeCadastro } from "@/lib/cadastros/registro";
  */
 const NOME_UNICO: Partial<Record<EntidadeCadastro, { escopo?: string }>> = {
   cargos: {}, "perfis-acesso": {}, "modelos-encargos": {}, "tabelas-preco": {}, "termos-referencia": {}, "modelos-prazo": {},
-  "tipos-os": {}, "tipos-problema": {}, "motivos-pausa": {}, "motivos-urgencia": { escopo: "nivel" }, "modelos-documento": {},
+  "tipos-os": {}, "tipos-problema": {}, "motivos-pausa": {}, marcas: {}, "motivos-urgencia": { escopo: "nivel" }, "modelos-documento": {},
 };
 type Leitor = { findFirst: (a: object) => Promise<{ nome: string; ativo: boolean } | null> };
 

@@ -1,7 +1,6 @@
 import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
-import { precosDaTabelaDoCliente } from "@/lib/precos/trava-tabela-server";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -13,8 +12,9 @@ import { INCLUDE_DOCUMENTO_ORCAMENTO, SELECT_RELATORIO_CLIENTE_OS } from "@/lib/
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { AcoesEnvio } from "@/components/orcamento/acoes-envio";
 import { AvisoDepoisDeSalvar } from "@/components/orcamento/aviso-depois-de-salvar";
-import { OpcoesDocumento } from "@/components/orcamento/opcoes-documento";
-import { motivoOpcoesTravadas } from "@/lib/orcamentos/documento-opcoes";
+import { ModeloDocumentoCampo } from "@/components/orcamento/modelo-documento";
+import { Dica } from "@/components/ui/dica";
+import { ROTULO_MODELO, motivoOpcoesTravadas } from "@/lib/orcamentos/documento-opcoes";
 import { ConverterContrato } from "@/components/orcamento/converter-contrato";
 import { GerarContrato } from "@/components/orcamento/gerar-contrato";
 import { PlanosDaProposta } from "@/components/pmoc/planos-da-proposta";
@@ -48,7 +48,7 @@ import { RegistrarAprovacao } from "@/components/orcamento/aprovacao-equipe";
 import { LABELS_STATUS_OS, formatarData } from "@/lib/utils";
 import { pedidoDosOrcamentos } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
-import { ClipboardList, ExternalLink, CheckCircle2, FileSignature } from "lucide-react";
+import { ClipboardList, ExternalLink, CheckCircle2, FileSignature, Pencil } from "lucide-react";
 import { ElaborarComIA } from "@/components/orcamento/elaborar-com-ia";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { MSG_CANCELADO } from "@/lib/ia/orcamento/rota";
@@ -109,6 +109,11 @@ export default async function OrcamentoDetalhePage({
   const aprovadorPortal = orcamento.aprovadoPorContatoId
     ? await prisma.contatoCliente.findFirst({ where: { id: orcamento.aprovadoPorContatoId, empresaId }, select: { nome: true } })
     : null;
+  // Cliente aprovou (celular): os contatos do cliente, com o principal primeiro, só para quem aprova
+  const contatos = !pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role) ? [] : await prisma.contatoCliente.findMany({
+    where: { empresaId, clienteId: orcamento.contratante?.id ?? orcamento.clienteId, ativo: true }, select: { nome: true, principal: true },
+    orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 4,
+  });
   // QA-18: "Reenviar por e-mail" só depois de um envio por e-mail (copiar o link ou o WhatsApp não contam)
   const jaEnviadoPorEmail = (await prisma.orcamentoEvento.count({ where: { orcamentoId: id, empresaId, tipo: "ENVIADO_EMAIL" } })) > 0;
 
@@ -117,11 +122,7 @@ export default async function OrcamentoDetalhePage({
   // A venda aprovada se edita sem nota nem recebimento (a tela de edição confere e diz o motivo quando não dá)
   const podeEditarVenda = orcamento.status === "APROVADO" && !!orcamento.dataVenda
     && pode(session.user.permissoes, "orcamentos", "editar", session.user.role) && pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role);
-  const [pedidos, precosTabela] = await Promise.all([
-    pedidoDosOrcamentos(empresaId, [orcamento.id]),
-    // O lápis da linha: sem "Alterar preço de tabela", o item da tabela do cliente não mostra o campo de preço
-    precosDaTabelaDoCliente(empresaId, orcamento.clienteId),
-  ]);
+  const pedidos = await pedidoDosOrcamentos(empresaId, [orcamento.id]);
   const u = session.user;
   // Conta a receber do orçamento aprovado (o outro lado do vínculo): só para quem vê o financeiro
   const contasReceber = pode(u.permissoes, "financeiro", "visualizar", u.role) ? await contasVinculadas(empresaId, { orcamentoId: orcamento.id }) : [];
@@ -195,7 +196,13 @@ export default async function OrcamentoDetalhePage({
         {/* No escritório o botão está no topo; no celular o topo só tem ícones, então o próximo passo fica aqui */}
         {podeRegistrarAprovacao && <div className="lg:hidden"><RegistrarAprovacao orcamentoId={orcamento.id} mostrar /></div>}
         <section className="card-padded" data-dados-orcamento>
-          <h3 className="card-title mb-4">{orcamento.dataVenda ? "Identificação" : "Dados do orçamento"}</h3>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h3 className="card-title">{orcamento.dataVenda ? "Identificação" : "Dados do orçamento"}</h3>
+            {/* Um jeito só de editar, como no Conta Azul: o formulário inteiro */}
+            {(podeEditar || podeEditarVenda) && (
+              <Link href={`/orcamentos/${orcamento.id}/editar`} className="btn-outline !px-3 !py-1.5" data-editar-dados><Pencil className="w-3.5 h-3.5" aria-hidden /> Editar</Link>
+            )}
+          </div>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
             <Campo rotulo="Número"><span className="font-mono">{orcamento.codigo}</span></Campo>
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
@@ -204,6 +211,14 @@ export default async function OrcamentoDetalhePage({
             {(orcamento.validadeEm || !orcamento.dataVenda) && <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>}
             <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo)}</span></Campo>
             <Campo rotulo="Condição de pagamento"><span data-condicao-pagamento-detalhe>{rotuloCondicaoPagamento(orcamento.tipo, orcamento.parcelas)}</span></Campo>
+            {/* Field: o modelo do documento que o cliente vê (link, impressão e PDF) */}
+            <Campo rotulo="Modelo" dica="Vale no link do cliente, na impressão e no PDF. Sem a lista de materiais, cada serviço sai em uma linha.">
+              {/* Contrato e materiais cobrados à parte não têm lista dentro do serviço: um modelo só */}
+              {ehProposta || orcamento.cobrancaMateriais === "A_PARTE" ? <span data-modelo-documento="unico">{ROTULO_MODELO.PADRAO}</span> : (
+                <ModeloDocumentoCampo orcamentoId={orcamento.id} inicial={{ mostrarMateriais: orcamento.mostrarMateriais }} podeEditar={podeEditarMarcas}
+                  travado={vencido ? MOTIVO_REABRA : motivoOpcoesTravadas(orcamento.status)} />
+              )}
+            </Campo>
             <Campo rotulo="Criado por">{orcamento.criadoPor.nome} · {formatarData(orcamento.criadoEm)}</Campo>
             <div className="sm:col-span-2">
               <Campo rotulo="Marcadores">
@@ -217,17 +232,6 @@ export default async function OrcamentoDetalhePage({
           <div className="mt-4 pt-4 border-t border-surface-border">
             <VendedorDoOrcamento orcamentoId={orcamento.id} vendedor={orcamento.vendedor} podeTrocar={podeTrocarVendedor} opcoes={vendedorOpcoes} />
           </div>
-          {/* Leva D: o que o cliente vê no link, na impressão e no PDF */}
-          {!ehProposta && orcamento.cobrancaMateriais !== "A_PARTE" && (
-            <div className="mt-4">
-              <OpcoesDocumento
-                orcamentoId={orcamento.id}
-                inicial={{ mostrarMateriais: orcamento.mostrarMateriais }}
-                podeEditar={pode(u.permissoes, "orcamentos", "editar", u.role)}
-                travado={vencido ? MOTIVO_REABRA : motivoOpcoesTravadas(orcamento.status)}
-              />
-            </div>
-          )}
         </section>
 
         {dadosDaVenda}
@@ -334,7 +338,7 @@ export default async function OrcamentoDetalhePage({
         <PropostaDocumento orcamento={orcamento} empresa={empresa} cliente={orcamento.cliente} responsavelTecnico={orcamento.responsavelTecnico} equipamentos={equipamentos} />
       ) : (
         // Parte 18c: Produtos, Serviços e Despesas, com Subtotal, Desconto e Total (o documento do cliente fica no PDF e no link)
-        <ItensOrcamento orcamento={orcamento} podeEditar={podeEditar} faturado={temFaturas} naTabela={[...precosTabela.keys()]}
+        <ItensOrcamento orcamento={orcamento} podeEditar={podeEditar} faturado={temFaturas}
           travado={vencido ? MOTIVO_REABRA : null} />
       )}
     </div>
@@ -425,6 +429,7 @@ export default async function OrcamentoDetalhePage({
         abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) }]}
         topo={{
           id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda, venda: !!orcamento.dataVenda,
+          contatos,
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}
         compartilhar={
@@ -441,10 +446,10 @@ export default async function OrcamentoDetalhePage({
   );
 }
 
-function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+function Campo({ rotulo, dica, children }: { rotulo: string; dica?: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs font-semibold text-ink-muted mb-1">{rotulo}</dt>
+      <dt className="text-xs font-semibold text-ink-muted mb-1">{rotulo}{dica && <Dica texto={dica} rotulo={rotulo} className="ml-1" />}</dt>
       <dd className="text-ink">{children}</dd>
     </div>
   );

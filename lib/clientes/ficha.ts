@@ -24,6 +24,9 @@ export interface ClienteDaFicha {
   nome: string;
   nomeFantasia?: string | null;
   cpfCnpj?: string | null;
+  codigo?: string | null;
+  rg?: string | null;
+  dataNascimento?: Date | string | null;
   inscricaoEstadual?: string | null;
   inscricaoMunicipal?: string | null;
   inscricaoSuframa?: string | null;
@@ -58,6 +61,9 @@ export interface ContatoDaFicha {
 const INDICADOR_IE: Record<string, string> = { CONTRIBUINTE: "Contribuinte", ISENTO: "Isento", NAO_CONTRIBUINTE: "Não contribuinte" };
 const texto = (v: string | null | undefined) => (typeof v === "string" ? v.trim() : "");
 
+/** Coluna DATE (o dia, sem fuso) para dd/mm/aaaa */
+const diaParaTela = (v: Date | string) => (v instanceof Date ? v.toISOString() : v).slice(0, 10).split("-").reverse().join("/");
+
 /** Só as linhas com valor: a ficha não mostra campo vazio. */
 function linhas(pares: [string, string | null | undefined][]): LinhaFicha[] {
   return pares.map(([rotulo, v]) => ({ rotulo, valor: texto(v) })).filter((l) => l.valor !== "");
@@ -83,6 +89,9 @@ export function secoesDaFicha(c: ClienteDaFicha): SecaoFicha[] {
       ["País", estrangeira ? c.pais : ""],
       [pf ? "Nome completo" : "Razão social", c.nome],
       [pf ? "Apelido" : "Nome fantasia", c.nomeFantasia],
+      ["Código", c.codigo],
+      ["RG", pf ? c.rg : ""],
+      [pf ? "Data de nascimento" : "Data de abertura", c.dataNascimento ? diaParaTela(c.dataNascimento) : ""],
     ]) },
     { id: "endereco", titulo: "Endereço principal", linhas: linhas([["Endereço", enderecoPrincipalEmUmaLinha(c)]]) },
     { id: "fiscal", titulo: "Informações fiscais", linhas: linhas([

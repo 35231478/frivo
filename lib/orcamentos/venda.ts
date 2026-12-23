@@ -8,9 +8,17 @@ import { vencimentoAvulso } from "@/lib/faturamento/fatura";
 export const MAX_OBSERVACAO_PAGAMENTO = 1000;
 export const MAX_OBSERVACAO_NOTA = 500;
 
+/** Até quantos caracteres se digita em cada campo (os do Field), com o contador embaixo. O texto antigo mais longo continua valendo */
+export const LIMITES_CAMPOS = { numero: 50, nome: 150, descricao: 5000 } as const;
+export const contador = (texto: string | null | undefined, limite: number) => `${(texto ?? "").length}/${limite}`;
+
 export type ModoVenda = "ORCAMENTO" | "AVULSA" | "RECORRENTE";
-/** Situação da negociação (só na venda avulsa): aprovada gera a OS e a cobrança ao salvar; em andamento só grava */
+/** Situação da negociação: aprovada gera a OS e a cobrança (ou o contrato, na recorrente) ao salvar; em andamento só grava */
 export type SituacaoVenda = "APROVADA" | "EM_ANDAMENTO";
+
+/** A situação com que o formulário abre: a venda nova já aprovada; o orçamento (e tudo que já existe) em andamento */
+export const situacaoPadrao = (modo: ModoVenda, podeAprovar: boolean, retomar: boolean): SituacaoVenda =>
+  (modo !== "ORCAMENTO" && podeAprovar && !retomar ? "APROVADA" : "EM_ANDAMENTO");
 
 /** O título da tela muda com o tipo, como no Conta Azul */
 export function tituloDoFormulario(mode: "novo" | "editar", modo: ModoVenda, codigo?: string | null): string {

@@ -109,8 +109,12 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Painel e Painel financeiro · Este bloco | `components/dashboard/ui.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Painel e Painel financeiro · Seções | `components/dashboard/secoes.tsx` | sim: “Nenhuma conta cadastrada.” | sem pesquisa | página | página |
 | Relatório de manutenções · Contratos | `components/contratos/relatorio-contratos-client.tsx` | a mesma do período | sim | página | página |
+| Relatórios · aba pontuacao | `components/relatorios-operacional/aba-pontuacao.tsx` | sim: “Nenhum formulário vale pontos.” | sim | página | página |
+| Relatórios · aba prazos | `components/relatorios-operacional/aba-prazos.tsx` | a mesma do período | sim | página | página |
 | Relatórios · Colaboradores | `components/relatorios-operacional/aba-colaboradores.tsx` | a mesma do período | sim | página | página |
 | Relatórios · Lista do número | `components/relatorios-operacional/lista-numero.tsx` | a mesma do período | sim | página | página |
+| Relatórios · tabela formularios | `components/relatorios-operacional/tabela-formularios.tsx` | não se aplica: a tela que abre a tabela mostra o caso | sem pesquisa | página | página |
+| Relatórios · tabelas lista | `components/relatorios-operacional/tabelas-lista.tsx` | não se aplica: a tela que abre a tabela mostra o caso | sem pesquisa | página | página |
 | Relatórios | `components/financeiro/relatorios-view.tsx` | sim: “Nenhum relatório favorito.” | sem pesquisa | página | página |
 | Várias telas · Cabeçalho do relatório | `components/relatorio/cabecalho-relatorio.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Várias telas · Gráfico mensal | `components/relatorios/grafico-mensal.tsx` | a mesma do período | sim | página | página |
@@ -233,11 +237,12 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Orçamento | `app/(dashboard)/orcamentos/[id]/page.tsx` | sim: “Nenhuma OS gerada.” | sem pesquisa | página | página |
 | Orçamento e Orçamentos · Ciclo | `components/orcamento/ciclo-orcamento.tsx` | sim: “Nenhum envio registrado.” | sem pesquisa | página | página |
 | Orçamentos · Topo da lista | `components/orcamento/topo-lista-orcamentos.tsx` | sim: “Nada para escolher.” | sim | página | página |
+| Orçamentos · vistorias sem orcamento | `components/orcamento/vistorias-sem-orcamento.tsx` | sim: “Nenhuma vistoria sem orçamento.” | sim | página | página |
 | Orçamentos | `app/(dashboard)/orcamentos/page.tsx` | sim: “Nenhum orçamento cadastrado.” | sim | página | página |
 | Ordem de serviço · Dados do orçamento | `components/os/os-novo-orcamento.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Ordem de serviço · Notas da OS | `components/os/os-notas-para-orcamento.tsx` | não se aplica: cada parte só aparece quando existe | sem pesquisa | sim | sim |
 | Ordem de serviço · Orçamentos | `components/os/os-orcamentos-vinculados.tsx` | sim: “Nenhum orçamento adicionado.” | sem pesquisa | página | sim |
-| Ordem de serviço · OS orçamento | `components/os/os-orcamento.tsx` | sim: “Nenhum item na OS.” | sem pesquisa | página | página |
+| Ordem de serviço · OS orçamento | `components/os/os-orcamento.tsx` | sim: “Nenhum item na OS.” | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o item continua editável |
 | Ordem de serviço · OS pendencia orçamento | `components/os/os-pendencia-orcamento.tsx` | não se aplica: o cartão só aparece quando há pendência | sem pesquisa | página | não se aplica: aviso a mais na OS: a pendência continua em Pendências |
 | Proposta | `app/(impressao)/licitacoes/[id]/proposta/page.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Reajustes a aplicar · Reajustes | `components/contratos/reajustes-view.tsx` | sim: “Nenhum reajuste para decidir.” | sem pesquisa | página | página |
@@ -257,31 +262,35 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 |---|---|---|---|---|---|
 | A devolver | `app/(dashboard)/estoque/devolucao/page.tsx` | sim: “Nada a devolver.” | sem pesquisa | página | página |
 | A separar | `app/(dashboard)/estoque/separacao/page.tsx` | sim: “Nada a separar.” | sem pesquisa | página | página |
+| Compras · lista compras | `components/compras/lista-compras.tsx` | sim: “Nenhuma compra cadastrada.” | sim | página | página |
 | Conferência da contagem · Conferência | `components/estoque/contagem/conferencia.tsx` | sim: “Nenhuma diferença.” | sem pesquisa | página | página |
 | Contagens de estoque | `app/(dashboard)/estoque/contagens/page.tsx` | sim: “Nenhuma contagem feita.” | sem pesquisa | página | página |
 | Contar estoque · Contagem | `components/estoque/contagem/contar.tsx` | não se aplica: não é lista | sim | sim | sim |
+| Editar compra e Nova compra · form compra | `components/compras/form-compra.tsx` | sim: “Nenhuma nota vinculada.” | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Estoque · Giro e curva ABC | `components/estoque/giro-abc-view.tsx` | a mesma do período | sim | página | página |
 | Estoque · Movimentações | `components/estoque/movimentacoes-view.tsx` | a mesma do período | sim | página | página |
 | Estoque | `app/(dashboard)/estoque/page.tsx` | sim: “Nenhum produto no estoque.” | sim | página | página |
 | Estoque dos veículos | `app/(dashboard)/estoque/veiculos/page.tsx` | sim: “Nenhum veículo cadastrado.” | sem pesquisa | página | página |
-| Etiquetas de produto · Etiquetas | `app/(dashboard)/configuracoes/produtos/etiquetas/etiquetas-client.tsx` | sim: “Nenhum produto selecionado para a etiqueta.” | sem pesquisa | página | página |
+| Etiquetas de produto · etiquetas | `app/(dashboard)/configuracoes/produtos/etiquetas/etiquetas-client.tsx` | sim: “Nenhum produto selecionado para a etiqueta.” | sem pesquisa | página | página |
 | Extrato do estoque | `app/(dashboard)/estoque/[produtoId]/page.tsx` | sim: “Nenhuma movimentação registrada.” | sim | página | página |
 | Materiais do serviço | `components/servicos/secao-materiais-servico.tsx` | sim: “Nenhum material padrão.” | sem pesquisa | página | sim |
 | Material por equipamento | `components/servicos/secao-material-equipamento.tsx` | sim: “Nenhum material do campo.” | sem pesquisa | página | sim |
 | Nota de compra · Conciliação da nota | `components/compras/conciliacao-nota.tsx` | não se aplica: a nota sempre tem item | sem pesquisa | página | não se aplica: a pesquisa do produto repete a cada letra |
 | Nota de compra | `app/(dashboard)/estoque/notas/[id]/page.tsx` | não se aplica: a nota sempre tem item | sem pesquisa | página | página |
 | Notas de compra · Nota | `components/compras/gaveta-nota.tsx` | não se aplica: a nota sempre tem item | sem pesquisa | sim | sim |
-| Notas de compra | `app/(dashboard)/estoque/notas/page.tsx` | sim: “Nenhuma nota importada.” | sim | página | página |
+| Notas de compra | `app/(dashboard)/estoque/notas/page.tsx` | sim: “Nenhuma … importada.” | sim | página | página |
 | Notas de compra | `components/compras/notas-lista.tsx` | não se aplica: está na página de Notas de compra | sem pesquisa | página | página |
 | Orçamento · Pedidos de compra | `components/compras/compras-secao.tsx` | sim: “Nenhum pedido de compra.” | sem pesquisa | sim | sim |
 | Pedido de compra · Cotações | `components/compras/cotacoes-pedido.tsx` | sim: “Nenhuma cotação neste pedido.” | sim | página | página |
 | Pedido de compra · Documento | `components/compras/pedido-compra-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Pedido de compra e Pedidos de compra · Painel do pedido | `components/compras/pedido-painel.tsx` | sim: “Nenhum registro.” | sem pesquisa | página | página |
-| Pedido de compra e Pedidos de compra · Receber | `components/compras/receber-compra.tsx` | não se aplica: o pedido sempre tem item | sem pesquisa | página | página |
-| Pedidos de compra | `app/(dashboard)/compras/pedidos/page.tsx` | sim: “Nenhum pedido de compra cadastrado.” | sim | página | página |
-| Pedidos recorrentes | `components/compras/recorrentes-lista.tsx` | sim: “Nenhum pedido recorrente cadastrado.” | sem pesquisa | página | página |
+| Pedido de compra e Pedidos de compra · Receber | `components/compras/receber-compra.tsx` | não se aplica: o pedido sempre tem item | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
+| Produtos · fotos produto | `components/produtos/fotos-produto.tsx` | sim: “Nenhuma foto.” | sem pesquisa | página | sim |
 | Produtos · Reajustes | `components/produtos/acoes-produtos.tsx` | sim: “Nenhum reajuste feito.” | sem pesquisa | sim | sim |
+| Produtos · regras fiscais produto | `components/produtos/regras-fiscais-produto.tsx` | sim: “Nenhuma regra fiscal alcança este produto.” | sem pesquisa | página | sim |
+| Produtos · situacao kit | `components/produtos/situacao-kit.tsx` | não se aplica: o kit sempre tem item | sem pesquisa | sim | sim |
 | Separar material · Separação da OS | `components/estoque/separacao-os.tsx` | sim: “Nenhum material nos itens desta OS.” | sem pesquisa | página | página |
+| Serviços · replicar impostos | `components/servicos/replicar-impostos.tsx` | sim: “Nenhum outro serviço cadastrado.” | sim | página | sim |
 | Variações | `components/produtos/variacoes-produto.tsx` | não se aplica: as variações nascem dos atributos escolhidos | sem pesquisa | sim | sim |
 | Várias telas · Cidades | `components/servicos/servico-municipios.tsx` | sim: “Nenhuma cidade com regra própria.” | sem pesquisa | página | sim |
 
@@ -302,7 +311,6 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Confirmar manutenção | `components/retornos/confirmar-manutencao.tsx` | sim: “Nenhuma manutenção para confirmar.” | sem pesquisa | página | página |
 | Conversas | `components/chat/conversas-escritorio.tsx` | sim: “Nenhum colaborador com acesso ao app.” | sim | sim | sim |
 | Conversas e App · Conversa | `components/chat/conversa.tsx` | sim: “Nenhuma mensagem.” | sem pesquisa | sim | sim |
-| Cumprimento de prazos · Cumprimento | `components/prazos/cumprimento-client.tsx` | a mesma do período | sim | página | página |
 | Etapas com prazo | `app/(dashboard)/ordens/etapas/page.tsx` | sim: “Nenhuma etapa com prazo.” | sim | página | página |
 | Executar atividade · Equipamentos | `components/os/seletor-equipamentos.tsx` | sim: “Todos os equipamentos deste local já estão na atividade.” | sim | página | sim |
 | Executar atividade · Execução | `components/os/atividade-execucao.tsx` | sim: “Nenhum equipamento nesta atividade.” | sem pesquisa | página | sim |
@@ -336,6 +344,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Pendências | `app/(dashboard)/pendencias/page.tsx` | sim: “Nenhuma pendência hoje.” | sem pesquisa | página | página |
 | Pendências técnicas · Pendências | `components/ocorrencias/painel-ocorrencias.tsx` | sim: “abertas” | sim | sim | sim |
 | PMOC e Novo PMOC · Ocorrências | `components/pmoc/pmoc-ocorrencias.tsx` | sim: “Nenhuma ocorrência registrada neste plano.” | sim | sim | sim |
+| Relatórios · tabela cumprimento | `components/prazos/tabela-cumprimento.tsx` | não se aplica: a tela que abre a tabela mostra o caso | sem pesquisa | página | página |
 | Retornos previstos | `app/(dashboard)/retornos/page.tsx` | sim: “Nenhum retorno previsto.” | sim | página | página |
 | Várias telas · Atendimento | `components/clientes/atividades-cliente.tsx` | sim: “Nenhuma atividade para este cliente.” | sem pesquisa | sim | sim |
 | Várias telas · Atendimento do cliente | `components/forms/atendimento-cliente.tsx` | sim: “Nenhuma ordem de serviço para este cliente.” | sim | sim | sim |
@@ -452,7 +461,6 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Assinaturas · Histórico | `components/assinatura/painel-assinaturas.tsx` | sim: “Nenhum registro.” | sem pesquisa | sim | sim |
 | Assinaturas · Usos | `components/assinatura/cupons-dono.tsx` | sim: “Nenhuma empresa usou este cupom.” | sem pesquisa | sim | sim |
 | Banco Inter | `components/config/bancos/gaveta-inter.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
-| Catálogo | `components/cadastros/editores/editor-tabela-preco.tsx` | sim: “Nenhum item com preço próprio.” | sim | página | sim |
 | Checklists de veículo · Modelos | `components/config/checklist-templates-client.tsx` | sim: “inativos” | sim | sim | sim |
 | Conexão do WhatsApp | `components/config/whatsapp-config-client.tsx` | não se aplica: a situação diz "Nenhum número conectado" | sem pesquisa | página | sim |
 | Configuração do portal | `components/config/portal-config-client.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
@@ -470,7 +478,6 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Impressão da OS | `components/config/impressao-os-client.tsx` | sim: “Nenhum tipo de OS ativo.” | sem pesquisa | página | página |
 | Integrações bancárias | `components/config/integracoes-bancarias.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Itaú | `components/config/bancos/gaveta-itau.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
-| Kits de material · Itens | `components/cadastros/editores/editor-kit-material.tsx` | sim: “Nenhum item neste kit.” | sem pesquisa | sim | sim |
 | Mensagens · Variáveis | `components/config/variaveis-mensagem.tsx` | não se aplica: todo modelo tem variável | sem pesquisa | página | página |
 | Meu perfil · Avisos por e-mail | `components/perfil/notificacoes-email.tsx` | sim | sem pesquisa | página | sim |
 | Modelos de e-mail | `components/config/email-templates-client.tsx` | sim: “Nenhum modelo próprio.” | sem pesquisa | sim | sim |
@@ -479,6 +486,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Plano e faturamento · Histórico de pagamento | `components/assinatura/historico-pagamento.tsx` | sim: “Nenhum pagamento registrado.” | sem pesquisa | página | não se aplica: a cobrança vem com a página; a leitura é do link da nota, e a linha avisa |
 | Preferências do WhatsApp | `components/config/whatsapp-preferencias.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Rotinas | `app/(dashboard)/admin/rotinas/page.tsx` | não se aplica: as rotinas aparecem sempre | sem pesquisa | página | página |
+| Tabelas de preços · itens tabela preco | `components/cadastros/editores/itens-tabela-preco.tsx` | sim: “Nenhum item com preço próprio.” | sim | página | sim |
 | Tipos de equipamento · Checklist | `components/cadastros/editores/checklist-tipo.tsx` | sim: “Nenhum tipo de OS cadastrado.” | sem pesquisa | sim | sim |
 | Usuários · Acesso | `components/cadastros/editores/editor-usuario.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Várias telas · Anexos | `components/cadastros/anexos-fornecedor.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |

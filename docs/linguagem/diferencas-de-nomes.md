@@ -127,8 +127,8 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 
 | Tela | Conta Azul | Frivo | Resultado |
 |---|---|---|---|
-| Produtos, coluna e campo (doc) | Preço de venda | Valor padrão | **Corrigido** (13), também no cadastro rápido e no reajuste em lote |
-| Serviços, coluna e campo | Falta print | Valor padrão | Fica até o print |
+| Produtos, campo | Valor de venda | Valor padrão | **Corrigido** pela sessão Cadastros (Pacote R), também no cadastro rápido; a coluna é Valor (R$) |
+| Serviços, campo | Valor de venda | Valor padrão | **Corrigido** pela sessão Cadastros (Pacote R) |
 | Produtos e Estoque, coluna (doc) | SKU | Cód. | **Corrigido** (14): SKU nas listas, na contagem e na etiqueta. No cadastro do produto o campo se chama Código (SKU); ele chega com o 35231478/frivo#1497 |
 | Produtos, coluna (doc) | Formato, Estoque disponível, Situação | Formato, Disponível (no Estoque), abas Ativos, Inativos e Todos | Igual no nome |
 | Estoque, título (doc) | Situação de estoque | Estoque | Fica: menu aprovado em 16/12 |

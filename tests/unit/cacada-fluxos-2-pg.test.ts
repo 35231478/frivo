@@ -159,7 +159,8 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
     const outra = await chamar("contratos/[id]", "PUT", { id }, { ...corpo, itens: item(1100), versao: aberta });
     expect(outra.status).toBe(200);
     const antiga = await chamar("contratos/[id]", "PUT", { id }, { ...corpo, observacoes: "Portaria 24 h", versao: aberta });
-    expect([antiga.status, antiga.json.erro]).toEqual([409, "O contrato foi alterado por outra pessoa enquanto estava aberto. Recarregue para ver a versão atual."]);
+    expect([antiga.status, antiga.json.mudou]).toEqual([409, true]);
+    expect(antiga.json.erro).toMatch(/^Alterado por Ana às \d{2}:\d{2}\. .*1\.100,00/);
     expect(Number((await prisma.contrato.findUnique({ where: { id } })).valorMensal)).toBe(1100);
     // "Salvar e continuar": a resposta traz a versão nova. Trocar a situação não barra quem edita
     await chamar("contratos/[id]/status", "PATCH", { id }, { status: "SUSPENSO" });

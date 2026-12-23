@@ -27,3 +27,24 @@ export function telefoneDaLista(
   const texto = digitos.length === 10 || digitos.length === 11 ? formatarTelefone(digitos) : numero;
   return { texto, href, whatsapp: ehWhatsapp, contato: doContato ? (contato?.nome ?? "").trim() || null : null };
 }
+
+/** As colunas em que clientes e fornecedores entram na MESMA ordem, pelo valor que aparece na linha */
+const COLUNAS_DA_ORDEM_UNICA = ["documento", "email", "telefone", "situacao"] as const;
+export type ColunaDaOrdemUnica = (typeof COLUNAS_DA_ORDEM_UNICA)[number];
+export const ehColunaDaOrdemUnica = (c: string | null | undefined): c is ColunaDaOrdemUnica => (COLUNAS_DA_ORDEM_UNICA as readonly string[]).includes(c ?? "");
+
+export interface CadastroParaOrdem { documento?: string | null; email?: string | null; telefone?: string | null; ativo: boolean }
+
+/**
+ * A ordem por CPF/CNPJ, E-mail, Telefone ou Situação (Ativo antes de Inativo, como o texto). Sem o valor, a linha fica no
+ * fim nos dois sentidos. A lista chega na ordem do nome, que vale no empate.
+ */
+export function ordenarPorColuna<T extends CadastroParaOrdem>(linhas: readonly T[], coluna: ColunaDaOrdemUnica, dir: "asc" | "desc"): T[] {
+  const valor = (l: T) => (coluna === "situacao" ? (l.ativo ? "Ativo" : "Inativo")
+    : coluna === "email" ? (l.email ?? "").trim().toLowerCase() : (l[coluna] ?? "").replace(/\D/g, "") || (l[coluna] ?? "").trim());
+  const sinal = dir === "desc" ? -1 : 1;
+  return linhas.map((l) => ({ l, v: valor(l) })).sort((a, b) => {
+    if (!a.v || !b.v) return a.v ? -1 : b.v ? 1 : 0;
+    return a.v === b.v ? 0 : a.v < b.v ? -sinal : sinal;
+  }).map((x) => x.l);
+}

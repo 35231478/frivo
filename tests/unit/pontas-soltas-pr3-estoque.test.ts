@@ -167,7 +167,7 @@ describe("E11: nota lançada com o Financeiro desligado", () => {
   it("ligado: a frase e o cartão de contas como antes", async () => {
     est.modulos = { financeiro: true };
     const html = await abrir();
-    expect(html).toContain("Nota lançada: 1 entrada no estoque e 0 contas a pagar.");
+    expect(html).toContain("Nota lançada: 1 entrada no estoque, sem conta a pagar.");
     expect(html).toMatch(/Contas a pagar · R\$\s0,00/);
     expect(html).toContain("data-contas-da-nota");
     expect(html.match(/data-pedido-da-conta/g)).toHaveLength(1);

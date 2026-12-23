@@ -55,8 +55,8 @@ describe("a) orçamentos: a validade que passou se chama Vencido — em toda a �
   });
 
   it("card, filtro e selo usam a mesma palavra", () => {
-    expect(fonte("components/orcamento/orcamentos-periodo.tsx")).toContain('rotulo: "Vencidos"');
-    expect(fonte("components/orcamento/painel-totais-orcamentos.tsx")).toContain('rotulo: "Vencidos"');
+    // Os quadros são os quatro do Conta Azul; o link antigo ?card=VENCIDO continua com o nome na etiqueta
+    expect(fonte("components/orcamento/orcamentos-periodo.tsx")).toContain('VENCIDO: "Vencidos"');
     expect(fonte("app/(publico)/orcamento/[token]/page.tsx")).toContain('titulo="Orçamento vencido"');
   });
 });

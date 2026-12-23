@@ -114,7 +114,7 @@ async function escolher(sel: HTMLSelectElement | null, v: string) {
   await esperar();
 }
 async function adicionarServico() {
-  await digitar($("input[placeholder='Pesquisar serviço por nome ou código...']"), "Limpe");
+  await digitar($("input[placeholder='Pesquisar serviço ou produto por nome ou código...']"), "Limpe");
   await clicar($$("button").find((b) => b.textContent?.includes("Limpeza de split")));
 }
 async function salvar() {

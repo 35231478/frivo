@@ -11,6 +11,7 @@
  *  - A devolução ao fornecedor sai pelo custo da compra e abate o valor dela nas parcelas em aberto.
  */
 import { z } from "zod";
+import { parcelasSchema, FORMAS_PAGAMENTO } from "@/lib/compras/movimento";
 import { dividir, somarDias, somarMeses, type Intervalo } from "@/lib/compras/parcelas";
 
 export const MAX_PARCELAS_RECEBIMENTO = 48;
@@ -77,6 +78,7 @@ const numero = (msg: string) => z.preprocess((v) => {
 }, z.number({ required_error: msg, invalid_type_error: msg }).finite(msg));
 const valorOpcional = (rotulo: string) => numero(`${rotulo} inválido.`).refine((n) => n >= 0, `${rotulo} não pode ser negativo.`).optional();
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe o vencimento da primeira parcela.");
+const idOpcional = z.string().max(64).optional().nullable();
 
 export const recebimentoSchema = z.object({
   itens: z.array(z.object({
@@ -88,11 +90,22 @@ export const recebimentoSchema = z.object({
   desconto: valorOpcional("Desconto"),
   descontoPercentual: numero("Desconto inválido.").refine((n) => n >= 0 && n <= 100, "O desconto em % vai de 0 a 100.").optional(),
   parcelas: z.number().int().min(1, "Ao menos 1 parcela.").max(MAX_PARCELAS_RECEBIMENTO, `No máximo ${MAX_PARCELAS_RECEBIMENTO} parcelas.`).default(1),
-  primeiroVencimento: dia,
+  /** Com `planoParcelas`, não precisa */
+  primeiroVencimento: dia.optional(),
+  /** Nova compra: cada parcela com o vencimento e o valor próprios (vale no lugar de parcelas + 1º vencimento + intervalo) */
+  planoParcelas: parcelasSchema.optional(),
+  /** Quando chegou ("AAAA-MM-DD" e "HH:MM"); sem a data, agora */
+  data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data de recebimento.").optional(),
+  hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Informe a hora de recebimento.").optional(),
+  /** Sem mandar, valem os do pedido e, sem eles, o padrão do fornecedor (categoria e centro) e a conta padrão */
+  formaPagamento: z.enum(FORMAS_PAGAMENTO).optional().nullable(),
+  contaBancariaId: idOpcional, categoriaId: idOpcional, centroCustoId: idOpcional,
+  /** Não gerar conta a pagar (sem mandar, vale o do pedido) */
+  gerarFinanceiro: z.boolean().optional(),
   /** "mensal" (padrão) ou o número de dias entre as parcelas */
   intervalo: z.union([z.literal("mensal"), z.number().int().min(1).max(365)]).default("mensal"),
   observacao: z.string().trim().max(500, "Observação: no máximo 500 caracteres.").optional(),
-}).strict();
+}).strict().refine((d) => !!d.planoParcelas || !!d.primeiroVencimento || d.gerarFinanceiro === false, { message: "Informe o vencimento da primeira parcela.", path: ["primeiroVencimento"] });
 export type CorpoRecebimento = z.infer<typeof recebimentoSchema>;
 
 export const devolucaoFornecedorSchema = z.object({

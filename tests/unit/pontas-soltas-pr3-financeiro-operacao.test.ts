@@ -174,7 +174,7 @@ describe("O13: a ajuda da lista de orçamentos", () => {
 describe("O14: a aba Atendimento da edição do cliente traz as conversas do WhatsApp da ficha", () => {
   const CONVERSAS = [{ id: "w1", titulo: "Maria (Recepção)", situacao: "ABERTA", ultimaMensagemEm: "2026-12-04T13:00:00.000Z", previa: "Bom dia" }];
   const args = { params: Promise.resolve({ id: "c1" }), searchParams: Promise.resolve({}) };
-  const propsDe = (el: any) => (el.props.initialData ? el.props : el.props.children.props);
+  const propsDe = (el: any): any => (el.props.initialData ? el.props : propsDe(el.props.children)); // a edição está dentro da tela cheia e do aviso de sair
 
   beforeEach(() => {
     ficha.atual = { dados: { id: "c1" }, valorEmAtraso: 0, totalProximos30Dias: 0, perdas12m: { quantidade: 0, valor: 0 }, satisfacao: null };

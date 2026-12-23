@@ -5,6 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PageHeader } from "@/components/ui/page-header";
 import { join } from "node:path";
 
 const ler = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -27,11 +30,15 @@ describe("app do gestor: área segura do iPhone", () => {
 
 describe("app do gestor: nada passa da borda", () => {
   it("o cabeçalho das telas de formulário (PageHeader) quebra a linha das ações em vez de empurrá-las para fora", () => {
-    const c = ler("components/ui/page-header.tsx");
-    expect(c).toMatch(/className="flex flex-wrap items-start justify-between/);
+    const html = renderToStaticMarkup(createElement(PageHeader, { title: "Novo orçamento", backHref: "/orcamentos", actions: createElement("button", null, "Criar orçamento") }));
+    const raiz = /^<div class="([^"]*)"/.exec(html)![1].split(" ");
+    expect(raiz).toContain("flex-wrap");
+    expect(raiz).not.toContain("flex-nowrap");
     // as ações não podem ser shrink-0 no celular: era isso que empurrava "Criar orçamento" para fora da tela
-    expect(c).toMatch(/data-acoes-cabecalho className="[^"]*max-sm:w-full sm:shrink-0/);
-    expect(c).not.toMatch(/<div className="flex items-center gap-2 shrink-0">\{actions\}/);
+    const acoes = /data-acoes-cabecalho="[^"]*" class="([^"]*)"/.exec(html)![1].split(" ");
+    expect(acoes).toEqual(expect.arrayContaining(["max-sm:w-full", "sm:shrink-0"]));
+    expect(acoes).not.toContain("shrink-0");
+    expect(acoes).not.toContain("max-sm:shrink-0");
   });
 });
 

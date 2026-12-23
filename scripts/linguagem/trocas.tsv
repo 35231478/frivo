@@ -146,7 +146,6 @@ nomes	Calendário de OS	Agenda de OS	*
 nomes	Calendário do mês com as ordens de serviço de cada técnico	Agenda do mês com as ordens de serviço de cada técnico	*
 nomes	Cancelar estas etapas?	Os prazos destas etapas deixam de contar na OS. Esta ação não pode ser desfeita.	*
 nomes	Cancelar este boleto no 	Cancelar o boleto no 	*
-nomes	Centro de custo	Nome	lib/cadastros/registro.ts
 nomes	Chat interno com o técnico pelo app, de todas as atividades da OS. Atualiza sozinha. O cliente não vê. A mesma conversa aparece em Conversas, no menu.	Chat interno com o técnico, de todas as atividades da OS; o cliente não vê. A mesma conversa aparece em Conversas, no menu.	*
 nomes	Cliente informou Urgente — Equipamento parado; escritório classificou como Normal.	Cliente informou Urgente: Equipamento parado; escritório classificou como Normal.	testes
 nomes	Cliente informou Urgente — Sala sem condição de uso; escritório classificou como Normal.	Cliente informou Urgente: Sala sem condição de uso; escritório classificou como Normal.	testes
@@ -667,7 +666,6 @@ nomes	Vale até	Data de término de vigência	components/cadastros/editores/regr
 nomes	Vale o vencimento de cada conta e a multa e os juros da empresa. O cliente recebe o boleto por e-mail, se tiver. A conta já com boleto, recebida, cancelada ou parcelada fica de fora, com o motivo.	Vale o vencimento de cada conta, com a multa e os juros da empresa, e o cliente com e-mail recebe o boleto. Conta já com boleto, recebida, cancelada ou parcelada fica de fora, com o motivo.	*
 nomes	Vale para as próximas despesas e aprovações. Sem nada configurado: sem limites, foto do cupom obrigatória e reembolso junto com o salário no 5º dia útil. Reembolso não é salário: a conta a pagar é do reembolso, separada da folha.	Sem nada configurado: sem limites, foto do cupom obrigatória e reembolso com o salário no 5º dia útil. O reembolso vira conta a pagar própria, separada da folha.	*
 nomes	Validade	Validade do orçamento	components/forms/orcamento-form.tsx
-nomes	Valor padrão	Preço de venda	testes
 nomes	Vazamento de gás	Vazamento de fluido refrigerante	*
 nomes	Veja onde sua equipe está.	Onde a equipe está.	*
 nomes	Vencendo — vence em 10 dias	Vencendo · vence em 10 dias	testes

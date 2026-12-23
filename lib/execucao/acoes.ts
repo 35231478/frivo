@@ -860,13 +860,19 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
   }
   // A26: o recado para a próxima equipe vai junto (quem conclui escreve)
   const recado = d.recadoProxima === undefined ? undefined : normalizarRecado(d.recadoProxima);
-  await prisma.atividadeOs.update({
-    where: { id: atividade.id },
+  // Dois envios juntos (dois técnicos, ou o app e o escritório): só um conclui e grava o histórico e o que vem depois
+  const { count } = await prisma.atividadeOs.updateMany({
+    where: { id: atividade.id, status: { notIn: ["CONCLUIDA", "CANCELADA"] } },
     data: {
       status: "CONCLUIDA", concluidaEm, ...(resumo !== undefined && { resumo }),
       ...(recado !== undefined && { recadoProxima: recado, recadoProximaPorId: recado ? ctx.usuarioId : null, recadoProximaEm: recado ? toque : null }),
     },
   });
+  if (!count) {
+    const agora = await prisma.atividadeOs.findUnique({ where: { id: atividade.id }, select: { status: true } });
+    if (agora?.status !== "CONCLUIDA") return erro(409, "Atividade cancelada: não pode ser concluída.");
+    return ok({ status: "CONCLUIDA", jaEstava: true });
+  }
   // D1: concluiu pausada (esqueceu de retomar): a pausa fecha na hora da conclusão
   await fecharPausaAoConcluir(atividade.id, concluidaEm, ctx.usuarioId);
   // Projetos (O-3): na OS de obra, o custo por hora de cada pessoa fica congelado (mudar o salário depois não muda o

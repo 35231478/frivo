@@ -246,7 +246,7 @@ describe.skipIf(!URL_PG)("Entrega ao contador (PostgreSQL real)", () => {
     expect(Buffer.from(r.bytes!.slice(0, 5)).toString("latin1")).toBe("%PDF-");
 
     const texto = await textoDoPdf(r.bytes!);
-    expect(texto).toContain("Ficha de Admissão");
+    expect(texto).toContain("FICHA DE ADMISSÃO");
     expect(texto).toContain("S-2200");
     for (const bloco of ["Identificação", "Documentos", "Endereço", "Contrato de trabalho", "Dependentes", "Dados bancários"]) {
       expect(texto, bloco).toContain(bloco);
@@ -374,20 +374,23 @@ describe.skipIf(!URL_PG)("Entrega ao contador (PostgreSQL real)", () => {
  * verdade, que é como o pdf-lib desenha.
  */
 describe("a tabela de dependentes cabe na folha", () => {
-  it("cada cabeçalho cabe na sua coluna", async () => {
-    const { PDFDocument, StandardFonts } = await import("pdf-lib");
+  it("o cabeçalho pode ocupar duas linhas, mas nenhuma palavra parte no meio", async () => {
+    const { PDFDocument } = await import("pdf-lib");
+    const { fontesDoDocumento } = await import("@/lib/pdf/fontes-documento");
     const { A4, MARGEM } = await import("@/lib/pdf/desenho");
     const { colunasDependentes } = await import("@/lib/admissao/admissao-pdf");
 
     const doc = await PDFDocument.create();
-    const negrito = await doc.embedFont(StandardFonts.HelveticaBold);
+    const [, negrito] = await fontesDoDocumento(doc);
     const util = A4[0] - 2 * MARGEM;
-    const RECUO = 5, CORPO = 7; // os mesmos de `Desenho.tabela`
+    const RECUO = 6, CORPO = 8.25; // os mesmos de `Desenho.tabela`
 
     const colunas = colunasDependentes(util);
     for (const c of colunas) {
-      const largura = negrito.widthOfTextAtSize(c.titulo.toUpperCase(), CORPO) + 2 * RECUO;
-      expect(largura, `cabeçalho "${c.titulo}" em ${c.largura}pt`).toBeLessThanOrEqual(c.largura);
+      for (const palavra of c.titulo.split(" ")) {
+        const largura = negrito.widthOfTextAtSize(palavra, CORPO) + 2 * RECUO;
+        expect(largura, `"${palavra}" em ${c.largura}pt`).toBeLessThanOrEqual(c.largura);
+      }
     }
     // e a soma das colunas é a largura útil: nem sobra faixa branca, nem passa da margem
     expect(colunas.reduce((s, c) => s + c.largura, 0)).toBeCloseTo(util, 5);

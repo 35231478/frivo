@@ -16,7 +16,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MAX_LOTE, MotorSync, motivoRecusaEnvio, queEsperam } from "@/lib/tecnico/offline/motor";
-import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
+import { FECHAM_ATIVIDADE, NAO_TRAVAM, seguraOFechamento } from "@/lib/tecnico/offline/trava";
 import { adicionalAtual, estadoDaAtividade, NAO_VALEM_RECUSADAS } from "@/lib/tecnico/offline/estado";
 import { faixaDaOs, textoRecusada } from "@/lib/tecnico/acao-os";
 import { rotuloSync } from "@/components/tecnico/indicador-sync";
@@ -42,11 +42,12 @@ function servidor() {
         s.envios += 1;
         if (s.statusEnvio) return new Response(JSON.stringify({ erro: s.erroEnvio }), { status: s.statusEnvio, headers: { "content-type": "application/json" } });
         const { operacoes } = JSON.parse(String(init!.body));
-        const travadas = new Set<string>();
+        const travadas = new Set<string>(), seguram = new Set<string>();
         const resultados = operacoes.map((o: any) => {
+          if (FECHAM_ATIVIDADE.has(o.tipo) && seguram.has(o.atividadeId)) travadas.add(o.atividadeId); // a regra do servidor de verdade
           if (travadas.has(o.atividadeId) && o.tipo !== "comentario") return { id: o.id, ok: false, status: 0, adiada: true };
           const rec = s.recusar(o);
-          if (rec) { if (!NAO_TRAVAM.has(o.tipo)) travadas.add(o.atividadeId); return { id: o.id, ok: false, ...rec }; }
+          if (rec) { if (seguraOFechamento(o.tipo, rec.status)) seguram.add(o.atividadeId); if (!NAO_TRAVAM.has(o.tipo)) travadas.add(o.atividadeId); return { id: o.id, ok: false, ...rec }; }
           s.aplicadas.push({ tipo: o.tipo, atividadeId: o.atividadeId, ...(o.itemId ? { itemId: o.itemId } : {}) });
           return { id: o.id, ok: true, status: 200 };
         });
@@ -137,6 +138,48 @@ describe("B4: a ordem por atividade vale entre lotes", () => {
     const fila = await naoSubiu();
     expect(fila.find((o) => o.tipo === "concluir")!.estado).toBe("pendente");
     expect(fila.find((o) => (o as any).itemId === "i0")!.estado).toBe("erro");
+  });
+});
+
+describe("23/12 (um dia inteiro): a falha passageira do servidor não deixa o Concluir passar na frente", () => {
+  const situacao = { tipo: "situacaoEquipamento", atividadeId: "aA", equipamentoId: "eqA", dados: { situacao: "FUNCIONANDO", antes: { situacao: null, necessidade: null } } } as unknown as NovaOperacao;
+  const concluirEAssinar = [{ tipo: "concluir", atividadeId: "aA", dados: {} }, { tipo: "aceite", atividadeId: "aA", dados: { nome: "Maria" } }] as unknown as NovaOperacao[];
+  /** A situação no 1º lote; o Concluir e a assinatura, no 2º */
+  const emDoisLotes = () => [situacao, ...Array.from({ length: MAX_LOTE - 1 }, (_, i) => resposta("aA", `i${i}`)), ...concluirEAssinar];
+
+  it("a situação falhou (500) no 1º lote: o Concluir e a assinatura esperam; na volta, tudo entra na ordem", async () => {
+    s.online = false;
+    await motor.registrar(emDoisLotes());
+    s.recusar = (o) => (o.tipo === "situacaoEquipamento" ? { status: 500, erro: "Não foi possível gravar agora." } : null);
+    s.online = true;
+    await motor.sincronizar(true);
+    expect(s.aplicadas.filter((a) => a.tipo !== "resposta")).toEqual([]);
+    expect((await naoSubiu()).map((o) => [o.tipo, o.estado])).toEqual([["situacaoEquipamento", "pendente"], ["concluir", "pendente"], ["aceite", "pendente"]]);
+    s.recusar = () => null;
+    await motor.sincronizar(true);
+    expect(s.aplicadas.filter((a) => a.tipo !== "resposta").map((a) => a.tipo)).toEqual(["situacaoEquipamento", "concluir", "aceite"]);
+    expect(await naoSubiu()).toEqual([]);
+  });
+
+  it("falhando sem parar: na 8ª vira recusada, à vista, e o Concluir segue", async () => {
+    s.online = false;
+    await motor.registrar(emDoisLotes());
+    s.recusar = (o) => (o.tipo === "situacaoEquipamento" ? { status: 500, erro: "Não foi possível gravar agora." } : null);
+    s.online = true;
+    for (let i = 0; i < 7; i++) await motor.sincronizar(true);
+    expect((await naoSubiu()).map((o) => o.estado)).toEqual(["pendente", "pendente", "pendente"]);
+    await motor.sincronizar(true);
+    await motor.sincronizar(true);
+    expect((await naoSubiu()).map((o) => [o.tipo, o.estado])).toEqual([["situacaoEquipamento", "erro"]]);
+  });
+
+  it("recusada de vez (4xx) continua sem travar o Concluir", async () => {
+    s.online = false;
+    await motor.registrar(emDoisLotes());
+    s.recusar = (o) => (o.tipo === "situacaoEquipamento" ? { status: 404, erro: "Fora da atividade." } : null);
+    s.online = true;
+    await motor.sincronizar(true);
+    expect(s.aplicadas.filter((a) => a.tipo !== "resposta").map((a) => a.tipo)).toEqual(["concluir", "aceite"]);
   });
 });
 

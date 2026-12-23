@@ -1,3 +1,5 @@
+import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
+import { DADOS_ALTERADOS, quemEditouContrato } from "@/lib/ao-mesmo-tempo/quem-server";
 import { faturamentoParaGravar } from "@/lib/contratos/faturamento-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
@@ -5,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
 import { prisma } from "@/lib/prisma";
-import { MSG_CONTRATO_MUDOU, versaoDoContrato } from "@/lib/contratos/versao-server";
+import { versaoDoContrato } from "@/lib/contratos/versao-server";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
@@ -149,7 +151,7 @@ async function editar(req: NextRequest, { params }: Params) {
   catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
 
   // FX-12: a versão que a tela abriu (tela antiga ou integração, sem a versão: grava como sempre)
-  const versao = typeof body?.versao === "string" ? body.versao : null;
+  const versao = typeof body?.versao === "string" && body.gravarPorCima !== true ? body.versao : null;
   if (escolha.marca) {
     const g = await escolha.gravar();
     if (!g.ok) return g.resposta;
@@ -157,7 +159,8 @@ async function editar(req: NextRequest, { params }: Params) {
   }
   const atualizado = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM contratos WHERE id = ${id} FOR UPDATE`;
-    if (versao && versao !== (await versaoDoContrato(tx, id))) return null;
+    const versaoAntes = await versaoDoContrato(tx, id);
+    if (versao && versao !== versaoAntes) return null;
     await tx.contratoUnidade.deleteMany({ where: { contratoId: id } });
     // Prazo de atendimento: troca as promessas do contrato. As OS já abertas ficam com os limites que
     // receberam — o que foi prometido a um chamado não muda quando o contrato muda.
@@ -208,6 +211,15 @@ async function editar(req: NextRequest, { params }: Params) {
         data: { empresaId, contratoId: id, statusAnterior: existente.status, statusNovo: existente.status, motivo: alteracoes.join("; ").slice(0, 500), usuarioId: session.user!.id },
       });
     }
+    // Mudou outra coisa (itens, locais, pagamento…): quem e quando ficam registrados, uma linha por pessoa e por hora
+    if (!alteracoes.length && !motivoValor && versaoAntes !== (await versaoDoContrato(tx, id))) {
+      const recente = await tx.contratoHistoricoStatus.findFirst({ where: { contratoId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true, motivo: true, usuarioId: true, createdAt: true } });
+      if (recente?.motivo === DADOS_ALTERADOS && recente.usuarioId === session.user!.id && recente.createdAt > new Date(Date.now() - 3_600_000)) {
+        await tx.contratoHistoricoStatus.update({ where: { id: recente.id }, data: { createdAt: new Date() } });
+      } else {
+        await tx.contratoHistoricoStatus.create({ data: { empresaId, contratoId: id, statusAnterior: existente.status, statusNovo: existente.status, motivo: DADOS_ALTERADOS, usuarioId: session.user!.id } });
+      }
+    }
     if (soNaParcela && proxima) {
       await valorSoNaParcela(tx, { empresaId, contratoNumero: c.numero, parcela: proxima, valor: valorNovo, usuarioId: session.user!.id });
     }
@@ -215,7 +227,10 @@ async function editar(req: NextRequest, { params }: Params) {
     if (artId !== undefined) await definirArtDoContrato(tx, empresaId, id, c.clienteId, artId);
     return c;
   });
-  if (!atualizado) return NextResponse.json({ erro: MSG_CONTRATO_MUDOU }, { status: 409 });
+  if (!atualizado) {
+    const { quem, oque } = await quemEditouContrato(id);
+    return NextResponse.json(corpoMudou(quem, [], oque), { status: 409 });
+  }
 
   // CO2: só contrato ATIVO movimenta financeiro/recorrência; ao sair de ATIVO,
   // a receita fantasma é limpa (previsões PREVISTO e OS agendadas intocadas).

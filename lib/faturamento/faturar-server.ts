@@ -144,6 +144,9 @@ async function criarFaturaComConta(o: Origem): Promise<ResultadoFaturar> {
         // D3: o avulso vai direto para a nota (a aprovação do cliente é só da medição de contrato)
         status: "PC_RECEBIDO", dataAprovacao: new Date(), pcNumero: o.pcNumero ?? null, pcRecebidoEm: o.pcNumero ? new Date() : null,
         dataVencimento: o.plano?.length && !ehParcial ? new Date(`${o.plano[0].vencimento}T00:00:00.000Z`)
+          // À vista com o vencimento escolhido (hoje só o chat manda); sem ele, o do cliente
+          : o.parcelamento?.quantidade === 1 && o.parcelamento.primeiroVencimento
+            ? new Date(`${o.parcelamento.primeiroVencimento}T00:00:00.000Z`)
           : vencimentoAvulso(o.diaFaturamento, { ano: agora.ano, mes0: agora.mes, dia: agora.dia }),
         valorTotal: fatura.valorTotal, descontoValor: fatura.descontoValor, valorLiquido: fatura.valorLiquido,
         // Retenções herdadas dos serviços: a conta a receber/boleto sai pelo líquido
@@ -205,6 +208,15 @@ async function criarFaturaComConta(o: Origem): Promise<ResultadoFaturar> {
 
 
 /**
+ * Os vencimentos escolhidos no formulário. No orçamento, o cliente pode aprovar depois do primeiro vencimento: aí valem a
+ * condição de pagamento e a regra de sempre, contadas da aprovação, para a cobrança não nascer vencida.
+ */
+function planoNaAprovacao(o: { dataVenda: Date | null; parcelasPlano: unknown }) {
+  const plano = lerPlano(o.parcelasPlano);
+  return plano && !o.dataVenda && plano[0].vencimento < chaveHojeBR() ? null : plano;
+}
+
+/**
  * Faturar o orçamento aprovado (com ou sem OS): os itens como o cliente aprovou. `parcial`: só a parte pedida.
  * `usarPlano` (a aprovação): os vencimentos escolhidos na venda. No Faturar manual, quem fatura escolhe as parcelas.
  */
@@ -231,7 +243,7 @@ export async function faturarOrcamento(p: { empresaId: string; usuarioId: string
   return criarFatura({
     empresaId: p.empresaId, usuarioId: p.usuarioId, clienteId: orc.clienteId, vendedorId: orc.vendedorId, diaFaturamento: orc.cliente.diaFaturamento,
     descricao: `${orc.dataVenda ? "Venda" : "Orçamento"} ${orc.codigo} — ${orc.nome}`.slice(0, 300), fatura, origem: { orcamentoId: orc.id }, pcNumero: orc.pedidoCliente?.numero ?? null,
-    parcelamento: p.parcelamento, parcial: p.parcial, classificacao: classificacaoDaConta(orc), plano: p.usarPlano && !p.parcial ? lerPlano(orc.parcelasPlano) : null,
+    parcelamento: p.parcelamento, parcial: p.parcial, classificacao: classificacaoDaConta(orc), plano: p.usarPlano && !p.parcial ? planoNaAprovacao(orc) : null,
     registrar: (tx, _numero, detalhe) => registrarEvento({ empresaId: p.empresaId, orcamentoId: orc.id, tipo: "FATURADO", detalhe, usuarioId: p.usuarioId }, tx),
   });
 }

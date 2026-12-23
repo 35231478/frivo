@@ -24,6 +24,7 @@ import {
   ESCOLARIDADES, ESTADOS_CIVIS, PARENTESCOS, TIPOS_CONTA, documentosDaEmpresa, formatarPis,
   normalizarForm, type FormAdmissao,
 } from "@/lib/admissao/admissao";
+import { SELECT_EMPRESA_TIMBRE, nomeECnpj } from "@/lib/pdf/timbre";
 import {
   VAZIO, gerarContratoPdf, gerarFichaPdf, ou, type DadosFicha, type DependenteFicha, type LinhaFicha,
 } from "@/lib/admissao/admissao-pdf";
@@ -55,7 +56,7 @@ const SELECT_ENTREGA = {
   assinaturaNome: true, assinaturaEm: true, assinaturaIp: true, assinaturaUserAgent: true,
   selfie: true, contratoTexto: true, concluidoEm: true, consentimentoEm: true,
   enviadoContadorEm: true, admitidoEm: true,
-  empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, cidade: true, estado: true } },
+  empresa: { select: SELECT_EMPRESA_TIMBRE },
   colaborador: {
     select: {
       id: true, nome: true, cpf: true, rg: true, email: true, telefone: true,
@@ -149,7 +150,7 @@ export function blocosDaFicha(a: LinhaEntrega, agora: Date): DadosFicha {
     { rotulo: "Salário", valor: col.salario === null || col.salario === undefined ? VAZIO : formatarMoeda(Number(col.salario)) },
     { rotulo: "Data de admissão", valor: col.dataAdmissao ? formatarData(col.dataAdmissao) : VAZIO },
     { rotulo: "Jornada", valor: ou(textoJornadaDoColaborador(col)) },
-    { rotulo: "Empregador", valor: `${a.empresa.nomeFantasia?.trim() || a.empresa.nome}${a.empresa.cnpj ? ` · CNPJ ${a.empresa.cnpj}` : ""}` },
+    { rotulo: "Empregador", valor: nomeECnpj(a.empresa) },
   ];
 
   const bancarios: LinhaFicha[] = [
@@ -168,11 +169,7 @@ export function blocosDaFicha(a: LinhaEntrega, agora: Date): DadosFicha {
   ];
 
   return {
-    empresa: {
-      nome: a.empresa.nomeFantasia?.trim() || a.empresa.nome,
-      cnpj: a.empresa.cnpj ?? "",
-      cidade: [a.empresa.cidade, a.empresa.estado].filter(Boolean).join("/"),
-    },
+    empresa: a.empresa,
     colaborador: { nome: col.nome, cpf: col.cpf ? formatarDocumento(col.cpf) : VAZIO },
     geradoEm: formatarDataHora(agora),
     identificacao, documentos, endereco, contrato, bancarios, prova,
@@ -219,7 +216,7 @@ export async function contratoDaAdmissao(
   const a = await exigirPronta(admissaoId, empresaId);
   if (!a.contratoTexto) throw new ErroEntrega(MSG_SEM_CONTRATO, 409);
   return gerarContratoPdf({
-    empresa: { nome: a.empresa.nomeFantasia?.trim() || a.empresa.nome },
+    empresa: a.empresa,
     colaborador: { nome: a.colaborador.nome, cpf: a.colaborador.cpf ? formatarDocumento(a.colaborador.cpf) : VAZIO },
     geradoEm: formatarDataHora(agora),
     texto: a.contratoTexto,

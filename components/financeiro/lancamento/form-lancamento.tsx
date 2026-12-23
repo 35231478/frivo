@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, Copy, FilePlus2 } from "lucide-react";
 import { LABELS_FORMA_PAGAMENTO, cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
 import { InputData } from "@/components/ui/input-data";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
@@ -144,11 +145,13 @@ const CLASSE_DESTAQUE: Record<DestaqueCampo, string> = {
   naoLido: "[&_input]:border-dashed [&_input]:border-atencao [&_select]:border-dashed [&_select]:border-atencao [&_[data-busca-select]]:border-dashed [&_[data-busca-select]]:border-atencao",
 };
 
+/** "À vista" ou o "Nx" das parcelas que já vêm prontas (a nota com duplicatas, o clone do parcelado) */
+const parcelamentoDe = (ps?: readonly ParcelaPlano[]): Form["parcelamento"] => (ps && ps.length >= 2 && OPCOES_PARCELAMENTO.includes(ps.length) ? ps.length : "AVISTA");
+
 /** A tela preenchida pela leitura: os campos lidos por cima da Nova em branco; duplicatas viram o parcelamento */
 function doDocumento(d: PreenchimentoDocumento, contaPadraoId: string | null, categoriaInicial: string): Form {
   const base = vazio(contaPadraoId, categoriaInicial);
   const c = d.campos;
-  const n = d.parcelas?.length ?? 0;
   return {
     ...base,
     contraparteId: c.contraparteId ?? "", competencia: c.competencia ?? base.competencia, descricao: c.descricao ?? "",
@@ -156,7 +159,7 @@ function doDocumento(d: PreenchimentoDocumento, contaPadraoId: string | null, ca
     categoriaId: c.categoriaId || base.categoriaId, centroCustoId: c.centroCustoId || base.centroCustoId,
     // Sem vencimento lido, fica vazio para a pessoa informar (nunca o padrão calculado, que pareceria lido)
     vencimento: c.vencimento ?? "",
-    parcelamento: n >= 2 && OPCOES_PARCELAMENTO.includes(n) ? n : "AVISTA",
+    parcelamento: parcelamentoDe(d.parcelas),
   };
 }
 
@@ -213,6 +216,8 @@ export interface CamposDaConta {
   contaBancariaId: string | null;
   observacao: string | null;
   rateio?: LinhaRateio[];
+  /** Só no Clonar de um lançamento parcelado: a cópia abre com os mesmos vencimentos e valores */
+  parcelas?: ParcelaPlano[];
 }
 
 /**
@@ -321,7 +326,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const [versao, setVersao] = useState(0);
   // Clonar: a conta antiga sem competência vale pelo vencimento em todos os relatórios; o clone já nasce com ela preenchida
   const [f, setF] = useState<Form>(() => (edicao ? daConta(edicao.conta)
-    : copia ? { ...daConta(copia), competencia: copia.competencia ?? copia.vencimento ?? chaveHojeBR(), vencimento: copia.vencimento, contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
+    : copia ? { ...daConta(copia), competencia: copia.competencia ?? copia.vencimento ?? chaveHojeBR(), vencimento: copia.vencimento, parcelamento: parcelamentoDe(copia.parcelas), contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
     : documento ? doDocumento(documento, contaPadraoId, categoriaInicial)
     : vazio(contaPadraoId, categoriaInicial)));
   // O destaque de cada campo (só na Nova aberta pela leitura de um documento): a dica embaixo e a cor do campo
@@ -417,11 +422,13 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   // As parcelas saem do valor, da quantidade, do 1º vencimento e do intervalo; cada linha ainda pode ser ajustada.
   // Mudou qualquer um desses, o ajuste à mão recomeça (como no Parcelar).
   const chavePlano = JSON.stringify([valorConta, qtd, vencimento, f.intervalo, f.dias]);
-  // A nota com duplicatas já abre com os vencimentos e valores delas (o ajuste à mão, com a chave da tela inicial)
+  // A nota com duplicatas e o clone do parcelado já abrem com os vencimentos e valores delas (o ajuste à mão, com a chave da tela inicial)
   const [ajuste, setAjuste] = useState<{ chave: string; plano: ParcelaPlano[] } | null>(() => {
-    const ps = !edicao && !copia ? documento?.parcelas : undefined;
+    if (edicao) return null;
+    const ps = copia ? copia.parcelas : documento?.parcelas;
+    const [valor, venc] = copia ? [copia.valor, copia.vencimento] : [documento?.campos.valor, documento?.campos.vencimento];
     if (!ps || ps.length < 2 || !OPCOES_PARCELAMENTO.includes(ps.length)) return null;
-    return { chave: JSON.stringify([documento?.campos.valor ?? null, ps.length, documento?.campos.vencimento ?? "", "MENSAL", String(DIAS_INTERVALO_PADRAO)]), plano: ps };
+    return { chave: JSON.stringify([valor ?? null, ps.length, venc ?? "", "MENSAL", String(DIAS_INTERVALO_PADRAO)]), plano: ps };
   });
   const planoBase = parcelado && (valorConta ?? 0) > 0 && vencimento && !motivoIntervalo ? dividirEmParcelas(valorConta!, qtd, vencimento, intervalo) : [];
   const plano = ajuste?.chave === chavePlano ? ajuste.plano : planoBase;
@@ -495,7 +502,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   }
 
   /** Editar: um PUT na conta. O rateio desligado numa conta que tinha vai como null (tira) */
-  async function salvarEdicao(e: EdicaoLancamento, depois: Depois) {
+  function corpoDaEdicao(e: EdicaoLancamento): Record<string, unknown> {
     const dados: DadosLancamento = {
       contraparteId: f.contraparteId, competencia: f.competencia, descricao: f.descricao, valor: f.valor ?? 0,
       categoriaId: f.categoriaId, centroCustoId: f.centroCustoId, codigoReferencia: f.codigoReferencia,
@@ -503,13 +510,19 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       nsu: cfg.temNsu && f.informarNsu ? f.nsu : null, observacao: f.observacao,
       ...(comRateio && { rateio: normalizarRateio(linhasRateio, f.valor ?? 0) }),
     };
-    const corpo = {
+    return {
       ...corpoDoLancamento(tipo, dados, typeof extras === "function" ? extras(estado) : extras),
       dataCompetencia: f.competencia || null,
       dataVencimento: vencimento || null,
       ...(!comRateio && temRateio(e.conta.rateio ?? []) && { rateio: null }),
     };
-    const res = await fetch(`${cfg.rota}/${e.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  }
+  // O que a tela abriu: o servidor avisa se outra pessoa mudou o mesmo campo enquanto isso
+  const antesDaEdicao = useRef<Record<string, unknown> | null>(null);
+  if (edicao && !antesDaEdicao.current) antesDaEdicao.current = { ...corpoDaEdicao(edicao), rateio: temRateio(edicao.conta.rateio ?? []) ? edicao.conta.rateio : null };
+
+  async function salvarEdicao(e: EdicaoLancamento, depois: Depois) {
+    const res = await gravarConferindoMudanca(`${cfg.rota}/${e.id}`, { ...corpoDaEdicao(e), antes: antesDaEdicao.current });
     if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar a conta. Tente de novo."); return; }
     toast(e.aviso(await res.json().catch(() => null)));
     marcarFormularioSalvo();

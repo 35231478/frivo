@@ -128,6 +128,18 @@ describe("desenho", () => {
     await montar();
     expect($("[data-ordenar]")).toBeNull();
   });
+
+  it("papel: o total impresso vem junto da última linha, e o título que ordena leva o texto do cabeçalho repetido", async () => {
+    await montar({ ordenacao: { ativa: "nome", dir: "desc", onOrdenar: vi.fn() }, fechoImpresso: "Total R$ 6.000,00" });
+    const fecho = $("tbody tr:last-child")!;
+    expect(fecho.hasAttribute("data-fecho-impresso")).toBe(true);
+    expect(fecho.className).toContain("hidden print:table-row");
+    expect(txt(fecho)).toBe("Total R$ 6.000,00");
+    expect($('th[data-coluna="codigo"]')!.getAttribute("data-titulo-papel")).toBe("Código");
+    expect($('th[data-coluna="cliente"]')!.hasAttribute("data-titulo-papel")).toBe(false);
+    await montar({ linhas: [], fechoImpresso: "Total" });
+    expect($("[data-fecho-impresso]")).toBeNull();
+  });
 });
 
 describe("menu Colunas", () => {

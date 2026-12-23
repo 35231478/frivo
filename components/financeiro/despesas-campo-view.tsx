@@ -189,7 +189,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
   const rapidoExcluidas = { param: "situacao", valor: "EXCLUIDAS", rotulo: "Excluídas", quantidade: qtdExcluidas, dica: "As que o colaborador excluiu pelo app antes da decisão e as que o escritório excluiu, nos últimos 90 dias." };
   return (
     <div data-tela="despesas-campo" className="space-y-3">
-      <PageHeader title="Despesas de campo" backHref="/financeiro"
+      <PageHeader title="Despesas de campo" backHref="/financeiro" acaoCurta
         dica="Aprovada, a despesa paga pelo colaborador vira reembolso na conta a pagar dele; a paga pela empresa vira conta a pagar já paga. Despesa com alerta fica fora da aprovação em massa."
         // FIN-91 e FIN-93: os dois atalhos num ⋮ (no celular alargavam a página), cada um com o seu ícone
         // VF-20: o Exportar leva o recorte da tela inteiro (não só a página); quem só visualiza também exporta
@@ -269,7 +269,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
             const c = d.contexto;
             const elegivel = podeDecidir && d.status === "PENDENTE" && !comSinal(d);
             return (
-              <li key={d.id} className={cn("rounded-card bg-white border p-4 flex flex-col sm:flex-row sm:items-start gap-3", comSinal(d) && d.status === "PENDENTE" ? "border-atencao/50" : "border-surface-border")}
+              <li key={d.id} className={cn("rounded-card bg-white border p-4 flex flex-wrap sm:flex-nowrap items-start gap-3", comSinal(d) && d.status === "PENDENTE" ? "border-atencao/50" : "border-surface-border")}
                 data-despesa-campo={d.id} data-status={d.status} data-com-sinal={comSinal(d) ? "sim" : "nao"}>
                 {podeDecidir && d.status === "PENDENTE" && (
                   <label className="-m-2.5 flex min-h-[44px] min-w-[44px] shrink-0 self-start items-start justify-center pt-2.5" data-alvo-marcar>
@@ -277,7 +277,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
                       aria-label={elegivel ? `Marcar a despesa de ${d.colaborador}` : "Com alerta: decida esta sozinha"} title={elegivel ? undefined : "Com alerta: decida esta sozinha"} data-marcar={d.id} />
                   </label>
                 )}
-                <div className="flex-1 min-w-0 space-y-1">
+                <div className="flex-1 min-w-0 space-y-1" data-dados-despesa>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-ink">{d.colaborador}</span>
                     {c && <span className="text-xs text-ink-muted">{c.colaborador.equipe}</span>}
@@ -326,7 +326,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
                     </Link>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                <div className="flex flex-wrap items-center gap-2 max-sm:w-full sm:justify-end">
                   <span className="text-lg font-bold text-ink tabular-nums mr-auto sm:mr-2" data-valor>{formatarMoeda(d.valor)}</span>
                   <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => setAberta(d)} aria-label="Ver detalhes" data-ver-detalhes>
                     <Info className="w-4 h-4" /> Detalhes
@@ -336,8 +336,8 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
                   </Button>
                   {podeDecidir && d.status === "PENDENTE" && (
                     <>
-                      <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => setRecusando(d)} data-recusar><X className="w-4 h-4" /> Recusar</Button>
-                      <Button size="sm" className="min-h-[44px]" onClick={() => setAprovando(d)} data-aprovar><Check className="w-4 h-4" /> Aprovar</Button>
+                      <Button variant="secondary" size="sm" className="min-h-[44px] max-sm:flex-1" onClick={() => setRecusando(d)} data-recusar><X className="w-4 h-4" /> Recusar</Button>
+                      <Button size="sm" className="min-h-[44px] max-sm:flex-1" onClick={() => setAprovando(d)} data-aprovar><Check className="w-4 h-4" /> Aprovar</Button>
                     </>
                   )}
                   {podeDecidir && d.status === "RECUSADA" && (

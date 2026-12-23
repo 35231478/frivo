@@ -11,7 +11,7 @@ type Anexo = { id: string; nome: string; tipo: string; tamanho: number; criadoEm
  * Anexos do fornecedor (contrato, tabela de preços, certidões), no fim da gaveta do cadastro: na visualização só lista
  * e abre; na edição envia e tira (cada arquivo grava na hora, como os anexos do cliente). Rota: /api/fornecedores/[id]/anexos.
  */
-export function AnexosFornecedor({ fornecedorId, somenteLeitura }: { fornecedorId: string; somenteLeitura: boolean }) {
+export function AnexosFornecedor({ fornecedorId, somenteLeitura, semTitulo = false }: { fornecedorId: string; somenteLeitura: boolean; semTitulo?: boolean }) {
   const base = `/api/fornecedores/${fornecedorId}/anexos`;
   const [anexos, setAnexos] = useState<Anexo[] | null>(null);
   const [erro, setErro] = useState(false);
@@ -23,7 +23,7 @@ export function AnexosFornecedor({ fornecedorId, somenteLeitura }: { fornecedorI
   }, [base, tentativa]);
   return (
     <section data-anexos-fornecedor={fornecedorId}>
-      <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted pt-2 pb-1 border-b border-surface-border mb-3">Anexos</h4>
+      {!semTitulo && <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted pt-2 pb-1 border-b border-surface-border mb-3">Anexos</h4>}
       {erro ? <ErroAoCarregar compacto oque="os anexos" onTentar={() => { setErro(false); setTentativa((n) => n + 1); }} />
         : !anexos ? <p className="text-sm text-ink-muted inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>
         : <AnexosManager base={base} anexosIniciais={anexos} somenteLeitura={somenteLeitura} />}

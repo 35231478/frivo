@@ -55,8 +55,8 @@ const CLIENTE: any = {
 };
 // A aba Histórico e, nela, a vista "Ordens de serviço" (a aba "Atendimento" não existe mais)
 async function abrirOrdensDoCliente() {
-  expect($$("nav button").find((b) => txt(b) === "Atendimento")).toBeUndefined();
-  await clicar($$("nav button").find((b) => txt(b) === "Histórico"));
+  expect(caixa.querySelector('[data-aba="atendimento"]')).toBeNull();
+  await clicar(caixa.querySelector('button[data-aba="historico"]'));
   await clicar(caixa.querySelector('[data-vista-historico="os"]'));
 }
 
@@ -97,7 +97,7 @@ describe("Histórico do cliente: as ordens de serviço", () => {
   it("as OS só são buscadas ao abrir a vista", async () => {
     await montar(CLIENTE);
     const buscouOrdens = () => (globalThis.fetch as any).mock.calls.some((c: any[]) => String(c[0]).includes("/api/ordens"));
-    await clicar($$("nav button").find((b) => txt(b) === "Histórico"));
+    await clicar(caixa.querySelector('button[data-aba="historico"]'));
     expect(buscouOrdens()).toBe(false);
     await clicar(caixa.querySelector('[data-vista-historico="os"]'));
     expect(buscouOrdens()).toBe(true);

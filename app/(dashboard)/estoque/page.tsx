@@ -112,7 +112,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                     : "Configurações › Produtos"} que controlam estoque.</>}
                   // Teste de usuário novo (22/12): a empresa sem produto ganha o caminho direto para o primeiro cadastro
                   acao={total === 0 && temRequisito(CADASTROS.produtos.permissoes.criar, u.permissoes, u.role) && (
-                    <AcaoVazio rotulo="Novo produto" href={`${hrefSecaoConfig("produtos")}&novo=1`} data-cadastrar-produto />
+                    <AcaoVazio rotulo="Novo produto" href="/estoque/produtos?novo=1" data-cadastrar-produto />
                   )}
                 />
               )

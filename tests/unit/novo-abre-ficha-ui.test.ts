@@ -65,7 +65,7 @@ async function montarOrcamento(pelaLista: boolean) {
     root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(OrcamentoForm as any, { mode: "novo", clienteIdInicial: "c1", ...BASE }) }));
   });
   await esperar();
-  const busca = $("input[placeholder='Pesquisar serviço por nome ou código...']")!;
+  const busca = $("input[placeholder='Pesquisar serviço ou produto por nome ou código...']")!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(busca, "Limpe");
     busca.dispatchEvent(new Event("input", { bubbles: true }));

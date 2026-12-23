@@ -280,6 +280,46 @@ describe("Meu dia", () => {
   });
 });
 
+describe("Um dia inteiro (23/12)", () => {
+  it("servidor lento: a lista de hoje guardada aparece sem esperar por ele, sem aviso de falha; a nova entra quando chega", async () => {
+    const { chaveDiaBR } = await import("@/lib/fuso");
+    const { MeuDia } = await import("@/components/tecnico/meu-dia");
+    const original = { dia: meuDia.dia, atividades: meuDia.atividades };
+    let soltar = () => {};
+    try {
+      meuDia.dia = chaveDiaBR(new Date())!;
+      await motor.baixarLista("meuDia", "/api/tecnico/meu-dia");
+      meuDia.atividades = original.atividades.slice(0, 2); // o escritório tirou uma enquanto isso
+      segurarMeuDia = new Promise<void>((r) => { soltar = r; });
+      await montar(createElement(MeuDia));
+      await esperarAte(() => $$("[data-cartao]").length === 3, "a lista guardada");
+      expect($("[data-aviso-conexao]")).toBeNull();
+      soltar();
+      await esperarAte(() => $$("[data-cartao]").length === 2, "a lista nova");
+    } finally { soltar(); Object.assign(meuDia, original); }
+  });
+
+  it("dois técnicos na mesma OS: o Concluir busca a cópia nova; o que o colega já fez some do que falta", async () => {
+    // Só a Sala 1, atendida: falta o checklist; depois, o colega o respondeu
+    const incompleta = (feita: boolean) => (r: RetratoAtividade) => {
+      const x = r.execucao as any;
+      const resposta = { status: "OK", observacao: null, valor: null, unidade: null };
+      x.equipamentos = x.equipamentos.slice(0, 1).map((e: any) => ({ ...e, feito: true, completo: feita, itens: ITENS.slice(1, 2), respostas: feita ? { i2: resposta } : {} }));
+      x.conclusao = { ...x.conclusao, ok: feita, semEquipamento: false, atendidos: 1, naoAtendidos: 0 };
+      return r;
+    };
+    ajustarRetrato = incompleta(false);
+    await abrirOs();
+    const pedidos = () => fetchFalso.mock.calls.filter(([u]) => String(u).endsWith("/api/tecnico/atividades/aA")).length;
+    const antes = pedidos();
+    ajustarRetrato = incompleta(true); // o colega terminou, e este celular ainda não sabe
+    await concluirAtividade();
+    await esperarAte(() => pedidos() > antes, "a cópia nova pedida");
+    await esperarAte(() => !(document.body.textContent ?? "").includes("Antes de concluir"), "sem nada faltando");
+    expect(document.body.querySelector("[role=dialog]")?.textContent).toContain("Concluir atividade");
+  });
+});
+
 describe("Meu dia — lapidado (Etapa 2a)", () => {
   beforeEach(() => { jaChegou = false; });
   /** Os botões e links das ações de uma linha, na ordem (a ação de ícone vale pelo nome acessível) */
@@ -479,6 +519,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
       await abrirMeuDia(undefined, 4); // as 3 de hoje e a parada
       expect($("[data-resumo-dia]")!.textContent).toBe("3 serviços");
       expect([...$("[data-secao-parado]")!.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["aV"]);
+      expect($("[data-secao-parado] [data-os-linha]")?.textContent).toMatch(/^OS-/); // 23/12: o parado também diz qual OS é
     } finally { meuDia.anteriores = original; }
   });
 

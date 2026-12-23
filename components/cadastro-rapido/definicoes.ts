@@ -415,11 +415,11 @@ export const EQUIPAMENTO = {
 };
 
 /* ───────── Produto / Serviço (catálogo) ───────── */
-function camposCatalogo(exemplo: string, rotuloValor: string): CampoRapido[] {
+function camposCatalogo(exemplo: string): CampoRapido[] {
   return [
     { nome: "nome", label: "Nome", obrigatorio: true, placeholder: exemplo },
     { nome: "unidade", label: "Unidade", colunas: 2, placeholder: "un" },
-    { nome: "valorPadrao", label: rotuloValor, colunas: 4, inputMode: "decimal", placeholder: "0,00" },
+    { nome: "valorPadrao", label: "Valor de venda (R$)", colunas: 4, inputMode: "decimal", placeholder: "0,00" },
   ];
 }
 function valorNumero(v?: string): number | null {
@@ -432,7 +432,7 @@ export const PRODUTO = {
   // Catálogo de produtos/serviços é cadastro de Configurações.
   permissao: { modulo: "configuracoes", acao: "gerenciar" } as PermissaoCriar,
   link: hrefSecaoConfig("produtos"),
-  campos: camposCatalogo("Ex: Filtro de ar 30x30", "Preço de venda (R$)"),
+  campos: camposCatalogo("Ex: Filtro de ar 30x30"),
   criar(v: Record<string, string>) {
     return postar("/api/produtos", { nome: v.nome, unidade: v.unidade || "un", valorPadrao: valorNumero(v.valorPadrao) }, "Não foi possível cadastrar o produto. Tente de novo.");
   },
@@ -442,7 +442,7 @@ export const SERVICO = {
   entidade: { singular: "serviço", plural: "serviços" },
   permissao: { modulo: "configuracoes", acao: "gerenciar" } as PermissaoCriar,
   link: hrefSecaoConfig("servicos"),
-  campos: camposCatalogo("Ex: Limpeza de split até 18.000 BTU", "Valor padrão (R$)"),
+  campos: camposCatalogo("Ex: Limpeza de split até 18.000 BTU"),
   criar(v: Record<string, string>) {
     return postar("/api/servicos", { nome: v.nome, unidade: v.unidade || "un", valorPadrao: valorNumero(v.valorPadrao) }, "Não foi possível cadastrar o serviço. Tente de novo.");
   },

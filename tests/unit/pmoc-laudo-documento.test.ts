@@ -56,9 +56,9 @@ describe("o laudo no PDF do documento", () => {
     expect(m.laudos.map((l) => [l.local, l.resultado, l.situacao])).toEqual([["Sede Centro", "Não conforme", "Vigente · vence em 87 dias"], ["Anexo Norte", "—", "Nenhum laudo registrado"]]);
     const texto = await textoDoPdf((await gerarPdfDocumento(m)).bytes);
     for (const t of [
-      "7. Qualidade do ar interior", "Resolução RE nº 09/2003 da Anvisa", "LOCAL", "COLETA", "LABORATÓRIO", "VALIDADE", "RESULTADO", "SITUAÇÃO",
+      "7. Qualidade do ar interior", "Resolução RE nº 09/2003 da Anvisa", "Local", "Coleta", "Laboratório", "Validade", "Resultado", "Situação",
       "Sede Centro", "10/12/2026", "Lab Ar Puro (fictício)", "Fungos acima do limite", "10/06/2027", "Não conforme", "Anexo Norte", "Nenhum laudo registrado",
-    ]) expect(texto, t).toContain(t);
+    ]) expect(texto.replace(/\n/g, " "), t).toContain(t);
     expect(texto.indexOf("6. Ocorrências")).toBeLessThan(texto.indexOf("7. Qualidade do ar interior"));
     expect(texto.indexOf("7. Qualidade do ar interior")).toBeLessThan(texto.indexOf("Responsável pelo estabelecimento"));
   });

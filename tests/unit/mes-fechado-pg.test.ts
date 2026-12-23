@@ -133,6 +133,25 @@ describe.skipIf(!URL_PG)("mês fechado (PostgreSQL real)", () => {
     expect([chave(d.dataVencimento), chave(d.dataCompetencia)]).toEqual(["2026-03-30", "2026-02-10"]);
   });
 
+  it("mês fechado e edição ao mesmo tempo valem juntos: o aviso vem primeiro, e confirmar não passa por cima do mês fechado", async () => {
+    for (const [rota, id, valor, tabela] of [["contas-receber/[id]", ids.r2, "valor", "contaReceber"], ["contas-pagar/[id]", ids.d2, "valorTotal", "contaPagar"]] as const) {
+      const c = await prisma[tabela].findUnique({ where: { id } });
+      const antes = { descricao: c.descricao, [valor]: Number(c[valor]) };
+      expect((await chamar(rota, "PUT", { descricao: "Do colega", antes }, id)).status, rota).toBe(200);
+      const r = await chamar(rota, "PUT", { descricao: "Minha", antes }, id);
+      expect([r.status, r.json.mudou], rota).toEqual([409, true]);
+      expect(r.json.erro).toMatch(/^Alterado por Ana .*Do colega/);
+      // Salvar mesmo assim, com o valor junto: o mês fechado recusa e nada entra
+      await recusa(() => chamar(rota, "PUT", { descricao: "Minha", [valor]: Number(c[valor]) + 1, antes, gravarPorCima: true }, id));
+      expect((await prisma[tabela].findUnique({ where: { id } })).descricao).toBe("Do colega");
+      // Várias gravações no mesmo instante: vale uma, as outras avisam
+      const aberto = { descricao: "Do colega" };
+      const rs = await Promise.all([1, 2, 3, 4].map((i) => chamar(rota, "PUT", { descricao: `Junto ${i}`, antes: aberto }, id)));
+      expect(rs.map((x) => x.status).sort(), rota).toEqual([200, 409, 409, 409]);
+      expect(rs.filter((x) => x.status === 409).every((x) => x.json.mudou)).toBe(true);
+    }
+  });
+
   it("receber e pagar o principal continuam; juros com data de fevereiro são recusados, com data de março entram", async () => {
     await recusa(() => chamar("contas-receber/[id]/recebimentos", "POST", { valor: 1000, data: "2026-02-25", juros: 12.34, contaBancariaId: "cb1" }, ids.r2));
     expect((await chamar("contas-receber/[id]/recebimentos", "POST", { valor: 400, data: "2026-02-25", contaBancariaId: "cb1" }, ids.r2)).status).toBe(201);

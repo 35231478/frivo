@@ -56,16 +56,16 @@ const CLIENTE: any = {
 // vocabulário de 07/12); "Relacionamento" (interações manuais + satisfação) virou o Histórico automático.
 // Anotação do Edione (varredura operacional): Histórico e Comunicação entre as últimas.
 // IN-20 (decisão do Edione, 17/12): a aba "Atendimento" entrou no Histórico (não se confunde mais com a tela Atendimento).
-const LABELS_ABAS = ["Dados", "Locais", "Portal", "Anexos", "Histórico", "Comunicação"];
+// 23/12, como no Conta Azul: a edição é uma página só, com seções que recolhem no lugar das abas.
+const SECOES = ["Dados gerais", "Informações adicionais", "Informações fiscais", "Endereço principal", "Contatos", "Locais", "Cobrança e faturamento", "Observações",
+  "Anexos", "Portal do cliente", "Histórico do cliente", "Preferências de comunicação"];
 
-describe("Abas do cliente", () => {
-  it("as abas são exatamente as previstas, com Histórico e Comunicação por último", async () => {
+describe("Seções do cadastro do cliente", () => {
+  it("as seções são exatamente as previstas, com Histórico e Comunicação por último, sem abas", async () => {
     await montar(CLIENTE);
-    const nav = caixa.querySelector("[data-abas-cliente]")!;
-    const botoes = [...nav.querySelectorAll("button")].map((b) => txt(b));
-    expect(botoes).toEqual(LABELS_ABAS);
-    expect(botoes.slice(-2)).toEqual(["Histórico", "Comunicação"]);
-    // as abas removidas não existem mais como aba
+    expect(caixa.querySelector("[data-abas-cliente]")).toBeNull();
+    const botoes = $$("[data-secao-cadastro] button[data-aba] > span:nth-child(2)").map((b) => txt(b));
+    expect(botoes).toEqual(SECOES);
     for (const removida of ["Faturamento", "Contratos", "Relacionamento", "Atendimento"]) {
       expect(botoes.some((b) => b === removida)).toBe(false);
     }
@@ -73,19 +73,10 @@ describe("Abas do cliente", () => {
     expect(botoes).not.toContain("Anexos e mídia");
   });
 
-  it("Dados concentra as seções: Identificação, Endereço principal, Contatos, Comercial e Observações", async () => {
+  it("abrem Dados gerais, Endereço, Contatos e Observações; o resto recolhido", async () => {
     await montar(CLIENTE);
-    // os cabeçalhos de seção são <h3> (FormSection); conferir pelo heading, não só pelo texto solto
-    const headings = $$("h3").map((e) => txt(e));
-    for (const sec of ["Identificação", "Endereço principal", "Contatos", "Comercial", "Observações"]) {
-      expect(headings.includes(sec), `faltou a seção ${sec}`).toBe(true);
-    }
-    // O endereço principal vem logo depois da identificação (o Consultar preenche os dois juntos)
-    expect(headings.indexOf("Identificação")).toBeLessThan(headings.indexOf("Endereço principal"));
-    expect(headings.indexOf("Endereço principal")).toBeLessThan(headings.indexOf("Contatos"));
-    // Os locais do cliente ficam na aba Locais, não em Dados
-    expect(headings).toContain("Locais");
-    expect(caixa.querySelector('[data-aba="enderecos"]')).toBeTruthy();
+    const abertas = $$("[data-secao-cadastro]").filter((x) => x.querySelector("button[data-aba]")!.getAttribute("aria-expanded") === "true").map((x) => x.dataset.secaoCadastro);
+    expect(abertas).toEqual(["geral", "endereco", "contatos", "observacoes"]);
   });
 
   it("o perfil de faturamento saiu da UI (sem tipo/dia/condição de faturamento)", async () => {

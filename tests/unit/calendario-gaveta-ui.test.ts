@@ -139,7 +139,7 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
 
     const patch = chamadas.find((c) => c.metodo === "PATCH");
     expect(patch?.url).toBe("/api/ordens/a1");
-    expect(patch?.corpo).toEqual({ data: "2026-11-19", hora: "14:30", atividadeId: "at-1" });
+    expect(patch?.corpo).toEqual({ data: "2026-11-19", hora: "14:30", atividadeId: "at-1", antes: { agenda: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/) } });
     expect(chamadas.find((c) => c.metodo === "PUT"), "nenhum campo da OS mudou: sem PUT").toBeUndefined();
     expect(gaveta(), "fechou ao salvar").toBeNull();
     expect(nav.refresh).toHaveBeenCalled();
@@ -154,7 +154,7 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
     await digitar($("[data-descricao-os]"), "Preventiva do chiller — trocar o filtro");
     await clicar($("[data-salvar-os]"));
     const put = chamadas.find((c) => c.metodo === "PUT");
-    expect(put?.corpo).toEqual({ descricao: "Preventiva do chiller — trocar o filtro" });
+    expect(put?.corpo).toEqual({ descricao: "Preventiva do chiller — trocar o filtro", antes: expect.objectContaining({ descricao: expect.any(String) }) });
     expect(chamadas.find((c) => c.metodo === "PATCH")).toBeUndefined();
     expect(gaveta()).toBeNull();
     expect(nav.refresh).toHaveBeenCalled();
@@ -168,7 +168,7 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
     await clicar($("[data-salvar-os]"));
     const metodos = chamadas.filter((c) => c.metodo === "PUT" || c.metodo === "PATCH").map((c) => c.metodo);
     expect(metodos).toEqual(["PUT", "PATCH"]);
-    expect(chamadas.find((c) => c.metodo === "PATCH")?.corpo).toEqual({ data: "2026-11-17", hora: "10:00", atividadeId: "at-1" });
+    expect(chamadas.find((c) => c.metodo === "PATCH")?.corpo).toEqual({ data: "2026-11-17", hora: "10:00", atividadeId: "at-1", antes: { agenda: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/) } });
   });
 
   it("a visita mudou mas a hora ficou vazia: não salva e explica", async () => {

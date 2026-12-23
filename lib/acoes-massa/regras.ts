@@ -23,6 +23,7 @@ import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { grupoDoCadastro, oCadastro } from "@/lib/auditoria/cadastro";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
+import { excluirRegistro } from "@/lib/exclusao/servidor";
 import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 
 /**
@@ -148,6 +149,7 @@ export async function definirAtivoCadastro(entidade: EntidadeCadastro, id: strin
   const bloqueio = await verificarAtivoCadastro(entidade, r, ativo, ctx);
   if (bloqueio) return falha("bloqueado", bloqueio);
   await tabela.update({ where: { id }, data: { ativo } });
+  await REGRAS[entidade]?.depoisDoAtivo?.(r as Registro, ativo);
   // Login inativado: o convite aberto termina (o bloqueio pela ficha já fazia); reativar pede um convite novo
   if (entidade === "usuarios" && !ativo) {
     const { encerrarConvitesAbertos } = await import("@/lib/acesso/convite-acesso");
@@ -209,6 +211,13 @@ export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<
   const { apagarCopiasIaDoOrcamento } = await import("@/lib/ia/orcamento/documentos-server");
   await apagarCopiasIaDoOrcamento(ctx.empresaId, id);
   return ok();
+}
+
+/** Excluir de vez, pela mesma regra do Excluir da linha (lib/exclusao/servidor): só o rascunho que nunca foi enviado */
+export async function excluirOrcamento(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
+  const r = await excluirRegistro("orcamento", id, { id: ctx.usuarioId, empresaId: ctx.empresaId, role: ctx.role, permissoes: ctx.permissoes });
+  if (r.ok) return ok("Excluído");
+  return falha(r.status === 404 ? "nao_encontrado" : r.status === 403 ? "sem_permissao" : "bloqueado", r.erro);
 }
 
 export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<ResultadoItem> {

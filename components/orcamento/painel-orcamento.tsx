@@ -49,6 +49,8 @@ export interface DadosTopo {
   tokenPublico: string;
   /** Rascunho com Orçamentos › Editar, ou venda aprovada também com Aprovar */
   podeEditar: boolean;
+  /** Quem costuma responder pelo cliente (o principal primeiro) */
+  contatos?: { nome: string; principal: boolean }[];
   /** Venda com data (aprovada, ainda se envia ao cliente) */
   venda?: boolean;
 }
@@ -148,6 +150,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
           ))}
         </nav>
         <div className="flex-1 overflow-y-auto overscroll-contain p-6 pb-[calc(1.5rem+var(--area-segura-baixo))]" data-conteudo-orcamento>{paineis[abaAtiva] ?? paineis.geral}</div>
+        <RodapeClienteAprovou topo={topo} />
         {vencido && (
           <div className="shrink-0 border-t border-surface-border bg-white px-6 py-3 flex items-center justify-center gap-2 text-sm text-ink-muted" data-aviso-vencido>
             <Info className="w-4 h-4" aria-hidden /> {AVISO_VENCIDO}
@@ -157,6 +160,23 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
       <Modal aberto={janela} onFechar={() => setJanela(false)} titulo="Compartilhar orçamento" tamanho="lg">
         <div data-janela-compartilhar>{compartilhar}</div>
       </Modal>
+    </div>
+  );
+}
+
+/** No celular, a resposta mais comum fica à vista; no computador continua em Mais ações */
+function RodapeClienteAprovou({ topo }: { topo: DadosTopo }) {
+  const { pode } = usePermissoes();
+  const [aberto, setAberto] = useState(false);
+  const aguardando = topo.etapa === "ENVIADO" || topo.etapa === "VISUALIZADO";
+  if (!aguardando || !respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: false }).aprovou) return null;
+  return (
+    <div className="sm:hidden shrink-0 border-t border-surface-border bg-white px-4 py-3 pb-[calc(0.75rem+var(--area-segura-baixo))]" data-rodape-aprovou>
+      <button type="button" onClick={() => setAberto(true)} data-cliente-aprovou-celular
+        className="flex w-full items-center justify-center gap-2 min-h-11 rounded-lg bg-acento text-white text-sm font-semibold">
+        <CheckCircle2 className="w-4 h-4" aria-hidden /> Cliente aprovou
+      </button>
+      <JanelaClienteAprovou orcamentoId={topo.id} aberto={aberto} onFechar={() => setAberto(false)} contatos={topo.contatos ?? []} />
     </div>
   );
 }
@@ -226,7 +246,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
   const pdf = `/orcamento/${topo.tokenPublico}/imprimir`;
   return (
     // App instalado no iPhone: o topo branco desce abaixo do relógio (no computador a área vale 0)
-    <header className="shrink-0 flex items-center gap-3 px-4 sm:px-6 py-3 pt-[calc(0.75rem+var(--area-segura-topo))] bg-white border-b border-surface-border" data-topo-orcamento>
+    <header className="shrink-0 flex max-sm:flex-wrap items-center gap-3 max-sm:gap-y-2 px-4 sm:px-6 py-3 pt-[calc(0.75rem+var(--area-segura-topo))] bg-white border-b border-surface-border" data-topo-orcamento>
       {topo.podeEditar ? (
         <Link href={`/orcamentos/${topo.id}/editar`} className="shrink-0 w-9 h-9 rounded-full bg-primary-50 text-primary-600 inline-flex items-center justify-center hover:bg-primary-100"
           aria-label="Editar o orçamento" title="Editar o orçamento" data-lapis-orcamento>
@@ -237,8 +257,9 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
           <Pencil className="w-4 h-4" aria-hidden />
         </span>
       )}
-      <div className="min-w-0 flex items-baseline gap-3">
-        <h2 className="text-xl font-semibold text-ink truncate" title={topo.nome}>{topo.nome}</h2>
+      {/* No celular, o nome tem a linha dele, embaixo dos botões: até duas linhas, sem cortar na primeira palavra */}
+      <div className="min-w-0 flex items-baseline gap-3 max-sm:order-last max-sm:basis-full">
+        <h2 className="text-xl max-sm:text-lg max-sm:leading-snug font-semibold text-ink max-sm:line-clamp-2 sm:truncate" title={topo.nome} data-titulo-orcamento>{topo.nome}</h2>
         <span className="hidden sm:inline text-xs italic text-ink-muted shrink-0">Atualizado em {topo.atualizadoEm}</span>
       </div>
       <div className="ml-auto flex items-center gap-2 shrink-0">

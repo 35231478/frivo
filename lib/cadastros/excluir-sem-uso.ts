@@ -30,6 +30,8 @@ const ROTULOS: Record<string, [string, string]> = {
   CotacaoCompra: ["cotação de compra", "cotações de compra"],
   DeParaProdutoFornecedor: ["produto vinculado ao fornecedor", "produtos vinculados ao fornecedor"],
   ColaboradorFolha: ["colaborador", "colaboradores"],
+  Produto: ["produto", "produtos"],
+  Servico: ["serviço", "serviços"],
 };
 
 export type UsoExcluir = { rotulo: string; total: number };

@@ -314,6 +314,17 @@ describe("Nova receita e Faturar", () => {
     expect($$("[data-menu-acoes] [role=menuitem]").map(txt)).toEqual(["Salvar e clonar", "Salvar e nova em branco"]);
   });
 
+  it("Clonar o lançamento parcelado: abre com o total e com os mesmos vencimentos e valores", async () => {
+    const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+    const parcelas = [{ vencimento: "2026-12-10", valor: 400 }, { vencimento: "2027-01-20", valor: 350 }, { vencimento: "2027-02-10", valor: 250 }];
+    await montar(createElement(FormLancamento, { tipo: "receita", contaPadraoId: "cb1", copia: {
+      contraparteId: "c1", competencia: "2026-11-10", descricao: "Troca do chiller", valor: 1000, categoriaId: null, centroCustoId: null, codigoReferencia: null,
+      vencimento: "2026-12-10", forma: null, contaBancariaId: "cb1", observacao: null, parcelas,
+    } }));
+    const campos = $$("[data-parcelas-recolhidas] input").map((x) => (x as HTMLInputElement).value);
+    for (const v of ["400,00", "350,00", "250,00"]) expect(campos).toContain(v);
+  });
+
   it("Nova receita: salvar em 2x manda competência, código e parcelas; \"Salvar e nova em branco\" fica na tela e limpa", async () => {
     respostas["GET /api/cadastros/categorias-financeiras"] = { status: 200, corpo: [{ id: "cat1", nome: "Serviços avulsos", cor: "#0E7490", ativo: true }] };
     const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");

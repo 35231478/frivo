@@ -404,19 +404,26 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     expect(ok.status).toBe(200);
   });
 
-  it("o indicador (concluídas x enviados x aprovados) e o rastro até a OS de execução", async () => {
-    // concluídas que pedem orçamento: a vistoria, a da aba Comercial e a dispensada (a de manutenção marcada pelo técnico não concluiu)
-    const ind0 = await srv.indicadorVistorias("e1", {});
-    expect(ind0).toEqual({ concluidas: 3, enviados: 0, aprovados: 0 });
-    const orc = await prisma.orcamento.findFirst({ where: { osOrigemId: vistoria.os }, orderBy: { criadoEm: "asc" } });
-    await prisma.orcamento.update({ where: { id: orc.id }, data: { status: "ENVIADO", enviadoEm: new Date() } });
-    expect(await srv.indicadorVistorias("e1", {})).toEqual({ concluidas: 3, enviados: 1, aprovados: 0 });
-    await prisma.orcamento.update({ where: { id: orc.id }, data: { status: "APROVADO" } });
-    expect(await srv.indicadorVistorias("e1", {})).toEqual({ concluidas: 3, enviados: 1, aprovados: 1 });
-    // fora do período: nada
-    expect(await srv.indicadorVistorias("e1", { lt: new Date("2020-01-01") })).toEqual({ concluidas: 0, enviados: 0, aprovados: 0 });
-    expect(await srv.indicadorVistorias("e2", {})).toEqual({ concluidas: 0, enviados: 0, aprovados: 0 });
+  it("o filtro Vistorias sem orçamento é o mesmo da lista de OS; e o rastro até a OS de execução", async () => {
+    const { contarVistoriasSemOrcamento, vistoriasSemOrcamento } = await import("@/lib/orcamentos/vistorias-lista-server");
+    const { WHERE_OS_ORCAMENTO_A_FAZER } = await import("@/lib/orcamentos/pendencia");
+    const abertas = await prisma.ordemServico.findMany({ where: { empresaId: "e1", ...WHERE_OS_ORCAMENTO_A_FAZER }, select: { id: true, numero: true } });
+    expect(abertas.length).toBeGreaterThan(0);
+    expect(await contarVistoriasSemOrcamento("e1")).toBe(abertas.length);
+    const p = { pagina: 1, porPagina: 50 };
+    const lista = await vistoriasSemOrcamento("e1", {}, p);
+    expect(lista.linhas.map((l) => l.id).sort()).toEqual(abertas.map((o: any) => o.id).sort());
+    expect(lista.linhas[0].cliente).toBeTruthy();
+    // Passado o prazo, a linha sai marcada como vencida
+    expect((await vistoriasSemOrcamento("e1", {}, p, new Date(Date.now() + 9 * 86_400_000))).linhas.every((l) => l.vencida)).toBe(true);
+    // A busca acha pelo número; outra empresa e o escopo de quem não tem OS não veem nada
+    expect((await vistoriasSemOrcamento("e1", {}, { ...p, busca: abertas[0].numero })).linhas.map((l) => l.id)).toContain(abertas[0].id);
+    expect((await vistoriasSemOrcamento("e1", {}, { ...p, busca: "nada com este nome" })).total).toBe(0);
+    expect(await contarVistoriasSemOrcamento("e2")).toBe(0);
+    expect(await contarVistoriasSemOrcamento("e1", { id: "nenhuma" })).toBe(0);
 
+    const orc = await prisma.orcamento.findFirst({ where: { osOrigemId: vistoria.os }, orderBy: { criadoEm: "asc" } });
+    await prisma.orcamento.update({ where: { id: orc.id }, data: { status: "APROVADO", enviadoEm: new Date() } });
     // aprovado → "Gerar OS" cria a OS de execução (não devolve a vistoria) e a vistoria mostra o rastro
     logar();
     const g = await chamar("orcamentos/[id]/gerar-os", "POST", { id: orc.id }, { execucao: { tecnicoIds: ["t1"], responsavelId: "t1", tipoOsId: "tManut" } });

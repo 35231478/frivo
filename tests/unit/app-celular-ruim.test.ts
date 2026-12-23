@@ -99,7 +99,7 @@ describe("memória cheia com a câmera aberta: o aviso aparece por cima da câme
     const raiz = createRoot(rolagem);
     // o app do técnico monta os avisos assim (components/tecnico/app-tecnico.tsx)
     await act(async () => { raiz.render(createElement(Avisos, { noCorpo: true })); });
-    await act(async () => { toast("Não deu para guardar no aparelho (sem espaço?). Libere espaço e toque de novo.", "erro"); });
+    await act(async () => { toast("Não foi possível guardar no celular. Libere espaço e toque de novo.", "erro"); });
     const host = document.querySelector("[data-toasts]")!;
     expect(host.textContent).toContain("Libere espaço");
     expect(rolagem.contains(host)).toBe(false);

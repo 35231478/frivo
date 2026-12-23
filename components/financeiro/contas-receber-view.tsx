@@ -1,5 +1,8 @@
 "use client";
 
+import { CabecalhoListaImpressa } from "@/components/financeiro/cabecalho-lista-impressa";
+import { LinhaTotal as LinhaDoTotal, ValorTotal } from "@/components/documento/estilo-documento";
+import type { EmpresaDocumento } from "@/components/documento/timbre-empresa";
 import { Tabs } from "@/components/ui/tabs";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -19,6 +22,7 @@ import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENT
 import { AVISO_PENDENTE, CARDS_EM_ABERTO, DIAS_SEM_AVISO, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
 import { BOLETO_PAGO, BOLETO_PROBLEMA, problemaDoBoleto, TEXTO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
+import { venceuOuVenceHoje } from "@/lib/financeiro/vencimento-hoje";
 import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-receita";
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
@@ -163,6 +167,8 @@ interface PropsReceber {
   /** As contas bancárias da Conta da barra (ativas e inativas) e as escolhidas na URL (null = todas) */
   contasBancarias?: { id: string; nome: string; ativo: boolean }[];
   contasEscolhidas?: string[] | null;
+  /** Quem assina o cabeçalho da lista impressa */
+  empresaImpressao?: EmpresaDocumento | null;
   interAtivo: boolean; resumo: ResumoReceber; total: number; totalFiltrado: number;
   /** Quem cobra e a chave PIX: vão na mensagem de cobrança */
   remetente?: { empresa: string; pix: string | null; emailAtivo?: boolean };
@@ -196,7 +202,7 @@ const BOTAO_TOPO = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-s
 export const rotuloSelecao = (n: number) => plural(n, "registro selecionado", "registros selecionados");
 
 function ContasReceberCorpo({
-  contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado, noutroPeriodo = 0,
+  contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, empresaImpressao, total, totalFiltrado, abertoFiltrado, noutroPeriodo = 0,
   pagina, porPagina, filtros, periodo,
 }: PropsReceber) {
   const { pode, somenteLeitura } = usePermissoes();
@@ -212,9 +218,9 @@ function ContasReceberCorpo({
   // O detalhe do lançamento (painel por cima da lista): abrir põe ?conta= na URL (pushState, sem ir ao servidor) e
   // fechar volta uma entrada do histórico; a lista por baixo (filtros, página, rolagem, seleção) não muda
   const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe, painel, abrirPainel, abrirComPainel, fecharPainel } = useDetalheNaUrl({ inicial: filtros.conta || null, param: PARAM_DETALHE });
-  const acoes = (c: ContaView) => (
+  const acoes = (c: ContaView, noCartao = false) => (
     <ContaReceberAcoes conta={{ ...c, interAtivo, remetente, contaPadraoId }} categorias={categorias} onDetalhes={() => abrirDetalhe(c.id)} onAbrirConta={abrirDetalhe}
-      onPainel={(p) => abrirComPainel(c.id, p)} />
+      onPainel={(p) => abrirComPainel(c.id, p)} noCartao={noCartao} />
   );
   // Seleção de linhas (caixa em toda conta): pinta a linha, soma no painel do rodapé e vale para a faixa de cima da
   // tabela — "Renegociar" (quem tem Financeiro › Perdas) e "Ações em lote" (quem pode cobrar)
@@ -419,7 +425,8 @@ function ContasReceberCorpo({
   return (
     <div className="space-y-3" data-lista-receber>
       {/* Impressão (PR 8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
-      <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
+      <style>{"@media print { @page { size: A4 landscape; margin: 1.5cm; } [role=dialog] { display: none !important; } }"}</style>
+      {empresaImpressao && <CabecalhoListaImpressa empresa={empresaImpressao} titulo="Contas a receber" />}
       {/* Sem espaço (zoom de 125% com o menu fixo), os botões descem para a linha de baixo em vez de empurrar a página para o lado */}
       <div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>
         {/* No celular o título quebra em duas linhas em vez de cortar ("Contas a re…") ao lado do Nova receita */}
@@ -519,7 +526,7 @@ function ContasReceberCorpo({
       <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
-      <div className="card">
+      <div className="card print:border-0 print:shadow-none print:rounded-none">
         {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas",
             preferência por usuário), com a seleção na faixa de cima */}
         <div data-tabela-receber>
@@ -531,6 +538,12 @@ function ContasReceberCorpo({
               barraDireita={paginas()}
               cabecalhoPreso colunasNoCabecalho
               ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
+              fechoImpresso={(
+                <div className="ml-auto w-96 py-2" data-total-impresso>
+                  {abertoFiltrado != null && <LinhaDoTotal rotulo="Em aberto" valor={formatarMoeda(abertoFiltrado)} />}
+                  <ValorTotal rotulo={comFiltro ? "Total do filtro" : "Total do período"} valor={formatarMoeda(totalFiltrado)} />
+                </div>
+              )}
               colunas={[
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
@@ -634,7 +647,7 @@ function ContasReceberCorpo({
             const origem = origemComLink(c);
             const v = naLista(c);
             return (
-              <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && CARTAO_VENCIDO, selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
+              <li key={c.id} className={cn("flex flex-wrap items-start gap-3 px-4 py-3", sv.linhaVermelha && CARTAO_VENCIDO, selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
                 {comSelecao && <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>}
                 <button type="button" onClick={() => abrirDetalhe(c.id)} className="flex-1 min-w-0 text-left" aria-label={`Ver detalhes de ${c.numero}`}>
                   <div className="flex items-start justify-between gap-2">
@@ -670,7 +683,8 @@ function ContasReceberCorpo({
                     {!!c.anexos?.length && <Paperclip className="w-3.5 h-3.5 text-ink-muted" aria-label="Com anexo" />}
                   </div>
                 </button>
-                <div className="shrink-0 -mr-1">{acoes(c)}</div>
+                {/* Vencida ou vencendo hoje: Receber e Cobrar num toque; o resto continua nos três pontos */}
+                {venceuOuVenceHoje(c.dataVencimento) ? acoes(c, true) : <div className="shrink-0 -mr-1">{acoes(c)}</div>}
               </li>
             );
           })}
@@ -684,7 +698,8 @@ function ContasReceberCorpo({
           }}
           selecao={{ n: selecionados.size, naPagina: selecionadas.length, total: linhaTotal("TOTAL", totaisSelecao.TOTAL), linhas: CHAVES_RECEBER.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, totaisSelecao[k])) }}
         /></div>}
-        <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5">
+        {/* No papel, o total já saiu junto da última linha: esta faixa abria uma folha só para ela */}
+        <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5 print:hidden">
           <div className="print:hidden"><Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" /></div>
           {comFiltro && comStatus.length > 0 && (
             <p className="text-[13px] text-ink-muted" data-total-filtrado>

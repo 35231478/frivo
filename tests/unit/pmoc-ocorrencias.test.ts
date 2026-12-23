@@ -262,14 +262,14 @@ describe("documento do PMOC: a seção de ocorrências", () => {
     const pdf = await gerarPdfDocumento(montarDocumento(dados(DO_LIVRO)));
     const texto = await textoDoPdf(pdf.bytes);
     for (const trecho of [
-      "6. Ocorrências", "Não conformidades encontradas na manutenção dos equipamentos do plano. 4 ocorrências: 1 aberta, 1 em andamento e 2",
-      "DATA", "EQUIPAMENTO", "DESCRIÇÃO", "GRAVIDADE", "SITUAÇÃO",
+      "6. Ocorrências", "Não conformidades encontradas na manutenção dos equipamentos do plano. 4 ocorrências: 1 aberta, 1 em andamento e 2 resolvidas.",
+      "Data", "Equipamento", "Descrição", "Gravidade", "Situação",
       "23/10/2026", "Carrier 30XA", "Corrosão na base", "Média", "Em andamento",
       "07/11/2026", "Geral da unidade", "Ruído anormal no compressor", "Resolução: Coxins do compressor trocados", "Crítica", "Resolvida em", "11/11/2026",
-      "12/11/2026", "Vazamento de água na bandeja da", "Alta", "Aberta",
-    ]) expect(texto, trecho).toContain(trecho);
+      "12/11/2026", "Vazamento de água na bandeja", "Alta", "Aberta",
+    ]) expect(texto.replace(/\n/g, " "), trecho).toContain(trecho);
     expect(texto).not.toContain("Texto que sobrou de antes"); // resolução de ocorrência que não está resolvida não sai
-    const ordem = ["5. Planejamento das atividades", "6. Ocorrências", "Corrosão na base", "Filtro danificado", "Ruído anormal no compressor", "Vazamento de água na bandeja da", "Responsável pelo estabelecimento"].map((t) => texto.indexOf(t));
+    const ordem = ["5. Planejamento das atividades", "6. Ocorrências", "Corrosão na base", "Filtro danificado", "Ruído anormal no compressor", "Vazamento de água", "Responsável pelo estabelecimento"].map((t) => texto.indexOf(t));
     expect(ordem.every((p) => p >= 0)).toBe(true);
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
   });
@@ -279,7 +279,7 @@ describe("documento do PMOC: a seção de ocorrências", () => {
     const texto = await textoDoPdf(sem.bytes);
     expect(texto).toContain("6. Ocorrências");
     expect(texto).toContain("Nenhuma ocorrência registrada neste plano até a emissão deste documento.");
-    expect(texto).not.toContain("GRAVIDADE");
+    expect(texto).not.toContain("Gravidade");
     expect(sem.paginas).toBe(com.paginas);
     expect(texto.indexOf("6. Ocorrências")).toBeLessThan(texto.indexOf("Responsável pelo estabelecimento"));
   });
@@ -294,7 +294,7 @@ describe("documento do PMOC: a seção de ocorrências", () => {
     const texto = await textoDoPdf(grande.bytes);
     expect(grande.paginas).toBeGreaterThan(pequeno.paginas + 3);
     expect(await paginasDe(grande.bytes)).toHaveLength(grande.paginas);
-    const cabecalhos = texto.split("\n").filter((l) => l === "GRAVIDADE").length;
+    const cabecalhos = texto.split("\n").filter((l) => l === "Gravidade").length;
     expect(cabecalhos).toBeGreaterThanOrEqual(grande.paginas - pequeno.paginas + 1); // um por folha da tabela
     for (const n of [1, 60, 120]) expect(texto, String(n)).toContain(`Ocorrência número ${n}:`);
     expect(texto.replace(/\n/g, " ")).toContain("120 ocorrências: 40 abertas, 40 em andamento e 40 resolvidas."); // a frase quebra de linha no PDF

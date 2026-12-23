@@ -17,9 +17,13 @@ const ROTULO_OPCAO: Record<CanalAprovacao, string> = { TELEFONE: "Telefone", WHA
  * registra quem aprovou, por onde e uma observação. Sem assinatura: o documento mostra que a
  * aprovação foi registrada pela equipe. Abre pelo item de Mais ações no topo do orçamento.
  */
-export function JanelaClienteAprovou({ orcamentoId, aberto, onFechar }: { orcamentoId: string; aberto: boolean; onFechar: () => void }) {
+export function JanelaClienteAprovou({ orcamentoId, aberto, onFechar, contatos = [] }: {
+  orcamentoId: string; aberto: boolean; onFechar: () => void;
+  /** Os contatos do cliente: o principal (ou o único) já vem escrito; os outros, a um toque. O canal é sempre escolhido à mão */
+  contatos?: { nome: string; principal: boolean }[];
+}) {
   const router = useRouter();
-  const [nome, setNome] = useState("");
+  const [nome, setNome] = useState(() => (contatos.find((c) => c.principal) ?? (contatos.length === 1 ? contatos[0] : null))?.nome ?? "");
   const [canal, setCanal] = useState<CanalAprovacao | "">("");
   const [observacao, setObservacao] = useState("");
   const [erro, setErro] = useState("");
@@ -49,6 +53,14 @@ export function JanelaClienteAprovou({ orcamentoId, aberto, onFechar }: { orcame
         <div className="space-y-4" data-modal-aprovacao-equipe>
           <p className="text-sm text-ink-muted">Para quando o cliente aprovou por telefone, WhatsApp ou e-mail. Fica registrado pela equipe, sem assinatura.</p>
           <FormField label="Quem aprovou" required><Input value={nome} onChange={(e) => { setNome(e.target.value); setErro(""); }} placeholder="Nome de quem aprovou pelo cliente" data-campo="nome" /></FormField>
+          {contatos.length > 1 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Contatos do cliente" data-contatos-aprovacao>
+              {contatos.map((c) => (
+                <button key={c.nome} type="button" onClick={() => { setNome(c.nome); setErro(""); }} aria-pressed={nome === c.nome}
+                  className={`min-h-11 max-w-full truncate px-3 rounded-full text-sm border ${nome === c.nome ? "border-primary-500 bg-primary-50 text-primary-700 font-medium" : "border-surface-border text-ink-muted"}`}>{c.nome}</button>
+              ))}
+            </div>
+          )}
           <fieldset>
             <legend className="text-sm font-medium text-ink mb-1.5">Por onde <span className="text-atrasado">*</span></legend>
             <div className="flex flex-wrap gap-2" role="radiogroup">

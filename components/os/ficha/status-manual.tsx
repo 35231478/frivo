@@ -46,14 +46,14 @@ export function AvisoStatusManual({ os, automatico, onAtualizado, podeEditar }: 
     router.refresh();
   }
   return (
-    <div data-aviso-manual className="flex items-start gap-2 text-sm text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2.5">
+    <div data-aviso-manual className="flex max-sm:flex-wrap items-start gap-2 text-sm text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2.5">
       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-      <p className="flex-1">
+      <p className="flex-1 max-sm:basis-[calc(100%-1.5rem)]">
         Status ajustado à mão para <strong>{LABELS_STATUS_OS[os.status]}</strong>{quem ? ` por ${quem}` : ""}. Pelos fatos, a OS está <strong>{ROTULO_ESTAGIO[automatico]}</strong>.
       </p>
       {podeEditar && (
         <button type="button" onClick={voltar} disabled={enviando} data-voltar-automatico
-          className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-atencao-texto underline underline-offset-2 disabled:opacity-60">
+          className="shrink-0 max-sm:ml-6 max-sm:min-h-11 inline-flex items-center gap-1 text-xs font-semibold text-atencao-texto underline underline-offset-2 disabled:opacity-60">
           <RotateCcw className="w-3.5 h-3.5" /> Voltar ao automático
         </button>
       )}

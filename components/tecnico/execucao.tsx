@@ -167,7 +167,9 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   /** Endereço antigo do último equipamento (…&fim=1): só sai do endereço (app de campo, item 1) */ fim?: boolean;
   /** Acabou de chegar ("Cheguei"): segue para o primeiro equipamento a fazer */ primeiro?: boolean;
 }) {
-  const { retrato, tela, fila, aEnviar, registrar, carregando } = useAtividade(atividadeId);
+  const { retrato, tela, fila, aEnviar, registrar, carregando, semSinal, baixar, atualizar } = useAtividade(atividadeId);
+  // 23/12: de volta à lista, o que o colega fez nesta OS enquanto o técnico estava no equipamento
+  useEffect(() => { if (!equipamentoId) atualizar(); }, [equipamentoId, atualizar]);
   // Equipamento no centro: depois do "Cheguei", a OS vai direto ao primeiro equipamento a fazer. A OS fica no
   // histórico (o "voltar" do celular volta a ela); sem equipamento a fazer, fica na OS.
   const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null);
@@ -185,8 +187,11 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
         <Voltar />
         <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2">
           <WifiOff className="w-8 h-8 text-ink-subtle mx-auto" />
-          <p className="font-semibold text-ink">OS fora do celular</p>
-          <p className="text-sm text-ink-muted">Abra uma vez com sinal. O Meu dia com sinal já guarda as OS do dia.</p>
+          <p className="font-semibold text-ink">{semSinal ? "OS fora do celular" : "OS não baixada"}</p>
+          <p className="text-sm text-ink-muted">{semSinal ? "Abra uma vez com sinal. O Meu dia com sinal já guarda as OS do dia." : "O app tenta de novo em instantes. O que já foi registrado está guardado."}</p>
+          {!semSinal && (
+            <button type="button" onClick={baixar} data-baixar-de-novo className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold active:bg-primary-700 touch-target">Tentar de novo</button>
+          )}
         </div>
       </div>
     );
@@ -331,6 +336,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   function abrirConcluir() {
     // Foto sem equipamento não fica para trás: concluir espera a conferência
     if (aConferir > 0) { toast(MSG_IDENTIFICAR_FOTOS, "info"); setConferindo(true); return; }
+    // 23/12: a cópia nova chega com a folha aberta; o que o colega já fez some da lista do que falta
+    void motor?.baixarRetrato(atividadeId);
     setConcluir(true);
   }
   function aoAcao(tipo: AcaoOs["tipo"] | "a-caminho") {
@@ -1234,6 +1241,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // PMOC e higienização); no conserto e nos demais, conclui direto
   const menosQuePedido = motivoSegundaConfirmacao({ avisar: x.atividade.tipoOs?.avisarNaoAtendidos !== false, registrados, previsto: conferencia?.previsto, textos: conferencia?.textos, naUnidade: conferencia?.naUnidade, semRegistro });
   const [confirmandoMenos, setConfirmandoMenos] = useState(false);
+  // 23/12 (um dia inteiro): a pergunta entra acima do botão e o empurrava para fora da tela; o botão volta para a vista
+  const refConcluir = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (confirmandoMenos) refConcluir.current?.scrollIntoView({ block: "end" }); }, [confirmandoMenos]);
   const irAoEquipamento = (id: string, nasFotos?: boolean) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: true }) }); };
   return (
     <Modal aberto titulo={naFolha ? TITULO_ANTES_DE_CONCLUIR : "Concluir atividade"} onFechar={onFechar} folha>
@@ -1380,7 +1390,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
                 className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">Voltar e registrar</button>
             </div>
           )}
-          <button type="button" disabled={trava || faltaResumo || faltaRevisao || faltaTermino || quantidadeInvalida || !!travaMat || matPendente.invalida} onClick={async () => {
+          <button ref={refConcluir} type="button" disabled={trava || faltaResumo || faltaRevisao || faltaTermino || quantidadeInvalida || !!travaMat || matPendente.invalida} onClick={async () => {
             // Item 4 (Reabrir OS): abaixo do que a OS pede, o primeiro toque só pergunta; o segundo conclui
             if (menosQuePedido && !confirmandoMenos) { setConfirmandoMenos(true); return; }
             // QA-64: o material da lista ainda não lançado entra na fila antes da conclusão, como o "Lançar material"

@@ -1,140 +1,37 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { temModulo } from "@/lib/modulos/servidor";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
-import { wherePedidosCompra } from "@/lib/listas/filtros";
-import { cn, formatarData } from "@/lib/utils";
-import type { StatusPedido } from "@/lib/compras/pedido";
-import { origemDoPedidoCompleto } from "@/lib/compras/pedido-server";
-import { OrigemPedido, StatusPedidoBadge } from "@/components/compras/pedido-painel";
-import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
-import { TopoListaPedidos } from "@/components/compras/topo-lista-pedidos";
-import { Dica } from "@/components/ui/dica";
-import { PLANILHA } from "@/lib/planilha";
-import { semDecimal } from "@/lib/decimal";
-import { AbasDaTela } from "@/components/layout/abas-da-tela";
-import { ABAS_COMPRAS } from "@/lib/compras/abas";
-import { temFiltro } from "@/lib/listagem/tem-filtro";
-import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { chaveDiaBR } from "@/lib/fuso";
+import { periodoTela } from "@/lib/periodo";
+import { carregarCompras } from "@/lib/compras/lista-server";
+import { ListaCompras } from "@/components/compras/lista-compras";
 
-export const metadata: Metadata = { title: "Pedidos de compra" };
-
-const AJUDA = "Os pedidos de compra da OS, do orçamento e os avulsos, de Solicitado a Concluído. Quando a NF de compra chegar, importe em Estoque › Notas de compra e ligue a nota ao pedido.";
-
-/** Status legado aparece como o equivalente do ciclo novo (o SQL migra; isto é só garantia) */
-const statusTela = (s: string): StatusPedido => (s === "COMPRADO" ? "COTANDO" : s === "ENTREGUE" ? "CONCLUIDO" : s) as StatusPedido;
+export const metadata: Metadata = { title: "Compras" };
 
 /**
- * Compras: a lista central de pedidos (de OS, de orçamento e avulsos) com o status e desde quando,
- * filtros, busca e o "Novo pedido avulso". O acesso à rota já é barrado no middleware (Compras ›
- * visualizar); criar avulso exige Compras › Gerenciar.
+ * COMPRAS, a lista como no Conta Azul: cotações, pedidos (os da OS, do orçamento, os avulsos e os recorrentes), compras e
+ * canceladas, por período. O acesso à rota já é barrado no middleware (Compras › visualizar); criar exige Compras › Gerenciar.
  */
-export default async function PedidosCompraPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function ComprasPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   // Módulo da empresa (entitlement): desligado, a rota redireciona — acima do RBAC do usuário
   const session = await exigirModuloNaPagina("compras");
   const u = session.user;
-  const empresaId = u.empresaId;
-  const podeCriar = pode(u.permissoes, "compras", "gerenciar", u.role);
-  const busca = sp.q ?? "";
-
-  const where = wherePedidosCompra(empresaId, sp);
-  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
-  const [total, compradores] = await Promise.all([
-    prisma.pedidoCompraInterno.count({ where }),
+  const { empresaId } = u;
+  const [dados, compradores, estoque, fiscal] = await Promise.all([
+    carregarCompras(u, sp),
     prisma.usuario.findMany({ where: { empresaId, pedidosComprador: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    temModulo(empresaId, "estoque"), temModulo(empresaId, "fiscal"),
   ]);
-  const pagina = paginaValida(paginaPedida, porPagina, total);
-  const pedidos = total
-    ? await prisma.pedidoCompraInterno.findMany({
-        where,
-        include: {
-          itens: { orderBy: { id: "asc" }, select: { descricao: true, quantidade: true, unidade: true } },
-          comprador: { select: { nome: true } },
-          fornecedor: { select: { nome: true } },
-          ordemServico: { select: { id: true, numero: true } },
-          orcamento: { select: { id: true, codigo: true, ordensServico: { select: { ordemServico: { select: { id: true, numero: true } } }, take: 1 } } },
-          projeto: { select: { id: true, numero: true } },
-        },
-        orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
-        ...janela(pagina, porPagina),
-      })
-    : [];
-  // A linha inteira vai ao <OrigemPedido> (cliente): a quantidade dos itens como número (lib/decimal)
-  const linhas = semDecimal(pedidos.map((p) => ({
-    ...p, status: statusTela(p.status), origem: origemDoPedidoCompleto(p),
-    itensTxt: p.itens.map((i) => `${i.descricao} (${Number(i.quantidade)} ${i.unidade})`).join(", "),
-  })));
-
+  // A nota vira compra em Notas de compra: pede Estoque › gerenciar, como lá
+  const podeImportar = estoque && !u.somenteLeitura && pode(u.permissoes, "estoque", "gerenciar", u.role);
   return (
-    <ListaUrl chave="pedidos-compra" paramBusca="q" qAtual={busca}>
-      <div className="space-y-3">
-        <AbasDaTela abas={ABAS_COMPRAS} />
-        <TopoListaPedidos total={total} podeCriar={podeCriar} compradores={compradores} ajuda={<Dica texto={AJUDA} rotulo="Pedidos de compra" lado="direita" />} />
-
-        <div className="card overflow-hidden">
-          <ConteudoUrl>
-            {linhas.length === 0 ? (
-              temFiltro(sp)
-                ? <SemResultado busca={busca} />
-                : <PrimeiraVez frase="Nenhum pedido de compra cadastrado." texto="O pedido também nasce na OS e no orçamento."
-                    acao={podeCriar && <AcaoVazio rotulo="Novo pedido avulso" href="/compras/pedidos/novo" />} />
-            ) : (
-              <TabelaProUrl
-                tela="pedidos-compra" quebra="md"
-                atributos={{ "data-tabela-pedidos": true }}
-                cartoes={
-                  <ul className="divide-y divide-surface-border" data-cartoes>
-                    {linhas.map((p) => (
-                      <li key={p.id} className="px-4 py-3 space-y-1" data-cartao={p.id}>
-                        <div className="flex items-start justify-between gap-2">
-                          <Link prefetch={false} href={`/compras/pedidos/${p.id}`} className={cn(PLANILHA.codigo, "font-semibold text-primary-600 hover:underline")}>{p.numero}</Link>
-                          <StatusPedidoBadge status={p.status} desde={p.statusEm.toISOString()} />
-                        </div>
-                        <p className="text-sm text-ink line-clamp-2">{p.itensTxt}</p>
-                        <p className="text-xs text-ink-muted flex flex-wrap gap-x-2">
-                          <OrigemPedido pedido={p} />
-                          {p.fornecedor && <span>· {p.fornecedor.nome}</span>}
-                          {p.prazoNecessario && <span>· até {formatarData(p.prazoNecessario)}</span>}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                }
-                colunas={[
-                  { id: "numero", titulo: "Número", largura: 130, obrigatoria: true },
-                  { id: "itens", titulo: "Itens", minimo: 220, obrigatoria: true, classe: "truncate" },
-                  { id: "origem", titulo: "Origem", largura: 150 },
-                  { id: "fornecedor", titulo: "Fornecedor", largura: 180, classe: "truncate" },
-                  { id: "comprador", titulo: "Comprador", largura: 150, oculta: true, classe: "truncate" },
-                  { id: "prazo", titulo: "Prazo", largura: 100 },
-                  { id: "status", titulo: "Situação", largura: 170 },
-                ]}
-                linhas={linhas.map((p) => ({
-                  id: p.id,
-                  atributos: { "data-linha": p.id }, href: `/compras/pedidos/${p.id}`,
-                  titulos: { itens: p.itensTxt, fornecedor: p.fornecedor?.nome ?? "" },
-                  celulas: {
-                    numero: <Link prefetch={false} href={`/compras/pedidos/${p.id}`} className={cn(PLANILHA.codigo, "font-semibold text-primary-600 hover:underline")}>{p.numero}</Link>,
-                    itens: <span className="text-ink-muted">{p.itensTxt}</span>,
-                    origem: <OrigemPedido pedido={p} />,
-                    fornecedor: <span className="text-ink-muted">{p.fornecedor?.nome ?? "—"}</span>,
-                    comprador: <span className="text-ink-muted">{p.comprador?.nome ?? "—"}</span>,
-                    prazo: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{p.prazoNecessario ? formatarData(p.prazoNecessario) : "—"}</span>,
-                    status: <StatusPedidoBadge status={p.status} desde={p.statusEm.toISOString()} />,
-                  },
-                }))}
-              />
-            )}
-          </ConteudoUrl>
-          <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40">
-            <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="pedidos" />
-          </div>
-        </div>
-      </div>
-    </ListaUrl>
+    <ListaCompras
+      {...dados} periodo={periodoTela(dados.periodo)} compradores={compradores} hoje={chaveDiaBR(new Date())} q={sp.q ?? ""}
+      podeCriar={pode(u.permissoes, "compras", "gerenciar", u.role)} podeImportar={podeImportar}
+      verRecebidas={podeImportar && fiscal && pode(u.permissoes, "financeiro", "visualizar", u.role)}
+    />
   );
 }

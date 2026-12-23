@@ -119,7 +119,7 @@ export function rotasColecao(fixa?: EntidadeCadastro, opts: { ativoPadrao?: Filt
       // Paginado só quando pedido (?pagina/?por): os seletores das outras telas continuam recebendo a lista
       const u = g.sessao.user;
       if (pediuPaginacao(paramsDe(sp))) return json(conformeCusto(def, u, await listarCadastroPaginado(def, empresaId, f, paramsDe(sp))));
-      return json(conformeCusto(def, u, await listarCadastro(def, empresaId, f)));
+      return json(conformeCusto(def, u, await listarCadastro(def, empresaId, f, sp.get("custo") === "1")));
     },
     async POST(req: NextRequest, ctx: Ctx) {
       const { def } = await resolver(ctx, fixa);

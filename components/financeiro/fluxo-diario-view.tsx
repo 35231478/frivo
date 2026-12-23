@@ -37,6 +37,8 @@ export interface FluxoDiarioViewProps {
   podeReceber: boolean;
   contasTransferencia: ContaTransferencia[];
   hoje: string;
+  /** Quanto do previsto do mês vem de Pedidos de compra em aberto */
+  comprasPrevistas?: number;
 }
 
 /** As quatro colunas de valor, na ordem do Conta Azul */
@@ -120,6 +122,11 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
         <>
           <div className="card-padded">
             <GraficoFluxoDiario dias={p.dias} contasParam={p.contasParam} />
+            {!!p.comprasPrevistas && (
+              <p className="mt-2 text-xs text-ink-muted" data-compras-previstas>
+                Inclui {formatarMoeda(p.comprasPrevistas)} de <Link href="/compras/pedidos" className="text-ink underline underline-offset-2">pedidos de compra</Link> em aberto.
+              </p>
+            )}
           </div>
 
           <div className="card overflow-hidden">

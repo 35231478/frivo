@@ -57,9 +57,11 @@ async function prepararFotos(d: Desenho, dias: DiaCliente[], lerFoto: LerFotoDia
   return { porItem, fora: total - noPdf, total };
 }
 
+const tituloDe = (i: DiaCliente["itens"][number]) => [`${i.osNumero} · ${i.titulo}`, i.etapa, i.situacao].filter(Boolean).join(" · ");
+
 export async function secaoDiarioPdf(d: Desenho, numero: number, dias: DiaCliente[], lerFoto: LerFotoDiario) {
   d.secao(numero, "Diário de obra");
-  if (!dias.length) { d.paragrafo("Nenhum registro no período.", { cor: C.apoio, depois: 8 }); return; }
+  if (!dias.length) { d.paragrafo("Nenhum registro no período.", { tamanho: 9, cor: C.apoio, depois: 8 }); return; }
   const { porItem, fora, total } = await prepararFotos(d, dias, lerFoto);
   const aviso = textoAvisoFotosDiario(fora, total);
   if (aviso) {
@@ -71,14 +73,21 @@ export async function secaoDiarioPdf(d: Desenho, numero: number, dias: DiaClient
     d.y += altura + 10;
   }
   let item = 0;
+  /** A altura de uma atividade, com as fotos dela: vai inteira para a folha seguinte quando não cabe no resto desta */
+  const alturaDe = (i: DiaCliente["itens"][number], fotos: number) => {
+    const linhas = (t: string, fonte = d.normal) => d.linhas(t, d.util - 8, 9, fonte).length * 9 * 1.45;
+    return linhas(tituloDe(i), d.negrito) + (i.feito ? linhas(i.feito) : 0) + (i.quantidade !== null ? 13.05 : 0) + i.pausas.reduce((s, p) => s + linhas(`${p.rotulo}: ${p.motivo}`), 0) + (fotos ? MINIATURA.altura + 8 : 0) + 4;
+  };
   for (const dia of dias) {
     // O cabeçalho do dia: a data à esquerda e quem trabalhou embaixo
-    const pessoas = dia.pessoas.length ? d.linhas(dia.pessoas.join(", "), d.util - 16, 8) : [];
+    const pessoas = dia.pessoas.length ? d.linhas(dia.pessoas.join(", "), d.util - 16, 8.25) : [];
     const altura = 20 + pessoas.length * 11;
+    // O dia com a primeira atividade dele
+    if (dia.itens[0] && !dia.nota) d.manterJunto(altura + 8 + alturaDe(dia.itens[0], porItem[item]?.length ?? 0));
     d.garantir(altura + 40);
     d.caixa(MARGEM, d.y, d.util, altura, C.fundo, C.borda);
     d.escrever(dia.titulo, MARGEM + 8, d.y + 6, { tamanho: 10, fonte: d.negrito });
-    pessoas.forEach((l, i) => d.escrever(l, MARGEM + 8, d.y + 20 + i * 11, { tamanho: 8, cor: C.apoio }));
+    pessoas.forEach((l, i) => d.escrever(l, MARGEM + 8, d.y + 20 + i * 11, { tamanho: 8.25, cor: C.apoio }));
     d.y += altura + 8;
     if (dia.nota) {
       if (dia.nota.clima) d.paragrafo(`Clima: ${dia.nota.clima}`, { tamanho: 9, x: MARGEM + 8 });
@@ -87,9 +96,10 @@ export async function secaoDiarioPdf(d: Desenho, numero: number, dias: DiaClient
       d.y += 4;
     }
     for (const i of dia.itens) {
-      d.garantir(30);
-      const titulo = [`${i.osNumero} · ${i.titulo}`, i.etapa, i.situacao].filter(Boolean).join(" · ");
-      d.paragrafo(titulo, { tamanho: 9, fonte: d.negrito, x: MARGEM + 8 });
+      // O título da atividade com o começo do que foi feito
+      d.garantir(i.feito ? 42 : 30);
+      d.manterJunto(alturaDe(i, porItem[item]?.length ?? 0));
+      d.paragrafo(tituloDe(i), { tamanho: 9, fonte: d.negrito, x: MARGEM + 8 });
       if (i.feito) d.paragrafo(i.feito, { tamanho: 9, x: MARGEM + 8 });
       if (i.quantidade !== null) d.paragrafo(`Executado: ${textoNumero(i.quantidade)}${i.unidade ? ` ${i.unidade}` : ""}`, { tamanho: 9, x: MARGEM + 8 });
       for (const p of i.pausas) d.paragrafo(`${p.rotulo}: ${p.motivo}`, { tamanho: 9, x: MARGEM + 8, cor: p.tipo === "PAUSA" ? C.apoio : C.atrasado });

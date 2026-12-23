@@ -99,11 +99,25 @@ describe("PMOC › cabeçalho do plano: baixar e enviar", () => {
     expect([texto(link), link.getAttribute("href")]).toEqual(["Baixar documento", "/api/pmocs/p1/documento"]);
     await abrirEditor({}, SO_VER);
     expect(await itemDoMais("baixar")).toBeTruthy();
-    expect($("[data-enviar-cliente]")).toBeTruthy(); // enviar também respeita "visualizar"
+    expect($("[data-item='enviar']")).toBeNull(); // enviar pede "editar"
+    expect($("[data-enviar-cliente]")).toBeNull();
     expect(botao("Salvar")).toBeUndefined();
     await abrirEditor({ inicial: undefined });
     expect($("[data-menu-mais]")).toBeNull();
     expect($("[data-enviar-cliente]")).toBeNull();
+  });
+
+  it("quem só visualiza: 'Ver documento' mostra o plano ou o relatório do mês para ver e baixar, sem canal de envio", async () => {
+    await abrirEditor({}, SO_VER);
+    await clicar($("[data-ver-documentos]"));
+    const links = () => [$("[data-ver-pdf]")!.getAttribute("href"), $("[data-baixar-pdf]")!.getAttribute("href")];
+    expect(texto($("[role=dialog] h3"))).toBe("Documento do plano");
+    expect(links()).toEqual(["/api/pmocs/p1/documento?inline=1", "/api/pmocs/p1/documento"]);
+    const mes = $("[data-o-que-enviar]") as HTMLSelectElement;
+    await act(async () => { mes.value = "2026-10"; mes.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(links()).toEqual(["/api/pmocs/p1/relatorio-mensal?mes=2026-10&inline=1", "/api/pmocs/p1/relatorio-mensal?mes=2026-10"]);
+    expect($$("[data-canal]")).toHaveLength(0);
+    expect(envios()).toHaveLength(0);
   });
 
   it("'Enviar ao cliente' mostra para quem vai e os três caminhos; nada é enviado só por abrir", async () => {

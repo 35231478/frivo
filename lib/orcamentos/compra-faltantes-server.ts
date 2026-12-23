@@ -10,6 +10,7 @@
  * - Idempotente e seguro contra clique duplo: tudo numa transação com uma trava por orçamento.
  */
 import type { Prisma } from "@prisma/client";
+import { abrirKits } from "@/lib/produtos/kit-server";
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -53,7 +54,8 @@ export async function situacaoDosFaltantes(empresaId: string, orcamentoId: strin
     },
   });
   if (!o) return null;
-  const necessidade = necessidadePorProduto({ produtos: o.produtos, materiais: o.servicos.flatMap((s) => s.materiais) });
+  // Kit de produtos: o que falta comprar são os itens dele
+  const necessidade = await abrirKits(empresaId, necessidadePorProduto({ produtos: o.produtos, materiais: o.servicos.flatMap((s) => s.materiais) }), db);
   const ids = [...necessidade.keys()];
   const [produtos, pedidos] = await Promise.all([
     ids.length ? db.produto.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true, unidade: true, controlaEstoque: true, saldo: true } }) : Promise.resolve([]),

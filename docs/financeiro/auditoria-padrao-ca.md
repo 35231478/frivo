@@ -1,5 +1,30 @@
 # Auditoria de padrão Conta Azul (22/12)
 
+<!-- placar:inicio -->
+## Placar das 666 linhas
+
+Conferido em 23/12/2026, 04:49 (Brasília). Linha a linha em `docs/financeiro/diferencas-conta-azul.csv`, coluna Situação.
+
+**18 corrigidas em produção, 157 corrigidas em pacote na fila e 466 que faltam.** Das que faltam, 335 já estão prontas em PR aberto. As outras 25 não pedem correção.
+
+| Situação | Muda o trabalho | Incomoda | Detalhe | Total |
+|---|---:|---:|---:|---:|
+| Corrigida, em produção | 7 | 8 | 3 | 18 |
+| Corrigida, em pacote na fila | 35 | 61 | 61 | 157 |
+| Falta: pronta em PR aberto, fora dos pacotes | 74 | 136 | 125 | 335 |
+| Falta: ainda por corrigir | 26 | 63 | 36 | 125 |
+| Falta: espera a decisão dos botões do topo | 0 | 1 | 5 | 6 |
+| Fica, proposta da sessão a confirmar com o Edione | 0 | 1 | 4 | 5 |
+| Fica, por decisão do Edione | 3 | 6 | 7 | 16 |
+| Já estava igual ao Conta Azul | 0 | 1 | 3 | 4 |
+| **Total** | **145** | **277** | **244** | **666** |
+
+- **Em produção** quer dizer na `master`, que é a versão publicada.
+- **Em pacote na fila:** Pacote M e N, 104 (35231478/frivo#1554); Pacote O, 45 (ainda sem PR; traz os lotes 2 e 3 do contas a receber e a pagar); Pacote P, 8 (35231478/frivo#1557).
+- A situação segue o que cada PR declara no texto dele. As linhas das outras sessões não foram testadas de novo aqui.
+- **Onde está o que ainda é por corrigir:** Relatórios (109 a 194), 35; Painel e configurações (290 a 313), 1; Contratos (360 a 405), 38; Notas e clientes (406 a 480), 1; Produtos e serviços (481 a 570), 1; Estoque e compras (571 a 666), 49.
+<!-- placar:fim -->
+
 O pedido do Edione: achar o que **já foi feito** diferente do Conta Azul (CA) e corrigir. A referência são os 20 prints do
 CA enviados no dia 22/12. Ficam só de referência, fora do repositório e do PR. O que o Frivo tem a mais e é útil continua,
 encaixado no desenho do CA, sem copiar cor, logo nem marca.
@@ -189,10 +214,10 @@ Editar, Informar recebimento) já estão nele. Nada novo aqui.
 
 | Tela | Dona | Diferenças |
 |---|---|---|
-| Notas fiscais de serviço | Portal | Sem botões no topo (CA: Nova venda, Exportar, Imprimir, Mais ações ▾); cartões com ícone (G3: CA "Em aberto (0)", "Emitidas (30)", com a contagem no rótulo); sem barra "0 registro(s) selecionado(s)" com Emitir notas fiscais (G5); ⋮ em vez de "Ações ▾" (G4); caminho "Notas-fiscais" (G7, já corrigido) **Corrigido em 23/12:** topo com Nova venda, Exportar, Imprimir e Mais ações; faixa com a quantidade no rótulo; barra com Emitir notas fiscais (só as com falha voltam a sair); borda vermelha na linha com falha; botão Ações |
+| Notas fiscais de serviço | Portal | Sem botões no topo (CA: Nova venda, Exportar, Imprimir, Mais ações ▾); cartões com ícone (G3: CA "Em aberto (0)", "Emitidas (30)", com a contagem no rótulo); sem barra "0 registro(s) selecionado(s)" com Emitir notas fiscais (G5); ⋮ em vez de "Ações ▾" (G4); caminho "Notas-fiscais" (G7, já corrigido) |
 | Orçamentos e vendas | Auditoria de padrão Field (#1261 mexe na lista) | CA: Nova venda de produto, Nova venda de serviço, Novo orçamento, Imprimir; filtro Tipo de negociação (Todos, Vendas, Orçamentos); faixa Cancelados, Previstos, Aprovados, Total; barra com Gerar notas fiscais de serviço, Imprimir, Excluir; colunas Data, Número, Cliente, Valor, Situação, Nota fiscal. O Frivo tem resumo em linha, ícones na linha e não tem a barra nem a coluna Número |
-| Contratos | Portal | Faixa igual (Encerrados, Vencidos, Vencendo, Ativos, Todos). Falta Imprimir no topo, a coluna Data de início e a barra "0 registro(s) selecionado(s)"; "Filtros" (G2) **Corrigido em 23/12:** Imprimir, Mais filtros, Data de início, Data de término com o selo do tempo que resta, barra com Atualizar contratos e Outras ações no contrato aberto. Progresso foi para Colunas |
-| Clientes | Portal | CA: Cadastrar cliente, Importar ▾, Imprimir, Exportar ▾; faixa Ativo, Inativo, Todos; barra com Inativar e Excluir; colunas Nome, CPF/CNPJ, E-mail, Telefone, Situação; "Ações ▾". O Frivo tem visitas e avaliação (do Frivo, ficam) e ícones na linha **Corrigido em 23/12:** os botões do topo, a faixa, a barra, as colunas e Ações na linha, na tela única Clientes e fornecedores. O Tipo é uma coluna só; visitas e avaliação foram para Colunas |
+| Contratos | Portal | Faixa igual (Encerrados, Vencidos, Vencendo, Ativos, Todos). Falta Imprimir no topo, a coluna Data de início e a barra "0 registro(s) selecionado(s)"; "Filtros" (G2) |
+| Clientes | Portal | CA: Cadastrar cliente, Importar ▾, Imprimir, Exportar ▾; faixa Ativo, Inativo, Todos; barra com Inativar e Excluir; colunas Nome, CPF/CNPJ, E-mail, Telefone, Situação; "Ações ▾". O Frivo tem visitas e avaliação (do Frivo, ficam) e ícones na linha |
 | Produtos | Linha do tempo | CA: Novo produto, Novo kit, Importar ▾, Exportar ▾, Imprimir; faixa Ativo, Inativo, Todos; Ações em lote ▾; colunas Produto, SKU, Formato, Valor, Estoque disponível, Situação. O print do Frivo não abriu no servidor local (tempo esgotado); conferir na sessão dona |
 | Situação de estoque | Linha do tempo | CA: Novo inventário, Nova movimentação ▾, Cadastro de produto, Exportar ▾; faixa Disponível, Reservado, Esgotado, Todos; colunas com SKU, Reservado, Disponível, Custo total, Preço de venda; "Ações ▾" com Adicionar entrada, Adicionar saída, Ajuste de custo médio, Ver histórico. O Frivo tem o botão "Lançar" na linha e não tem a faixa |
 | Relatórios | Contratos | CA: Novo relatório personalizado, Agendador de relatórios; abas Favoritos, Padrão, Personalizados, Antigos; largura até o limite (o Frivo usa 1024 px) |

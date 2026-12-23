@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 /**
  * Frente F (item 6): a seção Variações do formulário do produto num DOM de verdade. Dados fictícios.
- *  - produto novo: pede para salvar antes; variação: aponta o principal e não carrega nada;
+ *  - produto novo: monta antes de salvar e guarda no formulário (`variacoes`); variação: aponta o principal e não carrega nada;
  *  - atributo com valores (Enter ou Adicionar) mostra as combinações com o nome e o preço do principal de dica;
  *  - Salvar variações manda atributos e, por combinação, preço e código de barras; o preço salvo volta em reais;
  *  - tirar um valor avisa quais variações ficam inativas; atributo repetido bloqueia o salvar;
  *  - sem permissão de editar: tudo somente leitura e sem botão.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { VariacoesDoProdutoSecao } from "@/components/produtos/variacoes-produto";
 import { FormatoDoProduto } from "@/components/produtos/formato-produto";
@@ -59,10 +59,31 @@ const clicar = async (el: Element) => { await act(async () => { (el as HTMLEleme
 const enter = (el: HTMLInputElement) => act(() => { el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
 
 describe("Variações do produto (tela)", () => {
-  it("produto novo e variação não carregam nada", async () => {
-    await montar(null);
-    expect(caixa.textContent).toMatch(/Salve o produto para criar as variações/);
-    act(() => root!.unmount()); root = null;
+  it("produto novo: as combinações ficam no formulário, com SKU, EAN e valor, sem gravar nada", async () => {
+    let form: Record<string, string> = {};
+    const Novo = () => {
+      const [valores, setValores] = useState<Record<string, string>>({ nome: "Suporte", valorPadrao: "50,00", controlaEstoque: "true" });
+      form = valores;
+      const campos = [{ key: "variacaoAtributos", label: "Variações", tipo: "estruturado", grupo: "Variações" }] as any;
+      return createElement(VariacoesDoProdutoSecao, { item: null, campos, valores, mudar: (k: string, v: string) => setValores((f) => ({ ...f, [k]: v })), bloqueado: () => false });
+    };
+    root = createRoot(caixa);
+    await act(async () => { root!.render(createElement(Novo)); });
+    await clicar(q("[data-adicionar-atributo]"));
+    digitar(q('[data-nome-atributo="0"]'), "Cor");
+    digitar(q('[data-novo-valor="0"]'), "Branco"); enter(q('[data-novo-valor="0"]'));
+    digitar(q('[data-sku-variacao="cor=branco"]'), "SUP-B");
+    digitar(q('[data-preco-variacao="cor=branco"]'), "45,00");
+    await esperar();
+    expect(q("[data-combinacao] p").textContent).toBe("Suporte · Branco");
+    expect(JSON.parse(form.variacoes)).toEqual({ atributos: [{ nome: "Cor", valores: ["Branco"] }], variacoes: [{ chave: "cor=branco", valorPadrao: "45,00", gtin: null, sku: "SUP-B" }] });
+    expect(q("[data-salvar-variacoes]")).toBeNull();
+    await clicar(q('[data-remover-atributo="0"]'));
+    expect(form.variacoes).toBe("");
+    expect(pedidos).toHaveLength(0);
+  });
+
+  it("variação não carrega nada", async () => {
     await montar({ id: "v1", nome: "Ar split · 9.000", ativo: true, produtoPaiId: "p1", produtoPai: { id: "p1", nome: "Ar split" } });
     expect(caixa.textContent).toMatch(/é uma variação de Ar split/);
     expect(pedidos).toHaveLength(0);
@@ -85,7 +106,7 @@ describe("Variações do produto (tela)", () => {
     const put = pedidos.find((p) => p.metodo === "PUT")!;
     expect(put.corpo).toEqual({
       atributos: [{ nome: "Capacidade", valores: ["9.000", "12.000"] }],
-      variacoes: [{ chave: "capacidade=9.000", valorPadrao: null, gtin: null }, { chave: "capacidade=12.000", valorPadrao: "3.290,50", gtin: "7891234567895" }],
+      variacoes: [{ chave: "capacidade=9.000", valorPadrao: null, gtin: null, sku: null }, { chave: "capacidade=12.000", valorPadrao: "3.290,50", gtin: "7891234567895", sku: null }],
     });
     expect(avisos.toasts).toEqual(["Variações salvas: 2 criadas."]);
     expect(q<HTMLInputElement>('[data-preco-variacao="capacidade=12.000"]').value).toBe("3.290,50");
@@ -117,8 +138,9 @@ describe("Variações do produto (tela)", () => {
       root!.render(createElement("div", null,
         createElement(FormatoDoProduto, { produto: {} }),
         createElement(FormatoDoProduto, { produto: { _count: { variacoes: 4 } } }),
+        createElement(FormatoDoProduto, { produto: { kit: { id: "k1" } } }),
         createElement(FormatoDoProduto, { produto: { produtoPaiId: "p1", produtoPai: { nome: "Ar split" } } })));
     });
-    expect([...caixa.querySelectorAll("[data-formato]")].map((e) => e.textContent)).toEqual(["Simples", "Com variação (4)", "Variação"]);
+    expect([...caixa.querySelectorAll("[data-formato]")].map((e) => e.textContent)).toEqual(["Simples", "Com variação (4)", "Kit de produtos", "Variação"]);
   });
 });

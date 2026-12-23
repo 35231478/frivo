@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { REPETIDA } from "@/lib/ao-mesmo-tempo/repetida";
 import { auth } from "@/lib/auth";
 import { podeVincularNf } from "@/lib/compras/pedido";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
@@ -18,12 +19,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const semModulo = await exigirModuloNaApi(u.empresaId, "compras");
   if (semModulo) return semModulo;
   const { id } = await params;
-  const corpo = recebimentoSchema.safeParse(await req.json().catch(() => null));
+  const { confirmarRepetida, ...dados } = (await req.json().catch(() => null)) ?? {};
+  const corpo = recebimentoSchema.safeParse(dados);
   if (!corpo.success) return NextResponse.json({ erro: mensagemRecebimento(corpo.error) }, { status: 400 });
   try {
-    return NextResponse.json(await receberPedido({ empresaId: u.empresaId, usuarioId: u.id, pedidoId: id, corpo: corpo.data }));
+    return NextResponse.json(await receberPedido({ empresaId: u.empresaId, usuarioId: u.id, pedidoId: id, corpo: corpo.data, confirmarRepetida: confirmarRepetida === true }));
   } catch (e) {
-    if (e instanceof ErroRecebimento) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroRecebimento) return NextResponse.json({ erro: e.message, ...(e.repetida && REPETIDA) }, { status: e.status });
     if (e instanceof ErroEstoque) return NextResponse.json({ erro: e.message }, { status: 400 });
     throw e;
   }

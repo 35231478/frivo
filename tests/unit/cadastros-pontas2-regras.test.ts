@@ -151,7 +151,7 @@ describe("listas: cancelados fora do padrão; busca das notas", () => {
   });
 
   it("notas de compra: situação válida filtra; a busca cobre número, fornecedor e, com dígitos, CNPJ e chave", () => {
-    expect(whereNotasCompra("e1", {})).toEqual({ empresaId: "e1" });
+    expect(whereNotasCompra("e1", { periodo: "todos" })).toEqual({ empresaId: "e1" });
     expect(whereNotasCompra("e1", { status: "CONCILIADA" }).status).toBe("CONCILIADA");
     expect(whereNotasCompra("e1", { status: "QUALQUER" }).status).toBeUndefined();
     const texto = whereNotasCompra("e1", { q: "Paulista" }).OR;

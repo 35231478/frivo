@@ -82,15 +82,15 @@ const sem = (modulo: string, acao: string) => {
   p[modulo] = { ...p[modulo], [acao]: false };
   return p as Permissoes;
 };
-/** "Criar orçamento" da gaveta (o botão de envio do construtor: dispara o submit do form) */
+/** O Salvar da gaveta (o botão de envio do construtor: dispara o submit do form) */
 async function criar() {
-  expect(botao("Criar orçamento", $("[data-gaveta-orcamento]")!)?.getAttribute("type")).toBe("submit");
+  expect(botao("Salvar", $("[data-gaveta-orcamento]")!)?.getAttribute("type")).toBe("submit");
   await act(async () => { $("[data-gaveta-orcamento] form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
   await esperar();
 }
 async function montarOrcamento() {
   await digitar($("[data-gaveta-orcamento] input[data-nome-orcamento]"), "Troca de capacitor");
-  await digitar($("[data-gaveta-orcamento] input[placeholder='Pesquisar serviço por nome ou código...']"), "Limpeza");
+  await digitar($("[data-gaveta-orcamento] input[placeholder='Pesquisar serviço ou produto por nome ou código...']"), "Limpeza");
   await clicar([...document.querySelectorAll("[data-gaveta-orcamento] button")].find((b) => b.textContent?.includes("Limpeza de split")));
 }
 
