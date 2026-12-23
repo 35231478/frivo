@@ -16,7 +16,7 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { CABECALHO_APARELHO, CABECALHO_FILA } from "@/lib/tecnico/saiu-do-dia";
-import { FECHAM_ATIVIDADE, MAX_TENTATIVAS_SEGURANDO, NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada, falhaPassageira, seguraOFechamento } from "@/lib/tecnico/offline/trava";
+import { FECHAM_ATIVIDADE, MAX_TENTATIVAS_SEGURANDO, NAO_TRAVAM, STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO, esperaRecusada, falhaPassageira, seguraOFechamento } from "@/lib/tecnico/offline/trava";
 import type { ConflitoNaFila } from "@/lib/tecnico/continuidade";
 import { CHAVE_CONTATO, situacaoContato, type Contato, type SituacaoContato } from "@/lib/tecnico/offline/contato";
 import { CHAVE_ENVIADOS, comEnviados } from "@/lib/veiculos/pedido-fotos";
@@ -674,14 +674,16 @@ export class MotorSync {
     // N9: a recusa por "atividade já concluída" trava à parte — a foto e a resposta gravadas depois dela ainda sobem
     const travada = new Map<string, number>();
     const travadaConcluida = new Map<string, number>();
+    const travadaTroca = new Map<string, number>(); // 23/12: a do técnico trocado, idem (o que é do equipamento sobe)
     const travar = (atividadeId: string, seq: number, status?: number | null) => {
-      const m = status === STATUS_JA_CONCLUIDA ? travadaConcluida : travada;
+      const m = status === STATUS_JA_CONCLUIDA ? travadaConcluida : status === STATUS_TECNICO_TROCADO ? travadaTroca : travada;
       if (!(m.get(atividadeId)! <= seq)) m.set(atividadeId, seq);
     };
     for (const o of toda) if (travaAtividade(o)) travar(o.atividadeId, o.seq!, o.status);
     const passou = (m: Map<string, number>, o: OperacaoFila) => m.has(o.atividadeId) && o.seq! > m.get(o.atividadeId)!;
     const espera = (o: OperacaoFila) => (esperaRecusada(o.tipo) && passou(travada, o))
-      || (esperaRecusada(o.tipo, STATUS_JA_CONCLUIDA) && passou(travadaConcluida, o));
+      || (esperaRecusada(o.tipo, STATUS_JA_CONCLUIDA) && passou(travadaConcluida, o))
+      || (esperaRecusada(o.tipo, STATUS_TECNICO_TROCADO) && passou(travadaTroca, o));
     const fila = toda.filter((o) => o.estado === "pendente" && !espera(o));
     // 23/12: a falha passageira de uma gravação que não entra depois de concluída segura o Concluir (e o que vem depois
     // dele) nos próximos lotes desta rodada; dentro do mesmo envio, quem segura é o servidor

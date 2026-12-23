@@ -43,5 +43,11 @@ for (const [p, tamanho, simples, parada, falha] of [["Ana", 390, 4, 2, 6], ["Bru
     await page.evaluate((a) => { history.pushState(null, "", `/tecnico?ver=os&a=${a}x`); dispatchEvent(new PopStateEvent("popstate")); }, OS.get(falha).a);
     await cel.esperar(2500); await foto("os-nao-baixada");
   });
+  // O servidor lento: a lista de hoje já está no celular
+  await passo("lista-lenta", async () => {
+    await P.irAoDia(cel); await cel.esperar(4000);
+    await page.route("**/api/tecnico/meu-dia*", async (r) => { await new Promise((x) => setTimeout(x, 12_000)); await r.continue().catch(() => {}); });
+    await page.goto("http://localhost:3399/tecnico", { waitUntil: "load" }); await cel.esperar(3500); await foto("lista-com-servidor-lento");
+  });
   await cel.desligar();
 }

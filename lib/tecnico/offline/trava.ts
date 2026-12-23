@@ -63,12 +63,22 @@ export const STATUS_JA_CONCLUIDA = 410;
 export const ENTRAM_DEPOIS_DE_CONCLUIDA: ReadonlySet<string> = new Set(["foto", "resposta", "fotoMomento"]);
 
 /**
+ * Um dia inteiro (23/12) — O TÉCNICO FOI TROCADO enquanto este aparelho estava sem sinal: o que o técnico anterior
+ * registrou no equipamento (fotos, respostas, medições, situação) entra; o resto (chegada, início, material, pausa,
+ * conclusão) é de quem está com a OS agora e volta recusado com este código, sem segurar o que entra. Só vale para quem
+ * já tinha gravado nesta atividade (lib/execucao/contexto) e nunca troca a resposta de outra pessoa (lib/tecnico/sync).
+ */
+export const STATUS_TECNICO_TROCADO = 423;
+export const ENTRAM_DEPOIS_DA_TROCA: ReadonlySet<string> = new Set(["foto", "fotoMomento", "fotoOs", "resposta", "tudoOk", "audio", "formulario", "situacaoEquipamento", "iniciarLimpeza"]);
+
+/**
  * A gravação `tipo` espera uma recusada da mesma atividade, gravada antes dela? A mensagem do chat nunca espera
  * (NAO_ESPERAM); a foto e a resposta não esperam a recusa por "atividade já concluída" (N9) — entram mesmo assim.
  * `statusRecusada` ausente = uma recusa qualquer. A mesma regra no aparelho (a fila) e no servidor (o lote).
  */
 export const esperaRecusada = (tipo: string, statusRecusada?: number | null) =>
-  !NAO_ESPERAM.has(tipo) && !(statusRecusada === STATUS_JA_CONCLUIDA && ENTRAM_DEPOIS_DE_CONCLUIDA.has(tipo));
+  !NAO_ESPERAM.has(tipo) && !(statusRecusada === STATUS_JA_CONCLUIDA && ENTRAM_DEPOIS_DE_CONCLUIDA.has(tipo))
+  && !(statusRecusada === STATUS_TECNICO_TROCADO && ENTRAM_DEPOIS_DA_TROCA.has(tipo));
 
 /**
  * Um dia inteiro (23/12) — a FALHA PASSAGEIRA (o servidor respondeu 5xx, 408 ou 429: "tenta de novo sozinho") não é uma
