@@ -23,7 +23,7 @@ O esperado em todas: um resultado só, nenhum erro 500 e, para quem chega depois
 | Faturar orçamento ou OS inteiros; Faturar o mês junto com Faturar | Já certa | vendas |
 | Faturar uma parte | Corrigida (AM-02) | vendas |
 | Gerar contrato da proposta | Corrigida (AM-02) | vendas |
-| Emitir NFS-e | Já certa | nfse-emissao |
+| Emitir NFS-e | Corrigida (AM-07) | nfse-emissao |
 | Entrada e saída manual; material para o veículo | Corrigida (AM-03) | estoque-compras |
 | Separar, consumir e devolver o material da OS | Já certa | estoque-compras |
 | Receber o pedido de compra inteiro | Já certa | estoque-compras |
@@ -77,6 +77,12 @@ Só com leitura do código, sem prova com pedidos juntos: gerar as OS da obra (a
 - **Histórico:** o contrato e o orçamento passam a registrar a edição que não tinha linha própria, uma por pessoa a cada hora.
 - **Prova:** `edicao-ao-mesmo-tempo-pg.test.ts` e `edicao-ao-mesmo-tempo.test.ts`. No código anterior, 18 dos 20 casos com PostgreSQL falhavam.
 - **Limites:** arrastar a visita na Agenda não pergunta, vale o último movimento. Pedido de compra e equipamento seguem com a recusa que já tinham, sem o nome de quem mudou. Os demais cadastros não foram conferidos.
+
+### AM-07. NFS-e: muitas emissões juntas deixavam a própria emissão sem conexão
+- **Reproduzir:** 20 emissões da mesma fatura ao mesmo tempo. Com 2 e 5, certo.
+- **Causa:** com a fatura travada, a busca da nota a substituir (#1455) ia por outra conexão com o banco. As demais emissões, na espera da trava, ocupavam as conexões, e uma delas terminava em erro 500.
+- **Correção:** a busca usa a mesma conexão da trava. Está no PR de vendas (#1516).
+- **Prova:** `nfse-emissao-pg.test.ts`, com 2, 5 e 20. Sem a correção, 2,3 s e erro; com ela, 0,4 s e a frase.
 
 ## Boleto do Inter: só leitura, nada alterado
 
