@@ -3,12 +3,12 @@
 <!-- placar:inicio -->
 ## Placar das 666 linhas
 
-Conferido em 23/12/2026, 04:12 (Brasília). Linha a linha em `docs/financeiro/diferencas-conta-azul.csv`, coluna Situação.
+Conferido em 23/12/2026, 04:20 (Brasília). Linha a linha em `docs/financeiro/diferencas-conta-azul.csv`, coluna Situação.
 
 | Situação | Muda o trabalho | Incomoda | Detalhe | Total |
 |---|---:|---:|---:|---:|
-| Corrigida, já no `master` | 5 | 7 | 2 | 14 |
-| Corrigida, em PR aberto | 107 | 186 | 175 | 468 |
+| Corrigida, já no `master` | 7 | 8 | 3 | 18 |
+| Corrigida, em PR aberto | 105 | 185 | 174 | 464 |
 | Já estava igual ao Conta Azul | 0 | 1 | 3 | 4 |
 | Fica como está, por decisão do Edione | 3 | 6 | 7 | 16 |
 | Fica como está, proposta da sessão a confirmar | 0 | 1 | 4 | 5 |
@@ -16,7 +16,7 @@ Conferido em 23/12/2026, 04:12 (Brasília). Linha a linha em `docs/financeiro/di
 | Falta corrigir | 30 | 75 | 48 | 153 |
 | **Total** | **145** | **277** | **244** | **666** |
 
-- **Em PR aberto** quer dizer pronto, mas ainda fora do sistema publicado. Dessas, 28 já estão no Pacote M (35231478/frivo#1530).
+- **Em PR aberto** quer dizer pronto, mas ainda fora do sistema publicado. Dessas, 24 já estão no Pacote M (35231478/frivo#1530).
 - A situação segue o que cada PR declara no texto dele. As linhas das outras sessões não foram testadas de novo aqui.
 - **Onde ainda falta corrigir:** Relatórios (109 a 194), 58; Painel e configurações (290 a 313), 1; Contratos (360 a 405), 38; Notas e clientes (406 a 480), 1; Produtos e serviços (481 a 570), 1; Estoque e compras (571 a 666), 54.
 <!-- placar:fim -->
