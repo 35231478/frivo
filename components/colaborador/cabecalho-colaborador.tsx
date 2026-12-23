@@ -1,5 +1,6 @@
 "use client";
 
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -59,6 +60,7 @@ export function CabecalhoColaborador({ id, nome, ativo, dataDemissao, motivoDemi
             <UserX className="w-4 h-4" aria-hidden /> Demitir
           </button>
         )}
+        <ExcluirRegistro tipo="colaborador" id={id} nome={nome} variante="botao" voltarPara="/colaboradores" />
         {painel && (
           <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-colaborador
             className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">

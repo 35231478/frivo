@@ -371,7 +371,8 @@ function laudos(d: Desenho, m: ModeloDocumento, numero: number) {
   d.tabela(
     [{ titulo: "Local", largura: 104, negrito: true }, { titulo: "Coleta", largura: 58 }, { titulo: "Laboratório", largura: d.util - 396 }, { titulo: "Validade", largura: 58 },
       { titulo: "Resultado", largura: 68 }, { titulo: "Situação", largura: 108 }],
-    m.laudos.map((l) => [l.local, l.coleta, l.observacao ? `${l.laboratorio}\n${l.observacao}` : l.laboratorio, l.validade, l.resultado, l.situacao]),
+    // D-25: os valores medidos (com o limite da RE 9) descem abaixo do laboratório e da observação
+    m.laudos.map((l) => [l.local, l.coleta, [l.laboratorio, l.observacao, l.valores].filter(Boolean).join("\n"), l.validade, l.resultado, l.situacao]),
   );
 }
 

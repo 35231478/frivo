@@ -135,7 +135,7 @@ describe.skipIf(!URL_PG)("QA rodada 3: medição de contratos, vencimento e fatu
   });
 
   it("QA-34: vencimento que já passou fica para o dia em que a medição é gerada; aprovada depois, para o dia da aprovação", async () => {
-    await criar({ clienteId: "c3", diaFaturamento: 1 });
+    await criar({ clienteId: "c3", diaFaturamento: 2 }); // dia 1 vence 30 dias depois (#1451)
     await criar({ clienteId: "c3", diaFaturamento: 5 });
     await gerar(12, 2026);
     const m = await medicaoDo("c3", 2026, 12);

@@ -24,6 +24,7 @@ import { ultimosCustos } from "@/lib/estoque/custo";
 import { arred } from "@/lib/estoque/regras";
 import { PAPEL_LOGIN_DO_APP, avisoOutrosColaboradores, loginDoAppDoColaborador, outrosColaboradoresComEmail, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAIL_PORTAL_EM_USO, normalizarEmailLogin } from "@/lib/acesso/email-unico";
+import { mapaDeClientes } from "@/lib/clientes/sem-documento";
 import { ErroLinha } from "@/lib/importacao/erro-linha";
 import { conferirTrocaEmailDoLogin, MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
@@ -48,13 +49,13 @@ export async function carregarContexto(
   const existentes = new Map<string, string>();
   const refs: Record<string, OpcaoRef[]> = {};
   const mapas: Record<string, Map<string, string>> = {};
-  /** Clientes da empresa: documento (só dígitos) → id */
+  /** Clientes da empresa: documento (só dígitos), ou o nome de quem não tem documento → id */
   const clientesPorDoc = async () => {
     const [cs, fs] = await Promise.all([
-      prisma.cliente.findMany({ where: { empresaId }, select: { id: true, cpfCnpj: true } }),
+      prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, cpfCnpj: true } }),
       prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
     ]);
-    mapas.clientes = new Map(cs.filter((c) => c.cpfCnpj).map((c) => [c.cpfCnpj!.replace(/\D/g, ""), c.id]));
+    mapas.clientes = mapaDeClientes(cs);
     // Para a linha com o documento de quem é só fornecedor dizer isso (e não "cliente não encontrado")
     mapas.fornecedoresPorDoc = new Map(fs.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
   };
@@ -75,7 +76,7 @@ export async function carregarContexto(
   switch (entidade) {
     case "clientes": {
       const [cs, tabelas, fs] = await Promise.all([
-        prisma.cliente.findMany({ where: { empresaId }, select: { id: true, cpfCnpj: true } }),
+        prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, cpfCnpj: true } }),
         prisma.tabelaPreco.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
         prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
       ]);
@@ -84,6 +85,8 @@ export async function carregarContexto(
       porId(cs);
       // O cadastro guarda o documento formatado: a dedup compara só os dígitos
       for (const c of cs) if (c.cpfCnpj) existentes.set(`doc:${c.cpfCnpj.replace(/\D/g, "")}`, c.id);
+      // Linha sem documento: vale o nome, desde que seja de um cliente só
+      unicas(cs.map((c) => [`nome:${chaveNome(c.nome)}`, c.id]));
       refs.tabela_preco = tabelas.map((t) => ({ valor: t.id, rotulo: t.nome }));
       break;
     }
@@ -320,7 +323,7 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
       orderBy: pg ? porId : [{ unidade: { cliente: { nome: "asc" } } }, { unidade: { nome: "asc" } }, { marca: "asc" }, { id: "asc" }], take,
     }) as unknown as Promise<Record<string, unknown>[]>;
     case "contatos": return prisma.contatoCliente.findMany({
-      where: onde(), select: { id: true, nome: true, cargo: true, tipo: true, email: true, telefone: true, whatsapp: true, principal: true, cliente: { select: { cpfCnpj: true } } },
+      where: onde(), select: { id: true, nome: true, cargo: true, tipo: true, email: true, telefone: true, whatsapp: true, principal: true, cliente: { select: { cpfCnpj: true, nome: true } } },
       orderBy: pg ? porId : [{ cliente: { nome: "asc" } }, { principal: "desc" }, { nome: "asc" }, { id: "asc" }], take,
     }) as unknown as Promise<Record<string, unknown>[]>;
     case "fornecedores": return prisma.fornecedor.findMany({ where: onde(), orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take });
@@ -435,7 +438,7 @@ export async function conferirEmailsUnicos(entidade: EntidadeImportacao, analise
 }
 
 /**
- * CF-01: os campos que a empresa exige no cadastro de clientes (Configurações › Preferências) valem na planilha: a linha
+ * CF-01: os campos que a empresa exige no cadastro de clientes (Configurações › Cadastro de clientes) valem na planilha: a linha
  * que CRIA um cliente sem um deles vira erro, já na prévia. A linha que atualiza só grava o que veio preenchido (nunca
  * apaga um campo), então não é cobrada.
  */

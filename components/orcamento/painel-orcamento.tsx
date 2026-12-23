@@ -1,5 +1,6 @@
 "use client";
 
+import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -270,6 +271,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
               <ItemMenu id="cancelar" icone={Ban} perigo desabilitado={!cancelavel}
                 motivo={cancelavel ? null : topo.etapa === "CANCELADO" ? "Já está cancelado." : topo.etapa === "CONVERTIDO" ? "Convertido em contrato." : "Sem permissão para cancelar."}
                 onClick={() => { f(); aoCancelar(); }}>Cancelar orçamento</ItemMenu>
+              <ItemExcluirRegistro fechar={f} tipo="orcamento" id={topo.id} nome={topo.codigo} voltarPara="/orcamentos" />
             </>
           )}
         </MenuAcoes>

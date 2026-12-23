@@ -7,6 +7,7 @@
  * com o atalho para corrigir. Depois de enviada, acompanha a situação (consulta) e, com falha, envia de novo com o
  * mesmo número.
  */
+import { clienteDaPendencia, CompletarCliente } from "@/components/clientes/completar-cliente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Ban, CheckCircle2, ChevronDown, FilePenLine, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
@@ -181,7 +182,8 @@ export function ResultadoNfe({ nota, consultando, reenviando, pendencias, consul
   );
 }
 
-export function ListaPendencias({ pendencias }: { pendencias: Pendencia[] }) {
+/** `aoCompletar`: a pendência do cadastro do cliente se resolve aqui mesmo, e a conferência se refaz */
+export function ListaPendencias({ pendencias, aoCompletar }: { pendencias: Pendencia[]; aoCompletar?: () => void }) {
   if (!pendencias.length) return null;
   return (
     <div className="bg-atencao-claro rounded-lg px-3 py-2 space-y-1.5" data-pendencias-nfe>
@@ -190,7 +192,8 @@ export function ListaPendencias({ pendencias }: { pendencias: Pendencia[] }) {
         {pendencias.map((p, i) => (
           <li key={i} className="text-sm text-atencao-texto">
             {p.texto}
-            {p.link && <> <Link href={p.link} target="_blank" className="underline font-semibold whitespace-nowrap">{p.rotuloLink ?? "Corrigir"}</Link></>}
+            {clienteDaPendencia(p) && aoCompletar ? <> <CompletarCliente clienteId={clienteDaPendencia(p)!} aoSalvar={aoCompletar} className="underline font-semibold" /></>
+              : p.link && <> <Link href={p.link} target="_blank" className="underline font-semibold whitespace-nowrap">{p.rotuloLink ?? "Corrigir"}</Link></>}
           </li>
         ))}
       </ul>
@@ -216,6 +219,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
   const [verTransporte, setVerTransporte] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [enviada, setEnviada] = useState<NotaNfeTela | null>(null);
+  const [versao, setVersao] = useState(0);
   const seq = useRef(1);
   const pedido = useRef(0);
 
@@ -263,7 +267,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
     }, proposta ? 450 : 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberto, enviada, naturezaId, serieId, linhas, frete, desconto, transporte]);
+  }, [aberto, enviada, naturezaId, serieId, linhas, frete, desconto, transporte, versao]);
 
   async function emitir() {
     setEmitindo(true);
@@ -311,7 +315,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
             <section className="rounded-lg border border-line px-3 py-2 text-sm" data-destinatario-nfe>
               <p className="font-semibold text-ink">{proposta.destinatario.nome}</p>
               <p className="text-ink-muted">
-                {proposta.destinatario.cpfCnpj} · {proposta.destinatario.uf || "sem UF"} · {proposta.destinatario.orgaoPublico ? "Órgão público" : LABEL_IE[proposta.destinatario.indicadorIe]}
+                {proposta.destinatario.cpfCnpj || "sem CPF/CNPJ"} · {proposta.destinatario.uf || "sem UF"} · {proposta.destinatario.orgaoPublico ? "Órgão público" : LABEL_IE[proposta.destinatario.indicadorIe]}
               </p>
               {proposta.destinatario.email && <p className="text-ink-muted">E-mail de faturamento: {proposta.destinatario.email}</p>}
             </section>
@@ -418,7 +422,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
             </dl>
 
             {proposta.avisos.map((a) => <p key={a} className="text-sm text-atencao-texto" data-aviso-nfe>{a}</p>)}
-            <ListaPendencias pendencias={proposta.pendencias} />
+            <ListaPendencias aoCompletar={() => setVersao((v) => v + 1)} pendencias={proposta.pendencias} />
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="outline" onClick={onFechar}>Cancelar</Button>

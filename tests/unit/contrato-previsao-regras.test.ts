@@ -57,7 +57,8 @@ describe("vencimento da competência", () => {
     expect(ymd(vencimentoDaCompetencia({ ...base, diasAposVencimento: 5 }, 2026, 12))).toBe("2026-12-15");
     expect(ymd(vencimentoDaCompetencia({ ...base, tipoVencimento: "DIA_FIXO_MES", diaFixoMes: 31 }, 2027, 2))).toBe("2027-02-28");
     expect(ymd(vencimentoDaCompetencia({ ...base, diaFaturamento: null, diaFixoMes: null, diaVencimento: 7 }, 2027, 1))).toBe("2027-01-07");
-    expect(ymd(vencimentoDaCompetencia({ ...base, diaFaturamento: null }, 2027, 1))).toBe("2027-01-01");
+    // sem dia próprio nem dias: 30 dias depois do dia 1 (antes vencia no 1º da competência; anotado O10 do Pacote F)
+    expect(ymd(vencimentoDaCompetencia({ ...base, diaFaturamento: null }, 2027, 1))).toBe("2027-01-31");
     // 10/01/2027 é domingo
     expect(ymd(vencimentoDaCompetencia({ ...base, ajusteFinsDeSemana: "POSTERGAR" }, 2027, 1))).toBe("2027-01-11");
     expect(ymd(vencimentoDaCompetencia({ ...base, ajusteFinsDeSemana: "ADIANTAR" }, 2027, 1))).toBe("2027-01-08");
