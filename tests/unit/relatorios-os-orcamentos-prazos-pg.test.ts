@@ -250,8 +250,8 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
       const papel = async (q: string) => textoDoPdf(new Uint8Array(await (await GET(new NextRequest(`http://localhost/api/relatorios/cumprimento-prazos?${q}`))).arrayBuffer()));
       logar({ relatorios: ["visualizar", "exportar"], ordens: ["visualizar"] });
       const t = await papel("periodo=7d&tecnicoId=tJ&tipoOsId=corr");
-      expect(t).toContain("Colaborador: João Fictício");
-      expect(t).toContain("Tipo de OS: Corretiva");
+      expect(t).toMatch(/Colaborador\s+João Fictício/);
+      expect(t).toMatch(/Tipo de OS\s+Corretiva/);
       expect(t).toContain("CH-0001");
       expect(t).not.toContain("OS-0001");
       logar({}, { role: "TECNICO", id: "uJ", tecnicoId: "tJ", permissoes: { ...PRESETS.TECNICO, relatorios: { visualizar: true, exportar: true } } });

@@ -47,8 +47,7 @@ export async function GET(req: NextRequest) {
     empresa: empresa ?? { nome: "", cnpj: "" },
     cliente: cliente ? { nome: cliente.nomeFantasia || cliente.nome, documento: formatarCpfCnpj(cliente.cpfCnpj ?? "") } : null,
     contratoNumero: contrato?.numero ?? null,
-    // O recorte por colaborador ou tipo de OS vai escrito: sem isso o papel pareceria o período inteiro
-    periodo: [periodo.rotulo, nomes.colaborador && `Colaborador: ${nomes.colaborador}`, nomes.tipo && `Tipo de OS: ${nomes.tipo}`].filter(Boolean).join(" · "),
+    periodo: periodo.rotulo, colaborador: nomes.colaborador, tipoOs: nomes.tipo,
     geradoEm: formatarDataHora(agora),
     resumo, linhas,
     aberturaDe: (l) => formatarData(l.abertura),
