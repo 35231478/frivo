@@ -212,8 +212,8 @@ describe.skipIf(!URL_PG)("Admissão digital (PostgreSQL real)", () => {
   it("admissão de outra empresa: 404 — e a de lá continua intacta", async () => {
     const tE2 = await prisma.tecnico.create({ data: { empresaId: "e2", nome: "Da outra", cpf: "1", telefone: "1" }, select: { id: true } });
     const aE2 = await prisma.admissao.create({ data: { empresaId: "e2", colaboradorId: tE2.id, token: "tok-da-outra", expiraEm: new Date("2026-12-01") }, select: { id: true } });
-    expect(await erro(chamar("uma", "GET", { id: aE2.id }))).toBe("404 Admissão não encontrada");
-    expect(await erro(chamar("cancelar", "POST", { id: aE2.id, corpo: { motivo: "não é minha" } }))).toBe("404 Admissão não encontrada");
+    expect(await erro(chamar("uma", "GET", { id: aE2.id }))).toBe("404 Admissão não encontrada. Atualize a página.");
+    expect(await erro(chamar("cancelar", "POST", { id: aE2.id, corpo: { motivo: "não é minha" } }))).toBe("404 Admissão não encontrada. Atualize a página.");
     expect((await gravada(aE2.id)).situacao).toBe("CONVIDADO");
   });
 
@@ -540,7 +540,7 @@ describe.skipIf(!URL_PG)("Admissão digital (PostgreSQL real)", () => {
     expect(apagado.arquivoUrl, "o arquivo também fica").not.toBeNull();
     // para o link e para a admissão, porém, ele não existe mais
     expect((await chamar("pub", "GET", { token: a.token })).json.enviados).toEqual([]);
-    expect(await erro(chamar("doc", "DELETE", { token: a.token, documentoId: r.json.id }))).toBe("404 Documento não encontrado");
+    expect(await erro(chamar("doc", "DELETE", { token: a.token, documentoId: r.json.id }))).toBe("404 Documento não encontrado. Atualize a página.");
   });
 
   it("concluir exige o que falta, o CPF do convite e o e-mail verificado — depois passa tudo ao cadastro", async () => {
