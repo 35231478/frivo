@@ -15,7 +15,10 @@ import { linkVencido, MSG_LINK_VENCIDO } from "@/lib/publico/validade";
  *    atividades (relatório único: o link da atividade abre o da OS);
  *  - relatório da atividade: os links do relatório (um por envio) e a conclusão da atividade;
  *  - pedido de compra: os eventos de envio ao fornecedor;
- *  - aceite: o `enviadoEm`, regravado a cada pedido de confirmação.
+ *  - aceite: o `enviadoEm`, regravado a cada pedido de confirmação;
+ *  - obra: a medição e o aditivo, os eventos de envio (e a aprovação, porque o aprovado não se envia de novo); o termo, o
+ *    `enviadoEm` e a assinatura; o relatório da obra, o histórico de envio;
+ *  - cotação do fornecedor: o `enviadaEm`, regravado a cada envio.
  * Em todos, a criação conta como o primeiro envio (o documento que nunca foi enviado vence 180 dias depois de criado).
  */
 
@@ -113,3 +116,60 @@ export async function aceiteVencidoNoLink(token: string) {
 
 /** O select mínimo para conferir a validade do orçamento */
 export const SELECT_VALIDADE_ORCAMENTO = { id: true, empresaId: true, clienteId: true, enviadoEm: true, criadoEm: true } as const;
+
+/* ───────── Obras e cotação: a mesma regra dos outros documentos ───────── */
+
+/** As ações de envio gravadas nos eventos da medição e do aditivo (ACAO_ENVIO_MEDICAO e ACAO_ENVIO_ADITIVO) */
+export const ENVIOS_OBRA = ["Enviou por WhatsApp", "Enviou por e-mail", "Copiou o link"];
+
+/** O último envio do relatório da obra pelo histórico (o novo link conta: nasce para ser enviado) */
+const ultimoEnvioDoRelatorioDaObra = (projetoId: string, empresaId: string) => prisma.projetoHistorico.findFirst({
+  where: { projetoId, empresaId, acao: "RELATORIO", OR: [{ detalhes: { startsWith: "Enviou" } }, { detalhes: { startsWith: "Gerou novo link" } }] }, ...maisRecente,
+});
+
+/** Medição da obra (/obra/medicao/<token>); token inexistente = não venceu (quem chama dá a 404) */
+export async function medicaoObraVencidaNoLink(token: string) {
+  const m = await prisma.projetoMedicao.findUnique({
+    where: { tokenPublico: token },
+    select: { id: true, empresaId: true, projetoId: true, criadoEm: true, enviadaEm: true, aprovadaEm: true, projeto: { select: { clienteId: true, relatorioFinanceiro: true } } },
+  });
+  if (!m || !linkVencido([m.criadoEm, m.enviadaEm, m.aprovadaEm])) return false;
+  const [envio, relatorio] = await Promise.all([
+    prisma.projetoMedicaoEvento.findFirst({ where: { medicaoId: m.id, acao: { in: ENVIOS_OBRA } }, ...maisRecente }),
+    // O relatório da obra que mostra as medições traz o link de cada uma: enviado há pouco, elas abrem
+    m.projeto.relatorioFinanceiro ? ultimoEnvioDoRelatorioDaObra(m.projetoId, m.empresaId) : null,
+  ]);
+  return linkVencidoParaQuemAbre({ empresaId: m.empresaId, clienteId: m.projeto.clienteId }, [m.criadoEm, m.enviadaEm, m.aprovadaEm, envio?.criadoEm, relatorio?.criadoEm]);
+}
+
+/** Aditivo da obra (/obra/aditivo/<token>) */
+export async function aditivoVencidoNoLink(token: string) {
+  const a = await prisma.projetoAditivo.findUnique({
+    where: { tokenPublico: token }, select: { id: true, empresaId: true, criadoEm: true, enviadoEm: true, aprovadoEm: true, projeto: { select: { clienteId: true } } },
+  });
+  if (!a || !linkVencido([a.criadoEm, a.enviadoEm, a.aprovadoEm])) return false;
+  const envio = await prisma.projetoAditivoEvento.findFirst({ where: { aditivoId: a.id, acao: { in: ENVIOS_OBRA } }, ...maisRecente });
+  return linkVencidoParaQuemAbre({ empresaId: a.empresaId, clienteId: a.projeto.clienteId }, [a.criadoEm, a.enviadoEm, a.aprovadoEm, envio?.criadoEm]);
+}
+
+/** Termo de entrega da obra (/obra/termo/<token>) */
+export async function termoVencidoNoLink(token: string) {
+  const t = await prisma.projetoTermoEntrega.findUnique({
+    where: { token }, select: { empresaId: true, criadoEm: true, enviadoEm: true, assinadoEm: true, projeto: { select: { clienteId: true } } },
+  });
+  return !!t && linkVencidoParaQuemAbre({ empresaId: t.empresaId, clienteId: t.projeto.clienteId }, [t.criadoEm, t.enviadoEm, t.assinadoEm]);
+}
+
+/** Relatório da obra (/obra/relatorio/<token>) */
+export async function relatorioObraVencidoNoLink(token: string) {
+  const p = await prisma.projeto.findFirst({ where: { relatorioToken: token }, select: { id: true, empresaId: true, clienteId: true, criadoEm: true } });
+  if (!p || !linkVencido([p.criadoEm])) return false;
+  const envio = await ultimoEnvioDoRelatorioDaObra(p.id, p.empresaId);
+  return linkVencidoParaQuemAbre(p, [p.criadoEm, envio?.criadoEm]);
+}
+
+/** Cotação do fornecedor (/cotacao/<token>): não é de cliente, então só o escritório abre a vencida */
+export async function cotacaoVencidaNoLink(token: string) {
+  const c = await prisma.cotacaoCompra.findUnique({ where: { tokenPublico: token }, select: { empresaId: true, criadoEm: true, enviadaEm: true } });
+  return !!c && linkVencidoParaQuemAbre({ empresaId: c.empresaId }, [c.criadoEm, c.enviadaEm]);
+}

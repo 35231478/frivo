@@ -2,6 +2,7 @@
  * Importação por planilha — lado do servidor: permissões, contexto (o que já existe NA EMPRESA DA
  * SESSÃO) e gravação em lotes. Só cria e atualiza: nunca apaga, nunca inativa, nunca reativa.
  */
+import { encerrarConvitesAbertos } from "@/lib/acesso/convite-acesso";
 import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
 import { itensDaCobranca } from "@/lib/contratos/itens";
 import type { Prisma } from "@prisma/client";
@@ -620,7 +621,11 @@ async function gravarColaborador(l: LinhaAnalisada, dados: Record<string, unknow
     const { login } = atual && emailMudou(atual.email, resto.email) ? await loginDoAppDoColaborador(tx, empresaId, l.existenteId!, atual.email) : { login: null };
     if (login && (await emailDeLoginEmUso(String(resto.email), login.id))) throw new ErroLinha(`email: ${MSG_EMAIL_LOGIN_EM_USO}`);
     await atualizar(tx.tecnico as unknown as Delegate, { id: l.existenteId, empresaId }, resto);
-    if (login) await tx.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: String(resto.email).trim() } });
+    if (login) {
+      await tx.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: String(resto.email).trim() } });
+      // O convite que foi ao e-mail antigo deixa de valer
+      await encerrarConvitesAbertos(login.id, "CANCELADO", tx as typeof prisma);
+    }
     return { r: "atualizado", id: l.existenteId } as Feito;
   });
 }

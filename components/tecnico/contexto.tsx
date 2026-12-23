@@ -1,5 +1,6 @@
 "use client";
 
+import { limparCachesDaSessao } from "@/lib/pwa/caches-da-sessao";
 import { camadasNoVoltar, entradaDeCamadaNoTopo, quandoHistoricoLivre } from "@/components/ui/camadas";
 import { estadoAoEmpilhar, estadoAoTrocar, passosAte, pilhaDoEstado } from "@/lib/tecnico/historico-app";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +13,7 @@ import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO, protegerArmazenamento, type Armazenamento } from "@/lib/tecnico/offline/armazenamento";
 import { Rastreio, motivoDaOperacao, type EstadoRastreio } from "@/lib/tecnico/offline/rastreio";
 import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
+import { EntradaNecessaria } from "@/components/tecnico/entrada-necessaria";
 import { modoNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import { lerGuardadas } from "@/lib/tecnico/offline/etiqueta-guardada";
 import type { MotivoPosicao } from "@/lib/tecnico/posicao";
@@ -40,6 +42,8 @@ export interface UsuarioApp {
    * lib/tecnico/permissao-equipamento › cadastroNoAparelho). Ausente = sim
    */
   podeCadastrarEquipamento?: boolean;
+  /** Quando este login entrou (ms): 7 dias sem contato com o servidor pedem um login mais novo (offline/contato) */
+  entrouEm?: number | null;
 }
 
 interface Contexto {
@@ -74,6 +78,7 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
   /** Os testes trocam o rastreio (GPS e rede simulados) */ criarRastreio?: (motor: MotorSync) => Rastreio;
 }) {
   const [motor, setMotor] = useState<MotorSync | null>(motorPronto ?? null);
+  const [conferido, setConferido] = useState(!!motorPronto);
   const [estado, setEstado] = useState<EstadoSync>(ESTADO_INICIAL);
   const [semBanco, setSemBanco] = useState(false);
   const [armazenamento, setArmazenamento] = useState<Armazenamento>("desconhecido");
@@ -86,20 +91,28 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
     let m: MotorSync | null = null;
     let cancelado = false;
     BancoTecnico.abrir(usuario.id)
-      .then((banco) => {
+      .then(async (banco) => {
         if (cancelado) { banco.fechar(); return; }
         m = new MotorSync(banco);
         // Gravação que subiu com um aviso do servidor (ex.: série que já existia): mostra, sem travar nada
         m.aoAvisar = (texto) => toast(texto, "info");
-        m.ligar();
+        // Login bloqueado ou desligado: as cópias já saíram do aparelho; saem as páginas guardadas e a tela fecha
+        m.aoEncerrar = () => { void limparCachesDaSessao().catch(() => undefined).then(() => window.location.assign("/sessao-encerrada")); };
+        // 7 dias sem contato com o servidor: pede nova entrada, menos com algo digitado e não gravado na tela
+        m.podeTravar = () => !temRascunho();
+        // A fila aparece já na abertura (o "Sair" pergunta); enviar, rastrear e ler foto esperam a conta dos 7 dias
         setMotor(m);
-
+        await m.abrirContato(usuario.entrouEm ?? null).catch(() => { /* sem a marca: o app segue */ });
+        if (cancelado) return;
+        m.ligar();
+        setConferido(true);
       })
       .catch(() => setSemBanco(true));
     return () => { cancelado = true; m?.parar(); m?.banco.fechar(); };
-  }, [usuario.id, motorPronto]);
+  }, [usuario.id, usuario.entrouEm, motorPronto]);
 
   useEffect(() => motor?.assinar(setEstado), [motor]);
+  const travado = !!(estado.contato ?? motor?.atual?.contato)?.travado;
 
   // Rastreio da localização: SÓ com a permissão da empresa ligada. Desligada, nada é lido nem enviado —
   // e o que tinha ficado guardado no aparelho é apagado.
@@ -108,7 +121,7 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
   // P-01: só no "Acompanhar no mapa" (a página já desligou o rastrear sem o módulo Mapa)
   const acompanhar = modoNoAparelho(config) === "ACOMPANHAR";
   useEffect(() => {
-    if (!motor) return;
+    if (!motor || !conferido || travado) return;
     if (!acompanhar) { void Rastreio.esquecer(motor.banco); return; }
     const r = criarRastreio ? criarRastreio(motor) : new Rastreio(motor.banco);
     rastreador.current = r;
@@ -118,14 +131,14 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
     motor.aoSincronizar = () => { void r.capturar("SINCRONIZACAO"); };
     r.ligar();
     return () => { sair(); r.parar(); motor.aoRegistrar = null; motor.aoSincronizar = null; rastreador.current = null; setRastreio(null); };
-  }, [motor, acompanhar, criarRastreio]);
+  }, [motor, conferido, travado, acompanhar, criarRastreio]);
   const capturarPosicao = useCallback((motivo: MotivoPosicao) => { void rastreador.current?.capturar(motivo); }, []);
   // A23: as fotos de etiqueta guardadas sem leitura (cadastro salvo sem sinal) são lidas quando há sinal: ao abrir, quando
   // o sinal volta, quando o app volta para a frente e a cada minuto. Com o cadastro em campo desligado (ou, P-05, sem
   // Equipamentos › Criar no perfil), nada é lido
   const cadastroLigado = cadastroNoAparelho(config, usuario);
   useEffect(() => {
-    if (!motor || !cadastroLigado || typeof window === "undefined") return;
+    if (!motor || !conferido || travado || !cadastroLigado || typeof window === "undefined") return;
     const ler = () => { void lerGuardadas({ banco: motor.banco, registrar: (ops) => motor.registrar(ops) }).catch(() => undefined); };
     const aoMostrar = () => { if (document.visibilityState === "visible") ler(); };
     ler();
@@ -133,7 +146,7 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
     document.addEventListener("visibilitychange", aoMostrar);
     const relogio = setInterval(ler, 60_000);
     return () => { window.removeEventListener("online", ler); document.removeEventListener("visibilitychange", aoMostrar); clearInterval(relogio); };
-  }, [motor, cadastroLigado]);
+  }, [motor, conferido, travado, cadastroLigado]);
   // Pede ao navegador para não limpar o que o técnico gravou sem sinal (uma vez, ao abrir o app)
   useEffect(() => {
     let vivo = true;
@@ -143,7 +156,7 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
 
   const valor = useMemo(() => ({ usuario, config, motor, estado, semBanco, armazenamento, avatar, definirAvatar, rastreio, capturarPosicao }),
     [usuario, config, motor, estado, semBanco, armazenamento, avatar, rastreio, capturarPosicao]);
-  return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={valor}>{travado && motor ? <EntradaNecessaria motor={motor} pendentes={estado.pendentes} /> : children}</Ctx.Provider>;
 }
 
 export function useTecnico() {

@@ -6,6 +6,8 @@ import { textoGarantiaDoTermo, tokenTermoValido } from "@/lib/projetos/entrega";
 import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
 import { AssinaturaTermo } from "@/components/projetos/assinatura-termo";
+import { LinkVencido } from "@/components/public/link-vencido";
+import { termoVencidoNoLink } from "@/lib/publico/validade-server";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +29,7 @@ export default async function TermoObraPublicoPage({ params }: { params: Promise
   const { token } = await params;
   const t = await carregarTermo({ token });
   if (!t) notFound();
+  if (await termoVencidoNoLink(token)) return <LinkVencido />;
   return (
     <div className="min-h-screen flex flex-col bg-surface-alt">
       <header className="bg-white border-b border-surface-border py-4 px-4">
