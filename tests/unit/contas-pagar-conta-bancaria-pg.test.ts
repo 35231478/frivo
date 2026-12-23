@@ -196,6 +196,11 @@ describe.skipIf(!URL_PG)("Conta de pagamento nas contas a pagar (PostgreSQL real
 
     const r = await chamar("contas-bancarias/[id]", "DELETE", undefined, { id: "itau" });
     expect(r.status).toBe(409);
-    expect(r.json.erro).toMatch(/^Excluir bloqueado: \d+ despesas? sa(i|em) dela e \d+ pagamentos? sa(iu|íram) dela\. Inative para tirá-la dos lançamentos novos\.$/);
+    expect(r.json.erro).toMatch(/^Excluir bloqueado: \d+ recorrências? usam? esta conta\. Inative para tirá-la dos lançamentos novos, ou troque a conta neles antes de excluir\.$/);
+    // Sem recorrência nela, o que trava são as despesas e os pagamentos
+    await prisma.contaPagarRecorrencia.updateMany({ where: { contaBancariaId: "itau" }, data: { contaBancariaId: null } });
+    const r2 = await chamar("contas-bancarias/[id]", "DELETE", undefined, { id: "itau" });
+    expect(r2.status).toBe(409);
+    expect(r2.json.erro).toMatch(/^Excluir bloqueado: \d+ despesas? sa(i|em) dela( e \d+ pagamentos? sa(iu|íram) dela)?\. Inative para tirá-la dos lançamentos novos\.$/);
   });
 });

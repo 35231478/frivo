@@ -391,7 +391,8 @@ describe.skipIf(!URL_PG)("saídas: contas a receber, contas a pagar e faturas (P
       const p = parcelas.find((x: any) => x.id === cr[k]);
       expect([p.saldo, p.dias], k).toEqual([e[2], e[3]]);
     }
-    const plan = csvInadimplentes(a.clientes).split("\n").slice(1).map((l) => l.split(";"));
+    // As linhas "Total" do fim (geral e por faixa) repetem a soma: ficam fora da conta
+    const plan = csvInadimplentes(a.clientes).split("\n").slice(1).map((l) => l.split(";")).filter((l) => !/^"?Total/.test(l[0]));
     expect(Math.round(plan.reduce((s, l) => s + num(l[6]), 0) * 100) / 100).toBe(1985.39);
     const doB = a.clientes.find((c: any) => c.nome === "Hotel Fictício");
     expect(texto(mensagemLembreteCliente({ parcelas: doB.parcelas, formatar: formatarMoeda }))).toContain("Total em aberto: R$ 1.300,72");
