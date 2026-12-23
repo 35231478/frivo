@@ -31,8 +31,6 @@ import {
 } from "@/lib/os/conferencia";
 
 export const POR_PAGINA_CONFERENCIA = 50;
-/** Quantas OS a fila lê de uma vez (a busca acha as outras) */
-export const LIMITE_LEITURA_FILA = 1000;
 export const ACAO_MATERIAIS_CONFERIDOS = "Materiais conferidos";
 
 export type SituacaoFila = "pendentes" | "conferidas";
@@ -69,26 +67,21 @@ export const ALGO_A_COBRAR: Prisma.OrdemServicoWhereInput[] = [
 ];
 
 /**
- * As OS que passam em `base` E em pelo menos um dos `ramos`, já cortadas perto do teto de leitura: a consulta final
- * `findMany({ where: { id: { in: ids } }, orderBy: [{ dataConclusao: dir }, { id: "asc" }], take: LIMITE_LEITURA_FILA })`
- * devolve exatamente o mesmo que `where: { AND: [base, { OR: ramos }] }` com a mesma ordem e o mesmo teto.
+ * As OS que passam em `base` E em pelo menos um dos `ramos`, todas, na ordem da fila: o mesmo que
+ * `findMany({ where: { AND: [base, { OR: ramos }] }, orderBy: [{ dataConclusao: dir }, { id: "asc" }] })`.
  *
  * Por quê: com vários "existe" dentro de um OU, o banco testa cada OS concluída da empresa uma a uma (dezenas de
  * milhares depois de anos de uso) e a estimativa de custo dispara a compilação JIT do Postgres (mais de 1 s por
- * consulta). Cada ramo sozinho vira uma junção barata. Da união (só id e data), ficam as OS até a data de conclusão
- * da que cai no teto, empates incluídos (sem data: por último no "asc" e primeiro no "desc", como o banco ordena);
- * o desempate pelo id e o teto exato ficam com o banco, na consulta final.
+ * consulta). Cada ramo sozinho vira uma junção barata, e a união (só id e data) é ordenada aqui: sem data de conclusão,
+ * por último no "asc" e primeiro no "desc", como o banco ordena. Sem teto: o total e o valor contam todas.
  */
-export async function idsAteOTeto(base: Prisma.OrdemServicoWhereInput, ramos: Prisma.OrdemServicoWhereInput[], dir: "asc" | "desc"): Promise<string[]> {
+export async function idsDosRamos(base: Prisma.OrdemServicoWhereInput, ramos: Prisma.OrdemServicoWhereInput[], dir: "asc" | "desc"): Promise<string[]> {
   const porRamo = await Promise.all(ramos.map((ramo) =>
     prisma.ordemServico.findMany({ where: { AND: [base, ramo] }, select: { id: true, dataConclusao: true } })));
-  const uniao = new Map<string, Date | null>();
-  for (const lista of porRamo) for (const o of lista) uniao.set(o.id, o.dataConclusao);
-  const chave = (d: Date | null) => (d ? d.getTime() : Infinity);
-  const comparar = (a: number, b: number) => (a === b ? 0 : (a < b) !== (dir === "desc") ? -1 : 1);
-  const chaves = [...uniao.values()].map(chave).sort(comparar);
-  const corte = chaves.length > LIMITE_LEITURA_FILA ? chaves[LIMITE_LEITURA_FILA - 1] : null;
-  return [...uniao].filter(([, d]) => corte === null || comparar(chave(d), corte) <= 0).map(([id]) => id);
+  const uniao = new Map<string, number>();
+  for (const lista of porRamo) for (const o of lista) uniao.set(o.id, o.dataConclusao ? o.dataConclusao.getTime() : Infinity);
+  const sinal = dir === "asc" ? 1 : -1;
+  return [...uniao].sort(([ia, a], [ib, b]) => (a === b ? (ia < ib ? -1 : 1) : (a < b ? -1 : 1) * sinal)).map(([id]) => id);
 }
 
 /** As OS que entram na fila, sem o "OU" dos motivos (ramosDaFila): empresa, concluída, situação, escopo e busca */
@@ -146,15 +139,15 @@ const materialEsperado = (modos: ReturnType<typeof modoMateriais>[], temPrevisto
  * OS DA FILA, a regra única (a fila, o filtro "OS a conferir" da lista de OS, o aviso na OS e o contador do
  * painel de Pendências): o filtro do banco traz os candidatos; a OS sem material lançado só fica quando o material
  * era esperado (o previsto é lido só para essas). Pendentes: as mais antigas primeiro; conferidas: as mais recentes.
- * Teto de leitura por consulta.
+ * Sem teto: o total da fila e o número do painel contam todas.
  */
 async function idsNaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, cfg: ConfigConferencia, busca?: string, osId?: string): Promise<string[]> {
   const ordem: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ dataConclusao: situacao === "pendentes" ? "asc" : "desc" }, { id: "asc" }];
   const base: Prisma.OrdemServicoWhereInput = { ...baseDaFila(empresaId, quem, situacao, busca), ...(osId && { id: osId }) };
-  const ids = await idsAteOTeto(base, ramosDaFila(cfg), situacao === "pendentes" ? "asc" : "desc");
+  const ids = await idsDosRamos(base, ramosDaFila(cfg), situacao === "pendentes" ? "asc" : "desc");
   if (!ids.length) return [];
   const candidatos = await prisma.ordemServico.findMany({
-    where: { id: { in: ids } }, orderBy: ordem, take: LIMITE_LEITURA_FILA,
+    where: { id: { in: ids } }, orderBy: ordem,
     select: {
       id: true, dataConclusao: true,
       _count: { select: {

@@ -170,6 +170,15 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     expect((await integ()).ultimoErro).toBeNull();
   });
 
+  it("Contas financeiras: a coluna Boleto da conta de recebimento do Itaú mostra a situação do Itaú", async () => {
+    const { dadosDasContas } = await import("@/lib/financeiro/contas-bancarias-server");
+    // desligada (ainda em modo teste, antes de ligar)
+    expect((await dadosDasContas("e1", [{ id: "kItau" }])).get("kItau")!.boleto).toMatchObject({ codigo: "DESLIGADA" });
+    await prisma.integracaoBancaria.updateMany({ where: { empresaId: "e1", banco: "ITAU" }, data: { ativo: true, ultimoErro: "Credencial recusada pelo Itaú." } });
+    expect((await dadosDasContas("e1", [{ id: "kItau" }])).get("kItau")!.boleto).toMatchObject({ codigo: "ERRO", causa: "Credencial recusada pelo Itaú." });
+    await prisma.integracaoBancaria.updateMany({ where: { empresaId: "e1", banco: "ITAU" }, data: { ativo: false, ultimoErro: null } });
+  });
+
   it("modo teste: liga, emite com 'validacao', nada é registrado nem gravado e o nosso número não é gasto", async () => {
     expect((await chamar("integracoes/bancos/[banco]", "PUT", { banco: "itau" }, { ativo: true })).status).toBe(200);
     expect(itau.avisos).toHaveLength(0); // modo teste não registra aviso

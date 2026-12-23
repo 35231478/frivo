@@ -10,7 +10,7 @@ import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { arred, formatarQtd } from "@/lib/estoque/regras";
-import { avisoSaldoSeparacao, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, tituloTelaMaterial, type ResumoSeparacao } from "@/lib/estoque/separacao";
+import { avisoSaldoSeparacao, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, produtosSemSaldo, tituloTelaMaterial, type ResumoSeparacao } from "@/lib/estoque/separacao";
 import type { MaterialSeparacaoTela, SeparacaoDaOs } from "@/lib/estoque/separacao-server";
 import { TOM_SITUACAO_MATERIAL, TOM_SITUACAO_SEPARACAO } from "@/components/os/os-separacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -79,8 +79,8 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
       if (q > 0) alvos.push({ id: m.id, quantidade: arred(m.quantidadeSeparada + q) });
     }
     if (!alvos.length) { setErro("Informe a quantidade separada de ao menos um material."); return; }
-    const semSaldo = pendentes.filter((m) => m.saldo != null && valorAgora(m) > 0 && m.saldo < valorAgora(m));
-    if (semSaldo.length && !(await confirmar({ titulo: "Saldo não cobre", mensagem: `${semSaldo.length === 1 ? "1 material fica" : `${semSaldo.length} materiais ficam`} com saldo negativo no estoque (${semSaldo.map((m) => m.descricao).join(", ")}). Registrar a separação mesmo assim?`, confirmarTexto: "Separar mesmo assim" }))) return;
+    const semSaldo = produtosSemSaldo(pendentes.map((m) => ({ ...m, agora: valorAgora(m) })));
+    if (semSaldo.length && !(await confirmar({ titulo: "Saldo não cobre", mensagem: `${semSaldo.length === 1 ? "1 material fica" : `${semSaldo.length} materiais ficam`} com saldo negativo no estoque (${semSaldo.join(", ")}). Registrar a separação mesmo assim?`, confirmarTexto: "Separar mesmo assim" }))) return;
     await enviar(alvos, alvos.length === 1 ? "1 material separado" : `${alvos.length} materiais separados`);
   }
 

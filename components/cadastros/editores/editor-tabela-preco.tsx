@@ -216,7 +216,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
         {/* No celular, com os dois botões do rascunho, o Cancelar fica no X do topo (os três não cabem numa linha) */}
         <Button type="button" variant="secondary" onClick={() => void fechar()} className={emRascunho ? "hidden sm:inline-flex mr-auto" : "mr-auto"} data-cancelar-gaveta>Cancelar</Button>
         {emRascunho ? (<>
-          <Button type="button" variant="secondary" loading={salvando} disabled={carregando} onClick={() => void salvar(true)} className="whitespace-nowrap" data-salvar-rascunho><FileText className="w-4 h-4 hidden sm:block" /> Salvar rascunho</Button>
+          <Button type="button" variant="secondary" loading={salvando} disabled={carregando} onClick={() => void salvar(true)} className="whitespace-nowrap" data-salvar-rascunho><FileText className="w-4 h-4 hidden sm:block" /> Salvar como rascunho</Button>
           <Button type="button" loading={salvando} disabled={carregando} onClick={() => void salvar(false)} className="whitespace-nowrap" data-publicar-tabela><Check className="w-4 h-4 hidden sm:block" /> Salvar e ativar</Button>
         </>) : (
           <Button type="button" loading={salvando} disabled={carregando} onClick={() => void salvar()}><Check className="w-4 h-4" /> Salvar</Button>
@@ -230,7 +230,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
 
         <SecaoRecolhivel titulo="Identificação">
           <div className="space-y-4">
-            <FormField label="Nome" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Belma" maxLength={120} /></FormField>
+            <FormField label="Nome da tabela de preços" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Varejo" maxLength={120} /></FormField>
             <FormField label="Descrição"><Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} /></FormField>
           </div>
         </SecaoRecolhivel>

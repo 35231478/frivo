@@ -122,8 +122,7 @@ export async function avisosDaConversa(empresaId: string, dono: string, setorId:
   const [ts, setores] = await Promise.all([
     prisma.conversaTransferencia.findMany({
       where: { empresaId, conversaUsuarioId: dono, OR: [{ deCanal: deste.canal, deSetorId: deste.setorId }, { paraCanal: deste.canal, paraSetorId: deste.setorId }] },
-      // os 100 MAIS NOVOS (antes, os 100 mais antigos: a partir da 101ª transferência, as novas nunca apareciam)
-      orderBy: { criadoEm: "desc" }, take: 100,
+      orderBy: { criadoEm: "desc" },
     }),
     setoresDaEmpresa(empresaId),
   ]);

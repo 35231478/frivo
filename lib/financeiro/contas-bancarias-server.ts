@@ -42,17 +42,24 @@ export interface DadosDaConta {
 export async function dadosDasContas(empresaId: string, contas: { id: string }[], saldosProntos?: Awaited<ReturnType<typeof saldosDaEmpresa>>): Promise<Map<string, DadosDaConta>> {
   const ids = contas.map((c) => c.id);
   if (!ids.length) return new Map();
-  const [saldos, cobrancas, recebimentos, despesas, pagamentos, integracoes] = await Promise.all([
+  const [saldos, cobrancas, recebimentos, despesas, pagamentos, integracoes, bancarias] = await Promise.all([
     saldosProntos ?? saldosDaEmpresa(empresaId),
     prisma.contaReceber.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.contaReceberRecebimento.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.contaPagar.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.pagamentoContaPagar.groupBy({ by: ["contaBancariaId"], where: { contaPagar: { empresaId }, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.integracaoInter.findMany({ where: { empresaId, contaBancariaId: { in: ids } }, select: { contaBancariaId: true, ativo: true, certificado: true, ultimoErro: true } }),
+    // O Itaú com esta conta de recebimento: a coluna Boleto também mostra a situação dele
+    prisma.integracaoBancaria.findMany({ where: { empresaId, contaBancariaId: { in: ids } }, select: { contaBancariaId: true, ativo: true, certificado: true, ultimoErro: true } }),
   ]);
   const contar = (gs: { contaBancariaId: string | null; _count: { _all: number } }[]) => new Map(gs.map((g) => [g.contaBancariaId!, g._count._all]));
   const usos = [contar(cobrancas), contar(recebimentos), contar(despesas), contar(pagamentos)];
   const integ = new Map(integracoes.map((i) => [i.contaBancariaId!, i]));
+  // O Inter da conta continua valendo como antes; o Itaú entra onde não há Inter, ou onde o Inter está desligado e o Itaú ligado
+  for (const b of bancarias) {
+    const atual = integ.get(b.contaBancariaId!);
+    if (!atual || (!atual.ativo && b.ativo)) integ.set(b.contaBancariaId!, b);
+  }
   return new Map(contas.map((c) => [c.id, {
     saldo: saldos.porConta.get(c.id) ?? 0,
     movimentos: usos.reduce((s, m) => s + (m.get(c.id) ?? 0), 0),

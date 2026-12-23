@@ -7,8 +7,6 @@ import type { ProdutoCatalogo } from "@/lib/tecnico/materiais";
 import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { saldosDoVeiculo, veiculoDoTecnico } from "@/lib/estoque/veiculo";
 
-/** Quantos produtos vão para o aparelho (o catálogo de uma empresa de climatização cabe folgado) */
-const LIMITE_CATALOGO = 5000;
 
 /**
  * O CATÁLOGO de produtos para o app do técnico registrar o material usado — fica guardado no aparelho, para a
@@ -29,7 +27,6 @@ export async function GET() {
     prisma.produto.findMany({
       where: { empresaId, ativo: true, kit: { is: null } },
       orderBy: { nome: "asc" },
-      take: LIMITE_CATALOGO,
       select: { id: true, codigo: true, nome: true, unidade: true, gtin: true, controlaEstoque: true },
     }),
     Promise.all([temModulo(empresaId, "estoque"), controlaEstoqueDoVeiculo(empresaId)]).then(([m, v]) => m && v),

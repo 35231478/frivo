@@ -19,13 +19,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   const [escritorio, campo] = await Promise.all([
     prisma.equipamentoAlteracao.findMany({
-      where: { equipamentoId: id, empresaId: u.empresaId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 500,
+      where: { equipamentoId: id, empresaId: u.empresaId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
       select: { id: true, acao: true, usuarioNome: true, alteracoes: true, criadoEm: true },
     }).catch(() => []), // sem a tabela (SQL ainda não rodado): só o que veio de campo
     prisma.equipamentoAlteracaoCampo.findMany({
       // Só o que valeu no cadastro: aplicada na hora (e não voltou) ou aplicada pelo escritório depois
       where: { equipamentoId: id, empresaId: u.empresaId, OR: [{ aplicada: true, situacao: { not: "VOLTOU" } }, { situacao: "APLICADA" }] },
-      orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 500,
+      orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
       select: { id: true, campo: true, valorAntes: true, valorDepois: true, criadoEm: true, por: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true } } },
     }),
   ]);

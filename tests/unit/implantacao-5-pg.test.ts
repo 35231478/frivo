@@ -129,7 +129,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 5 — lotes e desfazer (PostgreSQL
     expect(ls.json.lotes.map((l: any) => [l.arquivo, l.quem, l.criados, l.atualizados, l.pendentes])).toEqual([["de-novo.csv", "Zé", 0, 1, 0], ["clientes-ficticios.csv", "Zé", 3, 0, 6]]);
     // Usuário da sessão que não está no banco: o lote fica sem "quem", a importação não quebra
     logar(permissoesTotais(), "e1", "fantasma");
-    expect((await importar("clientes", csv([["nome", "cnpj_cpf"], ["Clínica Alfa (fictícia)", fmt(CNPJ_A)]], "f.csv"))).status).toBe(200);
+    expect((await importar("clientes", csv([["nome", "cnpj_cpf", "cidade"], ["Clínica Alfa (fictícia)", fmt(CNPJ_A), "Sabará"]], "f.csv"))).status).toBe(200);
     expect((await loteMaisNovo()).usuarioId).toBeNull();
   });
 

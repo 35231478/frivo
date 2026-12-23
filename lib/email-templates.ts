@@ -41,6 +41,8 @@ export const VARIAVEIS_DISPONIVEIS = [
   "numero_nota", "referencia",
   // Auditoria Field, lote 9: a nova data da visita remarcada pela lista de Atividades
   "data_visita",
+  // Contratos › Reajustes: a carta de reajuste
+  "valor_atual", "valor_novo", "indice_reajuste", "percentual_reajuste",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -158,6 +160,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,
     botaoLabel: "Assinar contrato", botaoVar: "link_documento" },
+  // Contratos › Reajustes: a carta de reajuste do contrato, com o PDF anexo
+  { tipo: "CARTA_REAJUSTE", nome: "Carta de reajuste do contrato", assunto: "Reajuste do contrato {{numero_contrato}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>O contrato <strong>{{numero_contrato}}</strong> passa de {{valor_atual}} para <strong>{{valor_novo}}</strong> a partir da cobrança de {{mes_referencia}} ({{indice_reajuste}}, {{percentual_reajuste}}).</p><p>A carta de reajuste está anexa.</p>` },
   // Usuário novo do sistema (Configurações › Usuários): a senha é definida por ele, pelo link
   { tipo: "CONVITE_USUARIO", nome: "Convite de usuário do sistema", assunto: "Acesso ao sistema — {{empresa_nome}}",
     corpo: `${SAUDACAO("usuario_nome")}<p>O acesso ao sistema de <strong>{{empresa_nome}}</strong> foi criado. Defina a senha pelo botão abaixo para entrar.</p><p style="${APOIO}">O link vale por {{validade_convite}} e só pode ser usado uma vez. Quem não esperava este convite pode ignorar este e-mail.</p>`,

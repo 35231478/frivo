@@ -122,7 +122,7 @@ describe("aba NF-e", () => {
     expect(cab.slice(0, 6)).toEqual(["Série - NF", "Emissão", "Cliente/Fornecedor", "Tipo", "Situação", "Valor (R$)"]);
     expect(txt($("[data-serie-nf]", linhaTabela("nA")))).toBe("001 - 12");
     expect(txt($("[data-tipo-nfe]", linhaTabela("nA")))).toBe("Saída");
-    expect(($('input[placeholder="Pesquisar por cliente ou NF"]') as HTMLInputElement | null)).toBeTruthy();
+    expect(($('input[placeholder="Pesquisar no período selecionado"]') as HTMLInputElement | null)).toBeTruthy();
   });
 
   it("lista: motivo da falha legível com o atalho; carta e cancelamento pendentes", async () => {

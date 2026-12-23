@@ -206,9 +206,9 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
     },
     {
       // Os atalhos dos indicadores (documentos, revisão, checklist)
-      id: "aviso", label: "Situação", params: ["aviso"], etiqueta: () => `Situação: ${avisos.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
+      id: "aviso", label: "Avisos", params: ["aviso"], etiqueta: () => `Avisos: ${avisos.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
       render: () => (
-        <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={avisos} />
+        <SelectFiltro rotulo="Avisos" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={avisos} />
       ),
     },
   ];

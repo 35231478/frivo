@@ -10,7 +10,7 @@ import { decidirReajuste, desfazerReajuste, ErroReajuste } from "@/lib/contratos
  * aplicado enquanto nenhuma cobrança saiu com o valor novo (senão 409); contrato de outra empresa = 404.
  */
 const corpo = z.discriminatedUnion("acao", [
-  z.object({ acao: z.literal("APLICAR"), ano: z.number().int().min(2000).max(2200), valorEsperado: z.number().positive() }),
+  z.object({ acao: z.literal("APLICAR"), ano: z.number().int().min(2000).max(2200), valorEsperado: z.number().positive(), valorNovoEsperado: z.number().positive().optional() }),
   z.object({ acao: z.literal("ADIAR"), ano: z.number().int().min(2000).max(2200), dias: z.number().int().min(1).max(90).default(30) }),
   z.object({ acao: z.literal("DISPENSAR"), ano: z.number().int().min(2000).max(2200), motivo: z.string().max(300).nullish() }),
   z.object({ acao: z.literal("DESFAZER"), ano: z.number().int().min(2000).max(2200) }),

@@ -5,6 +5,16 @@
  */
 
 export const VALIDADE_DIAS = 7;
+
+/** LGPD: a exportação completa (lib/exportacao/completa), com salário e documento pessoal */
+export const PARTE_COMPLETA = "completa";
+export const ROTULO_COMPLETA = "Exportação completa";
+/** O link dela vale menos que o da comum */
+export const VALIDADE_COMPLETA_HORAS = 24;
+/** A ⓘ do cartão da exportação completa */
+export const DICA_COMPLETA =
+  "Todas as tabelas da empresa em planilha, os anexos, as notas e os documentos dos colaboradores, com salário, folha e dados bancários. " +
+  "Ficam de fora senhas, chaves de integração e certificados. Só quem gerou baixa o arquivo. Os outros administradores são avisados.";
 /** O ZIP é guardado em partes deste tamanho (cada uma cabe na memória e numa linha do banco, se for o caso) */
 export const TAMANHO_PARTE = 8 * 1024 * 1024;
 /** Passou disto GERANDO, a função caiu no meio (o limite da Vercel é 300 s): conta como falha */
@@ -28,6 +38,7 @@ export const MSG_JA_GERANDO = "Já há uma exportação sendo gerada. Espere ela
 export const MSG_CAIU = "A geração parou no meio (tempo esgotado). Gere de novo, por parte ou sem fotos.";
 export const MSG_FOTOS_DEMAIS = "Fotos demais para um arquivo só. Gere sem fotos, ou por parte.";
 export const MSG_VENCIDA = "O link desta exportação venceu. Gere outra.";
+export const MSG_SO_QUEM_GEROU = "A exportação completa só pode ser baixada por quem a gerou.";
 export const MSG_NAO_PRONTA = "Esta exportação ainda não está pronta.";
 
 export interface LinhaExportacao {
@@ -51,7 +62,7 @@ export function situacaoNaTela(e: LinhaExportacao, agora: Date): SituacaoNaTela 
 /** Ainda trabalhando (a tela consulta de novo; não deixa pedir outra) */
 export const emAndamento = (s: SituacaoNaTela) => s === "NA_FILA" || s === "GERANDO";
 
-export const venceEm = (agora: Date) => new Date(agora.getTime() + VALIDADE_DIAS * 24 * 3600_000);
+export const venceEm = (agora: Date, horas = VALIDADE_DIAS * 24) => new Date(agora.getTime() + horas * 3600_000);
 
 /** A extensão da foto pela chave ("…/abc.png") ou pela data URL ("data:image/png;…"); sem pista, jpg */
 export function extensaoDaFoto(valor: string | null | undefined): string {
@@ -69,6 +80,8 @@ export function trechoDeNome(s: string | null | undefined, padrao: string): stri
 
 export interface ExportacaoTela {
   id: string;
+  /** Quem pediu: a exportação completa só ele baixa */
+  usuarioId: string;
   parte: string;
   comFotos: boolean;
   situacao: SituacaoNaTela;
