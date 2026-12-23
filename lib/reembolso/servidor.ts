@@ -11,7 +11,7 @@
  *  - ANTECIPAR: tira a despesa do grupo para uma conta própria, na data escolhida, com motivo (permissão própria);
  *  - os DADOS DE PAGAMENTO do colaborador, com a trilha mascarada e o aviso ao gestor quando a chave PIX muda.
  */
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
@@ -26,6 +26,7 @@ import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import type { ComprovantePronto } from "@/lib/financeiro/despesa-campo-conta-server";
+import { reembolsoPorPagar } from "@/lib/execucao/corrigir-despesa";
 import { ErroMesFechado, comMesAberto, mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
 
 /**
@@ -110,7 +111,7 @@ export async function salvarDadosPagamento(empresaId: string, tecnicoId: string,
     await tx.tecnico.update({ where: { id: tecnicoId }, data: novo });
     await tx.colaboradorPagamentoEvento.create({ data: { empresaId, tecnicoId, usuarioId, detalhes: detalhes.join(" · "), pixTrocado } });
     await tx.contaPagar.updateMany({
-      where: { empresaId, tecnicoId, reembolsoTipo: { not: null }, status: "PENDENTE", valorPago: 0 },
+      where: { empresaId, tecnicoId, reembolsoTipo: { not: null }, status: { in: ["PENDENTE", "VENCIDO"] }, valorPago: 0 },
       data: { ...camposDoDestino(destino) },
     });
   });
@@ -127,7 +128,8 @@ function avisarTrocaDePix(empresaId: string, tecnicoId: string, nome: string) {
 }
 
 const camposDoDestino = (destino: DestinoPagamento | null) => ({
-  pagamentoDestino: (destino ?? undefined) as Prisma.InputJsonValue | undefined,
+  // Sem dados, o destino antigo sai da conta: ela não pode continuar pagando para a chave que foi apagada
+  pagamentoDestino: destino ? (destino as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
   dadosPagamentoPendentes: !destino,
   formaPagamento: destino ? destino.forma : undefined,
   banco: destino?.conta?.banco ?? null,
@@ -216,7 +218,7 @@ interface PedidoRecalculo { empresaId: string; contaId: string; tecnicoId: strin
 async function recalcularSemTrava(tx: Prisma.TransactionClient, p: PedidoRecalculo): Promise<boolean> {
   await tx.$queryRaw`SELECT id FROM contas_pagar WHERE id = ${p.contaId} AND empresa_id = ${p.empresaId} FOR UPDATE`;
   const conta = await tx.contaPagar.findFirst({ where: { id: p.contaId, empresaId: p.empresaId }, select: { status: true, valorPago: true, reembolsoTipo: true } });
-  if (!conta || conta.status !== "PENDENTE" || Number(conta.valorPago) > 0) return false;
+  if (!conta || !reembolsoPorPagar({ status: conta.status, pago: Number(conta.valorPago) })) return false;
   if (p.categoriaNova && conta.reembolsoTipo !== "AGRUPADO") {
     await tx.contaPagar.update({ where: { id: p.contaId }, data: { categoriaId: await categoriaDaDespesa(tx, p.empresaId, p.categoriaNova) } });
   }
@@ -301,6 +303,8 @@ async function trilhaAntecipacao(tx: Prisma.TransactionClient, empresaId: string
 
 export const MSG_ANTECIPAR_PAGA = "A conta deste reembolso já foi paga (ou paga em parte): não dá mais para antecipar.";
 export const MSG_ANTECIPAR_ANTIGA = "Esta despesa foi aprovada antes do reembolso agrupado: ajuste o vencimento direto na conta a pagar.";
+export const MSG_ANTECIPAR_ATRASADA = "O dia previsto deste reembolso já passou: pague a conta ou ajuste o vencimento em Contas a pagar.";
+export const MSG_ANTECIPAR_MUDOU = "A despesa mudou enquanto a tela estava aberta. Abra de novo.";
 export const MSG_ANTECIPAR_DATA = "Para antecipar, escolha uma data entre hoje e o dia previsto do reembolso.";
 
 /**
@@ -315,9 +319,14 @@ export async function anteciparReembolso(empresaId: string, despesaId: string, u
   if (a.dia < hoje) return erro(400, MSG_ANTECIPAR_DATA);
   return prisma.$transaction(async (tx): Promise<Resultado<ReembolsoDaAprovacao>> => {
     await travarColaborador(tx, empresaId, d.tecnicoId);
-    const conta = await tx.contaPagar.findFirstOrThrow({ where: { id: d.reembolsoContaId!, empresaId }, select: { id: true, numero: true, status: true, valorPago: true, reembolsoTipo: true, dataVencimento: true } });
-    if (conta.status !== "PENDENTE" || Number(conta.valorPago) > 0) return erro(409, MSG_ANTECIPAR_PAGA);
+    // Relida depois da trava: no segundo clique, a despesa já está na conta própria (com a conta lida antes, ele criava
+    // outra conta com o mesmo valor, e a primeira ficava a pagar sem despesa nenhuma)
+    const agora = await tx.despesaCampo.findFirst({ where: { id: despesaId, empresaId }, select: { status: true, reembolsoContaId: true } });
+    if (agora?.status !== "APROVADA" || !agora.reembolsoContaId) return erro(409, MSG_ANTECIPAR_MUDOU);
+    const conta = await tx.contaPagar.findFirstOrThrow({ where: { id: agora.reembolsoContaId, empresaId }, select: { id: true, numero: true, status: true, valorPago: true, reembolsoTipo: true, dataVencimento: true } });
+    if (!reembolsoPorPagar({ status: conta.status, pago: Number(conta.valorPago) })) return erro(409, MSG_ANTECIPAR_PAGA);
     const previsto = conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : null;
+    if (previsto && previsto < hoje) return erro(409, MSG_ANTECIPAR_ATRASADA);
     if (previsto && a.dia > previsto) return erro(400, MSG_ANTECIPAR_DATA);
     const t = (await dadosDoColaborador(empresaId, d.tecnicoId, tx))!;
     const cfg = await configDaEmpresa(empresaId, tx);

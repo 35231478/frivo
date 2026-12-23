@@ -11,6 +11,7 @@
  * Sempre em centavos e nunca negativo. Produto sem preço só muda em DEFINIR (não há o que aumentar).
  * Cada lote vira um registro (produto_reajustes_preco) com o antes e o depois de cada produto: dá para desfazer.
  */
+import { round2 as centavos } from "@/lib/arredondar";
 import { z } from "zod";
 import { MARGEM_MAX, precoPorMargem } from "@/lib/estoque/preco";
 
@@ -20,7 +21,6 @@ export type TipoReajuste = (typeof TIPOS_REAJUSTE)[number];
 /** O máximo de produtos num lote (a seleção em massa vai até 2.000) */
 export const MAX_PRODUTOS_REAJUSTE = 2000;
 
-const centavos = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 export const ARREDONDAMENTOS = ["NENHUM", "INTEIRO", "NOVENTA", "NOVENTA_E_NOVE"] as const;
 export type Arredondamento = (typeof ARREDONDAMENTOS)[number];

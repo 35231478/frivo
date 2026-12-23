@@ -11,6 +11,7 @@
  *     o percentual (−20 = 20% de desconto), arredondado em centavos;
  *  3. sem linha e sem regra: nada (vale o preço do catálogo, fora da tabela).
  */
+import { round2 as centavos } from "@/lib/arredondar";
 import { calcularValorFinalTabela } from "@/lib/tabela-preco-helpers";
 
 import { ARREDONDAMENTOS, arredondarPreco, type Arredondamento } from "@/lib/produtos/reajuste";
@@ -85,7 +86,6 @@ export function regraValePara(aplicaEm: string | null | undefined, tipo: TipoIte
   return aplicaEm === (tipo === "SERVICO" ? "SERVICOS" : "PRODUTOS");
 }
 
-const centavos = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /**
  * O preço pela regra: catálogo + percentual, ou catálogo + reais, nunca negativo. Item sem preço no catálogo continua

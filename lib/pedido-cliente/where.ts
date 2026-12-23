@@ -28,7 +28,8 @@ function whereModo(modos: ModoPedido[]) {
 /** OS "Aguardando pedido" (sem a empresa: quem chama junta) */
 export function whereOsAguardando(modos: ModoPedido[] = ["FATURAR", "EXECUTAR"]): Prisma.OrdemServicoWhereInput {
   return {
-    status: { not: "CANCELADA" }, pedidoClienteId: null, pedidoLiberadoEm: null,
+    // A OS de garantia não é cobrada: não espera o pedido (lib/garantia/regras)
+    status: { not: "CANCELADA" }, emGarantia: false, pedidoClienteId: null, pedidoLiberadoEm: null,
     medicaoItens: { none: naFaturaEmitida },
     AND: [whereModo(modos)],
   } as Prisma.OrdemServicoWhereInput;

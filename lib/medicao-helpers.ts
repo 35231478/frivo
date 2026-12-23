@@ -14,7 +14,7 @@ export interface TotaisMedicao {
  * Aceita desconto em valor (R$) e em percentual; ambos são somados.
  */
 export function calcularTotaisMedicao(
-  itens: MedicaoItemInput[],
+  itens: readonly Pick<MedicaoItemInput, "quantidade" | "valorUnitario">[],
   descontoValor: number,
   descontoPercent: number,
 ): TotaisMedicao {

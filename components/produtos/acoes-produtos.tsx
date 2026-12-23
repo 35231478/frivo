@@ -17,6 +17,7 @@ import { arred2, margemSobreVenda, precoPorMargem } from "@/lib/estoque/preco";
 import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO, ROTA_ETIQUETAS } from "@/lib/produtos/etiqueta";
 import { ARREDONDAMENTOS, LABEL_ARREDONDAMENTO, type Arredondamento, type TipoReajuste } from "@/lib/produtos/reajuste";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
  * Frente F (item 4): as ações próprias da lista de produtos.
@@ -45,7 +46,7 @@ const COMO: { id: Como; rotulo: string; campo: string }[] = [
   { id: "DEFINIR", rotulo: "Definir o mesmo preço para todos", campo: "Preço de venda (R$)" },
 ];
 /** O número digitado em português ("1.234,50"); vazio ou inválido = null */
-const lerNumero = (t: string) => { const n = Number(t.replace(/\./g, "").replace(",", ".")); return t.trim() && Number.isFinite(n) && n >= 0 ? n : null; };
+const lerNumero = (t: string) => { const n = numeroDigitado(t); return n != null && n >= 0 ? n : null; };
 /** A escolha da tela → tipo e valor da API (diminuir/subtrair vão negativos) */
 export function tipoEValor(como: Como, digitado: string): { tipo: TipoReajuste; valor: number } | null {
   const n = lerNumero(digitado);

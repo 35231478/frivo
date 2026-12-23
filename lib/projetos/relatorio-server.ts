@@ -4,6 +4,7 @@
  * medições e o envio por WhatsApp, e-mail ou link, registrado na trilha da obra. NUNCA custos nem margem. As regras
  * puras estão em lib/projetos/relatorio.ts.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { documentoDoCliente, empresaDaObra, SELECT_EMPRESA_OBRA } from "@/lib/projetos/cabecalho-documento";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
@@ -24,7 +25,6 @@ import {
   textoStatusOs, TOKEN_RELATORIO_OBRA, type CanalEnvioRelatorio,
 } from "@/lib/projetos/relatorio";
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 const novoToken = () => randomBytes(24).toString("base64url");
 
 export type ReferenciaRelatorio = { token: string } | { empresaId: string; projetoId: string };

@@ -10,6 +10,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ROTULO_COBRANCA, type StatusCobranca } from "@/lib/execucao/adicional";
 import { ehTecnicoPuro } from "@/lib/tecnico/modo";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export interface AdicionalOs {
   id: string; descricao: string; statusCobranca: StatusCobranca; valor?: number | string | null; criadoEm: string | Date;
@@ -61,7 +62,7 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
 
   function confirmarCobranca() {
     if (!cobrando) return;
-    const valor = Number(preco.trim().replace(/\./g, "").replace(",", "."));
+    const valor = numeroDigitado(preco) ?? NaN;
     if (!Number.isFinite(valor) || valor <= 0) { setErroPreco("Informe um preço válido (maior que zero)."); return; }
     const a = cobrando;
     setCobrando(null);

@@ -16,7 +16,7 @@ import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { podeVerDadosPagamento, resumoDestino, type DestinoPagamento } from "@/lib/reembolso/pagamento";
 import { origemPagarDaConta, type OrigemPagar } from "@/lib/financeiro/lista-pagar";
 import type { AnexoReceberView } from "@/lib/financeiro/anexos-receber";
-import type { LinhaRateioView } from "@/lib/financeiro/rateio";
+import { rateioNoValor, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import type { Permissoes } from "@/lib/permissoes";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -154,10 +154,10 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
     categoriaId: c.categoriaId, categoria: c.categoriaFinanceira,
     centroCustoId: c.centroCustoId, centroCusto: c.centroCusto,
     contaBancariaId: c.contaBancariaId, contaBancaria: c.contaBancaria, banco: c.banco,
-    rateio: c.rateios.map((r) => ({
+    rateio: rateioNoValor(c.rateios.map((r) => ({
       categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome,
       centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
-    })),
+    })), Number(c.valorTotal)),
     anexos,
     projeto: c.projeto, notaCompra: c.notaCompra, pedidoCompra: c.pedidoCompra,
     recorrencia: c.recorrencia ? {

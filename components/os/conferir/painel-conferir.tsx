@@ -17,6 +17,7 @@ import {
   faltaAntesDeAprovar, quemLancou, painelConferir, rotuloParaOlhar, urlConferirOs, type LinhaConferir,
 } from "@/lib/os/painel-conferir";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { totalDaConta } from "@/lib/arredondar";
 
 const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
 
@@ -279,7 +280,7 @@ function LinhaPainel({ osId, linha: l, verValores, podeEditar, editando, onEdita
               <CampoNumero valor={valorUnitario} casas={2} onValor={setValorUnitario} className="input-base mt-0.5 sm:mt-0 w-full !py-1.5 text-right sm:bg-white sm:border-surface-border" aria-label={`Preço de venda de ${l.descricao}`} data-corrigir-preco />
             </label>
           ) : <span />}
-          <span className="block text-sm text-right tabular-nums">{verValores && l.acoes.corrigirPreco ? formatarMoeda(Math.round(quantidade * valorUnitario * 100) / 100).replace("R$", "").trim() : ""}</span>
+          <span className="block text-sm text-right tabular-nums">{verValores && l.acoes.corrigirPreco ? formatarMoeda(totalDaConta(quantidade, valorUnitario)).replace("R$", "").trim() : ""}</span>
           <div className="flex justify-end gap-1.5">
             <Button type="button" size="sm" variant="success" onClick={salvar} loading={salvando} data-salvar-linha>Salvar</Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => onEditar(false)} disabled={salvando}>Cancelar</Button>

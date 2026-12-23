@@ -8,11 +8,11 @@
  *  - o que a tela manda (erro no campo).
  * O servidor está em lib/projetos/aditivo-server.ts.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { z } from "zod";
 import { lerNumero, reais, textoNumero } from "@/lib/projetos/planilha";
 
 import { saudacao } from "@/lib/mensagens/saudacao";
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const r4 = (n: number) => Math.round((n + Number.EPSILON) * 10000) / 10000;
 const EPS = 0.00005;
 

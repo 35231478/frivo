@@ -12,6 +12,8 @@ import { Modal } from "@/components/ui/modal";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { numeroDigitado } from "@/lib/forms/erros";
+import { limparDigitacaoDinheiro } from "@/lib/ui/dinheiro";
 import { formatarMoeda } from "@/lib/utils";
 import { numeroFatura, rotuloMedicao, rotuloParcial, statusFaturamento, validarParcial, type FaturamentoOrigem } from "@/lib/faturamento/fatura";
 import { HistoricoFaturas, ResumoFaturamento } from "@/components/faturamento/faturas-da-venda";
@@ -231,8 +233,8 @@ export function ModalFaturarParcial({ origem, faturamento: f, parcelasIniciais =
   const [erroServidor, setErroServidor] = useState("");
 
   const pedido = useMemo(() => {
-    const n = texto.trim() === "" ? NaN : Number(texto.replace(",", "."));
-    if (!Number.isFinite(n)) return null;
+    const n = numeroDigitado(texto);
+    if (n === null) return null;
     return validarParcial(f, modo === "valor" ? { valor: n } : { percentual: n });
   }, [texto, modo, f]);
   const valido = pedido?.ok ? pedido : null;
@@ -243,7 +245,7 @@ export function ModalFaturarParcial({ origem, faturamento: f, parcelasIniciais =
   async function confirmarParte() {
     if (!valido) return;
     setErroServidor("");
-    const n = Number(texto.replace(",", "."));
+    const n = numeroDigitado(texto) ?? 0;
     const corpo: Record<string, unknown> = { parcial: modo === "valor" ? { valor: n } : { percentual: n } };
     if (parcelas > 1) corpo.parcelamento = { quantidade: parcelas };
     await onFaturar(corpo, setErroServidor);
@@ -274,8 +276,8 @@ export function ModalFaturarParcial({ origem, faturamento: f, parcelasIniciais =
 
         <FormField label={modo === "valor" ? "Valor da parte" : "Percentual do total"} required
           error={pedido && !pedido.ok ? pedido.erro : erroServidor || undefined}>
-          <Input type="number" inputMode="decimal" min={0} step={modo === "valor" ? 0.01 : 0.01} max={modo === "valor" ? f.saldo : 100}
-            value={texto} onChange={(e) => { setTexto(e.target.value); setErroServidor(""); }} autoFocus
+          <Input type="text" inputMode="decimal" autoComplete="off"
+            value={texto} onChange={(e) => { setTexto(limparDigitacaoDinheiro(e.target.value)); setErroServidor(""); }} autoFocus
             placeholder={modo === "valor" ? `Até ${formatarMoeda(f.saldo)}` : "Ex.: 40"} data-valor-parcial />
         </FormField>
 

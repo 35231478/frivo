@@ -31,6 +31,7 @@ import { conferirRateioDespesa, gravarRateioPagar, lerRateioPagar } from "@/lib/
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { descreverAlteracoes, type AlteracaoConta } from "@/lib/financeiro/conta-receber-gestao";
 import { recusaFolha, recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { motivoValorAbaixoDoPago } from "@/lib/financeiro/pagamento-pagar";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
@@ -130,6 +131,8 @@ async function editar(req: NextRequest, { params }: Params) {
 
   if (d.valorTotal !== undefined && Number(d.valorTotal) !== Number(existente.valorTotal) && temDespesaDeCampo(existente))
     return erroNoCampo("valorTotal", MSG_VALOR_DESPESA_CAMPO, 409);
+  const abaixo = d.valorTotal !== undefined && motivoValorAbaixoDoPago(Number(d.valorTotal), Number(existente.valorPago));
+  if (abaixo) return erroNoCampo("valorTotal", abaixo, 409);
 
   // A contraparte do Editar comum (P9): com `tecnicoId` no corpo, o favorecido é o que veio — o fornecedor, o
   // colaborador ou nenhum. Sem ele, vale a regra de antes (só o fornecedor escolhido muda). A conta da nota, do
@@ -255,6 +258,12 @@ async function editar(req: NextRequest, { params }: Params) {
       await tx.$executeRaw`SELECT id FROM contas_pagar WHERE id = ${id} FOR UPDATE`;
       const agora = await tx.contaPagar.findUniqueOrThrow({ where: { id }, select: { atualizadoEm: true } });
       if (agora.atualizadoEm.getTime() !== existente.atualizadoEm.getTime()) throw new ErroMudouAgora();
+    }
+    // Conferido de novo com a conta travada: um pagamento que entrou agora conta
+    if (d.valorTotal !== undefined && valorEVencimentoAqui) {
+      const [{ pago }] = await tx.$queryRaw<{ pago: unknown }[]>`SELECT valor_pago AS pago FROM contas_pagar WHERE id = ${id} FOR UPDATE`;
+      const motivo = motivoValorAbaixoDoPago(Number(d.valorTotal), Number(pago));
+      if (motivo) throw new ErroConta(409, motivo, { campos: { valorTotal: motivo } });
     }
     await tx.contaPagar.update({
       where: { id },

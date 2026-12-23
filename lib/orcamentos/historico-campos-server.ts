@@ -9,6 +9,7 @@ import { ROTULO_MODELO, modeloDoDocumento } from "@/lib/orcamentos/documento-opc
 import { NORMAS } from "@/lib/orcamentos/proposta";
 import { lerPlano } from "@/lib/orcamentos/venda";
 import { TIPO_CAMPOS, detalheDasMudancas, mudancasDoOrcamento, type ItemDoRetrato, type RetratoDoOrcamento } from "@/lib/orcamentos/historico-campos";
+import { totalDaConta } from "@/lib/arredondar";
 
 type Tx = Prisma.TransactionClient;
 
@@ -38,7 +39,7 @@ const INCLUIR = {
 
 type LinhaGravada = { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; observacao: string | null };
 function item(grupo: ItemDoRetrato["grupo"], l: LinhaGravada, materiais: string | null = null): ItemDoRetrato {
-  const conta = Math.round(n(l.quantidade) * n(l.valorUnitario) * 100), total = Math.round(n(l.valorTotal) * 100);
+  const conta = Math.round(totalDaConta(n(l.quantidade), n(l.valorUnitario)) * 100), total = Math.round(n(l.valorTotal) * 100);
   // O total digitado à mão não é a conta da linha: aparece junto
   const valor = `${qtd(l.quantidade)} × ${formatarMoeda(n(l.valorUnitario))}${Math.abs(conta - total) > 1 ? ` (total ${formatarMoeda(n(l.valorTotal))})` : ""}`;
   return { grupo, descricao: l.descricao, valor, observacao: l.observacao, materiais };

@@ -204,6 +204,17 @@ export function rateioNoTotal(base: BaseRateio, total: number): LinhaRateio[] {
   return fechava && cent(total) > 0 && cent(total) !== cent(base.total) ? distribuirRateio(base.linhas, total) : base.linhas;
 }
 
+/**
+ * O rateio de uma despesa no valor que ela tem agora: os juros e o desconto do pagamento mudam o total da conta, e as
+ * linhas gravadas (do valor lançado) vão junto na proporção, para a soma fechar na tela e no Editar. Os nomes ficam.
+ */
+export function rateioNoValor<T extends LinhaRateio>(linhas: readonly T[], valor: number): T[] {
+  if (!linhas.length || !(cent(valor) > 0) || cent(somaValores(linhas)) === cent(valor)) return [...linhas];
+  return distribuirRateio(linhas, valor).map((l, i) => ({
+    ...linhas[i], valor: l.valor, percentual: l.percentual, centros: l.centros.map((c, k) => ({ ...linhas[i].centros[k], valor: c.valor, percentual: c.percentual })),
+  }));
+}
+
 /** O que a lista e a gaveta mostram de cada linha: os nomes (e a cor da categoria) junto dos ids */
 export interface LinhaRateioView extends LinhaRateio {
   categoriaNome: string | null;

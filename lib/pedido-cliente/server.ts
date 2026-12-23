@@ -37,7 +37,7 @@ export const usaPedidoCliente = cache(async (empresaId: string): Promise<boolean
 
 const SELECT_MODO = { cliente: { select: { exigePcAntesNf: true, exigePedidoExecutar: true } }, unidade: { select: { exigePedido: true } } } as const;
 export const SELECT_PEDIDO_OS = {
-  id: true, status: true, pedidoClienteId: true, pedidoLiberadoEm: true, ...SELECT_MODO,
+  id: true, status: true, emGarantia: true, pedidoClienteId: true, pedidoLiberadoEm: true, ...SELECT_MODO,
   medicaoItens: { select: { medicao: { select: { status: true, pcNumero: true } } } },
 } as const;
 export const SELECT_PEDIDO_ORCAMENTO = {
@@ -51,12 +51,12 @@ const faturado = (itens: ItemMedicao[] = []) =>
   itens.some((i) => (FATURAS_EMITIDAS as readonly string[]).includes(i.medicao.status) || (!!i.medicao.pcNumero && i.medicao.status !== "CANCELADA"));
 
 export function situacaoDaOs(o: {
-  status: string; pedidoClienteId: string | null; pedidoLiberadoEm: Date | null;
+  status: string; emGarantia?: boolean; pedidoClienteId: string | null; pedidoLiberadoEm: Date | null;
   cliente: { exigePcAntesNf: boolean; exigePedidoExecutar: boolean } | null; unidade: { exigePedido: string | null } | null; medicaoItens?: ItemMedicao[];
 }): SituacaoPedido {
   return {
     modo: modoEfetivo(o.cliente, o.unidade), pedidoId: o.pedidoClienteId, liberado: !!o.pedidoLiberadoEm,
-    encerradoSemCobranca: o.status === "CANCELADA", faturado: faturado(o.medicaoItens),
+    encerradoSemCobranca: o.status === "CANCELADA" || !!o.emGarantia, faturado: faturado(o.medicaoItens),
   };
 }
 

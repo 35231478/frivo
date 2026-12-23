@@ -14,6 +14,7 @@
  *    a atualização monetária, §1º). O 1% ao mês é o costume do mercado e o que o Frivo sugere; a taxa que o contrato
  *    pode ter é pergunta ao contador (está no PR).
  */
+import { round2 as centavos } from "@/lib/arredondar";
 import { ENCARGO_MAXIMO, type Encargos } from "@/lib/financeiro/boleto-encargos";
 
 export const MEIOS_COBRANCA = ["BOLETO", "PIX"] as const;
@@ -89,7 +90,6 @@ function diasEntre(a: string, b: string): number {
   return Math.round((d(b) - d(a)) / 86_400_000);
 }
 
-const centavos = (n: number) => Math.round(n * 100) / 100;
 
 export interface SugestaoEncargos { meio: MeioCobranca; dias: number; multa: number; juros: number }
 

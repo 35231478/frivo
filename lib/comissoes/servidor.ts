@@ -840,8 +840,8 @@ async function refazerComissoes(tx: Tx, empresaId: string, orcamentoId: string, 
     where: { empresaId, orcamentoId, ...valendo },
     select: { id: true, usuarioId: true, quando: true, liquidaImpostos: true, lancamentos: { select: { valor: true } } },
   });
-  if (!antigas.length) return;
   const agora = new Date();
+  if (!antigas.length) return comissaoDeQuemNaoTinha(tx, empresaId, orcamentoId, agora);
   const comMovimento = antigas.filter((c) => c.lancamentos.length);
   await tx.comissao.deleteMany({ where: { id: { in: antigas.filter((c) => !c.lancamentos.length).map((c) => c.id) } } });
   const estornos = comMovimento
@@ -851,6 +851,19 @@ async function refazerComissoes(tx: Tx, empresaId: string, orcamentoId: string, 
   if (estornos.length) await tx.comissaoLancamento.createMany({ data: estornos });
   if (comMovimento.length) await tx.comissao.updateMany({ where: { id: { in: comMovimento.map((c) => c.id) } }, data: { papel: PAPEL_SUBSTITUIDO } });
   await gerarComissoesDoOrcamento(empresaId, orcamentoId, agora, { tx, quando: antigas[0].quando as Quando, liquidaImpostos: antigas[0].liquidaImpostos });
+}
+
+/**
+ * A venda sem comissão nenhuma (o vendedor de antes não tinha regra, ou o item com regra só entrou agora): o novo
+ * vendedor, ou o item novo, ganha a dele. Só a venda aprovada quando a empresa já pagava comissão: a de antes da
+ * primeira regra continua sem (nada retroativo).
+ */
+async function comissaoDeQuemNaoTinha(tx: Tx, empresaId: string, orcamentoId: string, agora: Date): Promise<void> {
+  const [aprovacao, primeiraRegra] = await Promise.all([
+    tx.orcamentoEvento.findFirst({ where: { orcamentoId, tipo: "APROVADO" }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
+    tx.comissaoRegra.findFirst({ where: { empresaId, papel: "VENDEDOR", sobreTipo: { not: "CONTRATOS" } }, orderBy: { criadoEm: "asc" }, select: { criadoEm: true } }),
+  ]);
+  if (aprovacao && primeiraRegra && primeiraRegra.criadoEm <= aprovacao.criadoEm) await gerarComissoesDoOrcamento(empresaId, orcamentoId, agora, { tx });
 }
 
 const MOTIVO_VENDA_EDITADA = "Venda editada";

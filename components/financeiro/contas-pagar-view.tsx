@@ -64,6 +64,8 @@ const centrosDoRateio = (c: { rateio?: LinhaRateioView[] | null }) =>
 export interface ContaPagarView {
   id: string; numero: string; descricao: string;
   valorTotal: number; valorPago: number; saldoRestante: number;
+  /** O valor antes dos juros e do desconto do pagamento (o Tornar recorrente repete este) */
+  valorLancado?: number;
   /** Com filtro de categoria ou centro: a parte da conta com rateio que é do filtro (a lista mostra e soma só ela) */
   parte?: PartePagar | null;
   dataVencimento: string | null; status: string;
@@ -195,7 +197,7 @@ function ContasPagarCorpo({
 
   const acoes = (c: ContaPagarView) => (
     <ContaPagarAcoes conta={{
-      id: c.id, numero: c.numero, fornecedor: c.fornecedor.nome, valorTotal: c.valorTotal, valorPago: c.valorPago,
+      id: c.id, numero: c.numero, fornecedor: c.fornecedor.nome, valorTotal: c.valorTotal, valorLancado: c.valorLancado, valorPago: c.valorPago,
       saldoRestante: c.saldoRestante, status: c.status, recorrenciaId: c.recorrenciaId, descricao: c.descricao, dataVencimento: c.dataVencimento,
       contaBancariaId: c.contaBancariaId ?? null, agendadoEm: c.agendadoEm ?? null, formaPagamento: c.formaPagamento ?? null,
       ehParcela: c.ehParcela,

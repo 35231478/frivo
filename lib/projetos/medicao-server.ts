@@ -5,6 +5,7 @@
  * numa transação com trava por obra; a trilha da medição e a da obra registram. O dinheiro da medição vira conta a
  * receber do sistema no PR C.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -22,7 +23,6 @@ import { contasDasMedicoes, desfazerContasDaMedicao, financeiroDasObras } from "
 
 type Tx = Prisma.TransactionClient;
 const num = (d: { toString(): string } | number | null | undefined) => (d === null || d === undefined ? null : Number(d));
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const r4 = (n: number) => Math.round((n + Number.EPSILON) * 10000) / 10000;
 const paraData = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const hojeBR = (agora = new Date()) => chaveDiaBR(agora);

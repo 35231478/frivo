@@ -126,8 +126,9 @@ export function estadoDoAcesso(a: AssinaturaParaAcesso | null, vencimentosEmAber
   datas.sort();
   const pendenteDesde = datas[0] ?? null;
   if (!pendenteDesde) {
-    // Pagou a 1ª fatura antes do fim do teste: já é pagante (o teste acabou para ela)
-    if (!a.pagou && diasTeste !== null && diasTeste >= 0) return { ...base, fase: "TESTE", diasDeTeste: diasTeste + 1 };
+    // Pagou a 1ª fatura antes do fim do teste: já é pagante (o teste acabou para ela). Quem já pagou um dia, cancelou e
+    // ganhou outro teste (situação TESTE, sem assinatura) está no teste de novo
+    if ((a.situacao === "TESTE" || !a.pagou) && diasTeste !== null && diasTeste >= 0) return { ...base, fase: "TESTE", diasDeTeste: diasTeste + 1 };
     return { fase: "EM_DIA", ...base };
   }
   const diasAtraso = -(diasAteDiaCivil(pendenteDesde, agora) ?? 0);
@@ -233,9 +234,11 @@ export function situacaoDoAviso(evento: string, statusDaCobranca: unknown, remov
 /**
  * Aviso fora de ordem: o Asaas pode entregar "atualizada" (ainda PENDING) depois de "recebida". Fatura PAGA só sai de
  * PAGA por estorno ou cancelamento; um status de "ainda não paga" que chega depois é antigo e não desfaz o pagamento.
+ *
+ * `desfeito`: o recebimento em dinheiro que o dono desfez no Asaas (PAYMENT_RECEIVED_IN_CASH_UNDONE) volta a ficar em aberto.
  */
-export function proximaSituacao(atual: string, nova: SituacaoCobranca): SituacaoCobranca {
-  if (atual === "PAGA" && (nova === "PENDENTE" || nova === "VENCIDA")) return "PAGA";
+export function proximaSituacao(atual: string, nova: SituacaoCobranca, desfeito = false): SituacaoCobranca {
+  if (!desfeito && atual === "PAGA" && (nova === "PENDENTE" || nova === "VENCIDA")) return "PAGA";
   return nova;
 }
 

@@ -10,6 +10,7 @@ import type { ItemDaTela } from "@/lib/ia/orcamento/itens";
 import { ROTULO_FALTA, ROTULO_FONTE, type ConfigPreco } from "@/lib/ia/orcamento/preco";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
  * FRIVO IA, FASE 3 (Entrega B): a lista de materiais e serviços lida dos documentos do orçamento, no painel
@@ -302,11 +303,6 @@ function fmtQtd(q: number) {
   return q.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 }
 
-/** "1.234,5" → "1234.5"; "1.5" (teclado com ponto) → "1.5" */
-const numeroDigitado = (s: string) => {
-  const t = s.trim();
-  return t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
-};
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const pct = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
@@ -337,8 +333,7 @@ function CampoNumero({ rotulo, valor, desabilitado, dados, inteiro, onSalvar }: 
   const [texto, setTexto] = useState(inicial);
   useEffect(() => { setTexto(inicial); }, [inicial]);
   function salvar() {
-    const t = numeroDigitado(texto);
-    const n = t ? Number(t) : null;
+    const n = texto.trim() ? numeroDigitado(texto) ?? NaN : null;
     if (n != null && (!Number.isFinite(n) || n <= 0)) { setTexto(inicial); return; }
     const v = n == null ? null : inteiro ? Math.max(1, Math.round(n)) : Math.round(n * 100) / 100;
     if (v === valor) return;

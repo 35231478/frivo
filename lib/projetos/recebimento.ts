@@ -8,10 +8,10 @@
  *  - o que o servidor recebe (erro no campo) e o total do plano contra o valor fechado.
  * As contas a receber da obra são as do sistema (lib/projetos/recebimento-server.ts).
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { z } from "zod";
 import { lerNumero, reais } from "@/lib/projetos/planilha";
 
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /* ───────── o plano ───────── */
 

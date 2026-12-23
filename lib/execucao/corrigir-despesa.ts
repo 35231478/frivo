@@ -22,6 +22,9 @@ export const correcaoSchema = z.object({
 }).strict();
 export type CorrecaoDespesa = z.infer<typeof correcaoSchema>;
 
+/** A conta do reembolso ainda não foi paga, nem em parte. A atrasada (VENCIDO, marcada pelo painel) também está por pagar. */
+export const reembolsoPorPagar = (c: { status: string; pago?: number }) => (c.status === "PENDENTE" || c.status === "VENCIDO") && !(c.pago ?? 0);
+
 export interface DespesaParaCorrigir {
   status: string; pagamento: string;
   /** A conta já paga (pela empresa) ou a antiga do reembolso */
@@ -33,5 +36,5 @@ export function bloqueioDaCorrecao(d: DespesaParaCorrigir): string | null {
   if (d.status === "PENDENTE") return null;
   if (d.status === "RECUSADA") return MSG_CORRIGIR_RECUSADA;
   if (d.pagamento !== "PROPRIO" || d.contaPagar || !d.reembolso) return MSG_CORRIGIR_PAGA;
-  return d.reembolso.status === "PENDENTE" && !(d.reembolso.pago ?? 0) ? null : MSG_CORRIGIR_PAGA;
+  return reembolsoPorPagar(d.reembolso) ? null : MSG_CORRIGIR_PAGA;
 }

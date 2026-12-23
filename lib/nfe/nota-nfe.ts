@@ -9,6 +9,7 @@
  * Reforma tributária (IBS/CBS), no padrão da NFS-e: a classificação (cClassTrib, o CST são os 3 primeiros dígitos) vai
  * no item só quando a empresa apura pelo regime regular; o Simples Nacional, nesta fase, vai sem o grupo.
  */
+import { round2 as arredondar } from "@/lib/arredondar";
 import { cnpjValido, cpfValido, digitos } from "@/lib/documento";
 import { ratearDesconto, type Pendencia } from "@/lib/nfse/nota";
 import { separarLogradouro } from "@/lib/nfse/regras";
@@ -166,7 +167,7 @@ export interface ItemNfe {
 }
 
 const centavos = (v: number) => Math.round(v * 100);
-export const arred2 = (v: number) => centavos(v) / 100;
+export const arred2 = arredondar;
 export const totalDoItem = (i: Pick<ItemNfe, "quantidade" | "valorUnitario">) => arred2(i.quantidade * i.valorUnitario);
 
 export interface ValoresNfe {

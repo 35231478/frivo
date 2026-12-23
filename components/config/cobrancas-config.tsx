@@ -30,15 +30,16 @@ const USO_DO_MEIO: Record<MeioCobranca, string> = {
 function InputPercentual(props: ComponentProps<typeof Input>) {
   return (
     <div className="relative">
-      <Input type="number" step="0.01" min={0} max={ENCARGO_MAXIMO} inputMode="decimal" {...props} className="pr-9" />
+      <Input type="text" inputMode="decimal" autoComplete="off" {...props} className="pr-9" />
       <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted" aria-hidden>%</span>
     </div>
   );
 }
 
+const texto = (n: number) => String(n).replace(".", ",");
 const deEncargos = (d: EncargosPorMeio): Textos => ({
-  BOLETO: { multa: String(d.BOLETO.multaPercentual), juros: String(d.BOLETO.jurosPercentualMes) },
-  PIX: { multa: String(d.PIX.multaPercentual), juros: String(d.PIX.jurosPercentualMes) },
+  BOLETO: { multa: texto(d.BOLETO.multaPercentual), juros: texto(d.BOLETO.jurosPercentualMes) },
+  PIX: { multa: texto(d.PIX.multaPercentual), juros: texto(d.PIX.jurosPercentualMes) },
 });
 
 /**
@@ -84,8 +85,8 @@ function useCobrancas(aoSalvar?: () => void) {
   function voltarAoPadrao() {
     setMudou(true);
     setTextos({
-      BOLETO: { multa: String(PADRAO_ENCARGOS.boletoMultaPercentual), juros: String(PADRAO_ENCARGOS.boletoJurosMesPercentual) },
-      PIX: { multa: String(PADRAO_ENCARGOS.pixMultaPercentual), juros: String(PADRAO_ENCARGOS.pixJurosMesPercentual) },
+      BOLETO: { multa: texto(PADRAO_ENCARGOS.boletoMultaPercentual), juros: texto(PADRAO_ENCARGOS.boletoJurosMesPercentual) },
+      PIX: { multa: texto(PADRAO_ENCARGOS.pixMultaPercentual), juros: texto(PADRAO_ENCARGOS.pixJurosMesPercentual) },
     });
     setErro("");
   }

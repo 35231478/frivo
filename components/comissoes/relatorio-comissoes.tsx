@@ -9,7 +9,7 @@ import { ROTULO_QUANDO, ROTULO_VISTA, VISTAS, type Vista } from "@/lib/comissoes
 import type { RelatorioComissoes } from "@/lib/comissoes/servidor";
 import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
-const DICA_VISTA = "Por emissão, a comissão inteira das vendas aprovadas no mês; por recebimento, a parte coberta pelo dinheiro que entrou. O fechamento paga pelo que está em Configurações › Comissões.";
+const DICA_VISTA = "Por emissão, a parte coberta pelas faturas emitidas no mês; por recebimento, a parte coberta pelo dinheiro que entrou. O fechamento paga pelo que está em Configurações › Comissões.";
 
 /**
  * COM-1 — as comissões do mês no fechamento, vistas por data de emissão ou por data de recebimento (o mesmo conceito

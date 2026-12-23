@@ -13,6 +13,7 @@
  */
 import { z } from "zod";
 import { arred } from "@/lib/estoque/regras";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export const CATEGORIAS_DESPESA = [
   { id: "COMBUSTIVEL", nome: "Combustível" },
@@ -210,12 +211,10 @@ export function dataDespesaValida(dia: string, hoje: string): string | null {
   return null;
 }
 
-/** "R$ 1.234,50" → 1234.5; inválido → NaN */
+/** "R$ 1.234,50" → 1234.5; "1.500" → 1500; inválido → NaN */
 export function lerValor(t: string): number {
-  const s = t.replace(/R\$\s?/i, "").replace(/\s/g, "");
-  if (!s) return Number.NaN;
-  const normal = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
-  return /^\d+(\.\d+)?$/.test(normal) ? arred(Number(normal)) : Number.NaN;
+  const n = numeroDigitado(t);
+  return n != null && n >= 0 ? arred(n) : Number.NaN;
 }
 
 /* ───────── escritório ───────── */

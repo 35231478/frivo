@@ -12,6 +12,7 @@
  *  - Referência: o preço do órgão por unidade (o teto do edital). Preço acima da referência desclassifica: a tela avisa.
  *  - Saldo da ata: a quantidade da linha menos o que os pedidos já consumiram.
  */
+import { round2 as centavos } from "@/lib/arredondar";
 import { z } from "zod";
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -30,7 +31,6 @@ export function numeroDe(v: unknown, casas = 2, max = 1e12): number | null | "in
   return Number.isFinite(n) && n >= 0 && n < max ? Math.round(n * fator) / fator : "invalido";
 }
 
-const centavos = (n: number) => Math.round(n * 100) / 100;
 
 // ---------------------------------------------------------------------------------------------------------------
 // BDI

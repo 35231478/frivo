@@ -36,15 +36,25 @@ export async function postar(url: string, corpo?: unknown) {
 }
 
 export type AcaoLote = "lancar" | "descartar" | "restaurar" | "transformar";
-/** As ações em lote da fila, com a pergunta e o aviso; true = mudou alguma coisa */
-export async function acaoEmLote(acao: AcaoLote, ids: string[], para?: TipoLancamentoFila): Promise<boolean> {
+const perguntarParecidos = (n: number) => confirmar({ titulo: "Criar", mensagem: `Já existe conta parecida para ${plural(n, "lançamento", "lançamentos")}. Criar mesmo assim?`, confirmarTexto: "Criar" });
+/**
+ * As ações em lote da fila, com a pergunta e o aviso; true = mudou alguma coisa. `mesmoAssim`: a pessoa já confirmou que
+ * existe conta parecida; sem isso, o servidor separa os parecidos e a pergunta vem depois.
+ */
+export async function acaoEmLote(acao: AcaoLote, ids: string[], para?: TipoLancamentoFila, mesmoAssim = false): Promise<boolean> {
   if (!ids.length) return false;
   if (acao === "descartar" && !(await confirmar({ titulo: "Descartar", mensagem: `Descartar ${plural(ids.length, "lançamento", "lançamentos")}? Ficam em Descartados e podem voltar.`, confirmarTexto: "Descartar", perigo: true }))) return false;
-  const { ok, d } = await postar("/api/contas-pagar/importacoes/lote", { acao, ids, ...(para && { para }) });
+  const { ok, d } = await postar("/api/contas-pagar/importacoes/lote", { acao, ids, ...(para && { para }), ...(mesmoAssim && { mesmoAssim }) });
   if (!ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return false; }
   const n = d.alterados ?? 0;
   if (acao === "lancar") {
-    const res = (d.resultados ?? []) as { ok: boolean; erro?: string }[];
+    let res = (d.resultados ?? []) as { id: string; ok: boolean; erro?: string; parecido?: boolean }[];
+    const parecidos = res.filter((x) => x.parecido).map((x) => x.id);
+    if (parecidos.length && (await perguntarParecidos(parecidos.length))) {
+      const de = await postar("/api/contas-pagar/importacoes/lote", { acao, ids: parecidos, mesmoAssim: true });
+      const segunda = (de.ok ? de.d.resultados ?? [] : parecidos.map((id) => ({ id, ok: false, erro: de.d.erro ?? "Não foi possível agora." }))) as typeof res;
+      res = [...res.filter((x) => !x.parecido), ...segunda];
+    }
     const certos = res.filter((x) => x.ok).length, errados = res.filter((x) => !x.ok);
     toast(`${plural(certos, "conta criada", "contas criadas")}.${errados.length ? ` ${plural(errados.length, "ficou", "ficaram")} em Pendentes: ${[...new Set(errados.map((x) => x.erro))].join(" ")}` : ""}`, errados.length && !certos ? "erro" : undefined);
   } else if (acao === "transformar") toast(`${plural(n, "lançamento virou", "lançamentos viraram")} ${ROTULO_LANCAMENTO[para!].toLowerCase()}.`);
@@ -185,9 +195,9 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
               <button type="button" className={GATILHO} disabled={!vivos.length || ocupado} onClick={async () => {
                 // Sem abrir o formulário, o aviso de "já existe" precisa aparecer aqui
                 const parecidos = lancamentos.filter((l) => vivos.includes(l.id) && l.encontrados.length).length;
-                if (parecidos && !(await confirmar({ titulo: "Criar", mensagem: `Já existe conta parecida para ${plural(parecidos, "lançamento", "lançamentos")}. Criar mesmo assim?`, confirmarTexto: "Criar" }))) return;
+                if (parecidos && !(await perguntarParecidos(parecidos))) return;
                 setOcupado(true);
-                try { if (await acaoEmLote("lancar", vivos)) { setMarcados([]); router.refresh(); } } finally { setOcupado(false); }
+                try { if (await acaoEmLote("lancar", vivos, undefined, parecidos > 0)) { setMarcados([]); router.refresh(); } } finally { setOcupado(false); }
               }} data-lancar-marcados>Criar</button>
               <MenuTransformar desabilitado={!vivos.length || ocupado} podeReceber={podeReceber} onEscolher={(t) => lote("transformar", vivos, t)} />
               <button type="button" className={cn(GATILHO, "text-atrasado-texto")} disabled={!vivos.length || ocupado} onClick={() => lote("descartar", vivos)} data-descartar-marcados>Descartar</button>

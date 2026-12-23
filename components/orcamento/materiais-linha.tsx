@@ -16,6 +16,7 @@ import { CampoNumero } from "@/components/orcamento/itens-tabela";
 import { aplicarMetros, marcarAlteracao, metrosDaLinha, temMetros, voltarAoPadrao } from "@/lib/orcamentos/metros-linha";
 import { Disponivel } from "@/components/orcamento/estoque-margem";
 import type { SituacaoProduto } from "@/lib/orcamentos/estoque-margem";
+import { totalDaConta } from "@/lib/arredondar";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
@@ -213,7 +214,7 @@ export function MateriaisLinha({ item, clienteId, tabelaDoClienteId = null, cata
                     {verCusto && (
                       <div role="cell" className="text-right tabular-nums text-ink-subtle">
                         <span className={rotuloCelular}>Custo </span>
-                        <span data-custo-material>{m.custoUnit == null ? "sem custo" : formatarMoeda(m.custoUnit * m.quantidade)}</span>
+                        <span data-custo-material>{m.custoUnit == null ? "sem custo" : formatarMoeda(totalDaConta(m.quantidade, m.custoUnit))}</span>
                       </div>
                     )}
                     <div role="cell" className="flex justify-end gap-0.5">

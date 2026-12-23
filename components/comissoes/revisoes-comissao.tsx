@@ -20,7 +20,7 @@ const ROTULO: Record<RevisaoNaTela["situacao"], string> = { A_REVISAR: "A revisa
  * COM-2 — "Estornos a revisar" (Desempenho › Fechamento): o retorno no mesmo equipamento segura a comissão do
  * técnico até o encarregado decidir, com motivo. Some quando a empresa não tem nenhuma revisão.
  */
-export function RevisoesDeComissao() {
+export function RevisoesDeComissao({ aoDecidir }: { /** A decisão muda a comissão do mês: a folha acima é relida */ aoDecidir?: () => void } = {}) {
   const [lista, setLista] = useState<RevisaoNaTela[] | null>(null);
   const [decidindo, setDecidindo] = useState<{ r: RevisaoNaTela; decisao: "ESTORNAR" | "MANTER" } | null>(null);
   const [motivo, setMotivo] = useState("");
@@ -48,7 +48,8 @@ export function RevisoesDeComissao() {
       toast(decidindo.decisao === "ESTORNAR" ? "Comissão estornada." : "Comissão mantida.");
       setDecidindo(null); setMotivo("");
       await carregar();
-    } finally { setSalvando(false); }
+      aoDecidir?.();
+    } catch { setErro("Sem conexão: a decisão não foi gravada."); } finally { setSalvando(false); }
   }
 
   if (erroLista !== null && !lista) return <section className="card" data-revisoes-comissao><ErroAoCarregar compacto oque="os estornos a revisar" motivo={erroLista} onTentar={() => void carregar()} /></section>;

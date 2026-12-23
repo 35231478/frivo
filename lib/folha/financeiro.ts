@@ -211,6 +211,9 @@ export function montarPrevia(p: {
   const mes = rotuloMes(competencia).toLowerCase();
   const ultimoDia = diasDoMes(competencia).ate;
   const lancadas = new Map((p.lancadas ?? []).map((l) => [l.chave, l]));
+  // Uma conta por pessoa: o regime corrigido depois de lançar troca o item da chave, e a conta continua sendo a dela
+  const pessoaDaChave = (chave: string) => chave.split(":")[1] ?? null;
+  const daPessoa = new Map((p.lancadas ?? []).flatMap((l) => { const pessoa = pessoaDaChave(l.chave); return pessoa ? [[pessoa, l] as const] : []; }));
   const manuais = p.manuais ?? [];
   const linhas: LinhaDaFolha[] = [];
   const informacoes = new Map<string, InformacaoDaFolha>();
@@ -221,7 +224,7 @@ export function montarPrevia(p: {
   };
 
   const incluir = (item: ItemFolha, x: { chave: string; valor: number; colaborador?: FotoDoColaborador; pessoas: number; horasExtras?: number; bonus?: number; manuais: ContaManual[] }) => {
-    const d = DEFINICAO[item], c = config.itens[item], ja = lancadas.get(x.chave);
+    const d = DEFINICAO[item], c = config.itens[item], ja = lancadas.get(x.chave) ?? (x.colaborador && daPessoa.get(x.colaborador.colaboradorId));
     // O item desligado depois de lançado continua à vista com a conta dele
     if (!c.conta && !ja) { informar(d.rotulo, x.valor, MOTIVO_DESLIGADO); return; }
     if (!cent(x.valor) && !ja) return;
@@ -249,6 +252,20 @@ export function montarPrevia(p: {
     incluir(item, {
       chave: `${item}:${f.colaboradorId}`, valor: reais(Math.max(0, bruto)), colaborador: f, pessoas: 1, horasExtras: f.horasExtras, bonus: f.bonus,
       manuais: manuais.filter((m) => m.tecnicoId === f.colaboradorId && (!m.categoriaId || deFolha.has(m.categoriaId))),
+    });
+  }
+
+  /* Quem saiu da folha depois de lançada: a conta continua à vista, para a pessoa conferir */
+  const naFolha = new Set(p.fotos.map((f) => f.colaboradorId));
+  for (const [pessoa, ja] of daPessoa) {
+    const item = ITENS_FOLHA.find((i) => i === ja.chave.split(":")[0]);
+    if (naFolha.has(pessoa) || !item) continue;
+    const c = config.itens[item];
+    linhas.push({
+      chave: ja.chave, item, grupo: DEFINICAO[item].grupo, colaboradorId: pessoa, favorecido: ja.conta.nome ?? "", fornecedorId: null,
+      descricao: `${item === "SALARIO" ? DEFINICAO[item].rotulo : "Remuneração"} de ${mes}`, categoriaId: c.categoriaId, centroCustoId: c.centroCustoId,
+      competencia: ultimoDia, vencimento: vencimentoDoItem(competencia, c.vencimento), valorFolha: 0, valor: 0, horasExtras: 0, bonus: 0, pessoas: 1,
+      lancada: ja.conta, valorAntes: ja.valorFolha, manuais: [],
     });
   }
 

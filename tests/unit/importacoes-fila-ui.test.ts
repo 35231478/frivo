@@ -156,7 +156,7 @@ describe("a tela da fila de importações", () => {
     expect(chamadas).toEqual([]);
     respostas["POST /api/contas-pagar/importacoes/lote"] = { status: 200, corpo: { resultados: [{ id: "d1", ok: true }, { id: "d1b", ok: true }] } };
     await clicar("[data-lancar-marcados]");
-    expect(chamadas).toEqual([`POST /api/contas-pagar/importacoes/lote {"acao":"lancar","ids":["d1","d1b"]}`]);
+    expect(chamadas).toEqual([`POST /api/contas-pagar/importacoes/lote {"acao":"lancar","ids":["d1","d1b"],"mesmoAssim":true}`]);
     // Marcar o arquivo na lista é marcar os lançamentos dele
     await act(async () => { (q("[data-item-fila=d1] input[type=checkbox]") as HTMLInputElement).click(); });
     respostas["POST /api/contas-pagar/importacoes/lote"] = { status: 200, corpo: { alterados: 2 } };
@@ -200,6 +200,23 @@ describe("a tela da fila de importações", () => {
     expect(q("[data-email-indisponivel]")).not.toBeNull();
     expect(q("[data-integracao=whatsapp]")!.textContent).toContain("Mandar para Importações");
     expect(q("[data-lista-fila]")).toBeNull();
+  });
+
+  it("F8-1: na lista, Criar pergunta pelos que já têm conta parecida e só manda esses de novo", async () => {
+    const LOTE = "POST /api/contas-pagar/importacoes/lote";
+    await montar(tela());
+    await act(async () => { (caixa.querySelector("[data-barra-lote] input[type=checkbox]") as HTMLInputElement).click(); });
+    respostas[LOTE] = { status: 200, corpo: { resultados: [{ id: "d1", ok: true }, { id: "d2", ok: false, parecido: true, erro: "Já existe conta parecida." }] } };
+    avisos.confirmar.mockResolvedValueOnce(false);
+    await clicar("[data-lote-lancar]");
+    expect(avisos.confirmar).toHaveBeenLastCalledWith(expect.objectContaining({ mensagem: "Já existe conta parecida para 1 lançamento. Criar mesmo assim?" }));
+    expect(chamadas).toHaveLength(1);
+    expect(avisos.toast).toHaveBeenLastCalledWith("1 conta criada. 1 ficou em Pendentes: Já existe conta parecida.", undefined);
+    // Confirmado: só o parecido volta
+    await act(async () => { (caixa.querySelector("[data-barra-lote] input[type=checkbox]") as HTMLInputElement).click(); });
+    avisos.confirmar.mockResolvedValueOnce(true);
+    await clicar("[data-lote-lancar]");
+    expect(chamadas.at(-1)).toBe(`${LOTE} {"acao":"lancar","ids":["d2"],"mesmoAssim":true}`);
   });
 
   it("o lote: Criar despesas mostra o que ficou na fila; Descartar pede confirmação", async () => {

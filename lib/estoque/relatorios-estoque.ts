@@ -14,6 +14,7 @@
  */
 import { LABEL_ORIGEM, LABEL_TIPO, type OrigemMov, type TipoMov } from "@/lib/estoque/regras";
 import type { ColunaTabela, FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
+import { totalDaConta } from "@/lib/arredondar";
 
 export const TITULO_GIRO = "Giro de estoque e curva ABC";
 /** Os dois relatórios da mesma conta (Conta Azul, linha 179): o giro de cada produto e a curva ABC */
@@ -215,11 +216,11 @@ export interface LinhaMovimentacao {
 export function resumoMovimentacoes(movs: readonly { tipo: TipoMov; quantidade: number; custoUnitario: number | null }[]) {
   return TIPOS_MOV.map((tipo) => {
     const ls = movs.filter((m) => m.tipo === tipo);
-    return { tipo, rotulo: LABEL_TIPO[tipo], movimentos: ls.length, valor: ls.reduce((t, m) => t + (m.custoUnitario != null ? cent(Math.abs(m.quantidade) * m.custoUnitario) : 0), 0) / 100 };
+    return { tipo, rotulo: LABEL_TIPO[tipo], movimentos: ls.length, valor: ls.reduce((t, m) => t + (m.custoUnitario != null ? cent(totalDaConta(Math.abs(m.quantidade), m.custoUnitario)) : 0), 0) / 100 };
   });
 }
 
-export const valorDoMovimento = (quantidade: number, custo: number | null) => (custo == null ? null : cent(Math.abs(quantidade) * custo) / 100);
+export const valorDoMovimento = (quantidade: number, custo: number | null) => (custo == null ? null : totalDaConta(Math.abs(quantidade), custo));
 
 /* ── Endereços e arquivos ── */
 

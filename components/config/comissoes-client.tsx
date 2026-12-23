@@ -98,8 +98,8 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
   const temExecutor = dados.regras.some((r) => r.papel === "EXECUTOR" && r.ativo);
 
   async function recarregar() {
-    const r = await fetch("/api/comissoes");
-    if (r.ok) setDados(await r.json());
+    const r = await fetch("/api/comissoes").catch(() => null);
+    if (r?.ok) setDados(await r.json());
   }
 
   async function salvarConfig() {
@@ -120,7 +120,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
       setConfig((c) => ({ ...c, vencimento }));
       setDados((x) => ({ ...x, config: { ...config, vencimento } }));
       toast("Pagamento das comissões salvo.");
-    } finally { setSalvandoConfig(false); }
+    } catch { toast("Sem conexão: nada foi salvo.", "erro"); } finally { setSalvandoConfig(false); }
   }
 
   async function gravar(f: Form, extra: { ativo?: boolean } = {}) {
@@ -152,13 +152,13 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
       toast(form.id ? "Regra atualizada." : "Regra criada.");
       setForm(null);
       await recarregar();
-    } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão: a regra não foi salva."); } finally { setSalvando(false); }
   }
 
   async function alternar(r: RegraNaTela) {
     // Como o Inativar dos cadastros: confirma antes (vale já na próxima venda)
     if (r.ativo && !(await confirmar({ titulo: "Inativar a regra?", mensagem: "Deixa de gerar comissão nova. As comissões já geradas ficam.", confirmarTexto: "Inativar", cancelarTexto: "Voltar", perigo: true }))) return;
-    const e = await gravar({ ...paraForm(r) }, { ativo: !r.ativo });
+    const e = await gravar({ ...paraForm(r) }, { ativo: !r.ativo }).catch(() => "Sem conexão: a regra continua como estava.");
     if (e) { toast(e, "erro"); return; }
     toast(r.ativo ? "Regra inativada." : "Regra reativada.");
     await recarregar();

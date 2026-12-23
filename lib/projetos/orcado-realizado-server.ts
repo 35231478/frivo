@@ -4,6 +4,7 @@
  * obra (com o que não passa pelo estoque) e o capítulo com o custo real acima do orçado. Tudo filtrado pela empresa; só
  * para quem vê o custo da obra (as rotas e a tela conferem). As regras puras estão em lib/projetos/orcado-realizado.ts.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ultimosCustos } from "@/lib/estoque/custo";
@@ -18,7 +19,6 @@ import { pendenteDoItem } from "@/lib/projetos/materiais";
 import { orcadoRealizado, receitaAteAgora, type Comprometido, type OrcadoRealizado } from "@/lib/projetos/orcado-realizado";
 import type { CustoReal } from "@/lib/projetos/custo-real";
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** O comprometido de cada obra: o que falta chegar dos pedidos abertos (pelo valor estimado; sem ele, o último custo) */
 async function comprometidoDasObras(empresaId: string, ids: readonly string[]): Promise<Map<string, Comprometido[]>> {

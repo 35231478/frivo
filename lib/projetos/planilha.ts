@@ -5,6 +5,7 @@
  * trilha do que mudou de valor e o aviso de divergência com o valor fechado. O servidor está em
  * lib/projetos/planilha-server.ts.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { z } from "zod";
 
 export const PLANILHAS = ["CONTRATO", "CUSTO"] as const;
@@ -42,7 +43,6 @@ export function lerNumero(v: unknown): number | null {
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 }
-const r2 = (n: number) => Math.round(n * 100) / 100;
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 export const reais = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/ /g, " ");
 export const textoNumero = (n: number | null, casas = 4) => (n === null ? "" : n.toLocaleString("pt-BR", { maximumFractionDigits: casas }));

@@ -17,11 +17,11 @@
  *  - MARGEM PROJETADA: (a receita − o projetado) ÷ a receita.
  * Tudo em centavos exatos: a parte que sobra do arredondamento vai para a última fatia.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { GRUPOS_CUSTO, LABEL_GRUPO, type GrupoCusto } from "@/lib/projetos/planilha";
 import { grupoDe } from "@/lib/projetos/custo";
 import type { CustoReal } from "@/lib/projetos/custo-real";
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export interface CapituloCusto { id: string; codigo: string | null; nome: string; grupo: string | null; itens: readonly { produtoId: string | null; quantidade: number; valorUnitario: number; pessoas?: number | null }[] }
 /** O comprometido de um produto (pedidos abertos da obra) */

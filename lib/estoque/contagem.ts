@@ -13,6 +13,7 @@
 import { z } from "zod";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave, hojeDiaCivil, inicioDiaBR } from "@/lib/fuso";
 import { arred, CASAS, numeroBr, temAteTresCasas } from "@/lib/estoque/regras";
+import { totalDaConta } from "@/lib/arredondar";
 
 export type SituacaoContagem = "ABERTA" | "CONFERENCIA" | "APROVADA" | "CANCELADA";
 export const SITUACOES_CONTAGEM: readonly SituacaoContagem[] = ["ABERTA", "CONFERENCIA", "APROVADA", "CANCELADA"];
@@ -139,7 +140,7 @@ export function diferencaDoItem(i: ItemConferencia): number | null {
 export function valorDaDiferenca(i: ItemConferencia): number | null {
   const d = diferencaDoItem(i);
   if (d == null || i.custoUnitario == null) return null;
-  return Math.round(d * i.custoUnitario * 100) / 100;
+  return totalDaConta(d, i.custoUnitario);
 }
 
 /** O resumo da conferência: contados, não contados, sem diferença, sobras, faltas e o valor líquido. */

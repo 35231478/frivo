@@ -16,7 +16,8 @@ import {
 
 const hojeBR = () => { const [ano, mes, dia] = chaveHojeBR().split("-").map(Number); return { ano, mes, dia }; };
 
-interface Conta { id: string; numero: string; descricao: string; valorTotal: number; dataVencimento: string | null }
+/** `valor`: o lançado, sem os juros e o desconto do pagamento (as próximas não os repetem) */
+interface Conta { id: string; numero: string; descricao: string; valor: number; dataVencimento: string | null }
 
 /**
  * TORNAR REPETIDA uma conta que já existe — dentro da própria conta, sem tela à parte.
@@ -39,7 +40,7 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
 
   async function salvar() {
     setErro("");
-    const corpo = { ...corpoDaRecorrencia(rec), descricao: conta.descricao, valor: conta.valorTotal };
+    const corpo = { ...corpoDaRecorrencia(rec), descricao: conta.descricao, valor: conta.valor };
     const problema = validarRegra(corpo, { comFim: true });
     if (problema) { setErro(problema); return; }
     setSalvando(true);
@@ -63,7 +64,7 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
       </p>
 
       <CamposRecorrencia valor={rec} onChange={setRec} anoBase={hojeBR().ano}
-        descricao={conta.descricao} valorOcorrencia={conta.valorTotal} />
+        descricao={conta.descricao} valorOcorrencia={conta.valor} />
 
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar}>Cancelar</Button>

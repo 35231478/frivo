@@ -14,6 +14,7 @@
  * Vale também na medição/fatura avulsa (Leva I.2): criar e editar.
  * Regras puras aqui; a leitura da tabela e a gravação da trilha em lib/precos/trava-tabela-server.
  */
+import { totalDaConta } from "@/lib/arredondar";
 
 export const PERMISSAO_PRECO_TABELA = ["orcamentos", "alterarPrecoTabela"] as const;
 export const MOTIVO_MIN = 5;
@@ -117,7 +118,7 @@ export function aplicarTabelaAoItem<T extends ItemDaTela>(it: T, t: { valorFinal
   const r = { ...it, valorUnitario, origemPreco: "contrato" as const, valorTabela: t.valorFinal, bloqueado: !podeAlterar, valorGravado: novo ? undefined : it.valorGravado };
   // Linha com quantidade e total (ItemTabela): o total acompanha o unitário novo
   const q = (it as { quantidade?: unknown }).quantidade;
-  if (novo && "valorTotal" in it && q != null) (r as { valorTotal?: number }).valorTotal = Math.round(Number(q) * valorUnitario * 100) / 100;
+  if (novo && "valorTotal" in it && q != null) (r as { valorTotal?: number }).valorTotal = totalDaConta(Number(q), valorUnitario);
   return r;
 }
 

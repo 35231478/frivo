@@ -339,6 +339,88 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     expect(await fase(e2)).toEqual({ fase: "EM_DIA", bloqueada: false });
   });
 
+  /* ── Isenção (10ª volta da caçada) ── */
+  it("isentar quem já assinou para a cobrança no Asaas; se o Asaas falhar, nada muda; tirar a isenção não cobra nem trava", async () => {
+    dia("2027-03-01");
+    const e = await empresa("eIsentar");
+    expect((await assinarDo(e, PC, "CARTAO")).status).toBe(200);
+    const sub = await subDa(e);
+    const [mar] = asaas.cobrancasDa(sub);
+    asaas.pagar(mar.id, "2027-03-01", "CONFIRMED");
+    await aviso(asaas.aviso("PAYMENT_CONFIRMED", mar.id));
+    const abr = asaas.gerarProxima(sub);
+    await aviso(asaas.aviso("PAYMENT_CREATED", abr.id));
+
+    asaas.falhar(`DELETE /subscriptions/${sub}`);
+    expect((await dono(e, { acao: "isentar" })).status).toBe(502);
+    expect((await ass(e))!.situacao).toBe("ATIVA");
+
+    expect((await dono(e, { acao: "isentar" })).status).toBe(200);
+    expect(asaas.ativasDa(e)).toHaveLength(0);
+    expect(await ass(e)).toMatchObject({ situacao: "ISENTA", asaasAssinaturaId: null });
+    expect((await faturas(e)).map((f: any) => f.situacao)).toEqual(["PAGA", "CANCELADA"]);
+
+    dia("2027-06-01");
+    expect((await dono(e, { acao: "tirar-isencao" })).status).toBe(200);
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+    expect(asaas.ativasDa(e)).toHaveLength(0);
+  });
+
+  it("recebimento em dinheiro desfeito no Asaas: a fatura volta a ficar em aberto", async () => {
+    dia("2027-03-01");
+    const e = await empresa("eDinheiro");
+    expect((await assinarDo(e, PC, "BOLETO")).status).toBe(200);
+    const [mar] = asaas.cobrancasDa(await subDa(e));
+    asaas.pagar(mar.id, "2027-03-01"); asaas.mudar(mar.id, "RECEIVED_IN_CASH");
+    await aviso(asaas.aviso("PAYMENT_RECEIVED", mar.id));
+    expect((await faturas(e))[0].situacao).toBe("PAGA");
+    asaas.mudar(mar.id, "PENDING");
+    await aviso(asaas.aviso("PAYMENT_RECEIVED_IN_CASH_UNDONE", mar.id));
+    expect((await faturas(e))[0]).toMatchObject({ situacao: "PENDENTE", pagaEm: null });
+    dia("2027-03-20");
+    expect(await fase(e)).toEqual({ fase: "LEITURA", bloqueada: true });
+  });
+
+  it("o pagamento que só chega depois do cancelamento devolve o mês pago", async () => {
+    dia("2027-03-01");
+    const e = await empresa("eTardio");
+    expect((await assinarDo(e, PC, "BOLETO")).status).toBe(200);
+    const [mar] = asaas.cobrancasDa(await subDa(e));
+    dia("2027-03-02");
+    expect((await dono(e, { acao: "cancelar" })).status).toBe(200);
+    expect(await fase(e)).toEqual({ fase: "LEITURA", bloqueada: true });
+    // O boleto pago no dia 1 compensa no dia 3
+    dia("2027-03-03");
+    asaas.pagar(mar.id, "2027-03-01"); asaas.cobrancas.get(mar.id)!.deleted = false;
+    await aviso(asaas.aviso("PAYMENT_RECEIVED", mar.id));
+    expect((await ass(e))!.acessoAte.toISOString().slice(0, 10)).toBe("2027-03-31");
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+  });
+
+  it("quem já pagou, cancelou e ganhou outro teste: a tela e os avisos dizem que é teste, e cancelar mantém os dias", async () => {
+    dia("2027-03-01");
+    await prisma.cupomFrivo.create({ data: { codigo: "VOLTA20", diasTeste: 20, primeiraContratacao: false } });
+    const e = await empresa("eOutroTeste");
+    expect((await assinarDo(e, PC, "PIX")).status).toBe(200);
+    const [mar] = asaas.cobrancasDa(await subDa(e));
+    asaas.pagar(mar.id, "2027-03-01");
+    await aviso(asaas.aviso("PAYMENT_RECEIVED", mar.id));
+    expect((await dono(e, { acao: "cancelar" })).status).toBe(200);
+    dia("2027-06-01");
+    expect((await dono(e, { acao: "aplicar-cupom", cupom: "VOLTA20" })).status).toBe(200);
+    expect(await fase(e)).toEqual({ fase: "TESTE", bloqueada: false });
+    const tela = await srv.telaDaAssinatura(e, new Date());
+    expect(tela.resumo).toMatchObject({ noTeste: true, periodo: { ate: "2027-06-20" } });
+    const { avisarFimDoTeste } = await import("@/lib/assinatura/avisos-teste");
+    const enviados: string[] = [];
+    dia("2027-06-20");
+    await avisarFimDoTeste(new Date(), async (id) => { enviados.push(id); return { ok: true }; });
+    expect(enviados).toContain(e);
+    dia("2027-06-05");
+    expect((await dono(e, { acao: "cancelar" })).status).toBe(200);
+    expect((await ass(e))!.acessoAte.toISOString().slice(0, 10)).toBe("2027-06-20");
+  });
+
   /* ── Cupom vencido ── */
   it("cupom vencido: recusado com o motivo, nada vai ao Asaas; sem o cupom, assina normalmente", async () => {
     dia("2027-03-01");

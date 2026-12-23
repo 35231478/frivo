@@ -10,7 +10,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroRefEmpresa, categoriaParaGravar, centroCustoParaGravar } from "@/lib/ref-empresa";
-import { distribuirRateio, motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioPorParcela, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { distribuirRateio, motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioNoValor, rateioPorParcela, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, camposDoPrincipal, type RateioConferido, type RateioEntrada } from "@/lib/financeiro/rateio-receber-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -43,16 +43,16 @@ export async function conferirRateioDespesa(
   return { linhas, categoriaId: p.categoriaId, categoria: p.categoriaId ? nomes.get(p.categoriaId) ?? null : null, centroCustoId: p.centroCustoId };
 }
 
-/** As linhas do rateio da conta a pagar, na ordem da tela ([] = sem rateio) */
+/** As linhas do rateio da conta a pagar, na ordem da tela e no valor que a conta tem agora ([] = sem rateio) */
 export async function lerRateioPagar(db: Db, contaId: string): Promise<LinhaRateio[]> {
   const rs = await db.contaPagarRateio.findMany({
     where: { contaPagarId: contaId }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
-    select: { categoriaId: true, valor: true, percentual: true, centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true } } },
+    select: { categoriaId: true, valor: true, percentual: true, contaPagar: { select: { valorTotal: true } }, centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true } } },
   });
-  return rs.map((r) => ({
+  return rateioNoValor(rs.map((r) => ({
     categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual),
     centros: r.centros.map((c) => ({ centroCustoId: c.centroCustoId, valor: Number(c.valor), percentual: Number(c.percentual) })),
-  }));
+  })), Number(rs[0]?.contaPagar.valorTotal ?? 0));
 }
 
 /** Troca as linhas do rateio da conta a pagar pelas dadas (sem linhas = a conta fica sem rateio) */

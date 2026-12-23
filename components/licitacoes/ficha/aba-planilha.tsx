@@ -16,6 +16,7 @@ import { CAMPOS_BDI, ROTULO_BDI, bdiDe, calcularBdi, type Bdi } from "@/lib/lici
 import type { ItemDaFicha } from "@/lib/licitacoes/ficha-servidor";
 import { Bloco, Dado, Origem, dinheiro, num, pct, soNumero, type PropsAba } from "@/components/licitacoes/ficha/comum";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 interface ValoresItem { id?: string; lote: string; numero: string; descricao: string; unidade: string; quantidade: string; custoUnitario: string; precoReferencia: string }
 const itemVazio = (): ValoresItem => ({ lote: "", numero: "", descricao: "", unidade: "", quantidade: "1", custoUnitario: "", precoReferencia: "" });
@@ -70,7 +71,7 @@ export function AbaPlanilha({ f, podeEditar, acao }: PropsAba) {
 
   // O BDI digitado, já calculado (o mesmo cálculo do servidor)
   const bdiDigitado = useMemo(() => {
-    const b = bdiDe(Object.fromEntries(CAMPOS_BDI.map((c) => [c, Number((bdi[c] || "0").replace(/\./g, "").replace(",", "."))]))) as Bdi;
+    const b = bdiDe(Object.fromEntries(CAMPOS_BDI.map((c) => [c, numeroDigitado(bdi[c] || "0") ?? NaN]))) as Bdi;
     return calcularBdi(b);
   }, [bdi]);
 

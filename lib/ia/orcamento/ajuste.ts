@@ -9,6 +9,7 @@
  *  - a prévia: cada linha antes e depois, e o que ficou como estava com o motivo (sem custo, preço da tabela do
  *    cliente...). Nada muda no orçamento até a pessoa aplicar.
  */
+import { round2 as arredondar } from "@/lib/arredondar";
 import type Anthropic from "@anthropic-ai/sdk";
 
 /* ───────── o retrato ───────── */
@@ -31,7 +32,7 @@ export interface RetratoOrcamento {
   descontoProdutos: number; tipoDescontoProdutos: "VALOR" | "PERCENTUAL";
 }
 
-export const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+export const round2 = arredondar;
 
 /* ───────── os números das linhas ───────── */
 

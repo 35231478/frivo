@@ -6,6 +6,7 @@ import { PilulaComportamento } from "@/components/estoque/categoria-produto";
 import { comportamentoDoProduto, LABEL_COMPORTAMENTO } from "@/lib/estoque/categoria";
 import { custoDosMateriais, type MaterialEfetivo, type ProdutoDaComposicao } from "@/lib/estoque/composicao";
 import { formatarQtd } from "@/lib/estoque/regras";
+import { totalDaConta } from "@/lib/arredondar";
 import { formatarMoeda } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
@@ -52,7 +53,7 @@ export function CustoDoMaterial({ produtoId, quantidade, custos }: { produtoId: 
   if (!custos) return null;
   const c = custos.get(produtoId);
   if (c == null) return <span className="text-[11px] text-ink-subtle italic whitespace-nowrap" data-sem-custo>sem custo de compra</span>;
-  return <span className="text-xs tabular-nums text-ink-muted whitespace-nowrap" title={`${formatarMoeda(c)} × ${formatarQtd(quantidade)}`}>{formatarMoeda(c * quantidade)}</span>;
+  return <span className="text-xs tabular-nums text-ink-muted whitespace-nowrap" title={`${formatarMoeda(c)} × ${formatarQtd(quantidade)}`}>{formatarMoeda(totalDaConta(quantidade, c))}</span>;
 }
 
 /**

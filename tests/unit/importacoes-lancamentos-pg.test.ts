@@ -136,6 +136,26 @@ describe.skipIf(!URL_PG)("Importações: os lançamentos de um arquivo (PostgreS
     expect((await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [semCliente] } })).json.resultados[0].ok).toBe(false);
   });
 
+  it("F8-1: Criar em lote separa o que já tem conta parecida até a pessoa confirmar; também entre os escolhidos", async () => {
+    await prisma.contaPagar.create({ data: { id: "cp-tel", empresaId: "e1", numero: "CP-TEL", descricao: "Telefone", fornecedorId: "f-refrigas", fornecedor: "Refrigas", valorTotal: 777.7, saldoRestante: 777.7, dataVencimento: new Date("2026-12-28") } });
+    const igual = { fornecedorNome: "Refrigas", fornecedorDocumento: "33444555000162", valor: 777.7 };
+    const a = await entrar("f8-telefone", [leitura(igual)]);
+    // A foto e o PDF da mesma compra, e um arquivo com dois lançamentos iguais (duas passagens)
+    const foto = await entrar("f8-foto", [leitura({ valor: 91.35, vencimento: "2027-02-10" })]), pdf = await entrar("f8-pdf", [leitura({ valor: 91.35, vencimento: "2027-02-10" })]);
+    const dupla = await entrar("f8-passagens", [leitura({ valor: 63.21, vencimento: "2027-03-10", descricao: "Ida" }), leitura({ valor: 63.21, vencimento: "2027-03-10", descricao: "Volta" })]);
+    const idsDupla = (await partes(dupla.id)).map((x: any) => x.id);
+    const antes = await prisma.contaPagar.count({ where: { empresaId: "e1" } });
+    const r = await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [a.id, foto.id, pdf.id, ...idsDupla] } });
+
+    expect(r.json.resultados.map((x: any) => [x.ok, x.parecido ?? false])).toEqual([[false, true], [true, false], [false, true], [true, false], [true, false]]);
+    expect(r.json.resultados[0].erro).toBe("Já existe conta parecida.");
+    expect((await doc(a.id)).situacao).toBe("PENDENTE");
+    expect(await prisma.contaPagar.count({ where: { empresaId: "e1" } })).toBe(antes + 3);
+    const sim = await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [a.id], mesmoAssim: true } });
+    expect(sim.json.resultados[0]).toMatchObject({ ok: true });
+    await srv.descartar("e1", null, [pdf.id]);
+  });
+
   it("Encontramos, Buscar lançamento e Anexar: o arquivo vai para a conta que já existe; o mesmo arquivo, um anexo só", async () => {
     const cp = await prisma.contaPagar.create({ data: { id: "cp-luz", empresaId: "e1", numero: "CP-9001", descricao: "Energia elétrica dezembro", fornecedor: "Energisa", valorTotal: 510, saldoRestante: 510, dataVencimento: new Date("2026-12-27T00:00:00Z") } });
     await prisma.contaPagar.create({ data: { id: "cp-e2", empresaId: "e2", numero: "CP-0001", descricao: "Energia elétrica", fornecedor: "Energisa", valorTotal: 510, saldoRestante: 510, dataVencimento: new Date("2026-12-27T00:00:00Z") } });
