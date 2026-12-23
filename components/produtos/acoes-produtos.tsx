@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { History, Undo2 } from "lucide-react";
+import { History, Tag, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
@@ -13,7 +14,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { arred2, margemSobreVenda, precoPorMargem } from "@/lib/estoque/preco";
-import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO } from "@/lib/produtos/etiqueta";
+import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO, ROTA_ETIQUETAS } from "@/lib/produtos/etiqueta";
 import { ARREDONDAMENTOS, LABEL_ARREDONDAMENTO, type Arredondamento, type TipoReajuste } from "@/lib/produtos/reajuste";
 
 /**
@@ -265,7 +266,8 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
 
   const data = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
-    <div className="flex justify-end -mt-1 mb-2">
+    <div className="flex justify-end gap-4 -mt-1 mb-2">
+      <Link href={ROTA_ETIQUETAS} className="inline-flex items-center gap-1.5 text-sm text-acento hover:text-acento-hover" data-abrir-etiquetas><Tag className="w-4 h-4" aria-hidden /> Etiquetas guardadas</Link>
       <button type="button" onClick={() => setAberto(true)} className="inline-flex items-center gap-1.5 text-sm text-acento hover:text-acento-hover" data-abrir-reajustes>
         <History className="w-4 h-4" aria-hidden /> Reajustes de preço
       </button>

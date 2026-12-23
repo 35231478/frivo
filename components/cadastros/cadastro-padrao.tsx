@@ -124,6 +124,11 @@ export interface GrupoFormProps {
   item: ItemCadastroTela | null;
   /** Clonar: o registro de onde vêm os dados (a lista dele entra no novo) */
   copiaDe?: ItemCadastroTela | null;
+  /**
+   * No registro novo: o que só dá para gravar com o id (ex.: as fotos). Roda logo depois de criar; devolve o aviso do que
+   * não entrou, ou null. O registro já está salvo.
+   */
+  aposCriar?: (chave: string, fazer: ((id: string) => Promise<string | null>) | null) => void;
 }
 
 /** Grava pela rota genérica (POST cria / PATCH edita) — usado pelos editores próprios. */
@@ -941,7 +946,7 @@ export function secoesDoFormulario(campos: readonly CampoCadastro[]): { titulo: 
 }
 
 /* ───────── Painel de criar/editar ───────── */
-function FormularioCadastro({
+export function FormularioCadastro({
   def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro, origem = null, onSalvoContinuar, maisAcoes, valoresNovo = {}, esconder, podeSituacao,
 }: {
   def: DefCadastro; titulo: string; editando: Item | "novo" | null; onFechar: () => void; onSalvo: (i: Item) => void;
@@ -962,6 +967,8 @@ function FormularioCadastro({
   // Cada abertura remonta as seções próprias (estado local delas começa do registro aberto)
   const [abertura, setAbertura] = useState(0);
   const [salvando, setSalvando] = useState(false);
+  const pendentes = useRef(new Map<string, (id: string) => Promise<string | null>>());
+  const aposCriar = useCallback((chave: string, fazer: ((id: string) => Promise<string | null>) | null) => { if (fazer) pendentes.current.set(chave, fazer); else pendentes.current.delete(chave); }, []);
   const item = editando && editando !== "novo" ? editando : null;
   // ERRO NO CAMPO: o erro mora no campo da gaveta (obrigatório, formato, servidor); a faixa do topo é o resumo e o
   // salvar rola e foca o primeiro campo com erro (o campo errado pode estar lá embaixo)
@@ -1004,6 +1011,7 @@ function FormularioCadastro({
       const d = await res.json().catch(() => null);
       // O erro do servidor cai no campo certo ({ erro, campos }: nome/código repetido, validação…)
       if (!res.ok || !d?.id) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!item) for (const fazer of [...pendentes.current.values()]) { const aviso = await fazer(String(d.id)); if (aviso) toast(aviso, "erro"); }
       if (continuar && onSalvoContinuar) {
         onSalvoContinuar(d);
         erros.limparTudo();
@@ -1103,7 +1111,7 @@ function FormularioCadastro({
                 </p>
               )}
               {Grupo ? (
-                <Grupo key={abertura} campos={campos} valores={form} mudar={mudar} bloqueado={bloqueado} item={item} copiaDe={origem} />
+                <Grupo key={abertura} campos={campos} valores={form} mudar={mudar} bloqueado={bloqueado} item={item} copiaDe={origem} aposCriar={aposCriar} />
               ) : (
                 <div className="space-y-4">
                   {campos.map((c) => <CampoCadastroForm key={c.key} campo={c} valores={form} mudar={mudar} bloqueado={bloqueado(c)} />)}

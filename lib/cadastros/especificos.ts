@@ -1,4 +1,5 @@
 import { erroVigencia } from "@/lib/precos/tabela-vigente";
+import { erroDasConversoes, type ConversaoCompra } from "@/lib/produtos/conversao-compra";
 import { prisma } from "@/lib/prisma";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 import { espelharChecklistDaEmpresa, espelharChecklistDoTipo } from "@/lib/formularios/checklist-novo";
@@ -583,13 +584,23 @@ export function erroLimitesDeEstoque(p: { estoqueMinimo?: unknown; estoqueMaximo
 interface ExtrasProduto {
   formato?: FormatoProduto; quantidadeInicial?: number | null; custoInicial?: number | null; variacoes?: EntradaVariacoes;
   itensKit?: ItemKitEntrada[]; comprimentoPadrao?: number | null; valorMetroAdicional?: number | null;
+  conversoesCompra?: ConversaoCompra[];
 }
 const separarExtras = (dados: Record<string, unknown>) => {
-  const { formato, quantidadeInicial, custoInicial, variacoes, itensKit, comprimentoPadrao, valorMetroAdicional, ...d } = dados as ExtrasProduto & Record<string, unknown>;
-  return { x: { formato, quantidadeInicial, custoInicial, variacoes, itensKit, comprimentoPadrao, valorMetroAdicional }, d: d as Record<string, unknown> };
+  const { formato, quantidadeInicial, custoInicial, variacoes, itensKit, comprimentoPadrao, valorMetroAdicional, conversoesCompra, fotos: _fotos, ...d } = dados as ExtrasProduto & Record<string, unknown>;
+  return { x: { formato, quantidadeInicial, custoInicial, variacoes, itensKit, comprimentoPadrao, valorMetroAdicional, conversoesCompra }, d: d as Record<string, unknown> };
 };
 const podeLancarEstoque = (a: Ator) => admin(a) || pode(a.permissoes, "estoque", "gerenciar", a.role);
 const veCustoDoAtor = (a: Ator) => usuarioVeCustoDeCompra({ role: a.role, permissoes: a.permissoes });
+
+/** As linhas da conversão na compra, prontas para gravar: sem repetida, com fornecedor da empresa */
+async function linhasDeConversao(cs: ConversaoCompra[], unidade: string, empresaId: string): Promise<{ erro: string } | { linhas: Prisma.ProdutoConversaoCompraUncheckedCreateWithoutProdutoInput[] }> {
+  const erro = erroDasConversoes(cs, unidade);
+  if (erro) return { erro };
+  const ids = [...new Set(cs.flatMap((c) => (c.fornecedorId ? [c.fornecedorId] : [])))];
+  if (ids.length && await prisma.fornecedor.count({ where: { empresaId, id: { in: ids } } }) !== ids.length) return { erro: "Fornecedor não encontrado." };
+  return { linhas: cs.map((c) => ({ empresaId, fornecedorId: c.fornecedorId ?? null, unidade: c.unidade, fator: c.fator })) };
+}
 
 /** O que não combina com o formato escolhido, no campo certo; null = tudo certo */
 function erroDoFormato(x: ExtrasProduto, d: Record<string, unknown>, ator: Ator): Gravacao | null {
@@ -657,10 +668,13 @@ const produtos: RegrasCadastro = {
       if (erroMetros) return falha(400, erroMetros, campoDoErroDeMetros(erroMetros) ?? "itensKit");
     }
     const linhas = kit ? await montarItensKit(x.itensKit!, ator.empresaId) : [];
+    // Kit não se compra: a conversão é dos produtos dele
+    const conv = !kit && x.conversoesCompra?.length ? await linhasDeConversao(x.conversoesCompra, String(d.unidade ?? "un"), ator.empresaId) : null;
+    if (conv && "erro" in conv) return falha(400, conv.erro, "conversoesCompra");
     // D3 (05/12): a categoria só agrupa. Sem Uso escolhido, vale o padrão (Material: schema e coluna), qualquer que seja a categoria
     // Tudo ou nada: o produto, os itens do kit, as variações e a quantidade que já existe
     const item = await prisma.$transaction((t) => criarProdutoComCodigo(ator.empresaId, async (codigo, tx) => {
-      const p = await tx.produto.create({ data: { ...(d as any), codigo, empresaId: ator.empresaId, ativo: true }, include: INCLUIR_PRODUTO });
+      const p = await tx.produto.create({ data: { ...(d as any), codigo, empresaId: ator.empresaId, ativo: true, ...(conv && { conversoesCompra: { create: conv.linhas } }) }, include: INCLUIR_PRODUTO });
       if (kit) await tx.kitMaterial.create({ data: { ...metros, nome: p.nome, descricao: p.descricao, empresaId: ator.empresaId, ativo: true, produtoId: p.id, itens: { create: linhas } } });
       if (x.formato === "COM_VARIACAO") await salvarVariacoes(ator.empresaId, p.id, x.variacoes!, { tx, usuarioId: ator.id, podeLancar: podeLancarEstoque(ator), veCusto: veCustoDoAtor(ator) });
       if ((x.quantidadeInicial ?? 0) > 0) await movimentar({
@@ -698,7 +712,12 @@ const produtos: RegrasCadastro = {
       if (repetido) return falha(409, repetido, "sku");
     }
     // (a rota do item relê o produto com a categoria depois de gravar)
-    if (!kit) return { ok: true, item: await prisma.produto.update({ where: { id: existente.id }, data: d as any }) };
+    if (!kit) {
+      const unidade = String(d.unidade ?? existente.unidade);
+      const conv = x.conversoesCompra ? await linhasDeConversao(x.conversoesCompra, unidade, ator.empresaId) : null;
+      if (conv && "erro" in conv) return falha(400, conv.erro, "conversoesCompra");
+      return { ok: true, item: await prisma.produto.update({ where: { id: existente.id }, data: { ...(d as any), ...(conv && { conversoesCompra: { deleteMany: {}, create: conv.linhas } }) } }) };
+    }
     if (typeof d.nome === "string") {
       const dup = await kitMaterialComNome(ator.empresaId, d.nome, kit.id);
       if (dup) return falha(409, msgKit(dup), "nome");

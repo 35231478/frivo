@@ -23,6 +23,8 @@
  *
  * Empresa SEMPRE a da sessão (quem chama passa); nota/produto/pedido de outra empresa = recusado.
  */
+import { fatorDoCadastro } from "@/lib/produtos/conversao-compra";
+import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
 import { fornecedorDoClienteComDocumento, type MarcarSemCampo } from "@/lib/clientes/escolha-server";
 import { criarProdutoComCodigo } from "@/lib/cadastros/codigos-server";
 import { Prisma, type StatusNotaCompra } from "@prisma/client";
@@ -96,13 +98,15 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
   // Aprendizado: código do item neste fornecedor → produto (só produto ativo da empresa)
   const deParas = await prisma.deParaProdutoFornecedor.findMany({
     where: { empresaId, fornecedorId: fornecedor.id, codigoFornecedor: { in: nfe.itens.map((i) => chaveDePara(i.codigo)) }, produto: { ativo: true } },
-    select: { codigoFornecedor: true, produtoId: true, unidadeOrigem: true, fatorConversao: true },
+    select: { codigoFornecedor: true, produtoId: true, unidadeOrigem: true, fatorConversao: true, produto: { select: { unidade: true, conversoesCompra: SELECT_CONVERSOES } } },
   });
   const conhecido = new Map(deParas.map((d) => [d.codigoFornecedor, d]));
   const itens = nfe.itens.map((i) => {
     const dp = conhecido.get(chaveDePara(i.codigo));
     // O fator aprendido só vale se o fornecedor manda na mesma unidade de antes (UN → 13,6 kg não serve para CX)
-    const fator = dp && (dp.unidadeOrigem == null || mesmaUnidade(dp.unidadeOrigem, i.unidade)) ? Number(dp.fatorConversao) : 1;
+    // Em outra unidade, vale a conversão do cadastro do produto (deste fornecedor ou de qualquer um)
+    const fator = !dp ? 1 : dp.unidadeOrigem == null || mesmaUnidade(dp.unidadeOrigem, i.unidade) ? Number(dp.fatorConversao)
+      : mesmaUnidade(dp.produto.unidade, i.unidade) ? 1 : fatorDoCadastro(conversoesDe(dp.produto), i.unidade, fornecedor.id) ?? 1;
     return {
       numeroItem: i.numeroItem, codigoFornecedor: i.codigo, descricaoFornecedor: i.descricao, ncm: i.ncm, cfop: i.cfop,
       cest: i.cest, gtin: i.ean, origem: i.origem, unidadeTributavel: i.unidadeTributavel,

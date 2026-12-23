@@ -23,6 +23,7 @@ import { DescartarNota } from "@/components/compras/descartar-nota";
 import { sugestoesDaNota, vinculosDaNota } from "@/lib/compras/conciliacao-server";
 import { PEDIDO_ABERTO_PARA_NF, type Avaliacao } from "@/lib/compras/conciliacao";
 import { temModulo } from "@/lib/modulos/servidor";
+import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
 import { obraDosItensDaNota, obrasParaLigar } from "@/lib/projetos/materiais-server";
 import { ObraDaNota } from "@/components/projetos/obra-da-nota";
 
@@ -99,7 +100,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
           vinculos={vinculos} pedido={<PedidoDaNota notaId={nota.id} vinculos={vinculos} sugestoes={paraTela(conc?.sugestoes ?? [])} podeGerenciar={compras} />} />
       ) : gerencia ? (
         <ConciliacaoNota
-          notaId={nota.id}
+          notaId={nota.id} fornecedorId={nota.fornecedorId}
           itens={await itensParaConciliar(u.empresaId, nota)}
           pedidos={financeiro && compras ? await pedidosAbertos(u.empresaId) : []}
           sugestoes={paraTela(conc?.sugestoes ?? [])}
@@ -162,6 +163,8 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
   const aprendido = new Map(deParas.map((d) => [d.codigoFornecedor, d]));
   // custo médio de cada produto (fora desta nota): base do aviso "o custo mudou"
   const custos = await custosMedios(empresaId, nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])), prisma, { excetoNotaId: nota.id });
+  const comConversao = await prisma.produto.findMany({ where: { empresaId, id: { in: [...new Set(nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])))] } }, select: { id: true, conversoesCompra: SELECT_CONVERSOES } });
+  const conversoes = new Map(comConversao.map((p) => [p.id, conversoesDe(p)]));
   return nota.itens.map((i) => {
     const dp = aprendido.get(chaveDePara(i.codigoFornecedor));
     const p = i.produto;
@@ -173,7 +176,7 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
       fatorAprendido: dp && dp.produtoId === i.produtoId ? { unidade: dp.unidadeOrigem, fator: Number(dp.fatorConversao) } : null,
       produto: p ? {
         id: p.id, nome: p.nome, unidade: p.unidade, preco: p.valorPadrao == null ? null : Number(p.valorPadrao),
-        margemVenda: p.margemVenda == null ? null : Number(p.margemVenda), custo: custos.get(p.id) ?? null,
+        margemVenda: p.margemVenda == null ? null : Number(p.margemVenda), custo: custos.get(p.id) ?? null, conversoes: conversoes.get(p.id),
         fiscal: { ncm: p.ncm, cest: p.cest, gtin: p.gtin, origemMercadoria: p.origemMercadoria, unidadeTributavel: p.unidadeTributavel },
       } : null,
       aprendido: !!i.produtoId && dp?.produtoId === i.produtoId,

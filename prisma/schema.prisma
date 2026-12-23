@@ -604,6 +604,9 @@ model Empresa {
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   marcas                  Marca[]
+  produtoConversoesCompra ProdutoConversaoCompra[]
+  produtoFotos            ProdutoFoto[]
+  etiquetasImpressoes     EtiquetaImpressao[]
   contasBancarias         ContaBancaria[]
   /// Transferências entre as contas da empresa (docs/fluxo-extrato, Parte 3)
   transferenciasContas    TransferenciaConta[]
@@ -1388,6 +1391,8 @@ model Usuario {
   contaReceberAnexos     ContaReceberAnexo[]         @relation("ContaReceberAnexoAutor")
   contaPagarAnexos       ContaPagarAnexo[]           @relation("ContaPagarAnexoAutor")
   fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
+  produtoFotos           ProdutoFoto[]               @relation("ProdutoFotoAutor")
+  etiquetasImpressoes    EtiquetaImpressao[]         @relation("EtiquetaImpressaoAutor")
   documentosImportados   DocumentoImportado[]        @relation("DocumentoImportadoPor")
   documentosResolvidos   DocumentoImportado[]        @relation("DocumentoResolvidoPor")
   anexosExcluidos        AnexoExcluido[]             @relation("AnexoExcluidoPor")
@@ -2885,6 +2890,14 @@ model Produto {
   /// "Produto usado" dos materiais lançados na OS que têm registro (lib/relatorio-os/produto-usado).
   fabricante         String?
   registro           String?
+  /// Tipo do item na tabela do SPED ("00" mercadoria para revenda, "07" uso e consumo...); nulo = não informado
+  tipoItem           String?    @map("tipo_item")
+  profundidadeCm     Decimal?   @map("profundidade_cm") @db.Decimal(10, 2)
+  larguraCm          Decimal?   @map("largura_cm") @db.Decimal(10, 2)
+  alturaCm           Decimal?   @map("altura_cm") @db.Decimal(10, 2)
+  volumeM3           Decimal?   @map("volume_m3") @db.Decimal(12, 6)
+  pesoLiquidoKg      Decimal?   @map("peso_liquido_kg") @db.Decimal(12, 3)
+  pesoBrutoKg        Decimal?   @map("peso_bruto_kg") @db.Decimal(12, 3)
   /// Frente F (item 6): VARIAÇÃO. A variação aponta para o produto principal; cada variação é um produto de verdade
   /// (código, preço e saldo próprios). Vazio = produto simples (como sempre).
   produtoPaiId       String?    @map("produto_pai_id")
@@ -2923,6 +2936,8 @@ model Produto {
   /// Frente F (item 6): o produto principal e as variações dele
   produtoPai         Produto?                  @relation("ProdutoVariacoes", fields: [produtoPaiId], references: [id], onDelete: SetNull)
   variacoes          Produto[]                 @relation("ProdutoVariacoes")
+  conversoesCompra   ProdutoConversaoCompra[]
+  fotos              ProdutoFoto[]
   /// Frente F (item 3): itens dos pedidos de compra recorrentes
   recorrenciaCompraItens PedidoCompraRecorrenciaItem[]
 
@@ -2937,6 +2952,69 @@ model Produto {
   projetoItens       ProjetoItem[] @relation("ProjetoItemProduto")
   /// O-2 (PR B): os itens dos modelos de composição das obras com este produto
   projetoComposicaoItens ProjetoComposicaoItem[] @relation("ProjetoComposicaoItemProduto")
+}
+
+/// Conversão na compra: 1 [unidade] deste fornecedor = fator [unidade do produto]. Fornecedor nulo = qualquer um
+model ProdutoConversaoCompra {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  produtoId    String   @map("produto_id")
+  fornecedorId String?  @map("fornecedor_id")
+  unidade      String
+  fator        Decimal  @db.Decimal(15, 6)
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  produto    Produto     @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([produtoId])
+  @@index([fornecedorId])
+  @@map("produto_conversoes_compra")
+}
+
+/// Fotos do produto (até 5): o arquivo segue lib/arquivos, como os anexos do fornecedor
+model ProdutoFoto {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  produtoId       String   @map("produto_id")
+  nome            String
+  descricao       String?
+  /// MIME decidido pelos BYTES
+  tipo            String
+  tamanho         Int
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  produto   Produto  @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  criadoPor Usuario? @relation("ProdutoFotoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId])
+  @@index([produtoId])
+  @@index([chaveArquivo])
+  @@map("produto_fotos")
+}
+
+/// Impressão de etiquetas guardada com nome: os produtos, as quantidades e o modelo (lib/produtos/etiqueta › ConfigEtiqueta)
+model EtiquetaImpressao {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  nome        String
+  config      Json
+  criadoPorId String?  @map("criado_por_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  criadoPor Usuario? @relation("EtiquetaImpressaoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, criadoEm])
+  @@map("etiquetas_impressoes")
 }
 
 // ─────────────────────────────────────────────
@@ -6709,6 +6787,7 @@ model Fornecedor {
   recorrenciasCompra PedidoCompraRecorrencia[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
   anexos            FornecedorAnexo[]
+  conversoesCompra  ProdutoConversaoCompra[]
 
   @@unique([empresaId, documento])
   @@index([empresaId, ativo])

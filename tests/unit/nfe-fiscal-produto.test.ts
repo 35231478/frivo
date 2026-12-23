@@ -125,7 +125,7 @@ describe("registro: produto, naturezas e regras", () => {
 
   it("o produto ganha o grupo Dados fiscais (NF-e), com permissão de Fiscal para alterar", () => {
     const chaves = produtos.campos.filter((c) => c.grupo === GRUPO_NFE).map((c) => c.key);
-    expect(chaves).toEqual(["ncm", "cest", "origemMercadoria", "unidadeTributavel"]);
+    expect(chaves).toEqual(["ncm", "tipoItem", "cest", "origemMercadoria", "unidadeTributavel"]);
     // O EAN fica no primeiro bloco e não pede a permissão fiscal, como no Conta Azul
     expect(produtos.campos.find((c) => c.key === "gtin")).toMatchObject({ label: "Código EAN" });
     expect(produtos.campos.find((c) => c.key === "gtin")!.permissao).toBeUndefined();

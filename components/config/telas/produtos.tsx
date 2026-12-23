@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { DollarSign, Eye, PackagePlus, Tag } from "lucide-react";
-import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
+import { CadastroPadrao, GrupoDuasColunas } from "@/components/cadastros/cadastro-padrao";
 import { CategoriaDoProduto } from "@/components/estoque/categoria-produto";
 import { LancarEstoque, type ProdutoLancamento } from "@/components/estoque/lancar-estoque";
 import { abrirEtiquetas, HistoricoReajustes, ReajustePrecoDoLote } from "@/components/produtos/acoes-produtos";
@@ -19,16 +19,20 @@ import { codigoDoProduto } from "@/lib/produtos/codigo";
 import { PLANILHA } from "@/lib/planilha";
 import { cn } from "@/lib/utils";
 import { HistoricoPreco } from "@/components/historico/historico-preco";
-import { GRUPO_ITENS_KIT, GRUPO_VARIACOES, SECAO_ESTOQUE, SECAO_PRODUTO } from "@/lib/cadastros/registro";
+import { ConversaoNaCompraSecao } from "@/components/produtos/conversao-compra";
+import { FotosDoProduto, FotosDoProdutoSecao } from "@/components/produtos/fotos-produto";
+import { DadosFiscaisDoProdutoSecao } from "@/components/produtos/regras-fiscais-produto";
+import { GRUPO_CONVERSAO, GRUPO_FOTOS, GRUPO_ITENS_KIT, GRUPO_MEDIDAS, GRUPO_NFE, GRUPO_VARIACOES, SECAO_ESTOQUE, SECAO_PRODUTO } from "@/lib/cadastros/registro";
 
-const GRUPOS = { [SECAO_PRODUTO]: InformacoesDoProdutoSecao, [SECAO_ESTOQUE]: EstoqueDoProdutoSecao, [GRUPO_VARIACOES]: VariacoesDoProdutoSecao, [GRUPO_ITENS_KIT]: ItensDoKitSecao };
+const GRUPOS = { [SECAO_PRODUTO]: InformacoesDoProdutoSecao, [SECAO_ESTOQUE]: EstoqueDoProdutoSecao, [GRUPO_VARIACOES]: VariacoesDoProdutoSecao, [GRUPO_ITENS_KIT]: ItensDoKitSecao,
+  [GRUPO_CONVERSAO]: ConversaoNaCompraSecao, [GRUPO_MEDIDAS]: GrupoDuasColunas, [GRUPO_NFE]: DadosFiscaisDoProdutoSecao, [GRUPO_FOTOS]: FotosDoProdutoSecao };
 const NOVO_KIT = [{ id: "kit", rotulo: "Novo kit de produtos", curto: "Kit", valores: { formato: "KIT" } }];
 const SO_KITS = { formato: "KIT" };
 
 /** O que cada formato não tem: o kit não tem estoque, uso nem variação próprios; só o kit tem itens */
 function esconder(parte: { secao?: string; campo?: string }, valores: Record<string, string>, item: Record<string, unknown> | null) {
   const formato = formatoDoForm(valores, item);
-  if (formato === "KIT") return parte.secao === SECAO_ESTOQUE || parte.secao === GRUPO_VARIACOES || parte.campo === "uso";
+  if (formato === "KIT") return parte.secao === SECAO_ESTOQUE || parte.secao === GRUPO_VARIACOES || parte.secao === GRUPO_CONVERSAO || parte.campo === "uso";
   if (parte.secao === GRUPO_ITENS_KIT) return true;
   return parte.secao === GRUPO_VARIACOES && !item && formato !== "COM_VARIACAO";
 }
@@ -65,7 +69,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
           }
           return undefined;
         }}
-        secaoRegistro={(p, modo) => (modo === "visualizar" ? <><QuantidadesDoProduto produtoId={p.id} /><HistoricoPreco entidade="produtos" id={p.id} /></> : null)}
+        secaoRegistro={(p, modo) => (modo === "visualizar" ? <><QuantidadesDoProduto produtoId={p.id} /><FotosDoProduto produtoId={p.id} /><HistoricoPreco entidade="produtos" id={p.id} /></> : null)}
         menuLinha={(p, fechar) => {
           const comSaldo = veSaldo && !!p.controlaEstoque;
           const lanca = comSaldo && pode("estoque", "gerenciar") && p.ativo;
