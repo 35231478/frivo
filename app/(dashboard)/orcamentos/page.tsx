@@ -1,7 +1,7 @@
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { comEscopo, filtroOrcamentos, filtroOrdens } from "@/lib/escopo/proprios";
-import { indicadorVistorias } from "@/lib/orcamentos/pendencia-server";
-import { IndicadorVistoriasOrcamento } from "@/components/orcamento/indicador-vistorias";
+import { FILTRO_VISTORIAS, contarVistoriasSemOrcamento, vistoriasSemOrcamento } from "@/lib/orcamentos/vistorias-lista-server";
+import { VistoriasSemOrcamento } from "@/components/orcamento/vistorias-sem-orcamento";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Metadata } from "next";
@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { CARDS_PERIODO_ORCAMENTOS, condCardPeriodoOrcamentos, condNegociacao, condPeriodoOrcamentos, whereListaOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { FaixaOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
+import { FaixaOrcamentos, QuadrosOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
 import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orcamentos";
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
 import { tiposDaListaOrcamentos } from "@/lib/orcamentos/tipos-lista-server";
@@ -37,6 +37,7 @@ import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } fro
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { AcoesDaNegociacao } from "@/components/orcamento/linha-da-lista";
 import { AcaoMassaPedido } from "@/components/pedido-cliente/acao-massa-pedido";
+import { AcaoMassaImprimir } from "@/components/orcamento/acao-massa-imprimir";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
 
@@ -90,15 +91,40 @@ export default async function OrcamentosPage({
   const aFaturar = await condListaAFaturar(empresaId, sp, agora);
   const lista = comEscopo(whereListaOrcamentos(empresaId, sp, periodo, agora, diasVencendo ?? undefined), escopo);
   const where = aFaturar ? { AND: [lista, aFaturar] } : lista;
-  // Cards de funil: o período, o tipo de negociação e o tipo de item (busca e demais filtros mexem só na lista)
+  // Quadros da lista: o período, o tipo de negociação e o tipo de item (busca e demais filtros mexem só na lista)
   const noPeriodo = condPeriodoOrcamentos(periodo);
   const soma = (c: string) => prisma.orcamento.aggregate({
     where: { empresaId, AND: [noPeriodo ?? {}, ...condNegociacao(sp), condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] },
     _sum: { totalGeral: true }, _count: true,
   });
 
-  // R5: vistorias concluídas x orçamentos enviados x aprovados, no mesmo período (só para quem vê OS; COM-1: no escopo das OS)
+  // R5: as vistorias sem orçamento viram um filtro à vista (só para quem vê OS; COM-1: no escopo das OS)
   const verVistorias = pode(session.user.permissoes, "ordens", "visualizar", session.user.role);
+  const topo = { podeCriar, ajuda: <Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" /> };
+  if (verVistorias && sp.vistorias === FILTRO_VISTORIAS) {
+    const [quantas, v] = await Promise.all([
+      contarVistoriasSemOrcamento(empresaId, filtroOrdens(session.user)),
+      vistoriasSemOrcamento(empresaId, filtroOrdens(session.user), { busca, pagina: paginaPedida, porPagina }, agora),
+    ]);
+    return (
+      <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
+        <div className="space-y-3">
+          <TopoListaOrcamentos {...topo} total={v.total} tipos={[]} chips={[]} vistorias />
+          <div className="card overflow-hidden">
+            <ConteudoUrl>
+              <BarraDaLista esquerda={<FaixaOrcamentos periodo={periodoTela(periodo)} vistorias={quantas} vendoVistorias />} />
+              <VistoriasSemOrcamento linhas={v.linhas} busca={busca} podeCriar={podeCriar} />
+            </ConteudoUrl>
+            {v.total > 0 && (
+              <div className="px-4 py-3 border-t border-surface-border">
+                <PaginacaoUrl total={v.total} pagina={v.pagina} porPagina={porPagina} rotulo="vistorias" estilo="field" padrao={TAMANHO_OPERACIONAL} />
+              </div>
+            )}
+          </div>
+        </div>
+      </ListaUrl>
+    );
+  }
   // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
   const usaPedidoP = usaPedidoCliente(empresaId);
   const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos] = await Promise.all([
@@ -111,7 +137,7 @@ export default async function OrcamentosPage({
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
     usaPedidoP,
     usaPedidoP.then((u) => (u ? resumoOrcamentosAguardando(where) : null)),
-    verVistorias ? indicadorVistorias(empresaId, { gte: periodo.gte ?? undefined, lt: periodo.lt ?? undefined }, filtroOrdens(session.user)) : Promise.resolve(null),
+    verVistorias ? contarVistoriasSemOrcamento(empresaId, filtroOrdens(session.user)) : Promise.resolve(null),
     // Chip "Criado por": quem já criou orçamento na empresa (ativo ou não)
     prisma.usuario.findMany({ where: { empresaId, orcamentosCriados: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     // Parte 18e: chip "Marcadores" (a lista da empresa, a mesma da OS; o desativado ainda em uso continua) e
@@ -147,11 +173,11 @@ export default async function OrcamentosPage({
   const verNotas = pode(u.permissoes, "financeiro", "visualizar", u.role) && (await temModulo(empresaId, "financeiro"));
   const podeNfe = verNotas && pode(u.permissoes, "financeiro", "emitirNfe", u.role);
   const notas = verNotas ? await notasDosOrcamentos(empresaId, orcamentos.map((o) => o.id)) : null;
-  // A faixa da lista: o período (pela data), Todos/Vendas/Orçamentos e os contadores do funil do período
-  const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumo={resumo} resumoPedido={resumoPedido} />;
+  // A faixa da lista: o período (pela data) e Todos/Vendas/Orçamentos; os quatro quadros do período embaixo
+  const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumoPedido={resumoPedido} vistorias={vistorias} />;
   // A barra da seleção, sempre à vista no computador (no celular ela só aparece com algo marcado)
-  const extra = usaPedido ? <AcaoMassaPedido /> : null;
-  const barraSelecao = massa ? <BarraAcoesMassa lugar="tabela" extra={extra} /> : undefined;
+  const extra = (celular?: boolean) => <><AcaoMassaImprimir celular={celular} />{usaPedido && <AcaoMassaPedido />}</>;
+  const barraSelecao = massa ? <BarraAcoesMassa lugar="tabela" extra={extra()} /> : undefined;
   const linhaDaAcao = (o: (typeof orcamentos)[number]) => ({
     id: o.id, codigo: o.codigo, tokenPublico: o.tokenPublico, status: o.status, etapa: etapaCiclo(o, agora), venda: !!o.dataVenda, proposta: o.tipo !== "COMUM",
   });
@@ -161,7 +187,7 @@ export default async function OrcamentosPage({
     <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
     <div className="space-y-3">
       <TopoListaOrcamentos
-        total={total} podeCriar={podeCriar} ajuda={<Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" />} diasVencendo={diasVencendo}
+        {...topo} total={total} diasVencendo={diasVencendo}
         tipos={tipos}
         chips={[
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
@@ -177,19 +203,7 @@ export default async function OrcamentosPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
         <BarraDaLista esquerda={faixa} />
-        {orcamentos.length === 0 ? (
-          <>
-          {barraSelecao && <BarraDaLista esquerda={barraSelecao} className="hidden md:flex" />}
-          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">{periodo.tipo === "todos" ? "Nenhum orçamento encontrado" : `Nenhum orçamento em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`}</p>
-            {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
-            <LimparBuscaUrl />
-            {periodo.tipo !== "todos" && <VerTodoPeriodo />}
-            {!busca && podeCriar && <AcaoVazio rotulo={sp.negociacao === "VENDA" ? "Nova venda" : "Novo orçamento"} href={sp.negociacao === "VENDA" ? "/orcamentos/novo?venda=avulsa" : "/orcamentos/novo"} />}
-          </div>
-          </>
-        ) : (
-        <>
+        <QuadrosOrcamentos resumo={resumo} />
         {/* Celular: um cartão por orçamento */}
         <LugarBarraCartoes tela="orcamentos" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
@@ -289,22 +303,30 @@ export default async function OrcamentosPage({
             })}
           />
         </div>
-        </>
+        {/* Sem nenhum, o cabeçalho da tabela continua à vista, como no Conta Azul */}
+        {orcamentos.length === 0 && (
+          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
+            <p className="text-sm font-medium text-ink">Nenhum resultado encontrado</p>
+            {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
+            <LimparBuscaUrl />
+            {periodo.tipo !== "todos" && <VerTodoPeriodo />}
+            {!busca && podeCriar && <AcaoVazio rotulo={sp.negociacao === "VENDA" ? "Nova venda" : "Novo orçamento"} href={sp.negociacao === "VENDA" ? "/orcamentos/novo?venda=avulsa" : "/orcamentos/novo"} />}
+          </div>
         )}
         </ConteudoUrl>
         {orcamentos.length > 0 && (
           <PainelTotaisOrcamentos periodo={periodoTela(periodo)} resumo={resumo}
             itens={orcamentos.map((o) => ({ id: o.id, status: o.status, validadeEm: o.validadeEm ? new Date(o.validadeEm).toISOString() : null, totalGeral: Number(o.totalGeral) }))} />
         )}
-        <div className="px-4 py-3 border-t border-surface-border">
-          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="orçamentos" estilo="field" padrao={TAMANHO_OPERACIONAL} />
-        </div>
+        {total > 0 && (
+          <div className="px-4 py-3 border-t border-surface-border">
+            <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="orçamentos" estilo="field" padrao={TAMANHO_OPERACIONAL} />
+          </div>
+        )}
       </div>
-
-      {vistorias && <IndicadorVistoriasOrcamento dados={vistorias} rotuloPeriodo={periodo.rotulo} />}
     </div>
     </ListaUrl>
-    <BarraAcoesMassa lugar="celular" extra={extra} />
+    <BarraAcoesMassa lugar="celular" extra={extra(true)} />
     </SelecaoMassaProvider>
   );
 }

@@ -101,6 +101,32 @@ describe("o X, o Voltar e o Esc", () => {
     expect(escFechaTelaCheia(raiz)).toBe(true);
   });
 
+  it("Esc, Tab e Ctrl+Enter valem com a seção do formulário aberta; com um menu aberto, não", async () => {
+    const { escFechaTelaCheia } = await import("@/components/ui/tela-cheia");
+    const com = (html: string) => {
+      const d = document.createElement("div"); d.innerHTML = html;
+      for (const el of d.querySelectorAll("*")) (el as any).getClientRects = () => [1]; // visível
+      return escFechaTelaCheia(null, d);
+    };
+    expect(com('<button aria-expanded="true" data-secao-recolhe>Dados gerais</button>')).toBe(true);
+    expect(com('<button aria-expanded="true">Mais ações</button>')).toBe(false);
+  });
+
+  it("salvar e voltar para a ficha que a lista intercepta carrega a página; para a lista, segue pelo router", async () => {
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const { TelaCheia, useTelaCheia } = await import("@/components/ui/tela-cheia");
+    const Salvar = ({ de }: { de: string }) => { const t = useTelaCheia(); return createElement("button", { "data-salvar": "", onClick: () => t!.voltar({ salvo: true, recarregar: de }) }, "Salvar"); };
+    for (const [de, recarrega] of [["/clientes/c1", true], ["/clientes/outro", false]] as const) {
+      assign.mockClear(); nav.push.mockClear();
+      await montar(createElement(TelaCheia, { titulo: "Editar cadastro", lista: "/clientes/c1", children: createElement(Salvar, { de }) }));
+      await act(async () => { $("[data-salvar]")!.click(); });
+      expect(assign.mock.calls.length, de).toBe(recarrega ? 1 : 0);
+      expect(nav.push.mock.calls.length, de).toBe(recarrega ? 0 : 1);
+      act(() => root.unmount()); caixa.remove();
+    }
+    assign.mockRestore();
+  });
+
   it("para onde volta: a tela de onde veio (com filtros e página); da própria tela ou sem origem, a lista", async () => {
     const { destinoDaTelaCheia } = await import("@/components/ui/tela-cheia");
     expect(destinoDaTelaCheia("/financeiro/contas-receber", "/financeiro/contas-receber?status=ATRASADO&pagina=3", "/financeiro/contas-receber/nova"))

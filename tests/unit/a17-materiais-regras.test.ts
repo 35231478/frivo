@@ -91,7 +91,7 @@ describe("Materiais ao concluir (tipo de OS)", () => {
 describe("Produto: Fabricante e Registro (Anvisa/MAPA) opcionais", () => {
   it("o cadastro aceita os dois vazios e grava o texto quando há", () => {
     const def = CADASTROS.produtos;
-    expect(def.campos.find((c) => c.key === "fabricante")?.label).toBe("Marca ou fabricante");
+    expect(def.campos.find((c) => c.key === "fabricante")?.label).toBe("Fabricante");
     expect(def.campos.find((c) => c.key === "registro")?.label).toBe("Registro (Anvisa/MAPA)");
     const sem = def.schemaCriar.parse({ nome: "Bactericida" }) as any;
     expect([sem.fabricante, sem.registro]).toEqual([null, null]);

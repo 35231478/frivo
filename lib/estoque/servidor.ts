@@ -42,6 +42,8 @@ export interface Movimentar {
    * "Bloquear saída sem estoque", lida por quem chama em lib/estoque/bloqueio). Sem isto, o negativo passa com aviso.
    */
   bloquearNegativo?: boolean;
+  /** Quando aconteceu (sem ela, agora). Data passada entra no lugar dela no razão, e os saldos dos lançamentos seguintes acompanham */
+  data?: Date | null;
   /** Lançamento da tela: a mesma entrada ou saída chegando quase junto é recusada com quem lançou e a hora */
   conferirRepetida?: boolean;
 }
@@ -119,21 +121,35 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
     data: { saldo: { increment: delta } },
     select: { saldo: true },
   });
-  const saldoApos = arred(Number(novo.saldo));
+  const saldoApos = m.data ? await encaixarNaData(tx, m.empresaId, m.produtoId, m.data, delta, arred(Number(novo.saldo))) : arred(Number(novo.saldo));
   const mov = await tx.movimentacaoEstoque.create({
     data: {
       empresaId: m.empresaId, produtoId: m.produtoId, tipo, origem: m.origem ?? origem,
       quantidade: delta, saldoApos,
       custoUnitario: m.custoUnitario ?? null, refId: m.refId ?? null,
       observacao: m.observacao?.trim() || null, usuarioId: m.usuarioId ?? null, localId: m.localId ?? null,
+      ...(m.data && { data: m.data }),
     },
     select: { id: true },
   });
   return {
     movimentacao: { id: mov.id, tipo, origem: m.origem ?? origem, quantidade: delta, saldoApos },
-    saldo: saldoApos,
-    aviso: avisoSaldo(saldoApos, atual.unidade),
+    saldo: arred(Number(novo.saldo)),
+    aviso: avisoSaldo(arred(Number(novo.saldo)), atual.unidade),
   };
+}
+
+/**
+ * O lançamento com data passada: o saldo depois dele é o do último lançamento até aquela data mais o que ele trouxe, e o
+ * saldo depois de cada lançamento seguinte anda junto. Assim o extrato, a contagem e o custo médio, que leem pela data,
+ * continuam batendo com o saldo do produto (a linha do produto já está travada por quem chama).
+ */
+async function encaixarNaData(tx: Prisma.TransactionClient, empresaId: string, produtoId: string, data: Date, delta: number, saldoAtual: number): Promise<number> {
+  const depois = { empresaId, produtoId, data: { gt: data } };
+  const { _sum, _count } = await tx.movimentacaoEstoque.aggregate({ where: depois, _sum: { quantidade: true }, _count: { _all: true } });
+  if (!_count._all) return saldoAtual;
+  await tx.movimentacaoEstoque.updateMany({ where: depois, data: { saldoApos: { increment: delta } } });
+  return arred(saldoAtual - Number(_sum.quantidade ?? 0));
 }
 
 /* ───────── Lista ───────── */

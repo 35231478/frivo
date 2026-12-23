@@ -780,17 +780,17 @@ describe("onde a edição no contexto está ligada (telas de OS e de orçamento)
     expect(equip).toContain("edicao={EQUIPAMENTO.edicao(() => carregar())}");
   });
 
-  it("orçamento — formulário: cliente, unidade do 'Para:' e contato A/C; as tabelas dizem que as linhas valem só ali", () => {
+  it("orçamento — formulário: cliente, unidade do 'Para:' e contato A/C; a tabela diz que as linhas valem só ali", () => {
     const src = fonte("components/forms/orcamento-form.tsx");
     expect(vezes(src, "edicao={CLIENTE.edicao({ aoMudarContatos: recarregarDestinos })}")).toBe(1);
     expect(vezes(src, "edicao={UNIDADE.edicao(clienteId, recarregarDestinos)}")).toBe(1);
     expect(vezes(src, "edicao={CONTATO.edicao(clienteId, destinos.contatos, recarregarDestinos)}")).toBe(1);
-    expect(vezes(src, "dica={DICA_LINHAS}")).toBe(2);
+    expect(vezes(src, "dica={DICA_LINHAS}")).toBe(1);
     expect(src).toContain('const DICA_LINHAS = "Descrição, quantidade e preço valem só neste orçamento. O catálogo não muda.";');
     expect(src).toContain("}, [clienteId, versaoDestinos]);");
-    // 18c: as linhas da aba Itens (Produtos, Serviços e Despesas) levam o mesmo lápis, com a tabela de preço do cliente
-    expect(fonte("app/(dashboard)/orcamentos/[id]/page.tsx")).toContain("faturado={temFaturas} naTabela={[...precosTabela.keys()]}");
-    expect(fonte("components/orcamento/itens-orcamento.tsx")).toContain("const edicao = travado ? undefined : { orcamentoId: o.id, faturado, status: o.status, naTabela };");
+    // Um caminho só para editar (Field, linha 82): produtos e serviços abrem o formulário; a despesa tem a janela dela
+    expect(fonte("app/(dashboard)/orcamentos/[id]/page.tsx")).not.toContain("precosDaTabelaDoCliente");
+    expect(fonte("components/orcamento/itens-orcamento.tsx")).not.toContain("EditarLinhaOrcamento");
   });
 
   it("o caso perigoso: a edição da linha nunca oferece editar o serviço nem o produto do catálogo", () => {

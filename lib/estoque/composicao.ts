@@ -2,7 +2,7 @@ import { comprimentoDoKit, quantidadeDoItemNoKit } from "@/lib/orcamentos/metros
 import { comportamentoDoProduto, ehComportamento, type Comportamento } from "@/lib/estoque/categoria";
 
 /**
- * Estoque E3.2 — composição do serviço ("Materiais padrão") e kits de material. REGRA PURA (sem Prisma):
+ * Estoque E3.2 — composição do serviço ("Materiais padrão") e kits de produtos. REGRA PURA (sem Prisma):
  * a tela, o servidor e a E3.3 (materiais no orçamento/OS) usam o mesmo cálculo.
  *
  *  - Cada linha da composição é um PRODUTO SOLTO ou um KIT, com a quantidade padrão.

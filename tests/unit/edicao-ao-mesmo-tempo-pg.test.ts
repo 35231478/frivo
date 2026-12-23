@@ -184,16 +184,19 @@ describe.skipIf(!URL_PG)("Edição ao mesmo tempo (PostgreSQL real)", () => {
       expect((await prisma.contrato.findUnique({ where: { id } })).observacoes).toBe("Portaria");
     });
 
-    it("orçamento: diz quem e quando; salvar várias vezes deixa uma linha só na linha do tempo", async () => {
+    it("orçamento: diz quem, quando e o que mudou; salvar sem mudar nada deixa uma linha só na linha do tempo", async () => {
       const corpo = { clienteId: "c1", nome: "Troca", servicos: [{ descricao: "Troca de compressor", quantidade: 1, valorUnitario: 100 }] };
       como("uA");
       const { id } = (await chamar("orcamentos", "POST", {}, corpo)).json;
       const versao = (await prisma.orcamento.findUnique({ where: { id } })).atualizadoEm.toISOString();
       for (const nome of ["Troca A", "Troca B", "Troca C"]) expect((await por("uB", "orcamentos/[id]", { id }, { ...corpo, nome })).status).toBe(200);
-      expect(await prisma.orcamentoEvento.count({ where: { orcamentoId: id, tipo: "EDITADO" } })).toBe(1);
+      const quantos = (tipo: string) => prisma.orcamentoEvento.count({ where: { orcamentoId: id, tipo } });
+      expect([await quantos("CAMPOS"), await quantos("EDITADO")]).toEqual([3, 0]);
       const r = await por("uA", "orcamentos/[id]", { id }, { ...corpo, nome: "Troca D", versao });
       expect([r.status, r.json.mudou]).toEqual([409, true]);
-      expect(r.json.erro).toMatch(/^Alterado por Bruno Lima às \d{2}:\d{2}\.$/);
+      expect(r.json.erro).toMatch(/^Alterado por Bruno Lima às \d{2}:\d{2}\. Nome: Troca C\.$/);
+      for (let i = 0; i < 2; i++) expect((await por("uB", "orcamentos/[id]", { id }, { ...corpo, nome: "Troca C" })).status).toBe(200);
+      expect([await quantos("CAMPOS"), await quantos("EDITADO")]).toEqual([3, 1]);
       expect((await por("uA", "orcamentos/[id]", { id }, { ...corpo, nome: "Troca D", versao, gravarPorCima: true })).status).toBe(200);
       // Aprovado enquanto isso: gravar por cima não passa
       await prisma.orcamento.update({ where: { id }, data: { status: "ENVIADO" } });

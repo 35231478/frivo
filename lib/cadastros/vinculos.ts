@@ -17,6 +17,8 @@ const PROPRIAS: Partial<Record<ModeloComVinculo, readonly string[]>> = {
   tabelaPreco: ["TabelaPrecoItem"],
   prazoTemplate: ["PrazoEtapaTemplate"],
   kitMaterial: ["KitMaterialItem"],
+  // O kit que este produto representa (o uso dele é conferido à parte: especificos.ts › usosDoPar), as fotos e as conversões dele
+  produto: ["KitMaterial", "ProdutoFoto", "ProdutoConversaoCompra"],
   unidade: ["ContatoClienteLocal"],
   // Do próprio acesso da pessoa: o convite dela, as preferências, os aparelhos e o que ela já leu
   usuario: ["ConviteAcesso.usuarioId", "PreferenciaUsuario", "PushSubscription", "PushEnvio", "AppPrimeiroAcessoRegistro", "WhatsappLeitura", "ConversaLeitura.usuarioId", "ConversaLeituraCanal.usuarioId", "OsComentarioLeitura", "AppMetrica"],
@@ -56,7 +58,7 @@ const NOMES: Record<string, [string, string]> = {
   CotacaoCompra: ["cotação", "cotações"], Equipamento: ["equipamento", "equipamentos"],
   EstoqueTransferencia: ["transferência de estoque", "transferências de estoque"], FormTypeMapping: ["vínculo de formulário", "vínculos de formulário"],
   FormularioTemplate: ["formulário", "formulários"], FormularioVinculo: ["vínculo de formulário", "vínculos de formulário"],
-  KitMaterialItem: ["kit de material", "kits de material"], MedicaoItem: ["item de medição", "itens de medição"],
+  KitMaterialItem: ["kit de produtos", "kits de produtos"], ProdutoConversaoCompra: ["conversão de unidade na compra", "conversões de unidade na compra"], MedicaoItem: ["item de medição", "itens de medição"],
   MovimentacaoEstoque: ["movimentação de estoque", "movimentações de estoque"], NotaCompra: ["nota de compra", "notas de compra"], NotaCompraItem: ["item de nota de compra", "itens de nota de compra"],
   NotaFiscalItem: ["item de nota fiscal", "itens de nota fiscal"], NotaRecebida: ["nota recebida", "notas recebidas"],
   OrcamentoIaItem: ["sugestão de orçamento", "sugestões de orçamento"], OrcamentoMaterial: ["material de orçamento", "materiais de orçamento"],

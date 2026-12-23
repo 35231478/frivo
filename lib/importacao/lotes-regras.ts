@@ -108,6 +108,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Frente F (#1328): cadastro único (o cliente que também é fornecedor) e impostos do serviço por cidade de prestação
   fornecedor: "cadastro como fornecedor",
   municipios: "impostos por cidade",
+  // Produto (lote 4 do Conta Azul): fotos e a conversão de unidade na compra postas depois da importação
+  fotos: "fotos", conversoesCompra: "conversões de unidade na compra",
   // Importações (#1291): o arquivo da fila que virou esta despesa
   documentosImportados: "arquivos importados",
   // Os marcadores do cliente (field, linha 137): marcado depois da importação, o cadastro já está em uso
@@ -131,12 +133,12 @@ export const NOMES_VINCULO: Record<string, string> = {
   notasCompra: "notas de compra", notasRecebidas: "notas recebidas", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
   orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos", contratoItens: "itens de contrato", itens: "itens",
   notasFiscaisItens: "notas fiscais", osItens: "itens de OS", materiais: "materiais do serviço", pedidoItens: "pedidos de compra",
-  movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de material",
+  movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de produtos", kit: "itens do kit",
   servicoMateriais: "materiais padrão de serviço", orcamentoMateriais: "materiais de orçamento", osMateriais: "materiais de OS",
   // NF-e de produto (PR1): a regra fiscal feita só para o produto segura o desfazer
   regrasFiscais: "regras fiscais",
   // Frente F (compras e estoque): variações do produto, cotações e pedidos de compra recorrentes
-  variacoes: "variações do produto", recorrenciaCompraItens: "pedidos de compra recorrentes",
+  variacoes: "variações do produto", produtos: "produtos", servicos: "serviços", recorrenciaCompraItens: "pedidos de compra recorrentes",
   cotacoesCompra: "cotações de compra", recorrenciasCompra: "pedidos de compra recorrentes",
   // Leva campo T4 (item 16): o material padrão por equipamento do serviço (sugestão do app ao concluir)
   materiaisEquipamento: "material padrão por equipamento", servicoMateriaisEquipamento: "material padrão por equipamento de serviço",

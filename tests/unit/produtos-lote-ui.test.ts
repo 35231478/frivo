@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * Frente F (item 4): a lista de produtos num DOM de verdade.
+ *  - como no Conta Azul: "0 registros selecionados" e Ações em lote sempre à vista; botão Ações na linha; clique edita;
+ *    tela cheia com Formato, código, quantidade e custo; Novo kit de produtos na setinha do Novo produto;
  *  - Clonar (linha): abre "Clonar <nome>" com os campos do produto, nome com "(cópia)", sem o GTIN e o código de
  *    origem; Salvar faz o POST de criação; sem "criar", não há Clonar;
  *  - "Salvar e criar outro": grava, avisa e deixa o formulário aberto e limpo;
@@ -45,9 +47,10 @@ beforeEach(async () => {
     if (u.searchParams.get("sugestoes") === "1") r = { sugestoes: [] };
     else if (metodo === "GET" && u.pathname === "/api/cadastros/produtos" && u.searchParams.get("pagina")) r = { itens: PRODUTOS, total: 2, pagina: 1, porPagina: 50, contagens: { ativos: 2, inativos: 0, todos: 2 } };
     else if (metodo === "GET" && u.pathname.startsWith("/api/cadastros/")) r = [];
+    else if (metodo === "PATCH") { if (corpo.sku === "REPETIDO") { r = { erro: "Código já usado." }; status = 409; } else r = { id: "p1", ...corpo }; }
     else if (metodo === "POST" && u.pathname === "/api/cadastros/produtos") r = { id: "novo", ...corpo, ativo: true };
     else if (metodo === "POST" && u.pathname === "/api/produtos/reajustes-preco") {
-      const mudam = (corpo.ids as string[]).map((id) => { const p = PRODUTOS.find((x) => x.id === id)!; return { produtoId: id, nome: p.nome, codigo: p.codigo, antes: p.valorPadrao, depois: 90 }; });
+      const mudam = (corpo.ids as string[]).map((id) => { const p = PRODUTOS.find((x) => x.id === id)!; return { produtoId: id, nome: p.nome, codigo: p.codigo, antes: p.valorPadrao, depois: corpo.tipo === "INDIVIDUAL" ? p.valorPadrao : 90, custo: 60 }; });
       r = corpo.previa ? { mudam, ficam: [], naoEncontrados: 0 } : { mudam, ficam: [], naoEncontrados: 0, reajusteId: "r1" };
       status = corpo.previa ? 200 : 201;
     } else if (metodo === "POST" && u.pathname === "/api/produtos/reajustes-preco/r1/desfazer") r = { voltaram: 1, mantidos: 0 };
@@ -84,10 +87,9 @@ async function tela(permissoes: Permissoes = permissoesTotais()) {
 describe("Clonar e Salvar e criar outro", () => {
   it("Clonar abre o novo com os campos do produto, nome com (cópia), sem GTIN e código de origem; Salvar cria", async () => {
     await tela();
-    // Decisão do Edione (#1347 com #1344): na linha só o Editar; o Clonar fica no Mais ações do registro aberto
-    expect(document.querySelector('table [data-clonar-cadastro="p1"]')).toBeNull();
-    await clicar(document.querySelector('button[aria-label="Editar Gás R410A"]'));
-    await clicar($('[data-mais-acoes-registro="p1"]'));
+    // Como no Conta Azul: o Clonar está no botão Ações da linha (e continua no registro aberto)
+    expect(txt($('table [data-mais-acoes-registro="p1"]'))).toBe("Ações");
+    await clicar($('table [data-mais-acoes-registro="p1"]'));
     await clicar($('[role="menu"] [data-clonar-cadastro="p1"]'));
     expect(txt(document.querySelector('[role="dialog"] h2, [role="dialog"] [data-titulo-gaveta]') ?? document.body)).toContain("Clonar Gás R410A");
     expect(campo("nome")!.value).toBe("Gás R410A (cópia)");
@@ -103,20 +105,22 @@ describe("Clonar e Salvar e criar outro", () => {
   it("sem permissão de criar: sem Clonar", async () => {
     await tela(montarPermissoes({ configuracoes: ["visualizar"] }));
     expect($('[data-clonar-cadastro="p1"]')).toBeNull();
-    expect($('[data-mais-acoes-registro="p1"]')).toBeNull();
+    // Só leitura: o menu fica com o que não grava, sem Editar, Inativar nem Excluir
+    await clicar($('table [data-mais-acoes-registro="p1"]'));
+    expect([...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map(txt)).toEqual(["Gerar etiqueta"]);
+    expect(document.querySelector('button[aria-label="Editar Gás R410A"]')).toBeNull();
   });
 
   it("Salvar e criar outro: grava, avisa e o formulário fica aberto e limpo", async () => {
     await tela();
     await clicar($('[data-acao="novo-cadastro"]'));
     await digitar(campo("nome"), "Filtro de ar");
-    // "Salvar e criar outro" é a seta do Salvar
-    expect($("[data-salvar-criar-outro]")).toBeNull();
-    await clicar($("[data-salvar-dividido] [data-salvar-mais]"));
+    // Cancelar à esquerda; Salvar e criar outro e Salvar à direita, os dois à vista
+    expect([...$("[data-salvar-criar-outro]")!.parentElement!.querySelectorAll("button")].map(txt)).toEqual(["Cancelar", "Salvar e criar outro", "Salvar"]);
     await clicar($("[data-salvar-criar-outro]"));
     expect(gravacoes().filter((c) => c.url === "/api/cadastros/produtos")).toHaveLength(1);
     expect(gravacoes()[0].corpo.nome).toBe("Filtro de ar");
-    expect($("[data-salvar-dividido] [data-salvar-mais]")).toBeTruthy();
+    expect($("[data-salvar-criar-outro]")).toBeTruthy();
     expect(campo("nome")!.value).toBe("");
     const { toast } = await import("@/components/ui/avisos");
     expect(vi.mocked(toast).mock.calls.map((c) => c[0])).toContain("Produto criado.");
@@ -128,16 +132,54 @@ describe("Clonar e Salvar e criar outro", () => {
     await clicar(editar);
     expect($("[data-salvar-dividido]")).toBeNull();
     expect($("[data-salvar-criar-outro]")).toBeNull();
+  });  it("o índice do cadastro leva à seção e abre a que está recolhida", async () => {
+    await tela();
+    const editar = document.querySelector('button[aria-label="Editar Gás R410A"]');
+    await clicar(editar);
+    const secao = document.querySelector<HTMLDetailsElement>('[data-secao-formulario="Estoque"]')!;
+    secao.open = false;
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-ir-para="Estoque"]')!.click(); });
+    expect(secao.open).toBe(true);
+  });
+
+});
+
+describe("Conversão na compra e dados fiscais no cadastro", () => {
+  const secao = (t: string) => document.querySelector<HTMLDetailsElement>(`[data-secao-formulario="${t}"]`);
+  const abrir = async () => { await tela(); await clicar(document.querySelector('button[aria-label="Editar Capacitor 35uF"]')); };
+
+  it("a conversão adicionada vai na gravação, com a quantidade em número", async () => {
+    await abrir();
+    await clicar($("[data-nova-conversao]"));
+    await digitar($("[data-unidade-compra]"), "cx"); await digitar($("[data-fator-compra]"), "12,5");
+    await clicar(botao("Salvar"));
+    const p = gravacoes().find((c) => c.metodo === "PATCH");
+    expect(JSON.parse(p!.corpo.conversoesCompra)).toEqual([{ fornecedorId: null, unidade: "cx", fator: 12.5 }]);
+  });
+
+  it("sem regra fiscal que alcance o produto, o aviso aparece; Regra do produto já abre preenchida", async () => {
+    await abrir();
+    expect(txt($("[data-regras-do-produto]"))).toContain("Nenhuma regra fiscal alcança este produto");
+    await clicar($('[data-nova-regra="produto"]'));
+    expect([...document.querySelectorAll<HTMLInputElement>('[data-campo-nome="nome"] input')].map((e) => e.value)).toContain("Capacitor 35uF");
+  });
+
+  it("fotos: a seção mostra quantas cabem", async () => {
+    await abrir();
+    expect(secao("Fotos")).toBeTruthy();
+    expect(txt($("[data-secao-fotos]"))).toContain("0 de 5");
   });
 });
 
 describe("Etiqueta e preço em lote", () => {
   it("Etiqueta da linha e do lote abrem a impressão com os ids", async () => {
     await tela();
-    await clicar($('[data-etiqueta-linha="p2"]'));
+    await clicar($('table [data-mais-acoes-registro="p2"]'));
+    await clicar($('[role="menu"] [data-etiqueta-linha="p2"]'));
     expect(vi.mocked(window.open).mock.calls[0][0]).toBe("/configuracoes/produtos/etiquetas?ids=p2");
     await clicar($('[data-selecao-linha="p1"]'));
     await clicar($('[data-selecao-linha="p2"]'));
+    await clicar($("[data-acoes-lote]"));
     await clicar($('[data-acao-massa="etiqueta"]'));
     expect(vi.mocked(window.open).mock.calls[1][0]).toBe("/configuracoes/produtos/etiquetas?ids=p1,p2");
   });
@@ -145,6 +187,7 @@ describe("Etiqueta e preço em lote", () => {
   it("Atualizar preço de venda: prévia (diminuir vai negativo), aplicar e Desfazer", async () => {
     await tela();
     await clicar($('[data-selecao-linha="p1"]'));
+    await clicar($("[data-acoes-lote]"));
     await clicar($('[data-acao-massa="atualizar-preco"]'));
     expect($("[data-form-reajuste]")).toBeTruthy();
     expect(($("[data-aplicar-reajuste]") as HTMLButtonElement).disabled).toBe(true);
@@ -153,7 +196,8 @@ describe("Etiqueta e preço em lote", () => {
     await pausa(450); await esperar();
     const previa = gravacoes().filter((c) => c.url === "/api/produtos/reajustes-preco" && c.corpo.previa);
     expect(previa.at(-1)?.corpo).toEqual({ ids: ["p1"], tipo: "PERCENTUAL", valor: -10, previa: true });
-    expect(txt($('[data-previa-linha="p1"]'))).toMatch(/Gás R410A.*100,00.*90,00/);
+    expect(txt($('[data-previa-linha="p1"]'))).toMatch(/Gás R410A.*100,00/);
+    expect(($('[data-novo-preco="p1"]') as HTMLInputElement).value).toBe("90,00");
     await clicar($("[data-aplicar-reajuste]"));
     const aplicar = gravacoes().filter((c) => c.url === "/api/produtos/reajustes-preco" && !c.corpo.previa);
     expect(aplicar).toHaveLength(1);
@@ -169,7 +213,106 @@ describe("Etiqueta e preço em lote", () => {
     await tela(montarPermissoes({ configuracoes: ["visualizar"], relatorios: ["exportar"] }));
     expect($("[data-abrir-reajustes]")).toBeNull();
     await clicar($('[data-selecao-linha="p1"]'));
+    await clicar($("[data-acoes-lote]"));
     expect($('[data-acao-massa="etiqueta"]')).toBeTruthy();
     expect($('[data-acao-massa="atualizar-preco"]')).toBeNull();
+  });
+});
+
+describe("Lista e cadastro como no Conta Azul", () => {
+  it("a barra de seleção está sempre à vista, com Ações em lote desligado sem seleção", async () => {
+    await tela();
+    expect(txt($("[data-barra-fixa] [data-contagem]"))).toBe("0 registros selecionados");
+    expect(($("[data-acoes-lote]") as HTMLButtonElement).disabled).toBe(true);
+    await clicar($('[data-selecao-linha="p1"]'));
+    expect(txt($("[data-barra-fixa] [data-contagem]"))).toBe("1 registro selecionado");
+    expect(($("[data-acoes-lote]") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("Ações da linha: na ordem do Conta Azul; o clique na linha abre para editar", async () => {
+    await tela();
+    await clicar($('table [data-mais-acoes-registro="p1"]'));
+    expect([...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map(txt)).toEqual(["Ver saldo", "Lançar entrada", "Clonar", "Gerar etiqueta", "Inativar", "Excluir"]);
+    expect($('[data-item="ver-saldo"]')!.getAttribute("href")).toBe("/estoque/p1");
+    await clicar($('[data-item="lancar-entrada"]'));
+    expect(document.body.textContent).toContain("Lançar estoque · Gás R410A");
+    await clicar(botao("Cancelar"));
+    await clicar($('[data-ver-cadastro="p2"]') ?? document.querySelector("table tbody tr:nth-child(2) td:nth-child(3)"));
+    expect(campo("nome")!.value).toBe("Capacitor 35uF");
+  });
+
+  it("novo produto em tela cheia: Formato Simples, código, quantidade e custo vão na criação; trocar o formato tira o que não vale", async () => {
+    await tela();
+    await clicar($('[data-acao="novo-cadastro"]'));
+    expect($('[data-tamanho-janela="cheia"]')).toBeTruthy();
+    expect($('[data-escolher-formato="SIMPLES"]')!.getAttribute("aria-checked")).toBe("true");
+    await digitar(campo("nome"), "Filtro");
+    await digitar(campo("sku"), "FLT-1");
+    await digitar($("[data-quantidade-inicial]"), "8");
+    await digitar($("[data-custo-inicial]"), "12,50");
+    await clicar($('[data-escolher-formato="KIT"]'));
+    expect($("[data-quantidade-inicial]")).toBeNull();
+    expect($("[data-secao-itens-kit]")).toBeTruthy();
+    await clicar($('[data-escolher-formato="SIMPLES"]'));
+    expect(($("[data-quantidade-inicial]") as HTMLInputElement).value).toBe("");
+    await digitar($("[data-quantidade-inicial]"), "5");
+    await clicar(botao("Salvar"));
+    const post = gravacoes().find((c) => c.metodo === "POST" && c.url === "/api/cadastros/produtos")!;
+    expect(post.corpo).toMatchObject({ nome: "Filtro", sku: "FLT-1", formato: "SIMPLES", quantidadeInicial: "5" });
+    expect(post.corpo).not.toHaveProperty("custoInicial");
+    expect(post.corpo).not.toHaveProperty("itensKit");
+  });
+
+  it("um botão cheio só no alto: Novo kit de produtos fica na setinha do Novo produto e já abre no formato Kit", async () => {
+    await tela();
+    expect($('[data-acao="novo-cadastro"]')).not.toBeNull();
+    expect($('[data-acao="novo-kit"]')).toBeNull();
+    await clicar($("[data-novo-opcoes]"));
+    await clicar($('[data-acao="novo-kit"]'));
+    expect($('[data-escolher-formato="KIT"]')!.getAttribute("aria-checked")).toBe("true");
+    expect($("[data-estoque-inicial]")).toBeNull();
+  });
+
+  it("Kits de produtos: selecionar todos do filtro leva também o que a tela já filtra (só os kits)", async () => {
+    const { SelecaoMassaProvider, useSelecaoMassa } = await import("@/components/acoes-massa/selecao");
+    const Botao = () => createElement("button", { id: "todos", onClick: () => void selecao.current!.selecionarFiltro() });
+    const selecao: { current: ReturnType<typeof useSelecaoMassa> | null } = { current: null };
+    const Le = () => { selecao.current = useSelecaoMassa(); return createElement(Botao); };
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => { root!.render(createElement(SelecaoMassaProvider, { entidade: "produtos", idsPagina: [], total: 9, filtroFixo: { formato: "KIT" }, children: createElement(Le) })); });
+    await clicar($("#todos"));
+    expect(chamadas.find((c) => c.url === "/api/acoes-massa")!.corpo).toMatchObject({ acao: "ids-do-filtro", filtro: "formato=KIT" });
+  });
+
+  it("Editar na lista: abre as células, grava só o que mudou e a linha recusada continua com o motivo", async () => {
+    await tela();
+    await clicar($("[data-editar-na-lista]"));
+    expect(($("[data-salvar-edicao]") as HTMLButtonElement).disabled).toBe(true);
+    expect(($('[data-editar-celula="p2:valorPadrao"]') as HTMLInputElement).value).toBe("38,90");
+    await digitar($('[data-editar-celula="p1:valorPadrao"]'), "120,00");
+    await digitar($('[data-editar-celula="p2:sku"]'), "REPETIDO");
+    expect(txt($("[data-barra-edicao]"))).toContain("2 registros alterados");
+    await clicar($("[data-salvar-edicao]"));
+    expect(gravacoes().filter((c) => c.metodo === "PATCH").map((c) => [c.url, c.corpo])).toEqual([
+      ["/api/cadastros/produtos/p1", { valorPadrao: "120,00" }], ["/api/cadastros/produtos/p2", { sku: "REPETIDO" }],
+    ]);
+    expect(txt($('[data-erro-linha="p2"]'))).toBe("Código já usado.");
+    expect($('[data-erro-linha="p1"]')).toBeNull();
+    await clicar($("[data-cancelar-edicao]"));
+    expect($("[data-editar-celula]")).toBeNull();
+  });
+
+  it("Atualizar preço: a margem e o preço de cada linha se acompanham, e o digitado vai na gravação", async () => {
+    await tela();
+    await clicar($('[data-selecao-linha="p1"]'));
+    await clicar($("[data-acoes-lote]"));
+    await clicar($('[data-acao-massa="atualizar-preco"]'));
+    await pausa(20);
+    await digitar($('[data-nova-margem="p1"]'), "50");
+    expect(($('[data-novo-preco="p1"]') as HTMLInputElement).value).toBe("120,00");
+    await digitar($('[data-novo-preco="p1"]'), "80,00");
+    expect(($('[data-nova-margem="p1"]') as HTMLInputElement).value).toBe("25,0");
+    await clicar($("[data-aplicar-reajuste]"));
+    expect(gravacoes().filter((c) => c.url === "/api/produtos/reajustes-preco").at(-1)!.corpo).toMatchObject({ ids: ["p1"], tipo: "INDIVIDUAL", precos: { p1: 80 } });
   });
 });

@@ -22,7 +22,7 @@ export const ENTIDADES = [
   "ordens", "equipamentos", "clientes", "orcamentos", "contratos", "veiculos", "colaboradores",
   // Cadastros padronizados (lib/cadastros/registro.ts)
   "produtos", "servicos", "cargos", "categorias-financeiras", "perfis-acesso", "modelos-encargos",
-  "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo", "fornecedores", "centros-custo", "categorias-produto", "kits-material",
+  "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo", "fornecedores", "centros-custo", "categorias-produto", "marcas", "kits-material",
   // Etiquetas QR (lib/qrcodes/regras.ts)
   "qrcodes",
   // Faturas: só seleção e exportar (cancelar segue pelo detalhe, um a um)
@@ -125,6 +125,10 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
         impacto: "Os orçamentos passam para Cancelado (o link público mostra \"cancelado\" e os lembretes param). Orçamentos convertidos em contrato, no financeiro ou aprovados em execução não são cancelados e aparecem no resultado com o motivo.",
       },
       reativar: { rotulo: "Reabrir", feito: "reabertos", permissao: [["orcamentos", "editar"]], impacto: "Orçamentos cancelados voltam para Rascunho e podem ser editados. Os que não estão cancelados ficam como estão." },
+      excluir: {
+        rotulo: "Excluir", feito: "excluídos", permissao: [["orcamentos", "excluir"]], perigo: true, irreversivel: true, resultado: ["excluído", "excluídos"],
+        impacto: "Só sai o rascunho que nunca foi enviado. Os demais aparecem no resultado com o motivo: para eles, use Cancelar.",
+      },
     },
   },
   contratos: {
@@ -189,7 +193,8 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   fornecedores: acoesCadastro("fornecedor", "fornecedores", false, ["financeiro", "fluxoCaixa"], [["configuracoes", "gerenciar"]]),
   "centros-custo": acoesCadastro("centro de custo", "centros de custo"),
   "categorias-produto": acoesCadastro("categoria de produto", "categorias de produto", true),
-  "kits-material": acoesCadastro("kit de material", "kits de material"),
+  marcas: acoesCadastro("marca", "marcas", true),
+  "kits-material": acoesCadastro("kit de produtos", "kits de produtos"),
   // QR Codes: as três com "QR Codes › gerenciar" (a mesma permissão das ações da linha e das rotas /api/qrcodes)
   qrcodes: {
     modulo: "qrcodes", singular: "etiqueta", plural: "etiquetas",

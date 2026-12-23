@@ -6,6 +6,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import {
   motivoOpcoesTravadas, opcoesDoDocumento, opcoesDocumentoEditaveis, STATUS_OPCOES_TRAVADAS,
 } from "@/lib/orcamentos/documento-opcoes";
+import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -37,10 +38,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const opcoes = opcoesDoDocumento(parsed.data);
   // O status entra no WHERE: aprovado entre a leitura e a gravação também não muda
-  const r = await prisma.orcamento.updateMany({
-    where: { id, empresaId, status: { notIn: [...STATUS_OPCOES_TRAVADAS] as never[] } },
-    data: opcoes,
+  const gravou = await prisma.$transaction(async (tx) => {
+    const antes = await retratoDoOrcamento(tx, id);
+    const r = await tx.orcamento.updateMany({
+      where: { id, empresaId, status: { notIn: [...STATUS_OPCOES_TRAVADAS] as never[] } },
+      data: opcoes,
+    });
+    if (r.count) await registrarCampos(tx, { empresaId, orcamentoId: id, usuarioId: guard.session.user!.id, antes });
+    return r.count > 0;
   });
-  if (!r.count) return NextResponse.json({ erro: "O orçamento mudou de situação. Recarregue a página." }, { status: 409 });
+  if (!gravou) return NextResponse.json({ erro: "O orçamento mudou de situação. Recarregue a página." }, { status: 409 });
   return NextResponse.json({ ok: true, ...opcoes });
 }

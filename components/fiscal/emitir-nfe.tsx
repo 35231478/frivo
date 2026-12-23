@@ -224,6 +224,8 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
   const [versao, setVersao] = useState(0);
   const seq = useRef(1);
   const pedido = useRef(0);
+  /** A 1ª proposta desta abertura (as sugestões da venda entram uma vez) */
+  const primeira = useRef(true);
 
   const entrada = useCallback(() => ({
     origem, naturezaId, serieId,
@@ -231,7 +233,8 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
     linhas: origem.tipo === "RECEITA" && proposta?.origem.linhasDaOrigem !== true
       ? linhas.filter((l) => l.produtoId && (l.quantidade ?? 0) > 0 && (l.valorUnitario ?? 0) > 0).map(({ produtoId, quantidade, valorUnitario }) => ({ produtoId, quantidade, valorUnitario }))
       : undefined,
-    valorFrete: frete ?? 0, valorDesconto: desconto ?? 0,
+    // Sem mexer, vale o frete da venda
+    valorFrete: frete ?? undefined, valorDesconto: desconto ?? 0,
     transporte: {
       modalidadeFrete: transporte.modalidadeFrete, transpNome: transporte.transpNome, transpCpfCnpj: transporte.transpCpfCnpj,
       transpInscricaoEstadual: transporte.transpInscricaoEstadual, transpEndereco: transporte.transpEndereco, transpCidade: transporte.transpCidade,
@@ -244,6 +247,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
   // Abre do zero a cada vez
   useEffect(() => {
     if (!aberto) return;
+    primeira.current = true;
     setProposta(null); setErro(""); setEnviada(null); setNaturezaId(null); setSerieId(null); setFrete(null); setDesconto(null);
     setTransporte(TRANSPORTE_VAZIO); setVerTransporte(false); setInfo(null);
     setLinhas([{ chave: ++seq.current, produtoId: "", quantidade: 1, valorUnitario: null }]);
@@ -264,6 +268,13 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
         setProposta(d);
         setNaturezaId((v) => v ?? d.naturezaId);
         setSerieId((v) => v ?? d.serieId);
+        // O frete digitado na venda já vem na nota, por conta do emitente até a pessoa mudar
+        if (primeira.current && d.valores?.valorFrete > 0) {
+          setFrete(d.valores.valorFrete);
+          setTransporte((t) => (t.modalidadeFrete === 9 ? { ...t, modalidadeFrete: 0 } : t));
+          setVerTransporte(true);
+        }
+        primeira.current = false;
         setInfo((v) => (v === null ? d.informacoesComplementares ?? "" : v));
       } catch { if (n === pedido.current) setErro("Sem conexão. Tente de novo."); } finally { if (n === pedido.current) setCarregando(false); }
     }, proposta ? 450 : 0);
@@ -382,7 +393,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
             </section>
 
             <div className="grid gap-3 grid-cols-2">
-              <FormField label="Frete"><InputDinheiro valor={frete} onChange={setFrete} data-campo="frete" /></FormField>
+              <FormField label="Frete"><InputDinheiro valor={frete} onChange={(v) => setFrete(v ?? 0)} data-campo="frete" /></FormField>
               <FormField label="Desconto"><InputDinheiro valor={desconto} onChange={setDesconto} data-campo="desconto" /></FormField>
             </div>
 

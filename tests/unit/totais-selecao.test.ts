@@ -65,19 +65,19 @@ describe("contas a pagar — Vencidos · Vencem hoje · A vencer · Pagos · Tot
   });
 });
 
-describe("orçamentos — Em aberto · Aprovados · Recusados · Vencidos · Total", () => {
-  it("enviado na validade = em aberto; enviado com a validade passada = vencido; aprovado inclui convertido; recusado; total sem cancelados", () => {
+describe("orçamentos — Cancelados · Previstos · Aprovados · Total", () => {
+  it("previsto = rascunho e enviado (vencido também); aprovado inclui convertido; cancelado inclui recusado; total = previstos + aprovados", () => {
     const t = totaisOrcamentos([
-      { status: "ENVIADO", validadeEm: D("2026-11-15"), totalGeral: 100 },   // vence hoje: ainda em aberto
+      { status: "ENVIADO", validadeEm: D("2026-11-15"), totalGeral: 100 },   // vence hoje
       { status: "ENVIADO", validadeEm: D("2026-11-14"), totalGeral: 200 },   // venceu ontem
-      { status: "ENVIADO", validadeEm: null, totalGeral: 50 },               // sem validade: em aberto
+      { status: "ENVIADO", validadeEm: null, totalGeral: 50 },
       { status: "APROVADO", validadeEm: D("2026-11-01"), totalGeral: 1000 },
       { status: "CONVERTIDA", validadeEm: D("2026-11-01"), totalGeral: 2000 },
       { status: "REPROVADO", validadeEm: D("2026-11-01"), totalGeral: 300 },
-      { status: "RASCUNHO", validadeEm: D("2026-11-30"), totalGeral: 70 },   // só no total
+      { status: "RASCUNHO", validadeEm: D("2026-11-30"), totalGeral: 70 },   
       { status: "CANCELADO", validadeEm: D("2026-11-30"), totalGeral: 9999 },
-    ], AGORA);
-    expect(so(t)).toEqual({ EM_ABERTO: [150, 2], APROVADO: [3000, 2], RECUSADO: [300, 1], VENCIDO: [200, 1], TOTAL: [3720, 7] });
+    ]);
+    expect(so(t)).toEqual({ CANCELADO: [10299, 2], PREVISTO: [420, 4], APROVADO: [3000, 2], TOTAL: [3420, 6] });
     expect(Object.keys(t)).toEqual([...CHAVES_ORCAMENTOS]);
   });
 });

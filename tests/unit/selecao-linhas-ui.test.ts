@@ -163,7 +163,7 @@ describe("SelecaoLinhasProvider + TabelaPro", () => {
     expect($("tr[data-linha=o1]")!.hasAttribute("data-selecionada")).toBe(false);
   });
 
-  it("Orçamentos: o painel lê a seleção em massa — sem marcados mostra o funil do período; marcados, só a soma deles (em aberto/aprovado/recusado/vencido)", async () => {
+  it("Orçamentos: o painel lê a seleção em massa — sem marcados não aparece (os quadros de cima já somam o período); marcados, a soma deles (cancelados, previstos e aprovados)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-15T15:00:00.000Z"));
     try {
       const { SelecaoMassaProvider, useSelecaoMassa } = await import("@/components/acoes-massa/selecao");
@@ -178,22 +178,21 @@ describe("SelecaoLinhasProvider + TabelaPro", () => {
         { id: "o3", status: "APROVADO", validadeEm: null, totalGeral: 1000 },
         { id: "o4", status: "REPROVADO", validadeEm: null, totalGeral: 50 },
       ];
-      const resumo = { EM_ABERTO: { v: 5000, q: 3 }, APROVADO: { v: 9000, q: 4 }, RECUSADO: { v: 100, q: 1 }, VENCIDO: { v: 700, q: 2 }, TOTAL: { v: 14800, q: 10 } };
+      const resumo = { CANCELADO: { v: 100, q: 1 }, PREVISTO: { v: 5700, q: 5 }, APROVADO: { v: 9000, q: 4 }, TOTAL: { v: 14700, q: 9 } };
       await montar(createElement(SelecaoMassaProvider, { entidade: "orcamentos", idsPagina: itens.map((i) => i.id), total: 10, children: [
         ...itens.map((i) => createElement(Caixa, { id: i.id, key: i.id })),
         createElement(PainelTotaisOrcamentos, { key: "p", itens, resumo, periodo: { tipo: "mes", mes: "2026-11", de: null, ate: null, rotulo: "Novembro de 2026" } }),
       ] }));
       const valor = (k: string) => txt($(`[data-painel-linha=${k}] [data-painel-valor]`));
-      expect($("[data-painel-totais]")!.getAttribute("data-modo")).toBe("periodo");
+      expect($("[data-painel-totais]")).toBeNull();
       expect($("[data-espaco-barra]")).toBeNull();
-      expect(txt($("[data-painel-total]"))).toBe("R$ 14.800,00");
-      expect($$("[data-painel-linha]").map((l) => l.getAttribute("data-painel-linha"))).toEqual(["EM_ABERTO", "APROVADO", "RECUSADO", "VENCIDO"]);
       await clicar($("[data-massa=o2]"));
       await clicar($("[data-massa=o3]"));
       expect(txt($("[data-painel-titulo]"))).toBe("Total dos 2 orçamentos selecionados");
       expect(txt($("[data-painel-total]"))).toBe("R$ 1.200,00");
-      expect([valor("EM_ABERTO"), valor("APROVADO"), valor("RECUSADO"), valor("VENCIDO")]).toEqual(["R$ 0,00", "R$ 1.000,00", "R$ 0,00", "R$ 200,00"]);
-      expect($("[data-painel-linha=VENCIDO] [data-painel-valor]")!.className).toContain("text-atencao-texto");
+      expect($$("[data-painel-linha]").map((l) => l.getAttribute("data-painel-linha"))).toEqual(["CANCELADO", "PREVISTO", "APROVADO"]);
+      expect([valor("CANCELADO"), valor("PREVISTO"), valor("APROVADO")]).toEqual(["R$ 0,00", "R$ 200,00", "R$ 1.000,00"]);
+      expect($("[data-painel-linha=PREVISTO] [data-painel-valor]")!.className).toContain("text-atencao-texto");
       expect($("[data-espaco-barra]")).not.toBeNull(); // a barra de ações em massa está na tela: o painel rola acima dela
     } finally { vi.useRealTimers(); }
   });

@@ -3,6 +3,7 @@
  * os itens junto com os valores DERIVADOS (`valorMensal` = itens − desconto; `servicoId` = o serviço do 1º item).
  * A regra está em lib/contratos/itens.ts.
  */
+import { SERVICO_VENDIDO } from "@/lib/servicos/tipo";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { validarRefsEmpresa } from "@/lib/ref-empresa";
@@ -59,7 +60,7 @@ export const itensDoContrato = (db: Db, contratoId: string) =>
 /** O catálogo de serviços ativos da empresa para a lista de itens do contrato (mesmos campos da medição) */
 export async function catalogoServicosDoContrato(empresaId: string) {
   const servicos = await prisma.servico.findMany({
-    where: { empresaId, ativo: true },
+    where: { empresaId, ativo: true, ...SERVICO_VENDIDO },
     select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true, tabelaExclusivaId: true },
     orderBy: { nome: "asc" },
   });

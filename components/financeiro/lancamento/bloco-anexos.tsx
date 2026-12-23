@@ -175,7 +175,7 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
   const [erro, setErro] = useState<string | null>(null);
   const [excluidos, setExcluidos] = useState(0);
   const [removendo, setRemovendo] = useState<string | null>(null);
-  const deOnde = rota === ROTA_TRANSFERENCIA ? "da transferência" : "desta conta";
+  const deOnde = rota === ROTA_TRANSFERENCIA ? "da transferência" : rota === "/api/pedidos-compra" ? "desta compra" : "desta conta";
 
   useEffect(() => {
     let vivo = true;
@@ -213,7 +213,7 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
         ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>
         : <ListaAnexos itens={anexos.map((a) => ({ chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexo(rota, contaId, a.id) }))}
             onRemover={remover} removendo={removendo} vazio="Nenhum anexo." />}
-      {rota !== ROTA_TRANSFERENCIA && <AnexosExcluidos origem={rota === ROTA_RECEBER ? "CONTA_RECEBER" : "CONTA_PAGAR"} donoId={contaId} versao={excluidos} aoRecuperar={() => void recarregar()} />}
+{rota !== ROTA_TRANSFERENCIA && <AnexosExcluidos origem={rota === ROTA_RECEBER ? "CONTA_RECEBER" : rota === "/api/pedidos-compra" ? "PEDIDO_COMPRA" : "CONTA_PAGAR"} donoId={contaId} versao={excluidos} aoRecuperar={() => void recarregar()} />}
     </div>
   );
 }

@@ -80,7 +80,7 @@ describe("CF-01: o formulário do cliente", () => {
     await montar();
     for (const c of ["email", "celular", "telefone", "cep"]) expect(obrigatorio(c)).toBe(true);
     await digitar($('input[name="cpfCnpj"]'), "11.222.333/0001-81");
-    await digitar($('input[name="nome"]'), "Clínica Nova");
+    await digitar($('input[name="nomeFantasia"]'), "Clínica Nova");
     await clicar($("[data-salvar-cliente]"));
     expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
     expect(erroDe("email")).toBe("Informe o e-mail: obrigatório nas preferências da empresa.");
@@ -105,7 +105,7 @@ describe("CF-01: o formulário do cliente", () => {
     await montar();
     for (const c of ["email", "celular", "telefone", "cep"]) expect(obrigatorio(c)).toBe(false);
     await digitar($('input[name="cpfCnpj"]'), "11.222.333/0001-81");
-    await digitar($('input[name="nome"]'), "Clínica Nova");
+    await digitar($('input[name="nomeFantasia"]'), "Clínica Nova");
     await clicar($("[data-salvar-cliente]"));
     expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/clientes")).toBe(true);
   });

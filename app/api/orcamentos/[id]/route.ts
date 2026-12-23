@@ -1,6 +1,8 @@
 import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
 import { quemEditouOrcamento } from "@/lib/ao-mesmo-tempo/quem-server";
 import { NextRequest, NextResponse } from "next/server";
+import { gravarFrete, linhaDoFrete, NumeroEmUso, numeroEscolhido } from "@/lib/orcamentos/frete-e-numero-server";
+import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -209,8 +211,10 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     ? (await issDoOrcamentoNoBanco(empresaId, { clienteId: data.clienteId, unidadeId: destino(data.unidadeId, existente.unidadeId) })).aliquota
     : Number(existente.issAliquota);
   // "Orçamento E2": a regra de cobrança dos materiais é a congelada no orçamento (não a da configuração de hoje)
-  // Parte 18c: o formulário não traz as despesas (ficam como estão), mas elas entram no total geral
-  const despesas = await prisma.orcamentoDespesa.findMany({ where: { orcamentoId: id }, select: { quantidade: true, valorUnitario: true, valorTotal: true } });
+  // Parte 18c: do formulário só vem o frete; as outras despesas ficam como estão, e todas entram no total geral
+  const gravadas = await prisma.orcamentoDespesa.findMany({ where: { orcamentoId: id }, select: { quantidade: true, valorUnitario: true, valorTotal: true, frete: true } });
+  const frete = data.tipo === "PROPOSTA_CONTRATO" ? undefined : data.frete === null ? 0 : data.frete;
+  const despesas = frete === undefined ? gravadas : [...gravadas.filter((d) => !d.frete), ...(frete > 0 ? [linhaDoFrete(frete)] : [])];
   const valores = montarValoresOrcamento(data, issAliquota, existente.cobrancaMateriais, despesas);
   // O custo dos materiais é decidido aqui (o gravado ou o custo médio), nunca o que veio do navegador
   await fixarCustosDosMateriais(empresaId, id, valores.servicos);
@@ -253,6 +257,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
   };
   const precoAlterado = trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo ? textoDaTrilha(trava.alteracoes, trava.veredito.motivo) : null;
   const registrarPreco = async (tx: Prisma.TransactionClient) => {
+    if (frete !== undefined) await gravarFrete(tx, id, frete);
     if (precoAlterado) await registrarEvento({ empresaId, orcamentoId: id, tipo: "PRECO_TABELA", usuarioId: session.user!.id, detalhe: precoAlterado }, tx);
   };
   if (escolha.marca) {
@@ -278,6 +283,8 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     await tx.$queryRaw`SELECT id FROM orcamentos WHERE id = ${id} FOR UPDATE`;
     const agora = await tx.orcamento.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
     if (agora.status !== "RASCUNHO" || (versao && versao !== agora.atualizadoEm.toISOString())) return null;
+    const codigo = await numeroEscolhido(tx, empresaId, data.codigo, existente.codigo, id);
+    const antes = await retratoDoOrcamento(tx, id);
     await apagarItensOrcamento(tx, id);
     await tx.orcamentoOs.deleteMany({ where: { orcamentoId: id } });
 
@@ -285,6 +292,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
       where: { id },
       data: {
         ...dados,
+        codigo,
         clienteId: data.clienteId,
         unidadeId: destino(data.unidadeId, existente.unidadeId),
         contatoClienteId: destino(data.contatoClienteId, existente.contatoClienteId),
@@ -296,9 +304,12 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     await gravarItensOrcamento(tx, id, valores);
     await registrarPreco(tx);
     await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId: session.user!.id, antes: existente.totalGeral, depois: o.totalGeral }, tx);
-    if (Number(existente.totalGeral) === Number(o.totalGeral)) await registrarEdicao({ empresaId, orcamentoId: id, usuarioId: session.user!.id }, tx);
+    const comCampos = await registrarCampos(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id, antes });
+    // Nenhum campo do histórico mudou: fica só quem editou e quando, para o aviso de edição ao mesmo tempo
+    if (!comCampos && Number(existente.totalGeral) === Number(o.totalGeral)) await registrarEdicao({ empresaId, orcamentoId: id, usuarioId: session.user!.id }, tx);
     return o;
-  });
+  }).catch((e) => { if (e instanceof NumeroEmUso) return e; throw e; });
+  if (atualizado instanceof NumeroEmUso) return erroNoCampo("codigo", atualizado.message, 409);
   if (!atualizado) {
     // Saiu de Rascunho no meio (enviado, aprovado): não há o que gravar por cima. Só outra edição: diz quem e pergunta
     const agora = await prisma.orcamento.findUnique({ where: { id }, select: { status: true } });

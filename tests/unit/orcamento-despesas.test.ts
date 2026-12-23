@@ -107,7 +107,7 @@ describe("Aba Itens (tela)", () => {
     expect(pagina).toMatch(/valorLiquido\} itens=\{totalComDespesas\}/);
     expect(pagina).toMatch(/<GerarOs[\s\S]*?itens=\{totalItens\}/);
   });
-  it("cada botão grava de verdade: incluir abre o formulário; a despesa vai às rotas dela", () => {
+  it("cada botão grava de verdade: produtos e serviços abrem o formulário; a despesa vai às rotas dela", () => {
     expect(itens).toContain("href={`/orcamentos/${o.id}/editar`}");
     expect(desp).toContain("`/api/orcamentos/${orcamentoId}/despesas`, \"POST\"");
     expect(desp).toMatch(/enviar\(url, "DELETE"\)/);
@@ -116,7 +116,7 @@ describe("Aba Itens (tela)", () => {
   });
   it("vencido ou fora do rascunho: sem incluir e sem lápis", () => {
     expect(itens).toMatch(/const incluir = podeEditar && !travado;/);
-    expect(itens).toMatch(/const edicao = travado \? undefined :/);
+    expect(itens).toMatch(/linkFormulario = \(rotulo: string, chave: string\) => incluir \?/);
     expect(itens).toMatch(/acaoLinha=\{travado \? undefined :/);
   });
   it("o documento do cliente (link, PDF) mostra as despesas e o link público lê as despesas", () => {

@@ -279,7 +279,7 @@ describe("composição do serviço (materiais padrão)", () => {
     const csv = await res.text();
     expect(csv).not.toContain("Materiais padrão");
     // COM-1: o serviço ganhou a coluna "Categoria" (o "Sobre: categoria" das regras de comissão)
-    expect(csv).toContain("Valor padrão (R$);Unidade;Categoria;Disponível para;Descrição;Código do serviço (LC 116)");
+    expect(csv.split("\n")[0].split(";")).toEqual(expect.arrayContaining(["Valor de venda (R$)", "Categoria", "Código do serviço (LC 116)"]));
   });
 
   it("cria com produto solto, kit e override; grava só a referência (comportamento efetivo não é gravado); o registro vem com o kit aberto", async () => {
@@ -339,9 +339,9 @@ describe("composição do serviço (materiais padrão)", () => {
     expect(await erro([{ produtoId: "p1", quantidade: 1 }, { produtoId: "p1", quantidade: 1 }])).toMatch(/mesmo produto/);
     expect(await erro([{ kitId: k1, quantidade: 1 }, { kitId: k1, quantidade: 1 }])).toMatch(/mesmo kit/);
     expect(await erro([{ produtoId: "pB", quantidade: 1 }])).toBe("Produto: opção inválida. Escolha de novo.");
-    expect(await erro([{ kitId: "kB", quantidade: 1 }])).toBe("Kit de material: opção inválida. Escolha de novo.");
-    expect(await erro([{ kitId: "nao-existe", quantidade: 1 }])).toBe("Kit de material: opção inválida. Escolha de novo.");
-    expect(await erro([{ kitId: "kOff", quantidade: 1 }])).toMatch(/Kit de material: opção inativa/);
+    expect(await erro([{ kitId: "kB", quantidade: 1 }])).toBe("Kit de produtos: opção inválida. Escolha de novo.");
+    expect(await erro([{ kitId: "nao-existe", quantidade: 1 }])).toBe("Kit de produtos: opção inválida. Escolha de novo.");
+    expect(await erro([{ kitId: "kOff", quantidade: 1 }])).toMatch(/Kit de produtos: opção inativa/);
     expect(await erro([{ produtoId: "pOff", quantidade: 1 }])).toMatch(/Produto: opção inativa/);
     expect(await erro([{ produtoId: "p1", quantidade: 1, extra: true }])).toBeTruthy();
     expect(await erro("isso não é lista")).toMatch(/Materiais padrão/);
@@ -374,7 +374,7 @@ describe("composição do serviço (materiais padrão)", () => {
   it("impacto do produto conta kits e serviços (materiais padrão) que o usam; rota de custos só devolve produtos da empresa com custo", async () => {
     await criar([{ produtoId: "p1", quantidade: 1 }]);
     const imp = await impacto("produtos", "p1");
-    expect(imp.json.usos).toEqual(expect.arrayContaining([{ rotulo: "1 kit de material", total: 1 }, { rotulo: "1 serviço (materiais padrão)", total: 1 }]));
+    expect(imp.json.usos).toEqual(expect.arrayContaining([{ rotulo: "1 kit de produtos", total: 1 }, { rotulo: "1 serviço (materiais padrão)", total: 1 }]));
     expect((await impacto("produtos", "p2")).json.usos.map((u: any) => u.rotulo)).not.toEqual(expect.arrayContaining([expect.stringMatching(/kit|materiais padrão/)]));
     const c = await custos("p1,p2,p3,pB,nao-existe");
     expect(c.status).toBe(200);

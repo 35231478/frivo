@@ -57,16 +57,31 @@ describe("Notas de compra: o alto da lista", () => {
     expect($("[data-gaveta-importar-xml] [data-upload-xml]")).toBeTruthy();
   });
 
-  it("Notas recebidas (PR4): a seta do botão leva às NF-e que chegam sozinhas; sem a busca, o botão fica simples", async () => {
-    await montar({ verRecebidas: true });
-    await clicar($("[data-novo-opcoes]"));
-    const opcao = $("[data-importar-automatico]");
-    expect(txt(opcao)).toBe("Importar automaticamente");
-    expect(opcao?.getAttribute("href")).toBe("/financeiro/notas-recebidas?tipo=nfe");
-    act(() => root.unmount()); caixa.remove();
+  it("linha 660: quem cuida do fiscal atualiza a lista e reprocessa pela chave aqui; sem a busca ligada, só o Importar", async () => {
+    await montar({ podeAtualizar: true, podeReprocessar: true });
+    expect(txt($("[data-atualizar-recebidas]"))).toContain("Atualizar lista");
+    await clicar($("[data-cabecalho-lista] [aria-label='Mais ações']"));
+    await clicar($("[data-reprocessar-chave]"));
+    expect($("[role='dialog']")).toBeTruthy();
+    act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await montar();
-    expect($("[data-botao-novo-dividido]")).toBeNull();
+    expect($("[data-atualizar-recebidas]")).toBeNull();
     expect($("[data-importar-xml]")).toBeTruthy();
+    expect($("[data-cabecalho-lista] [aria-label='Mais ações']")).toBeNull();
+  });
+
+  it("quem gerencia as Configurações envia o pacote do mês ao contador, também com a busca desligada", async () => {
+    await montar({ podeContador: true });
+    await clicar($("[data-cabecalho-lista] [aria-label='Mais ações']"));
+    expect($("[data-enviar-contador]")!.getAttribute("href")).toContain("secao=contador");
+    expect($("[data-reprocessar-chave]")).toBeNull();
+  });
+
+  it("cada aba tem as suas situações; a Data do período é só da NF-e", async () => {
+    await montar({ tipo: "NFSE" });
+    await clicar($("[data-abrir-filtros]"));
+    expect(txt($("[data-cartao-filtro='situacao']"))).toContain("Importada automaticamente");
+    expect($("[data-cartao-filtro='data']")).toBeNull();
   });
 
   it("ES-07: vindo do Estoque (?importar=1), a gaveta já abre; fechar tira o parâmetro e mantém os filtros", async () => {
@@ -109,7 +124,7 @@ describe("Notas de compra: o alto da lista", () => {
     expect(ultimaUrl()).not.toContain("semObra");
     expect(ultimaUrl()).toContain("status=LANCADA");
     await clicar($("[data-abrir-filtros]"));
-    expect($("[data-cartao-filtro='status']")).toBeTruthy();
+    expect($("[data-cartao-filtro='situacao']")).toBeTruthy();
     expect($("[data-cartao-filtro='data']")).toBeTruthy();
   });
 });

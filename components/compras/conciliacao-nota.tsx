@@ -16,6 +16,7 @@ import { formatarNcm } from "@/lib/compras/rotulos";
 import { PrecoVenda, type PrecoDefinido } from "@/components/estoque/preco-venda";
 import { corpoFinanceiro, FinanceiroNotaEditor, financeiroInicial, type FinanceiroNota, type FinanceiroUi } from "@/components/compras/financeiro-nota";
 import { SugestoesPedido, type SugestaoPedidoTela } from "@/components/compras/pedido-da-nota";
+import { fatorDoCadastro, type ConversaoCompra } from "@/lib/produtos/conversao-compra";
 import { useModulos } from "@/components/providers/modulos-provider";
 
 export interface FiscalProduto { ncm: string | null; cest: string | null; gtin: string | null; origemMercadoria: string | null; unidadeTributavel: string | null }
@@ -26,6 +27,8 @@ export interface ProdutoConciliacao {
   /** preço de venda atual, margem alvo e custo médio (por unidade do produto) */
   preco: number | null; margemVenda: number | null; custo: number | null;
   fiscal: FiscalProduto;
+  /** A conversão de unidade na compra do cadastro do produto */
+  conversoes?: ConversaoCompra[];
 }
 export interface ItemConciliacao {
   id: string; numeroItem: number; codigoFornecedor: string; descricaoFornecedor: string;
@@ -51,11 +54,16 @@ const unidadeDoProduto = (i: ItemConciliacao, e: Escolha) => (e?.modo === "exist
 const CAMPOS_FISCAIS = [["ncm", "NCM"], ["cest", "CEST"], ["gtin", "GTIN"], ["origemMercadoria", "origem"], ["unidadeTributavel", "un. trib."]] as const;
 
 /** Fator para começar: mesma unidade = 1; o salvo/aprendido se houver; senão vazio (a pessoa informa). */
-function fatorInicial(i: ItemConciliacao): string {
+function fatorInicial(i: ItemConciliacao, fornecedorId?: string | null): string {
   if (!i.produto) return "";
   if (mesmaUnidade(i.unidade, i.produto.unidade)) return "1";
   const aprendidoValido = i.fatorAprendido && (i.fatorAprendido.unidade == null || mesmaUnidade(i.fatorAprendido.unidade, i.unidade));
-  return i.fator !== 1 || aprendidoValido ? formatarFator(i.fator) : "";
+  return i.fator !== 1 || aprendidoValido ? formatarFator(i.fator) : textoDoCadastro(i.produto, i, fornecedorId);
+}
+/** O fator do cadastro do produto para a unidade da nota ("" = o cadastro não diz) */
+function textoDoCadastro(p: ProdutoConciliacao, i: ItemConciliacao, fornecedorId?: string | null): string {
+  const f = fatorDoCadastro(p.conversoes, i.unidade, fornecedorId);
+  return f == null ? "" : formatarFator(f);
 }
 /** Fator em uso: mesma unidade = 1; senão o digitado (null = falta ou inválido) */
 function fatorEfetivo(i: ItemConciliacao, e: Escolha, txt: string): number | null {
@@ -77,8 +85,10 @@ function fatorEfetivo(i: ItemConciliacao, e: Escolha, txt: string): number | nul
  *    parcelas editáveis, com o boleto de cada uma.
  * "Salvar rascunho" grava tudo sem lançar; "Confirmar e lançar" faz tudo numa transação.
  */
-export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemLancar, financeiro, podePrecificar = false, sugestoes = [], automaticoId = null }: {
+export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, podeLancar, motivoSemLancar, financeiro, podePrecificar = false, sugestoes = [], automaticoId = null }: {
   notaId: string; itens: ItemConciliacao[];
+  /** De quem é a nota: a conversão do cadastro pode ser só deste fornecedor */
+  fornecedorId?: string | null;
   /** Pedidos em aberto que o usuário pode escolher (Compras › gerenciar; vazio = não escolhe) */
   pedidos: { id: string; numero: string }[];
   /** Pedidos que combinam com a NF e por quê; `automaticoId` = o idêntico, que vincula sozinho ao lançar */
@@ -92,7 +102,7 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
   const router = useRouter();
   const [escolhas, setEscolhas] = useState<Record<string, Escolha>>(() =>
     Object.fromEntries(itens.map((i) => [i.id, i.produto ? { modo: "existente", produto: i.produto } : null])));
-  const [fatores, setFatores] = useState<Record<string, string>>(() => Object.fromEntries(itens.map((i) => [i.id, fatorInicial(i)])));
+  const [fatores, setFatores] = useState<Record<string, string>>(() => Object.fromEntries(itens.map((i) => [i.id, fatorInicial(i, fornecedorId)])));
   const [precos, setPrecos] = useState<Record<string, PrecoTela>>(() => Object.fromEntries(itens.map((i) => [i.id, i.precoRascunho ?? null])));
   const [fin, setFin] = useState<FinanceiroUi>(() => financeiroInicial(financeiro));
   // Módulo Financeiro desligado: a nota entra sem conta a pagar — o bloco do financeiro nem aparece
@@ -109,7 +119,7 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
     const mesmoProduto = (antes?.modo === "existente" && e?.modo === "existente" && antes.produto.id === e.produto.id) || (antes?.modo === "novo" && e?.modo === "novo");
     // trocou o produto (ou a unidade): fator volta para 1 (mesma unidade) ou fica em branco para informar
     if (!mesmoProduto || unidadeDoProduto(i, antes) !== un)
-      setFatores((f) => ({ ...f, [i.id]: un != null && mesmaUnidade(i.unidade, un) ? "1" : e?.modo === "existente" && e.produto.id === i.produto?.id ? fatorInicial(i) : "" }));
+      setFatores((f) => ({ ...f, [i.id]: un != null && mesmaUnidade(i.unidade, un) ? "1" : e?.modo !== "existente" ? "" : e.produto.id === i.produto?.id ? fatorInicial(i, fornecedorId) : textoDoCadastro(e.produto, i, fornecedorId) }));
     // o preço definido era para o produto anterior: começa de novo
     if (!mesmoProduto) setPrecos((p) => ({ ...p, [i.id]: null }));
     setMsg(null);
@@ -155,7 +165,7 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
       setMsg(null);
       toast(acao === "salvar"
         ? (j.faltam ? `Rascunho salvo. ${j.faltam === 1 ? "Falta 1 item" : `Faltam ${j.faltam} itens`} sem produto.` : "Rascunho salvo: tudo pronto para lançar.")
-        : temFinanceiro ? "Nota lançada: entrada no estoque e conta a pagar criadas." : "Nota lançada: entrada no estoque registrada.");
+        : temFinanceiro && fin.gerar ? "Nota lançada: entrada no estoque e conta a pagar criadas." : "Nota lançada: entrada no estoque registrada.");
       router.refresh();
     } catch {
       setMsg({ tipo: "erro", texto: "Sem conexão. Tente de novo." });
@@ -187,7 +197,7 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
                 <Vinculo item={i} escolha={escolhas[i.id]} onChange={(e) => definir(i, e)} />
               </div>
               {escolhas[i.id] && (
-                <Linha item={i} escolha={escolhas[i.id]} fatorTxt={fatores[i.id] ?? ""} podePrecificar={podePrecificar}
+                <Linha fornecedorId={fornecedorId} item={i} escolha={escolhas[i.id]} fatorTxt={fatores[i.id] ?? ""} podePrecificar={podePrecificar}
                   preco={precos[i.id]} onPreco={(v) => { setPrecos((p) => ({ ...p, [i.id]: v })); setMsg(null); }}
                   onFator={(t) => { setFatores((f) => ({ ...f, [i.id]: t })); setMsg(null); }} />
               )}
@@ -287,8 +297,8 @@ function Vinculo({ item, escolha, onChange }: { item: ItemConciliacao; escolha: 
  * a que custo, aviso de custo diferente do custo médio, o PREÇO DE VENDA (custo · preço · margem ·
  * markup ao vivo, definido aqui e aplicado ao lançar) e os dados fiscais.
  */
-function Linha({ item, escolha, fatorTxt, onFator, podePrecificar, preco, onPreco }: {
-  item: ItemConciliacao; escolha: Escolha; fatorTxt: string; onFator: (t: string) => void; podePrecificar: boolean;
+function Linha({ fornecedorId, item, escolha, fatorTxt, onFator, podePrecificar, preco, onPreco }: {
+  fornecedorId: string | null; item: ItemConciliacao; escolha: Escolha; fatorTxt: string; onFator: (t: string) => void; podePrecificar: boolean;
   preco: PrecoTela | undefined; onPreco: (v: PrecoTela) => void;
 }) {
   const un = unidadeDoProduto(item, escolha)!;
@@ -298,6 +308,7 @@ function Linha({ item, escolha, fatorTxt, onFator, podePrecificar, preco, onPrec
   const produto = escolha?.modo === "existente" ? escolha.produto : null;
   const aprendido = !igual && item.fatorAprendido && produto?.id === item.produto?.id
     && (item.fatorAprendido.unidade == null || mesmaUnidade(item.fatorAprendido.unidade, item.unidade)) && lerNumero(fatorTxt) === item.fatorAprendido.fator;
+  const doCadastro = !igual && !aprendido && fator != null && fatorDoCadastro(produto?.conversoes, item.unidade, fornecedorId) === fator;
   const unidadeMudou = !igual && item.fatorAprendido?.unidade && produto?.id === item.produto?.id && !mesmaUnidade(item.fatorAprendido.unidade, item.unidade)
     ? item.fatorAprendido : null;
   // preço novo definido na linha: o aviso de custo (sobre o preço antigo) dá lugar à decisão da pessoa
@@ -322,6 +333,7 @@ function Linha({ item, escolha, fatorTxt, onFator, podePrecificar, preco, onPrec
           {un}
         </span>
         {aprendido && <span className="inline-flex items-center gap-0.5 font-semibold text-primary-700" data-fator-aprendido><Sparkles className="w-3 h-3" /> fator aprendido da nota anterior</span>}
+        {doCadastro && <span className="font-semibold text-primary-700" data-fator-cadastro>conversão do cadastro do produto</span>}
         {conv ? (
           <span className="text-ink-muted tabular-nums" data-entra>Entra <strong className="text-ink">{formatarQtd(conv.quantidade)} {un}</strong> · custo <strong className="text-ink">{moeda4(conv.custoUnitario)}/{un}</strong>{item.custoUnitario !== item.valorUnitario && <> <Dica texto="Inclui frete, seguro, outras despesas, IPI, ICMS-ST e desconto da nota." /></>}</span>
         ) : (

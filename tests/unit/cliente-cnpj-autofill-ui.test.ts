@@ -55,7 +55,7 @@ afterEach(async () => { await act(async () => root?.unmount()); caixa?.remove();
 
 async function consultar() {
   await digitar($('input[name="cpfCnpj"]'), "11.222.333/0001-81");
-  await clicar($$("button").find((b) => b.textContent!.includes("Consultar")));
+  await clicar($("[data-consultar-cnpj]"));
 }
 
 // Selos "Principal" dos contatos (fora a frase da aba Endereços que avisa do local "Principal" automático)

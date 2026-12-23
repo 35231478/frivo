@@ -188,7 +188,7 @@ describe("categoria, centro de custo e forma", () => {
     await escolher($('select[name="formaPagamento"]'), "PIX");
     respostas["/api/compras/notas/n1/conciliacao"] = { status: 200, corpo: { faltam: 1 } };
     await clicar(botao("Salvar rascunho"));
-    expect(ultima("/api/compras/notas/n1/conciliacao")!.corpo.financeiro).toEqual({ categoriaId: "catMat", centroCustoId: "ccFrota", formaPagamento: "PIX", parcelas: null });
+    expect(ultima("/api/compras/notas/n1/conciliacao")!.corpo.financeiro).toEqual({ categoriaId: "catMat", centroCustoId: "ccFrota", formaPagamento: "PIX", gerarFinanceiro: true, parcelas: null });
     expect(avisos.lista.at(-1)).toEqual(["Rascunho salvo. Falta 1 item sem produto.", "sucesso"]);
     expect($('[role="status"]')).toBeNull();
   });

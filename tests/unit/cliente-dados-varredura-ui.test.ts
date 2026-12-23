@@ -149,7 +149,7 @@ describe("vocabulário: Locais", () => {
   it("a aba e a seção dos locais se chamam Locais (o ?aba=enderecos dos links antigos continua abrindo)", async () => {
     await montar({ initialData: CLIENTE, abaInicial: "enderecos" });
     expect(txt($('[data-aba="enderecos"]'))).toBe("Locais");
-    expect($('[data-aba="enderecos"]')!.getAttribute("aria-selected")).toBe("true");
+    expect($('[data-aba="enderecos"]')!.getAttribute("aria-expanded")).toBe("true");
     expect($$("h3").map(txt)).toContain("Locais");
     expect(txt(caixa)).not.toMatch(/Locais de atendimento|Endereços/);
   });

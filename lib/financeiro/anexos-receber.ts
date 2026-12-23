@@ -58,7 +58,7 @@ export interface AnexoReceberView {
 }
 
 /** A rota das contas de cada lado: os anexos moram em `${rota}/[id]/anexos` (receita e despesa, P5 do pagar) */
-export type RotaContas = "/api/contas-receber" | "/api/contas-pagar" | "/api/financeiro/transferencias";
+export type RotaContas = "/api/contas-receber" | "/api/contas-pagar" | "/api/pedidos-compra" | "/api/financeiro/transferencias";
 export const ROTA_RECEBER: RotaContas = "/api/contas-receber";
 /** O comprovante da transferência entre contas (o mesmo componente de anexos) */
 export const ROTA_TRANSFERENCIA: RotaContas = "/api/financeiro/transferencias";
