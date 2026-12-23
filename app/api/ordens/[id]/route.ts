@@ -1,3 +1,5 @@
+import { ErroMudouAgora, compararEdicao, corpoMudou, type CampoAtual } from "@/lib/ao-mesmo-tempo/edicao";
+import { quemEditouOs } from "@/lib/ao-mesmo-tempo/quem-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { MSG_JA_COMECOU, conflitosNoHorario, textoDoConflito } from "@/lib/linha-do-tempo/regras";
 import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
@@ -33,11 +35,11 @@ import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
 import { lerPrevistoDigitado, PREVISTO_MAXIMO } from "@/lib/os/previsto-executado";
 import { confirmarRetornosDe, reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
 import { travaIniciarOs } from "@/lib/pedido-cliente/server";
-import { chaveDiaBR, diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, horaBR, diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { aposReagendarVisita } from "@/lib/os/reagendar-server";
 import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
-import { LABELS_PRIORIDADE, LABELS_STATUS_OS } from "@/lib/utils";
+import { LABELS_PRIORIDADE, LABELS_STATUS_OS, formatarData, formatarDataHora } from "@/lib/utils";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -112,6 +114,26 @@ export async function GET(_: NextRequest, { params }: Params) {
 // Com a visita, a data prevista da OS acompanha as visitas (lib/os/visitas › ultimaVisita): antes só a
 // visita mudava e as duas datas se separavam.
 // Body: { data: "YYYY-MM-DD", hora?: "HH:mm", atividadeId?: string }
+const nomeDoUsuario = async (uid: string | null) => (uid ? (await prisma.usuario.findUnique({ where: { id: uid }, select: { nome: true } }))?.nome ?? null : null);
+
+/** O que a gaveta "Editar a OS" grava, como está agora (lib/ao-mesmo-tempo/edicao) */
+async function camposDaOs(os: { responsavelId: string | null; prazoExecucao: Date | null; prioridade: string; descricao: string; observacoes: string | null; quantidadePrevista: number | null; tipoOsId: string | null }): Promise<Record<string, CampoAtual>> {
+  const tipo = os.tipoOsId ? await prisma.tipoOs.findUnique({ where: { id: os.tipoOsId }, select: { nome: true } }) : null;
+  return {
+    responsavelId: { rotulo: "Responsável", valor: os.responsavelId, texto: await nomeDoUsuario(os.responsavelId) },
+    prazoExecucao: { rotulo: "Prazo para concluir", valor: os.prazoExecucao, tipo: "dia" },
+    prioridade: { rotulo: "Prioridade", valor: os.prioridade, texto: LABELS_PRIORIDADE[os.prioridade] ?? os.prioridade },
+    descricao: { rotulo: "Descrição", valor: os.descricao },
+    observacoes: { rotulo: "Observações", valor: os.observacoes },
+    quantidadePrevista: { rotulo: "Equipamentos previstos", valor: os.quantidadePrevista },
+    tipoOsId: { rotulo: "Tipo de OS", valor: os.tipoOsId, texto: tipo?.nome ?? null },
+  };
+}
+
+const camposDaAgenda = (d: Date | null, semHora: boolean): Record<string, CampoAtual> => ({
+  agenda: { rotulo: "Agendada para", valor: `${d ? chaveDiaCivil(d) : ""} ${d && !semHora ? horaBR(d) : ""}`, texto: d ? (semHora ? `${formatarData(d)}, sem horário` : formatarDataHora(d)) : "sem dia" },
+});
+
 export async function PATCH(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "editar");
   if (guard.erro) return guard.resposta;
@@ -155,6 +177,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return instanteBR(y, mo, d, p.hora, p.minuto);
   };
 
+  const conferirAgenda = !!body?.antes && body.gravarPorCima !== true;
+  const agendaPedida = { agenda: `${data} ${horaTexto ?? ""}` };
   const detalhes = `Movida para ${ds}/${ms}/${ys}${horaTexto ? ` às ${horaTexto}` : ""}${body?.confirmarConflito === true ? ", com conflito de horário confirmado" : ""}`;
   if (atividadeId) {
     const ativ = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: id }, include: { tecnicosEquipe: { select: { tecnicoId: true } } } });
@@ -164,6 +188,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // concluída e mandava "OS reagendada" ao técnico.
     if (ativ.status !== "AGENDADA") return erroNoCampo("visitaData", MSG_JA_COMECOU);
     const quando = desloca(ativ.dataAgendada);
+    // A gaveta manda o dia e a hora que abriu: a visita que outra pessoa já moveu pergunta antes
+    if (conferirAgenda) {
+      const { conflitos } = compararEdicao(body.antes, agendaPedida, camposDaAgenda(ativ.dataAgendada, ativ.semHorario));
+      if (conflitos.length) return NextResponse.json(corpoMudou(await quemEditouOs(id, { reagendada: true }), conflitos), { status: 409 });
+    }
     const semHorario = !horaNova && ativ.semHorario;
     // VO-39: conflito de horário de quem executa, como na Linha do tempo (lib/linha-do-tempo/regras › conflitosNoHorario).
     // Recusa com 409 e a lista; a tela pergunta e reenvia com `confirmarConflito`. Visita "sem horário" não conflita.
@@ -171,14 +200,21 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (conflitos.length && body?.confirmarConflito !== true) {
       return NextResponse.json({ erro: `Conflito de horário: ${conflitos.join(", ")}.`, conflitos }, { status: 409 });
     }
-    await prisma.atividadeOs.update({
-      where: { id: atividadeId },
+    // Só move quem ainda está no dia lido lá em cima: outra pessoa que moveu no mesmo instante não perde a mudança
+    const { count } = await prisma.atividadeOs.updateMany({
+      where: { id: atividadeId, ...(conferirAgenda && { dataAgendada: ativ.dataAgendada }) },
       data: { dataAgendada: quando, ...(horaNova ? { semHorario: false } : {}) },
     });
+    if (!count) return NextResponse.json(corpoMudou(null), { status: 409 });
     // A data prevista acompanha as visitas, o push "OS reagendada", o histórico e o status: o mesmo da Linha do tempo
     await aposReagendarVisita({ empresaId, usuarioId, osId: id, atividadeId, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes });
   } else {
-    await prisma.ordemServico.update({ where: { id }, data: { previsaoConclusao: desloca(os.previsaoConclusao, true) } });
+    if (conferirAgenda) {
+      const { conflitos } = compararEdicao(body.antes, agendaPedida, camposDaAgenda(os.previsaoConclusao, ehDiaCivil(os.previsaoConclusao ?? new Date())));
+      if (conflitos.length) return NextResponse.json(corpoMudou(await quemEditouOs(id, { reagendada: true }), conflitos), { status: 409 });
+    }
+    const { count } = await prisma.ordemServico.updateMany({ where: { id, ...(conferirAgenda && { previsaoConclusao: os.previsaoConclusao }) }, data: { previsaoConclusao: desloca(os.previsaoConclusao, true) } });
+    if (!count) return NextResponse.json(corpoMudou(null), { status: 409 });
     await prisma.osHistorico.create({ data: { ordemServicoId: id, usuarioId, acao: "OS reagendada", detalhes } });
     await sincronizarStatusOs(id, empresaId, usuarioId);
   }
@@ -207,6 +243,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   if (body.status !== undefined && !(Object.values(StatusOS) as unknown[]).includes(body.status)) return erroNoCampo("status", "Status inválido.");
   if (body.prioridade !== undefined && !(Object.values(Prioridade) as unknown[]).includes(body.prioridade)) return erroNoCampo("prioridade", "Prioridade inválida.");
+  // Duas pessoas na mesma OS: a gaveta manda só o que mudou; o campo que as duas mudaram, pergunta antes de gravar
+  const conferir = !!body.antes && body.gravarPorCima !== true;
+  if (conferir) {
+    const { conflitos } = compararEdicao(body.antes, body, await camposDaOs(existente));
+    if (conflitos.length) return NextResponse.json(corpoMudou(await quemEditouOs(id), conflitos), { status: 409 });
+  }
   const { status, prioridade, descricao, observacoes, unidadeId, contratoId, responsavelId, previsaoConclusao, prazoExecucao } = body;
   // O prazo de execução é um DIA (o "Prazo para concluir"); a data prevista é agenda — campos diferentes
   const prazoDigitado = prazoExecucao === undefined ? undefined : lerPrazoDigitado(prazoExecucao);
@@ -316,7 +358,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (status === "EM_ANDAMENTO" && !existente.dataInicio) data.dataInicio = new Date();
   if (status === "CONCLUIDA" && !existente.dataConclusao) data.dataConclusao = new Date();
 
-  let atualizado = await prisma.$transaction(async (tx) => {
+  const gravar = () => prisma.$transaction(async (tx) => {
+    if (conferir) {
+      // Travada: se outra gravação entrou depois da leitura lá em cima, esta não passa por cima dela
+      await tx.$executeRaw`SELECT id FROM ordens_servico WHERE id = ${id} FOR UPDATE`;
+      const agora = await tx.ordemServico.findUniqueOrThrow({ where: { id }, select: { atualizadoEm: true } });
+      if (agora.atualizadoEm.getTime() !== existente.atualizadoEm.getTime()) throw new ErroMudouAgora();
+    }
     const o = await tx.ordemServico.update({ where: { id }, data });
     if (reabrindo) await liberarDevolvidosAoReabrir(tx, id);
     // QA-38: o orçamento faturado passa a vender sem a OS (cancelada) ou volta a sair por ela (reaberta)
@@ -326,6 +374,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     else if (status === "CANCELADA" && existente.status !== "CANCELADA") await reabrirRetornosDe(tx, empresaId, { osId: id });
     return o;
   });
+  let atualizado: Awaited<ReturnType<typeof gravar>>;
+  try { atualizado = await gravar(); } catch (e) {
+    if (e instanceof ErroMudouAgora) return NextResponse.json(corpoMudou(await quemEditouOs(id, { desde: existente.atualizadoEm })), { status: 409 });
+    throw e;
+  }
   // O prazo de atendimento é o do contrato para a prioridade da OS, contado da abertura do chamado:
   // mudou a prioridade ou o contrato NA OS, os limites acompanham (mudar o contrato em si não mexe em
   // OS nenhuma). A hora da abertura não se edita: é a que o sistema gravou quando o chamado nasceu.
@@ -349,6 +402,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const tipos = ids.length ? await prisma.tipoOs.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true } }) : [];
     const nome = (tid: string | null) => tipos.find((t) => t.id === tid)?.nome ?? "vazio";
     mudancas.push({ campo: "Tipo de OS", antes: nome(existente.tipoOsId), depois: nome(tipoOsId) });
+  }
+  if (data.responsavelId !== undefined && data.responsavelId !== existente.responsavelId) {
+    const [antes, depois] = await Promise.all([existente.responsavelId, data.responsavelId as string | null].map(nomeDoUsuario));
+    mudancas.push({ campo: "Responsável", antes: antes ?? "vazio", depois: depois ?? "vazio" });
   }
   if (mudancas.length) {
     await prisma.osHistorico.create({

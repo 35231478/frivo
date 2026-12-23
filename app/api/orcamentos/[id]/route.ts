@@ -1,3 +1,5 @@
+import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
+import { quemEditouOrcamento } from "@/lib/ao-mesmo-tempo/quem-server";
 import { NextRequest, NextResponse } from "next/server";
 import { gravarFrete, linhaDoFrete, NumeroEmUso, numeroEscolhido } from "@/lib/orcamentos/frete-e-numero-server";
 import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
@@ -17,7 +19,7 @@ import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
 import { validarDestinatario } from "@/lib/orcamentos/padroes-server";
 import { msgEnvioVencido, podeMudarStatus } from "@/lib/orcamentos/ciclo";
 import { diaCivilPassou } from "@/lib/fuso";
-import { registrarEvento, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
+import { registrarEvento, registrarEdicao, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
 import { itensDoOrcamentoParaTrava, precosAnterioresDoOrcamento, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { LABELS_STATUS_ORCAMENTO } from "@/lib/utils";
@@ -241,7 +243,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
 
   // FX-12: a situação e a versão que a tela abriu, conferidas com o orçamento trancado (o envio, a aprovação pelo link
   // ou outra edição podem ter chegado no meio). Sem a versão (integração, tela antiga), só a situação
-  const versao = typeof body.versao === "string" ? body.versao : null;
+  const versao = typeof body.versao === "string" && body.gravarPorCima !== true ? body.versao : null;
   const dados = {
     nome,
     // Garantias/não incluso/normas que não vieram: mantém o que o orçamento já tem
@@ -268,6 +270,11 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
       empresaId, usuarioId: session.user!.id, id, versao, dados, valores, clienteId: data.clienteId,
       unidadeId: destino(data.unidadeId, existente.unidadeId), registrar: registrarPreco,
     });
+    // Outra pessoa editou enquanto isso: diz quem e pergunta, como no rascunho
+    if (!r.ok && r.mudou) {
+      const { quem, oque } = await quemEditouOrcamento(id);
+      return NextResponse.json(corpoMudou(quem, [], oque), { status: 409 });
+    }
     if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
     const salvo = await prisma.orcamento.findUniqueOrThrow({ where: { id } });
     return NextResponse.json({ ...salvo, vendaEditada: { aviso: r.aviso, fatura: r.fatura } });
@@ -297,11 +304,19 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     await gravarItensOrcamento(tx, id, valores);
     await registrarPreco(tx);
     await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId: session.user!.id, antes: existente.totalGeral, depois: o.totalGeral }, tx);
-    await registrarCampos(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id, antes });
+    const comCampos = await registrarCampos(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id, antes });
+    // Nenhum campo do histórico mudou: fica só quem editou e quando, para o aviso de edição ao mesmo tempo
+    if (!comCampos && Number(existente.totalGeral) === Number(o.totalGeral)) await registrarEdicao({ empresaId, orcamentoId: id, usuarioId: session.user!.id }, tx);
     return o;
   }).catch((e) => { if (e instanceof NumeroEmUso) return e; throw e; });
   if (atualizado instanceof NumeroEmUso) return erroNoCampo("codigo", atualizado.message, 409);
-  if (!atualizado) return NextResponse.json({ erro: MSG_ORCAMENTO_MUDOU }, { status: 409 });
+  if (!atualizado) {
+    // Saiu de Rascunho no meio (enviado, aprovado): não há o que gravar por cima. Só outra edição: diz quem e pergunta
+    const agora = await prisma.orcamento.findUnique({ where: { id }, select: { status: true } });
+    if (agora?.status !== "RASCUNHO") return NextResponse.json({ erro: MSG_ORCAMENTO_MUDOU }, { status: 409 });
+    const { quem, oque } = await quemEditouOrcamento(id);
+    return NextResponse.json(corpoMudou(quem, [], oque), { status: 409 });
+  }
 
   return NextResponse.json(atualizado);
 }

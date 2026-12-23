@@ -17,7 +17,7 @@ import { MSG_FORA_DO_ESCOPO, noEscopo } from "@/lib/escopo/proprios-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
-import { colunasDaCompra, criarRepeticao, daTelaDaCompra, lancarCompra, recusaDaCompra, respostaDaCompra } from "@/lib/compras/compra-server";
+import { colunasDaCompra, criarRepeticao, daTelaDaCompra, lancarCompra, recusaDaCompra, recusarCompraRepetida, respostaDaCompra } from "@/lib/compras/compra-server";
 import { modulosDaCompra } from "@/lib/compras/recebimento-server";
 import { LABEL_MOVIMENTO } from "@/lib/compras/movimento";
 
@@ -104,7 +104,8 @@ export async function POST(req: NextRequest) {
   if (barrado) return barrado;
   const u = session.user!;
   const p = u.permissoes as Permissoes;
-  const parsed = pedidoCompraSchema.safeParse(await req.json().catch(() => null));
+  const lido = await req.json().catch(() => null);
+  const parsed = pedidoCompraSchema.safeParse(lido);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
@@ -170,6 +171,7 @@ export async function POST(req: NextRequest) {
 
   const criar = () => prisma.$transaction(async (tx) => {
     const numero = await proximoNumeroPedido(empresaId, tx);
+    if (compra && lido?.confirmarRepetida !== true) await recusarCompraRepetida(tx, { empresaId, dados: compra, fornecedorId: data.fornecedorId || null, itens: data.itens });
     const pedido = await tx.pedidoCompraInterno.create({
       data: {
         empresaId, numero, ordemServicoId, orcamentoId, projetoId, solicitanteId: u.id,

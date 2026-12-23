@@ -161,12 +161,12 @@ describe("o PDF do relatório", () => {
     const pdf = await gerarPdfRelatorioMensal(r);
     const texto = await textoDoPdf(pdf.bytes);
     for (const t of [
-      "Relatório mensal do PMOC", "Fevereiro de 2027", "Ventura Climatização (fictícia)", "CNPJ 04.252.011/0001-10", "O MÊS EM NÚMEROS", "PREVISTAS", "REALIZADAS", "ATRASADAS", "CUMPRIDO", "100%",
+      "RELATÓRIO MENSAL DO PMOC", "Fevereiro de 2027", "Ventura Climatização (fictícia)", "CNPJ 04.252.011/0001-10", "O mês em números", "Previstas", "Realizadas", "Atrasadas", "Cumprido", "100%",
       "Acumulado do plano até 28/02/2027: 3 de 6 (50%)",
-      "1. Manutenções de fevereiro de 2027", "TÉCNICO E OBSERVAÇÃO", "OS-14", "Rita Campos (fictícia). Filtro trocado; dreno",
+      "1. Manutenções de fevereiro de 2027", "Técnico e observação", "OS-14", "Rita Campos (fictícia). Filtro trocado; dreno",
       "2. Ocorrências", "Ruído anormal no compressor", "OS-77", "3. Pendências de meses anteriores", "OS-12", "Não realizada: OS cancelada",
       "Emitido em 15/03/2027", "Página 1 de",
-    ]) expect(texto, t).toContain(t);
+    ]) expect(texto.replace(/\n/g, " "), t).toContain(t);
     // DOC-84: a frase do mês (que repetia os cartões) e a explicação da tabela não vão mais no PDF
     expect(texto).not.toContain("Em fevereiro de 2027, 2 manutenções");
     expect(texto).not.toContain("Cada linha é um equipamento");

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, PackagePlus } from "lucide-react";
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,9 +84,7 @@ export function LancarEstoque({ produto, compacto = false, abrirAoMontar = false
     if (op === "AJUSTE" && previa && previa.delta === 0) { setErro("O saldo já é esse — não há o que ajustar."); return; }
     setErro(null); setEnviando(true);
     try {
-      const r = await fetch(`/api/estoque/${produto.id}/movimentacoes`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v.data),
-      });
+      const r = await enviarConferindoRepetida(`/api/estoque/${produto.id}/movimentacoes`, v.data);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.erro ?? "Não foi possível lançar."); return; }
       setFeito({ saldo: j.saldo, aviso: j.aviso ?? null });

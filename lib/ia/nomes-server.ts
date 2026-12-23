@@ -5,7 +5,7 @@
  * A busca tolerante nunca escolhe sozinha entre parecidos: devolve todos os empatados e a ferramenta pede para escolher.
  */
 import { prisma } from "@/lib/prisma";
-import { melhores, nomesCitados, normalizarFala } from "@/lib/ia/entender";
+import { falaNoNome, melhores, nomesCitados, normalizarFala } from "@/lib/ia/entender";
 
 /** Quantos nomes a busca tolerante olha (os mais recentes); acima disso vale só a busca direta */
 const MAX_NOMES = 5000;
@@ -31,9 +31,9 @@ export async function acharClientesIA(termo: string, empresaId: string, o: { tak
   });
   if (diretos.length) return diretos;
   const todos = await prisma.cliente.findMany({ where: base, take: MAX_NOMES, orderBy: { atualizadoEm: "desc" }, select });
-  return melhores(nomesCitados(normalizarFala(termo), todos.map((c) => ({ ...c, nomes: [c.nomeFantasia, c.nome] }))))
-    .slice(0, take)
-    .map(({ item: { nomes: _n, ...c } }) => c);
+  const parecidos = melhores(nomesCitados(normalizarFala(termo), todos.map((c) => ({ ...c, nomes: [c.nomeFantasia, c.nome] })))).map(({ item: { nomes: _n, ...c } }) => c);
+  // Escrito como se fala: "bom presso" é o Bom Preço (todas as palavras ditas têm de estar no nome)
+  return (parecidos.length ? parecidos : todos.filter((c) => [c.nomeFantasia, c.nome].some((n) => !!n && falaNoNome(termo, n)))).slice(0, take);
 }
 
 export async function acharTecnicosIA(termo: string, empresaId: string, o: { take?: number; ativos?: boolean } = {}) {

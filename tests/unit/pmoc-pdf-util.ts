@@ -2,21 +2,11 @@
  * Ajuda dos testes do documento do PMOC: lê de volta o que foi escrito num PDF gerado pelo sistema
  * (descomprime as instruções de desenho de cada página e junta os textos) e cria PDFs/imagens de exemplo.
  */
-import { PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { PDFDocument } from "pdf-lib";
+import { trechosDoPdf } from "./pdf-texto-util";
 
 /** O texto escrito no PDF, um trecho por linha */
-export async function textoDoPdf(bytes: Uint8Array): Promise<string> {
-  const doc = await PDFDocument.load(bytes);
-  const win = new TextDecoder("windows-1252");
-  const partes: string[] = [];
-  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
-    if (!(obj instanceof PDFRawStream)) continue;
-    let conteudo: Uint8Array;
-    try { conteudo = decodePDFRawStream(obj).decode(); } catch { continue; }
-    for (const m of Buffer.from(conteudo).toString("latin1").matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)) partes.push(win.decode(Buffer.from(m[1], "hex")));
-  }
-  return partes.join("\n");
-}
+export const textoDoPdf = async (bytes: Uint8Array): Promise<string> => (await trechosDoPdf(bytes)).join("\n");
 
 /** Largura e altura de cada página, em pontos (arredondado) */
 export const paginasDe = async (bytes: Uint8Array) => (await PDFDocument.load(bytes)).getPages().map((p) => [Math.round(p.getWidth()), Math.round(p.getHeight())]);

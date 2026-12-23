@@ -1,6 +1,7 @@
 import { origemDaContaReceber } from "@/lib/financeiro/extrato-lancamento-server";
 import { hrefAnexoReceber } from "@/lib/financeiro/anexos-receber";
 import type { Metadata } from "next";
+import { empresaDaListaImpressa } from "@/lib/financeiro/lista-impressa-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { adaptadorItau } from "@/lib/bancos/itau";
 import { pode } from "@/lib/permissoes";
@@ -204,6 +205,7 @@ export default async function ContasReceberPage({
 
   return (
     <ContasReceberView
+      empresaImpressao={await empresaDaListaImpressa(empresaId)}
       contas={view}
       clientes={clientes.map((c) => ({ id: c.id, nome: nomeExibido(c) }))}
       categorias={categorias}

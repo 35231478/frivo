@@ -1,5 +1,8 @@
 "use client";
 
+import { CabecalhoListaImpressa } from "@/components/financeiro/cabecalho-lista-impressa";
+import { LinhaTotal as LinhaDoTotal, ValorTotal } from "@/components/documento/estilo-documento";
+import type { EmpresaDocumento } from "@/components/documento/timbre-empresa";
 import { useMemo, type ReactNode } from "react";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
@@ -123,6 +126,8 @@ interface PropsPagar {
   categorias: CategoriaFinanceiraOpcao[]; centros: Opcao[]; fornecedores: Opcao[];
   /** As contas bancárias da Conta da barra (ativas e inativas) e as escolhidas na URL (null = todas) */
   contasBancarias?: Opcao[]; contasEscolhidas?: string[] | null;
+  /** Quem assina o cabeçalho da lista impressa */
+  empresaImpressao?: EmpresaDocumento | null;
   total: number; pagina: number; porPagina: number; totalFiltrado: number; totalAberto: number; podeImportarNf: boolean;
   /** A folha do filtro, junta, para quem não tem a permissão Folha (já somada nos totais) */
   folha?: { quantidade: number; total: number; aberto: number } | null;
@@ -163,7 +168,7 @@ const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categori
 
 function ContasPagarCorpo({
   contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
-  total, pagina, porPagina, totalFiltrado, totalAberto, folha = null, podeImportarNf, contaPadraoId, abas = [],
+  total, pagina, porPagina, empresaImpressao, totalFiltrado, totalAberto, folha = null, podeImportarNf, contaPadraoId, abas = [],
 }: PropsPagar) {
   const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   // ?conta= e &painel= são o painel aberto, não filtro: não entram no filtro lembrado nem contam para "abrir limpa"
@@ -345,7 +350,8 @@ function ContasPagarCorpo({
   return (
     <div className="space-y-3" data-lista-pagar>
       {/* Impressão (P8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
-      <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
+      <style>{"@media print { @page { size: A4 landscape; margin: 1.5cm; } [role=dialog] { display: none !important; } }"}</style>
+      {empresaImpressao && <CabecalhoListaImpressa empresa={empresaImpressao} titulo="Contas a pagar" />}
       {/* Sem espaço (zoom de 125% com o menu fixo), os botões descem para a linha de baixo em vez de cortar o título */}
       <div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>
         <h1 className="page-title min-w-0 lg:truncate">Contas a pagar</h1>
@@ -431,7 +437,7 @@ function ContasPagarCorpo({
       <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
-      <div className="card">
+      <div className="card print:border-0 print:shadow-none print:rounded-none">
         <div data-tabela-pagar>
           {comStatus.length === 0 ? <div className="hidden md:block print:block"><Vazio /></div> : (
             <TabelaPro
@@ -441,6 +447,13 @@ function ContasPagarCorpo({
               barraDireita={paginas()}
               cabecalhoPreso colunasNoCabecalho
               ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
+              fechoImpresso={(
+                <div className="ml-auto w-96 py-2" data-total-impresso>
+                  {folha && <LinhaDoTotal rotulo={`Folha de pagamento, ${folha.quantidade} ${folha.quantidade === 1 ? "conta" : "contas"}`} valor={formatarMoeda(folha.total)} />}
+                  <LinhaDoTotal rotulo="Em aberto" valor={formatarMoeda(totalAberto)} />
+                  <ValorTotal rotulo={comFiltro ? "Total do filtro" : "Total do período"} valor={formatarMoeda(totalFiltrado)} />
+                </div>
+              )}
               colunas={[
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
@@ -574,7 +587,7 @@ function ContasPagarCorpo({
         </ul>
 
         {folha && (
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 border-t border-surface-border" data-linha-folha>
+          <div className={cn("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 border-t border-surface-border", comStatus.length > 0 && "print:hidden")} data-linha-folha>
             <p className="font-medium text-ink">Folha de pagamento <span className="text-xs font-normal text-ink-muted">{folha.quantidade} {folha.quantidade === 1 ? "conta" : "contas"}</span></p>
             <p className="text-sm text-ink-muted tabular-nums"><strong className="text-ink">{formatarMoeda(folha.total)}</strong>{" · "}em aberto {formatarMoeda(folha.aberto)}</p>
           </div>
@@ -587,7 +600,8 @@ function ContasPagarCorpo({
           }}
           selecao={{ n: selecionados.size, naPagina: selecionadas.length, total: linhaTotal("TOTAL", totaisSelecao.TOTAL), linhas: CHAVES_PAGAR.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, totaisSelecao[k])) }}
         /></div>}
-        <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5">
+        {/* No papel, o total já saiu junto da última linha: esta faixa abria uma folha só para ela */}
+        <div className={cn("px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5", comStatus.length > 0 && "print:hidden")}>
           <div className="print:hidden"><Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" /></div>
           {comFiltro && (comStatus.length > 0 || folha) && (
             <p className="text-[13px] text-ink-muted" data-total-filtrado>

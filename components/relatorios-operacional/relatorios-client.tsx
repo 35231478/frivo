@@ -11,27 +11,49 @@ import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-ca
 import { ConteudoUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { AbasLink } from "@/components/ui/tabs";
 import { Dica } from "@/components/ui/dica";
-import { ABAS, hrefAba, hrefExportar, type AbaRelatorio } from "@/lib/relatorios-operacional/abas";
+import { ABAS, filtrosDaAba, hrefAba, hrefExportar, type AbaRelatorio, type ListaRelatorio, type ParamFiltro } from "@/lib/relatorios-operacional/abas";
+import type { PainelFormularios, PainelPontuacao } from "@/lib/relatorios-operacional/formularios-server";
+import type { PainelMapa } from "@/lib/relatorios-operacional/mapa-server";
+import type { PainelOrcamentos } from "@/lib/relatorios-operacional/orcamentos-server";
+import type { PainelOrdens } from "@/lib/relatorios-operacional/ordens-server";
 import type { OpcoesRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
 import type { ListaDoNumero, PainelAtividades, PainelAvaliacoes, PainelColaboradores } from "@/lib/relatorios-operacional/servidor";
 import { AbaAtividades } from "./aba-atividades";
 import { AbaAvaliacoes } from "./aba-avaliacoes";
 import { AbaColaboradores } from "./aba-colaboradores";
+import { AbaFormularios } from "./aba-formularios";
+import { AbaMapa } from "./aba-mapa";
+import { AbaOrcamentos } from "./aba-orcamentos";
+import { AbaOrdens } from "./aba-ordens";
+import { AbaPontuacao } from "./aba-pontuacao";
+import { AbaPrazos, type PainelPrazosNaTela } from "./aba-prazos";
 import { ListaNumero } from "./lista-numero";
 
 export type ConteudoRelatorio =
   | { tipo: "atividades"; painel: PainelAtividades }
   | { tipo: "avaliacoes"; painel: PainelAvaliacoes }
   | { tipo: "colaboradores"; painel: PainelColaboradores }
-  | { tipo: "lista"; titulo: string; lista: ListaDoNumero; porPagina: number };
+  | { tipo: "formularios"; painel: PainelFormularios }
+  | { tipo: "pontuacao"; painel: PainelPontuacao }
+  | { tipo: "mapa"; painel: PainelMapa }
+  | { tipo: "orcamentos"; painel: PainelOrcamentos }
+  | { tipo: "ordens"; painel: PainelOrdens }
+  | { tipo: "prazos"; painel: PainelPrazosNaTela; porPagina: number }
+  | { tipo: "lista"; qual: ListaRelatorio; titulo: string; lista: ListaDoNumero; porPagina: number };
 
-/** O Cumprimento de prazos, na tela dele até virar a aba Prazos */
-export const HREF_PRAZOS = "/ordens/cumprimento?voltar=operacional";
+/** O que a data do período é em cada aba, quando não é a da atividade */
+const DICA_PERIODO: Partial<Record<AbaRelatorio, string>> = {
+  orcamentos: "Pelo dia da aprovação ou da recusa do orçamento.",
+  prazos: "Pela abertura do chamado; sem chamado, pela criação da OS.",
+};
 
 const BOTAO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt disabled:opacity-60";
 
-export function RelatoriosClient({ aba, periodo, opcoes, conteudo, podeExportar, abreOs, soDele }: {
-  aba: AbaRelatorio; periodo: PeriodoTela; opcoes: OpcoesRelatorio; conteudo: ConteudoRelatorio; podeExportar: boolean;
+export function RelatoriosClient({ aba, abas, periodo, opcoes, conteudo, podeExportar, abreOs, soDele }: {
+  aba: AbaRelatorio;
+  /** As abas de quem vê (lib/relatorios-operacional/acesso) */
+  abas: AbaRelatorio[];
+  periodo: PeriodoTela; opcoes: OpcoesRelatorio; conteudo: ConteudoRelatorio; podeExportar: boolean;
   /** OS › Visualizar: as linhas abrem a OS */
   abreOs: boolean;
   /** O técnico, que vê só o que é dele: sem o filtro Colaborador */
@@ -48,11 +70,16 @@ export function RelatoriosClient({ aba, periodo, opcoes, conteudo, podeExportar,
   const filtro = (id: string, label: string, vazio: string, ops: { value: string; label: string }[]): FiltroDef => ({
     id, label, params: [id], etiqueta: () => `${label}: ${rotulo(ops, sp[id])}`, render: () => <FiltroSelectUrl param={id} vazio={vazio} opcoes={ops} rotulo={label} />,
   });
-  const filtros: FiltroDef[] = [
-    filtro("clienteId", "Cliente", "Todos os clientes", opcoes.clientes),
-    ...(soDele ? [] : [filtro("tecnicoId", "Colaborador", "Todos os colaboradores", opcoes.colaboradores)]),
-    filtro("tipoOsId", "Tipo de OS", "Todos os tipos", opcoes.tipos),
-  ];
+  const FILTROS: Record<ParamFiltro, () => FiltroDef> = {
+    clienteId: () => filtro("clienteId", "Cliente", "Todos os clientes", opcoes.clientes),
+    tecnicoId: () => filtro("tecnicoId", "Colaborador", "Todos os colaboradores", opcoes.colaboradores),
+    tipoOsId: () => filtro("tipoOsId", "Tipo de OS", "Todos os tipos", opcoes.tipos),
+    vendedorId: () => filtro("vendedorId", "Vendedor", "Todos os vendedores", opcoes.vendedores),
+    contratoId: () => filtro("contratoId", "Contrato", "Todos os contratos", opcoes.contratos),
+  };
+  // Quem só vê o que é dele não escolhe colaborador nem vendedor
+  const escolhe: Partial<Record<ParamFiltro, boolean>> = { tecnicoId: !soDele, vendedorId: opcoes.vendedores.length > 0 };
+  const filtros = filtrosDaAba(aba).filter((f) => escolhe[f] ?? true).map((f) => FILTROS[f]());
 
   return (
     <div className="space-y-3">
@@ -73,17 +100,23 @@ export function RelatoriosClient({ aba, periodo, opcoes, conteudo, podeExportar,
           </button>
         </div>
       </div>
-      <AbasLink rotulo="Relatórios" active={aba} tabs={[...ABAS.map((a) => ({ id: a.id, label: a.label, href: hrefAba(a.id, sp) })), { id: "prazos", label: "Prazos", href: HREF_PRAZOS }]} />
+      <AbasLink rotulo="Relatórios" active={aba} tabs={ABAS.filter((a) => abas.includes(a.id)).map((a) => ({ id: a.id, label: a.label, href: hrefAba(a.id, sp) }))} />
       <div className="flex flex-wrap items-end gap-2" data-barra-periodo>
-        <BarraPeriodo periodo={periodo} navegar={trocarPeriodo} permitirTodos seteDias className="flex-1 sm:flex-none" />
+        <BarraPeriodo periodo={periodo} navegar={trocarPeriodo} permitirTodos seteDias dica={DICA_PERIODO[aba]} className="flex-1 sm:flex-none" />
         <BotaoFiltros tela="relatorios-operacional" filtros={filtros} navegar={navegar} />
       </div>
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
       <ConteudoUrl className={cn(atualizando && "opacity-60")}>
-        {conteudo.tipo === "lista" ? <ListaNumero aba={aba} sp={sp} titulo={conteudo.titulo} lista={conteudo.lista} porPagina={conteudo.porPagina} abreOs={abreOs} />
+        {conteudo.tipo === "lista" ? <ListaNumero aba={aba} sp={sp} qual={conteudo.qual} titulo={conteudo.titulo} lista={conteudo.lista} porPagina={conteudo.porPagina} abreOs={abreOs} />
           : conteudo.tipo === "atividades" ? <AbaAtividades painel={conteudo.painel} sp={sp} />
             : conteudo.tipo === "avaliacoes" ? <AbaAvaliacoes painel={conteudo.painel} sp={sp} abreOs={abreOs} />
-              : <AbaColaboradores painel={conteudo.painel} sp={sp} />}
+              : conteudo.tipo === "colaboradores" ? <AbaColaboradores painel={conteudo.painel} sp={sp} />
+                : conteudo.tipo === "formularios" ? <AbaFormularios painel={conteudo.painel} sp={sp} abreOs={abreOs} />
+                  : conteudo.tipo === "pontuacao" ? <AbaPontuacao painel={conteudo.painel} sp={sp} />
+                    : conteudo.tipo === "mapa" ? <AbaMapa painel={conteudo.painel} sp={sp} />
+                      : conteudo.tipo === "orcamentos" ? <AbaOrcamentos painel={conteudo.painel} sp={sp} />
+                        : conteudo.tipo === "ordens" ? <AbaOrdens painel={conteudo.painel} sp={sp} />
+                          : <AbaPrazos painel={conteudo.painel} sp={sp} abreOs={abreOs} podeExportar={podeExportar} porPagina={conteudo.porPagina} />}
       </ConteudoUrl>
     </div>
   );

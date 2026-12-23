@@ -26,7 +26,7 @@
  */
 import { atendimentoDaOs, type SituacaoAtendimento } from "@/lib/atendimento/prazo";
 import {
-  atrasoPorCausaDoCliente, execucaoNoPrazo, haAtrasoParaJustificar, rotuloMotivoAtraso, type OsParaAtraso,
+  atrasoPorCausaDoCliente, execucaoNoPrazo, haAtrasoParaJustificar, rotuloMotivoAtraso, situacaoPrazoExecucao, type OsParaAtraso,
 } from "@/lib/os/prazo-execucao";
 
 /* ───────── os quatro estados ───────── */
@@ -123,6 +123,41 @@ export function haDescumprimentoParaJustificar(os: OsComPrazos, agora: Date = ne
   return PRAZOS.some((p) => estados[p] === "DESCUMPRIDO") || haAtrasoParaJustificar(os, agora);
 }
 
+/* ───────── a situação de cada prazo (a aba Prazos dos Relatórios do Operacional) ───────── */
+
+/**
+ * O MESMO estado, dito com mais detalhe: separa o que ainda corre (dentro do prazo, em risco), o que estourou sem
+ * terminar e o que terminou fora. Nunca é uma segunda conta: `ESTADO_DA_SITUACAO` leva cada uma ao estado do relatório,
+ * e o teste confere as duas saídas para a mesma OS.
+ */
+export const SITUACOES_PRAZO = ["NO_PRAZO", "EM_RISCO", "VIOLADO", "CONCLUIDO", "CONCLUIDO_VIOLADO", "CAUSA_CLIENTE", "SEM_REGISTRO"] as const;
+export type SituacaoPrazoRelatado = (typeof SITUACOES_PRAZO)[number];
+
+export const ROTULO_SITUACAO_PRAZO: Record<SituacaoPrazoRelatado, string> = {
+  NO_PRAZO: "Dentro do prazo", EM_RISCO: "Em risco", VIOLADO: "Violado", CONCLUIDO: "Concluído no prazo", CONCLUIDO_VIOLADO: "Concluído com violação",
+  CAUSA_CLIENTE: "Causa do cliente", SEM_REGISTRO: "Sem registro",
+};
+export const ESTADO_DA_SITUACAO: Record<SituacaoPrazoRelatado, EstadoCumprimento | null> = {
+  NO_PRAZO: null, EM_RISCO: null, VIOLADO: "DESCUMPRIDO", CONCLUIDO: "CUMPRIDO", CONCLUIDO_VIOLADO: "DESCUMPRIDO", CAUSA_CLIENTE: "CAUSA_CLIENTE", SEM_REGISTRO: "SEM_REGISTRO",
+};
+
+const DO_ATENDIMENTO: Record<SituacaoAtendimento, SituacaoPrazoRelatado | null> = {
+  SEM_PRAZO: null, NO_PRAZO: "NO_PRAZO", VENCENDO: "EM_RISCO", ESTOURADO: "VIOLADO", CUMPRIDO: "CONCLUIDO", CUMPRIDO_FORA: "CONCLUIDO_VIOLADO", SEM_REGISTRO: "SEM_REGISTRO",
+};
+
+/** O prazo de execução: quem decide é a regra única (`execucaoNoPrazo`); o que ainda corre vence hoje (em risco) ou depois */
+function situacaoDaExecucao(os: OsParaAtraso, agora: Date): SituacaoPrazoRelatado | null {
+  const noPrazo = execucaoNoPrazo(os, agora);
+  if (noPrazo !== null) return noPrazo ? "CONCLUIDO" : os.status === "CONCLUIDA" ? "CONCLUIDO_VIOLADO" : "VIOLADO";
+  const { situacao } = situacaoPrazoExecucao(os, agora); // encerrada: CUMPRIDO aqui quer dizer só que não corre mais
+  return situacao === "NO_PRAZO" ? "NO_PRAZO" : situacao === "VENCE_HOJE" ? "EM_RISCO" : null;
+}
+
+const situacoesDosPrazos = (os: OsComPrazos, agora: Date): Record<PrazoRelatado, SituacaoPrazoRelatado | null> => {
+  const { comparecer, resolver } = atendimentoDaOs(os, agora);
+  return { comparecer: DO_ATENDIMENTO[comparecer.situacao], resolver: DO_ATENDIMENTO[resolver.situacao], execucao: situacaoDaExecucao(os, agora) };
+};
+
 /* ───────── uma linha do relatório ───────── */
 
 /** Os três prazos de uma OS, cada um no seu estado (ou `null` quando não há o que relatar). */
@@ -138,6 +173,8 @@ export interface LinhaCumprimento {
   comparecer: EstadoCumprimento | null;
   resolver: EstadoCumprimento | null;
   execucao: EstadoCumprimento | null;
+  /** Os mesmos três, com o que ainda corre e o que terminou fora do prazo separados */
+  situacoes: Record<PrazoRelatado, SituacaoPrazoRelatado | null>;
   /** O motivo que a gestão gravou ao justificar o atraso (PR 2), quando há */
   justificativa: string | null;
   /** O motivo por extenso, pronto para a tela e o papel ("Acesso ao local negado"); "" quando não há */
@@ -155,6 +192,9 @@ export interface LinhaCumprimento {
  */
 const comPausa = (e: EstadoCumprimento | null, pausa: boolean): EstadoCumprimento | null =>
   pausa && e === "DESCUMPRIDO" ? "CAUSA_CLIENTE" : e;
+/** A mesma pausa, na situação */
+const situacaoComPausa = (s: SituacaoPrazoRelatado | null, pausa: boolean): SituacaoPrazoRelatado | null =>
+  s && comPausa(ESTADO_DA_SITUACAO[s], pausa) === "CAUSA_CLIENTE" ? "CAUSA_CLIENTE" : s;
 
 /**
  * Portal, rodada 3 (PR 3): o CÓDIGO do motivo quando o gestor marcou o atraso da OS como causa do cliente (null nos
@@ -172,6 +212,7 @@ export function linhaDoCumprimento(os: OsDoCumprimento, agora: Date = new Date()
   // a marcação explícita do gestor (lib/os/prazo-execucao): nunca o motivo sozinho, nunca o texto livre.
   // Pela mesma porta da conformidade do portal: há motivo da causa do cliente só quando a marcação vale
   const pausa = motivoDaCausaDoCliente(os) !== null;
+  const situacoes = situacoesDosPrazos(os, agora);
   return {
     id: os.id,
     numero: os.chamadoNumero || os.numero,
@@ -182,6 +223,9 @@ export function linhaDoCumprimento(os: OsDoCumprimento, agora: Date = new Date()
     comparecer: comPausa(estados.comparecer, pausa),
     resolver: comPausa(estados.resolver, pausa),
     execucao: comPausa(estados.execucao, pausa),
+    situacoes: {
+      comparecer: situacaoComPausa(situacoes.comparecer, pausa), resolver: situacaoComPausa(situacoes.resolver, pausa), execucao: situacaoComPausa(situacoes.execucao, pausa),
+    },
     justificativa: os.atrasoJustificadoMotivo || null,
     motivo: rotuloMotivoAtraso(os.atrasoJustificadoMotivo),
   };
@@ -268,6 +312,58 @@ export function resumoCumprimento(linhas: LinhaCumprimento[]): ResumoCumprimento
   const execucao = contar(linhas.map((l) => l.execucao));
   const geral = contar(linhas.flatMap((l) => [l.comparecer, l.resolver, l.execucao]));
   return { comparecer, resolver, execucao, geral, linhas: linhas.length };
+}
+
+/* ───────── a aba Prazos: o que cada número soma e a lista que ele abre ───────── */
+
+/** A linha tem algum prazo, decidido ou ainda correndo? É a tabela da aba Prazos */
+export const linhaComPrazo = (l: LinhaCumprimento) => PRAZOS.some((p) => l.situacoes[p] !== null);
+
+/** Quantos prazos em cada situação */
+export function contarSituacoes(linhas: readonly LinhaCumprimento[], prazo: PrazoRelatado): Record<SituacaoPrazoRelatado, number> {
+  const c = Object.fromEntries(SITUACOES_PRAZO.map((s) => [s, 0])) as Record<SituacaoPrazoRelatado, number>;
+  for (const l of linhas) { const s = l.situacoes[prazo]; if (s) c[s]++; }
+  return c;
+}
+
+/** Os recortes que juntam situações: os que contam no percentual, e os que têm um motivo a dizer */
+export const GRUPOS_SITUACAO = {
+  MEDIDOS: ["CONCLUIDO", "VIOLADO", "CONCLUIDO_VIOLADO"],
+  VIOLADOS: ["VIOLADO", "CONCLUIDO_VIOLADO", "CAUSA_CLIENTE"],
+} as const satisfies Record<string, readonly SituacaoPrazoRelatado[]>;
+export type RecorteSituacao = SituacaoPrazoRelatado | keyof typeof GRUPOS_SITUACAO;
+export const lerSituacaoPrazo = (v: string | null | undefined): RecorteSituacao | null =>
+  [...SITUACOES_PRAZO, "MEDIDOS" as const, "VIOLADOS" as const].find((s) => s === v) ?? null;
+export const lerPrazo = (v: string | null | undefined): PrazoRelatado | null => PRAZOS.find((p) => p === v) ?? null;
+export const ROTULO_RECORTE_SITUACAO: Record<RecorteSituacao, string> = { ...ROTULO_SITUACAO_PRAZO, MEDIDOS: "Medidos", VIOLADOS: "Com violação" };
+
+/** Os cinco cartões da aba, na ordem do Field, e os dois que ficam à parte, fora do percentual */
+export const SITUACOES_CARTAO = ["NO_PRAZO", "EM_RISCO", "VIOLADO", "CONCLUIDO", "CONCLUIDO_VIOLADO"] as const satisfies readonly SituacaoPrazoRelatado[];
+export const SITUACOES_A_PARTE = ["CAUSA_CLIENTE", "SEM_REGISTRO"] as const satisfies readonly SituacaoPrazoRelatado[];
+/** Os prazos com violação de uma contagem: o total que os motivos explicam */
+export const comViolacao = (c: Record<SituacaoPrazoRelatado, number>) => GRUPOS_SITUACAO.VIOLADOS.reduce((n, s) => n + c[s], 0);
+
+/** O descumprido que a gestão ainda não justificou */
+export const SEM_MOTIVO = "SEM";
+
+/** A linha está na lista do número? Sem o prazo, vale qualquer um dos três */
+export function linhaNoRecorte(l: LinhaCumprimento, r: { prazo: PrazoRelatado | null; situacao: RecorteSituacao | null; motivo: string | null }): boolean {
+  if (r.motivo && (l.justificativa ?? SEM_MOTIVO) !== r.motivo) return false;
+  if (!r.situacao) return r.prazo ? l.situacoes[r.prazo] !== null : linhaComPrazo(l);
+  const valem: readonly SituacaoPrazoRelatado[] = r.situacao === "MEDIDOS" || r.situacao === "VIOLADOS" ? GRUPOS_SITUACAO[r.situacao] : [r.situacao];
+  return (r.prazo ? [r.prazo] : PRAZOS).some((p) => { const s = l.situacoes[p]; return s !== null && valem.includes(s); });
+}
+
+/** Os motivos dos prazos violados, do mais frequente para o menos. Os por causa do cliente entram: são eles que têm motivo. */
+export function motivosDeViolacao(linhas: readonly LinhaCumprimento[], prazo: PrazoRelatado, maximo = 10): { motivo: string; rotulo: string; quantas: number }[] {
+  const c = new Map<string, { motivo: string; rotulo: string; quantas: number }>();
+  for (const l of linhas) {
+    if (!linhaNoRecorte(l, { prazo, situacao: "VIOLADOS", motivo: null })) continue;
+    const motivo = l.justificativa ?? SEM_MOTIVO;
+    const m = c.get(motivo);
+    if (m) m.quantas++; else c.set(motivo, { motivo, rotulo: l.motivo || "Sem justificativa", quantas: 1 });
+  }
+  return [...c.values()].sort((a, b) => b.quantas - a.quantas || a.rotulo.localeCompare(b.rotulo, "pt-BR")).slice(0, maximo);
 }
 
 /* ───────── o que a tela e o PDF dizem ───────── */

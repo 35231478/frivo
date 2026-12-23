@@ -1,5 +1,6 @@
 "use client";
 
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -225,7 +226,8 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   const podeLapis = podeEditar && !d.naoEditar;
   async function gravar(campos: Record<string, unknown>, aviso: string): Promise<string | null> {
     try {
-      const res = await fetch(`/api/contas-pagar/${d.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(campos) });
+      const antes = { descricao: d.descricao, observacao: d.observacao ?? "", categoriaId: d.categoriaId, centroCustoId: d.centroCustoId };
+      const res = await gravarConferindoMudanca(`/api/contas-pagar/${d.id}`, { ...campos, antes });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) return j.erro ?? "Não foi possível salvar. Tente de novo.";
       toast(aviso, "sucesso");
