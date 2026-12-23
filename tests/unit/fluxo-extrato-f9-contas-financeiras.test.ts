@@ -120,7 +120,9 @@ describe("Schema do cadastro (lib/cadastros/registro)", async () => {
 describe("As telas", () => {
   it("o servidor confere os três passos com o tipo, limpa o que não vale e confere a conta que paga o cartão na empresa", () => {
     const e = ler("lib/cadastros/especificos.ts");
-    expect(e).toMatch(/if \(!ehTipoConta\(dados\.tipo\)\) return \{ dados \};/);
+    // caçada FI2-2: sem o tipo, a conta que paga o cartão não passa mais sem conferência
+    expect(e).toMatch(/if \(!ehTipoConta\(dados\.tipo\)\) \{/);
+    expect(e).toMatch(/const erro = await conferirContaPagamento\(String\(dados\.contaPagamentoId\), empresaId, existente\);/);
     expect(e).toMatch(/const d = limparParaTipo\(dados\.tipo, dados\);/);
     expect(e).toMatch(/errosDaConta\(d as DadosConta, hojeBR\(\)\)/);
     expect(e).toMatch(/prisma\.contaBancaria\.findFirst\(\{ where: \{ id, empresaId \}, select: \{ tipo: true, ativo: true \} \}\)/);
@@ -164,7 +166,7 @@ describe("As telas", () => {
     const v = ler("components/financeiro/extrato-view.tsx");
     expect(v).toMatch(/periodo=\{travada \? undefined : <BarraPeriodo/);
     expect(v).toMatch(/campos=\{travada \? undefined : <SeletorContas/);
-    expect(v).toMatch(/sp\.set\("contas", travada\);/);
+    expect(v).toMatch(/sp\.set\("travada", travada\);/);
   });
 
   it("o topo do detalhe: seletor de conta, Ações da conta com as duas do F9, o mês e o Saldo atual no Frivo", () => {

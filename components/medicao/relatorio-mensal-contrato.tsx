@@ -17,7 +17,7 @@ export function RelatorioMensalContratoResumo({ dados }: { dados: RelatorioMensa
           <ClipboardList className="w-4 h-4" /> Movimentação do contrato {dados.contratoNumero} — {ref}
         </p>
         {dados.valorMensal != null && (
-          <p className="text-xs text-ink-muted">Mensalidade do contrato: <strong className="text-ink">{formatarMoeda(dados.valorMensal)}</strong></p>
+          <p className="text-xs text-ink-muted">{dados.cobrancaPeriodica ? "Cobrança" : "Mensalidade"} do contrato: <strong className="text-ink">{formatarMoeda(dados.valorMensal)}</strong></p>
         )}
       </div>
 
@@ -40,7 +40,7 @@ export function RelatorioMensalContratoResumo({ dados }: { dados: RelatorioMensa
                   <tbody>
                     {os.linhas.map((l, i) => (
                       <tr key={i} className="border-t border-surface-border/60">
-                        <td className="py-1 pr-2 text-ink">{l.descricao}</td>
+                        <td className="py-1 pr-2 text-ink [overflow-wrap:anywhere]">{l.descricao}</td>
                         <td className="py-1 pr-2 text-right text-ink-muted whitespace-nowrap">{l.quantidade}×</td>
                         <td className="py-1 text-right whitespace-nowrap">
                           {l.valorTotal != null

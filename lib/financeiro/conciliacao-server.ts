@@ -13,6 +13,7 @@
  * Uma linha CONCILIADO cujo lançamento do Frivo deixou de valer (recebimento ou pagamento estornado, conta cancelada
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
  */
+import { SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -463,7 +464,11 @@ async function ligarChave(
  * fecha, nada fica.
  */
 export async function conciliar(
-  p: { empresaId: string; usuarioId: string | null; itemId: string; chave?: string; chaves?: string[]; ajuste?: AjusteConciliacao | null },
+  p: {
+    empresaId: string; usuarioId: string | null; itemId: string; chave?: string; chaves?: string[]; ajuste?: AjusteConciliacao | null;
+    /** Caçada CO-1: as rotas passam o que a pessoa pode lançar; false recusa a conta em aberto daquele lado */
+    podeReceber?: boolean; podePagar?: boolean;
+  },
   agora = new Date(), db: typeof prisma = prisma,
 ): Promise<Resultado<{ itemId: string }>> {
   const chaves = p.chaves ?? (p.chave ? [p.chave] : []);
@@ -471,6 +476,9 @@ export async function conciliar(
   if (new Set(chaves).size !== chaves.length) return falha(400, MSG_F11.repetido);
   const alvos = chaves.map(lerChave);
   if (alvos.some((a) => !a)) return falha(400, MSG.parNaoEncontrado);
+  // Caçada CO-1: a conta em aberto ganha a baixa aqui; sem o poder de lançar daquele lado, só o lançamento já baixado
+  if (p.podeReceber === false && alvos.some((a) => a!.origem === "RECEBER_ABERTA")) return falha(403, SEM_PERMISSAO_RECEITA_CONCILIACAO);
+  if (p.podePagar === false && alvos.some((a) => a!.origem === "PAGAR_ABERTA")) return falha(403, SEM_PERMISSAO_DESPESA_CONCILIACAO);
   // Revisar valores: a diferença vai para a (única) conta em aberto escolhida, ligada por último
   const abertas = alvos.filter((a) => a!.origem === "RECEBER_ABERTA" || a!.origem === "PAGAR_ABERTA");
   if (p.ajuste && abertas.length !== 1) return falha(409, MSG_REVISAR.umaAberta);
@@ -494,11 +502,11 @@ export async function conciliar(
  * Lote do Conciliar (a barra de seleção): cada par na sua transação; o que não der, volta com o motivo e não segura
  * os outros.
  */
-export async function conciliarLote(p: { empresaId: string; usuarioId: string | null; pares: { itemId: string; chave: string }[] }, agora = new Date(), db: typeof prisma = prisma) {
+export async function conciliarLote(p: { empresaId: string; usuarioId: string | null; pares: { itemId: string; chave: string }[]; podeReceber?: boolean; podePagar?: boolean }, agora = new Date(), db: typeof prisma = prisma) {
   const feitos: string[] = [];
   const falhas: { itemId: string; erro: string }[] = [];
   for (const par of p.pares) {
-    const r = await conciliar({ empresaId: p.empresaId, usuarioId: p.usuarioId, itemId: par.itemId, chave: par.chave }, agora, db);
+    const r = await conciliar({ empresaId: p.empresaId, usuarioId: p.usuarioId, itemId: par.itemId, chave: par.chave, podeReceber: p.podeReceber, podePagar: p.podePagar }, agora, db);
     if (r.ok) feitos.push(par.itemId); else falhas.push({ itemId: par.itemId, erro: r.erro });
   }
   return { feitos, falhas };
@@ -518,11 +526,14 @@ export interface DadosNovoLancamento {
  * Novo lançamento a partir da linha do banco: a receita (com o cliente) ou a despesa, já recebida ou paga na data,
  * no valor e na conta da linha, e já conciliada. Valor, data e conta nunca são digitados: vêm do banco.
  */
-export async function novoLancamento(p: { empresaId: string; usuarioId: string | null; itemId: string; dados: DadosNovoLancamento }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; contaId: string }>> {
+export async function novoLancamento(p: { empresaId: string; usuarioId: string | null; itemId: string; dados: DadosNovoLancamento; podeReceber?: boolean; podePagar?: boolean }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; contaId: string }>> {
   const d = p.dados;
   const previa = await db.extratoItem.findFirst({ where: { id: p.itemId, empresaId: p.empresaId }, select: { valor: true } });
   if (!previa) return falha(404, MSG.itemNaoEncontrado);
   const entrada = cent(previa.valor) > 0;
+  // Caçada CO-1: o Novo lançamento cria a conta e a baixa; conciliar sozinho não dá esse poder
+  if (entrada && p.podeReceber === false) return falha(403, SEM_PERMISSAO_RECEITA_CONCILIACAO);
+  if (!entrada && p.podePagar === false) return falha(403, SEM_PERMISSAO_DESPESA_CONCILIACAO);
   const campos: Record<string, string> = {};
   if (!d.descricao?.trim()) campos.descricao = MSG.descricao;
   if (!d.categoriaId) campos.categoriaId = MSG.categoria;

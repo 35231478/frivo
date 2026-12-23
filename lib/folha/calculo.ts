@@ -86,7 +86,8 @@ export interface CustoColaborador {
 }
 
 const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
-export const centavos = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+/** Em centavos, meio centavo para cima (a folga segura o ponto flutuante: 1,5 × 13,35 = 20,025 → 20,03) */
+export const centavos = (v: number) => Math.round(v * 100 + (v >= 0 ? 1e-7 : -1e-7)) / 100;
 
 export function somaPercentuais(itens: ItemEncargo[]) {
   return centavos(itens.reduce((s, i) => s + n(i.percentual), 0));

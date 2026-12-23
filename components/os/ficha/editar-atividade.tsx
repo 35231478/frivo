@@ -86,6 +86,10 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
     classificacaoId: a.classificacao?.id ?? a.classificacaoId ?? "",
   });
   const [execucao, setExecucao] = useState<ValorExecucao>(() => valorExecucaoDaAtividade(a));
+  // VO-40: o que a tela abriu, para mandar só o que mudou (outra pessoa pode ter trocado a equipe ou a data enquanto
+  // esta tela estava aberta; mandar tudo de novo desfazia a troca dela sem aviso)
+  const [inicialF] = useState(() => f);
+  const [inicialExecucao] = useState(() => JSON.stringify(corpoExecucao(valorExecucaoDaAtividade(a))));
   const [maisCampos, setMaisCampos] = useState(false);
   const [horaRuim, setHoraRuim] = useState<string | null>(null);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
@@ -117,16 +121,25 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
     if (horaRuim) { setErro(horaRuim); return; }
     setSalvando(true); setErro("");
     try {
-      const corpo: Record<string, unknown> = {
-        titulo: f.titulo.trim(), tipoOsId: f.tipoOsId, ...corpoExecucao(execucao),
-        dataAgendada: f.dataAgendada, prazo: f.prazo, duracaoMin: f.duracaoMin ? Number(f.duracaoMin) : null, observacao: f.observacao,
-      };
+      // VO-40: só os campos que mudaram nesta tela. A equipe vai também quando o tipo de OS muda (a competência dos
+      // colaboradores é conferida contra o tipo).
+      const corpo: Record<string, unknown> = {};
+      const mudou = (k: keyof typeof f) => f[k] !== inicialF[k];
+      if (mudou("titulo")) corpo.titulo = f.titulo.trim();
+      if (mudou("tipoOsId")) corpo.tipoOsId = f.tipoOsId;
+      const exec = corpoExecucao(execucao);
+      if (mudou("tipoOsId") || JSON.stringify(exec) !== inicialExecucao) Object.assign(corpo, exec);
+      if (mudou("dataAgendada")) corpo.dataAgendada = f.dataAgendada;
+      if (mudou("prazo")) corpo.prazo = f.prazo;
+      if (mudou("duracaoMin")) corpo.duracaoMin = f.duracaoMin ? Number(f.duracaoMin) : null;
+      if (mudou("observacao")) corpo.observacao = f.observacao;
       if (f.classificacaoId !== (a.classificacao?.id ?? a.classificacaoId ?? "")) corpo.classificacaoId = f.classificacaoId || null;
       if (f.status !== a.status && podeStatus) corpo.status = f.status;
       // os horários e a conclusão só vão quando a situação tem (a API confere de novo)
       if (iniciada && f.iniciadaEm !== iso(a.iniciadaEm)) corpo.iniciadaEm = f.iniciadaEm || null;
       if (concluida && f.concluidaEm !== iso(a.concluidaEm)) corpo.concluidaEm = f.concluidaEm || null;
       if (concluida && f.relatorioConclusao !== (a.relatorioConclusao ?? "")) corpo.relatorioConclusao = f.relatorioConclusao || null;
+      if (!Object.keys(corpo).length) { onSalvo(); return; }
       const res = await fetch(`/api/ordens/${osId}/atividades/${a.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar."); return; }

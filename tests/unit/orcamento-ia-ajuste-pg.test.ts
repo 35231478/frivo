@@ -193,7 +193,8 @@ describe.skipIf(!URL_PG)("ajuste pela conversa, versões e margem que fecha (Pos
       depois: expect.objectContaining({ descricao: "Condensadora 24.000 BTU/h inverter", valorUnitario: 3300 }) })]);
     expect(a.previa.totalDepois).toBe(a.previa.totalAntes - 400);
     expect(a.previa.depois).toBeUndefined(); // o retrato (com custo) não vai à tela
-    expect(JSON.stringify(a)).not.toMatch(/2400|2600|custo/i);
+    // Sem os ids: o sorteado pode conter "2400" por acaso (cmxzasb24000b…) e não é custo
+    expect(JSON.stringify(a).replace(/"c[a-z0-9]{24}"/g, '"id"')).not.toMatch(/2400|2600|custo/i);
     // a prévia não mexe no orçamento
     expect(await linhasDoO1()).toEqual(antes);
 

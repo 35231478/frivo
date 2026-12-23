@@ -68,8 +68,9 @@ function BotaoCopiar({ texto, titulo, dados }: { texto: string; titulo: string; 
 }
 
 /** O lápis do cadastro (o de hoje), no quadrado do Field */
+/** A moldura do lápis some junto com ele (empty:hidden): sem a permissão de editar o cadastro, não fica um quadrado vazio */
 function LapisQuadrado({ children }: { children: ReactNode }) {
-  return <span className="shrink-0 w-10 h-10 rounded-lg border border-acento text-acento bg-white inline-flex items-center justify-center [&_button]:text-acento">{children}</span>;
+  return <span className="shrink-0 w-10 h-10 rounded-lg border border-acento text-acento bg-white inline-flex empty:hidden items-center justify-center [&_button]:text-acento">{children}</span>;
 }
 
 /** Resumo da OS com a IA (parte 7): components/os/ficha/resumo-os */

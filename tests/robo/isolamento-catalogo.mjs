@@ -1,0 +1,23 @@
+// ROBÔ DE ISOLAMENTO: nomes combinados entre o seed (seed-isolamento.ts) e o robô (isolamento.mjs). Nada aqui é real.
+
+/** As duas empresas fictícias (CNPJ de teste, dígitos válidos). */
+export const CANARIOS = { A: { cnpj: "34028316000103" }, B: { cnpj: "33000167000101" } };
+
+/** Um usuário por perfil. `preset` = o perfil pronto de lib/permissoes.ts; NADA = nenhuma permissão. */
+export const PERFIS_CANARIO = [
+  { id: "administrador", nome: "Administrador", preset: "TUDO" },
+  { id: "gestor", nome: "Gestor", preset: "SUPERVISOR" },
+  { id: "financeiro", nome: "Financeiro", preset: "FINANCEIRO" },
+  { id: "atendente", nome: "Atendente", preset: "ADMINISTRATIVO" },
+  { id: "auxiliar", nome: "Auxiliar", preset: "AUXILIAR" },
+  { id: "tecnico", nome: "Técnico", preset: "TECNICO" },
+  { id: "contador", nome: "Contador", preset: "CONTADOR" },
+  { id: "semnada", nome: "Sem permissão", preset: "NADA" },
+];
+
+/** @param {"A" | "B"} k @param {string} perfil */
+export const emailCanario = (k, perfil) => `${perfil}.${k.toLowerCase()}@canario.exemplo`;
+/** @param {"A" | "B"} k @param {string} modelo */
+export const idCanario = (k, modelo) => `can${k.toLowerCase()}0${modelo}`;
+/** @param {"A" | "B"} k */
+export const marcaCanario = (k) => `CANARIO_${k}`;

@@ -31,6 +31,7 @@ import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { configConferencia, conferenciaDaOs, conferentesDaEmpresa } from "@/lib/materiais/conferencia-server";
 import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia";
 import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
+import { faturaSemValor, orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
@@ -125,7 +126,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
           orcamento: {
             select: {
               id: true, codigo: true, nome: true, status: true, totalGeral: true,
-              criadoEm: true, validadeEm: true, tokenPublico: true,
+              criadoEm: true, validadeEm: true, tokenPublico: true, vendedorId: true,
             },
           },
         },
@@ -143,12 +144,14 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
 
   // A aba Financeiro recebe as medições OFICIAIS da OS (deduplicadas), não mais a OsMedicao interna
   const vistas = new Set<string>();
-  const medicoesDaOs = os.medicaoItens
+  const medicoesDaOs = (veCobrancaDaOs(session.user) ? os.medicaoItens : [])
     .map((mi) => mi.medicao)
     .filter((m) => (vistas.has(m.id) ? false : (vistas.add(m.id), true)));
 
   const u = session.user;
   const veFinanceiro = pode(u.permissoes, "financeiro", "visualizar", u.role);
+  // Os valores da cobrança (medições, contas, faturado e saldo) só saem do servidor para quem vê a cobrança
+  const veCobranca = veCobrancaDaOs(u);
   // Tudo o que depende só da OS sai junto (docs/performance-abertura-telas.md). Eram cerca de 25 leituras uma depois da
   // outra: com o banco a 2 ms de ida e volta, a OS levava perto de 2 s para aparecer. Cada leitura continua igual à de
   // antes (o mesmo filtro, a mesma tolerância com .catch); só não espera mais a anterior terminar.
@@ -168,7 +171,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     // entre si, junto com o resto)
     (async () => {
       // Faturar: a OS já está numa fatura/medição viva (direto, relatório ou o orçamento de origem)? Nunca oferece de novo
-      const fatura = await osJaFaturada(os.id);
+      const faturaDaOs = await osJaFaturada(os.id);
+      const fatura = veCobranca ? faturaDaOs : faturaSemValor(faturaDaOs);
       const [notaEmitida, faturamentoOs] = await Promise.all([
         // Trava das linhas (registro fechado): a tela também precisa saber se há nota emitida
         osTemNotaEmitida(os.id, fatura?.id),
@@ -181,7 +185,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       const nadaACobrar = os.status === "CONCLUIDA" && !fatura && (
         faturamento ? faturamento.total <= 0 && faturamento.faturas.length === 0
           : !!os.contrato && (await itensFaturaveisDaOs(os.id).then(({ itens, adicionais }) => itens.length === 0 && adicionais.length === 0)));
-      return { fatura, notaEmitida, faturamento, nadaACobrar };
+      return { fatura: veCobranca ? fatura : faturaSemValor(fatura), notaEmitida, faturamento, nadaACobrar };
     })(),
     // E4.2: a amarra da empresa (a central mostra "não conclui sem isso" quando ligada)
     prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true, orcamentoCobrancaMateriais: true, conversaOsAtiva: true, osAndamentoAoVivo: true } }),
@@ -234,7 +238,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento, nadaACobrar, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,

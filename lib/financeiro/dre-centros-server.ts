@@ -10,9 +10,12 @@ import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { categoriasDePerda, movimentosDePerda } from "@/lib/financeiro/perdas-dre";
 import { perdasDoPeriodo } from "@/lib/financeiro/perdas-dre-server";
 import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
+import { gruposDreDaEmpresa } from "@/lib/financeiro/grupos-dre-server";
+import { categoriasDosGruposDre } from "@/lib/financeiro/grupos-dre";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { categoriasDeRetencao, movimentosDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
+import { categoriasDeEncargo } from "@/lib/financeiro/encargos-baixa";
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
 import type { MovimentoDre } from "@/lib/financeiro/dre";
 import { dividirPeloRateio, montarDreCentros, type DreCentros } from "@/lib/financeiro/dre-centros";
@@ -96,6 +99,8 @@ export async function movimentosCompetencia(empresaId: string, dias: { de: strin
         origem: { lista: l.lista, contaId: l.contaId, numero: l.numero, descricao: l.descricao, nome: l.nome, href: l.href, valorConta: l.valor },
       } as MovimentoComOrigem,
       conta: { lista: l.lista, id: l.contaId },
+      // O encargo da baixa tem a categoria padrão dele: do rateio da conta, só os centros
+      soCentros: !!l.encargo,
     })),
     ...retencoes.flatMap((r) => movimentosDeRetencao([r]).map((m) => ({
       m: {
@@ -122,11 +127,12 @@ export async function movimentosPorCentro(empresaId: string, periodo: Periodo, a
 
 export async function dreCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<DreCentrosDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
-  const [{ movimentos, comRateio }, categorias, centros] = await Promise.all([
+  const [{ movimentos, comRateio }, categorias, centros, gruposDre] = await Promise.all([
     movimentosPorCentro(empresaId, periodo, agora, db),
     categoriasDaEmpresa(empresaId, db),
     db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    gruposDreDaEmpresa(empresaId, db),
   ]);
-  const dre = montarDreCentros({ movimentos, categorias: [...categorias, ...categoriasDeRetencao(), ...categoriasDePerda()], centros });
+  const dre = montarDreCentros({ movimentos, categorias: [...categorias, ...categoriasDosGruposDre(gruposDre), ...categoriasDeRetencao(), ...categoriasDePerda(), ...categoriasDeEncargo()], centros });
   return { ...dre, periodo: periodoTela(periodo), comRateio };
 }

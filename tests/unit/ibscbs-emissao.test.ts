@@ -14,7 +14,7 @@ import {
 } from "@/lib/nfse/nota";
 import { classificacaoDoServico, cstComTributacao, pendenciasClassificacao } from "@/lib/nfse/classificacao-ibscbs";
 import { CSTS_IBSCBS } from "@/lib/nfse/tabelas-ibscbs";
-import { hrefIbsCbsPadrao } from "@/lib/navegacao/configuracoes";
+import { hrefIbsCbsPadrao, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 
 const servico = (id: string, extra: Record<string, unknown> = {}) => ({ id, nome: id, codigoLc116: "14.01", aliquotaISS: 5, ...extra });
 const item = (id: string, s: ReturnType<typeof servico>, valorTotal = 100): ItemEmissao => ({ id, tipo: "SERVICO", descricao: `Item ${id}`, quantidade: 1, valorTotal, servico: s });
@@ -76,7 +76,8 @@ describe("pendenciasIbsCbs (no Padrão Nacional, antes de gravar e enviar)", () 
     const p = pendenciasIbsCbs(grupos);
     expect(p.map((x) => [x.area, x.link, x.rotuloLink])).toEqual([
       ["emitente", hrefIbsCbsPadrao(), "Abrir Dados fiscais"],
-      ["servico", "/configuracoes/servicos", "Abrir Serviços"],
+      // #1275: o atalho abre a gaveta de Serviços em Configurações
+      ["servico", hrefSecaoConfig("servicos"), "Abrir Serviços"],
     ]);
     expect(p[0].texto).toBe(`${grupos[0].rotulo}: falta o indicador da operação do IBS/CBS (cIndOp) na classificação padrão da empresa.`);
     expect(p[1].texto).toMatch(/falta o indicador da operação do IBS\/CBS \(cIndOp\) no cadastro do serviço\.$/);

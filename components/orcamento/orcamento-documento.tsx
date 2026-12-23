@@ -1,3 +1,4 @@
+import { quebraDaLinha, TextoCorrido } from "@/components/documento/texto-corrido";
 import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { EditarLinhaOrcamento } from "@/components/orcamento/editar-linha-orcamento";
@@ -317,7 +318,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
         <p className="text-base print:text-[13px] font-semibold text-ink">{orcamento.nome}</p>
         {/* DOC-50: a descrição igual ao nome não sai duas vezes */}
         {orcamento.descricao && orcamento.descricao.trim().toLocaleLowerCase("pt-BR") !== orcamento.nome.trim().toLocaleLowerCase("pt-BR") && (
-          <p className="text-sm print:text-xs text-ink whitespace-pre-wrap mt-2" data-descricao-objeto>{orcamento.descricao}</p>
+          <div data-descricao-objeto><TextoCorrido texto={orcamento.descricao} className="text-sm print:text-xs text-ink mt-2" /></div>
         )}
       </section>
 
@@ -605,9 +606,9 @@ export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao
           </thead>
           <tbody>
             {itens.map((it, i) => (
-              <tr key={i} className={cn(PLANILHA.linha, "break-inside-avoid print:[print-color-adjust:exact]")} data-linha-item>
+              <tr key={i} className={cn(PLANILHA.linha, quebraDaLinha(it.descricao, it.observacao), "print:[print-color-adjust:exact]")} data-linha-item>
                 <td className={cn(td, "text-right text-ink-subtle tabular-nums")}>{i + 1}</td>
-                <td className={cn(td, "text-ink")}>
+                <td className={cn(td, "text-ink [overflow-wrap:anywhere]")}>
                   <TextoItemDocumento item={it} />
                   <p className="sm:hidden text-[11px] text-ink-muted tabular-nums" data-qtd-unitario-celular>{qtds[i]} × {formatarMoeda(grupo.itens[i]?.valorUnitario ?? 0)}</p>
                   {/* Os materiais vêm depois da linha do serviço (no celular, depois de "2 × R$ 220,00"): ficam claramente dentro dele */}

@@ -100,12 +100,23 @@ export interface ContextoImportacao {
    * "unidadeDoCliente": id da unidade → id do cliente). Só da empresa da sessão.
    */
   mapas?: Record<string, Map<string, string>>;
+  /**
+   * id do registro → as colunas dele como a exportação escreve. A linha com id_sistema é comparada com elas: a célula
+   * igual ao que está no cadastro NÃO é mudança (não valida, não regrava). É o que deixa a planilha exportada voltar
+   * mesmo com um valor que hoje não se escolhe mais (tabela de preços inativa, documento antigo, capacidade em HP).
+   */
+  atuais?: Map<string, Record<string, string>>;
 }
 
 export type ResultadoLinha =
   /** avisos: a linha ENTRA, mas a pessoa precisa saber (ex.: sem chave, possível duplicado) */
   | { ok: true; dados: Record<string, unknown>; chaves: string[]; rotulo: string; avisos?: string[] }
-  | { ok: false; erros: string[]; rotulo: string };
+  /**
+   * fora: a linha FICA DE FORA de propósito, com o motivo em `erros` (ex.: na planilha de pessoas do sistema anterior,
+   * quem é só fornecedor não entra como cliente; a conta já lançada): não é erro para corrigir, não é gravada e não vai
+   * para a planilha de erros.
+   */
+  | { ok: false; erros: string[]; rotulo: string; fora?: true };
 
 export interface DefImportacao {
   entidade: string;
@@ -117,6 +128,11 @@ export interface DefImportacao {
   chaveDescricao: string;
   colunas: ColunaImportacao[];
   /**
+   * Colunas que a planilha de OUTRO sistema pode trazer e o motor lê (ex.: "perfil" na planilha de pessoas do Conta
+   * Azul), mas que não entram no modelo nem na exportação: o modelo e o round-trip ficam como estão.
+   */
+  colunasLidas?: ColunaImportacao[];
+  /**
    * Chaves que, informadas, PRECISAM existir na empresa (ex.: id_sistema, código do produto): se não
    * existir, a linha vira erro com esta mensagem (nunca cria um registro "novo" com id de outra empresa).
    */
@@ -126,14 +142,15 @@ export interface DefImportacao {
   /**
    * Valida e converte uma linha. `chaves` = chaves de dedup em ordem de preferência (ex.: documento,
    * depois nome); a primeira que existir no cadastro decide o "atualizar". Campos vazios ficam
-   * `undefined` (ao atualizar, vazio NUNCA apaga o que já existe).
+   * `undefined` (ao atualizar, vazio NUNCA apaga o que já existe). `atual`: as colunas do registro do id_sistema; as
+   * opcionais iguais a ele já chegam vazias, e as obrigatórias a própria linha confere com `mesmoValor`.
    */
-  validar: (v: Record<string, Celula>, ctx: ContextoImportacao) => ResultadoLinha;
+  validar: (v: Record<string, Celula>, ctx: ContextoImportacao, atual?: Record<string, string>) => ResultadoLinha;
   /**
    * Conferência ENTRE linhas, depois da análise linha a linha (ex.: duas linhas marcando "principal"
    * para o mesmo cliente). Devolve, por número de linha, o erro a aplicar.
    */
-  conferirPlanilha?: (linhas: LinhaAnalisada[]) => Map<number, string>;
+  conferirPlanilha?: (linhas: LinhaAnalisada[], ctx?: ContextoImportacao) => Map<number, string>;
   /** Avisos ENTRE linhas que não impedem a gravação (ex.: duas linhas iguais sem nº de série). */
   avisarPlanilha?: (linhas: LinhaAnalisada[]) => Map<number, string>;
   /** Aviso fixo da prévia (ex.: "cada cliente novo ganha a unidade Principal"). */
@@ -147,7 +164,8 @@ export interface DefImportacao {
   soCadastra?: string;
 }
 
-export type StatusLinha = "criar" | "atualizar" | "erro";
+/** fora: a linha não entra de propósito (o motivo fica em `erros`), e não é erro para corrigir */
+export type StatusLinha = "criar" | "atualizar" | "erro" | "fora";
 
 export interface LinhaAnalisada {
   /** Número da linha na planilha (1 = cabeçalho) */
@@ -167,7 +185,8 @@ export interface LinhaAnalisada {
 
 export interface Analise {
   linhas: LinhaAnalisada[];
-  resumo: { total: number; criar: number; atualizar: number; erros: number; avisos: number };
+  /** fora: só aparece quando alguma linha ficou de fora de propósito (ResultadoLinha.fora) */
+  resumo: { total: number; criar: number; atualizar: number; erros: number; avisos: number; fora?: number };
   colunasIgnoradas: string[];
   /** Como as colunas ficaram ligadas (a tela mostra e deixa trocar) */
   colunas: LigacaoColunas;
@@ -197,15 +216,24 @@ export function mapearCabecalho(cab: Celula[], colunas: ColunaImportacao[], liga
     if (i >= 0) { mapa.set(chave, i); usados.add(i); }
   }
   const desligadas = new Set(Object.entries(ligacoes ?? {}).filter(([, a]) => a === null).map(([k]) => k));
-  const ignoradas: string[] = [];
+  // 2º: o apelido da frente vence o de trás (ex.: na planilha de contas a pagar do Conta Azul, com "Nome do
+  // fornecedor" e "CPF/CNPJ", o fornecedor vem pelo CNPJ); o nome exato vale como o 1º apelido. Empate: a coluna mais
+  // à esquerda (com "Razão Social" e "Nome", a que vier antes).
+  const pares: { i: number; chave: string; nota: number }[] = [];
   textos.forEach((t, i) => {
     if (!t || usados.has(i)) return;
     const n = normalizar(t);
     if (!n || COLUNAS_DE_SERVICO.has(n)) return;
-    const col = colunas.find((x) => (normalizar(x.titulo) === n || x.chave === n || x.apelidos?.includes(n)) && !mapa.has(x.chave) && !desligadas.has(x.chave) && !(ligacoes && x.chave in ligacoes));
-    if (col) { mapa.set(col.chave, i); usados.add(i); }
-    else ignoradas.push(t);
+    for (const x of colunas) {
+      if (mapa.has(x.chave) || desligadas.has(x.chave) || (ligacoes && x.chave in ligacoes)) continue;
+      const exato = normalizar(x.titulo) === n || x.chave === n;
+      const k = exato ? 0 : (x.apelidos ?? []).indexOf(n);
+      if (k >= 0) pares.push({ i, chave: x.chave, nota: k });
+    }
   });
+  pares.sort((a, b) => a.nota - b.nota || a.i - b.i);
+  for (const p of pares) if (!usados.has(p.i) && !mapa.has(p.chave)) { mapa.set(p.chave, p.i); usados.add(p.i); }
+  const ignoradas = textos.filter((t, i) => t && !usados.has(i) && normalizar(t) && !COLUNAS_DE_SERVICO.has(normalizar(t)));
   return { mapa, ignoradas };
 }
 
@@ -224,6 +252,13 @@ export function ligacaoColunas(cab: Celula[], colunas: ColunaImportacao[], mapa:
 const vazia = (v: Celula) => v == null || (typeof v === "string" && v.trim() === "");
 export const texto = (v: Celula) => (vazia(v) ? undefined : String(v).trim());
 
+/** A célula é o mesmo valor que a exportação escreveu? (o Excel troca a quebra de linha e guarda "1250,50" como número) */
+export function mesmoValor(v: Celula, exportado: string | undefined): boolean {
+  if (exportado === undefined || vazia(v)) return false;
+  const limpo = (s: string) => s.replace(/\r\n?/g, "\n").trim();
+  return limpo(String(v)) === limpo(exportado) || (typeof v === "number" && numero(exportado) === v);
+}
+
 /** Número BR ou EN: "1.234,56", "1234.56", "12,5", 12.5. undefined = vazio; NaN = inválido. */
 export function numero(v: Celula): number | undefined {
   if (vazia(v)) return undefined;
@@ -239,23 +274,34 @@ export function numero(v: Celula): number | undefined {
  * Valor de um campo referenciado (unidade, segmento, tabela…): casa pelo valor, rótulo ou apelidos,
  * sem acento/maiúsculas. Não existe → erro listando as opções válidas (nunca cria "lixo").
  */
+/** Quantas opções a mensagem de "não existe" lista (o resto vira "e mais N") */
+export const MAX_OPCOES_NA_MENSAGEM = 12;
+
 export function opcao(v: Celula, opcoes: OpcaoRef[], campo: string): { valor?: string; erro?: string } {
   const t = texto(v);
   if (t === undefined) return {};
   const k = chaveNome(t);
   const achou = opcoes.find((o) => [o.valor, o.rotulo, ...(o.aceitos ?? [])].some((x) => chaveNome(x) === k));
   if (achou) return { valor: achou.valor };
-  const lista = opcoes.map((o) => o.rotulo).join(", ");
+  // Lista longa (ex.: as 150 categorias do plano) não cabe na linha: as primeiras e quantas faltam
+  const rotulos = opcoes.map((o) => o.rotulo);
+  const lista = rotulos.length > MAX_OPCOES_NA_MENSAGEM
+    ? `${rotulos.slice(0, MAX_OPCOES_NA_MENSAGEM).join(", ")} e mais ${rotulos.length - MAX_OPCOES_NA_MENSAGEM} (veja todas no cadastro)`
+    : rotulos.join(", ");
   return { erro: `${campo} “${t}” não existe. Opções válidas: ${lista || "(nenhuma cadastrada)"}.` };
 }
 
 /* ───────────────────────── Análise ───────────────────────── */
 
+/** As colunas que o motor lê numa planilha: as do modelo + as só de leitura (colunasLidas) */
+export const colunasDaLeitura = (def: Pick<DefImportacao, "colunas" | "colunasLidas">) => (def.colunasLidas?.length ? [...def.colunas, ...def.colunasLidas] : def.colunas);
+
 export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImportacao, ligacoes?: Ligacoes): Analise {
+  const lidas = colunasDaLeitura(def);
   const iCab = tabela.findIndex((l) => l.some((c) => !vazia(c)));
   if (iCab < 0) throw new ErroImportacao("A planilha está vazia.");
-  const { mapa, ignoradas } = mapearCabecalho(tabela[iCab], def.colunas, ligacoes);
-  const colunas = ligacaoColunas(tabela[iCab], def.colunas, mapa);
+  const { mapa, ignoradas } = mapearCabecalho(tabela[iCab], lidas, ligacoes);
+  const colunas = ligacaoColunas(tabela[iCab], lidas, mapa);
   if (colunas.faltando.length)
     throw new ErroColunas(`Faltam colunas obrigatórias: ${colunas.faltando.join(", ")}. Ligue cada uma a uma coluna da sua planilha (ou baixe o modelo de ${def.plural} e preencha nele).`, colunas);
 
@@ -268,14 +314,17 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
   const linhas: LinhaAnalisada[] = corpo.map(({ l, linha }) => {
     const v: Record<string, Celula> = {};
     const valores: Record<string, string> = {};
-    for (const c of def.colunas) {
+    for (const c of lidas) {
       const i = mapa.get(c.chave);
       // A exportação protege o texto que começa com = + - @ com um apóstrofo: na volta ele sai (lib/exportacao/formula)
       v[c.chave] = i === undefined ? null : desprotegerFormula(l[i] ?? null);
       valores[c.titulo] = v[c.chave] == null ? "" : String(v[c.chave]);
     }
+    const atual = ctx.atuais?.get(texto(v.id_sistema) ?? "");
+    if (atual) for (const c of def.colunas) if (!c.obrig && c.chave !== "id_sistema" && mesmoValor(v[c.chave], atual[c.chave])) v[c.chave] = null;
     let r: ResultadoLinha;
-    try { r = def.validar(v, ctx); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha."], rotulo: "" }; }
+    try { r = def.validar(v, ctx, atual); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha."], rotulo: "" }; }
+    if (!r.ok && r.fora) return { linha, status: "fora", rotulo: r.rotulo, erros: r.erros, valores };
     if (!r.ok) return { linha, status: "erro", rotulo: r.rotulo, erros: r.erros, valores };
 
     // Repetida na própria planilha (a 1ª ocorrência vale)
@@ -304,14 +353,14 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
   });
 
   // Conferência entre linhas (ex.: dois "principal" para o mesmo cliente): a linha vira erro
-  const extras = def.conferirPlanilha?.(linhas.filter((l) => l.status !== "erro"));
+  const extras = def.conferirPlanilha?.(linhas.filter((l) => l.status !== "erro" && l.status !== "fora"), ctx);
   if (extras?.size)
     for (const l of linhas) {
       const e = extras.get(l.linha);
       if (e) Object.assign(l, { status: "erro" as const, erros: [e], dados: undefined, existenteId: undefined, chave: undefined, avisos: undefined });
     }
   // Avisos entre linhas (não barram): somam aos da própria linha
-  const avisosExtras = def.avisarPlanilha?.(linhas.filter((l) => l.status !== "erro"));
+  const avisosExtras = def.avisarPlanilha?.(linhas.filter((l) => l.status !== "erro" && l.status !== "fora"));
   if (avisosExtras?.size)
     for (const l of linhas) {
       const a = avisosExtras.get(l.linha);
@@ -321,19 +370,24 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
   return {
     colunas,
     linhas,
-    resumo: {
-      total: linhas.length,
-      criar: linhas.filter((l) => l.status === "criar").length,
-      atualizar: linhas.filter((l) => l.status === "atualizar").length,
-      erros: linhas.filter((l) => l.status === "erro").length,
-      avisos: linhas.filter((l) => l.status !== "erro" && l.avisos?.length).length,
-    },
+    resumo: resumoDasLinhas(linhas),
     colunasIgnoradas: ignoradas,
   };
 }
 
+/** As contagens da prévia (também refeitas pelo servidor quando uma conferência muda o status de uma linha) */
+export function resumoDasLinhas(linhas: LinhaAnalisada[]): Analise["resumo"] {
+  const n = (s: StatusLinha) => linhas.filter((l) => l.status === s).length;
+  const fora = n("fora");
+  return {
+    total: linhas.length, criar: n("criar"), atualizar: n("atualizar"), erros: n("erro"),
+    avisos: linhas.filter((l) => (l.status === "criar" || l.status === "atualizar") && l.avisos?.length).length,
+    ...(fora > 0 && { fora }),
+  };
+}
+
 const TIPOS_CHAVE: Record<string, string> = {
-  id: "id_sistema", cod: "código", doc: "CNPJ/CPF", nome: "nome", serie: "nº de série", pat: "patrimônio/TAG",
+  id: "id_sistema", cod: "código", doc: "CNPJ/CPF", nome: "nome", serie: "nº de série", pat: "patrimônio/TAG", orig: "código de origem",
   // Cadastros que vivem DENTRO de um cliente: a chave é "<id do cliente>|<valor>"
   un: "nome de unidade no mesmo cliente", ctmail: "e-mail no mesmo cliente", ctnome: "nome no mesmo cliente",
   // Receitas (lib/importacao/receitas): com código de referência e sem
@@ -388,7 +442,10 @@ export function linhasModelo(def: DefImportacao, refs: Record<string, OpcaoRef[]
  * Com `avisos`, o mesmo formato vira o relatório de revisão (última coluna = "aviso").
  */
 export function linhasErros(def: DefImportacao, erros: { linha: number; erros: string[]; valores: Record<string, string> }[], o: { avisos?: boolean } = {}) {
-  const titulos = def.colunas.map((c) => c.titulo);
+  // Uma coluna só de leitura (ex.: perfil) volta na planilha de erros quando alguma linha a trouxe preenchida ou o
+  // motivo pede para preenchê-la ("acrescente a coluna perfil")
+  const pede = (e: { erros: string[]; valores: Record<string, string> }, t: string) => !!e.valores[t] || e.erros.some((m) => m.includes(`coluna ${t}`));
+  const titulos = [...def.colunas, ...(def.colunasLidas ?? []).filter((c) => erros.some((e) => pede(e, c.titulo)))].map((c) => c.titulo);
   return [
     [...titulos, "linha_original", o.avisos ? "aviso" : "motivo_do_erro"],
     ...erros.map((e) => [...titulos.map((t) => e.valores[t] ?? ""), String(e.linha), e.erros.join(" | ")]),

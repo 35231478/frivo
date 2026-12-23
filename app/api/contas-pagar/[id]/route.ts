@@ -5,6 +5,8 @@ import { motivoEdicaoConciliada, soCamposLivres } from "@/lib/financeiro/lancame
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
+import { modulosDesligados } from "@/lib/modulos/servidor";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import { contaPagarUpdateSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -48,7 +50,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     include: { pagamentos: { orderBy: { dataPagamento: "desc" } }, pedidoCompra: { select: { numero: true } }, categoriaFinanceira: { select: { id: true, nome: true, cor: true, ativo: true } }, centroCusto: { select: { id: true, nome: true, ativo: true } }, fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } } },
   });
   if (!conta) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
-  return NextResponse.json(conta);
+  const { permissoes, role, empresaId } = guard.session.user;
+  return NextResponse.json(semDestinoDePagamento(conta, podeVerDadosPagamento(permissoes, role, await modulosDesligados(empresaId))));
 }
 
 export async function PUT(req: NextRequest, { params }: Params) {
@@ -234,7 +237,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
 
   // Cancelar (não excluir) para preservar histórico; paga, no todo ou em parte, não cancela (sumiria com a saída do caixa);
-  // a despesa de campo (reembolso) também não
+  // a despesa de campo (reembolso) também não. Pacote D: vale a regra mais protetora (#1319), com pagamento lançado o
+  // aviso pede o estorno antes; o pagamento conciliado é barrado no estorno, pela guarda da conciliação
   const motivo = motivoNaoCancelarContaPagar(existente) ?? (temDespesaDeCampo(existente) ? MSG_CANCELAR_DESPESA_CAMPO : null);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
   // D12 (05/12): o motivo é pedido e fica na conta, com a mesma regra do cancelamento em lote

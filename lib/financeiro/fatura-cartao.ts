@@ -20,6 +20,7 @@
  */
 
 import { z } from "zod";
+import { diaIsoExiste } from "@/lib/datas/dia-existe";
 
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
@@ -267,7 +268,7 @@ export const MSG_PAGAR_FATURA = {
 export const pagarFaturaSchema = z.object({
   mes: z.string({ required_error: MSG_PAGAR_FATURA.mes, invalid_type_error: MSG_PAGAR_FATURA.mes }).trim().regex(MES, MSG_PAGAR_FATURA.mes),
   contaOrigemId: z.string({ required_error: MSG_PAGAR_FATURA.origem, invalid_type_error: MSG_PAGAR_FATURA.origem }).trim().min(1, MSG_PAGAR_FATURA.origem),
-  data: z.string({ required_error: MSG_PAGAR_FATURA.data, invalid_type_error: MSG_PAGAR_FATURA.data }).trim().regex(/^\d{4}-\d{2}-\d{2}$/, MSG_PAGAR_FATURA.data),
+  data: z.string({ required_error: MSG_PAGAR_FATURA.data, invalid_type_error: MSG_PAGAR_FATURA.data }).trim().regex(/^\d{4}-\d{2}-\d{2}$/, MSG_PAGAR_FATURA.data).refine(diaIsoExiste, MSG_PAGAR_FATURA.data),
   valor: z.coerce.number({ invalid_type_error: MSG_PAGAR_FATURA.valor }).finite(MSG_PAGAR_FATURA.valor).max(9_999_999_999.99, MSG_PAGAR_FATURA.valor)
     .transform((v) => Math.round(v * 100) / 100).refine((v) => v >= 0.01, MSG_PAGAR_FATURA.valor),
 });

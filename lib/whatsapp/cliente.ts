@@ -10,6 +10,7 @@
  *  - NENHUM: o painel oferece vincular a um cliente existente ou o cadastro rápido.
  * O vínculo automático acontece só quando a conversa nasce: quem desvincula não vê o Frivo vincular de novo.
  */
+import type { Prisma } from "@prisma/client";
 import { chaveDoWaId, chaveTelefone } from "./telefone";
 
 /** Uma linha achada pelo telefone: o cliente, e o contato quando o número é de um contato */
@@ -78,6 +79,8 @@ export interface PermissoesCliente {
   criarClientes: boolean;
   editarClientes: boolean;
   verOrdens: boolean;
+  /** "Ver só os próprios" em OS (lib/escopo/proprios › filtroOrdens); vazio = todas */
+  escopoOrdens?: Prisma.OrdemServicoWhereInput;
 }
 
 export function acoesDoCliente(atende: boolean, p: PermissoesCliente) {

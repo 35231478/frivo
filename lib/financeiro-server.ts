@@ -23,6 +23,7 @@ import {
   descricaoDaCobranca, passoCobranca, planoSincronizacao, valorMensalDe, vencimentoDaCompetencia,
 } from "@/lib/financeiro/contrato-previsao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { mensalidadesDaFatura } from "@/lib/contratos/itens";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -114,14 +115,15 @@ const CONTA_FECHADA = ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIA
 
 type MedicaoParaConta = {
   id: string; empresaId: string; clienteId: string; numero: string; tipo: string; mes: number | null; ano: number | null;
-  dataVencimento: Date | null; cliente: { cpfCnpj: string | null } | null;
+  dataVencimento: Date | null; valorTotal: unknown; valorLiquido: unknown; cliente: { cpfCnpj: string | null } | null;
 };
 
 /**
  * QA-33: medição do cliente com MAIS DE UM contrato na competência. Cada contrato fica com a sua conta,
  * com a parte dele: a mensalidade (linha "Contrato N — ..."), os serviços e materiais das OS dele. O que
  * não é de nenhum contrato (orçamentos da fatura única) vai na conta do primeiro. Os valores seguem a
- * proporção do bruto, para a soma das contas ser o valor a cobrar da medição (desconto e retenções inclusos).
+ * proporção do bruto menos o desconto do próprio contrato, para a soma das contas ser o valor a cobrar da medição
+ * (desconto e retenções inclusos).
  * Contrato da medição sem conta: nasce a dele; se a competência já tem outra conta (lançada à parte), a parte
  * dele vai numa conta própria, sem a competência, com um aviso para conferir. null = medição de um contrato só.
  */
@@ -132,33 +134,47 @@ async function repartirPorContrato(
   const { mes, ano } = m;
   const itens = await tx.medicaoItem.findMany({
     where: { medicaoId: m.id },
-    select: { descricao: true, valorTotal: true, ordemServico: { select: { contratoId: true } }, osItem: { select: { ordemServico: { select: { contratoId: true } } } } },
+    select: { descricao: true, quantidade: true, valorTotal: true, ordemServicoId: true, orcamentoId: true, osItemId: true, ordemServico: { select: { contratoId: true } }, osItem: { select: { ordemServico: { select: { contratoId: true } } } } },
     orderBy: { ordem: "asc" },
   });
   const contratos = await tx.contrato.findMany({
     where: { empresaId: m.empresaId, clienteId: m.clienteId },
     select: {
-      id: true, numero: true, periodicidade: true, nfseReferencia: true, descricaoNFSe: true,
+      id: true, numero: true, periodicidade: true, nfseReferencia: true, descricaoNFSe: true, valorMensal: true, servicoId: true, descontoTipo: true, desconto: true,
+      itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] },
       categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, observacoesPagamento: true,
     },
   });
   const ligadas = await tx.contaReceber.findMany({ where: { medicaoId: m.id, excluidaEm: null }, orderBy: { criadoEm: "asc" } });
-  const porNumero = new Map(contratos.map((c) => [c.numero, c]));
-  const doTexto = (descricao: string) => porNumero.get(/^Contrato (.+?) — /.exec(descricao)?.[1] ?? "")?.id ?? null;
+  // As linhas de mensalidade: as que não vieram de OS, orçamento nem material
+  const mensais = itens.filter((i) => !i.ordemServicoId && !i.orcamentoId && !i.osItemId);
+  const ligados = [...new Set(ligadas.flatMap((c) => (c.contratoId ? [c.contratoId] : [])))];
+  const achado = mensalidadesDaFatura(mensais.map((i) => ({ descricao: i.descricao, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal) })), contratos, ligados, ano, mes);
+  const daLinha = (it: (typeof itens)[number]) => achado.contratoDa[mensais.indexOf(it)] ?? null;
 
   // Os contratos da medição: os das contas ligadas a ela e os das linhas de mensalidade, nessa ordem
   const daMedicao: string[] = [];
-  for (const id of [...ligadas.map((c) => c.contratoId), ...itens.map((i) => doTexto(i.descricao))]) if (id && !daMedicao.includes(id)) daMedicao.push(id);
+  for (const id of [...ligados, ...itens.map(daLinha)]) if (id && !daMedicao.includes(id)) daMedicao.push(id);
   if (daMedicao.length < 2) return null;
 
   const bruto = new Map(daMedicao.map((id) => [id, 0]));
   let semContrato = 0;
   for (const it of itens) {
-    const id = doTexto(it.descricao) ?? it.ordemServico?.contratoId ?? it.osItem?.ordemServico.contratoId ?? null;
+    const id = daLinha(it) ?? it.ordemServico?.contratoId ?? it.osItem?.ordemServico.contratoId ?? null;
     if (id && bruto.has(id)) bruto.set(id, bruto.get(id)! + Number(it.valorTotal));
     else semContrato += Number(it.valorTotal);
   }
-  bruto.set(daMedicao[0], bruto.get(daMedicao[0])! + semContrato);
+  // O desconto de cada contrato é só dele (o que a medição tem a mais segue a proporção). Descontos tirados à mão: só a proporção
+  const doDesconto = daMedicao.map((id) => achado.desconto.get(id) ?? 0);
+  if (Math.round(doDesconto.reduce((s, v) => s + v, 0) * 100) <= Math.round((Number(m.valorTotal) - Number(m.valorLiquido)) * 100)) {
+    daMedicao.forEach((id, k) => bruto.set(id, bruto.get(id)! - doDesconto[k]));
+  }
+  // Linha de mensalidade com o texto mudado à mão: é dos contratos que ficaram sem linha, pelo valor de cada um. O resto, do primeiro
+  const semLinha = ligados.filter((id) => !achado.contratoDa.includes(id)).map((id) => ({ id, valor: Number(contratos.find((c) => c.id === id)?.valorMensal ?? 0) }));
+  const valorSemLinha = semLinha.reduce((s, c) => s + c.valor, 0);
+  const mudadas = valorSemLinha > 0 ? mensais.reduce((s, it) => (daLinha(it) ? s : s + Number(it.valorTotal)), 0) : 0;
+  for (const c of semLinha) if (mudadas) bruto.set(c.id, bruto.get(c.id)! + (mudadas * c.valor) / valorSemLinha);
+  bruto.set(daMedicao[0], bruto.get(daMedicao[0])! + semContrato - mudadas);
   const base = [...bruto.values()].reduce((s, v) => s + v, 0);
   if (base <= 0) return null;
 

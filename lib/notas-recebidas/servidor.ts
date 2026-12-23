@@ -30,6 +30,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { situacaoNaTela, valorAPagar } from "@/lib/notas-recebidas/conta";
 import { contasParecidas, processarNova, type ContaParecida } from "@/lib/notas-recebidas/lancar-server";
 import { buscarNfeDestinadas, completarPendentesNfe, type Contagem } from "@/lib/notas-recebidas/nfe-server";
+import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 
 export class ErroRecebidas extends Error {
   constructor(msg: string, public status = 400) { super(msg); }
@@ -252,17 +253,27 @@ async function gravarNova(empresaId: string, cnpj: string, ambiente: Ambiente, p
   }
 }
 
+/** A conta ou a compra que ainda valem (a conta cancelada não vale: caçada FC-2/FC-3) */
+const temLigacao = (n: { contaPagar: { status: string } | null; notaCompra: unknown }) =>
+  (!!n.contaPagar && n.contaPagar.status !== "CANCELADO") || !!n.notaCompra;
+
 /** A rotina diária: todas as empresas com a busca ligada, uma de cada vez (erro de uma não para as outras) */
 export async function buscarRecebidasDeTodas(agora: Date = new Date()) {
-  const empresas = await prisma.empresaFiscal.findMany({ where: { recebidasAtiva: true }, select: { empresaId: true } });
+  // Caçada FC-1: empresa desativada ou com o módulo Fiscal (NFS-e) desligado não busca mais (antes seguia chamando o
+  // PlugNotas com o certificado e gerando conta a pagar sozinha; com o módulo desligado, nem dava para desligar a busca)
+  const empresas = await prisma.empresaFiscal.findMany({ where: { recebidasAtiva: true, empresa: { ativo: true } }, select: { empresaId: true } });
   let novas = 0, comErro = 0;
-  for (const { empresaId } of empresas) {
+  // Rotinas: empresa inativa fica de fora; a falha fica registrada (aviso ao administrador, além do erro em Notas recebidas)
+  for (const empresaId of await soAtivas(empresas.map((e) => e.empresaId))) {
     try {
+      if (!(await temModulo(empresaId, "fiscal"))) continue;
       const r = await buscarRecebidas(empresaId, { agora });
       novas += r.novas;
-      if (!r.ok) comErro++;
-    } catch {
+      if (!r.ok) { comErro++; await falhaNaRotina(empresaId, new Error(r.erro ?? "A consulta de notas recebidas falhou.")); }
+      else await acertoNaRotina(empresaId);
+    } catch (e) {
       comErro++;
+      await falhaNaRotina(empresaId, e);
     }
   }
   return { empresas: empresas.length, novas, comErro };
@@ -309,13 +320,25 @@ function whereRecebidas(empresaId: string, f: Pick<FiltrosRecebidas, "periodo" |
   };
 }
 
+/**
+ * Caçada FC-3: a nota sem ligação viva (a conta foi cancelada pelo Excluir, a nota de compra em rascunho foi apagada)
+ * aparece "A informar" na linha (situacaoNaTela); o filtro e os números do topo seguem a mesma regra. Antes o filtro
+ * lia só a coluna: a nota que precisava de ação sumia de "A informar" e aparecia em "Importada".
+ */
+const SEM_LIGACAO: Prisma.NotaRecebidaWhereInput = { notaCompraId: null, OR: [{ contaPagarId: null }, { contaPagar: { status: "CANCELADO" } }] };
+const naSituacao = (s: SituacaoRecebida): Prisma.NotaRecebidaWhereInput =>
+  s === "A_INFORMAR" ? { OR: [{ situacao: "A_INFORMAR" }, SEM_LIGACAO] } : { situacao: s, NOT: SEM_LIGACAO };
+
 export async function carregarRecebidas(empresaId: string, sp: ParamsUrl, agora = new Date()) {
   const filtros = lerFiltrosRecebidas(sp, agora);
   const base = whereRecebidas(empresaId, filtros, filtros.tipo);
-  const where = { ...base, ...(filtros.situacao ? { situacao: filtros.situacao } : {}) };
+  const where = filtros.situacao ? { AND: [base, naSituacao(filtros.situacao)] } : base;
   const [fiscal, grupos, total, porTipo] = await Promise.all([
     prisma.empresaFiscal.findUnique({ where: { empresaId }, select: SELECT_FISCAL }),
-    prisma.notaRecebida.groupBy({ by: ["situacao"], where: base, _count: { _all: true }, _sum: { valor: true } }),
+    Promise.all(SITUACOES_RECEBIDA.map(async (situacao) => {
+      const g = await prisma.notaRecebida.aggregate({ where: { AND: [base, naSituacao(situacao)] }, _count: { _all: true }, _sum: { valor: true } });
+      return { situacao, ...g };
+    })),
     prisma.notaRecebida.count({ where }),
     // O número de cada aba (o mesmo período e a mesma pesquisa)
     prisma.notaRecebida.groupBy({ by: ["tipo"], where: whereRecebidas(empresaId, filtros, null), _count: { _all: true } }),
@@ -333,7 +356,7 @@ export async function carregarRecebidas(empresaId: string, sp: ParamsUrl, agora 
   });
   // PR2: as contas que parecem ser das notas ainda sem conta (o aviso e o Vincular sugerido), numa consulta só.
   // PR4: a NF-e também (sem compra), para o Vincular sugerido e a pergunta antes do Gerar compra.
-  const parecidas = await contasParecidas(prisma, empresaId, linhas.filter((n) => !n.contaPagar && !n.notaCompra && n.situacaoFiscal !== "CANCELADA").map((n) => ({
+  const parecidas = await contasParecidas(prisma, empresaId, linhas.filter((n) => !temLigacao(n) && n.situacaoFiscal !== "CANCELADA").map((n) => ({
     id: n.id, fornecedorId: n.fornecedorId, emitenteCnpj: n.emitenteCnpj, valor: Number(n.valor),
     valorLiquido: n.valorLiquido == null ? null : Number(n.valorLiquido), dataEmissao: n.dataEmissao,
   })));
@@ -363,7 +386,7 @@ export async function carregarRecebidas(empresaId: string, sp: ParamsUrl, agora 
     resumo,
     notas: linhas.map((n) => {
       // A NF-e "importada" é a que virou nota de compra (PR4); sem a compra (descartada) volta a "A informar"
-      const situacao = situacaoNaTela(n.situacao, !!n.contaPagar || !!n.notaCompra) as SituacaoRecebida;
+      const situacao = situacaoNaTela(n.situacao, temLigacao(n)) as SituacaoRecebida;
       const valor = Number(n.valor);
       const aPagar = valorAPagar(valor, n.valorLiquido == null ? null : Number(n.valorLiquido));
       return {

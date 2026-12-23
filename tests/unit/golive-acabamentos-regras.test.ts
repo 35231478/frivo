@@ -149,7 +149,7 @@ describe("c) sino: cada um recebe o que é dele", () => {
     expect(rota).toContain("const e = escopoDoSino({ permissoes, role, restrito: escopoTecnico.restrito });");
     expect(rota).toContain("contarSino({ empresaId, usuarioId, escopo: e,");
     expect(rota + contagem).not.toMatch(/\bpode\(/);
-    expect(contagem).toContain("{ separarNotaBaixa: e.notaBaixa }");
+    expect(contagem).toContain("{ separarNotaBaixa: e.notaBaixa, escopo: eo }");
     // o total soma os avisos do número (lib/alertas/lidos), a nota baixa entre eles
     expect(contagem).toContain("total: totalDoSino(contagem)");
     expect(fonte("lib/alertas/lidos.ts")).toContain('avaliacoesBaixas: "avaliacaoBaixaOsId"');

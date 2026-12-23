@@ -22,7 +22,8 @@ const AGORA = new Date("2026-11-15T15:00:00.000Z");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("@/lib/email", () => ({ enviarBoleto: vi.fn(async () => {}), enviarMedicao: vi.fn(async () => {}), enviarConfirmacaoPagamento: vi.fn(async () => {}) }));
+// getEmailsCobranca: a prévia da NFS-e sugere os e-mails do cliente (#1338, lib/nfse/emails-server)
+vi.mock("@/lib/email", () => ({ getEmailsCobranca: vi.fn(async () => []), enviarBoleto: vi.fn(async () => {}), enviarMedicao: vi.fn(async () => {}), enviarConfirmacaoPagamento: vi.fn(async () => {}) }));
 
 const logar = (empresaId = "e1", permissoes: any = permissoesTotais(), role = "ADMIN") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Ana", email: "ana@x.com", empresaId, role, permissoes, tecnicoId: null } };
@@ -114,7 +115,7 @@ describe.skipIf(!URL_PG)("Contratos — itens de serviço (PostgreSQL real)", ()
 
   it("serviço de outra empresa, inativo novo, quantidade zero e desconto acima da soma: 400 no campo, nada gravado", async () => {
     const antes = await prisma.contrato.count();
-    expect((await criar({ itens: [{ ...itensBase[0], servicoId: "sOutra" }] })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item inválido(a)." } });
+    expect((await criar({ itens: [{ ...itensBase[0], servicoId: "sOutra" }] })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item: opção inválida. Escolha de novo." } });
     expect((await criar({ itens: [{ ...itensBase[0], servicoId: "sInativo" }] })).r.status).toBe(400);
     expect((await criar({ itens: [{ ...itensBase[0], quantidade: 0 }] })).r.status).toBe(400);
     const d = await criar({ desconto: 5000 });

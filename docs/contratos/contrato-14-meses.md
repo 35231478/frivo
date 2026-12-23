@@ -102,10 +102,13 @@ roteiro de 14 meses, que agora encerra pelo D5.
 SQL a aplicar antes do merge: `prisma/sql/2027-07-03_contrato_multa_rescisao.sql`. São duas colunas novas e vazias em
 `contratos`, só aditivo.
 
+## Juros e multa de atraso
+
+Entram na DRE por competência no mês da baixa, em Outras receitas (decisão de 22/12, Pacote G). No roteiro, os R$ 52 de
+maio aparecem em julho, quando a conta foi recebida.
+
 ## Para decidir (não mudei)
 
-- **D-03: encargos na competência.** Multa e juros de atraso entram no fluxo de caixa, mas não na DRE de competência. É
-  decisão já registrada em `docs/financeiro/conferencia-numeros.md`.
 - **Vencimento da fatura do mês que acabou.** O vencimento da competência é o dia do cliente no próprio mês. Faturado no mês
   seguinte, ele já passou e a fatura nasce vencendo no dia (QA-34). Quem fatura assim pode usar dias após o faturamento no
   contrato.

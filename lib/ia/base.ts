@@ -7,7 +7,7 @@ import { z } from "zod";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
-import type { ModulosDesligados } from "@/lib/modulos/catalogo";
+import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
 
 export interface ContextoIA {
   empresaId: string;
@@ -39,7 +39,9 @@ export const ehTecnico = (ctx: Pick<ContextoIA, "role">) => ctx.role === "TECNIC
 
 export { hrefInterno, lista, listasDosResultados, type ItemListaIA, type ListaIA, type Unidade } from "@/lib/ia/lista";
 
-export const podeCtx = (ctx: ContextoIA, modulo: string, acao: Acao = "visualizar") => pode(ctx.permissoes, modulo, acao, ctx.role);
+/** A permissão da pessoa E o módulo ligado na empresa: com o módulo desligado, a resposta também não traz o dado dele */
+export const podeCtx = (ctx: ContextoIA, modulo: string, acao: Acao = "visualizar") =>
+  pode(ctx.permissoes, modulo, acao, ctx.role) && !permissaoDeModuloDesligado(ctx.desligados, modulo, acao);
 export const verFinanceiro = (ctx: ContextoIA) => podeCtx(ctx, "financeiro", "visualizar");
 
 /** COM-1: "Ver só os próprios" em OS — o assistente só conta e mostra as OS do escopo de quem pergunta */
@@ -59,6 +61,9 @@ export const diaBR = (d: Date | string | null | undefined) => {
   const [a, m, dia] = (typeof d === "string" ? d : chaveDiaCivil(d)).slice(0, 10).split("-");
   return `${dia}/${m}/${a}`;
 };
+/** Data gravada como DIA (meia-noite UTC) ou como instante: o dia sozinho, ou o dia e a hora em Brasília (previsão da OS) */
+export const diaOuDataBR = (d: Date | null | undefined) =>
+  (!d ? null : d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0 ? diaBR(d) : dataBR(d));
 export const num = (v: unknown) => (v == null ? null : Number(v));
 
 /** "OS-107", "OS-2026-0107", "0107" ou "107" → filtro pelo número da OS (ou do chamado), sempre na empresa. */

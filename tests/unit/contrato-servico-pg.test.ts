@@ -25,7 +25,8 @@ const AGORA = new Date("2026-11-15T15:00:00.000Z");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("@/lib/email", () => ({ enviarBoleto: vi.fn(async () => {}), enviarMedicao: vi.fn(async () => {}), enviarConfirmacaoPagamento: vi.fn(async () => {}) }));
+// getEmailsCobranca: a prévia da NFS-e sugere os e-mails do cliente (#1338, lib/nfse/emails-server)
+vi.mock("@/lib/email", () => ({ getEmailsCobranca: vi.fn(async () => []), enviarBoleto: vi.fn(async () => {}), enviarMedicao: vi.fn(async () => {}), enviarConfirmacaoPagamento: vi.fn(async () => {}) }));
 
 const logar = (empresaId = "e1", permissoes: any = permissoesTotais(), role = "ADMIN") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Ana", email: "ana@x.com", empresaId, role, permissoes, tecnicoId: null } };
@@ -115,9 +116,9 @@ describe.skipIf(!URL_PG)("Contrato PR2 — serviço padrão: NFS-e sem pendênci
   });
 
   it("guarda o serviço padrão: só da empresa, escolha nova ativa, manter o inativo vale, ausente não mexe, vazio tira", async () => {
-    expect((await criar({ servicoId: "sOutra" })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item inválido(a)." } });
+    expect((await criar({ servicoId: "sOutra" })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item: opção inválida. Escolha de novo." } });
     expect((await criar({ servicoId: "nao-existe" })).r.status).toBe(400);
-    expect((await criar({ servicoId: "sInativo" })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item inativo(a): escolha um(a) ativo(a)." } });
+    expect((await criar({ servicoId: "sInativo" })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item: opção inativa. Escolha uma ativa." } });
 
     const { r, ct } = await criar({ servicoId: "sRet" });
     expect(r.status).toBe(201);

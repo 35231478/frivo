@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { podeVerPedido } from "@/lib/compras/pedido";
-import { carregarPedido } from "@/lib/compras/pedido-server";
+import { carregarPedido, pedidoNoEscopo } from "@/lib/compras/pedido-server";
 import { MAX_FORNECEDORES_COTACAO, podeCotarPedido } from "@/lib/compras/cotacao";
 import { ErroCotacao, cotacoesDoPedido, pedirCotacoes } from "@/lib/compras/cotacao-server";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 
 type Params = { params: Promise<{ id: string }> };
 const pedirSchema = z.object({ fornecedorIds: z.array(z.string().min(1).max(64)).min(1, "Escolha pelo menos um fornecedor.").max(MAX_FORNECEDORES_COTACAO) }).strict();
@@ -18,11 +19,14 @@ const pedirSchema = z.object({ fornecedorIds: z.array(z.string().min(1).max(64))
 export async function GET(_req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const u = session.user!;
   const { id } = await params;
   const pedido = await carregarPedido(id, u.empresaId);
   if (!pedido) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  if (!podeVerPedido(u, pedido)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  // O acesso pela OS ou pelo orçamento só vale com a origem no escopo de quem olha (o mesmo da tela do pedido)
+  if (!podeVerPedido(u, await pedidoNoEscopo(u, pedido))) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
   const semModulo = await exigirModuloNaApi(u.empresaId, "compras");
   if (semModulo) return semModulo;
   return NextResponse.json({ ...(await cotacoesDoPedido(u.empresaId, id)), podeCotar: podeCotarPedido(u, pedido) }, { headers: { "Cache-Control": "private, no-store" } });
@@ -31,6 +35,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
 export async function POST(req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const u = session.user!;
   const { id } = await params;
   const pedido = await carregarPedido(id, u.empresaId);
