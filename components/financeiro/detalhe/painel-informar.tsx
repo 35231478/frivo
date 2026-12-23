@@ -190,7 +190,7 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
               {Object.entries(LABELS_FORMA_PAGAMENTO).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </Select>
           </FormField>
-          <CampoContaBancaria lado={tipo === "receita" ? "receber" : "pagar"} valor={contaId} onChange={setContaId} rotulo="Conta" />
+          <CampoContaBancaria lado={tipo === "receita" ? "receber" : "pagar"} valor={contaId} onChange={setContaId} rotulo="Conta" destacarVazia />
           <FormField label={R.valor} required dica={`Menos que o saldo (${formatarMoeda(saldo)}) é ${R.movimento} parcial: o restante continua em aberto, no mesmo vencimento.`}>
             <InputDinheiro valor={valor} onChange={setValor} aria-label={R.valor} data-valor-informar />
           </FormField>

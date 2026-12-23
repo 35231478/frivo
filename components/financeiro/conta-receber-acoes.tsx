@@ -66,9 +66,9 @@ import { mensagemCobranca } from "@/lib/financeiro/mensagem-cobranca";
 import { MSG_COBRANCA_EMAIL } from "@/lib/financeiro/cobranca-email";
 import type { EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { CampoLapis } from "@/components/financeiro/lancamento/campo-lapis";
 import { BlocoRateio, ChaveRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta } from "@/components/financeiro/lancamento/bloco-anexos";
-import { EmitirNfe } from "@/components/fiscal/emitir-nfe";
 import { rotuloBancoDoBoleto } from "@/lib/bancos/registro";
 import {
   motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
@@ -84,6 +84,8 @@ export interface ContaAcoes {
   notificacaoEnviadaEm?: string | null;
   formaPagamento?: string | null; observacao?: string | null;
   centroCustoId?: string | null; contaBancariaId?: string | null;
+  /** O nome do centro de custo (o Editar mostra como texto, com o lápis) */
+  centroCustoNome?: string | null;
   /** Nova receita: competência, código de referência e NSU */
   dataCompetencia?: string | null; codigoReferencia?: string | null; nsu?: string | null;
   /** PR 6: a data em que o cliente disse que paga (não mexe no vencimento nem no status) */
@@ -127,8 +129,13 @@ export interface ContaAcoes {
   rateio?: LinhaRateioView[] | null;
 }
 export type Categoria = { id: string; nome: string; cor: string; ativo: boolean };
-type Modais = null | "whatsapp" | "email" | "receber" | "parcelar" | "editar" | "cancelar" | "excluir" | "boletoEmitir" | "boletoConfig" | "boletoEmitido"
+type Modais = null | "cobrar" | "whatsapp" | "email" | "receber" | "parcelar" | "editar" | "cancelar" | "excluir" | "boletoEmitir" | "boletoConfig" | "boletoEmitido"
   | "perda" | "reverterPerda" | "estornar" | "renegociar" | "desfazerReneg";
+
+/** Enviar cobrança apagado: o cliente não tem por onde receber */
+const SEM_CANAL_DE_COBRANCA = "Cliente sem WhatsApp e sem e-mail no cadastro.";
+const CANAL_COBRANCA = cn("w-full flex items-center gap-3 rounded-lg border border-surface-border px-4 py-3 text-left hover:border-primary-300 hover:bg-primary-50",
+  "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-surface-border disabled:hover:bg-transparent");
 
 /** Quem não tem a permissão vê a ação apagada com o porquê (o servidor recusa do mesmo jeito) */
 export const SEM_PERMISSAO_PERDAS = "Sem permissão: Financeiro › Perdas (peça a um gerente).";
@@ -293,6 +300,21 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
 
   const modais = (
     <>
+      {/* Enviar cobrança: um item só no menu (como no Conta Azul); aqui se escolhe o canal */}
+      <Modal aberto={modal === "cobrar"} onFechar={fechar} titulo="Enviar cobrança" tamanho="sm">
+        <div className="space-y-2" data-escolher-canal>
+          <button type="button" onClick={() => setModal("whatsapp")} disabled={!conta.whatsapp} data-canal="whatsapp" className={CANAL_COBRANCA}>
+            <MessageSquare className="w-5 h-5 shrink-0 text-acento" aria-hidden />
+            <span className="min-w-0"><span className="block text-sm font-semibold text-ink">WhatsApp</span><span className="block text-xs text-ink-muted truncate">{conta.whatsapp || "Sem WhatsApp no cadastro do cliente"}</span></span>
+          </button>
+          <button type="button" onClick={() => setModal("email")} disabled={!conta.email} data-canal="email" className={CANAL_COBRANCA}>
+            <Mail className="w-5 h-5 shrink-0 text-acento" aria-hidden />
+            <span className="min-w-0"><span className="block text-sm font-semibold text-ink">E-mail</span><span className="block text-xs text-ink-muted truncate">{conta.email || "Sem e-mail no cadastro do cliente"}</span></span>
+          </button>
+        </div>
+        <div className="flex justify-end mt-4"><Button variant="secondary" onClick={fechar}>Cancelar</Button></div>
+      </Modal>
+
       {/* Cobrança: WhatsApp */}
       <Modal aberto={modal === "whatsapp"} onFechar={fechar} titulo="Enviar cobrança por WhatsApp" tamanho="sm">
         <p className="text-sm text-ink-muted mb-2">Prévia da mensagem para <strong>{conta.clienteNome}</strong>:</p>
@@ -412,18 +434,15 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
   /** "Informar recebimento" e "Editar" abrem o painel da conta (?conta=ID&painel=receber|editar); sem ele, abrem aqui */
   onPainel?: (p: PainelEmpilhado) => void;
 }) {
-  const { abrir, reabrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
-  const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoParcelar, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
+  const { abrir, reabrir, abrirBoleto, baixarPdfBoleto, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
+  const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
   // O perfil somente leitura (Contador): só o que consulta (o PDF do boleto já emitido, os detalhes e o recibo)
-  const { somenteLeitura, pode } = usePermissoes();
-  // NF-e de produto (PR3): só a receita original (a parcela sai pelo lançamento) e não cancelada
-  const [nfeAberta, setNfeAberta] = useState(false);
-  const podeNfe = pode("financeiro", "emitirNfe") && !ehParcela && conta.status !== "CANCELADO";
+  const { somenteLeitura } = usePermissoes();
 
   return (
     <>
       <div className="flex items-center justify-end gap-1">
-        <MenuAcoes ocupado={baixando} largura="min-w-72">
+        <MenuAcoes ocupado={baixando} largura="min-w-56" semIcones>
           {(f) => somenteLeitura ? (
             <>
               {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf">Download do boleto</ItemMenu>}
@@ -440,8 +459,9 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
                 <ItemMenu icone={FileText} onClick={() => { f(); abrirBoleto(); }} id="boleto">Acessar cobrança</ItemMenu>
               )}
               <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} desabilitado={!boletoEmitido} motivo={boletoEmitido ? null : SEM_BOLETO_PARA_BAIXAR} id="boleto-pdf">Download do boleto</ItemMenu>
-              {!quitada && conta.whatsapp && <ItemMenu icone={MessageSquare} onClick={() => { f(); abrir("whatsapp"); }} id="cobrar-whatsapp">Enviar cobrança por WhatsApp</ItemMenu>}
-              {!quitada && conta.email && <ItemMenu icone={Mail} onClick={() => { f(); abrir("email"); }} id="cobrar-email">Enviar cobrança por e-mail</ItemMenu>}
+              {!quitada && (
+                <ItemMenu icone={Send} onClick={() => { f(); abrir("cobrar"); }} desabilitado={!conta.whatsapp && !conta.email} motivo={conta.whatsapp || conta.email ? null : SEM_CANAL_DE_COBRANCA} id="cobrar">Enviar cobrança</ItemMenu>
+              )}
               <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar">Cancelar cobrança</ItemMenu>
               {!quitada && <ItemMenu icone={CheckCircle2} onClick={() => { f(); abrir("receber"); }} desabilitado={!!naoReceber} motivo={naoReceber} id="receber">Informar recebimento</ItemMenu>}
               <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{ehParcela ? "Editar parcela" : "Editar"}</ItemMenu>
@@ -461,23 +481,19 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
               {!quitada && conta.status !== "PARCELADO" && (
                 <ItemMenu icone={Handshake} onClick={() => { f(); abrir("renegociar"); }} desabilitado={!!naoRenegociar} motivo={naoRenegociar} id="renegociar">Renegociar</ItemMenu>
               )}
-              {/* Os que só o Frivo tem, depois */}
-              <SeparadorMenu />
+              {/* Só o que desfaz o que já foi feito. Parcelar, Conferir boleto no banco, recibo e NF-e ficam no detalhe
+                  (Ver detalhes), para o menu ter o tamanho do Conta Azul */}
+              {(temEstorno || podeDesfazer || conta.status === "CANCELADO") && <SeparadorMenu />}
               {conta.status === "CANCELADO" && <ItemMenu icone={RotateCcw} onClick={() => { f(); void reabrir(); }} id="reabrir">Reabrir lançamento</ItemMenu>}
-              {!quitada && <ItemMenu icone={Split} onClick={() => { f(); abrir("parcelar"); }} desabilitado={!!naoParcelar} motivo={naoParcelar} id="parcelar">Parcelar</ItemMenu>}
               {temEstorno && <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>}
               {podeDesfazer && (
                 <ItemMenu icone={Unlink} onClick={() => { f(); abrir("desfazerReneg"); }} desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} id="desfazer-renegociacao">Desfazer renegociação</ItemMenu>
               )}
-              {boletoEmitido && <ItemMenu icone={RefreshCw} onClick={() => { f(); conferirNoBanco(); }} id="boleto-conferir">Conferir boleto no banco</ItemMenu>}
-              <ItemMenu icone={Receipt} href={hrefRecibo(conta.id)} novaAba desabilitado={!!naoRecibo} motivo={naoRecibo} id="recibo">Emitir recibo (PDF)</ItemMenu>
-              {podeNfe && <ItemMenu icone={FileText} onClick={() => { f(); setNfeAberta(true); }} id="emitir-nfe">Emitir NF-e de produto</ItemMenu>}
             </>
           )}
         </MenuAcoes>
       </div>
       {modais}
-      {podeNfe && <EmitirNfe origem={{ tipo: "RECEITA", id: conta.id }} aberto={nfeAberta} onFechar={() => setNfeAberta(false)} />}
     </>
   );
 }
@@ -702,62 +718,64 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
       <div className="space-y-4" data-editar-conta ref={formRef}>
         <Erro texto={erro} />
         <Bloco titulo="Informações do lançamento" dados={{ "data-bloco": "editar-lancamento" }}>
+          {/* Como no Conta Azul: cliente, código e competência na mesma linha, com a categoria ao lado; a categoria, o
+              centro de custo e a descrição como texto, com o lápis que abre o campo */}
           <div className="flex flex-col-reverse md:flex-row md:items-start gap-4">
-            <div className="flex-1 min-w-0 space-y-3">
-              <FormGrid>
-                <FormField label="Cliente" dica={naoTrocarCliente ?? undefined}>
-                  {naoTrocarCliente
-                    ? <p className="text-sm text-ink py-2" data-cliente-leitura>{conta.clienteNome}</p>
-                    : (
-                      // FIN-23: pesquisa no cadastro (a lista não carrega mais todos os clientes para cada linha)
-                      <div data-cliente-select data-sem-aviso><ClienteCombobox value={clienteId} onChange={(id) => setClienteId(id)} initialLabel={conta.clienteNome} /></div>
-                    )}
+            <div className="flex-1 min-w-0 grid grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,1fr))] gap-x-4 gap-y-3" data-linhas-editar>
+              <FormField label="Cliente" dica={naoTrocarCliente ?? undefined} className="col-span-2 lg:col-span-1">
+                {naoTrocarCliente
+                  ? <p className="text-sm text-ink py-2" data-cliente-leitura>{conta.clienteNome}</p>
+                  : (
+                    // FIN-23: pesquisa no cadastro (a lista não carrega mais todos os clientes para cada linha)
+                    <div data-cliente-select data-sem-aviso><ClienteCombobox value={clienteId} onChange={(id) => setClienteId(id)} initialLabel={conta.clienteNome} /></div>
+                  )}
+              </FormField>
+              <FormField label="Código de referência">
+                <Input value={codigoReferencia} onChange={(e) => setCodigoReferencia(e.target.value)} maxLength={60} data-editar-codigo />
+              </FormField>
+              <FormField label="Data de competência">
+                <InputData value={competencia} onChange={setCompetencia} aria-label="Data de competência" />
+              </FormField>
+              {!comRateio && (
+                <FormField label="Categoria" className="col-span-2 lg:col-span-1">
+                  {/* Só ativas para nova escolha; a categoria atual segue visível mesmo inativa */}
+                  <CampoLapis rotulo="Categoria" texto={conta.categoriaId ? categorias.find((c) => c.id === conta.categoriaId)?.nome ?? conta.categoria : null}>
+                    <SeletorCategoria tipo="RECEITA" itens={categorias} valor={categoriaId} vazio={textoAntigo ? "Escolha a categoria…" : "Sem categoria"} onChange={setCategoriaId} />
+                  </CampoLapis>
+                  {textoAntigo && !categoriaId && (
+                    <p className="text-xs text-atencao-texto mt-1" data-categoria-antiga>Categoria antiga: “{textoAntigo}” (sem cadastro). Escolha uma categoria para ligar esta conta.</p>
+                  )}
                 </FormField>
-                <FormField label="Data de competência">
-                  <InputData value={competencia} onChange={setCompetencia} aria-label="Data de competência" />
+              )}
+              <FormField label="Descrição" required className="col-span-2 lg:col-span-1">
+                <CampoLapis rotulo="Descrição" texto={conta.descricao}>
+                  <Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={500} aria-label="Descrição" />
+                </CampoLapis>
+              </FormField>
+              {!comRateio && (
+                <FormField label="Centro de custo">
+                  <CampoLapis rotulo="Centro de custo" texto={conta.centroCustoNome}>
+                    <SeletorCadastro entidade="centros-custo" valor={centroCustoId} vazio="Sem centro de custo" onChange={setCentroCustoId} nome="centroCustoId" />
+                  </CampoLapis>
                 </FormField>
-              </FormGrid>
-              <FormGrid>
-                <FormField label="Descrição" required><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={500} aria-label="Descrição" /></FormField>
-                <FormField label="Valor" required>
-                  <InputDinheiro valor={valor} onChange={setValor} disabled={!!travas.valor} aria-label="Valor" data-valor-editar />
-                  {travas.valor && <p className="text-xs text-ink-muted mt-1" data-trava-valor>{travas.valor}</p>}
-                </FormField>
-              </FormGrid>
-              <FormGrid>
-                <FormField label="Origem">
-                  <p className="text-sm py-2" data-origem-leitura>
-                    {origem ? <Link href={origem.href} className="text-acento hover:underline inline-flex items-center gap-1">{origem.rotulo} <ExternalLink className="w-3 h-3" aria-hidden /></Link> : <span className="text-ink-muted">Lançamento manual</span>}
-                  </p>
-                </FormField>
-                <FormField label="Recorrente"><p className="text-sm text-ink py-2" data-campo-recorrente>{recorrente ? "Sim" : "Não"}</p></FormField>
-              </FormGrid>
+              )}
+              <FormField label="Valor" required>
+                <InputDinheiro valor={valor} onChange={setValor} disabled={!!travas.valor} aria-label="Valor" data-valor-editar />
+                {travas.valor && <p className="text-xs text-ink-muted mt-1" data-trava-valor>{travas.valor}</p>}
+              </FormField>
+              <FormField label="Origem">
+                <p className="text-sm py-2" data-origem-leitura>
+                  {origem ? <Link href={origem.href} className="text-acento hover:underline inline-flex items-center gap-1">{origem.rotulo} <ExternalLink className="w-3 h-3" aria-hidden /></Link> : <span className="text-ink-muted">Lançamento manual</span>}
+                </p>
+              </FormField>
+              <FormField label="Recorrente"><p className="text-sm text-ink py-2" data-campo-recorrente>{recorrente ? "Sim" : "Não"}</p></FormField>
+              <ChaveRateio ligada={comRateio} onChange={ligarRateio} />
             </div>
             <div data-valor-total-editar><ValorGrande rotulo="Valor total" valor={valorDaConta} />
               {saldo > 0 && !naoRenegociar && (
                 <button type="button" onClick={onRenegociar} className="mt-1 text-sm font-medium text-acento hover:text-acento-hover text-left" data-renegociar-saldo>Renegociar saldo em aberto ({formatarMoeda(saldo)})</button>
               )}
             </div>
-          </div>
-          <div className={cn("grid grid-cols-2 gap-4", comRateio ? "lg:grid-cols-[auto_200px]" : "lg:grid-cols-[auto_1fr_1fr_200px]")}>
-            <ChaveRateio ligada={comRateio} onChange={ligarRateio} />
-            {!comRateio && (
-              <FormField label="Categoria" className="col-span-2 lg:col-span-1">
-                {/* Só ativas para nova escolha; a categoria atual segue visível mesmo inativa */}
-                <SeletorCategoria tipo="RECEITA" itens={categorias} valor={categoriaId} vazio={textoAntigo ? "Escolha a categoria…" : "Sem categoria"} onChange={setCategoriaId} />
-                {textoAntigo && !categoriaId && (
-                  <p className="text-xs text-atencao-texto mt-1" data-categoria-antiga>Categoria antiga: “{textoAntigo}” (sem cadastro). Escolha uma categoria para ligar esta conta.</p>
-                )}
-              </FormField>
-            )}
-            {!comRateio && (
-              <FormField label="Centro de custo">
-                <SeletorCadastro entidade="centros-custo" valor={centroCustoId} vazio="Sem centro de custo" onChange={setCentroCustoId} nome="centroCustoId" />
-              </FormField>
-            )}
-            <FormField label="Código de referência">
-              <Input value={codigoReferencia} onChange={(e) => setCodigoReferencia(e.target.value)} maxLength={60} data-editar-codigo />
-            </FormField>
           </div>
         </Bloco>
         {comRateio && (
@@ -908,6 +926,7 @@ export function MarcarPerda({ conta, onPronto, onCancelar }: {
   const saldo = saldoDaConta(conta);
   const recebido = conta.valorRecebido ?? 0;
   const [motivo, setMotivo] = useState("");
+  const [comMotivo, setComMotivo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   async function marcar() {
@@ -921,17 +940,19 @@ export function MarcarPerda({ conta, onPronto, onCancelar }: {
   return (
     <div className="space-y-4" data-marcar-perda>
       <Erro texto={erro} />
-      <dl className="bg-surface-alt rounded-lg p-3 text-sm grid grid-cols-2 gap-2">
-        <div><dt className="text-xs text-ink-muted">Vira perda</dt><dd className="font-semibold text-atrasado-texto tabular-nums" data-valor-perda-modal>{formatarMoeda(saldo)}</dd></div>
-        <div><dt className="text-xs text-ink-muted">Já recebido (continua)</dt><dd className="font-semibold text-success-700 tabular-nums">{formatarMoeda(recebido)}</dd></div>
-      </dl>
-      <p className="text-sm text-ink-muted">
-        Sai do a receber. A nota fiscal continua emitida.
-        {" "}<Dica rotulo="Perda" texto="Use quando o cliente não vai pagar (falência, acordo perdido, valor pequeno demais para cobrar). Se ele pagar depois, use “Reverter perda”." />
+      {/* Como no Conta Azul: só confirma, com o texto do que acontece; o motivo é opcional e abre no link */}
+      <p className="text-sm text-ink" data-texto-perda>
+        <strong className="tabular-nums" data-valor-perda-modal>{formatarMoeda(saldo)}</strong> saem do a receber e passam a perda.
+        {recebido > 0 && <> O valor já recebido, <strong className="tabular-nums">{formatarMoeda(recebido)}</strong>, continua recebido.</>}
+        {" "}A nota fiscal continua emitida.
+        {" "}<Dica rotulo="Perda" texto="Para quando o cliente não vai pagar (falência, acordo perdido, valor pequeno demais para cobrar). Se houver pagamento depois, a ação é Reverter perda." />
       </p>
-      <FormField label="Motivo" hint="Opcional — fica no histórico da conta.">
-        <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} placeholder="Ex.: cliente faliu; sem retorno há 6 meses" aria-label="Motivo da perda" />
-      </FormField>
+      {!comMotivo && (
+        <button type="button" onClick={() => setComMotivo(true)} className="text-sm font-medium text-acento hover:underline" data-adicionar-motivo>Adicionar motivo</button>
+      )}
+      {comMotivo && <FormField label="Motivo" hint="Opcional. Fica no histórico da conta.">
+        <Textarea autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} placeholder="Ex.: cliente faliu; sem retorno há 6 meses" aria-label="Motivo da perda" />
+      </FormField>}
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
         <Button variant="danger" loading={salvando} onClick={marcar} data-confirmar-perda><TrendingDown className="w-4 h-4" /> Marcar como perda</Button>

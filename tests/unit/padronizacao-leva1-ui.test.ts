@@ -213,7 +213,7 @@ describe("editar no contexto — SelectCadastroRapido › edicao", () => {
     expect(salvar.mock.calls[0]).toEqual(["t1", { nome: "Preventiva mensal", descricao: "" }, ["nome", "descricao"]]);
     expect(await toasts()).toEqual(["Tipo de OS atualizado."]);
     // o toast aparece na tela, no aviso da casa
-    expect($$("[data-toast]").map(txt)).toContain("Tipo de OS atualizado.");
+    expect($$("[data-toast] [data-toast-texto]").map(txt)).toContain("Tipo de OS atualizado.");
     expect(painel()).toBeNull();
     // editar não troca a seleção
     expect(aoMudar).not.toHaveBeenCalled();

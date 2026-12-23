@@ -128,7 +128,7 @@ describe("Perda e Estorno (⋮)", () => {
 
   it("em perda: o ⋮ tem 'Reverter perda' no lugar de Marcar como perda (apagado sem permissão)", async () => {
     await menu({ status: "PERDA", valorRecebido: 400, valorPerda: 600, whatsapp: "11999990000", email: "a@b.com" });
-    expect(ids()).toEqual(["boleto-pdf", "cancelar", "editar", "reverter-perda", "detalhes", "clonar-lancamento", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(ids()).toEqual(["boleto-pdf", "cancelar", "editar", "reverter-perda", "detalhes", "clonar-lancamento", "excluir", "estornar"]); // PR 6: a ordem do Conta Azul, depois o estorno
     expect(desabilitado("reverter-perda")).toBe(false);
     await menu({ status: "PERDA", valorPerda: 1000 }, semPerdas());
     expect(desabilitado("reverter-perda")).toBe(true);
@@ -137,8 +137,9 @@ describe("Perda e Estorno (⋮)", () => {
   it("Marcar como perda: do ⋮ abre o modal; motivo é OPCIONAL (envia mesmo vazio); com motivo, vai o motivo", async () => {
     await menu({ valorRecebido: 400 });
     await clicar(itemMenu("perda"));
-    const dds = $$("[data-marcar-perda] dd").map(txt);
-    expect(dds).toEqual([expect.stringMatching(/600,00/), expect.stringMatching(/400,00/)]);
+    // Como no Conta Azul, a janela só confirma, com o texto do que vai acontecer; o motivo abre no link
+    expect(txt($("[data-texto-perda]"))).toMatch(/^R\$\s?600,00 saem do a receber e passam a perda\. O valor já recebido, R\$\s?400,00, continua recebido\. A nota fiscal continua emitida\./);
+    expect($('textarea[aria-label="Motivo da perda"]')).toBeNull();
     // Sem motivo: ENVIA (opcional) — sem corpo de motivo
     await clicar($("[data-confirmar-perda]"));
     expect(enviados("POST")).toEqual([{ url: "/api/contas-receber/cr1/perda", metodo: "POST", corpo: {} }]);
@@ -148,6 +149,7 @@ describe("Perda e Estorno (⋮)", () => {
     chamadas.length = 0;
     await menu({ valorRecebido: 400 });
     await clicar(itemMenu("perda"));
+    await clicar($("[data-adicionar-motivo]"));
     await digitar($('textarea[aria-label="Motivo da perda"]'), "  Cliente faliu ");
     await clicar($("[data-confirmar-perda]"));
     expect(enviados("POST")).toEqual([{ url: "/api/contas-receber/cr1/perda", metodo: "POST", corpo: { motivo: "Cliente faliu" } }]);

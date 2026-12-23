@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PointerEventReact, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, GripVertical, RotateCcw, Settings2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, GripVertical, RotateCcw, CirclePlus, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
@@ -180,6 +180,11 @@ export interface TabelaProProps {
    * A tabela que cabe usa `sticky`; a que rola na horizontal desce o cabeçalho a cada rolagem.
    */
   cabecalhoPreso?: boolean;
+  /**
+   * Como no Conta Azul: escolher as colunas é um ⊕ no fim do cabeçalho da tabela (na última coluna de serviço, a de
+   * ações), no lugar do botão "Colunas" da faixa de cima. Sem coluna de serviço no fim, o botão continua na faixa.
+   */
+  colunasNoCabecalho?: boolean;
 }
 
 export interface PreferenciaAntiga { tela: string; migrar: (p: PreferenciaTabela) => PreferenciaTabela | null }
@@ -287,7 +292,7 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas, cabecalhoPreso, vazia }: TabelaProProps) {
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas, colunasNoCabecalho, cabecalhoPreso, vazia }: TabelaProProps) {
   const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -497,16 +502,19 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   // Coluna de serviço (caixa de marcar, ações): não vai ao papel
   const naoImprime = (c: ColunaPro) => (c.fixa ? "print:hidden" : undefined);
 
+  const ultimaColuna = visiveis.at(-1);
+  const noCabecalho = !!colunasNoCabecalho && !slot && !!ultimaColuna?.fixa && ultimaColuna.cabecalho === undefined;
   const controleColunas = (
           <div ref={menuRef} className="relative shrink-0">
             <button
               ref={botaoMenuRef} type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} data-colunas-menu
-              className={cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
+              aria-label={noCabecalho ? "Colunas" : undefined}
+              className={noCabecalho ? cn("inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-primary-50", personalizada || menu ? "text-primary-700" : "text-primary-600") : cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
                 slot ? "h-9 px-3 text-sm rounded-lg" : "h-7 px-2 text-xs",
                 menu || personalizada ? "bg-primary-50 border-primary-200 text-primary-700" : slot ? "bg-white border-primary-200 text-primary-700 hover:bg-primary-50" : "bg-white border-surface-border text-ink-muted hover:text-primary-700 hover:bg-primary-50")}
               title="Escolher as colunas e restaurar o padrão"
             >
-              <Settings2 className={slot ? "w-4 h-4" : "w-3.5 h-3.5"} aria-hidden /> Colunas
+              {noCabecalho ? <CirclePlus className="w-4 h-4" aria-hidden /> : <><Settings2 className={slot ? "w-4 h-4" : "w-3.5 h-3.5"} aria-hidden /> Colunas</>}
             </button>
             {menu && posMenu && createPortal(
               <div ref={listaMenuRef} role="menu" aria-label="Colunas" style={posMenu}
@@ -593,16 +601,16 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
       <div className={mostrar}>
         {/* Faixa de cima: o que a tela quiser à esquerda; "Colunas" à direita. Com o "Colunas" no alto da tela
             (slotColunas) e sem nada à esquerda, a faixa some */}
-        {(!slot || barra || barraDireita) && (
+        {((!slot && !noCabecalho) || barra || barraDireita) && (
           <div className="flex items-center justify-between gap-3 px-3 py-1.5 border-b border-surface-border print:hidden">
             <div className="min-w-0 text-xs text-ink-muted">{barra}</div>
             {/* Sem nada à direita, o "Colunas" fica direto na faixa (o mesmo DOM de antes nas outras telas) */}
             {barraDireita ? (
               <div className="flex items-center gap-2 shrink-0">
                 {barraDireita}
-                {!slot && controleColunas}
+                {!slot && !noCabecalho && controleColunas}
               </div>
-            ) : !slot && controleColunas}
+            ) : !slot && !noCabecalho && controleColunas}
           </div>
         )}
         {slot && createPortal(controleColunas, slot)}
@@ -630,6 +638,8 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                     >
                       {c.cabecalho !== undefined ? (
                         <>{c.cabecalho}<span className="sr-only">{c.titulo}</span></>
+                      ) : noCabecalho && c.id === ultimaColuna!.id ? (
+                        <span className="flex justify-end normal-case tracking-normal print:hidden"><span className="sr-only">{c.titulo}</span>{controleColunas}</span>
                       ) : c.semTitulo ? (
                         <span className="sr-only">{c.titulo}</span>
                       ) : ordenavel ? (

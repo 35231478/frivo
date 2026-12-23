@@ -297,7 +297,7 @@ describe("blocos e rótulos (como o Conta Azul)", () => {
     expect($("[data-linha-quadro=parcelas]")!.closest("dl")!.hidden).toBe(true);
     // Os blocos que abrem e fecham: os do Conta Azul primeiro, o Histórico no fim
     expect($$("[data-recolhivel] > div h3, [data-recolhivel] h3").map((h) => txt(h)).filter((t, i, a) => a.indexOf(t) === i)).toEqual([
-      "Observações", "Anexos", "Informações de categoria e centro de custo", "Boleto e notas fiscais", "Histórico",
+      "Observações", "Anexos", "Informações de categoria e centro de custo", "Boleto e notas fiscais", "NF-e de produto", "Histórico",
     ]);
     expect($("[data-secao=observacoes] [data-inserir-observacao]")).not.toBeNull();
     expect($("[data-secao=anexos] [data-inserir-anexos]")).not.toBeNull();
@@ -638,6 +638,7 @@ describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
     await act(async () => { rootAvisos.render(createElement(Avisos)); });
     try {
       await abrirDetalheEEditar();
+      await clicar($('[data-painel-editar] [data-lapis="Descrição"]'));
       await digitar($('[data-painel-editar] input[aria-label="Descrição"]'), "Mudança que não vai");
       await fechar();
       const pergunta = () => $("[data-confirmacao]");
@@ -658,7 +659,8 @@ describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
 
   it("Salvar manda só o que mudou, avisa, atualiza e volta para o detalhe", async () => {
     await abrirDetalheEEditar();
-    await digitar($('[data-painel-editar] input[aria-label="Descrição"]'), "Manutenção preventiva — bloco B");
+    await clicar($('[data-painel-editar] [data-lapis="Descrição"]'));
+      await digitar($('[data-painel-editar] input[aria-label="Descrição"]'), "Manutenção preventiva — bloco B");
     await clicar($("[data-salvar-conta]"));
     const [put] = enviados("PUT");
     expect(put.url).toBe("/api/contas-receber/cr1");
