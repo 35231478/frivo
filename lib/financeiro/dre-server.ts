@@ -3,6 +3,7 @@
  * - DRE (competência): as linhas da Visão de competência do ano (as mesmas regras da tela de Competência) e as
  *   retenções na fonte das faturas: a receita bruta vai pelo valor da nota e as retenções saem em Deduções (17/12).
  *   A perda de contas a receber sai em linha própria, em Despesas operacionais (D-13, lib/financeiro/perdas-dre).
+ *   Juros, multa, desconto e tarifa entram na data da baixa, cada um na categoria padrão dele (22/12).
  * - Visão de caixa (realizado): as linhas realizadas do extrato do ano que mexem no saldo, sem transferência e sem
  *   saldo inicial (as mesmas do Fluxo de caixa realizado).
  */
@@ -18,6 +19,7 @@ import { montarDre, type BaseDre, type Dre, type MovimentoDre } from "@/lib/fina
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { categoriasDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
 import { categoriasDePerda } from "@/lib/financeiro/perdas-dre";
+import { categoriasDeEncargo } from "@/lib/financeiro/encargos-baixa";
 import { dividirPelosRateios, movimentosCompetencia } from "@/lib/financeiro/dre-centros-server";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { gruposDreDaEmpresa } from "@/lib/financeiro/grupos-dre-server";
@@ -66,7 +68,7 @@ export async function dreDaEmpresa(empresaId: string, base: BaseDre, sp: ParamsU
   const pedido = um(sp.centro) || null;
   const centro = pedido && centrosDb.some((c) => c.id === pedido) ? pedido : null;
   // As retenções na fonte entram em Deduções num grupo próprio (só a DRE de competência tem esses movimentos)
-  const dre = montarDre({ ano, movimentos, categorias: [...categorias, ...categoriasDosGruposDre(gruposDre), ...categoriasDeRetencao(), ...categoriasDePerda()], centro });
+  const dre = montarDre({ ano, movimentos, categorias: [...categorias, ...categoriasDosGruposDre(gruposDre), ...categoriasDeRetencao(), ...categoriasDePerda(), ...categoriasDeEncargo()], centro });
   return {
     ...dre, base, anos: anosDoSeletor(anoAtual, ano), centro, categorias, gruposDre,
     centros: centrosDb.filter((c) => c.ativo || c.id === centro).map((c) => ({ id: c.id, nome: c.nome })),

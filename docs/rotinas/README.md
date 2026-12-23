@@ -43,6 +43,8 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | Reconciliar NFS-e (07:17) | ok | ok | novo trava | novo um erro não para a rodada | novo efeitos retomados | ok módulo na emissão | ok |
 | Lembretes de orçamento (06:00) | ok | ok (chave por etapa) | novo trava | novo por empresa | ok | ok módulo | novo dia civil |
 | Relatórios agendados (06:51) | ok | ok (chave do dia) | novo trava | ok por agendamento; novo aviso | novo em partes; envio parado sai de novo | novo inativa | ok |
+| Assinatura do Frivo (07:43) | ok CRON_SECRET | ok (avisos marcados; conferência relê o Asaas) | novo trava | ok uma falha do Asaas não para as outras | ok | ok só empresa com assinatura | ok dia civil |
+| Pedidos de compra recorrentes (06:17) | ok | ok (idempotente no dia) | novo trava | ok | ok | não filtra inativa | ok |
 | Faturar contratos (08:23) | ok | ok (execução com lease) | ok lease + novo trava | novo um passo não para os outros | ok | aberto inativa (emite pelo Inter: só nota); ok módulo | ok |
 | Municípios (08:29) | ok | ok | novo trava | ok | ok | não se aplica | ok |
 | Ocorrências (08:37) | ok | novo resumo diário sem repetir | novo trava | ok por empresa; novo aviso | ok | novo inativa; ok ligada | aberto dias em ms |
@@ -94,6 +96,7 @@ O caminho de emissão, a conferência diária (`/api/cron/conferir-boletos`) e o
 ## O que fica em aberto
 
 - **Notas recebidas:** a nota é gravada antes da conta a pagar. Se a segunda parte falhar, a conta não nasce, e nada a retoma.
+- **Pedidos de compra recorrentes (do master, 22/12):** entrou no catálogo e no registro; a rotina não filtra empresa inativa.
 - **Fuso:** ocorrências (`regras.ts`) e orçamentos a fazer ainda contam dias em milissegundos. A régua usa UTC-3 fixo, o que hoje está certo porque o Brasil não tem horário de verão.
 - **Tempo esgotado:** as chamadas ao Resend e ao web-push não têm limite próprio. Hoje vale o limite da função (`maxDuration`).
 - **Push:** `/api/cron/push` precisa de um agendador externo, que não está no repositório (docs/push-notificacoes.md).

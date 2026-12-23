@@ -176,8 +176,8 @@ describe("envio ao fornecedor", () => {
   });
   it("mensagem do WhatsApp com número, empresa, prazo e link", () => {
     expect(mensagemFornecedor({ numero: "PCI-2026-0002", empresa: "Clima Total", contato: "Ana Lima", prazo: "05/11/2026", link: "https://x/pc" }))
-      .toBe("Olá, Ana.\n\nSegue o Pedido de Compra Nº PCI-2026-0002 de Clima Total para cotação (necessário até 05/11/2026):\nhttps://x/pc\n\nInforme preço, validade e prazo de entrega.");
-    expect(mensagemFornecedor({ numero: "N", empresa: "E", link: "L" })).toBe("Olá.\n\nSegue o Pedido de Compra Nº N de E para cotação:\nL\n\nInforme preço, validade e prazo de entrega.");
+      .toBe("Olá, Ana.\n\nSegue o pedido de compra Nº PCI-2026-0002 de Clima Total para cotação (necessário até 05/11/2026):\nhttps://x/pc\n\nInforme o preço, a validade e o prazo de entrega de cada item.");
+    expect(mensagemFornecedor({ numero: "N", empresa: "E", link: "L" })).toBe("Olá.\n\nSegue o pedido de compra Nº N de E para cotação:\nL\n\nInforme o preço, a validade e o prazo de entrega de cada item.");
   });
 });
 

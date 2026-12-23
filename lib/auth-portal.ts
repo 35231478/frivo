@@ -69,7 +69,9 @@ export const {
             email: { equals: email, mode: "insensitive" },
             ativo: true,
             senha: { not: null },
-            cliente: { ativo: true, portalAtivo: true },
+            // Caçada PC3-2: empresa desativada não entra (antes passava, gravava o último acesso e a sessão caía
+            // sem aviso na leitura seguinte; e o mesmo e-mail noutra empresa ativa podia nem conseguir entrar)
+            cliente: { ativo: true, portalAtivo: true, empresa: { ativo: true } },
           },
           include: {
             cliente: { select: { id: true, nome: true, nomeFantasia: true, empresaId: true } },

@@ -312,7 +312,7 @@ describe("conciliação", () => {
     const [gas] = itensDa(id);
     const [deOutra] = itensDa(outro);
     const casos: [unknown, string][] = [
-      [[{ itemId: gas.id, produtoId: "pB" }], "Produto inválido(a)."],
+      [[{ itemId: gas.id, produtoId: "pB" }], "Produto: opção inválida. Escolha de novo."],
       [[{ itemId: deOutra.id, produtoId: "pGas" }], "Item não é desta nota."],
       [[{ itemId: gas.id, produtoId: "pGas" }, { itemId: gas.id, produtoId: "pCap" }], "Item escolhido duas vezes."],
       [[{ itemId: gas.id, novo: { nome: "x" } }], "Dê um nome ao produto novo."],
@@ -450,7 +450,7 @@ describe("lançar a nota", () => {
     semear(); logar();
     const id2 = (await importar(XML1)).json.nota.id;
     const r2 = await lancarApi(id2, { itens: itensDa(id2).map((i) => ({ itemId: i.id, produtoId: "pB" })) });
-    expect([r2.status, r2.json.erro]).toEqual([400, "Produto inválido(a)."]);
+    expect([r2.status, r2.json.erro]).toEqual([400, "Produto: opção inválida. Escolha de novo."]);
   });
 });
 
@@ -555,11 +555,11 @@ describe("telas", () => {
 });
 
 describe("função de entrada da E1 dentro da transação da nota", () => {
-  it("com a transação de quem chama: produto de outra empresa é recusado como 'Produto inválido(a).'", async () => {
+  it("com a transação de quem chama: produto de outra empresa é recusado como 'Produto: opção inválida. Escolha de novo.'", async () => {
     const { movimentar } = await import("@/lib/estoque/servidor");
     const { prisma } = await import("@/lib/prisma");
-    await expect(movimentar({ empresaId: "e1", produtoId: "pB", operacao: "ENTRADA", valor: 1 }, prisma as any)).rejects.toThrow("Produto inválido(a).");
-    await expect(movimentar({ empresaId: "e1", produtoId: "nao-existe", operacao: "ENTRADA", valor: 1 }, prisma as any)).rejects.toThrow("Produto inválido(a).");
+    await expect(movimentar({ empresaId: "e1", produtoId: "pB", operacao: "ENTRADA", valor: 1 }, prisma as any)).rejects.toThrow("Produto: opção inválida. Escolha de novo.");
+    await expect(movimentar({ empresaId: "e1", produtoId: "nao-existe", operacao: "ENTRADA", valor: 1 }, prisma as any)).rejects.toThrow("Produto: opção inválida. Escolha de novo.");
     expect(T("movimentacaoEstoque")).toEqual([]);
     const ok = await movimentar({ empresaId: "e1", produtoId: "pGas", operacao: "ENTRADA", valor: 2, custoUnitario: 0.0345, origem: "COMPRA", refId: "n1" }, prisma as any);
     expect(ok.saldo).toBe(3);

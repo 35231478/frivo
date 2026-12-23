@@ -35,6 +35,10 @@ export const ROTINAS = {
     nome: "Conferência das NFS-e", origem: "AGENDADA", caminho: "/api/fiscal/reconciliar", cron: "17 10 * * *",
     acao: "Confira as notas paradas em Notas fiscais e os dados fiscais.", href: "/financeiro/notas-fiscais",
   },
+  assinaturas: {
+    nome: "Assinatura do Frivo", origem: "AGENDADA", caminho: "/api/cron/assinaturas", cron: "43 10 * * *",
+    acao: "Rotina do Frivo, sem ação da empresa.", href: "/",
+  },
   "email-lembretes": {
     nome: "Lembretes de orçamento por e-mail", origem: "AGENDADA", caminho: "/api/email/processar-lembretes", cron: "0 9 * * *",
     acao: "Confira o envio em Configurações › E-mail.", href: "/configuracoes/email",
