@@ -1,43 +1,35 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
+import { Eye, Pencil, Plus } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
-import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { FormField } from "@/components/ui/form-field";
-import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { TEMPLATES_PADRAO, TEMPLATES_PARA_CARREGAR, substituirVariaveis, montarEmailHtml } from "@/lib/email-templates";
-import { amostraDoModelo, variaveisDoModelo, variaveisSemValor } from "@/lib/email-variaveis";
-import { QUANDO_SAI, TEMPLATE_AUTOMATICO } from "@/lib/relatorio-envio/modelo";
-import { Pencil, ArrowLeft, Check, Eye, Plus } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
-import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
+import { EditorModeloEmail, type ModeloEmail, type RemetenteDaEmpresa } from "@/components/config/editor-modelo-email";
+import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
+import { TEMPLATES_PARA_CARREGAR } from "@/lib/email-templates";
+import { tipoDoModelo, ultimaEdicao } from "@/lib/email-modelo";
+import { cn } from "@/lib/utils";
 
-const EMPRESA_SAMPLE = { nome: "Sua Empresa", telefone: "(11) 99999-0000", email: "contato@empresa.com.br", site: "www.empresa.com.br", endereco: "Av. Exemplo, 100", cidade: "São Paulo", estado: "SP", logo: null };
-
-const AJUDA = "Assunto e corpo de cada e-mail automático. Sem modelo próprio, o sistema usa o texto padrão. Modelo inativo: aquele e-mail não é enviado.";
+const AJUDA = "Remetente, assunto e corpo de cada e-mail automático. Sem modelo próprio, o sistema usa o texto padrão. Modelo inativo: aquele e-mail não é enviado.";
+const COLUNAS = "sm:grid sm:grid-cols-[minmax(0,1fr)_9rem_9.5rem_4.5rem_5rem] sm:items-center sm:gap-3";
 
 /**
- * Configurações › Modelos de e-mail: lista dos modelos e o editor com a prévia. Só quem tem
- * Configurações › gerenciar edita ou carrega os modelos padrão (o servidor recusa de qualquer jeito);
- * sem ela, abre para leitura — dá para ver o modelo e a prévia, sem Salvar.
+ * Configurações › Modelos de e-mail: a lista (o modelo, o tipo, a última edição e Editar) e o editor em texto comum
+ * (components/config/editor-modelo-email). Só quem tem Configurações › gerenciar edita ou carrega os modelos padrão (o
+ * servidor recusa de qualquer jeito); sem ela, abre para leitura.
  */
 export function EmailTemplatesClient() {
   const podeEditar = usePodeGerenciarConfig();
-  const [templates, setTemplates] = useState<any[]>([]);
+  const [templates, setTemplates] = useState<ModeloEmail[]>([]);
   const [carregando, setCarregando] = useState(true);
-  const [editando, setEditando] = useState<any | null>(null);
-  const [salvando, setSalvando] = useState(false);
-
-  const [assunto, setAssunto] = useState("");
-  const [corpo, setCorpo] = useState("");
-  const [ativo, setAtivo] = useState(true);
+  const [editando, setEditando] = useState<ModeloEmail | null>(null);
+  const [remetente, setRemetente] = useState<RemetenteDaEmpresa>(null);
 
   // auditoria 05/12, C4: falha na leitura é ERRO (mensagem + Tentar de novo), não "Nenhum modelo próprio"
   const [erroCarga, setErroCarga] = useState("");
-  useEffect(() => { void carregar(); }, []);
+  useEffect(() => { void carregar(); void lerRemetente(); }, []);
   async function carregar() {
     setCarregando(true); setErroCarga("");
     try {
@@ -47,6 +39,14 @@ export function EmailTemplatesClient() {
       if (!Array.isArray(d)) { setErroCarga("Não foi possível carregar os modelos de e-mail."); return; }
       setTemplates(d);
     } catch { setErroCarga("Erro de conexão ao carregar os modelos de e-mail."); } finally { setCarregando(false); }
+  }
+  /** O remetente da empresa, para mostrar no editor. Falhou: a tela segue sem ele (o servidor confere ao salvar) */
+  async function lerRemetente() {
+    try {
+      const r = await fetch("/api/email/config");
+      const d = r.ok ? await r.json() : null;
+      if (d && !Array.isArray(d)) setRemetente({ email: d.remetente ?? null, nome: d.nomeRemetente ?? null });
+    } catch { /* sem o remetente na tela */ }
   }
 
   /** Cria os modelos padrão que ainda não existem (os já editados ficam como estão) */
@@ -63,76 +63,26 @@ export function EmailTemplatesClient() {
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setCarregando(false); }
   }
 
-  function abrir(t: any) { setEditando(t); setAssunto(t.assunto); setCorpo(t.corpo); setAtivo(t.ativo); }
-  function inserirVar(v: string) { setCorpo((c) => c + ` {{${v}}}`); }
-
-  async function salvar() {
-    setSalvando(true);
+  async function salvar(id: string, dados: { assunto: string; corpo: string; ativo: boolean; remetenteEmail: string | null }) {
     try {
-      const res = await fetch(`/api/email/templates/${editando.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assunto, corpo, ativo }) });
-      if (res.ok) {
-        const t = await res.json();
-        setTemplates((p) => p.map((x) => (x.id === t.id ? t : x)));
-        setEditando(null);
-        toast("Modelo de e-mail salvo.");
-      } else {
-        // Gravação nunca falha em silêncio (UX-3)
-        toast(await erroDaResposta(res, "Não foi possível salvar o modelo."), "erro");
-      }
-    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
+      const res = await fetch(`/api/email/templates/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) });
+      const j = await res.json().catch(() => null);
+      // Gravação nunca falha em silêncio (UX-3)
+      if (!res.ok || !j) return { erro: j?.erro ?? "Não foi possível salvar o modelo.", campo: j?.campo };
+      setTemplates((p) => p.map((x) => (x.id === j.id ? j : x)));
+      setEditando(null);
+      toast("Modelo de e-mail salvo.");
+      return null;
+    } catch { return { erro: "Sem conexão. Tente de novo." }; }
   }
 
-  const def = editando ? TEMPLATES_PADRAO.find((t) => t.tipo === editando.tipo) : undefined;
-  // A prévia usa só o que ESTE modelo recebe no envio: a variável de outro modelo aparece em branco, como no e-mail
-  const amostra = editando ? amostraDoModelo(editando.tipo) : {};
-  const semValor = editando ? variaveisSemValor(editando.tipo, `${assunto} ${corpo}`) : [];
-  const previewHtml = editando ? montarEmailHtml({
-    empresa: EMPRESA_SAMPLE, corpoHtml: substituirVariaveis(corpo, amostra),
-    botaoLabel: def?.botaoVar ? def.botaoLabel : undefined, botaoUrl: def?.botaoVar ? amostra[def.botaoVar] : undefined,
-  }) : "";
+  const lista = useMemo(
+    () => templates.map((t) => ({ ...t, rotuloTipo: tipoDoModelo(t.tipo) })).sort((a, b) => a.rotuloTipo.localeCompare(b.rotuloTipo, "pt-BR") || (a.nome ?? "").localeCompare(b.nome ?? "", "pt-BR")),
+    [templates],
+  );
 
   if (carregando) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
   if (erroCarga) return <ErroAoCarregar mensagem={erroCarga} onTentar={() => void carregar()} />;
-
-  if (editando) {
-    return (
-      <div className="space-y-4" data-editor-modelo>
-        <button type="button" onClick={() => setEditando(null)} className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" aria-hidden /> Voltar</button>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="space-y-4">
-            <h3 className="font-bold text-ink flex items-center gap-1.5">{editando.nome}{QUANDO_SAI[editando.tipo] && <Dica texto={QUANDO_SAI[editando.tipo]} rotulo={editando.nome} />}</h3>
-            {!podeEditar && <SomenteLeitura />}
-            <fieldset disabled={!podeEditar} className="space-y-4 min-w-0">
-            <ToggleSwitch checked={ativo} onChange={setAtivo} label="Modelo ativo" dica={editando.tipo === TEMPLATE_AUTOMATICO ? "Inativo, o envio automático usa o Relatório de serviço ao cliente." : "Inativo, este e-mail não é enviado."} />
-            <FormField label="Assunto"><Input value={assunto} onChange={(e) => setAssunto(e.target.value)} /></FormField>
-            <FormField label="Corpo (HTML)"><Textarea value={corpo} onChange={(e) => setCorpo(e.target.value)} rows={10} className="font-mono text-xs" /></FormField>
-            <div>
-              <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-1.5 flex items-center gap-1">Variáveis disponíveis
-                <Dica texto="Clique para inserir no fim do corpo. No envio, cada variável vira o dado do cliente ou do documento." rotulo="Variáveis disponíveis" />
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {variaveisDoModelo(editando.tipo).map((v) => (
-                  <button key={v} type="button" onClick={() => inserirVar(v)} className="text-[11px] font-mono bg-surface-alt hover:bg-surface-border text-ink-muted px-2 py-0.5 rounded transition-colors">{`{{${v}}}`}</button>
-                ))}
-              </div>
-              {semValor.length > 0 && (
-                <p className="mt-2 text-xs text-atencao-texto" data-variaveis-sem-valor>Sem valor neste modelo, sai em branco: {semValor.map((v) => `{{${v}}}`).join(", ")}</p>
-              )}
-            </div>
-            </fieldset>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setEditando(null)}>{podeEditar ? "Cancelar" : "Fechar"}</Button>
-              {podeEditar && <Button loading={salvando} onClick={salvar} data-salvar-modelo-email><Check className="w-4 h-4" aria-hidden /> Salvar</Button>}
-            </div>
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-1.5">Prévia</p>
-            <iframe title="Prévia do e-mail" srcDoc={previewHtml} className="w-full h-[520px] rounded-lg border border-surface-border bg-white" />
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-4" data-modelos-email>
@@ -149,20 +99,32 @@ export function EmailTemplatesClient() {
               <Button variant="secondary" onClick={carregarPadroes} data-carregar-padroes><Plus className="w-4 h-4" aria-hidden /> Carregar modelos que faltam</Button>
             )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {templates.map((t) => (
-              <button key={t.id} type="button" onClick={() => abrir(t)} data-modelo-email={t.id} className="text-left border border-surface-border rounded-lg p-4 hover:border-primary-300 hover:shadow-card transition-all">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-semibold text-ink truncate">{t.nome}</p>
-                  <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${t.ativo ? "bg-success-50 text-success-700" : "bg-surface-alt text-ink-muted"}`}>{t.ativo ? "Ativo" : "Inativo"}</span>
-                </div>
-                <p className="text-xs text-ink-muted mt-1 truncate">{t.assunto}</p>
-                <span className="inline-flex items-center gap-1 text-xs text-primary-600 mt-2">{podeEditar ? <><Pencil className="w-3 h-3" aria-hidden /> Editar</> : <><Eye className="w-3 h-3" aria-hidden /> Ver</>}</span>
-              </button>
-            ))}
+          <div className="rounded-lg border border-surface-border overflow-hidden">
+            <div className={cn("hidden px-4 py-2 bg-surface-alt text-xs font-medium text-ink-muted", COLUNAS)} aria-hidden>
+              <span>Modelo</span><span>Tipo</span><span>Última edição</span><span>Situação</span><span />
+            </div>
+            <ul className="divide-y divide-surface-border">
+              {lista.map((t) => (
+                <li key={t.id}>
+                  <button type="button" onClick={() => setEditando(t)} data-modelo-email={t.id} className={cn("w-full text-left px-4 py-3 hover:bg-surface-alt/60 transition-colors", COLUNAS)}>
+                    <span className="block min-w-0">
+                      <span className="block text-sm font-semibold text-ink sm:truncate" title={t.nome}>{t.nome}</span>
+                      <span className="block text-xs text-ink-muted truncate" title={t.assunto}>{t.assunto}</span>
+                    </span>
+                    <span className="mt-1 mr-3 inline-block sm:mt-0 sm:mr-0 sm:block text-xs sm:text-sm text-ink" data-tipo-modelo>{t.rotuloTipo}</span>
+                    <span className="mr-3 inline-block sm:mr-0 sm:block text-xs sm:text-sm text-ink-muted tabular-nums" data-ultima-edicao>{ultimaEdicao(t) ?? "Sem edição"}</span>
+                    <span className="mr-3 sm:mr-0"><span className={cn("inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full", t.ativo ? "bg-success-50 text-success-700" : "bg-surface-alt text-ink-muted")}>{t.ativo ? "Ativo" : "Inativo"}</span></span>
+                    <span className="inline-flex items-center gap-1 text-sm font-medium text-acento sm:justify-end">{podeEditar ? <><Pencil className="w-3.5 h-3.5" aria-hidden /> Editar</> : <><Eye className="w-3.5 h-3.5" aria-hidden /> Ver</>}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
           {!podeEditar && <SomenteLeitura />}
         </>
+      )}
+      {editando && (
+        <EditorModeloEmail key={editando.id} modelo={editando} remetente={remetente} podeEditar={podeEditar} onFechar={() => setEditando(null)} onSalvar={(d) => salvar(editando.id, d)} />
       )}
     </div>
   );

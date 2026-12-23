@@ -24,6 +24,9 @@ export function modeloAtual<T extends { tipo: string; corpo: string }>(t: T): T 
 
 const editado = (t: ModeloSalvo) => { const a = modeloAtual(t), f = fabrica(t.tipo); return a.assunto !== f.assunto || a.corpo !== f.corpo; };
 
+/** O modelo tem texto próprio da empresa? (tipo antigo, sem texto de fábrica: sim) */
+export const temTextoProprio = (t: Pick<ModeloSalvo, "tipo" | "assunto" | "corpo">) => !TEMPLATES_PADRAO.some((f) => f.tipo === t.tipo) || editado({ ...t, ativo: true });
+
 /** O modelo do envio automático, pelos modelos que a empresa gravou */
 export function modeloDoAutomatico(salvos: ModeloSalvo[]): string {
   const relatorio = salvos.find((t) => t.tipo === TEMPLATE_RELATORIO), concluida = salvos.find((t) => t.tipo === TEMPLATE_AUTOMATICO);

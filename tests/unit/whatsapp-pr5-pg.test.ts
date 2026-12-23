@@ -383,10 +383,19 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — PR 5: alarmes, resposta autom
     it("multiempresa: a outra empresa não vê, não edita e não exclui; o mesmo nome lá é outro modelo", async () => {
       comoBeto();
       expect((await chamar(rota, "GET")).json.modelos).toEqual([]);
-      expect((await chamar(`${rota}/[id]`, "PUT", { params: { id: mRetorno }, corpo: { corpo: "Invadido" } })).status).toBe(404);
+      expect((await chamar(`${rota}/[id]`, "PUT", { params: { id: mRetorno }, corpo: { ativo: false } })).status).toBe(404);
       expect((await chamar(`${rota}/[id]`, "DELETE", { params: { id: mRetorno } })).status).toBe(404);
       expect((await chamar(rota, "POST", { corpo: { nome: "retorno_atendimento", corpo: "Da e2" } })).status).toBe(201);
       expect((await prisma.whatsappModelo.findUnique({ where: { id: mRetorno } })).corpo).toMatch(/^Olá/);
+    });
+
+    it("o texto aprovado pela Meta só pode ser visto: o servidor recusa mudar o corpo, o nome, o idioma e a categoria", async () => {
+      comoDona();
+      for (const corpo of [{ corpo: "Outro texto" }, { nome: "outro" }, { idioma: "en_US" }, { categoria: "MARKETING" }, { ativo: true, corpo: "Junto" }, {}]) {
+        const r = await chamar(`${rota}/[id]`, "PUT", { params: { id: mRetorno }, corpo });
+        expect([r.status, r.json.erro]).toEqual([400, expect.stringContaining("não muda por aqui")]);
+      }
+      expect(await prisma.whatsappModelo.findUnique({ where: { id: mRetorno } })).toMatchObject({ corpo: "Olá {{1}}, seu chamado {{2}} foi registrado.", nome: "retorno_atendimento", categoria: "UTILITY", ativo: true });
     });
 
     it("quem atende vê só os ativos da empresa (para enviar)", async () => {

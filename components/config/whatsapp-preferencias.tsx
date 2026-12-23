@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Contador } from "@/components/config/variaveis-mensagem";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
@@ -82,9 +83,12 @@ export function WhatsappPreferencias() {
           description="Uma vez por conversa em cada período fora do horário comercial."
           dica={"Não sai se alguém da equipe já respondeu a conversa no mesmo período. Fica na conversa como \"Resposta automática\"."} />
         {ativa && (
-          <FormField label="Texto da resposta" error={erros["respostaAutomatica.texto"]} hint={`Vazio = o texto sugerido. Até ${TEXTO_AUTOMATICO_MAX} caracteres.`}>
+          <div>
+          <FormField label="Texto da resposta" error={erros["respostaAutomatica.texto"]} hint="Vazio = o texto sugerido.">
             <Textarea rows={3} maxLength={TEXTO_AUTOMATICO_MAX} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={sugerido} data-campo="textoAutomatico" />
           </FormField>
+          <div className="mt-1 text-right"><Contador tamanho={texto.length} limite={TEXTO_AUTOMATICO_MAX} /></div>
+          </div>
         )}
       </section>
 
