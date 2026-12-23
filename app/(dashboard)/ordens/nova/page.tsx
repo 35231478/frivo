@@ -282,7 +282,8 @@ export default function NovaOrdemPage() {
                 contexto="para este cliente"
                 placeholder="Selecione"
                 disabled={!clienteId}
-                textoDesabilitado="Selecione um cliente primeiro"
+                // Quem ainda é só Fornecedor não tem locais: eles vêm depois que a OS marca a etiqueta Cliente
+                textoDesabilitado={escolhaCliente ? "Sem local cadastrado" : "Selecione um cliente primeiro"}
                 carregando={carregandoUnidades}
                 campos={UNIDADE.campos}
                 campoBusca="nome"
@@ -397,7 +398,8 @@ export default function NovaOrdemPage() {
               </Button>
               {avisoSemCliente && !clienteId && (
                 <p id="aviso-sem-cliente" role="alert" data-aviso-sem-cliente className="mt-2 text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">
-                  Selecione o <strong>cliente</strong> antes: os equipamentos vêm dos locais dele.
+                  {escolhaCliente ? "Cadastro ainda sem equipamentos. O vínculo é feito na OS, depois de salvar."
+                    : <>Selecione o <strong>cliente</strong> antes: os equipamentos vêm dos locais dele.</>}
                 </p>
               )}
             </div>

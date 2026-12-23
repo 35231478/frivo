@@ -1075,7 +1075,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         <div data-campo-nome="unidadeIds" data-campo-com-erro={erros.erroDe("unidadeIds") ? "" : undefined}>
         <FormSection title="Locais cobertos pelo contrato" icon={<MapPin className="w-3.5 h-3.5" />}>
           {!clienteIdSelecionado ? (
-            <p className="text-sm text-ink-muted py-3">Selecione um cliente primeiro (aba &quot;Contrato&quot;).</p>
+            <p className="text-sm text-ink-muted py-3">{watch("clienteId") ? "Cadastro ainda sem locais. A inclusão é feita no contrato, depois de salvar." : <>Selecione um cliente primeiro (aba &quot;Contrato&quot;).</>}</p>
           ) : (
             <div className="space-y-4">
               {/* Locais do contrato (com excluir) */}

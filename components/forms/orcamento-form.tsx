@@ -1099,7 +1099,7 @@ export function OrcamentoForm({
         <div className="card-padded">
           <FormSection title="Ordens de serviço vinculadas">
             <OsVinculadas
-              clienteId={clienteId || null}
+              clienteId={clienteId || null} semCadastroCliente={!clienteId && !!escolhaCliente}
               selecionadas={ordensIds}
               onChange={setOrdensIds}
               osPreCarregadas={osPreCarregadas}
