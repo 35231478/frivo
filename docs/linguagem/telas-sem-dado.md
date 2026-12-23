@@ -267,16 +267,15 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | A devolver | `app/(dashboard)/estoque/devolucao/page.tsx` | sim: “Nada a devolver.” | sem pesquisa | página | página |
 | A separar | `app/(dashboard)/estoque/separacao/page.tsx` | sim: “Nada a separar.” | sem pesquisa | página | página |
 | Compras · lista compras | `components/compras/lista-compras.tsx` | sim: “Nenhuma compra cadastrada.” | sim | página | página |
-| Conferência da contagem · Conferência | `components/estoque/contagem/conferencia.tsx` | sim: “Nenhuma diferença.” | sem pesquisa | página | página |
-| Contagens de estoque | `app/(dashboard)/estoque/contagens/page.tsx` | sim: “Nenhuma contagem feita.” | sem pesquisa | página | página |
-| Contar estoque · Contagem | `components/estoque/contagem/contar.tsx` | não se aplica: não é lista | sim | sim | sim |
+| Conferência da contagem · Conferência | `components/estoque/contagem/conferencia.tsx` | sim: “diferencas” | sem pesquisa | página | página |
+| Contar estoque · Contagem | `components/estoque/contagem/contar.tsx` | sim: “Todos contados.” | sim | sim | sim |
 | Editar compra e Nova compra · form compra | `components/compras/form-compra.tsx` | sim: “Nenhuma nota vinculada.” | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Estoque · Giro e curva ABC | `components/estoque/giro-abc-view.tsx` | a mesma do período | sim | página | página |
 | Estoque · Movimentações | `components/estoque/movimentacoes-view.tsx` | a mesma do período | sim | página | página |
-| Estoque | `app/(dashboard)/estoque/page.tsx` | sim: “Nenhum produto no estoque.” | sim | página | página |
 | Estoque dos veículos | `app/(dashboard)/estoque/veiculos/page.tsx` | sim: “Nenhum veículo cadastrado.” | sem pesquisa | página | página |
 | Etiquetas de produto · etiquetas | `app/(dashboard)/configuracoes/produtos/etiquetas/etiquetas-client.tsx` | sim: “Nenhum produto selecionado para a etiqueta.” | sem pesquisa | página | página |
 | Extrato do estoque | `app/(dashboard)/estoque/[produtoId]/page.tsx` | sim: “Nenhuma movimentação registrada.” | sim | página | página |
+| Inventários · lista inventarios | `components/estoque/contagem/lista-inventarios.tsx` | sim: “Nenhum inventário feito.” | sim | página | página |
 | Materiais do serviço | `components/servicos/secao-materiais-servico.tsx` | sim: “Nenhum material padrão.” | sem pesquisa | página | sim |
 | Material por equipamento | `components/servicos/secao-material-equipamento.tsx` | sim: “Nenhum material do campo.” | sem pesquisa | página | sim |
 | Movimentações manuais · movimentacoes manuais | `components/estoque/movimentacoes-manuais.tsx` | a mesma do período | sim | página | página |
@@ -285,6 +284,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Notas de compra · Nota | `components/compras/gaveta-nota.tsx` | não se aplica: a nota sempre tem item | sem pesquisa | sim | sim |
 | Notas de compra | `app/(dashboard)/estoque/notas/page.tsx` | sim: “Nenhuma … importada.” | sim | página | página |
 | Notas de compra | `components/compras/notas-lista.tsx` | não se aplica: está na página de Notas de compra | sem pesquisa | página | página |
+| Novo inventário · escolher produtos | `components/estoque/contagem/escolher-produtos.tsx` | sim: “Nenhum produto controla estoque.” | sim | sim | sim |
 | Orçamento · Pedidos de compra | `components/compras/compras-secao.tsx` | sim: “Nenhum pedido de compra.” | sem pesquisa | sim | sim |
 | Pedido de compra · Cotações | `components/compras/cotacoes-pedido.tsx` | sim: “Nenhuma cotação neste pedido.” | sim | página | página |
 | Pedido de compra · Documento | `components/compras/pedido-compra-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
@@ -294,8 +294,10 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Produtos · Reajustes | `components/produtos/acoes-produtos.tsx` | sim: “Nenhum reajuste feito.” | sem pesquisa | sim | sim |
 | Produtos · regras fiscais produto | `components/produtos/regras-fiscais-produto.tsx` | sim: “Nenhuma regra fiscal alcança este produto.” | sem pesquisa | página | sim |
 | Produtos · situacao kit | `components/produtos/situacao-kit.tsx` | não se aplica: o kit sempre tem item | sem pesquisa | sim | sim |
+| Quantidades do inventário · tabela contar | `components/estoque/contagem/tabela-contar.tsx` | sim: “Todos os produtos foram contados.” | sim | página | página |
 | Separar material · Separação da OS | `components/estoque/separacao-os.tsx` | sim: “Nenhum material nos itens desta OS.” | sem pesquisa | página | página |
 | Serviços · replicar impostos | `components/servicos/replicar-impostos.tsx` | sim: “Nenhum outro serviço cadastrado.” | sim | página | sim |
+| Situação de estoque · lista estoque | `components/estoque/lista-estoque.tsx` | sim: “Nenhum produto no estoque.” | sim | página | página |
 | Variações | `components/produtos/variacoes-produto.tsx` | não se aplica: as variações nascem dos atributos escolhidos | sem pesquisa | sim | sim |
 | Várias telas · Cidades | `components/servicos/servico-municipios.tsx` | sim: “Nenhuma cidade com regra própria.” | sem pesquisa | página | sim |
 

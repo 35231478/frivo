@@ -103,7 +103,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     // Cancelar = inativar o orçamento: mesma regra do botão (exige "excluir" e não pode ter virado contrato/financeiro)
     if (novo === "CANCELADO") {
       if (!pode(session.user!.permissoes, "orcamentos", "excluir", session.user!.role))
-        return NextResponse.json({ erro: "Sem permissão para cancelar orçamentos" }, { status: 403 });
+        return NextResponse.json({ erro: "Sem permissão para cancelar orçamentos. Fale com o administrador." }, { status: 403 });
       const impacto = await impactoOrcamento(id, empresaId);
       if (impacto?.bloqueio) return NextResponse.json({ erro: impacto.bloqueio }, { status: 409 });
     }
@@ -194,7 +194,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
     });
     if (validas !== data.ordensServicoIds.length) {
       return NextResponse.json(
-        { erro: "Uma ou mais ordens de serviço são inválidas ou não pertencem a este cliente" },
+        { erro: "Há ordem de serviço que não é deste cliente. Escolha de novo." },
         { status: 400 }
       );
     }

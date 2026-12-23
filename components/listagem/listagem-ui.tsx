@@ -6,6 +6,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTextoNaHora } from "@/lib/ui/texto-na-hora";
 import { CHAVE_TAMANHO_PAGINA, faixa, MAX_SUGESTOES, paginasVisiveis, TAMANHO_PADRAO, TAMANHOS_PAGINA, type Sugestao } from "@/lib/listagem";
 import type { Visao } from "@/components/listagem/use-listagem-url";
 
@@ -129,7 +130,7 @@ export function AlternarVisao({ visao, onTrocar }: { visao: Visao; onTrocar: (v:
  * Escolher uma sugestão: `onEscolher` (abre o registro) ou, sem ele, aplica o nome como filtro.
  * Quem chama faz o debounce do filtro da lista; as sugestões têm o próprio debounce (300 ms).
  */
-export function CampoBusca({ valor, onChange, placeholder, rotulo, sugerir, onEscolher, carregando, atalho = true, botaoLupa = false, aoConfirmar = false }: {
+export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, rotulo, sugerir, onEscolher, carregando, atalho = true, botaoLupa = false, aoConfirmar = false }: {
   valor: string; onChange: (v: string) => void; placeholder: string; rotulo?: string;
   sugerir?: (q: string) => Promise<Sugestao[]>; onEscolher?: (s: Sugestao) => void; carregando?: boolean; atalho?: boolean;
   /** Como no Conta Azul: a lupa é um botão à direita do campo (a lista já filtra enquanto a pessoa digita) */
@@ -137,6 +138,7 @@ export function CampoBusca({ valor, onChange, placeholder, rotulo, sugerir, onEs
   /** Como no Conta Azul: a lupa é um botão e a pesquisa roda no clique dela ou no Enter (não ao digitar) */
   aoConfirmar?: boolean;
 }) {
+  const [valor, onChange] = useTextoNaHora(daTela, avisarTela);
   const ref = useRef<HTMLInputElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const [focado, setFocado] = useState(false);
@@ -279,13 +281,13 @@ export function lerTamanhoPreferido(): number | null {
  */
 export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo, padrao = TAMANHO_PADRAO, irPara = false }: {
   total: number; pagina: number; porPagina: number; rotulo?: string;
+  /** O campo "Ir para página", como no Conta Azul (só com mais de uma página) */
+  irPara?: boolean;
   /** O tamanho com que a lista abre (sem ?por= na URL): 25 no operacional, 50 no resto. */
   padrao?: number;
   onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
   /** "field": o rodapé das listas do operacional, como no Field (o financeiro segue o Conta Azul). */
   estilo?: "field";
-  /** O campo "Ir para página", como no Conta Azul (só com mais de uma página) */
-  irPara?: boolean;
 }) {
   if (total <= 0) return null;
   if (estilo === "field") return <PaginacaoField total={total} pagina={pagina} porPagina={porPagina} onNavegar={onNavegar} padrao={padrao} />;
@@ -335,7 +337,7 @@ function IrParaPagina({ totalPaginas, onIr }: { totalPaginas: number; onIr: (pag
   const n = Number(texto);
   const valida = texto.trim() !== "" && Number.isInteger(n) && n >= 1;
   return (
-    <form className="flex items-center gap-1.5 ml-2 print:hidden" data-ir-para-pagina
+    <form className="flex items-center gap-1.5 ml-2 print:hidden" data-ir-para data-ir-para-pagina data-sem-aviso
       onSubmit={(e) => { e.preventDefault(); if (!valida) return; onIr(Math.min(n, totalPaginas)); setTexto(""); }}>
       <label className="flex items-center gap-1.5 text-ink-muted whitespace-nowrap">
         Ir para página

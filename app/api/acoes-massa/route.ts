@@ -151,7 +151,7 @@ export async function POST(req: NextRequest) {
         r = await executar(itemId, ctx);
       } catch (e) {
         console.error("[acoes-massa]", entidade, acao, itemId, e);
-        r = { ok: false, codigo: "erro", motivo: "Erro inesperado ao processar este registro" };
+        r = { ok: false, codigo: "erro", motivo: "Não foi possível processar este registro. Tente de novo." };
       }
     }
     resultados.push(r.ok

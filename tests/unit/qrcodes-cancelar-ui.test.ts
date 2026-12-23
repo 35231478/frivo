@@ -149,7 +149,7 @@ describe("QR Codes — ações em massa na tela", () => {
       resultados: [
         { id: "q1", rotulo: "QR-101", ok: true, detalhe: "Split UTI 1 ficou sem etiqueta" },
         { id: "q2", rotulo: "QR-102", ok: true },
-        { id: "q3", rotulo: "QR-103", ok: false, codigo: "erro", motivo: "Erro inesperado ao processar este registro" },
+        { id: "q3", rotulo: "QR-103", ok: false, codigo: "erro", motivo: "Não foi possível processar este registro. Tente de novo." },
       ],
       resumo: { total: 3, feitas: 2, naoPuderam: 1 },
     } };

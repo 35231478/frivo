@@ -13,7 +13,7 @@ import { lerConfigPreco, salvarConfigPreco } from "@/lib/ia/orcamento/preco-serv
 
 // Uma resposta nova a cada negativa: o corpo de uma Response só se lê uma vez (a constante do módulo, devolvida
 // de novo, quebrava da segunda negativa em diante)
-const semCusto = () => NextResponse.json({ erro: "Sem permissão para ver custo." }, { status: 403 });
+const semCusto = () => NextResponse.json({ erro: "Sem permissão para ver custo. Fale com o administrador." }, { status: 403 });
 
 export async function GET() {
   const g = await exigirPermissao("configuracoes", "visualizar");

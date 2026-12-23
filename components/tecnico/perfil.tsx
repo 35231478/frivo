@@ -330,7 +330,7 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
 
           {/* ESTOQUE-CONTAGEM: quem conta estoque abre as contagens dele daqui. Sem quem conte, o grupo some */}
           <GrupoApp titulo="Meu trabalho" data-grupo-perfil="trabalho">
-            {podeContar && usuario.estoque !== false && <LinhaApp Icone={ClipboardCheck} rotulo="Contagem de estoque" href="/estoque/contagens" data-linha-perfil="contagem" data-contagens-app />}
+            {podeContar && usuario.estoque !== false && <LinhaApp Icone={ClipboardCheck} rotulo="Inventário" href="/estoque/contagens" data-linha-perfil="contagem" data-contagens-app />}
           </GrupoApp>
 
           <GrupoApp titulo="Conta" data-grupo-perfil="conta">

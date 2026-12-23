@@ -14,15 +14,15 @@ const RAIZ = path.resolve(__dirname, "../..");
 const fonte = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
 describe("ES-10: Saldos sem o botão Extrato", () => {
-  const src = fonte("app/(dashboard)/estoque/page.tsx");
+  const src = fonte("components/estoque/lista-estoque.tsx");
   it("a linha e o nome continuam abrindo o extrato", () => {
-    expect(src).toContain('href: `/estoque/${p.id}`');
+    expect(src).toContain('href: edicao.ativa ? undefined : `/estoque/${p.id}`');
     expect(src).toMatch(/nome: <Link (prefetch=\{false\} )?href=\{`\/estoque\/\$\{p\.id\}`\}/);
   });
   it("não há mais o link 'Extrato' na linha; a coluna de ações é o menu do produto (23/12)", () => {
     expect(src).not.toMatch(/>\s*Extrato\s*</);
     expect(src).not.toContain("ScrollText");
-    expect(src).toMatch(/acoes: <AcoesProdutoEstoque comBotao/);
+    expect(src).toMatch(/acoes: edicao\.ativa \? null : <AcoesProdutoEstoque comBotao/);
   });
 });
 

@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { ehClassTribNfse, ehIndOpNfse } from "@/lib/nfse/classificacao-ibscbs";
 
 const corpo = z.object({
-  classTrib: z.union([z.literal(""), z.null(), z.string().refine(ehClassTribNfse, "Classificação tributária fora da tabela oficial para a NFS-e.")]).transform((v) => v || null),
-  indOp: z.union([z.literal(""), z.null(), z.string().refine(ehIndOpNfse, "Indicador da operação fora do Anexo VII da NFS-e.")]).transform((v) => v || null),
+  classTrib: z.union([z.literal(""), z.null(), z.string().refine(ehClassTribNfse, "Classificação tributária fora da tabela oficial da NFS-e. Escolha uma da lista.")]).transform((v) => v || null),
+  indOp: z.union([z.literal(""), z.null(), z.string().refine(ehIndOpNfse, "Indicador da operação fora do Anexo VII da NFS-e. Escolha um da lista.")]).transform((v) => v || null),
 }).strict();
 
 /**

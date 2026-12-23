@@ -23,7 +23,7 @@ async function enviar(produtoId: string, arquivo: File, descricao: string | null
     const r = await fetch(`/api/produtos/${produtoId}/fotos`, { method: "POST", body: f });
     const d = await r.json().catch(() => null);
     return r.ok && d?.id ? { foto: d as FotoProduto } : { erro: d?.erro ?? "Não foi possível enviar a foto. Tente de novo." };
-  } catch { return { erro: "Sem conexão: a foto não foi enviada." }; }
+  } catch { return { erro: "Sem conexão: a foto não foi enviada. Tente de novo." }; }
 }
 
 function useFotos(produtoId: string | null) {
@@ -124,7 +124,7 @@ export function FotosDoProdutoSecao({ item, mudar, aposCriar }: GrupoFormProps) 
   async function gravarDescricao(f: FotoTela) {
     if (f.arquivo || !item) return;
     const r = await fetch(`/api/produtos/${item.id}/fotos/${f.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ descricao: f.descricao ?? "" }) }).catch(() => null);
-    if (!r?.ok) toast("Não foi possível salvar a descrição da foto.", "erro");
+    if (!r?.ok) toast("Não foi possível salvar a descrição da foto. Tente de novo.", "erro");
   }
 
   async function remover(f: FotoTela) {

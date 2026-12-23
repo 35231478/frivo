@@ -15,7 +15,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
+import { salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/salvar-cadastro";
 import { BANCOS, CODIGO_INTER, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
 import {
   BANDEIRAS, FRASE_TIPO, inicioPeloExtrato, MODALIDADES, podeComecarPeloExtrato, ROTULO_BANDEIRA, ROTULO_MODALIDADE, ROTULO_TIPO, TIPOS_DESTAQUE, TIPOS_OUTRAS,

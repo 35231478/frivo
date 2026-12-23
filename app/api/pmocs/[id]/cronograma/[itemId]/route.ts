@@ -10,7 +10,7 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 type Params = { params: Promise<{ id: string; itemId: string }> };
 
 const itemDoPlano = (pmocId: string, itemId: string) => prisma.pmocCronograma.findFirst({ where: { id: itemId, pmocId, ativo: true }, select: { id: true, fimSemana: true, tipoOsId: true, tecnicoId: true, equipeId: true, _count: { select: { execucoes: true } } } });
-const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Item do cronograma não encontrado" }, { status: 404 });
+const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Item do cronograma não encontrado. Atualize a página." }, { status: 404 });
 
 /** Edita um item. As OS que passarem a faltar são geradas; mudar datas das já geradas é o "Reagendar atividades". */
 export async function PUT(req: NextRequest, { params }: Params) {

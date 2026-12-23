@@ -19,7 +19,7 @@ const emailOpcional = (rotulo: string) => z.preprocess(
 );
 const schema = z.object({
   ativo: bool, apiKey: z.string().max(500).optional().nullable(),
-  remetente: emailOpcional("E-mail do remetente"), nomeRemetente: z.string().max(120, "Nome do remetente: texto muito longo.").optional().nullable(), replyTo: emailOpcional("E-mail de resposta"),
+  remetente: emailOpcional("E-mail do remetente"), nomeRemetente: z.string().max(120, "Nome do remetente muito longo. Reduza o texto.").optional().nullable(), replyTo: emailOpcional("E-mail de resposta"),
   notifBoletoEmitido: bool, notifMedicaoGerada: bool, notifLembreteVencimento: bool, notifConfirmacaoPagamento: bool,
   // CF-06: "OS concluída" não se grava mais aqui (o envio do relatório ao concluir é a escolha de Envio do relatório)
   notifCobrancaVencida: bool, notifOsAberta: bool, notifOrcamentoEnviado: bool, notifContratoAssinatura: bool,

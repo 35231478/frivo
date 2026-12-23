@@ -178,7 +178,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
     setRemovendoFoto(true);
     const res = await fetch("/api/perfil/avatar", { method: "DELETE" }).catch(() => null);
     setRemovendoFoto(false);
-    if (!res?.ok) { toast("Não foi possível remover a foto.", "erro"); return; }
+    if (!res?.ok) { toast("Não foi possível remover a foto. Tente de novo.", "erro"); return; }
     setAvatar(null); onAvatar?.(null); toast("Foto removida.");
   }
 

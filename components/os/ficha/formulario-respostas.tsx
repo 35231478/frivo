@@ -131,7 +131,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
       let n = 0;
       for (const a of cabem) {
         const imagem = await reduzirImagem(a, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade).then((r) => r.imagem, () => null);
-        if (!imagem) { toast("Não foi possível ler a foto.", "erro"); break; }
+        if (!imagem) { toast("Não foi possível ler a foto. Envie outra.", "erro"); break; }
         const { ok, d } = await chamar(`/api/ordens/${osId}/atividades/${f.atividade.id}/execucao/equipamentos/${f.equipamentoId}/fotos`, "POST", { dataUrl: imagem.dataUrl, itemId });
         if (!ok) { toast(d.erro ?? "Não foi possível salvar a foto.", "erro"); break; }
         n++;
@@ -343,7 +343,7 @@ function ImagensDaResposta({ p, e, r, edita, onMudar, onAbrir }: { p: PerguntaDo
       const novas: string[] = [];
       for (const a of arquivos.slice(0, maximo - imagens.length)) novas.push((await reduzirImagem(a, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade)).imagem.dataUrl);
       gravar([...imagens, ...novas]);
-    } catch { toast("Não foi possível ler a foto.", "erro"); } finally { setLendo(false); }
+    } catch { toast("Não foi possível ler a foto. Envie outra.", "erro"); } finally { setLendo(false); }
   }
   return (
     <div className="space-y-3" data-imagens-pergunta>

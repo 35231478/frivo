@@ -1,4 +1,4 @@
-import { OPCOES_UNIDADE_PADRAO } from "@/lib/estoque/unidades-medida";
+import { UNIDADES_PRODUTO } from "@/lib/estoque/unidades";
 import "@/lib/forms/zod-ptbr";
 import { MAX_CONVERSOES } from "@/lib/produtos/conversao-compra";
 import { CODIGOS_TIPO_ITEM, TIPOS_ITEM } from "@/lib/produtos/tipo-item";
@@ -526,8 +526,6 @@ const cfopSaida = z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, 
 const cstPisCofins = (rotulo: string) => z.preprocess((v) => (vazio(v) ? undefined : v),
   z.string().refine((c) => CODIGOS_CST_PIS_COFINS.includes(c), `CST do ${rotulo} inválido.`));
 
-/** As padrão; a tela troca pelas unidades cadastradas da empresa (`unidadeDaEmpresa`) */
-const UNIDADES_PRODUTO = OPCOES_UNIDADE_PADRAO;
 const UNIDADES_SERVICO = [
   { value: "un", label: "Unidade (un)" }, { value: "hora", label: "Hora (h)" },
   { value: "m2", label: "Metro quadrado (m²)" }, { value: "m", label: "Metro linear (m)" },

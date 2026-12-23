@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   const dia = lerDia(lido.data.dia);
   const [hh, mm] = hora.split(":").map(Number);
   if (!dia) return NextResponse.json({ erro: "Data inválida. Confira o campo." }, { status: 400 });
-  if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida." }, { status: 400 });
+  if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida. Use o formato 00:00." }, { status: 400 });
   if (!para) return NextResponse.json({ erro: MSG_SEM_TECNICO }, { status: 400 });
 
   const r = await moverAtividade({ empresaId, usuarioId }, { atividadeId, dia, hora, troca: { de, para }, confirmarConflito, conferirTela: true, origem: "na Linha do tempo" });

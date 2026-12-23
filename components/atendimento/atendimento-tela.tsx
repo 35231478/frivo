@@ -292,7 +292,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
       if (!r.ok) { toast(j?.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); await aoMudar(); return false; }
       await aoMudar();
       return true;
-    } catch { toast("Sem conexão: nada mudou.", "erro"); return false; } finally { setOcupado(false); }
+    } catch { toast("Sem conexão: nada mudou. Tente de novo.", "erro"); return false; } finally { setOcupado(false); }
   }
 
   async function enviarTexto() {
@@ -307,7 +307,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
       if (!r.ok) toast(j?.erro ?? "Não foi possível enviar. Tente de novo.", "erro");
       else setTexto("");
       await aoMudar();
-    } catch { toast("Sem conexão: a mensagem não saiu.", "erro"); } finally { setEnviando(false); }
+    } catch { toast("Sem conexão: a mensagem não saiu. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
 
   async function enviarArquivo(f: File) {
@@ -322,7 +322,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
       if (!r.ok) toast(j?.erro ?? "Não foi possível enviar o anexo.", "erro");
       else setTexto("");
       await aoMudar();
-    } catch { toast("Sem conexão: o anexo não saiu.", "erro"); } finally { setEnviando(false); if (arquivo.current) arquivo.current.value = ""; }
+    } catch { toast("Sem conexão: o anexo não saiu. Tente de novo.", "erro"); } finally { setEnviando(false); if (arquivo.current) arquivo.current.value = ""; }
   }
 
   const pode = d.acoes;

@@ -11,11 +11,12 @@ import {
   type Fila, type ItemParaContar,
 } from "@/lib/estoque/contagem-fila";
 import { LeitorCodigo } from "@/components/estoque/contagem/leitor-codigo";
+import { TabelaContar } from "@/components/estoque/contagem/tabela-contar";
 import { CancelarContagem } from "@/components/estoque/contagem/acoes-contagem";
-import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { ErroAoCarregar, PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
-interface Dados { numero: string; local: string; categoria: string | null; situacao: string; recontagem: boolean; itens: ItemParaContar[] }
-interface ProdutoBusca { id: string; nome: string; codigo: number | null; gtin: string | null; unidade: string }
+export interface Dados { nome?: string; numero: string; local: string; categoria: string | null; situacao: string; recontagem: boolean; comAprovacao?: boolean; itens: ItemParaContar[] }
+export interface ProdutoBusca { id: string; nome: string; codigo: number | null; gtin: string | null; unidade: string }
 
 const ler = <T,>(k: string, padrao: T): T => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : padrao; } catch { return padrao; } };
 const gravar = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem espaço: segue só na memória */ } };
@@ -25,25 +26,19 @@ const gravar = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.s
  * Cada item vai para a fila do aparelho e sobe sozinho (sem sinal, espera); pode parar e continuar depois. Produto fora
  * da lista: "Incluir". Nunca mostra o saldo do sistema.
  */
-/** `podeCancelar`: quem aprova contagem cancela daqui também, com o motivo (anotações 01/12, F) */
-export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemId: string; voltar: string; podeCancelar?: boolean }) {
-  const router = useRouter();
+/** O inventário aberto neste aparelho: os produtos, a fila do que falta enviar e o envio. O mesmo no celular e no computador */
+function useContagem(contagemId: string) {
   const [dados, setDados] = useState<Dados | null>(null);
   const [fila, setFila] = useState<Fila>({});
-  const [busca, setBusca] = useState("");
-  const [atual, setAtual] = useState<ItemParaContar | null>(null);
-  const [valor, setValor] = useState("");
   const [erro, setErro] = useState("");
   const [online, setOnline] = useState(true);
   const [enviando, setEnviando] = useState(false);
-  const [leitor, setLeitor] = useState(false);
-  const [paraIncluir, setParaIncluir] = useState<ProdutoBusca[] | null>(null);
-  const [soFaltam, setSoFaltam] = useState(true);
   const [falhaCarga, setFalhaCarga] = useState("");
   const [tentativa, setTentativa] = useState(0);
-  const entrada = useRef<HTMLInputElement>(null);
   const filaRef = useRef(fila);
   filaRef.current = fila;
+  const itensRef = useRef<ItemParaContar[]>([]);
+  itensRef.current = dados?.itens ?? [];
 
   // Abre: a fila do aparelho primeiro; os dados do servidor (ou a cópia guardada, sem sinal)
   useEffect(() => {
@@ -53,10 +48,10 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
     fetch(`/api/estoque/contagens/${contagemId}?para=contar`, { cache: "no-store" })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) { if (r.status !== 0) setFalhaCarga(j.erro ?? "Não foi possível abrir a contagem. Tente de novo."); return; }
+        if (!r.ok) { if (r.status !== 0) setFalhaCarga(j.erro ?? "Não foi possível abrir o inventário. Tente de novo."); return; }
         setDados(j); gravar(chaveDados(contagemId), j);
       })
-      .catch(() => { if (!copia) setFalhaCarga("Sem sinal e sem cópia desta contagem no aparelho."); });
+      .catch(() => { if (!copia) setFalhaCarga("Sem sinal e sem cópia deste inventário no aparelho."); });
   }, [contagemId, tentativa]);
 
   const mudarFila = useCallback((f: Fila) => { setFila(f); gravar(chaveFila(contagemId), f); }, [contagemId]);
@@ -71,7 +66,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         // A contagem foi concluída/cancelada por outro caminho: não adianta insistir
-        if (r.status === 409 || r.status === 404) { setErro(j.erro ?? "A contagem não aceita mais contagem."); }
+        if (r.status === 409 || r.status === 404) { setErro(j.erro ?? "O inventário não aceita mais quantidades."); }
         return false;
       }
       const f = confirmar(filaRef.current, lote);
@@ -99,6 +94,95 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
   const itens = dados?.itens ?? [];
   const prog = progresso(itens, fila);
   const pendentes = Object.keys(fila).length;
+
+  /** Guarda a quantidade no aparelho e manda para o servidor */
+  function lancar(item: ItemParaContar, quantidade: number) {
+    const f = enfileirar(filaRef.current, { produtoId: item.produtoId, quantidade, contadoEm: new Date().toISOString() });
+    mudarFila(f);
+    if (!itens.some((i) => i.produtoId === item.produtoId)) setDados((d) => (d ? { ...d, itens: [...d.itens, item] } : d));
+    filaRef.current = f;
+    void sincronizar();
+    return f;
+  }
+  const incluir = (item: ItemParaContar) => setDados((d) => (d && !d.itens.some((i) => i.produtoId === item.produtoId) ? { ...d, itens: [...d.itens, item] } : d));
+  /** Envia tudo o que está na fila; false = ainda ficou algo no aparelho, com o aviso */
+  async function enviarTudo() {
+    for (let antes = Infinity; ;) {
+      const faltam = Object.keys(filaRef.current).length;
+      if (!faltam) return true;
+      if (faltam >= antes) break;
+      antes = faltam;
+      if (await sincronizar()) return true;
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    toast(online ? "Ainda há itens para enviar. Tente de novo." : "Sem sinal: os itens contados estão no aparelho. Concluir com sinal.", "erro");
+    return false;
+  }
+  const esquecer = () => { try { localStorage.removeItem(chaveFila(contagemId)); localStorage.removeItem(chaveDados(contagemId)); } catch { /* nada */ } };
+  /** Pergunta e conclui. Sem a aprovação de outra pessoa, o saldo é ajustado na hora */
+  async function concluir(aoConcluir: () => void) {
+    if (!(await enviarTudo())) return;
+    // O que acabou de ser digitado e enviado já conta: o número vem do estado de agora, não do da hora do clique
+    await new Promise((r) => setTimeout(r, 0));
+    const { faltam: q } = progresso(itensRef.current, filaRef.current);
+    const faltam = q === 1 ? "1 produto não contado fica" : `${q} produtos não contados ficam`;
+    const pergunta = dados?.comAprovacao ? "Concluir?" : "Concluir e ajustar o saldo?";
+    if (!(await confirmarCasa({ titulo: "Concluir o inventário?", mensagem: q ? `${faltam} fora do ajuste. ${pergunta}` : pergunta, confirmarTexto: "Concluir" }))) return;
+    const r = await fetch(`/api/estoque/contagens/${contagemId}/concluir`, { method: "POST" }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r?.ok) { toast(j.erro ?? "Sem sinal. Tente de novo.", "erro"); return; }
+    esquecer();
+    toast(j.situacao === "CONFERENCIA" ? "Inventário concluído. Aguarda a aprovação." : "Inventário concluído. Saldo ajustado.");
+    aoConcluir();
+  }
+  /** Produtos fora da lista, para incluir */
+  async function buscarFora(t: string): Promise<ProdutoBusca[]> {
+    if (!navigator.onLine) return [];
+    const r = await fetch(`/api/estoque/contagens/${contagemId}/itens?q=${encodeURIComponent(t)}`).catch(() => null);
+    const j = r?.ok ? await r.json().catch(() => ({})) : {};
+    return j.produtos ?? [];
+  }
+  const recarregar = () => { setFalhaCarga(""); setTentativa((n) => n + 1); };
+  return { dados, itens, fila, erro, setErro, online, enviando, falhaCarga, recarregar, prog, pendentes, lancar, incluir, enviarTudo, concluir, buscarFora };
+}
+export type Contagem = ReturnType<typeof useContagem>;
+
+/** A tabela com todos os produtos é do computador; no celular, um produto por vez */
+const LARGO = "(min-width: 1024px)";
+function useTelaLarga() {
+  const [larga, setLarga] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia?.(LARGO);
+    if (!mq) return;
+    const ver = () => setLarga(mq.matches);
+    ver();
+    mq.addEventListener?.("change", ver);
+    return () => mq.removeEventListener?.("change", ver);
+  }, []);
+  return larga;
+}
+
+/** `podeCancelar`: quem aprova contagem cancela daqui também, com o motivo (anotações 01/12, F), e vê o resumo antes de concluir */
+export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemId: string; voltar: string; podeCancelar?: boolean }) {
+  const contagem = useContagem(contagemId);
+  const larga = useTelaLarga();
+  if (contagem.falhaCarga && !contagem.dados) return <ErroAoCarregar onde="app" oque="o inventário" motivo={contagem.falhaCarga} onTentar={contagem.recarregar} />;
+  if (!contagem.dados) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ink-muted" /></div>;
+  return larga
+    ? <TabelaContar contagemId={contagemId} contagem={contagem} dados={contagem.dados} lista={voltar} gestor={podeCancelar} />
+    : <ContarNoCelular contagemId={contagemId} contagem={contagem} dados={contagem.dados} voltar={voltar} podeCancelar={podeCancelar} />;
+}
+
+function ContarNoCelular({ contagemId, contagem, dados, voltar, podeCancelar }: { contagemId: string; contagem: Contagem; dados: Dados; voltar: string; podeCancelar: boolean }) {
+  const router = useRouter();
+  const { itens, fila, erro, setErro, online, enviando, prog, pendentes } = contagem;
+  const [busca, setBusca] = useState("");
+  const [atual, setAtual] = useState<ItemParaContar | null>(null);
+  const [valor, setValor] = useState("");
+  const [leitor, setLeitor] = useState(false);
+  const [paraIncluir, setParaIncluir] = useState<ProdutoBusca[] | null>(null);
+  const [soFaltam, setSoFaltam] = useState(true);
+  const entrada = useRef<HTMLInputElement>(null);
   const lista = useMemo(() => {
     const achados = filtrarItens(itens, busca);
     return busca || !soFaltam ? achados : achados.filter((i) => quantidadeVista(i, fila) == null);
@@ -116,11 +200,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
     if (!atual) return;
     const q = lerQuantidade(valor);
     if (q == null) { setErro("Quantidade inválida. Confira o campo."); return; }
-    const f = enfileirar(fila, { produtoId: atual.produtoId, quantidade: q, contadoEm: new Date().toISOString() });
-    mudarFila(f);
-    if (!itens.some((i) => i.produtoId === atual.produtoId)) setDados((d) => (d ? { ...d, itens: [...d.itens, atual] } : d));
-    filaRef.current = f;
-    void sincronizar();
+    const f = contagem.lancar(atual, q);
     setBusca("");
     const prox = proximoAContar(itens, f, atual.produtoId);
     if (prox) abrirItem(prox); else { setAtual(null); toast("Todos contados."); }
@@ -132,28 +212,10 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
     const achado = itemDoCodigo(itens, t);
     if (achado) { setBusca(""); abrirItem(achado); return; }
     if (filtrarItens(itens, t).length) { setBusca(t); return; }
-    if (!navigator.onLine) { setBusca(t); setParaIncluir([]); return; }
-    const r = await fetch(`/api/estoque/contagens/${contagemId}/itens?q=${encodeURIComponent(t)}`).catch(() => null);
-    const j = r?.ok ? await r.json().catch(() => ({})) : {};
-    setBusca(t); setParaIncluir(j.produtos ?? []);
+    setBusca(t); setParaIncluir(await contagem.buscarFora(t));
   }
 
-  async function concluir() {
-    if (pendentes && !(await sincronizar())) { toast(online ? "Ainda há itens para enviar. Tente de novo." : "Sem sinal: os itens contados estão no aparelho. Conclua com sinal.", "erro"); return; }
-    const faltam = prog.faltam === 1 ? "1 produto não contado fica" : `${prog.faltam} produtos não contados ficam`;
-    const msg = prog.faltam ? `${faltam} fora do ajuste. Concluir?` : "Concluir a contagem?";
-    if (!(await confirmarCasa({ mensagem: msg, confirmarTexto: "Concluir" }))) return;
-    const r = await fetch(`/api/estoque/contagens/${contagemId}/concluir`, { method: "POST" }).catch(() => null);
-    const j = r ? await r.json().catch(() => ({})) : {};
-    if (!r?.ok) { toast(j.erro ?? "Sem sinal. Tente de novo.", "erro"); return; }
-    try { localStorage.removeItem(chaveFila(contagemId)); localStorage.removeItem(chaveDados(contagemId)); } catch { /* nada */ }
-    toast("Contagem concluída.");
-    router.push(voltar);
-    router.refresh();
-  }
-
-  if (falhaCarga && !dados) return <ErroAoCarregar onde="app" oque="a contagem" motivo={falhaCarga} onTentar={() => { setFalhaCarga(""); setTentativa((n) => n + 1); }} />;
-  if (!dados) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ink-muted" /></div>;
+  const concluir = () => void contagem.concluir(() => { router.push(voltar); router.refresh(); });
   const aberta = dados.situacao === "ABERTA";
 
   return (
@@ -161,7 +223,8 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
       <div className="flex items-center gap-2">
         <a href={voltar} aria-label="Voltar" className="touch-target inline-flex items-center justify-center text-ink-muted"><ArrowLeft className="w-5 h-5" /></a>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-ink truncate">{dados.numero} · {dados.local}{dados.categoria ? ` · ${dados.categoria}` : ""}</p>
+          <p className="font-semibold text-ink truncate">{dados.nome ?? dados.numero}</p>
+          <p className="text-xs text-ink-muted truncate">{dados.numero} · {dados.local}{dados.categoria ? ` · ${dados.categoria}` : ""}</p>
           <p className="text-xs text-ink-muted" data-progresso>{prog.contados}/{prog.total} contados{dados.recontagem ? " · recontagem" : ""}</p>
         </div>
         {(!online || pendentes > 0) && (
@@ -171,7 +234,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
         )}
       </div>
 
-      {!aberta && <p className="rounded-card bg-surface-alt px-3 py-2 text-sm text-ink-muted">Esta contagem não está mais aberta.</p>}
+      {!aberta && <p className="rounded-card bg-surface-alt px-3 py-2 text-sm text-ink-muted">Este inventário não está mais em andamento.</p>}
 
       {aberta && podeCancelar && (
         <div className="flex justify-end" data-cancelar-contar>
@@ -236,7 +299,9 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
             </li>
           );
         })}
-        {lista.length === 0 && !paraIncluir && <li className="px-4 py-6 text-center text-sm text-ink-muted">{busca ? "Nada na lista. Toque em buscar para incluir." : "Todos contados."}</li>}
+        {lista.length === 0 && !paraIncluir && <li>{busca
+          ? <SemResultado busca={busca} texto="Toque em buscar para incluir." rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); setParaIncluir(null); }} />
+          : <PrimeiraVez frase="Todos contados." />}</li>}
       </ul>
 
       {paraIncluir && (
@@ -258,7 +323,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
       {aberta && (
         <div className="fixed bottom-[calc(4rem+var(--area-segura-baixo))] lg:bottom-0 inset-x-0 z-20 bg-white border-t border-surface-border p-3 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button type="button" onClick={concluir} className="w-full max-w-lg mx-auto block rounded-lg bg-primary-500 text-white h-12 font-semibold" data-concluir>
-            Concluir contagem
+            Concluir inventário
           </button>
         </div>
       )}

@@ -100,6 +100,24 @@ describe.skipIf(!URL_PG)("movimentação manual (PostgreSQL real)", () => {
     expect(await saldo("gas")).toBe(10);
   });
 
+  it("a mesma movimentação de novo: pergunta com quem lançou e a hora; confirmada, entra; em outro local não é repetição", async () => {
+    const p = await prisma.produto.create({ data: { empresaId: "e1", codigo: 90, nome: "Tubo", unidade: "m", valorPadrao: 1, controlaEstoque: true } });
+    const entrada = { tipo: "ENTRADA", localId: principal, itens: [{ produtoId: p.id, quantidade: 6 }] };
+    expect((await lancar(entrada)).status).toBe(201);
+    const r = await lancar(entrada);
+    expect(r).toMatchObject({ status: 409, json: { repetida: true } });
+    expect(r.json.erro).toMatch(/^Tubo: Entrada de 6 m já registrada por Ana às \d\d:\d\d\.$/);
+    expect(await saldo(p.id)).toBe(6);
+    expect((await lancar({ ...entrada, confirmarRepetida: true })).status).toBe(201);
+    expect((await lancar({ ...entrada, localId: filial })).status).toBe(201);
+    expect(await noLocal(p.id)).toEqual({ principal: 12, filial: 6 });
+    const troca = { tipo: "TRANSFERENCIA", localId: principal, paraLocalId: filial, itens: [{ produtoId: p.id, quantidade: 2 }] };
+    expect((await lancar(troca)).status).toBe(201);
+    expect(await lancar(troca)).toMatchObject({ status: 409, json: { repetida: true } });
+    expect((await lancar({ ...troca, confirmarRepetida: true })).status).toBe(201);
+    expect(await noLocal(p.id)).toEqual({ principal: 8, filial: 10 });
+  });
+
   it("transferência: muda o local, não muda o saldo da empresa; sem saldo no local, recusa", async () => {
     expect((await lancar({ tipo: "TRANSFERENCIA", localId: principal, paraLocalId: filial, itens: [{ produtoId: "gas", quantidade: 4 }] })).status).toBe(201);
     expect(await saldo("gas")).toBe(10);
@@ -178,8 +196,8 @@ describe.skipIf(!URL_PG)("movimentação manual (PostgreSQL real)", () => {
     expect((await cadastro("locais-estoque", "PUT", { padrao: true }, filial)).status).toBe(200);
     expect((await prisma.localEstoque.findMany({ where: { empresaId: "e1", padrao: true } })).map((l: any) => l.id)).toEqual([filial]);
     // Sem local na chamada, vale o padrão
-    await lancar({ tipo: "ENTRADA", confirmarRepetida: true, itens: [{ produtoId: "fita", quantidade: 1 }] });
-    expect(await noLocal("fita")).toEqual({ principal: 3, filial: 2 });
+    await lancar({ tipo: "ENTRADA", itens: [{ produtoId: "fita", quantidade: 2 }] });
+    expect(await noLocal("fita")).toEqual({ principal: 3, filial: 3 });
   });
 
   it("unidades: a lista padrão nasce sozinha; sigla repetida e sigla em uso não passam; o produto aceita a nova", async () => {

@@ -71,7 +71,7 @@ export type ParteConfig = "empresa" | "clientes" | "os" | "materiais";
 const PREFERENCIAS = {
   clientes: { titulo: "Cadastro de clientes", padrao: PADRAO_CADASTRO_CLIENTES },
   os: { titulo: "Regras da OS", padrao: PADRAO_REGRAS_OS },
-  materiais: { titulo: "Conferência e estoque do veículo", padrao: PADRAO_MATERIAIS_CAMPO },
+  materiais: { titulo: "Conferência e estoque", padrao: PADRAO_MATERIAIS_CAMPO },
 } as const;
 const DICA_OBRIGATORIO = "Ligado: o cadastro do cliente, no formulário e na planilha, só é salvo com este campo. Os clientes já cadastrados não mudam até a próxima edição.";
 
@@ -529,12 +529,16 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
           )}
           <div data-cfg-estoque-veiculo>
-            <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois da primeira contagem de cada veículo (Estoque › Contagens). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e cada contagem compara com o saldo do próprio local (almoxarifado: empresa menos veículos). Desligado: o app não mostra saldo nem aviso de estoque."
+            <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois do primeiro inventário de cada veículo (Estoque › Inventários). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e cada contagem compara com o saldo do próprio local (almoxarifado: empresa menos veículos). Desligado: o app não mostra saldo nem aviso de estoque."
               checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
           </div>
           <div data-cfg-bloquear-negativo>
             <ToggleSwitch label="Bloquear saída sem estoque" dica="Ligado: a separação de material para a OS e a saída manual são recusadas quando deixariam o saldo negativo. O técnico em campo não trava. Desligado: o saldo pode ficar negativo, com aviso."
               checked={cfg.bloquearEstoqueNegativo ?? false} onChange={() => toggleCfg("bloquearEstoqueNegativo")} />
+          </div>
+          <div data-cfg-aprovar-inventario>
+            <ToggleSwitch label="Inventário com aprovação de outra pessoa" dica="Ligado: concluir o inventário deixa o ajuste à espera de quem tem Estoque › Aprovar contagem. Desligado: concluir já ajusta o saldo."
+              checked={cfg.aprovarInventario ?? false} onChange={() => toggleCfg("aprovarInventario")} />
           </div>
         </ToggleGroup>
         </>}

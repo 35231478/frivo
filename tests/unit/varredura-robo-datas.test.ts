@@ -23,7 +23,7 @@ describe("ROBO-04: data que não existe no calendário", () => {
   it("conta a pagar: criar e editar recusam 29/02/2027 com a mensagem no campo", () => {
     const r = contaPagarSchema.safeParse({ ...base, dataVencimento: "2027-02-29" });
     expect(r.success).toBe(false);
-    expect(r.error!.issues[0]).toMatchObject({ path: ["dataVencimento"], message: "Data de vencimento inválida" });
+    expect(r.error!.issues[0]).toMatchObject({ path: ["dataVencimento"], message: "Data de vencimento inválida. Confira o dia, o mês e o ano." });
     expect(contaPagarSchema.safeParse({ ...base, dataVencimento: "2028-02-29" }).success).toBe(true);
     expect(contaPagarSchema.safeParse({ ...base, dataVencimento: null }).success).toBe(true);
     expect(contaPagarSchema.safeParse({ ...base, dataVencimento: "2027-03-01", dataCompetencia: "2027-02-30" }).success).toBe(false);
@@ -36,7 +36,7 @@ describe("ROBO-04: data que não existe no calendário", () => {
     expect(contaReceberUpdateSchema.safeParse({ dataCompetencia: "2026-11-31" }).success).toBe(false);
     expect(contaReceberUpdateSchema.safeParse({ dataVencimento: "2026-12-18" }).success).toBe(true);
     const rota = readFileSync("app/api/contas-receber/route.ts", "utf8");
-    expect(rota).toMatch(/dataVencimento: z\.string\(\)\.refine\(diaDoCalendario, "Data de vencimento inválida"\)/);
+    expect(rota).toMatch(/dataVencimento: z\.string\(\)\.refine\(diaDoCalendario, "Data de vencimento inválida. Confira o dia, o mês e o ano."\)/);
     expect(rota).toMatch(/dataCompetencia: z\.string\(\)\.regex\([^\n]*\.refine\(diaDoCalendario/);
   });
 

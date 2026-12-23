@@ -91,6 +91,7 @@ export async function movimentosDosVeiculos(db: Db, empresaId: string, produtoId
  * A conta de cada item contado (id → conta), na hora em que ele foi contado. `contagemId` = a própria contagem (o ajuste
  * dela não entra). O que outras contagens corrigiram depois entra no saldo da empresa: as do almoxarifado (a falta não é
  * lançada duas vezes) e as de veículo contadas antes (o saldo do veículo já vem corrigido; o da empresa tem de vir junto).
+ * O ajuste de outro local fica de fora dos dois lados: ele não muda o que está aqui.
  *
  * O que está nos outros locais de estoque também sai da conta (lib/estoque/locais-server). `comVeiculos: false` (o
  * estoque do veículo desligado) desconta só esses outros locais.
@@ -110,7 +111,7 @@ export async function contasDoAlmoxarifado(db: Db, empresaId: string, contagemId
       orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], select: { saldoApos: true },
     });
     const ate = i.ate?.getTime() ?? Infinity;
-    const depois = aprovados.filter((a) => a.produtoId === i.produtoId && (a.aprovadoEm?.getTime() ?? 0) <= ate && (a.contagem.localTipo !== "VEICULO" || a.contadoEm!.getTime() <= t))
+    const depois = aprovados.filter((a) => a.produtoId === i.produtoId && (a.aprovadoEm?.getTime() ?? 0) <= ate && a.contagem.localTipo !== "LOCAL" && (a.contagem.localTipo !== "VEICULO" || a.contadoEm!.getTime() <= t))
       .reduce((s, a) => { const m = a.movimentacaoId ? ajustePorId.get(a.movimentacaoId) : undefined; return m && m.data.getTime() > t ? s + Number(m.quantidade) : s; }, 0);
     const empresa = arred(Number(ultimo?.saldoApos ?? 0) + depois);
     const porVeiculo = (comVeiculos ? [...(porProduto.get(i.produtoId) ?? [])] : [])

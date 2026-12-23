@@ -22,6 +22,6 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("desempenho", "gerenciar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  if (!(await excluirTeto(guard.session.user!.empresaId, id, guard.session.user!.id))) return NextResponse.json({ erro: "Teto não encontrado" }, { status: 404 });
+  if (!(await excluirTeto(guard.session.user!.empresaId, id, guard.session.user!.id))) return NextResponse.json({ erro: "Teto não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

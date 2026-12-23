@@ -10,7 +10,7 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const userId = session.user!.id;
   const aparelho = await prisma.pushSubscription.findFirst({ where: { id, userId }, select: { endpoint: true } });
-  if (!aparelho) return NextResponse.json({ erro: "Aparelho não encontrado" }, { status: 404 });
+  if (!aparelho) return NextResponse.json({ erro: "Aparelho não encontrado. Atualize a página." }, { status: 404 });
   // Antes de apagar: sem isto o próprio aparelho se inscrevia de novo na próxima vez que abrisse o Frivo
   await revogarEndereco(userId, aparelho.endpoint);
   await prisma.pushSubscription.deleteMany({ where: { id, userId } });

@@ -71,7 +71,7 @@ function Guardadas({ itens, atual }: { itens: ImpressaoGuardada[]; atual?: strin
   async function apagar(g: ImpressaoGuardada) {
     if (!(await confirmar({ titulo: "Excluir impressão", mensagem: `Excluir “${g.nome}” das impressões guardadas? Os produtos não mudam.`, confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/etiquetas-produto/${g.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível excluir a impressão.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível excluir a impressão. Tente de novo.", "erro"); return; }
     toast("Impressão excluída.");
     router.refresh();
   }
@@ -129,7 +129,7 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar, inicial = n
       if (!r.ok) { toast(d?.erro ?? "Não foi possível guardar a impressão.", "erro"); return; }
       toast("Impressão guardada.");
       router.refresh();
-    } catch { toast("Sem conexão: a impressão não foi guardada.", "erro"); } finally { setGuardando(false); }
+    } catch { toast("Sem conexão: a impressão não foi guardada. Tente de novo.", "erro"); } finally { setGuardando(false); }
   }
 
   if (!etiquetas.length) {

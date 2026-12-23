@@ -270,9 +270,9 @@ describe("C8 — Comissões › Teto mensal", () => {
 
   it("excluir com recusa do servidor mostra o motivo", async () => {
     await abrirTetos();
-    respostas["DELETE /api/comissoes/tetos/t1"] = { status: 404, corpo: { erro: "Teto não encontrado" } };
+    respostas["DELETE /api/comissoes/tetos/t1"] = { status: 404, corpo: { erro: "Teto não encontrado. Atualize a página." } };
     await clicar($("[data-teto='t1'] [data-excluir-teto]"));
-    expect((await avisos()).toast).toHaveBeenCalledWith("Teto não encontrado", "erro");
+    expect((await avisos()).toast).toHaveBeenCalledWith("Teto não encontrado. Atualize a página.", "erro");
   });
 
   it("editar o teto abre o formulário com os valores e grava pelo PATCH (mantém a situação)", async () => {

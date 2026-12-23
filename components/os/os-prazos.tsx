@@ -75,7 +75,7 @@ export function OsPrazos({ osId }: { osId: string }) {
       const d = await res.json().catch(() => null);
       if (!res.ok) { toast(d?.erro ?? "Não foi possível voltar a etapa.", "erro"); return; }
       toast(cancelado ? "Etapas retomadas." : `Etapa ${d?.etapa ?? "anterior"} em andamento.`); carregar();
-    } catch { toast("Erro de conexão: a etapa não mudou.", "erro"); } finally { setAcao(null); }
+    } catch { toast("Sem conexão: a etapa não mudou. Tente de novo.", "erro"); } finally { setAcao(null); }
   }
 
   async function cancelar(prazoId: string) {

@@ -88,5 +88,5 @@ export async function enviarArquivo<T = any>(url: string, f: File, campos: Recor
   // A hospedagem recusa pelo tamanho com uma página, não com a resposta da rota
   if (res.status === 413) return { ok: false, erro: msgArquivoGrande(f.size), tentarDeNovo: false };
   const erro = j?.campos?.anexos ?? j?.erro;
-  return { ok: false, erro: typeof erro === "string" ? erro : "Não foi enviado.", tentarDeNovo: res.ok || res.status >= 500 };
+  return { ok: false, erro: typeof erro === "string" ? erro : "O arquivo não foi enviado. Tente de novo.", tentarDeNovo: res.ok || res.status >= 500 };
 }

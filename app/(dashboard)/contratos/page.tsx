@@ -19,7 +19,7 @@ import { condContratoAtivo, condContratoVencendo, condContratoVencido, contratoV
 import { situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
-import { opcoesDeClientes } from "@/lib/clientes/opcoes";
+import { opcoesDosClientesEscolhidos } from "@/lib/clientes/opcoes-server";
 
 export const metadata: Metadata = { title: "Contratos" };
 
@@ -99,7 +99,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     somaDe({ status: "ENCERRADO" }),
     // Todos: a lista padrão (sem os cancelados, como em OS e orçamentos)
     somaDe({ status: { not: "CANCELADO" } }),
-    prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
+    opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     // As opções dos filtros são as que algum contrato usa (as outras não achariam nada)
     prisma.servico.findMany({ where: { empresaId, OR: [{ contratosPadrao: { some: { empresaId } } }, { contratoItens: { some: { contrato: { empresaId } } } }] }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     veCobrancas ? prisma.contaBancaria.findMany({ where: { empresaId, contratos: { some: { empresaId } } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }) : [],
@@ -158,7 +158,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       }}
       hoje={hojeChave}
       veCobrancas={veCobrancas}
-      opcoesClientes={opcoesDeClientes(clientes)}
+      opcoesClientes={clientes}
       opcoesServicos={servicos.map((s) => ({ value: s.id, label: s.nome }))}
       opcoesContas={contas.map((c) => ({ value: c.id, label: c.nome }))}
     />

@@ -27,7 +27,7 @@ import { MSG_PORTAL_LOGO_TAMANHO, MSG_PORTAL_LOGO_TIPO, PORTAL_LOGO_MAX, PORTAL_
 
 /** Texto curto opcional: vazio = sem padrão (null) */
 const textoPadrao = (max: number) =>
-  z.string().trim().max(max, "Texto muito longo").nullable().optional().transform((v) => (v === undefined ? undefined : v || null));
+  z.string().trim().max(max, "Texto muito longo. Reduza o texto.").nullable().optional().transform((v) => (v === undefined ? undefined : v || null));
 
 const configuracaoSchema = z.object({
   clienteEmailObrigatorio: z.boolean().optional(),
@@ -47,7 +47,7 @@ const configuracaoSchema = z.object({
   osExigirPrestacaoMaterial: z.boolean().optional(),
   // Lote 8: a garantia do serviço, em dias contados da conclusão da OS
   garantiaServicoDias: z.number({ invalid_type_error: "Informe os dias da garantia." }).int("Use um número inteiro de dias.")
-    .min(0, "Não pode ser negativo.").max(GARANTIA_SERVICO_DIAS_MAX, `No máximo ${GARANTIA_SERVICO_DIAS_MAX} dias.`).optional(),
+    .min(0, "O número de dias não pode ser negativo. Informe 0 ou mais.").max(GARANTIA_SERVICO_DIAS_MAX, `No máximo ${GARANTIA_SERVICO_DIAS_MAX} dias.`).optional(),
   // A25: o previsto da OS gerada do orçamento vem dele
   osPrevistoDoOrcamento: z.boolean().optional(),
   // Orçamentos 18d: o aprovado gera sozinho a OS e a cobrança
@@ -124,7 +124,7 @@ const configuracaoSchema = z.object({
   // Rodada 3 (PR 3): dias depois do fim do mês de competência em que a preventiva do PMOC ainda conta como em dia
   preventivaToleranciaDias: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Number(v)),
-    z.number({ invalid_type_error: "Tolerância inválida" }).int("A tolerância é em dias inteiros")
+    z.number({ invalid_type_error: "Tolerância inválida. Informe um número inteiro." }).int("A tolerância é em dias inteiros")
       .min(0, `A tolerância vai de 0 a ${TOLERANCIA_MAXIMA_DIAS} dias`).max(TOLERANCIA_MAXIMA_DIAS, `A tolerância vai de 0 a ${TOLERANCIA_MAXIMA_DIAS} dias`).optional()
   ),
   // Portal: quantos vídeos o cliente envia por chamado e por dia
@@ -133,25 +133,25 @@ const configuracaoSchema = z.object({
   // ISS (%) sobre serviços nos orçamentos — 0 a 100, em centésimos
   issAliquota: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Number(String(v).replace(",", "."))),
-    z.number({ invalid_type_error: "Alíquota de ISS inválida" }).min(0, "A alíquota de ISS vai de 0 a 100%").max(100, "A alíquota de ISS vai de 0 a 100%")
+    z.number({ invalid_type_error: "Alíquota de ISS inválida. Informe de 0 a 100%." }).min(0, "A alíquota de ISS vai de 0 a 100%").max(100, "A alíquota de ISS vai de 0 a 100%")
       .transform((v) => Math.round(v * 100) / 100).optional()
   ),
   // Padrões do orçamento novo (cada orçamento grava os seus e pode editar)
   orcamentoValidadeDias: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Number(v)),
-    z.number({ invalid_type_error: "Validade inválida" }).int("A validade é em dias inteiros")
+    z.number({ invalid_type_error: "Validade inválida. Informe de 1 a 365 dias." }).int("A validade é em dias inteiros")
       .min(1, "A validade vai de 1 a 365 dias").max(365, "A validade vai de 1 a 365 dias").optional()
   ),
   // Pedido do cliente (lib/pedido-cliente): o sino avisa a OS que espera o pedido há mais que estes dias
   pedidoClienteDiasAlerta: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Number(v)),
-    z.number({ invalid_type_error: "Prazo do aviso inválido" }).int("O prazo do aviso é em dias inteiros")
+    z.number({ invalid_type_error: "Prazo do aviso inválido. Informe de 1 a 90 dias." }).int("O prazo do aviso é em dias inteiros")
       .min(1, "O aviso vai de 1 a 90 dias").max(90, "O aviso vai de 1 a 90 dias").optional()
   ),
   // R5: o prazo do "Orçamento a fazer" (dias úteis depois da conclusão da OS; padrão 2)
   orcamentoPendenciaDias: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Number(v)),
-    z.number({ invalid_type_error: "Prazo do orçamento a fazer inválido" }).int("O prazo é em dias úteis inteiros")
+    z.number({ invalid_type_error: "Prazo do orçamento a fazer inválido. Informe os dias úteis." }).int("O prazo é em dias úteis inteiros")
       .min(1, `O prazo vai de 1 a ${DIAS_PENDENCIA_MAX} dias úteis`).max(DIAS_PENDENCIA_MAX, `O prazo vai de 1 a ${DIAS_PENDENCIA_MAX} dias úteis`).optional()
   ),
   // PC-2: os lembretes por e-mail ao contato de compras e a régua (dias desde a conclusão; padrão 3, 7 e 15)
@@ -178,12 +178,14 @@ const configuracaoSchema = z.object({
   conferirMateriais: z.boolean().optional(),
   materiaisToleranciaPct: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Number(v)),
-    z.number({ invalid_type_error: "Tolerância inválida" }).int("A tolerância é em % inteiro")
+    z.number({ invalid_type_error: "Tolerância inválida. Informe um número inteiro." }).int("A tolerância é em % inteiro")
       .min(1, "A tolerância vai de 1 a 1000%").max(1000, "A tolerância vai de 1 a 1000%").optional()
   ),
   controlarEstoqueVeiculo: z.boolean().optional(),
   // Lacunas de Compras e Estoque: recusar a saída que deixaria o saldo negativo (separação e saída manual)
   bloquearEstoqueNegativo: z.boolean().optional(),
+  // Inventário: concluir espera a aprovação de outra pessoa (desligado: concluir já ajusta o saldo)
+  aprovarInventario: z.boolean().optional(),
   // Ficha da OS, parte 5 (etapa A conferir, lib/os/conferencia): quais OS passam pela conferência e se Faturar espera
   conferenciaQuais: z.enum(["TODAS", "DESTAQUE"], { errorMap: () => ({ message: "Escolha quais OS passam pela conferência." }) }).optional(),
   faturarEsperaConferencia: z.boolean().optional(),
@@ -192,7 +194,7 @@ const configuracaoSchema = z.object({
   conversaOsAtiva: z.boolean().optional(),
   conversaOsDiasLeitura: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Number(v)),
-    z.number({ invalid_type_error: "Dias inválidos" }).int("Os dias são inteiros")
+    z.number({ invalid_type_error: "Número de dias inválido. Informe um número inteiro." }).int("Os dias são inteiros")
       .min(0, `Os dias vão de 0 a ${DIAS_LEITURA_MAX}`).max(DIAS_LEITURA_MAX, `Os dias vão de 0 a ${DIAS_LEITURA_MAX}`).optional()
   ),
 }).strict();

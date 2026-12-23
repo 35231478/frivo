@@ -1,5 +1,6 @@
 "use client";
 
+import { ErroDosClientes, useOpcoesDeClientes } from "@/components/clientes/filtro-cliente";
 import { useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, FilePlus2, FileSpreadsheet, Package, Printer, Search, Wrench } from "lucide-react";
@@ -19,11 +20,13 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 type Opcao = { value: string; label: string };
 
 /** Um filtro de várias escolhas (os chips do Field, op04): Situações, Moeda, Cliente, Etiquetas do cliente, Marcadores do orçamento, Contratante, Criado por */
-export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean; /** O que dizer quando ainda não há opção */ vazio?: string }
+export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean; /** O filtro Cliente: a lista inteira vem quando o painel abre; aqui, só os escolhidos */ clientes?: boolean; /** O que dizer quando ainda não há opção */ vazio?: string }
 
 /** Os parâmetros que não são do painel: o cartão de funil, o atalho Aguardando pedido e os links do sino e das pendências */
 const PARAMS_ATALHOS = ["card", "pedido", "resposta", "validade", "faturar"];
 
+/** Quantas opções a lista desenha de uma vez */
+const TETO_LISTA = 60;
 const TIPOS_DE_ITEM: Opcao[] = [{ value: "SERVICO", label: "Com serviço" }, { value: "PRODUTO", label: "Com produto" }];
 
 /** Nova venda ▾: o formulário já abre no tipo de item */
@@ -37,14 +40,21 @@ const semAcento = (t: string) => t.toLocaleLowerCase("pt-BR").normalize("NFD").r
 /** As opções de um filtro de várias escolhas, no painel Mais filtros: a escolha vale no Aplicar filtros */
 function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: string[]; aoMudar: (v: string[]) => void }) {
   const [filtro, setFiltro] = useState("");
-  const opcoes = useMemo(() => {
+  const clientes = useOpcoesDeClientes(def.opcoes, !!def.clientes);
+  const todas = def.clientes ? clientes.opcoes : def.opcoes;
+  const semAcentos = useMemo(() => todas.map((o) => semAcento(o.label)), [todas]);
+  const achadas = useMemo(() => {
     const t = semAcento(filtro.trim());
-    return t ? def.opcoes.filter((o) => semAcento(o.label).includes(t)) : def.opcoes;
-  }, [def.opcoes, filtro]);
+    return t ? todas.filter((_, i) => semAcentos[i].includes(t)) : todas;
+  }, [todas, semAcentos, filtro]);
+  // Cadastro de milhares: os marcados e os primeiros; a pesquisa acha o resto (o mesmo teto do seletor com busca)
+  const opcoes = achadas.length > TETO_LISTA
+    ? [...achadas.filter((o) => escolhidos.includes(o.value)), ...achadas.filter((o) => !escolhidos.includes(o.value))].slice(0, Math.max(TETO_LISTA, escolhidos.length))
+    : achadas;
   const alternar = (v: string) => aoMudar(escolhidos.includes(v) ? escolhidos.filter((x) => x !== v) : [...escolhidos, v]);
   return (
     <div className="space-y-1" data-lista-chip={def.param}>
-      {def.busca && def.opcoes.length > 6 && (
+      {def.busca && todas.length > 6 && (
         <label className="flex items-center gap-2 h-8 px-2 rounded-md border border-surface-border bg-white">
           <Search className="w-4 h-4 text-ink-muted" aria-hidden />
           <input type="search" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Pesquisar…"
@@ -64,7 +74,10 @@ function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: s
             </button>
           );
         })}
-        {!opcoes.length && (filtro.trim()
+        {achadas.length > opcoes.length && <p className="px-2 py-1.5 text-xs text-ink-subtle" data-chip-teto>e mais {achadas.length - opcoes.length}: pesquise para achar.</p>}
+        {clientes.carregando && <p className="px-2 py-2 text-sm text-ink-muted" role="status" data-chip-carregando>Carregando…</p>}
+        {clientes.erro && <ErroDosClientes tentar={clientes.tentar} />}
+        {!opcoes.length && !clientes.carregando && !clientes.erro && (filtro.trim()
           ? <SemResultado compacto busca={filtro.trim()} rotulo="Limpar pesquisa" onLimpar={() => setFiltro("")} data-chip-vazio />
           : <PrimeiraVez compacto frase={def.vazio ?? "Nada para escolher."} data-chip-vazio />)}
       </div>

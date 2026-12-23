@@ -1630,3 +1630,46 @@ nomes	Cód.	SKU	app/(dashboard)/estoque/page.tsx lib/cadastros/registro.ts
 nomes	Código do produto no Frivo	Código (SKU) do produto	app/(dashboard)/estoque/page.tsx
 nomes	Código do produto	Código (SKU)	app/(dashboard)/configuracoes/produtos/etiquetas/etiquetas-client.tsx
 nomes	Atualizar a cada minuto	Atualizar periodicamente	components/linha-do-tempo
+erros	Nada para alterar.	Nenhuma alteração informada. Altere um campo e salve de novo.	app/api/clientes/[id]/contatos/[contatoId]/route.ts
+erros	Teto não encontrado	Teto não encontrado. Atualize a página.	app/api/comissoes/tetos/[id]/route.ts
+erros	Sem permissão para ver custo.	Sem permissão para ver custo. Fale com o administrador.	app/api/configuracoes/preco-custo/route.ts
+erros	Texto muito longo	Texto muito longo. Reduza o texto.	app/api/configuracoes/route.ts
+erros	Não pode ser negativo.	O número de dias não pode ser negativo. Informe 0 ou mais.	app/api/configuracoes/route.ts
+erros	Tolerância inválida	Tolerância inválida. Informe um número inteiro.	app/api/configuracoes/route.ts
+erros	Alíquota de ISS inválida	Alíquota de ISS inválida. Informe de 0 a 100%.	app/api/configuracoes/route.ts
+erros	Validade inválida	Validade inválida. Informe de 1 a 365 dias.	app/api/configuracoes/route.ts
+erros	Prazo do aviso inválido	Prazo do aviso inválido. Informe de 1 a 90 dias.	app/api/configuracoes/route.ts
+erros	Prazo do orçamento a fazer inválido	Prazo do orçamento a fazer inválido. Informe os dias úteis.	app/api/configuracoes/route.ts
+erros	Dias inválidos	Número de dias inválido. Informe um número inteiro.	app/api/configuracoes/route.ts
+erros	Descrição é obrigatória	Informe a descrição.	app/api/contas-receber/route.ts
+erros	Valor deve ser maior que zero	Informe um valor maior que zero.	app/api/contas-receber/route.ts
+erros	Data de vencimento inválida	Data de vencimento inválida. Confira o dia, o mês e o ano.	app/api/contas-receber/route.ts
+erros	Data de competência inválida	Data de competência inválida. Confira o dia, o mês e o ano.	app/api/contas-receber/route.ts
+erros	Data do recebimento inválida	Data do recebimento inválida. Confira o dia, o mês e o ano.	app/api/contas-receber/route.ts
+erros	Nome do remetente: texto muito longo.	Nome do remetente muito longo. Reduza o texto.	app/api/email/config/route.ts
+erros	Não foi possível calcular o preço com essa margem.	Não foi possível calcular o preço com essa margem. Informe outra margem.	app/api/estoque/[produtoId]/preco/route.ts
+erros	Classificação tributária fora da tabela oficial para a NFS-e.	Classificação tributária fora da tabela oficial da NFS-e. Escolha uma da lista.	app/api/fiscal/ibscbs-padrao/route.ts
+erros	Indicador da operação fora do Anexo VII da NFS-e.	Indicador da operação fora do Anexo VII da NFS-e. Escolha um da lista.	app/api/fiscal/ibscbs-padrao/route.ts
+erros	Hora inválida.	Hora inválida. Use o formato 00:00.	app/api/linha-do-tempo/mover/route.ts
+erros	Sem permissão para cancelar orçamentos	Sem permissão para cancelar orçamentos. Fale com o administrador.	app/api/orcamentos/[id]/route.ts
+erros	Uma ou mais ordens de serviço são inválidas ou não pertencem a este cliente	Há ordem de serviço que não é deste cliente. Escolha de novo.	app/api/orcamentos/[id]/route.ts
+erros	Item do cronograma não encontrado	Item do cronograma não encontrado. Atualize a página.	app/api/pmocs/[id]/cronograma/[itemId]/route.ts
+erros	Aparelho não encontrado	Aparelho não encontrado. Atualize a página.	app/api/push/aparelhos/[id]/route.ts
+erros	Sem conexão: nada mudou.	Sem conexão: nada mudou. Tente de novo.	components/atendimento/atendimento-tela.tsx
+erros	Sem conexão: a mensagem não saiu.	Sem conexão: a mensagem não saiu. Tente de novo.	components/atendimento/atendimento-tela.tsx
+erros	Sem conexão: o anexo não saiu.	Sem conexão: o anexo não saiu. Tente de novo.	components/atendimento/atendimento-tela.tsx
+erros	Erro de conexão: a situação não mudou.	Sem conexão: a situação não mudou. Tente de novo.	components/contratos/status-contrato.tsx
+erros	Erro de conexão: a etapa não mudou.	Sem conexão: a etapa não mudou. Tente de novo.	components/os/os-prazos.tsx
+erros	Sem conexão: a foto não foi enviada.	Sem conexão: a foto não foi enviada. Tente de novo.	components/produtos/fotos-produto.tsx
+erros	Não foi possível salvar a descrição da foto.	Não foi possível salvar a descrição da foto. Tente de novo.	components/produtos/fotos-produto.tsx
+erros	Não foi possível ler a foto.	Não foi possível ler a foto. Envie outra.	components/os/ficha/formulario-respostas.tsx
+erros	Não foi possível remover a foto.	Não foi possível remover a foto. Tente de novo.	components/perfil/perfil-client.tsx
+erros	Não foi possível excluir a impressão.	Não foi possível excluir a impressão. Tente de novo.	app/(dashboard)/configuracoes/produtos/etiquetas/etiquetas-client.tsx
+erros	Sem conexão: a impressão não foi guardada.	Sem conexão: a impressão não foi guardada. Tente de novo.	app/(dashboard)/configuracoes/produtos/etiquetas/etiquetas-client.tsx
+erros	Erro inesperado ao processar este registro	Não foi possível processar este registro. Tente de novo.	app/api/acoes-massa/route.ts
+erros	Sem conexão.	Sem conexão. Tente de novo.	components/os/ficha/compartilhar-os.tsx
+erros	Não foi enviado.	O arquivo não foi enviado. Tente de novo.	lib/anexos-enviar.ts
+erros	Erro no envio.	Não foi possível enviar o e-mail. Confira Configurações › E-mail.	lib/ocorrencias/avisos-server.ts
+erros	Falha inesperada ao montar o envio.	Não foi possível montar o envio. Tente de novo.	lib/relatorios/agendador-server.ts
+erros	Revisão não encontrada	Revisão não encontrada. Atualize a página.	lib/comissoes/executor-server.ts
+erros	Não foi possível consultar esta informação agora.	Não foi possível consultar esta informação agora. Tente de novo em instantes.	lib/ia/ferramentas.ts

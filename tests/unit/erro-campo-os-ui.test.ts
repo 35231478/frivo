@@ -137,13 +137,13 @@ describe("gaveta Editar a OS", () => {
   });
 
   it("a hora recusada pelo servidor (PATCH da visita) cai no campo da hora", async () => {
-    respostas["PATCH /api/ordens/a1"] = { status: 400, corpo: { erro: "Hora inválida.", campos: { visitaHora: "Hora inválida." } } };
+    respostas["PATCH /api/ordens/a1"] = { status: 400, corpo: { erro: "Hora inválida. Use o formato 00:00.", campos: { visitaHora: "Hora inválida. Use o formato 00:00." } } };
     const { EditarOs } = await import("@/components/os/central/editar-os");
     await montar(createElement(EditarOs, { os: OS, aberto: true, onFechar: () => {}, onAtualizado: () => {}, visita: { atividadeId: "at1", data: "2026-11-20", hora: "09:00" } }));
     await digitar($("[data-input-hora]"), "10:30");
     await clicar($("[data-salvar-os]"));
     expect(escritas().filter((c) => c.metodo === "PATCH")).toHaveLength(1);
-    expect(erroDoCampo("visitaHora")).toBe("Hora inválida.");
+    expect(erroDoCampo("visitaHora")).toBe("Hora inválida. Use o formato 00:00.");
     expect($<HTMLInputElement>("[data-input-hora]")!.getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement).toBe($("[data-input-hora]"));
   });

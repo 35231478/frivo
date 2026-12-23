@@ -405,7 +405,7 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
     return await concluir(situacao, { arquivos: nomes, tamanho, pendencias, erro: erros.join("; ") || null });
   } catch (e) {
     console.error("[agendador] falha no envio", a.id, e);
-    return await concluir("FALHOU", { erro: "Falha inesperada ao montar o envio." });
+    return await concluir("FALHOU", { erro: "Não foi possível montar o envio. Tente de novo." });
   }
 }
 
