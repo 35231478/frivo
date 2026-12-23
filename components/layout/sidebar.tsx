@@ -187,6 +187,8 @@ const FINANCEIRO: Secao[] = [
     titulo: "fin-lista",
     entries: [
       { href: "/financeiro", icone: Wallet, label: "Painel", modulo: "financeiro" },
+      // Importações (21/12; no alto desde a auditoria de 23/12, linha 252): a fila única dos documentos que chegam
+      { href: "/financeiro/importacoes", icone: Inbox, label: "Importações", modulo: "financeiro" },
       // auditoria 05/12, N3: a mesma ação que a página exige (contas-receber/page.tsx)
       { href: "/financeiro/contas-receber", icone: Receipt, label: "Contas a receber", modulo: "financeiro", acao: "contasReceber" },
       // "Perdas" saiu do menu: ver perdas = filtro de status "Perda" em Contas a receber; marcar/desmarcar
@@ -204,8 +206,6 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
       // Notas recebidas (21/12, paridade com o Conta Azul): as NFS-e emitidas contra a empresa, trazidas do PlugNotas
       { href: "/financeiro/notas-recebidas", icone: FileInput, label: "Notas recebidas", modulo: "financeiro" },
-      // Importações (21/12, paridade com o Conta Azul): a fila única dos documentos de despesa (PDF, foto, XML)
-      { href: "/financeiro/importacoes", icone: Inbox, label: "Importações", modulo: "financeiro" },
       // Acesso e contador, PR 3: as notas de compra (NF-e) para quem tem o fiscal sem ver o estoque (o contador);
       // quem vê o estoque já as tem em Estoque › Notas de compra. Mesmo nome da tela que abre (o "Notas recebidas"
       // acima é a busca automática das NFS-e)

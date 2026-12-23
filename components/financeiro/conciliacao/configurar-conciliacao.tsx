@@ -21,8 +21,8 @@ import {
   DIAS_APROXIMADA, ROTULO_TIPO_AUTOMACAO, TIPOS_AUTOMACAO, type Automacao, type PreferenciasComAutomatica, type TipoAutomacao,
 } from "@/lib/financeiro/conciliacao";
 import {
-  CAMPOS_CONDICAO, condicaoPorExtenso, errosDasCondicoes, MAX_CONDICOES, MAX_TEXTO_CONDICAO, MODELOS_AUTOMACAO, operadoresDe, ROTULO_CAMPO_CONDICAO, ROTULO_OPERADOR,
-  type CampoCondicao, type CondicaoAutomacao, type OperadorCondicao,
+  CAMPOS_CONDICAO, CAMPOS_CONDICAO_DOCUMENTO, condicaoPorExtenso, errosDasCondicoes, MAX_CONDICOES, MAX_TEXTO_CONDICAO, MODELOS_AUTOMACAO, MODELOS_AUTOMACAO_DOCUMENTO,
+  operadoresDe, ROTULO_CAMPO_CONDICAO, ROTULO_CONDICAO_DOCUMENTO, ROTULO_OPERADOR, type CampoCondicaoDocumento, type CondicaoAutomacao, type OperadorCondicao,
 } from "@/lib/financeiro/conciliacao-regras";
 import { MSG_AUTOMATICA } from "@/lib/financeiro/conciliacao-automatica";
 
@@ -118,10 +118,34 @@ function Preferencias({ preferencias, onFechar }: { preferencias: PreferenciasCo
 
 const campoAut = "w-full h-10 px-3 rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500";
 const CONDICAO_VAZIA: CondicaoAutomacao = { campo: "DESCRICAO", operador: "CONTEM", valor: "" };
+
+/** O mesmo editor serve às regras da conciliação e às de Importações: mudam a rota, a permissão, os campos e os textos */
+const ESCOPOS = {
+  extrato: {
+    rota: "/api/financeiro/conciliacao/automacoes", acao: "conciliar", semPermissao: SEM_PERMISSAO_CONCILIAR,
+    campos: CAMPOS_CONDICAO as readonly CampoCondicaoDocumento[], rotulos: ROTULO_CAMPO_CONDICAO as Partial<Record<CampoCondicaoDocumento, string>>, campoInicial: "DESCRICAO" as CampoCondicaoDocumento,
+    modelos: MODELOS_AUTOMACAO as readonly ModeloAutomacao[], intro: "Regras para lançar o que se repete no extrato: tarifa, combustível, rendimento.",
+    ordem: "Quando mais de uma regra serve para a linha do banco, vale a que está mais em cima.",
+    sozinha: "Cria e concilia sozinha", aviso: "Criar e conciliar sozinha vale só para as próximas importações.",
+    chave: "Criar o lançamento e conciliar sozinha", chaveDica: "Desligada, a regra só preenche o lançamento novo.",
+    exemplo: "Ex.: posto shell, posto ipiranga", exemploNome: "Ex.: Tarifas do banco", descricaoVazia: "A do banco",
+  },
+  documento: {
+    rota: "/api/contas-pagar/importacoes/automacoes", acao: "fluxoCaixa", semPermissao: "Sem permissão para lançar despesas.",
+    campos: CAMPOS_CONDICAO_DOCUMENTO, rotulos: ROTULO_CONDICAO_DOCUMENTO as Partial<Record<CampoCondicaoDocumento, string>>, campoInicial: "CONTRAPARTE" as CampoCondicaoDocumento,
+    modelos: MODELOS_AUTOMACAO_DOCUMENTO as readonly ModeloAutomacao[], intro: "Regras para os documentos que se repetem: energia, telefone, contabilidade.",
+    ordem: "Quando mais de uma regra serve para o documento, vale a que está mais em cima.",
+    sozinha: "Cria a conta sozinha", aviso: "Criar a conta sozinha vale só para os próximos documentos lidos.",
+    chave: "Criar a conta sozinha", chaveDica: "Só com o documento lido por inteiro e sem outro lançamento parecido. Desligada, a regra só preenche.",
+    exemplo: "Ex.: energia, saneamento", exemploNome: "Ex.: Conta de luz", descricaoVazia: "A do documento",
+  },
+} as const;
+interface ModeloAutomacao { id: string; titulo: string; texto: string; tipo: TipoAutomacao; nome: string; valor: string }
+export type EscopoRegras = keyof typeof ESCOPOS;
 interface FormAutomacao {
   id?: string; nome: string; tipo: TipoAutomacao; condicoes: CondicaoAutomacao[]; descricao: string; categoriaId: string; contraparteId: string; centroCustoId: string; conciliar: boolean; ativo: boolean;
 }
-const AUTOMACAO_VAZIA: FormAutomacao = { nome: "", tipo: "DESPESA", condicoes: [CONDICAO_VAZIA], descricao: "", categoriaId: "", contraparteId: "", centroCustoId: "", conciliar: false, ativo: true };
+const AUTOMACAO_VAZIA: Omit<FormAutomacao, "condicoes"> = { nome: "", tipo: "DESPESA", descricao: "", categoriaId: "", contraparteId: "", centroCustoId: "", conciliar: false, ativo: true };
 
 const nomeDaRegra = (a: Pick<Automacao, "nome" | "texto">) => a.nome || a.texto;
 /** As condições da regra, para a lista e para o Editar (a regra antiga vira uma condição só, a do texto dela) */
@@ -131,8 +155,9 @@ const condicoesDe = (a: Automacao): CondicaoAutomacao[] => (a.condicoes.length ?
  * Automações: com as condições valendo (até 10, todas), a regra preenche o Novo lançamento da linha do banco e, se a
  * pessoa ligar, cria o lançamento e concilia sozinha ao importar. Valem na ordem da lista: a primeira que casa decide.
  */
-function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => void }) {
-  const podeConc = usePermissoes().pode("financeiro", "conciliar");
+export function Automacoes({ aberto, onFechar, escopo = "extrato" }: { aberto: boolean; onFechar?: () => void; escopo?: EscopoRegras }) {
+  const e = ESCOPOS[escopo];
+  const podeConc = usePermissoes().pode("financeiro", e.acao), semPermissao = e.semPermissao;
   const router = useRouter();
   const categorias = useCadastro("categorias-financeiras");
   const [lista, setLista] = useState<Automacao[] | null>(null);
@@ -144,19 +169,19 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
   const carregar = useCallback(async () => {
     setErro("");
     try {
-      const r = await fetch("/api/financeiro/conciliacao/automacoes");
+      const r = await fetch(e.rota);
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as automações."); return; }
       setLista(d.automacoes);
     } catch { setErro("Sem conexão. Tente de novo."); }
-  }, []);
+  }, [e.rota]);
   useEffect(() => { if (aberto) { setForm(null); setOrdenando(null); void carregar(); } }, [aberto, carregar]);
 
   const nomeCategoria = (id: string | null) => (id ? categorias.itens.find((c) => c.id === id)?.nome ?? "—" : "Sem categoria");
 
   async function excluir(a: Automacao) {
     if (!(await confirmar({ titulo: "Excluir automação?", mensagem: `A regra "${nomeDaRegra(a)}" deixa de valer. O que ela já lançou continua.`, confirmarTexto: "Excluir", perigo: true }))) return;
-    const r = await fetch(`/api/financeiro/conciliacao/automacoes/${encodeURIComponent(a.id)}`, { method: "DELETE" }).catch(() => null);
+    const r = await fetch(`${e.rota}/${encodeURIComponent(a.id)}`, { method: "DELETE" }).catch(() => null);
     if (!r?.ok) { toast("Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast("Automação excluída.");
     await carregar();
@@ -167,7 +192,7 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
     if (!ordenando) return;
     setSalvandoOrdem(true);
     try {
-      const r = await fetch("/api/financeiro/conciliacao/automacoes/ordem", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: ordenando.map((a) => a.id) }) });
+      const r = await fetch(`${e.rota}/ordem`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: ordenando.map((a) => a.id) }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Ordem salva.");
@@ -177,14 +202,14 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvandoOrdem(false); }
   }
 
-  if (form) return <FormularioAutomacao inicial={form} onVoltar={() => setForm(null)} onSalva={async () => { setForm(null); await carregar(); router.refresh(); }} />;
+  if (form) return <FormularioAutomacao escopo={escopo} inicial={form} onVoltar={() => setForm(null)} onSalva={async () => { setForm(null); await carregar(); router.refresh(); }} />;
 
   if (ordenando) {
     return (
       <div className="space-y-4" data-ordenar-automacoes>
         <div>
           <h3 className="text-sm font-semibold text-ink">Ordenar automações</h3>
-          <p className="text-sm text-ink-muted mt-0.5">Quando mais de uma regra serve para a linha do banco, vale a que está mais em cima.</p>
+          <p className="text-sm text-ink-muted mt-0.5">{e.ordem}</p>
         </div>
         <ol className="rounded-card border border-surface-border divide-y divide-surface-border">
           {ordenando.map((a, i) => (
@@ -204,34 +229,35 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
     );
   }
 
-  const nova = (inicial: FormAutomacao = AUTOMACAO_VAZIA) => setForm({ ...inicial });
+  const condicaoInicial = (valor = ""): CondicaoAutomacao => ({ ...CONDICAO_VAZIA, campo: e.campoInicial, valor });
+  const nova = (inicial: Omit<FormAutomacao, "condicoes"> & { condicoes?: CondicaoAutomacao[] } = AUTOMACAO_VAZIA) => setForm({ condicoes: [condicaoInicial()], ...inicial });
   const Acoes = ({ a }: { a: Automacao }) => (
     <MenuAcoes rotulo={`Ações de ${nomeDaRegra(a)}`} largura="min-w-48">
       {(fechar) => (
         <>
-          <ItemMenu id="editar-automacao" icone={Pencil} desabilitado={!podeConc} motivo={podeConc ? null : SEM_PERMISSAO_CONCILIAR} onClick={() => {
+          <ItemMenu id="editar-automacao" icone={Pencil} desabilitado={!podeConc} motivo={podeConc ? null : semPermissao} onClick={() => {
             fechar();
             setForm({ id: a.id, nome: nomeDaRegra(a), tipo: a.tipo, condicoes: condicoesDe(a), descricao: a.descricao ?? "", categoriaId: a.categoriaId ?? "", contraparteId: a.contraparteId ?? "", centroCustoId: a.centroCustoId ?? "", conciliar: a.conciliar, ativo: a.ativo });
           }}>Editar automação</ItemMenu>
-          <ItemMenu id="excluir-automacao" icone={Trash2} perigo desabilitado={!podeConc} motivo={podeConc ? null : SEM_PERMISSAO_CONCILIAR} onClick={() => { fechar(); void excluir(a); }}>Excluir automação</ItemMenu>
+          <ItemMenu id="excluir-automacao" icone={Trash2} perigo desabilitado={!podeConc} motivo={podeConc ? null : semPermissao} onClick={() => { fechar(); void excluir(a); }}>Excluir automação</ItemMenu>
         </>
       )}
     </MenuAcoes>
   );
   const Selos = ({ a }: { a: Automacao }) => (
     <span className="flex flex-wrap gap-1.5">
-      <StatusPill tom={a.conciliar ? "acento" : "previsto"} tamanho="sm">{a.conciliar ? "Cria e concilia sozinha" : "Só preenche"}</StatusPill>
+      <StatusPill tom={a.conciliar ? "acento" : "previsto"} tamanho="sm">{a.conciliar ? e.sozinha : "Só preenche"}</StatusPill>
       {!a.ativo && <StatusPill tom="previsto" tamanho="sm">Inativa</StatusPill>}
     </span>
   );
-  const Condicoes = ({ a }: { a: Automacao }) => <>{condicoesDe(a).map((c, i) => <span key={i} className="block break-words">{i > 0 && "e "}{i > 0 ? condicaoPorExtenso(c).replace(/^./, (x) => x.toLowerCase()) : condicaoPorExtenso(c)}</span>)}</>;
+  const Condicoes = ({ a }: { a: Automacao }) => <>{condicoesDe(a).map((c, i) => <span key={i} className="block break-words">{i > 0 && "e "}{i > 0 ? condicaoPorExtenso(c, e.rotulos).replace(/^./, (x) => x.toLowerCase()) : condicaoPorExtenso(c, e.rotulos)}</span>)}</>;
   return (
     <div className="space-y-4" data-lista-automacoes>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-sm text-ink-muted">Regras para lançar o que se repete no extrato: tarifa, combustível, rendimento.</p>
+        <p className="text-sm text-ink-muted">{e.intro}</p>
         <div className="flex flex-wrap gap-2">
-          {!!lista && lista.length > 1 && <Button size="sm" variant="outline" onClick={() => setOrdenando(lista)} disabled={!podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-ordenar><ArrowDownUp className="w-4 h-4" />Ordenar automações</Button>}
-          <Button size="sm" onClick={() => nova()} disabled={!podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-nova-automacao><Plus className="w-4 h-4" />Nova automação</Button>
+          {!!lista && lista.length > 1 && <Button size="sm" variant="outline" onClick={() => setOrdenando(lista)} disabled={!podeConc} title={podeConc ? undefined : semPermissao} data-ordenar><ArrowDownUp className="w-4 h-4" />Ordenar automações</Button>}
+          <Button size="sm" onClick={() => nova()} disabled={!podeConc} title={podeConc ? undefined : semPermissao} data-nova-automacao><Plus className="w-4 h-4" />Nova automação</Button>
         </div>
       </div>
       {erro && <p className="text-sm text-atrasado">{erro}</p>}
@@ -239,9 +265,9 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
         <div className="space-y-3" data-automacoes-vazia>
           <p className="text-sm text-ink">Nenhuma automação ainda. Comece por uma situação comum:</p>
           <div className="grid gap-3 sm:grid-cols-3">
-            {MODELOS_AUTOMACAO.map((m) => (
+            {e.modelos.map((m) => (
               <button key={m.id} type="button" disabled={!podeConc} data-modelo-automacao={m.id}
-                onClick={() => nova({ ...AUTOMACAO_VAZIA, nome: m.nome, tipo: m.tipo, condicoes: [{ campo: "DESCRICAO", operador: "CONTEM", valor: m.valor }] })}
+                onClick={() => nova({ ...AUTOMACAO_VAZIA, nome: m.nome, tipo: m.tipo, condicoes: [condicaoInicial(m.valor)] })}
                 className="rounded-card border border-surface-border bg-white p-4 text-left hover:border-primary-400 hover:bg-primary-50/50 disabled:opacity-50">
                 <span className="block text-sm font-semibold text-ink">{m.titulo}</span>
                 <span className="block mt-1 text-xs text-ink-muted">{m.texto}</span>
@@ -285,13 +311,14 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
           </div>
         </>
       )}
-      <div className="flex justify-end pt-2"><Button variant="outline" onClick={onFechar}>Fechar</Button></div>
+      {onFechar && <div className="flex justify-end pt-2"><Button variant="outline" onClick={onFechar}>Fechar</Button></div>}
     </div>
   );
 }
 
-function FormularioAutomacao({ inicial, onVoltar, onSalva }: { inicial: FormAutomacao; onVoltar: () => void; onSalva: () => Promise<void> }) {
-  const podeConc = usePermissoes().pode("financeiro", "conciliar");
+function FormularioAutomacao({ escopo, inicial, onVoltar, onSalva }: { escopo: EscopoRegras; inicial: FormAutomacao; onVoltar: () => void; onSalva: () => Promise<void> }) {
+  const t = ESCOPOS[escopo];
+  const podeConc = usePermissoes().pode("financeiro", t.acao);
   const categorias = useCadastro("categorias-financeiras");
   const centros = useCadastro("centros-custo");
   const [form, setForm] = useState(inicial);
@@ -300,7 +327,7 @@ function FormularioAutomacao({ inicial, onVoltar, onSalva }: { inicial: FormAuto
   const mudar = (m: Partial<FormAutomacao>) => setForm((f) => ({ ...f, ...m }));
   const mudarCondicao = (i: number, m: Partial<CondicaoAutomacao>) => setForm((f) => ({ ...f, condicoes: f.condicoes.map((c, j) => (j === i ? { ...c, ...m } : c)) }));
   // O operador da descrição não serve ao valor: trocar o campo recomeça a condição
-  const mudarCampo = (i: number, campo: CampoCondicao) => mudarCondicao(i, { campo, operador: operadoresDe(campo)[0], valor: "" });
+  const mudarCampo = (i: number, campo: CampoCondicaoDocumento) => mudarCondicao(i, { campo, operador: operadoresDe(campo)[0], valor: "" });
 
   async function salvar() {
     const e: Record<string, string> = {};
@@ -315,7 +342,7 @@ function FormularioAutomacao({ inicial, onVoltar, onSalva }: { inicial: FormAuto
         nome: form.nome.trim(), tipo: form.tipo, condicoes: form.condicoes, descricao: form.descricao.trim() || null, categoriaId: form.categoriaId || null,
         contraparteId: form.contraparteId || null, centroCustoId: form.centroCustoId || null, conciliar: form.conciliar, ativo: form.ativo,
       };
-      const r = await fetch(form.id ? `/api/financeiro/conciliacao/automacoes/${encodeURIComponent(form.id)}` : "/api/financeiro/conciliacao/automacoes", {
+      const r = await fetch(form.id ? `${t.rota}/${encodeURIComponent(form.id)}` : t.rota, {
         method: form.id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await r.json().catch(() => ({}));
@@ -333,12 +360,12 @@ function FormularioAutomacao({ inicial, onVoltar, onSalva }: { inicial: FormAuto
     <div className="space-y-5" data-form-automacao>
       <h3 className="text-base font-semibold text-ink">{form.id ? "Editar automação" : "Nova automação"}</h3>
       <p className="flex items-start gap-2 rounded-lg border border-acento/30 bg-acento-claro px-3 py-2 text-sm text-ink" data-aviso-automacao>
-        <Info className="w-4 h-4 mt-0.5 shrink-0 text-acento" aria-hidden />Criar e conciliar sozinha vale só para as próximas importações.
+        <Info className="w-4 h-4 mt-0.5 shrink-0 text-acento" aria-hidden />{t.aviso}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className={rotulo}>Nome da regra {obrigatorio}</span>
-          <input value={form.nome} onChange={(e) => mudar({ nome: e.target.value })} maxLength={80} placeholder="Ex.: Tarifas do banco" className={campoAut} data-campo-automacao="nome" />
+          <input value={form.nome} onChange={(e) => mudar({ nome: e.target.value })} maxLength={80} placeholder={t.exemploNome} className={campoAut} data-campo-automacao="nome" />
           {msg("nome")}
         </label>
         <label className="block">
@@ -356,8 +383,8 @@ function FormularioAutomacao({ inicial, onVoltar, onSalva }: { inicial: FormAuto
           <div key={i} className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_2.5rem] gap-2 items-start" data-condicao={i}>
             <label className="block">
               <span className={rotulo}>Quando</span>
-              <select value={c.campo} onChange={(e) => mudarCampo(i, e.target.value as CampoCondicao)} className={campoAut} data-condicao-campo>
-                {CAMPOS_CONDICAO.map((x) => <option key={x} value={x}>{ROTULO_CAMPO_CONDICAO[x]}</option>)}
+              <select value={c.campo} onChange={(e) => mudarCampo(i, e.target.value as CampoCondicaoDocumento)} className={campoAut} data-condicao-campo>
+                {t.campos.map((x) => <option key={x} value={x}>{t.rotulos[x]}</option>)}
               </select>
             </label>
             <label className="block">
@@ -370,7 +397,7 @@ function FormularioAutomacao({ inicial, onVoltar, onSalva }: { inicial: FormAuto
               <span className={rotulo}>Valor {obrigatorio}</span>
               {c.campo === "VALOR"
                 ? <InputDinheiro valor={c.valor === "" ? null : Number(c.valor)} onChange={(v) => mudarCondicao(i, { valor: v == null ? "" : String(v) })} aria-label="Valor da condição" />
-                : <input value={c.valor} onChange={(e) => mudarCondicao(i, { valor: e.target.value })} maxLength={MAX_TEXTO_CONDICAO} placeholder="Ex.: posto shell, posto ipiranga" className={campoAut} data-condicao-valor />}
+                : <input value={c.valor} onChange={(e) => mudarCondicao(i, { valor: e.target.value })} maxLength={MAX_TEXTO_CONDICAO} placeholder={t.exemplo} className={campoAut} data-condicao-valor />}
               {msg(`condicoes.${i}`)}
             </label>
             {form.condicoes.length > 1 && (
@@ -380,7 +407,7 @@ function FormularioAutomacao({ inicial, onVoltar, onSalva }: { inicial: FormAuto
           </div>
         ))}
         {msg("condicoes")}
-        <button type="button" onClick={() => mudar({ condicoes: [...form.condicoes, CONDICAO_VAZIA] })} disabled={form.condicoes.length >= MAX_CONDICOES} data-adicionar-condicao
+        <button type="button" onClick={() => mudar({ condicoes: [...form.condicoes, { ...CONDICAO_VAZIA, campo: t.campoInicial }] })} disabled={form.condicoes.length >= MAX_CONDICOES} data-adicionar-condicao
           title={form.condicoes.length >= MAX_CONDICOES ? `Até ${MAX_CONDICOES} condições.` : undefined}
           className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline disabled:opacity-50 disabled:no-underline"><Plus className="w-4 h-4" />Adicionar condição</button>
       </fieldset>
@@ -407,17 +434,17 @@ function FormularioAutomacao({ inicial, onVoltar, onSalva }: { inicial: FormAuto
           </div>
           <label className="block">
             <span className={rotulo}>Descrição do lançamento</span>
-            <input value={form.descricao} onChange={(e) => mudar({ descricao: e.target.value })} maxLength={300} placeholder="A do banco" className={campoAut} data-campo-automacao="descricao" />
+            <input value={form.descricao} onChange={(e) => mudar({ descricao: e.target.value })} maxLength={300} placeholder={t.descricaoVazia} className={campoAut} data-campo-automacao="descricao" />
           </label>
         </div>
         <div className="border-t border-surface-border" data-conciliar-sozinha>
-          <ToggleSwitch checked={form.conciliar} onChange={(v) => mudar({ conciliar: v })} label="Criar o lançamento e conciliar sozinha" description="Desligada, a regra só preenche o lançamento novo." />
+          <ToggleSwitch checked={form.conciliar} onChange={(v) => mudar({ conciliar: v })} label={t.chave} description={t.chaveDica} />
           <ToggleSwitch checked={form.ativo} onChange={(v) => mudar({ ativo: v })} label="Ativa" />
         </div>
       </fieldset>
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="outline" onClick={onVoltar}>Cancelar</Button>
-        <Button onClick={() => void salvar()} loading={salvando} disabled={!podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-salvar-automacao>Salvar automação</Button>
+        <Button onClick={() => void salvar()} loading={salvando} disabled={!podeConc} title={podeConc ? undefined : t.semPermissao} data-salvar-automacao>Salvar automação</Button>
       </div>
     </div>
   );

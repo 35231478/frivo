@@ -44,7 +44,7 @@ import {
   type Automacao, type CandidatoFrivo, type LinhaBanco, type OrigemCandidato, type PreferenciasComAutomatica, type PreferenciasConciliacao, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
 import { linhasRepetidas, MOTIVO_REPETIDA } from "@/lib/financeiro/conciliacao-automatica";
-import { errosDasCondicoes, lerCondicoes, MAX_CONDICOES, MAX_TEXTO_CONDICAO, textosDaCondicao, condicaoPorExtenso, type CondicaoAutomacao } from "@/lib/financeiro/conciliacao-regras";
+import { CAMPOS_CONDICAO, CAMPOS_CONDICAO_DOCUMENTO, ROTULO_CONDICAO_DOCUMENTO, errosDasCondicoes, lerCondicoes, MAX_CONDICOES, MAX_TEXTO_CONDICAO, textosDaCondicao, condicaoPorExtenso, type CondicaoAutomacao } from "@/lib/financeiro/conciliacao-regras";
 import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
 
@@ -179,8 +179,8 @@ export async function resumoConciliacaoDasContas(empresaId: string, db: Db = pri
 
 // ── Os candidatos do Frivo ───────────────────────────────────────────────────────────────────────
 
-const STATUS_RECEBER_ABERTA = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
-const STATUS_PAGAR_ABERTA = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] as const;
+export const STATUS_RECEBER_ABERTA = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
+export const STATUS_PAGAR_ABERTA = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] as const;
 /** A receita sem cliente (opcional, como no CA) fica sem nome, como a despesa sem fornecedor */
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null) => (c ? c.nomeFantasia ?? c.nome : "");
 /** A despesa sem fornecedor (opcional, como no CA) fica sem nome: o "—" da lista saía como "— · Banco do Brasil" */
@@ -353,9 +353,12 @@ export async function conciliacaoDaConta(empresaId: string, contaId: string, dia
   };
 }
 
+/** Onde a regra vale: EXTRATO é a conciliação bancária; DOCUMENTO, a lista de Importações. Uma nunca aparece na outra */
+export type EscopoAutomacao = "EXTRATO" | "DOCUMENTO";
+
 /** As automações da empresa, na ordem em que valem, para a tela e para a sugestão */
-export async function automacoesDaEmpresa(empresaId: string, db: Db = prisma): Promise<Automacao[]> {
-  const rs = await db.conciliacaoAutomacao.findMany({ where: { empresaId }, orderBy: [{ tipo: "desc" }, { texto: "asc" }] });
+export async function automacoesDaEmpresa(empresaId: string, db: Db = prisma, escopo: EscopoAutomacao = "EXTRATO"): Promise<Automacao[]> {
+  const rs = await db.conciliacaoAutomacao.findMany({ where: { empresaId, escopo }, orderBy: [{ tipo: "desc" }, { texto: "asc" }] });
   return automacoesEmOrdem(rs).map((a) => ({
     id: a.id, tipo: a.tipo === "RECEITA" ? "RECEITA" : "DESPESA", nome: a.nome, texto: a.texto, condicoes: lerCondicoes(a.condicoes), ordem: a.ordem, conciliar: a.conciliar, descricao: a.descricao, categoriaId: a.categoriaId,
     contraparteId: a.tipo === "RECEITA" ? a.clienteId : a.fornecedorId, centroCustoId: a.centroCustoId, ativo: a.ativo,
@@ -893,20 +896,20 @@ export interface DadosAutomacao {
 }
 
 /** Cria (sem id) ou edita a automação; a categoria, o cliente/fornecedor e o centro de custo são da empresa */
-export async function salvarAutomacao(p: { empresaId: string; usuarioId: string | null; id?: string; dados: DadosAutomacao }, db: typeof prisma = prisma): Promise<Resultado<{ id: string }>> {
-  const d = p.dados;
+export async function salvarAutomacao(p: { empresaId: string; usuarioId: string | null; id?: string; dados: DadosAutomacao; escopo?: EscopoAutomacao }, db: typeof prisma = prisma): Promise<Resultado<{ id: string }>> {
+  const d = p.dados, escopo = p.escopo ?? "EXTRATO";
   const tipo = (TIPOS_AUTOMACAO as readonly string[]).includes(d.tipo) ? (d.tipo as "RECEITA" | "DESPESA") : null;
   const campos: Record<string, string> = {};
   if (!tipo) campos.tipo = "Escolha Receita ou Despesa.";
-  const condicoes: CondicaoAutomacao[] | null = d.condicoes ? lerCondicoes(d.condicoes) : null;
+  const condicoes: CondicaoAutomacao[] | null = d.condicoes ? lerCondicoes(d.condicoes, escopo === "EXTRATO" ? CAMPOS_CONDICAO : CAMPOS_CONDICAO_DOCUMENTO) : null;
   if (condicoes) {
     if (!condicoes.length || condicoes.length !== d.condicoes!.length) campos.condicoes = MSG_REGRA.condicao;
     for (const [i, erro] of Object.entries(errosDasCondicoes(condicoes))) campos[`condicoes.${i}`] = erro;
   } else if (!d.texto?.trim()) campos.texto = MSG_F11.texto;
   // Criar o lançamento sozinha pede a categoria: o Novo lançamento não sai sem ela
-  if (d.conciliar && !d.categoriaId) campos.categoriaId = MSG_REGRA.categoria;
+  if (d.conciliar && !d.categoriaId) campos.categoriaId = escopo === "EXTRATO" ? MSG_REGRA.categoria : MSG_REGRA.categoriaDocumento;
   if (Object.keys(campos).length) return falha(400, Object.values(campos)[0], campos);
-  if (p.id && !(await db.conciliacaoAutomacao.findFirst({ where: { id: p.id, empresaId: p.empresaId }, select: { id: true } }))) return falha(404, MSG_F11.automacaoNaoEncontrada);
+  if (p.id && !(await db.conciliacaoAutomacao.findFirst({ where: { id: p.id, empresaId: p.empresaId, escopo }, select: { id: true } }))) return falha(404, MSG_F11.automacaoNaoEncontrada);
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>, centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let clienteId: string | null = null, fornecedorId: string | null = null;
   try {
@@ -925,7 +928,7 @@ export async function salvarAutomacao(p: { empresaId: string; usuarioId: string 
   }
   // O `texto` da regra com condições é o primeiro texto delas: o nome de reserva e o desempate de quem nunca ordenou
   const primeiro = condicoes?.find((c) => c.campo !== "VALOR" && c.operador !== "NAO_CONTEM");
-  const texto = condicoes ? (primeiro ? textosDaCondicao(primeiro.valor)[0] : condicaoPorExtenso(condicoes[0])) : d.texto!.trim();
+  const texto = condicoes ? (primeiro ? textosDaCondicao(primeiro.valor)[0] : condicaoPorExtenso(condicoes[0], escopo === "EXTRATO" ? undefined : ROTULO_CONDICAO_DOCUMENTO)) : d.texto!.trim();
   const dados = {
     tipo: tipo!, nome: d.nome?.trim().slice(0, 80) || null, texto: texto.slice(0, 120), condicoes: condicoes ? (condicoes as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
     conciliar: d.conciliar ?? false, descricao: d.descricao?.trim().slice(0, 300) || null,
@@ -933,32 +936,33 @@ export async function salvarAutomacao(p: { empresaId: string; usuarioId: string 
   };
   const a = p.id
     ? await db.conciliacaoAutomacao.update({ where: { id: p.id }, data: dados, select: { id: true } })
-    : await db.conciliacaoAutomacao.create({ data: { ...dados, ordem: await proximaOrdem(p.empresaId, db), empresaId: p.empresaId, criadoPorId: p.usuarioId }, select: { id: true } });
+    : await db.conciliacaoAutomacao.create({ data: { ...dados, escopo, ordem: await proximaOrdem(p.empresaId, db, escopo), empresaId: p.empresaId, criadoPorId: p.usuarioId }, select: { id: true } });
   return { ok: true, id: a.id };
 }
 
 const MSG_REGRA = {
   condicao: "Informe ao menos uma condição.",
   categoria: "Escolha a categoria: a regra que concilia sozinha cria o lançamento com ela.",
+  categoriaDocumento: "Escolha a categoria: a regra que grava sozinha cria a conta com ela.",
   ordem: "A lista de automações mudou. Abra de novo para ordenar.",
 } as const;
 
 /** A regra nova entra no fim da ordem; enquanto ninguém ordenou (tudo 0), segue 0 e a mais específica vale primeiro */
-async function proximaOrdem(empresaId: string, db: Db) {
-  const maior = (await db.conciliacaoAutomacao.aggregate({ where: { empresaId }, _max: { ordem: true } }))._max.ordem ?? 0;
+async function proximaOrdem(empresaId: string, db: Db, escopo: EscopoAutomacao) {
+  const maior = (await db.conciliacaoAutomacao.aggregate({ where: { empresaId, escopo }, _max: { ordem: true } }))._max.ordem ?? 0;
   return maior > 0 ? maior + 1 : 0;
 }
 
 /** Ordenar automações: todas as regras da empresa, na ordem em que valem */
-export async function ordenarAutomacoes(empresaId: string, ids: string[], db: typeof prisma = prisma): Promise<Resultado> {
+export async function ordenarAutomacoes(empresaId: string, ids: string[], db: typeof prisma = prisma, escopo: EscopoAutomacao = "EXTRATO"): Promise<Resultado> {
   return emTransacao(async (tx) => {
-    const daEmpresa = new Set((await tx.conciliacaoAutomacao.findMany({ where: { empresaId }, select: { id: true } })).map((a) => a.id));
+    const daEmpresa = new Set((await tx.conciliacaoAutomacao.findMany({ where: { empresaId, escopo }, select: { id: true } })).map((a) => a.id));
     if (new Set(ids).size !== ids.length || ids.length !== daEmpresa.size || ids.some((id) => !daEmpresa.has(id))) throw new ErroConta(409, MSG_REGRA.ordem);
     for (const [i, id] of ids.entries()) await tx.conciliacaoAutomacao.updateMany({ where: { id, empresaId }, data: { ordem: i + 1 } });
     return {};
   }, db);
 }
 
-export async function excluirAutomacao(empresaId: string, id: string, db: Db = prisma): Promise<boolean> {
-  return (await db.conciliacaoAutomacao.deleteMany({ where: { id, empresaId } })).count > 0;
+export async function excluirAutomacao(empresaId: string, id: string, db: Db = prisma, escopo: EscopoAutomacao = "EXTRATO"): Promise<boolean> {
+  return (await db.conciliacaoAutomacao.deleteMany({ where: { id, empresaId, escopo } })).count > 0;
 }

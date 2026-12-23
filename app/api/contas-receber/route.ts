@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { z } from "zod";
+import { comDocumento } from "@/lib/importacoes/vincular-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { diaDoCalendario, temCentavo } from "@/lib/validations";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
@@ -54,6 +55,11 @@ const schema = z.object({
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
+  // Salvo a partir de um documento de Importações (documentoImportadoId): o arquivo vira o anexo da conta
+  return comDocumento(req, "RECEITA", guard.session.user, () => criarConta(req, guard));
+}
+
+async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<typeof exigirPermissao>>, { session: unknown }>) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json());

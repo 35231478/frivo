@@ -117,7 +117,7 @@ function daConta(c: CamposDaConta): Form {
 export type DestaqueCampo = "lido" | "conferir" | "naoLido" | "sugerido";
 export type CampoDestacavel = "contraparte" | "dataCompetencia" | "descricao" | "valor" | "codigoReferencia" | "dataVencimento" | "forma" | "categoria";
 export interface PreenchimentoDocumento {
-  campos: { contraparteId?: string; competencia?: string; descricao?: string; valor?: number | null; codigoReferencia?: string; vencimento?: string | null; forma?: string; categoriaId?: string };
+  campos: { contraparteId?: string; competencia?: string; descricao?: string; valor?: number | null; codigoReferencia?: string; vencimento?: string | null; forma?: string; categoriaId?: string; centroCustoId?: string };
   /** As duplicatas da nota (duas ou mais): a conta abre parcelada com estes vencimentos e valores */
   parcelas?: ParcelaPlano[];
   destaques: Partial<Record<CampoDestacavel, DestaqueCampo>>;
@@ -150,7 +150,7 @@ function doDocumento(d: PreenchimentoDocumento, contaPadraoId: string | null, ca
     ...base,
     contraparteId: c.contraparteId ?? "", competencia: c.competencia ?? base.competencia, descricao: c.descricao ?? "",
     valor: c.valor ?? null, codigoReferencia: c.codigoReferencia ?? "", forma: c.forma ?? "",
-    categoriaId: c.categoriaId || base.categoriaId,
+    categoriaId: c.categoriaId || base.categoriaId, centroCustoId: c.centroCustoId || base.centroCustoId,
     // Sem vencimento lido, fica vazio para a pessoa informar (nunca o padrão calculado, que pareceria lido)
     vencimento: c.vencimento ?? "",
     parcelamento: n >= 2 && OPCOES_PARCELAMENTO.includes(n) ? n : "AVISTA",
@@ -171,6 +171,8 @@ export interface EstadoDoLancamento {
   vencimento: string | null;
   /** A repetição está ligada (os campos de parcela e vencimento saem) */
   repetindo: boolean;
+  /** A conta de pagamento ou de recebimento escolhida ("" = nenhuma) */
+  contaBancariaId: string;
 }
 
 /** Um encaixe: um pedaço de tela pronto, ou uma função do estado da tela */
@@ -270,8 +272,10 @@ export interface FormLancamentoProps {
   /**
    * A Nova por cima de outra tela (a conciliação bancária): Voltar volta para ela e salvar devolve o id da conta
    * criada, sem ir para a lista. Uma conta só: sem parcelar, repetir nem o Salvar ▾; o cliente é opcional, como lá.
+   * `inteira` (o documento de Importações): parcela, repete e pede o cliente, como a página da Nova. `estreito`: o
+   * formulário divide a tela com o arquivo, e as linhas de campos cabem na metade.
    */
-  noPainelNova?: { onVoltar: () => void; onCriada: (id: string) => void };
+  noPainelNova?: { onVoltar: () => void; onCriada: (id: string, e: EstadoDoLancamento) => void; inteira?: boolean; estreito?: boolean };
 }
 
 /**
@@ -281,7 +285,8 @@ export interface FormLancamentoProps {
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
 export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, voltarPara, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao, noPainelNova }: FormLancamentoProps) {
-  const cfg = noPainelNova ? { ...CONFIG_LANCAMENTO[tipo], contraparteObrigatoria: false } : CONFIG_LANCAMENTO[tipo];
+  const umaConta = !!noPainelNova && !noPainelNova.inteira, estreito = !!noPainelNova?.estreito;
+  const cfg = umaConta ? { ...CONFIG_LANCAMENTO[tipo], contraparteObrigatoria: false } : CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
@@ -403,7 +408,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const plano = ajuste?.chave === chavePlano ? ajuste.plano : planoBase;
   const motivoPlano = parcelado && plano.length ? motivoPlanoInvalido(valorConta ?? 0, plano) : null;
   const mudarLinha = (i: number, campo: keyof ParcelaPlano, v: string) => setAjuste({ chave: chavePlano, plano: mudarParcela(plano, i, campo, v) });
-  const estado: EstadoDoLancamento = { contraparteId: f.contraparteId, descricao: f.descricao, valor: f.valor, forma: f.forma, parcelado, vencimento, repetindo: repetir };
+  const estado: EstadoDoLancamento = { contraparteId: f.contraparteId, descricao: f.descricao, valor: f.valor, forma: f.forma, parcelado, vencimento, repetindo: repetir, contaBancariaId: f.contaBancariaId };
 
   // Rateio: ligar leva a categoria e o centro escolhidos para a 1ª linha; desligar (pela chave ou ao sobrar uma linha)
   // traz de volta os da maior linha
@@ -523,7 +528,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           ...(repetir && { repeticao: { ...f.repeticao, ...(diaCobranca && { diaVencimento: diaCobranca }) } }),
         }, typeof extras === "function" ? extras(estado) : extras),
         ...(comRetencao && { retencao: { valorBruto: f.valor, aliquotas: alvoDasLinhas(linhasRet) } }),
-        ...(noPainelNova && tipo === "receita" && !f.contraparteId && { clienteId: null, semCliente: true }),
+        ...(umaConta && tipo === "receita" && !f.contraparteId && { clienteId: null, semCliente: true }),
       };
       const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
@@ -545,7 +550,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       else toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
       marcarFormularioSalvo();
       aoSalvar?.();
-      if (noPainelNova) { if (criada?.id) noPainelNova.onCriada(criada.id); else noPainelNova.onVoltar(); return; }
+      if (noPainelNova) { if (contaDosAnexos) noPainelNova.onCriada(contaDosAnexos, estado); else noPainelNova.onVoltar(); return; }
       if (depois === "voltar") return sairDepoisDeSalvar();
       // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
       setAnexos([]);
@@ -611,7 +616,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           <h2 id="titulo-info-lancamento" className={TITULO}>Informações do lançamento</h2>
           {/* Como no CA (Nova receita, 22/12): a contraparte sozinha na 1ª linha; na 2ª, competência, descrição e valor.
               No celular, como antes: a contraparte em cima, competência e valor lado a lado e a descrição embaixo */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-linha-contraparte>
+          <div className={cn("grid grid-cols-1 gap-4", !estreito && "lg:grid-cols-3")} data-linha-contraparte>
             <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
               hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={destaque("contraparte").className}>
               {tipo === "receita"
@@ -642,7 +647,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             </div>
           )}
           {/* Como no CA: a chave "Habilitar rateio" abre a linha, antes de Categoria, Centro de custo e Código */}
-          <div className={cn("grid grid-cols-2 gap-4", aceitaRateio ? "lg:grid-cols-[auto_1fr_1fr_200px]" : "lg:grid-cols-[1fr_1fr_200px]")}>
+          <div className={cn("grid grid-cols-2 gap-4", estreito ? "" : aceitaRateio ? "lg:grid-cols-[auto_1fr_1fr_200px]" : "lg:grid-cols-[1fr_1fr_200px]")}>
             {aceitaRateio && (
               <label className="col-span-2 lg:col-span-1 flex flex-col gap-1.5 cursor-pointer select-none" data-habilitar-rateio>
                 <span className="text-sm font-medium text-ink">Habilitar rateio</span>
@@ -715,10 +720,10 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
         <section className={CARD} aria-labelledby="titulo-condicao" data-bloco="condicao">
           {/* Repetir lançamento?: no alto do cartão, logo acima do título Condição de pagamento (a posição do CA, a11) */}
-          {cfg.temRepeticao && !edicao && !noPainelNova && <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />}
+          {cfg.temRepeticao && !edicao && !umaConta && <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />}
           <h2 id="titulo-condicao" className={TITULO}>Condição de pagamento</h2>
-          <div className={cn("grid grid-cols-2 gap-4", parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : edicao || noPainelNova ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
-            {edicao || noPainelNova ? null : repetir ? (
+          <div className={cn("grid grid-cols-2 gap-4", estreito ? "" : parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : edicao || umaConta ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
+            {edicao || umaConta ? null : repetir ? (
               <FormField label="Configurações de repetição" name="repeticao" valor={f.repeticao} required className="col-span-2 lg:col-span-1">
                 <ConfiguracaoRepeticao valor={f.repeticao} ultimas={ultimas} onChange={(c) => upd("repeticao", c)} />
               </FormField>

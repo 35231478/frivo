@@ -5879,6 +5879,7 @@ model ContaReceber {
   recorrenciaId     String?                  @map("recorrencia_id")
   recorrenciaNumero Int?                     @map("recorrencia_numero")
   recorrencia       ContaReceberRecorrencia? @relation(fields: [recorrenciaId], references: [id], onDelete: SetNull)
+  documentosImportados DocumentoImportado[]
 
   @@unique([contratoId, refAno, refMes])
   @@unique([recorrenciaId, recorrenciaNumero])
@@ -6230,6 +6231,8 @@ model ConciliacaoAutomacao {
   ordem         Int      @default(0)
   condicoes     Json?
   conciliar     Boolean  @default(false)
+  /// EXTRATO (a conciliação bancária) | DOCUMENTO (Importações): onde a regra vale. Texto + CHECK no banco
+  escopo        String   @default("EXTRATO")
   criadoPorId   String?  @map("criado_por_id")
   criadoEm      DateTime @default(now()) @map("criado_em")
   atualizadoEm  DateTime @updatedAt @map("atualizado_em")
@@ -8600,6 +8603,16 @@ model DocumentoImportado {
   leituraErro     String?   @map("leitura_erro")
   lidoEm          DateTime? @map("lido_em")
   contaPagarId    String?   @map("conta_pagar_id")
+  /// DESPESA | RECEITA (texto + CHECK no banco): o Transformar em troca um pelo outro
+  tipoLancamento  String    @default("DESPESA") @map("tipo_lancamento")
+  contaReceberId  String?   @map("conta_receber_id")
+  /// Um arquivo com vários lançamentos: as outras linhas apontam para a primeira, que guarda o arquivo
+  documentoOrigemId String? @map("documento_origem_id")
+  parte           Int       @default(1)
+  /// O arquivo foi para uma conta que já existia (Buscar lançamento), em vez de criar outra
+  anexado         Boolean   @default(false)
+  /// O nome da automação que criou a conta sozinha
+  gravadoPorRegra String?   @map("gravado_por_regra")
   criadoPorId     String?   @map("criado_por_id")
   criadoEm        DateTime  @default(now()) @map("criado_em")
   resolvidoEm     DateTime? @map("resolvido_em")
@@ -8607,12 +8620,17 @@ model DocumentoImportado {
 
   empresa      Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   contaPagar   ContaPagar? @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+  contaReceber ContaReceber? @relation(fields: [contaReceberId], references: [id], onDelete: SetNull)
+  documentoOrigem DocumentoImportado? @relation("PartesDoDocumento", fields: [documentoOrigemId], references: [id], onDelete: Cascade)
+  partes       DocumentoImportado[] @relation("PartesDoDocumento")
   criadoPor    Usuario?    @relation("DocumentoImportadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   resolvidoPor Usuario?    @relation("DocumentoResolvidoPor", fields: [resolvidoPorId], references: [id], onDelete: SetNull)
 
   @@unique([empresaId, sha256])
   @@index([empresaId, situacao, criadoEm])
   @@index([contaPagarId])
+  @@index([contaReceberId])
+  @@index([documentoOrigemId])
   @@map("documentos_importados")
 }
 

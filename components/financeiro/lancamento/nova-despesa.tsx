@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
 import { CampoBoleto } from "@/components/financeiro/campo-boleto";
-import { FormLancamento, type CamposDaConta, type EstadoDoLancamento } from "@/components/financeiro/lancamento/form-lancamento";
+import { FormLancamento, type CamposDaConta, type EstadoDoLancamento, type FormLancamentoProps, type PreenchimentoDocumento } from "@/components/financeiro/lancamento/form-lancamento";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { Dica } from "@/components/ui/dica";
@@ -67,18 +67,38 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
 }
 
 /**
+ * O formulário aberto ao lado de um documento de Importações: a leitura já feita, o que a regra e a pessoa puseram por
+ * cima dela, o "Pago" abaixo da forma e para onde o Salvar volta. O arquivo já está guardado: não sobe outra vez.
+ */
+export interface DocumentoNoFormulario<L> {
+  id: string;
+  leitura: L | null;
+  campos: PreenchimentoDocumento["campos"];
+  pago: (e: EstadoDoLancamento) => React.ReactNode;
+  painel: NonNullable<FormLancamentoProps["noPainelNova"]>;
+}
+/** O que foi lido, com os campos do documento de Importações por cima (vazio não apaga o que a leitura achou) */
+export function comCamposDoDocumento(p: PreenchimentoDocumento | undefined, d: DocumentoNoFormulario<unknown> | undefined): PreenchimentoDocumento | undefined {
+  if (!d) return p;
+  const campos = Object.fromEntries(Object.entries(d.campos).filter(([, v]) => v != null && v !== ""));
+  return { ...p, destaques: p?.destaques ?? {}, campos: { ...p?.campos, ...campos } };
+}
+
+/**
  * NOVA DESPESA (docs/contas-pagar/proposta.md, Parte 1, P1): o formulário comum da Nova receita no tipo despesa.
  * O que só a despesa tem entra pelos encaixes: pedido de compra ao lado do fornecedor, obra no fim das informações e
  * linha digitável abaixo da forma (Boleto, à vista, sem repetir). Repetir lançamento é o bloco comum (P4,
  * lib/financeiro/recorrencia.ts: sempre com fim, com o rateio e o código), o mesmo da receita.
  */
-export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, importacaoId = null }: {
+export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, importacaoId = null, importacao }: {
   contaPadraoId?: string | null;
   copia?: CamposDaConta;
   /** O documento lido no chat da Frivo IA (?documento=): a tela abre preenchida com ele (documento-pendente) */
   documentoId?: string | null;
   /** O documento da fila do Importar com ajuda da IA (?importacao=): abre preenchida e o Salvar volta para a fila */
   importacaoId?: string | null;
+  /** Aberta ao lado de um documento de Importações (Criar despesa) */
+  importacao?: DocumentoNoFormulario<LeituraCompleta>;
   /** O cabeçalho da página (título, ⓘ e voltar): aqui, para levar o botão Ler documento ao lado do título */
   cabecalho?: { titulo: string; dica?: string; voltar: string };
 }) {
@@ -86,8 +106,8 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
   const modulos = useModulos();
   const comObra = modulos.tem("projetos") && pode("projetos", "visualizar");
   // Ler documento (Frivo IA, Fase 2): só na Nova em branco (não no Clonar) e com o módulo Frivo IA ligado
-  const comLeitura = !copia && modulos.tem(MODULO_IA);
-  const [leitura, setLeitura] = useState<LeituraCompleta | null>(null);
+  const comLeitura = !copia && !importacao && modulos.tem(MODULO_IA);
+  const [leitura, setLeitura] = useState<LeituraCompleta | null>(importacao?.leitura ?? null);
   // O arquivo lido vai para a aba Anexo (o PDF acima do limite dos anexos fica de fora, com o aviso)
   const [arquivoLido, setArquivoLido] = useState<File | null>(null);
   const [versaoLeitura, setVersaoLeitura] = useState(0);
@@ -111,7 +131,7 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
   const chaveNfe = leitura?.leitura.chaveNfe ?? null;
   const [pedidoCompraId, setPedidoCompraId] = useState("");
   const [projetoId, setProjetoId] = useState("");
-  const [boleto, setBoleto] = useState("");
+  const [boleto, setBoleto] = useState(importacao?.leitura?.leitura.linhaDigitavel ?? "");
   // Valor a confirmar (energia, água, cartão): só na repetição, como antes (proposta, tabela 1.3)
   const [valorEstimado, setValorEstimado] = useState(false);
 
@@ -122,7 +142,7 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
   const formulario = (
     // A leitura troca a tela inteira pelo que foi lido (key): os campos entram preenchidos e marcados
     <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
-      documento={leitura ? preenchimentoDaLeitura(leitura, anexoGrande ? null : arquivoLido) : undefined}
+      documento={comCamposDoDocumento(leitura ? preenchimentoDaLeitura(leitura, anexoGrande ? null : arquivoLido) : undefined, importacao)} noPainelNova={importacao?.painel}
       cadastroContraparte={leitura ? cadastroDoFornecedor(leitura) : null}
       aoSalvar={() => { setLeitura(null); setArquivoLido(null); if (daFila) marcarLancado(daFila.id); }}
       voltarPara={daFila ? URL_IMPORTAR_IA.despesa : undefined}
@@ -137,12 +157,12 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
             <CampoChaveNfe chave={chaveNfe} />
           </div>
         ) : comObra ? <CampoObra valor={projetoId} onChange={setProjetoId} /> : null,
-        abaixoDaForma: (e) => comBoleto(e) ? (
+        abaixoDaForma: (e) => !importacao && !comBoleto(e) ? null : <>{importacao?.pago(e)}{comBoleto(e) ? (
           // id: o "Adicionar boleto" do detalhe abre a edição aqui (#boleto)
           <div id="boleto" className="max-w-xl scroll-mt-20">
             <CampoBoleto valor={boleto} onChange={setBoleto} name="boleto" rotulo="Linha digitável" valorParcela={e.valor} vencimentoParcela={e.vencimento} />
           </div>
-        ) : null,
+        ) : null}</>,
         naRepeticao: (
           <label className="flex items-start gap-2 text-sm text-ink cursor-pointer" data-valor-estimado>
             <input type="checkbox" className="mt-0.5" checked={valorEstimado} onChange={(ev) => setValorEstimado(ev.target.checked)} />
@@ -168,6 +188,7 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
         ...(e.repetindo && valorEstimado && { valorEstimado: true }),
         // A chave da NF-e lida vai junto (gravada em cada conta; a repetição não a leva)
         ...(!e.repetindo && chaveNfe && { chaveNfe }),
+        ...(importacao && { documentoImportadoId: importacao.id }),
       })}
     />
   );
