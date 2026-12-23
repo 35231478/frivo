@@ -1,5 +1,24 @@
 # Auditoria de padrão Field Control no operacional
 
+<!-- placar -->
+## Placar (23/12/2026)
+
+**112 das 153 diferenças do Field já estão corrigidas.** Nenhuma está publicada ainda: entram quando os pacotes entrarem.
+
+| Situação | Linhas |
+|---|---:|
+| Corrigidas, aprovadas, esperando a publicação dos pacotes | 69 |
+| Corrigidas, em PR esperando aprovação | 12 |
+| Corrigidas, prontas na branch da sessão Fluxos, falta abrir o PR | 31 |
+| Falta corrigir | 9 |
+| Ficam diferentes por decisão do Edione | 25 |
+| Esperando decisão do Edione | 6 |
+| Fora, com o motivo na linha | 1 |
+| **Total** | **153** |
+
+Por peso, corrigidas: muda o trabalho, 22 de 24; incomoda, 64 de 77; detalhe, 26 de 52. A situação de cada linha está em `diferencas-field.csv`.
+<!-- /placar -->
+
 Pedido do Edione em 22/12/2026: achar o que já foi feito diferente do Field no operacional e corrigir. A referência são
 os 20 prints do Field que ele mandou. Os prints do Field **não entram no repositório nem em PR** (dados reais e tela
 de outra empresa). Aqui o Field é descrito com as nossas palavras, sem nomes, números, valores nem marca. Os prints do
@@ -335,7 +354,23 @@ Comparação com os prints que chegaram em 23/12: Nova OS, filtros e colunas da 
   duração; coluna Descrição; filtros Identificador, Descrição e Tipo de OS.
 - **Linha do tempo e Mapa**: o Otimizador de rotas no alto, já no dia da tela; no Mapa, o pino da empresa, com a legenda.
 - **Ficam como estão**: toda visita com hora marcada (decisão de 17/12) e Exportar Excel em Mais ações (12/12).
-- **Com o Edione**: Tipo de OS obrigatório na Nova OS e etiqueta no cliente.
+- **Decididos em 23/12**: Tipo de OS obrigatório na Nova OS e etiqueta no cliente. Entraram no lote F4.
+
+### Lote F4 (segunda volta)
+
+- **Tipo de OS obrigatório na Nova OS** (129), com a sugestão pelo histórico do cliente. A OS que nasce sozinha (contrato, PMOC,
+  chamado do portal, vistoria e obra) leva o tipo da origem. Na Frivo IA, com mais de um tipo possível, a pessoa escolhe. A OS
+  antiga sem tipo abre e salva como antes. No app do colaborador, o tipo continua opcional.
+- **Marcadores no cliente** (80 e 137): os mesmos da OS e do orçamento. Campo no cadastro, coluna no menu Colunas e filtro em
+  Clientes, OS e Orçamentos. Substituem as etiquetas em texto livre do cadastro, que um segundo SQL leva para os marcadores. O tipo
+  Cliente ou Fornecedor não muda.
+- **Histórico da OS** (153): os dados técnicos do registro aparecem só para o Administrador.
+- **Telas carregando** (120): uma linha fina no menu mostra que a tela pedida está abrindo, em todos os módulos.
+- **Linha do tempo**: ponto verde de quem está com o app aberto (147) e o nome em até duas linhas (152).
+- **Atividades de um dia**: o endereço embaixo do local (151).
+- **Nova OS**: a hora inválida de uma atividade a mais aparece embaixo da data, e não embaixo da equipe.
+- **Imagem de satélite no Mapa** (150): fica fora. As fontes detalhadas pedem licença paga para uso comercial, e as abertas têm
+  detalhe de 10 metros, que não mostra um prédio.
 
 ## Falta print
 
