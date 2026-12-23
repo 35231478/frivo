@@ -122,7 +122,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
         {pagar && (
           <>
             <LinhaTotal rotulo="Valor da fatura" valor={formatarMoeda(pagar.fatura)} data-valor-fatura="" />
-            <LinhaTotal rotulo="Impostos retidos" valor={`− ${formatarMoeda(pagar.retido)}`} desconto data-impostos-retidos="" />
+            <LinhaTotal rotulo="Impostos retidos" valor={`- ${formatarMoeda(pagar.retido)}`} desconto data-impostos-retidos="" />
             {/* Cada imposto, quando a soma deles é o retido gravado (o que gerou a conta) */}
             {ret.total === pagar.retido && (
               <div className="pl-3" data-retencoes-documento>
