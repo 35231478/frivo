@@ -32,7 +32,7 @@ export interface RelacaoVendasViewProps {
   porSituacao: Record<SituacaoVenda, { vendas: number; valor: number }>;
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 const th = "text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
 const thE = "text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
@@ -51,10 +51,10 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-relacao-vendas>
-      <CabecalhoRelatorio icone={<ReceiptText className="w-5 h-5 text-ink-muted" />} titulo={TITULO_RELACAO_VENDAS} sub={SUB_RELACAO_VENDAS} />
+      <CabecalhoRelatorio id="vendas-relacao" icone={<ReceiptText className="w-5 h-5 text-ink-muted" />} titulo={TITULO_RELACAO_VENDAS} sub={SUB_RELACAO_VENDAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-relacao-vendas>
-        <BarraPeriodo periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Vendedor
           <select className={cn(selectCls, "w-52")} value={p.vendedor ?? ""} onChange={(e) => filtrar({ vendedor: e.target.value || null })} data-filtro-vendedor>
@@ -108,8 +108,13 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
                   <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:min-w-[260px]">Cliente</th>
                   <th className={thE}>Data</th>
                   <th className={thE}>Origem</th>
+                  <th className={thE}>Nota fiscal</th>
+                  <th className={thE}>Situação da nota</th>
+                  <th className={thE}>Negociação</th>
                   <th className={thE}>Vendedor</th>
-                  <th className={th}>Valor</th>
+                  <th className={th}>Valor bruto</th>
+                  <th className={th}>Desconto</th>
+                  <th className={th}>Valor líquido</th>
                   <th className={th}>Recebido</th>
                   <th className={th}>Em aberto</th>
                   <th className={th}>Vencido</th>
@@ -125,7 +130,12 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
                     </th>
                     <td className="px-3 py-2 border-l border-surface-border tabular-nums whitespace-nowrap text-ink-muted">{dataBr(l.dia)}</td>
                     <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.origem}</td>
+                    <td className="px-3 py-2 border-l border-surface-border tabular-nums whitespace-nowrap text-ink-muted">{l.nota || "–"}</td>
+                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.notaSituacao || "–"}</td>
+                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.negociacao}</td>
                     <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.vendedor}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.bruto)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.desconto)}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.recebido)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.aberto)}</td>
@@ -137,7 +147,9 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
                 ))}
                 <tr className="bg-surface-alt/40 font-semibold" data-venda="total">
                   <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 text-ink max-sm:text-xs">Total</th>
-                  <td className="border-l border-surface-border" colSpan={3} />
+                  <td className="border-l border-surface-border" colSpan={6} />
+                  <td className={celula}>{valor(p.total.bruto)}</td>
+                  <td className={celula}>{valor(p.total.desconto)}</td>
                   <td className={celula}>{valor(p.total.valor)}</td>
                   <td className={celula}>{valor(p.total.recebido)}</td>
                   <td className={celula}>{valor(p.total.aberto)}</td>

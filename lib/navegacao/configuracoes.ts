@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, Truck, UserSquare2, Bookmark, Bot, PackageCheck, PauseCircle, Receipt, Shapes, Smartphone, BadgeCheck } from "lucide-react";
+import { AlertTriangle, ClipboardList, Truck, UserSquare2, Bookmark, Bot, PackageCheck, PauseCircle, Receipt, Ruler, Shapes, Smartphone, Warehouse, BadgeCheck } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
@@ -169,6 +169,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "servicos", href: "/configuracoes/servicos", icone: Wrench, label: "Serviços", dica: "Serviços prestados, usados em OS e orçamentos", termos: ["serviço", "preço", "ISS por serviço"] },
           { id: "produtos", href: "/configuracoes/produtos", icone: Package, label: "Produtos", dica: "Peças e materiais usados nos serviços", termos: ["peça", "material"] },
           { id: "tabelas-preco", href: "/configuracoes/tabelas-preco", icone: Tags, label: "Tabelas de preços", dica: "Preços por serviço/produto, vinculados a clientes", termos: ["preço", "desconto"] },
+          { id: "unidades-medida", href: "/configuracoes/unidades-medida", icone: Ruler, label: "Unidades de medida", dica: "As unidades que o produto usa no estoque, na compra e na venda", termos: ["sigla", "metro", "caixa", "quilo"] },
+          { id: "locais-estoque", href: "/configuracoes/locais-estoque", icone: Warehouse, label: "Locais de estoque", dica: "Onde os produtos ficam guardados e qual é o local padrão", termos: ["almoxarifado", "depósito", "local padrão"] },
         ],
       },
       {

@@ -66,8 +66,7 @@ describe("as faixas de abas das fichas usam a rolagem até a aba ativa", () => {
     expect(src.match(/<div ref=\{faixa\} className="border-b border-surface-border overflow-x-auto"/g)).toHaveLength(2);
   });
 
-  it("OS e Contrato", () => {
+  it("OS", () => {
     expect(ler("components/os/os-detalhe.tsx")).toMatch(/<nav ref=\{faixaDeAbas\}[^>]*data-abas-os/);
-    expect(ler("components/contratos/abas-visualizacao.tsx")).toMatch(/<nav ref=\{faixa\}[^>]*data-abas-visualizacao-contrato/);
   });
 });

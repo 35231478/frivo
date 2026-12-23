@@ -177,7 +177,7 @@ export function NotasLista({ linhas, tipo, porTipo, comRecebidas, poderes, perio
                           {l.origem === "compra" ? <span className="text-sm font-semibold tabular-nums">{formatarMoeda(l.nota.valorTotal)}</span> : <Valor n={l.recebida} />}
                           <SituacaoNota l={l} />
                         </div>
-                        <Arquivos pdf={d.pdf} xml={d.xml} nome={d.serieNf} />
+                        {(d.pdf || d.xml) && <Arquivos pdf={d.pdf} xml={d.xml} nome={d.serieNf} />}
                       </div>
                       {acoes(l)}
                     </li>

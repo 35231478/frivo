@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Boxes, DollarSign, Eye, PackagePlus, Tag } from "lucide-react";
 import { CadastroPadrao, GrupoDuasColunas } from "@/components/cadastros/cadastro-padrao";
 import { CategoriaDoProduto } from "@/components/estoque/categoria-produto";
-import { LancarEstoque, type ProdutoLancamento } from "@/components/estoque/lancar-estoque";
 import { abrirEtiquetas, HistoricoReajustes, ReajustePrecoDoLote } from "@/components/produtos/acoes-produtos";
 import { ItensDoKitSecao, valoresDoKit, type KitGravado } from "@/components/produtos/itens-do-kit";
 import { SituacaoKit } from "@/components/produtos/situacao-kit";
@@ -45,7 +44,6 @@ function esconder(parte: { secao?: string; campo?: string }, valores: Record<str
 export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
   const { pode } = usePermissoes();
   const temEstoque = useModulos().tem("estoque");
-  const [lancando, setLancando] = useState<ProdutoLancamento | null>(null);
   const [reajuste, setReajuste] = useState<{ ids: string[]; limpar: () => void } | null>(null);
   const [kit, setKit] = useState<{ id: string; nome: string } | null>(null);
   const [versao, setVersao] = useState(0);
@@ -78,10 +76,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
               <>
                 <ItemMenu id="ver-saldo" icone={Eye} href={`/estoque/${p.id}`}>Ver saldo</ItemMenu>
                 {lanca && (
-                  <ItemMenu id="lancar-entrada" icone={PackagePlus} onClick={() => {
-                    fechar();
-                    setLancando({ id: p.id, nome: p.nome, unidade: String(p.unidade ?? "un"), saldo: Number(p.saldo), ...(p.custoMedio !== undefined && { custoMedio: p.custoMedio == null ? null : Number(p.custoMedio) }) });
-                  }}>Lançar entrada</ItemMenu>
+                  <ItemMenu id="lancar-entrada" icone={PackagePlus} href={`/estoque/movimentacoes/nova?tipo=ENTRADA&produto=${p.id}`} onClick={fechar}>Adicionar entrada</ItemMenu>
                 )}
                 <SeparadorMenu />
               </>
@@ -100,7 +95,6 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
           ...(pode("configuracoes", "gerenciar") ? [{ id: "atualizar-preco", rotulo: "Atualizar preço de venda", icone: DollarSign, aoEscolher: (ids: string[], limpar: () => void) => setReajuste({ ids, limpar }) }] : []),
         ]}
       />
-      {lancando && <LancarEstoque key={lancando.id} produto={lancando} abrirAoMontar onFechar={() => setLancando(null)} aoLancar={recarregar} />}
       {kit && <SituacaoKit produto={kit} onFechar={() => setKit(null)} />}
       {reajuste && <ReajustePrecoDoLote ids={reajuste.ids} limpar={reajuste.limpar} onFechar={() => setReajuste(null)} recarregar={recarregar} />}
     </div>

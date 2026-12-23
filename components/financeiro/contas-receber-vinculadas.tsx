@@ -3,7 +3,8 @@
 import { useMemo, type MouseEvent } from "react";
 import Link from "next/link";
 import { ExternalLink, Receipt } from "lucide-react";
-import { cn, formatarMoeda } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
+import { PLANILHA } from "@/lib/planilha";
 import { statusVisualReceber } from "@/lib/financeiro-status";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { recebidaEmParte, rotuloParcela, saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -34,7 +35,11 @@ export function linkParaEstaPagina(href: string, atual: string): boolean {
   } catch { return false; }
 }
 
-export function ContasReceberVinculadas({ contas, podeAbrir, className }: { contas: ContaVinculada[]; podeAbrir: boolean; className?: string }) {
+export function ContasReceberVinculadas({ contas, podeAbrir, className, variante = "vinculo" }: {
+  contas: ContaVinculada[]; podeAbrir: boolean; className?: string;
+  /** "lista": as cobranças do contrato, uma linha cada (parcela, vencimento, situação e valor à direita); a linha abre */
+  variante?: "vinculo" | "lista";
+}) {
   const ids = useMemo(() => new Set(contas.map((c) => c.id)), [contas]);
   // O painel troca de conta por dentro (parcela → lançamento, renegociação): depois de aberto, aceita a que vier
   const { id, abrir, fechar, painel, abrirPainel, fecharPainel } = useDetalheNaUrl({ aceitar: (x) => podeAbrir && ids.has(x) });
@@ -53,8 +58,37 @@ export function ContasReceberVinculadas({ contas, podeAbrir, className }: { cont
   };
   if (!contas.length) return null;
   return (
-    <div className={cn("space-y-2", className)} data-contas-vinculadas>
-      {contas.map((c) => {
+    <div className={cn(variante === "vinculo" && "space-y-2", className)} data-contas-vinculadas={variante}>
+      {variante === "lista" && (
+        <ul className="divide-y divide-surface-linha border-y border-surface-border text-sm" data-lista-cobrancas>
+          {contas.map((c) => {
+            const sv = statusVisualReceber(c.status, c.dataVencimento);
+            const linha = (
+              <>
+                <span className="min-w-0 font-medium text-ink" data-parcela-contrato>{c.rotulo ?? rotuloParcela(c) ?? "Cobrança"}</span>
+                <span className="order-2 text-right font-semibold tabular-nums text-ink sm:order-5">{formatarMoeda(c.valor)}</span>
+                <span className="order-3 min-w-0 text-xs text-ink-muted sm:order-2 sm:text-sm">
+                  {c.dataVencimento ? `Vencimento ${formatarData(c.dataVencimento)}` : "Sem vencimento"}
+                  {recebidaEmParte({ valor: c.valor, valorRecebido: c.valorRecebido, status: c.status }) && (
+                    <span className="block" data-vinculada-parcial>Recebido {formatarMoeda(c.valorRecebido ?? 0)}, falta {formatarMoeda(saldoDaConta({ valor: c.valor, valorRecebido: c.valorRecebido, status: c.status }))}</span>
+                  )}
+                </span>
+                <span className="hidden text-ink-muted sm:order-3 sm:block font-mono text-[12px]">{c.numero}</span>
+                <span className="order-4 justify-self-end sm:justify-self-start"><span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", sv.classe)}>{sv.label}</span></span>
+              </>
+            );
+            const classe = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-2 py-2.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_8rem]";
+            return (
+              <li key={c.id} data-conta-vinculada={c.id}>
+                {podeAbrir
+                  ? <Link href={hrefContaReceber(c.id)} onClick={(e) => aoClicar(e, c.id)} className={cn(classe, PLANILHA.linhaHover, PLANILHA.linhaAbre)} data-abrir-conta={c.id}>{linha}</Link>
+                  : <div className={classe}>{linha}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {variante === "vinculo" && contas.map((c) => {
         const sv = statusVisualReceber(c.status, c.dataVencimento);
         return (
           <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-conta-vinculada={c.id}>

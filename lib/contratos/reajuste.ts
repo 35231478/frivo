@@ -162,7 +162,7 @@ export const desdeDoReajuste = (c: Pick<ContratoReajuste, "periodicidade" | "nfs
   maior(inicioDoReajuste(c, aniversario), aplicadoEm);
 
 /** A 1ª cobrança com o valor novo: dentro da vigência, na periodicidade do contrato e ainda não cobrada */
-function primeiraComValorNovo(c: ContratoReajuste, desde: Competencia): Competencia | null {
+export function primeiraComValorNovo(c: ContratoReajuste, desde: Competencia): Competencia | null {
   const cobradas = new Set((c.cobradas ?? []).map(indice));
   const inicio = new Date(c.dataInicio), fim = c.dataFim ? new Date(c.dataFim) : null;
   for (let n = 0; n <= 24; n++) {

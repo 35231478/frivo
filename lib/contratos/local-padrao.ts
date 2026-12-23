@@ -7,6 +7,8 @@
 export interface EnderecoCliente {
   endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null;
   cidade?: string | null; estado?: string | null; cep?: string | null;
+  /** O dia de faturamento do cliente (vale na geração do contrato que não tem o seu) */
+  diaFaturamento?: number | null;
 }
 export interface UnidadeEndereco {
   id: string; logradouro?: string | null; numero?: string | null; cep?: string | null; ativo?: boolean;

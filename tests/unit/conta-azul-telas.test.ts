@@ -133,7 +133,8 @@ describe("Outras ações do contrato aberto", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       chamadas.push([init?.method ?? "GET", String(url), init?.body ? JSON.parse(String(init.body)) : null]);
       const corpo = String(url) === "/api/contratos/reajustes"
-        ? [{ contratoId: "ct1", situacao: "PENDENTE", aniversario: { ano: 2026, mes: 11 }, valorAtual: 2100, valorNovo: 2205, percentual: 5 }] : { ok: true };
+        ? [{ contratoId: "ct1", situacao: "PENDENTE", aniversario: { ano: 2026, mes: 11 }, valorAtual: 2100, valorNovo: 2205, percentual: 5 }]
+        : String(url).startsWith("/api/contratos/renovacao") ? [{ contratoId: "ct1", numero: "CT-1", cliente: "Hotel Exemplo", fim: "2027-01-31", renovavel: true }] : { ok: true };
       return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
     }));
     await tela();
@@ -142,7 +143,7 @@ describe("Outras ações do contrato aberto", () => {
     const janela = document.querySelector("[role=dialog]")!;
     expect(txt(janela)).toContain("CT-1");
     expect(txt(janela)).toMatch(/2\.100,00.*2\.205,00/);
-    expect(chamadas.map((c) => c.slice(0, 2))).toEqual([["GET", "/api/contratos/reajustes"]]);
+    expect(chamadas.map((c) => c.slice(0, 2))).toEqual([["GET", "/api/contratos/reajustes"], ["GET", "/api/contratos/renovacao?ids=ct1"]]);
     await clicar([...janela.querySelectorAll("button")].find((b) => txt(b) === "Atualizar contrato"));
     expect(chamadas.filter((c) => c[0] !== "GET").map((c) => c.slice(0, 2))).toEqual([["POST", "/api/contratos/ct1/reajuste"]]);
     expect(avisos.toasts).toContain("1 contrato atualizado.");

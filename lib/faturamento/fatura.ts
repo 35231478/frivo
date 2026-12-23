@@ -7,6 +7,7 @@ import { textoPedidoNaNota } from "@/lib/pedido-cliente/regra";
 import { calcularOrcamento, repartir, round2, unitarioDoTotal, versaoCliente, type EntradaCalculo, type ItemCalculo } from "@/lib/orcamentos/calculo";
 import { medicaoJaAprovada } from "@/lib/faturamento/rotina-contratos";
 import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
+import { PRAZO_PADRAO_DIAS } from "@/lib/financeiro/contrato-previsao";
 
 /** "MED-21" → "21" (formato novo); "MED-2026-0012" → "2026-0012" (antigo) */
 export const numeroFatura = (numero: string) => numero.replace(/^MED-/, "");
@@ -84,11 +85,13 @@ export function motivoNaoEnviar(m: { itens: number; valorLiquido: number }, doc 
 }
 
 /**
- * Vencimento da fatura avulsa: o próximo dia de faturamento do cliente a partir de hoje (nunca
- * nasce vencida). `hoje` e o resultado são dias civis (meia-noite UTC).
+ * Vencimento da fatura avulsa: o próximo dia de faturamento do cliente a partir de hoje (nunca nasce vencida). O dia 1
+ * (o de fábrica no cadastro) não é prazo: 30 dias depois, como no contrato (PRAZO_PADRAO_DIAS), e não o 1º dia do mês
+ * seguinte. `hoje` e o resultado são dias civis (meia-noite UTC).
  */
 export function vencimentoAvulso(diaFaturamento: number | null | undefined, hoje: { ano: number; mes0: number; dia: number }): Date {
-  const dia = Math.min(Math.max(diaFaturamento || 1, 1), 28);
+  if ((diaFaturamento ?? 1) <= 1) return new Date(Date.UTC(hoje.ano, hoje.mes0, hoje.dia + PRAZO_PADRAO_DIAS));
+  const dia = Math.min(diaFaturamento!, 28);
   const proximoMes = dia < hoje.dia;
   const mes0 = proximoMes ? (hoje.mes0 + 1) % 12 : hoje.mes0;
   const ano = proximoMes && hoje.mes0 === 11 ? hoje.ano + 1 : hoje.ano;

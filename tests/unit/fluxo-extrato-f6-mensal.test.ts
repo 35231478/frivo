@@ -133,8 +133,9 @@ describe("F6: a tela, o Exportar e o extrato", () => {
   });
   it("o servidor busca só da empresa e o realizado vem do extrato", () => {
     const s = ler("lib/financeiro/fluxo-caixa-server.ts");
-    const corpo = s.slice(s.indexOf("export async function fluxoMensalDaEmpresa"));
+    const corpo = s.slice(s.indexOf("export async function movimentosDoMensal"));
     expect(corpo).toMatch(/extratoDaEmpresa\(empresaId/);
-    expect(corpo.match(/where: \{ empresaId/g)!.length).toBe(3);
+    // Toda busca é da empresa
+    expect(corpo.match(/findMany\(/g)!.length).toBe(corpo.match(/where: \{ empresaId/g)!.length);
   });
 });

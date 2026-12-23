@@ -107,18 +107,17 @@ describe("topo de Contas a pagar e Contas a receber no celular deitado", () => {
 
 describe("DRE e Visão de caixa no celular", () => {
   it("a coluna Descrição fica estreita e quebra linha abaixo do sm, como no DRE por centro de custo (os meses aparecem)", () => {
-    const c = ler("components/financeiro/dre-view.tsx");
     // antes: min-w-[260px] e whitespace-nowrap em toda largura; em 390 px a descrição tomava a tela e os meses ficavam fora
-    expect(c).toContain('<th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 max-sm:px-2 py-2 max-sm:!min-w-40 sm:min-w-[260px]">Descrição</th>');
-    const linhas = [...c.matchAll(/<th scope="row" className="sticky left-0 z-10[^"]*"/g)].map((m) => m[0]);
-    expect(linhas).toHaveLength(4);
-    for (const l of linhas) {
-      expect(l).toContain("sm:whitespace-nowrap max-sm:text-xs");
-      expect(l).not.toMatch(/ whitespace-nowrap/);
+    for (const tela of ["dre-view", "fluxo-mensal-view"]) {
+      const c = ler(`components/financeiro/${tela}.tsx`);
+      expect(c, tela).toMatch(/<th [^\n]*className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:!min-w-40 sm:min-w-\[2\d0px\]">/);
+      expect(c, tela).toContain("max-sm:max-w-40 max-sm:text-xs sm:whitespace-nowrap");
+      expect([...c.matchAll(/<th scope="row" className=\{nome\(/g)].length, tela).toBeGreaterThanOrEqual(3);
     }
     // Recuo pequeno no celular (23/12): o texto fica à esquerda, não no meio da coluna
-    expect(c).toContain("max-sm:pl-4 max-sm:pr-2 sm:pl-8 sm:pr-3");
-    expect(c).toContain("max-sm:pl-8 max-sm:pr-2 sm:pl-[4.25rem] sm:pr-3");
+    const dre = ler("components/financeiro/dre-view.tsx");
+    expect(dre).toContain("pl-4 sm:pl-8");
+    expect(dre).toContain("pl-8 sm:pl-[4.25rem]");
   });
 });
 

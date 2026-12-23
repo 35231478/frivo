@@ -95,8 +95,7 @@ describe("formulário do contrato — materiais usados nas OS", () => {
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     await render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ContratoForm, { initialData, regraMateriaisEmpresa }) }));
     // Contratos PR2: os materiais na fatura ficam nas Opções avançadas (fechadas, como no CA)
-    expect($("[data-materiais-campo-contrato]")).toBeNull();
-    await clicar($("[data-mais-opcoes]"));
+    expect($<HTMLDetailsElement>('[data-bloco-recolhido="opcoes-avancadas"]')!.open).toBe(false);
   }
   const opcoes = () => $$("[data-modo-materiais]").map((l) => l.getAttribute("data-modo-materiais"));
   const marcada = () => $$("[data-modo-materiais]").find((l) => (l.querySelector("input") as HTMLInputElement).checked)?.getAttribute("data-modo-materiais");

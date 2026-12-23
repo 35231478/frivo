@@ -213,7 +213,7 @@ describe.skipIf(!URL_PG)("Frivo IA › ferramentas da Fase 1 (PostgreSQL real)",
     expect(r.listas[0].itens.map((i: any) => i.href).sort()).toEqual(["/ordens/os1", "/ordens/os2"]);
     expect(r.listas[1].itens[0]).toMatchObject({ rotulo: "Split sala 3", href: "/equipamentos/eq1" });
     // Contratos: a contagem da lista de Contratos do cliente (o cancelado fica fora, como na tela), status por extenso
-    expect(r.listas[2]).toMatchObject({ quantidade: 1, href: "/contratos?clienteId=c1", unidade: ["contrato", "contratos"] });
+    expect(r.listas[2]).toMatchObject({ quantidade: 1, href: "/contratos?clienteId=c1&status=TODOS", unidade: ["contrato", "contratos"] });
     expect(r.listas[2].itens).toEqual([expect.objectContaining({ rotulo: "CT-01", valor: 900, href: "/contratos/ct1" })]);
     expect(r.listas[2].itens[0].detalhe).toMatch(/^Ativo · /);
     expect(r.listas[0].itens.find((i: any) => i.href === "/ordens/os1").detalhe).toMatch(/^Agendada · /);

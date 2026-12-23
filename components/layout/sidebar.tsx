@@ -15,7 +15,7 @@ import { ROTAS_PAGINA_CONFIG, secoesVisiveis as secoesVisiveisConfig } from "@/l
 import { useModulos } from "@/components/providers/modulos-provider";
 import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
-import { AlertTriangle, Stamp,
+import { AlertTriangle, Stamp, ArrowLeftRight,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
@@ -25,6 +25,7 @@ import { AlertTriangle, Stamp,
   Target, Star,
   BarChart3,
   Shapes, BadgeCheck,
+  Ruler, Warehouse
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -137,6 +138,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/estoque/tabelas-preco", icone: Tags, label: "Tabelas de preços", modulo: "configuracoes" },
           { href: "/estoque/categorias-produto", icone: Shapes, label: "Categorias de produto", modulo: "configuracoes" },
           { href: "/estoque/marcas", icone: BadgeCheck, label: "Marcas", modulo: "configuracoes" },
+          { href: "/estoque/unidades", icone: Ruler, label: "Unidades de medida", modulo: "configuracoes" },
+          { href: "/estoque/locais", icone: Warehouse, label: "Locais de estoque", modulo: "configuracoes" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
           // Notas recebidas mora no Financeiro; aqui ela é aba de Notas de compra (o atalho em Compras, linha 436)
           { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque", abas: [
@@ -146,6 +149,7 @@ const OPERACIONAL: Secao[] = [
           { href: "/estoque/separacao", icone: PackageOpen, label: "Separar e devolver", modulo: "estoque", acao: "separar", somenteAcao: true, abas: [
             { href: "/estoque/devolucao", modulo: "estoque", acao: "separar", somenteAcao: true },
           ] },
+          { href: "/estoque/movimentacoes", icone: ArrowLeftRight, label: "Movimentações manuais", modulo: "estoque" },
           { href: "/estoque/contagens", icone: ClipboardCheck, label: "Contagens", modulo: "estoque", qualquer: [["estoque", "contar"], ["estoque", "aprovarContagem"]] },
           { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
           // Como no Conta Azul, o cadastro de Fornecedores junto das compras: a mesma lista única, já na aba Fornecedores

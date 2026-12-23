@@ -19,6 +19,11 @@ import {
   ROTULO_SEM_CONTA, SEM_CONTA, baixaDePagamento, baixaDeRecebimento, ladoBaixasDaUrl, montarBaixas,
   type AnaliseBaixas, type BaixaAnalise, type LadoBaixas,
 } from "@/lib/financeiro/baixas";
+import { filtrarPelasPilulas } from "@/lib/financeiro/pilulas-parcelas";
+import { classificacaoDasContas, nomesDasPilulas } from "@/lib/financeiro/relacao-contas-server";
+import type { Base } from "@/lib/relatorios/fontes";
+import { baseDaUrl } from "@/lib/relatorios/modelos";
+import { marcadosDaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { juntarFolhaDasBaixas } from "@/lib/financeiro/sigilo-folha";
 
@@ -26,9 +31,13 @@ const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null) =>
 
 /** As baixas do lado no período (antes do filtro de conta) */
 export async function baixasDoPeriodo(
-  empresaId: string, lado: LadoBaixas, periodo: Periodo, db: Db = prisma, semFolha = false,
+  empresaId: string, lado: LadoBaixas, periodo: Periodo, db: Db = prisma, semFolha = false, base: Base = "baixa",
 ): Promise<BaixaAnalise[]> {
-  const naFaixa = faixaDaColuna(periodo);
+  // Pelo vencimento ou pela competência, o período escolhe a conta e entram todas as baixas dela
+  const faixaDoDia = faixaDaColuna(periodo);
+  const naFaixa = (coluna: string) => (base === "baixa" ? faixaDoDia(coluna) : {});
+  const daConta = base === "vencimento" ? faixaDoDia("dataVencimento")
+    : base === "competencia" && periodo.dias ? { OR: [faixaDoDia("dataCompetencia"), { dataCompetencia: null, ...faixaDoDia("dataVencimento") }] } : {};
   const contas = new Map((await db.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true } })).map((c) => [c.id, c.nome]));
   const nomeConta = (id: string | null) => (id ? contas.get(id) ?? ROTULO_SEM_CONTA : ROTULO_SEM_CONTA);
   const out: BaixaAnalise[] = [];
@@ -37,7 +46,7 @@ export async function baixasDoPeriodo(
   if (lado === "receber") {
     const [recebimentos, antigas] = await Promise.all([
       db.contaReceberRecebimento.findMany({
-        where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, ...naFaixa("data") },
+        where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" }, ...daConta }, ...naFaixa("data") },
         select: {
           id: true, valor: true, jurosMulta: true, multa: true, desconto: true, tarifa: true, data: true, formaPagamento: true, contaBancariaId: true,
           contaReceber: { select: { id: true, descricao: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
@@ -45,7 +54,7 @@ export async function baixasDoPeriodo(
       }),
       // A recebida antiga (antes dos recebimentos): a mesma regra do Realizado
       db.contaReceber.findMany({
-        where: { empresaId, status: "RECEBIDO", valorRecebido: 0, excluidaEm: null, dataRecebimento: { not: null }, ...naFaixa("dataRecebimento") },
+        where: { empresaId, status: "RECEBIDO", valorRecebido: 0, excluidaEm: null, dataRecebimento: { not: null }, ...naFaixa("dataRecebimento"), ...daConta },
         select: { id: true, descricao: true, valor: true, dataRecebimento: true, formaPagamento: true, cliente: { select: { nome: true, nomeFantasia: true } } },
       }),
     ]);
@@ -53,19 +62,19 @@ export async function baixasDoPeriodo(
       out.push({
         id: r.id, dia: chaveDiaCivil(r.data), contaBancariaId: r.contaBancariaId, contaNome: nomeConta(r.contaBancariaId),
         nome: nomeCliente(r.contaReceber.cliente), descricao: r.contaReceber.descricao, forma: r.formaPagamento,
-        ...baixaDeRecebimento(r), href: hrefContaReceber(r.contaReceber.id),
+        ...baixaDeRecebimento(r), href: hrefContaReceber(r.contaReceber.id), contaId: r.contaReceber.id,
       });
     }
     for (const c of antigas) {
       out.push({
         id: `a-${c.id}`, dia: chaveDiaCivil(c.dataRecebimento!), contaBancariaId: null, contaNome: ROTULO_SEM_CONTA,
         nome: nomeCliente(c.cliente), descricao: c.descricao, forma: c.formaPagamento ?? null,
-        ...baixaDeRecebimento({ valor: c.valor }), href: hrefContaReceber(c.id),
+        ...baixaDeRecebimento({ valor: c.valor }), href: hrefContaReceber(c.id), contaId: c.id,
       });
     }
   } else {
     const pagamentos = await db.pagamentoContaPagar.findMany({
-      where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" } }, ...naFaixa("dataPagamento") },
+      where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" }, ...daConta }, ...naFaixa("dataPagamento") },
       select: {
         id: true, valor: true, jurosMulta: true, multa: true, desconto: true, dataPagamento: true, formaPagamento: true, contaBancariaId: true, banco: true,
         contaPagar: { select: { id: true, descricao: true, ...FORNECEDOR_DA_CONTA } },
@@ -80,11 +89,16 @@ export async function baixasDoPeriodo(
         // "Sem conta informada" no filtro e no Por conta (só "Itaú" na linha parecia uma conta que a tabela não tinha)
         contaNome: p.contaBancariaId ? nomeConta(p.contaBancariaId) : p.banco?.trim() ? `${ROTULO_SEM_CONTA} (${p.banco.trim()})` : ROTULO_SEM_CONTA,
         nome: fornecedorDaConta(p.contaPagar).nome, descricao: p.contaPagar.descricao, forma: p.formaPagamento,
-        ...baixaDePagamento(p), href: hrefDetalhePagar(p.contaPagar.id),
+        ...baixaDePagamento(p), href: hrefDetalhePagar(p.contaPagar.id), contaId: p.contaPagar.id,
       });
     }
   }
-  return juntarFolhaDasBaixas(out.filter((b) => noPeriodo(b.dia, periodo.dias)), pagosDaFolha);
+  const noDia = base === "baixa" ? out.filter((b) => noPeriodo(b.dia, periodo.dias)) : out;
+  const origens = await classificacaoDasContas(empresaId, lado, [...new Set(noDia.map((b) => b.contaId!))]);
+  return juntarFolhaDasBaixas(noDia.map((b) => {
+    const o = origens.get(b.contaId!);
+    return { ...b, origem: o?.origem ?? null, categorias: o?.categorias, centros: o?.centros, rateio: o?.rateio, pessoa: o?.pessoa ?? null };
+  }), pagosDaFolha).map((b) => ({ ...b, conta: b.contaBancariaId, nomePessoa: b.nome }));
 }
 
 export interface BaixasDaEmpresa extends AnaliseBaixas {
@@ -93,6 +107,10 @@ export interface BaixasDaEmpresa extends AnaliseBaixas {
   contas: { id: string; nome: string }[];
   /** O nome da conta do filtro (para o Exportar) */
   nomeConta: string | null;
+  /** A data que coloca a baixa no período */
+  base: Base;
+  /** As pílulas, com a lista de cada uma */
+  filtros: FiltroMontado[];
 }
 
 /** A análise do lado pedido (só entre os que a pessoa vê), no período da URL (o mês atual sem ele) e na conta da URL */
@@ -101,10 +119,20 @@ export async function baixasDaEmpresa(
 ): Promise<BaixasDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
   const lado = ladoBaixasDaUrl(um(sp.lado), permitidos);
-  const [baixas, todas] = await Promise.all([
-    baixasDoPeriodo(empresaId, lado, periodo, db, semFolha),
+  const base = baseDaUrl(um(sp.base), "baixa");
+  const [baixasTodas, nomes, todas] = await Promise.all([
+    baixasDoPeriodo(empresaId, lado, periodo, db, semFolha, base),
+    nomesDasPilulas(empresaId),
     db.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
   ]);
+  const soTextos = Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, um(v)]));
+  const { registros, filtros } = filtrarPelasPilulas(baixasTodas, marcadosDaUrl(soTextos), nomes, (b, parte) => {
+    const nova = { ...b };
+    for (const k of ["principal", "juros", "multa", "desconto", "tarifa", "liquido"] as const) nova[k] = parte(b[k]);
+    return nova.principal || nova.liquido ? nova : null;
+  }, { quais: ["origem", "categoria", "centro", "pessoa"], titulos: { pessoa: lado === "receber" ? "Cliente" : "Fornecedor" } });
+  const nome = (m: ReadonlyMap<string, string>, ids: string[] | undefined) => (ids ?? []).map((id) => m.get(id)).filter(Boolean).join(", ");
+  const baixas = registros.map((b) => ({ ...b, categoria: nome(nomes.categorias, b.categorias), centro: nome(nomes.centros, b.centros) }));
   const comBaixa = new Set(baixas.map((b) => b.contaBancariaId ?? SEM_CONTA));
   const contas = [
     ...todas.filter((c) => c.ativo || comBaixa.has(c.id)).map((c) => ({ id: c.id, nome: c.nome })),
@@ -113,7 +141,7 @@ export async function baixasDaEmpresa(
   const pedida = um(sp.conta) || null;
   const conta = pedida && contas.some((c) => c.id === pedida) ? pedida : null;
   const a = montarBaixas({ baixas, lado, conta });
-  return { ...a, periodo: periodoTela(periodo), contas, nomeConta: conta ? contas.find((c) => c.id === conta)!.nome : null };
+  return { ...a, base, filtros, periodo: periodoTela(periodo), contas, nomeConta: conta ? contas.find((c) => c.id === conta)!.nome : null };
 }
 
 /** Os lados que a pessoa vê: os recebimentos com o Contas a receber, os pagamentos com o Contas a pagar (como a Relação de contas) */

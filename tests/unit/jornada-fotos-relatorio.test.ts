@@ -54,10 +54,10 @@ describe("Jornada 20/12: fotos no link do relatório", () => {
     expect(papel.indexOf("Corrente")).toBeLessThan(papel.indexOf("/f/antes.jpg"));
   });
 
-  it("no iPhone o nome da faixa cabe em 3 linhas (sem 'SERPENTINA...'); da tela larga e no papel, 2 como antes", () => {
+  it("o nome da faixa sai inteiro (sem 'SERPENTINA...'): ocupa a linha toda em cima das fotos dela, sem corte", () => {
     const h = renderToStaticMarkup(createElement(FotosRelatorio, { fotos: bloco().fotos }));
-    expect(h).toMatch(/class="h-\[42px\] sm:h-7 print:h-7[^"]*"/);
-    expect(h).toContain('class="line-clamp-3 sm:line-clamp-2 print:line-clamp-2"');
+    expect(h).toMatch(/class="col-span-full [^"]*break-words[^"]*" data-titulo-faixa-linha/);
+    expect(h).not.toMatch(/line-clamp|truncate/);
     expect(h).toContain("Limpeza da serpentina evaporadora");
   });
 });

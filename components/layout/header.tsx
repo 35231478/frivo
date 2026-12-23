@@ -187,6 +187,8 @@ const ROTULOS_ROTA: Record<string, string> = {
   admissao: "Admissão",
   anotacoes: "Anotações",
   "categorias-produto": "Categorias de produto",
+  "unidades-medida": "Unidades de medida",
+  "locais-estoque": "Locais de estoque",
   marcas: "Marcas",
   classificacoes: "Classificações",
   "horario-comercial": "Horário comercial",

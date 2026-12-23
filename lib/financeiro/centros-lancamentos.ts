@@ -28,6 +28,10 @@ export interface OrigemLancamento {
   valorConta: number;
 }
 export type MovimentoComOrigem = MovimentoDre & { origem?: OrigemLancamento };
+/** A origem de uma linha do extrato (a Visão de caixa e o realizado do Fluxo de caixa) */
+export const origemDaLinhaDoExtrato = (l: { tipo: string; contaId: string; numero: string; descricao: string; nome: string; href: string; valor: number }): OrigemLancamento => ({
+  lista: l.tipo === "ENTRADA" ? "receber" : "pagar", contaId: l.contaId, numero: l.numero, descricao: l.descricao, nome: l.nome, href: l.href, valorConta: l.valor,
+});
 
 export const TIPOS_LANCAMENTO = ["receitas", "despesas"] as const;
 export type TipoLancamento = (typeof TIPOS_LANCAMENTO)[number];

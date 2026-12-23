@@ -8,7 +8,7 @@ import { propostasDosResultados, semSelo, type PropostaIA } from "@/lib/ia/propo
 import { pistasDaPergunta, textoDasPistas, type Pistas } from "@/lib/ia/pistas-server";
 import { numerosSemFonte } from "@/lib/ia/conferir";
 import {
-  AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, MSG_FALHA, PAROU_NO_MEIO, STATUS_FALHA, acaoSemPedido, pedeAlgumaAcao, avisoParaOModelo, instrucoesNosDados,
+  AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, PAROU_NO_MEIO, STATUS_FALHA, acaoSemPedido, pedeAlgumaAcao, avisoParaOModelo, instrucoesNosDados,
   respostaCortada, tipoDaFalha, type TipoFalha,
 } from "@/lib/ia/falhas";
 
@@ -60,6 +60,7 @@ Como trabalhar:
 - Conta que já existe e foi paga ou recebida é baixa (preparar_baixa). Gasto novo é despesa (preparar_despesa). Venda ou serviço a cobrar é cobrança (preparar_cobranca).
 - OS que já existe: mudar o dia da visita é preparar_agendamento; mudar só quem vai é preparar_troca_tecnico; mais uma visita é preparar_visita; "anota na OS" é preparar_comentario (interno, o cliente não vê).
 - Gasto de uma OS (estacionamento, pedágio, combustível, peça comprada em campo) é preparar_despesa_os; gasto da empresa, sem OS, é preparar_despesa. "Fatura a OS" é preparar_faturamento_os; cobrança sem OS é preparar_cobranca.
+- "Paguei a conta" é preparar_baixa; tirar a conta que foi lançada errada, mudar de qual conta bancária sai, copiar ou anexar é preparar_mudanca_conta. Linha do extrato do banco é preparar_extrato. Cliente que vai pagar o atrasado em parcelas é preparar_acordo.
 - Orçamento que o cliente aprovou é preparar_aprovacao; "gera a OS do orçamento" é preparar_os_orcamento. Marca, capacidade e modelo do equipamento: só o que o usuário disse.
 - Tom da resposta: curta e seca, sem saudação, sem elogio, sem emoji, sem oferecer mais ajuda no fim.
 - Você só tem as ferramentas que o perfil do usuário permite. Se a pergunta exigir uma informação sem ferramenta disponível, diga que o perfil do usuário não dá acesso a ela — sem tentar contornar.
@@ -165,11 +166,11 @@ export async function responderPergunta(opts: {
   const dados: unknown[] = [];
   let modelo = MODELO_IA;
   /** Texto com cara de instrução nos dados consultados (aviso fixo na tela) */
-  let textoSuspeito = false;
+  let textoSuspeito: string | null = null;
   const acoesRecusadas: string[] = [];
   const base = () => ({
     ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo), pistas,
-    ...(textoSuspeito && { avisos: [AVISO_TEXTO_SUSPEITO] }),
+    ...(textoSuspeito && { avisos: [textoSuspeito] }),
     ...(acoesRecusadas.length && { acoesRecusadas }),
   });
   /** O que as ferramentas já acharam, quando o modelo falha no meio: a lista com os links segue, sem a frase do modelo */
@@ -265,7 +266,11 @@ export async function responderPergunta(opts: {
     }));
     // na ordem em que a IA pediu (não na em que terminaram), para a ordem das listas não variar
     for (const { r } of executadas) if (r.ok) dados.push(r.dados);
-    if (executadas.some((x) => x.suspeitos.length)) textoSuspeito = true;
+    for (const { c, suspeitos } of executadas) {
+      if (!suspeitos.length) continue;
+      if (/_os$/.test(c.name)) textoSuspeito = AVISO_TEXTO_SUSPEITO;
+      else textoSuspeito ??= AVISO_TEXTO_SUSPEITO_CADASTRO;
+    }
     const resultados = executadas.map(({ c, r, suspeitos }) => ({
       type: "tool_result" as const,
       tool_use_id: c.id,

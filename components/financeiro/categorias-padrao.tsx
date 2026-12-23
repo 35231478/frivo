@@ -79,7 +79,7 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
               <Info className="w-4 h-4 mt-0.5 shrink-0 text-acento" aria-hidden />
               <p className="min-w-0 flex-1">
                 <strong className="block">A categoria só aparece na DRE pela linha a que está vinculada</strong>
-                Confira o vínculo de cada uma em <Link href="/financeiro/relatorios/dre?linhas=1" className="font-medium text-acento underline">DRE › Linhas da DRE</Link>.
+                Confira o vínculo de cada uma em <Link href="/financeiro/relatorios/dre/configurar" className="font-medium text-acento underline">DRE Gerencial › Configurar DRE</Link>.
               </p>
               <button type="button" onClick={() => setAvisoDre(false)} aria-label="Fechar aviso" className="p-1 -m-1 text-ink-muted hover:text-ink"><X className="w-4 h-4" /></button>
             </div>

@@ -114,7 +114,11 @@ function porNaUrl(q: URLSearchParams, p: NiveisRelacao) {
   }
 }
 
-export interface ParamsRelacao extends FiltrosChips, NiveisRelacao { mes: string; filtro: FiltroPeriodo; lados: Lado[] }
+export interface ParamsRelacao extends FiltrosChips, NiveisRelacao {
+  mes: string; filtro: FiltroPeriodo; lados: Lado[];
+  /** Só no Agendador: um período que não é um mês inteiro (a tela é sempre de um mês) */
+  dias?: { de: string; ate: string };
+}
 /** O endereço da tela (os padrões ficam fora: mês de hoje, vencimento, os dois lados, os chips em Todos) */
 export function hrefRelacaoContas(p: Partial<ParamsRelacao> = {}, hoje?: string): string {
   const q = new URLSearchParams();
@@ -177,6 +181,8 @@ export interface ParcelaRelacao {
   baixado: number;
   /** O saldo dado como perdido (só no receber) */
   perda: number;
+  /** A tarifa do banco descontada das baixas (só no receber): baixado + tarifa = valor bruto */
+  tarifa?: number;
   /** A tela da conta (o nome no último nível abre a conta quando a linha é uma parcela só) */
   href: string;
   /**
@@ -190,6 +196,8 @@ export interface ParcelaRelacao {
   categorias?: string[];
   /** Os centros de custo da conta (o principal e os do rateio, por id); vazio = sem centro de custo */
   centros?: string[];
+  /** A conta bancária: a da baixa, ou a da conta a receber ou a pagar */
+  conta?: string | null;
   /** O rateio da conta: com o chip de categoria ou centro, a parcela entra só com a parte marcada */
   rateio?: LinhaRateio[];
 }

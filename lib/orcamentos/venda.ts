@@ -30,11 +30,12 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * O 1º vencimento que a tela sugere: o próximo dia de faturamento do cliente a partir da data da venda (a regra de sempre
- * da fatura); sem o dia no cadastro, a regra do Conta Azul (à vista = a data da venda; parcelada = 30 dias depois).
+ * da fatura); sem o dia no cadastro, ou com o 1 (o de fábrica), a regra do Conta Azul (à vista = a
+ * data da venda; parcelada = 30 dias depois). Os 30 dias do dia 1 à vista são só da fatura avulsa (vencimentoAvulso).
  */
 export function vencimentoSugerido(dataVenda: string, parcelas: number, diaFaturamento?: number | null): string {
   if (!DIA.test(dataVenda)) return "";
-  if (!diaFaturamento) return vencimentoPadrao(dataVenda, parcelas > 1 ? parcelas : "AVISTA");
+  if ((diaFaturamento ?? 1) <= 1) return vencimentoPadrao(dataVenda, parcelas > 1 ? parcelas : "AVISTA");
   const [ano, mes, dia] = dataVenda.split("-").map(Number);
   return vencimentoAvulso(diaFaturamento, { ano, mes0: mes - 1, dia }).toISOString().slice(0, 10);
 }

@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
-import { lerPeriodo, periodoTela } from "@/lib/periodo";
+import { lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 import { faixaDaColuna, type Db } from "@/lib/financeiro/movimentos-server";
 import { mesesDoPeriodo } from "@/lib/financeiro/margem";
 import { comprasPorCategoria, type Compra } from "@/lib/financeiro/compras-relatorio";
@@ -33,14 +33,8 @@ export async function comprasDaEmpresa(empresaId: string, sp: Sp, agora: Date = 
   return { periodo: periodoTela(periodo), ...comprasPorCategoria(compras.filter((c) => c.dia >= de && c.dia <= ate), mesesDoPeriodo(de, ate)) };
 }
 
-/**
- * Compras por produto, Relação das compras e Relação dos produtos comprados (compras-detalhe.ts): as mesmas notas, com
- * os itens. A tela pagina as notas e os itens; o Exportar leva tudo.
- */
-export async function comprasDetalheDaEmpresa(empresaId: string, sp: Sp, o: { exportar?: boolean } = {}, agora: Date = new Date(), db: Db = prisma) {
-  const visao = visaoComprasDaUrl(sp.visao);
-  const semPeriodo = !sp.mes && !sp.de && !sp.ate && !sp.periodo;
-  const periodo = lerPeriodo(semPeriodo ? { ...sp, periodo: "ano" } : sp, agora, { permitirTodos: true });
+/** As notas de compra lançadas do período, com os itens (Compras por produto, as duas relações e o montador) */
+export async function notasDeCompra(empresaId: string, periodo: Periodo, db: Db = prisma): Promise<NotaCompraDetalhe[]> {
   const registros = await db.notaCompra.findMany({
     where: { empresaId, status: "LANCADA", ...(periodo.dias ? faixaDaColuna(periodo)("dataEmissao") : {}) },
     select: {
@@ -52,7 +46,7 @@ export async function comprasDetalheDaEmpresa(empresaId: string, sp: Sp, o: { ex
       },
     },
   });
-  const notas: NotaCompraDetalhe[] = registros.map((n) => ({
+  return registros.map((n) => ({
     notaId: n.id, dia: chaveDiaBR(n.dataEmissao), numero: n.numero, fornecedorId: n.fornecedorId, fornecedor: n.fornecedor?.nome ?? n.emitenteNome,
     categoria: n.categoria?.nome ?? null, valor: Number(n.valorTotal),
     itens: n.itens.map((i) => ({
@@ -60,6 +54,17 @@ export async function comprasDetalheDaEmpresa(empresaId: string, sp: Sp, o: { ex
       descricao: i.descricaoFornecedor, unidade: i.unidade, quantidade: Number(i.quantidade), fator: Number(i.fatorConversao), valorTotal: Number(i.valorTotal),
     })),
   }));
+}
+
+/**
+ * Compras por produto, Relação das compras e Relação dos produtos comprados (compras-detalhe.ts): as mesmas notas, com
+ * os itens. A tela pagina as notas e os itens; o Exportar leva tudo.
+ */
+export async function comprasDetalheDaEmpresa(empresaId: string, sp: Sp, o: { exportar?: boolean } = {}, agora: Date = new Date(), db: Db = prisma) {
+  const visao = visaoComprasDaUrl(sp.visao);
+  const semPeriodo = !sp.mes && !sp.de && !sp.ate && !sp.periodo;
+  const periodo = lerPeriodo(semPeriodo ? { ...sp, periodo: "ano" } : sp, agora, { permitirTodos: true });
+  const notas = await notasDeCompra(empresaId, periodo, db);
   const base = { visao, periodo: periodoTela(periodo) };
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = <T,>(linhas: T[]) => {

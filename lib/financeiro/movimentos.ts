@@ -52,6 +52,8 @@ export interface RecebimentoCaixa {
   id: string;
   /** O dinheiro que entrou (dinheiroDoRecebimento) */
   valor: unknown;
+  /** A tarifa do banco já descontada do valor */
+  tarifa?: number;
   /** Dia do recebimento (dia civil gravado à meia-noite UTC; com hora, vale o dia em Brasília) */
   data: Date | string;
   estornadoEm?: Date | string | null;

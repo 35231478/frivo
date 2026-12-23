@@ -46,12 +46,14 @@ describe("relatórios do financeiro no espaço apertado", () => {
     // Previsto e Realizado: as duas colunas do Total, lado a lado
     expect(css).toMatch(/\[data-total-preso="realizado"\] \{ min-width: 7\.5rem; \}\s*\[data-total-preso="previsto"\] \{ right: 7\.5rem; \}/);
     for (const v of ["dre", "dre-centros", "fluxo-mensal", "categorias-mensal", "centros-analise"]) {
-      const tela = ler(`components/financeiro/${v}-view.tsx`);
+      // A DRE e o Fluxo mensal usam a moldura do relatório: a rolagem da tabela é dela
+      const daMoldura = ["dre", "fluxo-mensal"].includes(v);
+      const tela = ler(`components/financeiro/${v}-view.tsx`) + (daMoldura ? ler("components/relatorios/moldura-relatorio.tsx") : "");
       // O título e as células do Total
-      expect(tela.match(/data-total-preso/g)?.length, v).toBeGreaterThanOrEqual(2);
+      expect(tela.match(/data-total-preso|\.\.\.\([^\n]*TOTAL_PRESO\)/g)?.length, v).toBeGreaterThanOrEqual(2);
       expect(tela, v).toMatch(/<th [^\n]*sticky left-0/);
-      // a tabela rola de lado, direto ou pelo quadro com a Tela cheia
-      expect(tela, v).toMatch(/useQuadroRelatorio\(|overflow-x-auto|\{\.\.\.quadro\.rolagem\}/);
+      // a tabela rola de lado, direto ou pelo quadro do relatório com a Tela cheia
+      expect(tela, v).toMatch(/useQuadroRelatorio\(|<MolduraRelatorio |overflow(-x)?-auto|\{\.\.\.quadro\.rolagem\}/);
     }
     expect(ler("components/relatorios/quadro-relatorio.tsx")).toMatch(/overflow-x-auto/);
   });
