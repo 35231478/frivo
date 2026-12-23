@@ -41,10 +41,10 @@ export interface FluxoDiarioViewProps {
 
 /** As quatro colunas de valor, na ordem do Conta Azul */
 const COLUNAS: { id: keyof TotaisFluxo; titulo: string; saida?: boolean }[] = [
-  { id: "recebimentos", titulo: "Recebimentos (R$)" },
-  { id: "pagamentos", titulo: "Pagamentos (R$)", saida: true },
-  { id: "transferenciasEntrada", titulo: "Transferências (entrada) (R$)" },
-  { id: "transferenciasSaida", titulo: "Transferências (saída) (R$)", saida: true },
+  { id: "recebimentos", titulo: "Recebimentos" },
+  { id: "pagamentos", titulo: "Pagamentos", saida: true },
+  { id: "transferenciasEntrada", titulo: "Transferências (entrada)" },
+  { id: "transferenciasSaida", titulo: "Transferências (saída)", saida: true },
 ];
 
 /** Dias seguidos sem movimento (no celular, viram uma linha só) */
@@ -75,7 +75,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
     router.push(hrefFluxoDiario(mes, contas));
   };
   const query = () => `?mes=${p.mes}${p.contasParam ? `&contas=${encodeURIComponent(p.contasParam)}` : ""}`;
-  const numero = (v: number, saida?: boolean) => (v ? (saida ? "-" : "") + valorSemMoeda(v) : "");
+  const numero = (v: number, saida?: boolean) => (v && saida ? "-" : "") + valorSemMoeda(v);
   const corDia = (d: DiaFluxo) => (d.ehHoje ? "font-semibold text-ink" : d.futuro ? "text-ink-subtle" : "text-ink");
   const corSaldo = (d: DiaFluxo) => (d.futuro ? "text-ink-subtle" : d.saldoFinal < 0 ? "text-atrasado" : "text-ink");
   const nomeMes = rotuloMes(p.mes).toLowerCase();
@@ -104,77 +104,76 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
       </div>
 
-      {p.vazio ? (
-        <div className="card flex flex-col items-center gap-3 py-12 text-center" data-fluxo-vazio>
-          <p className="text-sm font-medium text-ink">Nenhuma movimentação em {nomeMes}.</p>
+      {/* Sem movimento no mês, o gráfico e a tabela seguem na tela, com o saldo de cada dia */}
+      {p.vazio && (
+        <div className="card px-4 py-3 flex items-center justify-between gap-3 flex-wrap" data-fluxo-vazio>
+          <p className="text-sm text-ink">Nenhuma movimentação em {nomeMes}.</p>
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
         </div>
-      ) : (
-        <>
-          <div className="card-padded">
-            <GraficoFluxoDiario dias={p.dias} contasParam={p.contasParam} />
-          </div>
-
-          <div className="card overflow-hidden">
-            <TabelaPro
-              tela="fluxo-diario"
-              atributos={{ "data-tabela-fluxo": true }}
-              colunas={[
-                { id: "data", titulo: "Data", largura: 110, obrigatoria: true },
-                ...COLUNAS.map((c) => ({ id: c.id, titulo: c.titulo, alinhar: "direita" as const, largura: 150, obrigatoria: true })),
-                { id: "saldo", titulo: "Saldo final (R$)", alinhar: "direita", largura: 150, obrigatoria: true,
-                  dica: "O saldo das contas escolhidas no fim do dia. Depois de hoje, com o que está em aberto. O que está em aberto e já venceu não entra." },
-              ]}
-              linhas={p.dias.map((d) => ({
-                id: d.dia,
-                href: hrefDiaNoExtrato(d.dia, p.contasParam),
-                atributos: { "data-dia-fluxo": d.dia, "data-hoje": d.ehHoje ? "" : undefined, "data-futuro": d.futuro ? "" : undefined },
-                celulas: {
-                  data: <span className={cn(PLANILHA.data, corDia(d))}>{formatarData(d.dia)}</span>,
-                  ...Object.fromEntries(COLUNAS.map((c) => [c.id,
-                    <span key={c.id} className={cn(PLANILHA.numero, d.futuro ? "text-ink-subtle" : c.saida ? "text-atrasado" : "text-ink", d.ehHoje && "font-semibold")} data-coluna={c.id}>{numero(d[c.id], c.saida)}</span>])),
-                  saldo: <span className={cn(PLANILHA.numero, "font-semibold", corSaldo(d))} data-saldo-dia>{valorSemMoeda(d.saldoFinal)}</span>,
-                },
-              }))}
-              cartoes={(
-                <ul className="divide-y divide-surface-border" data-cartoes-fluxo>
-                  {blocos(p.dias).map((b) => b.tipo === "vazios" ? (
-                    <li key={b.de.dia} className="px-4 py-2 flex items-center justify-between gap-2 text-xs text-ink-muted" data-dias-sem-movimento>
-                      <span>{b.de.dia === b.ate.dia ? formatarData(b.de.dia) : `${formatarData(b.de.dia)} a ${formatarData(b.ate.dia)}`} · sem movimento</span>
-                      <span className={cn("tabular-nums", corSaldo(b.ate))}>{valorSemMoeda(b.ate.saldoFinal)}</span>
-                    </li>
-                  ) : (
-                    <li key={b.d.dia} data-cartao-dia={b.d.dia}>
-                      <Link prefetch={false} href={hrefDiaNoExtrato(b.d.dia, p.contasParam)} className="block px-4 py-3 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className={cn("text-sm tabular-nums", corDia(b.d))}>{formatarData(b.d.dia)}{b.d.ehHoje && " · hoje"}</span>
-                          <span className={cn("text-base font-bold tabular-nums", corSaldo(b.d))}>{formatarMoeda(b.d.saldoFinal)}</span>
-                        </div>
-                        <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
-                          {COLUNAS.map((c) => (
-                            <div key={c.id} className="flex items-center justify-between gap-2">
-                              <dt className="text-ink-muted truncate" title={c.titulo.replace(" (R$)", "")}>{c.titulo.replace(" (R$)", "")}</dt>
-                              <dd className={cn("tabular-nums", b.d.futuro ? "text-ink-subtle" : c.saida && b.d[c.id] ? "text-atrasado" : "text-ink")}>{numero(b.d[c.id], c.saida) || "0,00"}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            />
-            <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 grid grid-cols-2 md:grid-cols-6 gap-3 text-sm" data-totais-fluxo>
-              <p><span className="block text-xs text-ink-muted">Saldo do mês anterior</span><strong className="tabular-nums text-ink" data-saldo-anterior>{formatarMoeda(p.saldoAnterior)}</strong></p>
-              {COLUNAS.map((c) => (
-                <p key={c.id}><span className="block text-xs text-ink-muted">{c.titulo.replace(" (R$)", "")}</span>
-                  <strong className={cn("tabular-nums", c.saida && p.totais[c.id] ? "text-atrasado" : "text-ink")} data-total={c.id}>{formatarMoeda(c.saida ? -p.totais[c.id] : p.totais[c.id])}</strong></p>
-              ))}
-              <p><span className="block text-xs text-ink-muted">Saldo final</span><strong className={cn("tabular-nums", p.saldoFinal < 0 ? "text-atrasado" : "text-ink")} data-saldo-final>{formatarMoeda(p.saldoFinal)}</strong></p>
-            </div>
-          </div>
-        </>
       )}
+
+      <div className="card-padded">
+        <GraficoFluxoDiario dias={p.dias} contasParam={p.contasParam} />
+      </div>
+
+      <div className="card overflow-hidden">
+        <TabelaPro
+          tela="fluxo-diario"
+          atributos={{ "data-tabela-fluxo": true }}
+          colunas={[
+            { id: "data", titulo: "Data", largura: 110, obrigatoria: true },
+            ...COLUNAS.map((c) => ({ id: c.id, titulo: c.titulo, alinhar: "direita" as const, largura: 150, obrigatoria: true })),
+            { id: "saldo", titulo: "Saldo final", alinhar: "direita", largura: 150, obrigatoria: true,
+              dica: "O saldo das contas escolhidas no fim do dia. Depois de hoje, com o que está em aberto. O que está em aberto e já venceu não entra." },
+          ]}
+          linhas={p.dias.map((d) => ({
+            id: d.dia,
+            href: hrefDiaNoExtrato(d.dia, p.contasParam),
+            atributos: { "data-dia-fluxo": d.dia, "data-hoje": d.ehHoje ? "" : undefined, "data-futuro": d.futuro ? "" : undefined },
+            celulas: {
+              data: <span className={cn(PLANILHA.data, corDia(d))}>{formatarData(d.dia)}</span>,
+              ...Object.fromEntries(COLUNAS.map((c) => [c.id,
+                <span key={c.id} className={cn(PLANILHA.numero, d.futuro ? "text-ink-subtle" : c.saida && d[c.id] ? "text-atrasado" : "text-ink", d.ehHoje && "font-semibold")} data-coluna={c.id}>{numero(d[c.id], c.saida)}</span>])),
+              saldo: <span className={cn(PLANILHA.numero, "font-semibold", corSaldo(d))} data-saldo-dia>{valorSemMoeda(d.saldoFinal)}</span>,
+            },
+          }))}
+          cartoes={(
+            <ul className="divide-y divide-surface-border" data-cartoes-fluxo>
+              {blocos(p.dias).map((b) => b.tipo === "vazios" ? (
+                <li key={b.de.dia} className="px-4 py-2 flex items-center justify-between gap-2 text-xs text-ink-muted" data-dias-sem-movimento>
+                  <span>{b.de.dia === b.ate.dia ? formatarData(b.de.dia) : `${formatarData(b.de.dia)} a ${formatarData(b.ate.dia)}`} · sem movimento</span>
+                  <span className={cn("tabular-nums", corSaldo(b.ate))}>{valorSemMoeda(b.ate.saldoFinal)}</span>
+                </li>
+              ) : (
+                <li key={b.d.dia} data-cartao-dia={b.d.dia}>
+                  <Link prefetch={false} href={hrefDiaNoExtrato(b.d.dia, p.contasParam)} className="block px-4 py-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={cn("text-sm tabular-nums", corDia(b.d))}>{formatarData(b.d.dia)}{b.d.ehHoje && " · hoje"}</span>
+                      <span className={cn("text-base font-bold tabular-nums", corSaldo(b.d))}>{formatarMoeda(b.d.saldoFinal)}</span>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
+                      {COLUNAS.map((c) => (
+                        <div key={c.id} className="flex items-center justify-between gap-2">
+                          <dt className="text-ink-muted truncate" title={c.titulo}>{c.titulo}</dt>
+                          <dd className={cn("tabular-nums", b.d.futuro ? "text-ink-subtle" : c.saida && b.d[c.id] ? "text-atrasado" : "text-ink")}>{numero(b.d[c.id], c.saida)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        />
+        <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 grid grid-cols-2 md:grid-cols-6 gap-3 text-sm" data-totais-fluxo>
+          <p><span className="block text-xs text-ink-muted">Saldo do mês anterior</span><strong className="tabular-nums text-ink" data-saldo-anterior>{formatarMoeda(p.saldoAnterior)}</strong></p>
+          {COLUNAS.map((c) => (
+            <p key={c.id}><span className="block text-xs text-ink-muted">{c.titulo}</span>
+              <strong className={cn("tabular-nums", c.saida && p.totais[c.id] ? "text-atrasado" : "text-ink")} data-total={c.id}>{formatarMoeda(c.saida ? -p.totais[c.id] : p.totais[c.id])}</strong></p>
+          ))}
+          <p><span className="block text-xs text-ink-muted">Saldo final</span><strong className={cn("tabular-nums", p.saldoFinal < 0 ? "text-atrasado" : "text-ink")} data-saldo-final>{formatarMoeda(p.saldoFinal)}</strong></p>
+        </div>
+      </div>
 
       <TransferenciaGaveta aberto={transferencia} onFechar={() => setTransferencia(false)} editarId={null} contas={p.contasTransferencia} hoje={p.hoje} />
     </div>

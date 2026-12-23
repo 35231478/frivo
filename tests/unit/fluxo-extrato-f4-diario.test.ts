@@ -177,7 +177,7 @@ describe("F4: a tela no lugar das abas", () => {
 
   it("as colunas do Conta Azul, na ordem dele; o Exportar em menu; o Nova ▾ comum na tela vazia", () => {
     const titulos = [...tela.matchAll(/titulo: "([^"]+)"/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Recebimentos (R$)", "Pagamentos (R$)", "Transferências (entrada) (R$)", "Transferências (saída) (R$)", "Data", "Saldo final (R$)"]);
+    expect(titulos).toEqual(["Recebimentos", "Pagamentos", "Transferências (entrada)", "Transferências (saída)", "Data", "Saldo final"]);
     expect(tela).toContain('<h1 className="page-title">Fluxo de caixa diário</h1>');
     expect(tela).toContain("<ExportarRelatorio href=");
     expect(tela).toContain("Nenhuma movimentação em {nomeMes}.");
