@@ -87,8 +87,7 @@ export async function estadosDosTecnicos(u: QuemEscritorio, tecnicos: TecnicoDaC
        -- Só as duas situações que interessam, já pelo índice (empresa, status): sem isto o banco lia todas as atividades
        -- da empresa (dezenas de milhares depois de anos de uso) para ficar com as poucas de agora
        AND a.status IN ('EM_ANDAMENTO'::"StatusAtividade", 'AGENDADA'::"StatusAtividade")
-       AND (a.status::text = 'EM_ANDAMENTO' OR (a.status::text = 'AGENDADA' AND av.caminho IS NOT NULL))
-     LIMIT 1000`;
+       AND (a.status::text = 'EM_ANDAMENTO' OR (a.status::text = 'AGENDADA' AND av.caminho IS NOT NULL))`;
   // "Ver só os próprios": o link só da OS que quem vê pode abrir (o número sem link não aparece na tela)
   const osIds = [...new Set(linhas.map((l) => l.osId))];
   const filtro = filtroOrdens(u);

@@ -20,7 +20,8 @@
  *  - peça (produto): só quando a frase pede troca, carga ou instalação;
  *  - peça com capacidade no nome (9000, 12000 BTU...): só para equipamento da mesma capacidade conhecida;
  *  - dois itens que cobrem o mesmo objeto da frase: fica o de maior peso.
- * Quantidade: os equipamentos citados (pelo nome do equipamento na frase ou o do item do checklist); sem nenhum, 1.
+ * Quantidade: a que o técnico escreveu junto do objeto, no PEDIDO ou no RELATO ("2 pontos elétricos"); sem ela, os equipamentos
+ * citados (pelo nome do equipamento na frase ou o do item do checklist); sem nenhum, 1.
  */
 
 import { NOME_MAX, cortarTexto } from "@/lib/orcamentos/nome";
@@ -35,6 +36,9 @@ export interface ItemSugeridoDaOs {
   tipo: TipoSugerido; catalogoId: string; nome: string; quantidade: number; valorUnitario: number;
   /** De onde veio: "Pedido do técnico: “trocar bandeja e dreno”" */
   motivo: string;
+  /** Vistoria: o ambiente medido, que vai na observação da linha, e os metros de linha (lib/orcamentos/vistoria) */
+  observacao?: string | null;
+  metros?: number | null;
 }
 
 export const MAX_SUGESTOES_OS = 8;
@@ -143,6 +147,18 @@ function frasesDe(trechos: readonly TrechoDaOs[], equipamentos: readonly Equipam
   return frases;
 }
 
+const POR_EXTENSO: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 };
+/** "2 pontos elétricos", "dois capacitores": o número colado no objeto do item; sem ele, null */
+function quantidadeEscrita(texto: string, objetos: ReadonlySet<string>): number | null {
+  const ps = palavras(texto);
+  for (let i = 0; i < ps.length - 1; i++) {
+    const n = /^\d{1,2}$/.test(ps[i]) ? Number(ps[i]) : POR_EXTENSO[ps[i]];
+    // Medida ou número composto ("8 m", "R$ 1.200", "1/4") não é quantidade: antes e depois precisam ser palavra
+    if (n && objetos.has(singular(ps[i + 1])) && !/^\d+$/.test(ps[i - 1] ?? "")) return n;
+  }
+  return null;
+}
+
 interface Candidato { tipo: TipoSugerido; item: ItemDoCatalogo; peso: number; cobre: Set<string>; especFaltando: boolean }
 
 /** Especificação: a palavra com número (35uf, r410a, 1/2): distingue itens irmãos, não é o objeto */
@@ -216,6 +232,7 @@ export function sugerirItensDaOs(e: {
     const achados = [...candidatos(f, "SERVICO", e.servicos, raridade, capacidades), ...candidatos(f, "PRODUTO", e.produtos, raridade, capacidades)];
     if (achados.length) f.equipamentos.forEach((id) => citados.add(id));
     for (const c of achados) {
+      const escrita = f.fonte === "PEDIDO" || f.fonte === "RELATO" ? quantidadeEscrita(f.texto, c.cobre) : null;
       const chave = `${c.tipo}:${c.item.id}`;
       const atual = por.get(chave);
       if (atual) {
@@ -225,7 +242,7 @@ export function sugerirItensDaOs(e: {
       }
       por.set(chave, {
         equips: new Set(f.equipamentos), peso: c.peso, pedido: f.fonte === "PEDIDO",
-        s: { tipo: c.tipo, catalogoId: c.item.id, nome: c.item.nome, quantidade: Math.max(1, f.equipamentos.length), valorUnitario: c.item.valorPadrao ?? 0, motivo: `${ROTULO_FONTE[f.fonte]}: “${citar(f.texto)}”` },
+        s: { tipo: c.tipo, catalogoId: c.item.id, nome: c.item.nome, quantidade: escrita ?? Math.max(1, f.equipamentos.length), valorUnitario: c.item.valorPadrao ?? 0, motivo: `${ROTULO_FONTE[f.fonte]}: “${citar(f.texto)}”` },
       });
     }
   }

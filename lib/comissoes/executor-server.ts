@@ -69,7 +69,7 @@ async function osDaConta(db: Prisma.TransactionClient, empresaId: string, filtro
   let tecnicoId: string | null = null;
   if (filtro.usuarioId) {
     const u = await db.usuario.findFirst({ where: { id: filtro.usuarioId, empresaId }, select: { email: true } });
-    const t = u ? await db.tecnico.findFirst({ where: { empresaId, ativo: true, email: { equals: u.email.trim(), mode: "insensitive" } }, orderBy: { criadoEm: "asc" }, select: { id: true } }) : null;
+    const t = u ? await db.tecnico.findFirst({ where: { empresaId, ativo: true, email: { equals: u.email.trim(), mode: "insensitive" } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true } }) : null;
     tecnicoId = t?.id ?? null;
   }
   const participa: Prisma.AtividadeOsWhereInput | null = filtro.usuarioId
@@ -402,7 +402,7 @@ export const MSG_TETO_REFERENCIA = "Pessoa ou cargo não encontrado nesta empres
 
 export async function tetosDaEmpresa(empresaId: string) {
   const ts = await prisma.comissaoTeto.findMany({
-    where: { empresaId }, orderBy: [{ quemTipo: "desc" }, { criadoEm: "asc" }],
+    where: { empresaId }, orderBy: [{ quemTipo: "desc" }, { criadoEm: "asc" }, { id: "asc" }],
     select: { id: true, quemTipo: true, usuarioId: true, cargoId: true, valor: true, ativo: true, usuario: { select: { nome: true } }, cargo: { select: { nome: true } } },
   });
   return ts.map((t) => ({ id: t.id, quemTipo: t.quemTipo as "PESSOA" | "CARGO", usuarioId: t.usuarioId, cargoId: t.cargoId, valor: num(t.valor), ativo: t.ativo, nome: t.usuario?.nome ?? t.cargo?.nome ?? "—" }));
@@ -464,11 +464,11 @@ export async function revisoesDaEmpresa(empresaId: string): Promise<RevisaoNaTel
   const sel = {
     id: true, situacao: true, descricao: true, motivo: true, decididoPorNome: true, decididoEm: true, criadoEm: true,
     comissao: { select: { beneficiarioNome: true, usuarioId: true, valor: true, ordemServico: { select: { numero: true, chamadoNumero: true } }, lancamentos: LANCAMENTOS_FECHADOS } },
-    trocas: { orderBy: { criadoEm: "desc" }, select: { criadoEm: true, porNome: true, de: true, para: true, motivo: true, motivoAnterior: true } },
+    trocas: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { criadoEm: true, porNome: true, de: true, para: true, motivo: true, motivoAnterior: true } },
   } satisfies Prisma.ComissaoRevisaoSelect;
   const [abertas, decididas, fechados] = await Promise.all([
-    prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: "A_REVISAR" }, orderBy: { criadoEm: "asc" }, select: sel }),
-    prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: { not: "A_REVISAR" } }, orderBy: { decididoEm: "desc" }, take: 30, select: sel }),
+    prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: "A_REVISAR" }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: sel }),
+    prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: { not: "A_REVISAR" } }, orderBy: [{ decididoEm: "desc" }, { id: "desc" }], select: sel }),
     prisma.desempenhoFechamento.findMany({ where: { empresaId, situacao: "FECHADO" }, select: { competencia: true } }).then((l) => new Set(l.map((f) => f.competencia))),
   ]);
   return [...abertas, ...decididas].map((r) => ({

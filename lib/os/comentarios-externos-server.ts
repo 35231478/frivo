@@ -19,7 +19,7 @@ const SELECT = {
  * `{ contatoId }` para marcar as respostas do próprio contato (null = ninguém marcado).
  */
 export async function comentariosExternosDaOs(empresaId: string, osId: string, quem: string | { contatoId: string } | null): Promise<ComentarioExterno[]> {
-  const linhas = await prisma.osComentarioExterno.findMany({ where: { empresaId, ordemServicoId: osId }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], take: 500, select: SELECT });
+  const linhas = await prisma.osComentarioExterno.findMany({ where: { empresaId, ordemServicoId: osId }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: SELECT });
   return linhas.map((c) => ({
     id: c.id, autor: c.autorNome,
     meu: typeof quem === "string" ? !c.doCliente && c.usuarioId === quem : !!quem && c.doCliente && c.contatoClienteId === quem.contatoId,

@@ -4,15 +4,23 @@
  * qualquer tipo de OS. Marcada, abre a pendência "Orçamento a fazer" do escritório (R5, lib/orcamentos/pendencia*).
  * Desmarca enquanto a atividade não foi concluída; depois, o servidor recusa com a mensagem clara. Tipo de OS que
  * pede orçamento ao concluir (R5: `pedeOrcamento(tipo)`, ex.: Vistoria): o app não mostra o botão, só o aviso discreto.
+ *
+ * MEDIDAS DA VISTORIA (lib/tecnico/medidas): a mesma gravação leva os ambientes medidos. No tipo que já pede orçamento,
+ * a marca é o conteúdo dela (medida ou observação) para o orçamento; a pendência nasce ao concluir, como sempre.
  */
 import { z } from "zod";
+import { lerMedidas, medidasSchema, textoDaMedida, type MedidaAmbiente } from "@/lib/tecnico/medidas";
+import { OBS_TECNICO_MAX } from "@/lib/orcamentos/pendencia";
 
-export const OBS_ORCAMENTO_MAX = 280;
+/** O mesmo limite do escritório (antes, 280 no app: a observação da vistoria não cabia) */
+export const OBS_ORCAMENTO_MAX = OBS_TECNICO_MAX;
 
 /** A gravação na fila do aparelho */
 export const precisaOrcamentoSchema = z.object({
   marcado: z.boolean(),
   observacao: z.string().max(OBS_ORCAMENTO_MAX, `Observação de até ${OBS_ORCAMENTO_MAX} caracteres.`).nullable().optional(),
+  /** Os ambientes medidos (a lista inteira). Ausente = as medidas gravadas não mudam; desmarcar limpa */
+  medidas: medidasSchema.optional(),
 }).strict();
 export type PrecisaOrcamento = z.infer<typeof precisaOrcamentoSchema>;
 
@@ -21,6 +29,8 @@ export interface OrcamentoTela {
   /** O técnico (ou outro da equipe) marcou */
   precisa: boolean;
   observacao: string | null;
+  /** Os ambientes medidos na vistoria (ausente em retrato antigo = nenhum) */
+  medidas?: MedidaAmbiente[];
   /** O tipo da OS pede orçamento ao concluir (R5: pedeOrcamento): sem botão, só o aviso */
   aoConcluir: boolean;
   /** Marcado neste aparelho, ainda na fila */
@@ -52,13 +62,15 @@ export function orcamentoNaTela(
   for (const op of fila) {
     if (op.tipo !== "precisaOrcamento") continue;
     const d = op.dados as PrecisaOrcamento;
-    o = { ...o, precisa: d.marcado, observacao: d.marcado ? obsOrcamento(d.observacao) : null, pendente: op.estado !== "enviada" };
+    o = { ...o, precisa: d.marcado, observacao: d.marcado ? obsOrcamento(d.observacao) : null,
+      ...(!d.marcado ? (o.medidas?.length ? { medidas: [] } : {}) : d.medidas ? { medidas: d.medidas } : {}), pendente: op.estado !== "enviada" };
   }
   return o;
 }
 
 /** Como o escritório lê no histórico da OS */
 export const acaoHistoricoOrcamento = (marcado: boolean) => (marcado ? "Precisa de orçamento" : "Pedido de orçamento desmarcado");
-export const detalheHistoricoOrcamento = (titulo: string, d: { marcado: boolean; observacao: string | null }) =>
+export const detalheHistoricoOrcamento = (titulo: string, d: { marcado: boolean; observacao: string | null; medidas?: unknown }) =>
   `"${titulo}": ${d.marcado ? "o técnico marcou no app que a OS precisa de orçamento" : "o técnico desmarcou no app o pedido de orçamento"}`
-  + `${d.marcado && d.observacao ? `. Observação: ${d.observacao}` : ""}`;
+  + `${d.marcado && d.observacao ? `. Observação: ${d.observacao}` : ""}`
+  + `${d.marcado && lerMedidas(d.medidas).length ? `. Medidas: ${lerMedidas(d.medidas).map(textoDaMedida).join("; ")}` : ""}`;
