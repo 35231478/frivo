@@ -58,7 +58,8 @@ function linhaDeItem(x: any): string {
     x.garantiaAte && `garantia até ${x.garantiaAte}`,
     typeof x.numero === "number" && x.titulo ? String(x.numero) : null,
     typeof x.valor === "number" ? brl(x.valor) : null,
-    typeof x.valorMensal === "number" ? `${brl(x.valorMensal)} por mês` : null,
+    // O valor por mês do contrato: `valorPorMes` desde o #1368 (antes, `valorMensal`)
+    typeof (x.valorPorMes ?? x.valorMensal) === "number" ? `${brl(x.valorPorMes ?? x.valorMensal)} por mês` : null,
   ];
   return partes.filter((p) => p != null && p !== "").join(" · ");
 }

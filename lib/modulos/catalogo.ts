@@ -208,7 +208,9 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // Fornecedores mora em /financeiro, mas é de quem compra também (Compras, Estoque, OS)
     foraDoGate: ["/financeiro/fornecedores"],
     // "Antecipar reembolso" gera conta a pagar: é do módulo. Fiscal e folha são os módulos NFS-e e Custo de pessoal.
-    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"], ["financeiro", "encargosBoleto"]],
+    // Caçada NF-e N-3: "emitirNfe" (NF-e de produto) também é do módulo, como o botão do orçamento já conferia; antes as
+    // rotas /api/fiscal/nfe emitiam com o Financeiro desligado (nenhum módulo era dono da permissão)
+    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"], ["financeiro", "encargosBoleto"], ["financeiro", "emitirNfe"]],
   },
   {
     id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro", gateAtivo: true,

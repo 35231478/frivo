@@ -76,7 +76,7 @@ function osBase(empresaId: string, numero: string, cliente: string, extra: Linha
     cliente: { nome: cliente, nomeFantasia: cliente, cpfCnpj: "00" }, unidade: null, contrato: null, responsavel: null, equipamento: null,
     atividades: [], itensOrcamento: [{ descricao: "Capacitor 35uF", quantidade: 1, valorUnitario: 89.9, valorTotal: 89.9, executado: true }],
     anexos: [], // a medição chega pela linha da medição (MedicaoItem), como no schema
-    medicaoItens: [{ valorTotal: 1500, medicao: { id: "m1", numero: "MED-1", valorTotal: 1500, status: "APROVADA", dataVencimento: new Date("2026-10-10T00:00:00Z") } }],
+    medicaoItens: [{ valorTotal: 1500, medicao: { id: "m1", numero: "MED-1", valorTotal: 1500, valorLiquido: 1500, status: "APROVADA", dataVencimento: new Date("2026-10-10T00:00:00Z"), criadoEm: new Date("2026-10-02T12:00:00Z") } }],
     ...extra,
   };
 }
@@ -242,7 +242,7 @@ describe("permissão conferida de novo na execução", () => {
   it("perfil com financeiro vê os valores", async () => {
     const r: any = await executarFerramenta("consultar_os", { numero: "0107" }, ctx(PRESETS.FINANCEIRO));
     expect(r.dados.pecasEServicos[0].valorTotal).toBe(89.9);
-    expect(r.dados.medicoes[0]).toMatchObject({ numero: "MED-1", valorDestaOs: 1500, vencimento: "10/10/2026" });
+    expect(r.dados.medicoes[0]).toMatchObject({ numero: "MED-1", valor: 1500, valorDestaOs: 1500, vencimento: "10/10/2026" });
   });
 
   it("ferramenta inexistente é recusada", async () => {
