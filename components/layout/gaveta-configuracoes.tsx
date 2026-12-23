@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
-import { hrefSecaoConfig, itemCasaComBusca, type ItemConfig, type SecaoConfig, type SecaoConfigId } from "@/lib/navegacao/configuracoes";
+import { buscarNoItem } from "@/lib/navegacao/busca-config";
+import { hrefSecaoConfig, type ItemConfig, type SecaoConfig, type SecaoConfigId } from "@/lib/navegacao/configuracoes";
 
 /**
  * Configurações sem sair da tela (como a gaveta do Conta Azul): os grupos, e ao escolher um a lista troca dentro da
@@ -15,7 +16,10 @@ export function GavetaConfiguracoes({ aberto, onFechar, secoes }: { aberto: bool
   const [grupo, setGrupo] = useState<SecaoConfigId | null>(null);
   const [busca, setBusca] = useState("");
   const atual = secoes.find((s) => s.id === grupo) ?? null;
-  const achados = busca.trim() ? secoes.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.filter((i) => itemCasaComBusca(i, busca, s.label)))) : null;
+  const achados = busca.trim() ? secoes.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.flatMap((i) => {
+    const a = buscarNoItem(i, busca, s.label);
+    return a ? [{ i, ordem: a.ordem }] : [];
+  }))).sort((x, y) => x.ordem - y.ordem).map((x) => x.i) : null;
   function fechar() { onFechar(); setGrupo(null); setBusca(""); }
 
   const linha = "flex items-center gap-3 w-full min-h-11 px-2 -mx-2 py-2 rounded-md text-left text-sm text-ink hover:bg-surface-alt";

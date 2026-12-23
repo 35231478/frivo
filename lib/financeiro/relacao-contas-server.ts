@@ -34,11 +34,10 @@ import {
 } from "@/lib/financeiro/extrato-lancamento-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
-import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { juntarFolhaDaRelacao, ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
-const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => nomeExibido(c);
 
 /** A categoria e o centro de custo da conta, e os do rateio (os chips Categoria e Centro de custo) */
 const CLASSIFICACAO = {
@@ -65,7 +64,7 @@ type Classificacao = {
 };
 type ContaReceberRel = {
   id: string; descricao: string; status: string; valor: unknown; valorRecebido: unknown; valorPerda: unknown;
-  dataVencimento: Date | null; dataCompetencia: Date | null; clienteId: string; cliente: { nome: string; nomeFantasia: string | null };
+  dataVencimento: Date | null; dataCompetencia: Date | null; clienteId: string | null; cliente: { nome: string; nomeFantasia: string | null } | null;
   recebimentos: { valor: unknown; jurosMulta: unknown; desconto: unknown; tarifa: unknown }[]; categoria: string | null;
 } & ContaDaSerie & Classificacao & Parameters<typeof origemDaContaReceber>[0];
 type ContaPagarRel = {
@@ -98,7 +97,7 @@ function valorReceber(c: ValorReceber) {
   // O que entrou: as baixas (com juros e multa, menos desconto e tarifa); a recebida antiga, sem baixa gravada, pelo valor
   const baixado = c.recebimentos.length ? c.recebimentos.reduce((s, r) => s + cent(dinheiroDoRecebimento(r)), 0) : cent(recebidoDaConta(c));
   return {
-    lado: "receber" as const, nome: nomeCliente(c.cliente), pessoa: c.clienteId, vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
+    lado: "receber" as const, nome: nomeDoCliente(c.cliente), pessoa: c.clienteId, vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
     aberto: cent(saldoDaConta(c)), baixado, perda: c.status === "PERDA" ? cent(c.valorPerda) : 0,
     ...(c.status === "PREVISTO" && { previsto: true }),
   };

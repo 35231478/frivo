@@ -5,7 +5,7 @@ import { temTextoProprio } from "@/lib/relatorio-envio/modelo";
 
 const TIPOS: [string, RegExp][] = [
   ["ART", /^ART_/],
-  ["Cobrança", /^(BOLETO|LEMBRETE_VENCIMENTO|CONFIRMACAO_PAGAMENTO|COBRANCA)/],
+  ["Cobrança", /^(BOLETO|LEMBRETE_|CONFIRMACAO_PAGAMENTO|COBRANCA)/],
   ["Fatura", /^MEDICAO_/],
   ["Nota fiscal", /^NFSE_/],
   ["PMOC", /^PMOC_/],
