@@ -13,14 +13,15 @@ import { ROTAS_PAGINA_CONFIG, secoesVisiveis as secoesVisiveisConfig } from "@/l
 import { useModulos } from "@/components/providers/modulos-provider";
 import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
-import {
-  Stamp, LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
+import { Stamp,
+  LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
-  Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark,
-  Globe, Coins, Gavel, PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags, CalendarClock,
-  PackageOpen, Trophy, UserPlus, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange, History,
-  ShieldCheck, FileInput, FolderArchive, Target, BarChart3, MapPin, CalendarCheck, Route, Inbox,
-  Timer,
+  Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
+  PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
+  CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
+  History, ShieldCheck, FileInput, FolderArchive, Inbox,
+  Target,
+  BarChart3, MapPin, CalendarCheck, Route,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
