@@ -109,13 +109,12 @@ export function HistoricoPagamento({ cobrancas }: { cobrancas: CobrancaTela[] })
                 <li key={c.id} className="px-4 py-3 text-sm" data-fatura-cartao={c.situacao}>
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-medium text-ink tabular-nums">{periodoBR(c.periodo)}</span>
-                    <Acoes c={c} notas={notas} onVer={() => setVendo(c)} />
+                    <span className="flex items-center gap-1 -mt-1"><StatusPill tom={TOM_COBRANCA[c.situacao]} tamanho="sm">{ROTULO_COBRANCA[c.situacao]}</StatusPill><Acoes c={c} notas={notas} onVer={() => setVendo(c)} /></span>
                   </div>
                   <p className="text-ink-muted">{[c.planoNome, RECORRENCIA, formaDe(c)].filter(Boolean).join(" · ")}</p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <span className="font-medium text-ink tabular-nums">{reais(c.valorCentavos)}</span>
                     {desconto && <span className="text-ink-muted tabular-nums"><s>{reais(c.valorCheioCentavos)}</s> · {desconto} de desconto</span>}
-                    <span className="ml-auto"><StatusPill tom={TOM_COBRANCA[c.situacao]} tamanho="sm">{ROTULO_COBRANCA[c.situacao]}</StatusPill></span>
                   </div>
                 </li>
               );

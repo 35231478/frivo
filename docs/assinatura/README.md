@@ -222,6 +222,30 @@ Corrigido com a prova:
 7. Conferir no sandbox o cabeçalho do token do webhook (`asaas-access-token`) e as URLs da API. Elas vieram dos SDKs
    públicos.
 
+## A tela da empresa: Plano e faturamento
+
+Configurações › Plano e faturamento, só para o administrador da empresa. Quatro abas (`?aba=`):
+
+- **Resumo do plano:**
+  - cartão Plano atual com plano, recorrência, período, valor pago, valor original e o cupom com a validade;
+  - no mesmo cartão, o uso (técnicos, usuários de escritório e Frivo IA no teste), "Mudar de plano" e, discreto,
+    "Cancelar assinatura";
+  - embaixo, Próxima renovação e Forma de pagamento, com "Alterar";
+  - no teste grátis, os dias que faltam e "Escolher plano".
+- **Histórico de pagamento** (as 60 últimas faturas): cada fatura guarda o plano e o valor cheio do dia em que foi
+  gerada. Em Ações: ver, baixar a nota e 2ª via.
+  - A nota vem do Asaas (`GET /invoices`), só autorizada e só das faturas da própria empresa. Se a nota do Frivo for
+    emitida fora do Asaas, "Baixar nota" fica desabilitado, com "Nota ainda não emitida."
+- **Dados de faturamento:** razão social, CNPJ e endereço são os de Dados da empresa, um lugar só. O e-mail que recebe a
+  cobrança é próprio da assinatura (`assinaturas_frivo.email_cobranca`; vazio = o da empresa). O Asaas recebe a mudança
+  antes de gravar. A mudança feita em Dados da empresa também vai para o Asaas.
+- **Backup da conta:** leva a Configurações › Exportar dados.
+
+**Cartão:** o Frivo guarda só a bandeira e os 4 últimos dígitos (`cartao_bandeira` e `cartao_final`, este com no máximo
+4 caracteres no banco). O cartão novo é informado na página do Asaas, ao pagar a fatura.
+
+SQL: `prisma/sql/2027-07-05_assinatura_plano_e_faturamento.sql`, 5 colunas novas, antes do deploy.
+
 ## Prints
 
 Em `prints/`, nas larguras de 390 e 1440. Os de "antes" foram tirados do master e os de "depois", do QA local com o
@@ -256,3 +280,13 @@ Cancelamento pela empresa (`depois-empresa-*`):
 - `reativar`: a confirmação com o valor e o próximo vencimento;
 - `reativada`: a tela depois de reativar;
 - `cancelada-painel`: o aviso no resumo do dono e a linha com "pela empresa" e o motivo.
+
+Plano e faturamento em abas (`depois-plano-*`, dado fictício):
+
+- `resumo`, `mudar`, `alterar-forma`: em dia no cartão, com cupom; os planos abertos; a janela da forma de pagamento;
+- `historico`, `historico-acoes`, `fatura`: a lista, o menu Ações e a fatura aberta em "Ver";
+- `dados`, `dados-editar`: os dados de faturamento e a edição;
+- `backup`: o atalho para a exportação completa;
+- `teste`, `em-atraso`: o Resumo no teste grátis e com a fatura vencida.
+
+Os prints `depois-assinatura-*` e `depois-cupom-*` são da tela antes das abas.

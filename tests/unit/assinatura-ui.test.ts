@@ -262,6 +262,14 @@ describe("Plano e faturamento em quatro abas", () => {
     expect(div.querySelector("[data-planos]")).toBeNull();
   });
 
+  it("fatura vencida do período: Valor pago diz Em aberto e o botão Pagar aparece", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: { ...emDia(), hoje: "2027-02-08", rotulo: "Em atraso", estado: estado({ fase: "CARENCIA" }) as any,
+      cobrancas: [{ ...aberta, situacao: "VENCIDA" }, paga], resumo: { ...emDia().resumo, periodo: aberta.periodo, valorPagoCentavos: null } } }));
+    expect(div.querySelector("[data-valor-pago]")?.textContent).toBe("Valor pagoEm aberto");
+    expect(nb(div.querySelector("[data-pagar-agora]")?.textContent)).toContain("Pagar R$ 149,90");
+  });
+
   it("Alterar a forma: o mesmo cartão leva à página do Asaas; outra forma salva no plano atual", async () => {
     const div = await abrir();
     await clicar(div.querySelector("[data-alterar-forma]"));
