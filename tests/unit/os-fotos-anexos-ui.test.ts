@@ -342,16 +342,16 @@ describe("adicionar foto", () => {
 
   it("documento: o servidor recusa → toast de erro; aceita → entra em Documentos", async () => {
     await montar();
-    respostas["POST /api/ordens/os1/anexos"] = { status: 400, corpo: { erro: "Tipo de arquivo não permitido." } };
     await anexar($('input[aria-label="Arquivo do documento"]'), new File(["x"], "virus.exe", { type: "application/octet-stream" }));
     expect(chamadas).toEqual([]); // recusado antes de enviar
     expect(txt($("[data-envio-falha]"))).toBe("“virus.exe”: Tipo de arquivo não permitido. Envie PDF, DOC, XLS ou imagem (JPG, PNG, WEBP).");
+    respostas["POST /api/ordens/os1/anexos"] = { status: 400, corpo: { erro: "Tipo de arquivo não permitido." } };
     await anexar($('input[aria-label="Arquivo do documento"]'), new File(["%PDF-1.7"], "laudo.pdf", { type: "application/pdf" }));
     expect($$("[data-envio-falha]").map(txt)).toEqual(["“laudo.pdf”: Tipo de arquivo não permitido."]);
     respostas["POST /api/ordens/os1/anexos"] = { status: 201, corpo: { tipo: "documento", documento: { id: "d2", nome: "orcamento.xlsx", tipo: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", tamanho: 4096, legenda: null, enviadoPor: "Ana Souza", enviadoEm: "2026-10-26T12:00:00.000Z", src: "/doc/d2?inline=1", baixar: "/doc/d2" } } };
     await anexar($('input[aria-label="Arquivo do documento"]'), new File([new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])], "orcamento.xlsx"));
     expect($$("[data-documento]").map((d) => d.getAttribute("data-documento"))).toEqual(["d2", "d1"]);
-    expect(avisos.toast).toHaveBeenCalledWith("Documento “orcamento.xlsx” adicionado.");
+    expect(avisos.toast).toHaveBeenCalledWith("“orcamento.xlsx” adicionado.");
   });
 });
 

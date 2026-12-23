@@ -346,4 +346,23 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     expect(r.status).toBe(200);
     expect(r.json).toMatchObject({ ok: true, empresas: 1 });
   });
+
+  it("lembrete programado na renegociação: sai com a régua desligada, uma vez só, no dia combinado; nunca depois de vencer, nem para cliente fora", async () => {
+    const cr = (id: string, atraso: number, x: Record<string, unknown> = {}) => ({
+      id, empresaId: "e2", clienteId: "k9", numero: `P-${id}`, descricao: `Renegociação ${id}`, valor: 100, status: "A_RECEBER", dataVencimento: venc(atraso), lembreteDiasAntes: 5, ...x,
+    });
+    await prisma.cliente.create({ data: { id: "k9f", empresaId: "e2", nome: "Fora", cpfCnpj: "77777777000177", emailsFaturamento: ["f@x.com"], reguaCobrancaAtiva: false } });
+    await prisma.contaReceber.createMany({ data: [
+      cr("pr1", -5), cr("pr2", -6), cr("pr3", 1), cr("pr4", -5, { clienteId: "k9f" }), cr("pr5", -5, { status: "RECEBIDO", valorRecebido: 100 }), cr("pr6", 0, { lembreteDiasAntes: 0 }),
+      cr("pr7", -5, { lembreteDiasAntes: null }),
+    ] });
+    expect((await srv.processarReguaCobranca({ empresaId: "e2" })).enviados).toBe(2);
+    expect(await lembretes("pr1")).toEqual(["-5 ENVIADO"]);
+    expect(await lembretes("pr6")).toEqual(["0 ENVIADO"]);
+    for (const id of ["pr2", "pr3", "pr4", "pr5", "pr7", "cr9"]) expect(await lembretes(id), id).toEqual([]);
+    expect(await eventos("pr1")).toHaveLength(1);
+    expect((await srv.processarReguaCobranca({ empresaId: "e2" })).enviados).toBe(0); // rodou de novo: não repete
+    expect((await srv.processarReguaCobranca({ empresaId: "e2", agora: new Date(Date.now() + DIA_MS) })).enviados).toBe(1); // amanhã, a pr2
+    expect(await lembretes("pr2")).toEqual(["-5 ENVIADO"]);
+  });
 });

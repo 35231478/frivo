@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 import { RelatoriosDaMedicaoSecoes } from "@/components/medicao/relatorios-da-medicao";
 import { relatoriosDaMedicao } from "@/lib/medicao-relatorios-server";
+import { EstiloFolha } from "@/components/documento/estilo-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { metadataImpressaoMedicao } from "@/lib/impressao/titulo-arquivo-server";
 import { abertaPeloPortal } from "@/lib/portal/fatura-portal";
@@ -40,10 +41,7 @@ export default async function ImprimirMedicaoPage({ params, searchParams }: { pa
 
   return (
     <>
-      <style>{`
-        @page { size: A4; margin: 1.5cm; }
-        @media print { html, body { background: white !important; } .print-hide { display: none !important; } }
-      `}</style>
+      <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0 space-y-6">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
           <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} />

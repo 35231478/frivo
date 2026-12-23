@@ -5,10 +5,13 @@ import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { estadoDaOpcao, linhasDoChipOs, ROTULO_ESTADO_OS, ROTULO_SEM_OS, type EstadoOsChat, type OsDoDia } from "@/lib/chat/regras";
 
-/** D2: o ponto do estado — cheio em andamento, vazado na pausada; a fazer e concluída, sem ponto */
-function PontoOs({ estado, className }: { estado: EstadoOsChat; className?: string }) {
+/**
+ * D2: o ponto do estado — cheio em andamento, vazado na pausada; a fazer e concluída, sem ponto. As cores são as do
+ * resto do app (A18): verde em andamento, cinza parada. `escuro`: sobre o chip escolhido.
+ */
+function PontoOs({ estado, escuro, className }: { estado: EstadoOsChat; escuro?: boolean; className?: string }) {
   if (estado !== "EM_ANDAMENTO" && estado !== "PAUSADA") return null;
-  return <span className={cn("inline-block w-2 h-2 shrink-0 rounded-full", estado === "EM_ANDAMENTO" ? "bg-atencao" : "border-2 border-atencao", className)} aria-hidden data-ponto-os={estado} />;
+  return <span className={cn("inline-block w-2 h-2 shrink-0 rounded-full", estado === "EM_ANDAMENTO" ? (escuro ? "bg-success-300" : "bg-success-600") : cn("border-2", escuro ? "border-white/75" : "border-ink-subtle"), className)} aria-hidden data-ponto-os={estado} />;
 }
 
 /**
@@ -69,10 +72,10 @@ export function SeletorOs({ opcoes, valor, onValor, buscar }: {
               data-os-opcao={o.osId} data-em-andamento={o.emAndamento || undefined} data-estado-os={estado}
               aria-label={[linha1, linha2, ROTULO_ESTADO_OS[estado].toLowerCase()].filter(Boolean).join(" · ")}>
               <span className="flex items-center gap-1 min-w-0">
-                <PontoOs estado={estado} />
+                <PontoOs estado={estado} escuro={ativo} />
                 <span className="truncate text-xs font-semibold" data-chip-linha1>{linha1}</span>
               </span>
-              {linha2 && <span className={cn("block truncate text-[11px] leading-tight", ativo ? "text-white/85" : "text-ink-muted")} data-chip-linha2>{linha2}</span>}
+              {linha2 && <span className={cn("block truncate text-xs leading-tight", ativo ? "text-white/85" : "text-ink-muted")} data-chip-linha2>{linha2}</span>}
             </button>
           );
         })}
@@ -86,7 +89,7 @@ export function SeletorOs({ opcoes, valor, onValor, buscar }: {
         )}
       </div>
       {estadoEscolhida && estadoEscolhida !== "A_FAZER" && (
-        <p className="flex items-center gap-1 px-1 text-[11px] text-ink-subtle" data-legenda-em-andamento data-selo-estado-os={estadoEscolhida}>
+        <p className="flex items-center gap-1 px-1 text-xs text-ink-subtle" data-legenda-em-andamento data-selo-estado-os={estadoEscolhida}>
           <PontoOs estado={estadoEscolhida} /> {ROTULO_ESTADO_OS[estadoEscolhida]}
         </p>
       )}

@@ -5,11 +5,11 @@
  * subiu, é a gravada; recusada pelo servidor, "Não enviada" com o motivo (e Refazer). Vale a op mais nova da fila.
  */
 export const TIPO_OP_ASSINATURA = "minhaAssinatura";
-export const ROTULO_NO_APARELHO = "No aparelho";
+export const ROTULO_NO_APARELHO = "No celular";
 export const ROTULO_NAO_ENVIADA = "Não enviada";
 export const MSG_SALVA = "Assinatura salva.";
-export const MSG_GUARDADA = "Assinatura guardada no aparelho: sobe quando houver sinal.";
-export const MSG_NAO_GUARDADA = "A assinatura não pôde ser guardada no aparelho. Assine de novo.";
+export const MSG_GUARDADA = "Assinatura guardada no celular: sobe quando houver sinal.";
+export const MSG_NAO_GUARDADA = "A assinatura não pôde ser guardada no celular. Assine de novo.";
 export const MSG_RECUSADA = "Recusada pelo servidor.";
 
 export interface AssinaturaNaFila {

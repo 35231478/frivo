@@ -553,5 +553,49 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
         await prisma.pmoc.update({ where: { id: "pRT" }, data: { ativo: false } });
       }
     });
+
+    it("D-29: a OS do mês muda depois da aprovação: a tela e o PDF dizem quando e o quê; aprovar de novo limpa", async () => {
+      await prisma.tecnico.create({ data: { id: "tRT2", empresaId: "e1", nome: "Eng. Lia (fictícia)", cpf: "rt2", telefone: "1", email: "rt2@x.test" } });
+      await prisma.equipamento.create({ data: { id: "qAlt", empresaId: "e1", unidadeId: "u3", tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca", modelo: "Alt" } });
+      await prisma.pmoc.create({ data: { id: "pAlt", empresaId: "e1", clienteId: "c2", unidadeId: "u3", nome: "PMOC pAlt", dataInicio: dia("2027-01-01"), dataExpiracao: dia("2027-12-31"), status: "PUBLICADO", responsavelTecnicoId: "tRT2", rtNome: "Eng. Lia (fictícia)",
+        equipamentos: { create: { equipamentoId: "qAlt" } }, cronograma: { create: { id: "crAlt", tipoOsId: "to1", dataInicio: dia("2027-01-10"), diaExecucao: 10 } } } });
+      await prisma.ordemServico.create({ data: { id: "osAlt", empresaId: "e1", numero: "OS-900", clienteId: "c2", criadoPorId: "uA", descricao: "Preventiva", status: "CONCLUIDA",
+        atividades: { create: { id: "atAlt", empresaId: "e1", titulo: "Visita", status: "CONCLUIDA", tecnicoId: "tRT2", dataAgendada: new Date("2027-02-10T15:00:00Z"), equipamentos: { create: { equipamentoId: "qAlt", feito: true, feitoEm: new Date("2027-02-10T16:00:00Z") } } } } } });
+      await prisma.pmocExecucao.create({ data: { pmocId: "pAlt", cronogramaId: "crAlt", equipamentoId: "qAlt", periodo: "2027-02", dataPrevista: dia("2027-02-10"), ordemServicoId: "osAlt" } });
+      sessao.atual = { user: { id: "uA", name: "Ana", email: "a@x.test", empresaId: "e1", role: "ADMIN", permissoes: TOTAIS, tecnicoId: "tRT2" } };
+      const mes = { mes: "2027-02" };
+      const ver = async () => (await rota("pmocs/[id]/aprovacao", "GET", { id: "pAlt" })).json.aprovacoes[0].alterado;
+      const { gerarRelatorioMensal } = await import("@/lib/pmoc-relatorio-mensal-server");
+      const pdf = async () => { const r: any = await gerarRelatorioMensal({ id: "pAlt", empresaId: "e1" }, "2027-02", new Date(), null); expect(r.pdf.bytes.length).toBeGreaterThan(1000); return r.modelo.assinaturas.alteracao; };
+      try {
+        expect((await rota("pmocs/[id]/aprovacao", "POST", { id: "pAlt" }, mes)).status).toBe(200);
+        expect(await ver()).toBeNull();
+        expect(await pdf()).toBeNull();
+        // dois dias depois o escritório muda a observação do equipamento, com registro no histórico da OS
+        vi.setSystemTime(new Date("2027-03-12T15:00:00Z"));
+        await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: "atAlt" }, data: { observacao: "Filtro trocado" } });
+        await prisma.osHistorico.create({ data: { ordemServicoId: "osAlt", usuarioId: "uA", acao: "Atividade editada", criadoEm: new Date() } });
+        // um envio posterior não muda a data da alteração
+        vi.setSystemTime(new Date("2027-03-14T15:00:00Z"));
+        await prisma.osHistorico.create({ data: { ordemServicoId: "osAlt", usuarioId: "uA", acao: "Relatório enviado ao cliente", criadoEm: new Date() } });
+        const esperado = { titulo: "Alterado depois da aprovação em 12/03.", mudancas: [expect.stringMatching(/^OS-900, .*Alt.*: observação do técnico alterada$/)] };
+        expect(await ver()).toEqual(esperado);
+        expect(await pdf()).toEqual(esperado);
+        // aprovar de novo, em um pedido: a trilha diz o que mudou e o aviso some
+        expect((await rota("pmocs/[id]/aprovacao", "POST", { id: "pAlt" }, mes)).status).toBe(200);
+        expect(await ver()).toBeNull();
+        expect(await pdf()).toBeNull();
+        const trilha = await prisma.pmocHistorico.findMany({ where: { pmocId: "pAlt" }, orderBy: { criadoEm: "asc" } });
+        expect(trilha.map((t: any) => t.acao)).toEqual(["Aprovou o mês", "Aprovou de novo o mês"]);
+        expect(trilha[1].detalhes).toContain("observação do técnico alterada");
+        // aprovação de antes desta regra (sem o conteúdo): segue aprovada, sem comparar
+        await prisma.$executeRaw`UPDATE pmoc_aprovacoes_mes SET conteudo = NULL WHERE pmoc_id = 'pAlt'`;
+        await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: "atAlt" }, data: { observacao: null } });
+        expect(await ver()).toBeNull();
+      } finally {
+        await prisma.pmoc.update({ where: { id: "pAlt" }, data: { ativo: false } });
+        vi.setSystemTime(AGORA);
+      }
+    });
   });
 });

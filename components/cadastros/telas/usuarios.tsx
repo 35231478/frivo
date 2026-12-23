@@ -33,6 +33,8 @@ export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [] }: { usuarioA
               <span className="flex items-center gap-1.5 flex-wrap">
                 <span className="font-medium">{u.nome}</span>
                 {u.id === usuarioAtualId && <span className="text-[10px] font-medium bg-surface-alt text-ink-muted border border-surface-border px-2 py-0.5 rounded-full">acesso atual</span>}
+                {/* Quem ainda não aceitou o convite aparece como Pendente, sem procurar na coluna do acesso */}
+                {u.ativo && !u.ultimoAcesso && <span data-usuario-pendente><StatusPill tom="atencao" tamanho="sm">Pendente</StatusPill></span>}
               </span>
               <span className="block text-xs text-ink-subtle truncate">{u.email}</span>
             </span>

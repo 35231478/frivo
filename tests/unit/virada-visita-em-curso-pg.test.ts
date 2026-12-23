@@ -189,4 +189,70 @@ describe.skipIf(!URL_PG)("Visita em curso na virada (PostgreSQL real)", () => {
     const { total } = await naAgenda("2026-12-31", "semanal");
     expect(total).toBe(1);
   });
+
+  /** Onde a visita e a OS aparecem como atrasadas, tela por tela */
+  async function atrasos(hoje: string, vespera: string) {
+    const agora = new Date();
+    const { dadosAtencao } = await import("@/lib/dashboard/visao-geral-server");
+    const { dadosOperacional } = await import("@/lib/dashboard/dados");
+    const { contarAlertasPrazos } = await import("@/lib/prazo-server");
+    const { carregarAtividades } = await import("@/lib/atividades/lista-server");
+    const { carregarListaOs } = await import("@/lib/os/lista-server");
+    const { relatorioCumprimento } = await import("@/lib/prazos/cumprimento-server");
+    const { GET } = await import("@/app/api/ordens/export/route");
+    comoGestor();
+    const at = await dadosAtencao("e1", quem, agora);
+    const lista: any = await carregarListaOs("e1", { prazo: "atrasadas", periodo: "todos" }, agora, quem);
+    const todas: any = await carregarListaOs("e1", { periodo: "todos" }, agora, quem);
+    const csv = await (await GET(new NextRequest("http://localhost/api/ordens/export?periodo=todos"))).text();
+    return {
+      painel: at.atrasadas, maiorAtraso: at.maiorAtraso,
+      operacional: (await dadosOperacional("e1", agora)).atrasadas,
+      sino: (await contarAlertasPrazos("e1")).atendimentosAtraso,
+      atividades: (await carregarAtividades("e1", { atrasadas: "1" }, agora, quem)).total,
+      listaDeOs: lista.total,
+      seloDaLista: todas.linhas.filter((l: any) => l.prazoSituacao === "ATRASADO").length,
+      planilha: (csv.match(/Atrasada \d+ dia/g) ?? []).length,
+      relatorio: (await relatorioCumprimento("e1", {}, agora)).linhas.filter((l) => l.execucao === "DESCUMPRIDO").length,
+      agenda: (await naAgenda(hoje, "mensal", vespera)).cartoes.filter((c) => c.atrasada).length,
+    };
+  }
+  const EM_TODAS = (n: number) => ({
+    painel: n, maiorAtraso: n, operacional: n, sino: n, atividades: n, listaDeOs: n, seloDaLista: n, planilha: n, relatorio: n, agenda: n,
+  });
+  /** A OS prevista para o dia da visita, como o sistema grava ao agendar */
+  const prevista = (id: string, dia: string, dados: Record<string, unknown> = {}) =>
+    prisma.ordemServico.update({ where: { id: id.replace("at", "os") }, data: { previsaoConclusao: br(dia, "23:00"), ...dados } });
+
+  it.each([VIRADAS[0], VIRADAS[3]])("virada %s: a visita em andamento, pausada ou com chegada não conta como atrasada em tela nenhuma; a que não começou, sim", async (_nome, vespera, hoje) => {
+    const andamento = await visita(vespera, { status: "EM_ANDAMENTO", iniciadaEm: br(vespera, "23:50") });
+    const pausada = await visita(vespera, { status: "EM_ANDAMENTO", iniciadaEm: br(vespera, "23:50") });
+    await pausa(pausada, vespera);
+    const chegou = await visita(vespera);
+    await chegada(chegou, vespera);
+    for (const id of [andamento, pausada, chegou]) await prevista(id, vespera);
+    vi.setSystemTime(br(hoje, "00:02"));
+    expect(await atrasos(hoje, vespera)).toEqual(EM_TODAS(0));
+
+    await prevista(await visita(vespera), vespera); // ninguém foi
+    await chegada(`at${n}`, vespera, "A_CAMINHO"); // saiu e não chegou: não começou
+    expect(await atrasos(hoje, vespera)).toEqual(EM_TODAS(1));
+  });
+
+  it("o prazo próprio da OS é compromisso: vencido, atrasa mesmo com a visita em andamento", async () => {
+    const id = await visita("2026-12-30", { status: "EM_ANDAMENTO", iniciadaEm: br("2026-12-30", "23:50") });
+    await prevista(id, "2026-12-30", { prazoExecucao: diaCivilDeChave("2026-12-30") });
+    vi.setSystemTime(br("2026-12-31", "00:02"));
+    expect(await atrasos("2026-12-31", "2026-12-30")).toMatchObject({ painel: 0, atividades: 0, operacional: 1, sino: 1, listaDeOs: 1, seloDaLista: 1, relatorio: 1 });
+  });
+
+  it("chegada antiga sem início volta a contar; a não concluída com prazo vencido também", async () => {
+    const antiga = await visita("2026-12-28");
+    await chegada(antiga, "2026-12-28");
+    await prevista(antiga, "2026-12-28");
+    const nao = await visita("2026-12-30", { dataAgendada: null, prazo: diaCivilDeChave("2026-12-30") });
+    await chegada(nao, "2026-12-30");
+    vi.setSystemTime(br("2026-12-31", "00:02"));
+    expect(await atrasos("2026-12-31", "2026-12-30")).toMatchObject({ painel: 2, atividades: 2, sino: 1, listaDeOs: 1 });
+  });
 });

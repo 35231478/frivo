@@ -11,13 +11,17 @@ import { CumprimentoClient } from "@/components/prazos/cumprimento-client";
 import { relatorioCumprimento } from "@/lib/prazos/cumprimento-server";
 import { comparaNatural } from "@/lib/utils";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { URL_RELATORIOS_OPERACIONAIS } from "@/lib/relatorios-operacional/abas";
 
 export const metadata: Metadata = { title: "Cumprimento de prazos" };
 
 const AJUDA =
   "Como andou o cumprimento do que foi prometido no período: o prazo de atendimento do contrato (comparecer e resolver) e o prazo de execução da OS. O período olha a abertura do chamado — sem chamado, a abertura da OS.";
 
-/** `voltar=relatorios`: aberta pela página Relatórios (a seta volta para ela; os filtros e o Limpar mantêm o parâmetro) */
+/**
+ * `voltar=relatorios`: aberta pela página Relatórios do Financeiro; `voltar=operacional`: pelos Relatórios do Operacional
+ * (a seta volta para ela; os filtros e o Limpar mantêm o parâmetro)
+ */
 type SP = { clienteId?: string; contratoId?: string; periodo?: string; mes?: string; de?: string; ate?: string; ref?: string; voltar?: string };
 
 /**
@@ -45,6 +49,9 @@ export default async function CumprimentoPage({ searchParams }: { searchParams: 
     prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true }, orderBy: { numero: "desc" } }),
   ]);
 
+  const volta = sp.voltar === "relatorios" ? { href: URL_RELATORIOS, rotulo: "Relatórios" }
+    : sp.voltar === "operacional" ? { href: URL_RELATORIOS_OPERACIONAIS, rotulo: "Relatórios" } : { href: "/ordens", rotulo: "Ordens de serviço" };
+
   // O PDF é o retrato desta tela: os mesmos parâmetros, na mesma ordem
   const params = new URLSearchParams();
   for (const k of Object.keys(PARAMS_PERIODO)) { const v = (sp as Record<string, string | undefined>)[k]; if (v) params.set(k, v); }
@@ -53,8 +60,8 @@ export default async function CumprimentoPage({ searchParams }: { searchParams: 
 
   return (
     <div className="space-y-3">
-      <Link href={sp.voltar === "relatorios" ? URL_RELATORIOS : "/ordens"} aria-label="Voltar" data-voltar className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink">
-        <ArrowLeft className="w-4 h-4" /> {sp.voltar === "relatorios" ? "Relatórios" : "Ordens de serviço"}
+      <Link href={volta.href} aria-label="Voltar" data-voltar className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink">
+        <ArrowLeft className="w-4 h-4" /> {volta.rotulo}
       </Link>
       <ListaUrl chave="cumprimento-prazos" qAtual="">
         <CumprimentoClient

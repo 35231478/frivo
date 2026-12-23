@@ -25,6 +25,25 @@ export async function versaoFotoDoUsuario(empresaId: string, usuarioId: string):
   return v ? new Date(v).getTime() : null;
 }
 
+/**
+ * O endereço da foto de cada usuário pedido que tem foto (o Histórico da OS mostra quem fez). Uma leitura só, sem o base64;
+ * a foto sai de /api/usuarios/:id/avatar, com a mesma regra (a do login ou a da ficha com o mesmo e-mail).
+ */
+export async function fotosDosUsuarios(empresaId: string, ids: readonly string[]): Promise<Map<string, string>> {
+  const unicos = [...new Set(ids)];
+  if (!unicos.length) return new Map();
+  const linhas = await prisma.$queryRaw<{ id: string; versao: Date | null }[]>`
+    SELECT u.id, CASE
+      WHEN u.avatar IS NOT NULL AND u.avatar <> '' THEN u.atualizado_em
+      ELSE (SELECT MAX(t.atualizado_em) FROM tecnicos t
+             WHERE t.empresa_id = u.empresa_id AND t.email IS NOT NULL AND lower(t.email) = lower(u.email)
+               AND t.avatar IS NOT NULL AND t.avatar <> '')
+    END AS versao
+    FROM usuarios u
+    WHERE u.id = ANY(${unicos}) AND u.empresa_id = ${empresaId}`;
+  return new Map(linhas.filter((l) => l.versao).map((l) => [l.id, `/api/usuarios/${l.id}/avatar?v=${new Date(l.versao!).getTime()}`]));
+}
+
 /** O endereço da foto do usuário, ou null (as telas mostram as iniciais) */
 export async function fotoDoUsuarioPorEndereco(empresaId: string, usuarioId: string): Promise<string | null> {
   const v = await versaoFotoDoUsuario(empresaId, usuarioId);

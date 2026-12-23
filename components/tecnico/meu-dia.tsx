@@ -5,7 +5,9 @@ import { baixarMeuDia, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { HREF_EU_ATENDO } from "@/lib/implantacao/primeiros-passos";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, textoPrazoApp } from "@/lib/tecnico/linha-os";
@@ -175,7 +177,18 @@ function useGuardados(ids: string[]): Map<string, Guardado> {
 
 /** Varredura g1-50: o porquê do "não está ligado a um técnico ativo" (o único aviso das listas), no (i) */
 export const PORQUE_SEM_TECNICO = "O app liga o login ao colaborador pelo mesmo e-mail do cadastro de Colaboradores. O escritório confere esse cadastro.";
-function AvisoDaLista({ aviso, ...dados }: { aviso: string } & Record<`data-${string}`, string | boolean | undefined>) {
+function AvisoDaLista({ aviso, euAtendo, ...dados }: { aviso: string; euAtendo?: boolean } & Record<`data-${string}`, string | boolean | undefined>) {
+  // Quem administra e também atende (a empresa de uma pessoa só) não tem escritório com quem falar: faz a própria ficha
+  if (euAtendo) {
+    return (
+      <div className="rounded-card bg-surface-alt border border-surface-border p-4 space-y-3 text-sm text-ink" {...dados}>
+        <p>Este login ainda não é de um colaborador.{" "}<Dica rotulo="Por quê" lado="esquerda" texto={PORQUE_SEM_TECNICO} /></p>
+        <Link href={HREF_EU_ATENDO} className="inline-flex items-center min-h-11 px-4 rounded-lg bg-primary-600 text-white font-semibold" data-eu-atendo>
+          Cadastrar como colaborador
+        </Link>
+      </div>
+    );
+  }
   return (
     <p className="rounded-card bg-surface-alt border border-surface-border p-4 text-sm text-ink" {...dados}>
       {aviso}{" "}<Dica rotulo="Por quê" lado="esquerda" texto={PORQUE_SEM_TECNICO} />
@@ -185,6 +198,8 @@ function AvisoDaLista({ aviso, ...dados }: { aviso: string } & Record<`data-${st
 
 interface RespostaMeuDia {
   tecnico: { id: string; nome: string } | null; aviso?: string; dia: string | null; atividades: CartaoTela[]; anteriores: CartaoTela[];
+  /** Empresa nova: quem administra pode fazer a própria ficha de colaborador (só sem técnico) */
+  euAtendo?: boolean;
   /** Atividade esquecida em andamento: limite da empresa e jornada (ausente em listas antigas) */
   andamento?: DadosAndamento;
   /** D9 — as OS que o escritório tirou do dia (dos ids que o aparelho tinha); ausente em listas antigas */
@@ -213,7 +228,7 @@ function AvisoAparelho({ baixadoEm, doAparelho, onAtualizar, atualizando }: { ba
   return (
     <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
       {/* Sem sinal (ou servidor fora): diz que a lista é a que ficou guardada, e de que horas */}
-      <span data-origem={doAparelho && baixadoEm ? "aparelho" : undefined}>{baixadoEm ? `${doAparelho ? "Guardado no aparelho, atualizado" : "Atualizado"} às ${horaBaixada(baixadoEm)}` : ""}</span>
+      <span data-origem={doAparelho && baixadoEm ? "aparelho" : undefined}>{baixadoEm ? `${doAparelho ? "Guardado no celular, atualizado" : "Atualizado"} às ${horaBaixada(baixadoEm)}` : ""}</span>
       <button type="button" onClick={onAtualizar} disabled={atualizando} className="inline-flex items-center gap-1 font-semibold text-primary-700 px-2 py-1 touch-target">
         <RefreshCw className={cn("w-3.5 h-3.5", atualizando && "animate-spin")} aria-hidden /> Atualizar
       </button>
@@ -381,16 +396,17 @@ export function MeuDia() {
   useRestaurarRolagem(!!r);
   const cartao = (c: CartaoTela) => ({ c, fila, guardado: guardados.get(c.atividadeId), listaEm: r?.baixadoEm, comentariosNovos: comentarios.get(c.atividadeId) });
   return (
-    <div className="space-y-4 pb-20" data-vista="dia">
+    <div className="space-y-4 pb-4" data-vista="dia">
       <IndicadorPuxar puxado={puxar.puxado} atualizando={puxar.atualizando} />
-      <CabecalhoInicio contador={contador} />
+      {/* O "+" na linha do "Hoje": Nova OS, Escanear etiqueta e Lançar despesa. Nada flutua sobre os botões da lista */}
+      <CabecalhoInicio contador={contador} acao={d && d.tecnico && <BotaoMais atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />} />
       {depoisDoTitulo && <div className="empty:hidden [&>[data-atalho-checklist]]:mb-0">{depoisDoTitulo}</div>}
       {/* Só sem internet, com a lista velha ou com gravação que não subiu */}
       <AvisoConexaoInicio lista={r} onTentar={carregar} atualizando={atualizando} />
 
       {!r && <EsqueletoInicio />}
       {r && !d && <SemNadaGuardado oQue="o seu dia" erro={r.erro} semSinal={motor?.atual.situacao === "offline"} onTentar={carregar} atualizando={atualizando} />}
-      {d?.aviso && <AvisoDaLista aviso={d.aviso} data-aviso />}
+      {d?.aviso && <AvisoDaLista aviso={d.aviso} euAtendo={d.euAtendo} data-aviso />}
 
       {/* D11: o outro aparelho ainda tem gravação sem enviar · D9: o que o escritório tirou do dia (até "Entendi") */}
       {d && d.tecnico && <AvisoOutroAparelho outro={r?.doAparelho ? null : d.outroAparelho} />}
@@ -430,9 +446,6 @@ export function MeuDia() {
           {g.encerradas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
         </SecaoInicio>
       )}
-
-      {/* O "+" acima da barra de baixo: Escanear etiqueta e Lançar despesa (no lugar da fileira do topo) */}
-      {d && d.tecnico && <BotaoMais atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />}
     </div>
   );
 }
@@ -518,7 +531,7 @@ function FaixaSemana({ hoje, contagem, de, ate }: { hoje: string; contagem: Read
                 x.hoje ? "bg-primary-800 text-white" : x.os ? "text-ink active:bg-surface-alt" : "text-ink-subtle")}>
               <span className={cn("text-xs", x.hoje ? "text-white/80" : x.os ? "text-ink-muted" : "")}>{x.sigla}</span>
               <span className={cn("text-base", x.os || x.hoje ? "font-bold" : "font-medium")}>{x.numero}</span>
-              <span className={cn("text-[11px] font-semibold", x.hoje ? "text-white/80" : "text-ink-muted")}>{x.os ? `${x.os} OS` : " "}</span>
+              <span className={cn("text-xs font-semibold", x.hoje ? "text-white/80" : "text-ink-muted")}>{x.os ? `${x.os} OS` : " "}</span>
             </button>
           );
         })}
@@ -545,7 +558,7 @@ function DiasSemOs({ de, ate, dias, hoje }: { de: string; ate: string; dias: str
 /** A hora em que o trecho guardado desceu (o mesmo texto do cabeçalho), quando ele veio do aparelho */
 function GuardadoAs({ lista, ...dados }: { lista: { doAparelho: boolean; baixadoEm: number | null } } & Record<`data-${string}`, string | boolean | undefined>) {
   if (!lista.doAparelho || !lista.baixadoEm) return null;
-  return <p className="px-1 text-xs text-ink-muted" {...dados}>Guardado no aparelho, atualizado às {horaBaixada(lista.baixadoEm)}</p>;
+  return <p className="px-1 text-xs text-ink-muted" {...dados}>Guardado no celular, atualizado às {horaBaixada(lista.baixadoEm)}</p>;
 }
 
 /**

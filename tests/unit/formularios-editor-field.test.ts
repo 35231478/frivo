@@ -119,12 +119,42 @@ async function abrirTela() {
 describe("Formulários no padrão do Field: a lista", () => {
   it("colunas Nome, Visibilidade, Perguntas, Criado em e Última atualização; Público e Interno à vista", async () => {
     await abrirTela();
-    const cab = $$("[data-tabela-pro='config-formularios'] thead th").map(txt).filter(Boolean).slice(0, 5);
-    expect(cab).toEqual(["Nome", "Visibilidade", "Perguntas", "Criado em", "Última atualização"]);
+    const cab = $$("[data-tabela-pro='config-formularios'] thead th").map(txt).filter(Boolean).slice(0, 6);
+    expect(cab).toEqual(["Selecionar", "Nome", "Visibilidade", "Perguntas", "Criado em", "Última atualização"]);
     expect(txt($("[data-formulario='f2'] [data-visibilidade]"))).toBe("Interno");
     expect(txt($("[data-formulario='f1'] [data-visibilidade]"))).toBe("Público");
     expect(txt($("[data-formulario='f1']"))).toContain("01/12/2026");
     expect(txt($("[data-formulario='f1']"))).toContain("20/12/2026");
+  });
+
+  it("o clique na linha abre o formulário (como no Field)", async () => {
+    await abrirTela();
+    await clicar($("[data-formulario='f1'] td:nth-child(2)"));
+    expect(txt(gaveta())).toContain("Preventiva split");
+  });
+
+  it("25 por página; marcar a página e arquivar em lote pede confirmação e tira só o que o servidor aceitou", async () => {
+    const muitos = Array.from({ length: 27 }, (_, i) => ({ ...F1, id: `m${i + 1}`, nome: `Modelo ${String(i + 1).padStart(2, "0")}` }));
+    respostas["GET /api/formularios"] = { status: 200, corpo: muitos };
+    respostas["DELETE /api/formularios/m27"] = { status: 500, corpo: { erro: "x" } };
+    await abrirTela();
+    expect(linhas()).toHaveLength(25);
+    expect(txt($("[data-paginacao-field] [data-faixa]"))).toBe("1 - 25 de 27");
+    expect($("[data-marcados]")).toBeNull();
+    await clicar($("[data-pagina-ir='proxima']"));
+    expect(linhas()).toEqual(["m26", "m27"]);
+    await clicar($("[data-selecao-pagina]"));
+    expect(txt($("[data-marcados]"))).toContain("2 selecionados");
+    // sem o host dos avisos em volta, a confirmação é a do navegador
+    const confirma = vi.fn(() => false);
+    window.confirm = confirma;
+    await clicar($("[data-arquivar-marcados]"));
+    expect(gravacoes()).toHaveLength(0);
+    confirma.mockReturnValue(true);
+    await clicar($("[data-arquivar-marcados]"));
+    expect(confirma).toHaveBeenCalledTimes(2);
+    expect(gravacoes().map((c) => `${c.metodo} ${c.url}`)).toEqual(["DELETE /api/formularios/m26", "DELETE /api/formularios/m27"]);
+    expect(linhas()).toEqual(["m27"]);
   });
 
   it("filtro por visibilidade; sem resultado, Limpar volta a mostrar todos", async () => {

@@ -27,6 +27,7 @@ import { Select } from "@/components/ui/select";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { camposDoZod } from "@/lib/forms/erros";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { SelectCadastroRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE, type OpcaoRt } from "@/components/cadastro-rapido/definicoes";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -40,7 +41,7 @@ import { PmocRenovar } from "@/components/pmoc/pmoc-renovar";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
 import { rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
-import { PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
+import { MesesAlterados, PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
@@ -386,7 +387,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <FileBadge className="w-5 h-5 text-primary-500 shrink-0" /> <span className="truncate">{titulo}</span>
               {pmoc && <PmocStatusSelo pmoc={pmoc} detalhe diasAviso={config?.diasAviso} />}
             </h1>
-            {pmoc && <p className="text-sm text-ink-muted">{pmoc.cliente.nomeFantasia ?? pmoc.cliente.nome} · {pmoc.unidade.nome}</p>}
+            {pmoc && <p className="text-sm text-ink-muted">{nomeExibido(pmoc.cliente)} · {pmoc.unidade.nome}</p>}
           </div>
         </div>
         {pmoc && (
@@ -468,6 +469,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           )}
         </div>
       )}
+      {pmoc?.status === "PUBLICADO" && pmoc.ativo && <MesesAlterados key={`alterados-${historicoVersao}`} pmocId={pmoc.id} aoMudar={() => setHistoricoVersao((v) => v + 1)} />}
       {/* A faixa do topo é o resumo (um erro: o texto dele; vários: "N campos para corrigir" com atalho para cada um) */}
       <div data-erro-pmoc className="empty:hidden"><ResumoDeErros /></div>
 

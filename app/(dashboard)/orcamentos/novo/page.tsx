@@ -17,8 +17,15 @@ import { noEscopo } from "@/lib/escopo/proprios-server";
 import { podeVerCusto } from "@/lib/orcamentos/estoque-margem-server";
 import { orcamentoParaOFormulario } from "@/lib/orcamentos/inicial-server";
 import { copiaDoOrcamento } from "@/lib/orcamentos/copia";
+import { tituloDoFormulario } from "@/lib/orcamentos/venda";
+import { vendaParaOFormulario } from "@/lib/orcamentos/venda-server";
+import { chaveHojeBR } from "@/lib/fuso";
 
-export const metadata: Metadata = { title: "Novo orçamento" };
+/** ?venda=avulsa|recorrente abre como venda: o título da aba também (lib/orcamentos/venda) */
+const tipoPedido = (venda?: string) => (venda === "avulsa" ? "AVULSA" as const : venda === "recorrente" ? "RECORRENTE" as const : undefined);
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ venda?: string }> }): Promise<Metadata> {
+  return { title: tituloDoFormulario("novo", tipoPedido((await searchParams).venda) ?? "ORCAMENTO") };
+}
 
 export default async function NovoOrcamentoPage({
   searchParams,
@@ -27,11 +34,12 @@ export default async function NovoOrcamentoPage({
 }) {
   const { clienteId: clientePedido, osId, conversa, ocorrencias: idsOcorrencias, retornoId, copiarDe, venda } = await searchParams;
   // "Vender" na lista de clientes (como a Nova venda do Conta Azul): ?venda=avulsa abre com Venda avulsa marcada
-  const vendaInicial = venda === "avulsa" ? "AVULSA" as const : venda === "recorrente" ? "RECORRENTE" as const : undefined;
+  const vendaInicial = tipoPedido(venda);
   const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // Sem permissão de criar: volta para a lista (o botão "Novo orçamento" já fica oculto; a API também recusa)
   if (!pode(session.user.permissoes, "orcamentos", "criar", session.user.role)) redirect("/orcamentos");
   const empresaId = session.user.empresaId;
+  const dadosVenda = await vendaParaOFormulario(empresaId, { vendedorId: session.user.id ?? null, podeTrocar: pode(session.user.permissoes, "orcamentos", "trocarVendedor", session.user.role) });
   // Frente F, item 1: "Clonar orçamento" (Mais ações do orçamento) → o construtor abre com a cópia, editável; o cliente e o
   // local podem mudar antes de criar. O original é da empresa e do escopo da pessoa ("Ver só os próprios"); fora disso,
   // abre um orçamento novo em branco
@@ -45,10 +53,11 @@ export default async function NovoOrcamentoPage({
         cobrancaMateriais: dados.padroes.cobrancaMateriais,
         responsaveisTecnicos: dados.tecnicos.map((t) => t.id),
         responsavelPadrao: dados.padroes.responsavelTecnicoId,
+        hoje: chaveHojeBR(),
       });
       return (
         <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
-          <OrcamentoForm mode="novo" {...dados} inicial={copia} copiaDe={{ id: original.inicial.id, codigo: original.inicial.codigo }} />
+          <OrcamentoForm mode="novo" venda={dadosVenda} {...dados} inicial={copia} copiaDe={{ id: original.inicial.id, codigo: original.inicial.codigo }} />
         </ProtegerSaida>
       );
     }
@@ -81,9 +90,9 @@ export default async function NovoOrcamentoPage({
     const destinatarioInicial = dados.destinatarioInicial && retorno.unidadeId ? { ...dados.destinatarioInicial, unidadeId: retorno.unidadeId } : dados.destinatarioInicial;
     return (
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
-        <OrcamentoForm mode="novo" vendaInicial={vendaInicial} {...dados} destinatarioInicial={destinatarioInicial} descricaoInicial={retorno.descricao} retornoProgramado={{ id: retorno.id, rotulo: retorno.rotulo }} />
+        <OrcamentoForm mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} {...dados} destinatarioInicial={destinatarioInicial} descricaoInicial={retorno.descricao} retornoProgramado={{ id: retorno.id, rotulo: retorno.rotulo }} />
       </ProtegerSaida>
     );
   }
-  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><OrcamentoForm mode="novo" vendaInicial={vendaInicial} conversaWhatsapp={conversaWhatsapp} {...dados} /></ProtegerSaida>;
+  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><OrcamentoForm mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} conversaWhatsapp={conversaWhatsapp} {...dados} /></ProtegerSaida>;
 }

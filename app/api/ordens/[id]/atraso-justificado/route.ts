@@ -10,6 +10,7 @@ import {
 } from "@/lib/os/prazo-execucao";
 import { haDescumprimentoParaJustificar } from "@/lib/prazos/cumprimento";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { SELECT_COMECOU } from "@/lib/os/comecou";
 
 /**
  * ATRASO JUSTIFICADO da OS: o gestor diz por que atrasou (cliente ausente, peça faltando, acesso
@@ -37,7 +38,7 @@ async function entrar(id: string) {
       id: true, status: true, prazoExecucao: true, previsaoConclusao: true, dataConclusao: true, atrasoJustificadoMotivo: true,
       // os limites do contrato: o gatilho olha os TRÊS prazos (a rota só LÊ, quem grava é lib/atendimento)
       chamadoAbertoEm: true, atendimentoComparecerAte: true, atendimentoResolverAte: true, atendimentoComparecidoEm: true,
-      atividades: { select: { status: true, prazo: true, dataAgendada: true, concluidaEm: true } },
+      atividades: { select: { ...SELECT_COMECOU, prazo: true, concluidaEm: true } },
     },
   });
   if (!os) return { resposta: NextResponse.json({ erro: "Não encontrado" }, { status: 404 }) };

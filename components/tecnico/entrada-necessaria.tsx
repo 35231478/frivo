@@ -40,7 +40,7 @@ export function EntradaNecessaria({ motor, pendentes }: { motor: MotorSync; pend
         <p className="text-sm text-ink-muted">App sem contato com o servidor há {DIAS_NOVA_ENTRADA} dias ou mais.</p>
         {total > 0 && (
           <p className="text-sm text-ink" data-guardadas={total}>
-            {total === 1 ? "1 gravação guardada no aparelho." : `${total} gravações guardadas no aparelho.`} Envio automático após a entrada.
+            {total === 1 ? "1 gravação guardada no celular." : `${total} gravações guardadas no celular.`} Envio automático após a entrada.
           </p>
         )}
         <button type="button" onClick={() => void entrar()} disabled={entrando} className={BOTAO_PRINCIPAL} data-entrar>

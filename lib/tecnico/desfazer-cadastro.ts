@@ -29,7 +29,7 @@ export const MSG_VINCULO_COM_EXECUCAO =
   "Este equipamento já tem checklist, fotos ou formulário nesta atividade: para não perder o que foi feito, marque-o como “não atendido” na execução em vez de remover.";
 export const MSG_DESFAZER_SUBINDO = "O cadastro está subindo agora. Espere sincronizar e tente de novo.";
 export const MSG_DESFAZER_GRAVACOES_SUBINDO = "Há gravações deste equipamento subindo agora. Espere sincronizar e tente de novo.";
-export const MSG_DESFEITO_APARELHO = "Cadastro desfeito: o equipamento saiu da OS e do aparelho.";
+export const MSG_DESFEITO_APARELHO = "Cadastro desfeito: o equipamento saiu da OS e do celular.";
 export const MSG_DESFEITO_SERVIDOR = "Cadastro desfeito: o equipamento sai da OS. O servidor confirma ao sincronizar.";
 export const MSG_JA_DESFEITO = "O escritório já tinha tirado este equipamento da OS.";
 export const TEXTO_CONFIRMAR_SERVIDOR =
@@ -110,6 +110,6 @@ export function planoDesfazer(r: RetratoAtividade, fila: readonly OperacaoFila[]
 
 /** O texto da confirmação */
 export function textoConfirmarDesfazer(p: Extract<PlanoDesfazer, { ok: true }>): string {
-  const junto = p.gravacoes ? ` ${p.gravacoes === 1 ? "A gravação feita nele neste aparelho sai junto." : `As ${p.gravacoes} gravações feitas nele neste aparelho saem junto.`}` : "";
-  return p.onde === "aparelho" ? `O cadastro ainda não subiu: o equipamento sai da OS e do aparelho.${junto}` : `${TEXTO_CONFIRMAR_SERVIDOR}${junto}`;
+  const junto = p.gravacoes ? ` ${p.gravacoes === 1 ? "A gravação feita nele neste celular sai junto." : `As ${p.gravacoes} gravações feitas nele neste celular saem junto.`}` : "";
+  return p.onde === "aparelho" ? `O cadastro ainda não subiu: o equipamento sai da OS e do celular.${junto}` : `${TEXTO_CONFIRMAR_SERVIDOR}${junto}`;
 }

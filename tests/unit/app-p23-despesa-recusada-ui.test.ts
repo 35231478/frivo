@@ -180,7 +180,7 @@ describe("P-23: corrigir e reenviar", () => {
     // a linha: a decidir, "Reenvio no aparelho", sem o motivo nem o reenvio; a correção comum volta a valer
     await esperarAte(() => !!$("[data-reenvio-no-aparelho]"), "reenvio no aparelho");
     expect(texto($("[data-situacao-despesa]"))).toBe("Aguardando aprovação");
-    expect(texto($("[data-reenvio-no-aparelho]"))).toBe("Reenvio no aparelho");
+    expect(texto($("[data-reenvio-no-aparelho]"))).toBe("Reenvio no celular");
     expect($("[data-motivo-recusa]")).toBeNull();
     expect($("[data-reenviar-despesa]")).toBeNull();
     expect($("[data-falar-escritorio-despesa]")).toBeNull();

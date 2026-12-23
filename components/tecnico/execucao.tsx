@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CARTAO } from "@/components/tecnico/grade";
+import { SombraRolagem } from "@/components/tecnico/sombra-rolagem";
 import { CAIXA_CARTAO, CartaoEquipamento, ListaPorBloco, MioloEquipamento } from "@/components/tecnico/cartao-equipamento";
 import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
@@ -71,7 +72,7 @@ import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { AcoesDaBarraOs, FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
 import { AtividadeConcluida } from "@/components/tecnico/atividade-concluida";
-import { destinoDoProximo, ordemNoApp, rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
+import { destinoDoProximo, ordemNoApp, rotuloCurtoEquipamento, temVariosLocais } from "@/lib/tecnico/equipamento-na-lista";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
 import { MedidasDaVistoria } from "@/components/tecnico/medidas-vistoria";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
@@ -183,7 +184,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
         <Voltar />
         <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2">
           <WifiOff className="w-8 h-8 text-ink-subtle mx-auto" />
-          <p className="font-semibold text-ink">OS fora do aparelho</p>
+          <p className="font-semibold text-ink">OS fora do celular</p>
           <p className="text-sm text-ink-muted">Abra uma vez com sinal. O Meu dia com sinal já guarda as OS do dia.</p>
         </div>
       </div>
@@ -383,7 +384,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             ADM · 2 de 6", a mesma conta do contador da aba); a sala como título, a linha curta embaixo ("Split 9.000 ·
             Consul · QR-1522") e o chip do estado à direita (components/tecnico/cartao-equipamento, um jeito só) */}
         {visiveis.length > 0 && (
-          <ListaPorBloco itens={visiveis} feitos={(itens) => contarAndamento(itens).completos}>
+          <ListaPorBloco itens={visiveis} feitos={(itens) => contarAndamento(itens).completos} comLocal={temVariosLocais(x.equipamentos)}
+            atual={proximo} aberta={!previa && !!busca.trim()}>
             {(e) => {
               const s = situacao(e);
               // COM-2B: a comissão dele no equipamento feito e completo (aguardando envio até o servidor confirmar)
@@ -421,7 +423,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
               );
               // T5: o arrasto só revela o botão; o vinculado em campo sai da OS, o previsto fica como não atendido
               const acaoArraste = previa || so ? null
-                : desvincular.regra(e).pode ? { rotulo: "Desvincular", perigo: true, onClick: () => void desvincular.pedir(e) }
+                : desvincular.regra(e).pode ? { rotulo: "Remover", perigo: true, onClick: () => void desvincular.pedir(e) }
                   : { rotulo: "Não atendido", onClick: () => setNaoAtendidoDe(e) };
               return previa ? conteudo : (
                 <LinhaArrastavel id={e.equipamento.id} acao={acaoArraste} aberta={arrastada === e.equipamento.id} cartao
@@ -645,7 +647,7 @@ function EquipamentosForaDaOs({ r, x, fila }: { r: RetratoAtividade; x: Execucao
   if (!fora.length) return null;
   async function descartar(f: (typeof fora)[number]) {
     const nome = f.titulo ?? "este equipamento";
-    const ok = await confirmar({ titulo: "Descartar o que não subiu?", mensagem: `${f.gravacoes === 1 ? "A gravação" : `As ${f.gravacoes} gravações`} de ${nome} feita${f.gravacoes === 1 ? "" : "s"} neste aparelho sai${f.gravacoes === 1 ? "" : "em"} da fila.`, perigo: true, confirmarTexto: "Descartar" });
+    const ok = await confirmar({ titulo: "Descartar o que não subiu?", mensagem: `${f.gravacoes === 1 ? "A gravação" : `As ${f.gravacoes} gravações`} de ${nome} feita${f.gravacoes === 1 ? "" : "s"} neste celular sai${f.gravacoes === 1 ? "" : "em"} da fila.`, perigo: true, confirmarTexto: "Descartar" });
     if (!ok) return;
     await motor?.descartarDoEquipamento(x.atividade.id, f.equipamentoId);
     toast("Descartado.");
@@ -655,7 +657,7 @@ function EquipamentosForaDaOs({ r, x, fila }: { r: RetratoAtividade; x: Execucao
       {fora.map((f) => (
         <div key={f.equipamentoId} className="rounded-card border border-atrasado/20 bg-atrasado-claro px-4 py-3 space-y-2 text-atrasado-texto" role="status" data-equipamento-fora-da-os={f.equipamentoId}>
           <p className="text-base font-semibold">{f.titulo ? `${semTravessao(f.titulo)} saiu da OS` : "Um equipamento saiu da OS"}</p>
-          <p className="text-sm">O escritório tirou este equipamento. {f.gravacoes === 1 ? "1 gravação dele neste aparelho não vai entrar" : `${f.gravacoes} gravações dele neste aparelho não vão entrar`}.</p>
+          <p className="text-sm">O escritório tirou este equipamento. {f.gravacoes === 1 ? "1 gravação dele neste celular não vai entrar" : `${f.gravacoes} gravações dele neste celular não vão entrar`}.</p>
           <button type="button" onClick={() => descartar(f)} data-descartar-equipamento-fora
             className="w-full rounded-card border border-atrasado/30 bg-white min-h-[48px] py-2 text-base font-semibold text-atrasado-texto touch-target">Descartar o que não subiu dele</button>
         </div>
@@ -883,7 +885,7 @@ function ListaUnidade({ r, x, feitos = new Map(), onFechar, onVincular, onCadast
     onVincular(ids, refazer);
   }
   return (
-    <Modal aberto titulo="Equipamentos da unidade" onFechar={onFechar}>
+    <Modal aberto titulo="Equipamentos do local" onFechar={onFechar}>
       <div className="space-y-3" data-lista-unidade>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" />
@@ -1281,7 +1283,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           {justificado && (
             <div className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink" data-sem-equipamento-justificado>
               <span className="font-semibold">Sem equipamento:</span> {justificado}
-              <button type="button" onClick={() => { setJustificado(null); setEtapa("antes"); }} className="ml-2 underline font-semibold" data-trocar-motivo>Trocar</button>
+              <button type="button" onClick={() => { setJustificado(null); setEtapa("antes"); }} className="ml-2 underline font-semibold relative before:absolute before:-inset-3 before:content-['']" data-trocar-motivo>Trocar</button>
             </div>
           )}
           {/* Direção A: o cartão escuro do alto, como na OS: quantos equipamentos foram registrados e o resumo deles
@@ -1401,6 +1403,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           </button>
         </div>
       )}
+      {/* 23/12: o botão fica no fim da folha; a sombra na base avisa que ainda há conteúdo para baixo */}
+      <SombraRolagem />
     </Modal>
   );
 }

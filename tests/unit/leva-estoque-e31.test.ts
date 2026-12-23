@@ -235,8 +235,10 @@ describe("produto: vínculo com a categoria", () => {
     const mod = await import("@/app/api/acoes-massa/route");
     const res = await mod.POST(new NextRequest("http://localhost/api/acoes-massa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entidade: "produtos", acao: "exportar", ids: ["p1", "p2"] }) }));
     const csv = await res.text();
-    expect(csv.split("\n")[0].split(";")).toEqual(expect.arrayContaining(["Código (SKU)", "Categoria", "Controla estoque"]));
-    expect(csv).toMatch(/Gás R410A;.*;Peças de reposição;.*;Sim/);
-    expect(csv).toMatch(/Capacitor 35uF;.*;;Sim/);
+    const [cabecalho, ...linhas] = csv.replace(/^\uFEFF/, "").trim().split(/\r?\n/).map((l) => l.split(";"));
+    const celula = (nome: string, coluna: string) => linhas.find((l) => l[0] === nome)![cabecalho.indexOf(coluna)];
+    expect(cabecalho).toEqual(expect.arrayContaining(["Código (SKU)", "Categoria", "Controla estoque"]));
+    expect([celula("Gás R410A", "Categoria"), celula("Gás R410A", "Controla estoque")]).toEqual(["Peças de reposição", "Sim"]);
+    expect([celula("Capacitor 35uF", "Categoria"), celula("Capacitor 35uF", "Controla estoque")]).toEqual(["", "Sim"]);
   });
 });

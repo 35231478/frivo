@@ -132,6 +132,22 @@ describe.skipIf(!URL_PG)("NFS-e em lote: o zip do período (PostgreSQL real)", (
     expect(plug.pedidos.some((p) => /pn-00[4-7]/.test(p))).toBe(false);
   });
 
+  it("a tela sabe antes do clique se o período tem nota para o zip: só homologação não conta", async () => {
+    const { carregarCentral } = await import("@/lib/nfse/central-server");
+    const { prisma: banco } = await import("@/lib/prisma");
+    const base = await banco.notaFiscal.findFirstOrThrow({ where: { ambiente: "HOMOLOGACAO", empresaId: "e1" } });
+    await banco.notaFiscal.update({ where: { id: base.id }, data: { autorizadaEm: new Date("2026-09-10T15:00:00Z") } });
+    try {
+      const setembro = await carregarCentral("e1", { mes: "2026-09" });
+      expect(setembro.notas).toHaveLength(1);
+      expect(setembro.temNoLote).toBe(false);
+      // com um filtro que esvazia a lista, o lote continua disponível: ele leva o período inteiro
+      expect((await carregarCentral("e1", { mes: "2026-11", q: "nada-com-esse-nome" })).temNoLote).toBe(true);
+    } finally {
+      await banco.notaFiscal.update({ where: { id: base.id }, data: { autorizadaEm: base.autorizadaEm } });
+    }
+  });
+
   it("período sem nota: 404 com o motivo; a outra empresa baixa só a nota dela", async () => {
     const vazio = await baixar("mes=2026-10");
     expect(vazio.status).toBe(404);

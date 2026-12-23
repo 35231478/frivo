@@ -175,23 +175,26 @@ export async function estadoDosModulos(empresaId: string, ids: string[]) {
  * Das empresas pedidas, as que TÊM o módulo. É o filtro dos crons: a rotina que fatura contrato,
  * cobra boleto ou manda lembrete não roda para quem desligou o módulo — e, quando religar, volta
  * a rodar do ponto em que está, sem gerar retroativo do que não aconteceu enquanto estava fora.
+ * Empresa INATIVA (inclusive a conta em encerramento) também fica de fora, em qualquer módulo: a rotina para.
  */
 export async function empresasComModulo(empresaIds: string[], modulo: string): Promise<string[]> {
-  if (ehModuloNucleo(modulo) || !empresaIds.length) return empresaIds;
-  let candidatas = empresaIds;
+  if (!empresaIds.length) return empresaIds;
+  const ativas = new Set((await prisma.empresa.findMany({ where: { id: { in: empresaIds }, ativo: true }, select: { id: true } })).map((e) => e.id));
+  let candidatas = empresaIds.filter((id) => ativas.has(id));
+  if (ehModuloNucleo(modulo) || !candidatas.length) return candidatas;
   if (!ligadoSemLinha(modulo)) {
     // Padrão desligado: só quem ligou de propósito (ou, para o recurso do plano, quem o tem no plano e não desligou)
     const [ligadas, peloPlano] = await Promise.all([
-      prisma.empresaModulo.findMany({ where: { empresaId: { in: empresaIds }, modulo, ativo: true }, select: { empresaId: true } }),
+      prisma.empresaModulo.findMany({ where: { empresaId: { in: candidatas }, modulo, ativo: true }, select: { empresaId: true } }),
       modulo in MODULOS_DO_PLANO
         ? prisma.assinaturaFrivo.findMany({
-            where: { empresaId: { in: empresaIds }, situacao: { not: "ISENTA" }, plano: { [MODULOS_DO_PLANO[modulo as keyof typeof MODULOS_DO_PLANO]]: true }, empresa: { modulos: { none: { modulo } } } },
+            where: { empresaId: { in: candidatas }, situacao: { not: "ISENTA" }, plano: { [MODULOS_DO_PLANO[modulo as keyof typeof MODULOS_DO_PLANO]]: true }, empresa: { modulos: { none: { modulo } } } },
             select: { empresaId: true },
           })
         : Promise.resolve([] as { empresaId: string }[]),
     ]);
     const dentro = new Set([...ligadas, ...peloPlano].map((l) => l.empresaId));
-    candidatas = empresaIds.filter((id) => dentro.has(id));
+    candidatas = candidatas.filter((id) => dentro.has(id));
     if (!candidatas.length) return [];
   }
   // o módulo OU uma dependência dele desligada (a base desligada antes de o dependente ter gate)

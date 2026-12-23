@@ -16,6 +16,7 @@ import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
 import { gerarCsv } from "@/lib/folha/planilha";
 import { MSG_RT_SEM_CREA } from "@/lib/colaborador/funcao";
+import { corrigindoErros } from "../util/importacao-corrigida";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_pj42_implantacao_${process.pid}`;
@@ -35,7 +36,7 @@ const fmt = (c: string) => c.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3
 const CPF_JOAO = cpf("652004501"), CPF_MARIA = cpf("652004502"), CPF_NOVO = cpf("652004503"), CPF_PEDRO = cpf("652004504");
 
 const csv = (linhas: (string | null)[][]) => new File([gerarCsv(linhas.map((l) => l.map((c) => c ?? "")))], "dados.csv", { type: "text/csv" });
-async function importar(entidade: string, arquivo: File, etapa: "previa" | "confirmar") {
+async function enviarPlanilha(entidade: string, arquivo: File, etapa: "previa" | "confirmar") {
   const fd = new FormData();
   fd.append("arquivo", arquivo);
   fd.append("etapa", etapa);
@@ -43,6 +44,7 @@ async function importar(entidade: string, arquivo: File, etapa: "previa" | "conf
   const res: Response = await mod.POST(new NextRequest(`http://localhost/api/importacao/${entidade}`, { method: "POST", body: fd }), { params: Promise.resolve({ entidade }) });
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
+const importar = corrigindoErros(enviarPlanilha);
 const erroDa = (r: any, n: number) => (r.json.analise.linhas.find((l: any) => l.linha === n)?.erros ?? []).join(" ");
 const statusDa = (r: any, n: number) => r.json.analise.linhas.find((l: any) => l.linha === n)?.status;
 
@@ -145,9 +147,7 @@ describe.skipIf(!URL_PG)("PJ4.2 — Implantação: colaboradores e e-mail único
     expect(a.resumo.atualizar).toBe(1);
     // Alguém criou esse login em outra empresa enquanto isso
     await prisma.usuario.create({ data: { id: "u-tomou", empresaId: "e2", nome: "Tomou", email: "novo@clima.ficticio", senha: "x" } });
-    const r = await gravarImportacao("colaboradores", a, "e1");
-    expect(r.atualizados).toBe(0);
-    expect(r.erros[0].erros).toEqual([`email: ${MSG_EMAIL_LOGIN_EM_USO}`]);
+    await expect(gravarImportacao("colaboradores", a, "e1")).rejects.toThrow(`email: ${MSG_EMAIL_LOGIN_EM_USO} Nada foi gravado.`);
     expect((await prisma.tecnico.findUnique({ where: { id: "t-joao" } })).email).toBe("joao@clima.ficticio");
     expect((await prisma.usuario.findUnique({ where: { id: "u-joao" } })).email).toBe("joao@clima.ficticio");
   });
@@ -161,9 +161,7 @@ describe.skipIf(!URL_PG)("PJ4.2 — Implantação: colaboradores e e-mail único
     expect(a.resumo.atualizar).toBe(1);
     // Outro contato, com portal, ganhou esse e-mail enquanto isso
     await prisma.contatoCliente.create({ data: { id: "k-tomou", empresaId: "e2", clienteId: "cB", nome: "Tomou", email: "marta.nova@hospital.ficticio", senha: "hash" } });
-    const r = await gravarImportacao("contatos", a, "e1");
-    expect(r.atualizados).toBe(0);
-    expect(r.erros[0].erros).toEqual([`email: ${MSG_EMAIL_PORTAL_EM_USO}`]);
+    await expect(gravarImportacao("contatos", a, "e1")).rejects.toThrow(`email: ${MSG_EMAIL_PORTAL_EM_USO} Nada foi gravado.`);
     expect((await prisma.contatoCliente.findUnique({ where: { id: "k-portal" } })).email).toBe("marta@hospital.ficticio");
   });
 

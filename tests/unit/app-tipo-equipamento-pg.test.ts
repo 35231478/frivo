@@ -213,7 +213,7 @@ describe.skipIf(!URL_PG)("A16: tipo do equipamento com confirmação só na dúv
     ocr.lerTipoPelaFoto.mockClear();
     const ok = await chamar("tecnico/atividades/[atividadeId]/tipo-pela-foto", "POST", { atividadeId: "a1" }, { imagem: IMAGEM });
     expect(ok).toMatchObject({ status: 200, json: { tipo: "PISO_TETO", duvidoso: false } });
-    expect(ocr.lerTipoPelaFoto).toHaveBeenCalledWith(IMAGEM);
+    expect(ocr.lerTipoPelaFoto).toHaveBeenCalledWith(IMAGEM, "e1");
     comoTecnico("t2", "uT2");
     expect((await chamar("tecnico/atividades/[atividadeId]/tipo-pela-foto", "POST", { atividadeId: "a1" }, { imagem: IMAGEM })).status).toBe(403);
     comoEscritorio();

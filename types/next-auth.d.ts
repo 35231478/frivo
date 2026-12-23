@@ -26,6 +26,8 @@ declare module "next-auth" {
       ativarDoisFatores?: boolean;
       /** Perfil somente leitura (o Contador): nada grava (lib/acesso/somente-leitura) */
       somenteLeitura?: boolean;
+      /** Conta da empresa em encerramento: só o administrador entra, sem gravar (lib/encerramento/bloqueio) */
+      contaEncerrando?: boolean;
       /** Assinatura do Frivo em atraso depois da carência: nada grava, menos a conta e a assinatura (lib/assinatura/bloqueio) */
       assinaturaBloqueada?: boolean;
       /** Bloqueada por ter cancelado (a recusa diz "cancelada") */
@@ -56,6 +58,8 @@ declare module "next-auth" {
     ativarDoisFatores?: boolean;
     /** Perfil somente leitura (o Contador) */
     somenteLeitura?: boolean;
+    /** Conta da empresa em encerramento: só o administrador entra, sem gravar (lib/encerramento/bloqueio) */
+    contaEncerrando?: boolean;
     /** Assinatura do Frivo em atraso depois da carência */
     assinaturaBloqueada?: boolean;
     assinaturaCancelada?: boolean;
@@ -85,6 +89,8 @@ declare module "next-auth/jwt" {
     ativarDoisFatores?: boolean;
     /** Perfil somente leitura (o Contador): o middleware recusa as gravações (lib/acesso/somente-leitura) */
     somenteLeitura?: boolean;
+    /** Conta da empresa em encerramento: só o administrador entra, sem gravar (lib/encerramento/bloqueio) */
+    contaEncerrando?: boolean;
     /** Assinatura do Frivo em atraso depois da carência (lib/assinatura/bloqueio) */
     assinaturaBloqueada?: boolean;
     assinaturaCancelada?: boolean;

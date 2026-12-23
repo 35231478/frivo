@@ -53,9 +53,12 @@ describe.skipIf(!URL_PG)("Leva I — /ordens pela data agendada (PostgreSQL real
     expect(ids(await lista.carregarListaOs("e1", { mes: "2026-12" }, agora))).toEqual(["dez"]);
   });
 
-  it("o padrão continua o mês atual; \"Sem agendamento\" mostra e conta a OS sem data (em qualquer período)", async () => {
+  it("o padrão são as criadas nos últimos 3 meses, a antiga só em Todo o período; \"Sem agendamento\" mostra e conta a OS sem data (em qualquer período)", async () => {
     const padrao = await lista.carregarListaOs("e1", {}, agora);
-    expect(ids(padrao)).toEqual(["outExecNov", "outNov", "prevNov"]);
+    expect(ids(padrao)).toEqual(["dez", "novSemAgenda", "outExecNov", "outNov", "prevNov"]);
+    // Três meses e meio depois, as de outubro e novembro já saíram do recorte; Todo o período traz todas
+    expect(ids(await lista.carregarListaOs("e1", {}, DIA(15, 10)))).toEqual([]);
+    expect(ids(await lista.carregarListaOs("e1", { busca: "outNov" }, DIA(15, 10)))).toEqual(["outNov"]);
     expect(padrao.semAgendamento).toBe(1);
     expect(ids(await lista.carregarListaOs("e1", { agenda: "sem" }, agora))).toEqual(["novSemAgenda"]);
     expect(ids(await lista.carregarListaOs("e1", { agenda: "sem", mes: "2026-01" }, agora))).toEqual(["novSemAgenda"]);

@@ -165,9 +165,8 @@ const PREVIA = {
     linhas: [
       { linha: 2, status: "criar", rotulo: "LG S4", erros: [], valores: {}, avisos: [AVISO] },
       { linha: 3, status: "criar", rotulo: "LG S5", erros: [], valores: {} },
-      { linha: 4, status: "erro", rotulo: "X", erros: ["unidade: “Filial” não existe neste cliente."], valores: {} },
     ],
-    resumo: { total: 3, criar: 2, atualizar: 0, erros: 1, avisos: 1 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] },
+    resumo: { total: 2, criar: 2, atualizar: 0, erros: 0, avisos: 1 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] },
   },
 };
 
@@ -175,7 +174,7 @@ describe("tela: equipamentos", () => {
   it("prévia mostra os avisos, filtra 'Com aviso' e diz quantas entram com aviso; resultado lista e baixa os avisos", async () => {
     const enviados = rede([
       { status: 200, json: PREVIA },
-      { status: 200, json: { ok: true, criados: 2, atualizados: 0, comErro: 1, erros: [PREVIA.analise.linhas[2]], observacoes: [], avisos: [{ linha: 2, rotulo: "LG S4", valores: { marca: "LG" }, avisos: [AVISO] }] } },
+      { status: 200, json: { ok: true, criados: 2, atualizados: 0, comErro: 0, erros: [], observacoes: [], avisos: [{ linha: 2, rotulo: "LG S4", valores: { marca: "LG" }, avisos: [AVISO] }] } },
       { status: 200, json: {} },
     ]);
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }));
@@ -196,7 +195,7 @@ describe("tela: equipamentos", () => {
   });
 
   it("linha com erro não mostra aviso; sem avisos não há filtro nem botão", async () => {
-    rede([{ status: 200, json: { ...PREVIA, analise: { ...PREVIA.analise, linhas: [{ ...PREVIA.analise.linhas[2], avisos: ["x"] }], resumo: { total: 1, criar: 0, atualizar: 0, erros: 1, avisos: 0 } } } }]);
+    rede([{ status: 200, json: { ...PREVIA, analise: { ...PREVIA.analise, linhas: [{ linha: 4, status: "erro", rotulo: "X", erros: ["unidade: “Filial” não existe neste cliente."], valores: {}, avisos: ["x"] }], resumo: { total: 1, criar: 0, atualizar: 0, erros: 1, avisos: 0 } } } }]);
     await montar("equipamentos");
     await escolherArquivo();
     expect($$("[data-linha-aviso]")).toHaveLength(0);

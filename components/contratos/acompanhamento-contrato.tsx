@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Activity, CalendarCheck, CalendarRange, ClipboardList, Pencil, Siren, Timer } from "lucide-react";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
+import { CronogramaRecolhido } from "@/components/contratos/cronograma-recolhido";
 import { FormSection } from "@/components/ui/form-field";
 import { StatusPill, TOM_ESTAGIO_OS, type TomStatus } from "@/components/ui/status-pill";
 import { PLANILHA } from "@/lib/planilha";
@@ -136,6 +137,9 @@ export function PainelOsDoContrato({ previstas, ocorrencias, limite }: { previst
   );
 }
 
+/** Até aqui, o cronograma de cada plano sai aberto */
+const PLANOS_ABERTOS = 3;
+
 export interface PlanoDoCronograma { id: string; nome: string; dataExpiracao: string }
 
 /**
@@ -146,15 +150,21 @@ export function PainelCronograma({ planos }: { planos: PlanoDoCronograma[] }) {
   if (!planos.length) {
     return <p className="text-sm text-ink-muted" data-sem-cronograma>Nenhum plano de manutenção ligado a este contrato.</p>;
   }
+  const editar = (id: string) => (
+    <Link href={`/pmoc/${id}?aba=cronograma`} className="btn-secondary min-h-[44px]" data-editar-cronograma={id}>
+      <Pencil className="w-4 h-4" aria-hidden /> Editar no plano
+    </Link>
+  );
+  if (planos.length > PLANOS_ABERTOS) return (
+    <div className="space-y-2">{planos.map((p) => <CronogramaRecolhido key={p.id} {...p}>{editar(p.id)}</CronogramaRecolhido>)}</div>
+  );
   return (
     <>
       {planos.map((p) => (
         <section key={p.id} className="space-y-3" data-cronograma-plano={p.id}>
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink"><CalendarRange className="w-4 h-4 text-ink-muted" aria-hidden />{p.nome}</h3>
-            <Link href={`/pmoc/${p.id}?aba=cronograma`} className="btn-secondary min-h-[44px]" data-editar-cronograma={p.id}>
-              <Pencil className="w-4 h-4" aria-hidden /> Editar no plano
-            </Link>
+            {editar(p.id)}
           </div>
           <PmocCronograma pmocId={p.id} dataExpiracao={p.dataExpiracao} somenteLeitura />
         </section>
