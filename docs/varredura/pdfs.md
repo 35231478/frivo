@@ -47,8 +47,8 @@ Gera um arquivo por quantidade de itens e acha a quebra ruim que só aparece num
 | Recibo de conta a receber | Navegador | 2 | Pronto |
 | Recibo de conta a pagar | Navegador | 2 | Pronto |
 | Proposta de licitação | Navegador | 2 | Pronto |
-| Extrato, fluxo de caixa e competência | Navegador | 3 | A fazer |
-| Contas a pagar e a receber (impressão da lista) | Navegador | 3 | A fazer |
+| Extrato, fluxo de caixa e competência | Navegador | 3 | Pronto |
+| Contas a pagar e a receber (impressão da lista) | Navegador | 3 | Pronto |
 | Contrato, laudo e outros modelos de documento | Servidor | 4 | A fazer |
 | Carta de reajuste | Servidor | 4 | A fazer |
 | Relatório mensal do contrato | Servidor | 4 | A fazer |
@@ -97,6 +97,21 @@ Imagens das páginas em `docs/varredura/pdfs`, uma pasta por lote, com o nome do
 | Colunas da licitação | "Un.", "Qtd.", "Preço unitário", "Total" | Unidade, Quantidade, Valor unitário (R$), Valor total (R$) |
 | Documento de quem assina o recibo de pagamento | "CPF/CNPJ" | CPF ou CNPJ |
 | BDI | Dez linhas numa coluna estreita | Duas colunas |
+
+## Lote 3
+
+| Defeito | Antes | Depois |
+|---|---|---|
+| Listas de contas a pagar e a receber | Sem a empresa, sem data de emissão e sem página | Cabeçalho com a logo, emissão e página X de Y |
+| Cabeçalho da tabela nas listas, da 2ª folha em diante | Faixa em branco | Nome de cada coluna |
+| Linha partida entre duas folhas, nas listas | Acontecia | 0 (1 a 40 contas) |
+| Total nas listas | Só no quadro do alto | Também junto da última linha |
+| Extrato, fluxo de caixa e competência | Cabeçalho próprio, sem logo | O dos outros documentos |
+| Extrato, fluxo de caixa e competência em 390 | De 24 a 292 px para fora da tela | A tabela rola dentro dela |
+
+O nome da coluna saía em branco porque, na lista, ele é um botão de ordenar, e o Chrome não repete botão no cabeçalho das folhas seguintes. No papel ele vai como texto. O acerto está na tabela de todas as listas do sistema.
+
+O gerador não cobre as duas listas, que são telas. Elas foram impressas pelo sistema, em banco local com dados fictícios. Lista não tem texto livre: o caso do texto de 3 páginas não se aplica.
 
 ## Espera decisão do Edione
 

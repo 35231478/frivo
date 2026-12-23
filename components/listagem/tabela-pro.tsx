@@ -137,6 +137,8 @@ export interface GrupoLinhaPro { chave: string; titulo: ReactNode; resumo?: Reac
 export interface OrdenacaoPro { ativa: string | null; dir: "asc" | "desc"; onOrdenar: (k: string) => void }
 
 export interface TabelaProProps {
+  /** Só no papel: o total, na folha da última linha */
+  fechoImpresso?: ReactNode;
   /** Identifica a tela na preferência ("orcamentos", "cadastro-produtos") */
   tela: string;
   colunas: ColunaPro[];
@@ -275,7 +277,7 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas }: TabelaProProps) {
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas, fechoImpresso }: TabelaProProps) {
   const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -606,7 +608,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                   const ativa = ordenavel && ordenacao!.ativa === c.ordenar;
                   return (
                     <th
-                      key={c.id} scope="col" data-coluna={c.id}
+                      key={c.id} scope="col" data-coluna={c.id} data-titulo-papel={ordenavel && c.cabecalho === undefined && !c.semTitulo ? c.titulo : undefined}
                       // O título que não cabe quebra em até duas linhas (antes saía cortado com reticências)
                       className={cn(PLANILHA.th, al, "relative overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
@@ -633,7 +635,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                           role="separator" aria-orientation="vertical" aria-label={`Redimensionar a coluna ${c.titulo}`} data-redimensionar={c.id}
                           onPointerDown={iniciarArraste(c)} onDoubleClick={() => restaurarLargura(c)}
                           title="Arraste para mudar a largura; duplo clique volta ao padrão"
-                          className={cn("absolute top-0 right-0 h-full w-2 cursor-col-resize touch-none select-none hover:bg-primary-300/60", arrastando?.id === c.id && "bg-primary-400")}
+                          className={cn("absolute top-0 right-0 h-full w-2 cursor-col-resize touch-none select-none hover:bg-primary-300/60 print:hidden", arrastando?.id === c.id && "bg-primary-400")}
                         />
                       )}
                     </th>
@@ -658,7 +660,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                   </tr>
                 )}
                 <tr data-linha={l.id} data-abrir={l.href ?? (l.aoAbrir ? "" : undefined)}
-                  className={cn("group/linha", PLANILHA.linha, PLANILHA.linhaHover, abre && PLANILHA.linhaAbre, l.classe, selecionados?.has(l.id) && PLANILHA.linhaSelecionada)}
+                  className={cn("group/linha print:break-inside-avoid", PLANILHA.linha, PLANILHA.linhaHover, abre && PLANILHA.linhaAbre, l.classe, selecionados?.has(l.id) && PLANILHA.linhaSelecionada)}
                   aria-selected={selecionados ? selecionados.has(l.id) : undefined} data-selecionada={selecionados?.has(l.id) ? "" : undefined}
                   tabIndex={abre ? 0 : undefined}
                   onClick={abre ? (e) => {
@@ -691,6 +693,9 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                 </Fragment>
                 );
               })}
+              {fechoImpresso && linhas.length > 0 && (
+                <tr className="hidden print:table-row break-inside-avoid break-before-avoid" data-fecho-impresso><td colSpan={visiveis.filter((c) => !c.fixa).length} className="p-0">{fechoImpresso}</td></tr>
+              )}
             </tbody>
           </table>
         </div>
