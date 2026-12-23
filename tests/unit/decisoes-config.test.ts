@@ -140,7 +140,10 @@ describe("D12: motivo do cancelamento da conta a pagar", () => {
   it("o lote grava o motivo na conta a pagar; a conta e a que se repete mandam o motivo", () => {
     expect(fonte("lib/financeiro/lote-server.ts")).toContain('data: { status: "CANCELADO", motivoCancelamento: p.motivo!.trim() }');
     expect(fonte("components/financeiro/conta-pagar-acoes.tsx")).toContain("JSON.stringify({ motivo: motivo.trim() })");
-    expect(fonte("components/financeiro/recorrencia-da-conta.tsx")).toContain("JSON.stringify({ motivo: motivo.trim() })");
+    // A que se repete tem dois caminhos, e os dois levam o motivo: só esta (pular) e esta e as próximas (encerrar)
+    const recorrencia = fonte("components/financeiro/recorrencia-da-conta.tsx");
+    expect(recorrencia).toContain("/pular`, { motivo: motivo.trim() }]");
+    expect(recorrencia).toContain('acao: "ENCERRAR", contaId: conta.id, motivoCancelamento: motivo.trim()');
   });
   it("o SQL é aditivo e idempotente (coluna nova, sem UPDATE/DELETE)", () => {
     const sql = fonte("prisma/sql/2027-04-10_conta_pagar_motivo_cancelamento.sql").replace(/^--.*$/gm, "");
