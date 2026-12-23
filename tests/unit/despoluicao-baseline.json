@@ -10,7 +10,7 @@
   "termo": 9,
   "tom": 19,
   "fraseLonga": 14,
-  "orientacao": 13
+  "orientacao": 12
  },
  "totaisExcecoes": {
   "emoji": 0,
@@ -78,7 +78,6 @@
    "components/forms/cliente-form.tsx": 1,
    "components/ia/conversa-frivo-ia.tsx": 2,
    "components/os/conferir-enviar-relatorio.tsx": 1,
-   "components/os/ficha/formularios-aba.tsx": 1,
    "components/perfil/perfil-client.tsx": 1,
    "components/pmoc/pmoc-futuras.tsx": 1
   }

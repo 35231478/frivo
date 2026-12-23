@@ -130,14 +130,16 @@ describe("O6: ficha do cliente › Atendimento", () => {
   }
   const linkNova = () => $('a[href="/ordens/nova?clienteId=cli-1"]');
 
-  it("sem OS › Visualizar (403): erro com Tentar de novo, não 'Nenhuma ordem de serviço'; tentar de novo busca outra vez", async () => {
+  it("sem OS › Visualizar (403): diz quem libera, não 'Nenhuma ordem de serviço', e não oferece repetir", async () => {
     responder(URL_OS, { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await abrir();
     expect(texto()).toContain("Sem permissão para ver as ordens de serviço.O administrador da empresa libera o acesso em Configurações.");
     expect(texto()).not.toContain("Nenhuma ordem de serviço");
     expect($("[data-erro-lista]")).toBeTruthy();
+    expect($("[data-tentar-de-novo]")).toBeNull();
+    act(() => root!.unmount()); caixa.remove();
     responder(URL_OS, [OS]);
-    await clicar($("[data-tentar-de-novo]"));
+    await abrir();
     expect(pedidos.filter((p) => `${p.metodo} ${p.url}` === URL_OS)).toHaveLength(2);
     expect(texto()).toContain("OS-2026-0001");
     expect($("[data-erro-lista]")).toBeNull();

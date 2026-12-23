@@ -280,7 +280,7 @@ describe("PMOC › aba Histórico", () => {
     respostas[`GET ${URL_P}/historico`] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrirEditor();
     await clicar($("[role=tab][data-aba='historico']"));
-    expect(texto($("[data-erro-historico]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
+    expect(texto($("[data-erro-historico]"))).toBe("Sem permissão para ver o histórico.O administrador da empresa libera o acesso em Configurações.");
   });
 });
 

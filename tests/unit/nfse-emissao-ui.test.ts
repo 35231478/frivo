@@ -201,7 +201,7 @@ describe("as notas da medição", () => {
     act(() => root.unmount()); caixa.remove();
     lista = {} as any;
     await montar();
-    expect(texto(caixa)).toBe("Não foi possível carregar as notas. Tente de novo.");
+    expect(texto(caixa)).toBe("Não foi possível carregar as notas. Tentar de novo");
   });
 
   it("medição sem notas: avisa", async () => {

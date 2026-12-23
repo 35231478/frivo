@@ -196,9 +196,9 @@ describe("A tela do relatório: os três estados", () => {
     expect(txt($("[data-lista-vazia]"))).toContain("Nenhum prazo a relatar no período");
     expect(txt($("[data-lista-vazia]"))).toContain("Nenhum prazo a relatar no período.7 OS abertas no período sem prazo definido ou com o prazo correndo.");
     await montar({ linhas: [], semPrazo: 1 });
-    expect(txt($("[data-lista-vazia]"))).toContain("A OS aberta no período ainda não tem prazo decidido");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum prazo a relatar no período.1 OS aberta no período sem prazo definido ou com o prazo correndo.");
     await montar({ linhas: [], semPrazo: 0 });
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma OS ou chamado foi aberto neste período.");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum prazo a relatar no período.Nenhuma OS aberta neste período.");
     expect(txt($("[data-quadro-prazo='geral'] [data-percentual]"))).toBe("—");
   });
 });

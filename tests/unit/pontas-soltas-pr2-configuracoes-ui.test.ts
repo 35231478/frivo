@@ -96,8 +96,10 @@ describe("C4 — erro de leitura separado do vazio", () => {
     await montar(createElement(EmailTemplatesClient));
     expect(texto($("[data-erro-lista]"))).toContain("Sem permissão para ver os modelos de e-mail.O administrador da empresa libera o acesso em Configurações.");
     expect($("[data-sem-modelos]")).toBeNull();
+    expect($("[data-tentar-de-novo]")).toBeNull(); // repetir não muda a permissão
+    act(() => raiz!.unmount());
     respostas["GET /api/email/templates"] = { status: 200, corpo: [] };
-    await clicar($("[data-tentar-de-novo]"));
+    await montar(createElement(EmailTemplatesClient));
     expect($("[data-erro-lista]")).toBeNull();
     expect($("[data-sem-modelos]")).toBeTruthy();
   });

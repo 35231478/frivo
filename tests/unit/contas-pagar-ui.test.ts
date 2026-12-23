@@ -127,7 +127,8 @@ describe("período + cards do período", () => {
     expect($("[data-ver-todo-periodo]")).toBeNull();
   });
 
-  it("FIN-22: card ligado e nada nele: diz qual card, oferece tirar o filtro e some com o painel de totais vazio", async () => {
+  it("FIN-22: card ligado e nada nele: diz qual card, oferece Limpar filtros e some com o painel de totais vazio", async () => {
+    nav.qs = "card=VENCIDO";
     await montarTela({ contas: [], total: 0, totalFiltrado: 0, totalAberto: 0, filtros: { ...props().filtros, card: "VENCIDO" } });
     expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhuma conta vencida em novembro de 2026.");
     expect($("[data-tabela-pagar] [data-ver-todo-periodo]")).toBeNull();

@@ -401,6 +401,6 @@ describe("App do técnico: a vista Desempenho", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     const { DesempenhoTecnico } = await import("@/components/tecnico/desempenho");
     await montar(createElement(DesempenhoTecnico));
-    expect(texto($("[data-erro-desempenho]"))).toBe("Sem sinal. O desempenho aparece quando o sinal voltar.");
+    expect(texto($("[data-erro-desempenho]"))).toBe("Não foi possível carregar o desempenho.Sem sinal. O desempenho aparece quando o sinal voltar. Tentar de novo");
   });
 });
