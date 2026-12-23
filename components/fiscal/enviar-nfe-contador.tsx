@@ -56,7 +56,7 @@ export function EnviarNfeContador({ filtros, onFechar }: { filtros: string; onFe
               {dados.destinatarios.length > 0 && linha("Para", dados.destinatarios.map((d) => d.email).join(", "))}
             </dl>
             {dados.impede
-              ? <div role="alert" className="bg-atencao-claro text-atencao-texto text-sm rounded-lg px-3 py-2" data-impede>{dados.impede}{!dados.destinatarios.length && dados.emitidas + dados.canceladas > 0 && <> <Link href={hrefSecaoConfig("contador")} className="font-semibold underline">Abrir Contador</Link></>}</div>
+              ? <div role="alert" className="bg-atencao-claro text-atencao-texto text-sm rounded-lg px-3 py-2" data-impede>{dados.impede}{!dados.destinatarios.length && dados.emitidas + dados.canceladas > 0 && <> <Link href={hrefSecaoConfig("contador")} className="font-semibold underline">Escolher o contador</Link></>}</div>
               : <p className="text-xs text-ink-muted">Vai um ZIP com o XML e o DANFE de cada nota.</p>}
           </>
         )}
