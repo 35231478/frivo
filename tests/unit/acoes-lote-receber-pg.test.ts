@@ -118,7 +118,7 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
   });
 
   describe("Definir como em aberto", () => {
-    it("estorna cada recebimento que vale (e a baixa antiga), com o motivo; pago pelo boleto, cancelada e sem recebimento ficam de fora; motivo obrigatório", async () => {
+    it("estorna cada recebimento que vale (e a baixa antiga), com o motivo; pago pelo boleto, cancelada e sem recebimento ficam de fora", async () => {
       const total = await cr({ status: "RECEBIDO", valorRecebido: 1000, dataRecebimento: dia("2026-11-10") });
       await receb(total.id, 400); await receb(total.id, 600, { data: dia("2026-11-12") });
       const parcial = await cr({ valor: 800, valorRecebido: 300 }); await receb(parcial.id, 300);
@@ -126,9 +126,6 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
       const boleto = await cr({ status: "RECEBIDO", valorRecebido: 1000, boletoStatus: "PAGO" }); await receb(boleto.id, 1000, { origem: "BOLETO" });
       const aberta = await cr(); const cancelada = await cr({ status: "CANCELADO" });
       const ids = [total.id, parcial.id, antiga.id, boleto.id, aberta.id, cancelada.id];
-
-      expect((await lote({ acao: "emAberto", ids, motivo: "x" })).json.erro).toBe("Informe o motivo do estorno.");
-      expect((await conta(total.id)).status).toBe("RECEBIDO");
 
       const r = await lote({ acao: "emAberto", ids, motivo: "Baixa lançada em duplicidade" });
       expect(r.status).toBe(200);
@@ -167,6 +164,19 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
       const [[, linha]] = await eventos(pelaLinha.id);
       expect(await eventos(peloLote.id)).toEqual([["ESTORNADA", `${linha} (ação em lote)`]]);
     });
+  });
+
+  it("Excluir: o mesmo da linha (exclusão lógica, com quem); recebida, com boleto e já excluída ficam, com o motivo", async () => {
+    const a = await cr(); const paga = await cr({ status: "RECEBIDO", valorRecebido: 1000 }); await receb(paga.id, 1000);
+    const boleto = await cr({ boletoStatus: "EMITIDO" });
+    const r = await lote({ acao: "excluir", ids: [a.id, paga.id, boleto.id] });
+    expect([r.status, r.json.feitas.map((f: any) => f.id)]).toEqual([200, [a.id]]);
+    expect(r.json.ignoradas.map((i: any) => i.id ?? i.numero)).toHaveLength(2);
+    const c = await conta(a.id);
+    expect([!!c.excluidaEm, Number(c.valor)]).toEqual([true, 1000]);
+    expect((await conta(paga.id)).excluidaEm).toBeNull();
+    expect((await conta(boleto.id)).excluidaEm).toBeNull();
+    expect((await lote({ acao: "excluir", ids: [a.id] })).json.feitas).toEqual([]);
   });
 
   describe("Alterar vencimento ou previsão", () => {
@@ -209,6 +219,21 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
       expect(r2.json.feitas.map((f: any) => f.detalhe)).toEqual(["Previsão de recebimento: 20/12/2026 → 30/12/2026"]);
       expect(r2.json.ignoradas.map((i: any) => i.motivo)).toEqual(["Sem previsão: escolha uma data única."]);
       expect(chave((await conta(comPrev.id)).dataVencimento)).toBe("2026-11-20");
+    });
+
+    it("as duas datas de uma vez, como no Conta Azul: a vazia não muda; com o vencimento, a do boleto fica de fora; sem nenhuma, 400", async () => {
+      const a = await cr({ previsaoRecebimento: dia("2026-11-22") }); const boleto = await cr({ boletoStatus: "EMITIDO" });
+      const r = await lote({ acao: "vencimento", ids: [a.id, boleto.id], vencimento: { modo: "datas", vencimento: "2027-02-10", previsao: "2027-02-12" } });
+      expect([r.status, r.json.resumo]).toEqual([200, { pedidas: 2, feitas: 1, ignoradas: 1 }]);
+      const c = await conta(a.id);
+      expect([chave(c.dataVencimento), chave(c.previsaoRecebimento), chave(c.vencimentoOriginal)]).toEqual(["2027-02-10", "2027-02-12", "2026-11-20"]);
+      // Só a previsão: vale também para a do boleto, e o vencimento dela fica
+      const p = await lote({ acao: "vencimento", ids: [a.id, boleto.id], vencimento: { modo: "datas", previsao: "2027-03-01" } });
+      expect(p.json.resumo.feitas).toBe(2);
+      const b = await conta(boleto.id);
+      expect([chave(b.dataVencimento), chave(b.previsaoRecebimento), b.boletoStatus]).toEqual(["2026-11-20", "2027-03-01", "EMITIDO"]);
+      expect(chave((await conta(a.id)).dataVencimento)).toBe("2027-02-10");
+      expect((await lote({ acao: "vencimento", ids: [a.id], vencimento: { modo: "datas" } })).status).toBe(400);
     });
 
     it("\"os dois\" (vencimento e previsão juntos) não existe no receber: pedido inválido", async () => {

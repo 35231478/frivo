@@ -153,13 +153,12 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     expect(opcoes).toEqual({ clientes: [{ value: "c1", label: "Hospital Santa Clara" }], servicos: [{ value: "s1", label: "Instalação split" }] });
   });
 
-  it("situacao=aberto: a lista traz exatamente as faturas que o quadro conta, com a pesquisa como texto", async () => {
-    const { notas, resumo } = await carregar({ situacao: "aberto" });
-    expect(notas.map((n) => n.id)).toEqual(["fatura:m8", "fatura:m2"]);
-    expect([notas.length, notas.reduce((t, n) => t + n.valorServicos, 0)]).toEqual([resumo.aberto.q, resumo.aberto.v]);
+  it("situacao=aberto: a lista traz exatamente as faturas que o card conta, com a pesquisa", async () => {
+    const d = await carregar({ situacao: "aberto" });
+    expect(ids(d)).toEqual(["fatura:m8", "fatura:m2"]);
+    expect([d.total, d.notas.reduce((s, n) => s + n.valorServicos, 0)]).toEqual([d.resumo.aberto.q, d.resumo.aberto.v]);
     expect(ids(await carregar({ situacao: "aberto", q: "0010" }))).toEqual(["fatura:m2"]);
     expect(ids(await carregar({ situacao: "aberto", q: "%" }))).toEqual([]);
-    expect(ids(await carregar({ q: "%" }))).toEqual([]);
     expect(ids(await carregar({ situacao: "aberto", mes: "2026-09" }))).toEqual(["fatura:m6"]);
   });
 

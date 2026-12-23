@@ -4,7 +4,7 @@
  * aparelho = history.back(), que dispara o popstate como no celular):
  *  - modal, gaveta, modal dentro da gaveta, confirmação, dica (ⓘ), menu de ações, foto ampliada, câmera em sequência,
  *    câmera rápida e assinatura em tela cheia: o voltar fecha SÓ a camada de cima e o endereço/vista não mudam;
- *  - com alteração não salva dentro da camada, pergunta ("Sair sem salvar?"); voltar de novo com a pergunta = continuar;
+ *  - com alteração não salva dentro da camada, pergunta ("Descartar edições?"); voltar de novo com a pergunta = continuar;
  *  - fechar pelo X tira a entrada do histórico sem mexer na vista; trocar de vista logo depois não é desfeito;
  *  - na raiz (Meu dia): o 1º voltar avisa "Toque em voltar de novo para sair do app"; o 2º, em até 2,5 s, sai; depois
  *    de 2,5 s, avisa de novo; abrir o app direto numa OS: voltar cai no Meu dia, não fora do app;
@@ -283,7 +283,7 @@ describe("T1 (19): 'Meu dia' de qualquer tela, o gesto de voltar, a posição da
     // a entrada da OS voltou para o topo (e, por cima, a da pergunta) e a tela continua na OS
     expect(h.url).toMatch(/\/tecnico\?ver=os&a=a1$/);
     expect($("[data-vista-atual]")!.getAttribute("data-vista-atual")).toContain("\"a\":\"a1\"");
-    expect(texto($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(texto($("[data-confirmacao]"))).toContain("Descartar edições?");
     await clicar($("[data-confirmar-sim]"));
     await esperar();
     expect(h.url).toBe("/tecnico");
@@ -345,13 +345,13 @@ describe("D15 — o voltar fecha só a camada de cima", () => {
     expect(h.i).toBe(0);
   });
 
-  it("ALTERAÇÃO NÃO SALVA: o voltar pergunta; voltar de novo = continuar; 'Sair sem salvar' fecha", async () => {
+  it("ALTERAÇÃO NÃO SALVA: o voltar pergunta; voltar de novo = continuar; 'Descartar edições' fecha", async () => {
     await montar(createElement(Tela));
     await clicar($("[data-abrir-modal]"));
     await digitar($<HTMLInputElement>("[data-campo]"), "3");
     await voltar();
     expect($("[data-modal]")).toBeTruthy();
-    expect(texto($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(texto($("[data-confirmacao]"))).toContain("Descartar edições?");
     expect(h.i).toBe(1); // a entrada do modal voltou: o próximo voltar ainda é dele
     await voltar(); // com a pergunta na tela: continuar editando
     expect($("[data-confirmacao]")).toBeNull();

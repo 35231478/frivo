@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown, Filter, Info, Search, Star, X } from "lucide-react";
+import { Bookmark, ChevronDown, Filter, Info, Search, Star, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { chaveFiltros, lerFiltrosFavoritos } from "@/lib/preferencias";
+import { MAX_FILTROS_SALVOS, chaveFiltros, lerFiltrosFavoritos, type FiltroSalvo, type FiltrosFavoritos } from "@/lib/preferencias";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 
 type Navegar = (m: Record<string, string | null>) => void;
@@ -21,27 +21,35 @@ export function useFiltrosFavoritos(tela: string) {
   const { usuarioId } = usePermissoes();
   const chave = chaveFiltros(tela);
   const local = usuarioId ? `frivo:${chave}:${usuarioId}` : `frivo:${chave}`;
-  const [favoritos, setFavoritos] = useState<string[]>([]);
+  const [valor, setValor] = useState<FiltrosFavoritos>({ favoritos: [] });
+  const atual = useRef(valor);
+  const aplicar = useCallback((v: FiltrosFavoritos) => {
+    atual.current = v;
+    setValor(v);
+    try { localStorage.setItem(local, JSON.stringify(v)); } catch { /* sem storage */ }
+  }, [local]);
   useEffect(() => {
-    try { const raw = localStorage.getItem(local); if (raw) setFavoritos(lerFiltrosFavoritos(JSON.parse(raw)).favoritos); } catch { /* sem storage */ }
+    try { const raw = localStorage.getItem(local); if (raw) aplicar(lerFiltrosFavoritos(JSON.parse(raw))); } catch { /* sem storage */ }
     let vivo = true;
     fetch(`/api/preferencias/${chave}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j: { valor?: unknown } | null) => {
-      if (!vivo || !j?.valor) return;
-      const f = lerFiltrosFavoritos(j.valor).favoritos;
-      setFavoritos(f);
-      try { localStorage.setItem(local, JSON.stringify({ favoritos: f })); } catch { /* sem storage */ }
+      if (vivo && j?.valor) aplicar(lerFiltrosFavoritos(j.valor));
     }).catch(() => {});
     return () => { vivo = false; };
-  }, [chave, local]);
+  }, [chave, local, aplicar]);
+  const gravar = useCallback((v: FiltrosFavoritos) => {
+    aplicar(v);
+    fetch(`/api/preferencias/${chave}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) }).catch(() => {});
+  }, [chave, aplicar]);
   const alternar = useCallback((id: string) => {
-    setFavoritos((atual) => {
-      const prox = atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id];
-      try { localStorage.setItem(local, JSON.stringify({ favoritos: prox })); } catch { /* sem storage */ }
-      fetch(`/api/preferencias/${chave}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favoritos: prox }) }).catch(() => {});
-      return prox;
-    });
-  }, [chave, local]);
-  return { favoritos, alternar };
+    const { favoritos } = atual.current;
+    gravar({ ...atual.current, favoritos: favoritos.includes(id) ? favoritos.filter((x) => x !== id) : [...favoritos, id] });
+  }, [gravar]);
+  /** A aba Salvos: o mesmo nome troca o que estava guardado */
+  const salvar = useCallback((f: FiltroSalvo) => {
+    gravar({ ...atual.current, salvos: [f, ...(atual.current.salvos ?? []).filter((x) => x.nome.toLowerCase() !== f.nome.toLowerCase())].slice(0, MAX_FILTROS_SALVOS) });
+  }, [gravar]);
+  const excluir = useCallback((nome: string) => { gravar({ ...atual.current, salvos: (atual.current.salvos ?? []).filter((x) => x.nome !== nome) }); }, [gravar]);
+  return { favoritos: valor.favoritos, alternar, salvos: valor.salvos ?? [], salvar, excluir };
 }
 
 /**
@@ -64,10 +72,11 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
 }) {
   const sp = useSearchParams();
   const [aberta, setAberta] = useState(false);
-  const [aba, setAba] = useState<"todos" | "favoritos">("todos");
+  const [aba, setAba] = useState<"todos" | "salvos" | "favoritos">("todos");
   const [pesquisa, setPesquisa] = useState("");
   const [recolhidos, setRecolhidos] = useState<string[]>([]);
-  const { favoritos, alternar } = useFiltrosFavoritos(tela);
+  const { favoritos, alternar, salvos, salvar, excluir } = useFiltrosFavoritos(tela);
+  const [nome, setNome] = useState("");
 
   const ativo = (f: FiltroDef) => f.params.some((k) => (sp.get(k) ?? "") !== "");
   const ativos = filtros.filter(ativo).length;
@@ -86,6 +95,16 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
   const limparUm = (f: FiltroDef) => navegar(Object.fromEntries(f.params.map((k) => [k, null])));
   const limparTodos = () => navegar(Object.fromEntries([...filtros.flatMap((f) => f.params), ...paramsExtras].map((k) => [k, null])));
   const nadaLigado = !ativos && !algumExtra;
+  // A aba Salvos: guarda os filtros ligados agora com um nome; aplicar troca os que estão ligados pelos guardados
+  const chaves = [...new Set([...filtros.flatMap((f) => f.params), ...paramsExtras])];
+  const salvarAtuais = () => {
+    const n = nome.trim();
+    const params = Object.fromEntries(chaves.map((k) => [k, sp.get(k) ?? ""]).filter(([, v]) => v));
+    if (!n || !Object.keys(params).length) return;
+    salvar({ nome: n, params });
+    setNome("");
+  };
+  const aplicarSalvo = (f: FiltroSalvo) => navegar({ ...Object.fromEntries(chaves.map((k) => [k, null])), ...Object.fromEntries(Object.entries(f.params).filter(([k]) => chaves.includes(k))) });
 
   return (
     <>
@@ -99,8 +118,8 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
       </button>
       <Drawer
         aberto={aberta} onFechar={() => setAberta(false)} titulo="Filtros" largura="w-full sm:w-[400px]"
-        abas={[{ id: "todos", label: "Todos" }, ...(temFavorito ? [{ id: "favoritos", label: "Favoritos" }] : [])]}
-        abaAtiva={aba} onAbaChange={(id) => setAba(id === "favoritos" ? "favoritos" : "todos")}
+        abas={[{ id: "todos", label: "Todos" }, { id: "salvos", label: "Salvos" }, ...(temFavorito ? [{ id: "favoritos", label: "Favoritos" }] : [])]}
+        abaAtiva={aba} onAbaChange={(id) => setAba(id === "favoritos" || id === "salvos" ? id : "todos")}
         rodape={
           <div className="flex items-center justify-between gap-2 w-full">
             <button type="button" onClick={limparTodos} disabled={nadaLigado} title={nadaLigado ? "Nenhum filtro aplicado" : undefined} data-limpar-gaveta
@@ -111,7 +130,33 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
           </div>
         }
       >
-        <div className="space-y-3" data-gaveta-filtros={tela}>
+        {aba === "salvos" && (
+          <div className="space-y-3" data-filtros-salvos={tela}>
+            <div className="flex items-end gap-2">
+              <label className="flex-1 min-w-0 flex flex-col gap-1 text-xs text-ink-muted">Nome do filtro
+                <input value={nome} onChange={(e) => setNome(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); salvarAtuais(); } }} maxLength={60} disabled={nadaLigado} data-nome-filtro
+                  className="w-full h-10 px-3 text-sm text-ink rounded-lg border border-surface-border bg-white focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-surface-alt" />
+              </label>
+              <button type="button" onClick={salvarAtuais} disabled={nadaLigado || !nome.trim()} className="btn-primary h-10 disabled:opacity-40" data-salvar-filtro>Salvar</button>
+            </div>
+            {nadaLigado && <p className="text-xs text-ink-muted">Sem filtro ligado. Ligue os filtros na aba Todos para salvar.</p>}
+            {salvos.length === 0 ? <p className="text-sm text-ink-muted" data-sem-salvos>Nenhum filtro salvo.</p> : (
+              <ul className="divide-y divide-surface-linha rounded-xl border border-surface-border bg-white">
+                {salvos.map((f) => (
+                  <li key={f.nome} className="flex items-center gap-1 pr-2">
+                    <button type="button" onClick={() => aplicarSalvo(f)} className="flex-1 min-w-0 flex items-center gap-2 px-4 py-3 text-left text-sm font-medium text-ink hover:bg-surface-alt" data-aplicar-filtro={f.nome}>
+                      <Bookmark className="w-4 h-4 shrink-0 text-primary-600" aria-hidden /><span className="truncate">{f.nome}</span>
+                    </button>
+                    <button type="button" onClick={() => excluir(f.nome)} aria-label={`Excluir o filtro ${f.nome}`} title="Excluir" data-excluir-filtro={f.nome} className="p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-atrasado-claro">
+                      <Trash2 className="w-4 h-4" aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        <div className={cn("space-y-3", aba === "salvos" && "hidden")} data-gaveta-filtros={tela}>
           {aviso && (
             <div className="flex gap-2.5 rounded-lg bg-primary-50 px-3 py-2.5 text-sm text-ink" data-aviso-filtros>
               <Info className="w-4 h-4 mt-0.5 shrink-0 text-primary-600" aria-hidden />

@@ -6,7 +6,6 @@
  * "Mais antigos"), como a fila do Conta Azul. A categoria, o fornecedor e o centro de custo sugeridos vêm das regras de
  * automação da conciliação (as de despesa), que casam pelo nome ou pelo CNPJ do fornecedor lido.
  */
-import type { FormaPagamento } from "@prisma/client";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { descricaoDaLeitura, type LeituraDocumento } from "@/lib/financeiro/documento-despesa";
 import type { Duplicidade } from "@/lib/financeiro/documento-despesa-server";
@@ -34,6 +33,9 @@ export const situacaoDaAba = (a: AbaFila): SituacaoFila => ABAS_FILA.find((x) =>
 export const MAX_ARQUIVOS_POR_ENVIO = 10;
 export const TAMANHO_MAX_DOCUMENTO = 10 * 1024 * 1024;
 export const MAX_LOTE = 50;
+/** Descartar, restaurar e transformar só trocam a situação: cabem os lançamentos de vários arquivos */
+export const MAX_LOTE_LINHAS = 500;
+export const MSG_SEM_CLIENTE = "Escolha o cliente: use Criar receita.";
 
 /** Entrada pelo WhatsApp: os tipos de mensagem e os arquivos que podem ir para a fila (foto, PDF e XML da NF-e) */
 export const TIPOS_WHATSAPP_PARA_FILA = ["imagem", "documento"] as const;
@@ -132,22 +134,6 @@ export interface DadosLancamento {
   categoriaId: string | null;
 }
 
-/** "Mais campos": só vão quando a pessoa troca; ausente = o padrão (emissão, centro da regra e conta padrão da empresa) */
-export interface MaisCamposLancamento {
-  /** "AAAA-MM-DD" */
-  competencia?: string | null;
-  centroCustoId?: string | null;
-  contaBancariaId?: string | null;
-  formaPagamento?: FormaPagamento | null;
-}
-
-/** Os tipos de documento do filtro da fila, na ordem da lista; o que não foi lido entra em "Não lidos" */
-export const TIPOS_FILTRO_FILA = [
-  { id: "NFE", rotulo: "NF-e" }, { id: "NFSE", rotulo: "NFS-e" }, { id: "BOLETO", rotulo: "Boleto" }, { id: "RECIBO", rotulo: "Recibo" },
-  { id: "OUTRO", rotulo: "Outros" }, { id: "NAO_LIDO", rotulo: "Não lidos" },
-] as const;
-export const tipoParaFiltro = (tipo: string | null | undefined) => (!tipo ? "NAO_LIDO" : TIPOS_FILTRO_FILA.some((t) => t.id === tipo) ? tipo : "OUTRO");
-
 /** Os campos que a tela abre já preenchidos: a leitura e, por cima, a regra (a descrição dela, se tiver) */
 export function dadosIniciais(l: LeituraDocumento | null, o: { nomeFornecedor?: string | null; regra?: RegraFila | null; categoriaHistorico?: string | null } = {}): DadosLancamento {
   return {
@@ -159,12 +145,17 @@ export function dadosIniciais(l: LeituraDocumento | null, o: { nomeFornecedor?: 
 }
 
 /** Por que o documento não vira conta agora (null = pode). A situação primeiro; depois o que falta preencher. */
-export function motivoNaoLancar(d: { situacao: string; valor: number | null | undefined; vencimento: string | null | undefined; descricao?: string | null }): string | null {
-  if (d.situacao === "LANCADO") return "Este documento já virou conta a pagar.";
+export function motivoNaoLancar(d: {
+  situacao: string; valor: number | null | undefined; vencimento: string | null | undefined; descricao?: string | null;
+  /** Na receita, o cliente do cadastro (a despesa sai sem fornecedor) */
+  tipoLancamento?: string; contraparteId?: string | null;
+}): string | null {
+  if (d.situacao === "LANCADO") return "Este documento já foi lançado.";
   if (d.situacao === "DESCARTADO") return "Este documento foi descartado. Restaure antes de lançar.";
   if (d.valor == null || !(d.valor > 0)) return "Falta o valor.";
   if (!d.vencimento || !/^\d{4}-\d{2}-\d{2}$/.test(d.vencimento)) return "Falta o vencimento.";
   if (d.descricao != null && !d.descricao.trim()) return "Falta a descrição.";
+  if (d.tipoLancamento === "RECEITA" && !d.contraparteId) return MSG_SEM_CLIENTE;
   return null;
 }
 

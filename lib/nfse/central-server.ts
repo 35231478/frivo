@@ -9,13 +9,13 @@ import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
 import { BOM, dinheiro, documentoCsv, linhaCsv } from "@/lib/exportacao/arquivos";
 import { formatarData } from "@/lib/utils";
-import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import {
   dataDaNota, NEGOCIACOES, negociacaoDaNota, notaComFalha, GRUPOS_SITUACAO, lerFiltros, STATUS_EM_ABERTO, whereAbertas, whereFaturaEmAberto,
   whereNotas, wherePeriodo, type FiltrosCentral, type GrupoSituacao,
 } from "@/lib/nfse/central";
-import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { temNotaNoLote } from "@/lib/nfse/lote-server";
+import { rotuloMedicao } from "@/lib/faturamento/fatura";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 const SELECT_LINHA = {
   id: true, status: true, numero: true, autorizadaEm: true, criadoEm: true, tomadorNome: true, tomadorCpfCnpj: true,
@@ -151,9 +151,7 @@ async function opcoesDosFiltros(empresaId: string) {
  */
 export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = new Date(), o: { marcarVistos?: boolean } = {}) {
   const f = lerFiltros(sp, agora);
-  const [ordem, resumo, opcoes, temNoLote] = await Promise.all([
-    idsOrdenados(empresaId, f), resumoDoPeriodo(empresaId, f), opcoesDosFiltros(empresaId), temNotaNoLote(empresaId, f.periodo),
-  ]);
+  const [ordem, resumo, opcoes, temNoLote] = await Promise.all([idsOrdenados(empresaId, f), resumoDoPeriodo(empresaId, f), opcoesDosFiltros(empresaId), temNotaNoLote(empresaId, f.periodo)]);
   const total = ordem.length;
   const pagina = paginaValida(f.pagina, f.porPagina, total);
   const { skip, take } = janela(pagina, f.porPagina);

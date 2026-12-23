@@ -1,5 +1,6 @@
 "use client";
 
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pause, Pencil, Play, Zap } from "lucide-react";
@@ -25,7 +26,8 @@ export function useRecorrente(hoje: string) {
     }
     setOcupado(r.id);
     try {
-      const resp = await fetch(`/api/compras/recorrentes/${r.id}/${tipo}`, { method: "POST" });
+      const url = `/api/compras/recorrentes/${r.id}/${tipo}`;
+      const resp = tipo === "gerar" ? await enviarConferindoRepetida(url, {}) : await fetch(url, { method: "POST" });
       const d = await resp.json().catch(() => ({}));
       if (!resp.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       if (tipo === "gerar") { toast(`Pedido ${d.numero} criado.`); router.push(`/compras/pedidos/${d.id}`); return; }

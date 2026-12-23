@@ -138,3 +138,9 @@ export function ranquearSugestoes<T extends Sugestao>(itens: T[], q: string, max
     .slice(0, max)
     .map((x) => x.s);
 }
+
+/**
+ * O texto da busca como literal no LIKE (VF-29): o Prisma não escapa "%" nem "_", então buscar "%" trazia todas as contas
+ * e "50%" achava "50" seguido de qualquer coisa. Com a barra na frente, o banco procura o próprio caractere.
+ */
+export const literalNaBusca = (texto: string) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);

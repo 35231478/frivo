@@ -157,26 +157,22 @@ describe("Contas a Pagar, lote do Conta Azul (P7)", () => {
     expect($$('[role="menuitem"]').map(txt)).toContain("Desmarcar como agendado");
   });
 
-  it("Definir como em aberto e o agendado: as elegíveis e o porquê das outras; o motivo é obrigatório (no campo)", async () => {
+  it("Definir como em aberto e o agendado: as elegíveis e o porquê das outras; em aberto só confirma", async () => {
     respostas["POST /api/contas-pagar/lote"] = ok(["cp3", "cp4"]);
     await tela();
     await marcar("[data-tabela-pagar]", todas);
     await abrirAcao("emAberto");
     expect(resumo()).toBe("2 serão reabertas, 3 ignoradas (2 já está em aberto: não tem pagamento · 1 cancelada)");
+    expect($("[data-motivo-lote]")).toBeNull();
     await clicar($("[data-confirmar-lote]"));
-    expect(erroNoCampo()).toBe("Informe o motivo do estorno.");
-    expect(posts()).toEqual([]);
-    await digitar($("[data-motivo-lote]"), "Pago na conta errada");
-    await clicar($("[data-confirmar-lote]"));
-    expect(posts()[0].corpo).toEqual({ acao: "emAberto", ids: todas, motivo: "Pago na conta errada" });
-    await clicar($("[data-fechar-lote]"));
+    expect(posts()[0].corpo).toEqual({ acao: "emAberto", ids: todas });
+    expect($('[role="dialog"]')).toBeNull();
 
     await marcar("[data-tabela-pagar]", todas);
     await abrirAcao("agendar");
     expect(resumo()).toBe("2 serão agendadas, 3 ignoradas (1 já foi paga · 1 já está agendada · 1 cancelada)");
     await clicar($("[data-confirmar-lote]"));
     expect(posts().at(-1)!.corpo).toEqual({ acao: "agendar", ids: todas });
-    await clicar($("[data-fechar-lote]"));
     await marcar("[data-tabela-pagar]", todas);
     await abrirAcao("desagendar");
     expect(resumo()).toBe("1 será desmarcada, 4 ignoradas (4 não está agendada)");
@@ -187,18 +183,19 @@ describe("Contas a Pagar, lote do Conta Azul (P7)", () => {
     await tela();
     await marcar("[data-tabela-pagar]", ["cp1", "cp2", "cp3"]);
     await abrirAcao("vencimento");
+    await clicar($('[data-modo-venc="dias"]'));
     expect($$("[data-campo-data] label").map(txt)).toEqual(["Vencimento", "Previsão de pagamento", "Os dois"]);
     await clicar($('[data-campo-venc="previsao"]'));
-    await clicar($('[data-modo-venc="dias"]'));
     expect(resumo()).toBe("1 será alterada, 2 ignoradas (1 sem previsão: escolha uma data única · 1 paga)");
     await clicar($('[data-campo-venc="ambos"]'));
     expect(resumo()).toBe("2 serão alteradas, 1 ignorada (1 paga)");
-    await clicar($('[data-modo-venc="data"]'));
+    await clicar($('[data-modo-venc="datas"]'));
     await clicar($("[data-confirmar-lote]"));
-    expect(erroNoCampo()).toBe("Informe a nova data.");
-    await digitar($('[data-form-lote] input[aria-label="Nova data"]'), "10/12/2026");
+    expect(erroNoCampo()).toBe("Informe o novo vencimento ou a nova previsão de pagamento.");
+    await digitar($('[data-form-lote] input[aria-label="Novo vencimento"]'), "10/12/2026");
+    await digitar($('[data-form-lote] input[aria-label="Nova previsão de pagamento"]'), "12/12/2026");
     await clicar($("[data-confirmar-lote]"));
-    expect(posts().at(-1)!.corpo).toEqual({ acao: "vencimento", ids: ["cp1", "cp2", "cp3"], vencimento: { modo: "data", data: "2026-12-10", campo: "ambos" } });
+    expect(posts().at(-1)!.corpo).toEqual({ acao: "vencimento", ids: ["cp1", "cp2", "cp3"], vencimento: { modo: "datas", vencimento: "2026-12-10", previsao: "2026-12-12" } });
   });
 
   it("Alterar valor (só em aberto e sem pagamento) e Alterar conta (a conta de pagamento)", async () => {

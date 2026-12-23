@@ -1054,6 +1054,14 @@ async function centroComNome(empresaId: string, nome: string, exceto?: string) {
     select: { nome: true, ativo: true },
   });
 }
+/** Código repetido (ativo ou inativo): o código identifica um centro só */
+async function centroComCodigo(empresaId: string, codigo: unknown, exceto?: string) {
+  if (typeof codigo !== "string" || !codigo.trim()) return null;
+  return prisma.centroCusto.findFirst({
+    where: { empresaId, codigo: { equals: codigo.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) }, select: { nome: true },
+  });
+}
+const msgCodigoCentro = (c: { nome: string }) => `O código já é do centro “${c.nome}”.`;
 const msgCentro = (c: { nome: string; ativo: boolean }) =>
   `Já existe o centro de custo “${c.nome}”${c.ativo ? "" : " (inativo: reative-o)"}.`;
 
@@ -1155,22 +1163,34 @@ const locaisEstoque: RegrasCadastro = {
   },
 };
 
-/** O código do centro não se repete na empresa (sem diferença de maiúsculas); vazio não conta */
-async function erroCodigoCentro(empresaId: string, codigo: unknown, exceto?: string): Promise<string | null> {
-  if (typeof codigo !== "string" || !codigo.trim()) return null;
-  const c = await prisma.centroCusto.findFirst({
-    where: { empresaId, codigo: { equals: codigo.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) }, select: { nome: true, codigo: true },
-  });
-  return c ? `O código ${c.codigo} já é do centro de custo “${c.nome}”.` : null;
-}
-
 const centrosCusto: RegrasCadastro = {
+  // A lista conta receitas, despesas e contratos com o centro (na conta ou numa linha do rateio), cada um uma vez
+  async enriquecer(itens, empresaId) {
+    const ids = itens.map((i) => i.id);
+    const daConta = { empresaId, centroCustoId: { in: ids } };
+    const [receber, pagar, contratos, rateiosReceber, rateiosPagar] = await Promise.all([
+      prisma.contaReceber.groupBy({ by: ["centroCustoId"], where: { ...daConta, excluidaEm: null }, _count: { _all: true } }),
+      prisma.contaPagar.groupBy({ by: ["centroCustoId"], where: daConta, _count: { _all: true } }),
+      prisma.contrato.groupBy({ by: ["centroCustoId"], where: daConta, _count: { _all: true } }),
+      prisma.contaReceberRateioCentro.findMany({ where: { ...daConta, rateio: { contaReceber: { excluidaEm: null } } }, select: { centroCustoId: true, rateio: { select: { contaReceberId: true, contaReceber: { select: { centroCustoId: true } } } } } }),
+      prisma.contaPagarRateioCentro.findMany({ where: daConta, select: { centroCustoId: true, rateio: { select: { contaPagarId: true, contaPagar: { select: { centroCustoId: true } } } } } }),
+    ]);
+    const n = (xs: { centroCustoId: string | null; _count: { _all: number } }[], id: string) => xs.find((x) => x.centroCustoId === id)?._count._all ?? 0;
+    return itens.map((i) => {
+      const soNoRateio = (xs: { centroCustoId: string; conta: string; principal: string | null }[]) => new Set(xs.filter((x) => x.centroCustoId === i.id && x.principal !== i.id).map((x) => x.conta)).size;
+      return { ...i, uso: {
+        receitas: n(receber, i.id) + soNoRateio(rateiosReceber.map((x) => ({ centroCustoId: x.centroCustoId, conta: x.rateio.contaReceberId, principal: x.rateio.contaReceber.centroCustoId }))),
+        despesas: n(pagar, i.id) + soNoRateio(rateiosPagar.map((x) => ({ centroCustoId: x.centroCustoId, conta: x.rateio.contaPagarId, principal: x.rateio.contaPagar.centroCustoId }))),
+        contratos: n(contratos, i.id),
+      } };
+    });
+  },
   async criar(dados, ator) {
     const dup = await centroComNome(ator.empresaId, String(dados.nome));
     if (dup) return falha(409, msgCentro(dup), "nome");
-    const erroCod = await erroCodigoCentro(ator.empresaId, dados.codigo);
-    if (erroCod) return falha(409, erroCod, "codigo");
-    const item = await prisma.centroCusto.create({ data: { nome: String(dados.nome), codigo: (dados.codigo as string | null) ?? null, empresaId: ator.empresaId, ativo: true } });
+    const cod = await centroComCodigo(ator.empresaId, dados.codigo);
+    if (cod) return falha(409, msgCodigoCentro(cod), "codigo");
+    const item = await prisma.centroCusto.create({ data: { nome: String(dados.nome), codigo: (dados.codigo as string | null | undefined) ?? null, empresaId: ator.empresaId, ativo: true } });
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
@@ -1178,8 +1198,8 @@ const centrosCusto: RegrasCadastro = {
       const dup = await centroComNome(ator.empresaId, dados.nome, existente.id);
       if (dup) return falha(409, msgCentro(dup), "nome");
     }
-    const erroCod = await erroCodigoCentro(ator.empresaId, dados.codigo, existente.id);
-    if (erroCod) return falha(409, erroCod, "codigo");
+    const cod = await centroComCodigo(ator.empresaId, dados.codigo, existente.id);
+    if (cod) return falha(409, msgCodigoCentro(cod), "codigo");
     const item = await prisma.centroCusto.update({ where: { id: existente.id }, data: dados as { nome?: string; codigo?: string | null } });
     return { ok: true, item };
   },

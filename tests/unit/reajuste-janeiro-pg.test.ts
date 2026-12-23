@@ -173,7 +173,7 @@ describe.skipIf(!URL_PG)("reajuste de janeiro: 39 contratos (PostgreSQL real, re
     expect([await naTela(2026, 12), await naTela(2027, 1)]).toEqual([3055, 3207.75]);
     const dez = await faturar("jan16", 2026, 12);
     expect(dez.valor).toBe(3055);
-    await F.desfazerContasDaMedicao({ id: dez.id, numero: "x", empresaId: "e1" }, "u");
+    await prisma.$transaction((tx: any) => F.desfazerContasDaMedicao({ id: dez.id, numero: "x", empresaId: "e1" }, "u", tx));
     await prisma.medicao.delete({ where: { id: dez.id } });
     expect((await parcelas("jan16"))["12/2026"]).toBe(3055);
     // Sem a previsão no Contas a Receber (contrato antigo): ainda assim dezembro é do valor antigo

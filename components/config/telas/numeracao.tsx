@@ -14,7 +14,7 @@ export async function TelaNumeracao() {
       <PageHeader
         title="Numeração de documentos"
         description="O próximo número de cada documento"
-        dica="Para continuar a numeração do sistema anterior; o próximo número nunca fica abaixo do maior já usado. Só os próximos documentos mudam, e a NFS-e segue o número da prefeitura."
+        dica="Para continuar a numeração do sistema anterior; o próximo número nunca fica abaixo do maior já usado. Só os próximos documentos mudam. A série da NFS-e fica em Dados fiscais."
         backHref="/configuracoes/conta"
       />
       <NumeracaoClient inicial={numeracoes} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />

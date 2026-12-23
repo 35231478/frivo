@@ -99,11 +99,19 @@ describe.skipIf(!URL_PG)("Adicionar despesa pelo escritório (PostgreSQL real)",
     expect((await lancar("osX", corpo({ atividadeId: "aX" }))).status).toBe(409);
     expect((await lancar("osA", corpo({ pagamento: undefined }))).status).toBe(400);
     expect((await lancar("osNada", corpo())).status).toBe(404);
-    // A política da empresa vale também aqui: o padrão exige a foto do cupom; liberada, lança sem
-    expect(await lancar("osA", corpo({ foto: undefined }))).toMatchObject({ status: 422, json: { erro: "A empresa pede o comprovante em toda despesa: anexe a foto do cupom." } });
-    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reembolsoConfig: { quando: "NA_APROVACAO", exigeFoto: false } } });
+    // No escritório, o comprovante é opcional (decisão de 23/12), mesmo com a política "exige foto", que é do app
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reembolsoConfig: { quando: "NA_APROVACAO", exigeFoto: true } } });
     const semFoto = await lancar("osA", corpo({ foto: undefined, valor: 1 }));
     expect(semFoto.status).toBe(201);
+    // A lista diz quem tem comprovante (a etiqueta "Sem comprovante")
+    const daLista = (await chamar("ordens/[id]/despesas-campo", "GET", { id: "osA" })).json.despesas;
+    expect(daLista.find((x: any) => x.id === semFoto.json.id).temFoto).toBe(false);
+    expect(daLista.filter((x: any) => x.id !== semFoto.json.id).every((x: any) => x.temFoto)).toBe(true);
+    // Observação longa: até 5.000 no escritório
+    expect((await lancar("osA", corpo({ descricao: "a".repeat(5001) }))).status).toBe(400);
+    const longa = await lancar("osA", corpo({ descricao: "a".repeat(5000), valor: 2 }));
+    expect(longa.status).toBe(201);
+    await prisma.despesaCampo.delete({ where: { id: longa.json.id } });
     await prisma.despesaCampo.delete({ where: { id: semFoto.json.id } });
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reembolsoConfig: { quando: "NA_APROVACAO" } } });
   });

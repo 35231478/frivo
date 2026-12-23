@@ -4,7 +4,7 @@ import { registrarVoltar } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
+import { CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CLASSE_JANELA } from "@/lib/ui/janela";
 import { textoDeErroParaTela } from "@/lib/ui/erro-generico";
@@ -65,8 +65,8 @@ const ouvintes = new Set<() => void>();
 let hosts = 0;
 const avisar = () => ouvintes.forEach((f) => f());
 
-/** Mostra um toast no canto da tela (some sozinho; "erro" fica mais tempo). */
-export function toast(mensagem: string, tipo: TipoToast = "sucesso", acao?: AcaoToast) {
+/** Mostra um toast no canto da tela (some sozinho; "erro" e o com ação ficam mais tempo; `tempoMs` para o texto maior). */
+export function toast(mensagem: string, tipo: TipoToast = "sucesso", acao?: AcaoToast, tempoMs = tipo === "erro" || acao ? 7000 : 4000) {
   const id = proximoId++;
   // O erro genérico da API ("Não autorizado", "Dados inválidos") sai com a frase da casa e a ação
   estado.toasts = [...estado.toasts, { id, mensagem: tipo === "erro" ? textoDeErroParaTela(mensagem) : mensagem, tipo, acao }];
@@ -74,7 +74,7 @@ export function toast(mensagem: string, tipo: TipoToast = "sucesso", acao?: Acao
   setTimeout(() => {
     estado.toasts = estado.toasts.filter((t) => t.id !== id);
     avisar();
-  }, tipo === "erro" || acao ? 7000 : 4000);
+  }, tempoMs);
 }
 
 /** Confirmação no padrão da casa. Resolve true (confirmou) ou false (cancelou/fechou). */
@@ -112,11 +112,13 @@ export const confirmacaoNaTela = () => !!estado.confirmacao;
 export function cancelarConfirmacao() { if (estado.confirmacao) responder(false); }
 
 const ICONE: Record<TipoToast, typeof CheckCircle2> = { sucesso: CheckCircle2, erro: XCircle, info: Info };
-const COR: Record<TipoToast, string> = {
-  sucesso: "bg-success-600 text-white",
-  erro: "bg-atrasado text-white",
-  info: "bg-ink text-white",
+/** Como no Conta Azul: cartão branco com a borda na cor do tipo, o título, o texto e o × */
+const COR: Record<TipoToast, { borda: string; icone: string }> = {
+  sucesso: { borda: "border-success-600", icone: "text-success-600" },
+  erro: { borda: "border-atrasado", icone: "text-atrasado" },
+  info: { borda: "border-acento", icone: "text-acento" },
 };
+const TITULO_TOAST: Record<TipoToast, string> = { sucesso: "Sucesso", erro: "Erro", info: "Aviso" };
 
 /** O topo dos toasts: 1,25rem, ou a área segura do aparelho (--area-segura-topo, app/globals.css) mais 0,5rem */
 export const TOPO_TOAST = "top-[max(1.25rem,calc(var(--area-segura-topo)+0.5rem))]";
@@ -170,16 +172,19 @@ export function Avisos({ noCorpo = false }: {
           const Icone = ICONE[t.tipo];
           return (
             <div key={t.id} role="status" data-toast={t.tipo}
-              className={cn("pointer-events-auto flex items-start gap-2 max-w-sm text-sm font-medium rounded-card px-4 py-3 shadow-card-hover animate-in fade-in slide-in-from-top-2", COR[t.tipo])}>
-              <Icone className="w-4 h-4 shrink-0 mt-0.5" />
-              <span className="whitespace-pre-wrap">{t.mensagem}</span>
+              className={cn("pointer-events-auto flex items-start gap-2.5 w-[22rem] max-w-[calc(100vw-2.5rem)] bg-white text-ink text-sm border rounded-card px-4 py-3 shadow-card-hover animate-in fade-in slide-in-from-top-2", COR[t.tipo].borda)}>
+              <Icone className={cn("w-5 h-5 shrink-0", COR[t.tipo].icone)} aria-hidden />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold" data-toast-titulo>{TITULO_TOAST[t.tipo]}</p>
+                <p className="whitespace-pre-wrap break-words text-ink-muted" data-toast-texto>{t.mensagem}</p>
+              </div>
               {t.acao && (
-                <button type="button" data-toast-acao className="shrink-0 font-semibold underline underline-offset-2 hover:opacity-80"
+                <button type="button" data-toast-acao className="shrink-0 font-semibold text-acento underline underline-offset-2 hover:opacity-80"
                   onClick={() => { estado.toasts = estado.toasts.filter((x) => x.id !== t.id); avisar(); t.acao!.onClick(); }}>
                   {t.acao.rotulo}
                 </button>
               )}
-              <button type="button" aria-label="Fechar" className="opacity-70 hover:opacity-100 shrink-0 relative before:absolute before:-inset-[14px] before:content-['']"
+              <button type="button" aria-label="Fechar" className="text-ink-muted hover:text-ink shrink-0 relative before:absolute before:-inset-[14px] before:content-['']"
                 onClick={() => { estado.toasts = estado.toasts.filter((x) => x.id !== t.id); avisar(); }}>
                 <X className="w-4 h-4" />
               </button>
@@ -191,16 +196,18 @@ export function Avisos({ noCorpo = false }: {
       {/* Confirmação */}
       {c && (
         // O padrão das janelas (lib/ui/janela.ts), na largura pequena: o título com a linha embaixo, a mensagem, e o
-        // rodapé com a linha em cima, o Cancelar à esquerda e a ação à direita. No celular, os dois na largura toda, a
+        // rodapé com a linha em cima, o Cancelar à esquerda e a ação à direita. Como no Conta Azul, abre no alto da tela,
+        // com o × no canto (o mesmo que Cancelar) e sem ícone no título. No celular, os dois na largura toda, a
         // ação em cima (app/globals.css, data-confirmacao)
-        <div className={`fixed inset-0 ${CAMADA.confirmacao} flex items-center justify-center p-4`} role="dialog" aria-modal="true" aria-label={c.titulo ?? "Confirmar"} data-confirmacao>
+        <div className={`fixed inset-0 ${CAMADA.confirmacao} flex items-start justify-center p-4 pt-[max(1rem,var(--area-segura-topo))] sm:pt-10`} role="dialog" aria-modal="true" aria-label={c.titulo ?? "Confirmar"} data-confirmacao>
           <div className="absolute inset-0 bg-ink/40" onClick={() => responder(false)} />
           <div ref={caixa} className={cn("relative bg-white border border-surface-border rounded-card shadow-elevated w-full text-left whitespace-normal", CLASSE_JANELA.pequena)}>
-            <div className="flex items-center gap-3 px-5 py-4 border-b border-surface-border">
-              <span className={cn("w-8 h-8 rounded-full flex items-center justify-center shrink-0", c.perigo ? "bg-atrasado-claro text-atrasado" : "bg-primary-50 text-primary-600")}>
-                {c.perigo ? <AlertTriangle className="w-4 h-4" /> : <Info className="w-4 h-4" />}
-              </span>
-              <h3 className="font-display text-base font-semibold text-ink">{c.titulo ?? "Confirmar"}</h3>
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-surface-border">
+              <h3 className="min-w-0 font-display text-base font-semibold text-ink">{c.titulo ?? "Confirmar"}</h3>
+              <button type="button" aria-label="Fechar" title="Fechar" onClick={() => responder(false)} data-confirmar-fechar
+                className="shrink-0 relative text-ink-muted hover:text-ink before:absolute before:-inset-3 before:content-['']">
+                <X className="w-5 h-5" />
+              </button>
             </div>
             <p className="px-5 py-4 text-sm text-ink-muted whitespace-pre-wrap">{c.mensagem}</p>
             <div className={cn("flex items-center gap-2 px-5 py-4 border-t border-surface-border", c.soAviso ? "justify-end" : "justify-between")} data-rodape-janela="">

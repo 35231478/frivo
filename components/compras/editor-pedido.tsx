@@ -1,5 +1,6 @@
 "use client";
 
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -170,9 +171,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
     const aba = !editando && compradorId ? abaPendente() : null;
     setSalvando(true);
     try {
-      const res = await fetch(editando ? `/api/pedidos-compra/${pedido.id}` : "/api/pedidos-compra", {
-        method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
-      });
+      const res = await gravarConferindoMudanca(editando ? `/api/pedidos-compra/${pedido.id}` : "/api/pedidos-compra", corpo, editando ? "PUT" : "POST");
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { aba?.fechar(); setErro(d.erro ?? "Não foi possível salvar o pedido."); return; }
       if (d.whatsappUrl) aba?.ir(d.whatsappUrl); else aba?.fechar();

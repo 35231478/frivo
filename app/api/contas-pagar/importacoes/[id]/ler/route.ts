@@ -5,8 +5,8 @@ import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { ErroFila, lerDocumento } from "@/lib/importacoes/servidor";
 
-// A leitura de PDF e foto: até 2 tentativas de 25 s
-export const maxDuration = 60;
+// A leitura de PDF e foto: até 2 tentativas de 55 s (uma fatura inteira demora mais que uma nota)
+export const maxDuration = 120;
 
 type Params = { params: Promise<{ id: string }> };
 

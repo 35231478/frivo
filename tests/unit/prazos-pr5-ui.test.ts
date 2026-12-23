@@ -1,23 +1,20 @@
 // @vitest-environment happy-dom
 /**
- * Prazos da OS — PR 5: a tela do relatório de cumprimento de prazos num DOM de verdade (happy-dom):
- *  - os TRÊS ESTADOS na tabela, cada um com a sua palavra e a sua cor, e o "sem registro" num estado
- *    próprio — nunca somado ao descumprido e FORA do percentual dos quadros;
- *  - a LEGENDA curta das três palavras, dita na tela, com a nota de por que o "sem registro" fica de
- *    fora (é ela que o gestor usa para cobrar o uso do "Cheguei");
- *  - os filtros no padrão da casa: período pela abertura (‹ ›, todo o período) e cliente/contrato na
- *    URL, sem perder o resto;
- *  - a PERMISSÃO: sem Relatórios › Exportar o botão do PDF não existe (não aparece desabilitado);
- *  - o celular: os cartões no lugar da tabela, com os mesmos estados;
- *  - o vazio: diz quantas OS do período não tinham prazo nenhum.
+ * O Cumprimento de prazos na aba PRAZOS dos Relatórios do Operacional, num DOM de verdade (happy-dom):
+ *  - cada prazo com as cinco situações do Field, em palavra e cor; o "sem registro" e a causa do cliente à parte, FORA do
+ *    percentual;
+ *  - todo número abre a lista dele, com os filtros da tela;
+ *  - a tabela das OS e, no celular, os cartões, com as mesmas situações;
+ *  - o PDF do cliente só com Relatórios › Exportar (não aparece desabilitado);
+ *  - o vazio diz se faltou OS ou faltou prazo.
+ * Os filtros e as abas são os da página: tests/unit/relatorios-operacional.test.ts.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import {
-  NOTA_CAUSA_CLIENTE, NOTA_SEM_REGISTRO, percentualCumprimento, resumoCumprimento, textoPercentual,
-  type EstadoCumprimento, type LinhaCumprimento,
+  AJUDA_PRAZO, contarSituacoes, LEGENDA_ESTADO, linhaComPrazo, motivosDeViolacao, percentualCumprimento, PRAZOS, resumoCumprimento, textoPercentual,
+  type EstadoCumprimento, type LinhaCumprimento, type SituacaoPrazoRelatado,
 } from "@/lib/prazos/cumprimento";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -25,13 +22,13 @@ import {
 const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), qs: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, refresh: () => {}, replace: nav.replace, back: () => {} }),
-  usePathname: () => "/ordens/cumprimento", useSearchParams: () => new URLSearchParams(nav.qs),
+  usePathname: () => "/relatorios", useSearchParams: () => new URLSearchParams(nav.qs),
 }));
 
 let root: Root | null = null;
 let caixa: HTMLDivElement;
 
-beforeAll(async () => { await import("@/components/prazos/cumprimento-client"); }, 120_000);
+beforeAll(async () => { await import("@/components/relatorios-operacional/aba-prazos"); }, 120_000);
 beforeEach(() => {
   nav.replace.mockClear(); nav.qs = "";
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-18T18:00:00.000Z"));
@@ -42,110 +39,69 @@ const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Pr
 const $ = (sel: string) => document.querySelector(sel) as HTMLElement | null;
 const $$ = (sel: string) => [...document.querySelectorAll(sel)] as HTMLElement[];
 const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
-const clicar = async (el: Element | null) => { expect(el, "elemento a clicar").not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
-const ultimaUrl = () => String(nav.replace.mock.calls.at(-1)?.[0] ?? "");
-
-const NOV = { tipo: "mes", mes: "2026-11", de: null, ate: null, rotulo: "Novembro de 2026" } as const;
-const OPCOES = {
-  clientes: [{ value: "c1", label: "Hospital Santa Luzia" }, { value: "c2", label: "Padaria do Bairro" }],
-  contratos: [{ value: "ct1", label: "CT-2026/001" }],
-};
-
-/** Uma linha do relatório, só com o que o caso precisa dizer */
-const linha = (
-  numero: string,
-  estados: [EstadoCumprimento | null, EstadoCumprimento | null, EstadoCumprimento | null],
-  extra: Partial<LinhaCumprimento> = {},
-): LinhaCumprimento => ({
+const SITUACAO: Record<EstadoCumprimento, SituacaoPrazoRelatado> = { CUMPRIDO: "CONCLUIDO", DESCUMPRIDO: "CONCLUIDO_VIOLADO", CAUSA_CLIENTE: "CAUSA_CLIENTE", SEM_REGISTRO: "SEM_REGISTRO" };
+/** Uma linha do relatório, só com o que o caso precisa dizer. NO_PRAZO, EM_RISCO e VIOLADO: a OS ainda aberta */
+type Caso = EstadoCumprimento | "NO_PRAZO" | "EM_RISCO" | "VIOLADO" | null;
+const estado = (c: Caso): EstadoCumprimento | null => (c === "NO_PRAZO" || c === "EM_RISCO" ? null : c === "VIOLADO" ? "DESCUMPRIDO" : c);
+const situacao = (c: Caso): SituacaoPrazoRelatado | null => (c === null || c === "NO_PRAZO" || c === "EM_RISCO" || c === "VIOLADO" ? c : SITUACAO[c]);
+const linha = (numero: string, [a, b, c]: [Caso, Caso, Caso], extra: Partial<LinhaCumprimento> = {}): LinhaCumprimento => ({
   id: `os-${numero}`, numero, clienteNome: "Hospital Santa Luzia", contratoNumero: "CT-2026/001",
   abertura: new Date("2026-11-05T12:00:00.000Z"), status: "CONCLUIDA",
-  comparecer: estados[0], resolver: estados[1], execucao: estados[2], justificativa: null, motivo: "", ...extra,
+  comparecer: estado(a), resolver: estado(b), execucao: estado(c), situacoes: { comparecer: situacao(a), resolver: situacao(b), execucao: situacao(c) },
+  justificativa: null, motivo: "", ...extra,
 });
 
-/** Os três estados na mesma tela: um cumprido, um descumprido e um sem registro */
 const LINHAS: LinhaCumprimento[] = [
   linha("CH-101", ["CUMPRIDO", "CUMPRIDO", "CUMPRIDO"]),
-  linha("CH-102", ["DESCUMPRIDO", "DESCUMPRIDO", "DESCUMPRIDO"], { justificativa: "FALTA_DE_PECA" }),
+  linha("CH-102", ["DESCUMPRIDO", "DESCUMPRIDO", "DESCUMPRIDO"], { justificativa: "FALTA_DE_PECA", motivo: "Falta de peça" }),
   linha("CH-103", ["SEM_REGISTRO", "CUMPRIDO", null], { clienteNome: "Padaria do Bairro", contratoNumero: null }),
 ];
 
-async function montar(props: Record<string, unknown> = {}) {
+async function montar({ linhas = LINHAS, semPrazo = 0, podeExportar = true, abreOs = true, sp = { mes: "2026-11" } }: { linhas?: LinhaCumprimento[]; semPrazo?: number; podeExportar?: boolean; abreOs?: boolean; sp?: Record<string, string> } = {}) {
   const { ListaUrl } = await import("@/components/listagem/lista-url");
-  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
-  const { CumprimentoClient } = await import("@/components/prazos/cumprimento-client");
-  const linhas = (props.linhas as LinhaCumprimento[]) ?? LINHAS;
-  const permissoes = (props.permissoes as Permissoes) ?? permissoesTotais();
+  const { AbaPrazos } = await import("@/components/relatorios-operacional/aba-prazos");
   if (root) { act(() => root!.unmount()); caixa.remove(); }
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  const tela = createElement(CumprimentoClient, {
-    periodo: NOV, resumo: resumoCumprimento(linhas), linhas, semPrazo: 0, opcoes: OPCOES,
-    podeExportar: true, urlPdf: "/api/relatorios/cumprimento-prazos?mes=2026-11",
-    ...props,
-  } as any);
-  await act(async () => {
-    root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children:
-      createElement(ListaUrl, { chave: "cumprimento-prazos", qAtual: "", children: tela }) } as any));
-  });
+  const comPrazo = linhas.filter(linhaComPrazo);
+  const doPrazo = (f: (p: (typeof PRAZOS)[number]) => unknown) => Object.fromEntries(PRAZOS.map((p) => [p, f(p)]));
+  const painel = {
+    resumo: resumoCumprimento(linhas), situacoes: doPrazo((p) => contarSituacoes(linhas, p)), motivos: doPrazo((p) => motivosDeViolacao(linhas, p)),
+    linhas: comPrazo, semPrazo, total: comPrazo.length, pagina: 1,
+  };
+  const tela = createElement(AbaPrazos, { painel, sp, abreOs, podeExportar, porPagina: 20 } as any);
+  await act(async () => { root!.render(createElement(ListaUrl, { chave: "relatorios-operacional", qAtual: "", children: tela } as any)); });
   await esperar();
 }
+const quadro = (prazo: string) => $(`[data-quadro-prazo='${prazo}']`)!;
+const valor = (prazo: string, s: string) => txt(quadro(prazo).querySelector(`[data-situacao-prazo='${s}'] [data-valor]`));
+const destino = (el: Element | null) => Object.fromEntries(new URLSearchParams((el?.getAttribute("href") ?? "").split("?")[1] ?? ""));
 
-/* ═════════ os três estados ═════════ */
-describe("A tela do relatório: os três estados", () => {
-  it("cada linha mostra o estado de cada prazo em PALAVRA, com o 'sem registro' num estado próprio", async () => {
+describe("Prazos: os quadros", () => {
+  it("cada prazo com os cinco cartões do Field, na ordem, e o que ficou fora da conta à parte", async () => {
+    await montar({ linhas: [...LINHAS, linha("CH-104", ["NO_PRAZO", "EM_RISCO", "VIOLADO"])] });
+    const li = [...quadro("comparecer").querySelectorAll("li[data-situacao-prazo]")].map((l) => [l.getAttribute("data-situacao-prazo"), txt(l)]);
+    expect(li).toEqual([["NO_PRAZO", "Dentro do prazo1"], ["EM_RISCO", "Em risco0"], ["VIOLADO", "Violado0"], ["CONCLUIDO", "Concluído no prazo1"], ["CONCLUIDO_VIOLADO", "Concluído com violação1"]]);
+    expect(valor("comparecer", "SEM_REGISTRO")).toBe("1");
+    expect(quadro("resolver").querySelector("[data-situacao-prazo='SEM_REGISTRO']")).toBeNull();
+    expect([valor("resolver", "EM_RISCO"), valor("execucao", "VIOLADO")]).toEqual(["1", "1"]);
+    expect(PRAZOS.map((p) => txt(quadro(p).querySelector("h2")))).toEqual(["Prazo de resposta", "Prazo de solução", "Prazo de execução"]);
+    expect(Object.keys(AJUDA_PRAZO).sort()).toEqual([...PRAZOS].sort());
+  });
+
+  it("todo número com dado abre a lista dele com os filtros da tela; o zerado não é link", async () => {
+    await montar({ sp: { mes: "2026-11", clienteId: "c1", contratoId: "ct1" } });
+    const base = { aba: "prazos", mes: "2026-11", clienteId: "c1", contratoId: "ct1", lista: "prazos" };
+    expect(destino(quadro("comparecer").querySelector("[data-situacao-prazo='CONCLUIDO'] a"))).toEqual({ ...base, prazo: "comparecer", sit: "CONCLUIDO" });
+    expect(destino(quadro("comparecer").querySelector("[data-situacao-prazo='SEM_REGISTRO'] a"))).toEqual({ ...base, prazo: "comparecer", sit: "SEM_REGISTRO" });
+    expect(destino(quadro("resolver").querySelector("[data-percentual]"))).toEqual({ ...base, prazo: "resolver", sit: "MEDIDOS" });
+    expect(destino(quadro("geral").querySelector("[data-percentual]"))).toEqual({ ...base, sit: "MEDIDOS" });
+    expect(destino(quadro("resolver").querySelector("[data-motivos] a"))).toEqual({ ...base, prazo: "resolver", sit: "VIOLADOS", motivo: "FALTA_DE_PECA" });
+    expect(quadro("resolver").querySelector("[data-situacao-prazo='EM_RISCO'] a")).toBeNull();
+  });
+
+  it("o percentual do período e o de cada prazo, com o 'sem registro' dito à parte, fora da conta", async () => {
     await montar();
-    expect($$("[data-linha-cumprimento]").map((l) => l.getAttribute("data-linha-cumprimento"))).toEqual(["CH-101", "CH-102", "CH-103"]);
-    const estados = (numero: string) => $$(`[data-linha-cumprimento='${numero}'] [data-estado]`).map((e) => [e.getAttribute("data-estado"), txt(e)]);
-    expect(estados("CH-101")).toEqual([["CUMPRIDO", "Cumprido"], ["CUMPRIDO", "Cumprido"], ["CUMPRIDO", "Cumprido"]]);
-    expect(estados("CH-102")).toEqual([["DESCUMPRIDO", "Descumprido"], ["DESCUMPRIDO", "Descumprido"], ["DESCUMPRIDO", "Descumprido"]]);
-    // o "sem registro" não vira "descumprido", e o prazo que não existe fica num traço
-    expect(estados("CH-103")).toEqual([["SEM_REGISTRO", "Sem registro"], ["CUMPRIDO", "Cumprido"]]);
-    expect(txt($("[data-linha-cumprimento='CH-103']"))).toContain("—");
-  });
-
-  it("a cor reforça a palavra: verde no cumprido, vermelho no descumprido, neutro no sem registro", async () => {
-    await montar();
-    const classe = (estado: string) => $(`[data-estado='${estado}']`)!.className;
-    expect(classe("CUMPRIDO")).toContain("pill-ok");
-    expect(classe("DESCUMPRIDO")).toContain("pill-atrasado");
-    expect(classe("SEM_REGISTRO")).toContain("pill-previsto"); // nunca a cor de atraso
-    expect(classe("SEM_REGISTRO")).not.toContain("pill-atrasado");
-  });
-
-  it("a pausa por causa do cliente tem pílula própria, em tom neutro — nunca a cor de atraso", async () => {
-    const linhas = [linha("CH-301", ["CAUSA_CLIENTE", "CUMPRIDO", "CAUSA_CLIENTE"], { justificativa: "ACESSO_NEGADO", motivo: "Acesso ao local negado" })];
-    await montar({ linhas });
-    const selo = $("[data-estado='CAUSA_CLIENTE']")!;
-    expect(txt(selo)).toBe("Causa do cliente");
-    expect(selo.className).toContain("pill-acento");
-    expect(selo.className).not.toContain("pill-atrasado");
-    // o motivo vem na própria linha: ninguém precisa abrir a OS para saber por quê
-    expect($$("[data-motivo-pausa]").map((m) => txt(m))).toEqual(["· Acesso ao local negado", "· Acesso ao local negado"]);
-    // e o selo genérico de "Justificado" não aparece junto: a pausa já diz o que houve
-    expect($("[data-atraso-justificado]")).toBeNull();
-  });
-
-  it("o quadro do período conta a pausa à parte, e a explicação aparece ao pé da tela", async () => {
-    const linhas = [
-      linha("CH-301", ["CUMPRIDO", "CUMPRIDO", "CUMPRIDO"]),
-      linha("CH-302", ["CAUSA_CLIENTE", "CAUSA_CLIENTE", null], { justificativa: "CLIENTE_AUSENTE", motivo: "Cliente ausente" }),
-    ];
-    await montar({ linhas });
-    expect(txt($("[data-quadro-prazo='geral'] [data-percentual]"))).toBe("100%");
-    expect(txt($("[data-quadro-prazo='geral'] [data-detalhe]")))
-      .toBe("3 de 3 prazos cumpridos · 2 por causa do cliente, fora da conta");
-    expect(txt($("[data-nota-causa-cliente]"))).toBe(NOTA_CAUSA_CLIENTE);
-    // sem nenhuma pausa no período, a nota não aparece (nada a explicar)
-    await montar({ linhas: [linhas[0]] });
-    expect($("[data-nota-causa-cliente]")).toBeNull();
-  });
-
-  it("os quadros do período: o percentual geral e um por prazo — com o 'sem registro' dito à parte, fora da conta", async () => {
-    await montar();
-    const quadros = $$("[data-quadro-prazo]").map((q) => [
-      q.getAttribute("data-quadro-prazo"), txt(q.querySelector("[data-percentual]")), txt(q.querySelector("[data-detalhe]")),
-    ]);
-    // comparecer: 1 de 2 medidos (1 sem registro FORA); resolver: 2 de 3; execução: 1 de 2
-    expect(quadros).toEqual([
+    expect($$("[data-quadro-prazo]").map((q) => [q.getAttribute("data-quadro-prazo"), txt(q.querySelector("[data-percentual]")), txt(q.querySelector("[data-detalhe]"))])).toEqual([
       ["geral", "57%", "4 de 7 prazos cumpridos · 1 sem registro, fora da conta"],
       ["comparecer", "50%", "1 de 2 prazos cumpridos · 1 sem registro, fora da conta"],
       ["resolver", "67%", "2 de 3 prazos cumpridos"],
@@ -153,144 +109,96 @@ describe("A tela do relatório: os três estados", () => {
     ]);
     // a conta da tela é a da lib: 4/7 = 57%. Se o "sem registro" contasse como descumprido, seriam 4/8 = 50%
     expect(percentualCumprimento(resumoCumprimento(LINHAS).geral)).toBe(57);
-    expect(Math.round((4 / 8) * 100)).toBe(50); // o número que a tela NÃO mostra
   });
 
-  it("só casos sem registro: nada foi medido, então a tela mostra '—' e não 0%", async () => {
+  it("a causa do cliente fica fora do percentual, com o motivo entre os da violação e a explicação na ⓘ", async () => {
+    await montar({ linhas: [linha("CH-301", ["CUMPRIDO", "CUMPRIDO", "CUMPRIDO"]), linha("CH-302", ["CAUSA_CLIENTE", "CAUSA_CLIENTE", null], { justificativa: "CLIENTE_AUSENTE", motivo: "Cliente ausente" })] });
+    expect(txt(quadro("geral").querySelector("[data-percentual]"))).toBe("100%");
+    expect(txt(quadro("geral").querySelector("[data-detalhe]"))).toBe("3 de 3 prazos cumpridos · 2 por causa do cliente, fora da conta");
+    expect(valor("comparecer", "CAUSA_CLIENTE")).toBe("1");
+    expect(txt(quadro("comparecer").querySelector("[data-motivos]"))).toContain("Cliente ausente");
+    expect(txt(quadro("execucao").querySelector("[data-motivos]"))).toContain("Nenhuma violação no período.");
+    expect(LEGENDA_ESTADO.CAUSA_CLIENTE).toContain("fora do percentual");
+  });
+
+  it("só casos sem registro: nada foi medido, então mostra '—' e não 0%, sem link", async () => {
     const linhas = [linha("CH-201", ["SEM_REGISTRO", "SEM_REGISTRO", null]), linha("CH-202", ["SEM_REGISTRO", "SEM_REGISTRO", null])];
     await montar({ linhas });
-    expect(txt($("[data-quadro-prazo='geral'] [data-percentual]"))).toBe("—");
-    expect(txt($("[data-quadro-prazo='geral'] [data-detalhe]"))).toBe("nenhum prazo medido · 4 sem registro, fora da conta");
-    expect(txt($("[data-resumo-cumprimento]"))).not.toContain("0%");
+    const p = quadro("geral").querySelector("[data-percentual]")!;
+    expect([txt(p), p.tagName]).toEqual(["—", "SPAN"]);
+    expect(txt(quadro("geral").querySelector("[data-detalhe]"))).toBe("nenhum prazo medido · 4 sem registro, fora da conta");
+    expect(txt($("[data-aba-prazos]"))).not.toContain("0%");
     expect(textoPercentual(resumoCumprimento(linhas).geral)).toBe("—");
   });
+});
 
-  it("a legenda curta explica as quatro palavras e por que o 'sem registro' fica fora do percentual", async () => {
-    await montar();
-    expect($$("[data-legenda]").map((l) => l.getAttribute("data-legenda"))).toEqual(["CUMPRIDO", "DESCUMPRIDO", "CAUSA_CLIENTE", "SEM_REGISTRO"]);
-    expect(txt($("[data-legenda='CAUSA_CLIENTE']"))).toContain("fora do percentual");
-    expect(txt($("[data-legenda='CUMPRIDO']"))).toBe("CumpridoO prazo foi medido e atendido.");
-    expect(txt($("[data-legenda='SEM_REGISTRO']"))).toContain("Fica fora do percentual");
-    expect(txt($("[data-legenda='SEM_REGISTRO']"))).toContain("Cheguei");
-    expect($("[data-nota-sem-registro]"), "a legenda já diz por que o sem registro fica fora: sem a frase repetida embaixo").toBeNull();
-  });
+describe("Prazos: a tabela das OS", () => {
+  const selos = (sel: string) => $$(`${sel} [data-situacao]`).map((e) => [e.getAttribute("data-situacao"), txt(e)]);
 
-  it("o atraso justificado aparece como nota na linha, sem mudar o estado nem a conta", async () => {
+  it("cada prazo em PALAVRA; o que não existe fica num traço", async () => {
     await montar();
+    expect($$("[data-linha-cumprimento]").map((l) => l.getAttribute("data-linha-cumprimento"))).toEqual(["CH-101", "CH-102", "CH-103"]);
+    expect(selos("[data-linha-cumprimento='CH-102']")).toEqual(Array(3).fill(["CONCLUIDO_VIOLADO", "Concluído com violação"]));
+    expect(selos("[data-linha-cumprimento='CH-103']")).toEqual([["SEM_REGISTRO", "Sem registro"], ["CONCLUIDO", "Concluído no prazo"]]);
+    expect(txt($("[data-linha-cumprimento='CH-103']"))).toContain("—");
+    // o justificado sem causa do cliente continua violado, com a nota
     expect(txt($("[data-linha-cumprimento='CH-102'] [data-atraso-justificado]"))).toBe("Justificado");
     expect($("[data-linha-cumprimento='CH-101'] [data-atraso-justificado]")).toBeNull();
-    // a linha justificada continua descumprida
-    expect($$("[data-linha-cumprimento='CH-102'] [data-estado='DESCUMPRIDO']")).toHaveLength(3);
   });
 
-  it("o contador diz quantos chamados e quantas OS do período não tinham prazo nenhum", async () => {
+  it("a cor reforça a palavra: só a violação leva a cor de atraso", async () => {
+    await montar({ linhas: [...LINHAS, linha("CH-104", ["NO_PRAZO", "EM_RISCO", "VIOLADO"]), linha("CH-105", ["CAUSA_CLIENTE", null, null], { justificativa: "ACESSO_NEGADO", motivo: "Acesso ao local negado" })] });
+    const classe = (s: string) => $(`[data-situacao='${s}']`)!.className;
+    expect(classe("CONCLUIDO")).toContain("pill-ok");
+    for (const s of ["CONCLUIDO_VIOLADO", "VIOLADO"]) expect(classe(s), s).toContain("pill-atrasado");
+    expect(classe("EM_RISCO")).toContain("pill-atencao");
+    for (const s of ["NO_PRAZO", "SEM_REGISTRO"]) expect(classe(s), s).toContain("pill-previsto");
+    expect(classe("CAUSA_CLIENTE")).toContain("pill-acento");
+    // o motivo da pausa vem na própria linha, sem o selo genérico de justificado
+    expect(txt($("[data-linha-cumprimento='CH-105'] [data-motivo-pausa]"))).toBe("Acesso ao local negado");
+    expect($("[data-linha-cumprimento='CH-105'] [data-atraso-justificado]")).toBeNull();
+  });
+
+  it("o contador e o vazio dizem quantas OS do período não tinham prazo", async () => {
     await montar({ semPrazo: 4 });
-    expect(txt($("[data-contador]"))).toBe("3 chamados · 4 sem prazo a relatar");
-    await montar({ linhas: [LINHAS[0]], semPrazo: 0 });
-    expect(txt($("[data-contador]"))).toBe("1 chamado");
-  });
-
-  it("período sem nada a relatar: diz o motivo, sem tabela e sem percentual inventado", async () => {
+    expect(txt($("[data-contador]"))).toBe("3 OS · 4 sem prazo definido");
     await montar({ linhas: [], semPrazo: 7 });
     expect($("[data-tabela-cumprimento]")).toBeNull();
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum prazo a relatar no período");
-    expect(txt($("[data-lista-vazia]"))).toContain("As 7 OS abertas no período ainda não têm prazo decidido: sem prazo definido, ou com o prazo ainda correndo.");
-    await montar({ linhas: [], semPrazo: 1 });
-    expect(txt($("[data-lista-vazia]"))).toContain("A OS aberta no período ainda não tem prazo decidido");
+    expect(txt($("[data-lista-vazia]"))).toBe("Nenhuma OS do período tem prazo definido.");
+    expect(txt(quadro("geral").querySelector("[data-percentual]"))).toBe("—");
     await montar({ linhas: [], semPrazo: 0 });
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma OS ou chamado foi aberto neste período.");
-    expect(txt($("[data-quadro-prazo='geral'] [data-percentual]"))).toBe("—");
-  });
-});
-
-/* ═════════ filtros no padrão da casa ═════════ */
-describe("Os filtros: período pela abertura, cliente e contrato", () => {
-  it("o período é o da casa, rotulado pela ABERTURA, com ‹ ›, todo o período e ⓘ", async () => {
-    await montar();
-    expect(txt($("[data-periodo]"))).toContain("Abertura");
-    expect(txt($("[data-mes-rotulo]"))).toBe("Novembro de 2026");
-    expect($("[data-periodo] [data-dica]")).not.toBeNull();
-    // a tela não tem o que pesquisar: nem campo, nem rótulo solto de busca
-    expect($("[data-busca-caixa]")).toBeNull();
-    expect(txt($("[data-cabecalho-lista]"))).not.toContain("Pesquisar");
-    await clicar($("[data-mes-anterior]"));
-    expect(ultimaUrl()).toBe("/ordens/cumprimento?mes=2026-10");
-    await clicar($("[data-periodo-menu]"));
-    await clicar($("[data-todo-periodo]"));
-    expect(ultimaUrl()).toBe("/ordens/cumprimento?periodo=todos");
+    expect(txt($("[data-lista-vazia]"))).toBe("Nenhuma OS aberta no período.");
   });
 
-  it("cliente e contrato entram na URL sem derrubar o período (no painel de Filtros do cabeçalho, com etiquetas)", async () => {
-    nav.qs = "mes=2026-10";
-    await montar();
-    const topo = $("[data-cabecalho-lista]")!;
-    expect(txt(topo.querySelector("h1"))).toBe("Cumprimento de prazos");
-    expect(txt(topo.querySelector("[data-total-lista]"))).toBe("3");
-    // cliente e contrato não poluem a tela: ficam no painel de Filtros
-    expect($("select[aria-label='Cliente']")).toBeNull();
-    await clicar($("[data-abrir-filtros]"));
-    expect($$("[data-cartao-filtro]").map((o) => o.getAttribute("data-cartao-filtro"))).toEqual(["clienteId", "contratoId"]);
-    const cliente = $("[data-cartao-filtro='clienteId'] select");
-    expect(cliente, "seletor de cliente").not.toBeNull();
-    await act(async () => {
-      (cliente as HTMLSelectElement).value = "c1";
-      cliente!.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await esperar();
-    expect(ultimaUrl()).toContain("mes=2026-10");
-    expect(ultimaUrl()).toContain("clienteId=c1");
-  });
-
-  it("cliente e contrato na URL viram etiquetas; o X tira só aquele e o período fica", async () => {
-    nav.qs = "mes=2026-10&clienteId=c2&contratoId=ct1";
-    await montar();
-    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Cliente: Padaria do Bairro", "Contrato: CT-2026/001"]);
-    await clicar($("[data-tirar-etiqueta='contratoId']"));
-    expect(ultimaUrl()).not.toContain("contratoId");
-    expect(ultimaUrl()).toContain("clienteId=c2");
-    expect(ultimaUrl()).toContain("mes=2026-10");
-  });
-});
-
-/* ═════════ permissão ═════════ */
-describe("A permissão do PDF", () => {
-  it("com Relatórios › Exportar, o botão do PDF aponta para a rota com os mesmos parâmetros da tela", async () => {
-    await montar({ permissoes: montarPermissoes({ relatorios: ["visualizar", "exportar"] }) });
-    // fica no Mais ações do cabeçalho
-    await clicar($("[data-mais-acoes]"));
-    const botao = $("[data-baixar-pdf]");
-    expect(txt(botao)).toBe("PDF do cliente");
-    expect(botao!.getAttribute("href")).toBe("/api/relatorios/cumprimento-prazos?mes=2026-11");
-  });
-
-  it("sem a permissão, o botão NÃO existe — nem desabilitado (a tela não muda de outra forma)", async () => {
-    await montar({ permissoes: montarPermissoes({ relatorios: ["visualizar"] }) });
-    expect($("[data-baixar-pdf]")).toBeNull();
-    expect($("[data-mais-acoes]")).toBeNull();
-    // e o relatório continua todo lá: quem só vê, vê tudo
-    expect($$("[data-linha-cumprimento]")).toHaveLength(3);
-    expect(txt($("[data-quadro-prazo='geral'] [data-percentual]"))).toBe("57%");
-    expect($("[data-legenda-cumprimento]")).not.toBeNull();
-  });
-
-  it("o servidor negando (podeExportar=false) também esconde o botão, mesmo com a permissão no provedor", async () => {
-    await montar({ podeExportar: false });
-    expect($("[data-baixar-pdf]")).toBeNull();
-  });
-});
-
-/* ═════════ celular ═════════ */
-describe("No celular", () => {
-  it("os cartões trazem o número, o cliente e os mesmos estados, prazo a prazo", async () => {
+  it("no celular, os cartões trazem o número, o cliente e as mesmas situações", async () => {
     await montar();
     expect($$("[data-cartao-cumprimento]").map((c) => c.getAttribute("data-cartao-cumprimento"))).toEqual(["CH-101", "CH-102", "CH-103"]);
-    const cartao = $("[data-cartao-cumprimento='CH-103']")!;
-    expect(txt(cartao)).toContain("Padaria do Bairro");
-    expect(txt(cartao)).toContain("05/11/2026");
-    expect([...cartao.querySelectorAll("[data-estado]")].map((e) => [e.getAttribute("data-estado"), txt(e)]))
-      .toEqual([["SEM_REGISTRO", "Sem registro"], ["CUMPRIDO", "Cumprido"]]);
-    // o prazo que não existe não ocupa espaço no celular
-    expect(txt(cartao)).not.toContain("Prazo de execução");
-    expect(txt($("[data-cartao-cumprimento='CH-101']"))).toContain("Prazo de execução");
+    const cartao = txt($("[data-cartao-cumprimento='CH-103']"));
+    for (const x of ["Padaria do Bairro", "05/11/2026", "Prazo de resposta"]) expect(cartao).toContain(x);
+    expect(selos("[data-cartao-cumprimento='CH-103']")).toEqual([["SEM_REGISTRO", "Sem registro"], ["CONCLUIDO", "Concluído no prazo"]]);
+    expect(cartao).not.toContain("Prazo de execução"); // o prazo que não existe não ocupa espaço
+  });
+
+  it("sem OS › Visualizar, o número não é link", async () => {
+    await montar();
+    expect($("[data-linha-cumprimento='CH-101'] a")?.getAttribute("href")).toBe("/ordens/os-CH-101");
+    await montar({ abreOs: false });
+    expect($$("[data-tabela-cumprimento] a[href^='/ordens/'], [data-cartao-cumprimento] a")).toHaveLength(0);
+  });
+});
+
+describe("Prazos: o PDF do cliente", () => {
+  it("leva os filtros da tela; sem período no endereço, os últimos 7 dias da aba (o papel sozinho abre no mês)", async () => {
+    await montar({ sp: { mes: "2026-11", clienteId: "c1" } });
+    expect(txt($("[data-baixar-pdf]"))).toBe("PDF do cliente");
+    expect($("[data-baixar-pdf]")!.getAttribute("href")).toBe("/api/relatorios/cumprimento-prazos?mes=2026-11&clienteId=c1");
+    await montar({ sp: {} });
+    expect($("[data-baixar-pdf]")!.getAttribute("href")).toBe("/api/relatorios/cumprimento-prazos?periodo=7d");
+  });
+
+  it("sem Relatórios › Exportar o botão NÃO existe, e o relatório continua todo lá", async () => {
+    await montar({ podeExportar: false });
+    expect($("[data-baixar-pdf]")).toBeNull();
+    expect($$("[data-linha-cumprimento]")).toHaveLength(3);
   });
 });

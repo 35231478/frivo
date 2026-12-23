@@ -47,6 +47,7 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
     await prisma.usuario.create({ data: { id: "uA", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x" } });
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181" } });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "Rafael", cpf: "12345678909", telefone: "11999990000" } });
+    await prisma.tipoOs.create({ data: { id: "tp1", empresaId: "e1", nome: "Corretiva", colaboradoresCompetentes: { connect: [{ id: "t1" }] } } });
     sessao.atual = { user: { id: "uA", name: "Ana", email: "ana@x.com", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } };
   }, 240_000);
   afterAll(async () => {
@@ -158,7 +159,8 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
     const outra = await chamar("contratos/[id]", "PUT", { id }, { ...corpo, itens: item(1100), versao: aberta });
     expect(outra.status).toBe(200);
     const antiga = await chamar("contratos/[id]", "PUT", { id }, { ...corpo, observacoes: "Portaria 24 h", versao: aberta });
-    expect([antiga.status, antiga.json.erro]).toEqual([409, "O contrato foi alterado por outra pessoa enquanto estava aberto. Recarregue para ver a versão atual."]);
+    expect([antiga.status, antiga.json.mudou]).toEqual([409, true]);
+    expect(antiga.json.erro).toMatch(/^Alterado por Ana às \d{2}:\d{2}\. .*1\.100,00/);
     expect(Number((await prisma.contrato.findUnique({ where: { id } })).valorMensal)).toBe(1100);
     // "Salvar e continuar": a resposta traz a versão nova. Trocar a situação não barra quem edita
     await chamar("contratos/[id]/status", "PATCH", { id }, { status: "SUSPENSO" });
@@ -256,7 +258,7 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
 
   it("FX-18: duas pessoas confirmam o mesmo retorno: nasce uma OS só, ou um orçamento só", async () => {
     const novo = () => prisma.retornoProgramado.create({ data: { empresaId: "e1", clienteId: "c1", dataPrevista: diaCivilDeChave(HOJE)!, criadoPorNome: "Ana" } });
-    const os = (retornoId: string) => chamar("ordens", "POST", {}, { clienteId: "c1", descricao: "Retorno em dobro", retornoId, execucao: { tecnicoIds: ["t1"] } });
+    const os = (retornoId: string) => chamar("ordens", "POST", {}, { clienteId: "c1", descricao: "Retorno em dobro", retornoId, execucao: { tipoOsId: "tp1", tecnicoIds: ["t1"] } });
     const orc = (retornoId: string) => chamar("orcamentos", "POST", {}, { clienteId: "c1", nome: "Retorno em dobro", retornoId, servicos: [{ descricao: "Limpeza", quantidade: 1, valorUnitario: 100 }] });
     for (const [criar, contar] of [
       [os, () => prisma.ordemServico.count({ where: { descricao: "Retorno em dobro" } })], [orc, () => prisma.orcamento.count({ where: { nome: "Retorno em dobro" } })],

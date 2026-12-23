@@ -36,7 +36,8 @@ describe("menu lateral de 16/12: Operacional", () => {
       ["Equipes", ["Colaboradores", "Admissões", "Documentação da equipe", "Desempenho"]],
       ["Frota", ["Veículos"]],
       // OP M2 (18/12): Conferir materiais saiu; a conferência é feita dentro da OS
-      ["Relatórios", ["Cumprimento de prazos"]],
+      // Relatórios da operação, como no Field (23/12): o Cumprimento de prazos é a aba Prazos
+      [null, ["Relatórios"]],
     ]);
   });
 

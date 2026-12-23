@@ -15,7 +15,7 @@ import { LABELS_GRAVIDADE, ROTULO_GERAL, textoDaSituacao, type GravidadeOcorrenc
 import {
   ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, type ExecucaoClassificada,
 } from "@/lib/pmoc-cumprimento";
-import { descricaoEquipamento, enderecoDoc, hrefDaOs, mesesDoPlano, type CampoDoc, type DadosDocumento } from "@/lib/pmoc-documento";
+import { descricaoEquipamento, enderecoDoc, hrefDaOs, mesesDoPlano, type CampoDoc, type DadosDocumento, empresaNoPapel, type EmpresaNoPapel } from "@/lib/pmoc-documento";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const txt = (v: string | null | undefined) => (v ?? "").trim();
@@ -62,7 +62,7 @@ export interface LinhaPendenciaAnterior { data: string; equipamento: string; ser
 
 export interface RelatorioMensal {
   nome: string; mes: string; mesTitulo: string;
-  empresa: { nome: string; linhas: string[]; logo: string | null };
+  empresa: EmpresaNoPapel;
   identificacao: CampoDoc[];
   /** "Vigência encerrada em 20/11/2026" quando o plano já expirou (null = vigente) */
   vigenciaEncerrada: string | null;
@@ -167,15 +167,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
 
   return {
     nome: d.pmoc.nome, mes, mesTitulo: tituloCompetencia(mes),
-    empresa: {
-      nome: d.empresa.nome,
-      linhas: [
-        txt(d.empresa.cnpj) ? `CNPJ ${formatarCpfCnpj(txt(d.empresa.cnpj))}` : "",
-        txt(d.empresa.endereco),
-        [txt(d.empresa.telefone), txt(d.empresa.email), txt(d.empresa.site)].filter(Boolean).join(" · "),
-      ].filter(Boolean),
-      logo: d.empresa.logo ?? null,
-    },
+    empresa: empresaNoPapel(d.empresa),
     identificacao: [
       { rotulo: "Cliente", valor: cliente || "—" },
       { rotulo: "CNPJ/CPF", valor: txt(d.cliente.cpfCnpj) ? formatarCpfCnpj(txt(d.cliente.cpfCnpj)) : "—" },

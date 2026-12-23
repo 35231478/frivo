@@ -15,10 +15,10 @@ import { motivoNaoEstornar } from "@/lib/financeiro/perda-estorno";
 const cr = (o: Record<string, unknown> = {}) => ({ id: "x", numero: "CR-1", status: "A_RECEBER", valor: 1000, dataVencimento: "2026-11-20T00:00:00.000Z", contaBancariaId: "cb1", ...o });
 
 describe("o menu", () => {
-  it("receber: as 7 do Conta Azul, na ordem e com os nomes dele, e o Emitir boletos depois do Download (o pagar do P7 está em acoes-lote-pagar.test.ts)", () => {
+  it("receber: as 7 do Conta Azul, na ordem e com os nomes dele, e o Emitir boletos, só do Frivo, no fim (o pagar do P7 está em acoes-lote-pagar.test.ts)", () => {
     // O "Renegociar" do Conta Azul (o 2º do menu) não é ação do lote no servidor: a tela o põe depois do Download
     expect(ACOES_DA_LISTA.receber.map((a) => ROTULOS.receber[a]!.rotulo)).toEqual([
-      "Download de cobrança", "Emitir boletos", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Cancelar",
+      "Download de cobrança", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Cancelar", "Excluir", "Emitir boletos",
     ]);
     expect(ACOES_DA_LISTA.receber.map((a) => rotuloLote("receber", a).rotulo)).not.toContain("Marcar como agendado");
   });
@@ -122,9 +122,8 @@ describe("Alterar conta: as que o Editar da linha deixa trocar a conta", () => {
 });
 
 describe("validação do pedido das ações novas", () => {
-  it("em aberto exige o motivo do estorno; valor > 0 com centavos; conta escolhida; a previsão diz o nome dela", () => {
-    expect(motivoPedidoInvalido("emAberto", {})).toBe("Informe o motivo do estorno.");
-    expect(motivoPedidoInvalido("emAberto", { motivo: "ok" })).toBe("Informe o motivo do estorno.");
+  it("em aberto não pede motivo (só confirma, como no Conta Azul); valor > 0 com centavos; conta escolhida; a previsão diz o nome dela", () => {
+    expect(motivoPedidoInvalido("emAberto", {})).toBeNull();
     expect(motivoPedidoInvalido("emAberto", { motivo: "Cheque devolvido" })).toBeNull();
     expect(motivoPedidoInvalido("valor", {})).toBe("Informe o novo valor, maior que zero.");
     expect(motivoPedidoInvalido("valor", { valor: -1 })).toBe("Informe o novo valor, maior que zero.");

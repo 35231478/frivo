@@ -120,6 +120,34 @@ describe.skipIf(!URL_PG)("Extrato › Ações da linha (PostgreSQL real)", () =>
     expect(await prisma.contaPagar.count()).toBe(antes);
   });
 
+  it("Clonar uma parcela: o lançamento inteiro, com o mesmo parcelamento, na receita e na despesa", async () => {
+    const { camposParaClonar } = await import("@/lib/financeiro/clonar-lancamento-server");
+    const base = { empresaId: "e1", clienteId: "c1" };
+    await prisma.contaReceber.create({ data: { ...base, id: "rl", numero: "CR-9", descricao: "Troca do chiller", valor: 1000, status: "PARCELADO", parcelaTotal: 3, dataVencimento: dia("2026-12-01") } });
+    await prisma.contaReceber.createMany({ data: [[334, "2026-12-10"], [333, "2027-01-20"], [333, "2027-02-10"]].map(([valor, v], i) => ({
+      ...base, id: `rl${i + 1}`, numero: `CR-9/${i + 1}`, descricao: `Troca do chiller (${i + 1}/3)`, valor: valor as number, status: "A_RECEBER" as const, dataVencimento: dia(v as string), lancamentoId: "rl", parcelaNumero: i + 1, parcelaTotal: 3,
+    })) });
+    const receita = { descricao: "Troca do chiller", valor: 1000, vencimento: "2026-12-10",
+      parcelas: [{ vencimento: "2026-12-10", valor: 334 }, { vencimento: "2027-01-20", valor: 333 }, { vencimento: "2027-02-10", valor: 333 }] };
+    expect(await camposParaClonar("e1", "receber", "rl2")).toMatchObject(receita);
+    expect(await camposParaClonar("e2", "receber", "rl2")).toBeNull();
+
+    const desp = (n: number, valor: number, v: string) => ({ id: `pl${n}`, empresaId: "e1", numero: `CP-9/${n}`, fornecedorId: "f1", fornecedor: "Imobiliária Centro", descricao: "Compressor", valorTotal: valor, saldoRestante: valor, dataVencimento: dia(v), lancamentoId: "pl1", parcelaNumero: n, parcelaTotal: 2 });
+    await prisma.contaPagar.create({ data: desp(1, 700.5, "2026-12-15") });
+    await prisma.contaPagar.create({ data: desp(2, 299.5, "2027-01-15") });
+    const cat = await prisma.categoriaFinanceira.create({ data: { empresaId: "e1", nome: "Peças do chiller", tipo: "DESPESA" } });
+    const cat2 = await prisma.categoriaFinanceira.create({ data: { empresaId: "e1", nome: "Frete do chiller", tipo: "DESPESA" } });
+    await prisma.contaPagarRateio.createMany({ data: [
+      { empresaId: "e1", contaPagarId: "pl2", categoriaId: cat.id, valor: 239.6, percentual: 80, ordem: 0 }, { empresaId: "e1", contaPagarId: "pl2", categoriaId: cat2.id, valor: 59.9, percentual: 20, ordem: 1 },
+    ] });
+    const d = (await camposParaClonar("e1", "pagar", "pl2"))!;
+    expect(d).toMatchObject({ contraparteId: "f1", descricao: "Compressor", valor: 1000, vencimento: "2026-12-15", parcelas: [{ vencimento: "2026-12-15", valor: 700.5 }, { vencimento: "2027-01-15", valor: 299.5 }] });
+    // o rateio da parcela vai para o total, na mesma proporção
+    expect(d.rateio!.map((l) => l.valor)).toEqual([800, 200]);
+    // a conta avulsa continua sem parcelamento
+    expect((await camposParaClonar("e1", "receber", "cr1"))!.parcelas).toBeUndefined();
+  });
+
   it("Clonar a despesa sem vínculo: leva o fornecedor cadastrado com o mesmo CNPJ ou o mesmo nome; na dúvida, em branco", async () => {
     const { camposParaClonar } = await import("@/lib/financeiro/clonar-lancamento-server");
     await prisma.fornecedor.createMany({ data: [

@@ -1,3 +1,4 @@
+import { marcadoresValidos } from "@/lib/clientes/marcadores-server";
 import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
@@ -115,7 +116,7 @@ export async function POST(req: NextRequest) {
   // Frente F, item 5: o perfil Fornecedor não é coluna do cliente (é o fornecedor ligado): sai do corpo antes do schema
   // Tela única (22/12): a etiqueta Cliente e o `fornecedorId` (o cadastro só de fornecedor que ganhou a etiqueta Cliente
   // no formulário: o cliente nasce ligado a ele) também vêm à parte
-  const { perfilFornecedor, perfilCliente, fornecedorId, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
+  const { perfilFornecedor, perfilCliente, fornecedorId, marcadorIds: marcadoresPedidos, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
   const idFornecedor = typeof fornecedorId === "string" && fornecedorId ? fornecedorId : null;
   if (perfilCliente === false && perfilFornecedor !== true && !idFornecedor) return erroNoCampo("perfis", MSG_UM_PERFIL);
   if (idFornecedor && !(await prisma.fornecedor.findFirst({ where: { id: idFornecedor, empresaId, clienteId: null }, select: { id: true } })))
@@ -155,6 +156,9 @@ export async function POST(req: NextRequest) {
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
+  const marcadorIds = await marcadoresValidos(empresaId, marcadoresPedidos);
+  if (!marcadorIds) return NextResponse.json({ erro: "Marcador inválido." }, { status: 400 });
+
   // Anexos chegam como data URL: o tipo gravado vem do conteúdo, não do que foi declarado
   const anexosValidos: ArquivoValidado[] = [];
   for (const a of anexos ?? []) {
@@ -181,6 +185,7 @@ export async function POST(req: NextRequest) {
       ...perfilDaAprovacao(faturaComAprovacao, null),
       empresaId,
       ...(perfilCliente === false && { perfilCliente: false }),
+      ...(marcadorIds.length && { marcadores: { create: marcadorIds.map((marcadorId) => ({ marcadorId, empresaId })) } }),
       responsavelTecnicoId: responsavelTecnicoId || null,
       unidades: locaisComCodigo.length > 0
         ? {

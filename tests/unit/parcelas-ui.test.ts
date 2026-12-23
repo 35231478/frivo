@@ -105,24 +105,33 @@ async function menu(conta: Record<string, unknown> = {}) {
   await clicar($("[data-acao=menu]"));
 }
 const itemMenu = (id: string) => $(`[data-menu-acoes] [data-item="${id}"]`);
-const motivo = (id: string) => itemMenu(id)?.getAttribute("title") ?? null;
 
-describe("⋮ Parcelar", () => {
-  it("apagado com o motivo: parcela, boleto emitido, recebimento parcial; some na quitada", async () => {
-    await menu({ lancamentoId: "l1", parcelaNumero: 2, parcelaTotal: 3 });
-    expect(motivo("parcelar")).toBe("Esta já é uma parcela.");
-    await menu({ boletoStatus: "EMITIDO" });
-    expect(motivo("parcelar")).toBe("Cancele o boleto antes de parcelar (cada parcela terá o seu).");
-    await menu({ valorRecebido: 100 });
-    expect(motivo("parcelar")).toBe("Já tem recebimento: não dá mais para parcelar.");
-    expect(itemMenu("parcelar")!.querySelector("[data-dica]")).not.toBeNull();
-    await menu({ status: "RECEBIDO" });
+/** Parcelar saiu do menu da linha: fica no detalhe da conta, com as mesmas regras e a mesma janela */
+async function acoesDoDetalhe(conta: Record<string, unknown> = {}) {
+  const { useAcoesContaReceber } = await import("@/components/financeiro/conta-receber-acoes");
+  function Acoes() {
+    const { abrir, regras, modais } = useAcoesContaReceber({ conta: { ...base, ...conta } as any });
+    return createElement("div", null, createElement("button", { "data-abrir-parcelar": "", title: regras.naoParcelar ?? "", onClick: () => abrir("parcelar") }), modais);
+  }
+  await montar(createElement(Acoes));
+}
+
+describe("Parcelar (no detalhe da conta)", () => {
+  it("fora do menu da linha; não parcela: parcela, boleto emitido, recebimento parcial", async () => {
+    await menu();
     expect(itemMenu("parcelar")).toBeNull();
+    const motivoParcelar = () => $("[data-abrir-parcelar]")!.getAttribute("title");
+    await acoesDoDetalhe({ lancamentoId: "l1", parcelaNumero: 2, parcelaTotal: 3 });
+    expect(motivoParcelar()).toBe("Esta já é uma parcela.");
+    await acoesDoDetalhe({ boletoStatus: "EMITIDO" });
+    expect(motivoParcelar()).toBe("Cancele o boleto antes de parcelar (cada parcela terá o seu).");
+    await acoesDoDetalhe({ valorRecebido: 100 });
+    expect(motivoParcelar()).toBe("Já tem recebimento: não dá mais para parcelar.");
   });
 
   it("editor: 3× iguais (centavos na 1ª) a partir do vencimento; muda para 2×; linha editada que não fecha a soma trava; o plano vai ao servidor", async () => {
-    await menu();
-    await clicar(itemMenu("parcelar"));
+    await acoesDoDetalhe();
+    await clicar($("[data-abrir-parcelar]"));
     const linhas = () => $$("[data-parcela-plano]").map((tr) => [txt(tr.querySelector("td")), tr.querySelector<HTMLInputElement>("[data-input-dinheiro]")!.value]);
     // O valor de cada linha no campo de dinheiro (R$ e vírgula), como na Nova receita
     expect(linhas()).toEqual([["1/3", "333,34"], ["2/3", "333,33"], ["3/3", "333,33"]]);
@@ -303,6 +312,17 @@ describe("Nova receita e Faturar", () => {
     // Rodapé: Voltar e Salvar ▾ (clonar, nova em branco)
     await clicar($("[data-salvar-mais]"));
     expect($$("[data-menu-acoes] [role=menuitem]").map(txt)).toEqual(["Salvar e clonar", "Salvar e nova em branco"]);
+  });
+
+  it("Clonar o lançamento parcelado: abre com o total e com os mesmos vencimentos e valores", async () => {
+    const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+    const parcelas = [{ vencimento: "2026-12-10", valor: 400 }, { vencimento: "2027-01-20", valor: 350 }, { vencimento: "2027-02-10", valor: 250 }];
+    await montar(createElement(FormLancamento, { tipo: "receita", contaPadraoId: "cb1", copia: {
+      contraparteId: "c1", competencia: "2026-11-10", descricao: "Troca do chiller", valor: 1000, categoriaId: null, centroCustoId: null, codigoReferencia: null,
+      vencimento: "2026-12-10", forma: null, contaBancariaId: "cb1", observacao: null, parcelas,
+    } }));
+    const campos = $$("[data-parcelas-recolhidas] input").map((x) => (x as HTMLInputElement).value);
+    for (const v of ["400,00", "350,00", "250,00"]) expect(campos).toContain(v);
   });
 
   it("Nova receita: salvar em 2x manda competência, código e parcelas; \"Salvar e nova em branco\" fica na tela e limpa", async () => {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { ErroEstoque } from "@/lib/estoque/servidor";
+import { REPETIDA } from "@/lib/ao-mesmo-tempo/repetida";
+import { ErroEstoque, ErroEstoqueRepetido } from "@/lib/estoque/servidor";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { mensagemManual, movimentacaoManualSchema } from "@/lib/estoque/movimentacao-manual";
 import { lancarManual } from "@/lib/estoque/movimentacao-manual-server";
@@ -21,6 +22,7 @@ export async function POST(req: NextRequest) {
   try {
     return NextResponse.json(await lancarManual({ id: u.id, empresaId: u.empresaId }, p.data), { status: 201 });
   } catch (e) {
+    if (e instanceof ErroEstoqueRepetido) return NextResponse.json({ erro: e.message, ...REPETIDA }, { status: 409 });
     if (e instanceof ErroEstoque) return NextResponse.json({ erro: e.message }, { status: 400 });
     throw e;
   }

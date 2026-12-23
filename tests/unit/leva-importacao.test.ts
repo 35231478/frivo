@@ -256,7 +256,7 @@ describe("serviços e produtos (dedup pelo nome; números validados)", () => {
     ]);
     const p = await previa("produtos", arq);
     expect(p.json.analise.resumo).toEqual({ total: 5, criar: 1, atualizar: 1, erros: 3, avisos: 0 });
-    expect(statusDa(p, 2).erros[0]).toMatch(/^unidade “fardo” não existe\. Opções válidas: Unidade \(un\), Quilograma \(kg\), Metro linear \(m\), Metro quadrado \(m²\)/);
+    expect(statusDa(p, 2).erros[0]).toMatch(/^unidade “fardo” não existe\. Opções válidas: Unidade \(un\), Quilograma \(kg\), .*Caixa \(cx\)/);
     expect(statusDa(p, 3).erros).toEqual(["valor_padrao: “dez reais” não é um número. Escreva como 1250,00."]);
     expect(statusDa(p, 4).erros).toEqual(["estoque_minimo: use um número inteiro (veio 2.5)."]);
     const c = await confirmar("produtos", arq);

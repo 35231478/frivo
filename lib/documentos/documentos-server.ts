@@ -14,6 +14,7 @@
  *    Documento com cara de final e sem assinatura é pior do que documento nenhum.
  */
 
+import { SELECT_EMPRESA_TIMBRE } from "@/lib/pdf/timbre";
 import { formatarCep } from "@/lib/cep";
 import { prisma } from "@/lib/prisma";
 import { textoJornadaDoColaborador } from "@/lib/colaborador/jornada";
@@ -217,7 +218,7 @@ const SELECT_EMITIDO = {
   canceladoEm: true, cancelamentoMotivo: true, criadoEm: true,
   criadoPor: { select: { nome: true } },
   modelo: { select: { exigeAssinatura: true, validadeDias: true, categoria: true, nome: true } },
-  colaborador: { select: { id: true, nome: true, cpf: true, empresa: { select: { nome: true, nomeFantasia: true, cnpj: true } } } },
+  colaborador: { select: { id: true, nome: true, cpf: true, empresa: { select: SELECT_EMPRESA_TIMBRE } } },
 } as const;
 
 type LinhaEmitido = NonNullable<Awaited<ReturnType<typeof carregarEmitido>>>;
@@ -378,9 +379,8 @@ export async function guardarNosAnexos(e: LinhaEmitido, agora: Date = new Date()
 /* ───────────────────────── o PDF ───────────────────────── */
 
 async function pdfDoEmitido(e: LinhaEmitido, agora: Date): Promise<ArquivoGerado & { paginas: number }> {
-  const empresa = limpo(e.colaborador.empresa.nomeFantasia) || e.colaborador.empresa.nome;
   return gerarDocumentoPdf({
-    empresa: { nome: empresa, cnpj: e.colaborador.empresa.cnpj },
+    empresa: e.colaborador.empresa,
     colaborador: { nome: e.colaborador.nome, cpf: e.colaborador.cpf ? formatarDocumento(e.colaborador.cpf) : "—" },
     titulo: e.titulo,
     geradoEm: formatarDataHora(agora),

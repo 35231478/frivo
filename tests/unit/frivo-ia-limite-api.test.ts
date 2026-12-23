@@ -39,8 +39,16 @@ describe("o pedido do chat cabe nos limites da API", () => {
       pedidos.push(r);
       return { model: r.model, stop_reason: "end_turn", content: [{ type: "text", text: "Certo." }], usage: { input_tokens: 1, output_tokens: 1 } };
     } } } };
-    await responderPergunta({ pergunta: "O que vence hoje?", cliente, ctx: { empresaId: "e1", usuarioId: "u1", role: "ADMIN", permissoes: permissoesTotais(), desligados: new Set() } as any });
+    const ctx = { empresaId: "e1", usuarioId: "u1", role: "ADMIN", permissoes: permissoesTotais(), desligados: new Set() } as any;
+    await responderPergunta({ pergunta: "Abre uma OS", cliente, ctx });
     expect(pedidos[0].tools).toHaveLength(FERRAMENTAS.length);
+    // Consulta: só as de leitura, sempre o mesmo conjunto (o cache vale entre as perguntas)
+    await responderPergunta({ pergunta: "O que vence hoje?", cliente, ctx });
+    expect(pedidos[1].tools.map((t: any) => t.name)).toEqual(FERRAMENTAS.map((f) => f.nome).filter((n) => !n.startsWith("preparar_")));
+    expect(pedidos[1].messages.at(-1).content).toContain("Nenhum pedido de ação reconhecido");
+    // O pedido num turno anterior da pessoa também conta ("a Ana, quinta às 9")
+    await responderPergunta({ pergunta: "a Ana, quinta às 9", historico: [{ papel: "usuario", texto: "Abre uma OS para a escola" }], cliente, ctx });
+    expect(pedidos[2].tools).toHaveLength(FERRAMENTAS.length);
     const m = medir(pedidos[0].tools);
     expect(m.ferramentas).toBeLessThanOrEqual(LIMITE.ferramentas);
     expect(m.opcionais).toBeLessThanOrEqual(LIMITE.opcionais);

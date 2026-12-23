@@ -7,6 +7,7 @@ import { recorrenciaUpdateSchema } from "@/lib/validations";
 import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { recusaFolha, recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/erro-conta";
 
 /**
  * TORNAR RECORRENTE uma conta a pagar que já existe: a conta NÃO é recriada — continua com o
@@ -61,6 +62,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const { regra } = await tornarContaRecorrente(empresaId, id, { ...completa, favorecidoNome }, guard.session.user.id);
     return NextResponse.json({ ok: true, regra }, { status: 201 });
   } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
   }

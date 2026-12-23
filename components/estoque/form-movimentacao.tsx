@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Plus, Trash2 } from "lucide-react";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -131,7 +132,9 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
     };
     setSalvando(true);
     try {
-      const r = await fetch(edicao ? `/api/estoque/movimentacoes/${edicao.id}` : "/api/estoque/movimentacoes", { method: edicao ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const r = edicao
+        ? await fetch(`/api/estoque/movimentacoes/${edicao.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) })
+        : await enviarConferindoRepetida("/api/estoque/movimentacoes", corpo);
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a movimentação."); return; }
       marcarFormularioSalvo();

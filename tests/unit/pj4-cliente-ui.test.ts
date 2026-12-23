@@ -152,7 +152,7 @@ describe("H11 — sair sem salvar", () => {
     await montar({ initialData: CLIENTE }, undefined, true);
     await digitar($('input[name="nomeFantasia"]'), "Outro nome");
     await clicar($("a[data-cancelar-cliente]"));
-    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Sair sem salvar?" }));
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Descartar edições?" }));
     expect(nav.push).toEqual([]);
   });
 
