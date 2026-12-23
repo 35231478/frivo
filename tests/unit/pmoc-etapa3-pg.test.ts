@@ -213,7 +213,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     sessao.atual = null;
     expect((await chamar("documento", "GET", { id })).status).toBe(401);
     como(permissoesTotais(), "e2");
-    expect(await chamar("documento", "GET", { id })).toMatchObject({ status: 404, json: { erro: "PMOC não encontrado" } });
+    expect(await chamar("documento", "GET", { id })).toMatchObject({ status: 404, json: { erro: "PMOC não encontrado. Atualize a página." } });
     expect((await chamar("documento", "GET", { id: "nao-existe" })).status).toBe(404);
   });
 

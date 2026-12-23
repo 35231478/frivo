@@ -172,7 +172,7 @@ describe("dispensar", () => {
     await clicar(botao("Dispensar"));
     digitar($("[data-motivo-dispensa]") as HTMLTextAreaElement, "Cliente desistiu");
     await clicar($("[data-confirmar-dispensa]"));
-    expect($("[data-erro-dispensa]")?.textContent).toBe("A pendência já foi resolvida.");
+    expect($("[data-erro-dispensa]")?.textContent).toBe("A pendência já foi resolvida. Atualize a página.");
   });
 });
 

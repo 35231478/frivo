@@ -264,7 +264,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect([d.status, d.dataRecebimento, Number(d.valorRecebido)]).toEqual(["A_RECEBER", null, 0]);
     // Recebimento de outra conta: não é desta
     const outra = await novaConta(50, "2026-12-01");
-    expect(await estornar(outra.id, { recebimentoId: r1.id, motivo: "Errado" })).toMatchObject({ status: 404, json: { erro: "Recebimento não encontrado." } });
+    expect(await estornar(outra.id, { recebimentoId: r1.id, motivo: "Errado" })).toMatchObject({ status: 404, json: { erro: "Recebimento não encontrado. Atualize a página." } });
     // Sem recebimento escolhido numa conta sem baixa antiga
     expect(await estornar(outra.id, { motivo: "Errado" })).toMatchObject({ status: 409, json: { erro: "Escolha o recebimento a estornar." } });
   });
