@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { BarChart3, ChevronDown, Copy, Download, Eye, FileSpreadsheet, FileText, FileUp, Link2, Paperclip, Pencil, Printer, Trash2, Unlink, Wallet, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
+import { LINHA_VENCIDA, CARTAO_VENCIDO, Vencimento } from "@/components/financeiro/linha-conta";
+import { situacaoNaTela, statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
 import {
   etiquetaDaLinha, ORIGENS_EXTRATO, pessoaDaLinha, ROTULO_AGENDAMENTO_EXTRATO, ROTULO_ORIGEM_EXTRATO, ROTULO_RECORRENCIA_EXTRATO, ROTULO_SITUACAO_EXTRATO,
   ROTULO_TIPO_EXTRATO, tipoDaLinha, type CardExtrato, type LinhaExtrato, type SituacaoExtrato, type TotaisExtrato,
@@ -98,12 +99,15 @@ export interface ExtratoViewProps {
   contaTravada?: { id: string };
 }
 
+/** O lançamento vencido: a mesma regra das listas de receber e pagar */
+const vencida = (l: Pick<LinhaExtratoTela, "dia">) => statusVisualPagar("PENDENTE", l.dia);
+
 /** Selo e cor da situação (as cores das listas de receber e pagar) */
 function selo(l: Pick<LinhaExtratoTela, "situacao" | "dia" | "tipo">) {
   if (l.situacao === "SALDO_INICIAL") return null;
   if (l.situacao === "RECEBIDO") return statusVisualReceber("RECEBIDO", null);
   if (l.situacao === "PAGO") return statusVisualPagar("PAGO_TOTAL", null);
-  if (l.situacao === "VENCIDO") return statusVisualPagar("PENDENTE", l.dia);
+  if (l.situacao === "VENCIDO") return situacaoNaTela(vencida(l));
   if (l.situacao === "TRANSFERIDO") return { label: ROTULO_SITUACAO_EXTRATO.TRANSFERIDO, classe: "bg-acento-claro text-acento" };
   return { label: ROTULO_SITUACAO_EXTRATO.EM_ABERTO, classe: "bg-atencao-claro text-atencao-texto" };
 }
@@ -460,7 +464,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                   const corpo = (
                     <>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs text-ink-muted tabular-nums">{formatarData(l.dia)}</span>
+                        <span className="text-xs text-ink-muted tabular-nums">{l.situacao === "VENCIDO" ? <Vencimento data={l.dia} sv={vencida(l)} /> : formatarData(l.dia)}</span>
                         <Situacao l={l} />
                       </div>
                       <Resumo l={l} />
@@ -471,7 +475,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                     </>
                   );
                   return (
-                    <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
+                    <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", l.situacao === "VENCIDO" && CARTAO_VENCIDO, selecionados.has(l.id) && "bg-primary-50")}>
                       <div className="pl-4 pt-3.5 w-8 shrink-0">{selecionavel(l.id) && <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} />}</div>
                       {href ? <Link prefetch={false} href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
                           onClick={noPainel ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirNoPainel(noPainel); } : undefined}>{corpo}</Link>
@@ -489,10 +493,10 @@ function ExtratoTela(p: ExtratoViewProps) {
               aoAbrir: idTransferencia(l) ? (somenteLeitura ? undefined : () => setTransferencia(idTransferencia(l)))
                 : contaNoPainel(l) ? () => abrirNoPainel(contaNoPainel(l)!) : undefined,
               atributos: { "data-linha-extrato": l.id, "data-realizada": l.realizada ? "" : undefined },
-              classe: selecionados.has(l.id) ? "bg-primary-50" : l.situacao === "VENCIDO" ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
+              classe: selecionados.has(l.id) ? "bg-primary-50" : l.situacao === "VENCIDO" ? LINHA_VENCIDA : undefined,
               celulas: {
                 sel: selecionavel(l.id) ? <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} /> : null,
-                data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.dia)}</span>,
+                data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{l.situacao === "VENCIDO" ? <Vencimento data={l.dia} sv={vencida(l)} /> : formatarData(l.dia)}</span>,
                 resumo: <Resumo l={l} />,
                 situacao: <Situacao l={l} />,
                 valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor title={dicaDaParte(l.parte, l.valor)}>{valorTexto(l)}</span>,

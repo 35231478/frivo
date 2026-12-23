@@ -89,7 +89,7 @@ describe("Variações do produto (tela)", () => {
     });
     expect(avisos.toasts).toEqual(["Variações salvas: 2 criadas."]);
     expect(q<HTMLInputElement>('[data-preco-variacao="capacidade=12.000"]').value).toBe("3.290,50");
-    expect(caixa.textContent).toMatch(/Cód\. 12 · saldo 3/);
+    expect(caixa.textContent).toMatch(/SKU 12 · saldo 3/);
   });
 
   it("tirar um valor avisa o que fica inativo; atributo repetido bloqueia", async () => {

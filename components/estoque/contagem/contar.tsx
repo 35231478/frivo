@@ -181,7 +181,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
         <form onSubmit={salvar} className="card p-4 space-y-3 sticky top-0 z-10" data-item-atual={atual.produtoId}>
           <div>
             <p className="font-semibold text-ink leading-snug">{atual.nome}</p>
-            <p className="text-xs text-ink-muted">{[atual.codigo != null && `Cód. ${atual.codigo}`, atual.gtin, atual.unidade].filter(Boolean).join(" · ")}</p>
+            <p className="text-xs text-ink-muted">{[atual.codigo != null && `SKU ${atual.codigo}`, atual.gtin, atual.unidade].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="flex gap-2">
             <input ref={entrada} inputMode="decimal" enterKeyHint="next" value={valor} onChange={(e) => { setValor(e.target.value); setErro(""); }}
@@ -225,7 +225,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
                 className={cn("w-full flex items-center gap-3 px-4 py-3 text-left touch-target", atual?.produtoId === i.produtoId && "bg-acento/5")}>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-ink truncate">{i.nome}</span>
-                  <span className="block text-xs text-ink-muted">{[i.codigo != null && `Cód. ${i.codigo}`, i.recontar && "recontar", i.incluido && "incluído"].filter(Boolean).join(" · ") || i.unidade}</span>
+                  <span className="block text-xs text-ink-muted">{[i.codigo != null && `SKU ${i.codigo}`, i.recontar && "recontar", i.incluido && "incluído"].filter(Boolean).join(" · ") || i.unidade}</span>
                 </span>
                 <span className={cn("text-sm font-semibold tabular-nums", q == null ? "text-ink-subtle" : "text-ink")} data-contado={q ?? ""}>
                   {q == null ? "—" : `${formatarQtd(q)} ${i.unidade}`}{fila[i.produtoId] && <span className="sr-only"> (a enviar)</span>}

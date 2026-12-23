@@ -604,7 +604,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "variacaoAtributos", label: "Variações", tipo: "estruturado", grupo: GRUPO_VARIACOES },
     ],
     colunas: [
-      { key: "codigo", label: "Cód.", formato: "codigo", ordenar: "codigo" },
+      { key: "codigo", label: "SKU", formato: "codigo", ordenar: "codigo" },
       { key: "nome", label: "Nome", ordenar: "nome" },
       // Frente F (item 6): Simples, Com variação ou Variação (como o Formato do Conta Azul)
       { key: "formato", label: "Formato" },
