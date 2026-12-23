@@ -8,7 +8,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { diaMais, hojeBR, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { um, type ParamsUrl } from "@/lib/listagem";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
-import { ehTransferencia, movimentosRealizados } from "@/lib/financeiro/movimentos";
+import { abrirContas, ehTransferencia, movimentosRealizados, type AberturaEmBranco } from "@/lib/financeiro/movimentos";
 import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, movimentosSomadosPorDia, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
 import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
@@ -19,7 +19,7 @@ import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import {
-  CONTA_EM_BRANCO, contasEscolhidas, linhaPassa, linhasDeFaturas, linhasEmAberto, montarExtrato, totaisDoFiltro, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
+  contasEscolhidas, linhaPassa, linhasDeFaturas, linhasEmAberto, montarExtrato, totaisDoFiltro, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
   type ContaDoExtrato, type Extrato, type FaturaPrevista, type FiltrosExtrato,
 } from "@/lib/financeiro/extrato";
 import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
@@ -63,7 +63,7 @@ function faixaDoSaldo(desde: string | undefined, ate: string | null, agora: Date
  * o parâmetro "contas" da URL não vale. `semFolha`: quem não tem a permissão Folha vê uma linha "Folha de pagamento" por dia,
  * juntada antes do saldo; quem só soma (fluxo, DRE, painel) não passa a opção
  */
-export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string; semFolha?: boolean; todasAsContas?: boolean } = {}): Promise<ExtratoDaEmpresa> {
+export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string; semFolha?: boolean } = {}): Promise<ExtratoDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
   const hoje = hojeBR(agora);
   const dias = periodo.dias ?? { de: null, ate: null };
@@ -72,20 +72,18 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     select: { id: true, nome: true, ativo: true, saldoInicial: true, saldoInicialEm: true },
     orderBy: [{ ativo: "desc" }, { padrao: "desc" }, { nome: "asc" }],
   });
-  const contas: ContaDoExtrato[] = contasDb;
-  // Com todas as contas com data de saldo inicial, o realizado começa na mais antiga (antes disso já está no saldo)
-  const datas = contas.map((c) => (c.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null));
-  const desde = contas.length && datas.every(Boolean) ? (datas as string[]).sort()[0] : undefined;
   // O realizado até o fim do período; com o período no passado, a projeção não chega nele (em aberto entra de hoje em diante)
   const ateRealizado = dias.ate;
+  // O que se mexeu antes da data do saldo inicial: a conta abre no primeiro movimento, com o saldo calculado (abrirContas)
+  const ultimoInicio = contasDb.map((c) => (c.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : "")).sort().at(-1);
 
-  // Período com começo (e o saldo inicial não depois dele): o que veio antes só entra no saldo anterior, e vem somado
-  // por conta e dia do banco — a empresa com anos de uso não carrega o histórico inteiro um a um. O detalhe é só do período
-  const soPeriodo = !!dias.de && (!desde || desde <= dias.de);
-  const faixaDetalhe = soPeriodo ? faixaDoSaldo(dias.de!, ateRealizado, agora) : faixaDoSaldo(desde, ateRealizado, agora);
-  const [fontes, anteriores, receber, pagar] = await Promise.all([
+  // Período com começo: o que veio antes só entra no saldo anterior, e vem somado por conta e dia do banco — a empresa
+  // com anos de uso não carrega o histórico inteiro um a um. O detalhe é só do período
+  const faixaDetalhe = faixaDoSaldo(dias.de ?? undefined, ateRealizado, agora);
+  const [fontes, antesDoSaldo, anteriores, receber, pagar] = await Promise.all([
     fontesDoRealizado(empresaId, faixaDetalhe, db),
-    soPeriodo ? movimentosSomadosPorDia(empresaId, { de: desde ?? null, ate: diaMais(dias.de!, -1) }, db) : Promise.resolve([]),
+    ultimoInicio ? movimentosSomadosPorDia(empresaId, { de: null, ate: diaMais(ultimoInicio, -1) }, db) : [],
+    dias.de ? movimentosSomadosPorDia(empresaId, { de: null, ate: diaMais(dias.de, -1) }, db) : [],
     db.contaReceber.findMany({
       // A cobrança em aberto: o lançamento parcelado fica fora (as parcelas entram); excluída também
       where: { empresaId, excluidaEm: null, status: { in: [...RECEBER_EM_ABERTO] }, dataVencimento: { not: null } },
@@ -102,6 +100,7 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
       },
     }),
   ]);
+  const { contas, emBranco: aberturaEmBranco }: { contas: ContaDoExtrato[]; emBranco: AberturaEmBranco | null } = abrirContas(contasDb, antesDoSaldo);
   const folha = await folhaOculta(empresaId, opts.semFolha, db);
   const realizados = juntarFolhaDoCaixa(movimentosRealizados(fontes, faixaDetalhe.dias), folha);
   const abertos = [
@@ -114,12 +113,9 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     ...linhasDeFaturas(await faturasPrevistas(empresaId, agora, db), hoje),
   ];
 
-  // `todasAsContas`: um resultado do período (a Visão de caixa) conta o que passou por todas as contas, também as que
-  // foram inativadas depois; o seletor do Extrato continua só com as ativas (caçada de relatórios RL2-1)
   const escolhidas = opts.contaTravada ? new Set(contas.some((c) => c.id === opts.contaTravada) ? [opts.contaTravada] : [])
-    : opts.todasAsContas ? new Set([...contas.map((c) => c.id), CONTA_EM_BRANCO])
     : contasEscolhidas(um(sp.contas), contas);
-  const extrato = montarExtrato({ contas, realizados, abertos, dias, escolhidas, anteriores });
+  const extrato = montarExtrato({ contas, realizados, abertos, dias, escolhidas, anteriores, aberturaEmBranco });
   // Número da parcela (18/12): o "2/3" da despesa (parcela, duplicata ou repetição), aberta ou paga, como na lista
   await numerarDespesas(empresaId, extrato.linhas, db);
   // Parte 7: o ícone de conciliada e o filtro "Situação da conciliação"
@@ -154,7 +150,7 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
   if (ordem === "desc") visiveis.reverse();
   const pessoas = [...new Set(extrato.linhas.filter((l) => !ehTransferencia(l)).map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
-  return { ...extrato, totais: totaisDoFiltro(extrato.linhas, filtros), periodo, contas, escolhidas, visiveis, filtros, ordem, pessoas };
+  return { ...extrato, totais: totaisDoFiltro(extrato.linhas, filtros), periodo, contas: contasDb, escolhidas, visiveis, filtros, ordem, pessoas };
 }
 
 /**

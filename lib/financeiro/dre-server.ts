@@ -50,7 +50,7 @@ export async function movimentosDoAno(empresaId: string, base: BaseDre, ano: num
   if (base === "competencia") return (await movimentosCompetencia(empresaId, faixa, agora, db)).movimentos;
   // Todas as contas, também as inativadas depois: o recebido numa conta encerrada continua sendo receita daquele mês
   // (como na DRE de competência e na Análise de pagamentos e recebimentos; caçada de relatórios RL2-1)
-  const e = await extratoDaEmpresa(empresaId, faixa, agora, db, { todasAsContas: true });
+  const e = await extratoDaEmpresa(empresaId, faixa, agora, db);
   const itens = e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
     .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId }, conta: contaDaLinha(l) }));
   return (await dividirPelosRateios(empresaId, itens, db)).movimentos;
