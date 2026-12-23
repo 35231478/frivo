@@ -139,8 +139,9 @@ describe.skipIf(!URL_PG)("NF-e: devolução, cancelar com a venda, prévia e con
     const v = await venda();
     const antes = await estado(v);
     const p = await ler(await r.devolucao.GET(req(), ctx(v.id)));
-    expect(p.corpo).toMatchObject({ pendencias: [], itens: [{ ordem: 0, disponivel: 2, cfop: "1202" }, { ordem: 1, disponivel: 1 }] });
-    const d = await devolver(v.id, [{ ordem: 0, quantidade: 1 }]);
+    expect(p.corpo).toMatchObject({ pendencias: [], itens: [{ ordem: 0, disponivel: 2, cfopVenda: "5102", cfopUsual: "1202" }, { ordem: 1, disponivel: 1 }] });
+    expect(await devolver(v.id, [{ ordem: 0, quantidade: 1 }])).toMatchObject({ status: 422, corpo: { erro: expect.stringMatching(/informe o CFOP de entrada/) } });
+    const d = await devolver(v.id, [{ ordem: 0, quantidade: 1, cfop: "1202" }]);
     expect(d.status).toBe(200);
     const env = plug.chamadas.find((c) => c.metodo === "POST" && c.caminho === "/nfe")!.json[0];
     expect(env).toMatchObject({ saida: false, natureza: "Devolução de venda", finalidade: "4", notaReferenciada: { nfe: [{ chave: String(v.k).padStart(44, "3") }] } });
@@ -154,12 +155,12 @@ describe.skipIf(!URL_PG)("NF-e: devolução, cancelar com a venda, prévia e con
     // a nota com devolução não é cancelada antes dela
     expect(await cancelar(v.id, false)).toMatchObject({ status: 409, corpo: { erro: expect.stringMatching(/já tem devolução/) } });
     // sobrou 1 e 1; pedir 2 não passa
-    expect(await devolver(v.id, [{ ordem: 0, quantidade: 2 }])).toMatchObject({ status: 422, corpo: { erro: expect.stringMatching(/até 1/) } });
+    expect(await devolver(v.id, [{ ordem: 0, quantidade: 2, cfop: "1202" }])).toMatchObject({ status: 422, corpo: { erro: expect.stringMatching(/até 1/) } });
   });
 
   it("duas devoluções juntas do mesmo item: uma só passa, e a quantidade nunca fica maior que a da nota", async () => {
     const v = await venda();
-    const rs = await Promise.all([devolver(v.id, [{ ordem: 0, quantidade: 2 }]), devolver(v.id, [{ ordem: 0, quantidade: 2 }])]);
+    const rs = await Promise.all([devolver(v.id, [{ ordem: 0, quantidade: 2, cfop: "1202" }]), devolver(v.id, [{ ordem: 0, quantidade: 2, cfop: "1202" }])]);
     expect(rs.map((x) => x.status).sort()).toEqual([200, 422]);
     expect(await prisma.notaFiscalProduto.count({ where: { notaReferenciadaId: v.id } })).toBe(1);
   });
@@ -167,15 +168,15 @@ describe.skipIf(!URL_PG)("NF-e: devolução, cancelar com a venda, prévia e con
   it("com falha: vai de novo com o mesmo número; sem Emitir NF-e ou de outra empresa, nada", async () => {
     const v = await venda();
     plug.respostas["POST /nfe"] = { status: 400, corpo: { error: { message: "Rejeição 778" } } };
-    const d = await devolver(v.id, [{ ordem: 1, quantidade: 1 }]);
+    const d = await devolver(v.id, [{ ordem: 1, quantidade: 1, cfop: "1202" }]);
     expect(d.corpo.nota).toMatchObject({ status: "REJEITADO" });
     delete plug.respostas["POST /nfe"];
     const de_novo = await ler(await r.devolucao.PUT(req("PUT"), ctx(d.corpo.nota.id)));
     expect(de_novo).toMatchObject({ status: 200, corpo: { nota: { status: "PROCESSANDO", numero: d.corpo.nota.numero } } });
     logar("u3", "e1", montarPermissoes({ financeiro: ["visualizar", "fiscal"] }), "OPERADOR");
-    expect((await devolver(v.id, [{ ordem: 0, quantidade: 1 }])).status).toBe(403);
+    expect((await devolver(v.id, [{ ordem: 0, quantidade: 1, cfop: "1202" }])).status).toBe(403);
     logar("u2", "e2");
-    expect((await devolver(v.id, [{ ordem: 0, quantidade: 1 }])).status).toBe(404);
+    expect((await devolver(v.id, [{ ordem: 0, quantidade: 1, cfop: "1202" }])).status).toBe(404);
   });
 
   /* ───────── 434: cancelar a nota e a venda ───────── */

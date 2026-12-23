@@ -23,8 +23,10 @@ describe("menu lateral de 16/12: Financeiro", () => {
     expect(grupos("financeiro")).toEqual([
       [null, ["Painel"]], [null, ["Contas a receber"]], [null, ["Contas a pagar"]],
       [null, ["Extrato de movimentações"]], [null, ["Fluxo de caixa"]], [null, ["Visão de competência"]], [null, ["Contas financeiras"]],
-      // Notas de compra com a aba Notas recebidas, como no Conta Azul (diferença 436)
-      [null, ["Notas fiscais"]], [null, ["Notas de compra"]], [null, ["Importações"]], [null, ["Relatórios"]], [null, ["Fechamento do mês"]], [null, ["Histórico"]],
+      // Notas recebidas: a busca automática das NFS-e (21/12). Notas de compra (acesso e contador, PR 3): só para quem
+      // tem o fiscal e não tem o Estoque (o contador); a mesma tela de Estoque › Notas de compra
+      // Importações (21/12): a fila única dos documentos de despesa, logo depois das notas recebidas
+      [null, ["Notas fiscais"]], [null, ["Notas recebidas"]], [null, ["Importações"]], [null, ["Notas de compra"]], [null, ["Relatórios"]], [null, ["Fechamento do mês"]], [null, ["Histórico"]],
       ["Faturamento", ["Faturamento de contratos"]],
       ["Cadastros", ["Categorias", "Centros de custo", "Fornecedores", "Dados fiscais (NFS-e)"]],
     ]);

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * Diferenças do Conta Azul 436 e 437: Notas recebidas é aba de Notas de compra (no menu e na tela), e o alto dela
+ * Diferenças do Conta Azul 436 e 437: Notas recebidas continua no Financeiro e é aba de Notas de compra, e o alto dela
  * importa a nota pelo arquivo XML (a mesma gaveta de Notas de compra) ou pela chave, cada um com a permissão dele.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,12 +65,10 @@ describe("abas de Notas de compra", () => {
     expect(hrefs(montarPermissoes({ financeiro: ["visualizar"] }), { estoque: true, fiscal: true })).toEqual(["/financeiro/notas-recebidas"]);
   });
 
-  it("no menu, Notas de compra leva as duas, no Estoque e no Financeiro (a tela não troca o menu da pessoa)", async () => {
+  it("no menu, Notas recebidas continua no Financeiro e é aba de Notas de compra no Estoque", async () => {
     const { VISTAS } = await import("@/components/layout/sidebar");
-    for (const vista of ["operacional", "financeiro"] as const) {
-      const itens = VISTAS[vista].flatMap((s) => s.entries).flatMap((e) => ("tipo" in e ? e.itens : [e]));
-      expect(itens.find((i) => i.href === "/estoque/notas")?.abas?.map((a) => a.href), vista).toEqual(["/financeiro/notas-recebidas"]);
-      expect(itens.some((i) => i.href === "/financeiro/notas-recebidas"), vista).toBe(false);
-    }
+    const itens = (v: "operacional" | "financeiro") => VISTAS[v].flatMap((s) => s.entries).flatMap((e) => ("tipo" in e ? e.itens : [e]));
+    expect(itens("financeiro").some((i) => i.href === "/financeiro/notas-recebidas")).toBe(true);
+    expect(itens("operacional").find((i) => i.href === "/estoque/notas")?.abas?.map((a) => a.href)).toEqual(["/financeiro/notas-recebidas"]);
   });
 });

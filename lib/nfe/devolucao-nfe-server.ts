@@ -14,7 +14,7 @@ import { AMBIENTE_NFE_LIBERADO, serieDaEmissao } from "@/lib/nfe/serie-nfe";
 import { garantirSerieNfe, reservarNumeroNfe } from "@/lib/nfe/numeracao-nfe-server";
 import { arred2, indicadorIe, LINK_NFE_PRODUTO, pendenciasDestinatario, rotuloSerieNf } from "@/lib/nfe/nota-nfe";
 import {
-  cfopDaDevolucao, cstDaDevolucao, erroDasQuantidades, itensDevolviveis, NATUREZA_DEVOLUCAO, ORIGEM_DEVOLUCAO, podeDevolverNfe, valoresDevolvidos,
+  cstDaDevolucao, erroDoPedido, itensDevolviveis, NATUREZA_DEVOLUCAO, ORIGEM_DEVOLUCAO, podeDevolverNfe, valoresDevolvidos,
   type ItemOriginal, type PedidoDevolucao,
 } from "@/lib/nfe/devolucao-nfe";
 import { carregarEmitente, destinatarioDe, enviar, SELECT_CLIENTE, type ClienteCarga } from "@/lib/nfe/emissao-nfe-server";
@@ -85,7 +85,7 @@ export async function emitirDevolucao(empresaId: string, notaId: string, usuario
     const { n, originais, devolvidos, itens } = await carregar(tx, empresaId, notaId);
     const pode = podeDevolverNfe(n);
     if (!pode.ok) throw new ErroNfe(pode.motivo, 409);
-    const erro = erroDasQuantidades(itens, pedido);
+    const erro = erroDoPedido(itens, pedido);
     if (erro) throw new ErroNfe(erro, 422);
 
     const linhas = pedido.filter((p) => p.quantidade > 0).map((p) => {
@@ -94,7 +94,7 @@ export async function emitirDevolucao(empresaId: string, notaId: string, usuario
       const ja = devolvidos.filter((d) => d.ordem === p.ordem).reduce(
         (s, d) => ({ quantidade: s.quantidade + d.quantidade, valorTotal: s.valorTotal + d.valorTotal, valorFrete: s.valorFrete + d.valorFrete, valorDesconto: s.valorDesconto + d.valorDesconto }),
         { quantidade: 0, valorTotal: 0, valorFrete: 0, valorDesconto: 0 });
-      return { item, quantidade: p.quantidade, ...valoresDevolvidos(o, p.quantidade, ja) };
+      return { item, quantidade: p.quantidade, cfop: p.cfop!.trim(), ...valoresDevolvidos(o, p.quantidade, ja) };
     }).sort((a, b) => a.item.ordem - b.item.ordem);
     const soma = (campo: "valorTotal" | "valorFrete" | "valorDesconto") => arred2(linhas.reduce((s, l) => s + l[campo], 0));
     const [valorProdutos, valorFrete, valorDesconto] = [soma("valorTotal"), soma("valorFrete"), soma("valorDesconto")];
@@ -112,10 +112,10 @@ export async function emitirDevolucao(empresaId: string, notaId: string, usuario
         modalidadeFrete: valorFrete > 0 ? n.modalidadeFrete : 9,
         informacoesComplementares: `Devolução ${itens.every((i) => (linhas.find((l) => l.item.ordem === i.ordem)?.quantidade ?? 0) === i.quantidade) ? "total" : "parcial"} da NF-e ${rotuloSerieNf(n.serie, n.numero)}, chave ${n.chave}.`,
         ibscbsClassTrib: n.ibscbsClassTrib, emitidaPorId: usuarioId,
-        itens: { create: linhas.map(({ item: i, quantidade, valorTotal, valorFrete: f, valorDesconto: d }) => ({
+        itens: { create: linhas.map(({ item: i, quantidade, cfop, valorTotal, valorFrete: f, valorDesconto: d }) => ({
           // a mesma `ordem` do item da nota devolvida: é o que liga um ao outro
           produtoId: i.produtoId, ordem: i.ordem, codigo: i.codigo, descricao: i.descricao, ncm: i.ncm, cest: i.cest, gtin: i.gtin, origem: i.origem,
-          cfop: cfopDaDevolucao(i.cfop)!, csosn: i.csosn, aliquotaCreditoSn: i.aliquotaCreditoSn, cstPis: cstDaDevolucao(i.cstPis), cstCofins: cstDaDevolucao(i.cstCofins),
+          cfop, csosn: i.csosn, aliquotaCreditoSn: i.aliquotaCreditoSn, cstPis: cstDaDevolucao(i.cstPis), cstCofins: cstDaDevolucao(i.cstCofins),
           unidade: i.unidade, unidadeTributavel: i.unidadeTributavel, quantidade, valorUnitario: i.valorUnitario, valorTotal, valorFrete: f, valorDesconto: d,
         })) },
         eventos: { create: { usuarioId, tipo: "ENVIO", status: "ENVIANDO", mensagem: `Devolução da ${rotuloSerieNf(n.serie, n.numero)}. Série ${r.serie}, nº ${r.numero}` } },

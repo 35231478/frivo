@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Notas recebidas" };
 const AJUDA = "As NFS-e e as NF-e emitidas contra o CNPJ da empresa, trazidas todo dia. A NF-e pede a manifestação.";
 
 /**
- * Notas de compra › Notas recebidas (paridade com o Conta Azul; o endereço continua no Financeiro): as notas de serviço que os fornecedores emitiram contra a
+ * Financeiro › Notas recebidas (paridade com o Conta Azul), também aba de Notas de compra: as notas de serviço que os fornecedores emitiram contra a
  * empresa, buscadas no PlugNotas (rotina diária e "Atualizar lista"), por período de emissão, com o XML e o PDF.
  * Módulo NFS-e (o certificado e o emitente moram lá); ver = Financeiro › visualizar; ligar e atualizar a busca = Financeiro › Fiscal.
  */

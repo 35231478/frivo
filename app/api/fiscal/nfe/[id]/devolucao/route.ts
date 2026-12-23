@@ -8,13 +8,15 @@ import { emitirDevolucao, propostaDevolucao, reenviarDevolucao } from "@/lib/nfe
 /**
  * NF-e de devolução de venda, só o sandbox do PlugNotas. Financeiro › Emitir NF-e; sempre a empresa da sessão.
  *   GET  /api/fiscal/nfe/{id}/devolucao                                os itens da nota e o que ainda dá para devolver
- *   POST /api/fiscal/nfe/{id}/devolucao { itens: [{ ordem, quantidade }] }   emite a devolução da nota {id}
+ *   POST /api/fiscal/nfe/{id}/devolucao { itens: [{ ordem, quantidade, cfop }] }   emite a devolução da nota {id}
  *   PUT  /api/fiscal/nfe/{id}/devolucao                                a devolução {id}, com falha, vai de novo
  */
 const Corpo = z.object({
   itens: z.array(z.object({
     ordem: z.number().int().min(0),
     quantidade: z.number({ message: "Informe uma quantidade válida." }).finite().min(0, "Informe uma quantidade válida."),
+    // O CFOP de entrada vem da tela: o sistema não escolhe por ninguém
+    cfop: z.string().max(10).nullish(),
   }), { message: "Informe a quantidade devolvida." }).min(1, "Informe a quantidade devolvida.").max(990, "Itens demais para uma nota."),
 });
 type Ctx = { params: Promise<{ id: string }> };
