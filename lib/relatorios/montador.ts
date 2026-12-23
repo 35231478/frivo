@@ -293,8 +293,9 @@ function montarGrafico(r: Receita, niveis: CampoGrupo[], medidas: CampoMedida[],
     return { tipo: r.grafico, series: [{ id: medidas[0].id, titulo: medidas[0].titulo }], pontos: colunas.slice(0, -1).map((c, i) => ({ rotulo: c.titulo, valores: [num(totalPor[i])] })), cortado: 0 };
   }
   if (!niveis.length) return null;
-  // O gráfico mostra uma medida, a primeira que se soma (e o par dela): uma unidade só, um eixo só
-  const primeira = medidas.find((m) => !("parte" in m.conta) && !("doRegistro" in m.conta));
+  // O gráfico mostra uma medida, a primeira em dinheiro (sem nenhuma, a primeira que se soma), e o par dela: um eixo só
+  const somam = medidas.filter((m) => !("parte" in m.conta) && !("doRegistro" in m.conta));
+  const primeira = somam.find((m) => m.tipo === "valor") ?? somam[0];
   if (!primeira) return null;
   const series = [primeira, ...medidas.filter((m) => m.id === primeira.par)];
   const idx = series.map((m) => colunas.findIndex((c) => c.id === m.id));

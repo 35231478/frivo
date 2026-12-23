@@ -38,6 +38,12 @@ describe("o quadro", () => {
     expect(q.total![0]).toBe(10.05);
   });
 
+  it("o gráfico desenha a primeira medida em dinheiro, mesmo depois de uma contagem; sem nenhuma, a contagem", () => {
+    const serie = (colunas: string[]) => montarQuadro(campos, VENDAS, receita({ linhas: ["tipo"], colunas, grafico: "barras" })).grafico!.series[0].id;
+    expect(serie(["vendas", "percentual", "liquido"])).toBe("liquido");
+    expect(serie(["vendas"])).toBe("vendas");
+  });
+
   it("uma coluna por mês, em ordem, com o total no fim; o que passa do limite soma em Outros", () => {
     const q = montarQuadro(campos, VENDAS, receita({ linhas: ["tipo"], colunaPor: "mes", grafico: "linhas" }));
     expect(q.colunas.map((c) => c.titulo)).toEqual(["jan/2026", "mar/2026", "Total"]);
