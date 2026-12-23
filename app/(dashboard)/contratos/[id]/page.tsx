@@ -20,6 +20,7 @@ import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { formatarData } from "@/lib/utils";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { fimSugerido, podeRenovar, situacaoDaVigencia } from "@/lib/contratos/renovacao";
+import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
   percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorReajustado,
@@ -43,9 +44,9 @@ const TOM_ART: Record<SituacaoArt, TomStatus> = { VIGENTE: "ok", VENCENDO: "aten
  * outra empresa não existe (404). "Editar" só com Contratos › editar. As cobranças (valores do financeiro) só saem do
  * servidor para quem vê o financeiro (contas a receber ou medições — a regra da ficha do cliente).
  */
-export default async function ContratoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
+export default async function ContratoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; acao?: string }> }) {
   const { id } = await params;
-  const { aba } = await searchParams;
+  const { aba, acao } = await searchParams;
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
   const u = session.user;
   const p = (m: string, a: Parameters<typeof pode>[2]) => pode(u.permissoes, m, a, u.role);
@@ -142,7 +143,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
       cobrancas={cobrancas} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
-      vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null}
+      vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
       diasAviso={diasAviso} renovacao={renovacao} anoReajusteDesfazivel={desfazivel?.ano ?? null}
       os={os}
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
