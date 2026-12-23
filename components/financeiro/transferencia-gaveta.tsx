@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { toast } from "@/components/ui/avisos";
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { formatarMoeda } from "@/lib/utils";
 import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
 import { MSG_DATA, MSG_DATA_FUTURA, MSG_DESCRICAO, MSG_DESTINO, MSG_MESMA_CONTA, MSG_ORIGEM, MSG_VALOR } from "@/lib/financeiro/transferencias";
@@ -91,9 +92,7 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
     setSalvando(true);
     try {
       const corpo = { contaOrigemId: f.contaOrigemId, contaDestinoId: f.contaDestinoId, descricao: f.descricao.trim(), data: f.data, valor };
-      const res = await fetch(editando ? `/api/financeiro/transferencias/${encodeURIComponent(editarId!)}` : "/api/financeiro/transferencias", {
-        method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
-      });
+      const res = await enviarConferindoRepetida(editando ? `/api/financeiro/transferencias/${encodeURIComponent(editarId!)}` : "/api/financeiro/transferencias", corpo, editando ? "PUT" : "POST");
       const d = await res.json().catch(() => null);
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a transferência."); return; }
       onFechar();

@@ -13,11 +13,12 @@ import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 export async function POST(req: NextRequest) {
   const g = await exigirPermissao("financeiro", "fluxoCaixa");
   if (g.erro) return g.resposta;
-  const parsed = transferenciaSchema.safeParse(await req.json().catch(() => ({})));
+  const corpo = await req.json().catch(() => ({}));
+  const parsed = transferenciaSchema.safeParse(corpo);
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const u = g.session.user!;
-  const r = await criarTransferencia(u.empresaId, u.id ?? null, parsed.data);
-  if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos }, { status: r.status });
+  const r = await criarTransferencia(u.empresaId, u.id ?? null, parsed.data, undefined, undefined, { conferirRepetida: corpo?.confirmarRepetida !== true });
+  if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos, ...(r.repetida && { repetida: true }) }, { status: r.status });
   return NextResponse.json({ id: r.id }, { status: 201 });
 }
 

@@ -28,6 +28,8 @@ const schema = z.object({
    * eles, 0. Ver motivoEncargosRecebimento.
    */
   juros: encargo, multa: encargo, desconto: encargo, tarifa: encargo,
+  /** Outro lançamento igual de propósito (lib/ao-mesmo-tempo/repetida) */
+  confirmarRepetida: z.boolean().optional(),
 });
 
 /** Histórico de recebimentos da conta (gaveta de detalhes) */
@@ -86,6 +88,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       origem: "MANUAL", observacao: d.comentario?.trim() || null, usuarioId: guard.session.user!.id,
       // O Frivo grava juros e multa juntos em jurosMulta (relatórios antigos); a multa fica também à parte
       jurosMulta: enc.juros + enc.multa, multa: enc.multa, desconto: enc.desconto, tarifa: enc.tarifa,
+      conferirRepetida: !d.confirmarRepetida,
     }), { timeout: 20_000 });
     if (r.quitou) {
       const { enviarConfirmacaoPagamento } = await import("@/lib/email");

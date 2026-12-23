@@ -1,5 +1,6 @@
 "use client";
 
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { saudacao } from "@/lib/mensagens/saudacao";
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -514,7 +515,7 @@ async function enviar(url: string, method: string, corpo: unknown): Promise<stri
 /** O mesmo envio, com o que o servidor respondeu (a edição da repetição conta quantas próximas mudaram) */
 async function enviarComResposta(url: string, method: string, corpo: unknown): Promise<{ erro: string | null; dados: Record<string, unknown> }> {
   try {
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    const res = await enviarConferindoRepetida(url, corpo as Record<string, unknown>, method);
     const dados = await res.json().catch(() => ({}));
     return res.ok ? { erro: null, dados } : { erro: dados.erro ?? "Não foi possível salvar. Tente de novo.", dados };
   } catch { return { erro: "Sem conexão. Tente de novo.", dados: {} }; }

@@ -42,7 +42,7 @@ export async function faturasDaConta(empresaId: string, contaId: string, agora =
  * Acima do que falta pode: o excedente fica de crédito no cartão e abate a próxima fatura (faturasDoCartao). A conciliação na conta corrente é a da transferência, sem nada novo.
  */
 export async function pagarFatura(
-  empresaId: string, usuarioId: string | null, cartaoId: string, d: PagarFaturaDados, agora = new Date(), db: Db = prisma,
+  empresaId: string, usuarioId: string | null, cartaoId: string, d: PagarFaturaDados, agora = new Date(), db: Db = prisma, conferirRepetida = false,
 ): Promise<ResultadoTransferencia> {
   const fat = await faturasDaConta(empresaId, cartaoId, agora, db);
   if (!fat.ok) return { ok: false, status: fat.motivo === "NAO_ENCONTRADA" ? 404 : 400, erro: fat.erro };
@@ -57,5 +57,5 @@ export async function pagarFatura(
   if (origem?.tipo === "CARTAO_CREDITO") return { ok: false, status: 400, erro: MSG_PAGAR_FATURA.origemCartao, campos: { contaOrigemId: MSG_PAGAR_FATURA.origemCartao } };
   return criarTransferencia(empresaId, usuarioId, {
     contaOrigemId: d.contaOrigemId, contaDestinoId: cartaoId, data: d.data, valor: d.valor, descricao: descricaoPagamentoFatura(d.mes, cartao!.nome),
-  }, agora, db, { faturaMes: d.mes });
+  }, agora, db, { faturaMes: d.mes, conferirRepetida });
 }
