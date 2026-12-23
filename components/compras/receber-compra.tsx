@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PackageCheck, Undo2 } from "lucide-react";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
+import { totalDaConta } from "@/lib/arredondar";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -77,7 +78,7 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
 
   const calc = useMemo(() => {
     const ativos = linhas.map((l, k) => ({ l, k, q: num(l.quantidade), p: num(l.preco) })).filter((x) => x.q > 0);
-    const bruto = ativos.reduce((s, x) => s + x.q * x.p, 0);
+    const bruto = ativos.reduce((s, x) => s + (totalDaConta(x.q, x.p) || 0), 0);
     const desc = descontoTipo === "%" ? descontoEmReais(bruto, { percentual: num(desconto) }) : descontoEmReais(bruto, { valor: num(desconto) });
     const r = ratearRecebimento(ativos.map((x) => ({ quantidade: x.q, valorUnitario: x.p })), {
       frete: num(frete) || 0, seguro: num(seguro) || 0, impostos: num(impostos) || 0, outrasDespesas: num(outras) || 0, desconto: desc || 0,

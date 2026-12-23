@@ -4,6 +4,7 @@
  * conta em inteiros (BigInt), sem ponto flutuante nenhum.
  */
 import { describe, expect, it } from "vitest";
+import { totalEstimadoPedido } from "@/lib/compras/pedido";
 import { round2, totalDaConta } from "@/lib/arredondar";
 import { totalDoUnitario } from "@/lib/orcamentos/calculo";
 import { totalDoItem, valoresDaNota } from "@/lib/nfe/nota-nfe";
@@ -45,5 +46,12 @@ describe("o centavo do meio (F9-1)", () => {
     const itens = [1, 2, 3].map((n) => ({ id: String(n), descricao: "x", quantidade: 0.5, unidade: "M" }));
     const precos = itens.map((i) => ({ pedidoItemId: i.id, valorUnitario: 0.67, disponivel: true }));
     expect(totalDaCotacao(itens, { frete: null, precos }).total).toBe(1.02); // 3 × 0,34; antes 1,01
+  });
+
+  // Os dois totais da página da compra: diferentes, ela trocava "Total estimado" por "Itens" e "Total da compra"
+  it("o total estimado da página da compra é o mesmo do recebimento e da lista", () => {
+    expect(totalEstimadoPedido([{ quantidade: 55.3, valorEstimado: 1391.85 }])).toBe(76969.31);
+    expect(totalEstimadoPedido([1, 2, 3].map(() => ({ quantidade: 0.5, valorEstimado: 0.67 })))).toBe(1.02);
+    expect(totalEstimadoPedido([{ quantidade: 2, valorEstimado: null }])).toBe(0);
   });
 });

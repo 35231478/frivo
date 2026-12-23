@@ -6,6 +6,7 @@
  *   Solicitado → Em cotação (ao enviar o PC por e-mail ou WhatsApp) → Parcial / Concluído (a NF casou parte /
  *   todos os itens) | Cancelado. "Comprado" e "Entregue" são legados (o SQL migra).
  */
+import { round2, totalDaConta } from "@/lib/arredondar";
 import { pode, type Permissoes } from "@/lib/permissoes";
 
 import { saudacao } from "@/lib/mensagens/saudacao";
@@ -348,9 +349,9 @@ export interface PedidoTela {
   podeDuplicar?: boolean;
 }
 
-/** Total estimado (quantidade × valor estimado; itens sem estimativa não contam) */
+/** Total estimado (quantidade × valor estimado, em centavos por linha como na lista e no recebimento; itens sem estimativa não contam) */
 export const totalEstimadoPedido = (itens: Pick<ItemPedidoTela, "quantidade" | "valorEstimado">[]) =>
-  Math.round(itens.reduce((s, i) => s + (i.valorEstimado ?? 0) * i.quantidade, 0) * 100) / 100;
+  round2(itens.reduce((s, i) => s + totalDaConta(i.quantidade, i.valorEstimado ?? 0), 0));
 
 /** O que falta para enviar ao fornecedor por um canal (null = pode). Baixar não precisa de contato. */
 export function faltaParaEnviar(canal: CanalEnvioPedido, fornecedor: PedidoTela["fornecedor"]): string | null {
