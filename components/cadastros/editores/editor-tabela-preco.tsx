@@ -1,5 +1,6 @@
 "use client";
 
+import { numeroDigitado } from "@/lib/forms/erros";
 import { useEffect, useMemo, useState } from "react";
 import { Check, FileText, Percent } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ import type { ContratoDaTabela } from "@/lib/precos/contratos-tabela";
 import { RegraVigenciaTabela, REGRA_VAZIA, assinaturaRegra, camposRegraVigencia, erroRegraVigencia, regraVigenciaDoItem, type RegraVigenciaEdit } from "@/components/cadastros/editores/regra-vigencia-tabela";
 
 /** Os preços dos itens, para saber se a lista mudou desde que carregou (o reajuste exige a tabela salva) */
-const assinatura = (itens: ItemEdit[]) => JSON.stringify(itens.map((i) => [i.catalogoId, i.tipoPreco, i.valorFixo, i.descontoPercent]));
+const assinatura = (itens: ItemEdit[]) => JSON.stringify(itens.map((i) => [i.catalogoId, i.tipoPreco, numeroDigitado(i.valorFixo) ?? i.valorFixo, numeroDigitado(i.descontoPercent) ?? i.descontoPercent]));
 
 /**
  * Editor de tabela de preços (CadastroPadrao › tabelas-preco): nome, descrição e os itens (adicionados em massa).
