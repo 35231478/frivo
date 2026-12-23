@@ -224,7 +224,10 @@ describe.skipIf(!URL_PG)("Decimal não atravessa para o cliente nas páginas do 
   // [arquivo da página, params, searchParams] — cada uma montada com os dados acima (admin da e1)
   const PAGINAS: [string, Record<string, string>?, Record<string, string>?][] = [
     ["ordens/page"], ["ordens/[id]/page", { id: "os1" }], ["ordens/[id]/atividades/[atividadeId]/executar/page", { id: "os1", atividadeId: "at1" }],
-    ["ordens/cumprimento/page"], ["ordens/etapas/page"],
+    ["ordens/etapas/page"],
+    // Relatórios do Operacional (ordens/cumprimento só redireciona para a aba Prazos): cada aba e a lista em reais
+    ...["atividades", "formularios", "pontuacao", "mapa", "orcamentos", "ordens", "prazos"].map((aba): [string, Record<string, string>, Record<string, string>] => ["relatorios/page", {}, { aba, periodo: "todos" }]),
+    ["relatorios/page", {}, { aba: "orcamentos", periodo: "todos", lista: "orc-aprovados" }], ["relatorios/page", {}, { aba: "ordens", periodo: "todos", lista: "os-abertas" }], ["relatorios/page", {}, { aba: "prazos", periodo: "todos", lista: "prazos" }],
     ["orcamentos/page"], ["orcamentos/[id]/page", { id: "orc1" }], ["orcamentos/[id]/page", { id: "orc2" }], ["orcamentos/[id]/editar/page", { id: "orc2" }],
     ["orcamentos/novo/page"], ["orcamentos/novo/page", {}, { osId: "os1" }],
     ["contratos/page"], ["contratos/[id]/page", { id: "ct1" }], ["contratos/[id]/editar/page", { id: "ct1" }], ["contratos/novo/page"],

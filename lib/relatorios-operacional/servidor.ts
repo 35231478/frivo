@@ -17,11 +17,16 @@ import { agruparPorTecnico, osAvaliadas, type OsAvaliada } from "@/lib/os/aceite
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
+import type { LinhaCumprimento, PrazoRelatado, ResumoCumprimento } from "@/lib/prazos/cumprimento";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
-import { CARTOES_ATIVIDADES, pontosDoPeriodo, SEM_TIPO, type CartaoAtividades, type RecorteLista } from "./abas";
+import { CARTOES_ATIVIDADES, ehListaOrcamento, ehListaOs, SEM_TIPO, type CartaoAtividades, type RecorteLista } from "./abas";
 import { faixaCortada, situacaoNoRelatorio, whereCartao, whereColaborador, wherePeriodo, type Faixa, type SituacaoRelatorio } from "./atividades";
 import { faixaDoPeriodo, whereLocal, whereOs, whereTipo, type ContextoRelatorio } from "./contexto";
 import { listaDeFormularios, type LinhaFormulario } from "./formularios-server";
+import { serieDoPeriodo, type SerieGrafico } from "./grafico";
+import { listaDeOrcamentos, type LinhaOrcamentoRelatorio, type ValoresOrcamento } from "./orcamentos-server";
+import { listaDeOrdens, type LinhaOsRelatorio } from "./ordens-server";
+import { listaDePrazos } from "./prazos-server";
 
 /* ───────── os filtros da tela ───────── */
 
@@ -54,17 +59,9 @@ export async function avaliadasDaTela(ctx: ContextoRelatorio): Promise<OsAvaliad
 
 /* ───────── os gráficos ───────── */
 
-export interface PontoGrafico { chave: string; valor: number | null }
-export interface SerieGrafico { porMes: boolean; pontos: PontoGrafico[] }
+export type { PontoGrafico, SerieGrafico } from "./grafico";
 
-const doPonto = (dia: string, porMes: boolean) => (porMes ? dia.slice(0, 7) : dia);
-
-function serie(ctx: ContextoRelatorio, dias: string[], valorDe: (indices: number[]) => number | null): SerieGrafico {
-  const { porMes, chaves } = pontosDoPeriodo(ctx.filtros.periodo.dias, dias);
-  const grupos = new Map<string, number[]>();
-  dias.forEach((d, i) => { const k = doPonto(d, porMes); const g = grupos.get(k); if (g) g.push(i); else grupos.set(k, [i]); });
-  return { porMes, pontos: chaves.map((chave) => ({ chave, valor: valorDe(grupos.get(chave) ?? []) })) };
-}
+const serie = (ctx: ContextoRelatorio, dias: string[], valorDe: (indices: number[]) => number | null): SerieGrafico => serieDoPeriodo(ctx.filtros.periodo.dias, dias, valorDe);
 
 /** 4,666… → 4,67 (as duas casas do Desempenho) */
 export const media = (notas: readonly number[]): number | null => (notas.length ? Math.round((notas.reduce((s, n) => s + n, 0) / notas.length) * 100) / 100 : null);
@@ -230,6 +227,9 @@ export type ListaDoNumero = { pagina: number; total: number } & (
   | { tipo: "atividades"; linhas: LinhaAtividadeRelatorio[]; horas: number | null }
   | { tipo: "avaliacoes"; linhas: LinhaAvaliacao[]; media: number | null }
   | { tipo: "formularios"; linhas: LinhaFormulario[]; /** A pergunta da lista: a coluna Resposta */ pergunta: string | null; pontos: number | null; maximo: number | null }
+  | { tipo: "ordens"; linhas: LinhaOsRelatorio[] }
+  | { tipo: "orcamentos"; linhas: LinhaOrcamentoRelatorio[]; valores: ValoresOrcamento }
+  | { tipo: "prazos"; linhas: LinhaCumprimento[]; prazo: PrazoRelatado | null; resumo: ResumoCumprimento }
 );
 
 const selectLinha = (agora: Date) => ({
@@ -289,6 +289,23 @@ export async function listaDoNumero(ctx: ContextoRelatorio, r: RecorteLista, pag
     const { todas, detalhar, ...resumo } = await listaDeFormularios(ctx, r);
     const { linhas, ...resto } = cortar(todas);
     return { tipo: "formularios", ...resto, ...resumo, linhas: await detalhar(linhas) };
+  }
+
+  if (ehListaOs(r.lista)) {
+    const { ids, detalhar } = await listaDeOrdens(ctx, r);
+    const { linhas, ...resto } = cortar(ids);
+    return { tipo: "ordens", ...resto, linhas: await detalhar(linhas) };
+  }
+
+  if (ehListaOrcamento(r.lista)) {
+    const { todos, valores, detalhar } = await listaDeOrcamentos(ctx, r);
+    const { linhas, ...resto } = cortar(todos);
+    return { tipo: "orcamentos", ...resto, valores, linhas: await detalhar(linhas) };
+  }
+
+  if (r.lista === "prazos") {
+    const { todas, ...resto } = await listaDePrazos(ctx, r);
+    return { tipo: "prazos", ...cortar(todas), ...resto };
   }
 
   const select = selectLinha(ctx.agora);

@@ -7,6 +7,7 @@ import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import type { Prisma } from "@prisma/client";
 import type { ParamsUrl } from "@/lib/listagem";
+import { whereColaborador } from "./atividades";
 import { COM_LOCAL, lerFiltros, SEM_LOCAL, SEM_TIPO, type FiltrosRelatorio } from "./abas";
 
 export interface UsuarioRelatorio extends QuemVe { empresaId: string; tecnicoId?: string | null }
@@ -53,6 +54,22 @@ export function whereOs(ctx: ContextoRelatorio): Prisma.OrdemServicoWhereInput {
 
 /** `tipo` = o id do tipo de OS, ou SEM_TIPO */
 export const whereTipo = (tipo: string | null): Prisma.AtividadeOsWhereInput => (!tipo ? {} : { tipoOsId: tipo === SEM_TIPO ? null : tipo });
+
+/* ───────── a OS ───────── */
+
+const VIVA = { status: { not: "CANCELADA" } } satisfies Prisma.AtividadeOsWhereInput;
+/**
+ * O tipo de OS da OS é o dela ou, sem ele, o das atividades que não foram canceladas (a regra da ficha da OS:
+ * lib/os/ficha/dados-novos-field). `tipo` = o id, ou SEM_TIPO.
+ */
+export function whereTipoDaOs(tipo: string | null): Prisma.OrdemServicoWhereInput {
+  if (!tipo) return {};
+  if (tipo === SEM_TIPO) return { tipoOsId: null, atividades: { none: { ...VIVA, tipoOsId: { not: null } } } };
+  return { OR: [{ tipoOsId: tipo }, { tipoOsId: null, atividades: { some: { ...VIVA, tipoOsId: tipo } } }] };
+}
+
+/** A OS do colaborador: aquela em que ele está em uma atividade */
+export const whereOsDoColaborador = (tecnicoId: string | null): Prisma.OrdemServicoWhereInput => (tecnicoId ? { atividades: { some: whereColaborador(tecnicoId) } } : {});
 
 /** O endereço que o mapa consegue mostrar (a regra do Mapa: 0,0 não é endereço) */
 export const LOCAL_NO_MAPA = { latitude: { not: null }, longitude: { not: null }, NOT: { latitude: 0, longitude: 0 } } satisfies Prisma.UnidadeWhereInput;
