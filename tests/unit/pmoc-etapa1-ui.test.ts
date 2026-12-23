@@ -218,7 +218,7 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     expect($$("[role=tablist] > button").map((b) => b.getAttribute("data-aba"))).toEqual(["identificacao", "equipamentos", "ambientes", "cronograma", "ocorrencias", "historico"]);
     expect(texto($("[role=tablist]"))).not.toMatch(/em breve/i);
     // Etapa 3: documento em PDF, aviso de vencimento, envio ao cliente e histórico entraram — cada um na sua rota
-    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["ambientes", "art", "aviso", "copia", "cronograma", "documento", "enviar", "equipamentos", "executor", "futuras", "historico", "impacto", "ocorrencias", "relatorio-mensal", "renovacao", "route.ts"]); // C4: o relatório mensal; a relação dos ambientes; D-19: a contagem do novo executor
+    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["ambientes", "aprovacao", "art", "aviso", "copia", "cronograma", "documento", "enviar", "equipamentos", "executor", "futuras", "historico", "impacto", "ocorrencias", "relatorio-mensal", "renovacao", "route.ts"]); // C4: o relatório mensal; D-28: a aprovação do mês; a relação dos ambientes; D-19: a contagem do novo executor
     // O cronograma (regras e geração de OS) continua sem saber de envio nem de PDF
     const fonte = ["components/pmoc/pmoc-cronograma.tsx", "lib/pmoc-cronograma.ts", "lib/pmoc-cronograma-server.ts", "lib/pmoc-cronograma-rotas.ts"]
       .map((f) => fs.readFileSync(path.join(RAIZ, f), "utf8")).join("\n");
