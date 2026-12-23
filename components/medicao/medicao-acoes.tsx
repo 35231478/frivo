@@ -11,7 +11,7 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import {
   Mail, MessageCircle, Link2, Send, Ban, Pencil, Check, AlertCircle,
-  FileCheck, ScrollText, Receipt, DollarSign, Trash2, MoreHorizontal,
+  FileCheck, ScrollText, Receipt, DollarSign, Trash2, MoreHorizontal, Undo2,
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { motivoNaoRegistrarPagamento, numeroFatura } from "@/lib/faturamento/fatura";
@@ -20,6 +20,7 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import { InputData } from "@/components/ui/input-data";
+import { EXPLICA_DESFAZER, ROTULO_DESFAZER, type AcaoDesfazer } from "@/lib/faturamento/desfazer-passo";
 import { GavetaPedido } from "@/components/pedido-cliente/gaveta-pedido";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 
@@ -43,6 +44,8 @@ interface MedicaoAcoesProps {
    * as outras ações ficam no "Mais ações". null = nada a fazer agora (tudo no menu); undefined = o passo do status.
    */
   proximo?: ChavePasso | null;
+  /** CE-07: o passo que se desfaz agora (envio, nota ou boleto registrados à mão) e por que não dá */
+  desfazer?: { acao: AcaoDesfazer; motivo: string | null } | null;
   /** Emite NFS-e aqui (módulo fiscal e permissão): o "Emitir nota" abre a emissão no quadro da NFS-e */
   emiteNota?: boolean;
 }
@@ -90,9 +93,12 @@ const FEITO = (acao: string, doc: string): string => ({
   REGISTRAR_BOLETO: "Boleto registrado.",
   REGISTRAR_PAGAMENTO: `Pagamento registrado: ${doc.toLowerCase()} quitada.`,
   CANCELAR: `${doc} cancelada.`,
+  VOLTAR_RASCUNHO: `${doc} de volta a rascunho.`,
+  DESFAZER_NF: "Registro da NF desfeito.",
+  DESFAZER_BOLETO: "Registro do boleto desfeito.",
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -203,6 +209,10 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
     }
   }
 
+  async function desfazerPasso(acao: AcaoDesfazer) {
+    if (await confirmar({ titulo: `${ROTULO_DESFAZER[acao]}?`, mensagem: EXPLICA_DESFAZER[acao], confirmarTexto: acao === "VOLTAR_RASCUNHO" ? "Voltar a rascunho" : "Desfazer registro", cancelarTexto: "Fechar" })) executar(acao);
+  }
+
   async function cancelarFatura() {
     if (await confirmar({
       // O que o servidor faz (desfazerContasDaMedicao): a conta de contrato ou de orçamento volta a ser a
@@ -285,6 +295,14 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
   }
   // A página do cliente é leitura: fica fora da trava
   if (status !== "RASCUNHO") acoes.push({ id: "pagina-cliente", rotulo: "Ver página do cliente", icone: Send, href: caminhoPublico, novaAba: true, dados: { "data-pagina-cliente": "" } });
+  if (podeMexer && desfazer) {
+    acoes.push({ id: "desfazer", rotulo: ROTULO_DESFAZER[desfazer.acao], icone: Undo2, motivo: desfazer.motivo, dados: { "data-desfazer-passo": desfazer.acao }, carregando: desfazer.acao, onClick: () => desfazerPasso(desfazer.acao) });
+  }
+  // A paga e a cancelada dizem por que não mudam (antes as ações sumiam)
+  if (podeMexer && (status === "PAGO" || status === "CANCELADA")) {
+    acoes.push({ id: "cancelar", rotulo: "Cancelar fatura", icone: Ban, perigo: true, dados: { "data-cancelar-medicao": "" }, onClick: () => {},
+      motivo: status === "PAGO" ? "Fatura paga. Estorne o recebimento em Contas a receber antes." : "Fatura já cancelada. Para cobrar de novo, gere outra fatura." });
+  }
   // Cancelar. No rascunho que se exclui, só "Excluir"; o cancelar volta quando o rascunho já gerou conta ou nota
   if (podeMexer && status !== "PAGO" && status !== "CANCELADA" && (status !== "RASCUNHO" || !!motivoNaoExcluir)) {
     acoes.push({ id: "cancelar", rotulo: "Cancelar fatura", icone: Ban, perigo: true, dados: { "data-cancelar-medicao": "" }, carregando: "CANCELAR", onClick: cancelarFatura });

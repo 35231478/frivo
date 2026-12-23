@@ -475,7 +475,7 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
     expect((await chamar("comissoes/revisoes", "GET")).status).toBe(403);
   });
 
-  it("revisão pela tela: ninguém decide a própria; MANTER libera; decidida não muda de novo; ESTORNAR estorna", async () => {
+  it("revisão pela tela: ninguém decide a própria; MANTER libera; a decisão troca até o mês fechar; ESTORNAR estorna", async () => {
     const os = await novaOs({ status: "CONCLUIDA", equipamentos: [{ id: "q5", feito: true }], feitoEm: haDias(9), criadaEm: haDias(9) });
     await prisma.ordemServico.create({ data: {
       id: "osRet3", empresaId: "e1", numero: "OS-RET3", clienteId: "c1", criadoPorId: "uAdm", descricao: "Voltou", status: "ABERTA", criadoEm: haDias(6), equipamentoId: "q5",
@@ -491,13 +491,33 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
 
     logar("uCarlos");
     const propria = await chamar("comissoes/revisoes/[id]", "POST", { id: doCarlos.id }, { decisao: "MANTER", motivo: "Foi outro defeito" });
-    expect(propria).toMatchObject({ status: 403, json: { erro: expect.stringMatching(/sua própria comissão/) } });
+    expect(propria).toMatchObject({ status: 403, json: { erro: expect.stringMatching(/própria comissão/) } });
     expect((await chamar("comissoes/revisoes/[id]", "POST", { id: daAna.id }, { decisao: "MANTER", motivo: "abc" })).status).toBe(400);
 
     logar("uAdm");
     expect((await chamar("comissoes/revisoes/[id]", "POST", { id: doCarlos.id }, { decisao: "MANTER", motivo: "Foi outro defeito" })).status).toBe(200);
     expect(await liberado(os, "uCarlos")).toBe(15);
-    expect((await chamar("comissoes/revisoes/[id]", "POST", { id: doCarlos.id }, { decisao: "ESTORNAR", motivo: "Mudei de ideia" })).status).toBe(409);
+    // Decisão do Edione (22/12): troca até o mês fechar, com o registro de quem trocou. A mesma decisão de novo: 409
+    const decidir = (decisao: string, motivo: string) => chamar("comissoes/revisoes/[id]", "POST", { id: doCarlos.id }, { decisao, motivo });
+    const doCarlosNaTela = async () => (await chamar("comissoes/revisoes", "GET")).json.revisoes.find((r: any) => r.id === doCarlos.id);
+    expect((await decidir("MANTER", "De novo a mesma")).status).toBe(409);
+    expect((await decidir("ESTORNAR", "Mudei de ideia")).status).toBe(200);
+    expect(await liberado(os, "uCarlos")).toBe(0);
+    expect((await decidir("MANTER", "Era outro defeito mesmo")).status).toBe(200);
+    expect(await liberado(os, "uCarlos")).toBe(15);
+    expect(await doCarlosNaTela()).toMatchObject({ situacao: "MANTER", podeTrocar: true, trocas: [
+      { de: "ESTORNAR", para: "MANTER", por: "Gestora Fictícia", motivoAnterior: "Mudei de ideia" }, { de: "MANTER", para: "ESTORNAR", motivo: "Mudei de ideia", motivoAnterior: "Foi outro defeito" },
+    ] });
+    // Mês fechado: não troca, e nada fica registrado; reaberto, volta a trocar
+    const f = await prisma.desempenhoFechamento.create({ data: { empresaId: "e1", competencia: competencia(), versao: 90, situacao: "FECHADO", painel: {}, premios: [], fechadoPorNome: "Gestora Fictícia", fechadoEm: new Date() } });
+    expect(await decidir("ESTORNAR", "Tarde demais")).toMatchObject({ status: 409, json: { erro: expect.stringMatching(/já foi fechado/) } });
+    expect(await doCarlosNaTela()).toMatchObject({ situacao: "MANTER", podeTrocar: false });
+    expect(await prisma.comissaoRevisaoTroca.count({ where: { revisaoId: doCarlos.id } })).toBe(2);
+    await prisma.desempenhoFechamento.delete({ where: { id: f.id } });
+    expect((await doCarlosNaTela()).podeTrocar).toBe(true);
+    logar("uCarlos");
+    expect((await decidir("ESTORNAR", "A minha própria")).status).toBe(403);
+    logar("uAdm");
     expect((await chamar("comissoes/revisoes/[id]", "POST", { id: daAna.id }, { decisao: "ESTORNAR", motivo: "Mesmo vazamento" })).status).toBe(200);
     expect(await liberado(os, "uAna")).toBe(0);
     const decidida = (await chamar("comissoes/revisoes", "GET")).json.revisoes.find((r: any) => r.id === daAna.id);

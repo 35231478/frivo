@@ -16,7 +16,7 @@ const paraEdicao = (itens: unknown): ItemEdicao[] =>
   (Array.isArray(itens) ? itens : []).map((i: any) => ({ nome: String(i?.nome ?? ""), percentual: String(i?.percentual ?? "").replace(".", ",") }));
 
 /** Editor de modelo de encargos (CadastroPadrao › modelos-encargos): nome, tipo de contrato, padrão e percentuais. */
-export function EditorModeloEncargos({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
+export function EditorModeloEncargos({ item, copiaDe, aberto, onFechar, onSalvo }: EditorCadastroProps) {
   const [nome, setNome] = useState("");
   const [regime, setRegime] = useState<Regime>("CLT");
   const [padrao, setPadrao] = useState(false);
@@ -27,9 +27,10 @@ export function EditorModeloEncargos({ item, aberto, onFechar, onSalvo }: Editor
   useEffect(() => {
     if (!aberto) return;
     setErro("");
-    setNome(item?.nome ?? ""); setRegime((item?.regime as Regime) ?? "CLT"); setPadrao(!!item?.padrao);
-    setItens(item ? paraEdicao(item.itens) : [{ nome: "", percentual: "" }]);
-  }, [aberto, item]);
+    const base = item ?? copiaDe;
+    setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : "")); setRegime((base?.regime as Regime) ?? "CLT"); setPadrao(!!item?.padrao);
+    setItens(base ? paraEdicao(base.itens) : [{ nome: "", percentual: "" }]);
+  }, [aberto, item, copiaDe]);
 
   const upd = (i: number, k: keyof ItemEdicao, v: string) => setItens((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const total = somaPercentuais(itens.map((i) => ({ nome: i.nome, percentual: Number(lerValor(i.percentual)) || 0 })));

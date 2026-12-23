@@ -1,5 +1,6 @@
 "use client";
 
+import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { avisoDaHeranca, comRtEArtDoContrato, type RtEArt } from "@/lib/pmoc-rt-art-do-contrato";
 import { CampoArt } from "@/components/arts/campo-art";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -428,6 +429,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                   {!pmoc.ativo && principal !== "reativar" && pode("pmoc", "editar") && (
                     <ItemMenu id="reativar" icone={RotateCcw} onClick={() => { fechar(); setAcaoMenu("inativar"); }}>Reativar</ItemMenu>
                   )}
+                  <ItemExcluirRegistro fechar={fechar} tipo="pmoc" id={pmoc.id} nome={pmoc.nome} voltarPara="/pmoc" />
                 </>
               )}
             </MenuAcoes>

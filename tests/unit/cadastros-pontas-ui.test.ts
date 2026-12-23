@@ -192,7 +192,9 @@ describe("conta a pagar paga: sem Cancelar", () => {
     // PR C: a ficha virou o painel do detalhe; o ⋮ da lista e o Outras ações ▾ do painel saem de useAcoesContaPagar().itens
     await montar(createElement(ContaPagarAcoes, { conta }), permissoesTotais());
     await clicar($("[data-acao=menu]"));
-    expect(itensDoMenu()).not.toContain("cancelar");
+    // CE-06: o Cancelar fica à vista, desligado e com o motivo
+    expect($("[data-menu-acoes] [data-item=cancelar]")!.getAttribute("aria-disabled")).toBe("true");
+    expect($("[data-menu-acoes] [data-item=cancelar]")!.getAttribute("title")).toMatch(/[Ee]storn/);
     expect(itensDoMenu()).toContain("historico");
     await act(async () => root?.unmount()); caixa.remove();
     await montar(createElement(ContaPagarAcoes, { conta: { ...conta, status: "PENDENTE", valorPago: 0, saldoRestante: 1000 } }), permissoesTotais());

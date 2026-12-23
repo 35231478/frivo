@@ -108,7 +108,7 @@ export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura 
       ) : (
         <div className="space-y-2">
           {anexos.map((a) => (
-            <div key={a.id} className="flex items-center gap-3 p-2.5 border border-surface-border rounded-lg group hover:border-surface-border" data-anexo-contrato={a.id}>
+            <div key={a.id} className="flex items-center gap-3 p-2.5 border border-surface-border rounded-lg" data-anexo-contrato={a.id}>
               {iconeDoTipo(a.tipo)}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -119,12 +119,12 @@ export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura 
                 </div>
                 <p className="text-xs text-ink-muted">{formatarTamanho(a.tamanho)} — {formatarData(a.criadoEm)}</p>
               </div>
-              <div className={cn("flex items-center gap-1 transition-opacity", !somenteLeitura && "opacity-0 group-hover:opacity-100")}>
-                <button type="button" onClick={() => visualizar(a.id, a.tipo)} className="p-1 text-ink-muted hover:text-frivo-600 rounded" title="Visualizar/baixar" aria-label={`Visualizar ou baixar ${a.nome}`} data-ver-anexo={a.id}>
+              <div className="flex items-center gap-1 shrink-0">
+                <button type="button" onClick={() => visualizar(a.id, a.tipo)} className="p-2.5 sm:p-1.5 text-ink-muted hover:text-frivo-600 rounded" title="Visualizar ou baixar" aria-label={`Visualizar ou baixar ${a.nome}`} data-ver-anexo={a.id}>
                   <Eye className="w-3.5 h-3.5" />
                 </button>
                 {!somenteLeitura && (
-                  <button type="button" onClick={() => remover(a.id)} className="p-1 text-ink-muted hover:text-atrasado rounded" title="Excluir">
+                  <button type="button" onClick={() => remover(a.id)} className="p-2.5 sm:p-1.5 text-ink-muted hover:text-atrasado rounded" title="Excluir" aria-label={`Excluir ${a.nome}`} data-excluir-anexo={a.id}>
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}

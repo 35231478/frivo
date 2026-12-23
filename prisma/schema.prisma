@@ -645,6 +645,7 @@ model Empresa {
   comissaoLancamentos        ComissaoLancamento[]
   comissaoTetos              ComissaoTeto[]
   comissaoRevisoes           ComissaoRevisao[]
+  comissaoRevisaoTrocas ComissaoRevisaoTroca[]
 
   admissoes              Admissao[]
   admissaoConfig         AdmissaoConfig?
@@ -4424,6 +4425,8 @@ model OsComentario {
   canal          String    @default("PRINCIPAL")
   /// CHAT-2 (PR B): o setor da mensagem (só no canal SETOR)
   setorId        String?   @map("setor_id")
+  /// Quando o autor apagou a mensagem (até 15 minutos depois de enviar): o texto vira "Mensagem apagada" e a foto sai
+  apagadaEm      DateTime? @map("apagada_em")
 
   ordemServico OrdemServico?     @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   setor        ConversaSetor?    @relation(fields: [setorId], references: [id], onDelete: Restrict)
@@ -9943,10 +9946,36 @@ model ComissaoRevisao {
   empresa   Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   comissao  Comissao     @relation(fields: [comissaoId], references: [id], onDelete: Cascade)
   osRetorno OrdemServico @relation("ComissaoRevisaoOsRetorno", fields: [osRetornoId], references: [id], onDelete: Cascade)
+  trocas    ComissaoRevisaoTroca[]
 
   @@unique([comissaoId, osRetornoId])
   @@index([empresaId, situacao])
   @@map("comissao_revisoes")
+}
+
+/// COM-2: a decisão da revisão trocada antes de o mês fechar — o que era, o que ficou, quem trocou e por quê
+model ComissaoRevisaoTroca {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  revisaoId      String   @map("revisao_id")
+  /// ESTORNAR | MANTER
+  de             String
+  para           String
+  /// O motivo, quem decidiu e quando, da decisão que saiu
+  motivoAnterior String?  @map("motivo_anterior")
+  decididoPorAnterior String? @map("decidido_por_anterior")
+  decididoEmAnterior DateTime? @map("decidido_em_anterior")
+  motivo         String
+  porId          String?  @map("por_id")
+  porNome        String   @map("por_nome")
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  revisao ComissaoRevisao @relation(fields: [revisaoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([revisaoId, criadoEm])
+  @@map("comissao_revisao_trocas")
 }
 
 // ─────────────────────────────────────────────
@@ -10511,7 +10540,8 @@ model PedidoCliente {
   atualizadoEm        DateTime  @default(now()) @updatedAt @map("atualizado_em")
   /// PC-2: ESCRITORIO (informado pela equipe) | PORTAL (anexado pelo comprador no portal)
   origem              String    @default("ESCRITORIO")
-  /// PC-2: CONFIRMADO | CONFERIR (o do portal, até o escritório conferir) | RECUSADO (com o motivo, que o cliente vê)
+  /// PC-2: CONFIRMADO | CONFERIR (o do portal, até o escritório conferir) | RECUSADO (com o motivo, que o cliente vê) |
+  /// RESOLVIDO (nada mais espera por ele) | RETIRADO (o cliente retirou no portal antes da conferência)
   situacao            String    @default("CONFIRMADO")
   /// PC-2: as OS e orçamentos que o comprador disse que o pedido cobre (só ligam de verdade ao confirmar)
   osPropostas         String[]  @default([]) @map("os_propostas")
@@ -12257,6 +12287,8 @@ model OsComentarioExterno {
   doCliente        Boolean @default(false) @map("do_cliente")
   /// Parte 16: o contato do portal que escreveu (vazio nos da equipe)
   contatoClienteId String? @map("contato_cliente_id")
+  /// Quando o cliente corrigiu a resposta dele no portal (até 15 minutos); o texto de antes fica no histórico da OS
+  editadoEm        DateTime? @map("editado_em")
 
   empresa        Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   ordemServico   OrdemServico        @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)

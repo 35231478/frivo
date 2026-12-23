@@ -141,6 +141,10 @@ export default function NovaOrdemPage() {
     const unidadeId = sp.get("unidadeId") ?? "";
     const descricao = sp.get("descricao") ?? "";
     if (unidadeId || descricao) setForm((f) => ({ ...f, unidadeId: unidadeId || f.unidadeId, descricao: descricao || f.descricao }));
+    // Duplicar OS: o tipo e a prioridade da OS de origem
+    const tipoUrl = sp.get("tipoOsId"), prioridadeUrl = sp.get("prioridade");
+    if (tipoUrl) setTipoOsId(tipoUrl);
+    if (prioridadeUrl && prioridadeUrl in LABELS_PRIORIDADE) setForm((f) => ({ ...f, prioridade: prioridadeUrl }));
     // Linha do tempo / Mapa: o "+" já traz o dia (e a hora) e, da linha de um técnico, quem executa
     const agendar = sp.get("agendarPara");
     if (agendar && !Number.isNaN(Date.parse(agendar))) setAgendarPara(new Date(agendar).toISOString());
@@ -148,12 +152,12 @@ export default function NovaOrdemPage() {
     if (tecnicoUrl) setExecucao((v) => (temExecutor(v) ? v : { ...v, tecnicoIds: [tecnicoUrl], responsavelId: tecnicoUrl }));
     // D17 (O10): "Abrir OS" no equipamento já traz ele como atendido. Vem da mesma lista da gaveta (da empresa,
     // do cliente e do endereço da OS); fora dela, não entra. O servidor confere de novo ao criar.
-    const equipamentoId = sp.get("equipamentoId");
-    if (cli && equipamentoId) {
+    const equipamentoIds = [sp.get("equipamentoId"), ...(sp.get("equipamentoIds") ?? "").split(",")].filter((x): x is string => !!x);
+    if (cli && equipamentoIds.length) {
       const q = new URLSearchParams({ resumo: "1", clienteId: cli, ...(unidadeId ? { unidadeId } : {}) });
       fetch(`/api/equipamentos?${q}`).then((r) => (r.ok ? r.json() : [])).then((d: EquipamentoResumo[]) => {
-        const e = Array.isArray(d) ? d.find((x) => x.id === equipamentoId) : undefined;
-        if (e) setAtendidos((l) => (l.some((x) => x.id === e.id) ? l : [e, ...l]));
+        const achados = Array.isArray(d) ? d.filter((x) => equipamentoIds.includes(x.id)) : [];
+        if (achados.length) setAtendidos((l) => [...achados.filter((e) => !l.some((x) => x.id === e.id)), ...l]);
       }).catch(() => {});
     }
   }, []);
