@@ -1,0 +1,38 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { ehAbaNotificacoes } from "@/lib/notificacoes/regras";
+import { listarNotificacoes, marcarNotificacao } from "@/lib/notificacoes/servidor";
+
+/**
+ * As notificações da pessoa da sessão (sino e Central): listar, marcar como lida e favoritar. Sempre só as dela; o
+ * endereço não traz usuário nem empresa.
+ */
+export async function GET(req: NextRequest) {
+  const session = await auth();
+  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const p = new URL(req.url).searchParams;
+  const aba = p.get("aba");
+  return NextResponse.json(await listarNotificacoes(
+    { empresaId: session.user!.empresaId, usuarioId: session.user!.id },
+    { aba: ehAbaNotificacoes(aba) ? aba : "todas", depoisDe: p.get("depoisDe") },
+  ));
+}
+
+const corpoSchema = z.union([
+  z.object({ todas: z.literal(true) }).strict(),
+  z.object({ id: z.string().min(1).max(60), lida: z.boolean().optional(), favorita: z.boolean().optional() }).strict()
+    .refine((c) => c.lida !== undefined || c.favorita !== undefined),
+]);
+
+export async function POST(req: NextRequest) {
+  const session = await auth();
+  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
+  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  const dono = { empresaId: session.user!.empresaId, usuarioId: session.user!.id };
+  const c = corpo.data;
+  const n = await marcarNotificacao(dono, "todas" in c ? { lida: true } : c);
+  if (!("todas" in c) && !n) return NextResponse.json({ erro: "Notificação não encontrada" }, { status: 404 });
+  return NextResponse.json({ ok: true, marcadas: n });
+}

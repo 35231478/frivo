@@ -1569,6 +1569,11 @@ model PushEnvio {
   /// Hotfix push: quantos recusaram e o resultado de cada aparelho [{ aparelho, servico, ok, status, motivo }]
   falhas     Int      @default(0)
   resultados Json?
+  /// O sino e a Central de notificações: o texto do aviso (nulo = de antes da lista, que já entra como lido)
+  corpo      String?
+  lidoEm     DateTime? @map("lido_em")
+  /// A estrela. Sem padrão de propósito: antes do SQL do sino, a coluna não entra no INSERT e o aviso continua saindo
+  favorito   Boolean?
   criadoEm   DateTime @default(now()) @map("criado_em")
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
@@ -1576,6 +1581,7 @@ model PushEnvio {
 
   @@unique([usuarioId, chave])
   @@index([empresaId, criadoEm])
+  @@index([usuarioId, criadoEm])
   @@map("push_envios")
 }
 
