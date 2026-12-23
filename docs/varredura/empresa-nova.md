@@ -9,17 +9,20 @@ Prints: `prints/empresa-nova/`. O alvo era a primeira OS concluída e a primeira
 <!-- resultado -->
 | Antes → depois | MEI sozinho | 5 técnicos, Simples | 15 técnicos, Presumido |
 |---|---|---|---|
-| Primeira OS concluída | 6 min 53 s → 6 min 28 s | 8 min 10 s → 8 min 03 s | 8 min 12 s → 8 min 04 s |
-| **Primeira cobrança feita** | 7 min 47 s → 7 min 24 s | 9 min 04 s → 9 min 00 s | 9 min 05 s → 9 min 01 s |
-| Até o primeiro relatório | 9 min 18 s → 8 min 23 s | 10 min 35 s → 9 min 59 s | 10 min 36 s → 9 min 59 s |
+| Primeira OS concluída | 6 min 53 s → 6 min 26 s | 8 min 10 s → 8 min 01 s | 8 min 12 s → 8 min 02 s |
+| Fatura e conta a receber geradas | 7 min 47 s → 7 min 23 s | 9 min 04 s → 8 min 58 s | 9 min 05 s → 8 min 58 s |
+| Até o primeiro relatório | 9 min 18 s → 8 min 19 s | 10 min 35 s → 9 min 54 s | 10 min 36 s → 9 min 54 s |
 | Telas | 36 → 36 | 40 → 40 | 40 → 40 |
-| Cliques | 76 → 61 | 87 → 74 | 87 → 74 |
+| Cliques | 76 → 60 | 87 → 73 | 87 → 73 |
 | Teclas | 229 → 168 | 282 → 261 | 284 → 263 |
 | Pontos em que travava | 9 → 1 | 9 → 2 | 9 → 2 |
-| Cobrança feita, com o dobro do tempo | 14 min 49 s | 18 min 00 s | 18 min 01 s |
+| **Primeira cobrança enviada ao cliente** | 8 min 19 s | 9 min 54 s | 9 min 55 s |
+| O mesmo, com o dobro do tempo | 16 min 39 s | 19 min 49 s | 19 min 49 s |
 <!-- fim -->
 
-No celular, o MEI leva 8 min 19 s até o primeiro relatório, com os mesmos 61 cliques.
+No celular, o MEI leva 8 min 19 s até o primeiro relatório, com 60 cliques, sem contar o envio.
+
+O alvo é cumprido nas três. Com o dobro do tempo, as empresas com equipe ficam no limite: 19 min 49 s.
 
 **Como o tempo é contado.** O robô aplica o modelo de tecla e clique (KLM): 0,3 s por tecla, 2,5 s por clique e 8 s para ler cada tela nova, mais a espera real do sistema. É o tempo de quem vai direto ao botão certo. Não houve teste com pessoas: quem nunca viu o sistema para, volta e lê mais. A última linha dobra o tempo como margem; é uma estimativa, não uma medida. O tempo do serviço em campo não entra. O envio da cobrança foi medido só no depois, à parte, e fica fora dos totais comparados. Nele, o robô segue o aviso, grava a chave PIX e volta; o WhatsApp não é aberto de verdade.
 
@@ -30,20 +33,21 @@ Em segundos, antes → depois.
 
 | Etapa | MEI | 5 técnicos | 15 técnicos |
 |---|---|---|---|
-| Cadastro | 82 → 83 | 80 → 81 | 80 → 82 |
+| Cadastro | 82 → 82 | 80 → 80 | 80 → 81 |
 | Dados da empresa | 21 → 16 | 22 → 16 | 22 → 16 |
 | Primeiro usuário e perfil | não faz | 52 → 52 | 51 → 52 |
-| Primeiro cliente e orçamento | 62 → 65 | 63 → 66 | 64 → 67 |
-| Aprovação do orçamento | 30 → 28 | 30 → 28 | 30 → 28 |
+| Primeiro cliente e orçamento | 62 → 64 | 63 → 66 | 64 → 67 |
+| Aprovação do orçamento | 30 → 28 | 30 → 29 | 30 → 28 |
 | Quem atende em campo | 53 → 36 | 54 → 54 | 54 → 54 |
-| Primeira OS: agendar | 54 → 49 | 54 → 50 | 54 → 49 |
-| Técnico entra no app | 76 → 77 | 101 → 102 | 102 → 102 |
+| Primeira OS: agendar | 54 → 49 | 54 → 49 | 54 → 49 |
+| Técnico entra no app | 76 → 76 | 101 → 102 | 102 → 102 |
 | Técnico atende e conclui a OS | 34 → 34 | 34 → 34 | 34 → 34 |
 | Relatório do cliente | 22 → 22 | 22 → 22 | 22 → 22 |
 | Cobrança | 32 → 35 | 32 → 35 | 32 → 35 |
-| Baixa do recebimento | 69 → 37 | 69 → 38 | 69 → 37 |
+| Baixa do recebimento | 69 → 35 | 69 → 35 | 69 → 35 |
 | Primeiro relatório | 22 → 22 | 21 → 22 | 22 → 22 |
-| Resto da equipe (4 e 14 técnicos) | não faz | 211 → 212 | 743 → 740 |
+| Resto da equipe (4 e 14 técnicos) | não faz | 211 → 212 | 743 → 741 |
+| Envio da cobrança (só medido no depois) | 57 | 57 | 56 |
 <!-- fim -->
 
 ## 3. Onde travava e o que mudou
