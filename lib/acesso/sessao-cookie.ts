@@ -1,6 +1,6 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { decode, encode, type JWT } from "next-auth/jwt";
-import { COOKIE_SESSAO, apagarCookiesDaSessao, atributosDaSessao, nomeBaseDaSessao } from "@/lib/acesso/cookie-sessao";
+import { COOKIE_SESSAO, apagarCookiesDaSessao, atributosDaSessao, nomeBaseDaSessao, pedacosDaSessao } from "@/lib/acesso/cookie-sessao";
 import { SESSAO_LONGA_SEG } from "@/lib/acesso/sessao";
 
 const segredo = () => process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
@@ -35,7 +35,9 @@ export async function regravarSessaoAtual(req: NextRequest, res: NextResponse, a
   if (!atual) return false;
   const { nome, token } = atual;
   const novo = await encode({ token: ajustar(token), secret: segredo()!, salt: nome, maxAge: SESSAO_LONGA_SEG });
-  apagarCookiesDaSessao(res, req.cookies.getAll().map((c) => c.name).filter((n) => n !== nome));
-  res.cookies.set(nome, novo, { ...atributosDaSessao(nome), expires: new Date(Date.now() + SESSAO_LONGA_SEG * 1000) });
+  const pedacos = pedacosDaSessao(nome, novo);
+  const unico = pedacos.length === 1;
+  apagarCookiesDaSessao(res, req.cookies.getAll().map((c) => c.name).filter((n) => !unico || n !== nome));
+  for (const p of pedacos) res.cookies.set(p.nome, p.valor, { ...atributosDaSessao(nome), expires: new Date(Date.now() + SESSAO_LONGA_SEG * 1000) });
   return true;
 }
