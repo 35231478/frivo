@@ -22,6 +22,7 @@ import { ehTransferencia, hrefContaPagar, inicioDoEmBranco, noPeriodo, saldosNoD
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
+import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 import { serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
 import { ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO } from "@/lib/financeiro/lista-receber";
 import { ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR } from "@/lib/financeiro/lista-pagar";
@@ -461,7 +462,8 @@ export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
   // Na transferência, o nome é o da outra conta, não um cliente ou fornecedor
   if (f.pessoa && (ehTransferencia(l) || l.nome !== f.pessoa)) return false;
   const q = normal(f.busca?.trim() ?? "");
-  if (q && !normal(`${l.numero} ${l.descricao} ${l.nome}`).includes(q)) return false;
+  // O texto, ou o valor da linha ("1.234,56"), como no Conta Azul
+  if (q && !normal(`${l.numero} ${l.descricao} ${l.nome}`).includes(q) && valorPesquisado(f.busca) !== Math.round(Math.abs(l.valor) * 100) / 100) return false;
   return true;
 }
 
