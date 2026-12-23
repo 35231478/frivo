@@ -602,6 +602,7 @@ model Empresa {
   anexosFornecedor        FornecedorAnexo[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
+  marcas                  Marca[]
   contasBancarias         ContaBancaria[]
   /// Transferências entre as contas da empresa (docs/fluxo-extrato, Parte 3)
   transferenciasContas    TransferenciaConta[]
@@ -2855,6 +2856,8 @@ model Produto {
   /// Categoria (E3.1). Desde "Orçamento E" o comportamento no orçamento vem do USO abaixo; a categoria só
   /// sugere o Uso de um produto novo.
   categoriaProdutoId String?    @map("categoria_produto_id")
+  /// Marca (opcional), do cadastro de Marcas
+  marcaId            String?    @map("marca_id")
   /// Centro de custo do produto (opcional), como no Conta Azul
   centroCustoId      String?    @map("centro_custo_id")
   /// "Orçamento E": MATERIAL = consumo, vai dentro do serviço (sem valor para o cliente); PECA = vendida à parte,
@@ -2900,6 +2903,7 @@ model Produto {
   deParas            DeParaProdutoFornecedor[]
   categoriaProduto   CategoriaProduto?         @relation(fields: [categoriaProdutoId], references: [id], onDelete: SetNull)
   tabelaExclusiva    TabelaPreco?              @relation("ProdutoTabelaExclusiva", fields: [tabelaExclusivaId], references: [id], onDelete: SetNull)
+  marca              Marca?                    @relation(fields: [marcaId], references: [id], onDelete: SetNull)
   centroCusto        CentroCusto?              @relation("ProdutoCentroCusto", fields: [centroCustoId], references: [id], onDelete: SetNull)
   kitItens           KitMaterialItem[]
   /// Preenchido quando este produto É um kit de produtos (Formato Kit): a composição fica no kit
@@ -2923,6 +2927,7 @@ model Produto {
   @@index([produtoPaiId])
   @@index([categoriaProdutoId])
   @@index([tabelaExclusivaId])
+  @@index([marcaId])
   @@index([centroCustoId])
   @@map("produtos")
   /// O-2: os itens da planilha de custo das obras que puxaram este produto
@@ -6468,6 +6473,23 @@ enum ComportamentoFaturamento {
 /// Categoria de produto (por empresa): nome + comportamento de faturamento. Duas vêm pré-cadastradas
 /// ("Peças de reposição", "Materiais de instalação/consumo"); o usuário cria outras. Produto sem
 /// categoria é tratado como INCLUSO (lib/estoque/categoria.ts).
+/// Marca do produto, como no Conta Azul. Nome único na empresa sem diferença de maiúsculas (índice do
+/// prisma/sql/2027-07-08_marcas_arredondamento.sql).
+model Marca {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  nome         String
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa  Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  produtos Produto[]
+
+  @@index([empresaId, ativo])
+  @@map("marcas")
+}
+
 model CategoriaProduto {
   id            String                   @id @default(cuid())
   empresaId     String                   @map("empresa_id")
@@ -7440,6 +7462,8 @@ model TabelaPreco {
   regraValor       Decimal?        @map("regra_valor") @db.Decimal(10, 2)
   /// Onde a regra vale: "TODOS" (ou vazio) | "SERVICOS" | "PRODUTOS"
   regraAplicaEm    String?         @map("regra_aplica_em")
+  /// O final do preço calculado pela regra: INTEIRO (,00), NOVENTA (,90) ou NOVENTA_E_NOVE (,99). Vazio = sem arredondar
+  regraArredondamento String?      @map("regra_arredondamento")
   /// Vigência (datas inclusivas, opcionais). Fora dela a tabela não vale: o cliente fica com o catálogo.
   vigenciaInicio   DateTime?       @map("vigencia_inicio") @db.Date
   vigenciaFim      DateTime?       @map("vigencia_fim") @db.Date

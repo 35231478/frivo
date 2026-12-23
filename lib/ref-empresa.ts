@@ -19,7 +19,7 @@ import { motivoCategoriaDaConta, type TipoCategoria } from "@/lib/financeiro/pla
 export type ModeloRef =
   | "cliente" | "cargo" | "perfilAcesso" | "tipoOs" | "tabelaPreco" | "servico" | "produto"
   | "checklistTemplate" | "unidade" | "tecnico" | "equipe" | "veiculo" | "formularioTemplate"
-  | "prazoTemplate" | "tipoEquipamentoCustom" | "categoriaFinanceira" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "kitMaterial"
+  | "prazoTemplate" | "tipoEquipamentoCustom" | "categoriaFinanceira" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "marca" | "kitMaterial"
   | "ordemServico" | "orcamento" | "pedidoCompraInterno"
   // NF-e de produto (PR1): a natureza da regra fiscal
   | "naturezaOperacao";

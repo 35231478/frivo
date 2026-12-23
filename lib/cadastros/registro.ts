@@ -21,7 +21,7 @@ import {
 } from "@/lib/nfe/fiscal-produto";
 import { MENSAGEM_NUMERO, MENSAGEM_SERIE, NUMERO_NFE_MAXIMO, SERIE_MAXIMA, SERIE_MINIMA } from "@/lib/nfe/serie-nfe";
 import { ORIGEM_MERCADORIA } from "@/lib/compras/rotulos";
-import { OPCOES_FILTRO_SITUACAO_TABELA, whereSituacaoTabela } from "@/lib/precos/tabela-vigente";
+import { OPCOES_TIPO_TABELA, whereTipoTabela, whereSituacaoTabela } from "@/lib/precos/tabela-vigente";
 import { padronizarNome, type TipoTexto } from "@/lib/texto/normalizar";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
@@ -72,6 +72,8 @@ export const ENTIDADES_CADASTRO = [
   "contas-bancarias",
   // Estoque E3.1: categoria de produto com o comportamento de faturamento (venda à parte / incluso)
   "categorias-produto",
+  // Como no Conta Azul: a marca escolhida no produto
+  "marcas",
   // Estoque E3.2: kit de produtos (produtos + quantidades), reutilizado na composição do serviço
   "kits-material",
   // Padronização (leva 1): os dois cadastros de apoio que ainda estavam na tela antiga
@@ -90,7 +92,7 @@ export const ENTIDADES_CADASTRO = [
 ] as const;
 export type EntidadeCadastro = (typeof ENTIDADES_CADASTRO)[number];
 export type ModeloCadastro = "produto" | "servico" | "cargo" | "categoriaFinanceira" | "perfilAcesso" | "modeloEncargos" | "usuario"
-  | "tipoEquipamentoCustom" | "tabelaPreco" | "termoReferenciaTemplate" | "prazoTemplate" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "kitMaterial"
+  | "tipoEquipamentoCustom" | "tabelaPreco" | "termoReferenciaTemplate" | "prazoTemplate" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "marca" | "kitMaterial"
   | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia" | "osMarcador" | "classificacaoAtividade"
   | "naturezaOperacao" | "regraFiscalProduto" | "nfeSerie";
 export type AcaoCadastro = "listar" | "criar" | "editar" | "inativar" | "reativar";
@@ -186,6 +188,9 @@ export interface FiltroCadastro {
   where?: (valor: string) => Record<string, unknown>;
 }
 
+/** Uma faixa da lista (?aba=id): a situação do registro e, se precisar, mais uma condição */
+export interface FaixaCadastro { id: string; rotulo: string; ativo: FiltroAtivo; where?: () => Record<string, unknown> }
+
 export interface DefCadastro {
   entidade: EntidadeCadastro;
   modelo: ModeloCadastro;
@@ -260,6 +265,10 @@ export interface DefCadastro {
    * vista e formulário em tela cheia (components/cadastros/cadastro-padrao)
    */
   padraoContaAzul?: boolean;
+  /** Editar e Excluir com o nome à vista na linha, no lugar dos ícones */
+  acoesComNome?: boolean;
+  /** As faixas do alto da lista (com a contagem de cada uma), no lugar de Ativos / Inativos / Todos. A primeira é a padrão. */
+  faixas?: readonly FaixaCadastro[];
   /** Edição em lote na própria lista (coluna → campo gravado): o lápis acima da tabela abre as células, com Salvar e Cancelar */
   editarNaLista?: Readonly<Record<string, string>>;
   /**
@@ -634,6 +643,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       },
       { key: "codigoOrigem", secao: SECAO_PRODUTO, label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior, para achar pela busca." },
       // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
+      { key: "marcaId", secao: SECAO_PRODUTO, label: "Marca", tipo: "cadastro", cadastro: "marcas", relacao: "marca" },
       { key: "fabricante", secao: SECAO_PRODUTO, label: "Fabricante", placeholder: "Ex.: Fabricante do produto" },
       // Lote 8: a garantia da peça aparece no topo da OS quando o defeito volta (lib/garantia)
       {
@@ -674,6 +684,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "formato", label: "Formato" },
       { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso", oculta: true },
       { key: "categoriaProduto", label: "Categoria", ordenar: (dir) => ({ categoriaProduto: { nome: dir } }), oculta: true },
+      { key: "marca", label: "Marca", ordenar: (dir) => ({ marca: { nome: dir } }), oculta: true },
       // Como no Conta Azul: estoque disponível (com a unidade), custo médio e valor de venda; o resto, no menu Colunas
       { key: "saldo", label: "Estoque disponível", ordenar: "saldo", largura: 132, aDireita: true },
       { key: "custoMedio", label: "Custo médio (R$)", formato: "moeda", largura: 120, aDireita: true },
@@ -683,10 +694,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "estoqueMaximo", label: "Est. máx.", ordenar: "estoqueMaximo", oculta: true, aDireita: true },
     ],
     // A categoria vem junto (nome + comportamento) para a lista, a planilha e o orçamento (E3.3)
-    incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } }, centroCusto: { select: { id: true, nome: true, ativo: true } }, produtoPai: { select: { id: true, nome: true } }, _count: { select: { variacoes: { where: { ativo: true } } } }, kit: { select: { id: true, comprimentoPadrao: true, valorMetroAdicional: true, itens: ITENS_DO_KIT } } },
+    incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } }, marca: { select: { id: true, nome: true, ativo: true } }, centroCusto: { select: { id: true, nome: true, ativo: true } }, produtoPai: { select: { id: true, nome: true } }, _count: { select: { variacoes: { where: { ativo: true } } } }, kit: { select: { id: true, comprimentoPadrao: true, valorMetroAdicional: true, itens: ITENS_DO_KIT } } },
     filtros: [
       { param: "formato", campo: "nome", rotulo: "Formato", opcoes: FORMATOS_PRODUTO.map((f) => ({ valor: f, rotulo: LABEL_FORMATO[f] })), where: whereDoFormato },
       { param: "categoria", campo: "categoriaProdutoId", rotulo: "Categoria", opcoesDe: "categorias-produto", semValor: "Sem categoria" },
+      { param: "marca", campo: "marcaId", rotulo: "Marca", opcoesDe: "marcas", semValor: "Sem marca" },
       { param: "disponivel", campo: "tabelaExclusivaId", rotulo: "Disponível para", opcoesDe: "tabelas-preco", semValor: "Todos os clientes" },
       // NF-e de produto (PR6): achar os produtos que ainda não saem na NF-e (sem NCM)
       { param: "ncm", campo: "ncm", rotulo: "NCM", opcoes: [], semValor: "Sem NCM" },
@@ -696,7 +708,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Os dois juntos ou nenhum, fator > 0, unidade diferente da de estoque: conferido em especificos.ts (erroUnidadeUso)
       unidadeUso: textoOpcional(20), fatorUso: numero(),
       valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), estoqueMaximo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro, variacaoAtributos: gravadoPorRotaPropria,
-      localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60), centroCustoId: textoOpcional(40),
+      localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60), centroCustoId: textoOpcional(40), marcaId: textoOpcional(40),
       fabricante: textoOpcional(120), registro: textoOpcional(60),
       garantiaFabricanteMeses: numero({ inteiro: true }).refine((v) => v === null || v <= GARANTIA_PECA_MESES_MAX, `No máximo ${GARANTIA_PECA_MESES_MAX} meses.`),
       // Vínculo por id (da empresa e ativa — regra em especificos.ts); vazio = sem categoria
@@ -898,7 +910,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({ nome: nome.max(120), descricao: textoOpcional(1000), icone: iconeTipo }, { descricao: null, icone: null }),
   },
   "tabelas-preco": {
-    entidade: "tabelas-preco", modelo: "tabelaPreco", massa: true, singular: "tabela de preços", plural: "tabelas de preços", feminino: true, perguntarAoFechar: true,
+    entidade: "tabelas-preco", modelo: "tabelaPreco", massa: true, singular: "tabela de preços", plural: "tabelas de preços", feminino: true, perguntarAoFechar: true, padraoContaAzul: true, clonavel: true, rota: "/estoque/tabelas-preco",
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", editorProprio: true,
     busca: ["nome", "descricao"],
     incluir: { _count: { select: { itens: true, clientes: true, contratos: true } } },
@@ -916,10 +928,18 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Frente F (item 1, referência de mercado): término, método de ajuste e situação em colunas próprias
     colunas: [
       { key: "nome", label: "Tabela", ordenar: "nome" }, { key: "vigenciaFim", label: "Término", ordenar: "vigenciaFim", largura: 96 },
-      { key: "regraPercentual", label: "Ajuste", ordenar: "regraPercentual", largura: 120 }, { key: "situacaoTabela", label: "Situação", largura: 96 },
+      { key: "regraPercentual", label: "Método de ajuste de preços", ordenar: "regraPercentual", largura: 232 }, { key: "situacaoTabela", label: "Situação", largura: 96 },
       { key: "itens", label: "Itens", ordenar: (dir) => ({ itens: { _count: dir } }), largura: 64 }, { key: "uso", label: "Clientes", ordenar: (dir) => ({ clientes: { _count: dir } }) },
     ],
-    filtros: [{ param: "situacao", campo: "rascunho", rotulo: "Situação", opcoes: OPCOES_FILTRO_SITUACAO_TABELA, where: (v) => whereSituacaoTabela(v) }],
+    faixas: [
+      { id: "todas", rotulo: "Todas", ativo: "todos" },
+      { id: "ativas", rotulo: "Ativas", ativo: "sim", where: () => whereSituacaoTabela("vigentes") },
+      { id: "agendadas", rotulo: "Agendadas", ativo: "sim", where: () => whereSituacaoTabela("agendadas") },
+      { id: "rascunhos", rotulo: "Rascunhos", ativo: "sim", where: () => whereSituacaoTabela("rascunhos") },
+      { id: "vencidas", rotulo: "Vencidas", ativo: "sim", where: () => whereSituacaoTabela("vencidas") },
+      { id: "inativas", rotulo: "Inativas", ativo: "nao" },
+    ],
+    filtros: [{ param: "tipo", campo: "tipo", rotulo: "Tipo", opcoes: OPCOES_TIPO_TABELA, where: whereTipoTabela }],
     ...schemas({
       nome: z.string().trim().min(2, "Informe o nome da tabela.").max(120), descricao: textoOpcional(1000),
       // D4: não exigido; a tabela nova grava o padrão da coluna (Personalizada) e a edição sem ele não mexe no gravado
@@ -927,8 +947,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       itens: z.array(itemTabelaSchema).max(2000),
       // Frente F (item 1): regra automática (% sobre o catálogo, −100 a 1000), vigência e rascunho (lib/precos/tabela-vigente)
       regraPercentual: percentualRegra, regraValor: valorRegra, regraAplicaEm: opcaoDe(["TODOS", "SERVICOS", "PRODUTOS"], "Escolha onde a regra vale."),
+      regraArredondamento: opcaoDe(["INTEIRO", "NOVENTA", "NOVENTA_E_NOVE"], "Escolha o arredondamento."),
       vigenciaInicio: dataOpcional, vigenciaFim: dataOpcional, rascunho: booleano,
-    }, { descricao: null, tipo: "PERSONALIZADA", precosBloqueados: false, itens: [], regraPercentual: null, regraValor: null, regraAplicaEm: null, vigenciaInicio: null, vigenciaFim: null, rascunho: false }),
+    }, { descricao: null, tipo: "PERSONALIZADA", precosBloqueados: false, itens: [], regraPercentual: null, regraValor: null, regraAplicaEm: null, regraArredondamento: null, vigenciaInicio: null, vigenciaFim: null, rascunho: false }),
   },
   "termos-referencia": {
     entidade: "termos-referencia", modelo: "termoReferenciaTemplate", massa: true, singular: "termo de referência", plural: "termos de referência",
@@ -1017,7 +1038,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "categorias-produto": {
     entidade: "categorias-produto", modelo: "categoriaProduto", massa: true, singular: "categoria de produto", plural: "categorias de produto", feminino: true,
     // Como as categorias financeiras: qualquer usuário logado lê (seletor do produto); gravar: Configurações › gerenciar
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/categorias-produto",
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/categorias-produto", acoesComNome: true,
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
     // Decisão D3 (05/12): a categoria só AGRUPA. A cobrança é o Uso do produto; o "comportamento de faturamento" saiu da
@@ -1032,6 +1053,18 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts; as duas do Zé vêm pré-cadastradas (seed por empresa).
     // `comportamento`: opcional e sem efeito na cobrança (D3); quem ainda manda um valor válido não é recusado
     ...schemas({ nome: nome.max(120), comportamento: z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Escolha o comportamento: venda à parte ou incluso no serviço." }) }).optional() }),
+  },
+  marcas: {
+    entidade: "marcas", modelo: "marca", massa: true, singular: "marca", plural: "marcas", feminino: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/marcas", acoesComNome: true,
+    busca: ["nome"],
+    incluir: { _count: { select: { produtos: true } } },
+    campos: [{ key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: nome do fabricante" }],
+    colunas: [
+      { key: "nome", label: "Marca", ordenar: "nome" },
+      { key: "uso", label: "Produtos", ordenar: (dir) => ({ produtos: { _count: dir } }) },
+    ],
+    ...schemas({ nome: nome.max(120) }),
   },
   "kits-material": {
     entidade: "kits-material", modelo: "kitMaterial", massa: true, singular: "kit de produtos", plural: "kits de produtos",
@@ -1474,11 +1507,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
  * histórico próprio), naturezas e séries da NF-e, categorias financeiras e centros de custo (o plano deles decide).
  */
 /** "Salvar e criar outro" (como no Conta Azul) nos cadastros curtos, que se preenchem em sequência */
-for (const e of ["cargos", "categorias-produto", "tipos-problema", "motivos-pausa", "motivos-urgencia"] as const) CADASTROS[e].criarOutro = true;
+for (const e of ["cargos", "categorias-produto", "marcas", "tipos-problema", "motivos-pausa", "motivos-urgencia"] as const) CADASTROS[e].criarOutro = true;
 
 const EXCLUIVEIS: EntidadeCadastro[] = [
   "produtos", "servicos", "cargos", "perfis-acesso", "modelos-encargos", "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo",
-  "fornecedores", "categorias-produto", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento",
+  "fornecedores", "categorias-produto", "marcas", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento",
 ];
 for (const e of EXCLUIVEIS) CADASTROS[e].excluivel = true;
 

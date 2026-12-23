@@ -22,6 +22,7 @@ import { Stamp,
   History, ShieldCheck, FileInput, FolderArchive, Inbox,
   Target,
   BarChart3,
+  Shapes, BadgeCheck,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -129,6 +130,9 @@ const OPERACIONAL: Secao[] = [
           { href: "/estoque", icone: Package, label: "Saldos e extrato" },
           // Como no Conta Azul, o cadastro de produtos (e kits) abre pelo Estoque; o atalho das Configurações continua
           { href: "/estoque/produtos", icone: Boxes, label: "Produtos", modulo: "configuracoes" },
+          { href: "/estoque/tabelas-preco", icone: Tags, label: "Tabelas de preços", modulo: "configuracoes" },
+          { href: "/estoque/categorias-produto", icone: Shapes, label: "Categorias de produto", modulo: "configuracoes" },
+          { href: "/estoque/marcas", icone: BadgeCheck, label: "Marcas", modulo: "configuracoes" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
           { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque" },
           // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela

@@ -15,7 +15,7 @@ type Db = PrismaClient | Prisma.TransactionClient;
 
 const SELECT_TABELA = {
   id: true, nome: true, tipo: true, precosBloqueados: true, ativo: true, rascunho: true,
-  vigenciaInicio: true, vigenciaFim: true, regraPercentual: true, regraValor: true, regraAplicaEm: true,
+  vigenciaInicio: true, vigenciaFim: true, regraPercentual: true, regraValor: true, regraAplicaEm: true, regraArredondamento: true,
 } as const;
 
 type LinhaTabela = Prisma.TabelaPrecoGetPayload<{ select: typeof SELECT_TABELA }>;

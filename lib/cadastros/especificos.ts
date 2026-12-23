@@ -423,6 +423,9 @@ function camposDaRegraEVigencia(d: Record<string, unknown>, existente?: Record<s
   if (d.regraValor === 0) d.regraValor = null;
   if (d.regraValor != null) { d.regraPercentual = null; d.regraAplicaEm = aplicaPedido || "TODOS"; }
   else if (d.regraPercentual != null) d.regraValor = null;
+  // Sem regra não há o que arredondar
+  const regra = (k: "regraPercentual" | "regraValor") => (k in d ? d[k] : existente?.[k]);
+  if (regra("regraPercentual") == null && regra("regraValor") == null) d.regraArredondamento = null;
   return null;
 }
 
@@ -556,6 +559,13 @@ async function validarTabelaExclusiva(tabelaId: unknown, empresaId: string, atua
   catch (e) { if (e instanceof ErroRefEmpresa) return e.message; throw e; }
 }
 
+/** Marca do produto: da empresa e ativa (a que já estava pode ficar) */
+async function validarMarca(marcaId: unknown, empresaId: string, atual?: string | null) {
+  if (typeof marcaId !== "string" || !marcaId) return null;
+  try { await validarRefEmpresa("marca", marcaId, empresaId, "Marca", { novoAtivo: true, manter: [atual] }); return null; }
+  catch (e) { if (e instanceof ErroRefEmpresa) return e.message; throw e; }
+}
+
 /** Centro de custo do produto ou do serviço: da empresa e ativo (o que já estava pode ficar) */
 async function validarCentroCusto(centroId: unknown, empresaId: string, atual?: string | null) {
   if (typeof centroId !== "string" || !centroId) return null;
@@ -632,6 +642,8 @@ const produtos: RegrasCadastro = {
     if (erroUso) return falha(400, erroUso, d.unidadeUso ? "fatorUso" : "unidadeUso");
     const erroCentro = await validarCentroCusto(d.centroCustoId, ator.empresaId);
     if (erroCentro) return falha(400, erroCentro, "centroCustoId");
+    const erroMarca = await validarMarca(d.marcaId, ator.empresaId);
+    if (erroMarca) return falha(400, erroMarca, "marcaId");
     const erro = await validarCategoriaProduto(d.categoriaProdutoId, ator.empresaId) ?? await validarTabelaExclusiva(d.tabelaExclusivaId, ator.empresaId);
     if (erro) return falha(400, erro, erro.startsWith("Tabela") ? "tabelaExclusivaId" : undefined);
     d.sku = limparSku(d.sku);
@@ -676,6 +688,8 @@ const produtos: RegrasCadastro = {
     const erro = await validarCategoriaProduto(d.categoriaProdutoId, ator.empresaId, existente.categoriaProdutoId as string | null)
       ?? await validarTabelaExclusiva(d.tabelaExclusivaId, ator.empresaId, existente.tabelaExclusivaId as string | null);
     if (erro) return falha(400, erro, erro.startsWith("Tabela") ? "tabelaExclusivaId" : undefined);
+    const erroMarca = await validarMarca(d.marcaId, ator.empresaId, existente.marcaId as string | null);
+    if (erroMarca) return falha(400, erroMarca, "marcaId");
     const erroCentro = await validarCentroCusto(d.centroCustoId, ator.empresaId, existente.centroCustoId as string | null);
     if (erroCentro) return falha(400, erroCentro, "centroCustoId");
     if ("sku" in d) {

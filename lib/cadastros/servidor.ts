@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Impacto } from "@/lib/inativacao-server";
 import {
-  CADASTROS, camposSemPermissao, camposValidacao, mapaOrdemCadastro, mensagemValidacao, whereCadastro, type DefCadastro, type EntidadeCadastro, type FiltroAtivo,
+  CADASTROS, camposSemPermissao, camposValidacao, mapaOrdemCadastro, mensagemValidacao, whereCadastro, type DefCadastro, type EntidadeCadastro, type FaixaCadastro, type FiltroAtivo,
 } from "@/lib/cadastros/registro";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, ranquearSugestoes, type ParamsUrl, type Sugestao } from "@/lib/listagem";
 import { REGRAS, type Ator, type Registro } from "@/lib/cadastros/especificos";
@@ -84,12 +84,14 @@ async function semRepetir(def: DefCadastro, gravar: () => Promise<ResultadoGrava
 
 export type FiltroLista = { ativo: FiltroAtivo; q?: string | null; filtros?: Record<string, string | null | undefined> };
 
-export async function listarCadastro(def: DefCadastro, empresaId: string, f: FiltroLista) {
+export async function listarCadastro(def: DefCadastro, empresaId: string, f: FiltroLista, comCalculados = false) {
   await REGRAS[def.entidade]?.antesDeListar?.(empresaId);
   const itens = await tabela(def).findMany({
     where: await whereLista(def, empresaId, f), orderBy: def.ordem ?? { nome: "asc" }, ...(def.incluir && { include: def.incluir }),
   });
-  return itens.map((i) => limpar(def, i));
+  // O que se calcula por registro (ex.: custo médio do produto) só vem quando pedido: os seletores não usam
+  const enriquecer = comCalculados && itens.length ? REGRAS[def.entidade]?.enriquecer : undefined;
+  return (enriquecer ? await enriquecer(itens as Registro[], empresaId) : itens).map((i) => limpar(def, i));
 }
 
 export interface PaginaCadastro {
@@ -98,7 +100,7 @@ export interface PaginaCadastro {
   pagina: number;
   porPagina: number;
   /** Quantos em cada aba, com a busca atual (os números das abas Ativos / Inativos / Todos) */
-  contagens: { ativos: number; inativos: number; todos: number };
+  contagens: Record<string, number>;
 }
 
 /**
@@ -109,6 +111,8 @@ export async function listarCadastroPaginado(def: DefCadastro, empresaId: string
   await REGRAS[def.entidade]?.antesDeListar?.(empresaId);
   const t = tabela(def);
   const comBusca = await whereTela(def, empresaId, { ...f, ativo: "todos" }, sp.filhosDe ? String(sp.filhosDe) : undefined);
+  const faixas = def.faixas;
+  if (faixas) return listarPorFaixa(def, empresaId, comBusca, sp);
   const [ativos, inativos] = await Promise.all([t.count({ where: { ...comBusca, ativo: true } }), t.count({ where: { ...comBusca, ativo: false } })]);
   const total = f.ativo === "sim" ? ativos : f.ativo === "nao" ? inativos : ativos + inativos;
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
@@ -121,6 +125,27 @@ export async function listarCadastroPaginado(def: DefCadastro, empresaId: string
   const enriquecer = REGRAS[def.entidade]?.enriquecer;
   const prontos = enriquecer && itens.length ? await enriquecer(itens as Registro[], empresaId) : itens;
   return { itens: prontos.map((i) => limpar(def, i)), total, pagina, porPagina, contagens: { ativos, inativos, todos: ativos + inativos } };
+}
+
+const whereFaixa = (base: object, fx: FaixaCadastro) => ({ AND: [base, fx.where?.() ?? {}], ...(fx.ativo !== "todos" && { ativo: fx.ativo === "sim" }) });
+
+/** A lista com faixas próprias (?aba=): a página da faixa pedida e quantos há em cada uma, com a busca e os filtros */
+async function listarPorFaixa(def: DefCadastro, empresaId: string, base: object, sp: ParamsUrl): Promise<PaginaCadastro> {
+  const t = tabela(def);
+  const faixas = def.faixas!;
+  const escolhida = faixas.find((x) => x.id === String(sp.aba ?? "")) ?? faixas[0];
+  const totais = await Promise.all(faixas.map((x) => t.count({ where: whereFaixa(base, x) })));
+  const contagens = Object.fromEntries(faixas.map((x, i) => [x.id, totais[i]]));
+  const total = contagens[escolhida.id];
+  const { pagina: pedida, porPagina } = lerPaginacao(sp);
+  const pagina = paginaValida(pedida, porPagina, total);
+  const mapa = mapaOrdemCadastro(def);
+  const itens = total === 0 ? [] : await t.findMany({
+    where: whereFaixa(base, escolhida), orderBy: ordemPrisma(lerOrdem(sp, mapa), mapa, def.ordem ?? { nome: "asc" }), ...janela(pagina, porPagina), ...(def.incluir && { include: def.incluir }),
+  });
+  const enriquecer = REGRAS[def.entidade]?.enriquecer;
+  const prontos = enriquecer && itens.length ? await enriquecer(itens as Registro[], empresaId) : itens;
+  return { itens: prontos.map((i) => limpar(def, i)), total, pagina, porPagina, contagens };
 }
 
 /** Sugestões da busca: as ~5 que mais combinam (só id, nome e o detalhe; nada além do que a lista mostra). */
@@ -381,8 +406,10 @@ export async function rotulosCadastro(entidade: EntidadeCadastro, ids: string[],
 /** O filtro vem da URL da tela (?aba=ativos|inativos|todos&q=…): mesmo where da lista. */
 export async function idsCadastro(entidade: EntidadeCadastro, sp: Record<string, string>, empresaId: string, max: number) {
   const def = CADASTROS[entidade];
-  const ativo: FiltroAtivo = sp.aba === "inativos" ? "nao" : sp.aba === "todos" ? "todos" : "sim";
-  const where = await whereTela(def, empresaId, { ativo, q: sp.q, filtros: Object.fromEntries((def.filtros ?? []).map((fl) => [fl.param, sp[fl.param]])) });
+  const faixa = def.faixas && (def.faixas.find((x) => x.id === sp.aba) ?? def.faixas[0]);
+  const ativo: FiltroAtivo = faixa ? "todos" : sp.aba === "inativos" ? "nao" : sp.aba === "todos" ? "todos" : "sim";
+  const base = await whereTela(def, empresaId, { ativo, q: sp.q, filtros: Object.fromEntries((def.filtros ?? []).map((fl) => [fl.param, sp[fl.param]])) });
+  const where = faixa ? whereFaixa(base, faixa) : base;
   const [linhas, total] = await Promise.all([
     tabela(def).findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take: max + 1 }),
     tabela(def).count({ where }),

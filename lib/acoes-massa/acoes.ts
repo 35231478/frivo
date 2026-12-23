@@ -19,7 +19,7 @@ export const ENTIDADES = [
   "ordens", "equipamentos", "clientes", "orcamentos", "contratos", "veiculos", "colaboradores",
   // Cadastros padronizados (lib/cadastros/registro.ts)
   "produtos", "servicos", "cargos", "categorias-financeiras", "perfis-acesso", "modelos-encargos",
-  "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo", "fornecedores", "centros-custo", "categorias-produto", "kits-material",
+  "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo", "fornecedores", "centros-custo", "categorias-produto", "marcas", "kits-material",
   // Etiquetas QR (lib/qrcodes/regras.ts)
   "qrcodes",
   // Faturas: só seleção e exportar (cancelar segue pelo detalhe, um a um)
@@ -175,6 +175,7 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   fornecedores: acoesCadastro("fornecedor", "fornecedores", false, ["financeiro", "fluxoCaixa"], [["configuracoes", "gerenciar"]]),
   "centros-custo": acoesCadastro("centro de custo", "centros de custo"),
   "categorias-produto": acoesCadastro("categoria de produto", "categorias de produto", true),
+  marcas: acoesCadastro("marca", "marcas", true),
   "kits-material": acoesCadastro("kit de produtos", "kits de produtos"),
   // QR Codes: as três com "QR Codes › gerenciar" (a mesma permissão das ações da linha e das rotas /api/qrcodes)
   qrcodes: {

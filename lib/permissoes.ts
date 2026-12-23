@@ -456,7 +456,8 @@ export function moduloDaRota(pathname: string): string | null {
   // "Estoque › Visualizar" (quem só conta) — a página confere a ação sozinha
   if (seg === "estoque" && segs[1] === "contagens") return null;
   // Estoque › Produtos é o cadastro das Configurações aberto pelo menu do Estoque: a mesma permissão
-  if (seg === "estoque" && segs[1] === "produtos") return "configuracoes";
+  // (o mesmo vale para Tabelas de preços, Categorias de produto e Marcas)
+  if (seg === "estoque" && ["produtos", "tabelas-preco", "categorias-produto", "marcas"].includes(segs[1])) return "configuracoes";
   // Exceção (Acesso e contador, PR 3): as NOTAS RECEBIDAS (as NF-e de compra) são de quem tem "Estoque › Visualizar" OU
   // "Financeiro › Fiscal" (o contador vê as notas recebidas sem ver o estoque) — a página confere sozinha
   // (`podeVerNotasRecebidas`)
