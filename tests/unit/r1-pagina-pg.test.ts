@@ -176,7 +176,7 @@ describe.skipIf(!URL_PG)("R1: fotos do link pela rota (PostgreSQL real)", () => 
     for (const r of respostas) {
       expect(r.status).toBe(404);
       expect(r.headers.get("Content-Type")).not.toContain("image");
-      expect(await r.text()).toBe("Registro não encontrado. Atualize a página.");
+      expect(await r.text()).toBe("Não encontrado");
     }
   });
 
