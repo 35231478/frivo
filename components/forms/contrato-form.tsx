@@ -633,7 +633,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // PR4 (D8): o próximo reajuste (ou o que está esperando decisão) — o mesmo da visualização
   const proximoReajuste = (
     <ProximoReajuste
-      c={{ status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
+      c={{ itens: itensContrato, desconto, status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
       decididos={(initialData?.reajustes ?? []).map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
       comSugestao={isEditing} podeDecidir={podePerm("contratos", "editar")}
     />
