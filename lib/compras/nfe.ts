@@ -34,6 +34,8 @@ export interface ItemNfe {
   quantidade: number;
   valorUnitario: number;
   valorTotal: number;
+  /** O que entra no custo além do produto: frete + seguro + outras despesas + IPI + ICMS-ST − desconto do item */
+  acrescimo: number;
 }
 export interface DuplicataNfe { numero: string; vencimento: string; valor: number }
 /** Forma de pagamento (pag/detPag): tPag da NF, o nome amigável e o valor pago nela */
@@ -52,7 +54,7 @@ export interface NotaNfe {
    */
   destinatario: { documento: string | null; nome: string | null; ie?: string | null; email?: string | null; telefone?: string | null; endereco?: EnderecoNfe | null };
   itens: ItemNfe[];
-  totais: { produtos: number; frete: number; desconto: number; outros: number; ipi: number; st: number; nota: number };
+  totais: { produtos: number; frete: number; desconto: number; seguro: number; outros: number; ipi: number; st: number; nota: number };
   duplicatas: DuplicataNfe[];
   /** pag/detPag (forma de pagamento informada pelo emitente) */
   pagamentos: PagamentoNfe[];
@@ -82,6 +84,7 @@ const num = (v: unknown, campo: string, obrigatorio = true): number => {
   return n;
 };
 const so = (s: string) => s.replace(/\D/g, "");
+const cent = (n: number) => Math.round(n * 100) / 100;
 
 /** Dígito verificador da chave de acesso (módulo 11, pesos 2..9 da direita para a esquerda). */
 export function dvChave(chave43: string): string {
@@ -126,6 +129,7 @@ export function lerNfe(xml: string): NotaNfe {
   if (!dets.length) throw new ErroNfe("A nota não tem itens.");
   const itens: ItemNfe[] = dets.map((d, i) => {
     const p = d.prod ?? {};
+    const doItem = (v: unknown, campo: string) => num(v, `${campo} do item ${i + 1}`, false);
     const gtin = (v: unknown) => { const t = txt(v); return t && t.toUpperCase() !== "SEM GTIN" ? t : null; };
     // ICMS vem num subgrupo que muda com a tributação (ICMS00, ICMS20, ICMSSN102…): a origem é igual em todos
     const icms = Object.values((d.imposto?.ICMS ?? {}) as Record<string, unknown>).find((g) => g && typeof g === "object") as Record<string, unknown> | undefined;
@@ -144,6 +148,8 @@ export function lerNfe(xml: string): NotaNfe {
       quantidade: num(p.qCom, `qCom do item ${i + 1}`),
       valorUnitario: num(p.vUnCom, `vUnCom do item ${i + 1}`),
       valorTotal: num(p.vProd, `vProd do item ${i + 1}`),
+      acrescimo: cent(doItem(p.vFrete, "vFrete") + doItem(p.vSeg, "vSeg") + doItem(p.vOutro, "vOutro") - doItem(p.vDesc, "vDesc")
+        + doItem(d.imposto?.IPI?.IPITrib?.vIPI, "vIPI") + doItem(icms?.vICMSST, "vICMSST") + doItem(icms?.vFCPST, "vFCPST")),
     };
   });
   if (itens.some((it) => !it.descricao)) throw new ErroNfe("Há item sem descrição (xProd).");
@@ -193,8 +199,9 @@ export function lerNfe(xml: string): NotaNfe {
       frete: num(tot.vFrete, "vFrete", false),
       desconto: num(tot.vDesc, "vDesc", false),
       outros: num(tot.vOutro, "vOutro", false),
+      seguro: num(tot.vSeg, "vSeg", false),
       ipi: num(tot.vIPI, "vIPI", false),
-      st: num(tot.vST, "vST", false),
+      st: cent(num(tot.vST, "vST", false) + num(tot.vFCPST, "vFCPST", false)),
       nota: num(tot.vNF, "vNF (valor da nota)"),
     },
     duplicatas,
@@ -202,6 +209,39 @@ export function lerNfe(xml: string): NotaNfe {
     status,
     informacoes: opc(inf.infAdic?.infCpl),
   };
+}
+
+/* ───────── Custo do item ───────── */
+/**
+ * O custo de cada item da nota (número do item → valor em reais), como o Conta Azul calcula: produto + frete + seguro +
+ * outras despesas + IPI + ICMS-ST − desconto. O ICMS normal já está dentro do preço. O que a nota informa só no total,
+ * sem abrir por item, é dividido pelo valor dos produtos; os centavos que sobram ficam no item de maior valor. A soma
+ * dos itens fecha com o total da nota.
+ */
+export function custosDosItens(n: Pick<NotaNfe, "itens" | "totais">): Map<number, number> {
+  const t = n.totais;
+  const c = (v: number) => Math.round(v * 100);
+  const sobra = c(t.frete) + c(t.seguro) + c(t.outros) + c(t.ipi) + c(t.st) - c(t.desconto) - n.itens.reduce((s, i) => s + c(i.acrescimo), 0);
+  const produtos = n.itens.reduce((s, i) => s + i.valorTotal, 0);
+  const partes = n.itens.map((i) => (produtos > 0 ? Math.round((sobra * i.valorTotal) / produtos) : 0));
+  const resto = sobra - partes.reduce((s, v) => s + v, 0);
+  const maior = n.itens.reduce((m, i, k) => (i.valorTotal > n.itens[m].valorTotal ? k : m), 0);
+  if (produtos > 0) partes[maior] += resto;
+  return new Map(n.itens.map((i, k) => [i.numeroItem, Math.max(0, c(i.valorTotal) + c(i.acrescimo) + partes[k]) / 100]));
+}
+
+/**
+ * O custo por unidade da NOTA de cada item (o que `converterItem` divide pelo fator). Item sem acréscimo nem desconto: o
+ * valor unitário como veio, com as casas dele. Nota sem XML legível: vazio (quem chama usa o valor unitário).
+ */
+export function custosUnitariosDaNota(xml: string): Map<number, number> {
+  let n: NotaNfe;
+  try { n = lerNfe(xml); } catch { return new Map(); }
+  const custos = custosDosItens(n);
+  return new Map(n.itens.map((i) => {
+    const custo = custos.get(i.numeroItem)!;
+    return [i.numeroItem, Math.abs(custo - i.valorTotal) < 0.005 || !i.quantidade ? i.valorUnitario : custo / i.quantidade];
+  }));
 }
 
 /* ───────── Forma de pagamento (pag/detPag/tPag) ───────── */
