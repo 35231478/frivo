@@ -38,6 +38,16 @@ export async function registrarMudancaDeTotal(o: { empresaId: string; orcamentoI
   await registrarEvento({ empresaId: o.empresaId, orcamentoId: o.orcamentoId, tipo: "VALOR", usuarioId: o.usuarioId, detalhe: `Total: ${formatarMoeda(a / 100)} → ${formatarMoeda(d / 100)}` }, db);
 }
 
+/** Editado sem mudar o total: quem e quando, uma linha por pessoa e por hora (salvar várias vezes não enche a linha do tempo) */
+export async function registrarEdicao(o: { empresaId: string; orcamentoId: string; usuarioId?: string | null }, db: Cliente = prisma) {
+  const ultimo = await db.orcamentoEvento.findFirst({ where: { orcamentoId: o.orcamentoId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, tipo: true, usuarioId: true, criadoEm: true } });
+  if (ultimo?.tipo === "EDITADO" && ultimo.usuarioId === (o.usuarioId ?? null) && ultimo.criadoEm > new Date(Date.now() - 3_600_000)) {
+    await db.orcamentoEvento.update({ where: { id: ultimo.id }, data: { criadoEm: new Date() } });
+    return;
+  }
+  await registrarEvento({ ...o, tipo: "EDITADO" }, db);
+}
+
 /**
  * O cliente abriu o link: conta a visualização e, na primeira, grava "Visualizado" (data + evento).
  * Só conta orçamento ENVIADO (rascunho/aprovado/recusado não mudam de etapa) e nunca quem é da

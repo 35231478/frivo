@@ -16,6 +16,7 @@ import type { ErrosDeCampo } from "@/lib/forms/erros";
 import { InputData, isoParaBr } from "@/components/ui/input-data";
 import { CamposAgendamento } from "@/components/os/campos-agendamento";
 import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
 import { camposAlterados } from "@/lib/edicao-contexto";
 import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
@@ -140,6 +141,8 @@ export function EditarOs({
   const upd = (c: Campo, v: string) => setForm((f) => ({ ...f, [c]: v }));
   const [dia, setDia] = useState(() => agendaInicial().dia);
   const [hora, setHora] = useState(() => agendaInicial().hora);
+  // O que a gaveta abriu: o servidor avisa se outra pessoa mudou o mesmo campo enquanto isso
+  const [aberta, setAberta] = useState(() => ({ form: inicial(), ...agendaInicial() }));
   const [sugestoes, setSugestoes] = useState<Sugestoes>(SEM_SUGESTAO);
   const travado = somenteLeitura || salvando;
 
@@ -156,7 +159,7 @@ export function EditarOs({
 
   // Reabrir a gaveta começa do que está gravado (descarta o rascunho de uma edição cancelada)
   useEffect(() => {
-    if (aberto) { setForm(inicial()); const a = agendaInicial(); setDia(a.dia); setHora(a.hora); erros.limparTudo(); }
+    if (aberto) { setAberta({ form: inicial(), ...agendaInicial() }); setForm(inicial()); const a = agendaInicial(); setDia(a.dia); setHora(a.hora); erros.limparTudo(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, os, atividadeDaVisita]);
   useEffect(() => {
@@ -206,7 +209,7 @@ export function EditarOs({
       if (alterados.length || limparAgenda) {
         const corpo: Record<string, unknown> = Object.fromEntries(alterados.map((c) => [c, form[c as Campo] || null]));
         if (limparAgenda) corpo.previsaoConclusao = null;
-        const res = await fetch(`/api/ordens/${os.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+        const res = await gravarConferindoMudanca(`/api/ordens/${os.id}`, { ...corpo, antes: aberta.form });
         const d = await res.json().catch(() => null);
         // Recusado (sem permissão, registro fechado): a gaveta fica aberta com o que foi digitado
         if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar a OS."); return; }
@@ -215,14 +218,11 @@ export function EditarOs({
       const salvouCampos = alterados.length > 0 || limparAgenda;
       if (reagendar) {
         // O MESMO caminho do arrastar no calendário (PATCH): o dia, a hora (se houver) e, com visita, a atividade
-        const res = await fetch(`/api/ordens/${os.id}`, {
-          method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            data: dia, ...(hora ? { hora } : {}), ...(visita ? { atividadeId: visita.atividadeId } : {}),
+        const res = await gravarConferindoMudanca(`/api/ordens/${os.id}`, {
+            data: dia, antes: { agenda: `${aberta.dia} ${aberta.hora}` }, ...(hora ? { hora } : {}), ...(visita ? { atividadeId: visita.atividadeId } : {}),
             // VO-39: o segundo "Salvar" com o mesmo dia e hora confirma o conflito de horário avisado
             ...(conflitoAvisado === `${dia}|${hora}` ? { confirmarConflito: true } : {}),
-          }),
-        });
+        }, "PATCH");
         const d = await res.json().catch(() => null);
         if (!res.ok) {
           const conflito = res.status === 409 && Array.isArray(d?.conflitos) && d.conflitos.length > 0;

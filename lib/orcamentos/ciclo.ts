@@ -256,6 +256,7 @@ export const ROTULO_EVENTO: Record<string, string> = {
   STATUS: "Status alterado",
   // Auditoria: o total mudou numa edição, com o antes e o depois no detalhe
   VALOR: "Valor alterado",
+  EDITADO: "Orçamento editado",
   OS_GERADA: "OS gerada",
   // Parte 18d: o que a aprovação gerou sozinha (OS e cobrança) ou por que não gerou (lib/orcamentos/aprovado-server.ts)
   APROVADO_AUTOMATICO: "Gerado na aprovação",

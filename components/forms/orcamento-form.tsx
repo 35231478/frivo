@@ -1,5 +1,6 @@
 "use client";
 
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -732,11 +733,7 @@ export function OrcamentoForm({
     try {
       const url = mode === "novo" ? "/api/orcamentos" : `/api/orcamentos/${inicial!.id}`;
       const method = mode === "novo" ? "POST" : "PUT";
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const res = await gravarConferindoMudanca(url, payload, method);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         const e = lerErroDaApi(err, "Não foi possível salvar. Tente de novo.");

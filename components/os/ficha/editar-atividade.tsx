@@ -14,6 +14,7 @@
 
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, AlertTriangle, Eye } from "lucide-react";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -140,7 +141,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
       if (concluida && f.concluidaEm !== iso(a.concluidaEm)) corpo.concluidaEm = f.concluidaEm || null;
       if (concluida && f.relatorioConclusao !== (a.relatorioConclusao ?? "")) corpo.relatorioConclusao = f.relatorioConclusao || null;
       if (!Object.keys(corpo).length) { onSalvo(); return; }
-      const res = await fetch(`/api/ordens/${osId}/atividades/${a.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const res = await gravarConferindoMudanca(`/api/ordens/${osId}/atividades/${a.id}`, { ...corpo, antes: { ...inicialF, ...JSON.parse(inicialExecucao) } });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo();

@@ -430,7 +430,7 @@ describe("rodapé: Voltar | Editar ou Outras ações | a ação principal", () =
     await clicar($("[data-salvar-observacao]"));
     const [put] = enviados("PUT");
     expect(put.url).toBe("/api/contas-receber/p2");
-    expect(put.corpo).toEqual({ observacao: "Ligar antes de ir" });
+    expect(put.corpo).toEqual({ observacao: "Ligar antes de ir", antes: expect.objectContaining({ observacao: expect.any(String) }) });
     expect(nav.refresh).toHaveBeenCalled();
 
     await clicar($("[data-rodape-detalhe] [data-outras-acoes]"));
@@ -739,7 +739,7 @@ describe("lápis (✎): só o campo", () => {
     await clicar($("[data-campo-descricao] [data-salvar-inline]"));
     const [put] = enviados("PUT");
     expect(put.url).toBe("/api/contas-receber/cr1");
-    expect(put.corpo).toEqual({ descricao: "Manutenção preventiva mensal" });
+    expect(put.corpo).toEqual({ descricao: "Manutenção preventiva mensal", antes: expect.objectContaining({ descricao: expect.any(String) }) });
     expect(avisos.toast).toHaveBeenCalledWith("Descrição alterada.", "sucesso");
 
     chamadas.length = 0;
@@ -760,13 +760,13 @@ describe("lápis (✎): só o campo", () => {
       await esperar();
     }
     await clicar($("[data-campo-categoria] [data-salvar-inline]"));
-    expect(enviados("PUT")[0].corpo).toEqual({ categoriaId: sel ? "cat2" : "cat1" });
+    expect(enviados("PUT")[0].corpo).toEqual({ categoriaId: sel ? "cat2" : "cat1", antes: expect.objectContaining({ categoriaId: "cat1" }) });
 
     chamadas.length = 0;
     respostas["PUT /api/contas-receber/"] = { status: 409, corpo: { erro: "Boleto emitido: o valor e o vencimento não mudam." } };
     await clicar($('[data-campo-centro] [data-lapis="Centro de custo"]'));
     await clicar($("[data-campo-centro] [data-salvar-inline]"));
-    expect(Object.keys(enviados("PUT")[0].corpo)).toEqual(["centroCustoId"]);
+    expect(Object.keys(enviados("PUT")[0].corpo)).toEqual(["centroCustoId", "antes"]);
     expect(txt($("[data-campo-centro] [data-erro-inline]"))).toBe("Boleto emitido: o valor e o vencimento não mudam.");
   });
 
