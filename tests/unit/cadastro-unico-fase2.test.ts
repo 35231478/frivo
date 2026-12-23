@@ -50,7 +50,8 @@ describe("as telas pedidas usam o componente único", () => {
   const TELAS: [string, string][] = [
     ["conta a receber e a pagar", "components/financeiro/lancamento/form-lancamento.tsx"],
     ["conta a receber (editar)", "components/financeiro/conta-receber-acoes.tsx"],
-    ["conciliação", "components/financeiro/conciliacao/aba-pendentes.tsx"],
+    ["conciliação", "components/financeiro/conciliacao/par-conciliacao.tsx"],
+    ["conciliação em lote", "components/financeiro/conciliacao/editar-em-lote.tsx"],
     ["contrato", "components/forms/contrato-form.tsx"],
     ["orçamento", "components/forms/orcamento-form.tsx"],
     ["contratante do orçamento", "components/orcamento/marcadores-contratante.tsx"],
@@ -108,7 +109,7 @@ describe("no celular", () => {
     const campo = ler("components/cadastros/campo-cadastro.tsx");
     expect(campo).toContain('"w-0 min-w-full flex items-center justify-between');
     expect(campo).toContain('<span className="truncate text-ink">{rotuloEscolhido}</span>');
-    const grades = ler("components/financeiro/conciliacao/aba-pendentes.tsx").match(/className="grid [^"]*(sm|lg):grid-cols-\[?[^"]*"/g)!.filter((g) => !g.includes("hidden"));
+    const grades = ler("components/financeiro/conciliacao/par-conciliacao.tsx").match(/className="grid [^"]*(sm|lg):grid-cols-\[?[^"]*"/g)!.filter((g) => !g.includes("hidden"));
     expect(grades.length).toBeGreaterThanOrEqual(3);
     for (const g of grades) expect(g).toContain("grid-cols-1");
   });
