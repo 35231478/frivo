@@ -17,7 +17,9 @@ import type { EmAbertoNfse } from "@/lib/nfse/em-aberto-server";
  */
 export function EmAbertoNfseLista({ dados, hrefFaturas, onVoltar }: { dados: EmAbertoNfse; hrefFaturas: string; onVoltar: () => void }) {
   const router = useRouter();
-  const { somenteLeitura } = usePermissoes();
+  const { somenteLeitura, pode } = usePermissoes();
+  // Sem Financeiro › Medições a fatura não abre: o número fica só como texto
+  const abreFatura = pode("financeiro", "medicoes");
   const [emitindo, setEmitindo] = useState<string | null>(null);
   return (
     <div data-em-aberto-nfse>
@@ -33,7 +35,7 @@ export function EmAbertoNfseLista({ dados, hrefFaturas, onVoltar }: { dados: EmA
             <li key={m.id} className="p-3 flex flex-wrap items-center justify-between gap-2" data-em-aberto={m.id}>
               <div className="min-w-0">
                 <p className="text-sm text-ink truncate">{m.cliente}</p>
-                <p className="text-xs text-ink-muted"><Link href={m.link} className="text-acento hover:underline">{m.rotulo}</Link> · {formatarData(m.criadoEm)}</p>
+                <p className="text-xs text-ink-muted">{abreFatura ? <Link href={m.link} className="text-acento hover:underline">{m.rotulo}</Link> : m.rotulo} · {formatarData(m.criadoEm)}</p>
               </div>
               <div className="flex items-center gap-3 ml-auto">
                 <span className="text-sm font-semibold text-ink tabular-nums">{formatarMoeda(m.valor)}</span>
@@ -45,7 +47,7 @@ export function EmAbertoNfseLista({ dados, hrefFaturas, onVoltar }: { dados: EmA
       )}
       {dados.total > dados.linhas.length && (
         <p className="px-3 py-2 border-t border-surface-border text-sm">
-          <Link href={hrefFaturas} className="text-acento hover:underline" data-ver-todas>Ver as {dados.total} faturas</Link>
+          {abreFatura ? <Link href={hrefFaturas} className="text-acento hover:underline" data-ver-todas>Ver as {dados.total} faturas</Link> : <span className="text-ink-muted">{dados.linhas.length} de {dados.total} faturas</span>}
         </p>
       )}
       {emitindo && <EmitirNfseModal medicaoId={emitindo} origem="MEDICAO" onFechar={() => setEmitindo(null)} onEmitido={() => { setEmitindo(null); router.refresh(); }} />}

@@ -72,12 +72,13 @@ const DADOS = (o: Partial<DadosCentral> = {}): DadosCentral => ({
   filtros: { q: "", situacao: "", ambiente: "", periodo: { tipo: "mes", mes: "2026-03", de: null, ate: null, rotulo: "Março de 2026" } },
   ...o,
 });
-async function tela(d: DadosCentral = DADOS()) {
-  const { NotasCentralView } = await import("@/components/fiscal/notas-central");
+async function tela(d: DadosCentral = DADOS(), permissoes?: ReturnType<typeof montarPermissoes>) {
+  const [{ NotasCentralView }, { PermissoesProvider }] = await Promise.all([import("@/components/fiscal/notas-central"), import("@/components/providers/permissoes-provider")]);
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
-  await act(async () => { root.render(createElement(NotasCentralView, { dados: d })); });
+  const central = createElement(NotasCentralView, { dados: d });
+  await act(async () => { root.render(permissoes ? createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: central }) : central); });
   await esperar();
 }
 const linhaTabela = (id: string) => $(`[data-tabela] [data-nota="${id}"]`)!;
@@ -115,7 +116,8 @@ describe("cards e cabeçalho", () => {
   it("Em aberto: as faturas sem nota com Emitir NFS-e na linha, que abre a emissão da fatura; clicar no card volta às notas", async () => {
     const linha = { id: "m2", rotulo: "Fatura 10", cliente: "Hospital Santa Clara", valor: 1200, criadoEm: "2026-03-10T12:00:00.000Z", link: "/financeiro/faturas/m2" };
     nav.sp = "situacao=aberto";
-    await tela(DADOS({ emAberto: { total: 150, linhas: [linha] } }));
+    await tela(DADOS({ emAberto: { total: 150, linhas: [linha] } }), montarPermissoes({ financeiro: ["fiscal", "medicoes"] }));
+    expect($('[data-em-aberto="m2"] a')!.getAttribute("href")).toBe("/financeiro/faturas/m2");
     expect($('[data-card="aberto"]')!.getAttribute("aria-pressed")).toBe("true");
     expect($("[data-tabela]")).toBeNull();
     expect(txt($('[data-em-aberto="m2"]'))).toBe("Hospital Santa ClaraFatura 10 · 10/03/2026R$ 1.200,00Emitir NFS-e");
@@ -125,6 +127,15 @@ describe("cards e cabeçalho", () => {
     expect(chamadas.at(-1)!.url).toBe("/api/fiscal/notas?medicaoId=m2&previa=1");
     await clicar($('[data-card="aberto"]'));
     expect(ultimaUrl()).toBe("/financeiro/notas-fiscais");
+  });
+
+  it("Em aberto sem a permissão de Medições: o número da fatura é texto, sem link; Emitir NFS-e continua", async () => {
+    const linha = { id: "m2", rotulo: "Fatura 10", cliente: "Hospital Santa Clara", valor: 1200, criadoEm: "2026-03-10T12:00:00.000Z", link: "/financeiro/faturas/m2" };
+    nav.sp = "situacao=aberto";
+    await tela(DADOS({ emAberto: { total: 150, linhas: [linha] } }), montarPermissoes({ financeiro: ["fiscal"] }));
+    expect(txt($('[data-em-aberto="m2"]'))).toBe("Hospital Santa ClaraFatura 10 · 10/03/2026R$ 1.200,00Emitir NFS-e");
+    expect($("[data-em-aberto-nfse] a")).toBeNull();
+    expect(txt($("[data-em-aberto-nfse]"))).toContain("1 de 150 faturas");
   });
 
   it("clicar num card filtra a situação; clicar de novo tira o filtro", async () => {
