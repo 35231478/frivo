@@ -43,9 +43,10 @@ export function NumeracaoNfse() {
     const atual = dados.series.find((s) => s.serie === serie);
     if (form.nova && atual) { setErro({ campo: "serie", texto: "Esta série já está na lista." }); return; }
     if (atual && numero < atual.numero) {
+      const [de, para] = [milhar(atual.numero), milhar(numero)];
       const ok = await confirmar({
         titulo: "Voltar a numeração?",
-        mensagem: `A série ${rotuloSerieRps(serie)} está em ${milhar(atual.numero)} e volta para ${milhar(numero)}. A prefeitura recusa a nota com número já usado.`,
+        mensagem: `Série ${rotuloSerieRps(serie)}: de ${de} para ${para}. A prefeitura recusa número já usado.`,
         confirmarTexto: "Voltar a numeração", perigo: true,
       });
       if (!ok) return;
