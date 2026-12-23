@@ -35,3 +35,33 @@ export function ExecutadoPor({ executores }: { executores: ExecutorRelatorio[] }
     </section>
   );
 }
+
+/**
+ * As mesmas pessoas dentro do bloco Assinaturas do relatório da OS (23/12: um bloco só, todas lado a lado): cada uma
+ * numa célula igual às outras, com "Executado por" embaixo do nome.
+ */
+export function CelulasExecutadoPor({ executores }: { executores: ExecutorRelatorio[] }) {
+  if (!executores.length) return null;
+  return (
+    <div className="contents" data-secao="executadoPor">
+      {executores.map((e) => (
+        <figure key={e.tecnicoId} className="min-w-0" data-executor={e.tecnicoId}>
+          <div className="flex h-24 items-center justify-center overflow-hidden rounded-lg border border-surface-border bg-white p-2">
+            {e.assinatura ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={e.assinatura} alt={`Assinatura de ${e.nome}`} className="max-h-full max-w-full object-contain" data-assinatura-executor />
+            ) : (
+              <span className={`${rubrica.className} block max-w-full px-1 text-center text-2xl sm:text-[1.75rem] leading-[1.1] text-ink break-words line-clamp-3`} data-rubrica-executor>{e.nome}</span>
+            )}
+          </div>
+          <figcaption className="pt-1.5 text-xs">
+            <span className="block font-semibold text-ink break-words" data-nome-executor>{e.nome}</span>
+            <span className="block text-ink-muted">Executado por</span>
+            {textoFuncaoRegistro(e) && <span className="block text-ink-muted" data-funcao-executor>{textoFuncaoRegistro(e)}</span>}
+            <span className="block text-ink-subtle" data-conclusao-executor>{textoConclusaoExecutor(e.concluidoEm)}</span>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+  );
+}

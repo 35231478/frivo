@@ -104,13 +104,16 @@ describe("uma seção por atividade (visita)", () => {
     expect(d.resultado).toMatchObject({ atendidos: 2, atividades: 2, concluidas: 2 });
   });
 
-  it("no documento: a seção de cada visita traz os blocos e a assinatura dela; a assinatura não se repete no fim", () => {
+  it("no documento: a seção de cada visita traz os blocos dela; as assinaturas saem uma vez, no bloco único do fim, com a visita", () => {
     const h = renderToStaticMarkup(createElement(RelatorioDoc(), { dados: dados(), config: CONFIG_RELATORIO_PADRAO }));
     const v1 = h.slice(h.indexOf('data-atividade-secao="1"'), h.indexOf('data-atividade-secao="2"'));
     const v2 = h.slice(h.indexOf('data-atividade-secao="2"'), h.indexOf('data-secao="assinaturas"'));
     expect(v1).toContain('data-equipamento="eqA"');
     expect(v1).not.toContain('data-equipamento="eqB"');
-    expect(v1).toContain(IMG("ASS1"));
+    expect(v1).not.toContain(IMG("ASS1"));
+    const fim = h.slice(h.indexOf('data-secao="assinaturas"'));
+    expect(fim).toContain(IMG("ASS1"));
+    expect(fim).toContain("Atividade 1");
     expect(v2).toContain('data-equipamento="eqB"');
     expect(v2).toContain("Sem pendência");
     expect(h.split(IMG("ASS1")).length - 1).toBe(1);

@@ -19,7 +19,7 @@ número;tela;onde;como é no Field;como está no Frivo;peso;situação
 18;Editor do formulário;Vínculos;falta print;Tipo de equipamento por tipo de OS, com Obrigatório ao concluir e ao impedir;incomoda;falta print
 19;Editor do formulário;Histórico;falta print;Alterações, com antes e depois, e Preenchimentos;detalhe;falta print
 20;Aba Formulários da OS;Corrigir as respostas;As respostas se editam na própria aba e o botão Salvar liga quando algo muda;"A aba só mostrava; era preciso abrir a execução da atividade";muda o trabalho da pessoa;em PR #1462
-21;Aba Formulários da OS;Corrigir depois de concluído;No print, o formulário Concluído continua editável;"Com a atividade concluída as respostas ficam travadas; a aba agora diz o motivo e leva à atividade";muda o trabalho da pessoa;corrigir se o Edione aprovar: hoje vale a regra da execução, em que atividade concluída só muda se for reaberta (docs/os-field/cliques.md)
+21;Aba Formulários da OS;Corrigir depois de concluído;No print, o formulário Concluído continua editável;"Com a atividade concluída as respostas ficam travadas; a aba agora diz o motivo e leva à atividade";muda o trabalho da pessoa;fica por decisão do Edione (22/12): mexer em OS concluída pede Reabrir
 22;Aba Formulários da OS;Fotos: inserir e excluir;Inserir imagem, quantas ainda cabem e X em cada foto;As fotos só apareciam;muda o trabalho da pessoa;em PR #1462
 23;Aba Formulários da OS;Tamanho e quantidade de fotos;O print avisa o limite de 2 MB por imagem;"Sem esse limite para a pessoa: o Frivo reduz a foto antes de enviar; 40 por equipamento";detalhe;fica: limites do Field sem travar (Edione, 10/12, item 12 de docs/os-field/perguntas.md)
 24;Aba Formulários da OS;Legenda da foto;Caixa de texto ao lado da foto;"A legenda só aparecia; mudava em Anexos";incomoda;em PR #1462
@@ -45,9 +45,9 @@ número;tela;onde;como é no Field;como está no Frivo;peso;situação
 44;Relatório do cliente;Informações complementares;Texto livre com Ver mais;Contrato, plano PMOC e ART;incomoda;corrigir depois do #1352: o texto livre precisa vir nos dados do relatório
 45;Relatório do cliente;Atividade;Situação à direita e cinco quadros: Data, Início, Fim, Duração e colaborador;Os mesmos cinco dados, com o colaborador na largura inteira;detalhe;a foto de quem atendeu está em PR #1352
 46;Relatório do cliente;Duração;Horas, minutos e segundos;Horas e minutos;detalhe;fica: o Frivo guarda a duração em minutos
-47;Relatório do cliente;Tamanho das fotos;Cerca de três por linha;Quatro por linha no computador e no papel;incomoda;em PR #1462: três por linha na tela, no papel e no PDF
+47;Relatório do cliente;Tamanho das fotos;Cerca de três por linha;Quatro por linha no computador e no papel;incomoda;em PR #1462: três por linha na tela, no papel e no PDF, e cada grupo começa em linha nova
 48;Relatório do cliente;Enquadramento das fotos;A foto inteira dentro de uma moldura;"A foto preenche a célula, em pé ou deitada; na proporção do celular (3 por 4) sai inteira";detalhe;"fica: a revisão do primeiro relatório enviado (item R8 de docs/relatorio-cliente-revisao.md) tirou a moldura; mudar só se o Edione pedir"
-49;Relatório do cliente;Assinatura;Quadro, Assinatura de e o nome, Assinado em e a data;Sem quadro, com o nome e a data soltos;incomoda;em PR #1462
+49;Relatório do cliente;Assinatura;Quadro, Assinatura de e o nome, Assinado em e a data;Sem quadro, com o nome e a data soltos;incomoda;em PR #1462: um bloco só, com todas as assinaturas lado a lado
 50;Relatório do cliente;Medições;falta print;Valor, unidade e faixa esperada, com destaque para o que ficou fora;incomoda;falta print
 51;Relatório do cliente;Quebra de página;falta print do PDF;Cada linha de fotos fica inteira na mesma página e o título não fica sozinho no fim;incomoda;falta print
 52;Relatório do cliente;Formulários privados;falta print;O formulário Privado não entra no relatório;detalhe;fica por decisão do Edione (21/12): relatório único, igual para todos

@@ -64,7 +64,7 @@ describe("célula em retrato preenchida", () => {
       expect(img.parentElement!.className).toContain("aspect-[3/4]");
       expect(img.parentElement!.className).toContain("bg-surface-alt");
     }
-    // 3 por linha em todas as telas, como no Field (uma grade só para todas as faixas: DOC-05)
+    // 3 por linha em todas as telas, como no Field (uma grade só para todas as faixas)
     for (const f of $$("[data-fotos] > div")) expect(f.className).toContain("grid grid-cols-3 gap-2");
     expect(el.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i); // nenhuma cor escrita à mão
   });
@@ -122,8 +122,8 @@ describe("quebra de página que o Safari respeita", () => {
   it("na impressão, fotos em LINHAS de 3, cada linha um bloco (não grade) que não se parte", () => {
     estatico(createElement(BlocoEquip, { b: bloco(), checklist: true, fotos: true }));
     const linhas = $$("[data-linha-fotos]");
-    // DOC-05: as faixas seguem nas mesmas linhas (antes 3 | antes 1 + depois 2 | depois 1 + outras 1), sem uma linha meio vazia por faixa
-    expect(linhas.map((l) => $$("figure", l).length)).toEqual([3, 3, 2]);
+    // Cada faixa começa em linha nova: antes 3 | antes 1 | depois 3 | outras 1
+    expect(linhas.map((l) => $$("figure", l).length)).toEqual([3, 1, 3, 1]);
     for (const l of linhas) {
       expect(l.tagName).toBe("DIV");
       expect(naoParte(l)).toBe(true);
@@ -162,18 +162,18 @@ describe("quebra de página que o Safari respeita", () => {
     expect($("[data-inicio-equipamento]")).toBeNull();
   });
 
-  it("DOC-05: o título da faixa nunca sozinho: vai em cima da primeira foto dela, no mesmo bloco que não se parte", () => {
+  it("o título da faixa nunca sozinho: em cima da primeira linha dela, no mesmo bloco que não se parte, e a faixa abre linha nova", () => {
     estatico(createElement(BlocoEquip, { b: bloco(), checklist: true, fotos: true }));
-    for (const t of $$("[data-titulo-faixa]")) {
-      const figura = t.closest("figure")!;
-      expect(figura.getAttribute("data-faixa")).toBeTruthy();
-      expect(naoParte(figura.closest("[data-linha-fotos]")!)).toBe(true);
+    const linhas = $$("[data-linha-fotos]");
+    expect(linhas.map((l) => $("[data-titulo-faixa]", l)?.textContent ?? null)).toEqual(["Antes do serviço", null, "Depois do serviço", "Outras fotos"]);
+    for (const l of linhas) {
+      expect(naoParte(l)).toBe(true);
+      // na tela a linha some na grade: a primeira foto volta para a coluna 1 e o título ocupa a linha inteira
+      expect($("figure", l)!.className).toContain("col-start-1");
+      if ($("[data-titulo-faixa]", l)) expect($("[data-titulo-faixa-linha]", l)!.className).toContain("col-span-full");
     }
-    // a segunda linha termina o "Antes" e começa o "Depois do serviço"; cada título na sua primeira foto
-    const segunda = $$("[data-linha-fotos]")[1];
-    expect($$("figure", segunda).map((f) => f.getAttribute("data-faixa"))).toEqual([null, "depois", null]);
-    // as células sem título guardam a mesma altura (as fotos da linha alinhadas)
-    expect($$("figure > p", segunda).every((p) => p.className.includes("h-7"))).toBe(true);
+    // nenhuma linha mistura duas faixas
+    expect($$("[data-faixa]").map((f) => f.closest("[data-linha-fotos]")!.querySelector("figure") === f)).toEqual([true, true, true]);
   });
 });
 

@@ -13,7 +13,7 @@ import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
  *  - 3 por linha, no celular, no tablet e no papel, como no Field (23/12; antes, 4 a partir do tablet); a grade
  *    pequena (fotos gerais da OS) 4 e 6.
  *  - Faixas "Antes do serviço" e "Depois do serviço" (com a quantidade) e, por último, as demais; a legenda que só
- *    repete a faixa sai. DOC-05: as faixas seguem nas mesmas linhas, o título em cima da primeira foto de cada uma.
+ *    repete a faixa sai. Cada faixa começa em linha nova, com o título em cima (23/12; antes, seguiam na mesma linha).
  *  - Impressão: as fotos vão em LINHAS de 3 (6 na pequena), cada linha um bloco que não se parte entre páginas (o
  *    Safari ignora `break-inside` dentro de grade). Na tela, as linhas somem (`contents`) e a grade decide as colunas.
  *    `cabeca` (o cabeçalho de quem chama) vai no mesmo bloco da primeira linha.
@@ -80,29 +80,28 @@ export function FotosRelatorio({ fotos, cabeca, tituloUnico = true, pequena = fa
     const src = foto.urlCheia ?? foto.url;
     return { src, baixar: src, nomeArquivo: `foto-${i + 1}.jpg`, titulo: legenda ?? faixa, detalhes: legenda ? [faixa] : [] };
   });
-  // DOC-05: as faixas seguem uma depois da outra nas MESMAS linhas (antes, cada faixa abria uma linha própria e, com 1
-  // foto, a linha usava uma coluna só: cerca de uma folha de fotos por equipamento). O título da faixa vai em cima da
-  // primeira foto dela; as outras células guardam a mesma altura, para as fotos da linha ficarem alinhadas.
-  const celulas = faixas.flatMap((f) => f.fotos.map((foto, k) => ({ foto, faixa: f, primeira: k === 0 })));
-  const linhas = emLinhas(celulas.map((c, i) => ({ ...c, i })), porLinha);
+  // Cada faixa começa em linha nova (23/12): o "Depois" não entra na terceira coluna do "Antes". O título da faixa vai
+  // em cima da primeira foto dela, a linha inteira, preso à primeira linha de fotos.
+  let n = 0;
+  const linhas = faixas.flatMap((faixa) => emLinhas(faixa.fotos.map((foto) => ({ foto, i: n++ })), porLinha)
+    .map((celulas, k) => ({ faixa, celulas, primeira: k === 0 })));
 
   return (
     <div data-fotos>
       <div className={GRADE[tam]}>
-        {linhas.map((linha, li) => (
+        {linhas.map(({ faixa, celulas, primeira }, li) => (
           <div key={li} className={`contents print:block ${li ? "print:mt-2" : ""}`} style={SEM_QUEBRA} data-linha-fotos>
             {li === 0 && cabeca && <div className="col-span-full">{cabeca}</div>}
+            {mostraTitulo && primeira && (
+              <p className={`col-span-full flex items-baseline gap-1 text-[10px] leading-[14px] font-semibold uppercase tracking-wide text-ink break-words print:mb-1 ${li ? "mt-1.5" : ""}`} data-titulo-faixa-linha>
+                <span data-titulo-faixa>{faixa.titulo}</span> <span className="text-ink-muted font-normal tabular-nums" data-qtd-faixa>({faixa.fotos.length})</span>
+              </p>
+            )}
             <div className={`contents print:flex ${pequena ? "print:gap-1.5" : "print:gap-2"}`}>
-              {linha.map(({ foto, faixa, primeira, i }) => {
+              {celulas.map(({ foto, i }, k) => {
                 const legenda = legendaNaFaixa(foto);
                 return (
-                  <figure key={i} className={`min-w-0 ${LARGURA_IMPRESSAO[tam]} print:shrink-0`} data-foto={foto.ref ?? i} data-faixa={primeira ? faixa.id : undefined}>
-                    {mostraTitulo && (
-                      <p className="h-[42px] sm:h-7 print:h-7 flex items-end text-[10px] leading-[14px] font-semibold uppercase tracking-wide text-ink mb-0.5 overflow-hidden" aria-hidden={!primeira || undefined} data-titulo-faixa-linha>
-                        {/* Jornada 20/12: no iPhone (3 fotos por linha) "LIMPEZA DA SERPENTINA EVAPORADORA (1)" precisa de 3 linhas e saía "LIMPEZA DA SERPENTINA..." */}
-                        {primeira && <span className="line-clamp-3 sm:line-clamp-2 print:line-clamp-2"><span data-titulo-faixa>{faixa.titulo}</span> <span className="text-ink-muted font-normal tabular-nums" data-qtd-faixa>({faixa.fotos.length})</span></span>}
-                      </p>
-                    )}
+                  <figure key={i} className={`min-w-0 ${LARGURA_IMPRESSAO[tam]} print:shrink-0 ${k === 0 ? "col-start-1" : ""}`} data-foto={foto.ref ?? i} data-faixa={primeira && k === 0 ? faixa.id : undefined}>
                     <CelulaFoto src={foto.url} alt={legenda ?? faixa.titulo} onAbrir={() => setAberta(i)}
                       rotulo={`Abrir foto ${i + 1} de ${total}${legenda ? `: ${legenda}` : ""}`} titulo={pequena && legenda ? legenda : undefined} />
                     {legenda && !pequena && <figcaption className="text-[10px] text-ink-muted text-center py-0.5 px-1 break-words">{legenda}</figcaption>}
