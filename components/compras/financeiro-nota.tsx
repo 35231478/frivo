@@ -42,7 +42,7 @@ const valorBr = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits
 const paraUi = (ps: ParcelaRascunho[]): ParcelaUi[] => ps.map((p) => ({ duplicata: p.duplicata, vencimento: p.vencimento, valorTxt: valorBr(p.valor), boleto: p.boleto ?? "" }));
 
 export function financeiroInicial(f: FinanceiroNota): FinanceiroUi {
-  return { categoriaId: f.categoriaId ?? "", centroCustoId: f.centroCustoId ?? "", forma: f.formaPagamento ?? "", gerar: f.gerarFinanceiro, parcelas: paraUi(f.parcelas) };
+  return { categoriaId: f.categoriaId ?? "", centroCustoId: f.centroCustoId ?? "", forma: f.formaPagamento ?? "", gerar: f.gerarFinanceiro !== false, parcelas: paraUi(f.parcelas) };
 }
 
 /** As parcelas da tela conferidas (valor, vencimento e boleto); o 1º problema vira a mensagem. */
