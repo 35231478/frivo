@@ -303,28 +303,28 @@ describe("servidor: escolha NOVA de cadastro inativo é recusada; manter o valor
     const tecnico = () => import("@/app/api/tecnicos/[id]/route");
     const novo = await chamar(tecnico, "PUT", { id: "t1" }, colab({ cpf: "22222222222", cargoId: "cargos-I" }));
     expect(novo.status).toBe(400);
-    expect(novo.json.erro).toBe("Cargo inativo(a): escolha um(a) ativo(a).");
+    expect(novo.json.erro).toBe("Cargo: opção inativa. Escolha uma ativa.");
     expect((await chamar(tecnico, "PUT", { id: "tI" }, colab({ cargoId: "cargos-I" }))).status).toBe(200);
     expect((await chamar(() => import("@/app/api/tecnicos/route"), "POST", {}, colab({ cpf: "33333333333", cargoId: "cargos-I" }))).status).toBe(400);
   });
   it("conta a receber: categoria nova inativa = 400; manter a inativa que já tinha = 200; de outra empresa = 400", async () => {
     const conta = () => import("@/app/api/contas-receber/[id]/route");
     // Leva 5.1: por ID
-    expect((await chamar(conta, "PUT", { id: "cr1" }, { categoriaId: "categorias-financeiras-I" })).json.erro).toBe("Categoria financeira inativo(a): escolha um(a) ativo(a).");
+    expect((await chamar(conta, "PUT", { id: "cr1" }, { categoriaId: "categorias-financeiras-I" })).json.erro).toBe("Categoria financeira: opção inativa. Escolha uma ativa.");
     expect((await chamar(conta, "PUT", { id: "crI" }, { categoriaId: "categorias-financeiras-I", descricao: "Antiga 2" })).status).toBe(200);
     expect((await chamar(conta, "PUT", { id: "cr1" }, { categoriaId: "categorias-financeiras-B" })).status).toBe(400);
   });
   it("pedido de compra: produto inativo ou de outra empresa = 400", async () => {
     const pedidos = () => import("@/app/api/pedidos-compra/route");
     const item = (produtoId: string) => ({ itens: [{ produtoId, descricao: "x", quantidade: 1, unidade: "un" }] });
-    expect((await chamar(pedidos, "POST", {}, item("produtos-I"))).json.erro).toBe("Produto inativo(a): escolha um(a) ativo(a).");
-    expect((await chamar(pedidos, "POST", {}, item("produtos-B"))).json.erro).toBe("Produto inválido(a).");
+    expect((await chamar(pedidos, "POST", {}, item("produtos-I"))).json.erro).toBe("Produto: opção inativa. Escolha uma ativa.");
+    expect((await chamar(pedidos, "POST", {}, item("produtos-B"))).json.erro).toBe("Produto: opção inválida. Escolha de novo.");
   });
   it("medição: serviço/produto de outra empresa = 400", async () => {
     db.t.cliente = [{ id: "cl1", empresaId: "e1", nome: "Cliente" }];
     const medicoes = () => import("@/app/api/medicoes/route");
     const r = await chamar(medicoes, "POST", {}, { clienteId: "cl1", itens: [{ tipo: "SERVICO", servicoId: "servicos-B", descricao: "x", quantidade: 1, valorUnitario: 10 }] });
-    expect(r.json.erro).toBe("Serviço inválido(a).");
+    expect(r.json.erro).toBe("Serviço: opção inválida. Escolha de novo.");
   });
 });
 

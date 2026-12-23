@@ -13,6 +13,7 @@ import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { filtroDoCliente } from "@/lib/precos/catalogo-cliente";
 import { partesItemDocumento } from "@/lib/orcamentos/proposta";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
+import { quantidadeDaLinha, totalDoUnitario } from "@/lib/orcamentos/calculo";
 import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 import { textoQtdMateriais, unitarioParaEdicao } from "@/lib/os/materiais";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -244,7 +245,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
   };
 
   const v = edicao ? valorDaLinha(edicao, regraMateriais) : null;
-  const totalEdicao = v ? (edicao!.materiais?.length ? v.valorTotal : (edicao!.quantidade || 0) * (edicao!.valorUnitario || 0)) : 0;
+  const totalEdicao = v ? (edicao!.materiais?.length ? v.valorTotal : totalDoUnitario(quantidadeDaLinha(edicao!.quantidade || 0), edicao!.valorUnitario)) : 0;
 
   // A aba do Field (Serviços ou Produtos): só os itens do tipo, com o total deles
   const visiveis = soTipo ? itens.filter((i) => (i.tipo ?? "SERVICO") === soTipo) : itens;

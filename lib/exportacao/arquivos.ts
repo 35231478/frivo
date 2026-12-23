@@ -80,7 +80,8 @@ export type ArquivoId =
   | "clientes" | "unidades" | "contatos" | "equipamentos" | "fornecedores" | "servicos" | "produtos" | "estoque" | "colaboradores" | "veiculos"
   | "contratos" | "pmocs"
   | "os" | "os_itens" | "os_atividades" | "orcamentos" | "orcamentos_itens"
-  | "contas_receber" | "contas_pagar" | "medicoes" | "nfse";
+  | "contas_receber" | "contas_pagar" | "medicoes" | "nfse"
+  | "contas-bancarias" | "categorias-financeiras" | "centros-custo";
 
 export interface DefArquivo {
   id: ArquivoId;
@@ -110,11 +111,15 @@ export const ARQUIVOS: readonly DefArquivo[] = [
   { id: "os_itens", nome: "14-os-itens.csv", parte: "operacao", descricao: "Itens de cada OS (serviços e produtos, quantidade, valores, executado)." },
   { id: "os_atividades", nome: "15-os-atividades.csv", parte: "operacao", descricao: "Atividades de cada OS (técnico, agendada, concluída, situação, resumo)." },
   { id: "orcamentos", nome: "16-orcamentos.csv", parte: "operacao", descricao: "Orçamentos: cabeçalho (código, cliente, situação, validade, totais)." },
-  { id: "orcamentos_itens", nome: "17-orcamentos-itens.csv", parte: "operacao", descricao: "Itens de cada orçamento (serviços e produtos, quantidade, valores)." },
+  { id: "orcamentos_itens", nome: "17-orcamentos-itens.csv", parte: "operacao", descricao: "Itens de cada orçamento (serviços, produtos e despesas, quantidade, valores)." },
   { id: "contas_receber", nome: "18-contas-receber.csv", parte: "financeiro", descricao: "Contas a receber (cliente, vencimento, valor, recebido, situação)." },
   { id: "contas_pagar", nome: "19-contas-pagar.csv", parte: "financeiro", descricao: "Contas a pagar (fornecedor, vencimento, valor, pago, situação)." },
   { id: "medicoes", nome: "20-medicoes.csv", parte: "financeiro", descricao: "Medições e faturas (cliente, contrato, referência, situação, valores, retenções, datas)." },
   { id: "nfse", nome: "21-nfse.csv", parte: "financeiro", descricao: "Notas fiscais de serviço (número, situação, tomador, valores, ISS, medição ou OS de origem)." },
+  // Mudança de sistema (#1356): as planilhas do financeiro da Implantação, na ordem de importar (cada uma usa as anteriores)
+  { id: "contas-bancarias", nome: "22-contas-financeiras.csv", parte: "cadastros", importacao: "contas-bancarias", descricao: "Contas financeiras da empresa (banco, agência, conta, saldo inicial). Cartão de crédito fica de fora." },
+  { id: "categorias-financeiras", nome: "23-categorias-financeiras.csv", parte: "cadastros", importacao: "categorias-financeiras", descricao: "Plano de categorias (tipo, nome e grupo)." },
+  { id: "centros-custo", nome: "24-centros-custo.csv", parte: "cadastros", importacao: "centros-custo", descricao: "Centros de custo." },
 ];
 
 /** Os arquivos de uma parte ("tudo" = todos, na ordem). */
@@ -127,7 +132,7 @@ export const COLUNAS: Record<ArquivoProprio, readonly string[]> = {
     "previsao_conclusao", "prazo_execucao", "data_inicio", "data_conclusao", "total_servicos", "total_produtos", "total", "observacoes", "criada_em", "id_sistema"],
   os_itens: ["os_numero", "ordem", "tipo", "descricao", "quantidade", "valor_unitario", "valor_total", "executado", "executado_em", "id_sistema"],
   os_atividades: ["os_numero", "titulo", "situacao", "tecnico", "data_agendada", "prazo", "iniciada_em", "concluida_em", "duracao_min", "observacao", "resumo", "id_sistema"],
-  orcamentos: ["codigo", "nome", "cliente_cnpj_cpf", "cliente", "unidade", "tipo", "situacao", "validade", "total_servicos", "total_produtos", "desconto",
+  orcamentos: ["codigo", "nome", "cliente_cnpj_cpf", "cliente", "unidade", "tipo", "situacao", "validade", "total_servicos", "total_produtos", "total_despesas", "desconto",
     "valor_iss", "total_geral", "forma_pagamento", "condicao_pagamento", "garantia_servico", "garantia_pecas", "enviado_em", "aprovado_em", "aprovado_por", "criado_em", "id_sistema"],
   orcamentos_itens: ["orcamento_codigo", "ordem", "tipo", "descricao", "quantidade", "valor_unitario", "valor_total", "observacao", "id_sistema"],
   contas_receber: ["numero", "cliente_cnpj_cpf", "cliente", "descricao", "valor", "valor_recebido", "situacao", "vencimento", "recebido_em", "forma_pagamento",
@@ -172,7 +177,7 @@ export function leiaMe(i: InfoLeiaMe): string {
     "  fórmula. A importação pela Implantação tira o apóstrofo: o valor volta igual ao original.",
     "- Os arquivos marcados [mesmas colunas da importação] podem ser importados em outra empresa pela Implantação",
     "  (Configurações › Implantação), nesta ordem: clientes, unidades, contatos, equipamentos, fornecedores, serviços,",
-    "  produtos, estoque, colaboradores, veículos, contratos, PMOC.",
+    "  produtos, estoque, colaboradores, veículos, contratos, PMOC, contas financeiras, categorias, centros de custo.",
     "",
     "O QUE NÃO ESTÁ AQUI",
     "- Fotos, anexos, PDFs, assinaturas e arquivos enviados (ficam para uma próxima versão).",

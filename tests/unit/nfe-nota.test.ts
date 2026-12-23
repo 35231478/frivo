@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  aguardandoNfe, corpoNfePlugNotas, dataDoResumo, errosTransporte, icmsSimples, indicadorIe, juntarInformacoes, levaIbsCbsNfe, meioPagamento, nfeViva,
+  aguardandoNfe, corpoNfePlugNotas, dataDoResumo, errosTransporte, instanteDaAutorizacao, icmsSimples, indicadorIe, juntarInformacoes, levaIbsCbsNfe, meioPagamento, nfeViva,
   pendenciasDestinatario, pendenciasEmitenteNfe, ratearPor, rotuloNumeroNfe, statusDoResumo, valoresDaNota,
   type DadosNfe, type DestinatarioNfe, type ItemNfe,
 } from "@/lib/nfe/nota-nfe";
@@ -172,5 +172,23 @@ describe("corpo do POST /nfe", () => {
     expect(c.itens[0]).toMatchObject({ valorFrete: 45 });
     expect(c.pagamentos).toEqual([{ meio: "90", valor: 0 }]);
     expect(c.informacoesComplementares).toBe("Pedido 778");
+  });
+
+  it("caçada NF-e N-4: o instante da autorização nunca estica o prazo de cancelamento", async () => {
+    const { podeCancelarNfe } = await import("@/lib/nfe/nota-nfe");
+    // só a data, consultada no mesmo dia (logo depois da autorização): vale a consulta
+    const consulta = new Date("2026-12-22T04:00:00Z"); // 01:00 em Brasília
+    const a = instanteDaAutorizacao("22/12/2026", consulta);
+    expect(a.toISOString()).toBe("2026-12-22T04:00:00.000Z");
+    // antes, o meio-dia (15:00Z) deixava cancelar até 23/12 15:00Z, 11 h além das 24 h reais
+    const nota = { status: "CONCLUIDO", cancelamentoStatus: null, autorizadaEm: a, correcoes: [] } as never;
+    expect(podeCancelarNfe(nota, new Date("2026-12-23T10:00:00Z")).ok).toBe(false);
+    expect(podeCancelarNfe(nota, new Date("2026-12-23T03:00:00Z")).ok).toBe(true);
+    // só a data, consultada noutro dia: o início do dia em Brasília (nunca passa do prazo)
+    expect(instanteDaAutorizacao("22/12/2026", new Date("2026-12-24T12:00:00Z")).toISOString()).toBe("2026-12-22T03:00:00.000Z");
+    // com a hora: a hora de Brasília
+    expect(instanteDaAutorizacao("22/12/2026 14:30:00", consulta).toISOString()).toBe("2026-12-22T17:30:00.000Z");
+    expect(instanteDaAutorizacao("2026-12-22T13:00:00Z", consulta).toISOString()).toBe("2026-12-22T13:00:00.000Z");
+    expect(instanteDaAutorizacao(undefined, consulta)).toBe(consulta);
   });
 });
