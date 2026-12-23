@@ -14,7 +14,7 @@ e assinado pelo cliente. Três tamanhos: 1 equipamento, 20 em um local e 200 em 
 | Links de assinatura para o cliente | 1 | 1 | 1 |
 | Contratos criados com clique duplo em Converter | 1 | 1 | 1 (antes, erro 500 no segundo) |
 
-Nenhum erro de tela, de console ou de API nos três. Nenhuma sobra lateral em 1440 nem em 390.
+Nenhum erro de API e nenhuma sobra lateral em 1440 nem em 390.
 
 ## O caminho
 
@@ -62,6 +62,12 @@ O mesmo bloco de publicar e assinar fica na aba "Planos de manutenção" do cont
 |----|----------|-----------------|
 | J10 | A assinatura do cliente no plano, feita pelo link (nome, CPF, desenho, data e IP), é aceita na fiscalização, ou o plano precisa da via assinada no papel? | O sistema oferece as duas e não diz que uma substitui a outra |
 
+## Achado fora deste PR
+
+Com várias abas abrindo ao mesmo tempo, o React registra às vezes o erro 418 (a página do servidor difere da primeira
+montagem no navegador). Apareceu em 5 de 204 aberturas, também em Ordens e na lista de Contratos, que este PR não toca.
+A tela se refaz sozinha. A causa ainda não foi encontrada.
+
 ## SQL
 
 `prisma/sql/2027-07-05_pmoc_assinatura_cliente.sql`, antes do merge. Aditivo e idempotente: cria `pmoc_assinaturas` e
@@ -70,5 +76,5 @@ O mesmo bloco de publicar e assinar fica na aba "Planos de manutenção" do cont
 ## Prints
 
 Em `docs/varredura/prints/cobertura-operacional/`, 1440 e 390: `zero-proposta-antes` e `zero-proposta-depois`,
-`zero-planos-antes` e `zero-planos-depois`, `zero-levantamento`, `zero-publicados`, `zero-assinar`, `zero-assinado`; e
+`zero-planos-antes` (1440) e `zero-planos-depois`, `zero-levantamento`, `zero-publicados`, `zero-assinar`, `zero-assinado`; e
 `zero-pdf-assinatura`.
