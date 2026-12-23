@@ -41,7 +41,7 @@ import { PmocRenovar } from "@/components/pmoc/pmoc-renovar";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
 import { rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
-import { PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
+import { MesesAlterados, PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
@@ -469,6 +469,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           )}
         </div>
       )}
+      {pmoc?.status === "PUBLICADO" && pmoc.ativo && <MesesAlterados key={`alterados-${historicoVersao}`} pmocId={pmoc.id} aoMudar={() => setHistoricoVersao((v) => v + 1)} />}
       {/* A faixa do topo é o resumo (um erro: o texto dele; vários: "N campos para corrigir" com atalho para cada um) */}
       <div data-erro-pmoc className="empty:hidden"><ResumoDeErros /></div>
 

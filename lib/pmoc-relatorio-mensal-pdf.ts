@@ -8,6 +8,7 @@ import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
 import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
 import { nomeComPmoc } from "@/lib/pmoc-cronograma";
+import { listaDeMudancas } from "@/lib/pmoc-aprovacao-conteudo";
 import type { RelatorioMensal } from "@/lib/pmoc-relatorio-mensal";
 
 export interface RelatorioMensalPdf { bytes: Uint8Array; paginas: number; nomeArquivo: string }
@@ -118,7 +119,13 @@ function assinaturas(d: Desenho, r: RelatorioMensal) {
   d.secao(4, "Assinaturas");
   d.paragrafo("Registro das manutenções do mês, conforme o PMOC. As assinaturas de quem executou estão no relatório de cada OS.", { tamanho: 8.5, cor: C.apoio, depois: 4 });
   // D-28: a aprovação do RT no sistema, quando há; as linhas de assinatura continuam
-  if (r.assinaturas.aprovacao) d.paragrafo(r.assinaturas.aprovacao, { tamanho: 9.5, fonte: d.negrito, depois: 4 });
+  const { aprovacao, alteracao } = r.assinaturas;
+  if (alteracao) {
+    // D-29: a aprovação não vale para o que mudou depois dela; o RT aprova de novo no plano
+    d.paragrafo(alteracao.titulo, { tamanho: 9.5, fonte: d.negrito, cor: C.atrasado, depois: 2 });
+    for (const m of listaDeMudancas(alteracao.mudancas, 12)) d.paragrafo(`•  ${m}`, { tamanho: 8.5, entrelinha: 12, depois: 1 });
+    d.paragrafo(`Aprovação anterior às alterações: ${aprovacao}`, { tamanho: 8.5, cor: C.apoio, depois: 4 });
+  } else if (aprovacao) d.paragrafo(aprovacao, { tamanho: 9.5, fonte: d.negrito, depois: 4 });
   const largura = (d.util - 40) / 2;
   const rt = r.assinaturas.rt.flatMap((l, i) => d.linhas(l, largura, i === 0 ? 9.5 : 8.5, i === 0 ? d.negrito : undefined));
   const est = r.assinaturas.estabelecimento ? d.linhas(r.assinaturas.estabelecimento, largura, 8.5) : [];
