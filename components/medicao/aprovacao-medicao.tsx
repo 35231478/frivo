@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import SignatureCanvas from "react-signature-canvas";
 import { useAssinaturaPreservada } from "@/lib/assinatura-quadro";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle2, Eraser, PenLine } from "lucide-react";
+import { MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
 import { neutro } from "@/lib/ui/tokens";
 
 function mascararCpf(v: string): string {
@@ -23,6 +24,7 @@ function mascararCpf(v: string): string {
 export function AprovacaoMedicao({ token, documento = "medicao" }: { token: string; documento?: "medicao" | "fatura" }) {
   const nomeDoc = documento === "fatura" ? "fatura" : "medição";
   const router = useRouter();
+  const campoId = useId();
   const sigRef = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(sigRef);
   const [aberto, setAberto] = useState(false);
@@ -50,13 +52,14 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        if (foiRespondido(err)) { if (documento === "fatura") setAprovada(true); else router.refresh(); } // a resposta de antes se perdeu: a página mostra o que vale
         setErro(err.erro ?? "Não foi possível registrar a aprovação.");
         return;
       }
       if (documento === "fatura") setAprovada(true);
       else router.refresh();
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro(MSG_SEM_CONEXAO);
     } finally {
       setEnviando(false);
     }
@@ -101,15 +104,15 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
       </div>
 
       {erro && (
-        <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2">
+        <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" /> {erro}
         </div>
       )}
 
       <div className="space-y-3">
         <div>
-          <label className="text-sm font-semibold text-ink">Nome completo</label>
-          <input
+          <label htmlFor={`${campoId}-nome`} className="text-sm font-semibold text-ink">Nome completo</label>
+          <input id={`${campoId}-nome`} autoComplete="name"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
             placeholder="Como aparece no seu documento"
@@ -118,8 +121,8 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
           />
         </div>
         <div>
-          <label className="text-sm font-semibold text-ink">CPF</label>
-          <input
+          <label htmlFor={`${campoId}-cpf`} className="text-sm font-semibold text-ink">CPF</label>
+          <input id={`${campoId}-cpf`}
             value={cpf}
             onChange={(e) => setCpf(mascararCpf(e.target.value))}
             placeholder="000.000.000-00"
@@ -131,7 +134,7 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
         <div>
           <div className="flex items-center justify-between mb-1">
             <label className="text-sm font-semibold text-ink">Assinatura</label>
-            <button type="button" onClick={() => sigRef.current?.clear()} className="text-xs text-ink-muted hover:text-primary-600 inline-flex items-center gap-1">
+            <button type="button" onClick={() => sigRef.current?.clear()} className="-my-2 -mr-2 min-h-[44px] px-2 text-sm text-ink-muted hover:text-primary-600 inline-flex items-center gap-1">
               <Eraser className="w-3 h-3" /> Limpar
             </button>
           </div>

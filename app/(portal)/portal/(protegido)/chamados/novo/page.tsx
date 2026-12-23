@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { partesNovas } from "@/lib/publico/local";
 import { redirect } from "next/navigation";
+import { armazenamentoLigado } from "@/lib/arquivos/armazenamento";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, escopoDasOs, locaisDoPortal } from "@/lib/portal-server";
 import { locaisDoContato } from "@/lib/portal/escopo-local";
@@ -60,6 +61,7 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
         tiposProblema={tipos}
         motivos={motivos}
         prazos={prazos}
+        aceitaVideo={await armazenamentoLigado()}
       />
     </div>
   );

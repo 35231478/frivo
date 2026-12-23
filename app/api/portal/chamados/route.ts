@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { agendarPush, notificarSolicitacaoPortal } from "@/lib/push/eventos";
+import type { OrdemServico } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { proximoNumeroOs } from "@/lib/os-server";
 import { getPortalSession } from "@/lib/auth-portal";
@@ -20,6 +21,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { ACAO_CHAMADO_PORTAL } from "@/lib/os/quem-abriu";
 import { escopoDasOs } from "@/lib/portal-server";
 import { locaisDoContato } from "@/lib/portal/escopo-local";
+import { ChamadoRepetido, chamadoReenviado, travarReenvio } from "@/lib/portal/reenvio-server";
 
 
 export async function POST(req: NextRequest) {
@@ -111,6 +113,11 @@ export async function POST(req: NextRequest) {
     : null;
 
   const descricao = (nomeTipo ? `[${nomeTipo}] ` : "") + d.descricao;
+  // Internet ruim: o chamado já foi aberto e só a resposta se perdeu. O segundo toque devolve o mesmo chamado
+  const igual = { empresaId, clienteId, contatoOrigemId: contatoId, descricao, unidadeId, equipamentoId: d.equipamentoId || null, canalAbertura: "PORTAL",
+    tipoProblemaId: tipo?.id ?? null, urgenciaCliente: d.urgencia, motivoUrgenciaCliente: motivo?.nome ?? null };
+  const jaAberto = await chamadoReenviado(prisma, igual, fotos);
+  if (jaAberto) return NextResponse.json({ ...jaAberto, repetido: true });
   // Só o chamado que passou nas validações conta no limite (erro de digitação não gasta a vez de ninguém)
   await registrarTentativa("CHAMADO_PUBLICO", alvos);
 
@@ -118,7 +125,12 @@ export async function POST(req: NextRequest) {
   // nunca "total + 1", que repetia número depois de uma exclusão
   // As fotos vão ao armazenamento de arquivos (quando ligado) antes da OS; se a criação falhar, o que foi enviado é apagado
   const anexos = await prepararAnexos(empresaId, fotos);
-  const os = await criarComArquivo(anexos.guardados, () => prisma.$transaction(async (tx) => {
+  let os: OrdemServico;
+  try {
+  os = await criarComArquivo(anexos.guardados, () => prisma.$transaction(async (tx) => {
+  await travarReenvio(tx, contatoId);
+  const gravadoAgora = await chamadoReenviado(tx, igual, fotos);
+  if (gravadoAgora) throw new ChamadoRepetido(gravadoAgora);
   const numero = await proximoNumeroOs(tx, empresaId);
   const chamadoNumero = await proximoNumero(tx, empresaId, "chamado");
   return tx.ordemServico.create({
@@ -148,6 +160,10 @@ export async function POST(req: NextRequest) {
     },
   });
   }));
+  } catch (e) {
+    if (e instanceof ChamadoRepetido) return NextResponse.json({ ...e.chamado, repetido: true });
+    throw e;
+  }
 
   // O escritório recebe o push "Chamado novo do portal" (depois da resposta)
   agendarPush(() => notificarSolicitacaoPortal(empresaId, os.id));

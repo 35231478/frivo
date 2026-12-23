@@ -184,7 +184,8 @@ export async function respostaDoArquivo(empresaId: string, l: LinhaArquivo & { n
     return r;
   }
   if (!chaveDaEmpresa(l.chaveArquivo, empresaId)) return Response.json({ erro: "Arquivo não encontrado." }, { status: 404 });
-  if ((l.tamanho ?? 0) > LIMITE_REPASSAR_BYTES) {
+  // Vídeo vai sempre pelo endereço assinado: o iPhone só toca com leitura por faixa (Range), que o repasse não faz
+  if ((l.tamanho ?? 0) > LIMITE_REPASSAR_BYTES || l.tipo?.startsWith("video/")) {
     const url = await enderecoAssinado(empresaId, l.chaveArquivo);
     return url ? new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "private, no-store" } }) : Response.json({ erro: MSG_INDISPONIVEL }, { status: 503 });
   }

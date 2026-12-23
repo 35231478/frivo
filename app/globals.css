@@ -404,6 +404,11 @@ html:has(.app-tecnico-rolagem) body {
       color: theme("colors.ink.DEFAULT");
     }
   }
+  /* Portal e páginas do link do cliente no celular: o iPhone dá zoom na página ao tocar num campo com letra menor que
+     16px, e a tela fica cortada. No celular, todo campo tem 16px. */
+  @media (max-width: 639px) {
+    .tela-do-cliente input, .tela-do-cliente select, .tela-do-cliente textarea { font-size: 1rem; }
+  }
   /* App do técnico no SOL (classe na raiz do app): a mesma paleta, um tom mais escura onde se lê na rua.
      Texto de apoio 8:1, alerta 8:1, botões principais com texto branco ≥ 7:1 (WCAG AAA). Só dentro do app. */
   .campo-sol .text-ink-muted { color: #434B58; }

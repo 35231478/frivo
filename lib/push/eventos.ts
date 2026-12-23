@@ -7,7 +7,7 @@
  * fora do modo técnico. Sem as chaves VAPID, tudo isto vira nada (o envio não faz nada).
  *
  * Ligados: atribuição, reagendamento e cancelamento da OS, atividade esquecida (sino e agendador), aceite com
- * ressalva/comentário/nota baixa, chamado do portal, resposta de orçamento, saldo negativo em campo, comentário
+ * ressalva/comentário/nota baixa, chamado do portal e do QR Code, resposta de orçamento, fatura e relatório aprovados, saldo negativo em campo, comentário
  * na OS e despesa de campo (enviada, aprovada, recusada).
  */
 import { urlConversaApp, urlConversaEscritorio, urlConversaPessoa, urlConversaSetor } from "@/lib/chat/regras";
@@ -20,9 +20,10 @@ import { enviarPush, quemSao, usuariosComAparelho, usuariosDosTecnicos } from "@
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsReagendada, msgPedidoRecebido, msgRespostaOrcamento, msgAjusteOrcamento, msgRespostaPortal, msgSolicitacaoPortal, urlAppAtividade, urlOs,
+  msgAlarmeWhatsapp, msgOsReagendada, msgPedidoRecebido, msgRespostaOrcamento, msgAjusteOrcamento, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
+import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { chaveDiaBR, ehDiaCivil } from "@/lib/fuso";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { encarregadosDoTecnico, tecnicoDoLogin } from "@/lib/chat/encarregado-servidor";
@@ -445,10 +446,10 @@ export async function notificarDespesa(e: EventoDespesa) {
 /* ───────── Escritório: chamado do portal, resposta de orçamento, saldo negativo ───────── */
 
 export async function notificarSolicitacaoPortal(empresaId: string, osId: string) {
-  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true, descricao: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true, descricao: true, canalAbertura: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
   if (!os) return null;
   return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", registro: { tipo: "ordem", id: os.id }, usuarios: await usuariosComAparelho(empresaId), chave: `portal:${os.id}`,
-    mensagem: msgSolicitacaoPortal({ osId: os.id, osNumero: os.chamadoNumero ?? os.numero, cliente: nomeCliente(os.cliente), descricao: os.descricao }) });
+    mensagem: msgSolicitacaoPortal({ osId: os.id, osNumero: os.chamadoNumero ?? os.numero, cliente: nomeCliente(os.cliente), descricao: os.descricao, peloQr: os.canalAbertura === "QR_CODE" }) });
 }
 
 /** Parte 16: o cliente respondeu no portal (um aviso por resposta), para quem recebe o chamado novo do portal */
@@ -457,6 +458,22 @@ export async function notificarRespostaPortal(empresaId: string, osId: string, c
   if (!os) return null;
   return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", registro: { tipo: "ordem", id: os.id }, usuarios: await usuariosComAparelho(empresaId), chave: `portal-resposta:${comentarioId}`,
     mensagem: msgRespostaPortal({ osId: os.id, osNumero: os.chamadoNumero ?? os.numero, cliente: nomeCliente(os.cliente), texto }) });
+}
+
+/** O cliente aprovou a fatura pelo link ou pelo portal (um aviso por fatura), para quem cuida das faturas */
+export async function notificarFaturaAprovada(empresaId: string, medicaoId: string) {
+  const m = await prisma.medicao.findFirst({ where: { id: medicaoId, empresaId, dataAprovacao: { not: null } }, select: { id: true, numero: true, valorLiquido: true, assinadoPor: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  if (!m) return null;
+  return enviarPush({ empresaId, tipo: "FATURA_APROVADA", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `fatura-aprovada:${m.id}`,
+    mensagem: msgFaturaAprovada({ id: m.id, rotulo: rotuloFatura(m.numero), cliente: nomeCliente(m.cliente), quem: m.assinadoPor, valor: Number(m.valorLiquido) }) });
+}
+
+/** O cliente aprovou o relatório pelo link (um aviso por relatório) */
+export async function notificarRelatorioAprovado(empresaId: string, relatorioId: string) {
+  const r = await prisma.relatorioOs.findFirst({ where: { id: relatorioId, empresaId, status: "APROVADO" }, select: { id: true, assinadoPor: true, ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } } } });
+  if (!r) return null;
+  return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `relatorio-aprovado:${r.id}`,
+    mensagem: msgRelatorioAprovado({ osId: r.ordemServico.id, osNumero: r.ordemServico.numero, cliente: nomeCliente(r.ordemServico.cliente), quem: r.assinadoPor }) });
 }
 
 export async function notificarRespostaOrcamento(empresaId: string, orcamentoId: string) {

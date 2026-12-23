@@ -130,7 +130,7 @@ describe("resposta no link público", () => {
     await clicar($("[data-confirmar-recusa]"));
     expect($("[role=alert]")?.textContent).toContain("Orçamento expirado");
     expect(nav.refresh).not.toHaveBeenCalled();
-    await clicar($$("button").find((b) => b.textContent === "voltar"));
+    await clicar($$("button").find((b) => b.textContent === "Voltar"));
     expect($("[data-abrir-aprovacao]")).toBeTruthy();
     expect($("[data-form-recusa]")).toBeNull();
   });

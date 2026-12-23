@@ -5,7 +5,8 @@ import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
 import { prisma } from "@/lib/prisma";
 import { locaisDoContato } from "@/lib/portal/escopo-local";
 import { temModulo } from "@/lib/modulos/servidor";
-import { conferirBloqueio, ipDaRequisicao, registrarTentativa } from "@/lib/acesso/limite";
+import { inicioDaJanela } from "@/lib/portal/reenvio-server";
+import { conferirBloqueio, registrarTentativa } from "@/lib/acesso/limite";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { reclamacaoSchema } from "@/lib/ocorrencias/regras";
 import { registrarOcorrencia } from "@/lib/ocorrencias/registrar-server";
@@ -27,10 +28,10 @@ export async function POST(req: NextRequest) {
   const { empresaId, clienteId } = sessao.user;
   if (!(await reclamacaoNoPortal(empresaId))) return NextResponse.json({ erro: MSG_RECLAMACAO_DESLIGADA }, { status: 403 });
 
-  const alvos = { usuarioId: sessao.user.id, ip: ipDaRequisicao(req.headers) };
+  // Limite por contato, como no chamado (PC-04): por IP, o escritório inteiro do cliente travava. Só a reclamação aceita conta
+  const alvos = { usuarioId: sessao.user.id };
   const bloqueio = await conferirBloqueio("CHAMADO_PUBLICO", alvos);
   if (bloqueio.bloqueado) return NextResponse.json({ erro: `Muitos envios em sequência. Tente de novo em ${bloqueio.minutos} min.` }, { status: 429 });
-  await registrarTentativa("CHAMADO_PUBLICO", alvos);
 
   const parsed = reclamacaoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return erroDeValidacao(parsed.error);
@@ -48,6 +49,13 @@ export async function POST(req: NextRequest) {
     if (!unidadeId && !equipamentoId) unidadeId = sessao.user.localPadrao ?? null;
     if (!unidadeId && !equipamentoId) return erroNoCampo("unidadeId", "Escolha o local.");
   }
+  // Internet ruim: a reclamação já entrou e só a resposta se perdeu. O segundo toque devolve a mesma
+  const jaRegistrada = await prisma.pmocOcorrencia.findFirst({
+    where: { empresaId, clienteId, origem: "PORTAL", tipo: "RECLAMACAO", descricao: d.descricao, equipamentoId, ...(unidadeId ? { unidadeId } : {}), criadoEm: { gte: inicioDaJanela() } },
+    select: { id: true },
+  });
+  if (jaRegistrada) return NextResponse.json({ id: jaRegistrada.id, repetido: true });
+  await registrarTentativa("CHAMADO_PUBLICO", alvos);
   try {
     const { id } = await registrarOcorrencia({
       empresaId, origem: "PORTAL", tipo: "RECLAMACAO", clienteId, unidadeId, equipamentoId, descricao: d.descricao,

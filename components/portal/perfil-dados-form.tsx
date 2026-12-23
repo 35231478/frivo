@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
@@ -36,7 +37,7 @@ export function PerfilDadosForm({ inicial }: { inicial: DadosIniciais }) {
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar."); return; }
       setSalvo(true);
       router.refresh();
-    } catch { erros.definirGeral("Erro de conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setSalvando(false); }
   }
 
   return (
