@@ -43,7 +43,12 @@ export class ErroAsaas extends Error {
   constructor(message: string, public status = 502) { super(message); }
 }
 
-export interface DadosCliente { nome: string; cpfCnpj: string; email: string; empresaId: string }
+export interface DadosCliente {
+  nome: string; cpfCnpj: string; email: string; empresaId: string;
+  cep?: string | null; endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null;
+}
+/** A nota fiscal de uma fatura, emitida pelo Asaas. */
+export interface NotaAsaas { cobrancaId: string; url: string; numero: string | null }
 export interface DadosAssinatura {
   clienteId: string;
   valorCentavos: number;
@@ -57,6 +62,10 @@ export interface DadosAssinatura {
 export interface GatewayAsaas {
   modo: Exclude<ModoAsaas, "desligado">;
   criarCliente(d: DadosCliente): Promise<{ id: string }>;
+  /** Os dados de faturamento mudaram: razão social, CNPJ, endereço e o e-mail que recebe a cobrança. */
+  atualizarCliente(id: string, d: DadosCliente): Promise<void>;
+  /** As notas fiscais já autorizadas das faturas do cliente. */
+  notasDoCliente(clienteId: string): Promise<NotaAsaas[]>;
   /** Cria a assinatura recorrente (mensal) e devolve as cobranças que o Asaas já gerou para ela. */
   criarAssinatura(d: DadosAssinatura): Promise<{ id: string; cobrancas: CobrancaAsaas[] }>;
   /** Troca valor e forma; as cobranças em aberto passam a usar os novos. Devolve as cobranças da assinatura. */
@@ -91,7 +100,7 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
   const base = urlDaApi(env);
   const chave = env.ASAAS_API_KEY!.trim();
 
-  async function pedir<T>(metodo: "GET" | "POST" | "DELETE", caminho: string, corpo?: unknown): Promise<T> {
+  async function pedir<T>(metodo: "GET" | "POST" | "PUT" | "DELETE", caminho: string, corpo?: unknown): Promise<T> {
     let r: Response;
     try {
       r = await fetch(`${base}${caminho}`, {
@@ -121,13 +130,28 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
     return r?.data ?? [];
   };
 
+  const corpoDoCliente = (d: DadosCliente) => ({
+    name: d.nome, cpfCnpj: d.cpfCnpj, email: d.email, externalReference: d.empresaId, notificationDisabled: false,
+    postalCode: (d.cep ?? "").replace(/\D/g, "") || undefined, address: d.endereco || undefined, addressNumber: d.numero || undefined,
+    complement: d.complemento || undefined, province: d.bairro || undefined,
+  });
+
   return {
     modo: "real",
     async criarCliente(d) {
-      const r = await pedir<{ id: string }>("POST", "/customers", {
-        name: d.nome, cpfCnpj: d.cpfCnpj, email: d.email, externalReference: d.empresaId, notificationDisabled: false,
-      });
+      const r = await pedir<{ id: string }>("POST", "/customers", corpoDoCliente(d));
       return { id: r.id };
+    },
+    async atualizarCliente(id, d) {
+      // No cadastro que já existe, o campo apagado vai vazio (sem ele, o Asaas manteria o antigo)
+      const c = corpoDoCliente(d);
+      await pedir("PUT", `/customers/${encodeURIComponent(id)}`, { ...c, complement: c.complement ?? "" });
+    },
+    async notasDoCliente(clienteId) {
+      const r = await pedir<{ data?: { payment?: string | null; status?: string; pdfUrl?: string | null; number?: string | number | null }[] }>(
+        "GET", `/invoices?customer=${encodeURIComponent(clienteId)}&status=AUTHORIZED&limit=100`);
+      return (r?.data ?? []).flatMap((n) => (n.payment && n.status === "AUTHORIZED" && /^https:\/\//i.test(n.pdfUrl ?? "")
+        ? [{ cobrancaId: n.payment, url: n.pdfUrl!, numero: n.number ? String(n.number) : null }] : []));
     },
     async criarAssinatura(d) {
       const r = await pedir<{ id: string }>("POST", "/subscriptions", {
@@ -209,6 +233,8 @@ function gatewaySimulado(): GatewayAsaas {
   return {
     modo: "simulado",
     async criarCliente() { return { id: idSimulado("cus") }; },
+    async atualizarCliente() { /* nada sai para a rede */ },
+    async notasDoCliente() { return []; },
     async criarAssinatura(d) {
       const id = idSimulado("sub");
       return { id, cobrancas: [cobrancaSimulada(id, d.clienteId, d)] };

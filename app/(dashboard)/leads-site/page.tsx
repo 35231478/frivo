@@ -99,7 +99,7 @@ export default async function LeadsSitePage({
     ? await prisma.orcamentoEvento.findMany({
         where: { empresaId, orcamentoId: { in: descartados }, tipo: "STATUS" },
         include: { usuario: { select: { nome: true } } },
-        orderBy: { criadoEm: "desc" },
+        orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
       })
     : [];
   // O evento do descarte é o último que terminou em "Cancelado" (vem do botão ou da troca de status)

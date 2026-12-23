@@ -11,7 +11,7 @@ import { CABECALHO_CAMINHO } from "@/lib/acesso/sem-sessao-pagina";
 import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
 import { MENSAGEM_DOIS_FATORES_PENDENTE, ativacaoPendente, decisaoDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
 import { MENSAGEM_SOMENTE_LEITURA, decisaoSomenteLeitura } from "@/lib/acesso/somente-leitura";
-import { MENSAGEM_ASSINATURA_BLOQUEADA, decisaoAssinatura, precisaDaAcaoDoCorpo } from "@/lib/assinatura/bloqueio";
+import { decisaoAssinatura, mensagemDoBloqueio, precisaDaAcaoDoCorpo } from "@/lib/assinatura/bloqueio";
 
 // Instância leve do Auth.js (sem provider/bcrypt/Prisma) — apenas lê e verifica o
 // JWT da sessão. Isso mantém o bundle do middleware bem abaixo do limite do Edge.
@@ -161,9 +161,8 @@ const portao = auth(async function middleware(req: NextRequest & { auth: any }) 
       : undefined;
     const assinatura = decisaoAssinatura(pathname, req.method, req.auth.user, acaoDoCorpo);
     if (assinatura) {
-      return assinatura.api
-        ? NextResponse.json({ erro: MENSAGEM_ASSINATURA_BLOQUEADA }, { status: 403 })
-        : new NextResponse(MENSAGEM_ASSINATURA_BLOQUEADA, { status: 403 });
+      const erro = mensagemDoBloqueio(req.auth.user);
+      return assinatura.api ? NextResponse.json({ erro }, { status: 403 }) : new NextResponse(erro, { status: 403 });
     }
   }
 

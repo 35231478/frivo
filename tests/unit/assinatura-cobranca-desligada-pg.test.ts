@@ -1,7 +1,7 @@
 /**
  * A trava antes de publicar (Edione, 22/12), em PostgreSQL real:
  *
- *  1. Produção SEM a chave do Asaas (modo desligado): "Plano e assinatura" não existe para a empresa cliente (item de
+ *  1. Produção SEM a chave do Asaas (modo desligado): "Plano e faturamento" não existe para a empresa cliente (item de
  *     Configurações, página, ver, começar teste, assinar, cupom). Ninguém fica em somente leitura, sem faixa, sem limite
  *     de plano e sem aviso por e-mail, nem a empresa que já tinha teste vencido. Só o dono do Frivo abre o painel.
  *  2. A chave ligada não inicia teste, aviso nem trava em empresa que já existe (sem linha) nem na isenta (a Termofrio):
@@ -46,7 +46,7 @@ describe.skipIf(!URL_PG)("cobrança desligada e empresas que já existem (Postgr
     for (const corpo of [{ acao: "teste", planoId: "pC" }, { acao: "assinar", planoId: "pE", forma: "PIX" }, { acao: "conferir-cupom", cupom: "FUNDADOR" }, { acao: "aplicar-cupom", cupom: "FUNDADOR" }]) {
       acoes[corpo.acao] = (await rota.POST(new Request("http://x/api/assinatura", { method: "POST", body: JSON.stringify(corpo) }) as any)).status;
     }
-    // O item "Plano e assinatura" em Configurações (a página monta os cartões só com os itens visíveis)
+    // O item "Plano e faturamento" em Configurações (a página monta os cartões só com os itens visíveis)
     const config = await (await import("@/app/(dashboard)/configuracoes/page")).default({ searchParams: Promise.resolve({}) }) as any;
     const noMenu = (config.props.visiveis as string[]).includes("assinatura");
     const paginaAbre = await pagina.default({ searchParams: Promise.resolve({}) }).then(() => true, (e: any) => (String(e?.digest ?? e?.message).includes("404") ? false : Promise.reject(e)));
@@ -109,7 +109,7 @@ describe.skipIf(!URL_PG)("cobrança desligada e empresas que já existem (Postgr
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it("produção sem a chave: nenhuma empresa vê Plano e assinatura (página e rotas 404) e só o dono abre o painel", async () => {
+  it("produção sem a chave: nenhuma empresa vê Plano e faturamento (página e rotas 404) e só o dono abre o painel", async () => {
     vi.stubEnv("NODE_ENV", "production");
     expect(ligada.cobrancaLigada()).toBe(false);
     const nada = { aparece: false, noMenu: false, ver: 404, teste: 404, assinar: 404, "conferir-cupom": 404, "aplicar-cupom": 404, paginaAbre: false };
@@ -189,7 +189,7 @@ describe.skipIf(!URL_PG)("cobrança desligada e empresas que já existem (Postgr
     expect((await srv.painelDoDono(AGORA)).linhas.find((l) => l.empresaId === "eLivre")).toMatchObject({ fase: "SEM_ASSINATURA", rotulo: "Uso livre" });
   });
 
-  it("o dono liga a cobrança de uma empresa: ela passa a ver Plano e assinatura, sem teste, sem fatura e sem trava", async () => {
+  it("o dono liga a cobrança de uma empresa: ela passa a ver Plano e faturamento, sem teste, sem fatura e sem trava", async () => {
     const painel = await srv.acaoDoDono("eLivre", { acao: "ligar-cobranca" }, AGORA, "Edione");
     expect(painel.linhas.find((l) => l.empresaId === "eLivre")).toMatchObject({ fase: "EM_DIA", planoNome: null, testeAte: null });
     expect(await srv.assinaturaDaEmpresaAparece("eLivre")).toBe(true);
