@@ -81,7 +81,7 @@ describe("faixa da ficha", () => {
     await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "faixa" }));
     const faixa = $("[data-faixa-renovacao='vencendo']")!;
     expect(txt(faixa)).toContain("Vigência termina em 31/12/2026 (em 23 dias).");
-    expect(txt(faixa)).toContain("A renovação não é automática: renove ou mude o status do contrato.");
+    expect(txt(faixa)).toContain("A renovação não é automática: renove ou mude a situação do contrato.");
     expect(faixa.className).toContain("atencao");
     expect($("[data-dialogo-renovacao]")).toBeNull();
     await clicar($("[data-renovar-faixa]"));

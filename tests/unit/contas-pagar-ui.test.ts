@@ -147,7 +147,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect(tabela.className).toContain("text-[13px]");
     expect(tabela.className).toContain("table-fixed");
     // P6: as colunas do Conta Azul; Nº, Categoria, Centro, Competência, Forma, Conta, Obra e Previsão no "Colunas"
-    expect($$("[data-tabela-pagar] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Pagamento", "Resumo do lançamento", "Total (R$)", "A pagar (R$)", "Situação", "Ações"]);
+    expect($$("[data-tabela-pagar] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Pagamento", "Parcela", "Resumo do lançamento", "Total (R$)", "A pagar (R$)", "Situação", "Ações"]);
     const l1 = $("[data-linha-conta=cp1]")!;
     expect(l1.className).toContain("border-surface-linha");
     expect(txt(l1)).toContain("20/11/2026");
@@ -220,7 +220,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     // (leva 4 de cadastros) Quitada também não CANCELA: o dinheiro já saiu, e cancelar sumiria com a
     // saída do caixa. Antes o menu oferecia "Cancelar" e a rota aceitava; agora os dois recusam.
     // D10 (decisões 05/12): a quitada tem pagamento, então oferece "Estornar pagamento" (mesma permissão de pagar)
-    expect(await itens("cp3")).toEqual(["detalhes", "clonar-lancamento", "historico", "estornar", "tornar-recorrente"]);
+    expect(await itens("cp3")).toEqual(["detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente"]);
     await clicar($("[data-linha-conta=cp1] [data-acao=menu]"));
     expect($("[data-menu-acoes] [data-item=detalhes]")!.getAttribute("href"), "PR C: abre o painel, não navega").toBeNull();
     expect($("[data-menu-acoes] [data-item=editar]")!.getAttribute("href"), "PR E: o Editar empilha no painel, não navega").toBeNull();

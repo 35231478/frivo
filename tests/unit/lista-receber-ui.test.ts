@@ -134,7 +134,7 @@ describe("topo e faixa", () => {
     expect($("[data-botoes-topo] [data-importar]")).not.toBeNull();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["faturar-mes", "Faturar o mês"], ["inadimplentes", "Análise de inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
+      ["faturar-mes", "Faturar o mês"], ["inadimplentes", "Análise de inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-ia", "Importar com ajuda da IA"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
     ]);
   });
 
@@ -186,10 +186,10 @@ describe("seleção, colunas e ordem", () => {
   it("colunas do Conta Azul, todas ordenáveis; as do Frivo no 'Colunas' (desligadas); a Previsão ligada mostra a data", async () => {
     await tela();
     expect($$("[data-tabela-receber] th").map(txt)).toEqual([
-      "Selecionar a página", "Vencimento", "Recebimento", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de recebimento", "Ações",
+      "Selecionar a página", "Vencimento", "Recebimento", "Parcela", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de recebimento", "Ações",
     ]);
     expect($$("[data-tabela-receber] [data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual([
-      "vencimento", "recebimento", "resumo", "total", "aReceber", "situacao", "forma",
+      "vencimento", "recebimento", "parcela", "resumo", "total", "aReceber", "situacao", "forma",
     ]);
     // A linha: resumo em cima, cliente embaixo; dinheiro na cor do texto
     const linha = $("[data-linha-conta=cr2]")!;

@@ -31,6 +31,7 @@ const respostas: Record<string, { status: number; corpo: unknown }> = {
   "GET /api/cadastros/contas-bancarias": { status: 200, corpo: [{ id: "cb1", nome: "Conta principal", ativo: true }] },
   "GET /api/cadastros/centros-custo": { status: 200, corpo: [{ id: "manut", nome: "Manutenção", ativo: true }] },
   "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: CATEGORIAS },
+  "GET /api/escolha-cadastro?papel=cliente": { status: 200, corpo: [{ valor: "c1", nome: "Hospital Santa Luzia", tipo: "Cliente", falta: false }] },
   "GET /api/clientes": { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Luzia" }] },
   "POST /api/contas-receber": { status: 201, corpo: { recorrenciaId: "r1", ocorrencias: 12, contas: [] } },
   "PUT /api/contas-receber/": { status: 200, corpo: { ok: true, proximas: 9 } },

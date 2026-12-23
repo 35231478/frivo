@@ -171,14 +171,20 @@ describe.skipIf(!URL_PG)("reembolso pronto para pagar (PostgreSQL real)", () => 
     expect(p.json.destino).toBe("PIX (CPF) ***.982.247-** · titular Ana Lima");
   });
 
-  it("(b) três aprovações ao mesmo tempo do mesmo colaborador: um grupo só, com o total certo", async () => {
+  it("(b) três aprovações ao mesmo tempo do mesmo colaborador: um grupo só, com o total certo e a competência do gasto", async () => {
     comoEscritorio();
-    const ids = [await nova({ tecnicoId: "tC", valor: 10 }), await nova({ tecnicoId: "tC", valor: 20 }), await nova({ tecnicoId: "tC", valor: 30.5 })];
+    const ids = [
+      await nova({ tecnicoId: "tC", valor: 10, data: somarDias(HOJE, -9) }), await nova({ tecnicoId: "tC", valor: 20, data: somarDias(HOJE, -2) }),
+      await nova({ tecnicoId: "tC", valor: 30.5, data: somarDias(HOJE, -5) }),
+    ];
     const rs = await Promise.all(ids.map((id) => aprovar(id)));
     expect(rs.map((r) => r.status)).toEqual([200, 200, 200]);
     const cs = await contasDe("tC");
     expect(cs).toHaveLength(1);
     expect(Number(cs[0].valorTotal)).toBe(60.5);
+    // Primeiro mês: a competência é o dia da despesa mais recente, não o dia do reembolso (a DRE do mês do gasto)
+    expect(cs[0].dataCompetencia.toISOString().slice(0, 10)).toBe(somarDias(HOJE, -2));
+    expect(cs[0].dataVencimento.toISOString().slice(0, 10)).toBe(diaDoReembolso(REEMBOLSO_PADRAO, HOJE));
   });
 
   it("(c) sem dados de pagamento: conta incompleta; salvar os dados completa a conta aberta", async () => {

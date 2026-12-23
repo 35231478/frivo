@@ -228,4 +228,29 @@ describe.skipIf(!URL_PG)("Contas a receber, a lista do PR 6 (PostgreSQL real)", 
     expect((await put("X", { previsaoRecebimento: "2026-11-30" })).status).toBe(404);
     expect((await prisma.contaReceber.findUnique({ where: { id: "X" } })).previsaoRecebimento).toBeNull();
   });
+  it("busca pelo número da origem (como no CA): contrato, OS, venda, fatura e nota; a parcela pelo lançamento; outra empresa não", async () => {
+    // por último: cria as origens só para esta busca
+    await prisma.unidade.create({ data: { id: "un1", empresaId: "e1", clienteId: "c1", nome: "Sede" } });
+    await prisma.ordemServico.create({ data: { id: "os77", empresaId: "e1", numero: "OS-7731", clienteId: "c1", unidadeId: "un1", criadoPorId: "uA", descricao: "Limpeza" } });
+    await prisma.orcamento.create({ data: { id: "orc1", empresaId: "e1", codigo: "ORC-9124", nome: "Venda", clienteId: "c1", criadoPorId: "uA", status: "APROVADO", tokenPublico: "tok-busca-orc" } });
+    await prisma.orcamentoOs.create({ data: { orcamentoId: "orc1", ordemServicoId: "os77" } });
+    await conta("VENDA", { orcamentoId: "orc1", valor: 80 });
+    await conta("LANC2", { orcamentoId: "orc1", valor: 90, status: "PARCELADO", dataVencimento: null });
+    await conta("PARC2", { lancamentoId: "LANC2", valor: 45, parcelaNumero: 1 });
+    await prisma.medicao.create({ data: { id: "med1", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "FAT-5520", nfNumero: "8842", tokenPublico: "tok-busca-med" } });
+    await conta("FAT", { medicaoId: "med1", valor: 70 });
+    const nota = await conta("NF", { valor: 60 });
+    await prisma.notaFiscal.create({ data: { empresaId: "e1", clienteId: "c1", contaReceberId: nota.id, ordemServicoId: "os77", numero: "2047", origem: "OS", ambiente: "HOMOLOGACAO", status: "CONCLUIDO", grupo: "g", valorServicos: 60, discriminacao: "x", tomadorCpfCnpj: "11222333000181", tomadorNome: "H" } });
+
+    expect(await ordenados({ q: "CT-1" })).toEqual(["CT", "FAT"]);
+    expect(await ordenados({ q: "orc-9124" })).toEqual(["PARC2", "VENDA"]); // a parcela acha pelo lançamento
+    expect(await ordenados({ q: "OS-7731" })).toEqual(["NF", "PARC2", "VENDA"]); // pela venda da OS e pela nota da OS
+    expect(await ordenados({ q: "2047" })).toEqual(["NF"]);
+    expect(await ordenados({ q: "FAT-5520" })).toEqual(["FAT"]);
+    expect(await ordenados({ q: "8842" })).toEqual(["FAT"]);
+    // outra empresa com o mesmo número de contrato não aparece
+    await prisma.contrato.create({ data: { id: "ctX", empresaId: "e2", clienteId: "cX", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: d("2026-01-01") } });
+    await prisma.contaReceber.create({ data: { id: "X2", empresaId: "e2", clienteId: "cX", numero: "X2", descricao: "Alheia", valor: 1, status: "A_RECEBER", dataVencimento: d("2026-11-12"), contratoId: "ctX" } });
+    expect(await ordenados({ q: "CT-1" })).toEqual(["CT", "FAT"]);
+  });
 });

@@ -70,6 +70,14 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
   const [acao, setAcao] = useState<AcaoLote | null>(null);
   const [editando, setEditando] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
+  // O lote aberto já mudou contas? (o resultado chegou com alguma feita)
+  const mudouRef = useRef(false);
+  function fecharExecucao(mudou: boolean) {
+    const atualizar = mudou || mudouRef.current;
+    mudouRef.current = false;
+    setAcao(null);
+    if (atualizar) onConcluido();
+  }
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: MouseEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false); };
@@ -117,8 +125,10 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
       <Modal aberto={editando} onFechar={() => setEditando(false)} titulo={`Editar ${n} ${unidade(lista.tipo, n)}`}>
         {editando && <EditarEmLote tipo={lista.tipo} contas={lista.contas} onFechar={(mudou) => { setEditando(false); if (mudou) onConcluido(); }} />}
       </Modal>
-      <Modal aberto={!!acao} onFechar={() => setAcao(null)} titulo={acao ? `${rotuloLote(lista.tipo, acao).rotulo} — ${n} ${unidade(lista.tipo, n)}` : ""}>
-        {acao && <ExecucaoLote lista={lista} acao={acao} contaPadraoId={contaPadraoId} onFechar={(mudou) => { setAcao(null); if (mudou) onConcluido(); }} />}
+      {/* Fechar pelo X ou pelo Esc depois de um lote que mudou contas também atualiza a lista (prova 22/12: só o
+          botão Fechar atualizava, e as contas baixadas seguiam como vencidas) */}
+      <Modal aberto={!!acao} onFechar={() => fecharExecucao(false)} titulo={acao ? `${rotuloLote(lista.tipo, acao).rotulo} — ${n} ${unidade(lista.tipo, n)}` : ""}>
+        {acao && <ExecucaoLote lista={lista} acao={acao} contaPadraoId={contaPadraoId} onMudou={() => { mudouRef.current = true; }} onFechar={fecharExecucao} />}
       </Modal>
     </div>
   );
@@ -136,7 +146,11 @@ function baixarArquivo(blob: Blob, nome: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; acao: AcaoLote; contaPadraoId: string | null; onFechar: (mudou: boolean) => void }) {
+function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
+  lista: Lista; acao: AcaoLote; contaPadraoId: string | null; onFechar: (mudou: boolean) => void;
+  /** Avisa assim que o resultado tem conta alterada, para o X e o Esc do modal também atualizarem a lista */
+  onMudou: () => void;
+}) {
   const { tipo } = lista;
   const rot = rotuloLote(tipo, acao);
   const [etapa, setEtapa] = useState<"form" | "enviando" | "resultado">("form");
@@ -155,6 +169,8 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
   // Erro de validação no campo (some quando a pessoa corrige)
   const [tentou, setTentou] = useState(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
+  // Baixar os boletos ("cobranca") não muda as contas: não conta como mudança
+  useEffect(() => { if (resultado && resultado.feitas.length > 0 && acao !== "cobranca") onMudou(); }, [resultado, acao, onMudou]);
 
   // As duas datas lado a lado (a vazia não muda) ou os dias somados à data de cada conta: ao vencimento (padrão), à
   // previsão ou, no pagar, aos dois
@@ -178,7 +194,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
   function concluir(r: Resultado) {
     const comTotal = acao === "baixar" || acao === "emAberto";
     const a = avisoDoLote(tipo, acao, { ...r, total: comTotal ? formatarMoeda(r.total) : null });
-    toast(a.texto, a.tipo, a.temIgnoradas ? 9000 : undefined);
+    toast(a.texto, a.tipo, undefined, a.temIgnoradas ? 9000 : undefined);
     onFechar(r.feitas.length > 0 && acao !== "cobranca");
   }
 

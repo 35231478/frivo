@@ -1,7 +1,7 @@
 /**
  * CPF/CNPJ: dígitos verificadores de verdade (não só o tamanho). Puro: telas, servidor e testes.
  */
-export const digitos = (s: string) => s.replace(/\D/g, "");
+export const digitos = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
 
 export function cpfValido(s: string): boolean {
   const d = digitos(s);

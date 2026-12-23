@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CLASSE_JANELA } from "@/lib/ui/janela";
+import { textoDeErroParaTela } from "@/lib/ui/erro-generico";
 
 /**
  * Toast e confirmação DA CASA (UX-3/Y1): um jeito só de avisar e de confirmar em todo o
@@ -27,7 +28,9 @@ import { CLASSE_JANELA } from "@/lib/ui/janela";
  */
 
 export type TipoToast = "sucesso" | "erro" | "info";
-interface ItemToast { id: number; mensagem: string; tipo: TipoToast }
+/** Um botão no toast (ex.: "Desfazer"): clicar roda a ação e fecha o toast */
+export interface AcaoToast { rotulo: string; onClick: () => void }
+interface ItemToast { id: number; mensagem: string; tipo: TipoToast; acao?: AcaoToast }
 export interface OpcoesConfirmar {
   mensagem: string;
   titulo?: string;
@@ -60,10 +63,11 @@ const ouvintes = new Set<() => void>();
 let hosts = 0;
 const avisar = () => ouvintes.forEach((f) => f());
 
-/** Mostra um toast no canto da tela (some sozinho; "erro" fica mais tempo; `tempoMs` para o texto maior). */
-export function toast(mensagem: string, tipo: TipoToast = "sucesso", tempoMs = tipo === "erro" ? 7000 : 4000) {
+/** Mostra um toast no canto da tela (some sozinho; "erro" e o com ação ficam mais tempo; `tempoMs` para o texto maior). */
+export function toast(mensagem: string, tipo: TipoToast = "sucesso", acao?: AcaoToast, tempoMs = tipo === "erro" || acao ? 7000 : 4000) {
   const id = proximoId++;
-  estado.toasts = [...estado.toasts, { id, mensagem, tipo }];
+  // O erro genérico da API ("Não autorizado", "Dados inválidos") sai com a frase da casa e a ação
+  estado.toasts = [...estado.toasts, { id, mensagem: tipo === "erro" ? textoDeErroParaTela(mensagem) : mensagem, tipo, acao }];
   avisar();
   setTimeout(() => {
     estado.toasts = estado.toasts.filter((t) => t.id !== id);
@@ -167,6 +171,12 @@ export function Avisos({ noCorpo = false }: {
               className={cn("pointer-events-auto flex items-start gap-2 max-w-sm text-sm font-medium rounded-card px-4 py-3 shadow-card-hover animate-in fade-in slide-in-from-top-2", COR[t.tipo])}>
               <Icone className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="whitespace-pre-wrap">{t.mensagem}</span>
+              {t.acao && (
+                <button type="button" data-toast-acao className="shrink-0 font-semibold underline underline-offset-2 hover:opacity-80"
+                  onClick={() => { estado.toasts = estado.toasts.filter((x) => x.id !== t.id); avisar(); t.acao!.onClick(); }}>
+                  {t.acao.rotulo}
+                </button>
+              )}
               <button type="button" aria-label="Fechar" className="opacity-70 hover:opacity-100 shrink-0 relative before:absolute before:-inset-[14px] before:content-['']"
                 onClick={() => { estado.toasts = estado.toasts.filter((x) => x.id !== t.id); avisar(); }}>
                 <X className="w-4 h-4" />
@@ -179,7 +189,8 @@ export function Avisos({ noCorpo = false }: {
       {/* Confirmação */}
       {c && (
         // O padrão das janelas (lib/ui/janela.ts), na largura pequena: o título com a linha embaixo, a mensagem, e o
-        // rodapé com a linha em cima, o Cancelar à esquerda e a ação à direita
+        // rodapé com a linha em cima, o Cancelar à esquerda e a ação à direita. No celular, os dois na largura toda, a
+        // ação em cima (app/globals.css, data-confirmacao)
         <div className={`fixed inset-0 ${CAMADA.confirmacao} flex items-center justify-center p-4`} role="dialog" aria-modal="true" aria-label={c.titulo ?? "Confirmar"} data-confirmacao>
           <div className="absolute inset-0 bg-ink/40" onClick={() => responder(false)} />
           <div ref={caixa} className={cn("relative bg-white border border-surface-border rounded-card shadow-elevated w-full text-left whitespace-normal", CLASSE_JANELA.pequena)}>

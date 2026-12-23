@@ -10,7 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
-import { Copy, DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX } from "lucide-react";
+import { Copy, DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX, Receipt } from "lucide-react";
 import { motivoNaoEstornarPagamento, motivoTextoInvalido, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
@@ -27,6 +27,7 @@ import { corpoDoPagamento, motivoValorPagamento, type PainelEmpilhado } from "@/
 import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import type { ControlePainel } from "@/components/financeiro/conta-receber-acoes";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
+import { hrefReciboPagar, MSG_RECIBO_PAGAR, motivoReciboNoPagamento } from "@/lib/financeiro/recibo-pagamento";
 import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 
 export interface ContaPagarAcao {
@@ -137,6 +138,8 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
       {o.onDetalhes && <ItemMenu icone={Eye} onClick={() => { f(); o.onDetalhes!(); }} id="detalhes">Ver detalhes do lançamento</ItemMenu>}
       {podeMexer && <ItemMenu icone={Copy} href={`/financeiro/contas-pagar/nova?clonar=${conta.id}`} onClick={f} id="clonar-lancamento">Clonar lançamento</ItemMenu>}
       <ItemMenu icone={History} onClick={() => { f(); abrir("historico"); }} id="historico">Histórico de pagamentos</ItemMenu>
+      {/* O recibo do pagamento (lib/financeiro/recibo-pagamento), como o "Emitir recibo" do Conta Azul: só a conta toda paga */}
+      {conta.id && conta.status === "PAGO_TOTAL" && <ItemMenu icone={Receipt} href={hrefReciboPagar(conta.id)} novaAba onClick={f} id="recibo">{MSG_RECIBO_PAGAR.item}</ItemMenu>}
       {podeEstornar && <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} id="estornar">Estornar pagamento</ItemMenu>}
       {podeMexer && conta.semBoleto && <ItemMenu icone={Barcode} onClick={() => { f(); abrir("boleto"); }} id="adicionar-boleto">Adicionar boleto</ItemMenu>}
       {/* Despesa que se repete: a conta avulsa vira a primeira ocorrência (sem recriar nada) */}
@@ -308,8 +311,10 @@ function InformarPagamento({ conta, contaPadraoId, aberto, blocos, onCancelar, o
   const [comprovante, setComprovante] = useState<{ nome: string; dados: string } | null>(null);
   useEffect(() => { if (aberto) setComprovante(null); }, [aberto, conta.id]);
 
-  async function confirmar(d: DadosInformar): Promise<string | null> {
+  async function confirmar(d: DadosInformar, emitirRecibo = false): Promise<string | null> {
     const corpo = corpoDoPagamento(d.valor, d);
+    // A aba do recibo abre já no clique (o navegador bloqueia a que abre depois da resposta), como no receber
+    const janela = emitirRecibo ? window.open("", "_blank") : null;
     try {
       const res = await fetch(`/api/contas-pagar/${conta.id}/pagamentos`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -318,7 +323,8 @@ function InformarPagamento({ conta, contaPadraoId, aberto, blocos, onCancelar, o
           contaBancariaId: d.contaBancariaId || null, comprovante: comprovante?.dados ?? null, observacao: d.comentario,
         }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento."; }
+      if (!res.ok) { janela?.close(); const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento."; }
+      if (janela) janela.location.href = hrefReciboPagar(conta.id);
       const falta = Math.max(0, Math.round((conta.saldoRestante - d.valor) * 100) / 100);
       const comJuros = [
         corpo.jurosMulta ? `${formatarMoeda(corpo.jurosMulta)} de juros ou multa` : null,
@@ -330,7 +336,7 @@ function InformarPagamento({ conta, contaPadraoId, aberto, blocos, onCancelar, o
         : `Pagamento de ${formatarMoeda(corpo.valor)} registrado${comEncargos}. Conta quitada.`);
       onPronto();
       return null;
-    } catch { return "Sem conexão. Tente de novo."; }
+    } catch { janela?.close(); return "Sem conexão. Tente de novo."; }
   }
 
   return (
@@ -340,7 +346,8 @@ function InformarPagamento({ conta, contaPadraoId, aberto, blocos, onCancelar, o
       motivoValor={(v, e) => motivoValorPagamento(v, e, conta.saldoRestante)}
       anexos={<CampoComprovante valor={comprovante} onChange={setComprovante} />} alterado={!!comprovante}
       vencimento={conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : null} {...blocos}
-      onCancelar={onCancelar} onConfirmar={(d) => confirmar(d)} />
+      motivoRecibo={motivoReciboNoPagamento}
+      onCancelar={onCancelar} onConfirmar={(d, { emitirRecibo }) => confirmar(d, emitirRecibo)} />
   );
 }
 

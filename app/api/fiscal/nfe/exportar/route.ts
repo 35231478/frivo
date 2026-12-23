@@ -3,7 +3,7 @@ import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { gerarCsv, gerarXlsx } from "@/lib/folha/planilha";
 import { respostaArquivo } from "@/lib/pdf/resposta";
 import { notasParaExportar } from "@/lib/nfe/central-nfe-server";
-import { linhasPlanilhaNfe } from "@/lib/nfe/planilha-nfe";
+import { CABECALHO_PLANILHA_NFE, linhasPlanilhaNfe } from "@/lib/nfe/planilha-nfe";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /**
@@ -22,9 +22,12 @@ export async function GET(req: NextRequest) {
   const linhas = linhasPlanilhaNfe(notas, cortadas);
   const nome = `notas-fiscais-produto-${periodo.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "periodo"}`;
   if (formato === "csv") {
-    const csv = gerarCsv(linhas.map((l) => l.map((c) => (typeof c === "number" ? c.toFixed(2).replace(".", ",") : c))));
+    // Caçada NF-e N-6: só a coluna Valor leva os centavos; antes o número da nota saía "15,00"
+    const COLUNA_VALOR = CABECALHO_PLANILHA_NFE.indexOf("Valor (R$)");
+    const csv = gerarCsv(linhas.map((l) => l.map((c, i) => (typeof c === "number" ? (i === COLUNA_VALOR ? c.toFixed(2).replace(".", ",") : String(c)) : c))));
     return respostaArquivo({ bytes: new TextEncoder().encode(csv), nomeArquivo: `${nome}.csv` }, "text/csv; charset=utf-8");
   }
-  const xlsx = gerarXlsx([{ nome: "NF-e de produto", linhas, larguras: [8, 10, 12, 40, 20, 8, 28, 16, 14, 48, 14] }]);
+  const xlsx = gerarXlsx([{ nome: "NF-e de produto", linhas, larguras: [8, 10, 12, 40, 20, 8, 28, 16, 14, 48, 14],
+    formatos: linhas[0].map((c) => (c === "Valor (R$)" ? "valor" : undefined)) }]); // o Valor como 1.234,56
   return respostaArquivo({ bytes: new Uint8Array(xlsx), nomeArquivo: `${nome}.xlsx` }, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }

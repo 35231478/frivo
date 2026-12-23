@@ -8,7 +8,7 @@ import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { rotuloDocumento } from "@/lib/documento";
 import { enderecoEmLinha, quantidadesAlinhadas } from "@/lib/orcamentos/proposta";
-import { baseRetencoes, calcularRetencoes, retencoesDaMedicao, type CampoRetencao } from "@/lib/financeiro/retencoes";
+import { aPagarDaFatura, baseRetencoes, calcularRetencoes, retencoesDaMedicao, type CampoRetencao } from "@/lib/financeiro/retencoes";
 
 interface ItemDoc {
   descricao: string;
@@ -40,6 +40,8 @@ export interface MedicaoDocumentoProps {
     descontoPercent: unknown;
     /** O valor da nota (bruto − desconto), antes das retenções na fonte */
     valorLiquido: unknown;
+    /** Impostos retidos na fonte: com eles, o destaque é o Valor a pagar, igual ao boleto */
+    valorRetencoes?: unknown;
     assinadoPor?: string | null;
     assinadoCpf?: string | null;
     assinaturaUrl?: string | null;
@@ -67,7 +69,7 @@ export interface MedicaoDocumentoProps {
     tipoFaturamento?: string | null;
     nome: string;
     nomeFantasia?: string | null;
-    cpfCnpj: string;
+    cpfCnpj: string | null;
     email?: string | null;
     telefone?: string | null;
     endereco?: string | null;
@@ -94,14 +96,13 @@ function n(v: unknown): number {
 export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: MedicaoDocumentoProps) {
   // PC2-12: aberta pelo portal, a medição é a fatura do cliente ("Fatura 9001", sem o prefixo do escritório)
   const comoFatura = !!medicao.avulsa || fatura;
-  const desconto = Math.min(
-    n(medicao.valorTotal),
-    n(medicao.descontoValor) + n(medicao.valorTotal) * (n(medicao.descontoPercent) / 100),
-  );
+  // O que o total tem a menos que a soma dos itens (o desconto em % já arredondado no centavo)
+  const desconto = Math.max(0, Math.round((n(medicao.valorTotal) - n(medicao.valorLiquido)) * 100) / 100);
 
   // As retenções na fonte saem no documento: o boleto e a conta a receber vêm pelo valor já descontado delas
   const ret = calcularRetencoes(baseRetencoes(medicao), retencoesDaMedicao(medicao));
   const liquido = n(medicao.valorLiquido);
+  const pagar = aPagarDaFatura({ valorLiquido: liquido, valorRetencoes: n(medicao.valorRetencoes) || ret.total });
   const qtds = quantidadesAlinhadas(medicao.itens.map((it) => n(it.quantidade)));
   const enderecoCliente = enderecoEmLinha(cliente);
   const contatoCliente = [cliente.telefone && formatarTelefone(cliente.telefone), cliente.email].filter(Boolean).join(" · ");
@@ -205,24 +206,33 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
               </div>
             </>
           )}
-          <div className={desconto > 0 ? "flex justify-between pt-2 border-t-2 border-success-500/40" : "flex justify-between"}>
-            <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">{desconto > 0 ? "Valor líquido" : "Total"}</span>
-            <span className="text-2xl font-bold tabular-nums text-success-700">{formatarMoeda(liquido)}</span>
-          </div>
-          {ret.total > 0 && (
-            <div className="space-y-2 pt-2" data-retencoes-documento>
-              {ret.linhas.map((l) => (
-                <div key={l.chave} className="flex justify-between gap-3 text-sm">
-                  <span className="text-ink-muted">{l.chave === "iss" ? l.rotulo : `${l.rotulo} retido`} ({l.aliquota.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)</span>
-                  <span className="tabular-nums text-atrasado whitespace-nowrap">− {formatarMoeda(l.valor)}</span>
-                </div>
-              ))}
-              <div className="flex justify-between items-baseline gap-3 pt-2 border-t border-surface-border">
-                <span className="text-sm font-bold text-ink">Valor a pagar</span>
-                <span className="text-xl font-bold tabular-nums text-ink whitespace-nowrap" data-valor-a-pagar>{formatarMoeda(Math.round((liquido - ret.total) * 100) / 100)}</span>
+          {pagar && (
+            <>
+              <div className="flex justify-between text-sm" data-valor-fatura>
+                <span className="text-ink-muted">Valor da fatura</span>
+                <span className="tabular-nums text-ink">{formatarMoeda(pagar.fatura)}</span>
               </div>
-            </div>
+              <div className="flex justify-between text-sm" data-impostos-retidos>
+                <span className="text-ink-muted">Impostos retidos</span>
+                <span className="tabular-nums text-atrasado">- {formatarMoeda(pagar.retido)}</span>
+              </div>
+              {/* Cada imposto, quando a soma deles é o retido gravado (o que gerou a conta) */}
+              {ret.total === pagar.retido && (
+                <div className="space-y-1 pl-3" data-retencoes-documento>
+                  {ret.linhas.map((l) => (
+                    <div key={l.chave} className="flex justify-between gap-3 text-xs text-ink-muted">
+                      <span>{l.chave === "iss" ? l.rotulo : `${l.rotulo} retido`} ({l.aliquota.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)</span>
+                      <span className="tabular-nums whitespace-nowrap">{formatarMoeda(l.valor)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
           )}
+          <div className={desconto > 0 || pagar ? "flex justify-between pt-2 border-t-2 border-success-500/40" : "flex justify-between"}>
+            <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">{pagar ? "Valor a pagar" : desconto > 0 ? "Valor líquido" : "Total"}</span>
+            <span className="text-2xl font-bold tabular-nums text-success-700" data-valor-destaque data-valor-a-pagar={pagar ? "" : undefined}>{formatarMoeda(pagar ? pagar.aPagar : liquido)}</span>
+          </div>
         </div>
       </div>
 

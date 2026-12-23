@@ -145,7 +145,7 @@ describe("conta a pagar agora tem categoria", () => {
   it("categoria de outra empresa = 400; inativa em escolha nova = 400; manter a inativa que já tinha = 200", async () => {
     const outra = await chamar(pagar, "POST", {}, { ...base, categoriaId: "cat-B" });
     expect(outra.status).toBe(400);
-    expect(outra.json.erro).toBe("Categoria financeira inválido(a).");
+    expect(outra.json.erro).toBe("Categoria financeira: opção inválida. Escolha de novo.");
     expect((await chamar(pagar, "POST", {}, { ...base, categoriaId: "cat-pecas" })).status).toBe(400);
     expect((await chamar(pagarItem, "PUT", { id: "cp1" }, { categoriaId: "cat-pecas", descricao: "Gás R410" })).status).toBe(200);
     expect(linha("contaPagar", "cp1")).toMatchObject({ categoriaId: "cat-pecas", descricao: "Gás R410" });
@@ -165,7 +165,7 @@ describe("conta a receber grava e lê por id", () => {
     expect(linha("contaReceber", r.json.id)).toMatchObject({ categoriaId: "cat-avulso", categoria: "Serviço avulso" });
     expect((await chamar(receber, "POST", {}, { clienteId: "cli1", descricao: "X", valor: 1, categoriaId: "cat-B" })).status).toBe(400);
     expect((await chamar(receber, "POST", {}, { clienteId: "cli1", descricao: "X", valor: 1, categoriaId: "cat-pecas" })).json.erro)
-      .toBe("Categoria financeira inativo(a): escolha um(a) ativo(a).");
+      .toBe("Categoria financeira: opção inativa. Escolha uma ativa.");
   });
   it("nome no corpo não liga nada (o vínculo é o id)", async () => {
     const r = await chamar(receber, "POST", {}, { clienteId: "cli1", descricao: "Visita", valor: 120, categoria: "Serviço avulso" });

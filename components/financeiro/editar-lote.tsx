@@ -46,7 +46,7 @@ export function EditarEmLote({ tipo, contas, onFechar }: {
     const r = await editarContas(tipo, contas, f, arquivos, setFeitas);
     setFeitas(null);
     const a = avisoDoEditarLote(r);
-    toast(a.texto, a.tipo, a.temIgnoradas ? 9000 : undefined);
+    toast(a.texto, a.tipo, undefined, a.temIgnoradas ? 9000 : undefined);
     onFechar(r.mudou);
   }
 

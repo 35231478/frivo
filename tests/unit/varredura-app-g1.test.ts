@@ -78,7 +78,7 @@ describe("g1-32: os passos dos primeiros dias", () => {
       "Instale o app na tela de início.", "Ative as notificações.", "Notificações bloqueadas: libere em Ajustes › Notificações › Frivo.",
     ]);
     expect(PORQUE_PASSO.instalar).toBe("Instalado, o app abre mais rápido e funciona melhor sem sinal.");
-    expect(PORQUE_PASSO.ativar).toBe("Você fica sabendo na hora de OS nova, reagendada ou de recado do escritório.");
+    expect(PORQUE_PASSO.ativar).toBe("Avisa na hora de OS nova, reagendada ou de recado do escritório.");
     expect(PORQUE_PASSO.bloqueado).toBeNull();
   });
 });

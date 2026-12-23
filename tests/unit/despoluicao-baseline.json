@@ -8,7 +8,7 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 9,
-  "tom": 22,
+  "tom": 18,
   "fraseLonga": 14,
   "orientacao": 13
  },
@@ -45,18 +45,14 @@
    "lib/comissoes/frase.ts": 1,
    "lib/desempenho/fechamento-server.ts": 1,
    "lib/financeiro/cobranca-encargos.ts": 1,
-   "lib/financeiro/conciliacao-permissao.ts": 1,
    "lib/financeiro/parcelas-server.ts": 1,
    "lib/financeiro/renegociacao-server.ts": 2,
    "lib/importacao/despesas-server.ts": 1,
    "lib/importacao/fotos-equipamentos-server.ts": 1,
    "lib/importacao/receitas-server.ts": 1,
    "lib/importacao/servidor.ts": 2,
-   "lib/orcamentos/aprovacao-equipe-server.ts": 1,
    "lib/os/ficha/os-grande.ts": 1,
-   "lib/relatorio-os/situacao.ts": 1,
-   "lib/tecnico/primeiro-acesso.ts": 1,
-   "lib/tecnico/primeiros-dias.ts": 1
+   "lib/relatorio-os/situacao.ts": 1
   },
   "fraseLonga": {
    "components/financeiro/campos-recorrencia.tsx": 1,

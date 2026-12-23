@@ -10,10 +10,11 @@
  *  - consultarNfeProduto: pergunta a situação ao PlugNotas e grava (número, chave, protocolo, motivo);
  *  - reenviarNfeProduto: a nota com falha vai de novo, com o mesmo número, depois de corrigido o que faltava.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroNfe } from "@/lib/nfe/erro-nfe";
 import { atualizarEventosPendentes } from "@/lib/nfe/eventos-nfe-server";
-import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { hrefAbaNfeProduto, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { digitos } from "@/lib/documento";
 import { formatarMoeda } from "@/lib/utils";
 import type { Pendencia } from "@/lib/nfse/nota";
@@ -25,7 +26,7 @@ import { AMBIENTE_NFE_LIBERADO, serieDaEmissao } from "@/lib/nfe/serie-nfe";
 import { garantirSerieNfe, reservarNumeroNfe } from "@/lib/nfe/numeracao-nfe-server";
 import { consultarNfe, emitirNfe, ligarNfeNoEmitente, sandboxDisponivel } from "@/lib/nfe/plugnotas-nfe";
 import {
-  aguardandoNfe, corpoNfePlugNotas, juntarInformacoes, dataDoResumo, errosTransporte, indicadorIe, LINK_NFE_PRODUTO, nfeViva, pendenciasDestinatario,
+  aguardandoNfe, corpoNfePlugNotas, juntarInformacoes, instanteDaAutorizacao, errosTransporte, indicadorIe, LINK_NFE_PRODUTO, nfeViva, pendenciasDestinatario,
   pendenciasEmitenteNfe, statusDoResumo, valoresDaNota, type DestinatarioNfe, type ItemNfe, type StatusNfe, type TransporteNfe,
 } from "@/lib/nfe/nota-nfe";
 
@@ -85,11 +86,28 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
   };
 }
 
+/**
+ * As notas da origem. Caçada NF-e N-1: os produtos de um orçamento saem numa nota só. A receita que nasceu do orçamento
+ * leva os produtos dele, então a nota emitida pela receita também ocupa o orçamento, e a nota do orçamento ocupa a
+ * receita que leva os produtos dele. Antes cada lado só olhava a própria origem e saía uma segunda nota igual.
+ */
+async function filtroDaOrigem(empresaId: string, origem: OrigemNfe): Promise<Prisma.NotaFiscalProdutoWhereInput> {
+  if (origem.tipo === "ORCAMENTO") return { orcamentoId: origem.id };
+  const c = await prisma.contaReceber.findFirst({
+    where: { id: origem.id, empresaId },
+    select: { orcamento: { select: { id: true, _count: { select: { produtos: true } } } } },
+  });
+  const orcamentoComProdutos = c?.orcamento && c.orcamento._count.produtos > 0 ? c.orcamento.id : null;
+  return orcamentoComProdutos
+    ? { OR: [{ contaReceberId: origem.id }, { orcamentoId: orcamentoComProdutos, origem: "ORCAMENTO" }] }
+    : { contaReceberId: origem.id };
+}
+
 /** A nota que já ocupa a origem (em transmissão ou emitida): não sai outra */
 async function notasDaOrigemResumo(empresaId: string, origem: OrigemNfe) {
-  const where = origem.tipo === "ORCAMENTO" ? { orcamentoId: origem.id, origem: "ORCAMENTO" } : { contaReceberId: origem.id };
+  const where = await filtroDaOrigem(empresaId, origem);
   return prisma.notaFiscalProduto.findMany({
-    where: { empresaId, ...where }, select: SELECT_NOTA, orderBy: { criadoEm: "desc" },
+    where: { AND: [{ empresaId }, where] }, select: SELECT_NOTA, orderBy: { criadoEm: "desc" },
   });
 }
 async function notaViva(empresaId: string, origem: OrigemNfe) {
@@ -194,7 +212,7 @@ async function itensDaNota(empresaId: string, linhas: { produtoId: string | null
     const t = tributacaoDoItem(regras, { id: p.id, nome: p.nome, ncm: p.ncm }, natureza, dentroDoEstado);
     if (!t.ok) {
       // O produto abre na lista de Configurações › Produtos, já buscado pelo nome
-      const link = t.corrigir === "produto" ? `${hrefSecaoConfig("produtos")}&q=${encodeURIComponent(p.nome)}` : `${LINK_NFE_PRODUTO}?aba=regras`;
+      const link = t.corrigir === "produto" ? `${hrefSecaoConfig("produtos")}&q=${encodeURIComponent(p.nome)}` : hrefAbaNfeProduto("regras");
       proposta.push({ ...base, ncm: p.ncm, cfop: null, csosn: null, regra: null,
         pendencia: { area: "item", texto: t.motivo, link, rotuloLink: t.corrigir === "produto" ? "Abrir o produto" : "Abrir as regras fiscais", chave: t.corrigir } });
       continue;
@@ -253,7 +271,7 @@ async function montar(empresaId: string, e: EntradaNfe) {
     ...emitente.pendencias,
     ...pendenciasDestinatario(destinatario),
     ...(!natureza ? [{ area: "nota" as const, texto: "Nenhuma natureza de operação ativa. Crie uma em NF-e de produto.", link: LINK_NFE_PRODUTO, rotuloLink: "Abrir NF-e de produto" }] : []),
-    ...(!escolhaSerie.ok ? [{ area: "nota" as const, texto: escolhaSerie.motivo, link: `${LINK_NFE_PRODUTO}?aba=series`, rotuloLink: "Abrir Série e numeração" }] : []),
+    ...(!escolhaSerie.ok ? [{ area: "nota" as const, texto: escolhaSerie.motivo, link: hrefAbaNfeProduto("series"), rotuloLink: "Abrir Série e numeração" }] : []),
     ...(!linhas.length ? [{ area: "item" as const, texto: carga.linhasDaOrigem ? "Sem produtos para a nota." : "Informe os produtos da nota.", chave: "sem-itens" }] : []),
     ...proposta.flatMap((p) => (p.pendencia ? [p.pendencia] : [])),
     ...errosTransporte(transporte, valores.valorFrete).map((texto) => ({ area: "nota" as const, texto })),
@@ -332,6 +350,13 @@ export async function emitirNfeProduto(empresaId: string, usuarioId: string | nu
 
   // O número sai da série na MESMA transação que grava a nota: se a gravação falhar, o número volta
   const nota = await prisma.$transaction(async (tx) => {
+    // Caçada NF-e N-2: duas emissões juntas da mesma origem (duas abas, o lote e a avulsa) passavam pela conferência de
+    // cima e gastavam dois números. A origem fica travada até a nota ser gravada, e a conferência é refeita aqui dentro
+    // (o orçamento antes da receita, sempre na mesma ordem)
+    if (m.carga.orcamentoId) await tx.$queryRaw`SELECT 1 FROM "orcamentos" WHERE "id" = ${m.carga.orcamentoId} FOR UPDATE`;
+    if (m.carga.contaReceberId) await tx.$queryRaw`SELECT 1 FROM "contas_receber" WHERE "id" = ${m.carga.contaReceberId} FOR UPDATE`;
+    const jaTem = await tx.notaFiscalProduto.findMany({ where: { AND: [{ empresaId }, await filtroDaOrigem(empresaId, e.origem)] }, select: { status: true } });
+    if (jaTem.some((x) => nfeViva(x.status) || x.status === "REJEITADO")) throw new ErroNfe("Esta origem já tem uma NF-e em transmissão.", 409);
     const r = await reservarNumeroNfe(empresaId, serie.id, tx);
     if (!r.ok) throw new ErroNfe(r.erro, r.status);
     return tx.notaFiscalProduto.create({
@@ -455,7 +480,7 @@ export async function consultarNfeProduto(empresaId: string, notaId: string, usu
       ...(resumo && txt(resumo.id) && !nota.plugnotasId ? { plugnotasId: txt(resumo.id) } : {}),
       ...(txt(resumo?.chave) ? { chave: txt(resumo!.chave).slice(0, 44) } : {}),
       ...(txt(resumo?.protocolo) ? { protocolo: txt(resumo!.protocolo) } : {}),
-      ...(novo === "CONCLUIDO" ? { autorizadaEm: dataDoResumo(resumo?.dataAutorizacao) ?? new Date(), motivo: null } : {}),
+      ...(novo === "CONCLUIDO" ? { autorizadaEm: instanteDaAutorizacao(resumo?.dataAutorizacao), motivo: null } : {}),
       ...(novo === "REJEITADO" || novo === "DENEGADO" ? { motivo: naoChegou ? "O PlugNotas não recebeu a nota. Envie de novo." : mensagem || "A SEFAZ recusou a nota, sem dizer o motivo." } : {}),
       ...(mudou ? { eventos: { create: { usuarioId, tipo: "STATUS", status: novo, mensagem: mensagem || null } } } : {}),
     },
@@ -499,12 +524,15 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
     informacoesComplementares: e.informacoesComplementares,
   });
   // a série já está escolhida (o número é desta nota): a falta de série padrão não impede
-  const pendencias = m.pendencias.filter((p) => !(p.area === "nota" && p.link?.includes("aba=series")));
+  const pendencias = m.pendencias.filter((p) => !(p.area === "nota" && p.link === hrefAbaNfeProduto("series")));
   if (pendencias.length) throw new ErroNfe("Corrija o que falta antes de enviar de novo.", 422, pendencias);
   const natureza = m.natureza!;
   const d = m.destinatario;
   const t = m.transporte;
   await prisma.$transaction(async (tx) => {
+    // Caçada NF-e N-2: dois "Enviar de novo" juntos mandavam a mesma nota duas vezes. Só um pega a nota com falha
+    const pegou = await tx.notaFiscalProduto.updateMany({ where: { id: n.id, empresaId, status: "REJEITADO" }, data: { status: "ENVIANDO" } });
+    if (!pegou.count) throw new ErroNfe("Esta nota já foi enviada de novo.", 409);
     await tx.notaFiscalProdutoItem.deleteMany({ where: { notaId: n.id } });
     await tx.notaFiscalProduto.update({
       where: { id: n.id },
@@ -542,6 +570,6 @@ export async function notaNfe(empresaId: string, notaId: string) {
 
 /** As NF-e de uma origem (a tela mostra a última e o histórico) */
 export async function notasDaOrigem(empresaId: string, origem: OrigemNfe) {
-  const where = origem.tipo === "ORCAMENTO" ? { orcamentoId: origem.id, origem: "ORCAMENTO" } : { contaReceberId: origem.id };
-  return prisma.notaFiscalProduto.findMany({ where: { empresaId, ...where }, select: SELECT_NOTA, orderBy: { criadoEm: "desc" }, take: 10 });
+  const where = await filtroDaOrigem(empresaId, origem);
+  return prisma.notaFiscalProduto.findMany({ where: { AND: [{ empresaId }, where] }, select: SELECT_NOTA, orderBy: { criadoEm: "desc" }, take: 10 });
 }

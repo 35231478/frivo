@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
+import { SalvarPersonalizado } from "@/components/financeiro/relatorios-personalizados";
 
 /** A chave dos favoritos dos relatórios (a mesma rota das preferências: "filtros:relatorios", uma lista de ids, por usuário) */
 export const TELA_FAVORITOS_RELATORIOS = "relatorios";
@@ -23,13 +24,14 @@ export function EstrelaRelatorio({ id, nome, favorito, alternar }: { id: string;
   );
 }
 
-/** O título do relatório aberto com a estrela ao lado */
+/** O título do relatório aberto com a estrela e o Salvar filtros (aba Personalizados) ao lado */
 export function TituloComEstrela({ id, nome, children }: { id: string; nome: string; children: ReactNode }) {
   const { favoritos, alternar } = useFiltrosFavoritos(TELA_FAVORITOS_RELATORIOS);
   return (
     <div className="flex items-center gap-1.5 min-w-0" data-titulo-relatorio={id}>
       {children}
       <EstrelaRelatorio id={id} nome={nome} favorito={favoritos.includes(id)} alternar={alternar} />
+      <span className="ml-1.5"><SalvarPersonalizado nome={nome} /></span>
     </div>
   );
 }

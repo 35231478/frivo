@@ -156,6 +156,8 @@ export interface DetalheConversa {
   acoes: Record<Acao, boolean>;
   motivoSemResposta: string | null;
   janela: { aberta: boolean; fechaEm: string | null; restanteMs: number };
+  /** Importações (21/12): quem vê pode mandar a foto ou o PDF recebido para a fila de despesas (a rota do detalhe põe) */
+  importacoes?: boolean;
 }
 
 export const urlMidia = (mensagemId: string) => `/api/atendimento/mensagens/${encodeURIComponent(mensagemId)}/midia`;

@@ -41,7 +41,8 @@ const ctx = (o: Partial<ContextoImportacao> = {}, mapas: Record<string, Map<stri
 const COLS = R.colunas.map((c) => c.chave);
 const BASE = { cnpj_cpf: "11.222.333/0001-81", descricao: "Manutenção preventiva de janeiro", valor: "1.250,00", vencimento: "10/01/2027", categoria: "Receitas de Serviços" };
 const linha = (o: Record<string, string | number | null> = {}, c = ctx()) => R.validar(Object.fromEntries(COLS.map((k) => [k, ({ ...BASE, ...o } as any)[k] ?? null])), c);
-const erros = (r: ReturnType<typeof linha>) => (r.ok ? [] : r.erros);
+const erros = (r: ReturnType<typeof linha>) => (r.ok || r.fora ? [] : r.erros);
+const fora = (r: ReturnType<typeof linha>) => (!r.ok && r.fora ? r.erros : []);
 
 describe("receitas: a entidade no motor", () => {
   it("entra na importação (módulo Financeiro, permissão de criar conta a receber), mas não na implantação", () => {
@@ -160,12 +161,12 @@ describe("receitas: a chave (não lança duas vezes)", () => {
     expect(chavesDaConta({ ...c, dataVencimento: null })).toEqual([]);
   });
 
-  it("a que já existe vira erro na prévia (não atualiza) com o número da conta; a de outro cliente não", () => {
+  it("a que já existe fica de fora na prévia (não atualiza) com o número da conta; a de outro cliente não", () => {
     const existentes = new Map([["rec:c1|manutencao preventiva de janeiro|2027-01-10|125000", "cr-9"]]);
-    expect(erros(linha({}, ctx({ existentes })))).toEqual(["Já lançada: CR-0009 (mesmo cliente, descrição, vencimento e valor). A planilha só lança receitas novas: para mudar essa, use Editar na lista."]);
+    expect(fora(linha({}, ctx({ existentes })))).toEqual(["Já lançada: CR-0009 (mesmo cliente, descrição, vencimento e valor). A planilha só lança receitas novas: para mudar essa, use Editar na lista."]);
     expect(linha({ cnpj_cpf: CPF }, ctx({ existentes })).ok).toBe(true);
     const comCodigo = new Map([["ref:c1|PED-1|2027-01-10", "cr-9"]]);
-    expect(erros(linha({ codigo_de_referencia: "ped-1", descricao: "Outra descrição" }, ctx({ existentes: comCodigo })))[0]).toMatch(/^Já lançada: CR-0009 \(mesmo cliente, código de referência e vencimento\)/);
+    expect(fora(linha({ codigo_de_referencia: "ped-1", descricao: "Outra descrição" }, ctx({ existentes: comCodigo })))[0]).toMatch(/^Já lançada: CR-0009 \(mesmo cliente, código de referência e vencimento\)/);
   });
 
   it("na planilha: a repetida é erro na 2ª; as outras entram para criar (nunca atualizar)", () => {

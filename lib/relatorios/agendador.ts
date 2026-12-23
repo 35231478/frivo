@@ -244,7 +244,7 @@ const MESES_CURTOS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "S
 export function tabelaDre(dre: Dre, base: "competencia" | "caixa", ate: string): RelatorioTabela {
   const ultimo = Number(ate.slice(5, 7)); // 1..12
   const meses = Array.from({ length: ultimo }, (_, i) => i);
-  const linha = (v: number[]) => { const m = meses.map((i) => v[i] ?? 0); return [...m, m.reduce((a, b) => a + b, 0)]; };
+  const linha = (v: number[]) => { const m = meses.map((i) => v[i] ?? 0); return [...m, Math.round(m.reduce((a, b) => a + b, 0) * 100) / 100]; };
   const tem = (v: number[]) => meses.some((i) => (v[i] ?? 0) !== 0);
   const linhas: LinhaTabela[] = [];
   for (const l of dre.linhas) {
