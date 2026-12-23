@@ -215,7 +215,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "inicio", titulo: "Início", ordenar: "dataInicio", largura: 104, oculta: true },
             { id: "fim", titulo: "Término", ordenar: "dataFim", largura: 150 },
             { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120 },
-            { id: "status", titulo: "Status", ordenar: "status", largura: 172 },
+            { id: "status", titulo: "Status", ordenar: "status", largura: 140 },
             { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate", oculta: true },
           ]}
           linhas={contratos.map((ct) => ({
