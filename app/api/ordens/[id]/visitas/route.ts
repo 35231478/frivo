@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = pedidoVisitasSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     const e = parsed.error.issues[0];
-    return NextResponse.json({ erro: e?.code === "invalid_union_discriminator" ? "Operação inválida." : e?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
+    return NextResponse.json({ erro: e?.code === "invalid_union_discriminator" ? "Operação inválida. Atualize a página e tente de novo." : e?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   }
   const ator = { empresaId: session.user!.empresaId, usuarioId: session.user!.id };
   try {

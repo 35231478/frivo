@@ -231,7 +231,7 @@ export async function salvarCategoriasPadrao(empresaId: string, mapa: Record<str
     if (contrato) mapa = { ...mapa, CONTRATO: contrato };
   }
   const ops = Object.entries(mapa);
-  for (const [op] of ops) if (!operacaoPadrao(op)) throw new ErroPlano("Operação inválida.");
+  for (const [op] of ops) if (!operacaoPadrao(op)) throw new ErroPlano("Operação inválida. Atualize a página e tente de novo.");
   const ids = [...new Set(ops.map(([, c]) => c).filter((c): c is string => !!c))];
   const cats = ids.length ? await prisma.categoriaFinanceira.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, tipo: true, grupo: true, ativo: true, nome: true } }) : [];
   for (const [op, cid] of ops) {

@@ -146,7 +146,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect((await conta(c.id)).status).not.toBe("PERDA");
     // Outra empresa não acha a conta
     logar("e2");
-    expect(await marcar(c.id)).toMatchObject({ status: 404, json: { erro: "Conta não encontrada." } });
+    expect(await marcar(c.id)).toMatchObject({ status: 404, json: { erro: "Conta não encontrada. Atualize a página." } });
     logar();
 
     const r = await marcar(c.id, "  Cliente faliu  ");
