@@ -130,7 +130,7 @@ describe("Pacote G: a OS que veio de orçamento com desconto", () => {
     expect(faturadaPorInteiro({ fatura: { id: "m" }, faturamento: { saldo: 10 } })).toBe(false);
     expect(faturadaPorInteiro({ fatura: null })).toBe(false);
     const c = { conferir: true, faturar: true, concluir: true };
-    expect(conferirEFaturar(c, { contrato: false, nadaACobrar: false, faturada: true })).toBe(false);
+    expect(conferirEFaturar(c, { contrato: false, nadaACobrar: false, jaFaturada: true })).toBe(false);
   });
   it("o material de campo a conferir segue pelo preço lançado, o que a linha corrige", () => {
     const r = painelConferir(entrada({ itens: [{ ...itens[1], conferirCampo: true }], precosAprovados }));
