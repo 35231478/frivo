@@ -423,7 +423,7 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
       )}
       <section className={cn(CARTAO, "p-4 space-y-3")} data-painel-sync>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-ink">Este aparelho</h2>
+          <h2 className="text-base font-semibold text-ink">Este celular</h2>
           {/* A18: o mesmo ponto e rótulo da faixa do Perfil, sem pílula */}
           <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink" data-estado-sync-painel={doAparelho.situacao}>
             <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO_SYNC[doAparelho.situacao])} aria-hidden />{textoDoPainel(doAparelho.situacao, r.texto, doAparelho.ultimoSync)}

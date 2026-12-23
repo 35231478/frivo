@@ -264,7 +264,7 @@ function PassoPermissao({ tipo, situacao }: { tipo: "localizacao" | "camera"; si
     if (tipo === "localizacao") {
       ok = !!(await posicaoAtual(15000));
       if (!ok && (await permissaoLocalizacao()) === "granted") ok = true; // permitiu, mas o GPS ainda não achou posição
-      if (!ok) setMotivo("Localização não permitida neste aparelho.");
+      if (!ok) setMotivo("Localização não permitida neste celular.");
     } else {
       // Velocidade (g1-09): o módulo da câmera (com o leitor de QR) só carrega aqui, no toque, e não na abertura do app
       const { abrirCamera, causaSemCamera, pararCamera } = await import("@/lib/qr/leitor");
@@ -339,7 +339,7 @@ function PassoNotificacoes({ aoFalhar }: { aoFalhar?: () => void }) {
     setOcupado(true);
     const erro = await ativarNesteAparelho(push.chave).catch(() => "Não foi possível ativar. Tente de novo.");
     setOcupado(false);
-    if (erro) { toast(erro, "erro"); aoFalhar?.(); } else toast("Notificações ativadas neste aparelho.");
+    if (erro) { toast(erro, "erro"); aoFalhar?.(); } else toast("Notificações ativadas neste celular.");
     pa.reler();
   }
   const s = situacaoDasNotificacoes(push.situacao);

@@ -171,7 +171,7 @@ function FolhaContar({ x, contexto, equipamentoId, online, registrar, relato, on
 
   async function guardar() {
     await guardarRelato({ id: relato?.id ?? idRelato(), atividadeId, equipamentoId: relato?.equipamentoId ?? equipamentoId, texto: texto.trim(), audio, em: relato?.em ?? new Date().toISOString(), resultado: null });
-    toast("Relato guardado no aparelho. Processa quando o sinal voltar.", "info");
+    toast("Relato guardado no celular. Processa quando o sinal voltar.", "info");
     onFechar();
   }
 
@@ -240,7 +240,7 @@ function FolhaContar({ x, contexto, equipamentoId, online, registrar, relato, on
               ) : null}
               <p className="text-sm text-ink-muted text-center" role="status" data-estado-fala>
                 {voz.ouvindo ? "Ouvindo. Toque para parar." : gravando ? `Gravando ${gravando} s. Toque para parar.`
-                  : voz.pode ? "Toque e fale o que foi feito." : gravarAudio ? (online ? "Grave o relato ou digite." : "Sem sinal: o áudio fica guardado no aparelho.") : "Digite o que foi feito."}
+                  : voz.pode ? "Toque e fale o que foi feito." : gravarAudio ? (online ? "Grave o relato ou digite." : "Sem sinal: o áudio fica guardado no celular.") : "Digite o que foi feito."}
               </p>
               {voz.aviso && <p className="text-sm text-atencao-texto text-center">{voz.aviso}</p>}
             </div>
@@ -268,7 +268,7 @@ function FolhaContar({ x, contexto, equipamentoId, online, registrar, relato, on
               {(audio || !online) && (
                 <button type="button" onClick={() => void guardar()} disabled={(!audio && texto.trim().length < 3) || !!gravando} data-guardar-relato
                   className={cn(BOTAO_GRANDE, "border border-surface-border bg-white text-ink disabled:text-ink-muted")}>
-                  Guardar no aparelho
+                  Guardar no celular
                 </button>
               )}
               {relato && (
@@ -282,7 +282,7 @@ function FolhaContar({ x, contexto, equipamentoId, online, registrar, relato, on
 
         {resultado && (
           <>
-            {semIa && <p className="text-sm text-ink-muted" data-sem-ia>Conferido pela regra do aparelho, sem a IA.</p>}
+            {semIa && <p className="text-sm text-ink-muted" data-sem-ia>Conferido pela regra do celular, sem a IA.</p>}
             {resultado.semEquipamento.map((p) => (
               <div key={p.chave} className="rounded-card border border-surface-border bg-white p-3 space-y-2" data-pergunta-equipamento>
                 <p className="text-sm font-semibold text-ink">{p.texto}</p>

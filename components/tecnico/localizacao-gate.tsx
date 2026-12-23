@@ -12,7 +12,7 @@ export type EstadoLoc = "verificando" | "ok" | "negada" | "sem-suporte";
 /**
  * B12 (auditoria 05/12): o estado depois de um erro do GPS. Só a permissão NEGADA trava de novo: depois da primeira
  * posição, a falta de sinal do GPS (casa de máquinas, subsolo: TIMEOUT) não tira o técnico do serviço — antes, a tela
- * inteira trocava para "Procurando sua localização…" no meio do trabalho, e o que estava aberto e digitado se perdia.
+ * inteira trocava para "Procurando a localização…" no meio do trabalho, e o que estava aberto e digitado se perdia.
  */
 export function estadoAposErroGps(negada: boolean, jaTevePosicao: boolean): EstadoLoc {
   if (negada) return "negada";
@@ -45,9 +45,9 @@ export const COMO_LIBERAR_LOCALIZACAO = "No Android: toque no cadeado da barra d
 
 /** Os rótulos da trava: os mesmos do passo Localização do primeiro acesso ("Bloqueada", "Tentar de novo") */
 export function textoTravaLocalizacao(estado: EstadoLoc): { titulo: string; botao: string | null; texto: string | null } {
-  if (estado === "sem-suporte") return { titulo: "Localização indisponível", botao: null, texto: "Este aparelho não informa a localização. Use um celular com GPS." };
+  if (estado === "sem-suporte") return { titulo: "Localização indisponível", botao: null, texto: "Este celular não informa a localização. Use um celular com GPS." };
   if (estado === "negada") return { titulo: "Localização bloqueada", botao: "Tentar de novo", texto: null };
-  return { titulo: "Procurando sua localização…", botao: "Permitir localização", texto: null };
+  return { titulo: "Procurando a localização…", botao: "Permitir localização", texto: null };
 }
 
 /**
