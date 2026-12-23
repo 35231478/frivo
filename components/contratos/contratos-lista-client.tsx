@@ -26,7 +26,6 @@ import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-li
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { progressoDaVigencia, textoRestante } from "@/lib/contratos/termino";
-import { useDestravarNavegacao } from "@/components/listagem/use-destravar-navegacao";
 
 interface ContratoView {
   id: string; numero: string; cliente: string; clienteLogo: string | null; periodicidade: string; valorMensal: number | null;
@@ -91,7 +90,6 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
   const [buscaLocal, setBuscaLocal] = useState(get("busca"));
 
   const [pendente, startTransition] = useTransition();
-  useDestravarNavegacao(pendente);
   /** Muda a URL; qualquer filtro novo volta para a página 1 (só a paginação mantém a página). */
   function setParams(updates: Record<string, string | null>, manterPagina = false) {
     const novo = new URLSearchParams(sp.toString());

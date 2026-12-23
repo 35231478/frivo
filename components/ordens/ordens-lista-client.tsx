@@ -41,7 +41,6 @@ import { DICA_FILTRO_AGUARDANDO, DICA_FILTRO_CONFERIR } from "@/lib/pedido-clien
 import { PLANILHA } from "@/lib/planilha";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
-import { useDestravarNavegacao } from "@/components/listagem/use-destravar-navegacao";
 
 interface TecnicoView { id: string; nome: string; avatar: string | null }
 interface OrdemView {
@@ -214,7 +213,6 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   const [buscaLocal, setBuscaLocal] = useState(get("busca"));
 
   const [pendente, startTransition] = useTransition();
-  useDestravarNavegacao(pendente);
   /** Muda a URL; qualquer filtro novo volta para a página 1 (só a paginação mantém a página). */
   function setParams(updates: Record<string, string | null>, manterPagina = false) {
     const novo = new URLSearchParams(sp.toString());
