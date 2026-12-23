@@ -31,6 +31,8 @@ vi.mock("@/lib/prisma", async () => {
   return {
     prisma: criarPrisma(db, {
       notaCompra: (n, T) => ({
+        // A tela da nota olha a nota recebida ligada (cancelada, conta vinculada); aqui não há nenhuma
+        notasRecebidas: [],
         criadoEm: n.criadoEm ?? new Date("2026-11-05T12:00:00Z"),
         fornecedor: por(T, "fornecedor", n.fornecedorId),
         categoria: por(T, "categoriaFinanceira", n.categoriaId),
