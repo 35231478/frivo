@@ -102,7 +102,7 @@ describe.skipIf(!URL_PG)("Nova OS: equipamentos do cliente (resumo) e datas na c
     const a = r.json.find((e: any) => e.id === "eqA");
     expect(a).toEqual({
       id: "eqA", nome: "Split Recepção", marca: "Daikin", modelo: "FTXS", capacidade: "12.000 BTU/h", potencia: null, patrimonio: "AC-01",
-      setor: "Térreo", localizacao: null, ativo: true, unidadeId: "un1", unidade: { id: "un1", nome: "Matriz" }, tipoEquipamento: { id: "te1", nome: "Split Hi-Wall" },
+      setor: "Térreo", localizacao: null, numeroSerie: null, tipo: "AR_CONDICIONADO_SPLIT", ativo: true, unidadeId: "un1", unidade: { id: "un1", nome: "Matriz" }, tipoEquipamento: { id: "te1", nome: "Split Hi-Wall" },
     });
     expect(r.json.find((e: any) => e.id === "eqB").unidade).toEqual({ id: "un2", nome: "Anexo — Bloco B" });
     expect(r.json.every((e: any) => !("fotos" in e))).toBe(true);

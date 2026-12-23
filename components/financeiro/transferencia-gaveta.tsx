@@ -13,7 +13,7 @@ import { toast } from "@/components/ui/avisos";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { formatarMoeda } from "@/lib/utils";
 import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
-import { MSG_DATA, MSG_DATA_FUTURA, MSG_DESCRICAO, MSG_DESTINO, MSG_MESMA_CONTA, MSG_ORIGEM, MSG_VALOR } from "@/lib/financeiro/transferencias";
+import { descricaoDaTransferencia, MSG_DATA, MSG_DATA_FUTURA, MSG_DESCRICAO, MSG_DESTINO, MSG_MESMA_CONTA, MSG_ORIGEM, MSG_VALOR } from "@/lib/financeiro/transferencias";
 
 /** Uma conta da empresa para a transferência: o nome, se está ativa e o saldo de hoje (Parte 1) */
 export interface ContaTransferencia { id: string; nome: string; ativo: boolean; saldo: number }
@@ -26,7 +26,8 @@ const valorParaTexto = (v: number | null) => (v === null ? "" : v.toLocaleString
  * A gaveta da transferência entre contas (docs/fluxo-extrato/proposta.md, Parte 3), a mesma para criar (Nova ▾ do
  * extrato) e editar (a linha da transferência). Os campos e a ordem do Conta Azul: conta de origem, conta de destino,
  * descrição, data da transferência e valor. Embaixo de cada conta, o saldo dela hoje.
- * `editarId` abre a transferência gravada; sem ele, uma nova, com a data de hoje.
+ * `editarId` abre a transferência gravada; sem ele, uma nova, com a data de hoje e a descrição escrita a partir das contas
+ * escolhidas, até a pessoa escrever a dela.
  */
 export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, inicial }: {
   aberto: boolean;
@@ -69,6 +70,17 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
   }, [aberto, editarId]);
 
   const mudar = <K extends keyof Dados>(k: K, v: Dados[K]) => { setF((a) => ({ ...a, [k]: v })); setAlterado(true); };
+
+  /** Escolher a conta escreve a descrição da nova, enquanto ela estiver vazia ou for a que a gaveta escreveu */
+  const mudarConta = (campo: "contaOrigemId" | "contaDestinoId", v: string) => {
+    const nome = (id: string) => contas.find((c) => c.id === id)?.nome;
+    setF((a) => {
+      const n = { ...a, [campo]: v };
+      const automatica = !editando && (!a.descricao.trim() || a.descricao === descricaoDaTransferencia(nome(a.contaOrigemId), nome(a.contaDestinoId)));
+      return automatica ? { ...n, descricao: descricaoDaTransferencia(nome(n.contaOrigemId), nome(n.contaDestinoId)) } : n;
+    });
+    setAlterado(true);
+  };
 
   // As ativas; a inativa só quando já está nesta transferência (editar não a troca sozinho)
   const opcoes = (campo: "contaOrigemId" | "contaDestinoId") =>
@@ -118,7 +130,7 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Conta de origem" required name="contaOrigemId">
               <div className="space-y-1">
-                <Select value={f.contaOrigemId} onChange={(e) => mudar("contaOrigemId", e.target.value)} aria-label="Conta de origem" disabled={carregando} data-campo-origem>
+                <Select value={f.contaOrigemId} onChange={(e) => mudarConta("contaOrigemId", e.target.value)} aria-label="Conta de origem" disabled={carregando} data-campo-origem>
                   <option value="">Escolha a conta</option>
                   {opcoes("contaOrigemId").map((c) => <option key={c.id} value={c.id}>{c.ativo ? c.nome : `${c.nome} (inativa)`}</option>)}
                 </Select>
@@ -127,7 +139,7 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, 
             </FormField>
             <FormField label="Conta de destino" required name="contaDestinoId">
               <div className="space-y-1">
-                <Select value={f.contaDestinoId} onChange={(e) => mudar("contaDestinoId", e.target.value)} aria-label="Conta de destino" disabled={carregando} data-campo-destino>
+                <Select value={f.contaDestinoId} onChange={(e) => mudarConta("contaDestinoId", e.target.value)} aria-label="Conta de destino" disabled={carregando} data-campo-destino>
                   <option value="">Escolha a conta</option>
                   {opcoes("contaDestinoId").filter((c) => c.id !== f.contaOrigemId).map((c) => <option key={c.id} value={c.id}>{c.ativo ? c.nome : `${c.nome} (inativa)`}</option>)}
                 </Select>

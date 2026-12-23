@@ -1,0 +1,122 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Copy, MessageCircle, Send } from "lucide-react";
+import { CampoArt } from "@/components/arts/campo-art";
+import type { RtOpcao } from "@/components/arts/form-art";
+import { abaPendente } from "@/components/orcamento/envio-proposta";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
+import { FormField, FormGrid } from "@/components/ui/form-field";
+import { Select } from "@/components/ui/select";
+import { andamentoDosPlanos, type LocalDoContrato } from "@/lib/pmoc-do-contrato";
+
+/**
+ * PMOC do zero: publicar todos os rascunhos do contrato (a ART e o RT, se faltarem, informados uma vez só) e pedir a
+ * assinatura do cliente por um link que vale para todos os planos. Na proposta convertida e na aba do contrato.
+ */
+export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId: string; clienteId: string; locais: LocalDoContrato[] }) {
+  const router = useRouter();
+  const { rascunhos, publicados, faltaArt, faltaRt, semAssinatura } = andamentoDosPlanos(locais);
+  const [art, setArt] = useState<{ id: string | null; numero: string | null }>({ id: null, numero: null });
+  const [rt, setRt] = useState("");
+  const [rts, setRts] = useState<RtOpcao[] | null>(null);
+  const [feitos, setFeitos] = useState<number | null>(null);
+  const [falhas, setFalhas] = useState<{ nome: string; erro: string }[]>([]);
+  const [erro, setErro] = useState("");
+  const [pedindo, setPedindo] = useState<"LINK" | "WHATSAPP" | null>(null);
+  const ocupado = useRef(false);
+
+  async function carregarRts() {
+    if (rts) return;
+    const r = await fetch("/api/arts?rts=1").catch(() => null);
+    setRts(r?.ok ? await r.json() : []);
+  }
+
+  async function publicar() {
+    if (ocupado.current) return;
+    setErro(""); setFalhas([]);
+    if (faltaArt && !art.id) { setErro("Informe a ART para publicar."); return; }
+    if (faltaRt && !rt) { setErro("Informe o responsável técnico para publicar."); return; }
+    ocupado.current = true;
+    try {
+      const n = rascunhos.length;
+      if (!(await confirmar({ mensagem: `${n === 1 ? "Publicar o plano" : `Publicar os ${n} planos`}? As OS do cronograma são geradas na agenda.`, confirmarTexto: "Publicar" }))) return;
+      setFeitos(0);
+      const c = await fetch("/api/pmocs/do-contrato/completar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoId, artId: art.id, responsavelTecnicoId: rt || null }) });
+      if (!c.ok) { setErro((await c.json().catch(() => ({}))).erro ?? "Não foi possível publicar os planos."); return; }
+      // Um de cada vez: 50 locais não estouram o tempo do pedido, e o que falhar não segura os outros
+      let ok = 0, os = 0; const ruins: { nome: string; erro: string }[] = [];
+      for (const [i, p] of rascunhos.entries()) {
+        const r = await fetch("/api/pmocs/do-contrato/publicar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pmocId: p.id }) }).catch(() => null);
+        const d = await r?.json().catch(() => ({})) ?? {};
+        if (r?.ok) { ok++; os += d.osGeradas ?? 0; } else ruins.push({ nome: p.nome, erro: d.erro ?? "Erro de conexão." });
+        setFeitos(i + 1);
+      }
+      setFalhas(ruins);
+      if (ok) toast(`${ok === 1 ? "1 plano publicado" : `${ok} planos publicados`}, ${os === 1 ? "1 OS gerada" : `${os} OS geradas`}.`);
+      router.refresh();
+    } catch { setErro("Erro de conexão."); } finally { ocupado.current = false; setFeitos(null); }
+  }
+
+  async function assinatura(canal: "LINK" | "WHATSAPP") {
+    if (ocupado.current) return;
+    ocupado.current = true; setErro(""); setPedindo(canal);
+    const aba = canal === "WHATSAPP" ? abaPendente() : null; // abre já no clique: depois da espera, o navegador bloquearia
+    try {
+      const r = await fetch("/api/pmocs/do-contrato/assinatura", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoId }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { aba?.fechar(); setErro(d.erro ?? "Não foi possível gerar o link."); return; }
+      if (aba) { aba.ir(d.whatsappUrl); toast(d.para ? `Conversa aberta com ${d.para}.` : "WhatsApp aberto: escolha o contato do cliente.", d.para ? "sucesso" : "info"); return; }
+      try { await navigator.clipboard.writeText(d.url); toast("Link copiado."); } catch { setErro(`Copie o link: ${d.url}`); }
+    } catch { aba?.fechar(); setErro("Erro de conexão."); } finally { ocupado.current = false; setPedindo(null); }
+  }
+
+  if (!rascunhos.length && !semAssinatura.length) return null;
+  const n = rascunhos.length;
+  return (
+    <div className="space-y-3 rounded-lg border border-surface-border bg-surface-alt p-3" data-publicar-e-assinar>
+      {n > 0 && (
+        <div className="space-y-3" data-publicar-planos={n}>
+          {(faltaArt || faltaRt) && (
+            <FormGrid cols={2}>
+              {faltaArt && (
+                <FormField label="ART" required dica="Uma vez só: vai para o contrato e para todos os planos que ainda estão sem ART.">
+                  <div><CampoArt clienteId={clienteId} artId={art.id} onChange={(id, numero) => setArt({ id, numero })} /></div>
+                </FormField>
+              )}
+              {faltaRt && (
+                <FormField label="Responsável técnico" required dica="Uma vez só: vai para o contrato e para todos os planos que ainda estão sem.">
+                  <Select value={rt} onChange={(e) => setRt(e.target.value)} onFocus={() => void carregarRts()} onPointerDown={() => void carregarRts()} placeholder="Selecione..." data-rt-dos-planos>
+                    {(rts ?? []).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                  </Select>
+                </FormField>
+              )}
+            </FormGrid>
+          )}
+          <Button type="button" variant="primary" loading={feitos !== null} onClick={() => void publicar()} data-publicar-todos>
+            <Send className="h-4 w-4" aria-hidden /> {feitos !== null ? `Publicando ${Math.min(feitos + 1, n)} de ${n}` : n === 1 ? "Publicar o plano" : `Publicar os ${n} planos`}
+          </Button>
+        </div>
+      )}
+      {falhas.length > 0 && (
+        <ul className="space-y-1 text-sm text-atrasado-texto" role="alert" data-falhas-publicar={falhas.length}>
+          {falhas.map((f) => <li key={f.nome}><span className="font-medium">{f.nome}:</span> {f.erro}</li>)}
+        </ul>
+      )}
+      {semAssinatura.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" data-pedir-assinatura={semAssinatura.length}>
+          <span className="flex items-center gap-1 text-sm text-ink">
+            {semAssinatura.length === publicados.length ? "Assinatura do cliente pendente" : `Assinatura pendente em ${semAssinatura.length} de ${publicados.length}`}
+            <Dica rotulo="Assinatura do cliente" texto="Um link só para todos os planos publicados do contrato: o cliente confere os documentos e assina uma vez. Opcional; não substitui a assinatura no documento impresso." />
+          </span>
+          <Button type="button" size="sm" variant="secondary" loading={pedindo === "WHATSAPP"} disabled={!!pedindo} onClick={() => void assinatura("WHATSAPP")} data-assinatura-whatsapp><MessageCircle className="h-3.5 w-3.5" aria-hidden /> Enviar por WhatsApp</Button>
+          <Button type="button" size="sm" variant="secondary" loading={pedindo === "LINK"} disabled={!!pedindo} onClick={() => void assinatura("LINK")} data-assinatura-link><Copy className="h-3.5 w-3.5" aria-hidden /> Copiar link</Button>
+        </div>
+      )}
+      {erro && <p role="alert" className="break-words text-sm text-atrasado-texto" data-erro-publicar>{erro}</p>}
+    </div>
+  );
+}

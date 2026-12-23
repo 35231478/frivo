@@ -32,6 +32,7 @@ import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { ordemDosEquipamentos } from "@/lib/relatorio-os/resumo-equipamentos";
 import { semFormulariosPrivados } from "@/lib/relatorio-os/privados";
 import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { chavesPrivadas } from "@/lib/relatorio-os/privados-server";
 import { assinaturasDosFormularios, checklistDosFormularios, formulariosDasRespostas, fotosDosFormularios } from "@/lib/relatorio-os/formulario-lido";
 import { enderecoStr, type ClienteInfo, type ContratoInfo, type EmpresaInfo } from "@/components/relatorio/cabecalho-relatorio";
@@ -647,7 +648,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     assinaturas: {
       coletadas,
       responsavel: rtDoRelatorio(os),
-      clienteNome: os.cliente.nomeFantasia ?? os.cliente.nome,
+      clienteNome: nomeExibido(os.cliente),
     },
     envio: {
       email: os.cliente.emailsFaturamento?.[0] ?? os.cliente.email ?? null,

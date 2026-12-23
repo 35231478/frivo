@@ -228,7 +228,7 @@ function AvisoAparelho({ baixadoEm, doAparelho, onAtualizar, atualizando }: { ba
   return (
     <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
       {/* Sem sinal (ou servidor fora): diz que a lista é a que ficou guardada, e de que horas */}
-      <span data-origem={doAparelho && baixadoEm ? "aparelho" : undefined}>{baixadoEm ? `${doAparelho ? "Guardado no aparelho, atualizado" : "Atualizado"} às ${horaBaixada(baixadoEm)}` : ""}</span>
+      <span data-origem={doAparelho && baixadoEm ? "aparelho" : undefined}>{baixadoEm ? `${doAparelho ? "Guardado no celular, atualizado" : "Atualizado"} às ${horaBaixada(baixadoEm)}` : ""}</span>
       <button type="button" onClick={onAtualizar} disabled={atualizando} className="inline-flex items-center gap-1 font-semibold text-primary-700 px-2 py-1 touch-target">
         <RefreshCw className={cn("w-3.5 h-3.5", atualizando && "animate-spin")} aria-hidden /> Atualizar
       </button>
@@ -396,9 +396,10 @@ export function MeuDia() {
   useRestaurarRolagem(!!r);
   const cartao = (c: CartaoTela) => ({ c, fila, guardado: guardados.get(c.atividadeId), listaEm: r?.baixadoEm, comentariosNovos: comentarios.get(c.atividadeId) });
   return (
-    <div className="space-y-4 pb-20" data-vista="dia">
+    <div className="space-y-4 pb-4" data-vista="dia">
       <IndicadorPuxar puxado={puxar.puxado} atualizando={puxar.atualizando} />
-      <CabecalhoInicio contador={contador} />
+      {/* O "+" na linha do "Hoje": Nova OS, Escanear etiqueta e Lançar despesa. Nada flutua sobre os botões da lista */}
+      <CabecalhoInicio contador={contador} acao={d && d.tecnico && <BotaoMais atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />} />
       {depoisDoTitulo && <div className="empty:hidden [&>[data-atalho-checklist]]:mb-0">{depoisDoTitulo}</div>}
       {/* Só sem internet, com a lista velha ou com gravação que não subiu */}
       <AvisoConexaoInicio lista={r} onTentar={carregar} atualizando={atualizando} />
@@ -445,9 +446,6 @@ export function MeuDia() {
           {g.encerradas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
         </SecaoInicio>
       )}
-
-      {/* O "+" acima da barra de baixo: Escanear etiqueta e Lançar despesa (no lugar da fileira do topo) */}
-      {d && d.tecnico && <BotaoMais atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />}
     </div>
   );
 }
@@ -533,7 +531,7 @@ function FaixaSemana({ hoje, contagem, de, ate }: { hoje: string; contagem: Read
                 x.hoje ? "bg-primary-800 text-white" : x.os ? "text-ink active:bg-surface-alt" : "text-ink-subtle")}>
               <span className={cn("text-xs", x.hoje ? "text-white/80" : x.os ? "text-ink-muted" : "")}>{x.sigla}</span>
               <span className={cn("text-base", x.os || x.hoje ? "font-bold" : "font-medium")}>{x.numero}</span>
-              <span className={cn("text-[11px] font-semibold", x.hoje ? "text-white/80" : "text-ink-muted")}>{x.os ? `${x.os} OS` : " "}</span>
+              <span className={cn("text-xs font-semibold", x.hoje ? "text-white/80" : "text-ink-muted")}>{x.os ? `${x.os} OS` : " "}</span>
             </button>
           );
         })}
@@ -560,7 +558,7 @@ function DiasSemOs({ de, ate, dias, hoje }: { de: string; ate: string; dias: str
 /** A hora em que o trecho guardado desceu (o mesmo texto do cabeçalho), quando ele veio do aparelho */
 function GuardadoAs({ lista, ...dados }: { lista: { doAparelho: boolean; baixadoEm: number | null } } & Record<`data-${string}`, string | boolean | undefined>) {
   if (!lista.doAparelho || !lista.baixadoEm) return null;
-  return <p className="px-1 text-xs text-ink-muted" {...dados}>Guardado no aparelho, atualizado às {horaBaixada(lista.baixadoEm)}</p>;
+  return <p className="px-1 text-xs text-ink-muted" {...dados}>Guardado no celular, atualizado às {horaBaixada(lista.baixadoEm)}</p>;
 }
 
 /**

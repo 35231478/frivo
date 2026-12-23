@@ -208,11 +208,6 @@ const DEFINICOES = [
     href: "/financeiro/contas-financeiras",
   },
   {
-    id: "primeiraOs", titulo: "Primeira OS", descricao: "Cliente, local e equipamento podem ser cadastrados na própria OS.", opcional: true,
-    feita: (c) => (c.ordens ?? 0) > 0, itens: (c) => [{ rotulo: "Ordens de serviço", valor: c.ordens ?? 0 }],
-    href: "/ordens", novo: { href: "/ordens/nova", rotulo: "Nova OS" },
-  },
-  {
     // Opcional: a MUDANÇA DE SISTEMA (Conta Azul e parecidos) — as planilhas nesta ordem, porque cada uma usa as anteriores:
     // as contas com o saldo inicial, o plano de categorias, os centros, os fornecedores e só então as contas lançadas
     id: "financeiro", titulo: "Financeiro do sistema anterior", descricao: "Contas com o saldo inicial, categorias, centros de custo, fornecedores e as contas a receber e a pagar.",
@@ -229,6 +224,11 @@ const DEFINICOES = [
     ],
     importacoes: ["contas-bancarias", "categorias-financeiras", "centros-custo", "fornecedores", "receitas", "despesas"], href: "/financeiro/contas-financeiras",
     nota: "Importe nesta ordem: cada planilha usa as anteriores. Os clientes vêm antes, na etapa de clientes. A planilha de pessoas do sistema anterior serve para clientes e para fornecedores: a coluna perfil decide quem entra em cada uma.",
+  },
+  {
+    id: "primeiraOs", titulo: "Primeira OS", descricao: "Cliente, local e equipamento podem ser cadastrados na própria OS.", opcional: true,
+    feita: (c) => (c.ordens ?? 0) > 0, itens: (c) => [{ rotulo: "Ordens de serviço", valor: c.ordens ?? 0 }],
+    href: "/ordens", novo: { href: "/ordens/nova", rotulo: "Nova OS" },
   },
 ] as const satisfies readonly DefinicaoEtapa[];
 

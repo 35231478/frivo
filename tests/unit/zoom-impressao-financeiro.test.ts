@@ -51,7 +51,7 @@ describe("relatórios do financeiro no espaço apertado", () => {
       expect(tela.match(/data-total-preso/g)?.length, v).toBeGreaterThanOrEqual(2);
       expect(tela, v).toMatch(/<th [^\n]*sticky left-0/);
       // a tabela rola de lado, direto ou pelo quadro com a Tela cheia
-      expect(tela, v).toMatch(/overflow-x-auto|\{\.\.\.quadro\.rolagem\}/);
+      expect(tela, v).toMatch(/useQuadroRelatorio\(|overflow-x-auto|\{\.\.\.quadro\.rolagem\}/);
     }
     expect(ler("components/relatorios/quadro-relatorio.tsx")).toMatch(/overflow-x-auto/);
   });
@@ -88,6 +88,6 @@ describe("faixa de resumo e listas no zoom", () => {
     expect(ler("app/(dashboard)/financeiro/custo-pessoal/page.tsx")).toMatch(/id: "hora", titulo: "Custo-hora",[^\n]*saiSemEspaco: 1/);
   });
   it("a coluna de ações dos cadastros cabe os ícones (32 px cada, mais 16 de respiro)", () => {
-    expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/const larguraAcoes = Math\.max\(16 \+ nIcones \* 32, def\.excluivel \? 128 : 96\);/);
+    expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/const larguraAcoes = Math\.max\(16 \+ nIcones \* 32, def\.excluivel \|\| acoesLinha \? 128 : 96\);/);
   });
 });

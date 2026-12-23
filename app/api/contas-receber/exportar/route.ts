@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { lerNaOrdem } from "@/lib/exportacao/lista-inteira";
 import { paramsDe } from "@/lib/listagem";
 import { statusVisualReceber } from "@/lib/financeiro-status";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
@@ -16,6 +17,7 @@ import { ROTULO_ORIGEM_FILTRO, origemFiltroDaConta } from "@/lib/financeiro/list
 import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 /**
  * As colunas da planilha. As de antes ficam no mesmo lugar (quem já importa a planilha não quebra); as que a lista
@@ -106,8 +108,8 @@ export async function GET(req: NextRequest) {
     });
     linhas.push([
       c.numero,
-      c.cliente.nomeFantasia ?? c.cliente.nome,
-      documentoCsv(c.clienteCnpj ?? c.cliente.cpfCnpj),
+      c.cliente ? nomeDoCliente(c.cliente) : "",
+      documentoCsv(c.clienteCnpj ?? c.cliente?.cpfCnpj ?? null),
       c.descricao,
       categoriaDaConta({ categoriaId: c.categoriaId, categoria: c.categoria }, categorias)?.nome ?? "",
       data(c.dataVencimento),

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { faturamentoDaOrigem, orcamentoJaFaturado, travarParaFaturar } from "@/lib/faturamento-os";
 import { aFaturar, chaveMesBR } from "@/lib/financeiro/a-faturar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
-import { diaCivilPassou, hojeDiaCivil, inicioMesDiaCivil, partesBR } from "@/lib/fuso";
+import { diaCivilPassou, diaCivilUTC, hojeDiaCivil, inicioMesDiaCivil, partesBR } from "@/lib/fuso";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { condVencidaSemAviso, whereListaPagar, whereListaReceber } from "@/lib/listas/filtros";
 import { filtrosPainel } from "@/lib/financeiro/painel-links";
@@ -199,7 +199,7 @@ async function repartirPorContrato(
           // PR2: a classificação e o pagamento do contrato (sem categoria no contrato, a padrão)
           ...camposDaCobranca(ct, ct.categoriaId ? null : await categoriaPadraoId(tx, m.empresaId, "CONTRATO")),
           ...(ocupada
-            ? { numero: await proximoNumeroContaReceber(m.empresaId, tx) }
+            ? { numero: await proximoNumeroContaReceber(m.empresaId, tx), dataCompetencia: competenciaDaFatura(m) }
             : { contratoId: id, refAno: ano, refMes: mes, numero: `${ct.numero}/${ano}${mm}` }),
         },
       });
@@ -223,6 +223,16 @@ async function repartirPorContrato(
   }
   await absorverPrevisoes(tx, m, alvos[0].conta, previsoes);
   return tx.contaReceber.findUnique({ where: { id: alvos[0].conta.id } });
+}
+
+/**
+ * A competência da cobrança que não ocupa o mês de um contrato (fatura avulsa, Adicional): o mês da fatura, no dia em que
+ * ela é gerada; fatura de outro mês, no último dia dele. Sem isto a DRE e a Margem usavam o vencimento, e o serviço de
+ * dezembro que vence em janeiro virava receita de janeiro, longe do custo dele.
+ */
+export function competenciaDaFatura(m: { mes: number | null; ano: number | null }, hoje: Date = hojeDiaCivil()): Date {
+  if (!m.mes || !m.ano || (hoje.getUTCFullYear() === m.ano && hoje.getUTCMonth() + 1 === m.mes)) return hoje;
+  return diaCivilUTC(m.ano, m.mes, 0);
 }
 
 async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
@@ -312,7 +322,10 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
     const [adotada] = previsoes;
     const conta = await tx.contaReceber.update({
       where: { id: adotada.id },
-      data: { medicaoId: medicao.id, status, valor, dataVencimento: medicao.dataVencimento ?? adotada.dataVencimento },
+      data: {
+        medicaoId: medicao.id, status, valor, dataVencimento: medicao.dataVencimento ?? adotada.dataVencimento,
+        ...(!adotada.dataCompetencia && !(adotada.refMes && adotada.refAno) && { dataCompetencia: competenciaDaFatura(medicao) }),
+      },
     });
     await tx.contaReceberEvento.create({
       data: {
@@ -351,6 +364,7 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
       contratoId: medicao.contratoId ?? null,
       refMes: ocupaMes ? medicao.mes : null,
       refAno: ocupaMes ? medicao.ano : null,
+      dataCompetencia: ocupaMes ? null : competenciaDaFatura(medicao),
       numero,
       descricao: medicao.descricao || `Medição ${medicao.numero}`,
       valor,

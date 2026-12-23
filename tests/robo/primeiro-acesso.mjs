@@ -150,9 +150,9 @@ async function jornada(nav, base, o) {
     const p = e.p;
     await e.menu(p, "/configuracoes?aba=empresa&secao=empresa", "dados-da-empresa", p.locator('[name="cep"]'));
     if (await p.locator('[name="cep"]').first().inputValue()) return;
-    if (await e.tem(p.locator("[data-consultar-cnpj-empresa]"))) {
-      await e.clicar(p.locator("[data-consultar-cnpj-empresa]"));
-      await e.esperar(() => p.locator("[data-nota-cnpj-empresa]").waitFor());
+    if (await e.tem(p.locator("[data-buscar-cnpj]"))) {
+      await e.clicar(p.locator("[data-buscar-cnpj]"));
+      await e.esperar(() => p.waitForFunction(() => document.querySelector('[name="cep"]')?.value));
       await e.clicar(p.locator("[data-salvar-empresa]"));
       await p.waitForTimeout(1500);
       return;

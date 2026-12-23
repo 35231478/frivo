@@ -2,10 +2,9 @@
 /**
  * Conciliação bancária, PR3 — Revisar valores na janela Pesquisar lançamento (DOM de verdade) e as regras puras
  * (lib/financeiro/conciliacao):
- *  - com diferença e uma conta em aberto escolhida, aparecem os ajustes que fecham (juros a mais; desconto, tarifa ou
- *    parcial a menos); Conciliar só acende com um escolhido e manda o ajuste;
- *  - sem conta em aberto, só a dica; com a diferença zerada, sem painel e sem ajuste no corpo;
- *  - trocar a seleção limpa o ajuste;
+ *  - Revisar valores mostra cada escolhido com juros, multa, desconto, tarifa e baixa parcial, vários de uma vez;
+ *  - Conciliar só acende com a diferença zerada; sem conta em aberto, Revisar valores fica apagado;
+ *  - todas as contas, filtros, ordem, marcar todos, o que veio de outra conta e quem não pode lançar;
  *  - na 390, Lançamentos arquivados vira cartão (a tabela fica para sm+).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +13,7 @@ import path from "node:path";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
-  ajustesPossiveis, MSG_REVISAR, partesDaBaixa, revisaoDaBusca, textoDoAjuste, type CandidatoFrivo, type LinhaBanco,
+  ajustesPossiveis, partesDaBaixa, revisaoDaBusca, textoDoAjuste, type CandidatoFrivo, type LinhaBanco,
 } from "@/lib/financeiro/conciliacao";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -98,9 +97,9 @@ afterEach(() => { act(() => root.unmount()); caixa.remove(); vi.unstubAllGlobals
 
 const esperar = async (ms = 0) => { for (let i = 0; i < 5; i++) await act(async () => { await new Promise((r) => setTimeout(r, ms)); }); };
 const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
-async function abrir(valor: number, onConciliado = vi.fn()) {
+async function abrir(valor: number, onConciliado = vi.fn(), podeLancar = { entrada: true, saida: true }) {
   await act(async () => {
-    root.render(createElement(BuscarLancamento, { linha: linha(valor), conta: { id: "c1", nome: "Itaú" }, hoje: "2026-12-10", onFechar: vi.fn(), onConciliado }));
+    root.render(createElement(BuscarLancamento, { linha: linha(valor), conta: { id: "c1", nome: "Itaú" }, hoje: "2026-12-10", podeLancar, onFechar: vi.fn(), onConciliado }));
   });
   await esperar(60); // a busca espera 250 ms depois de digitar
   return onConciliado;
@@ -109,51 +108,109 @@ const clicar = async (el: HTMLElement) => { await act(async () => { el.click(); 
 const escolher = (chave: string) => clicar($<HTMLInputElement>(`table [data-candidato="${chave}"] input[type=checkbox]`)!);
 const conciliarBtn = () => $<HTMLButtonElement>("[data-buscar-conciliar]")!;
 const texto = (sel: string) => $(sel)!.textContent!.replace(/\s/g, " ");
-const ajustes = () => [...document.querySelectorAll<HTMLElement>("[data-revisar-valores] [data-ajuste]")].map((e) => e.dataset.ajuste);
 
-describe("janela Pesquisar lançamento: Revisar valores", () => {
-  it("banco a mais (105 x 100): só juros e multa; Conciliar acende depois de escolher e manda o ajuste", async () => {
+const digitar = async (el: HTMLInputElement, v: string) => {
+  await act(async () => { el.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); el.blur(); });
+  await esperar();
+};
+const campoDe = (chave: string, k: string) => $<HTMLInputElement>(`[data-revisar="${chave}"] [data-revisar-campo="${k}"]`)!;
+
+describe("Pesquisar lançamento: Revisar valores", () => {
+  it("banco a mais (105 x 100): abre com a diferença em Juros; Conciliar manda a revisão do lançamento", async () => {
     const onConciliado = await abrir(105);
     expect(chamadas[0].url).toMatch(/\/buscar\?/);
     await escolher("cr:c1");
-    expect(ajustes()).toEqual(["JUROS"]);
-    expect(texto("[data-revisar-valores]")).toContain("R$ 5,00 a mais entram como juros e multa");
     expect(conciliarBtn().disabled).toBe(true);
-    await clicar($<HTMLInputElement>('[data-ajuste="JUROS"] input')!);
+    await clicar($("[data-abrir-revisar]")!);
+    expect(texto("[data-diferenca]")).toBe("R$ 0,00");
     expect(conciliarBtn().disabled).toBe(false);
     await clicar(conciliarBtn());
-    expect(chamadas.at(-1)).toMatchObject({ metodo: "POST", url: "/api/financeiro/conciliacao/i1/conciliar", corpo: { chaves: ["cr:c1"], ajuste: "JUROS" } });
+    expect(chamadas.at(-1)).toMatchObject({ metodo: "POST", url: "/api/financeiro/conciliacao/i1/conciliar" });
+    expect(chamadas.at(-1)!.corpo).toEqual({ chaves: ["cr:c1"], revisoes: [{ chave: "cr:c1", juros: 5, multa: null, desconto: null, tarifa: null, parcial: null }] });
     expect(onConciliado).toHaveBeenCalled();
   });
 
-  it("banco a menos (90 x 100): desconto, tarifa e parcial com o que fica em aberto; trocar a seleção limpa o ajuste", async () => {
-    await abrir(90);
-    await escolher("cr:c1");
-    expect(ajustes()).toEqual(["DESCONTO", "TARIFA", "PARCIAL"]);
-    expect(texto('[data-ajuste="PARCIAL"]')).toContain("R$ 10,00 ficam em aberto na conta");
-    await clicar($<HTMLInputElement>('[data-ajuste="PARCIAL"] input')!);
+  it("dois em aberto de uma vez: desconto num e tarifa no outro; trocar a seleção limpa a revisão", async () => {
+    candidatos = [ABERTA, cand({ chave: "cr:c2", descricao: "Serviço R-2", valor: 50 })];
+    await abrir(135);
+    await escolher("cr:c1"); await escolher("cr:c2");
+    await clicar($("[data-abrir-revisar]")!);
+    expect(document.querySelectorAll("[data-revisar]")).toHaveLength(2);
+    await digitar(campoDe("cr:c1", "desconto"), "10,00");
+    expect(conciliarBtn().disabled).toBe(true);
+    await digitar(campoDe("cr:c2", "tarifa"), "5,00");
+    expect(texto('[data-revisar="cr:c1"] [data-no-banco]')).toBe("R$ 90,00");
     expect(conciliarBtn().disabled).toBe(false);
-    await escolher("r:rc9"); // 90 = 30 + 60 da conta: a revisão muda e o ajuste escolhido sai
-    expect($<HTMLInputElement>('[data-ajuste="PARCIAL"] input')!.checked).toBe(false);
-    expect(conciliarBtn().disabled).toBe(true);
+    await clicar(conciliarBtn());
+    expect(chamadas.at(-1)!.corpo.revisoes).toEqual([
+      { chave: "cr:c1", juros: null, multa: null, desconto: 10, tarifa: null, parcial: null },
+      { chave: "cr:c2", juros: null, multa: null, desconto: null, tarifa: 5, parcial: null },
+    ]);
+    await clicar($("[data-buscar-voltar]")!);
+    await escolher("cr:c2");
+    expect(texto("[data-selecionado]")).toBe("R$ 100,00");
   });
 
-  it("sem conta em aberto entre os escolhidos: só a dica, sem painel", async () => {
+  it("sem conta em aberto entre os escolhidos, Revisar valores fica apagado com a explicação", async () => {
     await abrir(90);
     await escolher("r:rc9");
-    expect($("[data-revisar-valores]")).toBeNull();
-    expect($("[data-dica-revisar]")!.textContent).toBe(MSG_REVISAR.dica);
-    expect(conciliarBtn().disabled).toBe(true);
+    const b = $<HTMLButtonElement>("[data-abrir-revisar]")!;
+    expect([b.disabled, b.title]).toEqual([true, "Escolha uma conta em aberto."]);
   });
 
-  it("diferença zerada: sem painel, Conciliar acende e o corpo não leva ajuste", async () => {
+  it("diferença zerada: Conciliar acende e o corpo leva só as chaves; marcar todos escolhe a lista inteira", async () => {
     await abrir(130);
-    await escolher("cr:c1");
-    await escolher("r:rc9");
-    expect($("[data-revisar-valores]")).toBeNull();
+    await clicar($("[data-buscar-todos]")!);
     expect(conciliarBtn().disabled).toBe(false);
     await clicar(conciliarBtn());
     expect(chamadas.at(-1)!.corpo).toEqual({ chaves: ["cr:c1", "r:rc9"] });
+  });
+});
+
+describe("Pesquisar lançamento: todas as contas, filtros e ordem", () => {
+  it("vem com 3 dias antes e depois, em todas as contas; Mais filtros muda o tipo e Limpar filtros volta", async () => {
+    await abrir(130);
+    const u = new URL(chamadas[0].url, "http://x");
+    expect(Object.fromEntries(u.searchParams)).toEqual({ de: "2026-12-02", ate: "2026-12-08", q: "", conta: "", situacao: "" });
+    expect($("[data-limpar-filtros]")).toBeNull();
+    await clicar($("[data-mais-filtros]")!);
+    await clicar($('[data-situacao="BAIXADO"]')!);
+    await esperar(60);
+    expect(chamadas.at(-1)!.url).toContain("situacao=BAIXADO");
+    await clicar($("[data-limpar-filtros]")!);
+    await esperar(60);
+    expect(chamadas.at(-1)!.url).toMatch(/situacao=$/);
+  });
+
+  it("o que está em outra conta leva o aviso e a chave trazerDeOutraConta; o escolhido fica mesmo se o filtro o esconde", async () => {
+    candidatos = [cand({ chave: "r:rc2", origem: "RECEBIMENTO", contaBancariaId: "c2", contaNome: "Bradesco" })];
+    await abrir(100);
+    await escolher("r:rc2");
+    expect(texto("[data-aviso-outra-conta]")).toBe("1 lançamento passa para a conta Itaú ao conciliar.");
+    candidatos = [];
+    await clicar($("[data-mais-filtros]")!);
+    await clicar($('[data-situacao="ABERTO"]')!);
+    await esperar(60);
+    expect($("[data-buscar-vazio]")).not.toBeNull();
+    await clicar(conciliarBtn());
+    expect(chamadas.at(-1)!.corpo).toEqual({ chaves: ["r:rc2"], trazerDeOutraConta: true });
+  });
+
+  it("sem o poder de lançar: a conta em aberto e a de outra conta não se escolhem", async () => {
+    candidatos = [ABERTA, RECEBIDO, cand({ chave: "r:rc2", origem: "RECEBIMENTO", contaBancariaId: "c2" })];
+    await abrir(130, vi.fn(), { entrada: false, saida: true });
+    const trava = (k: string) => $<HTMLInputElement>(`table [data-candidato="${k}"] input`)!.disabled;
+    expect([trava("cr:c1"), trava("r:rc9"), trava("r:rc2")]).toEqual([true, false, true]);
+    expect($<HTMLButtonElement>("[data-buscar-novo]")!.disabled).toBe(true);
+  });
+
+  it("o clique no título ordena pela coluna", async () => {
+    await abrir(130);
+    const ordem = () => [...document.querySelectorAll<HTMLElement>("table [data-candidato]")].map((e) => e.dataset.candidato);
+    await clicar($('[data-ordenar-por="valor"]')!);
+    expect(ordem()).toEqual(["r:rc9", "cr:c1"]);
+    await clicar($('[data-ordenar-por="valor"]')!);
+    expect(ordem()).toEqual(["cr:c1", "r:rc9"]);
   });
 });
 

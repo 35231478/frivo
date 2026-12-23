@@ -25,8 +25,14 @@ export const FILTRO_PARTE: Record<ParteFinanceira, ParamsLista> = {
 export const hrefReceber = (parte: ParteFinanceira) => hrefLista(LISTA_RECEBER, FILTRO_PARTE[parte]);
 export const hrefPagar = (parte: ParteFinanceira) => hrefLista(LISTA_PAGAR, FILTRO_PARTE[parte]);
 
-/** O faturado de um mês ("AAAA-MM"): o card Total do período da lista de contas a receber naquele mês */
-export const hrefFaturamentoMes = (mes: string) => hrefLista(LISTA_RECEBER, { mes, card: "TOTAL" });
+/**
+ * O que a barra de um mês ("AAAA-MM") do Gráfico de vendas abre. O gráfico soma pela data da venda (a competência), e
+ * a Visão de competência nas receitas soma igual: a barra e a lista dão o mesmo total (prova de 22/12: dezembro 74.235,80
+ * no gráfico abria a lista pelo vencimento, com 52.115,80). Quem não vê a competência (Financeiro › Fluxo de caixa)
+ * segue na lista de contas a receber do mês.
+ */
+export const hrefFaturamentoMes = (mes: string, naCompetencia = false) =>
+  naCompetencia ? `/financeiro/competencia?${new URLSearchParams({ mes, card: "RECEITAS" })}` : hrefLista(LISTA_RECEBER, { mes, card: "TOTAL" });
 
 /* ───────── Precisa da sua atenção (Painel operacional) ───────── */
 
@@ -60,8 +66,8 @@ export const HREF_NOVO: Record<ItemNovo, string> = {
   receber: "/financeiro/contas-receber/nova",
   pagar: "/financeiro/contas-pagar/nova",
 };
-/** O operacional cria OS, orçamento, cliente e contrato (como o "Novo registro" do Conta Azul); o financeiro, receita e despesa */
-export const NOVO_DO_PAINEL = { operacional: ["os", "orcamento", "cliente", "contrato"], financeiro: ["receber", "pagar"] } as const satisfies Record<string, readonly ItemNovo[]>;
+/** A transferência entre contas abre a gaveta ali mesmo (como no "Novo registro" do Conta Azul): não tem tela própria nem atalho */
+export type ItemDoPainel = ItemNovo | "transferencia";
 
 /**
  * O extrato só dos lançamentos sem conta financeira (o "(Em branco)" do extrato, `contas=branco`, CONTA_EM_BRANCO de
@@ -87,8 +93,9 @@ export function dataVencimento(data: string, hoje: string): string {
 /* ───────── Ocultar valores ───────── */
 
 /**
- * "Ocultar valores" (o olho do Conta Azul): esconde todo R$ da página. Guardado por usuário NESTE navegador, num cookie
- * (o servidor já desenha a página escondida, sem piscar o número): o valor é a lista dos usuários que esconderam.
+ * "Ocultar valores" (o olho do Conta Azul): esconde todo R$ da página. A escolha fica na conta da pessoa
+ * (lib/dashboard/preferencia-painel); este cookie é a reserva de quem escolheu antes: a lista dos usuários que
+ * esconderam neste navegador.
  */
 export const COOKIE_OCULTAR_VALORES = "frivo_ocultar_valores";
 export const VALOR_OCULTO = "R$ •••••";

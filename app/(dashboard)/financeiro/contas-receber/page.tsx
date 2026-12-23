@@ -1,3 +1,5 @@
+import { origemDaContaReceber } from "@/lib/financeiro/extrato-lancamento-server";
+import { hrefAnexoReceber } from "@/lib/financeiro/anexos-receber";
 import type { Metadata } from "next";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { adaptadorItau } from "@/lib/bancos/itau";
@@ -7,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { marcarContasReceberVencidas } from "@/lib/financeiro-server";
 import { CAMPO_CARD_RECEBER, CARD_SO_COBRANCAS, CARDS_PERIODO_RECEBER, condCardPeriodoReceber, condPeriodoVencimento, valorCardRecebidos, valorCardTotal } from "@/lib/listas/filtros";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContasReceberView, type ContaView, type ResumoReceber } from "@/components/financeiro/contas-receber-view";
@@ -17,6 +20,7 @@ import { emailDaEmpresaPronto } from "@/lib/financeiro/cobranca-email-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
 import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta, somaDoFiltroReceber } from "@/lib/financeiro/lista-receber-server";
 import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 export const metadata: Metadata = { title: "Contas a receber" };
 
@@ -102,6 +106,8 @@ export default async function ContasReceberPage({
           projeto: { select: { numero: true } },
           projetoMedicao: { select: { numero: true } },
           notasFiscais: { select: { status: true, numero: true } },
+          // O clipe da linha: o anexo da conta (o arquivo não vem)
+          anexos: { select: { id: true, nome: true }, orderBy: { criadoEm: "asc" } },
           // Rateio (PR 3): as categorias da conta, com nome e cor, e os centros de cada linha
           rateios: {
             orderBy: [{ ordem: "asc" }, { id: "asc" }],
@@ -161,14 +167,15 @@ export default async function ContasReceberPage({
     dataVencimento: c.dataVencimento ? c.dataVencimento.toISOString() : null,
     dataRecebimento: c.dataRecebimento ? c.dataRecebimento.toISOString() : null,
     status: c.status, banco: c.banco, formaPagamento: c.formaPagamento,
-    clienteId: c.cliente.id,
-    clienteNome: c.cliente.nomeFantasia ?? c.cliente.nome,
-    clienteCnpj: c.clienteCnpj ?? c.cliente.cpfCnpj,
-    clienteLogo: c.cliente.logo,
-    whatsapp: c.cliente.whatsappFaturamento ?? c.cliente.celular ?? c.cliente.telefone ?? null,
-    email: c.cliente.emailsFaturamento?.[0] ?? c.cliente.email ?? null,
+    clienteId: c.cliente?.id ?? "",
+    clienteNome: nomeDoCliente(c.cliente),
+    clienteCnpj: c.clienteCnpj ?? c.cliente?.cpfCnpj ?? null,
+    clienteLogo: c.cliente?.logo ?? null,
+    whatsapp: c.cliente?.whatsappFaturamento ?? c.cliente?.celular ?? c.cliente?.telefone ?? null,
+    email: c.cliente?.emailsFaturamento?.[0] ?? c.cliente?.email ?? null,
     notificacaoEnviadaEm: c.notificacaoEnviadaEm ? c.notificacaoEnviadaEm.toISOString() : null,
     boletoStatus: c.boletoStatus,
+    descontoAntecipado: c.descontoAntecipado == null ? null : Number(c.descontoAntecipado),
     boletoEmitidoEm: c.boletoEmitidoEm ? c.boletoEmitidoEm.toISOString() : null,
     boletoVencimento: c.boletoVencimento ? c.boletoVencimento.toISOString() : null,
     boletoLinhaDigitavel: c.boletoLinhaDigitavel,
@@ -185,6 +192,8 @@ export default async function ContasReceberPage({
     aguardandoPedido: o.medicao?.status === "AGUARDANDO_PC",
     medicaoNumero: o.medicao?.numero ?? null, medicaoAvulsa: o.medicao?.avulsa ?? false, orcamentoCodigo: o.orcamento?.codigo ?? null, contratoNumero: o.contrato?.numero ?? null,
     notas: o.notasFiscais,
+    origemFiltro: origemDaContaReceber(c),
+    anexos: c.anexos.map((a) => ({ nome: a.nome, href: hrefAnexoReceber(c.id, a.id) })),
     rateio: c.rateios.length ? c.rateios.map((r) => ({
       categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
       centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
@@ -196,12 +205,12 @@ export default async function ContasReceberPage({
   return (
     <ContasReceberView
       contas={view}
-      clientes={clientes.map((c) => ({ id: c.id, nome: c.nomeFantasia ?? c.nome }))}
+      clientes={clientes.map((c) => ({ id: c.id, nome: nomeExibido(c) }))}
       categorias={categorias}
       centros={centros}
       contasBancarias={contasBancarias}
       interAtivo={!!integracao?.ativo || await adaptadorItau.ativo(empresaId)}
-      remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave, emailAtivo } : undefined}
+      remetente={empresa ? { empresa: nomeExibido(empresa), pix: empresa.pixChave, emailAtivo } : undefined}
       contaPadraoId={contaPadraoId}
       resumo={resumo}
       total={total}

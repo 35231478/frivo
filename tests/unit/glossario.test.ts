@@ -40,7 +40,6 @@ describe("glossário único", () => {
  * depois do merge. O número é exato: limpou o arquivo, tire a linha daqui. Arquivo novo nesta lista, só com o motivo.
  */
 const PENDENTES: Record<string, { n: number; motivo: string }> = {
-  "lib/importacao/entidades.ts": { n: 5, motivo: "Exemplos e ajuda da planilha de importação com \"Gás\": o arquivo está no #1418 (aberto)." },
   "components/cadastros/editores/checklist-tipo.tsx": { n: 2, motivo: "\"Gás do equipamento\" nas faixas sugeridas: linhas coladas às do #1404 (aberto)." },
   "app/api/tecnico/atividades/[atividadeId]/etiqueta/route.ts": { n: 1, motivo: "\"app do técnico\" no registro de erro: linha colada à do #1404 (aberto)." },
   "app/api/tecnico/atividades/[atividadeId]/tipo-pela-foto/route.ts": { n: 1, motivo: "\"app do técnico\" no registro de erro: linha colada à do #1404 (aberto)." },

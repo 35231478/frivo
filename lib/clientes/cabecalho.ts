@@ -31,8 +31,8 @@ export interface DadosDoCabecalho {
 }
 
 /** IN-20: o cliente se inativa (como os locais e os contatos). O texto da confirmação, igual na lista e na ficha */
-export const TEXTO_INATIVAR_CLIENTE = "O cliente sai da lista e volta pelo filtro Inativos. Nada é apagado: as OS, os contratos e o histórico continuam.";
-export const TEXTO_REATIVAR_CLIENTE = "O cliente volta para a lista de clientes.";
+export const TEXTO_INATIVAR_CLIENTE = "O cadastro sai da lista e fica na situação Inativo. Nada é apagado: as OS, os contratos e o histórico continuam.";
+export const TEXTO_REATIVAR_CLIENTE = "O cadastro volta para a lista.";
 
 const centavos = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 

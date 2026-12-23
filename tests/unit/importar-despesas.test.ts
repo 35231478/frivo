@@ -124,7 +124,7 @@ describe("despesas: a chave (não lança duas vezes)", () => {
     const cab = ["fornecedor", "descricao", "valor", "vencimento", "categoria"];
     const a = analisar([cab, ["", "Tarifa", "10", "05/12/2026", "Combustíveis"], ["", "TARIFA", "10,00", "2026-12-05", "Combustíveis"]], D, ctx());
     expect(a.resumo).toMatchObject({ total: 2, criar: 1, atualizar: 0, erros: 1 });
-    expect(a.linhas[1].erros).toEqual(["Repete a linha 2 (mesmo fornecedor, descrição, vencimento e valor)."]);
+    expect(a.linhas[1].erros).toEqual(["Repete a linha 2 (mesmo fornecedor, descrição, vencimento e valor). Apague uma das duas ou corrija a chave."]);
   });
 });
 

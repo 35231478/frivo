@@ -26,6 +26,7 @@ import type { Prisma } from "@prisma/client";
 import { periodoOrdens } from "@/lib/listas/filtros";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { periodoTela } from "@/lib/periodo";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { janela, lerPaginacao, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { comparaNatural } from "@/lib/utils";
 import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, situacaoPrazoExecucao, temPrazoProprio } from "@/lib/os/prazo-execucao";
@@ -202,7 +203,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       numero: o.numero,
       chamadoNumero: o.chamadoNumero,
       origem: o.origem,
-      cliente: cli ? cli.nomeFantasia ?? cli.nome : "",
+      cliente: cli ? nomeExibido(cli) : "",
       clienteLogo: cli?.logo ?? null,
       unidade: (o.unidadeId && unidade.get(o.unidadeId)?.nome) || null,
       // Colunas que vieram do Field: o endereço do local (a unidade), a descrição e os marcadores

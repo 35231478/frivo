@@ -3,6 +3,7 @@ import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { SOLICITACAO_PENDENTE, ehOrigemSolicitacao, separarDescricao } from "@/lib/solicitacoes";
 import { textoUrgenciaCliente } from "@/lib/portal/chamado-urgencia";
@@ -63,7 +64,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   return NextResponse.json({
     id: os.id,
     numero: os.chamadoNumero ?? os.numero,
-    cliente: os.cliente.nomeFantasia ?? os.cliente.nome,
+    cliente: nomeExibido(os.cliente),
     unidadeId: os.unidadeId,
     unidade: os.unidade?.nome ?? null,
     descricao: texto,

@@ -42,7 +42,7 @@ export function distanciaLonge(pos: { lat: number; lng: number; precisao: number
 export const TITULO_LONGE = "Longe do endereço da OS";
 /** A pergunta do app */
 export const textoLonge = (distanciaM: number) =>
-  `A posição do aparelho está a ${formatarDistancia(distanciaM / 1000)} do endereço da OS. Registrar a chegada mesmo assim?`;
+  `A posição do celular está a ${formatarDistancia(distanciaM / 1000)} do endereço da OS. Registrar a chegada mesmo assim?`;
 
 /** Como o escritório lê no histórico da OS */
 export const ACAO_LONGE = "Chegada longe do endereço";

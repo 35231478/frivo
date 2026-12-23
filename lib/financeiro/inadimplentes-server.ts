@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import { enviarLembreteContasVencidas } from "@/lib/email";
 import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta } from "@/lib/financeiro/serie";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condStatusVisualReceber } from "@/lib/listas/filtros";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { ROTULO_EVENTO_CR } from "@/lib/financeiro/conta-receber-gestao";
@@ -9,6 +11,7 @@ import {
   analisarInadimplentes, analisarResolvidas, JANELA_RESOLVIDAS_DIAS, TIPOS_HISTORICO_COBRANCA,
   type AnaliseInadimplentes, type ContaResolvida, type EventoCobranca,
 } from "@/lib/financeiro/inadimplentes";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 type Db = Pick<typeof prisma, "contaReceber" | "contaReceberEvento">;
 
@@ -45,8 +48,8 @@ export async function inadimplentesDaEmpresa(empresaId: string, agora: Date = ne
   const ultimaDe = new Map(ultimas.map((u) => [u.contaReceberId, u._max.criadoEm]));
   return analisarInadimplentes(contas.map((c) => ({
     id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido),
-    dataVencimento: c.dataVencimento, clienteId: c.clienteId, clienteNome: c.cliente.nomeFantasia ?? c.cliente.nome,
-    clienteWhatsapp: whatsappDe(c.cliente), clienteEmail: emailDe(c.cliente),
+    dataVencimento: c.dataVencimento, clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
+    clienteWhatsapp: c.cliente && whatsappDe(c.cliente), clienteEmail: c.cliente && emailDe(c.cliente),
     ultimaCobrancaEm: ultimaDe.get(c.id) ?? null, previsaoRecebimento: c.previsaoRecebimento, boletoStatus: c.boletoStatus,
   })), agora);
 }
@@ -76,7 +79,7 @@ export async function resolvidasDaEmpresa(empresaId: string, agora: Date = new D
   });
   return analisarResolvidas(contas.map((c) => ({
     id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status,
-    clienteId: c.clienteId, clienteNome: c.cliente.nomeFantasia ?? c.cliente.nome,
+    clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
     valor: Number(c.valor), valorRecebido: Number(c.valorRecebido), valorPerda: c.valorPerda === null ? null : Number(c.valorPerda),
     dataVencimento: c.dataVencimento, dataRecebimento: c.dataRecebimento, perdaEm: c.perdaEm, renegociadaEm: c.renegociadaEm?.criadoEm ?? null,
   })), agora);
@@ -103,20 +106,28 @@ export type CanalLembrete = "whatsapp" | "email";
 /**
  * Enviar lembrete (o WhatsApp ou o e-mail abertos à mão, como a cobrança da conta): registra a cobrança em cada conta
  * escolhida, do cliente e da empresa, que ainda está em aberto (a que foi paga no meio do caminho fica de fora).
- * Devolve quantas foram registradas.
+ * `enviar` (só no e-mail): o Frivo manda a mensagem pelo e-mail da empresa e só registra se ela saiu; a falha volta em
+ * `erro`. Sem ele, quem envia é a pessoa, no programa que a tela abriu. Devolve quantas foram registradas.
  */
 export async function registrarLembreteCliente(p: {
-  empresaId: string; clienteId: string; contas: string[]; canal: CanalLembrete; usuarioId: string;
-}, db: typeof prisma = prisma): Promise<number> {
+  empresaId: string; clienteId: string; contas: string[]; canal: CanalLembrete; usuarioId: string; enviar?: boolean;
+}, db: typeof prisma = prisma): Promise<{ registradas: number; para?: string; erro?: string }> {
   const abertas = await db.contaReceber.findMany({
     where: { id: { in: p.contas }, empresaId: p.empresaId, clienteId: p.clienteId, excluidaEm: null, status: { in: ["A_RECEBER", "ATRASADO"] } },
     select: { id: true },
   });
+  if (!abertas.length) return { registradas: 0 };
+  let para: string | undefined;
+  if (p.enviar && p.canal === "email") {
+    const r = await enviarLembreteContasVencidas(p.empresaId, p.clienteId, abertas.map((c) => c.id));
+    if (!r.ok) return { registradas: 0, erro: r.erro ?? "O e-mail não saiu." };
+    para = [r.para, ...(r.cc ?? [])].filter(Boolean).join(", ");
+  }
   const agora = new Date();
-  const detalhe = `${p.canal === "whatsapp" ? "WhatsApp" : "E-mail"} (lembrete pelos Inadimplentes${abertas.length > 1 ? `, ${abertas.length} contas` : ""})`;
+  const detalhe = `${p.canal === "whatsapp" ? "WhatsApp" : "E-mail"}${para ? ` para ${para}` : ""} (lembrete pelos Inadimplentes${abertas.length > 1 ? `, ${abertas.length} contas` : ""})`;
   for (const c of abertas) {
     await db.contaReceber.update({ where: { id: c.id }, data: { notificacaoEnviadaEm: agora } });
     await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: c.id, tipo: "COBRANCA_ENVIADA", usuarioId: p.usuarioId, detalhe }, db);
   }
-  return abertas.length;
+  return { registradas: abertas.length, ...(para && { para }) };
 }

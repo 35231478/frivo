@@ -55,7 +55,7 @@ export { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 export function lerValorReceita(v: Celula, erros: string[], op: { saida?: boolean } = {}): number | undefined {
   let n = numero(v);
   if (n === undefined) { erros.push("valor: obrigatório."); return undefined; }
-  if (Number.isNaN(n)) { erros.push(`valor: “${String(v).trim()}” não é um número.`); return undefined; }
+  if (Number.isNaN(n)) { erros.push(`valor: “${String(v).trim()}” não é um número. Escreva como 1250,00.`); return undefined; }
   // A planilha do Conta Azul marca a saída com o sinal de menos ("-154,00"): nas despesas o sinal é aceito e some; nas
   // receitas, a linha negativa é uma despesa que veio no arquivo errado
   if (n < 0) {
@@ -93,8 +93,9 @@ export function chaveReceita(p: { clienteId: string; codigoReferencia?: string |
  * de "sem código" sempre (a linha sem código que repete uma conta com código também é a mesma receita) e a de
  * código quando ela tem. Sem vencimento, nenhuma.
  */
-export function chavesDaConta(c: { clienteId: string; codigoReferencia?: string | null; descricao: string; dataVencimento: Date | string | null; valor: unknown }): string[] {
-  if (!c.dataVencimento) return [];
+export function chavesDaConta(c: { clienteId: string | null; codigoReferencia?: string | null; descricao: string; dataVencimento: Date | string | null; valor: unknown }): string[] {
+  // Sem cliente (entrada criada pela conciliação), não há com quem comparar a planilha
+  if (!c.dataVencimento || !c.clienteId) return [];
   const vencimento = (c.dataVencimento instanceof Date ? c.dataVencimento.toISOString() : String(c.dataVencimento)).slice(0, 10);
   const base = { clienteId: c.clienteId, descricao: c.descricao, vencimento, valor: Number(c.valor) };
   const cod = c.codigoReferencia?.trim();
