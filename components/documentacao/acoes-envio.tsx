@@ -46,7 +46,7 @@ export function AcoesEnvio({ envio }: { envio: EnvioDaLista }) {
       router.refresh();
       return data;
     } catch {
-      toast("Erro de conexão. Tente de novo.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
       return null;
     } finally { setOcupado(null); }
   };

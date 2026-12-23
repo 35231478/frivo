@@ -13,7 +13,7 @@ import { chaveDiaBR, instanteBR, partesBR } from "@/lib/fuso";
 import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { ErroTecnicos, gravarTecnicos, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
-import { agendarPush, notificarReagendamento } from "@/lib/push/eventos";
+import { agendarPush, comLoteDePush, notificarAtribuicao, notificarReagendamento } from "@/lib/push/eventos";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { avisosDeHojePorAtividade } from "@/lib/execucao/aviso-cliente";
 import { estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
@@ -97,7 +97,7 @@ async function carregar(db: Db, osId: string, empresaId: string, atividadeId?: s
 }
 
 function bloqueioDe(c: Contexto): string | null {
-  if (OS_FECHADA.includes(c.os.status)) return c.os.status === "CANCELADA" ? "OS cancelada: não dá para planejar visitas." : "OS concluída: não dá para planejar visitas.";
+  if (OS_FECHADA.includes(c.os.status)) return c.os.status === "CANCELADA" ? "OS cancelada: visitas não podem ser planejadas." : "OS concluída: visitas não podem ser planejadas. Reabra a OS antes.";
   if (!c.plano && !c.origem) return MSG_SEM_ORIGEM;
   return null;
 }
@@ -236,7 +236,11 @@ function instante(dia: string, h: { hora: number; minuto: number }): Date {
  * modelo), acerta dia e lote das reaproveitadas. Só toca em visita pendente — confere de novo, dentro
  * da transação, que nada começou no meio do caminho.
  */
-async function aplicar(tx: Prisma.TransactionClient, c: Contexto, plano: PlanoDeVisitas, o: { planoId: string; empresaId: string; executor?: ExecutorResolvido }): Promise<ResultadoVisitas> {
+interface OpcoesAplicar { planoId: string; empresaId: string; executor?: ExecutorResolvido }
+/** Muitas visitas criadas ou movidas de uma vez: um resumo por técnico, e não um aviso por visita */
+const aplicar = (tx: Prisma.TransactionClient, c: Contexto, plano: PlanoDeVisitas, o: OpcoesAplicar) => comLoteDePush(() => aplicarPlano(tx, c, plano, o));
+
+async function aplicarPlano(tx: Prisma.TransactionClient, c: Contexto, plano: PlanoDeVisitas, o: OpcoesAplicar): Promise<ResultadoVisitas> {
   const porId = new Map(c.visitas.map((a) => [a.id, a]));
   const mexidas = [...plano.remover, ...plano.visitas.map((v) => v.id).filter((id): id is string => !!id)];
   for (const id of mexidas) {
@@ -279,6 +283,8 @@ async function aplicar(tx: Prisma.TransactionClient, c: Contexto, plano: PlanoDe
         select: { id: true },
       });
       id = nova.id; criadas++;
+      // A visita nova com os técnicos do modelo: eles recebem "Nova OS" (com executor, gravarTecnicos já avisa)
+      if (!o.executor) agendarPush(() => notificarAtribuicao(nova.id, [modelo.tecnicoId, ...modelo.tecnicosEquipe.map((t) => t.tecnicoId)].filter((t): t is string => !!t)));
     } else {
       if (atual.planoVisitasId !== o.planoId || atual.dataAgendada?.getTime() !== dataAgendada.getTime())
         await tx.atividadeOs.update({ where: { id: atual.id }, data: { planoVisitasId: o.planoId, dataAgendada, ...(semHoraAtual && atual.dataAgendada?.getTime() !== dataAgendada.getTime() && { semHorario: false }) } });

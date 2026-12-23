@@ -8,6 +8,8 @@ import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { alterarVencimentoDoBoleto, emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
 import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { conferirBoletoDaConta } from "@/lib/financeiro/boleto-conferir-server";
+import { digitos } from "@/lib/documento";
+import { MSG_BOLETO_SEM_DOCUMENTO } from "@/lib/clientes/perfis";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -28,6 +30,10 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = emitirSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
 
+  // CPF/CNPJ não é obrigatório no cadastro (tela única, 22/12): o boleto pede na hora de emitir, antes de chamar o banco
+  const doc = await prisma.contaReceber.findFirst({ where: { id, empresaId }, select: { clienteCnpj: true, cliente: { select: { cpfCnpj: true } } } });
+  if (doc && !digitos(doc.clienteCnpj ?? doc.cliente?.cpfCnpj)) return NextResponse.json({ erro: MSG_BOLETO_SEM_DOCUMENTO }, { status: 422 });
+
   // Núcleo único (o mesmo da rotina dos contratos): conta trancada, regras de quem pode receber
   // boleto, Inter, evento e o e-mail ao cliente (D6)
   try {
@@ -37,7 +43,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json(conta, { status: 201 });
   } catch (e) {
     if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });
-    return NextResponse.json({ erro: (e as Error)?.message ?? "Erro ao emitir boleto." }, { status: 502 });
+    return NextResponse.json({ erro: (e as Error)?.message ?? "Não foi possível emitir o boleto. Tente de novo." }, { status: 502 });
   }
 }
 
@@ -55,7 +61,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json(conta);
   } catch (e) {
     if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });
-    return NextResponse.json({ erro: (e as Error)?.message ?? "Erro ao alterar o vencimento." }, { status: 502 });
+    return NextResponse.json({ erro: (e as Error)?.message ?? "Não foi possível alterar o vencimento. Tente de novo." }, { status: 502 });
   }
 }
 
@@ -78,7 +84,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
     const r = await conferirBoletoDaConta(empresaId, id);
     if (r.conferencia === "PAGO") return NextResponse.json({ erro: "O banco informa que este boleto já foi pago. A conta foi baixada." }, { status: 409 });
     if (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO") return NextResponse.json({ ok: true, boletoStatus: r.conferencia });
-    return NextResponse.json({ erro: e?.message ?? "Erro ao cancelar boleto." }, { status: 502 });
+    return NextResponse.json({ erro: e?.message ?? "Não foi possível cancelar o boleto. Tente de novo." }, { status: 502 });
   }
   await prisma.contaReceber.update({ where: { id }, data: { boletoStatus: "CANCELADO" } });
   await voltarFaturaSemBoleto(id);

@@ -52,7 +52,7 @@ async function erroDa(r: Response) {
   const j = await r.json().catch(() => null) as { erro?: unknown; campos?: Record<string, unknown> } | null;
   const campo = j?.campos ? Object.values(j.campos).find((x) => typeof x === "string") : undefined;
   const geral = typeof j?.erro === "string" ? j.erro : undefined;
-  return (geral && geral !== "Dados inválidos" ? geral : (campo as string | undefined) ?? geral) ?? "Não foi possível gravar.";
+  return (geral && !geral.startsWith("Dados inválidos") ? geral : (campo as string | undefined) ?? geral) ?? "Não foi possível salvar. Tente de novo.";
 }
 
 type Execucao = { ok: true; feito: FeitoIA; registro: string } | { ok: false; erro: string; status: number };

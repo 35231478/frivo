@@ -99,7 +99,7 @@ const SELECT_DOCUMENTO = {
   id: true, empresaId: true, nome: true, descricao: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true, unidadeId: true,
   rtNome: true, rtCrea: true, artNumero: true, artArquivo: true, artArquivoNome: true, artId: true, contratoId: true,
   contrato: { select: { status: true } },
-  responsavelTecnico: { select: { registroUf: true, rnp: true } },
+  responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
   cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
   unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
   empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, site: true, endereco: true, numero: true, complemento: true, bairro: true, cep: true, cidade: true, estado: true, logo: true } },
@@ -204,7 +204,8 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
     dados: {
       empresa: { nome: p.empresa.nomeFantasia ?? p.empresa.nome, cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: enderecoEmLinha(p.empresa), logo: p.empresa.logo },
       pmoc: { nome: p.nome, descricao: p.descricao, status: p.status, ativo: p.ativo, contrato: p.contrato, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, artArquivoNome: nomeArt,
-        rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null },
+        rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
+        rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null },
       cliente: p.cliente, unidade: p.unidade, equipamentos, estado: cron.estado,
       itens: cron.linhas.map((l) => ({
         id: l.id, tipoOsNome: l.tipoOs.nome, tipoEquipamentoNome: l.tipoEquipamento?.nome ?? null,

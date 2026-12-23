@@ -1,4 +1,5 @@
 import { faturamentoParaGravar } from "@/lib/contratos/faturamento-server";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -63,6 +64,11 @@ export async function POST(req: NextRequest) {
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
   const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal: _valorTotalDigitado, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, origemOrcamentoId, categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota, itens: itensDaTela, descontoTipo, desconto, servicoId: servicoDaTela, ...resto } = parsed.data;
   void _valorTotalDigitado; // derivado: valor da cobrança × cobranças na vigência (abaixo)
+  // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
+  // Cliente só é marcada logo antes de criar o contrato
+  const escolha = await prepararEscolha(session.user!, "cliente", resto.clienteId, "clienteId");
+  if (!escolha.ok) return escolha.resposta;
+  resto.clienteId = escolha.paraConferir ?? "";
   // OR-07: o contrato do orçamento aprovado (da empresa, no escopo, comum, aprovado, do mesmo cliente e ainda sem contrato)
   let doOrcamento: ContratoDoOrcamento | null = null;
   if (origemOrcamentoId) {
@@ -88,7 +94,7 @@ export async function POST(req: NextRequest) {
       itensParaGravar(empresaId, entradaItens),
       // PR2: categoria, centro de custo e conta de recebimento da empresa (e ativos)
       faturamentoParaGravar(empresaId, { categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota }),
-      validarRefEmpresa("cliente", resto.clienteId, empresaId, "Cliente"),
+      validarRefEmpresa("cliente", resto.clienteId || null, empresaId, "Cliente"),
       validarRefsEmpresa("unidade", unidadeIds, empresaId, "Local"),
       validarRefsEmpresa("tipoOs", [tipoOsRecorrenciaId], empresaId, "Tipo de OS"),
       validarRefsEmpresa("tecnico", [responsavelTecnicoId, tecnicoRecorrenciaId], empresaId, "Técnico"),
@@ -100,6 +106,12 @@ export async function POST(req: NextRequest) {
   // Anotações 01/12 (D): a ART escolhida tem de ser do cadastro deste cliente
   try { await artDoCliente(prisma, empresaId, resto.clienteId, artId); }
   catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
+
+  if (escolha.marca) {
+    const g = await escolha.gravar();
+    if (!g.ok) return g.resposta;
+    resto.clienteId = g.id ?? "";
+  }
 
   const contrato = await prisma.contrato.create({
     data: {

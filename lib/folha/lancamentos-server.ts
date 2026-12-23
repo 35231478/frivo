@@ -1,7 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { partesBR } from "@/lib/fuso";
 import { competenciaDe, rotuloCompetencia } from "@/lib/folha/calculo";
-import { erroDaData, valorDoLancamento, type LancamentoEntrada } from "@/lib/folha/lancamentos";
+import { TIPO_LANCAMENTO_LABEL, erroDaData, valorDoLancamento, type LancamentoEntrada } from "@/lib/folha/lancamentos";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { diferencas, valorDaTrilha } from "@/lib/auditoria/trilha";
 
 /**
  * Lançamentos do mês — o servidor. TODA função recebe o empresaId da sessão e filtra por ele; quem chama já conferiu
@@ -89,7 +91,7 @@ export async function criarLancamento(empresaId: string, colaboradorId: string, 
 }
 
 async function lancamentoAberto(empresaId: string, id: string) {
-  const l = await prisma.folhaLancamento.findFirst({ where: { id, empresaId }, select: { id: true, competencia: true, excluidoEm: true } });
+  const l = await prisma.folhaLancamento.findFirst({ where: { id, empresaId }, select: { id: true, competencia: true, excluidoEm: true, tipo: true, data: true, horas: true, valorHora: true, valor: true, observacao: true, colaborador: { select: { nome: true } } } });
   if (!l) throw new ErroLancamento("Lançamento não encontrado", 404);
   if (l.excluidoEm) throw new ErroLancamento("Este lançamento já foi excluído", 409);
   await exigirAberta(empresaId, l.competencia);
@@ -106,16 +108,26 @@ export async function editarLancamento(empresaId: string, id: string, d: Lancame
     data: { ...dadosGravados(d), alteradoPorNome: autor.nome, alteradoEm: new Date() },
   });
   if (r.count === 0) throw new ErroLancamento("Este lançamento já foi excluído", 409);
+  const depois = { ...dadosGravados(d), rotulo: TIPO_LANCAMENTO_LABEL[d.tipo] };
+  const mudancas = diferencas([
+    { key: "rotulo", label: "Tipo" }, { key: "data", label: "Data", formato: "data" }, { key: "horas", label: "Horas" },
+    { key: "valorHora", label: "Valor da hora", formato: "moeda" }, { key: "valor", label: "Valor", formato: "moeda" }, { key: "observacao", label: "Observação" },
+  ], { ...l, rotulo: TIPO_LANCAMENTO_LABEL[l.tipo as LancamentoEntrada["tipo"]] }, depois);
+  if (mudancas.length) await registrarTrilha({ empresaId, usuarioId: autor.id, grupo: "FOLHA", acao: "Alterou o lançamento da folha de", nome: l.colaborador.nome, mudancas });
   return { id };
 }
 
 /** Excluir = marcar quem e quando (a folha é razão: a linha fica, sai da conta do mês) */
 export async function excluirLancamento(empresaId: string, id: string, autor: Autor) {
-  await lancamentoAberto(empresaId, id);
+  const l = await lancamentoAberto(empresaId, id);
   const r = await prisma.folhaLancamento.updateMany({
     where: { id, empresaId, excluidoEm: null },
     data: { excluidoPorNome: autor.nome, excluidoEm: new Date() },
   });
   if (r.count === 0) throw new ErroLancamento("Este lançamento já foi excluído", 409);
+  await registrarTrilha({
+    empresaId, usuarioId: autor.id, grupo: "FOLHA", acao: "Excluiu o lançamento da folha de", nome: l.colaborador.nome,
+    mudancas: [`${TIPO_LANCAMENTO_LABEL[l.tipo as LancamentoEntrada["tipo"]]}: ${valorDaTrilha(l.valor, "moeda")}`],
+  });
   return { id };
 }

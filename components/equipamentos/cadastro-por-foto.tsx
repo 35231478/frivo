@@ -142,7 +142,7 @@ export function CadastroPorFoto() {
   async function criarTipo(v: Record<string, string>): Promise<OpcaoCadastro> {
     const res = await fetch("/api/tipos-equipamento", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: v.nome }) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.erro ?? "Erro ao cadastrar o tipo.");
+    if (!res.ok) throw new Error(data.erro ?? "Não foi possível cadastrar o tipo. Tente de novo.");
     setTiposCustom((l) => [...l, data]);
     return { value: `${PREFIXO_CUSTOM}${data.id}`, label: data.nome };
   }
@@ -494,7 +494,7 @@ export function CadastroPorFoto() {
           <div className="space-y-4">
             <h2 className="font-semibold text-ink">Onde ele está instalado?</h2>
             <FormField label="Cliente" required dica="Digite ao menos 2 letras para pesquisar.">
-              <ClienteCombobox value={clienteId} onChange={(id) => { setClienteId(id); setUnidadeId(""); }} />
+              <ClienteCombobox soDoTipo value={clienteId} onChange={(id) => { setClienteId(id); setUnidadeId(""); }} />
             </FormField>
             <FormField label="Local" required>
               <SelectCadastroRapido

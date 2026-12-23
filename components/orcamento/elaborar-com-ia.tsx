@@ -187,7 +187,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
     try {
       await lerJson(await fetch(`/api/orcamentos/${orcamentoId}/ia/documentos/${d.id}`, { method: "DELETE" }));
     } catch (e) {
-      setAvisoArquivo(e instanceof Error ? e.message : "Não foi possível excluir.");
+      setAvisoArquivo(e instanceof Error ? e.message : "Não foi possível excluir. Tente de novo.");
     }
     await carregar();
   }

@@ -26,7 +26,7 @@ export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [] }: { usuarioA
       <CadastroPadrao
         entidade="usuarios"
         Editor={Editor}
-        ajuda="Pessoas com acesso ao sistema e seus perfis. A senha é criada pela própria pessoa, pelo link do convite (e-mail, link copiado ou WhatsApp). Sem perfil, o acesso é só à tela inicial; alterações valem no próximo acesso."
+        ajuda="Cada pessoa cria a própria senha pelo link do convite (e-mail, link copiado ou WhatsApp). Sem perfil, o acesso é só à tela inicial; mudanças valem no próximo acesso."
         celula={(col, u) => {
           if (col === "nome") return (
             <span className="block min-w-0">

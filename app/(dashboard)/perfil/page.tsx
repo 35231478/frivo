@@ -37,6 +37,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
       notificacoes={pushLigado()}
       telaInicial
       emails
+      resumoManha={u.role !== "TECNICO"}
       abaNaUrl
       cabecalhoCompacto
       abaPedida={(await searchParams).aba ?? null}

@@ -11,6 +11,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { agendarLote, notificarOsCancelada } from "@/lib/push/eventos";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { plural } from "@/lib/texto/plural";
 import { hojeISO } from "@/lib/pmoc";
@@ -38,7 +39,8 @@ export interface ResultadoCancelamento { canceladas: string[]; travadas: { numer
 
 /** Cancela em lote as OS futuras não iniciadas do plano (todas, ou só as depois de `apos`) */
 export async function cancelarFuturas(pmocId: string, ator: Ator, d: { motivo: string; apos?: string | null }, agora: Date = new Date()): Promise<ResultadoCancelamento | null> {
-  return prisma.$transaction(async (tx) => {
+  const avisos: (() => Promise<unknown>)[] = [];
+  const feito = await prisma.$transaction(async (tx) => {
     await travar(tx, pmocId);
     const c = await carregarCronograma(tx, pmocId, ator.empresaId);
     if (!c) return null;
@@ -50,6 +52,7 @@ export async function cancelarFuturas(pmocId: string, ator: Ator, d: { motivo: s
       const n = await tx.ordemServico.updateMany({ where: { id: os.id, status: { in: ["ABERTA", "AGENDADA"] } }, data: { status: "CANCELADA" } });
       if (!n.count) continue;
       await tx.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: ator.usuarioId, acao: "OS inativada (cancelada)", detalhes: `AGENDADA → CANCELADA — Motivo: ${d.motivo} (cancelamento em lote do ${c.nome}).` } });
+      avisos.push(() => notificarOsCancelada(ator.empresaId, os.id, d.motivo));
       r.canceladas.push(os.numero);
     }
     if (r.canceladas.length) {
@@ -60,6 +63,8 @@ export async function cancelarFuturas(pmocId: string, ator: Ator, d: { motivo: s
     }
     return r;
   }, { timeout: 120_000, maxWait: 20_000 });
+  await agendarLote(avisos);
+  return feito;
 }
 
 export interface RetiradaPlano { pmocId: string; nome: string; retiradas: number; canceladas: number; mantidas: number }
@@ -86,6 +91,7 @@ export async function retirarEquipamentoDasFuturas(equipamentoId: string, ator: 
   const eq = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId: ator.empresaId }, select: { nome: true, marca: true, modelo: true } });
   const rotulo = eq ? eq.nome || `${eq.marca} ${eq.modelo}`.trim() : "equipamento";
   const resultado: RetiradaPlano[] = [];
+  const avisos: (() => Promise<unknown>)[] = [];
   for (const { pmocId } of planos) {
     const r = await prisma.$transaction(async (tx) => {
       await travar(tx, pmocId);
@@ -104,6 +110,7 @@ export async function retirarEquipamentoDasFuturas(equipamentoId: string, ator: 
           await tx.ordemServico.update({ where: { id: os.id }, data: { status: "CANCELADA" } });
           await tx.pmocExecucao.delete({ where: { id: x.id } });
           await tx.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: ator.usuarioId, acao: "OS inativada (cancelada)", detalhes: `AGENDADA → CANCELADA — Motivo: ${rotulo} ${porque} (único equipamento da OS; ${c.nome}).` } });
+          avisos.push(() => notificarOsCancelada(ator.empresaId, os.id));
           out.canceladas++;
           continue;
         }
@@ -122,6 +129,7 @@ export async function retirarEquipamentoDasFuturas(equipamentoId: string, ator: 
     }, { timeout: 120_000, maxWait: 20_000 });
     if (r && (r.retiradas || r.canceladas || r.mantidas)) resultado.push(r);
   }
+  await agendarLote(avisos);
   return resultado;
 }
 

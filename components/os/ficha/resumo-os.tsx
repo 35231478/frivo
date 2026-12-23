@@ -58,7 +58,7 @@ export function ResumoDaOs({ os }: { os: any }) {
       const d: Resposta = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível refazer o resumo."); return; }
       aplicar(d);
-    } catch { setErro("Erro de conexão."); } finally { setGerando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
   }
 
   async function salvar() {
@@ -68,7 +68,7 @@ export function ResumoDaOs({ os }: { os: any }) {
       const d: Resposta = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o resumo."); return; }
       aplicar(d); setEditando(false);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const texto = resumo?.trim() ? resumo : resumoProvisorio(os);

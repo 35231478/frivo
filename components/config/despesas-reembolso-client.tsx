@@ -64,7 +64,7 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
     try {
       const r = await fetch("/api/despesas-campo/politica", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Salvo. Vale para as próximas despesas e aprovações.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }

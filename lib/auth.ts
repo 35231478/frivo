@@ -19,7 +19,7 @@ import { loginDoAppSemColaborador } from "@/lib/acesso/colaborador-da-sessao";
 import { aoSair, encerrarSessaoDoUsuario } from "@/lib/acesso/sair";
 import { conferirSegundoFator, exigeSegundoFator } from "@/lib/acesso/dois-fatores";
 import { precisaAtivarDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
-import { ASSINATURA_DA_SESSAO, assinaturaBloqueadaDe } from "@/lib/assinatura/acesso-sessao";
+import { ASSINATURA_DA_SESSAO, assinaturaBloqueadaDe, assinaturaCanceladaDe } from "@/lib/assinatura/acesso-sessao";
 
 /**
  * Verificação em duas etapas (lib/acesso/dois-fatores): a senha está certa e falta o código do aplicativo. O formulário
@@ -142,6 +142,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           contaEncerrando,
           // Assinatura do Frivo em atraso depois da carência: entra, mas só consulta (lib/assinatura/bloqueio)
           assinaturaBloqueada: assinaturaBloqueadaDe(usuario.empresa.assinaturaFrivo),
+          assinaturaCancelada: assinaturaCanceladaDe(usuario.empresa.assinaturaFrivo),
         };
       },
     }),

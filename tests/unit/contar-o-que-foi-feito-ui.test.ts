@@ -95,7 +95,7 @@ describe("contar e conferir", () => {
     expect(props[1].querySelector("[data-valor-proposto]")!.textContent).toBe("118 psi");
     // tira a medição: só o filtro vai
     await tocar(props[1].querySelector("[data-tirar-proposta]") as HTMLElement);
-    expect(q("[data-confirmar-contar]")!.textContent).toBe("Confirmar e gravar (1)");
+    expect(q("[data-confirmar-contar]")!.textContent).toBe("Confirmar e salvar (1)");
     expect(registrar).not.toHaveBeenCalled(); // nada grava antes da confirmação
     await tocar("[data-confirmar-contar]");
     expect(registrar).toHaveBeenCalledWith([{ tipo: "resposta", atividadeId: "at1", equipamentoId: "e2", itemId: "filtros", dados: { status: "OK" } }]);
@@ -147,7 +147,7 @@ describe("a conferência de um equipamento", () => {
     expect(q("[data-confirmar-contar]")!.textContent).toBe("Nada confirmado");
     expect(q<HTMLButtonElement>("[data-confirmar-contar]")!.disabled).toBe(true);
     await tocar(qs("[data-confirmar-item]")[0]);
-    expect(q("[data-confirmar-contar]")!.textContent).toBe("Confirmar e gravar (1)");
+    expect(q("[data-confirmar-contar]")!.textContent).toBe("Confirmar e salvar (1)");
     await tocar("[data-confirmar-contar]");
     expect(onGravar.mock.calls[0][0].itens.map((i: { itemId: string }) => i.itemId)).toEqual(["aterramento"]);
   });

@@ -12,7 +12,7 @@ import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Editar despesa" };
 
-const AJUDA = "Dá para corrigir dados, classificação e boleto enquanto a conta não está paga ou cancelada. O que já foi pago não muda por aqui: pagamento é registrado na ficha da conta. Numa conta de despesa recorrente, o alcance do ajuste é uma escolha: só este mês, ou este e os próximos que ainda estão em aberto.";
+const AJUDA = "Dados, classificação e boleto podem ser corrigidos enquanto a conta não está paga nem cancelada. Na despesa recorrente, o ajuste vale só para este mês ou também para os próximos em aberto.";
 
 /**
  * Editar despesa: o formulário comum da Nova despesa, aberto com a conta (docs/contas-pagar/p9-editar.md).

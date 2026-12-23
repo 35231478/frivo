@@ -10,6 +10,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
@@ -55,8 +56,8 @@ async function enviar(url: string, corpo: unknown): Promise<{ ok: boolean; erro?
   try {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     const d = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true } : { ok: false, erro: d.erro ?? "Não foi possível concluir.", campos: d.campos };
-  } catch { return { ok: false, erro: "Erro de conexão." }; }
+    return r.ok ? { ok: true } : { ok: false, erro: d.erro ?? "Não foi possível concluir. Tente de novo.", campos: d.campos };
+  } catch { return { ok: false, erro: "Sem conexão. Tente de novo." }; }
 }
 
 /**
@@ -83,7 +84,6 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const [tipo, setTipo] = useState<FiltroTipoPendente>("TODOS");
   const [ordem, setOrdem] = useState<OrdemPendentes>("DATA_ASC");
   const categorias = useCadastro("categorias-financeiras");
-  const fornecedores = useCadastro("fornecedores");
   const centros = useCadastro("centros-custo");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [dispensados, setDispensados] = useState<Set<string>>(new Set());
@@ -142,7 +142,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
       if (n) toast(n === 1 ? "1 lançamento conciliado." : `${n} lançamentos conciliados.`);
       if (f) toast(`${f === 1 ? "1 lançamento não foi conciliado" : `${f} lançamentos não foram conciliados`}: ${d.falhas[0].erro}`, "erro");
       atualizar();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setLote(""); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setLote(""); }
   }
   function desvincularLote() {
     setDispensados((d) => new Set([...d, ...comPar.map((p) => p.linha.id)]));
@@ -153,7 +153,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     setLote("arquivar");
     const r = await enviar("/api/financeiro/conciliacao/itens", { acao: "arquivar", ids: marcados.map((p) => p.linha.id) });
     setLote("");
-    if (!r.ok) { toast(r.erro ?? "Não foi possível arquivar.", "erro"); return; }
+    if (!r.ok) { toast(r.erro ?? "Não foi possível arquivar. Tente de novo.", "erro"); return; }
     toast(marcados.length === 1 ? "Lançamento do banco arquivado." : `${marcados.length} lançamentos do banco arquivados.`);
     atualizar();
   }
@@ -228,7 +228,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             </div>
             {visiveis.map((p) => (
               <ParConciliacao key={p.linha.id} conta={conta} par={{ linha: p.linha, par: parDe(p) }} hoje={hoje} outras={outras}
-                categorias={categorias.itens} fornecedores={fornecedores.itens} centros={centros.itens} aoMudar={atualizar}
+                categorias={categorias.itens} centros={centros.itens} aoMudar={atualizar}
                 sugestao={sugestoes[p.linha.id] ?? null} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)} onSelecionar={() => alternar(p.linha.id)}
                 onBuscar={() => setBuscando(p.linha)} onDesvincular={() => setDispensados((d) => new Set(d).add(p.linha.id))} />
             ))}
@@ -240,13 +240,12 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   );
 }
 
-function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, centros, aoMudar, sugestao, podeConc, podeLancar, selecionado, onSelecionar, onBuscar, onDesvincular }: {
+function ParConciliacao({ conta, par, hoje, outras, categorias, centros, aoMudar, sugestao, podeConc, podeLancar, selecionado, onSelecionar, onBuscar, onDesvincular }: {
   conta: { id: string; nome: string; ativo: boolean };
   par: ParTela;
   hoje: string;
   outras: ContaOpcao[];
   categorias: ItemCadastro[];
-  fornecedores: ItemCadastro[];
   centros: ItemCadastro[];
   aoMudar: () => void;
   sugestao: SugestaoLancamento | null;
@@ -308,7 +307,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
     setOcupado("arquivar");
     const r = await enviar("/api/financeiro/conciliacao/itens", { acao: "arquivar", ids: [linha.id] });
     setOcupado("");
-    if (!r.ok) { toast(r.erro ?? "Não foi possível arquivar.", "erro"); return; }
+    if (!r.ok) { toast(r.erro ?? "Não foi possível arquivar. Tente de novo.", "erro"); return; }
     toast("Lançamento do banco arquivado.");
     aoMudar();
   }
@@ -319,7 +318,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
   const erro = (k: string) => erros[k] && <span className="block mt-1 text-xs text-atrasado">{erros[k]}</span>;
 
   return (
-    <div className="grid gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] lg:items-stretch" data-par={linha.id}>
+    <div className="grid grid-cols-1 gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] lg:items-stretch" data-par={linha.id}>
       {/* Linha do banco */}
       <div className="rounded-card border border-surface-border bg-white flex flex-col" data-linha-banco>
         <div className="p-4 space-y-1.5 flex-1">
@@ -384,7 +383,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
             {aba === "novo" && bloqueado ? (
               <p className="rounded-lg bg-atencao-claro border border-atencao/20 px-3 py-2 text-sm text-atencao-texto" data-sem-lancar>{semLancar}</p>
             ) : aba === "novo" ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="block text-sm font-medium text-ink mb-1">Descrição <span className="text-atrasado">*</span></span>
                   <input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={300} className={campo} data-campo-conc="descricao" />
@@ -404,7 +403,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
                   <span className="block text-sm font-medium text-ink mb-1">{entrada ? <>Cliente <span className="text-atrasado">*</span></> : "Fornecedor"}</span>
                   {entrada
                     ? <ClienteCombobox value={contraparteId} onChange={(v) => setContraparteId(v)} error={!!erros.clienteId} />
-                    : <SeletorCadastro entidade="fornecedores" valor={contraparteId} itens={fornecedores} vazio="Opcional" onChange={(v) => setContraparteId(v)} nome="fornecedorId" />}
+                    : <CampoCadastro papel="fornecedor" value={contraparteId} onChange={(v) => setContraparteId(v)} placeholder="Opcional" nome="fornecedorId" />}
                   {erro(entrada ? "clienteId" : "fornecedorId")}
                 </div>
                 <div>
@@ -413,7 +412,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
                 </div>
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="block text-sm font-medium text-ink mb-1">{entrada ? "Conta de origem" : "Conta de destino"} <span className="text-atrasado">*</span></span>
                   <select value={outraContaId} onChange={(e) => setOutraContaId(e.target.value)} className={campo} data-campo-conc="outraContaId">

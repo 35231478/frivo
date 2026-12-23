@@ -40,7 +40,7 @@ function RelatorioAtividadePorTipo({ tipos, modelos, fotos, cfg, hig, podeEditar
       <div className="px-4 py-3 border-b border-surface-border bg-surface-alt/40 flex items-center gap-2 text-sm">
         <FileText className="w-4 h-4 text-ink-muted" />
         <span className="font-semibold text-ink">Relatório da atividade por tipo de OS</span>
-        <Dica texto="O relatório que o cliente recebe pelo link e em PDF. O modelo define o título e as seções. Vistoria: resumo de defeitos e sem fotos de antes e depois. Higienização: produto aplicado e método. Fotos por equipamento: o padrão é todas; com um limite, cada equipamento leva primeiro uma foto de antes e uma de depois." rotulo="Relatório da atividade" lado="direita" />
+        <Dica texto="O relatório que o cliente recebe pelo link e em PDF; o modelo define o título e as seções. Com limite de fotos, cada equipamento leva primeiro uma de antes e uma de depois." rotulo="Relatório da atividade" lado="direita" />
       </div>
       <div className="p-4 space-y-5">
         {tipos.length === 0 ? (
@@ -136,7 +136,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
     try {
       const r = await fetch("/api/configuracoes/impressao-os", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...cfg, mostrarEspecialidadesTecnico: especialidades, ...(tiposOs && { modelosPorTipo: modelos, fotosPorTipo: fotos, higienizacao: hig }) }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Configuração salva. Vale para os próximos relatórios abertos ou impressos.");
     } catch {
       setMsg("Sem conexão. Tente de novo.");
@@ -157,7 +157,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
         <div className="px-4 py-3 border-b border-surface-border bg-surface-alt/40 flex items-center gap-2 text-sm">
           <FileText className="w-4 h-4 text-ink-muted" />
           <span className="font-semibold text-ink">Cabeçalho</span>
-          <Dica texto="Empresa, número da OS, tipo, situação e datas. Sai sempre. Seção desligada não aparece; seção sem dados na OS é omitida." rotulo="Cabeçalho" lado="direita" />
+          <Dica texto="Empresa, número da OS, tipo, situação e datas; sai sempre. Seção desligada ou sem dados não aparece." rotulo="Cabeçalho" lado="direita" />
         </div>
         <ul className="divide-y divide-surface-border">
           {SECOES_RELATORIO.map((s) => {

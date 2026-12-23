@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { MSG_PAINEL_BLOQUEADO } from "@/lib/tecnico/painel";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_os_custo_${process.pid}`;
@@ -113,7 +114,7 @@ describe.skipIf(!URL_PG)("Custo na OS só com permissão (PostgreSQL real)", () 
     // SEG-17: mesmo na OS dele, o catálogo é do orçamento da OS no painel do escritório (o app do colaborador lança
     // materiais pelas rotas /api/tecnico/…): 403 com o aviso do painel, e nunca o custo
     expect(tec.status).toBe(403);
-    expect(tec.json.erro).toBe("Esta área é do painel e não fica disponível no app do técnico.");
+    expect(tec.json.erro).toBe(MSG_PAINEL_BLOQUEADO);
     expect(tec.texto).not.toMatch(/custoUnit/);
   });
 

@@ -154,9 +154,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const atualizado = await prisma.$transaction(async (tx) => {
     if (Object.keys(data).length) await tx.atividadeOs.update({ where: { id: atividadeId }, data });
-    if (tecnicos) await gravarTecnicos(tx, atividadeId, tecnicos);
+    const novos = tecnicos ? await gravarTecnicos(tx, atividadeId, tecnicos) : [];
     // Data mudou: os técnicos da atividade recebem o push (depois da resposta; relê a data gravada)
-    if (data.dataAgendada !== undefined) agendarPush(() => notificarReagendamento(empresaId, atividadeId, existente.dataAgendada));
+    if (data.dataAgendada !== undefined) agendarPush(() => notificarReagendamento(empresaId, atividadeId, existente.dataAgendada, novos));
     return tx.atividadeOs.findUniqueOrThrow({
       where: { id: atividadeId },
       include: { tipoOs: { select: { id: true, nome: true, cor: true } }, classificacao: { select: { id: true, nome: true } }, ...INCLUDE_TECNICOS_ATIVIDADE, respostas: { include: { campo: true } } },

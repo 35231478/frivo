@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "fiscal");
   if (guard.erro) return guard.resposta;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Requisição inválida" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   const { medicaoId, itemId, servicoId } = parsed.data;
   try {
     await vincularServicoItem(guard.session.user!.empresaId, medicaoId, itemId, servicoId);

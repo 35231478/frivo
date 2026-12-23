@@ -35,7 +35,7 @@ export function AcoesLinhaOrcamento({ orcamentoId, codigo, tokenPublico, podeEnv
     const aba = canal === "WHATSAPP" ? abaPendente() : null;
     try {
       const { ok, dados } = await pedirEnvio(orcamentoId, canal);
-      if (!ok) { aba?.fechar(); toast(dados.erro ?? "Não foi possível enviar.", "erro"); return; }
+      if (!ok) { aba?.fechar(); toast(dados.erro ?? "Não foi possível enviar. Tente de novo.", "erro"); return; }
       if (canal === "EMAIL") {
         const r = resultadoEmail(dados);
         toast(r.msg, r.tipo === "ok" ? "sucesso" : "erro");
@@ -49,7 +49,7 @@ export function AcoesLinhaOrcamento({ orcamentoId, codigo, tokenPublico, podeEnv
       router.refresh();
     } catch {
       aba?.fechar();
-      toast("Erro de conexão.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setEnviando(null);
     }

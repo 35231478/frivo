@@ -81,7 +81,7 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
       const r = await fetch(url);
       if (!r.ok) { setErro("Não foi possível abrir o relatório desta atividade."); return; }
       carregar(await r.json());
-    } catch { setErro("Erro de conexão."); } finally { setCarregando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }
 
   const mudar = (c: Campo, v: string) => { setSalvo(false); setDados((d) => d && { ...d, [c]: v }); };
@@ -107,9 +107,9 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
             .map((e) => ({ equipamentoId: e.equipamentoId, situacao: e.situacao, necessidade: e.necessidade })),
         }),
       });
-      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       carregar(await r.json()); setSalvo(true);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const v = (c: Campo) => dados?.[c] ?? "";

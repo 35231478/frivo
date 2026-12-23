@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { PLANILHA } from "@/lib/planilha";
 import { lerNumeroCampo, numeroParaCampo } from "@/lib/compras/pedido";
 import { FREQUENCIAS, LABEL_FREQUENCIA, somarPeriodo, textoFrequencia, type Frequencia } from "@/lib/compras/recorrencia";
@@ -28,7 +29,6 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
   regra?: RecorrenciaTela; hoje: string; onSalvo: (r: RecorrenciaTela) => void; onCancelar: () => void;
 }) {
   const { itens: produtos, carregando: carregandoProdutos } = useCadastro("produtos");
-  const { itens: fornecedores, carregando: carregandoFornecedores } = useCadastro("fornecedores");
   const [compradores, setCompradores] = useState<{ id: string; nome: string }[] | null>(null);
   const [nome, setNome] = useState(regra?.nome ?? "");
   const [itens, setItens] = useState<ItemForm[]>(() => regra?.itens.length
@@ -56,8 +56,10 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
   }
 
   const n = Math.min(12, Math.max(1, Math.floor(Number(intervalo) || 1)));
+  // Sem trocar a data, vale o dia guardado na regra (31 → 28/02 → 31/03)
+  const diaBase = regra?.proximaEm === proximaEm ? regra.diaBase : null;
   const proximas = /^\d{4}-\d{2}-\d{2}$/.test(proximaEm)
-    ? [proximaEm, somarPeriodo(proximaEm, frequencia, n), somarPeriodo(proximaEm, frequencia, n * 2)].filter((d) => !fimEm || d <= fimEm)
+    ? [proximaEm, somarPeriodo(proximaEm, frequencia, n, diaBase), somarPeriodo(proximaEm, frequencia, n * 2, diaBase)].filter((d) => !fimEm || d <= fimEm)
     : [];
   const br = (d: string) => d.split("-").reverse().join("/");
 
@@ -81,9 +83,9 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
     try {
       const r = await fetch(regra ? `/api/compras/recorrentes/${regra.id}` : "/api/compras/recorrentes", { method: regra ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo(d);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -148,7 +150,8 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <FormField label="Fornecedor">
-          <SeletorCadastro entidade="fornecedores" itens={carregandoFornecedores ? undefined : fornecedores} valor={fornecedorId} vazio="A definir" editavel onChange={(v) => setFornecedorId(v)} />
+          {/* Cadastro único, fase 2: busca em todos os cadastros; quem é só Cliente ganha a etiqueta Fornecedor ao salvar */}
+          <CampoCadastro papel="fornecedor" value={fornecedorId} placeholder="A definir" editavel onChange={(v) => setFornecedorId(v)} nome="fornecedorId" />
         </FormField>
         <FormField label="Comprador responsável">
           <Select value={compradorId} onChange={(e) => setCompradorId(e.target.value)} placeholder={compradores === null ? "Carregando…" : "Sem comprador"} data-campo-recorrencia="comprador">

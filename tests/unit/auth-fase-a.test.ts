@@ -543,10 +543,11 @@ describe("logout", () => {
     expect(depoisDeSair.headers.get("location")).toBe("http://localhost/login?callbackUrl=%2Fdashboard");
   });
 
-  it("os botões Sair chamam o signOut do Auth.js", async () => {
+  it("os botões Sair chamam o signOut do Auth.js (por lib/sair, que antes solta o aparelho das notificações)", async () => {
     const fs = await import("node:fs");
     for (const f of ["components/layout/sidebar.tsx", "components/layout/header.tsx"]) {
-      expect(fs.readFileSync(f, "utf8")).toMatch(/signOut\(\{ callbackUrl: "\/login" \}\)/);
+      expect(fs.readFileSync(f, "utf8")).toMatch(/onClick=\{\(\) => void sair\(\)\}/);
     }
+    expect(fs.readFileSync("lib/sair.ts", "utf8")).toMatch(/callbackUrl = "\/login"[\s\S]*await signOut\(\{ callbackUrl \}\)/);
   });
 });

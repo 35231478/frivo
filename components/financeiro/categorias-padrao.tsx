@@ -50,7 +50,7 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
         body: JSON.stringify({ padroes: Object.fromEntries(OPERACOES_PADRAO.map((o) => [o.id, valores[o.id] || null])) }),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       setGravados(d.padroes);
       toast("Categorias padrão salvas.");
       onFechar();

@@ -58,7 +58,7 @@ export interface PropostaDocumentoProps {
   cliente: {
     nome: string;
     nomeFantasia?: string | null;
-    cpfCnpj: string;
+    cpfCnpj: string | null;
     email?: string | null;
     telefone?: string | null;
     endereco?: string | null;

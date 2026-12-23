@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
 import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
-import { faixaDaColuna, type Db } from "@/lib/financeiro/movimentos-server";
+import { ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import {
   clientesSemComprar, faixaSemComprarDaUrl, vendasPorCliente, vendasPorVendedor, visaoClientesDaUrl, type Venda,
@@ -28,19 +28,15 @@ function periodoDoAno(sp: Sp, agora: Date) {
 
 /** As vendas com competência entre `de` e `ate` (o filtro largo no banco; o dia exato, pela regra da competência) */
 export async function vendasDaEmpresa(empresaId: string, dias: { de: string; ate: string }, agora: Date = new Date(), db: Db = prisma): Promise<Venda[]> {
-  const faixa = faixaDaColuna(lerPeriodo(dias, agora));
+  const periodo = lerPeriodo(dias, agora);
   const [contas, retencoes] = await Promise.all([
     db.contaReceber.findMany({
       where: {
         empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null,
-        AND: [NAO_E_RENEGOCIACAO, { OR: [
-          faixa("dataCompetencia"),
-          { AND: [{ dataCompetencia: null }, faixa("dataVencimento")] },
-          { AND: [{ dataCompetencia: null }, { dataVencimento: null }, faixa("criadoEm")] },
-        ] }],
+        AND: [NAO_E_RENEGOCIACAO, ondeCompetenciaDaReceita(periodo)],
       },
       select: {
-        id: true, valor: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, clienteId: true,
+        id: true, valor: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, refAno: true, refMes: true, clienteId: true,
         cliente: { select: { nome: true, nomeFantasia: true } },
         medicao: { select: { vendedor: { select: { id: true, nome: true } }, contrato: { select: { vendedor: { select: { id: true, nome: true } } } } } },
         orcamento: { select: { vendedor: { select: { id: true, nome: true } } } },

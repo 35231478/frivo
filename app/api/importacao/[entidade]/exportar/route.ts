@@ -4,6 +4,7 @@ import { linhasExportacao, linhasModelo } from "@/lib/importacao/motor";
 import { carregarContexto, carregarExportacao } from "@/lib/importacao/servidor";
 import { anexo, exigirExportacao, XLSX, type Ctx } from "@/lib/importacao/rotas";
 import { chaveDiaBR } from "@/lib/fuso";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /**
  * Baixar a planilha do cadastro (.xlsx): TODOS os registros da empresa da sessão, nas MESMAS colunas
@@ -26,5 +27,6 @@ export async function GET(_: Request, ctx: Ctx) {
     { nome: def.plural[0].toUpperCase() + def.plural.slice(1), linhas, larguras },
     { nome: "Instruções", linhas: instrucoes, larguras: [20, 12, 70, 60] },
   ]);
+  await registrarExportacao({ id: g.usuarioId, empresaId: g.empresaId }, def.plural[0].toUpperCase() + def.plural.slice(1), { linhas: registros.length, formato: "xlsx" });
   return anexo(new Uint8Array(xlsx), XLSX, `${def.entidade}-${chaveDiaBR(new Date())}.xlsx`);
 }

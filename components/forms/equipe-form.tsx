@@ -168,7 +168,7 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
                       <input type="checkbox" checked={sel} onChange={() => toggleVeiculo(v.id)} aria-label={`Veículo ${v.placa}`}
                         className="w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500" />
                       <Truck className="w-4 h-4 text-ink-subtle shrink-0" />
-                      <span className="text-sm text-ink truncate"><span className="font-mono font-semibold">{v.placa}</span> — {v.modelo}{v.inativo ? " (inativo)" : ""}</span>
+                      <span className="text-sm text-ink truncate" title={`${v.placa} — ${v.modelo}${v.inativo ? " (inativo)" : ""}`}><span className="font-mono font-semibold">{v.placa}</span> — {v.modelo}{v.inativo ? " (inativo)" : ""}</span>
                       {outra && <span className="ml-auto text-[10px] text-ink-muted bg-surface-alt px-1.5 py-0.5 rounded shrink-0">{outra}</span>}
                     </label>
                   );

@@ -94,7 +94,7 @@ export default async function EtapasComPrazoPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
         {paginaDePrazos.length === 0 ? (
-          <ListaVazia mensagem="Nenhuma etapa com prazo encontrada" />
+          <ListaVazia mensagem="Nenhuma etapa com prazo. As etapas entram pela OS, em Adicionar etapas." />
         ) : (
           <div className="divide-y divide-surface-border">
             {paginaDePrazos.map(({ p, atual }) => {

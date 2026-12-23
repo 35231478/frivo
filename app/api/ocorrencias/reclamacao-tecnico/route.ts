@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const tecnico = await tecnicoDaSessao(session);
   if (!tecnico) return NextResponse.json({ erro: MSG_SEM_TECNICO }, { status: 403 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Pedido inválido." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   const d = parsed.data;
   const os = await prisma.ordemServico.findFirst({
     where: {

@@ -185,6 +185,24 @@ describe("o PDF do relatório", () => {
   });
 });
 
+describe("fiscalização: o registro do mês sai pronto para assinar", () => {
+  it("o modelo traz o RT (nome, registro e ART) e o estabelecimento; o PDF tem a seção 4 com as duas linhas", async () => {
+    const r = montarRelatorioMensal(dados(EXECUCOES), "2027-02", ATENDIMENTOS);
+    expect(r.assinaturas).toEqual({
+      rt: ["Eng. Paula Rezende (fictícia)", "Responsável Técnico · CREA-GO 000000", "ART-0000-FICT"],
+      estabelecimento: "Clínica Boa Saúde (fictícia)",
+    });
+    const texto = await textoDoPdf((await gerarPdfRelatorioMensal(r)).bytes);
+    for (const t of ["4. Assinaturas", "As assinaturas de quem executou estão no relatório de cada OS", "Eng. Paula Rezende (fictícia)", "ART-0000-FICT", "Responsável pelo estabelecimento"]) expect(texto, t).toContain(t);
+    expect(texto).not.toContain("ART nº ART-");
+    expect(montarRelatorioMensal(dados(EXECUCOES, { pmoc: { artNumero: "1020250000417" } }), "2027-02").assinaturas.rt[2]).toBe("ART nº 1020250000417");
+  });
+  it("sem RT nem ART: a linha do RT fica com o rótulo, sem número de ART", () => {
+    const r = montarRelatorioMensal(dados(EXECUCOES, { pmoc: { rtNome: null, rtCrea: null, artNumero: null } as any }), "2027-02");
+    expect(r.assinaturas.rt).toEqual(["Responsável Técnico", "Responsável Técnico"]);
+  });
+});
+
 describe("o envio do relatório", () => {
   it("o caminho público, a mensagem e o histórico", () => {
     expect(caminhoPublicoRelatorio("tok123", "2027-02")).toBe("/relatorio/pmoc/tok123/2027-02");

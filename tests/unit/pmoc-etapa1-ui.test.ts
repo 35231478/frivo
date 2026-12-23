@@ -219,9 +219,10 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     expect(texto($("[role=tablist]"))).not.toMatch(/em breve/i);
     // Etapa 3: documento em PDF, aviso de vencimento, envio ao cliente e histórico entraram — cada um na sua rota
     expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["ambientes", "art", "aviso", "copia", "cronograma", "documento", "enviar", "equipamentos", "executor", "futuras", "historico", "impacto", "ocorrencias", "relatorio-mensal", "renovacao", "route.ts"]); // C4: o relatório mensal; a relação dos ambientes; D-19: a contagem do novo executor
-    // O cronograma (regras e geração de OS) continua sem saber de envio nem de PDF
+    // O cronograma (regras e geração de OS) continua sem saber de envio ao cliente nem de PDF. A exceção é o push ao
+    // colaborador escalado, quando a OS dele muda de dia ou é cancelada (docs/varredura/cacada-avisos.md)
     const fonte = ["components/pmoc/pmoc-cronograma.tsx", "lib/pmoc-cronograma.ts", "lib/pmoc-cronograma-server.ts", "lib/pmoc-cronograma-rotas.ts"]
-      .map((f) => fs.readFileSync(path.join(RAIZ, f), "utf8")).join("\n");
+      .map((f) => fs.readFileSync(path.join(RAIZ, f), "utf8")).join("\n").replace(/\bnotificar(OsCancelada|Reagendamento|Atribuicao)\b/g, "");
     expect(fonte).not.toMatch(/whatsapp|pdf-lib|enviarEmail|notifica/i);
   });
 

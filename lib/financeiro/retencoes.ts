@@ -1,4 +1,5 @@
 import { ratearDesconto } from "@/lib/nfse/nota";
+import { SELECT_REGRA_SERVICO } from "@/lib/fiscal/iss-municipio";
 import { round2 } from "@/lib/orcamentos/calculo";
 
 /**
@@ -126,6 +127,8 @@ export interface RetencoesDoServico {
 export const SELECT_RETENCOES_SERVICO = {
   id: true, issRetido: true, issDevidoNoLocal: true, aliquotaISS: true, retIr: true, aliquotaIR: true, retPis: true, aliquotaPIS: true,
   retCofins: true, aliquotaCOFINS: true, retCsll: true, aliquotaCSLL: true, retInss: true, aliquotaINSS: true,
+  // Frente F, item 7: a regra do serviço por cidade de prestação (servicoNaIncidencia)
+  municipios: { select: SELECT_REGRA_SERVICO },
 } as const;
 
 /** Retenção → caixinha e alíquota no cadastro do serviço */

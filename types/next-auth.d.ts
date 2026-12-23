@@ -18,6 +18,8 @@ declare module "next-auth" {
       tecnicoId?: string | null;
       /** O cookie desta requisição trazia papel/permissões diferentes do cadastro atual */
       acessoMudou?: boolean;
+      /** Quando este login entrou (ms): o app do técnico sem contato há 7 dias pede um login mais novo */
+      entrouEm?: number | null;
       /** Senha definida por outra pessoa: só a tela de troca abre até trocar (lib/acesso/troca-obrigatoria) */
       trocarSenha?: boolean;
       /** O perfil exige o 2FA e a pessoa não ligou: só a tela de ativação abre (lib/acesso/dois-fatores-obrigatorio) */
@@ -28,6 +30,8 @@ declare module "next-auth" {
       contaEncerrando?: boolean;
       /** Assinatura do Frivo em atraso depois da carência: nada grava, menos a conta e a assinatura (lib/assinatura/bloqueio) */
       assinaturaBloqueada?: boolean;
+      /** Bloqueada por ter cancelado (a recusa diz "cancelada") */
+      assinaturaCancelada?: boolean;
     };
   }
 
@@ -58,6 +62,7 @@ declare module "next-auth" {
     contaEncerrando?: boolean;
     /** Assinatura do Frivo em atraso depois da carência */
     assinaturaBloqueada?: boolean;
+    assinaturaCancelada?: boolean;
   }
 }
 
@@ -88,6 +93,7 @@ declare module "next-auth/jwt" {
     contaEncerrando?: boolean;
     /** Assinatura do Frivo em atraso depois da carência (lib/assinatura/bloqueio) */
     assinaturaBloqueada?: boolean;
+    assinaturaCancelada?: boolean;
     /** Só no PORTAL do cliente: o papel e os locais do contato (lib/portal/escopo-local) */
     papel?: "ADMINISTRADOR" | "LOCAL" | null;
     locais?: string[];

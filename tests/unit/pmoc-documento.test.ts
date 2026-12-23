@@ -13,7 +13,7 @@ import { PNG, paginasDe, pdfDeTeste, textoDoPdf } from "./pmoc-pdf-util";
 import { DESCRICAO_PADRAO_PMOC } from "@/lib/pmoc";
 import type { EstadoCronograma, ItemCronograma } from "@/lib/pmoc-cronograma";
 import {
-  capacidadeDoc, codigosDosServicos, enderecoDoc, localDoc, mesesDoPlano, montarDocumento, nomeArquivoDocumento, paragrafos, rotuloMes, textoTecnico,
+  capacidadeDoc, codigosDosServicos, recomendacoesDeEmergencia, enderecoDoc, localDoc, mesesDoPlano, montarDocumento, nomeArquivoDocumento, paragrafos, rotuloMes, textoTecnico,
   type DadosDocumento, type EquipamentoDoDocumento, type ModeloDocumento,
 } from "@/lib/pmoc-documento";
 import { MESES_POR_TABELA, TAMANHO_MAX_DOCUMENTO, gerarPdfDocumento, linhasAssinaturaRt } from "@/lib/pmoc-documento-pdf";
@@ -117,6 +117,27 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
   it("sem RT, CREA ou ART (rascunho em montagem): o documento sai e diz que não foi informado", () => {
     const m = montarDocumento(dados({ pmoc: { status: "RASCUNHO", rtNome: null, rtCrea: " ", artNumero: null } }));
     expect([campo(m, "Responsável Técnico"), campo(m, "Registro"), campo(m, "ART nº")]).toEqual(["Não informado", "Não informado", "Não informada"]);
+  });
+});
+
+describe("fiscalização: o que a Portaria 3.523 (Anexo I) pede no plano", () => {
+  it("o contato do RT entra na responsabilidade técnica só quando há", () => {
+    expect(campo(montarDocumento(dados({ pmoc: { rtContato: "(62) 3333-0000 · rt@exemplo.test" } })), "Contato")).toBe("(62) 3333-0000 · rt@exemplo.test");
+    expect(campo(montarDocumento(dados()), "Contato")).toBeUndefined();
+  });
+  it("as recomendações em falha e emergência, com o contato da empresa responsável", () => {
+    const r = recomendacoesDeEmergencia("(62) 3000-0000 · contato@exemplo.test");
+    expect(r).toHaveLength(6);
+    expect(r[0]).toMatch(/^Em parada, ruído anormal, vazamento de água ou de fluido refrigerante/);
+    expect(r.at(-1)).toBe("Contato da empresa responsável: (62) 3000-0000 · contato@exemplo.test.");
+    expect(recomendacoesDeEmergencia("")).toHaveLength(5);
+    expect(r.join(" ")).not.toMatch(/você|!|gás/i);
+  });
+  it("o PDF traz a seção das recomendações antes das assinaturas", async () => {
+    const texto = await textoDoPdf((await gerarPdfDocumento(montarDocumento(dados()))).bytes);
+    expect(texto).toContain("Recomendações em falha e emergência");
+    expect(texto.replace(/\s+/g, " ")).toContain("Corpo de Bombeiros (193)");
+    expect(texto.indexOf("Recomendações em falha e emergência")).toBeLessThan(texto.lastIndexOf("Responsável pelo estabelecimento"));
   });
 });
 

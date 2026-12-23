@@ -206,6 +206,6 @@ describe("Copiar link na tela do orçamento", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     await montar();
     await clicarCopiar();
-    expect(toasts()).toEqual(["erro: Erro de conexão."]);
+    expect(toasts()).toEqual(["erro: Sem conexão. Tente de novo."]);
   });
 });

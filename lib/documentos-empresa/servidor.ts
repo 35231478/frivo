@@ -16,6 +16,7 @@ import {
   type ConfigDocumentosInput, type DocumentoInput, type SituacaoDocumento,
 } from "@/lib/documentos-empresa/regras";
 import { GRUPOS_DOCUMENTO, siteDeEmissao, tipoDocumento, type GrupoDocumento } from "@/lib/documentos-empresa/tipos";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 export class ErroDocumento extends Error {
   constructor(message: string, public status = 400, public campos?: Record<string, string>) { super(message); }
@@ -148,13 +149,14 @@ export async function editarDocumento(empresaId: string, id: string, d: Document
 }
 
 /** Exclui de vez. O anterior que este tinha renovado volta a ser o atual. */
-export async function excluirDocumento(empresaId: string, id: string): Promise<void> {
-  const atual = await prisma.documentoEmpresa.findFirst({ where: { id, empresaId }, select: { id: true } });
+export async function excluirDocumento(empresaId: string, id: string, usuarioId?: string | null): Promise<void> {
+  const atual = await prisma.documentoEmpresa.findFirst({ where: { id, empresaId }, select: { id: true, nome: true } });
   if (!atual) throw new ErroDocumento("Documento não encontrado.", 404);
   await prisma.$transaction([
     prisma.documentoEmpresa.updateMany({ where: { empresaId, substituidoPorId: id }, data: { substituidoPorId: null, substituidoEm: null } }),
     prisma.documentoEmpresa.delete({ where: { id } }),
   ]);
+  await registrarTrilha({ empresaId, usuarioId, grupo: "DOCUMENTO", acao: "Excluiu o documento da empresa", nome: atual.nome });
 }
 
 /** O arquivo do documento (só desta empresa) */

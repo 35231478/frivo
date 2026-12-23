@@ -6,7 +6,9 @@ import { JORNADA_PADRAO, regrasAtendimentoSchema, rotuloDaJornada, type RegraAte
 import { prazosDoFormulario, prazosParaOFormulario, type PrazosDoFormulario } from "@/lib/atendimento/formulario";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
-import { SelectCadastroRapido, CadastroRapidoModal, usePodeCriar, type CampoRapido, type PermissaoCriar } from "@/components/ui/select-cadastro-rapido";
+import { SelectCadastroRapido, CadastroRapidoModal, EditarNoContexto, usePodeCriar, type CampoRapido, type PermissaoCriar } from "@/components/ui/select-cadastro-rapido";
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { rtPadrao } from "@/lib/rt/registro";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -81,7 +83,6 @@ function toDateInput(date: Date | null | undefined) {
   return date ? chaveDiaCivil(date) : "";
 }
 
-type ClienteItem = { id: string; nome: string; nomeFantasia?: string | null };
 type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea"> & { formacao?: string | null; principal?: boolean };
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; categoria?: string | null; criadoEm: string | Date };
 
@@ -188,10 +189,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   });
   const [maisOpcoes, setMaisOpcoes] = useState(false);
 
-  const [clientes, setClientes] = useState<ClienteItem[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [responsaveis, setResponsaveis] = useState<ResponsavelItem[]>([]);
-  const [clienteIdSelecionado, setClienteIdSelecionado] = useState(base?.clienteId ?? clienteIdParam);
+  const [clienteIdSelecionado, setClienteIdSelecionado] = useState(clienteDaEscolha(base?.clienteId ?? clienteIdParam));
   // Anotações 03/12: os itens oferecem só o que o cliente pode ver (sem tabela, o catálogo geral; com tabela, os dela
   // primeiro; exclusivo de outra tabela, nunca — o já gravado fica). lib/precos/catalogo-cliente. Frente F: na edição, a
   // tabela do próprio contrato (se tiver) vale no lugar da do cliente
@@ -388,7 +388,6 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const descricaoVal = watch("descricaoServicos") ?? "";
 
   useEffect(() => {
-    fetch("/api/clientes").then((r) => r.json()).then((d) => setClientes(Array.isArray(d) ? d : [])).catch(() => {});
     fetch("/api/tecnicos?tipo=RESPONSAVEL_TECNICO").then((r) => r.json()).then((d) => {
       const lista: ResponsavelItem[] = Array.isArray(d) ? d : [];
       // O RT deste contrato continua na lista mesmo que tenha saído dela (o gravado não some do seletor)
@@ -543,7 +542,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
       });
       // O erro do servidor cai no campo certo ({ erro, campos }: número repetido, cliente, prazos…)
       if (!res.ok) {
-        const e = erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao salvar contrato.");
+        const e = erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar o contrato. Tente de novo.");
         const doPrazo = Object.entries(e.campos).find(([k]) => k === "prazosAtendimento" || k.startsWith("prazosAtendimento."));
         if (doPrazo) setErroPrazos(doPrazo[1]);
         setPerguntaValor(null);
@@ -571,7 +570,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         if (!soNaParcela) toast(isEditing ? "Contrato salvo." : "Contrato criado.");
         router.push(id ? `/contratos/${id}` : "/contratos"); router.refresh();
       }
-    } catch { erros.definirGeral("Erro de conexão. Tente novamente."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
   }
 
 
@@ -640,8 +639,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="min-h-full -m-6 bg-surface-page p-4 sm:p-6" noValidate>
       <div className="space-y-5">
-        {/* Cabeçalho fixo */}
-        <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-surface-page/90 backdrop-blur border-b border-surface-border">
+        {/* Cabeçalho fixo. No celular sobe os 16 px do p-4 do main (-top-4) e gruda rente à barra do topo, sem faixa por onde o formulário aparecia */}
+        <div className="sticky -top-4 sm:top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-surface-page/90 backdrop-blur border-b border-surface-border">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 flex-wrap min-w-0">
               <h1 className="text-xl font-bold text-ink truncate">{titulo}</h1>
@@ -702,24 +701,21 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                 name="clienteId"
                 control={control}
                 render={({ field }) => (
-                  <SelectCadastroRapido
-                    value={field.value ?? ""}
-                    onChange={(v) => { field.onChange(v); setClienteIdSelecionado(v); setLocalPendente(null); }}
-                    opcoes={clientes.map(CLIENTE.opcao)}
-                    entidade={CLIENTE.entidade}
-                    placeholder="Selecione o cliente"
-                    campos={CLIENTE.campos}
-                    valoresIniciais={CLIENTE.valoresIniciais}
-                    campoBusca="nome"
-                    permissao={CLIENTE.permissao}
-                    linkCadastroCompleto={CLIENTE.link}
-                    criar={async (v) => {
-                      const c = await CLIENTE.criar(v);
-                      setClientes((l) => [...l, c]);
-                      return CLIENTE.opcao(c);
-                    }}
-                    edicao={CLIENTE.edicao()}
-                  />
+                  // Cadastro único, fase 2: o campo único busca em todos os cadastros e mostra o tipo ao lado do nome;
+                  // quem ainda não é Cliente ganha a etiqueta ao salvar. Locais e endereço seguem o cliente que já existe
+                  <div className="flex gap-2">
+                    <div className="flex-1 min-w-0">
+                      <ClienteCombobox
+                        value={field.value ?? ""}
+                        onChange={(v) => { field.onChange(v); setClienteIdSelecionado(clienteDaEscolha(v)); setLocalPendente(null); }}
+                        placeholder="Selecione o cliente"
+                        nome="clienteId"
+                      />
+                    </div>
+                    {field.value && field.value === clienteIdSelecionado && (
+                      <EditarNoContexto comMoldura id={field.value} rotulo="Editar o cliente selecionado" edicao={CLIENTE.edicao()} />
+                    )}
+                  </div>
                 )}
               />
             </FormField>
@@ -891,7 +887,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             <ToggleSwitch
               label="Faturamento automático"
               description={faturamentoAutomaticoVal ? `A medição sai sozinha no dia de faturamento, ${textoFrequencia(passo)}.` : undefined}
-              dica="Todo dia de manhã a rotina confere os contratos com esta chave: no dia de faturamento cria a medição e segue para a aprovação. Se falhar, tenta de novo nos 2 dias seguintes e depois avisa no sino. Acompanhe em Financeiro › Faturamento de contratos."
+              dica="No dia de faturamento, a rotina da manhã cria a medição e segue para a aprovação; se falhar, tenta por 2 dias e avisa no sino. Acompanhe em Financeiro › Faturamento de contratos."
               checked={faturamentoAutomaticoVal}
               onChange={(v) => {
                 setValue("faturamentoAutomatico", v, { shouldDirty: true });
@@ -914,7 +910,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             <ToggleSwitch
               label="Emitir a NFS-e sozinha"
               description={emitirNfseAutoVal && !servicoIdVal ? "Escolha o serviço do catálogo nos itens: sem ele, a NFS-e fica pendente." : undefined}
-              dica="Após a aprovação, a NFS-e da medição é emitida pela empresa (Dados fiscais), no ambiente configurado. Faltando dado (serviço, cliente, emitente), não emite e avisa no sino o que falta. Pede também a permissão Financeiro › Fiscal."
+              dica="Após a aprovação, a NFS-e da medição é emitida no ambiente de Dados fiscais. Faltando dado, não emite e avisa no sino o que falta; pede a permissão Financeiro › Fiscal."
               checked={emitirNfseAutoVal}
               onChange={(v) => setValue("emitirNfseAuto", v, { shouldDirty: true })}
               disabled={!podeNfseAuto || !faturamentoAutomaticoVal}
@@ -941,7 +937,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             )}
             <ToggleSwitch
               label="Emitir e enviar o boleto sozinho"
-              dica="Com a NF autorizada (automática ou manual), o boleto de cada cobrança da medição é emitido no banco ligado e enviado por e-mail ao cliente. Cobrança com boleto não ganha outro. Pede também a permissão Financeiro › Contas a receber."
+              dica="Com a NF autorizada, o boleto de cada cobrança da medição é emitido no banco ligado e enviado por e-mail ao cliente. Pede a permissão Financeiro › Contas a receber."
               checked={emitirBoletoAutoVal}
               onChange={(v) => setValue("emitirBoletoAuto", v, { shouldDirty: true })}
               disabled={!podeBoletoAuto || !faturamentoAutomaticoVal}
@@ -949,7 +945,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             {/* Contratos PR2b (como no CA): os detalhes da cobrança em aberto por e-mail, no dia escolhido */}
             <div className="py-2" data-email-detalhes>
               <FormField label="Enviar os detalhes da cobrança por e-mail no dia" hint="1 a 31" name="emailDetalhesDia"
-                dica="No dia escolhido, todo mês, o cliente recebe por e-mail a cobrança em aberto do contrato que vence primeiro: com boleto, o e-mail do boleto; sem boleto, o lembrete com valor e vencimento. Em branco, não envia. Dia 29 a 31 em mês mais curto: no último dia do mês.">
+                dica="No dia escolhido, todo mês, o cliente recebe por e-mail a cobrança em aberto que vence primeiro, com o boleto ou o lembrete. Em branco, não envia; dia 29 a 31 em mês curto vai no último dia.">
                 <Input {...register("emailDetalhesDia")} type="number" min={1} max={31} placeholder="Não enviar" disabled={!podeAutomatizar} className="max-w-[8rem]" />
               </FormField>
             </div>
@@ -1045,7 +1041,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                       {Object.entries(LABELS_TIPO_CONTRATO).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
                     </Select>
                   </FormField>
-                  <FormField label="Período na nota" dica="O período que a nota e a cobrança descrevem (Ref.). Corrente: o próprio período da cobrança. Anterior: o período que acabou de passar (quem cobra o serviço já prestado).">
+                  <FormField label="Período na nota" dica="O período que a nota e a cobrança descrevem (Ref.). Corrente é o da própria cobrança; Anterior, o que acabou de passar.">
                     <Select {...register("nfseReferencia")} data-nfse-referencia>
                       <option value="CORRENTE">Período corrente</option>
                       <option value="ANTERIOR">Período anterior</option>
@@ -1079,7 +1075,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         <div data-campo-nome="unidadeIds" data-campo-com-erro={erros.erroDe("unidadeIds") ? "" : undefined}>
         <FormSection title="Locais cobertos pelo contrato" icon={<MapPin className="w-3.5 h-3.5" />}>
           {!clienteIdSelecionado ? (
-            <p className="text-sm text-ink-muted py-3">Selecione um cliente primeiro (aba &quot;Contrato&quot;).</p>
+            <p className="text-sm text-ink-muted py-3">{watch("clienteId") ? "Cadastro ainda sem locais. A inclusão é feita no contrato, depois de salvar." : <>Selecione um cliente primeiro (aba &quot;Contrato&quot;).</>}</p>
           ) : (
             <div className="space-y-4">
               {/* Locais do contrato (com excluir) */}
@@ -1235,7 +1231,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           <ToggleSwitch
             label="Reajuste anual"
             description="No aniversário, o sistema sugere o valor novo; a aplicação é manual."
-            dica="No mês de aniversário o contrato entra em Contratos › Reajustes (e no sino) com o valor novo; aplicar, adiar ou dispensar é manual. Aplicado, vale só para as cobranças futuras; o já cobrado não muda. O 1º reajuste vem após 12 meses."
+            dica="A cada 12 meses, o contrato entra em Contratos › Reajustes e no sino com o valor novo; aplicar, adiar ou dispensar é manual. Aplicado, vale só para as cobranças futuras; o já cobrado não muda."
             checked={!!reajusteAtivo}
             onChange={(v) => setValue("reajusteAtivo", v, { shouldDirty: true })}
           />

@@ -37,7 +37,7 @@ export function MateriaisDoContrato({ osId, modo, aConferir, aFaturar, podeFatur
       setFatura(d.fatura);
       toast(`Fatura ${d.fatura.numero} criada com ${d.itens} ${d.itens === 1 ? "material" : "materiais"}.`);
       router.refresh();
-    } catch { toast("Erro de conexão. Tente novamente.", "erro"); } finally { setEnviando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
 
   return (

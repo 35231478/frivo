@@ -9,14 +9,14 @@
  */
 export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/admin/assinaturas", "/admin/empresas", "/admin/empresas/encerramentos", "/admin/empresas/guarda", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
-  "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/novo",
+  "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/fornecedor/[id]", "/clientes/novo",
   "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
   "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo", "/compras/recorrentes",
   "/configuracoes", "/configuracoes/admissao", "/configuracoes/assinatura", "/configuracoes/cargos", "/configuracoes/categorias-produto",
   "/configuracoes/checklists-veiculo", "/configuracoes/conta", "/configuracoes/contador", "/configuracoes/dados-fiscais", "/configuracoes/email",
   "/configuracoes/email/templates", "/configuracoes/financeiras", "/configuracoes/financeiro/categorias",
   "/configuracoes/financeiro/centros-custo", "/configuracoes/formularios", "/configuracoes/formularios-por-tipo",
-  "/configuracoes/frivo-ia", "/configuracoes/horario-comercial", "/configuracoes/impressao-os", "/configuracoes/integracoes/inter",
+  "/configuracoes/frivo-ia", "/configuracoes/historico", "/configuracoes/horario-comercial", "/configuracoes/impressao-os", "/configuracoes/integracoes/inter",
   "/configuracoes/kits-material", "/configuracoes/marcadores", "/configuracoes/classificacoes", "/configuracoes/modelos-documento", "/configuracoes/motivos-pausa", "/configuracoes/nfe-produto",
   "/configuracoes/numeracao", "/configuracoes/operacionais", "/configuracoes/orcamento", "/configuracoes/perfis",
   "/configuracoes/portal", "/configuracoes/prazos", "/configuracoes/produtos", "/configuracoes/produtos/etiquetas", "/configuracoes/qr-code",
