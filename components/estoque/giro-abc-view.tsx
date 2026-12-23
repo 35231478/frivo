@@ -5,7 +5,7 @@ import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  AJUDA_ABC, AJUDA_COBERTURA, AJUDA_GIRO, CLASSES_ABC, ROTULO_CLASSE, SUB_VISAO_GIRO, TITULO_VISAO_GIRO, URL_GIRO, hrefGiro,
+  AJUDA_ABC, AJUDA_COBERTURA, AJUDA_ENTRADAS, AJUDA_GIRO, CLASSES_ABC, ROTULO_CLASSE, SUB_VISAO_GIRO, TITULO_VISAO_GIRO, URL_GIRO, hrefGiro,
   type ClasseAbc, type giroEAbc, type VisaoGiro,
 } from "@/lib/estoque/relatorios-estoque";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -82,8 +82,9 @@ export function GiroAbcView(p: GiroAbcViewProps) {
                   <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:min-w-[15rem]">Produto</th>
                   <th className="text-center font-semibold px-3 py-2 border-l border-surface-border">Classe</th>
                   {!abc && <th className={th}>Saldo inicial</th>}
-                  {!abc && <th className={th}>Entradas</th>}
+                  {!abc && <th className={th}><span className="inline-flex items-center gap-1">Entradas <Dica rotulo="As entradas" texto={AJUDA_ENTRADAS} /></span></th>}
                   <th className={th}>Consumo</th>
+                  {!abc && <th className={th}>Ajustes</th>}
                   {!abc && <th className={th}>Saldo final</th>}
                   {!abc && <th className={th}><span className="inline-flex items-center gap-1">Giro <Dica rotulo="O giro" texto={AJUDA_GIRO} /></span></th>}
                   {!abc && <th className={th}><span className="inline-flex items-center gap-1">Cobertura <Dica rotulo="A cobertura" texto={AJUDA_COBERTURA} /></span></th>}
@@ -111,6 +112,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
                     {!abc && <td className={cn(celula, "text-ink-muted")}>{qtd(l.saldoInicial)}</td>}
                     {!abc && <td className={cn(celula, "text-ink-muted")}>{qtd(l.entradas)}</td>}
                     <td className={cn(celula, "text-ink font-medium")}>{qtd(l.consumo)}</td>
+                    {!abc && <td className={cn(celula, "text-ink-muted")}>{l.ajustes > 0 ? "+" : ""}{qtd(l.ajustes)}</td>}
                     {!abc && <td className={cn(celula, "text-ink-muted")}>{qtd(l.saldoFinal)}</td>}
                     {!abc && <td className={cn(celula, "text-ink")}>{vezes(l.giro)}</td>}
                     {!abc && <td className={cn(celula, "text-ink-muted")}>{l.cobertura == null ? "–" : `${l.cobertura.toLocaleString("pt-BR")} d`}</td>}

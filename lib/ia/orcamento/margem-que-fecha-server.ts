@@ -8,6 +8,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { custoMedioMovel, type EntradaComCusto } from "@/lib/estoque/regras";
+import { entradaComCusto, MUDA_O_CUSTO_MEDIO } from "@/lib/estoque/custo";
 import { custosDoOrcamento, resumoMargem } from "@/lib/orcamentos/estoque-margem";
 import {
   MESES_HISTORICO, ORCAMENTOS_MAX, margensParaOrcamento, type OrcamentoDecidido,
@@ -40,13 +41,13 @@ export async function orcamentosDecididos(empresaId: string, agora: Date = new D
   const entradas = new Map<string, (EntradaComCusto & { data: Date })[]>();
   if (ids.length) {
     const movs = await prisma.movimentacaoEstoque.findMany({
-      where: { empresaId, produtoId: { in: ids }, tipo: "ENTRADA", custoUnitario: { not: null }, quantidade: { gt: 0 } },
+      where: { empresaId, produtoId: { in: ids }, custoUnitario: { not: null }, OR: [...MUDA_O_CUSTO_MEDIO] },
       orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
-      select: { produtoId: true, data: true, quantidade: true, custoUnitario: true, saldoApos: true },
+      select: { produtoId: true, data: true, tipo: true, quantidade: true, custoUnitario: true, saldoApos: true },
     });
     for (const m of movs) {
       const l = entradas.get(m.produtoId) ?? [];
-      l.push({ data: m.data, quantidade: Number(m.quantidade), custoUnitario: Number(m.custoUnitario), saldoApos: Number(m.saldoApos) });
+      l.push({ data: m.data, ...entradaComCusto(m) });
       entradas.set(m.produtoId, l);
     }
   }

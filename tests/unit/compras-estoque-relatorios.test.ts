@@ -61,6 +61,17 @@ describe("Giro e curva ABC", () => {
     expect(r.total).toEqual({ produtos: 6, valorConsumo: 560, valorEstoque: 1184, giro: 0.6 });
   });
 
+  it("o que voltou ao fornecedor sai das entradas e não é consumo; saldo inicial + entradas − consumo + ajustes = saldo final", () => {
+    const g = giroEAbc([produto("P1", 10)], [
+      mov("P1", "2026-02-01", "ENTRADA", 3, 3), mov("P1", "2026-03-02", "ENTRADA", 10, 13), { ...mov("P1", "2026-03-02", "SAIDA", -10, 3), origem: "COMPRA" },
+      mov("P1", "2026-03-02", "ENTRADA", 10, 13), { ...mov("P1", "2026-03-04", "SAIDA", -2, 11), origem: "OS" }, mov("P1", "2026-03-05", "AJUSTE", -1, 10),
+    ], { de: "2026-03-01", ate: "2026-03-10" }, "2026-03-10").linhas[0];
+    expect([g.saldoInicial, g.entradas, g.consumo, g.ajustes, g.saldoFinal]).toEqual([3, 10, 2, -1, 10]);
+    const t = tabelaGiro(giroEAbc(produtos, razao, { de: "2026-03-01", ate: "2026-03-10" }, "2026-03-10"), { rotuloPeriodo: "x", classe: null, visao: "giro", arquivo: "x" }).secoes[0];
+    const k = (n: string) => t.colunas.findIndex((c) => c.titulo === n);
+    expect(t.linhas.find((l) => l.celulas[0] === "P7")!.celulas[k("Ajustes")]).toBe(-2);
+  });
+
   it("o futuro não conta: o período que passa de hoje dá o mesmo; o movimento depois do fim fica fora", () => {
     const mes = giroEAbc(produtos, razao, { de: "2026-03-01", ate: "2026-03-31" }, "2026-03-10");
     expect(mes.linhas.map((l) => [l.produtoId, l.estoqueMedio, l.giro, l.cobertura])).toEqual(r.linhas.map((l) => [l.produtoId, l.estoqueMedio, l.giro, l.cobertura]));
