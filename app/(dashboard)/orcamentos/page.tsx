@@ -19,6 +19,8 @@ import { FILTRO_VENCENDO, dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { pode } from "@/lib/permissoes";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
+import { notasDosOrcamentos, type NotaDaLinha } from "@/lib/orcamentos/notas-lista-server";
+import { temModulo } from "@/lib/modulos/servidor";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
 import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
@@ -42,6 +44,18 @@ const AJUDA = "Itens e valores, do rascunho à aprovação. Os contadores do per
 
 /** O registro que nasceu como venda, ao lado do cliente (como no Conta Azul) */
 const EtiquetaVenda = () => <span className="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700" data-etiqueta-venda>Venda</span>;
+
+/** As notas autorizadas ou, com produtos e sem NF-e, o atalho para emitir. As duas abrem a aba Cobrança */
+function NotaDaLinhaOrcamento({ orcamentoId, notas, podeEmitir }: { orcamentoId: string; notas: NotaDaLinha[]; podeEmitir: boolean }) {
+  const emitir = podeEmitir && !notas.some((n) => n.rotulo.startsWith("NF-e"));
+  if (!notas.length && !emitir) return <span className="text-ink-muted">—</span>;
+  return (
+    <Link prefetch={false} href={`/orcamentos/${orcamentoId}?aba=cobranca`} className="text-primary-600 hover:underline" data-nota-orcamento
+      title={notas.map((n) => `${n.rotulo}${n.teste ? " (homologação, sem valor fiscal)" : ""}`).join(", ") || undefined}>
+      {notas.length ? <>{notas[0].rotulo}{notas.length > 1 && ` +${notas.length - 1}`}{notas[0].teste && <span className="text-ink-muted"> teste</span>}</> : "Emitir NF-e"}
+    </Link>
+  );
+}
 
 export default async function OrcamentosPage({
   searchParams,
@@ -115,12 +129,18 @@ export default async function OrcamentosPage({
       contratante: { select: { nome: true, nomeFantasia: true } },
       marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
       osGerada: { select: { id: true, numero: true } },
+      _count: { select: { produtos: true } },
       ordensServico: { select: { ordemServico: { select: { id: true, numero: true } } }, orderBy: { ordemServico: { criadoEm: "asc" } } },
     },
     orderBy,
     ...janela(pagina, porPagina),
   }) : [];
   const pedidos = await pedidoDosOrcamentos(empresaId, orcamentos.map((o) => o.id));
+  // Nota fiscal (como no Conta Azul): para quem vê o Financeiro, com o módulo ligado; "Emitir NF-e" só para quem emite
+  const u = session.user;
+  const verNotas = pode(u.permissoes, "financeiro", "visualizar", u.role) && (await temModulo(empresaId, "financeiro"));
+  const podeNfe = verNotas && pode(u.permissoes, "financeiro", "emitirNfe", u.role);
+  const notas = verNotas ? await notasDosOrcamentos(empresaId, orcamentos.map((o) => o.id)) : null;
   // A faixa da tabela: o período (pela criação) e os contadores do funil do período
   const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumo={resumo} resumoPedido={resumoPedido} />;
 
@@ -193,6 +213,7 @@ export default async function OrcamentosPage({
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
               { id: "status", titulo: "Situação", largura: 196, ordenar: "status" },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, ordenar: "valor", obrigatoria: true },
+              ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 112, classe: "truncate" }] : []),
               { id: "validade", titulo: "Validade", largura: 92 },
               { id: "criado", titulo: "Criado", largura: 92, ordenar: "criado" },
               { id: "acoes", titulo: "Editar", fixa: true, largura: 52, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
@@ -232,6 +253,7 @@ export default async function OrcamentosPage({
                   vendedor: <span className="text-ink" data-vendedor-orcamento>{o.vendedor?.nome ?? "—"}</span>,
                   status: <span className="inline-flex flex-wrap items-center gap-1"><PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} compacta /><EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} /></span>,
                   valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(o.totalGeral))}</span>,
+                  nota: <NotaDaLinhaOrcamento orcamentoId={o.id} notas={notas?.get(o.id) ?? []} podeEmitir={podeNfe && o._count.produtos > 0 && (o.status === "APROVADO" || o.status === "CONVERTIDA")} />,
                   validade: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-validade>{o.validadeEm ? formatarData(o.validadeEm) : "—"}</span>,
                   os: ordens.length ? (
                     <span data-os-da-linha>

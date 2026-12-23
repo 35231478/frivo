@@ -154,4 +154,20 @@ describe.skipIf(!URL_PG)("Nova venda (PostgreSQL real)", () => {
     const ct = await prisma.contrato.findFirstOrThrow({ where: { origemOrcamentoId: r.json.id } });
     expect(ct).toMatchObject({ ...CLASSIFICACAO, formaPagamento: "BOLETO", observacaoNota: "Contrato mensal", observacoesPagamento: "Boleto por e-mail" });
   });
+
+  it("coluna Nota fiscal da lista: NFS-e da fatura e NF-e do orçamento; cancelada e de outra empresa não contam", async () => {
+    const { notasDosOrcamentos } = await import("@/lib/orcamentos/notas-lista-server");
+    const a = (await criar()).json.id, b = (await criar()).json.id;
+    await aprovar(a);
+    const medicaoId = (await prisma.medicaoItem.findFirstOrThrow({ where: { orcamentoId: a } })).medicaoId;
+    const nfse = { empresaId: "e1", clienteId: "c1", origem: "AVULSA", ambiente: "PRODUCAO", grupo: "x", valorServicos: 1000, discriminacao: "x", tomadorCpfCnpj: "11222333000181", tomadorNome: "Hospital", medicaoId };
+    await prisma.notaFiscal.create({ data: { ...nfse, status: "CONCLUIDO", numero: "259" } });
+    await prisma.notaFiscal.create({ data: { ...nfse, status: "CANCELADO", numero: "258", grupo: "y" } });
+    const nfe = { empresaId: "e1", clienteId: "c1", origem: "ORCAMENTO", naturezaNome: "Venda", serie: 1, destCpfCnpj: "11222333000181", destNome: "Hospital", destIndicadorIe: 9, destUf: "SP", valorProdutos: 100, valorTotal: 100, status: "CONCLUIDO" };
+    await prisma.notaFiscalProduto.create({ data: { ...nfe, numero: 7, orcamentoId: b } });
+    const m = await notasDosOrcamentos("e1", [a, b]);
+    expect(m.get(a)).toEqual([{ rotulo: "NFS-e 259", teste: false }]);
+    expect(m.get(b)).toEqual([{ rotulo: "NF-e 7", teste: true }]);
+    expect((await notasDosOrcamentos("e2", [a, b])).size).toBe(0);
+  });
 });
