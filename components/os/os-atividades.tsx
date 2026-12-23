@@ -22,7 +22,7 @@ import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import { InputData } from "@/components/ui/input-data";
 import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
-import { atividadeEncerrada, chaveDiaCivil, situacaoPrazo, textoPrazo } from "@/lib/os/prazos";
+import { atividadeEncerrada, chaveDiaCivil, situacaoPrazoAtividade, textoPrazo } from "@/lib/os/prazos";
 import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { numerarVisitas } from "@/lib/os/visitas";
@@ -699,7 +699,7 @@ const COR_CHIP_PRAZO: Record<string, string> = { ATRASADO: "bg-atrasado-claro te
 /** Prazo próprio da atividade, com atraso contado no dia de Brasília. Concluída/cancelada não mostra. */
 function ChipPrazo({ a }: { a: any }) {
   if (!a.prazo || atividadeEncerrada(a.status)) return null;
-  const s = situacaoPrazo(a.prazo, false);
+  const s = situacaoPrazoAtividade(a);
   return <span data-prazo-atividade={s.situacao} className={cn("text-[10px] font-medium px-1.5 py-0.5 rounded-full", COR_CHIP_PRAZO[s.situacao])}>{textoPrazo(s, true)}</span>;
 }
 

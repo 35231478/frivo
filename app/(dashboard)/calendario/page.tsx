@@ -18,7 +18,7 @@ import { contadorDaCaixa } from "@/lib/whatsapp/atendimento-server";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { osAtrasada } from "@/lib/os/prazo-execucao";
-import { chaveDiaBR, chaveDiaCivil, hojeDiaCivil, partesBR } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, partesBR } from "@/lib/fuso";
 import { estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
 import { desdeQuandoEmCurso, idsEmCursoDeOutroDia } from "@/lib/os/em-curso-server";
 import { gridCalendario, passoDoPeriodo, pelaHora, posicaoNoCalendario, rotuloDoPeriodo, type PontoDoCalendario } from "@/lib/calendario/grid";
@@ -27,6 +27,7 @@ import { numerosDasVisitas } from "@/lib/os/visitas-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
+import { whereToquesDaVisita } from "@/lib/os/comecou";
 
 // Vocabulário (docs/vocabulario.md): a tela é a Agenda, como no menu
 export const metadata: Metadata = { title: "Agenda" };
@@ -123,8 +124,8 @@ export default async function CalendarioPage({
             tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true } } }, orderBy: { criadoEm: "asc" } },
             veiculo: { select: { placa: true, modelo: true } },
             status: true, iniciadaEm: true,
-            // Os toques "A caminho"/"Cheguei" de HOJE: o cartão de hoje fica "Em deslocamento" (lib/os/estado-atividade)
-            avisosCliente: { where: { dia: hojeDiaCivil(hoje) }, select: { evento: true, registradoEm: true } },
+            // Os toques "A caminho"/"Cheguei" de HOJE (e o "Cheguei" de ontem, da visita que atravessou a meia-noite): o cartão de hoje fica "Em deslocamento" (lib/os/estado-atividade)
+            avisosCliente: { where: whereToquesDaVisita(hoje), select: { evento: true, registradoEm: true } },
           },
           orderBy: { dataAgendada: "asc" },
         },
