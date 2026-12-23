@@ -1,13 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
-import { Bot, X } from "lucide-react";
+import { Bot, FileInput, Settings, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { EVENTO_SINO } from "@/lib/ui/sino";
+import { contarAlertas, rotuloDoIcone, textoContagem, type AlertaIA } from "@/lib/ia/alertas";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { AbasSituacao } from "@/components/listagem/abas-situacao";
+import { toast } from "@/components/ui/avisos";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { PainelAlertas } from "@/components/ia/painel-alertas";
 import { ConversaFrivoIA, type EstadoIA } from "@/components/ia/conversa-frivo-ia";
 
 /**
- * Painel de chat do Frivo IA (aberto pelo ícone no topo). Só pergunta e mostra respostas: a IA lê dados
+ * Painel do Frivo IA (aberto pelo ícone no topo), com duas abas:
+ *  - Alertas: o que está atrasado, vencido ou parado, com o botão que resolve (lib/ia/alertas). O ícone mostra quantos
+ *    estão abertos; dispensado sai da contagem e só volta com registro novo;
+ *  - Perguntar: a conversa. Só pergunta e mostra respostas: a IA lê dados
  * do sistema conforme o perfil do usuário; só grava o que a pessoa confirma no cartão (Fase 5). A conversa é a mesma da página inteira
  * (/frivo-ia): components/ia/conversa-frivo-ia.
  */
@@ -24,8 +36,59 @@ const SUGESTOES: { texto: string; ferramenta: string }[] = [
  * botão flutuante, sem brilho, sem gradiente, sem animação. Quem decide se aparece é o layout (lib/ia/ferramentas ›
  * iaNoTopo: a IA configurada e algo que o perfil pode perguntar); aqui só se abre o painel.
  */
+type Aba = "alertas" | "perguntar";
+/** Os alertas mudam devagar: relê a cada 5 minutos, ao abrir o painel e quando uma tela resolve algo (EVENTO_SINO) */
+const RELER_ALERTAS_MS = 5 * 60_000;
+
 export function FrivoIA() {
   const [aberto, setAberto] = useState(false);
+  const [aba, setAba] = useState<Aba>("perguntar");
+  const [alertas, setAlertas] = useState<AlertaIA[] | null>(null);
+  const [erroAlertas, setErroAlertas] = useState(false);
+  const vez = useRef(0);
+  const { pode } = usePermissoes();
+  const modulos = useModulos();
+  const verImportacoes = modulos.tem("financeiro") && pode("financeiro", "visualizar");
+  const configurar = pode("configuracoes", "gerenciar");
+  const abertos = contarAlertas(alertas ?? []);
+
+  const lerAlertas = useCallback(async () => {
+    // Só a leitura mais nova vale: a antiga que chega depois não desfaz o que a pessoa acabou de dispensar
+    const minha = ++vez.current;
+    try {
+      const r = await fetch("/api/ia/alertas");
+      const d = await r.json();
+      if (minha !== vez.current) return;
+      if (!r.ok || !Array.isArray(d.alertas)) { setErroAlertas(true); return; }
+      setErroAlertas(false);
+      setAlertas(d.alertas);
+    } catch { if (minha === vez.current) setErroAlertas(true); }
+  }, []);
+
+  useEffect(() => {
+    void lerAlertas();
+    const intervalo = setInterval(lerAlertas, RELER_ALERTAS_MS);
+    window.addEventListener(EVENTO_SINO, lerAlertas);
+    return () => { clearInterval(intervalo); window.removeEventListener(EVENTO_SINO, lerAlertas); };
+  }, [lerAlertas]);
+
+  function abrir() {
+    // Com alerta aberto, o painel abre neles; sem nenhum, na conversa
+    setAba(abertos > 0 ? "alertas" : "perguntar");
+    setAberto(true);
+    void lerAlertas();
+  }
+
+  async function dispensar(a: AlertaIA, sim: boolean) {
+    vez.current++;
+    const antes = alertas;
+    setAlertas((l) => l?.map((x) => (x.id === a.id ? { ...x, dispensado: sim } : x)) ?? l);
+    const r = await fetch("/api/ia/alertas", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: a.id, assinatura: sim ? a.assinatura : null }),
+    }).catch(() => null);
+    if (!r?.ok) { setAlertas(antes); toast("Não foi possível salvar. Tente de novo.", "erro"); }
+  }
+
   const [montado, setMontado] = useState(false);
   const [estado, setEstado] = useState<EstadoIA | null>(null);
 
@@ -48,10 +111,15 @@ export function FrivoIA() {
 
   return (
     <>
-      <button type="button" onClick={() => setAberto(true)} data-acao="abrir-frivo-ia"
-        title="Frivo IA" aria-label="Frivo IA" aria-haspopup="dialog" aria-expanded={aberto}
-        className={cn("p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors", aberto && "text-primary-600 bg-surface-alt")}>
+      <button type="button" onClick={abrir} data-acao="abrir-frivo-ia"
+        title="Frivo IA" aria-label={rotuloDoIcone(abertos)} aria-haspopup="dialog" aria-expanded={aberto}
+        className={cn("relative p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors", aberto && "text-primary-600 bg-surface-alt")}>
         <Bot className="w-5 h-5" aria-hidden />
+        {abertos > 0 && (
+          <span aria-hidden data-contagem-ia className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-atrasado text-white text-[10px] font-semibold tabular-nums rounded-full ring-2 ring-white flex items-center justify-center">
+            {textoContagem(abertos)}
+          </span>
+        )}
       </button>
 
       {montado && aberto && createPortal(
@@ -71,13 +139,35 @@ export function FrivoIA() {
               </button>
             </header>
 
-            <ConversaFrivoIA estado={estado} sugestoes={sugestoes} focar aoNavegar={() => setAberto(false)}
+            <div className="flex items-center gap-1 border-b border-surface-border px-4 py-2" data-abas-ia>
+              <AbasSituacao rotulo="Frivo IA" valor={aba} onChange={setAba}
+                abas={[{ id: "alertas", label: abertos ? `Alertas (${textoContagem(abertos)})` : "Alertas" }, { id: "perguntar", label: "Perguntar" }]} />
+              <span className="flex-1 max-sm:hidden" />
+              {verImportacoes && (
+                <Link href="/financeiro/importacoes" onClick={() => setAberto(false)} data-atalho-importacoes title="Importações" aria-label="Importações"
+                  className="inline-flex min-h-[36px] shrink-0 items-center rounded-md p-2 text-ink-muted hover:bg-surface-alt hover:text-ink"><FileInput className="w-4 h-4" aria-hidden /></Link>
+              )}
+              {configurar && (
+                <Link href={hrefSecaoConfig("frivo-ia")} onClick={() => setAberto(false)} data-atalho-configurar title="Configurar" aria-label="Configurar a Frivo IA"
+                  className="inline-flex min-h-[36px] shrink-0 items-center rounded-md p-2 text-ink-muted hover:bg-surface-alt hover:text-ink"><Settings className="w-4 h-4" aria-hidden /></Link>
+              )}
+            </div>
+
+            {aba === "alertas" && (
+              <div className="flex-1 overflow-y-auto bg-surface-alt/50" role="tabpanel" aria-label="Alertas">
+                <PainelAlertas alertas={alertas} erro={erroAlertas} aoNavegar={() => setAberto(false)} aoDispensar={dispensar} aoTentar={lerAlertas} />
+              </div>
+            )}
+            {/* A conversa fica montada nas duas abas: ver um alerta não apaga o que já foi perguntado */}
+            <div className={cn("flex min-h-0 flex-1 flex-col", aba !== "perguntar" && "hidden")}>
+            <ConversaFrivoIA estado={estado} sugestoes={sugestoes} focar={aba === "perguntar"} aoNavegar={() => setAberto(false)}
               introducao={(
                 <p className="text-sm text-ink-muted">
                   Pergunte sobre OS, agenda, clientes, equipamentos e contratos. Para um laudo, peça por exemplo:
                   <span className="block mt-1 font-medium text-ink">“Gere o laudo da OS 0107”</span>
                 </p>
               )} />
+            </div>
           </section>
         </div>,
         document.body,
