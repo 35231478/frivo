@@ -56,7 +56,7 @@ export const PARAMETROS_RE9 = [
   { chave: "velocidade", rotulo: "Velocidade do ar", unidade: "m/s", limite: "até 0,25 m/s", fora: (v: number) => v > 0.25 },
   { chave: "aerodispersoides", rotulo: "Aerodispersoides", unidade: "µg/m³", limite: "até 80 µg/m³", fora: (v: number) => v > 80 },
   { chave: "fungos", rotulo: "Fungos", unidade: "ufc/m³", limite: "até 750 ufc/m³", fora: (v: number) => v > 750 },
-  { chave: "relacaoIE", rotulo: "Fungos: relação interno/externo", unidade: "", limite: "até 1,5", fora: (v: number) => v > 1.5 },
+  { chave: "relacaoIE", rotulo: "Relação interno/externo (fungos)", unidade: "", limite: "até 1,5", fora: (v: number) => v > 1.5 },
 ] as const;
 export type ChaveParametro = (typeof PARAMETROS_RE9)[number]["chave"];
 export type ParametrosLaudo = Partial<Record<ChaveParametro, number>>;
