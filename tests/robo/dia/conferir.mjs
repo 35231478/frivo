@@ -42,7 +42,9 @@ for (const o of [...d.os].sort((a, b) => a.n - b.n)) {
 
   // 1. o técnico × o escritório
   const meus = toques.filter((t) => t.os === o.n);
-  const tiradas = {}; for (const t of meus) if (/^(Fotografar|Usar câmera do celular)/.test(t.r) && t.e && !/cupom/i.test(t.r + t.d)) tiradas[t.e] = (tiradas[t.e] ?? 0) + 1;
+  // No iPhone simulado (sem câmera ao vivo), o botão da tela já chama a câmera do celular: um toque, uma foto
+  const direta = (t) => /^(Câmera: fotos|Foto \(pedida\)|Antes$|Depois$)/.test(t.r) && !/^(Fotografar|Usar câmera|Fechar a câmera)/.test(toques[toques.indexOf(t) + 1]?.r ?? "");
+  const tiradas = {}; for (const t of meus) if ((/^(Fotografar|Usar câmera do celular)/.test(t.r) || direta(t)) && t.e && !/cupom/i.test(t.r + t.d)) tiradas[t.e] = (tiradas[t.e] ?? 0) + 1;
   const feitos = Object.keys(f.equipamentos);
   for (const e of new Set([...feitos, ...Object.keys(tiradas)])) {
     const n = fotos.filter((x) => x.e === e).length, i = o.eqs.indexOf(e) + 1;
@@ -75,7 +77,7 @@ for (const o of [...d.os].sort((a, b) => a.n - b.n)) {
     else {
       const r = await chamar(cliente, "GET", `/relatorio/os/${token}`);
       const h = r.corpo.replace(/<script[\s\S]*?<\/script>/g, "");
-      const refs = new Set([...h.matchAll(/(?:src|href)="([^"]*\/foto\?[^"]*)"/g)].map((m) => (m[1].replace(/&amp;/g, "&").match(/[?&](?:r|ref|f)=([^&]+)/) ?? [])[1]).filter(Boolean));
+      const refs = new Map([...h.matchAll(/(?:src|href)="([^"]*\/foto\/([^"?]+)\?[^"]*)"/g)].map((m) => [m[2], m[1].replace(/&amp;/g, "&")]));
       const noTexto = o.eqs.filter((_, i) => true).length;
       const texto = h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
       const salas = new Set([...texto.matchAll(/Sala (\d\d)/g)].map((m) => m[1])).size;
@@ -84,6 +86,8 @@ for (const o of [...d.os].sort((a, b) => a.n - b.n)) {
       if (r.status !== 200) erro(`o relatório do cliente respondeu ${r.status}`);
       else {
         if (salas < noTexto) erro(`relatório do cliente: ${salas} de ${noTexto} equipamentos`);
+        if (refs.size !== fotos.length) erro(`relatório do cliente: ${refs.size} fotos, o escritório tem ${fotos.length}`);
+        for (const u of [...refs.values()].slice(0, 2)) { const ft = await chamar(cliente, "GET", u); if (ft.status !== 200) erro(`a foto do relatório respondeu ${ft.status}`); }
         if (!texto.includes(o.numero)) erro("o relatório do cliente não mostra o número da OS");
       }
     }
