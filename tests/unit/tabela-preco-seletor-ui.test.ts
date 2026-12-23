@@ -59,6 +59,8 @@ beforeEach(() => {
   respostas = {
     "GET /api/clientes/c-sem/tabela-preco": { status: 200, corpo: null },
     "GET /api/clientes/c-hosp/tabela-preco": { status: 200, corpo: TABELA_HOSP },
+    // Fase 2 do cadastro único: o campo de cliente do orçamento lê /api/escolha-cadastro
+    "GET /api/escolha-cadastro": { status: 200, corpo: BASE.clientes.map((c) => ({ valor: c.id, nome: c.nome, nomeFantasia: c.nomeFantasia, tipo: "Cliente", falta: false })) },
     "GET /api/clientes/c-velha/tabela-preco": { status: 200, corpo: { id: null, nome: null, tipo: null, precosBloqueados: false, itens: null, vinculadaInativa: { id: "t-velha", nome: "Tabela 2023" } } },
   };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
@@ -112,7 +114,7 @@ async function opcoes(grupo: "servico" | "produto") {
   return { itens, vazio, grupos, placeholder: campo!.placeholder };
 }
 const cadeados = () => $$("button").filter((b) => /Mostrar todos os serviços|Mostrar só da tabela/.test(b.textContent ?? ""));
-/** O campo de cliente: no orçamento é o SelectCadastroRapido (botão que abre a lista); na medição, um <select> */
+/** O campo de cliente: no orçamento é o campo único (botão que abre a busca); na medição, um <select> */
 const ROTULOS: Record<string, string> = { "c-sem": "Padaria Pão Quente", "c-hosp": "Hospital Santa Clara", "c-velha": "Escola Horizonte" };
 async function trocarCliente(id: string) {
   const sel = $$<HTMLSelectElement>("select").find((s) => [...s.options].some((o) => o.value === id));
@@ -124,10 +126,12 @@ async function trocarCliente(id: string) {
     await esperar();
     return;
   }
-  const gatilho = $$("button").find((b) => Object.values(ROTULOS).some((r) => b.textContent?.trim().startsWith(r)));
+  // Fase 2: no orçamento, o campo único (o botão traz as iniciais antes do nome); na medição, o seletor de sempre
+  const gatilho = $<HTMLButtonElement>('[data-campo-cadastro="cliente"] > button')
+    ?? $$("button").find((b) => Object.values(ROTULOS).some((r) => b.textContent?.trim().startsWith(r)));
   expect(gatilho, "seletor de cliente").toBeTruthy();
   await clicar(gatilho);
-  const opcao = $$("button").find((b) => b !== gatilho && b.textContent?.trim().startsWith(ROTULOS[id]));
+  const opcao = $(`[data-cliente-opcao="${id}"]`) ?? $$("button").find((b) => b !== gatilho && b.textContent?.trim().startsWith(ROTULOS[id]));
   expect(opcao, `opção ${id}`).toBeTruthy();
   await clicar(opcao);
 }

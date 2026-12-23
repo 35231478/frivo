@@ -242,6 +242,27 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
       ]);
       return [{ rotulo: pl(rec, "conta a receber", "contas a receber"), total: rec }, { rotulo: pl(pag, "conta a pagar", "contas a pagar"), total: pag }];
     }
+    case "centros-custo": {
+      // Excluir de vez só sem nenhum vínculo: contas, rateios, repetições, contratos, fornecedores, notas e regras da conciliação
+      const c = await prisma.centroCusto.findFirst({
+        where: { id, empresaId },
+        select: { _count: { select: {
+          contasPagar: true, contasReceber: true, rateiosPagar: true, rateiosReceber: true, recorrenciasPagar: true,
+          recorrenciasReceber: true, contratos: true, fornecedoresPadrao: true, notasCompra: true, conciliacaoAutomacoes: true,
+        } } },
+      });
+      const n = c?._count;
+      if (!n) return [];
+      return [
+        { rotulo: pl(n.contasPagar + n.rateiosPagar, "conta a pagar", "contas a pagar"), total: n.contasPagar + n.rateiosPagar },
+        { rotulo: pl(n.contasReceber + n.rateiosReceber, "conta a receber", "contas a receber"), total: n.contasReceber + n.rateiosReceber },
+        { rotulo: pl(n.recorrenciasPagar + n.recorrenciasReceber, "repetição de lançamento", "repetições de lançamento"), total: n.recorrenciasPagar + n.recorrenciasReceber },
+        { rotulo: pl(n.contratos, "contrato", "contratos"), total: n.contratos },
+        { rotulo: pl(n.fornecedoresPadrao, "fornecedor (centro padrão)", "fornecedores (centro padrão)"), total: n.fornecedoresPadrao },
+        { rotulo: pl(n.notasCompra, "nota de compra", "notas de compra"), total: n.notasCompra },
+        { rotulo: pl(n.conciliacaoAutomacoes, "regra da conciliação", "regras da conciliação"), total: n.conciliacaoAutomacoes },
+      ];
+    }
     case "tipos-os": {
       const [ativ, contr, locais, forms, pmoc, colab] = await Promise.all([
         prisma.atividadeOs.count({ where: { empresaId, tipoOsId: id } }),

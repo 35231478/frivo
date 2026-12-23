@@ -27,7 +27,8 @@ describe("menu lateral de 16/12: Operacional", () => {
       [null, ["Painel"]],
       [null, ["Pendências"]],
       [null, ["Atendimento"]],
-      [null, ["Clientes"]],
+      // Tela única (22/12): o item é "Clientes e fornecedores"
+      [null, ["Clientes e fornecedores"]],
       ["Operações", ["Ordens de serviço", "Atividades", "Agenda", "Linha do tempo", "Mapa", "Obras"]],
       ["Equipamentos", ["Equipamentos", "PMOC", "ARTs", "QR Codes"]],
       ["Estoque", ["Saldos e extrato", "Produtos", "Notas de compra", "Separar e devolver", "Contagens", "Pedidos de compra"]],

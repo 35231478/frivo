@@ -50,6 +50,7 @@ beforeEach(() => {
     "GET /api/cadastros/centros-custo": { status: 200, corpo: [] },
     "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: [] },
     "POST /api/contas-receber/": { status: 201, corpo: { ok: true } },
+    "GET /api/escolha-cadastro?papel=cliente": { status: 200, corpo: [{ valor: "c1", nome: "Hospital Santa Luzia", tipo: "Cliente", falta: false }] },
     "GET /api/clientes": { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Luzia" }] },
   };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {

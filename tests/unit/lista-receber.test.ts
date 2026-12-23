@@ -21,7 +21,7 @@ describe("ordem", () => {
     expect(lerOrdemReceber({})).toEqual({ chave: "vencimento", dir: "asc" });
     expect(lerOrdemReceber({ ordem: "total", dir: "desc" })).toEqual({ chave: "total", dir: "desc" });
     expect(lerOrdemReceber({ ordem: "valor; drop", dir: "x" })).toEqual({ chave: "vencimento", dir: "asc" });
-    expect([...ORDEM_NA_REGRA].sort()).toEqual(["aReceber", "forma", "situacao"]);
+    expect([...ORDEM_NA_REGRA].sort()).toEqual(["aReceber", "forma", "parcela", "situacao"]);
   });
 
   it("orderBy do banco: a coluna, vazias no fim, e o desempate (vencimento, a mais nova, id)", () => {

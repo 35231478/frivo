@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SalvarPersonalizado } from "@/components/financeiro/relatorios-personalizados";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,7 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
             <p className="text-sm text-ink-muted">{SUB_CENTROS}</p>
           </div>
         </div>
-        <Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link>
+        <div className="flex items-center gap-2"><SalvarPersonalizado nome={TITULO_CENTROS} /><Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link></div>
       </div>
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-centros>

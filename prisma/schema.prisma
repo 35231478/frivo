@@ -31,6 +31,8 @@ enum Role {
 enum TipoPessoa {
   FISICA
   JURIDICA
+  /// Frente F, item 5: cadastro estrangeiro (documento livre no cpfCnpj, país em `pais`)
+  ESTRANGEIRA
 }
 
 enum TipoTecnico {
@@ -536,6 +538,8 @@ model Empresa {
   notasCompra             NotaCompra[]
   notasCompraDescartes    NotaCompraDescarte[]
   notasRecebidas          NotaRecebida[]
+  documentosImportados    DocumentoImportado[]
+  caixaEmailImportacao    CaixaEmailImportacao?
   pushEnvios              PushEnvio[]
   deParasProduto          DeParaProdutoFornecedor[]
   orcamentos              Orcamento[]
@@ -576,6 +580,7 @@ model Empresa {
   folhaSnapshots          FolhaSnapshot[]
   folhaLancamentos        FolhaLancamento[]
   issMunicipios           IssMunicipio[]
+  servicoMunicipios       ServicoMunicipio[]
   veiculos                Veiculo[]
   equipes                 Equipe[]
   checklistTemplates      ChecklistTemplate[]
@@ -1380,6 +1385,8 @@ model Usuario {
   contaReceberAnexos     ContaReceberAnexo[]         @relation("ContaReceberAnexoAutor")
   contaPagarAnexos       ContaPagarAnexo[]           @relation("ContaPagarAnexoAutor")
   fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
+  documentosImportados   DocumentoImportado[]        @relation("DocumentoImportadoPor")
+  documentosResolvidos   DocumentoImportado[]        @relation("DocumentoResolvidoPor")
   orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
@@ -1776,7 +1783,7 @@ model Cliente {
   tipoPessoa                 TipoPessoa       @default(JURIDICA) @map("tipo_pessoa")
   nome                       String
   nomeFantasia               String?          @map("nome_fantasia")
-  cpfCnpj                    String           @map("cpf_cnpj")
+  cpfCnpj                    String?          @map("cpf_cnpj")
   inscricaoEstadual          String?          @map("inscricao_estadual")
   // Informações fiscais (alimentam o tomador da NFS-e e, no futuro, o destinatário da NF de produto)
   optanteSimples             Boolean?         @map("optante_simples")
@@ -1832,6 +1839,14 @@ model Cliente {
   boletoUnicoMensal    Boolean            @default(false) @map("boleto_unico_mensal")
   emailsFaturamento    String[]           @map("emails_faturamento")
   whatsappFaturamento  String?            @map("whatsapp_faturamento")
+
+  /// Cadastro único (Frente F, item 5): o perfil Transportadora. O perfil Fornecedor é o fornecedor ligado (`fornecedor`)
+  /// Tela única (22/12): a etiqueta Cliente. Desmarcar só muda esta coluna. SQL: 2027-07-01_cadastro_unico_perfil_cliente
+  perfilCliente        Boolean            @default(true) @map("perfil_cliente")
+  /// Sem uso na tela desde 22/12 (o Edione tirou a Transportadora); fica no banco
+  perfilTransportadora Boolean            @default(false) @map("perfil_transportadora")
+  /// O país do cadastro estrangeiro (tipoPessoa ESTRANGEIRA)
+  pais                 String?
 
   // Preferências de e-mail
   emailReceberBoletos      Boolean  @default(true) @map("email_receber_boletos")
@@ -1895,6 +1910,8 @@ model Cliente {
   /// Retorno programado: as próximas manutenções combinadas (aviso, não OS)
   retornosProgramados RetornoProgramado[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
+  /// Cadastro único (Frente F, item 5): o fornecedor do mesmo cadastro (perfil Fornecedor)
+  fornecedor Fornecedor?
 
   /// Acessos por local (#607, item f): o Usuário de local aprova o orçamento do local dele pelo portal. Desligado =
   /// só o Administrador (e quem não tem papel) aprova; o link público do orçamento continua valendo para quem o tem.
@@ -2406,6 +2423,12 @@ model Contrato {
   /// PR4: "Adiar" esconde a sugestão de reajuste até esta data
   reajusteAdiadoAte      DateTime?       @map("reajuste_adiado_ate") @db.Date
 
+  /// D5 (Edione, 23/12): a multa de rescisão cadastrada. PERCENTUAL = % sobre o que faltava da vigência (as cobranças
+  /// que o Encerrar cancela); VALOR = valor fixo. Vazio = sem multa: o Encerrar não sugere nenhuma. Nada é cobrado
+  /// sozinho: o Encerrar só sugere, e a cobrança nasce quando a pessoa confirma (lib/contratos/encerramento)
+  multaRescisaoTipo      TipoDesconto?   @map("multa_rescisao_tipo")
+  multaRescisao          Decimal?        @map("multa_rescisao") @db.Decimal(12, 2)
+
   // Alertas e renovação
   alertaDias                Int?    @default(30) @map("alerta_dias")
   renovacaoAutomatica       Boolean @default(false) @map("renovacao_automatica")
@@ -2773,6 +2796,8 @@ model Servico {
   materiais         ServicoMaterial[]
   /// Leva campo (item 16): material padrão POR EQUIPAMENTO no app (pode variar pela capacidade). Vazio = o app não sugere
   materiaisEquipamento ServicoMaterialEquipamento[]
+  /// Impostos por cidade de prestação (Frente F, item 7): a regra de ISS deste serviço numa cidade. Vazio = como sempre
+  municipios        ServicoMunicipio[]
 
   @@unique([empresaId, codigo])
   @@index([tabelaExclusivaId])
@@ -6618,6 +6643,10 @@ model Fornecedor {
   /// Padrões aprendidos na nota de compra (E2.1): a próxima nota deste fornecedor já vem com eles
   categoriaPadraoId   String?  @map("categoria_padrao_id")
   centroCustoPadraoId String?  @map("centro_custo_padrao_id")
+  /// Cadastro único (Frente F, item 5): o cliente do mesmo cadastro (perfil Fornecedor dele). Apagar o cliente desliga
+  clienteId           String?  @unique @map("cliente_id")
+  /// Tela única (22/12): a etiqueta Fornecedor. Desmarcar só muda esta coluna (a ligação e as contas ficam)
+  perfilFornecedor    Boolean  @default(true) @map("perfil_fornecedor")
   ativo               Boolean  @default(true)
   criadoEm            DateTime @default(now()) @map("criado_em")
   atualizadoEm        DateTime @updatedAt @map("atualizado_em")
@@ -6625,6 +6654,7 @@ model Fornecedor {
   empresa           Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   categoriaPadrao   CategoriaFinanceira?      @relation(fields: [categoriaPadraoId], references: [id], onDelete: SetNull)
   centroCustoPadrao CentroCusto?              @relation(fields: [centroCustoPadraoId], references: [id], onDelete: SetNull)
+  cliente           Cliente?                  @relation(fields: [clienteId], references: [id], onDelete: SetNull)
   contasPagar       ContaPagar[]
   recorrenciasPagar ContaPagarRecorrencia[]
   notasCompra       NotaCompra[]
@@ -6789,6 +6819,7 @@ model ContaPagar {
   /// Anexos (P5): PDF e imagem
   anexos              ContaPagarAnexo[]
   notasRecebidas      NotaRecebida[]
+  documentosImportados DocumentoImportado[]
   pagamentos          PagamentoContaPagar[]
   /// Reembolso de despesa de campo que gerou esta conta
   despesaCampo        DespesaCampo?
@@ -8426,6 +8457,69 @@ model NotaCompraDescarte {
 
   @@index([empresaId, descartadoEm])
   @@map("notas_compra_descartes")
+}
+
+/// Importações (21/12, paridade com o Conta Azul): a fila única dos documentos de despesa. Cada arquivo enviado na
+/// tela (e, depois, pelo e-mail de entrada e pelo WhatsApp) com a leitura do "Ler documento" e a situação: PENDENTE,
+/// LANCADO (virou conta a pagar) ou DESCARTADO. O mesmo arquivo (sha256) não entra duas vezes na empresa.
+/// SQL: prisma/sql/2027-06-30_importacoes_fila.sql
+model DocumentoImportado {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  /// UPLOAD | EMAIL | WHATSAPP (texto + CHECK no banco)
+  origem          String    @default("UPLOAD")
+  /// Quem mandou (e-mail ou telefone), quando veio por e-mail ou WhatsApp
+  remetente       String?
+  nome            String
+  /// MIME decidido pelos bytes
+  tipo            String
+  tamanho         Int
+  /// O arquivo no banco só quando o armazenamento falhou ou está desligado (arquivoPendente); senão, vazio
+  conteudo        String    @default("") @db.Text
+  chaveArquivo    String?   @map("chave_arquivo")
+  sha256          String
+  arquivoPendente Boolean   @default(false) @map("arquivo_pendente")
+  /// PENDENTE | LANCADO | DESCARTADO (texto + CHECK no banco)
+  situacao        String    @default("PENDENTE")
+  /// A leitura (LeituraDocumento de lib/financeiro/documento-despesa); vazia quando não deu para ler
+  leitura         Json?
+  leituraErro     String?   @map("leitura_erro")
+  lidoEm          DateTime? @map("lido_em")
+  contaPagarId    String?   @map("conta_pagar_id")
+  criadoPorId     String?   @map("criado_por_id")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  resolvidoEm     DateTime? @map("resolvido_em")
+  resolvidoPorId  String?   @map("resolvido_por_id")
+
+  empresa      Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaPagar   ContaPagar? @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+  criadoPor    Usuario?    @relation("DocumentoImportadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  resolvidoPor Usuario?    @relation("DocumentoResolvidoPor", fields: [resolvidoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([empresaId, sha256])
+  @@index([empresaId, situacao, criadoEm])
+  @@index([contaPagarId])
+  @@map("documentos_importados")
+}
+
+/// IMPORTAÇÕES › e-mail de entrada: a caixa de cada empresa. O endereço é `<endereco>@<RESEND_RECEBIMENTO_DOMINIO>`; só
+/// entra o anexo de um remetente autorizado (e-mail inteiro ou @dominio). SQL: prisma/sql/2027-06-30_importacoes_fila.sql
+model CaixaEmailImportacao {
+  empresaId      String    @id @map("empresa_id")
+  /// A parte antes do @ (sorteada, difícil de adivinhar)
+  endereco       String    @unique
+  ativa          Boolean   @default(true)
+  /// E-mails inteiros (ana@contabil.com.br) ou domínios (@contabil.com.br), em minúsculas
+  remetentes     String[]  @default([])
+  ultimaRecusaEm DateTime? @map("ultima_recusa_em")
+  /// Quem tentou e por quê (ex.: "fulano@x.com: remetente não autorizado")
+  ultimaRecusa   String?   @map("ultima_recusa")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@map("importacoes_caixas_email")
 }
 
 /// Nota RECEBIDA (emitida contra o CNPJ da empresa), trazida pela busca automática do PlugNotas: as NFS-e do
@@ -11676,6 +11770,37 @@ model IssMunicipio {
 
   @@unique([empresaId, chave])
   @@map("iss_municipios")
+}
+
+/// Impostos por cidade de prestação NO SERVIÇO (Frente F, item 7; prisma/sql/2027-06-30_servico_municipios.sql): a regra
+/// de ISS de UM serviço numa cidade. Vale por cima da cidade em ISS por município (que vale para todos os serviços), que
+/// vale por cima do cadastro do serviço. Campo vazio = cai na regra de baixo. Um jeito só: servicoNaIncidencia.
+model ServicoMunicipio {
+  id               String   @id @default(cuid())
+  empresaId        String   @map("empresa_id")
+  servicoId        String   @map("servico_id")
+  uf               String
+  cidade           String
+  /// "UF|nome normalizado", a mesma chave de iss_municipios
+  chave            String
+  codigoIbge       String?  @map("codigo_ibge")
+  /// Vazio = a da cidade em ISS por município; sem ela, a do serviço
+  aliquotaISS      Decimal? @map("aliquota_iss") @db.Decimal(5, 2)
+  issRetido        Boolean  @default(false) @map("iss_retido")
+  /// Exceção da LC 116, art. 3º, só para este serviço nesta cidade
+  issDevidoNoLocal Boolean  @default(false) @map("iss_devido_no_local")
+  /// Código de tributação desta cidade (vai na nota quando o ISS é devido aqui); vazio = o do serviço
+  codigoMunicipal  String?  @map("codigo_municipal")
+  observacao       String?
+  criadoEm         DateTime @default(now()) @map("criado_em")
+  atualizadoEm     DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  servico Servico @relation(fields: [servicoId], references: [id], onDelete: Cascade)
+
+  @@unique([servicoId, chave])
+  @@index([empresaId])
+  @@map("servico_municipios")
 }
 
 /// ATENDIMENTO WHATSAPP (Fase 1, PR 1) — o número de WhatsApp da EMPRESA, ligado direto à WhatsApp Cloud API da Meta

@@ -139,11 +139,13 @@ export function centralDaOs(os: OsCentralEntrada, agora: Date = new Date()) {
   // O que falta — do mais urgente ao mais burocrático; cada item leva à aba onde se resolve
   const falta: Pendencia[] = [];
   if (status.exibido !== "CANCELADA") {
-    if (!ativas.length) falta.push({ chave: "sem-atividade", texto: "Criar a primeira atividade (quem executa e quando)", aba: "atividades", nivel: "acao" });
+    // Concluída ou faturada: o serviço já foi feito; não pede visita (a próxima ação passa a ser Faturar / cobrar)
+    const visitaEncerrada = status.exibido === "CONCLUIDA" || status.exibido === "FATURADA";
+    if (!ativas.length && !visitaEncerrada) falta.push({ chave: "sem-atividade", texto: "Criar a primeira atividade (quem executa e quando)", aba: "atividades", nivel: "acao" });
     const semExecutor = ativas.filter((a) => !atividadeEncerrada(a.status) && !a.tecnico && !a.equipe && !(a.tecnicosEquipe ?? []).length).length;
-    if (semExecutor) falta.push({ chave: "sem-executor", texto: `${semExecutor} atividade${semExecutor > 1 ? "s" : ""} sem quem execute`, aba: "atividades", nivel: "alerta" });
+    if (semExecutor && !visitaEncerrada) falta.push({ chave: "sem-executor", texto: `${semExecutor} atividade${semExecutor > 1 ? "s" : ""} sem quem execute`, aba: "atividades", nivel: "alerta" });
     const semData = ativas.filter((a) => a.status === "AGENDADA" && !a.dataAgendada).length;
-    if (semData) falta.push({ chave: "sem-data", texto: `Agendar ${semData} atividade${semData > 1 ? "s" : ""} sem data`, aba: "atividades", nivel: "acao" });
+    if (semData && !visitaEncerrada) falta.push({ chave: "sem-data", texto: `Agendar ${semData} atividade${semData > 1 ? "s" : ""} sem data`, aba: "atividades", nivel: "acao" });
     if (atividadesAtrasadas) falta.push({ chave: "atividade-atrasada", texto: `${atividadesAtrasadas} atividade${atividadesAtrasadas > 1 ? "s" : ""} fora do prazo`, aba: "atividades", nivel: "alerta" });
     if (prazoOs.situacao === "ATRASADO") falta.push({ chave: "os-atrasada", texto: `Prazo da OS vencido (${textoPrazo(prazoOs, false).toLowerCase()})`, aba: "resumo", nivel: "alerta" });
     const slaAtrasado = (os.prazosSla ?? []).filter((p) => p.status === "ATRASADO").length;
