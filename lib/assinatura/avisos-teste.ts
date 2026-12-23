@@ -55,7 +55,7 @@ export async function avisarFimDoTeste(agora: Date = new Date(), enviar: EnviarE
   // Sem a cobrança ligada não há o que assinar: nenhum aviso
   if (!cobrancaLigada()) return { avisosEnviados: 0, avisosSoNoSistema: 0 };
   const emTeste = await prisma.assinaturaFrivo.findMany({
-    where: { situacao: "TESTE", primeiroPagamentoEm: null, testeAte: { not: null } },
+    where: { situacao: "TESTE", primeiroPagamentoEm: null, testeAte: { not: null }, empresa: { ativo: true } },
     select: { id: true, empresaId: true, testeAte: true, avisosTeste: true, empresa: { select: { nome: true, nomeFantasia: true } } },
   });
   let enviados = 0, semEmail = 0;

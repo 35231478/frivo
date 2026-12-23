@@ -667,6 +667,7 @@ model Empresa {
   exportacoesDados       ExportacaoDados[]
   exportacoesDadosPartes    ExportacaoDadosParte[]
   exportacoesDadosDownloads ExportacaoDadosDownload[]
+  encerramentos          EmpresaEncerramento[]
   eventosEmpresa         EmpresaEvento[]
   reajustesTabela        TabelaPrecoReajuste[]
   /// Compras e estoque (Frente F): cotação, pedido recorrente e o reajuste de preço em lote dos produtos
@@ -10818,6 +10819,46 @@ model PedidoClienteLembrete {
   @@index([empresaId, ordemServicoId])
   @@index([empresaId, orcamentoId])
   @@map("pedidos_cliente_lembretes")
+}
+
+/// LGPD: o encerramento da conta (lib/encerramento). Um registro por pedido; no máximo um EM_ANDAMENTO por empresa.
+/// Nada é apagado por aqui: no fim do prazo a rotina só grava em `lista` o que apagaria.
+model EmpresaEncerramento {
+  id                String    @id @default(cuid())
+  empresaId         String    @map("empresa_id")
+  /// EM_ANDAMENTO | CANCELADO (reativada)
+  situacao          String    @default("EM_ANDAMENTO") @db.VarChar(20)
+  solicitadoEm      DateTime  @default(now()) @map("solicitado_em")
+  solicitadoPorId   String?   @map("solicitado_por_id")
+  solicitadoPorNome String    @map("solicitado_por_nome")
+  /// O prazo que valia no pedido: mudar o padrão depois não encurta nem estica quem já pediu
+  prazoDias         Int       @map("prazo_dias")
+  /// O último dia para reativar (dia civil de Brasília)
+  reativarAte       DateTime  @map("reativar_ate") @db.Date
+  /// Os avisos por e-mail que já saíram (30, 7 e 1 dia antes)
+  avisos            Int[]     @default([])
+  canceladoEm       DateTime? @map("cancelado_em")
+  canceladoPorId    String?   @map("cancelado_por_id")
+  canceladoPorNome  String?   @map("cancelado_por_nome")
+  /// Quando a rotina gravou a lista do que apagaria, e a lista (só contagem por tabela, sem nenhum dado)
+  listadoEm         DateTime? @map("listado_em")
+  lista             Json?
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, situacao])
+  @@index([situacao, reativarAte])
+  @@map("empresa_encerramentos")
+}
+
+/// Configuração do Frivo (não de uma empresa): uma linha só, id "frivo". Quem muda é o dono do Frivo.
+model PlataformaConfig {
+  id                    String   @id @default("frivo") @db.VarChar(20)
+  prazoEncerramentoDias Int      @default(90) @map("prazo_encerramento_dias")
+  atualizadoPorId       String?  @map("atualizado_por_id")
+  atualizadoEm          DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  @@map("plataforma_config")
 }
 
 /// Leva I.2 — a trilha da empresa na área do dono do Frivo (dados editados, nova senha do 1º administrador)
