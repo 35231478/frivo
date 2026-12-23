@@ -8,6 +8,7 @@ import { janela, paginaValida, type ParamsUrl } from "@/lib/listagem";
 import { LABEL_STATUS_NOTA, whereMedicaoSemNota, type StatusNota } from "@/lib/nfse/nota";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
 import { GRUPOS_SITUACAO, lerFiltros, whereNotas, wherePeriodo, type GrupoSituacao } from "@/lib/nfse/central";
+import { temNotaNoLote } from "@/lib/nfse/lote-server";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 
 const SELECT_LINHA = {
@@ -88,7 +89,7 @@ async function resumoDoPeriodo(empresaId: string, f: ReturnType<typeof lerFiltro
 export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = new Date(), o: { marcarVistos?: boolean } = {}) {
   const f = lerFiltros(sp, agora);
   const where = whereNotas(empresaId, f);
-  const [ordem, resumo] = await Promise.all([idsOrdenados(where), resumoDoPeriodo(empresaId, f)]);
+  const [ordem, resumo, temNoLote] = await Promise.all([idsOrdenados(where), resumoDoPeriodo(empresaId, f), temNotaNoLote(empresaId, f.periodo)]);
   const total = ordem.length;
   const pagina = paginaValida(f.pagina, f.porPagina, total);
   const { skip, take } = janela(pagina, f.porPagina);
@@ -98,7 +99,7 @@ export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = 
   // Somente leitura (o Contador) só olha: não tira do sino o aviso de quem cuida do fiscal (caçada fiscal F-2)
   if (o.marcarVistos !== false) await marcarAvisosVistos(empresaId, linhas.map((n) => n.id), agora);
   return {
-    notas: linhas.map(paraTela), total, pagina, porPagina: f.porPagina, resumo,
+    notas: linhas.map(paraTela), total, pagina, porPagina: f.porPagina, resumo, temNoLote,
     filtros: {
       q: f.q, situacao: f.situacao ?? "", ambiente: f.ambiente ?? "",
       periodo: { tipo: f.periodo.tipo, mes: f.periodo.mes, de: f.periodo.de, ate: f.periodo.ate, rotulo: f.periodo.rotulo },
