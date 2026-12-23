@@ -50,7 +50,10 @@ export function PainelNotificacoes({ pendencias, totalPendencias, onFechar, onNa
         {aba === "pendencias" ? pendencias : (
           <>
             {erro && (
-              <ErroAoCarregar compacto oque="as notificações" motivo={erro} onTentar={() => void recarregar()} />
+              pagina
+                // Já tem a lista na tela: o que falhou foi gravar (lida, favorita)
+                ? <p className="px-4 py-3 text-sm text-atrasado" role="alert">{erro} <button type="button" onClick={() => void recarregar()} className="text-acento font-medium hover:underline">Tentar de novo</button></p>
+                : <ErroAoCarregar compacto oque="as notificações" motivo={erro} onTentar={() => void recarregar()} />
             )}
             {!pagina ? (!erro && <p className="text-sm text-ink-muted text-center py-6">Carregando...</p>)
               : itens.length === 0 ? <PrimeiraVez compacto frase={aba === "favoritas" ? "Nenhuma notificação favorita." : "Nenhuma notificação."} data-sem-notificacoes />
