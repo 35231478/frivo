@@ -381,6 +381,21 @@ export function planejarCronograma(estado: EstadoCronograma, agora: Date = new D
 /** Só a parte que CRIA (o que roda sozinho ao publicar e ao salvar o cronograma): nada é movido nem cancelado */
 export const soCriar = (p: PlanoCronograma): PlanoCronograma => ({ ...planoVazio(p.motivo), criar: p.criar, incluir: p.incluir });
 
+/**
+ * D-18: só o que o plano faria para UM equipamento (o reativado volta às OS futuras): as OS em que ele entra e as que
+ * nascem por causa dele, só com ele. Nada mais do plano muda (outro equipamento que falte espera o "Reagendar").
+ */
+export function soDoEquipamento(p: PlanoCronograma, equipamentoId: string): PlanoCronograma {
+  return {
+    ...planoVazio(p.motivo),
+    criar: p.criar.filter((c) => c.equipamentoIds.includes(equipamentoId)).map((c) => ({ ...c, equipamentoIds: [equipamentoId] })),
+    incluir: p.incluir.filter((i) => i.equipamentoId === equipamentoId),
+  };
+}
+
+/** Quantas OS o plano toca ao criar e incluir (cada OS conta uma vez) */
+export const osTocadas = (p: Pick<PlanoCronograma, "criar" | "incluir">): number => p.criar.length + new Set(p.incluir.map((i) => i.osId)).size;
+
 /** Equipamentos ativos do plano que não entram em nenhum item ativo do cronograma */
 export function equipamentosSemCronograma(itens: ItemCronograma[], equipamentos: EquipamentoPlano[], tipos: TipoEquipamentoPlano[]): string[] {
   const ativos = itens.filter((i) => i.ativo);

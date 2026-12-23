@@ -246,6 +246,24 @@ describe.skipIf(!URL_PG)("portal: senha provisória segura e troca no 1º acesso
     expect(await abrir(pagina("(protegido)/dashboard"), login.cookie)).toBeNull();
   });
 
+  it("caçada PC3-2: empresa desativada não entra no portal nem grava senha por link emitido antes", async () => {
+    const { gerarTokenSenhaPortal, definirSenhaPortal } = await import("@/lib/portal/recuperacao");
+    const c = await contato();
+    const link = gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email });
+    const acessoAntes = c.ultimoAcesso?.getTime() ?? null;
+    await prisma.empresa.update({ where: { id: "e1" }, data: { ativo: false } });
+    try {
+      const login = await entrar("paula@clinica.test", "PeloLink2027", "200.9.9.9");
+      expect(login.ok).toBe(false);
+      expect((await contato()).ultimoAcesso?.getTime() ?? null).toBe(acessoAntes);
+      expect(await definirSenhaPortal(link, "OutraSenha2027")).toEqual({ ok: false, erro: "invalido" });
+      expect((await contato()).senha).toBe(c.senha);
+    } finally {
+      await prisma.empresa.update({ where: { id: "e1" }, data: { ativo: true } });
+    }
+    expect((await entrar("paula@clinica.test", "PeloLink2027", "200.9.9.9")).ok).toBe(true);
+  });
+
   it("acesso antigo (hash atual, sem a marca): continua entrando direto; revogar zera tudo", async () => {
     const login = await entrar("rui@clinica.test", "Antiga-2026");
     expect(login.ok).toBe(true);

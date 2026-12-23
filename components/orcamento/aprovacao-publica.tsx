@@ -39,7 +39,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
 
   async function confirmar() {
     setErro("");
-    if (nome.trim().length < 3) return setErro("Informe seu nome completo.");
+    if (nome.trim().length < 3) return setErro("Informe o nome completo.");
     if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido.");
     if (!sigRef.current || sigRef.current.isEmpty()) {
       return setErro("Assine no quadro para confirmar.");
@@ -137,7 +137,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
           <input
             value={nome}
             onChange={(e) => setNome(e.target.value)}
-            placeholder="Como aparece no seu documento"
+            placeholder="Como no documento de identidade"
             className="mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all"
             disabled={enviando}
           />
@@ -179,7 +179,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
       </div>
 
       <p className="text-xs text-ink-muted" data-aviso-registro>
-        Ao confirmar, registramos seu nome, CPF, a data e a hora e o endereço IP desta aprovação.
+        A aprovação registra nome, CPF, data, hora e endereço IP.
       </p>
 
       <Button
