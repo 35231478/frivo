@@ -16,6 +16,7 @@ import { Select } from "@/components/ui/select";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { reabrirCancelada } from "@/components/financeiro/reabrir-cancelada";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
@@ -28,6 +29,7 @@ import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
   TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock, Copy, ChevronDown, Send,
 } from "lucide-react";
+import { CompletarCliente } from "@/components/clientes/completar-cliente";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
@@ -180,7 +182,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   const [enviandoEmail, setEnviandoEmail] = useState(false);
   const [erroEmail, setErroEmail] = useState<string | null>(null);
   const fechar = () => { setModal(null); setErroEmail(null); };
-  // Cobrança C1: a multa e os juros padrão de cada meio (Configurar cobranças), lidos quando o Informar recebimento abre
+  // Cobrança C1: a multa e os juros padrão de cada meio (Multa e juros), lidos quando o Informar recebimento abre
   const [encargosPadrao, setEncargosPadrao] = useState<EncargosPorMeio | null>(null);
   // O painel de cima: o do endereço (detalhe) ou um local (quem não guarda no endereço)
   const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
@@ -214,6 +216,8 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
     podeDesfazer: !!conta.renegociacao && conta.status !== "CANCELADO",
     podePerdas,
   };
+  // CE-05: cancelada por engano volta a valer; a que veio de fatura, contrato, orçamento ou obra diz por onde volta
+  const reabrir = () => reabrirCancelada(`/api/contas-receber/${conta.id}/reabrir`, conta.numero, pronto);
   const saldo = saldoDaConta(conta);
   const venc = conta.dataVencimento ? formatarData(conta.dataVencimento) : "—";
   // A cobrança é do que falta (a parte já paga não se cobra de novo)
@@ -379,7 +383,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
     </>
   );
 
-  return { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais, modal, painel: ctlPainel.atual };
+  return { abrir, reabrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais, modal, painel: ctlPainel.atual };
 }
 
 /**
@@ -400,7 +404,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
   /** "Informar recebimento" e "Editar" abrem o painel da conta (?conta=ID&painel=receber|editar); sem ele, abrem aqui */
   onPainel?: (p: PainelEmpilhado) => void;
 }) {
-  const { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
+  const { abrir, reabrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
   const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoParcelar, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
   // O perfil somente leitura (Contador): só o que consulta (o PDF do boleto já emitido, os detalhes e o recibo)
   const { somenteLeitura, pode } = usePermissoes();
@@ -448,6 +452,8 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
               )}
               {/* Os que só o Frivo tem, depois */}
               <SeparadorMenu />
+              {!ehParcela && <ItemMenu icone={Copy} href={`/financeiro/contas-receber/nova?clonar=${conta.id}`} onClick={f} id="clonar">Clonar lançamento</ItemMenu>}
+              {conta.status === "CANCELADO" && <ItemMenu icone={RotateCcw} onClick={() => { f(); void reabrir(); }} id="reabrir">Reabrir lançamento</ItemMenu>}
               {!quitada && <ItemMenu icone={Split} onClick={() => { f(); abrir("parcelar"); }} desabilitado={!!naoParcelar} motivo={naoParcelar} id="parcelar">Parcelar</ItemMenu>}
               {temEstorno && <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>}
               {podeDesfazer && (
@@ -1194,7 +1200,7 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
     <div className="space-y-4">
       <Erro texto={erro} />
       {erro.startsWith(PREFIXO_FALTAS_PAGADOR) && (
-        <Link href={`/clientes/${conta.clienteId}/editar`} className="inline-flex text-sm font-medium text-acento hover:text-acento-hover" data-completar-cadastro>Completar cadastro do cliente</Link>
+        <CompletarCliente clienteId={conta.clienteId} aoSalvar={() => setErro("")} />
       )}
       <div className="bg-surface-alt rounded-lg p-3 text-sm">
         {segundaVia && <p className="text-xs text-ink-muted" data-segunda-via>Boleto anterior: {conta.boletoStatus === "VENCIDO" ? "vencido no banco" : "cancelado"}</p>}

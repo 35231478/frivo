@@ -56,7 +56,8 @@ export function ToggleSwitch({ checked, onChange, label, description, dica, disa
 }
 
 interface ToggleGroupProps {
-  title: string;
+  /** Sem título, quando a tela já tem o mesmo nome */
+  title?: string;
   description?: string;
   /** Explicação do grupo no ⓘ ao lado do título (Princípio 7) */
   dica?: ReactNode;
@@ -66,10 +67,10 @@ interface ToggleGroupProps {
 export function ToggleGroup({ title, description, dica, children }: ToggleGroupProps) {
   return (
     <div className="space-y-1">
-      <div className="mb-3">
+      {title && <div className="mb-3">
         <h3 className="text-sm font-semibold text-ink flex items-center gap-1">{title}{dica && <Dica texto={dica} rotulo={title} lado="direita" />}</h3>
         {description && <p className="text-xs text-ink-muted">{description}</p>}
-      </div>
+      </div>}
       <div className="divide-y divide-surface-linha">
         {children}
       </div>

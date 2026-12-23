@@ -72,7 +72,8 @@ export async function materiaisConferidosDoContrato(db: Db, contrato: { id: stri
   const itens = await db.osItemOrcamento.findMany({
     where: {
       ...whereConferido(contrato.materiaisCampoDesde ?? null),
-      ordemServico: { contratoId: contrato.id, status: { not: "CANCELADA" } },
+      // Lote 8: o material da OS de garantia não é cobrado
+      ordemServico: { contratoId: contrato.id, status: { not: "CANCELADA" }, emGarantia: false },
       materialCampo: { criadoEm: { lte: fimMes } },
     },
     orderBy: [{ ordemServico: { numero: "asc" } }, { ordem: "asc" }, { id: "asc" }],
@@ -84,7 +85,7 @@ export async function materiaisConferidosDoContrato(db: Db, contrato: { id: stri
 /** O que ainda espera a conferência nas OS do contrato, usado até o fim da competência (fica fora da fatura) */
 export async function aConferirDoContrato(db: Db, contratoId: string, fimMes: Date): Promise<number> {
   return db.osItemOrcamento.count({
-    where: { conferirCampo: true, materialCampoId: { not: null }, ordemServico: { contratoId, status: { not: "CANCELADA" } }, materialCampo: { criadoEm: { lte: fimMes } } },
+    where: { conferirCampo: true, materialCampoId: { not: null }, ordemServico: { contratoId, status: { not: "CANCELADA" }, emGarantia: false }, materialCampo: { criadoEm: { lte: fimMes } } },
   });
 }
 

@@ -298,8 +298,9 @@ export function CalendarioGrid({
     }
   }
 
-  /** Reverte o movimento otimista */
+  /** O servidor recusou (ou o conflito não foi confirmado): o cartão volta ao dia de origem */
   function voltarNaTela(card: CardOs, fromDay: string, destino: string) {
+    // Reverte
     setEventos((prev) => {
       const alvo = (prev[destino] ?? []).filter((c) => c.chave !== `${card.id}:${destino}`);
       const origem = [...(prev[fromDay] ?? []), card].sort(pelaHora);

@@ -190,12 +190,21 @@ describe("fiscalização: o registro do mês sai pronto para assinar", () => {
     const r = montarRelatorioMensal(dados(EXECUCOES), "2027-02", ATENDIMENTOS);
     expect(r.assinaturas).toEqual({
       rt: ["Eng. Paula Rezende (fictícia)", "Responsável Técnico · CREA-GO 000000", "ART-0000-FICT"],
-      estabelecimento: "Clínica Boa Saúde (fictícia)",
+      estabelecimento: "Clínica Boa Saúde (fictícia)", aprovacao: null,
     });
     const texto = await textoDoPdf((await gerarPdfRelatorioMensal(r)).bytes);
     for (const t of ["4. Assinaturas", "As assinaturas de quem executou estão no relatório de cada OS", "Eng. Paula Rezende (fictícia)", "ART-0000-FICT", "Responsável pelo estabelecimento"]) expect(texto, t).toContain(t);
     expect(texto).not.toContain("ART nº ART-");
     expect(montarRelatorioMensal(dados(EXECUCOES, { pmoc: { artNumero: "1020250000417" } }), "2027-02").assinaturas.rt[2]).toBe("ART nº 1020250000417");
+  });
+  it("D-28: com a aprovação do RT, o texto sai em destaque na seção 4; as linhas de assinatura continuam", async () => {
+    const aprov = "Aprovado no sistema por Eng. Paula Rezende (fictícia) · CREA-GO 000000 em 05/03/2027 às 14:32.";
+    const r = montarRelatorioMensal(dados(EXECUCOES), "2027-02", ATENDIMENTOS, aprov);
+    expect(r.assinaturas.aprovacao).toBe(aprov);
+    const texto = (await textoDoPdf((await gerarPdfRelatorioMensal(r)).bytes)).replace(/\s+/g, " ");
+    expect(texto).toContain(aprov);
+    expect(texto).toContain("Responsável pelo estabelecimento");
+    expect(montarRelatorioMensal(dados(EXECUCOES), "2027-02").assinaturas.aprovacao).toBeNull();
   });
   it("sem RT nem ART: a linha do RT fica com o rótulo, sem número de ART", () => {
     const r = montarRelatorioMensal(dados(EXECUCOES, { pmoc: { rtNome: null, rtCrea: null, artNumero: null } as any }), "2027-02");

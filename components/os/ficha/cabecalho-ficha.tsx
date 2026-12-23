@@ -142,6 +142,13 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
     fatura: !!(ultimaFatura && podeVerFatura),
     cancelar: !cancelada && !concluidaTravada && pode("ordens", "excluir"),
   };
+  // CE-18: Duplicar abre a OS nova com cliente, local, tipo, serviço, prioridade e equipamentos; data e técnico não vêm
+  const primeira = (os.atividades ?? []).find((a: any) => !a.arquivadaEm);
+  const equipamentosDaOs = [...new Set((os.atividades ?? []).flatMap((a: any) => (a.equipamentos ?? []).map((e: any) => e.equipamentoId)))].slice(0, 60) as string[];
+  const hrefDuplicar = `/ordens/nova?${new URLSearchParams({
+    clienteId: os.clienteId, ...(os.unidadeId && { unidadeId: os.unidadeId }), ...(os.descricao && { descricao: String(os.descricao).slice(0, 1500) }), prioridade: os.prioridade,
+    ...(primeira?.tipoOs?.id && { tipoOsId: primeira.tipoOs.id }), ...(equipamentosDaOs.length && { equipamentoIds: equipamentosDaOs.join(",") }),
+  })}`;
   const atualizadoEm = os.atualizadoEm ? formatarDataHora(os.atualizadoEm) : null;
   // No painel por cima da lista (parte 1b), o X fecha: no celular no lugar da seta de voltar, no computador no canto
   const painel = usePainelOs();
@@ -199,6 +206,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                     {itensMais.fatura && <LinkMenu href={`/financeiro/faturas/${ultimaFatura.id}`} icone={Receipt} mesmaAba dados={{ "data-abrir-fatura": ultimaFatura.id }}>Ver a fatura</LinkMenu>}
                     {itensMais.arquivar && <ItemMenu icone={Archive} onClick={() => { fechar(); setArquivando(true); }} dados={{ "data-mais-arquivar-atividades": "" }}>Arquivar atividades</ItemMenu>}
                     <LinkMenu href={`/ordens/${os.id}/relatorio`} icone={ExternalLink} dados={{ "data-mais-abrir-relatorio": "" }}>Abrir relatório</LinkMenu>
+                    {pode("ordens", "criar") && <LinkMenu href={hrefDuplicar} icone={Copy} mesmaAba dados={{ "data-mais-duplicar": "" }}>Duplicar OS</LinkMenu>}
                     {frivo && <SeparadorMenu />}
                     {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}
