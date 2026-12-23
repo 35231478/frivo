@@ -67,7 +67,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       orderBy: { criadoEm: "desc" },
     }),
     // PMOC PR C (C1): os planos publicados dos locais do cliente (as OS do plano só com "Ver OS")
-    modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS"), locais: meusLocais }, agora) : Promise.resolve([]),
+    modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS"), locais: meusLocais, comDocumentoDeOutroLocal: true }, agora) : Promise.resolve([]),
   ]);
 
   const arts = contratos.filter((c) => c.artNumero);
