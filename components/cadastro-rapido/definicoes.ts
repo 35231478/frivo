@@ -84,7 +84,9 @@ export const CLIENTE = {
     }, "Não foi possível cadastrar o cliente. Tente de novo.");
   },
   opcao(c: { id: string; nome: string; nomeFantasia?: string | null }): OpcaoCadastro {
-    return { value: c.id, label: c.nomeFantasia ?? c.nome, descricao: c.nomeFantasia ? c.nome : undefined };
+    // Fantasia em branco ("", de cadastro antigo) não vira opção sem nome
+    const fantasia = c.nomeFantasia?.trim();
+    return { value: c.id, label: fantasia || c.nome, descricao: fantasia ? c.nome : undefined };
   },
   /** O que a nota fiscal e o boleto exigem do cliente, para completar de dentro da emissão */
   get camposCompletar(): CampoRapido[] {

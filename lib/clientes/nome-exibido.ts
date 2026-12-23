@@ -9,7 +9,8 @@ export interface NomesDoCliente {
   nomeFantasia?: string | null;
 }
 
-export const nomeExibido = (c: Pick<NomesDoCliente, "nome" | "nomeFantasia">) => c.nomeFantasia ?? c.nome;
+/** Fantasia em branco ("") conta como sem fantasia: o cadastro antigo gravava "" e a lista ficava sem nome */
+export const nomeExibido = (c: Pick<NomesDoCliente, "nome" | "nomeFantasia">) => c.nomeFantasia?.trim() || c.nome;
 
 const COLACAO = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
 
