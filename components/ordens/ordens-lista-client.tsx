@@ -458,7 +458,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente}
           />
         }
-        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} rotulo="Filtros" />}
+        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os": "" }} /> : null}
       />

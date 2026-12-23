@@ -42,7 +42,9 @@ import { CADASTROS, padraoAoCriar, type AcaoCadastro, type CampoCadastro, type C
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
-import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
+import type { MontarFiltros } from "@/components/listagem/painel-filtros";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { opcoesCadastro } from "@/lib/cadastros/opcoes";
 
@@ -583,15 +585,16 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
 }) {
   const { pode } = usePermissoes();
   const [importando, setImportando] = useState(false);
-  const filtros: FiltroDef[] = (def.filtros ?? []).map((fl) => ({
+  const montarFiltros: MontarFiltros = ({ get, navegar: mudar }) => (def.filtros ?? []).map((fl) => ({
     id: fl.param, label: fl.rotulo, params: [fl.param],
     etiqueta: () => {
-      const v = sp.get(fl.param) ?? "";
+      const v = get(fl.param);
       const nome = v === "sem" ? fl.semValor : fl.opcoes?.find((o) => o.valor === v)?.rotulo;
       return nome ? `${fl.rotulo}: ${nome}` : fl.rotulo;
     },
-    render: () => <FiltroVinculo filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => navegar({ [fl.param]: v || null })} noPainel />,
+    render: () => <FiltroVinculo filtro={fl} valor={get(fl.param)} onChange={(v) => mudar({ [fl.param]: v || null })} noPainel />,
   }));
+  const filtros = montarFiltros({ get: (k) => sp.get(k) ?? "", navegar });
   const reqBaixar = planilhas && PERMISSOES_EXPORTACAO[planilhas.entidade];
   const podeBaixar = !!planilhas && (!reqBaixar || reqBaixar.some(([m, a]) => pode(m, a)));
   const acoes: AcaoLista[] = [
@@ -612,11 +615,11 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
         larguraBusca="sm:w-56"
         ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
         busca={busca}
-        filtros={filtros.length > 0 && <BotaoFiltros tela={`cadastro-${entidade}`} filtros={filtros} navegar={navegar} />}
+        maisFiltros={filtros.length > 0 && <MaisFiltros filtros={montarFiltros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={acoes} />}
         novo={novo}
       />
-      {filtros.length > 0 && <FiltrosAplicados filtros={filtros} navegar={navegar} />}
+      {filtros.length > 0 && <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} />}
       {abas}
       {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>

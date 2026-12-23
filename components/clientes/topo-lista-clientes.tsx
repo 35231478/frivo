@@ -8,13 +8,15 @@ import { LABELS_SEGMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { useLeituraUrl, type MontarFiltros } from "@/components/listagem/painel-filtros";
 import { ABAS_PERFIL, PARAM_SITUACAO, hrefNovoCadastro, situacaoDaLista, type AbaPerfil, type SituacaoCadastro } from "@/lib/clientes/perfis";
 import { cn } from "@/lib/utils";
 import { BuscaUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
-import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
+import { BotaoNovo, BotoesTopo, CabecalhoLista, LinhaComPainel, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
-import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { FiltroMarcadores, nomesEscolhidos } from "@/components/listagem/marcadores-lista";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import type { MapaDeClientes } from "@/lib/clientes/mapa";
@@ -53,38 +55,41 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
   const [importandoNota, setImportandoNota] = useState(false);
   const podeExportar = (PERMISSOES_EXPORTACAO.clientes ?? [["clientes", "visualizar"]]).some(([m, a]) => pode(m, a));
 
-  const opcao = (param: string, valor: string, rotulo: string) => (
-    <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
-      <input type="checkbox" className="accent-primary-600" checked={sp.get(param) === valor} onChange={(e) => navegar({ [param]: e.target.checked ? valor : null })} />
-      {rotulo}
-    </label>
-  );
-  const segmento = sp.get("segmento") ?? "";
-  const marcadorId = sp.get("marcadorId") ?? "";
-  const filtros: FiltroDef[] = [
-    {
-      id: "segmento", label: "Segmento", params: ["segmento"], etiqueta: () => `Segmento: ${LABELS_SEGMENTO[segmento] ?? segmento}`,
-      render: () => (
-        <select value={segmento} onChange={(e) => navegar({ segmento: e.target.value || null })} aria-label="Segmento"
-          className="w-full h-9 rounded-lg border border-surface-border bg-white px-2 text-sm">
-          <option value="">Todos os segmentos</option>
-          {Object.entries(LABELS_SEGMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-      ),
-    },
-    // Os marcadores do cliente (a mesma lista da OS e do orçamento); sem nenhum cadastrado, o filtro não aparece
-    ...(marcadores.length || marcadorId ? [{
-      id: "marcadorId", label: "Marcador", params: ["marcadorId"], largo: true, etiqueta: () => `Marcador: ${nomesEscolhidos(marcadores, marcadorId)}`,
-      render: () => <FiltroMarcadores opcoes={marcadores} valor={marcadorId} onChange={(v) => navegar({ marcadorId: v })} />,
-    } satisfies FiltroDef] : []),
-    // O link antigo por nome (?etiqueta=): aparece só para dar para tirar
-    ...(sp.get("etiqueta") ? [{ id: "etiqueta", label: "Marcador", params: ["etiqueta"], etiqueta: () => `Marcador: ${sp.get("etiqueta")}`, render: () => <span className="text-sm text-ink-muted">{sp.get("etiqueta")}</span> } satisfies FiltroDef] : []),
-    {
-      id: "inadimplentes", label: "Situação financeira", params: ["inadimplentes", "status"],
-      etiqueta: () => (sp.get("inadimplentes") === "1" ? "Só inadimplentes" : ROTULO_STATUS_FINANCEIRO[sp.get("status") ?? ""] ?? "Situação financeira"),
-      render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)"),
-    },
-  ];
+  const montarFiltros: MontarFiltros = ({ get, navegar }) => {
+    const opcao = (param: string, valor: string, rotulo: string) => (
+      <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+        <input type="checkbox" className="accent-primary-600" checked={get(param) === valor} onChange={(e) => navegar({ [param]: e.target.checked ? valor : null })} />
+        {rotulo}
+      </label>
+    );
+    const segmento = get("segmento");
+    const marcadorId = get("marcadorId");
+    return [
+      {
+        id: "segmento", label: "Segmento", params: ["segmento"], etiqueta: () => `Segmento: ${LABELS_SEGMENTO[segmento] ?? segmento}`,
+        render: () => (
+          <select value={segmento} onChange={(e) => navegar({ segmento: e.target.value || null })} aria-label="Segmento"
+            className="w-full h-9 rounded-lg border border-surface-border bg-white px-2 text-sm">
+            <option value="">Todos os segmentos</option>
+            {Object.entries(LABELS_SEGMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        ),
+      },
+      // Os marcadores do cliente (a mesma lista da OS e do orçamento); sem nenhum cadastrado, o filtro não aparece
+      ...(marcadores.length || marcadorId ? [{
+        id: "marcadorId", label: "Marcador", params: ["marcadorId"], largo: true, etiqueta: () => `Marcador: ${nomesEscolhidos(marcadores, marcadorId)}`,
+        render: () => <FiltroMarcadores opcoes={marcadores} valor={marcadorId} onChange={(v) => navegar({ marcadorId: v })} />,
+      } satisfies FiltroDef] : []),
+      // O link antigo por nome (?etiqueta=): aparece só para dar para tirar
+      ...(get("etiqueta") ? [{ id: "etiqueta", label: "Marcador", params: ["etiqueta"], etiqueta: () => `Marcador: ${get("etiqueta")}`, render: () => <span className="text-sm text-ink-muted">{get("etiqueta")}</span> } satisfies FiltroDef] : []),
+      {
+        id: "inadimplentes", label: "Situação financeira", params: ["inadimplentes", "status"],
+        etiqueta: () => (get("inadimplentes") === "1" ? "Só inadimplentes" : ROTULO_STATUS_FINANCEIRO[get("status")] ?? "Situação financeira"),
+        render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)"),
+      },
+    ];
+  };
+  const filtros = montarFiltros(useLeituraUrl(navegar));
 
   const importar: AcaoLista[] = [
     ...(podeCriar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "clientes" } } satisfies AcaoLista] : []),
@@ -109,14 +114,16 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
         maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={acoesDosBotoes(botoes)} />}
         novo={podeNovoCadastro ? <BotaoNovo rotulo="Novo cadastro" href={hrefNovoCadastro(aba)} dados={{ "data-novo-cliente": "" }} /> : null}
       />
+      <LinhaComPainel>
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between md:gap-4 print:hidden">
         {abas.length > 1 ? <AbasPerfil aba={aba} abas={abas} onTrocar={(id) => navegar({ perfil: id === "clientes" ? null : id, pagina: null })} /> : <span />}
         <div className="flex items-center gap-2 md:pb-1" data-linha-pesquisa>
           <div className="flex-1 min-w-0 md:w-72 md:flex-none"><BuscaUrl lista="clientes" placeholder="Pesquisar cadastros" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" /></div>
-          <BotaoFiltros tela="clientes" filtros={filtros} navegar={navegar} rotulo="Mais filtros" />
+          <MaisFiltros filtros={montarFiltros} navegar={navegar} />
         </div>
       </div>
-      <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
+      </LinhaComPainel>
+      <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} onLimpar={limpar} />
       <FaixaQuantidade rotuloAcessivel="Situação dos cadastros" ativa={situacaoDaLista(sp.get("inativos"))}
         onEscolher={(id) => navegar({ inativos: PARAM_SITUACAO[id as SituacaoCadastro], pagina: null })}
         partes={[

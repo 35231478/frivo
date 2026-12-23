@@ -11,7 +11,8 @@ import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
-import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { FormDocumento, documentoVazio, type Pessoa, type ValoresDocumento } from "@/components/documentos-empresa/form-documento";
@@ -37,7 +38,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
   const router = useRouter();
   const caminho = usePathname();
   const sp = useSearchParams();
-  // "Mostrar anteriores" fica na URL (?anteriores=1): vira etiqueta no alto da lista
+  // "Mostrar anteriores" fica na URL (?anteriores=1): filtro único, à vista no alto da lista
   const anteriores = sp.get("anteriores") === "1";
   const navegar = (m: Record<string, string | null>) => {
     const q = new URLSearchParams(sp.toString());
@@ -124,11 +125,11 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
       <CabecalhoLista
         titulo="Documentos da empresa" total={dados ? filtrados.length : undefined}
         busca={<CampoBusca valor={texto} onChange={setTexto} placeholder="Pesquisar documentos" rotulo="Nome, número ou responsável" atalho={false} />}
-        filtros={<BotaoFiltros tela="documentos-empresa" filtros={filtros} navegar={navegar} />}
+        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeEditar ? <MaisAcoes acoes={[{ id: "sites", rotulo: "Sites de emissão", icone: Settings2, onClick: abrirSites, desabilitado: dados ? null : "Carregando os documentos", dados: { "data-sites-emissao": "" } }]} /> : null}
         novo={podeCriar ? <BotaoNovo rotulo="Novo documento" onClick={() => novo()} dados={{ "data-novo-documento": "" }} /> : null}
       />
-      <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} />
 
       {podeCriar && faltam.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-sm" data-faltam>

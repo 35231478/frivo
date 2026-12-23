@@ -10,24 +10,23 @@ import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
 type Navegar = (m: Record<string, string | null>) => void;
 
 /**
- * A BARRA DE FILTROS PADRÃO DAS LISTAS, em duas peças que usam as mesmas definições (FiltroDef):
- * - BotaoFiltros, no cabeçalho (CabecalhoLista): o botão "Filtros" com o número de filtros ligados, que abre o painel
- *   com todos os filtros (a gaveta da casa, GavetaFiltros: pesquisar filtros e favoritos);
+ * OS FILTROS DAS LISTAS, em duas peças que usam as mesmas definições (FiltroDef):
+ * - BotaoFiltros, no cabeçalho (CabecalhoLista) das listas do OPERACIONAL: "Filtrar", como no Field, com o número de
+ *   filtros ligados; abre a gaveta da casa (GavetaFiltros: busca, estrela e Salvos). Nas que seguem o Conta Azul, o
+ *   lugar é do MaisFiltros (components/listagem/mais-filtros);
  * - FiltrosAplicados, logo abaixo do cabeçalho: uma etiqueta por filtro aplicado, cada uma com o X que tira o filtro,
  *   e "Limpar filtros". A linha só existe quando há filtro aplicado.
  * Os filtros continuam na URL (os mesmos parâmetros de antes: links antigos e filtros lembrados valem).
  */
-export function BotaoFiltros({ tela, filtros, navegar, paramsExtras = [], rotulo = "Filtros" }: {
+export function BotaoFiltros({ tela, filtros, navegar, paramsExtras = [] }: {
   /** A lista (a chave dos favoritos) */
   tela: string;
   filtros: FiltroDef[];
   navegar: Navegar;
   /** Outros parâmetros que "Limpar filtros" do painel também tira (atalhos dos contadores, por exemplo) */
   paramsExtras?: string[];
-  /** "Mais filtros" nas telas em que a faixa de situação já filtra (o nome do Conta Azul) */
-  rotulo?: string;
 }) {
-  return <GavetaFiltros tela={tela} filtros={filtros} navegar={navegar} paramsExtras={paramsExtras} rotulo={rotulo} />;
+  return <GavetaFiltros tela={tela} filtros={filtros} navegar={navegar} paramsExtras={paramsExtras} />;
 }
 
 /** Uma etiqueta fora das FiltroDef (ex.: o atalho de um contador que não tem par no painel) */
@@ -37,17 +36,19 @@ export function filtroLigado(f: FiltroDef, sp: URLSearchParams | { get: (k: stri
   return f.params.some((k) => (sp.get(k) ?? "") !== "");
 }
 
-export function FiltrosAplicados({ filtros, navegar, extras = [], onLimpar, className }: {
+export function FiltrosAplicados({ filtros, navegar, extras = [], onLimpar, className, unicoAVista }: {
   filtros: FiltroDef[];
   navegar: Navegar;
   extras?: EtiquetaFiltro[];
   /** "Limpar filtros": tira todos (padrão: os parâmetros das FiltroDef e as etiquetas extras) */
   onLimpar?: () => void;
   className?: string;
+  /** Com um filtro só, o MaisFiltros o deixa à vista ao lado da busca: a etiqueta repetiria o campo */
+  unicoAVista?: boolean;
 }) {
   const sp = useSearchParams();
   const etiquetas: EtiquetaFiltro[] = [
-    ...filtros.filter((f) => filtroLigado(f, sp)).map((f) => ({
+    ...(unicoAVista && filtros.length === 1 ? [] : filtros).filter((f) => filtroLigado(f, sp)).map((f) => ({
       id: f.id,
       texto: f.etiqueta?.() ?? f.label,
       remover: () => navegar(Object.fromEntries(f.params.map((k) => [k, null]))),

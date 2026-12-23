@@ -65,9 +65,9 @@ describe("chips da lista de orçamentos", () => {
 });
 
 describe("alto da lista", () => {
-  it("cabeçalho padrão: busca, Filtros, Mais ações (Exportar para o Excel) e Novo orçamento; sem Atualizar", () => {
+  it("cabeçalho padrão: busca, Mais filtros, Mais ações (Exportar para o Excel) e Novo orçamento; sem Atualizar", () => {
     const f = ler("components/orcamento/topo-lista-orcamentos.tsx");
-    for (const t of ["<CabecalhoLista", "<BuscaUrl", "<BotaoFiltros", "<MaisAcoes", "data-exportar-orcamentos", "data-novo-orcamento", "<FiltrosAplicados"]) expect(f).toContain(t);
+    for (const t of ["<CabecalhoLista", "<BuscaUrl", "<MaisFiltros", "<MaisAcoes", "data-exportar-orcamentos", "data-novo-orcamento", "<FiltrosAplicados"]) expect(f).toContain(t);
     expect(f).not.toContain("data-atualizar-orcamentos"); // a lista se atualiza sozinha
     expect(f).toContain("/api/orcamentos/exportar");
   });

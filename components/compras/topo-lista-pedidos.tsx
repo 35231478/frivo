@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
-import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { BuscaUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { CICLO_PEDIDO, LABEL_STATUS_PEDIDO } from "@/lib/compras/pedido";
 
@@ -44,10 +45,10 @@ export function TopoListaPedidos({ total, ajuda, podeCriar, compradores }: {
       <CabecalhoLista
         titulo="Pedidos de compra" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="pedidos-compra" placeholder="Pesquisar pedidos" rotulo="Pesquisar nº, item, fornecedor, OS…" />}
-        filtros={<BotaoFiltros tela="pedidos-compra" filtros={filtros} navegar={navegar} />}
+        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         novo={podeCriar ? <BotaoNovo rotulo="Novo pedido avulso" href="/compras/pedidos/novo" dados={{ "data-novo-avulso": "" }} /> : null}
       />
-      <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} />
     </>
   );
 }

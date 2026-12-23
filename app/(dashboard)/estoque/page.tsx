@@ -54,7 +54,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
   const [lista, alertas, comVeiculos] = await Promise.all([listarEstoque(u.empresaId, sp, { comCusto: veCusto }), contarAlertas(u.empresaId), controlaEstoqueVeiculo(u.empresaId)]);
   const { itens, total, pagina, porPagina, busca, contagemAbas } = lista;
   /**
-   * ANOTAÇÕES 02/12: uma informação por coluna. Visíveis por padrão: Cód., Produto, Categoria, Un., Saldo, Custo médio,
+   * ANOTAÇÕES 02/12: uma informação por coluna. Visíveis por padrão: SKU, Produto, Categoria, Un., Saldo, Custo médio,
    * Local e Situação; no menu "Colunas" (escondidas por padrão, cada uma no lugar natural): Cód. origem, Descrição, Uso
    * e Mínimo. A chave da preferência mudou ("estoque-saldos"): a tabela é outra, e a preferência antiga (que não
    * conhece as colunas novas) mostraria as escondidas por padrão.

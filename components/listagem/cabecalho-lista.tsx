@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Loader2, MoreHorizontal, Plus } from "lucide-react";
@@ -36,14 +36,30 @@ export function useAtualizarSozinha(ligado = true, intervalo = ATUALIZAR_LISTA_M
   }, [ligado, intervalo, roteador]);
 }
 
+/** Onde o painel "Mais filtros" abre: embaixo da linha do cabeçalho, na largura toda */
+const LugarDoPainel = createContext<HTMLElement | null>(null);
+export const useLugarDoPainel = () => useContext(LugarDoPainel);
+
+/** A linha da busca fora do cabeçalho (as abas de Clientes, por exemplo): o painel "Mais filtros" abre embaixo dela */
+export function LinhaComPainel({ children }: { children: ReactNode }) {
+  const [lugar, setLugar] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <LugarDoPainel.Provider value={lugar}>{children}</LugarDoPainel.Provider>
+      <div ref={setLugar} className="empty:hidden print:hidden" data-lugar-painel />
+    </>
+  );
+}
+
 /**
  * O CABEÇALHO PADRÃO DAS LISTAS (uma linha só, como no Field):
- *   Título  [total]  [Pesquisar…]                       [Filtros] [Mais ações] [Novo X | ⌄]
+ *   Operacional (Field):    Título  [total]  [Pesquisar…]                 [Filtrar] [Mais ações] [Novo X | ⌄]
+ *   Demais (Conta Azul):    Título  [total]  [Pesquisar…] [Mais filtros ⌄]          [Mais ações] [Novo X | ⌄]
  * A busca é compacta e fica na mesma linha; no celular ela desce para a linha de baixo, com a largura toda.
  * Os filtros aplicados (FiltrosAplicados) e os contadores (ContadoresLista) ficam fora daqui: a lista começa logo
  * abaixo. Sem botão Atualizar: a lista se atualiza sozinha (useAtualizarSozinha).
  */
-export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtros, maisAcoes, novo, atualizarSozinha = true, className, larguraBusca = "sm:w-64 xl:w-80" }: {
+export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtros, maisFiltros, maisAcoes, novo, atualizarSozinha = true, className, larguraBusca = "sm:w-64 xl:w-80" }: {
   titulo: string;
   /** O ⓘ ao lado do título (Dica): o que a lista mostra, sem parágrafo na tela */
   ajuda?: ReactNode;
@@ -53,8 +69,10 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
   carregando?: boolean;
   /** O campo de busca (CampoBusca) */
   busca?: ReactNode;
-  /** O botão Filtros (BotaoFiltros, components/listagem/filtros-lista) */
+  /** No operacional: o botão Filtrar (BotaoFiltros, components/listagem/filtros-lista) */
   filtros?: ReactNode;
+  /** Nas listas que seguem o Conta Azul: o Mais filtros (components/listagem/mais-filtros), ao lado da busca */
+  maisFiltros?: ReactNode;
   /** O menu Mais ações (MaisAcoes) */
   maisAcoes?: ReactNode;
   /** O botão primário Novo X (BotaoNovo) */
@@ -65,6 +83,7 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
   larguraBusca?: string;
 }) {
   useAtualizarSozinha(atualizarSozinha);
+  const [lugar, setLugar] = useState<HTMLElement | null>(null);
   return (
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)} data-cabecalho-lista>
       <div className="flex items-center gap-2 min-w-0">
@@ -77,12 +96,18 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
         )}
         {carregando && <Loader2 className="w-4 h-4 text-primary-500 animate-spin" aria-label="Carregando" />}
       </div>
-      {busca && <div className={cn("order-last basis-full sm:order-none sm:basis-auto min-w-0", larguraBusca)} data-busca-lista>{busca}</div>}
+      {(busca || maisFiltros) && (
+        <div className="order-1 basis-full sm:order-none sm:basis-auto flex items-center gap-2 min-w-0">
+          {busca && <div className={cn("flex-1 sm:flex-none min-w-0", larguraBusca)} data-busca-lista>{busca}</div>}
+          <LugarDoPainel.Provider value={lugar}>{maisFiltros}</LugarDoPainel.Provider>
+        </div>
+      )}
       <div className="ml-auto flex items-center gap-2">
         {filtros}
         {maisAcoes}
         {novo}
       </div>
+      {maisFiltros && <div ref={setLugar} className="order-2 basis-full empty:hidden" data-lugar-painel />}
     </div>
   );
 }

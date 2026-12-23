@@ -85,7 +85,7 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar }: { etiquet
             <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-surface-linha">
               <div className="sm:pr-3 divide-y divide-surface-linha">
                 <ToggleSwitch label="Preço de venda" checked={dados.preco} onChange={() => toggle("preco")} />
-                <ToggleSwitch label="Código (SKU)" checked={dados.codigo} onChange={() => toggle("codigo")} />
+                <ToggleSwitch label="Código do produto" checked={dados.codigo} onChange={() => toggle("codigo")} />
                 <ToggleSwitch label="Código de barras (EAN-13)" checked={dados.barras} onChange={() => toggle("barras")} />
               </div>
               <div className="sm:pl-3 divide-y divide-surface-linha border-t border-surface-linha sm:border-t-0">

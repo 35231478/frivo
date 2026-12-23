@@ -64,8 +64,10 @@ describe("Documentos da empresa: o alto da lista", () => {
     nav.qs = "anteriores=1";
     await montar();
     expect(urls()).toContain("/api/documentos-empresa?anteriores=1");
-    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Com os anteriores"]);
-    await clicar($("[data-tirar-etiqueta='anteriores']"));
+    expect($("[data-mais-filtros]")).toBeNull(); // um filtro só: fica à vista, sem botão nem painel
+    const caixa = $("[data-filtro-unico='anteriores'] input[type=checkbox]") as HTMLInputElement;
+    expect(caixa.checked).toBe(true);
+    await clicar(caixa);
     expect(ultimaUrl()).toBe("/documentos-empresa");
   });
 

@@ -162,7 +162,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente}
           />
         }
-        filtros={<><BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} rotulo="Mais filtros" /><BotoesTopo botoes={[imprimir]} /></>}
+        filtros={<><BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} /><BotoesTopo botoes={[imprimir]} /></>}
         maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={[imprimir]} />}
         novo={podeCriar ? <BotaoNovo rotulo="Novo contrato" href="/contratos/novo" dados={{ "data-novo-contrato": "" }} /> : null}
       />

@@ -67,7 +67,7 @@ function QuadroPrazo({ prazo, contagem }: { prazo: PrazoRelatado; contagem: Cont
 }
 
 const COLUNAS: ColunaPro[] = [
-  { id: "numero", titulo: "Nº", largura: 120, obrigatoria: true },
+  { id: "numero", titulo: "Identificador", largura: 120, obrigatoria: true },
   { id: "cliente", titulo: "Cliente", largura: 220, classe: "truncate" },
   { id: "contrato", titulo: "Contrato", largura: 120, oculta: true },
   { id: "abertura", titulo: "Abertura", largura: 110 },

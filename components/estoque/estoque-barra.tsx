@@ -9,7 +9,8 @@ import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/compon
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { CampoBusca, type Opcao } from "@/components/listagem/listagem-ui";
 import { CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
-import { BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
+import { ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 
@@ -56,7 +57,7 @@ export function TopoListaEstoque({ total, ajuda, podeLancar, podeExportar = fals
       <CabecalhoLista
         titulo="Estoque" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="estoque" placeholder="Pesquisar produtos" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" />}
-        filtros={<BotaoFiltros tela="estoque" filtros={filtros} navegar={navegar} />}
+        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         // Quem lança tem a NF de compra como ação principal (a entrada do estoque); quem só vê acha as notas no Mais ações.
         // `?importar=1`: as Notas de compra abrem já com a gaveta de importação (TopoListaNotas)
@@ -67,7 +68,7 @@ export function TopoListaEstoque({ total, ajuda, podeLancar, podeExportar = fals
         ) : null}
       />
       {podeLancar && <GavetaImportacao entidade="estoque" aberto={importando} onFechar={() => setImportando(false)} />}
-      <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} />
     </>
   );
 }

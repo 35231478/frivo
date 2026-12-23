@@ -27,6 +27,7 @@ import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
 import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
+import { valoresDe } from "@/components/listagem/painel-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
@@ -199,22 +200,28 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
-        filtros={[
+        filtros={(l) => {
+          const { navegar } = l;
+          const f = valoresDe(filtros, l);
+          // "Em aberto" não vem do endereço resolvido: até a pessoa mexer, vale o que a tela mostra
+          const sit = l.mexido?.("situacao") ? l.get("situacao") : situacao;
+          return [
           { id: "situacao", label: "Situação", params: ["situacao"], render: () => (
-            <select value={situacao} onChange={(e) => navegar({ situacao: e.target.value || null })} aria-label="Situação" className={inputFiltro(situacao)} data-filtro-situacao>
+            <select value={sit} onChange={(e) => navegar({ situacao: e.target.value || null })} aria-label="Situação" className={inputFiltro(sit)} data-filtro-situacao>
               <option value="">Todas as situações</option>
               {!somenteLeitura && <option value="aberto">Em aberto</option>}
               {(Object.keys(GRUPOS_SITUACAO) as GrupoSituacao[]).map((g) => <option key={g} value={g}>{GRUPOS_SITUACAO[g].rotulo}</option>)}
             </select>
           ) },
           { id: "ambiente", label: "Ambiente", params: ["ambiente"], render: () => (
-            <select value={filtros.ambiente ?? ""} onChange={(e) => navegar({ ambiente: e.target.value || null })} aria-label="Ambiente" className={inputFiltro(filtros.ambiente)} data-filtro-ambiente>
+            <select value={f.ambiente ?? ""} onChange={(e) => navegar({ ambiente: e.target.value || null })} aria-label="Ambiente" className={inputFiltro(f.ambiente)} data-filtro-ambiente>
               <option value="">Todos os ambientes</option>
               <option value="HOMOLOGACAO">Homologação</option>
               <option value="PRODUCAO">Produção</option>
             </select>
           ) },
-        ]}
+          ];
+        }}
       />
       </div>
 

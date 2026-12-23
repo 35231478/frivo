@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
-import { BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
+import { FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { BuscaSimplesUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { Drawer } from "@/components/ui/drawer";
 import { ImportarNota } from "@/components/compras/importar-nota";
@@ -51,13 +52,13 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, verRe
       <CabecalhoLista
         titulo="Notas de compra" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar nº, fornecedor, CNPJ ou chave" />}
-        filtros={<BotaoFiltros tela="notas-compra" filtros={filtros} navegar={navegar} paramsExtras={["semObra"]} />}
+        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} paramsExtras={["semObra"]} />}
         novo={podeImportar ? (
           <BotaoNovo rotulo="Importar NF de compra" onClick={() => setImportando(true)} dados={{ "data-importar-xml": "" }}
             opcoes={verRecebidas ? [{ id: "automatico", rotulo: "Importar automaticamente", icone: Inbox, href: "/financeiro/notas-recebidas?tipo=nfe", dados: { "data-importar-automatico": "" } }] : []} />
         ) : null}
       />
-      <FiltrosAplicados filtros={filtros} navegar={navegar} extras={extras} />
+      <FiltrosAplicados unicoAVista filtros={filtros} navegar={navegar} extras={extras} />
       {podeImportar && (
         <Drawer aberto={importando} onFechar={fecharImportacao} titulo="Importar NF de compra">
           <div className="space-y-3" data-gaveta-importar-xml>
