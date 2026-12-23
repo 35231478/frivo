@@ -10,6 +10,8 @@ import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosItensOs } from "@/lib/os/custo";
 import { prepararItemOs, unitarioParaEdicao } from "@/lib/os/materiais";
 import { motivoDaLinhaDaOs } from "@/lib/edicao-contexto";
+import { materialJaFaturado } from "@/lib/faturamento-os";
+import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { situacaoDaOsNoBanco, travaDasLinhasDaOs } from "@/lib/os/trava-edicao-server";
 import { formatarMoeda } from "@/lib/utils";
 import { ERRO_ITEM_SEPARADO, itemTemMaterialSeparado } from "@/lib/estoque/separacao-server";
@@ -24,6 +26,12 @@ const anteriorDoItem = (it: { quantidade: unknown; valorUnitario: unknown; valor
   precoComparavelDoServico({ valorUnitario: Number(it.valorUnitario), quantidade: Number(it.quantidade), valorBase: it.valorBase == null ? null : Number(it.valorBase), valorManual: it.valorManual });
 
 type Params = { params: Promise<{ id: string; itemId: string }> };
+
+/** O material de campo do contrato que uma fatura viva já cobra não muda nem sai: a cobrança ficaria sem o item */
+async function materialNaFatura(osId: string, itemId: string): Promise<string | null> {
+  const m = await materialJaFaturado(osId, { id: itemId });
+  return m && `Este material já está na ${rotuloMedicao(m).replace(/^F/, "f")}.`;
+}
 
 /**
  * PUT: { executado: true } marca executado (como sempre); { executado: false } desmarca (o escritório corrige;
@@ -40,7 +48,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
 
   const item = await prisma.osItemOrcamento.findFirst({ where: { id: itemId, ordemServicoId: id } });
   if (!item) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
@@ -64,7 +73,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Desmarcar (o escritório corrige o "executado" — inclusive o marcado ao concluir a última atividade no app).
   // Registro fechado (assinada pelo cliente, faturada ou com nota) não muda: o faturado não pode "deixar de ter sido feito"
   if (body.executado === false && item.executado) {
-    const fechada = await travaDasLinhasDaOs(id);
+    const fechada = await travaDasLinhasDaOs(id) ?? await materialNaFatura(id, itemId);
     if (fechada) return NextResponse.json({ erro: fechada }, { status: 400 });
     const atualizado = await prisma.osItemOrcamento.update({ where: { id: itemId }, data: { executado: false, executadoEm: null } });
     await prisma.osHistorico.create({
@@ -76,7 +85,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   // Edição (E3.3b)
   // Registro fechado (OS assinada pelo cliente, faturada ou com nota): as linhas não mudam mais
-  const fechada = await travaDasLinhasDaOs(id);
+  const fechada = await travaDasLinhasDaOs(id) ?? await materialNaFatura(id, itemId);
   if (fechada) return NextResponse.json({ erro: fechada }, { status: 400 });
   if (item.orcamentoServicoId) return NextResponse.json({ erro: "Este item veio do orçamento aprovado: edite-o no orçamento." }, { status: 400 });
   if (item.materialId) return NextResponse.json({ erro: "Peça derivada: edite-a nos materiais do serviço." }, { status: 400 });
@@ -127,7 +136,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   const item = await prisma.osItemOrcamento.findFirst({ where: { id: itemId, ordemServicoId: id }, include: { materiais: { orderBy: { ordem: "asc" } } } });
   if (!item) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  const motivo = motivoDaLinhaDaOs(item, await situacaoDaOsNoBanco(id));
+  const motivo = motivoDaLinhaDaOs(item, await situacaoDaOsNoBanco(id)) ?? await materialNaFatura(id, itemId);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 400 });
 
   const parsed = linhaOsContextoSchema.safeParse(await req.json().catch(() => null));
@@ -190,7 +199,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (!item) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
   if (item.conferirCampo) return NextResponse.json({ erro: MSG_USE_CONFERENCIA }, { status: 400 });
   // Registro fechado: as linhas não saem mais
-  const fechada = await travaDasLinhasDaOs(id);
+  const fechada = await travaDasLinhasDaOs(id) ?? await materialNaFatura(id, itemId);
   if (fechada) return NextResponse.json({ erro: fechada }, { status: 400 });
   // Peça derivada não se apaga sozinha: ela segue o material do serviço (tire o material, ou zere a quantidade)
   if (item.materialId) return NextResponse.json({ erro: "Peça derivada: tire o material nos materiais do serviço." }, { status: 400 });

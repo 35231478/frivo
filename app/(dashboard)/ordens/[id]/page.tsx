@@ -18,7 +18,7 @@ import { carregarGaleria } from "@/lib/os/galeria-server";
 import { pedidoDasOs } from "@/lib/pedido-cliente/server";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { pode } from "@/lib/permissoes";
-import { itensFaturaveisDaOs, osJaFaturada } from "@/lib/faturamento-os";
+import { itensFaturaveisDaOs, materialJaFaturado, osJaFaturada } from "@/lib/faturamento-os";
 import { garantiaNaOs } from "@/lib/garantia/servidor";
 import { osTemNotaEmitida } from "@/lib/os/trava-edicao-server";
 import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
@@ -234,7 +234,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     // é de um mês que já fechou (tolerante: sem o Desempenho no banco, só não há aviso).
     mesesFechadosEntre(empresaId, competenciasDosAtrasos(os)).catch(() => [] as string[]),
     // PJ4.2 (item 17): "Cobrança à parte" — quantos materiais conferidos ainda não foram faturados
-    os.contrato?.materiaisCampo === "A_PARTE"
+    os.contrato?.materiaisCampo === "A_PARTE" && !os.emGarantia
       ? contratoDaOs(os.id).then((ct) => materiaisConferidosDaOs(prisma, os.id, ct?.desde ?? null)).then((m) => m.length) : 0,
     // Atendimento WhatsApp (PR 4): as conversas ligadas à OS (o atalho no cabeçalho; só para quem vê a conversa)
     conversasDaOs(u, empresaId, os.id).catch(() => []),
@@ -242,7 +242,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     avisosChegadaDaOs(empresaId, os.id).catch(() => []),
     pode(u.permissoes, "financeiro", "medicoes", u.role) ? temModulo(empresaId, "financeiro") : false,
     // Lote 8: a garantia no topo da OS (OS de garantia, serviço anterior em garantia, equipamento e peças). Tolerante
-    osJaFaturada(os.id).then((f) => garantiaNaOs(empresaId, os, { verCusto: usuarioVeCustoDeCompra(u), temFatura: !!f, podeCortesia: pode(u.permissoes, "ordens", "garantiaCortesia", u.role) })).catch(() => null),
+    osJaFaturada(os.id).then((f) => f ?? materialJaFaturado(os.id)).then((f) => garantiaNaOs(empresaId, os, { verCusto: usuarioVeCustoDeCompra(u), temFatura: !!f, podeCortesia: pode(u.permissoes, "ordens", "garantiaCortesia", u.role) })).catch(() => null),
     // As fotos de quem executa e de quem fez cada registro do Histórico, por endereço (nunca o base64 dentro da página)
     fotosDosColaboradores(os.atividades.flatMap((a) => [a.tecnico?.id, ...a.tecnicosEquipe.map((t) => t.tecnico.id)]).filter((x): x is string => !!x)).catch(() => new Map<string, string>()),
     fotosDosUsuarios(empresaId, os.historico.map((h) => h.usuarioId)).catch(() => new Map<string, string>()),
@@ -267,7 +267,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     // "Orçamento E2": a regra de cobrança dos materiais da OS (a dela; sem ainda, a da empresa — fixada no 1º item com materiais)
     // PJ4.2 (item 17): a OS de contrato que escolheu como cobrar o material segue o contrato
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),
-    modoMateriaisCampo: os.contrato?.materiaisCampo ?? null, podeFaturarMateriais, materiaisAFaturar,
+    modoMateriaisCampo: os.emGarantia ? null : os.contrato?.materiaisCampo ?? null, podeFaturarMateriais, materiaisAFaturar,
     // Previsto x executado: a quantidade dos serviços do orçamento vai como número (Decimal não atravessa para a tela)
     orcamentoOrigem: os.orcamentoOrigem ? { ...os.orcamentoOrigem, servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} conferirInicial={conferir === "1"} />;
 }

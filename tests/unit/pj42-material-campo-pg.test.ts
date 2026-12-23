@@ -358,6 +358,123 @@ describe.skipIf(!URL_PG)("PJ4.2 — material de campo nas OS de contrato (Postgr
     expect(await faturas()).toBe(0);
   });
 
+  it("(d) OS de garantia: a cobrança à parte também não fatura o material; sem a garantia, fatura", async () => {
+    const ct = await criarContrato({ materiaisCampo: "A_PARTE" });
+    const os = await osDoContrato(ct);
+    await conferir(os.osId, (await itemDoUso(await usar(os.atividadeId, 1))).id);
+    await prisma.ordemServico.update({ where: { id: os.osId }, data: { emGarantia: true } });
+    comoEscritorio();
+    expect(await chamar("ordens/[id]/materiais-campo/faturar", "POST", { id: os.osId })).toEqual({ status: 400, json: { erro: "OS de garantia não gera cobrança." } });
+    await prisma.ordemServico.update({ where: { id: os.osId }, data: { emGarantia: false } });
+    expect((await chamar("ordens/[id]/materiais-campo/faturar", "POST", { id: os.osId })).status).toBe(201);
+  });
+
+  it("(d) material já faturado: o item não sai nem é desmarcado, a OS não é inativada nem vira garantia; cancelada a fatura, volta a poder", async () => {
+    const { motivoBloqueioInativacao } = await import("@/lib/os-server");
+    const { materialJaFaturado } = await import("@/lib/faturamento-os");
+    const ct = await criarContrato({ materiaisCampo: "A_PARTE" });
+    const os = await osDoContrato(ct);
+    const it1 = await itemDoUso(await usar(os.atividadeId, 1));
+    const it2 = await itemDoUso(await usar(os.atividadeId, 2));
+    await conferir(os.osId, it1.id);
+    await conferir(os.osId, it2.id);
+    comoEscritorio();
+    const p = { id: os.osId, itemId: it1.id };
+    expect(await motivoBloqueioInativacao(os.osId)).toBeNull();
+    const f = (await chamar("ordens/[id]/materiais-campo/faturar", "POST", { id: os.osId })).json.fatura;
+    expect(await materialJaFaturado(os.osId)).toMatchObject({ id: f.id });
+    // A conta da fatura do material aparece na Cobrança da OS (a linha dela não aponta para a OS, e sim para o item)
+    const contas = (await prisma.contaReceber.findMany({ where: { medicaoId: f.id }, select: { id: true } })).map((c: any) => c.id);
+    expect(contas).toHaveLength(1);
+    const { contasVinculadas } = await import("@/lib/financeiro/conta-receber-server");
+    expect((await contasVinculadas("e1", { ordemServicoId: os.osId })).map((c) => c.id)).toEqual(contas);
+    expect(await contasVinculadas("e2", { ordemServicoId: os.osId })).toEqual([]);
+    // O uso em campo já cobrado também não muda mais pelo escritório
+    const campo = await import("@/lib/execucao/materiais-campo");
+    const linha = (await prisma.osItemOrcamento.findUnique({ where: { id: it1.id } })).materialCampoId;
+    const recusa = { ok: false, status: 409, erro: expect.stringMatching(/^Este material já está na fatura .+: não pode mais ser alterado\.$/) };
+    expect(await campo.corrigirMaterialEscritorio("e1", os.osId, linha, "u1", 5)).toMatchObject(recusa);
+    expect(await campo.estornarMaterialEscritorio("e1", os.osId, linha, "u1")).toMatchObject(recusa);
+    const del = await chamar("ordens/[id]/orcamento/[itemId]", "DELETE", p);
+    expect([del.status, del.json.erro]).toEqual([400, expect.stringMatching(/^Este material já está na fatura /)]);
+    expect((await chamar("ordens/[id]/orcamento/[itemId]", "PUT", p, { executado: false })).json.erro).toMatch(/já está na fatura/);
+    expect(await motivoBloqueioInativacao(os.osId)).toMatch(/^O material desta OS já está na fatura .+ antes de inativar a OS\.$/);
+    expect(await prisma.osItemOrcamento.count({ where: { id: it1.id, executado: true } })).toBe(1);
+    // outra OS concluída no mesmo local dá a garantia: a recusa é a fatura do material
+    const g = await chamar("ordens/[id]/garantia", "PUT", { id: os.osId }, { emGarantia: true });
+    expect([g.status, g.json.erro]).toEqual([409, "A OS já tem fatura. Cancele a fatura antes de marcar como garantia."]);
+    await prisma.medicao.update({ where: { id: f.id }, data: { status: "CANCELADA" } });
+    expect(await motivoBloqueioInativacao(os.osId)).toBeNull();
+    expect((await chamar("ordens/[id]/orcamento/[itemId]", "DELETE", p)).status).toBe(200);
+  });
+
+  const concluir = async (osId: string) => {
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { conferenciaDesde: new Date("2026-01-01") } });
+    return prisma.ordemServico.update({ where: { id: osId }, data: { status: "CONCLUIDA", dataConclusao: new Date(), materiaisConferidosEm: new Date() } });
+  };
+  const servicoNaOs = (osId: string) => prisma.osItemOrcamento.create({ data: { ordemServicoId: osId, tipo: "SERVICO", descricao: "Limpeza", quantidade: 1, valorUnitario: 300, valorTotal: 300, executado: true, ordem: 9 } });
+  const medir = async (osId: string) => { comoEscritorio(); return chamar("ordens/[id]/gerar-medicao", "POST", { id: osId }); };
+  const naFila = async (osId: string) => {
+    const { idsAFaturar } = await import("@/lib/os/a-faturar-server");
+    return (await idsAFaturar("e1", { role: "ADMIN" } as any)).includes(osId);
+  };
+
+  it("(d) \"Gerar medição\" da OS não cobra o material que o contrato cobra por fora: nem o já faturado, nem o da fatura do mês; o serviço sai sozinho", async () => {
+    // Cobrança à parte: material faturado, e depois a medição da OS com o serviço
+    const ct = await criarContrato({ materiaisCampo: "A_PARTE" });
+    const os = await osDoContrato(ct);
+    await conferir(os.osId, (await itemDoUso(await usar(os.atividadeId, 1))).id);
+    await concluir(os.osId);
+    expect(await naFila(os.osId)).toBe(true); // falta o "Faturar materiais"
+    expect(await medir(os.osId)).toMatchObject({ status: 400, json: { erro: expect.stringMatching(/^Nada a faturar/) } });
+    comoEscritorio();
+    expect((await chamar("ordens/[id]/materiais-campo/faturar", "POST", { id: os.osId })).status).toBe(201);
+    expect(await naFila(os.osId)).toBe(false); // não falta mais nada
+    await servicoNaOs(os.osId);
+    expect(await naFila(os.osId)).toBe(true);
+    const { contarAFaturar } = await import("@/lib/os/a-faturar-server");
+    const total = (await contarAFaturar("e1", { role: "ADMIN" } as any)).osAFaturarTotal;
+    // o contrato perdeu a opção depois: o que já está em fatura continua fora
+    await prisma.contrato.update({ where: { id: ct }, data: { materiaisCampo: null, materiaisCampoDesde: null } });
+    const m = await medir(os.osId);
+    expect(m.status, JSON.stringify(m.json)).toBe(201);
+    expect((await linhas(m.json.id)).map((l: any) => [l.descricao, Number(l.valorTotal)])).toEqual([["Limpeza", 300]]);
+    expect(total - (await contarAFaturar("e1", { role: "ADMIN" } as any)).osAFaturarTotal).toBe(300); // o material de R$ 60 já não contava
+
+    // Junto na fatura do mês: a medição da OS também não leva, e a do mês leva uma vez só
+    const ct2 = await criarContrato({ materiaisCampo: "JUNTO_FATURA" });
+    const os2 = await osDoContrato(ct2);
+    const it2 = await itemDoUso(await usar(os2.atividadeId, 1));
+    await conferir(os2.osId, it2.id);
+    await concluir(os2.osId);
+    expect(await naFila(os2.osId)).toBe(false);
+    expect((await medir(os2.osId)).status).toBe(400);
+    const mes = (await gerar(ct2)) as any;
+    expect((await linhas(mes.medicao.id)).filter((l: any) => l.osItemId).map((l: any) => l.osItemId)).toEqual([it2.id]);
+  });
+
+  it("(c) o material conferido antes da opção segue sendo cobrado pela OS; sem a opção, o que falta conferir segura a medição", async () => {
+    await empresaCobra("A_PARTE");
+    const ct = await criarContrato({});
+    const os = await osDoContrato(ct);
+    const antes = await itemDoUso(await usar(os.atividadeId, 1));
+    await concluir(os.osId);
+    const { MSG_TRAVA_FATURAR_CAMPO } = await import("@/lib/os/material-campo-cobranca");
+    expect(await medir(os.osId)).toEqual({ status: 400, json: { erro: MSG_TRAVA_FATURAR_CAMPO } });
+    await conferir(os.osId, antes.id);
+    await empresaCobra("INCLUSO");
+    await prisma.contrato.update({ where: { id: ct }, data: { materiaisCampo: "JUNTO_FATURA", materiaisCampoDesde: new Date(Date.now() + 60_000) } });
+    expect(await naFila(os.osId)).toBe(true);
+    // pela consolidação do mês (adicionais na fatura do contrato) ele também entra, uma vez
+    await prisma.contrato.update({ where: { id: ct }, data: { faturamentoAdicionais: "CONSOLIDADO" } });
+    const mes = (await gerar(ct)) as any;
+    expect((await linhas(mes.medicao.id)).filter((l: any) => l.ordemServicoId === os.osId).map((l: any) => Number(l.valorTotal))).toEqual([60]);
+    await cancelar(mes.medicao.id);
+    const m = await medir(os.osId);
+    expect(m.status, JSON.stringify(m.json)).toBe(201);
+    expect((await linhas(m.json.id)).map((l: any) => [l.produtoId, Number(l.valorTotal)])).toEqual([["pCap", 60]]);
+  });
+
   /* ═════════════ (e) incluso no contrato ═════════════ */
 
   it("(e) incluso no contrato: o uso em campo não cria item cobrado (mesmo com a empresa cobrando à parte)", async () => {

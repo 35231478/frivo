@@ -27,6 +27,12 @@ export interface OsCentralEntrada {
   status: string; statusManual: boolean;
   /** Loja de Módulos: a empresa desligou o Financeiro — "Faturar" e "Cobrança vencida" não são passos a fazer */
   semFinanceiro?: boolean;
+  /** OS de garantia: não gera cobrança, então não pede para faturar */
+  emGarantia?: boolean;
+  /** QA-04: concluída sem nada a cobrar; na de contrato, a medição da OS seria recusada */
+  nadaACobrar?: boolean;
+  /** Contrato com cobrança à parte: materiais de campo conferidos à espera do "Faturar materiais" */
+  materiaisAFaturar?: number;
   /** DATA PREVISTA (agenda): decide o status automático da OS sem atividade */
   previsaoConclusao: Date | string | null;
   /** PRAZO DE EXECUÇÃO: é por ele que a OS atrasa (sem ele, vale o dia previsto) */
@@ -175,7 +181,11 @@ export function centralDaOs(os: OsCentralEntrada, agora: Date = new Date()) {
       falta.push({ chave: "sem-servico-comissao", texto: "Sem serviço lançado, esta OS não gera comissão para o técnico", aba: "comercial", nivel: "acao" });
     const aConferir = os.conferencia?.situacao === "A_CONFERIR";
     if (aConferir) falta.push({ chave: "conferir", texto: "Conferir o material e os valores antes de faturar", aba: "materiais", nivel: "acao" });
-    if (status.exibido === "CONCLUIDA" && !os.semFinanceiro && !(aConferir && os.conferencia?.espera)) falta.push(pendenciaFaturar(os));
+    if (status.exibido === "CONCLUIDA" && !os.semFinanceiro && !os.emGarantia && !(aConferir && os.conferencia?.espera)) {
+      // A de contrato sem nada a medir não pede uma medição que seria recusada
+      if (!(os.contratoId && os.nadaACobrar)) falta.push(pendenciaFaturar(os));
+      if (os.materiaisAFaturar) falta.push({ chave: "faturar-materiais", texto: "Faturar os materiais de campo", aba: "produtos", nivel: "acao" });
+    }
     // Aceite do cliente: fica "a fazer" enquanto a OS está concluída (ou já faturada) sem a confirmação — não trava nada
     if (estadoDoAceite(os.status, os.aceite) === "AGUARDANDO") falta.push({ chave: "aceite", texto: "Aguardando a confirmação do cliente (aceite do serviço)", aba: "resumo", nivel: "acao" });
     if (pagamento === "VENCIDO" && !os.semFinanceiro) falta.push({ chave: "cobranca-vencida", texto: "Cobrança vencida — acompanhar o recebimento", aba: "financeiro", nivel: "alerta" });

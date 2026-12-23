@@ -26,6 +26,8 @@ vi.mock("@/lib/prisma", () => {
       if ("contains" in v) return String(row[k] ?? "").toLowerCase().includes(String(v.contains).toLowerCase());
       // A fatura do orçamento de origem (osJaFaturada): sem orçamento na linha, não casa
       if (k === "orcamento" && "is" in v) return row.orcamentoId != null;
+      // A fatura do material de campo (materialJaFaturado): sem o item da OS na linha, não casa
+      if (k === "osItem" && "is" in v) return row.osItemId != null;
       return true; // filtros por relação: o seed já é consistente com eles
     }
     return row[k] === v;

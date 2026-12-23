@@ -367,6 +367,8 @@ export async function contasVinculadas(empresaId: string, de: { orcamentoId?: st
         ...base,
         OR: [
           { medicao: { itens: { some: { ordemServicoId: os } } } },
+          // O material de campo do contrato: a linha da fatura aponta para o item da OS
+          { medicao: { itens: { some: { osItem: { is: { ordemServicoId: os } } } } } },
           { medicao: { relatorios: { some: { ordemServicoId: os } } } },
           { orcamento: { ordensServico: { some: { ordemServicoId: os } } } },
           { orcamento: { osGerada: { id: os } } },

@@ -179,7 +179,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
     osJaFaturadasEmLote(idsComValor),
     prisma.ordemServico.findMany({
       where: { id: { in: idsComValor }, empresaId, status: "CONCLUIDA", emGarantia: false },
-      select: { id: true, numero: true, clienteId: true, contratoId: true, dataConclusao: true, contrato: { select: { materiaisCampo: true } } },
+      select: { id: true, numero: true, clienteId: true, contratoId: true, dataConclusao: true },
     }),
   ]);
   const pre: PreCargaFatura = { os: new Map(osDaSelecao.map((o) => [o.id, o])), jaFaturadas, itens: itensDasOs, itensContratos, previstos, vigente, orcamentos: new Map(orcamentosAbertos.map((o) => [o.id, o])) };
