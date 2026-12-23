@@ -13404,6 +13404,8 @@ model ManualCodigo {
   @@index([empresaId, codigo])
   @@index([manualId])
   @@map("manuais_codigos")
+}
+
 /// Fase 8 (quanto custa cada empresa): o preço de cada item de custo, editável no painel do dono do Frivo
 /// (Admin › Assinaturas › Custos). `valor` null = "A definir": sem fonte, nada de valor inventado. `fonte` diz de onde
 /// veio o preço (a conta do fornecedor, o contrato, a tabela pública com a data). A lista de itens mora em
