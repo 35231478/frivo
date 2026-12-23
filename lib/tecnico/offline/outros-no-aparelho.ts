@@ -64,8 +64,8 @@ export async function gravacoesDeOutros(usuarioId: string, fabrica: IDBFactory |
 /** O aviso no Meu dia: curto, com o nome de quem gravou */
 export function textoGravacoesDeOutro(o: GravacoesDeOutro): string {
   const qtd = o.pendentes === 1 ? "1 gravação" : `${o.pendentes} gravações`;
-  return `${qtd} de ${o.nome ?? "outra pessoa"} neste aparelho, ainda não ${o.pendentes === 1 ? "enviada" : "enviadas"}.`;
+  return `${qtd} de ${o.nome ?? "outra pessoa"} neste celular, ainda não ${o.pendentes === 1 ? "enviada" : "enviadas"}.`;
 }
 
 /** O (i): por que não sobem com esta sessão e o que fazer */
-export const DICA_GRAVACOES_DE_OUTRO = "Sobem só quando essa pessoa entrar de novo neste aparelho, com sinal. Antes de refazer o serviço, avise o escritório.";
+export const DICA_GRAVACOES_DE_OUTRO = "Sobem só quando essa pessoa entrar de novo neste celular, com sinal. Antes de refazer o serviço, avise o escritório.";

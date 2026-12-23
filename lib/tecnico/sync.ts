@@ -13,7 +13,7 @@ import { naoConcluidaSchema, pausarSchema, retomarSchema } from "@/lib/pausas/re
 import { naoConcluirAtividade, pausarAtividade, retomarAtividade } from "@/lib/pausas/servidor";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { carregarContexto, type Ator } from "@/lib/execucao/contexto";
+import { carregarContexto, type Ator, type ContextoExecucao } from "@/lib/execucao/contexto";
 import { conclusaoExigeResumo } from "@/lib/tecnico/config-app-server";
 import {
   adicionalSchema, adicionarFoto, adicionarFotoOs, classificarFotosOs, classificarFotosOsSchema, concluirAtividade, fotoOsSchema, removerFotoOs, concluirSchema, equipamentoSchema, formularioSchema, fotoAdicional, fotoAdicionalSchema, fotoSchema,
@@ -36,15 +36,15 @@ import { preencherPelaEtiqueta } from "@/lib/execucao/etiqueta-campo";
 import { etiquetaLidaSchema } from "@/lib/tecnico/etiqueta-sem-sinal";
 import { desvincularEquipamento } from "@/lib/execucao/desvincular-equipamento";
 import { desvincularSchema } from "@/lib/tecnico/desvincular";
-import { avisoClienteSchema } from "@/lib/tecnico/aviso-cliente";
+import { avisoClienteSchema, horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import { avisarCliente } from "@/lib/execucao/aviso-cliente";
-import { aceiteLocalSchema } from "@/lib/os/aceite";
-import { aceiteNoLocal } from "@/lib/os/aceite-server";
+import { aceiteLocalSchema, recusaLocalSchema } from "@/lib/os/aceite";
+import { aceiteNoLocal, recusaNoLocal } from "@/lib/os/aceite-server";
 import { materialRemoverSchema, materialSchema } from "@/lib/tecnico/materiais";
 import { gravarMaterial, removerMaterial } from "@/lib/execucao/materiais-campo";
 import { comentarioSchema } from "@/lib/tecnico/comentarios";
 import { comentarDoApp, comentarSemOsDoApp, corrigirEquipamentoDaFoto, ondeTecnicoVe } from "@/lib/execucao/comentarios";
-import { ENTRAM_DEPOIS_DE_CONCLUIDA, NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada } from "@/lib/tecnico/offline/trava";
+import { ENTRAM_DEPOIS_DA_TROCA, ENTRAM_DEPOIS_DE_CONCLUIDA, FECHAM_ATIVIDADE, NAO_TRAVAM, STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO, esperaRecusada, seguraOFechamento } from "@/lib/tecnico/offline/trava";
 import { concluirSemEquipamento } from "@/lib/execucao/concluir-sem-equipamento";
 import { motivoSemEquipamentoSchema } from "@/lib/os/sem-equipamento";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
@@ -183,6 +183,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional(), acompanhante: acompanhanteSchema.optional() }).strict() }).strict(),
   // Aceite do cliente no local: nome + assinatura desenhada no aparelho, depois de concluir
   z.object({ ...base, tipo: z.literal("aceite"), dados: aceiteLocalSchema }).strict(),
+  // O cliente estava no local e não assinou: o motivo (o aceite segue pendente)
+  z.object({ ...base, tipo: z.literal("aceiteRecusado"), dados: recusaLocalSchema }).strict(),
   // T5: tirar da OS o equipamento vinculado em campo (desvincular, apagar os registros ou movê-los para outro)
   z.object({ ...base, tipo: z.literal("desvincularEquipamento"), dados: desvincularSchema }).strict(),
   // A9: "Quem está com você hoje?", os presentes da atividade (lib/equipes/presentes-server)
@@ -255,14 +257,14 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   naoConcluida: "o encerramento da atividade", desvincularEquipamento: "o equipamento desvinculado",
   // Leva campo (item 23): marcar/desmarcar depois de concluída — a mesma recusa (quem concluiu e quando)
   precisaOrcamento: "o pedido de orçamento",
-  presentes: "quem estava junto",
+  presentes: "quem estava junto", concluir: "a conclusão",
 };
 /**
  * O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação. A23: a etiqueta lida
  * depois do cadastro também (o técnico pode ter concluído sem sinal antes de a leitura sair; só a cancelada recusa)
  */
 // Item 15: o recado também (a rota dele aceita a atividade concluída; a cancelada, gravarRecado recusa)
-const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["visualizada", "concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "etiquetaLida", "recado"]);
+const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["visualizada", "concluir", "aceite", "aceiteRecusado", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "etiquetaLida", "recado"]);
 
 export interface ResultadoOperacao {
   id: string;
@@ -278,6 +280,29 @@ export interface ResultadoOperacao {
 }
 
 const MSG_ADIADA = "Aguardando a gravação anterior desta OS.";
+
+/**
+ * 23/12: o técnico trocado e quem está com a OS responderam o mesmo item: vale a resposta de quem está com ela. (O "Tudo
+ * normal" só preenche o vazio, a foto só soma e a situação já confere a anterior: não precisam disto.)
+ */
+async function respondidoPorOutro(ctx: ContextoExecucao, op: Operacao): Promise<boolean> {
+  const atividadeId = ctx.atividade.id;
+  if (op.tipo === "resposta" || op.tipo === "audio") {
+    const r = await prisma.checklistResposta.findUnique({
+      where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId: op.equipamentoId, itemId: op.itemId } },
+      select: { respondidoPorId: true },
+    });
+    return !!r && r.respondidoPorId !== ctx.usuarioId;
+  }
+  if (op.tipo === "formulario") {
+    const r = await prisma.respostaFormularioEquipamento.findUnique({
+      where: { atividadeId_equipamentoId_campoId: { atividadeId, equipamentoId: op.equipamentoId, campoId: op.dados.campoId } },
+      select: { respondidoPorId: true },
+    });
+    return !!r && r.respondidoPorId !== ctx.escopo.tecnicoId;
+  }
+  return false;
+}
 
 async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<ResultadoAcao<unknown>> {
   // A13: o primeiro acesso é da pessoa, nunca de uma OS (só a do próprio usuário da sessão)
@@ -316,8 +341,11 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     permitirOsCancelada: op.tipo === "comentario" || op.tipo === "despesa" || op.tipo === "visualizada",
     // N9: a gravação atrasada numa atividade já concluída — a foto e a resposta entram; o resto diz quem concluiu
     ...(!permitirBloqueada && { depoisDeConcluida: { entra: ENTRAM_DEPOIS_DE_CONCLUIDA.has(op.tipo), oque: OQUE_ATRASADA[op.tipo] ?? "esta gravação" } }),
+    // 23/12: trocado sem sinal — o que registrou no equipamento entra. Chat, despesa e assinatura têm regra própria
+    ...((!permitirBloqueada || ENTRAM_DEPOIS_DA_TROCA.has(op.tipo) || FECHAM_ATIVIDADE.has(op.tipo)) && { depoisDaTroca: { entra: ENTRAM_DEPOIS_DA_TROCA.has(op.tipo), oque: OQUE_ATRASADA[op.tipo] ?? "esta gravação" } }),
   });
   if (!ctx.ok) return { ok: false, status: ctx.status, erro: ctx.erro };
+  if (ctx.saiu && await respondidoPorOutro(ctx, op)) return { ok: true, status: 200, dados: { mantida: true } };
   // OS simultâneas (leva campo, item 18): "A caminho", "Cheguei" e "Retomar" voltam a ocupar o técnico — a regra da
   // empresa é conferida aqui de novo (o aparelho decidiu com o que sabia sem sinal)
   if (op.tipo === "avisoCliente" || op.tipo === "retomar") {
@@ -440,6 +468,9 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "aceite":
       if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
       return aceiteNoLocal(ctx, op.dados, { ip: lote.ip, userAgent: lote.userAgent });
+    case "aceiteRecusado":
+      if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
+      return recusaNoLocal(ctx, op.dados, horarioDoToque(op.em, Date.now(), lote.agoraAparelho).registradoEm);
     case "desvincularEquipamento": return desvincularEquipamento(ctx, op.dados);
     case "recado": {
       const r = await gravarRecado({ empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, atividadeId: ctx.atividade.id, texto: op.dados.texto });
@@ -461,9 +492,13 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
   const travadas = new Set<string>();
   // N9: travadas pela recusa "atividade já concluída" — a foto e a resposta seguintes ainda entram (esperaRecusada)
   const concluidas = new Set<string>();
+  // 23/12: travadas porque o técnico foi trocado — o que é do equipamento ainda entra (esperaRecusada)
+  const trocadas = new Set<string>();
   // A situação do equipamento recusada não trava a atividade (NAO_TRAVAM), mas a seguinte DO MESMO equipamento espera
   // por ela: as escolhas do técnico valem na ordem em que ele tocou
   const situacaoFalhou = new Set<string>();
+  // Um dia inteiro (23/12): falhou agora e volta sozinha, mas não entra depois de concluída: o Concluir espera por ela
+  const seguraFechamento = new Set<string>();
   const ids = operacoes.map((o) => (o && typeof o === "object" && typeof (o as { id?: unknown }).id === "string" ? (o as { id: string }).id : "")).filter(Boolean);
   const jaFeitas = new Map((await prisma.syncOperacao.findMany({
     where: { id: { in: ids } }, select: { id: true, empresaId: true, usuarioId: true, resultado: true },
@@ -491,8 +526,14 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
       }
       continue;
     }
+    if (FECHAM_ATIVIDADE.has(op.tipo) && seguraFechamento.has(op.atividadeId)) {
+      travadas.add(op.atividadeId); // e a assinatura, que vem depois do Concluir, espera por ele
+      resultados.push({ id: op.id, ok: false, status: 0, erro: MSG_ADIADA, adiada: true });
+      continue;
+    }
     const chaveSituacao = op.tipo === "situacaoEquipamento" ? `${op.atividadeId}:${op.equipamentoId}` : null;
     if ((travadas.has(op.atividadeId) && esperaRecusada(op.tipo)) || (concluidas.has(op.atividadeId) && esperaRecusada(op.tipo, STATUS_JA_CONCLUIDA))
+      || (trocadas.has(op.atividadeId) && esperaRecusada(op.tipo, STATUS_TECNICO_TROCADO))
       || (chaveSituacao && situacaoFalhou.has(chaveSituacao))) {
       resultados.push({ id: op.id, ok: false, status: 0, erro: MSG_ADIADA, adiada: true });
       continue;
@@ -514,8 +555,9 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
       resultados.push({ id: op.id, ok: true, status: r.status, dados: resultado });
     } else {
       // A mensagem do chat e o QR recusados não seguram o resto da atividade (o mesmo do aparelho: NAO_TRAVAM)
-      if (!NAO_TRAVAM.has(op.tipo)) (r.status === STATUS_JA_CONCLUIDA ? concluidas : travadas).add(op.atividadeId);
+      if (!NAO_TRAVAM.has(op.tipo)) (r.status === STATUS_JA_CONCLUIDA ? concluidas : r.status === STATUS_TECNICO_TROCADO ? trocadas : travadas).add(op.atividadeId);
       if (chaveSituacao) situacaoFalhou.add(chaveSituacao);
+      if (seguraOFechamento(op.tipo, r.status)) seguraFechamento.add(op.atividadeId);
       resultados.push({ id: op.id, ok: false, status: r.status, erro: r.erro, ...(r.extra && { extra: json(r.extra) }) });
     }
   }

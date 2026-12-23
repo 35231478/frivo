@@ -16,7 +16,7 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { CABECALHO_APARELHO, CABECALHO_FILA, comGravacaoNaFila } from "@/lib/tecnico/saiu-do-dia";
-import { NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada } from "@/lib/tecnico/offline/trava";
+import { FECHAM_ATIVIDADE, MAX_TENTATIVAS_SEGURANDO, NAO_TRAVAM, STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO, esperaRecusada, falhaPassageira, seguraOFechamento } from "@/lib/tecnico/offline/trava";
 import type { ConflitoNaFila } from "@/lib/tecnico/continuidade";
 import { CHAVE_CONTATO, situacaoContato, type Contato, type SituacaoContato } from "@/lib/tecnico/offline/contato";
 import { CHAVE_ENVIADOS, comEnviados } from "@/lib/veiculos/pedido-fotos";
@@ -676,15 +676,25 @@ export class MotorSync {
     // N9: a recusa por "atividade já concluída" trava à parte — a foto e a resposta gravadas depois dela ainda sobem
     const travada = new Map<string, number>();
     const travadaConcluida = new Map<string, number>();
+    const travadaTroca = new Map<string, number>(); // 23/12: a do técnico trocado, idem (o que é do equipamento sobe)
     const travar = (atividadeId: string, seq: number, status?: number | null) => {
-      const m = status === STATUS_JA_CONCLUIDA ? travadaConcluida : travada;
+      const m = status === STATUS_JA_CONCLUIDA ? travadaConcluida : status === STATUS_TECNICO_TROCADO ? travadaTroca : travada;
       if (!(m.get(atividadeId)! <= seq)) m.set(atividadeId, seq);
     };
     for (const o of toda) if (travaAtividade(o)) travar(o.atividadeId, o.seq!, o.status);
     const passou = (m: Map<string, number>, o: OperacaoFila) => m.has(o.atividadeId) && o.seq! > m.get(o.atividadeId)!;
     const espera = (o: OperacaoFila) => (esperaRecusada(o.tipo) && passou(travada, o))
-      || (esperaRecusada(o.tipo, STATUS_JA_CONCLUIDA) && passou(travadaConcluida, o));
+      || (esperaRecusada(o.tipo, STATUS_JA_CONCLUIDA) && passou(travadaConcluida, o))
+      || (esperaRecusada(o.tipo, STATUS_TECNICO_TROCADO) && passou(travadaTroca, o));
     const fila = toda.filter((o) => o.estado === "pendente" && !espera(o));
+    // 23/12: a falha passageira de uma gravação que não entra depois de concluída segura o Concluir (e o que vem depois
+    // dele) nos próximos lotes desta rodada; dentro do mesmo envio, quem segura é o servidor
+    const seguraFechamento = new Set<string>();
+    const fechamentoEspera = (o: OperacaoFila) => {
+      if (!FECHAM_ATIVIDADE.has(o.tipo) || !seguraFechamento.has(o.atividadeId)) return false;
+      travar(o.atividadeId, o.seq!);
+      return true;
+    };
     const daFila = new Map(fila.map((o) => [o.id, o]));
     const enviadas = new Set<string>();
     /** Os tipos que subiram sem OS (SEM_OS): despesa fora de OS e, no CHAT-1, a mensagem sem OS */
@@ -716,7 +726,7 @@ export class MotorSync {
       // concluía por cima de uma resposta recusada no lote 1, e ela não entrava mais.
       // N5/N6/N11: o que o técnico retirou depois de a fila ser lida não sobe; o lote vira "em envio" já aqui, SEM espera
       // entre a conferência e a marca (retirarPendentes confere a mesma marca)
-      const lote = lote0.filter((l) => !espera(daFila.get(l.id)!) && !this.retiradas.has(l.id));
+      const lote = lote0.filter((l) => !espera(daFila.get(l.id)!) && !fechamentoEspera(daFila.get(l.id)!) && !this.retiradas.has(l.id));
       if (!lote.length) continue;
       for (const l of lote) { this.emEnvio.add(l.id); incertos.add(l.id); }
       this.marcaEnvio++;
@@ -758,6 +768,9 @@ export class MotorSync {
           if (!r?.ok && !NAO_TRAVAM.has(op.tipo) && !(r?.adiada && recusouNoLote.has(op.atividadeId))) travar(op.atividadeId, op.seq!, r?.status);
           if (r && !r.ok && !r.adiada && !NAO_TRAVAM.has(op.tipo)) recusouNoLote.add(op.atividadeId);
           if (!r || r.adiada) continue;
+          // Falha sem fim numa gravação que não trava: vira recusada (à vista, com "Tentar de novo") e o Concluir segue
+          const desistiu = !r.ok && NAO_TRAVAM.has(op.tipo) && falhaPassageira(r.status) && op.tentativas + 1 >= MAX_TENTATIVAS_SEGURANDO;
+          if (!r.ok && !desistiu && seguraOFechamento(op.tipo, r.status)) seguraFechamento.add(op.atividadeId);
           if (r.ok) {
             mudadas.push({ ...op, estado: "enviada", enviadaEm: this.agora(), erro: null, status: r.status }); enviadas.add(op.atividadeId);
             if (op.atividadeId === SEM_OS) semOs.add(op.tipo);
@@ -766,7 +779,7 @@ export class MotorSync {
             const aviso = !r.repetida && r.dados && typeof r.dados === "object" ? (r.dados as { aviso?: unknown }).aviso : null;
             if (typeof aviso === "string" && aviso) this.aoAvisar?.(aviso);
           }
-          else if (definitiva(r.status)) {
+          else if (definitiva(r.status) || desistiu) {
             // Item 15 (A26): o vínculo recusado guarda onde cada equipamento já conta (a tela oferece o "Atender de novo")
             const conflitos = Array.isArray(r.extra?.conflitos) ? r.extra.conflitos as ConflitoNaFila[] : null;
             mudadas.push({ ...op, estado: "erro", erro: r.erro ?? "Recusada pelo servidor.", status: r.status, tentativas: op.tentativas + 1, ...(conflitos?.length ? { conflitos } : {}) });

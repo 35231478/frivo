@@ -251,6 +251,9 @@ function SemNadaGuardado({ oQue, erro, semSinal, onTentar, atualizando }: { oQue
   );
 }
 
+/** Quanto a tela espera o servidor antes de mostrar a lista de hoje que já está no celular */
+export const ESPERA_LISTA_GUARDADA_MS = 1000;
+
 /** O sinal voltou, ou o técnico voltou para o app (saiu do mapa/telefone): a lista se atualiza sozinha (Meu dia e Agenda) */
 function useAtualizarAoVoltar(carregar: () => void | Promise<void>) {
   useEffect(() => {
@@ -345,7 +348,7 @@ export function MeuDia() {
   const { motor, usuario, capturarPosicao } = useTecnico();
   const fila = useFila();
   const depoisDoTitulo = useDepoisDoTituloInicio();
-  const [r, setR] = useState<{ dados: RespostaMeuDia | null; baixadoEm: number | null; doAparelho: boolean; erro?: string } | null>(null);
+  const [r, setR] = useState<{ dados: RespostaMeuDia | null; baixadoEm: number | null; doAparelho: boolean; erro?: string; previa?: boolean } | null>(null);
   const [atualizando, setAtualizando] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -356,7 +359,14 @@ export function MeuDia() {
     // D9: os ids que o aparelho tinha hoje vão junto (o servidor diz quais saíram do dia e por quê) — calculados da lista
     // que o motor já lê do aparelho, sem esperar outra leitura antes de pedir
     // (todo pedido da lista do dia leva o cabeçalho: o Meu dia pode pegar carona no do porteiro — lib/tecnico/saiu-do-dia)
-    const x = await baixarMeuDia<RespostaMeuDia>(motor, () => chaveDiaBR(new Date()));
+    // 23/12 (um dia inteiro): com o servidor ou o sinal lento, a tela ficava vazia até 30 s com a lista de hoje guardada
+    // no celular. Passou de 1 s, ela aparece; a nova entra no lugar quando chegar
+    const espera = window.setTimeout(() => {
+      void motor.banco.ler<{ dados: RespostaMeuDia; baixadoEm: number }>("meuDia").catch(() => null).then((g) => {
+        if (g?.dados && g.dados.dia === chaveDiaBR(new Date())) setR((atual) => atual ?? { dados: g.dados, baixadoEm: g.baixadoEm, doAparelho: true, previa: true });
+      });
+    }, ESPERA_LISTA_GUARDADA_MS);
+    const x = await baixarMeuDia<RespostaMeuDia>(motor, () => chaveDiaBR(new Date())).finally(() => window.clearTimeout(espera));
     setR(x);
     setAtualizando(false);
     // Chegada pelo GPS: a lista nova está guardada no aparelho (a pergunta "Chegou a…?" relê na hora)
@@ -402,7 +412,7 @@ export function MeuDia() {
       <CabecalhoInicio contador={contador} acao={d && d.tecnico && <BotaoMais atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />} />
       {depoisDoTitulo && <div className="empty:hidden [&>[data-atalho-checklist]]:mb-0">{depoisDoTitulo}</div>}
       {/* Só sem internet, com a lista velha ou com gravação que não subiu */}
-      <AvisoConexaoInicio lista={r} onTentar={carregar} atualizando={atualizando} />
+      <AvisoConexaoInicio lista={r?.previa ? null : r} onTentar={carregar} atualizando={atualizando} />
 
       {!r && <EsqueletoInicio />}
       {r && !d && <SemNadaGuardado oQue="o seu dia" erro={r.erro} semSinal={motor?.atual.situacao === "offline"} onTentar={carregar} atualizando={atualizando} />}
