@@ -160,7 +160,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
           <table className="min-w-full text-sm" data-tabela-dre-centros>
             <thead className="bg-surface-alt/60 text-xs text-ink-muted">
               <tr>
-                <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:w-auto sm:min-w-[260px]">Descrição</th>
+                <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 max-sm:px-2 py-2 max-sm:!min-w-40 sm:min-w-[260px]">Descrição</th>
                 {colunas.map((c) => (
                   <Fragment key={c.i}>
                     <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap" data-coluna-centro={c.i}>{c.rotulo}</th>
@@ -174,7 +174,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                 if (l.tipo === "resultado") {
                   return (
                     <tr key={l.id} className="bg-surface-alt/40 font-semibold" data-resultado-dre={l.resultado}>
-                      <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 font-[inherit] sm:whitespace-nowrap text-ink max-sm:text-xs">{l.rotulo}</th>
+                      <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 max-sm:px-2 py-2 font-[inherit] sm:whitespace-nowrap text-ink max-sm:text-xs">{l.rotulo}</th>
                       {celulas(l.valores, l.id, true)}
                     </tr>
                   );
@@ -184,12 +184,12 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                 return (
                   <Fragment key={s.id}>
                     <tr className={cn("font-semibold", s.secao === "FORA" && "text-ink-muted")} data-secao-dre={s.secao}>
-                      <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-[inherit] sm:whitespace-nowrap max-sm:text-xs">
+                      <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 max-sm:px-2 py-2 font-[inherit] sm:whitespace-nowrap max-sm:text-xs">
                         {s.grupos.length ? (
-                          <button type="button" onClick={() => alternar(s.id)} className="inline-flex items-center gap-1.5 text-left text-ink hover:text-acento" aria-expanded={aberto} data-abrir-secao={s.secao}>
+                          <button type="button" onClick={() => alternar(s.id)} className="inline-flex items-center gap-1.5 max-sm:gap-0.5 text-left text-ink hover:text-acento" aria-expanded={aberto} data-abrir-secao={s.secao}>
                             {aberto ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />} {s.rotulo}
                           </button>
-                        ) : <span className="text-ink pl-[1.375rem]">{s.rotulo}</span>}
+                        ) : <span className="text-ink max-sm:block max-sm:pl-4 sm:pl-[1.375rem]">{s.rotulo}</span>}
                       </th>
                       {celulas(s.valores, s.id)}
                     </tr>
@@ -198,8 +198,8 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                       return (
                         <Fragment key={g.id}>
                           <tr className="font-medium" data-grupo-dre={g.rotulo}>
-                            <th scope="row" className="sticky left-0 z-10 bg-white text-left font-[inherit] pl-4 sm:pl-8 pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">
-                              <button type="button" onClick={() => alternar(g.id)} className="inline-flex items-center gap-1.5 text-left text-ink hover:text-acento" aria-expanded={gAberto} data-abrir-grupo-dre={g.rotulo}>
+                            <th scope="row" className="sticky left-0 z-10 bg-white text-left font-[inherit] max-sm:pl-4 max-sm:pr-2 sm:pl-8 sm:pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">
+                              <button type="button" onClick={() => alternar(g.id)} className="inline-flex items-center gap-1.5 max-sm:gap-0.5 text-left text-ink hover:text-acento" aria-expanded={gAberto} data-abrir-grupo-dre={g.rotulo}>
                                 {gAberto ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />} {g.rotulo}
                               </button>
                             </th>
@@ -207,7 +207,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                           </tr>
                           {gAberto && g.categorias.map((c) => (
                             <tr key={c.id} data-categoria-dre={c.rotulo}>
-                              <th scope="row" className="sticky left-0 z-10 bg-white text-left font-normal text-ink-muted pl-8 sm:pl-[4.25rem] pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">{c.rotulo}</th>
+                              <th scope="row" className="sticky left-0 z-10 bg-white text-left font-normal text-ink-muted max-sm:pl-8 max-sm:pr-2 sm:pl-[4.25rem] sm:pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">{c.rotulo}</th>
                               {celulas(c.valores, c.id)}
                             </tr>
                           ))}
