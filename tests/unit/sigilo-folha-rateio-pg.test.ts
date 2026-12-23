@@ -106,4 +106,33 @@ describe.skipIf(!URL_PG)("sigilo da folha com rateio e encargo (PostgreSQL real)
       expect([sem.total.despesas, sem.total.saldo], JSON.stringify(f)).toEqual([com.total.despesas, com.total.saldo]);
     }
   });
+
+  it("posição por fornecedor: a folha numa pessoa só, com o mesmo total", async () => {
+    const { parcelasDaPosicao } = await import("@/lib/financeiro/relacao-contas-server");
+    const [com, sem] = await Promise.all([parcelasDaPosicao("e1", null, "pagar"), parcelasDaPosicao("e1", null, "pagar", true)]);
+    semSegredo(sem);
+    const soma = (ps: typeof com) => [ps.reduce((s, x) => s + x.aberto, 0), ps.reduce((s, x) => s + x.baixado, 0)];
+    expect(soma(com)).toEqual([370008, 305001]);
+    expect(soma(sem)).toEqual(soma(com));
+    expect([...new Set(sem.map((x) => x.nome))].sort()).toEqual(["Folha de pagamento", "Imobiliária"]);
+  });
+
+  it("faturas do cartão: a folha paga no cartão sai sem nome, e a fatura tem o mesmo total", async () => {
+    await prisma.contaBancaria.create({ data: { id: "cartao", empresaId: "e1", nome: "Cartão Fictício", tipo: "CARTAO_CREDITO", diaFechamento: 25, diaVencimento: 5 } });
+    for (const [i, nome, valor] of [[1, "Bruno", 111.11], [2, "Carla", 222.22]] as const) {
+      await prisma.contaPagar.create({ data: {
+        id: `k${i}`, empresaId: "e1", numero: `CP-11${i}`, fornecedor: nome, descricao: `Adiantamento de ${nome}`, valorTotal: valor, valorPago: valor, saldoRestante: 0, status: "PAGO_TOTAL",
+        dataVencimento: D("2026-12-10"), dataCompetencia: D("2026-12-10"), categoriaId: "sal", contaBancariaId: "cartao",
+        pagamentos: { create: { id: `pk${i}`, valor, dataPagamento: D("2026-12-10"), formaPagamento: "PIX", contaBancariaId: "cartao" } },
+      } });
+    }
+    const { faturasDaConta } = await import("@/lib/financeiro/fatura-cartao-server");
+    const [com, sem] = [await faturasDaConta("e1", "cartao", AGORA), await faturasDaConta("e1", "cartao", AGORA, undefined, true)];
+    if (!com.ok || !sem.ok) throw new Error("sem fatura");
+    expect(JSON.stringify(com)).toContain("Bruno");
+    semSegredo(sem);
+    expect(JSON.stringify(sem)).toContain("333.33");
+    const totais = (f: typeof com) => f.faturas.map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => typeof v === "number" || typeof v === "string")));
+    expect(totais(sem)).toEqual(totais(com));
+  });
 });

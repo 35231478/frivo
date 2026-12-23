@@ -15,6 +15,7 @@ import {
 } from "@/lib/anotacoes/regras";
 import { anexarNaAnotacao, urlDaImagem } from "@/lib/anotacoes/imagem-cliente";
 import { BotaoAnexarImagem, MiniaturasAnotacao } from "@/components/anotacoes/imagens";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 
 /**
  * MINHAS ANOTAÇÕES — a lista, agrupada por TELA (é a chave normalizada: /ordens/:id?aba=materiais,
@@ -55,15 +56,18 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
     [anotacoes, filtro],
   );
 
+  const { visiveis: naTela, rodape } = useAosPoucos(visiveis, filtro);
+
   const grupos = useMemo(() => {
     const mapa = new Map<string, AnotacaoLinha[]>();
-    for (const a of visiveis) {
+    for (const a of naTela) {
       const lista = mapa.get(a.tela) ?? [];
       lista.push(a);
       mapa.set(a.tela, lista);
     }
     return [...mapa.entries()];
-  }, [visiveis]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visiveis, naTela.length]);
 
   const contar = (s: StatusAnotacao) => anotacoes.filter((a) => a.status === s).length;
 
@@ -281,6 +285,7 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
           </section>
         ))
       )}
+      {rodape}
     </div>
   );
 }

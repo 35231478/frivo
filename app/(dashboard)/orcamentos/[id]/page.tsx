@@ -100,8 +100,7 @@ export default async function OrcamentoDetalhePage({
   await marcarRespostaVista(orcamento, empresaId);
   const eventos = await prisma.orcamentoEvento.findMany({
     where: { orcamentoId: id, empresaId },
-    orderBy: { criadoEm: "desc" },
-    take: 50,
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     select: { id: true, tipo: true, detalhe: true, ip: true, criadoEm: true, usuario: { select: { nome: true } } },
   });
   // Acessos por local (#607, item f): o acesso do portal com que o cliente aprovou (vazio = aprovado sem login)

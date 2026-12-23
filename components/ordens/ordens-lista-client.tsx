@@ -287,7 +287,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   const rotulosDe = (param: string, rotulos: Record<string, string>) => get(param).split(",").filter(Boolean).map((v) => rotulos[v] ?? v).join(", ");
   const dataCurta = (v: string) => (v ? formatarDiaCivil(v) : "");
   const filtrosOs: FiltroDef[] = [
-          { id: "numero", label: "Número da OS", params: ["numero"], etiqueta: () => `Número: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="Número ou parte dele" rotulo="Número da OS" /> },
+          { id: "numero", label: "Identificador", params: ["numero"], etiqueta: () => `Identificador: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="Número ou parte dele" rotulo="Número da OS" /> },
           { id: "descricao", label: "Descrição", params: ["descricao"], etiqueta: () => `Descrição: ${get("descricao")}`, render: () => <FiltroTextoUrl param="descricao" navegar={(m) => setParams(m)} placeholder="Uma palavra da descrição" rotulo="Descrição" /> },
           { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${rotuloDe(opcoes.tiposOs, get("tipoOsId"))}`, render: () => (
             <select value={get("tipoOsId")} onChange={(e) => setParams({ tipoOsId: e.target.value || null })} className={inputFiltro(get("tipoOsId"))} aria-label="Tipo de OS">
@@ -500,7 +500,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-              { id: "numero", titulo: "Número", largura: 164, ordenar: "numero", obrigatoria: true },
+              { id: "numero", titulo: "Identificador", largura: 164, ordenar: "numero", obrigatoria: true },
               { id: "cliente", titulo: "Cliente", ordenar: "cliente", obrigatoria: true },
               // O estágio (e o aviso de prazo) logo depois do cliente: é o que se olha primeiro
               // O local de atendimento (a unidade do cliente), como no Field; o endereço dele e a descrição ligam em "Colunas"

@@ -31,3 +31,7 @@ export function estadoDaSessao(a: AssinaturaDaSessao | null | undefined, agora: 
 /** Sem a cobrança ligada (sem a chave do Asaas em produção) ninguém fica em somente leitura: não há onde pagar. */
 export const assinaturaBloqueadaDe = (a: AssinaturaDaSessao | null | undefined, agora: Date = new Date()) =>
   cobrancaLigada() && acessoBloqueado(estadoDaSessao(a, agora));
+
+/** Bloqueada porque cancelou (a recusa diz "cancelada", não "pendente"). */
+export const assinaturaCanceladaDe = (a: AssinaturaDaSessao | null | undefined, agora: Date = new Date()) =>
+  assinaturaBloqueadaDe(a, agora) && estadoDaSessao(a, agora).cancelada === true;

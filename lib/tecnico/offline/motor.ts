@@ -15,7 +15,7 @@ import { registrarHoraDoServidor } from "@/lib/tecnico/relogio";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { SEM_OS } from "@/lib/tecnico/despesas";
-import { CABECALHO_APARELHO, CABECALHO_FILA } from "@/lib/tecnico/saiu-do-dia";
+import { CABECALHO_APARELHO, CABECALHO_FILA, comGravacaoNaFila } from "@/lib/tecnico/saiu-do-dia";
 import { NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada } from "@/lib/tecnico/offline/trava";
 import type { ConflitoNaFila } from "@/lib/tecnico/continuidade";
 import { CHAVE_CONTATO, situacaoContato, type Contato, type SituacaoContato } from "@/lib/tecnico/offline/contato";
@@ -611,7 +611,9 @@ export class MotorSync {
         const r = await this.pedir(url, { cache: "no-store", ...(extra && { headers: extra }) }, this.prazoLeituraMs);
         if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); }
         else if (r.ok) {
-          const dados: T = await r.json();
+          let dados: T = await r.json();
+          // A OS de ontem com gravação que ainda não subiu continua no Meu dia (lib/tecnico/saiu-do-dia)
+          if (chave === "meuDia") dados = comGravacaoNaFila(dados, guardada?.dados, await this.banco.fila().catch(() => []));
           const baixadoEm = this.agora();
           await this.banco.gravar(chave, { dados, baixadoEm }).catch(() => { /* banco fechado: a lista vale só agora */ });
           this.semRede = false; this.publicar();

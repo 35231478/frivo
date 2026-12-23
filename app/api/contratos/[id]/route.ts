@@ -36,8 +36,8 @@ export async function GET(_: NextRequest, { params }: Params) {
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       responsavelTecnico: { select: { id: true, nome: true, crea: true } },
       unidades: { include: { unidade: true } },
-      anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, categoria: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
-      reajustes: { orderBy: { data: "desc" }, include: { usuario: { select: { nome: true } } } },
+      anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, categoria: true, criadoEm: true }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
+      reajustes: { orderBy: [{ data: "desc" }, { id: "desc" }], include: { usuario: { select: { nome: true } } } },
     },
   });
   if (!contrato) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
@@ -191,7 +191,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }
     // Vigência, cliente e periodicidade: o antes e o depois, na mesma linha do tempo
     const alteracoes = diferencas([
-      { key: "dataInicio", label: "Início da vigência", formato: "data" }, { key: "dataFim", label: "Fim da vigência", formato: "data" },
+      { key: "dataInicio", label: "Data de início", formato: "data" }, { key: "dataFim", label: "Data de término", formato: "data" },
       { key: "periodicidade", label: "Periodicidade" }, { key: "diaVencimento", label: "Dia do vencimento" },
     ], existente, c).map((m) => m.replace(/[A-Z_]{5,}/g, (v) => LABELS_PERIODICIDADE[v] ?? v));
     if (existente.clienteId !== c.clienteId) {

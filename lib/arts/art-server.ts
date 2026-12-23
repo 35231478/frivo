@@ -100,7 +100,7 @@ export async function listarArts(empresaId: string, filtro: { clienteId?: string
   const cfg = await configArt(empresaId);
   const linhas = await prisma.art.findMany({
     where: { empresaId, ...(filtro.clienteId ? { clienteId: filtro.clienteId } : {}), ...(filtro.encerradas ? {} : { encerradaEm: null }) },
-    select: SELECT_ART, orderBy: [{ termino: { sort: "asc", nulls: "last" } }, { numero: "asc" }], take: 500,
+    select: SELECT_ART, orderBy: [{ termino: { sort: "asc", nulls: "last" } }, { numero: "asc" }],
   });
   return linhas.map((a) => artParaTela(a, cfg.avisoDias, agora))
     .sort((x, y) => ORDEM_URGENCIA.indexOf(x.situacao) - ORDEM_URGENCIA.indexOf(y.situacao) || (x.dias ?? 1e9) - (y.dias ?? 1e9));
@@ -121,17 +121,17 @@ export async function obterArt(empresaId: string, id: string, agora = new Date()
     where: { id, empresaId },
     select: {
       ...SELECT_ART,
-      envios: { select: { id: true, etapa: true, canal: true, para: true, cc: true, ok: true, erro: true, artItemId: true, criadoEm: true }, orderBy: { criadoEm: "desc" }, take: 50 },
-      pmocs: { select: { id: true, nome: true }, where: { ativo: true }, take: 50 },
-      orcamentos: { select: { id: true, codigo: true }, take: 50, orderBy: { criadoEm: "desc" } },
+      envios: { select: { id: true, etapa: true, canal: true, para: true, cc: true, ok: true, erro: true, artItemId: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
+      pmocs: { select: { id: true, nome: true }, where: { ativo: true } },
+      orcamentos: { select: { id: true, codigo: true }, orderBy: { criadoEm: "desc" } },
       anteriores: { select: { id: true, numero: true, termino: true } },
     },
   });
   if (!a) return null;
   const [cfg, contratos, unidades] = await Promise.all([
     configArt(empresaId),
-    prisma.contrato.findMany({ where: { empresaId, clienteId: a.clienteId }, select: { id: true, numero: true }, orderBy: { numero: "asc" }, take: 300 }),
-    prisma.unidade.findMany({ where: { empresaId, clienteId: a.clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" }, take: 300 }),
+    prisma.contrato.findMany({ where: { empresaId, clienteId: a.clienteId }, select: { id: true, numero: true }, orderBy: { numero: "asc" } }),
+    prisma.unidade.findMany({ where: { empresaId, clienteId: a.clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
   return {
     ...artParaTela(a, cfg.avisoDias, agora),
@@ -147,7 +147,7 @@ export async function artsParaEscolher(empresaId: string, clienteId: string, inc
   const cfg = await configArt(empresaId);
   const linhas = await prisma.art.findMany({
     where: { empresaId, clienteId, OR: [{ encerradaEm: null }, ...(incluirId ? [{ id: incluirId }] : [])] },
-    select: SELECT_ART, orderBy: [{ termino: { sort: "desc", nulls: "last" } }], take: 100,
+    select: SELECT_ART, orderBy: [{ termino: { sort: "desc", nulls: "last" } }],
   });
   return linhas.map((a) => {
     const t = artParaTela(a, cfg.avisoDias, agora);

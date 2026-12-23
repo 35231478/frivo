@@ -69,7 +69,7 @@ export function tituloDoDia(dia: string): string {
 
 /** Os registros por dia, o dia e o registro mais novos em cima */
 export function porDia<R extends RegistroHistorico>(registros: readonly R[]): DiaDoHistorico<R>[] {
-  const ordenados = [...registros].sort((x, y) => new Date(y.criadoEm).getTime() - new Date(x.criadoEm).getTime());
+  const ordenados = [...registros].sort((x, y) => new Date(y.criadoEm).getTime() - new Date(x.criadoEm).getTime() || (x.id < y.id ? 1 : -1));
   const dias = new Map<string, R[]>();
   for (const r of ordenados) {
     const dia = chaveDiaBR(new Date(r.criadoEm));

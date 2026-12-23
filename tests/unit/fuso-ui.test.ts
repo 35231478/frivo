@@ -116,8 +116,8 @@ describe("atividade da OS (navegador em Nova York)", () => {
     const cab = [...caixa.querySelectorAll("button")].find((b) => b.textContent?.includes("Preventiva"));
     await clicar(cab);
     await clicar($("button[title='Editar atividade']"));
-    expect($<HTMLInputElement>("input[aria-label='Data/hora agendada — data']")!.value).toBe("30/10/2026");
-    const hora = $<HTMLInputElement>("input[aria-label='Data/hora agendada — hora']")!;
+    expect($<HTMLInputElement>("input[aria-label='Data/hora do agendamento — data']")!.value).toBe("30/10/2026");
+    const hora = $<HTMLInputElement>("input[aria-label='Data/hora do agendamento — hora']")!;
     expect(hora.value).toBe("14:00");
     await digitar(hora, "1500");
     await clicar([...caixa.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Salvar"));
