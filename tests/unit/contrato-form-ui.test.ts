@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * Formulário de contrato (contrato-form.tsx real, num DOM de verdade). Prova:
- *  - as abas, nesta ordem (a "Recorrência de OS" saiu: "Planos de manutenção" no lugar), cada uma com os campos certos; o que saiu (NFS-e, itens inclusos,
- *    visitas, RT na NFS-e) não aparece em lugar nenhum; Tipo, ajuste de dia não útil e período na nota
- *    ficam em "Mais opções"; a cobrança (periodicidade) fica à vista (PR3-A);
+ *  - uma página só, na ordem da Nova venda do Conta Azul; o que só a climatização tem fica recolhido em Atendimento; o que
+ *    saiu (NFS-e, itens inclusos, visitas, RT na NFS-e) não aparece em lugar nenhum;
  *  - descrição dos serviços com limite (maxLength 1000) e contador "x/1000";
  *  - 1º local = endereço do cliente: vem preenchido, tem excluir, não duplica (usa o local que já
  *    existe), e é criado ao salvar; sem permissão de criar endereço, não sugere um novo;
@@ -12,7 +11,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { chaveHojeBR } from "@/lib/fuso";
 import { permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
+import { blocoDe, escolherFrequencia, frequenciaNaTela, quantidadesNaTela } from "../util/contrato-form";
 import { abrirBusca, escolherNaBusca, limparBusca, opcoesDaBusca, valorDaBusca } from "../util/busca-select";
 
 const nav = vi.hoisted(() => ({ sp: new URLSearchParams(), push: [] as string[] }));
@@ -34,8 +35,8 @@ beforeAll(async () => { await import("@/components/forms/contrato-form"); }, 120
 const flush =async () => { for (let i = 0; i < 5; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 const $ = <T extends Element = HTMLElement>(sel: string) => caixa.querySelector(sel) as T | null;
 const $$ = (sel: string) => [...caixa.querySelectorAll(sel)];
-const painel = (id: string) => $(`[data-painel-contrato="${id}"]`)!;
-const visivel = (id: string) => !painel(id).hasAttribute("hidden");
+const bloco = (dado: string) => blocoDe(caixa, dado);
+const pagina = () => $("[data-formulario-contrato]")!;
 
 async function montar(permissoes: Permissoes = permissoesTotais(), initialData?: any, planosManutencao?: any, desligados: string[] = []) {
   const { ContratoForm } = await import("@/components/forms/contrato-form");
@@ -63,7 +64,6 @@ async function digitar(el: HTMLInputElement | HTMLTextAreaElement, valor: string
   });
   await flush();
 }
-const aba = (id: string) => clicar($(`[data-aba-contrato="${id}"]`));
 const sp = (t: string) => t.replace(/\u00a0/g, " ");
 
 beforeEach(() => {
@@ -109,99 +109,118 @@ afterEach(async () => {
 });
 
 // ═════════════════════════ Abas e campos ═════════════════════════
-describe("5 abas com os campos certos", () => {
-  it("as abas, nesta ordem; a 1ª aberta. A \"Recorrência de OS\" saiu (anotação do dono, 30/11): no lugar, \"Planos de manutenção\" — só quando a página manda os planos (quem vê PMOC, com o módulo)", async () => {
+describe("uma página só, na ordem da venda", () => {
+  it("tela cheia, com X, e só Cancelar e Salvar no rodapé; nada de abas, de status nem de Salvar e continuar", async () => {
     await montar();
-    expect($$("[data-aba-contrato]").map((b) => b.textContent?.trim())).toEqual([
-      "Contrato", "Escopo e locais", "Responsável técnico e documentos", "Gestão",
-    ]);
-    expect(visivel("contrato")).toBe(true);
-    expect(["escopo", "rt", "gestao"].some(visivel)).toBe(false);
+    expect($("[data-tela-cheia]")).toBeTruthy();
+    expect($$("[data-aba-contrato]")).toHaveLength(0);
+    const rodape = $("[data-botoes-contrato='rodape']")!;
+    expect([...rodape.querySelectorAll("button")].map((b) => b.textContent?.trim())).toEqual(["Cancelar", "Salvar"]);
+    expect($$("button").filter((b) => b.textContent?.trim() === "Salvar")).toHaveLength(1);
+    expect(document.body.textContent).not.toContain("Salvar e continuar");
+    expect($('select[name="status"]')).toBeNull();
     expect(document.body.textContent).not.toContain("Recorrência de OS");
+  });
+
+  it("os planos de manutenção ficam em Atendimento: no novo, o aviso; no salvo, os planos ligados e o atalho; sem o módulo PMOC, nada", async () => {
+    await montar();
+    expect(bloco("atendimento").querySelector("[data-planos-depois]")!.textContent).toContain("Salve o contrato para criar o plano de manutenção");
     await act(async () => root.unmount());
-    caixa.parentNode?.removeChild(caixa);
+    caixa.remove();
+    await montar(permissoesTotais(), undefined, undefined, ["pmoc"]);
+    expect($("[data-planos-depois]")).toBeNull();
+    await act(async () => root.unmount());
+    caixa.remove();
 
     const { PlanosManutencaoDoContrato } = await import("@/components/pmoc/pmoc-do-contrato");
+    nav.sp = new URLSearchParams("clienteId=c1&aba=planos");
     await montar(permissoesTotais(), undefined, createElement(PlanosManutencaoDoContrato, {
       planos: [{ id: "p1", nome: "PMOC Bloco B", status: "PUBLICADO", dataInicio: "2026-12-01", dataExpiracao: "2099-11-30" }],
       novoHref: "/pmoc/novo?clienteId=c1&contratoId=ct1", recorrenciaAntiga: true,
     }));
-    expect($$("[data-aba-contrato]").map((b) => b.textContent?.trim())).toEqual([
-      "Contrato", "Escopo e locais", "Planos de manutenção", "Responsável técnico e documentos", "Gestão",
-    ]);
-    await aba("planos");
-    const p = painel("planos");
+    const p = bloco("atendimento");
+    expect(p.open).toBe(true); // ?aba=planos abre o bloco
     expect(p.querySelector("[data-pmoc-ligado='p1']")?.getAttribute("href")).toBe("/pmoc/p1");
     expect(p.textContent).toContain("Vigente");
     expect(p.querySelector("[data-novo-plano]")?.getAttribute("href")).toBe("/pmoc/novo?clienteId=c1&contratoId=ct1");
     expect(p.querySelector("[data-recorrencia-antiga]")?.textContent).toContain("não gera mais OS");
   });
 
-  it("aba Contrato: cliente, número (+gerar), status, vigência, valores e o faturamento na ordem do CA; o resto em “Opções avançadas”", async () => {
+  it("a ordem de preencher: informações, classificação, recorrência, itens, valor, pagamento; o resto recolhido", async () => {
     await montar();
-    const t = painel("contrato").textContent!;
-    for (const campo of ["Cliente", "Número do contrato", "Gerar automático", "Status", "Início da vigência", "Fim da vigência", "Valor mensal", "Valor total",
-      "Repetir a cada", "Dia da geração das cobranças", "Classificação", "Categoria financeira", "Centro de custo", "Informações de pagamento",
-      "Forma de pagamento", "Conta de recebimento", "1º vencimento", "Vencimento", "Observações de pagamento", "Observação da nota", "Envio automático", "Opções avançadas"])
-      expect(t).toContain(campo);
-    // PR2: a ordem do CA (cobrança → classificação → pagamento → envio automático → avançadas)
-    const ordem = ["Repetir a cada", "Classificação", "Informações de pagamento", "Envio automático", "Opções avançadas"].map((x) => t.indexOf(x));
-    expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
-    // O que é só do Frivo fica fechado: avulsos e materiais na fatura, despesas de campo
-    expect($("[data-faturamento-adicionais]")).toBeNull();
-    expect($("[data-materiais-campo-contrato]")).toBeNull();
-    expect($("[data-reembolsa-despesas-contrato]")).toBeNull();
-    // À vista: a cobrança (PR3-A). Recolhidos: tipo, ajuste e período na nota
-    expect($<HTMLSelectElement>('select[name="periodicidade"]')!.value).toBe("MENSAL");
-    expect($('select[name="tipo"]')).toBeNull();
-    expect($('select[name="nfseReferencia"]')).toBeNull();
-    expect(t).not.toContain("Sábados, domingos e feriados");
-    await clicar($("[data-mais-opcoes]"));
-    expect($('select[name="tipo"]')).toBeTruthy();
-    expect($<HTMLSelectElement>('select[name="tipo"]')!.value).toBe("MANUTENCAO_PREVENTIVA");
-    expect($<HTMLSelectElement>('select[name="nfseReferencia"]')!.value).toBe("CORRENTE");
-    expect(painel("contrato").textContent).toContain("Sábados, domingos e feriados");
-    expect($("[data-faturamento-adicionais]")).toBeTruthy();
-    expect($("[data-materiais-campo-contrato]")).toBeTruthy();
-    expect($("[data-reembolsa-despesas-contrato]")).toBeTruthy();
+    const marcas = ["data-informacoes-contrato", "data-classificacao", "data-recorrencia", "data-itens-do-contrato", "data-valor-do-contrato", "data-informacoes-pagamento"];
+    const seletor = [...marcas.map((m) => `[${m}]`), "[data-bloco-recolhido]"].join(",");
+    expect($$(seletor).map((e) => e.getAttribute("data-bloco-recolhido") ?? marcas.find((m) => e.hasAttribute(m)))).toEqual([
+      ...marcas, "envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "descricao", "opcoes-avancadas",
+    ]);
+    for (const d of ["envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "descricao", "opcoes-avancadas"]) expect(bloco(d).open).toBe(false);
+    const t = pagina().textContent!;
+    for (const campo of ["Cliente", "Número do contrato", "Repetir venda a cada", "Data de início", "Dia da geração das vendas", "Data da primeira venda", "Término", "Data de término",
+      "Valor mensal", "Valor total", "Categoria financeira", "Centro de custo", "Forma de pagamento", "Conta de recebimento", "Vencer sempre no"]) expect(t).toContain(campo);
   });
 
-  it("cobrança: só mensal…anual; o detalhe fica na ⓘ, fora de botão", async () => {
+  it("já vem preenchido como no Conta Azul: início e dia da geração de hoje, 12 meses, vencimento no dia da geração, com as próximas datas", async () => {
     await montar();
-    const sel = $<HTMLSelectElement>('select[name="periodicidade"]')!;
-    expect([...sel.options].map((o) => o.textContent)).toEqual(["Mensal", "Bimestral", "Trimestral", "Semestral", "Anual"]);
-    const campo = sel.closest("div")!.parentElement!;
-    const dica = campo.querySelector<HTMLButtonElement>('button[aria-label*="Repetir a cada"]')!;
-    expect(dica).toBeTruthy();
-    expect(dica.parentElement!.closest("button, a")).toBeNull();
-    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toContain("o valor de cada cobrança, sem multiplicar");
+    const hoje = chaveHojeBR();
+    const br = (d: string) => d.split("-").reverse().join("/");
+    expect($<HTMLInputElement>('input[aria-label="Data de início"]')!.value).toBe(br(hoje));
+    expect($<HTMLSelectElement>("[data-dia-geracao]")!.value).toBe(String(Number(hoje.slice(8))));
+    expect($("[data-primeira-venda]")!.textContent).toBe(br(hoje));
+    expect($<HTMLSelectElement>("[data-termino]")!.value).toBe("12");
+    expect(frequenciaNaTela(caixa)).toBe("MENSAL");
+    expect($<HTMLSelectElement>("[data-vencer-no]")!.value).toBe("GERACAO");
+    const datas = $("[data-vencimentos]")!.getAttribute("data-vencimentos")!.split(",");
+    expect(datas).toHaveLength(4);
+    expect(datas[0]).toBe(hoje);
+    // "Dias após a geração" e o dia fixo mudam as datas na hora
+    const vencer = $<HTMLSelectElement>("[data-vencer-no]")!;
+    await act(async () => { vencer.value = "DIAS"; vencer.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect($<HTMLInputElement>('input[name="diasAposVencimento"]')!.value).toBe("30");
+    await act(async () => { vencer.value = "10"; vencer.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect($("[data-vencimentos]")!.getAttribute("data-vencimentos")!.split(",").every((d) => d.endsWith("-10"))).toBe(true);
+    expect($('input[name="diasAposVencimento"]')).toBeNull();
   });
 
-  it("cada aba mostra o seu conteúdo", async () => {
+  it("o local da prestação sai do cadastro do cliente ou dos locais do contrato, sem digitar", async () => {
     await montar();
-    await aba("escopo");
-    expect(visivel("escopo") && !visivel("contrato")).toBe(true);
-    expect(painel("escopo").textContent).toContain("Descrição dos serviços");
-    expect(painel("escopo").textContent).toContain("Locais cobertos");
-    await aba("rt");
-    const rt = painel("rt").textContent!;
+    expect($("[data-local-prestacao]")!.textContent).toContain("Belo Horizonte");
+  });
+
+  it("cobrança: 1, 2, 3 ou 6 meses e 1 ano", async () => {
+    await montar();
+    expect(quantidadesNaTela(caixa)).toEqual(["1", "2", "3", "6"]);
+    for (const f of ["BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL", "MENSAL"]) { await escolherFrequencia(caixa, f); expect(frequenciaNaTela(caixa)).toBe(f); }
+  });
+
+  it("os blocos recolhidos trazem o que saiu da frente: fiscal, atendimento, reajuste e opções avançadas", async () => {
+    await montar();
+    expect(bloco("informacoes-fiscais").querySelector<HTMLSelectElement>('select[name="nfseReferencia"]')!.value).toBe("CORRENTE");
+    const at = bloco("atendimento").textContent!;
     // Anotações 01/12 (D): a ART vem do cadastro (o vencimento é o dela): um campo só, sem número/vencimento digitados
-    for (const c of ["Responsável técnico", "Do cadastro de ARTs do cliente", "Contrato assinado e anexos"]) expect(rt).toContain(c);
+    for (const c of ["Locais cobertos", "Prazo de atendimento", "Responsável técnico", "Do cadastro de ARTs do cliente"]) expect(at).toContain(c);
     // D15: "RT e ART no PDF", alertas e renovação ainda sem rotina ficam fora da tela (tests/unit/decisoes-operacao-ui)
-    expect(rt).not.toContain("PDF/relatório da OS");
-    await aba("gestao");
-    const g = painel("gestao").textContent!;
-    for (const c of ["Reajuste anual", "Observações", "Histórico de status"]) expect(g).toContain(c);
-    for (const c of ["Alertas de vencimento", "Renovação automática"]) expect(g).not.toContain(c);
+    expect(at).not.toContain("PDF/relatório da OS");
+    const av = bloco("opcoes-avancadas");
+    expect(av.querySelector<HTMLSelectElement>('select[name="tipo"]')!.value).toBe("MANUTENCAO_PREVENTIVA");
+    expect(av.textContent).toContain("Sábados, domingos e feriados");
+    expect(av.textContent).toContain("1º vencimento");
+    for (const d of ["data-faturamento-adicionais", "data-materiais-campo-contrato", "data-reembolsa-despesas-contrato"]) expect(av.querySelector(`[${d}]`)).toBeTruthy();
+    for (const c of ["Alertas de vencimento", "Renovação automática"]) expect(pagina().textContent).not.toContain(c);
   });
 
-  it("o que saiu não aparece em lugar nenhum (NFS-e, itens inclusos, visitas, RT na NFS-e)", async () => {
+  it("nasce ativo; Aguardar a assinatura (nas opções avançadas) deixa as cobranças para quando for ativado", async () => {
     await montar();
-    await clicar($("[data-mais-opcoes]"));
-    // A única menção à NFS-e é a chave da rotina automática (PR3-B); os campos antigos da NFS-e saíram
-    const tudo = caixa.textContent!.replace($("[data-automacao]")!.textContent!, "");
-    for (const fora of ["NFS-e", "NFSe", "Itens inclusos", "Outros itens inclusos", "visitas", "Período das visitas", "período de referência", "Configurações da NFS-e"])
-      expect(tudo).not.toContain(fora);
+    await clicar($("[data-aguardar-assinatura] button[role=switch]"));
+    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo;
+    expect(post).toMatchObject({ status: "AGUARDANDO_ASSINATURA", dataInicio: chaveHojeBR(), diaFaturamento: Number(chaveHojeBR().slice(8)) });
+    expect(post.dataFim).toBeTruthy(); // 12 meses, calculado
+  });
+
+  it("o que saiu não aparece em lugar nenhum (itens inclusos, visitas, RT na NFS-e)", async () => {
+    await montar();
+    for (const fora of ["Itens inclusos", "Outros itens inclusos", "Período das visitas", "período de referência", "Configurações da NFS-e"])
+      expect(pagina().textContent).not.toContain(fora);
     expect(chamadas.some((c) => c.url.startsWith("/api/servicos"))).toBe(false);
   });
 });
@@ -210,7 +229,6 @@ describe("5 abas com os campos certos", () => {
 describe("descrição dos serviços: limite e contador", () => {
   it("maxLength 1000 e contador “x/1000” acompanhando", async () => {
     await montar();
-    await aba("escopo");
     const campo = $<HTMLTextAreaElement>("[data-descricao-servicos]")!;
     expect(campo.maxLength).toBe(1000);
     expect($("[data-contador-descricao]")!.textContent).toBe("0/1000");
@@ -225,13 +243,11 @@ describe("descrição dos serviços: limite e contador", () => {
 describe("1º local coberto vem do cadastro do cliente", () => {
   it("cliente com endereço e sem local igual: vem preenchido, com excluir; salvar cria o local e liga ao contrato", async () => {
     await montar();
-    await aba("escopo");
     const pend = $("[data-local-pendente]")!;
     expect(pend).toBeTruthy();
     expect(pend.textContent).toContain("Rua A, 10, Centro, Belo Horizonte, MG");
     expect($('[data-excluir-local="pendente"]')).toBeTruthy();
     // Salvar: cria o local (uma vez) e manda o id no contrato; nada de campo que saiu
-    await digitar($<HTMLInputElement>('input[aria-label="Início da vigência"]')!, "01/11/2026"); // campo pt-BR
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     const criarLocal = chamadas.filter((c) => c.metodo === "POST" && c.url === "/api/unidades");
     expect(criarLocal).toHaveLength(1);
@@ -244,11 +260,9 @@ describe("1º local coberto vem do cadastro do cliente", () => {
 
   it("excluir o local sugerido: some, não volta e não é criado ao salvar", async () => {
     await montar();
-    await aba("escopo");
     await clicar($('[data-excluir-local="pendente"]'));
     expect($("[data-local-pendente]")).toBeNull();
-    expect(painel("escopo").textContent).toContain("Nenhum local coberto ainda.");
-    await digitar($<HTMLInputElement>('input[aria-label="Início da vigência"]')!, "01/11/2026"); // campo pt-BR
+    expect(bloco("atendimento").textContent).toContain("Nenhum local coberto ainda.");
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/unidades")).toBe(false);
     expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo.unidadeIds).toEqual([]);
@@ -260,7 +274,6 @@ describe("1º local coberto vem do cadastro do cliente", () => {
       { id: "u-matriz", nome: "Matriz", logradouro: "RUA A", numero: "10", ativo: true },
     ];
     await montar();
-    await aba("escopo");
     expect($("[data-local-pendente]")).toBeNull();
     expect($$("[data-local]").map((e) => e.getAttribute("data-local"))).toEqual(["u-matriz"]);
     expect($('[data-adicionar-local="u-filial"]')).toBeTruthy();
@@ -272,7 +285,6 @@ describe("1º local coberto vem do cadastro do cliente", () => {
   it("cliente sem endereço: nada é sugerido", async () => {
     rotas["GET /api/clientes/c1"] = { id: "c1", nome: "Hotel Mirante", endereco: null, cidade: null };
     await montar();
-    await aba("escopo");
     expect($("[data-local-pendente]")).toBeNull();
     expect($$("[data-local]")).toHaveLength(0);
   });
@@ -284,19 +296,15 @@ describe("1º local coberto vem do cadastro do cliente", () => {
       id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "LOCACAO", status: "ATIVO", periodicidade: "TRIMESTRAL", dataInicio: new Date("2026-01-01"),
       unidades: [{ unidade: { id: "u-filial", nome: "Filial", logradouro: "Rua B", numero: "5" } }], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [],
     });
-    await aba("escopo");
     expect($("[data-local-pendente]")).toBeNull();
     expect($$("[data-local]").map((e) => e.getAttribute("data-local"))).toEqual(["u-filial"]);
     // Tipo e periodicidade do contrato existente são mantidos
-    await aba("contrato");
-    expect($<HTMLSelectElement>('select[name="periodicidade"]')!.value).toBe("TRIMESTRAL");
-    await clicar($("[data-mais-opcoes]"));
+    expect(frequenciaNaTela(caixa)).toBe("TRIMESTRAL");
     expect($<HTMLSelectElement>('select[name="tipo"]')!.value).toBe("LOCACAO");
   });
 
   it("sem permissão de cadastrar endereço: não sugere local novo (só o que já existe)", async () => {
     await montar({ ...permissoesVazias(), contratos: { visualizar: true }, clientes: { visualizar: true } });
-    await aba("escopo");
     expect($("[data-local-pendente]")).toBeNull();
   });
 });
@@ -363,7 +371,6 @@ describe("itens do contrato: valor e serviço da nota derivados; prévia cobran�
     // o serviço da nota é o do 1º item: a prévia usa ele e o valor líquido
     await esperar();
     expect(previas().at(-1)!.url).toBe("/api/contratos/previa-cobranca?servicoId=s1&valor=1350&clienteId=c1");
-    await digitar($<HTMLInputElement>('input[aria-label="Início da vigência"]')!, "01/11/2026");
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo;
     expect(post.itens).toEqual([
@@ -415,8 +422,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [], ...extra,
   });
   const escolherCobranca = async (v: string) => {
-    const sel = $<HTMLSelectElement>('select[name="periodicidade"]')!;
-    await act(async () => { sel.value = v; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+    await escolherFrequencia(caixa, v);
     await flush();
   };
   const sw = (rotulo: string) => $$('button[role="switch"]').find((b) => document.getElementById(b.getAttribute("aria-labelledby")!)?.textContent === rotulo) as HTMLButtonElement;
@@ -428,7 +434,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
   it("mensal: “Valor mensal” e total = 12 meses; trimestral: “Valor da cobrança”, “R$ 900,00 · a cada 3 meses” e total = 4 cobranças", async () => {
     nav.sp = new URLSearchParams();
     await montar(permissoesTotais(), editarCt());
-    const p = painel("contrato");
+    const p = pagina();
     expect(p.textContent).toContain("Valor mensal (R$)");
     expect(sp($("[data-valor-total]")!.textContent!)).toBe("R$ 10.800,00");
     await escolherCobranca("TRIMESTRAL");
@@ -446,7 +452,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
   it("contrato antigo semanal/quinzenal abre como mensal (o seletor não oferece os dois)", async () => {
     nav.sp = new URLSearchParams();
     await montar(permissoesTotais(), editarCt({ periodicidade: "QUINZENAL" }));
-    expect($<HTMLSelectElement>('select[name="periodicidade"]')!.value).toBe("MENSAL");
+    expect(frequenciaNaTela(caixa)).toBe("MENSAL");
   });
 
   it("sem Financeiro › Medições: as chaves aparecem travadas, com o porquê; o salvar não mexe nelas", async () => {
@@ -480,7 +486,6 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     }
     const dicaAuto = $<HTMLButtonElement>('[data-automacao] button[aria-label*="Faturamento automático"]')!;
     expect(document.getElementById(dicaAuto.getAttribute("aria-describedby")!)!.textContent).toContain("tenta de novo nos 2 dias seguintes e depois avisa no sino");
-    await clicar($("[data-mais-opcoes]"));
     const ref = $<HTMLSelectElement>('select[name="nfseReferencia"]')!;
     await act(async () => { ref.value = "ANTERIOR"; ref.dispatchEvent(new Event("change", { bubbles: true })); });
     await flush();
@@ -579,7 +584,6 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
       nav.sp = new URLSearchParams();
       // Aniversário chegou (nov/2026, 12 meses depois de nov/2025) e ninguém decidiu
       await montar(permissoesTotais(), editarCt({ dataInicio: new Date("2025-11-01T00:00:00"), dataFim: null, valorMensal: 1000, reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO", reajustePercentual: 5 }));
-      await aba("gestao");
       expect(sw("Reajuste anual")).toBeTruthy();
       const dica = $('button[aria-label*="Reajuste anual"]')!;
       expect(dica.parentElement!.closest("button, a")).toBeNull();
@@ -608,7 +612,6 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
           { id: "r1", data: "2025-11-10T12:00:00.000Z", indice: "PERCENTUAL_FIXO", percentual: 4.5, valorAnterior: 1000, valorNovo: 1000, anoReferencia: 2025, situacao: "DISPENSADO", motivo: "cliente pediu", usuario: { nome: "Bia" } },
         ],
       }));
-      await aba("gestao");
       expect(sp($("[data-proximo-reajuste]")!.textContent!)).toBe("Próximo reajuste: nov/2027 · R$ 1.050,00 → R$ 1.102,50");
       const linhas = [...caixa.querySelectorAll("[data-reajuste-historico]")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent));
       expect(linhas).toEqual([
@@ -620,18 +623,17 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
 });
 
 // ═════════════════════════ Prazos da OS — PR 4: prazo de atendimento ═════════════════════════
-describe("prazo de atendimento do contrato (aba Escopo e locais)", () => {
+describe("prazo de atendimento do contrato (em Atendimento)", () => {
   const horas = (nome: string) => $<HTMLInputElement>(`input[aria-label="${nome}"]`)!;
   const salvar = async () => {
-    await digitar($<HTMLInputElement>('input[aria-label="Início da vigência"]')!, "01/11/2026");
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
   };
   const enviado = () => chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")?.corpo;
 
-  it("a seção fica na aba Escopo e locais, começa em branco e diz o horário comercial padrão; salvar sem prometer manda lista vazia", async () => {
+  it("a seção fica em Atendimento, começa em branco e diz o horário comercial padrão; salvar sem prometer manda lista vazia", async () => {
     await montar();
     const secao = $("[data-prazos-atendimento]")!;
-    expect(painel("escopo").contains(secao)).toBe(true);
+    expect(bloco("atendimento").contains(secao)).toBe(true);
     expect(secao.getAttribute("data-prazos-atendimento")).toBe("unico");
     expect([horas("Comparecer em (horas)").value, horas("Resolver em (horas)").value]).toEqual(["", ""]);
     expect(sp($("[data-horario-comercial]")!.textContent!)).toContain("segunda a sexta, das 8h às 18h");
@@ -641,7 +643,6 @@ describe("prazo de atendimento do contrato (aba Escopo e locais)", () => {
 
   it("preencheu o prazo: vai no salvar, uma linha por prioridade, com o marcador de horário comercial", async () => {
     await montar();
-    await aba("escopo");
     await digitar(horas("Comparecer em (horas)"), "4");
     await digitar(horas("Resolver em (horas)"), "24");
     await clicar($("[data-so-horario-comercial]"));
@@ -649,20 +650,17 @@ describe("prazo de atendimento do contrato (aba Escopo e locais)", () => {
     expect(enviado().prazosAtendimento).toEqual(["BAIXA", "NORMAL", "ALTA", "URGENTE", "CRITICO"].map((prioridade) => ({ prioridade, comparecerHoras: 4, resolverHoras: 24, soHorarioComercial: true })));
   });
 
-  it("resolver antes de comparecer: não envia, abre a aba e mostra o motivo no bloco; corrigiu, salva", async () => {
+  it("resolver antes de comparecer: não envia, abre o bloco e mostra o motivo no bloco; corrigiu, salva", async () => {
     await montar();
-    await aba("escopo");
     await digitar(horas("Comparecer em (horas)"), "8");
     await digitar(horas("Resolver em (horas)"), "4");
-    await aba("contrato");
     await salvar();
     expect(enviado()).toBeUndefined();
-    expect(visivel("escopo")).toBe(true);
+    expect(bloco("atendimento").open).toBe(true); // o bloco recolhido abre sozinho no erro
     expect(sp($("[data-erro-prazos-atendimento]")!.textContent!)).toBe("O prazo para resolver não pode ser menor que o de comparecer.");
-    // ERRO NO CAMPO: a faixa do topo repete o erro (um só, de campo) e a aba ganha o ponto vermelho — saiu o
+    // ERRO NO CAMPO: a faixa do topo repete o erro (um só, de campo); saiu o
     // antigo "Verifique o prazo de atendimento na aba…"
     expect(sp($("[data-resumo-erros]")!.textContent!)).toBe("O prazo para resolver não pode ser menor que o de comparecer.");
-    expect($('[data-aba-contrato="escopo"] [data-erro-aba]')).toBeTruthy();
     await digitar(horas("Resolver em (horas)"), "48");
     expect($("[data-erro-prazos-atendimento]")).toBeNull();
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
@@ -784,14 +782,13 @@ describe("COM-1.2: vendedor do contrato no cabeçalho e a troca no histórico", 
     });
     await flush();
     expect($("[data-vendedor-contrato]")?.textContent).toBe("Vendedor: Paula");
-    await aba("gestao");
     const troca = $$("[data-historico-sem-troca]");
     expect(troca.map((e) => e.textContent)).toEqual(["Vendedor trocado"]);
     const cartao = troca[0].closest(".border")!;
     expect(cartao.textContent).toContain("Vendedor: Vitor → Paula. Motivo: Carteira nova");
     expect(cartao.textContent).not.toContain("→Ativo");
     // A mudança de status de verdade continua com as duas etiquetas (de → para)
-    expect(painel("gestao").textContent).toContain("Aguardando");
+    expect(pagina().textContent).toContain("Aguardando");
   });
 });
 
@@ -803,7 +800,7 @@ describe("D2: mudar o valor de um contrato Ativo pergunta onde vale (apenas a pa
     dataInicio: new Date("2026-09-01T00:00:00"), dataFim: new Date("2027-04-30T00:00:00"), valorMensal: 1000, servicoId: "s1",
     unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [], ...extra,
   });
-  const montarD2 = async (initialData: any, proximaParcela: any) => {
+  const montarD2 = async (initialData: any, proximaParcela: any, aplicar?: "PROXIMA" | "TODAS") => {
     const { ContratoForm } = await import("@/components/forms/contrato-form");
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     const { ModulosProvider } = await import("@/components/providers/modulos-provider");
@@ -812,7 +809,7 @@ describe("D2: mudar o valor de um contrato Ativo pergunta onde vale (apenas a pa
     root = createRoot(caixa);
     const catalogoServicos = [{ id: "s1", codigo: "MANU01", nome: "Manutenção preventiva", valorPadrao: 1000 }];
     await act(async () => {
-      root.render(createElement(ModulosProvider, { desligados: [], children: createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ContratoForm, { initialData, catalogoServicos, proximaParcela }) }) }));
+      root.render(createElement(ModulosProvider, { desligados: [], children: createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ContratoForm, { initialData, catalogoServicos, proximaParcela, aplicar }) }) }));
     });
     await flush();
   };
@@ -880,6 +877,36 @@ describe("D2: mudar o valor de um contrato Ativo pergunta onde vale (apenas a pa
     }
   });
 
+  it("a escolha feita ao clicar em Editar vale: com TODAS não pergunta de novo; com PROXIMA a tela é só dos itens e do valor da cobrança", async () => {
+    nav.sp = new URLSearchParams();
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    await montarD2(contrato(), PROXIMA, "TODAS");
+    await digitar(valorDoItem(), "1300");
+    await clicar(botao("Salvar"));
+    expect(document.querySelector("[data-dialogo-aplicar-valor]")).toBeNull();
+    expect(puts()[0].corpo.aplicarValor).toBe("TODAS");
+
+    await act(async () => root.unmount()); caixa.remove(); chamadas.length = 0;
+    await montarD2(contrato(), PROXIMA, "PROXIMA");
+    expect($("[data-so-proxima]")).toBeTruthy();
+    expect($("[data-itens-do-contrato]") && $("[data-valor-do-contrato]")).toBeTruthy();
+    for (const fora of ["[data-recorrencia]", "[data-informacoes-pagamento]", "[data-bloco-recolhido]"]) expect($(fora)).toBeNull();
+    await clicar(botao("Salvar")); // nada mudou: diz o que falta, sem salvar
+    expect(puts()).toHaveLength(0);
+    expect(document.body.textContent).toContain("o valor desta cobrança continua o mesmo");
+    await digitar(valorDoItem(), "1300");
+    await clicar(botao("Salvar"));
+    expect(puts()[0].corpo.aplicarValor).toBe("PROXIMA");
+  });
+
+  it("editar: o cliente e a data de início aparecem travados", async () => {
+    nav.sp = new URLSearchParams();
+    await montarD2(contrato({ cliente: { nome: "Hotel Mirante Ltda", nomeFantasia: "Hotel Mirante" } }), PROXIMA);
+    expect($("[data-cliente-travado]")!.textContent).toBe("Hotel Mirante");
+    expect($("[data-inicio-travado]")).toBeTruthy();
+    expect($('input[aria-label="Data de início"]')).toBeNull();
+  });
+
   it("Histórico: as linhas com o status igual têm o título pelo motivo (Valor alterado, Contrato renovado, Vendedor trocado)", async () => {
     nav.sp = new URLSearchParams();
     const h = (id: string, motivo: string) => ({ id, statusAnterior: "ATIVO", statusNovo: "ATIVO", motivo, createdAt: "2026-12-01T12:00:00Z", usuario: { id: "u", nome: "Ana" } });
@@ -888,37 +915,6 @@ describe("D2: mudar o valor de um contrato Ativo pergunta onde vale (apenas a pa
       h("h2", "Renovação: vigência de 30/04/2027 para 30/04/2028"),
       h("h1", "Vendedor: Vitor → Paula. Motivo: Carteira nova"),
     ] }), PROXIMA);
-    await aba("gestao");
     expect($$("[data-historico-sem-troca]").map((e) => e.textContent)).toEqual(["Valor alterado", "Contrato renovado", "Vendedor trocado"]);
-  });
-});
-
-// ═════════════════════════ Topo fixo no celular (390) ═════════════════════════
-describe("topo fixo do Editar contrato no celular: só Cancelar e Salvar à vista, o resto no ⋮", () => {
-  const EDITANDO = { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL",
-    dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [] };
-
-  it("no topo, Salvar e continuar e a documentação somem abaixo de sm; o ⋮ (só abaixo de sm) traz os dois", async () => {
-    await montar(permissoesTotais(), EDITANDO);
-    const topo = $("[data-botoes-contrato='topo']")!;
-    expect(topo.className).toContain("max-sm:flex-nowrap");
-    const continuar = [...topo.querySelectorAll("button")].find((b) => b.textContent?.includes("Salvar e continuar"))!;
-    expect(continuar.className).toContain("max-sm:hidden");
-    expect(topo.querySelector("[data-atalho-documentacao]")!.parentElement!.className).toContain("max-sm:hidden");
-    expect(topo.querySelector("[data-cancelar-contrato]")).toBeTruthy();
-    const gatilho = topo.querySelector("[data-mais-opcoes-topo]")!;
-    expect(gatilho.closest(".sm\\:hidden")).toBeTruthy();
-    await clicar(gatilho);
-    const menu = document.querySelector("[data-menu-acoes]")!;
-    expect([...menu.querySelectorAll("[role=menuitem]")].map((i) => i.textContent)).toEqual(["Salvar e continuar", "Enviar documentação da equipe"]);
-    expect(menu.querySelector("[data-item='documentacao']")!.getAttribute("href")).toBe("/documentacao-equipe/novo?clienteId=c1&contratoId=ct1");
-    // o rodapé continua com tudo à vista
-    expect($("[data-botoes-contrato='rodape'] [data-mais-opcoes-topo]")).toBeNull();
-  });
-
-  it("sem a permissão de enviar documentos, o ⋮ só tem o Salvar e continuar", async () => {
-    await montar({ ...permissoesTotais(), documentos: [] } as Permissoes, EDITANDO);
-    await clicar($("[data-botoes-contrato='topo'] [data-mais-opcoes-topo]"));
-    expect([...document.querySelectorAll("[data-menu-acoes] [role=menuitem]")].map((i) => i.textContent)).toEqual(["Salvar e continuar"]);
   });
 });

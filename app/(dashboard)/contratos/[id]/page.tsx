@@ -21,6 +21,7 @@ import { formatarData } from "@/lib/utils";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { fimSugerido, podeRenovar, reajusteNaRenovacao, situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
+import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
   percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
@@ -125,6 +126,8 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const renovacao = podeEditar ? dadosDaRenovacao(contrato, diasAviso) : null;
   const desfazivel = podeEditar ? await reajusteDesfazivel(empresaId, contrato.id) : null;
 
+  const proximaParcela = podeEditar && contrato.status === "ATIVO" ? await proximaParcelaPrevista(prisma, contrato) : null;
+
   // D1: sem categoria no contrato, a linha diz qual padrão vale (ou que não há nenhuma)
   const categoriaPadrao = contrato.categoriaFinanceira ? null : await categoriaPadraoDoContrato(empresaId);
   const num = (v: unknown) => (v == null ? null : Number(v));
@@ -142,7 +145,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
         reajustes: contrato.reajustes.map((r) => ({ ...r, percentual: Number(r.percentual), valorAnterior: Number(r.valorAnterior), valorNovo: Number(r.valorNovo) })),
       }}
       categoriaPadrao={categoriaPadrao}
-      podeEditar={podeEditar} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
+      podeEditar={podeEditar} proximaParcela={proximaParcela} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
       art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
       cobrancas={cobrancas} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}

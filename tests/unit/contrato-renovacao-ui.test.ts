@@ -218,7 +218,7 @@ describe("formulário e ficha (CT-07 e CT-08)", () => {
   it("o status inicial do contrato novo oferece Aguardando assinatura", () => {
     expect(STATUS_CONTRATO_NOVO).toContain("AGUARDANDO_ASSINATURA");
     const src = ler("components/forms/contrato-form.tsx");
-    expect(src).toContain("STATUS_CONTRATO_NOVO.map");
+    expect(src).toContain('label="Aguardar a assinatura"');
     expect(src).toContain("As cobranças começam quando o contrato for ativado");
   });
   it("as opções sem rotina (alertas por e-mail e renovação automática) saíram do formulário e da ficha", () => {

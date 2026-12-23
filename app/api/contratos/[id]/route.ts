@@ -1,5 +1,4 @@
 import { faturamentoParaGravar } from "@/lib/contratos/faturamento-server";
-import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -17,6 +16,8 @@ import { ErroItensContrato, gravarItensDoContrato, itensDoContrato, itensParaGra
 import { itensDaCobranca } from "@/lib/contratos/itens";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { APLICAR_VALOR, motivoDoValor, valorMudou, type AplicarValor } from "@/lib/contratos/valor-contrato";
+import { campoTravadoMudou } from "@/lib/contratos/edicao";
+import { chaveDiaCivil } from "@/lib/fuso";
 import { proximaParcelaPrevista, valorSoNaParcela } from "@/lib/contratos/valor-contrato-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -80,10 +81,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // A recorrência de OS por local NÃO é mais gravada (anotação do dono, 30/11: a OS periódica vem do plano de
   // manutenção). O campo ainda é aceito (tela aberta antes da atualização) e ignorado; as linhas antigas ficam como estão.
   void _recorrenciaAntiga;
-  // Cadastro único, fase 2: trocar para quem ainda não é Cliente confere aqui e marca logo antes de gravar
-  const escolha = await prepararEscolha(session.user!, "cliente", resto.clienteId, "clienteId");
-  if (!escolha.ok) return escolha.resposta;
-  resto.clienteId = escolha.paraConferir ?? "";
+  // Como no Conta Azul: o cliente e a data de início não mudam depois de criado
+  const travado = campoTravadoMudou({ clienteId: existente.clienteId, dataInicio: chaveDiaCivil(existente.dataInicio)! }, { clienteId: resto.clienteId, dataInicio });
+  if (travado) return erroNoCampo(travado.campo, travado.erro, 400);
   // Os itens: os da tela. Sem eles (tela aberta antes dos itens, que manda só o valor): no contrato de item único e sem
   // desconto, o valor e o serviço mandados trocam o item único (a tela antiga continua funcionando); com vários itens
   // ou desconto, os gravados ficam como estão (o valor digitado não desmancha os itens)
@@ -143,11 +143,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   // FX-12: a versão que a tela abriu (tela antiga ou integração, sem a versão: grava como sempre)
   const versao = typeof body?.versao === "string" ? body.versao : null;
-  if (escolha.marca) {
-    const g = await escolha.gravar();
-    if (!g.ok) return g.resposta;
-    resto.clienteId = g.id ?? "";
-  }
   const atualizado = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM contratos WHERE id = ${id} FOR UPDATE`;
     if (versao && versao !== (await versaoDoContrato(tx, id))) return null;

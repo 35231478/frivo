@@ -193,10 +193,9 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR1 — previsões acompanham o co
     expect([marDepois.canceladaEm, marDepois.motivoCancelamento, marDepois.observacao]).toEqual([null, null, "Nota do financeiro"]);
     expect((await eventos(mar.id)).map((e: any) => [e.tipo, e.usuarioId])).toEqual([["CANCELADA", "uA"], ["REABERTA", "uA"]]);
     expect((await eventos(mar.id))[1].detalhe).toBe(`Pelo contrato: contrato ${ct.body.numero} vale de novo nesta competência. A previsão volta.`);
-    // Início mais tarde: o mês que saiu do começo é cancelado
-    expect((await editar(ct, { dataInicio: "2026-12-01" })).status).toBe(200);
-    expect((await daCompetencia(ct.id, 2026, 11)).status).toBe("CANCELADO");
-    expect((await daCompetencia(ct.id, 2026, 12)).status).toBe("PREVISTO");
+    // A data de início não muda depois de criado (como no Conta Azul): recusa, e as previsões ficam como estavam
+    expect((await editar(ct, { dataInicio: "2026-12-01" })).status).toBe(400);
+    expect((await daCompetencia(ct.id, 2026, 11)).status).toBe("PREVISTO");
   });
 
   it("contrato que não está ativo não sincroniza nada (nem uma previsão antiga que tenha sobrado)", async () => {

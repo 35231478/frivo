@@ -193,21 +193,21 @@ describe("Visualização do contrato — abas e documentos", () => {
 });
 
 describe("Links: clicar num contrato abre a visualização (a edição é só pelo botão Editar)", () => {
-  it("nenhum link de tela leva direto a /contratos/<id>/editar, fora o próprio botão Editar e o 'Salvar e continuar' do criado", () => {
+  it("nenhum link de tela leva direto a /contratos/<id>/editar, fora o próprio Editar (que pergunta antes o que muda)", () => {
     expect(fonte("app/(dashboard)/orcamentos/[id]/page.tsx")).toContain("href={`/contratos/${orcamento.contratoGerado.id}`}");
     expect(fonte("components/orcamento/converter-contrato.tsx")).toContain("href={`/contratos/${sucesso.contratoId}`}");
     expect(fonte("components/contratos/relatorio-contratos-client.tsx")).toContain("href={`/contratos/${i.contratoId}?aba=planos`}");
     expect(fonte("app/(dashboard)/contratos/[id]/page.tsx")).not.toMatch(/redirect\(`\/contratos\/\$\{id\}\/editar`\)/);
     const form = fonte("components/forms/contrato-form.tsx");
     expect(form).toContain("router.push(id ? `/contratos/${id}` : \"/contratos\")");
-    expect(form).toContain("const voltarHref = isEditing ? `/contratos/${initialData!.id}` : \"/contratos\"");
+    expect(form).toContain("lista={isEditing ? `/contratos/${initialData!.id}` : \"/contratos\"}");
     // a varredura: quem aponta para /contratos/<id>/editar
     const arquivos = (dir: string): string[] => fs.readdirSync(path.join(RAIZ, dir), { withFileTypes: true }).flatMap((d) =>
       d.isDirectory() ? arquivos(path.join(dir, d.name)) : /\.(tsx?|ts)$/.test(d.name) ? [path.join(dir, d.name)] : []);
     const comEditar = ["app", "components", "lib"].flatMap(arquivos).filter((f) => /\/contratos\/\$\{[^}]+\}\/editar/.test(fonte(f))).sort();
-    // Frente F, item 4: o "Atualizar" do menu de ações da linha (como no CA) é a ação de editar, como o botão Editar;
-    // o clique na linha e no número continua abrindo a visualização (o teste abaixo)
-    expect(comEditar).toEqual(["components/contratos/contrato-visualizacao.tsx", "components/forms/contrato-form.tsx", "lib/contratos/acoes-linha.ts"]);
+    // O "Editar" da ficha e o da linha da lista passam pela pergunta (só a próxima cobrança ou todas); a ficha ainda tem o
+    // "Escolher a ART" (?aba=rt). O clique na linha e no número continua abrindo a visualização (o teste abaixo)
+    expect(comEditar).toEqual(["components/contratos/contrato-visualizacao.tsx", "components/contratos/editar-contrato.tsx"]);
   });
 
   it("os outros caminhos já abriam a visualização: lista, busca global, histórico do cliente, financeiro, reajustes", () => {

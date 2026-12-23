@@ -120,14 +120,14 @@ describe("F18 sair sem salvar: o envio recusado pela validação não segura o a
 
 /* ═════════ F04 — contrato: Cancelar e Voltar são links ═════════ */
 describe("F04 contrato: Cancelar passa pelo aviso de sair sem salvar", () => {
-  it("com alteração, Cancelar pergunta (é um link para /contratos)", async () => {
+  it("com alteração, Cancelar pergunta antes de voltar para a lista", async () => {
     (window as any).happyDOM?.setURL("http://localhost:3000/contratos/novo");
     nav.caminho = "/contratos/novo";
     const [{ ProtegerSaida }, { ContratoForm }] = await Promise.all([import("@/components/ui/proteger-saida"), import("@/components/forms/contrato-form")]);
     await montar(createElement(ProtegerSaida, null, createElement(ContratoForm as any, { clientes: [], tecnicos: [] })));
-    const cancelar = $$<HTMLAnchorElement>('a[href="/contratos"]').find((a) => txt(a) === "Cancelar");
-    expect(cancelar, "Cancelar é link").toBeTruthy();
-    await digitar($("[data-proteger-saida] input:not([type=hidden]):not([type=checkbox])"), "CT-99");
+    const cancelar = $$("button").find((b) => txt(b) === "Cancelar");
+    expect(cancelar).toBeTruthy();
+    await digitar($("[data-proteger-saida] input[name=numero]"), "CT-99");
     avisos.confirmar.mockImplementation(async () => false);
     await clicar(cancelar);
     expect(perguntouSair()).toBe(true);

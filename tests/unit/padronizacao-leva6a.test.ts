@@ -29,7 +29,7 @@ const REC = "components/forms/recorrencia-locais.tsx";
 describe("Leva 6A — a permissão é checada antes de a tela abrir", () => {
   it("/contratos/novo exige Contratos › criar (a mesma do POST)", () => {
     const f = fonte(NOVO);
-    expect(f).toMatch(/pode\(session\.user\.permissoes, "contratos", "criar", session\.user\.role\)/);
+    expect(f).toMatch(/pode\(u\.permissoes, "contratos", "criar", u\.role\)/);
     expect(f).toMatch(/redirect\("\/sem-permissao"\)/);
   });
 

@@ -275,7 +275,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
   );
 }
 
-const ICONE_ACAO: Record<IdAcaoContrato, typeof RefreshCw> = { renovar: RefreshCw, atualizar: Pencil, encerrar: FileCheck };
+const ICONE_ACAO: Record<IdAcaoContrato, typeof RefreshCw> = { renovar: RefreshCw, editar: Pencil, atualizar: TrendingUp, encerrar: FileCheck };
 
 /** O menu da linha: cada ação abre a ficha já no diálogo dela (lib/contratos/acoes-linha) */
 function AcoesDaLinha({ ct, podeEditar }: { ct: ContratoView; podeEditar: boolean }) {

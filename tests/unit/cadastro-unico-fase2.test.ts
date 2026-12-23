@@ -71,12 +71,16 @@ describe("as telas pedidas usam o componente único", () => {
 
   const ROTAS = [
     "app/api/contas-receber/route.ts", "app/api/contas-receber/[id]/route.ts", "app/api/contas-pagar/[id]/route.ts",
-    "app/api/contratos/route.ts", "app/api/contratos/[id]/route.ts", "app/api/orcamentos/route.ts", "app/api/orcamentos/[id]/route.ts",
+    "app/api/contratos/route.ts", "app/api/orcamentos/route.ts", "app/api/orcamentos/[id]/route.ts",
     "app/api/orcamentos/[id]/contratante/route.ts", "app/api/ordens/route.ts", "app/api/pedidos-compra/route.ts",
     "app/api/pedidos-compra/[id]/route.ts", "app/api/compras/recorrentes/route.ts", "app/api/compras/recorrentes/[id]/route.ts",
   ];
   it.each(ROTAS)("%s: confere sem gravar e só marca depois das conferências (prepararEscolha)", (f) => {
     expect(ler(f)).toContain("prepararEscolha(");
+  });
+
+  it("contrato salvo: o cliente não muda (como no Conta Azul); não há etiqueta para marcar", () => {
+    expect(ler("app/api/contratos/[id]/route.ts")).toContain("campoTravadoMudou(");
   });
 
   it("conciliação marca na mesma transação da conta; a despesa nova segue com marcarFornecedorAoLancar", () => {

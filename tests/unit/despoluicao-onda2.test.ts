@@ -47,7 +47,7 @@ describe("contrato-form", () => {
   it("toast da casa, sem toast local e sem exclamação", () => {
     expect(src).toContain('import { toast } from "@/components/ui/avisos";');
     expect(src).not.toMatch(/setToast|mostrarToast|fixed top-5 right-5/);
-    expect(src).toContain('toast(isEditing ? "Contrato salvo." : "Contrato criado.")');
+    expect(src).toContain('isEditing ? "Contrato salvo." : "Contrato criado."');
     expect(src).not.toMatch(/toast\([^)]*!["'`]/);
   });
   it("reajuste: descrição e dica impessoais, sem 'você' nem 'pra'; a dica guarda as regras", () => {

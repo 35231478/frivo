@@ -4,7 +4,7 @@ import { categoriaDoContrato, textoCategoriaDoContrato } from "@/lib/contratos/c
 import type { ReactNode } from "react";
 import {
   Activity, BellRing, Building2, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ClipboardList, DollarSign, FileSignature,
-  FileText, HardHat, History, MapPin, Paperclip, Pencil, Receipt, StickyNote, Thermometer, Timer, TrendingUp, Wrench,
+  FileText, HardHat, History, MapPin, Paperclip, Receipt, StickyNote, Thermometer, Timer, TrendingUp, Wrench,
 } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
 import { AbrirArt } from "@/components/arts/abrir-art";
@@ -32,6 +32,8 @@ import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
 import { mesesDaVigencia } from "@/lib/contratos/renovacao";
 import { contratoContaComoAtivo } from "@/lib/contratos/vigencia";
 import type { AcaoDaFicha } from "@/lib/contratos/acoes-linha";
+import type { ProximaParcela } from "@/lib/contratos/valor-contrato";
+import { EditarContrato } from "@/components/contratos/editar-contrato";
 import { RenovarContrato, type DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
@@ -105,8 +107,10 @@ export interface ContratoVisualizacaoProps {
   vendedor: ReactNode | null;
   horarioComercial: string;
   abaInicial?: string | null;
-  /** Frente F, item 4: a ação da linha da lista que a ficha abre ao carregar (`?acao=renovar|encerrar`) */
+  /** Frente F, item 4: a ação da linha da lista que a ficha abre ao carregar (`?acao=`) */
   acaoInicial?: AcaoDaFicha | null;
+  /** A próxima cobrança prevista (contrato Ativo): o Editar pergunta se muda só ela ou todas as próximas */
+  proximaParcela?: ProximaParcela | null;
   /** Proposta 5.4: os dias de aviso do fim da vigência da empresa (a pílula fica em atenção dentro deles) */
   diasAviso: number;
   /** O Renovar (botão e faixa): null = a pessoa não edita contratos ou o contrato não se renova */
@@ -183,11 +187,9 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:justify-end" data-acoes-contrato>
               {/* Como no Conta Azul (23/12): o menu Outras ações e o Renovar contrato em destaque, no fim */}
               <OutrasAcoesContrato contrato={{ id: c.id, numero: c.numero, status: c.status, cliente: nomeCliente, clienteId: c.cliente.id }}
-                podeEditar={p.podeEditar} podeCancelar={p.podeCancelar} duplicarHref={p.duplicarHref} abrirEncerrar={p.acaoInicial === "encerrar"} />
+                podeEditar={p.podeEditar} podeCancelar={p.podeCancelar} duplicarHref={p.duplicarHref} abrir={p.acaoInicial === "encerrar" || p.acaoInicial === "atualizar" ? p.acaoInicial : null} />
               {p.podeEditar && (
-                <Link href={`/contratos/${c.id}/editar`} data-editar-contrato className="btn-secondary min-h-[44px]">
-                  <Pencil className="w-4 h-4" aria-hidden /> Editar
-                </Link>
+                <EditarContrato contratoId={c.id} proxima={p.proximaParcela ?? null} periodicidade={c.periodicidade} referencia={c.nfseReferencia} abrirAoCarregar={p.acaoInicial === "editar"} />
               )}
               {/* CO-08 (decisão do Edione): um Renovar só. Com a faixa de vigência na tela (vencendo ou vencido), o Renovar
                   é o dela; sem a faixa, fica o botão das ações */}

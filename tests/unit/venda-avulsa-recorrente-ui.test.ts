@@ -343,7 +343,9 @@ describe("Venda recorrente: configurações de recorrência (como no Conta Azul)
 
   it("calcula a primeira venda, o término e a vigência; indeterminado e vencer sempre no dia vão no POST", async () => {
     await montar({ vendaInicial: "RECORRENTE" });
-    expect($$<HTMLOptionElement>("[data-repetir-a-cada] option").map((o) => o.textContent)).toEqual(["1 mês", "2 meses", "3 meses", "6 meses", "1 ano"]);
+    // Repetir a cada: número e unidade (só os intervalos que a cobrança conhece)
+    expect($$<HTMLOptionElement>("[data-repetir-quantidade] option").map((o) => o.textContent)).toEqual(["1", "2", "3", "6"]);
+    expect($$<HTMLOptionElement>("[data-repetir-a-cada] option").map((o) => o.textContent)).toEqual(["mês", "ano"]);
     const dias = $$<HTMLOptionElement>("[data-dia-geracao] option").map((o) => o.textContent);
     expect([dias.length, dias[1], dias[30], dias[31]]).toEqual([32, "1º dia do mês", "30º dia do mês", "Último dia do mês"]);
     expect($$<HTMLOptionElement>("[data-termino] option").map((o) => o.textContent)).toEqual(["Após 6 meses", "Após 12 meses", "Após 24 meses", "Após 36 meses", "Personalizar…", "Indeterminado"]);

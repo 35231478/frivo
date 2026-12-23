@@ -16,6 +16,8 @@ import { ErroOrcamentoDoContrato, orcamentoParaContrato, type ContratoDoOrcament
 import { contratoGeraFinanceiro, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
 import { ErroItensContrato, gravarItensDoContrato, itensParaGravar } from "@/lib/contratos/itens-server";
 import { itensDaCobranca } from "@/lib/contratos/itens";
+import { pode } from "@/lib/permissoes";
+import { vendedorAtivo } from "@/lib/orcamentos/venda-server";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 
 export async function GET(req: NextRequest) {
@@ -54,9 +56,13 @@ export async function POST(req: NextRequest) {
   const prefixo = NUMERACOES.contrato.prefixo;
   if (new RegExp(`^${prefixo}-?$`, "i").test(parsed.data.numero.trim())) parsed.data.numero = await espiarProximo(empresaId, "contrato");
 
-  const dup = await prisma.contrato.findUnique({
-    where: { numero_empresaId: { numero: parsed.data.numero, empresaId } },
-  });
+  const comEsteNumero = () => prisma.contrato.findUnique({ where: { numero_empresaId: { numero: parsed.data.numero, empresaId } }, select: { id: true } });
+  let dup = await comEsteNumero();
+  // O número sugerido pela tela (ninguém mexeu) foi usado por outra pessoa no meio do caminho: vale o próximo
+  if (dup && body?.numeroAutomatico === true) {
+    parsed.data.numero = await espiarProximo(empresaId, "contrato");
+    dup = await comEsteNumero();
+  }
   if (dup) return erroNoCampo("numero", "Número de contrato já cadastrado", 409);
 
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
@@ -77,6 +83,14 @@ export async function POST(req: NextRequest) {
       if (!(e instanceof ErroOrcamentoDoContrato)) throw e;
       return e.campo ? erroNoCampo(e.campo, e.message, e.status) : NextResponse.json({ erro: e.message }, { status: e.status });
     }
+  }
+  // O vendedor é quem cria (ou o do orçamento); escolher outra pessoa pede Orçamentos › Trocar vendedor
+  const vendedorPadrao = doOrcamento?.vendedorId ?? session.user!.id;
+  const vendedorId = typeof body?.vendedorId === "string" && body.vendedorId ? body.vendedorId : vendedorPadrao;
+  if (vendedorId !== vendedorPadrao) {
+    const u = session.user!;
+    if (!pode(u.permissoes, "orcamentos", "trocarVendedor", u.role)) return erroNoCampo("vendedorId", "Trocar o vendedor pede a permissão Orçamentos › Trocar vendedor.", 403);
+    if (!(await vendedorAtivo(empresaId, vendedorId))) return erroNoCampo("vendedorId", "Vendedor não encontrado ou inativo.", 400);
   }
   // A recorrência de OS por local NÃO é mais gravada (anotação do dono, 30/11: a OS periódica vem do plano de
   // manutenção). O campo ainda é aceito (tela aberta antes da atualização) e ignorado; as linhas antigas ficam como estão.
@@ -129,9 +143,8 @@ export async function POST(req: NextRequest) {
       tipoOsRecorrenciaId: tipoOsRecorrenciaId || null,
       tecnicoRecorrenciaId: tecnicoRecorrenciaId || null,
       artVencimento: artVencimento ? new Date(artVencimento) : null,
-      // COM-1.2: o vendedor do contrato criado à mão é quem o criou (travado; "Trocar vendedor" muda). OR-07: o do
-      // orçamento de origem, quando tem (sem vendedor no orçamento, quem cria)
-      vendedorId: doOrcamento?.vendedorId ?? session.user!.id,
+      // COM-1.2: o vendedor escolhido na criação; depois, travado ("Trocar vendedor" muda, com histórico)
+      vendedorId,
       origemOrcamentoId: doOrcamento?.orcamentoId ?? null,
       // PJ4.2 (item 17): a opção do material de campo vale a partir de agora
       materiaisCampoDesde: resto.materiaisCampo ? new Date() : null,

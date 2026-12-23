@@ -174,7 +174,7 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(h).toContain("Retomado");
     expect(h).toContain("data-nota-aditivos");
     // ações
-    expect(h).toContain('href="/contratos/ct1/editar"');
+    expect(h).toContain("data-editar-contrato");
     expect(h).toContain("data-mudar-status-contrato");
   });
 
@@ -199,7 +199,7 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(h).toContain("Contrato CT-77");
     expect(h).not.toContain("data-escolher-art");
     expect(h).toContain('href="/arts?art=art1"'); // ver a ART continua (Clientes › Visualizar)
-    expect(h).not.toContain('href="/contratos/ct1/editar"');
+    expect(h).not.toContain("data-editar-contrato");
     expect(h).not.toContain("data-editar-contrato");
     expect(h).not.toContain("data-mudar-status-contrato");
     expect(h).toContain('data-status-contrato="ATIVO"');
@@ -230,7 +230,7 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     logar(montarPermissoes({ contratos: ["visualizar", "editar"] }));
     const h = await abrir();
     expect(h).toContain("data-mudar-status-contrato");
-    expect(h).toContain('href="/contratos/ct1/editar"');
+    expect(h).toContain("data-editar-contrato");
   });
 
   it("Item 5 (como no Field): Acompanhamento, OS do contrato (Previstas e Ocorrências), cronograma só leitura, Pausar e Duplicar", async () => {

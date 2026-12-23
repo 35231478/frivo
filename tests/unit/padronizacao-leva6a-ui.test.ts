@@ -354,14 +354,15 @@ describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualiz
     expect($("[data-valor-cobranca]")!.textContent!.replace(/\u00a0/g, " ")).toBe("R$ 1.200,00");
     expect($$("[data-itens-contrato] [data-item-linha]")).toHaveLength(1);
     // Cancelar volta para a visualização do contrato
-    expect($("[data-cancelar-contrato]")?.getAttribute("href")).toBe("/contratos/ct1");
+    await clicar(botao("Cancelar"));
+    expect(nav.push).toHaveBeenCalledWith("/contratos/ct1", { scroll: false });
   });
 
   it("o cliente escolhido pode ser editado no contexto (sem sair do contrato)", async () => {
     // Cadastro único, fase 2: o cliente é o campo único (busca em todos os cadastros); o lápis fica ao lado dele
     respostas["GET /api/escolha-cadastro"] = { status: 200, corpo: [{ valor: "c1", nome: "Hospital Santa Clara", cpfCnpj: "1", tipo: "Cliente", falta: false }] };
     await abrirFicha(permissoesTotais());
-    const painel = $("[data-painel-contrato='contrato']")!;
+    const painel = $("[data-informacoes-contrato]")!;
     const lapis = $("[data-editar-no-contexto]", painel);
     expect(lapis, "o seletor de cliente vem com o lápis").toBeTruthy();
     expect(lapis!.getAttribute("aria-label")).toBe("Editar o cliente selecionado");
@@ -376,8 +377,7 @@ describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualiz
   it("o responsável técnico é cadastro rápido com edição no contexto: o select nativo saiu", async () => {
     respostas["GET /api/tecnicos?tipo=RESPONSAVEL_TECNICO"] = { status: 200, corpo: [{ id: "rt1", nome: "Eng. Marina Alves", crea: "5012345-D/SP" }] };
     await abrirFicha(permissoesTotais());
-    await clicar($("[data-aba-contrato='rt']"));
-    const painel = $("[data-painel-contrato='rt']")!;
+    const painel = $("[data-bloco-recolhido='atendimento']")!;
     expect($$("select", painel).some((s) => s.getAttribute("name") === "responsavelTecnicoId"), "não há mais select nativo de RT").toBe(false);
     expect($("[data-select-com-edicao]", painel), "o RT vem com o lápis de editar no contexto").toBeTruthy();
     expect($("[data-editar-no-contexto]", painel)!.getAttribute("aria-label")).toBe("Editar o responsável técnico selecionado");

@@ -3,6 +3,7 @@
  * Frente F, item 4: Renovar, Atualizar e Encerrar na linha da lista de contratos e o reajuste em lote.
  *  - regra: as ações por status e permissão (sem Contratos › Editar, nenhuma), o `?acao=` da ficha;
  *  - ficha: `?acao=renovar` abre o diálogo da renovação; `?acao=encerrar` abre a confirmação de Encerrado (com o impacto);
+ *    `?acao=editar` pergunta antes o que muda (só a próxima cobrança ou todas as próximas);
  *    o `?acao=` sai da barra de endereço (recarregar não abre de novo);
  *  - lote: só o que já fez aniversário, a soma em centavos, os textos de confirmação e de resultado;
  *  - as telas ligadas: a coluna Ações da lista (desktop e celular), a ficha lendo `acao`, o lote em "Reajustes a aplicar".
@@ -12,15 +13,16 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { permissoesTotais } from "@/lib/permissoes";
+import { permissoesTotais, permissoesVazias } from "@/lib/permissoes";
 import { acaoDaFicha, acoesDaLinhaContrato, hrefAcaoDaFicha, limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
 import { aplicavelNoLote, aumentoDoLote, linhasDoLote, textoConfirmacaoLote, textoResultadoLote } from "@/lib/contratos/reajuste-lote";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.setConfig({ testTimeout: 30_000 });
 
+const navegou = vi.hoisted(() => [] as string[]);
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: () => {} }),
+  useRouter: () => ({ push: (u: string) => { navegou.push(u); }, refresh: vi.fn(), replace: vi.fn(), back: () => {} }),
   usePathname: () => "/contratos/ct-1", useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -30,27 +32,26 @@ const ids = (a: { id: string }[]) => a.map((x) => x.id);
 
 describe("regra: as ações da linha", () => {
   const ativo = { id: "ct-1", status: "ATIVO", dataFim: "2027-01-15" };
-  it("ativo com fim: Renovar, Atualizar e Encerrar, cada uma no seu endereço", () => {
+  it("ativo com fim: Renovar, Editar, Atualizar e Encerrar, cada uma no seu endereço", () => {
     const a = acoesDaLinhaContrato(ativo, { podeEditar: true });
-    expect(ids(a)).toEqual(["renovar", "atualizar", "encerrar"]);
-    expect(a.map((x) => x.href)).toEqual(["/contratos/ct-1?acao=renovar", "/contratos/ct-1/editar", "/contratos/ct-1?acao=encerrar"]);
-    expect(a.map((x) => x.rotulo)).toEqual(["Renovar", "Atualizar", "Encerrar"]);
+    expect(ids(a)).toEqual(["renovar", "editar", "atualizar", "encerrar"]);
+    expect(a.map((x) => x.href)).toEqual(["/contratos/ct-1?acao=renovar", "/contratos/ct-1?acao=editar", "/contratos/ct-1?acao=atualizar", "/contratos/ct-1?acao=encerrar"]);
+    expect(a.map((x) => x.rotulo)).toEqual(["Renovar", "Editar", "Atualizar", "Encerrar"]);
   });
   it("sem fim (indeterminado) não renova; em renovação renova", () => {
-    expect(ids(acoesDaLinhaContrato({ ...ativo, dataFim: null }, { podeEditar: true }))).toEqual(["atualizar", "encerrar"]);
+    expect(ids(acoesDaLinhaContrato({ ...ativo, dataFim: null }, { podeEditar: true }))).toEqual(["editar", "atualizar", "encerrar"]);
     expect(ids(acoesDaLinhaContrato({ ...ativo, status: "EM_RENOVACAO" }, { podeEditar: true }))).toContain("renovar");
   });
-  it("suspenso não renova; encerrado e cancelado só atualizam", () => {
-    expect(ids(acoesDaLinhaContrato({ ...ativo, status: "SUSPENSO" }, { podeEditar: true }))).toEqual(["atualizar", "encerrar"]);
-    expect(ids(acoesDaLinhaContrato({ ...ativo, status: "ENCERRADO" }, { podeEditar: true }))).toEqual(["atualizar"]);
-    expect(ids(acoesDaLinhaContrato({ ...ativo, status: "CANCELADO" }, { podeEditar: true }))).toEqual(["atualizar"]);
+  it("suspenso não renova; encerrado e cancelado só editam", () => {
+    expect(ids(acoesDaLinhaContrato({ ...ativo, status: "SUSPENSO" }, { podeEditar: true }))).toEqual(["editar", "atualizar", "encerrar"]);
+    expect(ids(acoesDaLinhaContrato({ ...ativo, status: "ENCERRADO" }, { podeEditar: true }))).toEqual(["editar"]);
+    expect(ids(acoesDaLinhaContrato({ ...ativo, status: "CANCELADO" }, { podeEditar: true }))).toEqual(["editar"]);
   });
   it("sem Contratos › Editar: nenhuma ação", () => {
     expect(acoesDaLinhaContrato(ativo, { podeEditar: false })).toEqual([]);
   });
-  it("o ?acao= da ficha aceita só renovar e encerrar", () => {
-    expect(acaoDaFicha("renovar")).toBe("renovar");
-    expect(acaoDaFicha("encerrar")).toBe("encerrar");
+  it("o ?acao= da ficha aceita só as ações da linha", () => {
+    for (const v of ["renovar", "editar", "atualizar", "encerrar"]) expect(acaoDaFicha(v)).toBe(v);
     for (const v of ["cancelar", "", null, undefined, "RENOVAR"]) expect(acaoDaFicha(v)).toBeNull();
     expect(hrefAcaoDaFicha("x", "encerrar")).toBe("/contratos/x?acao=encerrar");
   });
@@ -116,22 +117,48 @@ describe("ficha: o ?acao= abre o diálogo", () => {
     await montar(createElement(RenovarContrato, { dados, variante: "botao" }));
     expect($("[data-dialogo-renovacao]")).toBeNull();
   });
+  const outrasAcoes = async (status: string, podeEditar: boolean) => {
+    const { OutrasAcoesContrato } = await import("@/components/contratos/outras-acoes-contrato");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    return createElement(PermissoesProvider, {
+      role: "OPERADOR", permissoes: permissoesVazias(),
+      children: createElement(OutrasAcoesContrato, { contrato: { id: "ct-1", numero: "CT-1", status, cliente: "Hotel Mirante", clienteId: "c1" }, podeEditar, podeCancelar: false, duplicarHref: null, abrir: "encerrar" }),
+    });
+  };
+  it("editar: pergunta antes, com todas as próximas marcada; a escolha vai no endereço; sem cobrança prevista, abre direto", async () => {
+    const { EditarContrato } = await import("@/components/contratos/editar-contrato");
+    const proxima = { id: "cr1", refAno: 2027, refMes: 1, vencimento: "2027-01-10", valor: 500, numero: 2, total: 12 };
+    window.history.replaceState(null, "", "/contratos/ct-1?acao=editar");
+    await montar(createElement(EditarContrato, { contratoId: "ct-1", proxima, periodicidade: "MENSAL", abrirAoCarregar: true }));
+    expect(window.location.search).toBe("");
+    const d = $("[data-dialogo-editar-contrato]")!;
+    expect([...d.querySelectorAll("[data-editar-o-que]")].map((e) => e.textContent)).toEqual([
+      "Só a próxima cobrança, de 10/01/2027Muda os itens e o valor da parcela 2/12, Ref. 01/2027. O contrato fica como está.",
+      "Todas as próximas cobrançasMuda o contrato. As cobranças previstas acompanham.",
+    ]);
+    expect((d.querySelector("[data-editar-o-que=TODAS] input") as HTMLInputElement).checked).toBe(true);
+    await act(async () => { (d.querySelector("[data-editar-o-que=PROXIMA] input") as HTMLInputElement).click(); });
+    await act(async () => { (d.querySelector("[data-continuar-edicao]") as HTMLButtonElement).click(); });
+    expect(navegou).toEqual(["/contratos/ct-1/editar?aplicar=PROXIMA"]);
+    act(() => root.unmount()); caixa.remove(); navegou.length = 0;
+    await montar(createElement(EditarContrato, { contratoId: "ct-1", proxima: null }));
+    await act(async () => { $("[data-editar-contrato]")!.click(); });
+    expect(navegou).toEqual(["/contratos/ct-1/editar"]);
+  });
   it("encerrar: a confirmação de Encerrado, com o impacto pedido ao servidor", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => { chamadas.push(String(url)); return new Response(JSON.stringify({ avisos: ["2 OS agendadas serão canceladas."] }), { status: 200 }); }));
     window.history.replaceState(null, "", "/contratos/ct-1?acao=encerrar");
-    const { MudarStatusContrato } = await import("@/components/contratos/status-contrato");
-    await montar(createElement(MudarStatusContrato, { contratoId: "ct-1", status: "ATIVO", podeMudar: true, podeCancelar: false, abrirConfirmacaoDe: "ENCERRADO" }));
+    await montar(await outrasAcoes("ATIVO", true));
     expect($("[data-confirmar-status-contrato='ENCERRADO']")).toBeTruthy();
     expect(chamadas).toEqual(["/api/contratos/ct-1/impacto?status=ENCERRADO"]);
     expect(window.location.search).toBe("");
   });
   it("encerrar num contrato já encerrado, ou sem permissão: nada abre", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => { chamadas.push(String(url)); return new Response("{}", { status: 200 }); }));
-    const { MudarStatusContrato } = await import("@/components/contratos/status-contrato");
-    await montar(createElement(MudarStatusContrato, { contratoId: "ct-1", status: "ENCERRADO", podeMudar: true, podeCancelar: false, abrirConfirmacaoDe: "ENCERRADO" }));
+    await montar(await outrasAcoes("ENCERRADO", true));
     expect($("[data-confirmar-status-contrato]")).toBeNull();
     act(() => root.unmount()); caixa.remove();
-    await montar(createElement(MudarStatusContrato, { contratoId: "ct-1", status: "ATIVO", podeMudar: false, podeCancelar: false, abrirConfirmacaoDe: "ENCERRADO" }));
+    await montar(await outrasAcoes("ATIVO", false));
     expect($("[data-confirmar-status-contrato]")).toBeNull();
     expect(chamadas).toEqual([]);
   });
@@ -151,7 +178,8 @@ describe("telas ligadas", () => {
     expect(pg).toContain("const { aba, acao } = await searchParams;");
     expect(pg).toContain("acaoInicial={acaoDaFicha(acao)}");
     const v = ler("components/contratos/contrato-visualizacao.tsx");
-    expect(v).toContain('abrirConfirmacaoDe={p.acaoInicial === "encerrar" ? "ENCERRADO" : null}');
+    expect(v).toContain('abrir={p.acaoInicial === "encerrar" || p.acaoInicial === "atualizar" ? p.acaoInicial : null}');
+    expect(v).toContain('abrirAoCarregar={p.acaoInicial === "editar"}');
     expect(v.match(/abrirAoCarregar=\{p\.acaoInicial === "renovar"\}/g)?.length).toBe(2);
   });
   it("reajustes: aplica só o que pode dos marcados, pela mesma rota e com os valores da prévia", () => {

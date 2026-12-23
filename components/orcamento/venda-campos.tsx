@@ -119,7 +119,7 @@ export function VendaInformacoes({ venda: v, codigo, podeAprovar }: { venda: Ven
 }
 
 /** O vendedor: quem cria; outro só com Orçamentos › Trocar vendedor. No registro salvo, troca-se na tela do orçamento */
-export function CampoVendedor({ venda: v, dados, novo }: { venda: VendaNaTela; dados: DadosDaVenda; novo: boolean }) {
+export function CampoVendedor({ venda: v, dados, novo }: { venda: Pick<VendaNaTela, "vendedorId" | "setVendedorId">; dados: DadosDaVenda; novo: boolean }) {
   const travado = !novo || !dados.podeTrocar;
   return (
     <FormField label="Vendedor responsável" name="vendedorId" valor={v.vendedorId}
@@ -211,15 +211,18 @@ export function VendaPagamento({ venda: v, avulsa, forma, onForma, parcelas, onP
 }
 
 /** Um bloco que abre e fecha (o que se usa pouco fica fechado, como no Conta Azul). Já preenchido, abre aberto */
-export function BlocoRecolhido({ titulo, aberto = false, dado, children }: { titulo: string; aberto?: boolean; dado: string; children: ReactNode }) {
+export function BlocoRecolhido({ titulo, aberto = false, dado, resumo, children }: { titulo: string; aberto?: boolean; dado: string; /** O que há dentro, à direita, para não precisar abrir */ resumo?: string; children: ReactNode }) {
   const [abriu, setAbriu] = useState(aberto);
   return (
     <details className="card group" open={abriu} onToggle={(e) => setAbriu(e.currentTarget.open)} data-bloco-recolhido={dado}>
       <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink sm:px-5 [&::-webkit-details-marker]:hidden">
-        {titulo}
-        <ChevronDown className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180" aria-hidden />
+        <span className="shrink-0">{titulo}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          {resumo && <span className="truncate text-xs font-normal text-ink-muted group-open:hidden" data-resumo-bloco>{resumo}</span>}
+          <ChevronDown className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180" aria-hidden />
+        </span>
       </summary>
-      <div className="space-y-6 px-4 pb-4 sm:px-5 sm:pb-5">{children}</div>
+      <div className="space-y-6 px-4 pb-4 pt-1 sm:px-5 sm:pb-5">{children}</div>
     </details>
   );
 }

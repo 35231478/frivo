@@ -15,11 +15,11 @@ import { JanelaAtualizarContratos } from "@/components/contratos/atualizar-contr
  * Encerrar contrato e, no lugar do Excluir, Cancelar contrato (o contrato nunca é apagado). Duplicar, Enviar documentação
  * e Imprimir, antes botões soltos, ficam aqui também. Cada item só aparece para quem tem a permissão dele.
  */
-export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplicarHref, abrirEncerrar = false }: {
+export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplicarHref, abrir = null }: {
   contrato: { id: string; numero: string; status: string; cliente: string; clienteId: string };
   podeEditar: boolean; podeCancelar: boolean; duplicarHref: string | null;
-  /** O "Encerrar" da linha da lista abre o contrato já na confirmação (`?acao=encerrar`) */
-  abrirEncerrar?: boolean;
+  /** O "Encerrar" e o "Atualizar" da linha da lista abrem o contrato já na janela deles (`?acao=`) */
+  abrir?: "encerrar" | "atualizar" | null;
 }) {
   const { pode } = usePermissoes();
   const [status, setStatus] = useState<"ENCERRADO" | "CANCELADO" | null>(null);
@@ -27,11 +27,12 @@ export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplic
   const terminado = contrato.status === "ENCERRADO" || contrato.status === "CANCELADO";
   const motivo = contrato.status === "CANCELADO" ? "O contrato está cancelado." : contrato.status === "ENCERRADO" ? "O contrato está encerrado." : null;
   useEffect(() => {
-    if (!abrirEncerrar) return;
+    if (!abrir) return;
     limparAcaoDaUrl();
-    if (podeEditar && !terminado) setStatus("ENCERRADO");
+    if (!podeEditar || terminado) return;
+    if (abrir === "encerrar") setStatus("ENCERRADO"); else setAtualizando(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abrirEncerrar]);
+  }, [abrir]);
 
   return (
     <>

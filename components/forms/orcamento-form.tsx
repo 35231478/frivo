@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,7 @@ import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
 import { Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy } from "lucide-react";
+import type { ContratoNaVenda } from "@/components/forms/contrato-form";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
@@ -181,6 +182,14 @@ interface OrcamentoFormProps {
   vendaInicial?: ModoVenda;
   /** Nova venda: o número (automático) e o vendedor */
   venda?: DadosDaVenda;
+  /**
+   * Venda recorrente = o contrato (23/12, como no Conta Azul: um formulário só). Quem abre a tela entrega o formulário do
+   * contrato (components/contratos/novo-contrato) e ele toma o lugar deste enquanto o tipo for Venda recorrente; os
+   * itens, o cliente e a classificação já digitados vão junto e voltam se o tipo mudar.
+   */
+  contrato?: (p: ContratoNaVenda) => ReactNode;
+  /** Novo contrato: por que Orçamento e Venda avulsa não se escolhem aqui (módulo desligado ou sem Orçamentos › Criar) */
+  soContrato?: string;
   /** Padrões de Configurações › Orçamentos (o orçamento NOVO abre com eles; cada um pode mudar) */
   padroes?: PadroesOrcamentoForm;
   /** Orçamento novo: destinatário sugerido (unidade da OS de origem, contato principal do cliente) */
@@ -286,6 +295,8 @@ export function OrcamentoForm({
   embutido,
   vendaInicial,
   venda: dadosVenda,
+  contrato,
+  soContrato,
   padroes,
   destinatarioInicial,
   conversaWhatsapp,
@@ -342,11 +353,13 @@ export function OrcamentoForm({
   const ehAvulsa = modoVenda === "AVULSA" && !embutido;
   const ehRecorrente = modoVenda === "RECORRENTE" && !embutido;
   // O título da aba do navegador acompanha o tipo (o da página nasce no servidor)
-  const titulo = tituloDoFormulario(mode, modoVenda, inicial?.codigo);
-  useEffect(() => {
-    if (!embutido && mode === "novo") document.title = document.title.replace(/^(Novo orçamento|Nova venda recorrente|Nova venda)/, titulo);
-  }, [titulo, embutido, mode]);
   const [aguardarCliente, setAguardarCliente] = useState(mode !== "novo" && tipo === "PROPOSTA_CONTRATO");
+  // A recorrente que não espera o cliente é o contrato: o formulário dele, criado direto em Contratos
+  const noContrato = !!contrato && mode === "novo" && ehRecorrente && !aguardarCliente && podeCriarContrato;
+  const titulo = noContrato ? "Novo contrato" : tituloDoFormulario(mode, modoVenda, inicial?.codigo);
+  useEffect(() => {
+    if (!embutido && mode === "novo") document.title = document.title.replace(/^(Novo orçamento|Nova venda recorrente|Nova venda|Novo contrato)/, titulo);
+  }, [titulo, embutido, mode]);
   // Venda avulsa: à vista (1) ou em N parcelas mensais na aprovação
   const [parcelas, setParcelas] = useState<number>(inicial?.parcelas && inicial.parcelas > 1 ? inicial.parcelas : 1);
   // A validade é da proposta (o orçamento e a recorrente que espera o cliente); a venda fechada não vence
@@ -813,6 +826,11 @@ export function OrcamentoForm({
     }
   }
 
+  const tipoDeVenda = (
+    <TipoDeVenda valor={modoVenda} onChange={(m) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); }}
+      podeAprovar={podeAprovarVenda} podeContrato={podeCriarContrato} contratoDireto={!!contrato && mode === "novo"} soContrato={soContrato}
+      aguardarCliente={aguardarCliente || !podeCriarContrato || (!contrato && !podeAprovarVenda)} onAguardarCliente={setAguardarCliente} />
+  );
   const blocoTotais = (
     <TotaisBloco
       totais={totais}
@@ -953,9 +971,7 @@ export function OrcamentoForm({
 
       <div className="card-padded space-y-6">
         <FormSection title="Identificação">
-          {!embutido && <TipoDeVenda valor={modoVenda} onChange={(m) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); }}
-            podeAprovar={podeAprovarVenda} podeContrato={podeCriarContrato}
-            aguardarCliente={aguardarCliente || !podeCriarContrato || !podeAprovarVenda} onAguardarCliente={setAguardarCliente} />}
+          {!embutido && tipoDeVenda}
           {ehAvulsa && <VendaInformacoes venda={venda} codigo={dadosVenda?.codigo} podeAprovar={podeAprovarVenda} />}
           <FormGrid cols={2}>
             <FormField label={ehAvulsa || ehRecorrente ? "Nome da venda" : "Nome do orçamento"} dica="Gerado automaticamente a partir do tipo da OS, do equipamento, do cliente ou dos itens. Pode ser editado; apague o texto para voltar ao nome automático.">
@@ -1190,6 +1206,12 @@ export function OrcamentoForm({
     </ErrosDoFormulario>
   );
   if (embutido) return formulario;
+  if (noContrato) {
+    return contrato({
+      tipo: tipoDeVenda, cliente: escolhaCliente, produtos: produtos.filter((p) => p.descricao.trim()).length, itens: servicos, onItens: setServicos, venda,
+      onCliente: (v, c) => { setClienteId(v); setNomeEscolhido(c ? (c.nomeFantasia || c.nome) : null); },
+    });
+  }
   return (
     <TelaCheia
       titulo={titulo}
@@ -1249,16 +1271,19 @@ async function registrarVendaDireta(id: string, modo: ModoVenda, cliente: string
  * Tipo da venda (22/12, como no Conta Azul): Orçamento, Venda avulsa ou Venda recorrente (contrato), no mesmo formulário.
  * A recorrente usa o contrato que já existe em Contratos (a proposta vira contrato; não há um segundo cadastro).
  */
-function TipoDeVenda({ valor, onChange, podeAprovar, podeContrato, aguardarCliente, onAguardarCliente }: {
+function TipoDeVenda({ valor, onChange, podeAprovar, podeContrato, contratoDireto = false, soContrato, aguardarCliente, onAguardarCliente }: {
   valor: ModoVenda; onChange: (m: ModoVenda) => void; podeAprovar: boolean; podeContrato: boolean;
+  /** O contrato nasce direto em Contratos (só Contratos › Criar), sem passar pela aprovação de um orçamento */
+  contratoDireto?: boolean;
+  soContrato?: string;
   aguardarCliente: boolean; onAguardarCliente: (v: boolean) => void;
 }) {
   const opcoes: { modo: ModoVenda; titulo: string; texto: string; bloqueio?: string }[] = [
-    { modo: "ORCAMENTO", titulo: "Orçamento", texto: "Vai ao cliente e aguarda a aprovação." },
-    { modo: "AVULSA", titulo: "Venda avulsa", texto: "Já aprovada: cobra uma vez, à vista ou parcelada.", bloqueio: podeAprovar ? undefined : "Registrar a venda pede a permissão Orçamentos › Aprovar." },
+    { modo: "ORCAMENTO", titulo: "Orçamento", texto: "Vai ao cliente e aguarda a aprovação.", bloqueio: soContrato },
+    { modo: "AVULSA", titulo: "Venda avulsa", texto: "Já aprovada: cobra uma vez, à vista ou parcelada.", bloqueio: soContrato ? soContrato : podeAprovar ? undefined : "Registrar a venda pede a permissão Orçamentos › Aprovar." },
     { modo: "RECORRENTE", titulo: "Venda recorrente (contrato)", texto: "Vira contrato em Contratos e cobra a cada período." },
   ];
-  const travaAguardar = !podeAprovar || !podeContrato;
+  const travaAguardar = !podeContrato || (!contratoDireto && !podeAprovar);
   return (
     <div className="space-y-2">
       <div role="radiogroup" aria-label="Tipo da venda" className="grid gap-2 sm:grid-cols-3" data-tipo-venda={valor}>
@@ -1279,9 +1304,9 @@ function TipoDeVenda({ valor, onChange, podeAprovar, podeContrato, aguardarClien
           );
         })}
       </div>
-      {valor === "RECORRENTE" && (
+      {valor === "RECORRENTE" && !soContrato && (
         <label className={cn("flex items-center gap-2 text-sm text-ink", travaAguardar ? "cursor-not-allowed" : "cursor-pointer")}
-          title={travaAguardar ? "Criar o contrato direto pede Orçamentos › Aprovar e Contratos › Criar." : undefined}>
+          title={travaAguardar ? `Criar o contrato direto pede ${contratoDireto ? "" : "Orçamentos › Aprovar e "}Contratos › Criar.` : undefined}>
           <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={aguardarCliente} disabled={travaAguardar}
             onChange={(e) => onAguardarCliente(e.target.checked)} data-aguardar-cliente />
           Enviar ao cliente como proposta antes de criar o contrato
