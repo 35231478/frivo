@@ -383,14 +383,14 @@ linha numerada por diferença (separador `;`, abre no Excel).
   decisão escrita dele, está como corrigir.
 - **O número não muda.** Diferença nova entra no fim; a resolvida troca só a situação.
 
-### Uma decisão só que resolve muitas linhas
+### Decisões do Edione que resolvem muitas linhas (23/12)
 
-1. **Botões do topo:** à esquerda, embaixo do título, como no Conta Azul, ou à direita, como hoje.
-2. **Ações da linha nos cadastros e nas listas de orçamentos e clientes:** botão Ações, como no Conta Azul, ou ícones.
-3. **Barra "0 registro(s) selecionado(s)":** sempre à vista em todas as listas, ou só no financeiro.
-4. **Conta vencida:** barra vermelha e "Em aberto", ou linha rosa e "Vencido N dias".
-5. **Clientes:** seguir o Conta Azul ou o Field. A regra de 22/12 não cita a tela.
-6. **Inventário:** concluir já ajusta o saldo, como no Conta Azul, ou outra pessoa aprova, como hoje.
+1. **Botões do topo:** ninguém muda ainda. Há uma prévia de Contas a receber para o Edione escolher.
+2. **Ações da linha:** botão Ações, com no máximo dois ícones ao lado, em todas as telas que seguem o Conta Azul.
+3. **Barra "0 registros selecionados":** sempre à vista em todas as telas que seguem o Conta Azul. O Operacional segue o Field.
+4. **Conta vencida:** barra vermelha à esquerda, sem fundo rosa, "Em aberto" e "venceu há N dias" embaixo do vencimento.
+5. **Clientes e fornecedores:** segue o Conta Azul.
+6. **Inventário:** Concluir já ajusta o saldo. A aprovação por outra pessoa vira opção nas Configurações, desligada.
 
 ### Falta print
 
@@ -418,7 +418,7 @@ O que falta ver no Conta Azul. Sem o print, a tela não foi comparada ou foi com
 - **Agendador de relatórios:** a lista e o formulário novo, na versão de hoje.
 - **Fluxo de caixa diário:** Acessar relatório avançado ▾ e Exportar ▾ abertos; um mês sem movimento.
 - **Fluxo de caixa mensal:** a tela inteira, com a tabela até o fim.
-- **Contas financeiras:** Nova conta financeira nos três passos, em especial Informe o saldo; a janela de Excluir com lançamentos.
+- **Contas financeiras:** o terceiro passo de Nova conta financeira (Defina a forma de cadastro); a janela de Excluir com lançamentos.
 - **Página da conta:** Ações da conta ▾ aberto; a aba Movimentações com dias abertos e um dia com diferença.
 - **Conciliação:** Selecionar ▾ e Ordenar ▾ abertos; Ver lançamentos arquivados; Editar em lote; Buscar lançamento; a aba Automações com uma regra e a janela da regra.
 - **Importações:** as abas Pendentes, Automações e Integrações; o que a engrenagem abre; um documento aberto com Criar despesa; a tela de importar planilha.
