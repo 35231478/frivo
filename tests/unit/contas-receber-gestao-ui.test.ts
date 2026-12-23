@@ -153,7 +153,7 @@ describe("Cobrança sem forma de pagamento (empresa nova)", () => {
       await menu({ remetente: { empresa: "Clima Total", pix: null } });
       await clicar(itemMenu(canal));
       expect(txt($("[data-sem-forma-de-pagar]"))).toBe("Mensagem sem forma de pagamento. Informar chave PIX");
-      expect($("[data-sem-forma-de-pagar] a")!.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=empresa");
+      expect($("[data-sem-forma-de-pagar] a")!.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=empresa#chave-pix");
     });
   }
   it("com a chave PIX, ou com o boleto emitido, nada de aviso", async () => {

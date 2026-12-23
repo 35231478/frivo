@@ -1165,7 +1165,7 @@ function SemFormaDePagar() {
   return (
     <p className="mt-2 text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" role="status" data-sem-forma-de-pagar>
       Mensagem sem forma de pagamento.{" "}
-      <Link href={hrefSecaoConfig("empresa")} className="font-semibold underline">Informar chave PIX</Link>
+      <Link href={`${hrefSecaoConfig("empresa")}#chave-pix`} className="font-semibold underline">Informar chave PIX</Link>
     </p>
   );
 }

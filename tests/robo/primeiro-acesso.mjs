@@ -357,6 +357,8 @@ async function jornada(nav, base, o) {
     if (await e.tem(semPagar, 1500)) {
       await e.clicar(semPagar);
       const pix = p.getByLabel("Chave PIX");
+      await pix.waitFor(); await p.waitForTimeout(900);
+      if (!(await pix.evaluate((x) => x === document.activeElement))) e.trava("o aviso não leva ao campo da chave PIX");
       await e.tela(p, "chave-pix", pix);
       await e.digitar(pix, d.cnpj);
       await e.clicar(p.locator("[data-salvar-empresa]")); await p.waitForTimeout(1500);
@@ -371,7 +373,7 @@ async function jornada(nav, base, o) {
   await e.passo("Baixa do recebimento", async () => {
     const p = e.p;
     await e.menu(p, "/financeiro/contas-receber", "contas-a-receber");
-    if (!(await e.tem(p.locator("[data-abrir-detalhes]:visible"), 1500))) {
+    if (!(await e.tem(p.locator("[data-abrir-detalhes]:visible, [data-cartao-conta]:visible"), 1500))) {
       if (!(await e.tem(p.locator("[data-noutro-periodo]:visible")))) e.trava("Contas a receber mostra o mês vazio: a conta criada vence no mês seguinte");
       await e.clicar(p.locator("[data-ver-todo-periodo]:visible"));
     }

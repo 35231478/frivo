@@ -21,7 +21,7 @@ Prints: `prints/empresa-nova/`. O alvo era a primeira OS concluída e a primeira
 
 No celular, o MEI leva 8 min 19 s até o primeiro relatório, com os mesmos 61 cliques.
 
-**Como o tempo é contado.** O robô aplica o modelo de tecla e clique (KLM): 0,3 s por tecla, 2,5 s por clique e 8 s para ler cada tela nova, mais a espera real do sistema. É o tempo de quem vai direto ao botão certo. Não houve teste com pessoas: quem nunca viu o sistema para, volta e lê mais. A última linha dobra o tempo como margem; é uma estimativa, não uma medida. O tempo do serviço em campo não entra.
+**Como o tempo é contado.** O robô aplica o modelo de tecla e clique (KLM): 0,3 s por tecla, 2,5 s por clique e 8 s para ler cada tela nova, mais a espera real do sistema. É o tempo de quem vai direto ao botão certo. Não houve teste com pessoas: quem nunca viu o sistema para, volta e lê mais. A última linha dobra o tempo como margem; é uma estimativa, não uma medida. O tempo do serviço em campo não entra. O envio da cobrança foi medido só no depois, à parte, e fica fora dos totais comparados. Nele, o robô segue o aviso, grava a chave PIX e volta; o WhatsApp não é aberto de verdade.
 
 ## 2. Tempo por etapa
 
@@ -59,6 +59,7 @@ Em segundos, antes → depois.
 | Agendar | Escolher o colaborador mesmo havendo um só | O único colaborador já vem escolhido |
 | Cobrança | OS já faturada mostrava "Conferir e faturar" e abria a nota, com pendências | O botão passa a "Conferir materiais"; a cobrança está na aba Cobrança |
 | Contas a receber | Mês vazio, porque a conta vence no mês seguinte | "Há 1 conta fora do período." ao lado de "Ver todo o período" |
+| Envio da cobrança | A mensagem ao cliente saía sem forma de pagamento, e nada avisava | A prévia avisa e leva ao campo da chave PIX |
 | Baixa | Pedia uma conta financeira, e não havia nenhuma | A empresa nasce com a conta "Caixa" |
 | Primeiro relatório | Receita sem categoria | Cada operação nasce com a sua categoria |
 
@@ -74,7 +75,7 @@ A primeira conta corrente cadastrada passa a ser a padrão no lugar do "Caixa".
 | Tipos de OS | Pronto (6) |
 | Perfis de acesso | Pronto (6) |
 | Motivos de pausa e etapas de obra | Pronto |
-| Formulários de climatização | Falta: a biblioteca de 56 modelos está no #1452 |
+| Formulários de climatização | Cinco de split prontos, novos neste PR; os outros 51 modelos da biblioteca (#1452) a um toque |
 | Modelos de e-mail e WhatsApp | Texto padrão pronto; edição no #1460 |
 | Catálogo de serviços | Vazio. O primeiro orçamento aceita serviço digitado |
 
@@ -89,6 +90,8 @@ Depende de decisão do Edione:
 Registrado, sem correção neste PR:
 
 - NFS-e: a primeira emissão pede certificado, inscrição municipal e códigos do serviço. A cobrança e a baixa não dependem disso.
+- O e-mail de cobrança enviado pelo sistema segue o modelo da régua, e o aviso da chave PIX não aparece nele.
+- Os formulários prontos não estão ligados a tipo de OS nem de equipamento: a empresa liga quando quiser exigir.
 - Dados fiscais é uma tela densa para quem só quer começar.
 - Resto da equipe: cadastrar um a um leva cerca de 50 s por técnico. Com 15 técnicos, a planilha de colaboradores é o caminho mais curto.
 - Fluxo de caixa em 1440: o rótulo do topo do eixo aparece cortado.
@@ -109,15 +112,15 @@ Fonte: Central de Ajuda pública do Conta Azul, lida em 23/12. A tela não foi a
 | Caixa | [Caixinha criada à mão](https://ajuda.contaazul.com/hc/pt-br/articles/13402336255757) | Conta "Caixa" pronta |
 | Formas de pagamento | [Prontas](https://ajuda.contaazul.com/hc/pt-br/articles/45686521721741) | Prontas |
 | Cliente | [Só o nome é obrigatório](https://ajuda.contaazul.com/hc/pt-br/articles/115007916448) | Igual, a partir do Pacote K |
-| Cobrança própria | [Depende da aprovação da Conta PJ, até 72 h](https://ajuda.contaazul.com/hc/pt-br/articles/20627676355341) | Pix e dados bancários da empresa; boleto depende do banco |
+| Cobrança | [Depende da aprovação da Conta PJ, até 72 h](https://ajuda.contaazul.com/hc/pt-br/articles/20627676355341) | Mensagem com a chave PIX da empresa; boleto depende do banco |
 | Perfis | [Seis prontos](https://ajuda.contaazul.com/hc/pt-br/articles/45771599988237), nenhum de técnico | Seis prontos, com o de técnico |
 | Execução da OS | [OS impressa, preenchida à mão](https://ajuda.contaazul.com/hc/pt-br/articles/7406596624013) | App com fotos, assinatura e relatório |
 
 ## 7. Quem já usa o Frivo
 
-Os Primeiros passos e a conta "Caixa" valem só para empresa criada a partir de 23/12/2026. A Termofrio e as demais continuam com a mesma tela inicial, as mesmas contas e as mesmas categorias. Há teste para isso em `tests/unit/primeiros-passos-pg.test.ts`.
+Os Primeiros passos valem só para empresa criada a partir de 23/12/2026. A conta "Caixa", as categorias das operações e os formulários entram só na criação da empresa. A Termofrio e as demais continuam com a mesma tela inicial, as mesmas contas e as mesmas categorias. Há teste para isso em `tests/unit/primeiros-passos-pg.test.ts`.
 
-As correções de tela (botão de aprovar, endereço no cadastro rápido, aviso de conta fora do período, OS já faturada) valem para todas. Não há SQL.
+As correções de tela (botão de aprovar, endereço no cadastro rápido, aviso de conta fora do período, OS já faturada, cobrança sem chave PIX) valem para todas. Não há SQL.
 
 ## 8. Como repetir
 
