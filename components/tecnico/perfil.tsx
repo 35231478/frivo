@@ -247,7 +247,7 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
   // A8 (auditoria 05/12): a faixa e o "Sair com gravações" contam também o checklist do veículo
   const estado = comChecklistDoVeiculo(estadoMotor, checklist);
   const podeContar = usePermissoes().pode("estoque", "contar");
-  const comissao = useTotaisComissao();
+  const comissao = useTotaisComissao({ sempre: true });
   // N2 (decisão do Edione): com o lançamento desligado, a linha Despesas fica (a lista é só leitura: aprovação e reembolso)
   const despesas = useDespesasConhecidas({ baixar: true });
   const push = useEstadoPush();

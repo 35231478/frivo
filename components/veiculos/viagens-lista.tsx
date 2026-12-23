@@ -42,15 +42,18 @@ function Topo({ total, periodo, veiculos, exportar }: { exportar: boolean; total
 }
 
 /** Frota › Histórico de viagens: um deslocamento por linha, do mais recente para o mais antigo */
-export function ViagensLista({ viagens, total, pagina, porPagina, veiculos, periodo, exportar = false }: {
+export function ViagensLista({ viagens, total, pagina, porPagina, veiculos, periodo, limite = null, exportar = false }: {
   /** Relatórios › Exportar */
   exportar?: boolean;
+  /** O período passou do limite da tela: só as mais recentes aparecem */
+  limite?: number | null;
   viagens: Viagem[]; total: number; pagina: number; porPagina: number; veiculos: { valor: string; nome: string }[]; periodo: PeriodoTela;
 }) {
   return (
-    <ListaUrl chave="viagens" qAtual="" lembrarFiltros={false}>
+    <ListaUrl chave="viagens" qAtual="">
       <div className="space-y-3" data-pagina-viagens>
         <Topo exportar={exportar} total={total} periodo={periodo} veiculos={veiculos} />
+        {limite && <p className="text-sm text-atencao-texto" data-limite-viagens>{`Só as ${limite.toLocaleString("pt-BR")} viagens mais recentes do período. Reduza o período para ver as demais.`}</p>}
         <div className="card overflow-hidden">
           <ConteudoUrl>
             {viagens.length === 0 ? <p className="py-12 text-center text-sm text-ink-muted" data-lista-vazia>Nenhuma viagem no período.</p> : (

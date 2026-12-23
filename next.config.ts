@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 import type { RuntimeCaching } from "workbox-build";
 import withPWAInit from "@ducanh2912/next-pwa";
+import path from "node:path";
+import { ARQUIVOS as REACT_DO_NAVEGADOR } from "./scripts/react-hidratacao.cjs";
 
 /**
  * O que o service worker guarda no aparelho (exportado para os testes). A primeira regra que casa vence.
@@ -252,7 +254,7 @@ export function cabecalhosDeSeguranca(_env: Record<string, string | undefined>):
   ];
 }
 
-const nextConfig: NextConfig = {
+export const nextConfig: NextConfig = {
   // Sem o "N" flutuante do Next no `next dev`: ele ficava por cima de painéis e folhas no celular (e nos prints).
   // Só existe em desenvolvimento; o build de produção nunca o teve
   devIndicators: false,
@@ -263,6 +265,8 @@ const nextConfig: NextConfig = {
   webpack: (config, { dev, isServer }) => {
     if (semCacheDoWebpack(process.env, dev)) config.cache = false;
     if (!isServer) config.module.rules.push(regraSemEfeitoColateral(process.cwd()));
+    // Erro 418 com o HTML igual: a correção do React 19.3 na cópia do React que vem dentro do Next 15.5
+    config.module.rules.push({ test: REACT_DO_NAVEGADOR, use: [{ loader: path.resolve("scripts/react-hidratacao.cjs") }] });
     return config;
   },
   // A letra de rubrica do bloco "Executado por" é lida do disco ao gerar o PDF (lib/pdf/executado-por.ts):

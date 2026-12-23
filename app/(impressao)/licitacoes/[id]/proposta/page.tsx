@@ -5,8 +5,12 @@ import { ArrowLeft } from "lucide-react";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
+import { CorpoTabela, Dado, DOC, EstiloFolha, LinhaAssinatura, ValorTotal } from "@/components/documento/estilo-documento";
+import { linhaLonga, quebraDaLinha, TextoCorrido } from "@/components/documento/texto-corrido";
+import { valorSemMoeda } from "@/lib/planilha";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
-import { formatarCpfCnpj, formatarData, formatarMoeda } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
+import { quantidadesAlinhadas } from "@/lib/orcamentos/proposta";
 import { valorPorExtenso } from "@/lib/financeiro/conta-receber-gestao";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { fichaDaLicitacao } from "@/lib/licitacoes/ficha-servidor";
@@ -52,92 +56,90 @@ export default async function PropostaLicitacaoPage({ params }: { params: Promis
   }
   const cidade = empresa.cidade ? `${empresa.cidade}${empresa.estado ? `/${empresa.estado}` : ""}, ` : "";
   const modalidade = l.modalidade ? ROTULO_MODALIDADE[l.modalidade as keyof typeof ROTULO_MODALIDADE] ?? l.modalidade : "Licitação";
+  const qtds = quantidadesAlinhadas(f.itens.map((i) => i.quantidade));
+  const condicoesCurtas = (f.proposta.condicoes?.length ?? 0) <= 900;
   const temLote = f.itens.some((i) => i.lote || i.numero);
 
   return (
     <>
-      <style>{`
-        @page { size: A4; margin: 1.5cm; }
-        @media print { html, body { background: white !important; } .print-hide { display: none !important; } }
-      `}</style>
+      <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="print-hide max-w-4xl mx-auto mb-3 px-3 sm:px-0">{voltar}</div>
         <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-proposta={l.numero}>
           <CabecalhoDocumento empresa={empresa} rotulo="Licitação" numero={l.numero} titulo="Proposta de preços" />
-          <div className="py-6 space-y-5 text-ink text-sm">
-            <dl className="grid gap-2 sm:grid-cols-2">
-              <div><dt className="text-ink-muted">Órgão</dt><dd className="font-medium">{l.orgao}</dd></div>
-              <div><dt className="text-ink-muted">{modalidade}</dt><dd className="font-medium">{l.numero}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-ink-muted">Objeto</dt><dd className="whitespace-pre-line">{l.objeto}</dd></div>
+          <div className={cn("pt-5 print:pt-3.5 text-ink", DOC.texto)}>
+            <dl className="grid grid-cols-2 gap-3 pb-5 print:pb-3.5 border-b border-surface-border">
+              <Dado rotulo="Órgão">{l.orgao}</Dado>
+              <Dado rotulo={modalidade}>{l.numero}</Dado>
+              <Dado rotulo="Objeto" className="col-span-2"><span className="font-normal whitespace-pre-line">{l.objeto}</span></Dado>
             </dl>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-xs" data-proposta-itens>
-                <thead>
-                  <tr className="border-b border-ink text-left">
-                    {temLote && <th className={`py-1.5 pr-2 font-semibold ${SO_LARGO}`}>Item</th>}
-                    <th className="py-1.5 pr-2 font-semibold">Descrição</th>
-                    <th className={`py-1.5 pr-2 font-semibold ${SO_LARGO}`}>Un.</th>
-                    <th className={`py-1.5 pr-2 text-right font-semibold ${SO_LARGO}`}>Qtd.</th>
-                    <th className={`py-1.5 pr-2 text-right font-semibold ${SO_LARGO}`}>Preço unitário</th>
-                    <th className="py-1.5 text-right font-semibold">Total</th>
+            <section className="pt-5 print:pt-3.5">
+              <h2 className={DOC.titulo}>Itens</h2>
+              <div className="overflow-x-auto print:overflow-visible">
+              <table className={DOC.tabela} data-proposta-itens>
+                <thead className="[display:table-header-group]">
+                  <tr className={DOC.cabecalho}>
+                    {temLote && <th scope="col" className={cn(DOC.th, "text-left w-px", SO_LARGO)}>Item</th>}
+                    <th scope="col" className={cn(DOC.th, "text-left")}>Descrição</th>
+                    <th scope="col" className={cn(DOC.th, "text-left w-px", SO_LARGO)}>Unidade</th>
+                    <th scope="col" className={cn(DOC.th, "text-right w-px", SO_LARGO)}>Quantidade</th>
+                    <th scope="col" className={cn(DOC.th, "text-right w-px whitespace-nowrap", SO_LARGO)}>Valor unitário (R$)</th>
+                    <th scope="col" className={cn(DOC.th, "text-right w-px sm:whitespace-nowrap")}>Valor total (R$)</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {f.itens.map((i, n) => (
-                    <tr key={i.id} className="border-b border-surface-border align-top break-inside-avoid">
-                      {temLote && <td className={`py-1.5 pr-2 whitespace-nowrap ${SO_LARGO}`}>{rotuloItem(i, n)}</td>}
-                      <td className="py-1.5 pr-2">
+                {/* O valor global no grupo da última linha: sai uma vez só, na mesma folha dela */}
+                <CorpoTabela colunas={temLote ? 6 : 5} partir={linhaLonga(f.itens.at(-1)?.descricao)}
+                  fecho={(
+                    <div className="mt-4 print:mt-3 pt-4 print:pt-3 border-t-2 border-primary-500">
+                      <div className="ml-auto w-full sm:w-96"><ValorTotal rotulo="Valor global" valor={formatarMoeda(f.totais.proposta)} atributos={{ "data-proposta-total": "" }} /></div>
+                      <p className={cn("mt-2 text-right", DOC.texto)} data-proposta-extenso>{valorPorExtenso(f.totais.proposta)}</p>
+                    </div>
+                  )}
+                  linhas={f.itens.map((i, n) => (
+                    <tr key={i.id} className={cn(DOC.linha, DOC.zebra(n), quebraDaLinha(i.descricao))}>
+                      {temLote && <td className={cn(DOC.td, "whitespace-nowrap", SO_LARGO)}>{rotuloItem(i, n)}</td>}
+                      <td className={cn(DOC.td, "[overflow-wrap:anywhere]")}>
                         {i.descricao}
                         <span className="block text-ink-muted sm:hidden print:hidden" data-proposta-item-celular>
                           {[temLote && rotuloItem(i, n), `${qtd(i.quantidade)} ${i.unidade ?? ""}`.trim() + ` × ${formatarMoeda(i.preco ?? 0)}`].filter(Boolean).join(" · ")}
                         </span>
                       </td>
-                      <td className={`py-1.5 pr-2 ${SO_LARGO}`}>{i.unidade ?? ""}</td>
-                      <td className={`py-1.5 pr-2 text-right ${SO_LARGO}`}>{qtd(i.quantidade)}</td>
-                      <td className={`py-1.5 pr-2 text-right whitespace-nowrap ${SO_LARGO}`}>{formatarMoeda(i.preco ?? 0)}</td>
-                      <td className="py-1.5 text-right whitespace-nowrap">{formatarMoeda(i.total ?? 0)}</td>
+                      <td className={cn(DOC.td, SO_LARGO)}>{i.unidade ?? ""}</td>
+                      <td className={cn(DOC.td, DOC.numero, SO_LARGO)}>{qtds[n]}</td>
+                      <td className={cn(DOC.td, DOC.numero, SO_LARGO)}>{valorSemMoeda(i.preco ?? 0)}</td>
+                      <td className={cn(DOC.td, DOC.numero, "font-medium")}>{valorSemMoeda(i.total ?? 0)}</td>
                     </tr>
-                  ))}
-                </tbody>
-                {/* table-row-group: tfoot comum se repete no pé de cada folha impressa, como se fosse o total da página */}
-                <tfoot className="table-row-group">
-                  <tr className="sm:hidden print:hidden">
-                    <td className="pt-2 pr-2 text-right font-semibold">Valor global</td>
-                    <td className="pt-2 text-right font-bold whitespace-nowrap">{formatarMoeda(f.totais.proposta)}</td>
-                  </tr>
-                  <tr className="hidden sm:table-row print:table-row">
-                    <td colSpan={temLote ? 5 : 4} className="pt-2 pr-2 text-right font-semibold">Valor global</td>
-                    <td className="pt-2 text-right font-bold whitespace-nowrap" data-proposta-total>{formatarMoeda(f.totais.proposta)}</td>
-                  </tr>
-                </tfoot>
+                  ))} />
               </table>
-            </div>
-            <p data-proposta-extenso>Valor global: <strong>{formatarMoeda(f.totais.proposta)}</strong> ({valorPorExtenso(f.totais.proposta)}).</p>
-            <section className="break-inside-avoid">
-              <h2 className="font-semibold mb-1">Composição do BDI</h2>
-              <table className="text-xs" data-proposta-bdi>
-                <tbody>
-                  {CAMPOS_BDI.map((c) => (
-                    <tr key={c}><td className="pr-6 py-0.5">{ROTULO_BDI[c]}</td><td className="text-right">{pct(f.bdi[c])}</td></tr>
-                  ))}
-                  <tr className="border-t border-surface-border font-semibold"><td className="pr-6 py-0.5">BDI</td><td className="text-right">{f.totais.bdi == null ? "—" : pct(f.totais.bdi * 100)}</td></tr>
-                </tbody>
-              </table>
+              </div>
             </section>
-            <dl className="grid gap-2 sm:grid-cols-2">
-              <div><dt className="text-ink-muted">Validade da proposta</dt><dd className="font-medium">{f.proposta.validadeDias} dias</dd></div>
-              {f.proposta.prazo && <div><dt className="text-ink-muted">Prazo de execução ou entrega</dt><dd className="font-medium">{f.proposta.prazo}</dd></div>}
-              {f.proposta.condicoes && <div className="sm:col-span-2"><dt className="text-ink-muted">Condições</dt><dd className="whitespace-pre-line">{f.proposta.condicoes}</dd></div>}
-            </dl>
-            <p>{cidade}{formatarData(new Date(), "dd 'de' MMMM 'de' yyyy")}.</p>
-            <div className="pt-12 flex flex-col items-center" data-proposta-assinatura>
-              <div className="w-72 max-w-full border-t border-ink" />
-              <p className="font-semibold mt-1">{empresa.nome}</p>
-              <p className="text-ink-muted">CNPJ {formatarCpfCnpj(empresa.cnpj)}</p>
+            <section className="mt-5 print:mt-3.5 pt-5 print:pt-3.5 border-t border-surface-border break-inside-avoid">
+              <h2 className={DOC.titulo}>Composição do BDI</h2>
+              {/* Em duas colunas: dez linhas uma embaixo da outra empurravam a assinatura para outra folha */}
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 text-[13px] print:text-[11px]" data-proposta-bdi>
+                {CAMPOS_BDI.map((c) => (
+                  <div key={c} className="flex justify-between gap-3 border-b border-surface-linha px-2 py-1"><dt>{ROTULO_BDI[c]}</dt><dd className="tabular-nums">{pct(f.bdi[c])}</dd></div>
+                ))}
+                <div className="flex justify-between gap-3 px-2 py-1 font-semibold sm:col-start-2"><dt>BDI</dt><dd className="tabular-nums">{f.totais.bdi == null ? "—" : pct(f.totais.bdi * 100)}</dd></div>
+              </dl>
+            </section>
+            {/* As condições curtas, a data e a assinatura saem na mesma folha: a assinatura nunca fica sozinha na última */}
+            <div className={condicoesCurtas ? "break-inside-avoid" : undefined}>
+              <section className="mt-5 print:mt-3.5 pt-5 print:pt-3.5 border-t border-surface-border">
+                <h2 className={DOC.titulo}>Condições</h2>
+                <dl className="grid grid-cols-2 gap-3 break-inside-avoid">
+                  <Dado rotulo="Validade da proposta">{f.proposta.validadeDias} dias</Dado>
+                  {f.proposta.prazo && <Dado rotulo="Prazo de execução ou entrega">{f.proposta.prazo}</Dado>}
+                </dl>
+                {f.proposta.condicoes && <TextoCorrido texto={f.proposta.condicoes} className="mt-3" />}
+              </section>
+              <div className="mt-5 print:mt-4 break-inside-avoid break-before-avoid">
+                <p>{cidade}{formatarData(new Date(), "dd 'de' MMMM 'de' yyyy")}.</p>
+                <LinhaAssinatura nome={empresa.nome} documento={empresa.cnpj} data-proposta-assinatura="" />
+              </div>
             </div>
           </div>
-          {/* Sem texto extra: o número já está no cabeçalho, e a linha solta criava uma folha final vazia */}
-          <RodapeDocumento empresa={empresa} />
+          <RodapeDocumento empresa={empresa} documento={`Proposta de preços Nº ${l.numero}`} />
         </div>
         <BotaoImprimir />
       </div>

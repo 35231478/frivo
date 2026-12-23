@@ -135,6 +135,16 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     expect(semFiltro.map((m: any) => m.id).sort()).toEqual(["m2", "m3", "m4", "m8"]);
   });
 
+  it("situacao=aberto: a lista traz exatamente as faturas que o card conta, com a pesquisa; sem ela, não vem", async () => {
+    expect((await carregar()).emAberto).toBeUndefined();
+    const { emAberto, resumo } = await carregar({ situacao: "aberto" });
+    expect(emAberto!.linhas.map((m) => m.id)).toEqual(["m8", "m2"]);
+    expect([emAberto!.total, emAberto!.linhas.reduce((s, m) => s + m.valor, 0)]).toEqual([resumo.aberto.q, resumo.aberto.v]);
+    expect((await carregar({ situacao: "aberto", q: "0010" })).emAberto!.linhas.map((m) => m.id)).toEqual(["m2"]);
+    expect((await carregar({ situacao: "aberto", q: "%" })).emAberto!.linhas).toEqual([]);
+    expect((await carregar({ situacao: "aberto", mes: "2026-09" })).emAberto!.linhas.map((m) => m.id)).toEqual(["m6"]);
+  });
+
   it("‹ mês anterior / seguinte ›: setembro e novembro", async () => {
     expect(ids(await carregar({ mes: "2026-09" }))).toEqual(["nI"]);
     expect(ids(await carregar({ mes: "2026-11" }))).toEqual(["nH"]);
@@ -163,6 +173,29 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     expect(ids(await carregar({ situacao: "canceladas" }))).toEqual(["nF"]);
     expect(ids(await carregar({ ambiente: "PRODUCAO" }))).toEqual(["nG"]);
     expect(ids(await carregar({ ambiente: "HOMOLOGACAO", situacao: "transmissao" }))).toEqual(["nC"]);
+  });
+
+  it("ordem por valor (os dois lados) e por data mais antiga, com a paginação na ordem escolhida", async () => {
+    expect(ids(await carregar({ ordem: "valor" }))).toEqual(["nB", "nD", "nA", "nC", "nE", "nG"]);
+    expect(ids(await carregar({ ordem: "valor", dir: "asc" }))).toEqual(["nG", "nE", "nC", "nA", "nD", "nB"]);
+    expect(ids(await carregar({ dir: "asc" }))).toEqual(["nA", "nC", "nD", "nE", "nG", "nB"]);
+  });
+
+  it("Exportar: o CSV do filtro da tela, só da empresa da sessão; sem Fiscal = 403", async () => {
+    const { GET } = await import("@/app/api/fiscal/notas/exportar/route");
+    const exportar = async (busca = "") => { const r = await GET(new NextRequest(`http://localhost/api/fiscal/notas/exportar${busca}`)); return { status: r.status, tipo: r.headers.get("content-type"), texto: await r.text() }; };
+    const r = await exportar("?mes=2026-10&ordem=valor");
+    expect([r.status, r.tipo]).toEqual([200, "text/csv; charset=utf-8"]);
+    const linhas = r.texto.trim().split(/\r?\n/);
+    expect(linhas).toHaveLength(7); // cabeçalho + as 6 do mês
+    expect(linhas[1]).toContain("2026000150");
+    expect(linhas[1]).toContain("1450,00");
+    expect(linhas.find((l) => l.includes("Bom Preço"))).toContain("código não permitido"); // o motivo da falha vai junto
+    expect(r.texto).not.toMatch(/999,00|plugnotas/i);
+    logar(FISCAL, "e2");
+    expect((await exportar("?mes=2026-10")).texto).toContain("999,00");
+    logar(SO_MEDICOES);
+    expect((await exportar("?mes=2026-10")).status).toBe(403);
   });
 
   it("paginação no padrão (25 por página); página além do fim volta para a última", async () => {

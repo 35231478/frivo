@@ -73,6 +73,28 @@ const CLIENTE: any = {
   ativo: true, statusFinanceiro: "ADIMPLENTE", unidades: [], anexos: [], contatosCliente: [], interacoes: [], _count: { contratos: 0 },
 };
 
+describe("edição do cliente por quem só vê", () => {
+  const abrir = async (acoes: string[]) => {
+    const { ClienteForm } = await import("@/components/forms/cliente-form");
+    await montar(createElement(ClienteForm, { initialData: CLIENTE, abaInicial: "documentos" } as any), montarPermissoes({ clientes: acoes } as any));
+  };
+  const pediuExcluidos = () => chamadas.some((c) => c.url.startsWith("/api/anexos-excluidos"));
+
+  it("sem editar: não oferece enviar anexos, não pede os excluídos e trava a comunicação", async () => {
+    await abrir(["visualizar"]);
+    expect(txt(document.body)).toContain("Somente leitura");
+    expect(botao("Enviar anexos")).toBeNull();
+    expect(pediuExcluidos()).toBe(false);
+    expect($$("fieldset").some((f) => (f as HTMLFieldSetElement).disabled && f.closest("[data-aba-painel=comunicacao]"))).toBe(true);
+  });
+
+  it("com editar: envia anexos e lê os excluídos, como hoje", async () => {
+    await abrir(["visualizar", "editar"]);
+    expect(botao("Enviar anexos")).not.toBeNull();
+    expect(pediuExcluidos()).toBe(true);
+  });
+});
+
 describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
   async function ficha(consulta: boolean, permissoes: Permissoes, dados: any = CLIENTE) {
     const { ClienteForm } = await import("@/components/forms/cliente-form");
@@ -103,7 +125,7 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
       const d = $('[role="dialog"]')!;
       // IN-20 (decisão do Edione, 17/12): o cliente se inativa, como os locais e os contatos (volta pelo filtro Inativos)
       expect(txt(d)).toContain("Inativar cliente Mercado do Zé?");
-      expect(txt(d)).toContain("O cliente sai da lista e volta pelo filtro Inativos. Nada é apagado: as OS, os contratos e o histórico continuam.");
+      expect(txt(d)).toContain("O cadastro sai da lista e fica na situação Inativo. Nada é apagado: as OS, os contratos e o histórico continuam.");
       expect(txt(d)).not.toMatch(/rquiv/);
       expect(txt($("[data-avisos]"))).toContain("Tem 1 contrato ativo (CT-L4-001)");
       // o modal vai para o <body> (portal): dentro do cabeçalho com desfoque da ficha, ele ficava preso

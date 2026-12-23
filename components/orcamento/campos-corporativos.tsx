@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Check, ChevronDown } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
@@ -113,6 +113,8 @@ export function NormasCampo({ valor, onChange }: { valor: string[]; onChange: (v
  */
 export function FormaPagamentoCampo({ valor, onChange, id }: { valor: string; onChange: (texto: string) => void; id?: string }) {
   const [escolha, setEscolha] = useState<EscolhaPagamento>(() => lerFormaPagamento(valor));
+  // O texto mudou por fora (a Condição de pagamento ajusta o "Parcelado no boleto"): a escolha acompanha
+  useEffect(() => { setEscolha((e) => (textoFormaPagamento(e) === valor.trim() ? e : lerFormaPagamento(valor))); }, [valor]);
   // VO-28: o foco vai ao texto livre só quando a pessoa escolhe "Outro". Ao abrir um orçamento que já tem o
   // texto, a tela não pula para o fim do formulário.
   const [escolheuOutro, setEscolheuOutro] = useState(false);

@@ -8,7 +8,7 @@
  * (ou entrada sem página) quebra o teste.
  */
 export const PAGINAS_DO_PAINEL: readonly string[] = [
-  "/admin/assinaturas", "/admin/empresas", "/admin/empresas/encerramentos", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/atividades-do-dia", "/calendario",
+  "/admin/assinaturas", "/admin/empresas", "/admin/empresas/encerramentos", "/admin/empresas/guarda", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/atividades-do-dia", "/calendario",
   "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/fornecedor/[id]", "/clientes/novo",
   "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
   "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo", "/compras/recorrentes",
@@ -23,7 +23,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/configuracoes/retornos", "/configuracoes/servicos", "/configuracoes/tabelas-preco", "/configuracoes/termos", "/configuracoes/tipos-equipamento",
   "/configuracoes/tipos-os", "/configuracoes/usuarios", "/configuracoes/whatsapp",
   "/contratos", "/contratos/[id]", "/contratos/[id]/editar", "/contratos/novo", "/contratos/reajustes", "/contratos/relatorio",
-  "/conversas", "/dashboard",
+  "/compartilhar", "/conversas", "/dashboard",
   "/desempenho", "/desempenho/colaborador/[id]", "/desempenho/configuracao", "/desempenho/fechamento",
   "/desempenho/premiacoes", "/desempenho/revisao",
   "/documentacao-equipe", "/documentacao-equipe/novo", "/documentos-empresa",
@@ -46,7 +46,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/novo",
   "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",
   "/notificacoes", "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
-  "/qrcodes", "/qrcodes/imprimir", "/recentes", "/retornos", "/retornos/confirmar","/sem-permissao",
+  "/qrcodes", "/qrcodes/imprimir", "/recentes", "/relatorios", "/retornos", "/retornos/confirmar","/sem-permissao",
   "/tecnicos", "/tecnicos/[id]/editar", "/tecnicos/novo",
   "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo", "/veiculos/viagens",
 ];

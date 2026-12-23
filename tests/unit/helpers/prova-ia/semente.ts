@@ -58,6 +58,8 @@ export async function semear(prisma: any) {
     { id: "t5", empresaId: "e1", nome: "Joaquim Neto", cpf: "5", telefone: "5", email: "joaquim@gelobom.exemplo", ativo: false },
     { id: "tx", empresaId: "e2", nome: "Técnico SIGILOSO", cpf: "9", telefone: "9", email: "tx@frionorte.exemplo" },
   ] });
+  // O tipo de OS é obrigatório ao abrir uma OS: com um só tipo cadastrado, a proposta já vem com ele
+  await prisma.tipoOs.create({ data: { id: "tp1", empresaId: "e1", nome: "Corretiva", colaboradoresCompetentes: { connect: ["t1", "t2", "t3", "t4"].map((id) => ({ id })) } } });
 
   await prisma.cliente.createMany({ data: [
     { id: "c1", empresaId: "e1", nome: "Hospital Santa Clara", cpfCnpj: "11222333000181", telefone: TELEFONE_HOSPITAL, email: "compras@santaclara.exemplo" },

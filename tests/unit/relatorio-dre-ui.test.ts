@@ -68,6 +68,13 @@ describe("DRE: a tela", () => {
     expect($("[data-voltar-relatorios]")!.getAttribute("href")).toBe("/financeiro/relatorios");
   });
 
+  it("ano sem lançamento: sem grupo para abrir, o menu Expandir/Recolher não aparece (robô: clique sem efeito)", async () => {
+    const vazio = montarDre({ ano: 2019, categorias: CATEGORIAS, movimentos: [] });
+    await montar({ ano: 2019, linhas: vazio.linhas, receitaBruta: vazio.receitaBruta, quantidade: vazio.quantidade });
+    expect($$("[data-secao-dre]").length).toBeGreaterThan(0);
+    expect($('[data-expandir="menu"]')).toBeNull();
+  });
+
   it("a seção abre os grupos e o grupo abre as categorias; Expandir tudo e Recolher tudo", async () => {
     await montar();
     expect($$("[data-grupo-dre]")).toHaveLength(0);

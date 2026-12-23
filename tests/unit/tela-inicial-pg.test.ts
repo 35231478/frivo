@@ -106,6 +106,8 @@ describe.skipIf(!URL_PG)("tela inicial (PostgreSQL real)", () => {
 
     it("QA-05: empresa começando (sem OS, implantação aberta) leva quem configura à Implantação; os outros e a escolha pessoal seguem", async () => {
       await prisma.ordemServico.delete({ where: { id: "os-e1" } });
+      // Criada antes dos Primeiros passos (lib/implantacao/primeiros-passos): a Implantação, como sempre foi
+      await prisma.empresa.update({ where: { id: "e1" }, data: { criadoEm: new Date("2026-06-01T12:00:00Z") } });
       try {
         como("admin1"); expect(await inicio()).toBe(HREF_IMPLANTACAO);
         // quem não configura a empresa não tem o que fazer na Implantação: a tela inicial de sempre
@@ -114,6 +116,13 @@ describe.skipIf(!URL_PG)("tela inicial (PostgreSQL real)", () => {
         // a escolha pessoal vale mais
         await prisma.preferenciaUsuario.create({ data: { usuarioId: "admin1", chave: "inicio", valor: { escritorio: "ordens" } } });
         como("admin1"); expect(await inicio()).toBe("/ordens");
+        await prisma.preferenciaUsuario.deleteMany();
+        // empresa criada agora: o Início, com os Primeiros passos; quem os fecha volta à tela inicial de sempre
+        await prisma.empresa.update({ where: { id: "e1" }, data: { criadoEm: new Date("2026-12-24T12:00:00Z") } });
+        como("admin1"); expect(await inicio()).toBe("/dashboard");
+        como("oper1"); expect(await inicio()).toBe("/calendario");
+        await prisma.preferenciaUsuario.create({ data: { usuarioId: "admin1", chave: "primeirosPassos", valor: { fechado: true } } });
+        como("admin1"); expect(await inicio()).toBe("/calendario");
         // a outra empresa (com OS) não muda
         como("admin2"); expect(await inicio()).toBe("/calendario");
       } finally {

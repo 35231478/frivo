@@ -92,7 +92,7 @@ describe("b) satisfação = média do aceite das OS", () => {
   it("a coluna mostra a média do aceite de cada cliente e não ordena pelo campo manual antigo", () => {
     expect(fonte("lib/listas/ordenacao.ts")).not.toContain("satisfacao");
     const lista = fonte("app/(dashboard)/clientes/page.tsx");
-    expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150 }');
+    expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150, oculta: true }');
     // PJ4.2 (decisão 14): com o usuário (o "Ver só os próprios" em OS conta só as OS dele)
     // (na 2ª onda da abertura, junto com as visitas e o status financeiro: docs/performance-abertura-telas.md)
     expect(lista).toContain("const idsDaPagina = clientes.map((c) => c.id);");
@@ -236,6 +236,8 @@ describe("f) trilha do topo: o nome do registro, não o id", () => {
     expect(gerarBreadcrumb("/clientes/novo", new Map([["novo", "x"]])).map((i) => i.label)).toEqual(["Clientes e fornecedores", "Novo"]);
     // palavra sem rótulo fixo também não: só segmento com cara de id troca pelo nome
     expect(gerarBreadcrumb("/clientes/importados", new Map([["importados", "x"]])).map((i) => i.label)).toEqual(["Clientes e fornecedores", "Importados"]);
+    // código que não existe: nunca o código como nome
+    expect(gerarBreadcrumb("/ordens/os-1270").map((i) => i.label)).toEqual(["Ordens de serviço", "Detalhes"]);
   });
 
   it("as três telas informam o nome; o registro do nome é só no navegador (efeito, não render)", () => {

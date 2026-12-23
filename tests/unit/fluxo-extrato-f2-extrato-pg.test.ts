@@ -40,7 +40,7 @@ describe.skipIf(!URL_PG)("F2: o extrato da empresa (PostgreSQL real)", () => {
     ] });
     await prisma.contaBancaria.createMany({ data: [
       { id: "inter", empresaId: "e1", nome: "Inter PJ", saldoInicial: 1000, saldoInicialEm: dia("2026-11-30") },
-      { id: "itau", empresaId: "e1", nome: "Itaú", saldoInicial: 200, saldoInicialEm: dia("2026-12-01"), ativo: false },
+      { id: "itau", empresaId: "e1", nome: "Itaú", saldoInicial: 0, saldoInicialEm: dia("2026-12-01"), ativo: false },
       { id: "outra", empresaId: "e2", nome: "Conta da outra", saldoInicial: 5000, saldoInicialEm: dia("2026-11-30") },
     ] });
 
@@ -79,18 +79,20 @@ describe.skipIf(!URL_PG)("F2: o extrato da empresa (PostgreSQL real)", () => {
     await prisma?.$disconnect();
   });
 
-  it("as linhas do mês: só da empresa, sem a conta inativa e com a parcela no lugar do lançamento", async () => {
+  it("as linhas do mês: só da empresa, também da conta inativada, e com a parcela no lugar do lançamento", async () => {
     const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
     const e = await extratoDaEmpresa("e1", { mes: "2026-12" }, AGORA);
     expect(e.saldoAnterior).toBe(1000);
     expect(e.linhas.map((l) => [l.numero, l.dia, l.situacao, l.valor, l.contaBancariaId, l.parcela, l.saldo])).toEqual([
       ["CR-parcial", "2026-12-02", "RECEBIDO", 300, "inter", null, 1300],
-      ["CP-gas", "2026-12-05", "PAGO", 120, null, null, 1180],
-      ["CP-aluguel", "2026-12-12", "EM_ABERTO", 800, null, null, 380],
-      ["CR-parc", "2026-12-18", "EM_ABERTO", 450, null, "1/2", 830],
-      ["CR-parcial", "2026-12-20", "EM_ABERTO", 700, "inter", null, 1530],
+      // Recebido na conta que foi inativada depois: continua no mês em que aconteceu
+      ["CR-itau", "2026-12-04", "RECEBIDO", 100, "itau", null, 1400],
+      ["CP-gas", "2026-12-05", "PAGO", 120, null, null, 1280],
+      ["CP-aluguel", "2026-12-12", "EM_ABERTO", 800, null, null, 480],
+      ["CR-parc", "2026-12-18", "EM_ABERTO", 450, null, "1/2", 930],
+      ["CR-parcial", "2026-12-20", "EM_ABERTO", 700, "inter", null, 1630],
     ]);
-    expect(e.totais.total).toEqual({ v: 530, q: 5 });
+    expect(e.totais.total).toEqual({ v: 630, q: 6 });
     // Os cards seguem os filtros (menos o próprio card): só as despesas dão −920 em 2 lançamentos
     const despesas = await extratoDaEmpresa("e1", { mes: "2026-12", tipo: "DESPESA" }, AGORA);
     expect(despesas.totais.receitasEmAberto).toEqual({ v: 0, q: 0 });
@@ -116,7 +118,9 @@ describe.skipIf(!URL_PG)("F2: o extrato da empresa (PostgreSQL real)", () => {
     const { entraNoSaldo } = await import("@/lib/financeiro/extrato");
     const aberto = e.linhas.filter((l) => !l.realizada && entraNoSaldo(l)).reduce((t, l) => t + (l.tipo === "ENTRADA" ? l.valor : -l.valor), 0);
     const s = await saldosDaEmpresa("e1", AGORA);
-    expect(Math.round((e.saldoFinal - aberto) * 100)).toBe(Math.round(s.total * 100));
+    // A conta inativada aqui ficou com 100,00 (dado antigo: hoje ela só se inativa com saldo zero, D-15)
+    expect(s.porConta.get("itau")).toBe(100);
+    expect(Math.round((e.saldoFinal - aberto - 100) * 100)).toBe(Math.round(s.total * 100));
   });
 
   it("a outra empresa vê só o dela", async () => {
@@ -147,6 +151,7 @@ describe.skipIf(!URL_PG)("F2: o extrato da empresa (PostgreSQL real)", () => {
     await marcarDadosDoLancamento("e1", e.linhas);
     expect(e.linhas.map((l) => [l.numero, l.lancamento?.forma, l.lancamento?.origem, l.lancamento?.previsao, l.lancamento?.agendado, l.lancamento?.recorrente])).toEqual([
       ["CR-parcial", "PIX", "MANUAL", "2026-12-22", false, false],
+      ["CR-itau", null, "MANUAL", null, false, false],
       // O pagamento feito não é mais agendamento, mesmo com a conta marcada antes
       ["CP-gas", null, "MANUAL", null, false, false],
       ["CP-aluguel", "BOLETO", "MANUAL", null, true, false],

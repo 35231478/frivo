@@ -35,7 +35,7 @@ export type TipoAcao =
 
 /** Para onde a ação leva: o painel de Atividades, uma aba, um bloco da tela, o painel Conferir (parte 5c) ou um botão próprio */
 export type DestinoAcao =
-  | { tipo: "painel"; /** Falta a data da atividade que já existe */ agendar?: true } | { tipo: "aba"; aba: string } | { tipo: "bloco"; bloco: "adicionais" | "aceite" } | { tipo: "conferir" } | { tipo: "botao" };
+  | { tipo: "painel"; /** Falta a data da atividade que já existe */ agendar?: true; /** Falta a primeira atividade: abre o formulário da nova */ nova?: true } | { tipo: "aba"; aba: string } | { tipo: "bloco"; bloco: "adicionais" | "aceite" } | { tipo: "conferir" } | { tipo: "botao" };
 
 export interface ProximaAcao {
   tipo: TipoAcao;
@@ -68,6 +68,8 @@ export interface EntradaProximaAcao {
   contrato: boolean;
   /** Concluída sem nada a cobrar (QA-04): não oferece faturar */
   nadaACobrar: boolean;
+  /** O valor inteiro já está em fatura (lib/faturamento/fatura › tudoFaturado): conferir não oferece faturar */
+  jaFaturada?: boolean;
 }
 
 /** Pendências que a frase da situação já diz (não repetem em "Também falta") */
@@ -78,7 +80,7 @@ function acaoDaPendencia(p: Pendencia, e: EntradaProximaAcao, c: Capacidades): P
   const consumir = c.editar || c.concluir;
   switch (p.chave) {
     case "sem-atividade": case "sem-data":
-      return operar ? { tipo: "agendar", rotulo: "Agendar visita", destino: { tipo: "painel", ...(p.chave === "sem-data" ? { agendar: true as const } : {}) }, pendencia: p.chave } : null;
+      return operar ? { tipo: "agendar", rotulo: "Agendar visita", destino: { tipo: "painel", ...(p.chave === "sem-data" ? { agendar: true as const } : { nova: true as const }) }, pendencia: p.chave } : null;
     case "sem-executor":
       return operar ? { tipo: "definir-executor", rotulo: "Definir quem executa", destino: { tipo: "painel" }, pendencia: p.chave } : null;
     case "adicional": {

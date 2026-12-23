@@ -54,7 +54,7 @@ export interface RegistroHistorico { id: string; acao: AcaoCliente; quem: string
 /** Do mais novo para o mais antigo. O local de antes do histórico mostra a criação pela data do cadastro, sem autor */
 export async function historicoDoLocal(empresaId: string, local: { id: string; criadoEm: Date }): Promise<RegistroHistorico[]> {
   const linhas = await prisma.unidadeAlteracao.findMany({
-    where: { unidadeId: local.id, empresaId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 500,
+    where: { unidadeId: local.id, empresaId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     select: { id: true, acao: true, usuarioNome: true, alteracoes: true, criadoEm: true },
   }).catch((e) => { if (semTabela(e)) return []; throw e; });
   const registros: RegistroHistorico[] = linhas.map((l) => ({

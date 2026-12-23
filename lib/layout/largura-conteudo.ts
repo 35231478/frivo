@@ -24,7 +24,7 @@ const UM_SEGMENTO_LIMITADO = new Set(["dashboard", "perfil", "configuracoes", "i
  * em SUBROTAS_LIMITADAS, para uma tela nova não cair no lado errado sem ninguém decidir.
  */
 export const SUBROTAS_LISTA = new Set([
-  "admin/assinaturas", "admin/empresas", "admin/empresas/encerramentos", "admin/rotinas",
+  "admin/assinaturas", "admin/empresas", "admin/empresas/encerramentos", "admin/empresas/guarda", "admin/rotinas",
   "compras/pedidos", "compras/recorrentes",
   "contratos/reajustes", "contratos/relatorio",
   "desempenho/fechamento", "desempenho/premiacoes", "desempenho/revisao",

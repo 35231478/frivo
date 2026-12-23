@@ -35,5 +35,5 @@ demonstração. Conferir quatro pontos: a página não rola para o lado, nenhum 
 rodapé, e o voltar do aparelho fecha a camada de cima. O que ficar diferente do computador entra em
 `docs/financeiro/diferencas-celular.md`.
 
-**Ordenar** e **Selecionar a página** entram na `TabelaPro` pelo PR App do gestor no celular (5). As telas que já usam a
-`TabelaPro` recebem os dois sem mudar nada.
+**Ordenar** e **Selecionar a página** vêm da `TabelaPro`, sem mudar a tela. Se os cartões ficam fora dela, pôr
+`<LugarBarraCartoes tela="…" />` acima dos cartões, com o mesmo nome de `tela` da tabela.

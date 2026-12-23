@@ -32,7 +32,7 @@ Esses cartões abrem a própria página, não a gaveta. Nessas telas, o item Con
 
 Na ordem do Conta Azul:
 1. Painel
-2. Contas a receber
+2. Contas a receber (e, desde 23/12, Inadimplentes logo abaixo)
 3. Contas a pagar
 4. Extrato de movimentações
 5. Fluxo de caixa

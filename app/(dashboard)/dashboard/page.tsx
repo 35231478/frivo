@@ -16,12 +16,13 @@ import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { PersonalizarDashboard } from "@/components/dashboard/personalizar-dashboard";
 import { BlocoComErro } from "@/components/dashboard/ui";
-import { NovoRegistro } from "@/components/dashboard/novo-registro";
 import { SecaoAtencao, SecaoEquipe, SecaoVencimentos } from "@/components/dashboard/secoes";
 import { SecaoOperacao } from "@/components/dashboard/operacao-dia";
 import { DestaqueImplantacao } from "@/components/dashboard/destaque-implantacao";
 import { carregarImplantacao } from "@/lib/implantacao/servidor";
 import { destaqueNoPainel } from "@/lib/implantacao/etapas";
+import { PrimeirosPassos } from "@/components/dashboard/primeiros-passos";
+import { carregarPrimeirosPassos, empresaComecouAgora } from "@/lib/implantacao/primeiros-passos-servidor";
 import { SuaSemana } from "@/components/ia/sua-semana";
 import { iaNoTopo, MODULO_IA } from "@/lib/ia/ferramentas";
 import { PERGUNTAS_INICIO } from "@/lib/ia/entrada-inicio";
@@ -57,7 +58,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const pref = lerPreferencia(jar.get(COOKIE_PAINEL.operacional)?.value);
   // Implantação em destaque até 100% — só para quem configura a empresa. Se a contagem falhar, o painel segue sem ela
   const podeConfigurar = podeVer("configuracoes", "gerenciar");
-  const implantacaoP = podeConfigurar ? carregarImplantacao(user.empresaId).catch(() => null) : Promise.resolve(null);
+  // Empresa nova: os Primeiros passos (6 itens) no lugar da faixa da Implantação. Empresa que já existia: só a faixa
+  const novaP = podeConfigurar ? empresaComecouAgora(user.empresaId).catch(() => false) : Promise.resolve(false);
+  const implantacaoP = novaP.then((nova) => (podeConfigurar && !nova ? carregarImplantacao(user.empresaId).catch(() => null) : null));
+  const passosP = novaP.then((nova) => (nova ? carregarPrimeirosPassos(user).catch(() => null) : null));
   const { todos, visiveis } = aplicarPreferencia(blocosPermitidos("operacional", permissoes, user.role, desligados), pref);
   const fontesVencimento = new Set(FONTES_VENCIMENTOS.filter((m) => podeVer(m) && temModulo(m)));
   const dia = lerDia(sp.dia) ?? hojeBR();
@@ -66,9 +70,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const hoje = hojeBR();
   const verOs = podeVer("ordens");
   const operacaoDeHoje = dia === hoje && visiveis.some((b) => b.id === "operacao");
-  const [dados, implantacao, recentes, foraDoBloco] = await Promise.all([
+  const [dados, implantacao, primeirosPassos, recentes, foraDoBloco] = await Promise.all([
     carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user, fontesVencimento, dia }),
     implantacaoP,
+    passosP,
     listarRecentes(user, RECENTES_NO_INICIO).catch(() => []),
     // O "N atividades para hoje" sai do bloco Operação do dia; em outro dia ou com ele oculto, conta à parte
     verOs && !operacaoDeHoje ? atividadesDoDia(user.empresaId, user, hoje).catch(() => null) : Promise.resolve(null),
@@ -77,14 +82,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const deHoje = bloco && !("erro" in bloco) ? (bloco as DadosBloco["operacao"]).atividades : foraDoBloco;
   const comIA = iaNoTopo(!!process.env.ANTHROPIC_API_KEY, { empresaId: user.empresaId, usuarioId: user.id!, permissoes: permissoes ?? {}, role: user.role, desligados });
 
-  // O que o perfil pode criar (as mesmas exigências das telas de cadastro)
-  const podeCriar: Partial<Record<ItemNovo, boolean>> = {
-    os: podeVer("ordens", "criar"),
-    orcamento: temModulo("orcamentos") && podeVer("orcamentos", "criar"),
-    cliente: podeVer("clientes", "criar"),
-    contrato: temModulo("contratos") && podeVer("contratos", "criar"),
-  };
-  const itensNovo = NOVO_DO_PAINEL.operacional.filter((k) => podeCriar[k]);
   // A triagem é de quem edita a OS (a mesma regra da caixa de solicitações da Agenda)
   const verSolicitacoes = podeVer("ordens", "editar") || podeVer("ordens", "excluir");
   const verCalendario = temModulo("calendario") && podeVer("calendario") && podeVer("ordens");
@@ -110,6 +107,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <ConviteNotificacoes />
         {destaqueNoPainel(podeConfigurar, implantacao?.progresso) && <DestaqueImplantacao progresso={implantacao!.progresso} />}
       </div>
+      {primeirosPassos && <PrimeirosPassos dados={primeirosPassos} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
@@ -123,7 +121,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               ocultosIniciais={pref.ocultos.filter((id) => todos.some((b) => b.id === id))}
             />
           )}
-          <NovoRegistro itens={itensNovo} />
         </div>
       </div>
 

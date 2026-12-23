@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { contarCobertos, dataISO, efeitoDoContrato } from "@/lib/pmoc";
 import { registrarHistorico, tokenDoPlano } from "@/lib/pmoc-documento-server";
 import { impressaoDoConteudo, SEM_ASSINATURA, type AssinaturaDoPlano } from "@/lib/pmoc-assinatura";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 const SELECT_CONTEUDO = {
   id: true, dataInicio: true, dataExpiracao: true, rtNome: true, rtCrea: true, artNumero: true, descricao: true,
@@ -115,7 +116,7 @@ export async function pedidoPeloToken(token: string): Promise<PedidoDeAssinatura
   const l = await lerPedido(token);
   if (!l || !l.planos.length) return null;
   return {
-    empresaId: l.a.empresaId, clienteId: l.a.contrato.clienteId, clienteNome: l.a.contrato.cliente.nomeFantasia ?? l.a.contrato.cliente.nome, contratoNumero: l.a.contrato.numero, enviadoEm: l.a.enviadoEm,
+    empresaId: l.a.empresaId, clienteId: l.a.contrato.clienteId, clienteNome: nomeExibido(l.a.contrato.cliente), contratoNumero: l.a.contrato.numero, enviadoEm: l.a.enviadoEm,
     assinado: l.a.assinadoEm ? { nome: l.a.nome ?? "", em: l.a.assinadoEm } : null, versao: l.versao,
     planos: l.planos.map((p) => ({ id: p.id, nome: p.nome, local: p.unidade.nome, equipamentos: contarCobertos(p.equipamentos.map((e) => e.equipamento), l.a.contrato.clienteId), dataInicio: p.dataInicio, dataExpiracao: p.dataExpiracao, rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, token: p.tokenPublico })),
   };

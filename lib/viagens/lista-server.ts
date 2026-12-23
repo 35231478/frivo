@@ -16,7 +16,7 @@ export interface Viagem {
   veiculoId: string | null; veiculo: string | null; tecnico: string | null;
 }
 
-/** Acima disto o período é grande demais para uma tela: as mais recentes ficam */
+/** Acima disto o período é grande demais para uma tela: ficam as mais recentes, e a tela avisa. A planilha leva todas */
 const MAX_VIAGENS = 5000;
 /** Chegada muito depois da saída é toque esquecido, não viagem: a duração fica vazia */
 const MAX_MINUTOS = 12 * 60;
@@ -39,7 +39,7 @@ export async function carregarViagens(empresaId: string, quem: QuemVe, sp: Param
         ...(periodo.gte || periodo.lt ? { registradoEm: { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) } } : {}),
         atividade: { ordemServico: comEscopo({ empresaId }, filtroOrdens(quem)) },
       },
-      orderBy: [{ registradoEm: "desc" }, { id: "desc" }], take: MAX_VIAGENS,
+      orderBy: [{ registradoEm: "desc" }, { id: "desc" }], ...(tudo ? {} : { take: MAX_VIAGENS }),
       select: {
         id: true, dia: true, registradoEm: true,
         atividade: { select: {
@@ -72,5 +72,5 @@ export async function carregarViagens(empresaId: string, quem: QuemVe, sp: Param
   }).filter((v) => !veiculoId || v.veiculoId === veiculoId);
   const pagina = paginaValida(pedida, porPagina, todas.length);
   const { skip, take } = janela(pagina, porPagina);
-  return { viagens: tudo ? todas : todas.slice(skip, skip + take), total: todas.length, pagina, porPagina, veiculos: veiculos.map((v) => ({ valor: v.id, nome: nomeVeiculo(v) })) };
+  return { viagens: tudo ? todas : todas.slice(skip, skip + take), total: todas.length, limite: !tudo && saidas.length >= MAX_VIAGENS ? MAX_VIAGENS : null, pagina, porPagina, veiculos: veiculos.map((v) => ({ valor: v.id, nome: nomeVeiculo(v) })) };
 }

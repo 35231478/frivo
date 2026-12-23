@@ -2,6 +2,7 @@ import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { NextRequest, NextResponse } from "next/server";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { aplicarVariaveis, whatsappLink } from "@/lib/utils";
 import { linkDaOsNoServidor, urlDoLink } from "@/lib/os/compartilhar-server";
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       const link = !doCliente ? `${origin}/ordens/${prazo.ordemServico.id}` : doCliente.tipo === "nenhum" ? "" : urlDoLink(origin, doCliente);
       const vars: Record<string, string> = {
         os_numero: prazo.ordemServico.numero,
-        cliente_nome: cliente.nomeFantasia ?? cliente.nome,
+        cliente_nome: nomeExibido(cliente),
         produto_nome: "",
         prazo_etapa: proxima.nome,
         link,

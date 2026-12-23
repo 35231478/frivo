@@ -51,7 +51,7 @@ describe("as opções e os lugares existem de verdade", () => {
   });
   it("cada tela diz onde vale (menos as que são um serviço, não uma regra), e cada link abre uma página", () => {
     const semLugar = ITENS_CONFIGURACOES.filter((i) => !i.pagina && !ONDE_VALE[i.id]).map((i) => i.id).sort();
-    expect(semLugar).toEqual(["encerrar-conta", "exportar-dados", "frivo-ia", "implantacao"]);
+    expect(semLugar).toEqual(["encerrar-conta", "exportar-dados", "frivo-ia", "implantacao", "importar-dados"]);
     for (const l of Object.values(ONDE_VALE).flat()) if (l.href) expect(existsSync(path.join(raiz, "app/(dashboard)", l.href, "page.tsx")), l.href).toBe(true);
   });
   it("todo interruptor explica o efeito antes de ligar (na ⓘ ou na linha de baixo)", () => {

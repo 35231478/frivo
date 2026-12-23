@@ -1,0 +1,53 @@
+# Playwright da CI. O passo levava 1 minuto e, em noites ruins, até 32: os navegadores baixavam em 10 s, e o tempo ia
+# nos 140 MB de pacotes do Ubuntu que eles pedem, com o espelho da Azure a 80 kB/s (rodada de 23/12/2026).
+# Por isso os DOIS ficam em cache, cada tentativa tem limite de 5 minutos e a segunda troca de espelho (instalar.sh).
+name: Playwright (navegadores e pacotes em cache)
+description: Instala o Playwright, os navegadores e os pacotes do sistema, com cache, limite de tempo e nova tentativa.
+inputs:
+  versao:
+    description: versão do Playwright (também é a chave do cache)
+    default: "1.63.0"
+  navegadores:
+    description: chromium, webkit (separados por espaço)
+    default: chromium
+  pacotes:
+    description: pacotes do Ubuntu a mais (separados por espaço)
+    default: ""
+runs:
+  using: composite
+  steps:
+    - id: mes
+      shell: bash
+      run: echo "mes=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+    - id: nav
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ inputs.versao }}-${{ runner.os }}-${{ env.ImageOS }}-${{ inputs.navegadores }}
+    # os pacotes mudam de versão no Ubuntu: guarda de novo a cada mês, e no meio do mês baixa só o que mudou
+    - id: apt
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/pacotes-apt
+        key: playwright-apt-${{ inputs.versao }}-${{ runner.os }}-${{ env.ImageOS }}-${{ inputs.navegadores }}-${{ steps.mes.outputs.mes }}
+        restore-keys: |
+          playwright-apt-${{ inputs.versao }}-${{ runner.os }}-${{ env.ImageOS }}-${{ inputs.navegadores }}-
+    - shell: bash
+      env:
+        VERSAO: ${{ inputs.versao }}
+        NAVEGADORES: ${{ inputs.navegadores }}
+        PACOTES: ${{ inputs.pacotes }}
+      run: bash .github/actions/playwright/instalar.sh
+    # Só fora de PR: o cache guardado num PR só serve para ele mesmo; o da master serve para todos
+    - if: github.event_name != 'pull_request' && steps.nav.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      continue-on-error: true # outro job da mesma rodada pode estar guardando a mesma chave
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.nav.outputs.cache-primary-key }}
+    - if: github.event_name != 'pull_request' && steps.apt.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      continue-on-error: true
+      with:
+        path: ~/pacotes-apt
+        key: ${{ steps.apt.outputs.cache-primary-key }}

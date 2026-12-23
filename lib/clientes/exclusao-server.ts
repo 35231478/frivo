@@ -9,17 +9,22 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /** Partes do próprio cadastro: saem junto com o cliente (não são histórico) */
-const PARTES_DO_CLIENTE = new Set(["ClienteAlteracao", "ContatoCliente", "ComunicacaoPreferencia", "AnexoCliente", "Unidade", "Fornecedor"]);
+const PARTES_DO_CLIENTE = new Set(["ClienteAlteracao", "ContatoCliente", "ComunicacaoPreferencia", "AnexoCliente", "Unidade", "Fornecedor", "ClienteMarcadorVinculo"]);
 const PARTES_DO_LOCAL = new Set(["ContatoClienteLocal", "UnidadeAnexo", "UnidadeAlteracao"]);
+/** Os anexos saem junto; as contas, compras, notas e regras aprendidas são histórico do fornecedor */
+const PARTES_DO_FORNECEDOR = new Set(["FornecedorAnexo"]);
 
 const ROTULOS: Record<string, string> = {
   OrdemServico: "ordens de serviço", Orcamento: "orçamentos", Contrato: "contratos", ContratoUnidade: "contratos", Medicao: "faturas",
   ContaReceber: "contas a receber", ContaReceberRecorrencia: "cobranças recorrentes", NotaFiscal: "notas fiscais", Pmoc: "PMOC",
   PmocOcorrencia: "ocorrências", Equipamento: "equipamentos", PedidoCliente: "pedidos do cliente", Projeto: "projetos", Art: "ARTs",
   ArtItem: "ARTs", DocumentacaoEnvio: "envios de documentação", InteracaoCliente: "atendimentos", WhatsappConversa: "conversas de WhatsApp",
-  RetornoProgramado: "retornos programados", LaudoQualidadeAr: "laudos", ConciliacaoAutomacao: "regras de conciliação",
+  RetornoProgramado: "retornos programados", ContaPagar: "contas a pagar", ContaPagarRecorrencia: "despesas recorrentes", PedidoCompraInterno: "pedidos de compra",
+  CotacaoCompra: "cotações", PedidoCompraRecorrencia: "compras recorrentes", NotaCompra: "notas de compra", NotaRecebida: "notas recebidas",
+  DeParaProdutoFornecedor: "produtos ligados às notas dele", LaudoQualidadeAr: "laudos", ConciliacaoAutomacao: "regras de conciliação",
 };
 export const rotuloHistorico = (modelo: string) => ROTULOS[modelo] ?? "outros registros";
 
@@ -36,8 +41,10 @@ function referenciasA(alvo: string, partes: ReadonlySet<string>): Referencia[] {
   }
   return refs;
 }
-let cache: { cliente: Referencia[]; local: Referencia[] } | null = null;
-const referencias = () => (cache ??= { cliente: referenciasA("Cliente", PARTES_DO_CLIENTE), local: referenciasA("Unidade", PARTES_DO_LOCAL) });
+let cache: { cliente: Referencia[]; local: Referencia[]; fornecedor: Referencia[] } | null = null;
+const referencias = () => (cache ??= {
+  cliente: referenciasA("Cliente", PARTES_DO_CLIENTE), local: referenciasA("Unidade", PARTES_DO_LOCAL), fornecedor: referenciasA("Fornecedor", PARTES_DO_FORNECEDOR),
+});
 const q = (nome: string) => `"${nome.replace(/"/g, "")}"`;
 
 type Leitor = Pick<typeof prisma, "$queryRawUnsafe">;
@@ -105,6 +112,30 @@ export async function excluirCliente(empresaId: string, id: string): Promise<Res
     await tx.anexoCliente.deleteMany({ where: { clienteId: id, empresaId } });
     await tx.fornecedor.updateMany({ where: { clienteId: id, empresaId }, data: { clienteId: null } });
     await tx.cliente.delete({ where: { id } });
-    return { ok: true as const, nome: c.nomeFantasia ?? c.nome };
+    return { ok: true as const, nome: nomeExibido(c) };
+  });
+}
+
+/** O histórico de quem é só fornecedor: os tipos de registro que apontam para ele ("contas a pagar", "notas de compra"…) */
+export async function historicoDoFornecedor(id: string, db: Leitor = prisma): Promise<string[]> {
+  const partes = referencias().fornecedor.map((r) => `SELECT '${r.modelo}' AS modelo FROM ${q(r.tabela)} t WHERE t.${q(r.coluna)} = $1`);
+  const linhas = await db.$queryRawUnsafe<{ modelo: string }[]>(`SELECT DISTINCT modelo FROM (${partes.join(" UNION ALL ")}) h`, id);
+  return [...new Set(linhas.map((l) => rotuloHistorico(l.modelo)))];
+}
+
+/**
+ * Exclui de vez quem existe só como fornecedor (sem cliente ligado) e não tem nenhum histórico; os anexos saem junto.
+ * Ligado a um cliente, quem se exclui é o cadastro do cliente: aqui é "não encontrado".
+ */
+export async function excluirFornecedorAvulso(empresaId: string, id: string): Promise<ResultadoExclusao> {
+  return prisma.$transaction(async (tx) => {
+    const f = await tx.fornecedor.findFirst({ where: { id, empresaId, clienteId: null }, select: { id: true, nome: true } });
+    if (!f) return { ok: false as const, status: 404 as const, erro: "Cadastro não encontrado." };
+    const historico = await historicoDoFornecedor(id, tx);
+    if (historico.length) {
+      return { ok: false as const, status: 409 as const, historico, erro: `Este fornecedor tem histórico (${historico.join(", ")}): use Inativar.` };
+    }
+    await tx.fornecedor.delete({ where: { id } });
+    return { ok: true as const, nome: f.nome };
   });
 }
