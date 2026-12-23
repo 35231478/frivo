@@ -69,3 +69,20 @@ export const ENTRAM_DEPOIS_DE_CONCLUIDA: ReadonlySet<string> = new Set(["foto", 
  */
 export const esperaRecusada = (tipo: string, statusRecusada?: number | null) =>
   !NAO_ESPERAM.has(tipo) && !(statusRecusada === STATUS_JA_CONCLUIDA && ENTRAM_DEPOIS_DE_CONCLUIDA.has(tipo));
+
+/**
+ * Um dia inteiro (23/12) — a FALHA PASSAGEIRA (o servidor respondeu 5xx, 408 ou 429: "tenta de novo sozinho") não é uma
+ * recusa. A situação do equipamento falhou por um instante, o "Concluir" do mesmo envio entrou e, na 2ª tentativa, a
+ * situação foi recusada porque a atividade já estava concluída: o que o técnico registrou se perdia. Enquanto uma destas
+ * espera a nova tentativa, o que FECHA a atividade espera também. A mesma regra no aparelho (a fila) e no servidor (o lote).
+ */
+export const FECHAM_ATIVIDADE: ReadonlySet<string> = new Set(["concluir", "naoConcluida"]);
+/** Não travam a atividade quando recusadas (NAO_TRAVAM), mas o servidor não as aceita depois de concluída */
+export const PERDEM_DEPOIS_DE_CONCLUIDA: ReadonlySet<string> = new Set([
+  "situacaoEquipamento", "audioSituacao", "iniciarLimpeza", "gravarSerie", "fotoCadastroEquipamento", "corrigirEquipamento", "ligarExterna", "fotoExterna",
+  "desfazerCadastroEquipamento", "desvincularEquipamento", "presentes",
+]);
+export const falhaPassageira = (status: number) => status >= 500 || status === 408 || status === 429;
+export const seguraOFechamento = (tipo: string, status: number) => PERDEM_DEPOIS_DE_CONCLUIDA.has(tipo) && falhaPassageira(status);
+/** Falhou tantas vezes seguidas: vira recusada (com "Tentar de novo" na Sincronização) e para de segurar o Concluir */
+export const MAX_TENTATIVAS_SEGURANDO = 8;

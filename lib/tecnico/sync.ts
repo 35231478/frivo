@@ -44,7 +44,7 @@ import { materialRemoverSchema, materialSchema } from "@/lib/tecnico/materiais";
 import { gravarMaterial, removerMaterial } from "@/lib/execucao/materiais-campo";
 import { comentarioSchema } from "@/lib/tecnico/comentarios";
 import { comentarDoApp, comentarSemOsDoApp, corrigirEquipamentoDaFoto, ondeTecnicoVe } from "@/lib/execucao/comentarios";
-import { ENTRAM_DEPOIS_DE_CONCLUIDA, NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada } from "@/lib/tecnico/offline/trava";
+import { ENTRAM_DEPOIS_DE_CONCLUIDA, FECHAM_ATIVIDADE, NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada, seguraOFechamento } from "@/lib/tecnico/offline/trava";
 import { concluirSemEquipamento } from "@/lib/execucao/concluir-sem-equipamento";
 import { motivoSemEquipamentoSchema } from "@/lib/os/sem-equipamento";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
@@ -469,6 +469,8 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
   // A situação do equipamento recusada não trava a atividade (NAO_TRAVAM), mas a seguinte DO MESMO equipamento espera
   // por ela: as escolhas do técnico valem na ordem em que ele tocou
   const situacaoFalhou = new Set<string>();
+  // Um dia inteiro (23/12): falhou agora e volta sozinha, mas não entra depois de concluída: o Concluir espera por ela
+  const seguraFechamento = new Set<string>();
   const ids = operacoes.map((o) => (o && typeof o === "object" && typeof (o as { id?: unknown }).id === "string" ? (o as { id: string }).id : "")).filter(Boolean);
   const jaFeitas = new Map((await prisma.syncOperacao.findMany({
     where: { id: { in: ids } }, select: { id: true, empresaId: true, usuarioId: true, resultado: true },
@@ -496,6 +498,11 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
       }
       continue;
     }
+    if (FECHAM_ATIVIDADE.has(op.tipo) && seguraFechamento.has(op.atividadeId)) {
+      travadas.add(op.atividadeId); // e a assinatura, que vem depois do Concluir, espera por ele
+      resultados.push({ id: op.id, ok: false, status: 0, erro: MSG_ADIADA, adiada: true });
+      continue;
+    }
     const chaveSituacao = op.tipo === "situacaoEquipamento" ? `${op.atividadeId}:${op.equipamentoId}` : null;
     if ((travadas.has(op.atividadeId) && esperaRecusada(op.tipo)) || (concluidas.has(op.atividadeId) && esperaRecusada(op.tipo, STATUS_JA_CONCLUIDA))
       || (chaveSituacao && situacaoFalhou.has(chaveSituacao))) {
@@ -521,6 +528,7 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
       // A mensagem do chat e o QR recusados não seguram o resto da atividade (o mesmo do aparelho: NAO_TRAVAM)
       if (!NAO_TRAVAM.has(op.tipo)) (r.status === STATUS_JA_CONCLUIDA ? concluidas : travadas).add(op.atividadeId);
       if (chaveSituacao) situacaoFalhou.add(chaveSituacao);
+      if (seguraOFechamento(op.tipo, r.status)) seguraFechamento.add(op.atividadeId);
       resultados.push({ id: op.id, ok: false, status: r.status, erro: r.erro, ...(r.extra && { extra: json(r.extra) }) });
     }
   }
