@@ -18,7 +18,7 @@ export interface GrupoDreProprio { id: string; secao: SecaoDre; nome: string; or
 
 export const MSG_GRUPOS_DRE = {
   nomeRepetido: "Já existe um grupo com este nome nesta linha da DRE.",
-  naoEncontrado: "Grupo da DRE não encontrado.",
+  naoEncontrado: "Grupo da DRE não encontrado. Atualize a página.",
   categoriaInvalida: "Escolha só categorias do plano da empresa (não os grupos do plano).",
 } as const;
 

@@ -45,7 +45,7 @@ async function porContrato(empresaId: string, ids: readonly string[], fazer: (id
   for (const id of new Set(ids)) {
     try { await fazer(id); r.feitos++; } catch (e) {
       if (!(e instanceof ErroReajuste)) console.error("[reajuste] preparo", id, e);
-      r.falhas.push({ numero: numeros.get(id) ?? "Contrato", erro: e instanceof ErroReajuste ? e.message : "Não foi possível concluir." });
+      r.falhas.push({ numero: numeros.get(id) ?? "Contrato", erro: e instanceof ErroReajuste ? e.message : "Não foi possível concluir. Tente de novo." });
     }
   }
   return r;

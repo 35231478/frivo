@@ -272,7 +272,7 @@ describe("ordenar pelo cabeçalho", () => {
     expect(nav.sp.get("ordem")).toBe("valorPadrao");
     expect(nav.sp.get("dir")).toBeNull();
     expect(ultimo().searchParams.get("ordem")).toBe("valorPadrao");
-    expect($('th[aria-sort="ascending"]')?.textContent).toContain("Valor padrão");
+    expect($('th[aria-sort="ascending"]')?.textContent).toContain("Preço de venda");
     await clicar($('[data-ordenar="valorPadrao"]'));
     expect(nav.sp.get("dir")).toBe("desc");
     expect(ultimo().searchParams.get("dir")).toBe("desc");

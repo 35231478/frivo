@@ -77,7 +77,7 @@ describe.skipIf(!URL_PG)("SEG-18 — quem vê o pedido do cliente (PostgreSQL re
 
   it("perfil sem OS, orçamentos nem financeiro: 403 no pedido, no anexo e nos alvos", async () => {
     comoOperador(montarPermissoes({ colaboradores: ["visualizar", "editar"], estoque: ["visualizar"] }));
-    for (const r of await leituras()) expect([r.status, r.json?.erro]).toEqual([403, "Sem permissão para ver o pedido do cliente."]);
+    for (const r of await leituras()) expect([r.status, r.json?.erro]).toEqual([403, "Sem permissão para ver o pedido do cliente. Fale com o administrador."]);
     // E também não informa, edita, confere nem libera
     expect((await chamar("pedidos-cliente/[id]", "PATCH", { id: pedidoId }, { numero: "9" })).status).toBe(403);
     expect((await chamar("pedidos-cliente/[id]/conferir", "POST", { id: pedidoId }, { acao: "confirmar" })).status).toBe(403);

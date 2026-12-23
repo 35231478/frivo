@@ -89,7 +89,7 @@ export async function listarAgendamentos(empresaId: string, quem: Quem, ligado: 
 
 async function agendamentoDaEmpresa(empresaId: string, id: string) {
   const a = await prisma.agendamentoRelatorio.findFirst({ where: { id, empresaId } });
-  if (!a) throw new ErroAgendador("Agendamento não encontrado.", 404);
+  if (!a) throw new ErroAgendador("Agendamento não encontrado. Atualize a página.", 404);
   return a;
 }
 

@@ -61,7 +61,7 @@ export async function aplicarPerfilFornecedor(empresaId: string, cliente: Client
   }
   if (fornecedorId) {
     const f = await db.fornecedor.findFirst({ where: { id: fornecedorId, empresaId }, select: { id: true, nome: true, clienteId: true } });
-    if (!f) return { acao: "recusado", motivo: "Fornecedor não encontrado." };
+    if (!f) return { acao: "recusado", motivo: "Fornecedor não encontrado. Atualize a página." };
     if (f.clienteId) return { acao: "recusado", motivo: `O fornecedor ${f.nome} já está ligado a outro cadastro.` };
     await db.fornecedor.update({ where: { id: f.id }, data: { clienteId: cliente.id, perfilFornecedor: true } });
     return { acao: "religado", fornecedorId: f.id };

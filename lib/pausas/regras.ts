@@ -94,9 +94,9 @@ export function duracaoCurta(msTotal: number): string {
  * a tela que nasce no servidor, antes de montar no navegador), só "Pausada — motivo" (QA-09: components/os/texto-pausada).
  */
 export function textoPausada(p: { motivo: string; inicio: Date | string }, agora: Date | string | number | null): string {
-  if (agora === null) return `Pausada — ${p.motivo}`;
+  if (agora === null) return `Pausada: ${p.motivo}`;
   const t = typeof agora === "number" ? agora : ms(agora);
-  return `Pausada — ${p.motivo} — há ${duracaoCurta(t - ms(p.inicio))}`;
+  return `Pausada: ${p.motivo}, há ${duracaoCurta(t - ms(p.inicio))}`;
 }
 
 /** A pausa aberta (fim nulo), se houver — a mais recente */

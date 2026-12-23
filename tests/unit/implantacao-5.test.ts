@@ -256,10 +256,10 @@ describe("tela: importações na Implantação", () => {
   });
 
   it("erro ao carregar a prévia: mostra o erro e nenhum botão de apagar", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ erro: "Importação não encontrada." }), { status: 404 })));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ erro: "Importação não encontrada. Atualize a página." }), { status: 404 })));
     await render([L()]);
     await clicar("[data-acao='ver-lote']");
-    expect($("[role='dialog'] [role='alert']")!.textContent).toBe("Importação não encontrada.");
+    expect($("[role='dialog'] [role='alert']")!.textContent).toBe("Importação não encontrada. Atualize a página.");
     expect($("[data-acao='confirmar-desfazer']")).toBeNull();
   });
 });

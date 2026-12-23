@@ -631,7 +631,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "variacaoAtributos", label: "Variações", tipo: "estruturado", grupo: GRUPO_VARIACOES },
     ],
     colunas: [
-      { key: "codigo", label: "Cód.", formato: "codigo", ordenar: "codigo" },
+      { key: "codigo", label: "SKU", formato: "codigo", ordenar: "codigo" },
       { key: "nome", label: "Nome", ordenar: "nome", larga: true },
       // Frente F (item 6): Simples, Com variação ou Variação (como o Formato do Conta Azul)
       { key: "formato", label: "Formato" },
@@ -929,7 +929,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "email", label: "E-mail", tipo: "email", placeholder: "contato@fornecedor.com.br" },
       { key: "observacoes", label: "Observações", tipo: "textarea" },
     ],
-    colunas: [{ key: "nome", label: "Fornecedor", ordenar: "nome" }, { key: "documento", label: "CNPJ / CPF", ordenar: "documento" }, { key: "contato", label: "Contato" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
+    colunas: [{ key: "nome", label: "Nome", ordenar: "nome" }, { key: "documento", label: "CNPJ / CPF", ordenar: "documento" }, { key: "contato", label: "Contato" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
     ...schemas({
       nome: nome.transform(padronizarNome), documento: documentoSchema, telefone: textoOpcional(30), email: emailOpcional, observacoes: textoOpcional(2000),
     }, { documento: null, telefone: null, email: null, observacoes: null }),
@@ -946,7 +946,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "codigo", label: "Código", placeholder: "Ex.: 10.01", ajuda: "Opcional. O código usado pela contabilidade ou pelo sistema anterior; não se repete na empresa." },
     ],
     // Como no Conta Azul: Código, Nome e Situação; o uso nas contas é do Frivo
-    colunas: [{ key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" }, { key: "nome", label: "Centro de custo", ordenar: "nome", larga: true }, { key: "situacao", label: "Situação", ordenar: "ativo", largura: 96 }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
+    colunas: [{ key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" }, { key: "nome", label: "Nome", ordenar: "nome", larga: true }, { key: "situacao", label: "Situação", ordenar: "ativo", largura: 96 }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
     // Excluir, como no CA: só o centro que nada usa, pelo ExcluirSemUso da tela (aqui, a lixeira sairia repetida na linha)
     // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts
     ...schemas({ nome: nome.max(120), codigo: textoOpcional(20) }, { codigo: null }),
@@ -1500,7 +1500,7 @@ export function camposValidacao(e: z.ZodError, def: DefCadastro): Record<string,
 /** Mensagem legível do erro de validação (campo desconhecido incluso). */
 export function mensagemValidacao(e: z.ZodError, def: DefCadastro): string {
   const i = e.issues[0];
-  if (!i) return "Dados inválidos.";
+  if (!i) return "Dados inválidos. Confira os campos e tente de novo.";
   if (i.code === "unrecognized_keys") return `Campo não permitido: ${i.keys.join(", ")}.`;
   const campo = def.campos.find((c) => c.key === i.path[0])?.label;
   return campo ? `${campo}: ${i.message}` : i.message;

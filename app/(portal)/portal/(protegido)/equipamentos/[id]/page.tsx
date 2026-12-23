@@ -18,7 +18,7 @@ import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
 import { hojeISO } from "@/lib/pmoc";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
-export const metadata: Metadata = { title: "Portal — Equipamento" };
+export const metadata: Metadata = { title: "Portal · Equipamento" };
 export const dynamic = "force-dynamic";
 
 const COLUNAS_ATENDIMENTOS: ColunaPro[] = [

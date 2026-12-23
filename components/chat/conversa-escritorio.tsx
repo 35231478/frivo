@@ -31,7 +31,7 @@ async function buscarOs(q: string): Promise<OsDoDia[]> {
   const r = await fetch(`/api/conversas?busca=${encodeURIComponent(q)}`, { cache: "no-store" });
   const j = await r.json().catch(() => null);
   // varredura do chat: a recusa vira erro (a tela diz que não pesquisou), não "nenhuma OS"
-  if (!r.ok) throw new Error(j?.erro ?? "Não foi possível pesquisar.");
+  if (!r.ok) throw new Error(j?.erro ?? "Não foi possível pesquisar. Tente de novo.");
   const comConversa = (j?.conversas ?? []).map((c: ConversaResumo) => ({ osId: c.osId, numero: c.osNumero, cliente: c.cliente, emAndamento: false }));
   const sem = (j?.semConversa ?? []).map((c: { osId: string; osNumero: string; cliente: string }) => ({ osId: c.osId, numero: c.osNumero, cliente: c.cliente, emAndamento: false }));
   return [...comConversa, ...sem].slice(0, 8);
@@ -101,7 +101,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
     try {
       const r = await fetch(comSetor(ate.current ? `${url}?ate=${encodeURIComponent(ate.current)}` : url), { cache: "no-store" });
       const j = await r.json().catch(() => null);
-      if (!r.ok || !Array.isArray(j?.mensagens)) { setErro(j?.erro ?? "Não foi possível carregar a conversa."); return; }
+      if (!r.ok || !Array.isArray(j?.mensagens)) { setErro(j?.erro ?? "Não foi possível carregar a conversa. Tente de novo."); return; }
       setErro(null);
       carregou.current = true;
       setServidor(j.mensagens);
@@ -163,7 +163,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
     try {
       const r = await fetch(`/api/conversas/mensagens/${encodeURIComponent(m.id!)}`, { method: "DELETE" });
       const j = await r.json().catch(() => null);
-      if (!r.ok) return j?.erro ?? "Não foi possível excluir.";
+      if (!r.ok) return j?.erro ?? "Não foi possível excluir. Tente de novo.";
       setServidor((s) => s.map((x) => (x.id === m.id ? j.mensagem : x)));
       void carregar();
       return null;

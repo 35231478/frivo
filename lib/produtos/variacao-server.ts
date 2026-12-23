@@ -48,7 +48,7 @@ export async function variacoesDoProduto(empresaId: string, produtoId: string, d
     where: { id: produtoId, empresaId },
     select: { id: true, codigo: true, nome: true, valorPadrao: true, ativo: true, variacaoAtributos: true, produtoPai: { select: { id: true, codigo: true, nome: true } } },
   });
-  if (!p) throw new ErroVariacao(404, "Produto não encontrado.");
+  if (!p) throw new ErroVariacao(404, "Produto não encontrado. Atualize a página.");
   const atributos = atributosGravados(p.variacaoAtributos);
   const variacoes = p.produtoPai ? [] : await db.produto.findMany({
     where: { empresaId, produtoPaiId: p.id }, orderBy: [{ ativo: "desc" }, { codigo: "asc" }], select: CAMPOS_VARIACAO,
@@ -67,7 +67,7 @@ export async function salvarVariacoes(empresaId: string, produtoId: string, entr
 
   return prisma.$transaction(async (tx) => {
     const pai = await tx.produto.findFirst({ where: { id: produtoId, empresaId } });
-    if (!pai) throw new ErroVariacao(404, "Produto não encontrado.");
+    if (!pai) throw new ErroVariacao(404, "Produto não encontrado. Atualize a página.");
     if (pai.produtoPaiId) throw new ErroVariacao(409, "Este produto já é uma variação: as variações se editam no produto principal.");
     const existentes = await tx.produto.findMany({ where: { empresaId, produtoPaiId: pai.id }, select: { ...CAMPOS_VARIACAO, nome: true } });
     const atuais = new Map(existentes.map((v) => [chaveDaCombinacao(atributos, valoresGravados(v.variacaoValores)), v]));

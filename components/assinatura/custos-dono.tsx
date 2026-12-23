@@ -71,7 +71,7 @@ function JanelaPreco({ preco, aoFechar, aoSalvar }: { preco: PrecoTela; aoFechar
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ valor, moeda, fonte }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(j.erros ?? {}); if (!j.erros) toast(j.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { setErros(j.erros ?? {}); if (!j.erros) toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Preço salvo.");
       aoSalvar();
     } finally { setEnviando(false); }
@@ -115,7 +115,7 @@ function JanelaConfig({ painel, aoFechar, aoSalvar }: { painel: PainelCustos; ao
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cotacaoDolar: cotacao, limitePct: limite }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(j.erros ?? {}); if (!j.erros) toast(j.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { setErros(j.erros ?? {}); if (!j.erros) toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Configuração salva.");
       aoSalvar();
     } finally { setEnviando(false); }

@@ -195,13 +195,13 @@ describe("as notas da medição", () => {
   });
 
   it("erro ao carregar (ou resposta sem a lista): mostra a mensagem, não quebra a tela", async () => {
-    lista = { erro: "Sem permissão para esta ação" } as any;
+    lista = { erro: "Sem permissão para esta ação. Fale com o administrador." } as any;
     await montar();
-    expect(texto(caixa)).toBe("Sem permissão para esta ação");
+    expect(texto(caixa)).toBe("Sem permissão para esta ação. Fale com o administrador.");
     act(() => root.unmount()); caixa.remove();
     lista = {} as any;
     await montar();
-    expect(texto(caixa)).toBe("Não foi possível carregar as notas.");
+    expect(texto(caixa)).toBe("Não foi possível carregar as notas. Tente de novo.");
   });
 
   it("medição sem notas: avisa", async () => {

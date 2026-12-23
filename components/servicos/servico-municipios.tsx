@@ -49,7 +49,7 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
       method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados),
     }).catch(() => null);
     setOcupado(false);
-    if (!r?.ok) { setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar."); return; }
+    if (!r?.ok) { setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
     setForm(null);
     toast(id ? "Cidade salva." : "Cidade incluída no serviço.");
     await carregar();
@@ -58,15 +58,15 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
   async function tirar(r: RegraServicoMunicipio) {
     if (!base) return;
     const ok = await confirmar({
-      titulo: `Tirar ${rotuloMunicipio(r)} deste serviço?`,
+      titulo: `Remover ${rotuloMunicipio(r)} deste serviço?`,
       mensagem: "Volta a valer ISS por município ou o cadastro acima. Notas e faturas já feitas não mudam.",
-      confirmarTexto: "Tirar do serviço", perigo: true,
+      confirmarTexto: "Remover do serviço", perigo: true,
     });
     if (!ok) return;
     setErro("");
     const res = await fetch(`${base}/${r.id}`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível tirar."); return; }
-    toast(`${rotuloMunicipio(r)} saiu do serviço.`);
+    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível remover. Tente de novo."); return; }
+    toast(`${rotuloMunicipio(r)} removida do serviço.`);
     await carregar();
   }
 
@@ -104,7 +104,7 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
                 <Pencil className="h-3.5 w-3.5" />
               </button>
               <button type="button" className="rounded p-1.5 text-ink-muted hover:bg-atrasado-claro hover:text-atrasado-texto focus-visible:ring-2 focus-visible:ring-acento"
-                aria-label={`Tirar ${rotuloMunicipio(r)} deste serviço`} onClick={() => tirar(r)} data-tirar-cidade-servico>
+                aria-label={`Remover ${rotuloMunicipio(r)} deste serviço`} onClick={() => tirar(r)} data-tirar-cidade-servico>
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </li>

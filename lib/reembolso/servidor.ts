@@ -99,7 +99,7 @@ export async function dadosPagamentoParaFicha(empresaId: string, tecnicoId: stri
  */
 export async function salvarDadosPagamento(empresaId: string, tecnicoId: string, usuarioId: string, d: DadosPagamento): Promise<Resultado<{ mudou: boolean; pixTrocado: boolean }>> {
   const antes = await dadosDoColaborador(empresaId, tecnicoId);
-  if (!antes) return erro(404, "Colaborador não encontrado.");
+  if (!antes) return erro(404, "Colaborador não encontrado. Atualize a página.");
   const novo = paraGravar(d);
   const { detalhes, pixTrocado } = mudancasDosDados(antes, novo);
   if (!detalhes.length) return { ok: true, status: 200, dados: { mudou: false, pixTrocado: false } };
@@ -292,7 +292,7 @@ export const MSG_ANTECIPAR_DATA = "Para antecipar, escolha uma data entre hoje e
  */
 export async function anteciparReembolso(empresaId: string, despesaId: string, usuarioId: string, a: { dia: string; motivo: string }, hoje: string = chaveHojeBR()): Promise<Resultado<ReembolsoDaAprovacao>> {
   const d = await prisma.despesaCampo.findFirst({ where: { id: despesaId, empresaId }, select: { status: true, pagamento: true, tecnicoId: true, categoria: true, contaPagarId: true, reembolsoContaId: true } });
-  if (!d) return erro(404, "Despesa não encontrada.");
+  if (!d) return erro(404, "Despesa não encontrada. Atualize a página.");
   if (d.status !== "APROVADA" || d.pagamento !== "PROPRIO") return erro(409, "Só o reembolso de uma despesa aprovada (do bolso) pode ser antecipado.");
   if (!d.reembolsoContaId) return erro(409, d.contaPagarId ? MSG_ANTECIPAR_ANTIGA : "Esta despesa não tem conta de reembolso.");
   if (a.dia < hoje) return erro(400, MSG_ANTECIPAR_DATA);

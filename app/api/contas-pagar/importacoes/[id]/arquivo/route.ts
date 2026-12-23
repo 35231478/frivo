@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const d = await arquivoDoDocumento(empresaId, id);
-  if (!d) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!d) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const inline = req.nextUrl.searchParams.get("baixar") !== "1" && d.tipo !== "application/xml";
   return respostaDoArquivo(empresaId, d, inline);
 }

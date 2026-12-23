@@ -38,7 +38,7 @@ export function ConcluirSemEquipamento({ osId, atividadeId, onConcluido, classNa
         body: JSON.stringify({ motivo: texto, ...(atividadeId && { atividadeId }) }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível concluir sem equipamento."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível concluir sem equipamento. Tente de novo."); return; }
       setAberto(false); setMotivo("");
       toast(atividadeId ? "Atividade concluída sem equipamento — motivo registrado no histórico." : "Conclusão sem equipamento autorizada — motivo registrado no histórico.");
       onConcluido({ status: d.status ?? null });

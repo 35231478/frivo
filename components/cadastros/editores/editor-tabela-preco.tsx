@@ -164,7 +164,7 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
     setCarregando(true);
     fetch(`/api/cadastros/tabelas-preco/${base.id}`, { cache: "no-store" })
       .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = paraEdicao(d.itens).map((i) => (item ? i : { ...i, dbId: undefined })); setItens(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela."); })
-      .catch(() => { if (!cancelado) setErro("Erro de conexão ao carregar os itens."); })
+      .catch(() => { if (!cancelado) setErro("Sem conexão: os itens não foram carregados. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
     if (item && podeReajustar) {
       fetch(`/api/cadastros/tabelas-preco/${item.id}/reajustes`, { cache: "no-store" })

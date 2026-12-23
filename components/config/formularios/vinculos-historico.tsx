@@ -58,9 +58,9 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
     let cancelado = false;
     setVinculos(null); setErro("");
     Promise.all([
-      lerLista<Vinculo>(`/api/formularios/${formId}/vinculos`, "Não foi possível carregar os vínculos."),
-      lerLista<Tipo>("/api/tipos-equipamento", "Não foi possível carregar os tipos de equipamento."),
-      lerLista<Tipo>("/api/tipos-os", "Não foi possível carregar os tipos de OS."),
+      lerLista<Vinculo>(`/api/formularios/${formId}/vinculos`, "Não foi possível carregar os vínculos. Tente de novo."),
+      lerLista<Tipo>("/api/tipos-equipamento", "Não foi possível carregar os tipos de equipamento. Tente de novo."),
+      lerLista<Tipo>("/api/tipos-os", "Não foi possível carregar os tipos de OS. Tente de novo."),
     ])
       .then(([v, te, to]) => { if (!cancelado) { setVinculos(v); setTiposEq(te); setTiposOs(to); } })
       .catch((e: Error) => { if (!cancelado) setErro(e.message); });
@@ -86,7 +86,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
     setGravando(null);
     if (!r?.ok) {
       setVinculos((l) => (l ?? []).map((x) => (x.id === v.id ? v : x)));
-      toast(r ? await erroDaResposta(r, "Não foi possível alterar o vínculo.") : "Sem conexão. Tente de novo.", "erro");
+      toast(r ? await erroDaResposta(r, "Não foi possível alterar o vínculo. Tente de novo.") : "Sem conexão. Tente de novo.", "erro");
       return false;
     }
     const m = await r.json();
@@ -107,7 +107,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
     setGravando(v.id);
     const r = await fetch(url(v, v.id), { method: "DELETE" }).catch(() => null);
     setGravando(null);
-    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível desvincular.") : "Sem conexão. Tente de novo.", "erro"); return; }
+    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível desvincular. Tente de novo.") : "Sem conexão. Tente de novo.", "erro"); return; }
     setVinculos((l) => (l ?? []).filter((x) => x.id !== v.id));
     toast("Tipo de equipamento desvinculado.");
   }
@@ -120,7 +120,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
       body: JSON.stringify({ formularioTemplateId: formId, tipoOsId: novo.tipoOsId }),
     }).catch(() => null);
     setGravando(null);
-    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível vincular.") : "Sem conexão. Tente de novo.", "erro"); return; }
+    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível vincular. Tente de novo.") : "Sem conexão. Tente de novo.", "erro"); return; }
     const m = await r.json();
     const te = tiposEq.find((t) => t.id === novo.tipoEquipamentoId)!;
     setVinculos((l) => [...(l ?? []), { id: m.id, tipoEquipamento: { id: te.id, nome: te.nome }, tipoOs: m.tipoOs, obrigatorioConcluir: m.obrigatorioConcluir, obrigatorioImpedimento: m.obrigatorioImpedimento }]
@@ -296,7 +296,7 @@ function Alteracoes({ formId }: { formId: string }) {
   useEffect(() => {
     let cancelado = false;
     setItens(null); setErro("");
-    lerLista<Alteracao>(`/api/formularios/${formId}/alteracoes`, "Não foi possível carregar o histórico.")
+    lerLista<Alteracao>(`/api/formularios/${formId}/alteracoes`, "Não foi possível carregar o histórico. Tente de novo.")
       .then((d) => { if (!cancelado) setItens(d); })
       .catch((e: Error) => { if (!cancelado) setErro(e.message); });
     return () => { cancelado = true; };
@@ -383,7 +383,7 @@ function Preenchimentos({ formId }: { formId: string }) {
   useEffect(() => {
     let cancelado = false;
     setSessoes(null); setErro("");
-    lerLista<Preenchimento>(`/api/formularios/${formId}/historico`, "Não foi possível carregar os preenchimentos.")
+    lerLista<Preenchimento>(`/api/formularios/${formId}/historico`, "Não foi possível carregar os preenchimentos. Tente de novo.")
       .then((d) => { if (!cancelado) setSessoes(d); })
       .catch((e: Error) => { if (!cancelado) setErro(e.message); });
     return () => { cancelado = true; };

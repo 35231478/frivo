@@ -71,7 +71,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
   }
   const gravarEstado = async (corpo: { privado?: boolean; arquivar?: boolean }) => {
     const { ok, d } = await chamar(`/api/ordens/${osId}/formularios/estado`, "PUT", { chave: f.chave, ...corpo });
-    if (!ok) toast(d.erro ?? "Não foi possível salvar o formulário.", "erro");
+    if (!ok) toast(d.erro ?? "Não foi possível salvar o formulário. Tente de novo.", "erro");
     else onMudou({ ...f, privado: d.privado, arquivado: d.arquivado });
     return ok ? (d as { arquivado: boolean }) : null;
   };
@@ -110,7 +110,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
       }
       for (const [id, v] of legendasMudadas) {
         const { ok, d } = await chamar(`/api/ordens/${osId}/fotos/${id}?origem=EXECUCAO`, "PATCH", v!.trim() ? { legenda: v!.trim() } : { restaurar: true });
-        if (!ok) { toast(d.erro ?? "Não foi possível salvar a legenda.", "erro"); if (gravou) await onGravou(); return; }
+        if (!ok) { toast(d.erro ?? "Não foi possível salvar a legenda. Tente de novo.", "erro"); if (gravou) await onGravou(); return; }
         setGravadas((x) => ({ ...x, [id]: v!.trim() }));
         gravou = true;
       }
@@ -143,7 +143,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
     if (!(await confirmar({ mensagem: "Excluir esta foto?", perigo: true, confirmarTexto: "Excluir" }))) return;
     setOcupado("foto");
     const { ok, d } = await chamar(`/api/ordens/${osId}/fotos/${id}?origem=EXECUCAO`, "DELETE");
-    if (ok) { await onGravou(); toast("Foto excluída."); } else toast(d.erro ?? "Não foi possível excluir a foto.", "erro");
+    if (ok) { await onGravou(); toast("Foto excluída."); } else toast(d.erro ?? "Não foi possível excluir a foto. Tente de novo.", "erro");
     setOcupado(null);
   }
 

@@ -393,12 +393,12 @@ function PassoFoto({ aoFalhar }: { aoFalhar?: () => void }) {
     if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) { setMsg("Use uma imagem JPG ou PNG."); return; }
     if (arquivo.size > 2 * 1024 * 1024) { setMsg("Imagem muito grande. Máximo 2 MB."); return; }
     const imagem = await redimensionar(arquivo).catch(() => null);
-    if (!imagem) { setMsg("Não foi possível processar a imagem."); return; }
+    if (!imagem) { setMsg("Não foi possível processar a imagem. Tente de novo."); return; }
     setEnviando(true);
     try {
       const r = await fetch("/api/perfil/avatar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setMsg(d?.erro ?? "Não foi possível enviar a foto."); return; }
+      if (!r.ok) { setMsg(d?.erro ?? "Não foi possível enviar a foto. Tente de novo."); return; }
       definirAvatar(d.avatar);
       toast("Foto salva.");
     } catch {

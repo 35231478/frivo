@@ -111,7 +111,7 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ entidade: sel.entidade, acao: "exportar", ids: [...sel.selecionados] }),
       });
-      if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível exportar."); return; }
+      if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível exportar. Tente de novo."); return; }
       const blob = await r.blob();
       const nome = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? `${sel.entidade}.csv`;
       const url = URL.createObjectURL(blob);

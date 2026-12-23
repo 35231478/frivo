@@ -27,7 +27,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     },
     select: { numero: true, boletoId: true, boletoBanco: true },
   });
-  if (!conta?.boletoId) return NextResponse.json({ erro: "Boleto não encontrado." }, { status: 404 });
+  if (!conta?.boletoId) return NextResponse.json({ erro: "Boleto não encontrado. Atualize a página." }, { status: 404 });
 
   try {
     const pdf = pdfDoDataUrl(await adaptadorDoBoleto(conta.boletoBanco).pdf(sessao.user.empresaId, conta.boletoId));

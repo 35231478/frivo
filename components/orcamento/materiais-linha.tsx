@@ -111,8 +111,8 @@ export function MateriaisLinha({ item, clienteId, tabelaDoClienteId = null, cata
     if (!produtoId) return;
     setCarregando(true); setErro("");
     try {
-      const d = buscarAvulso ? await buscarAvulso(produtoId) : await fetch(`/api/orcamentos/materiais-padrao?produtoId=${encodeURIComponent(produtoId)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" }).then(async (r) => (await r.json().catch(() => null)) ?? { erro: "Não foi possível adicionar o material." });
-      if (!d?.material) { setErro(d?.erro ?? "Não foi possível adicionar o material."); return; }
+      const d = buscarAvulso ? await buscarAvulso(produtoId) : await fetch(`/api/orcamentos/materiais-padrao?produtoId=${encodeURIComponent(produtoId)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" }).then(async (r) => (await r.json().catch(() => null)) ?? { erro: "Não foi possível adicionar o material. Tente de novo." });
+      if (!d?.material) { setErro(d?.erro ?? "Não foi possível adicionar o material. Tente de novo."); return; }
       onChange({ materiais: [...ms, { ...d.material, id: uid() }] });
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }

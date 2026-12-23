@@ -54,7 +54,7 @@ const SELECT_NOTA = {
 
 async function carregarNota(empresaId: string, notaId: string) {
   const n = await prisma.notaFiscal.findFirst({ where: { id: notaId, empresaId }, select: SELECT_NOTA });
-  if (!n) throw new ErroCancelamento("Nota não encontrada.", 404);
+  if (!n) throw new ErroCancelamento("Nota não encontrada. Atualize a página.", 404);
   return n;
 }
 type NotaCarregada = Awaited<ReturnType<typeof carregarNota>>;

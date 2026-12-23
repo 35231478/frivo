@@ -313,7 +313,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     const email = resend.enviados[0];
     expect([email.to, email.cc, email.from]).toEqual(["manutencao@hospital.com", ["copia@hospital.com"], "Clima Total <avisos@ct.com.br>"]);
     // QA-17: o número já traz "OS-": o assunto não repete o prefixo
-    expect(email.subject).toBe(`Confirme o serviço da ${(await prisma.ordemServico.findUnique({ where: { id: x.id } })).numero} — Clima Total`);
+    expect(email.subject).toBe(`Confirme o serviço da ${(await prisma.ordemServico.findUnique({ where: { id: x.id } })).numero} · Clima Total`);
     expect(email.html).toContain("Hospital Santa Luzia");
     expect(email.html).toContain(link);
     expect(email.html).toContain("Ver o relatório e confirmar");
@@ -449,7 +449,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
   it("o que o link NÃO confirma: token errado, nome faltando, OS reaberta, OS cancelada; IP forjado não é gravado", async () => {
     const x = await concluida();
     const { token } = await aceite(x.id);
-    expect(await erro(chamar(R_PUBLICO, "POST", { token: "token-que-nao-existe" }, { nome: "Roberto Almeida" }))).toBe("404 Link de confirmação não encontrado");
+    expect(await erro(chamar(R_PUBLICO, "POST", { token: "token-que-nao-existe" }, { nome: "Roberto Almeida" }))).toBe("404 Link de confirmação não encontrado. Atualize a página.");
     expect(await erro(chamar(R_PUBLICO, "POST", { token: x.id }, { nome: "Roberto Almeida" }))).toMatch(/^404/); // o id da OS não é o token
     expect(await erro(chamar(R_PUBLICO, "POST", { token }, { nome: "Ro" }))).toBe("400 Informe o nome completo de quem confirma.");
     expect(await erro(chamar(R_PUBLICO, "POST", { token }, {}))).toBe("400 Informe o nome completo de quem confirma.");
@@ -527,7 +527,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     comoContato();
     const antes = await prisma.ordemServico.count();
     const bloqueado = await chamado();
-    expect(bloqueado).toMatchObject({ status: 409, json: { erro: "Antes de abrir um novo chamado, confirme os serviços pendentes — ou abra como emergência.", pendentes: 2 } });
+    expect(bloqueado).toMatchObject({ status: 409, json: { erro: "Antes de abrir um novo chamado, confirme os serviços pendentes ou abra como emergência.", pendentes: 2 } });
     expect((await chamado({ emergencia: false })).status).toBe(409);
     expect(await prisma.ordemServico.count()).toBe(antes);
     // Saída de emergência: o chamado nasce, as pendências continuam, e o escritório vê o que houve

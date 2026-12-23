@@ -37,7 +37,7 @@ async function postar(id: string, corpo: Record<string, unknown>) {
     const r = await fetch(`/api/fiscal/notas/${id}/cancelamento`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     const d = await r.json().catch(() => ({}));
     return r.ok ? { ok: true as const, d } : { ok: false as const, erro: (d?.erro as string) ?? "Não foi possível enviar. Tente de novo." };
-  } catch { return { ok: false as const, erro: "Sem conexão. Tente novamente." }; }
+  } catch { return { ok: false as const, erro: "Sem conexão. Tente de novo." }; }
 }
 
 export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
@@ -62,7 +62,7 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
       if (!r.ok) { setErroCarga(d?.erro ?? "Não foi possível abrir o cancelamento."); return; }
       setCtx(d);
       setModo(d.situacao?.via === "PREFEITURA" ? "prefeitura" : "cancelar");
-    } catch { setErroCarga("Sem conexão. Tente novamente."); }
+    } catch { setErroCarga("Sem conexão. Tente de novo."); }
   }, []);
 
   useEffect(() => {

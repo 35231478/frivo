@@ -155,7 +155,7 @@ function useAprovacoes(pmocId: string, aoMudar?: () => void) {
       toast(metodo === "POST" ? `Registro de ${tituloCompetencia(mes)} aprovado.` : `Aprovação de ${tituloCompetencia(mes)} desfeita.`);
       await carregar();
       aoMudar?.();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(""); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(""); }
   }
   return { estado, salvando, erro, mudar };
 }

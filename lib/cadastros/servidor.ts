@@ -324,7 +324,7 @@ export async function excluirCadastro(entidade: EntidadeCadastro, id: string, em
   const def = CADASTROS[entidade];
   if (!def.excluivel) return { ok: false, status: 405, erro: `${def.plural[0].toUpperCase()}${def.plural.slice(1)} não se excluem: inative.` };
   const r = await obterBruto(def, empresaId, id);
-  if (!r) return { ok: false, status: 404, erro: "Não encontrado" };
+  if (!r) return { ok: false, status: 404, erro: "Registro não encontrado. Atualize a página." };
   const bloqueio = ator ? await REGRAS[entidade]?.bloqueioAtivo?.(r as Registro, false, ator) : null;
   if (bloqueio) return { ok: false, status: 409, erro: motivoParaExcluir(bloqueio) };
   const soExcluir = REGRAS[entidade]?.bloqueioExcluir?.(r as Registro);

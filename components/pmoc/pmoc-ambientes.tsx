@@ -40,7 +40,7 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
     fetch(`/api/pmocs/${pmocId}/ambientes`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar os ambientes."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar os ambientes. Tente de novo."); return; }
       setLista(Array.isArray(d.ambientes) ? d.ambientes : []);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
@@ -56,7 +56,7 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ambientes`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ sugeridos: true }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível incluir os ambientes."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível incluir os ambientes. Tente de novo."); return; }
       setLista(d.ambientes);
       toast(d.incluidos === 1 ? "1 ambiente incluído." : `${d.incluidos} ambientes incluídos.`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(null); }
@@ -71,7 +71,7 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ambientes/${a.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível excluir o ambiente."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível excluir o ambiente. Tente de novo."); return; }
       setLista((l) => (l ?? []).filter((x) => x.id !== a.id));
       toast("Ambiente excluído.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(null); }
@@ -250,7 +250,7 @@ function FormularioAmbiente({ pmocId, inicial, aoFechar, aoSalvar }: {
         method: editando ? "PUT" : "POST", headers: JSON_HEADERS, body: JSON.stringify(corpo),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o ambiente."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o ambiente. Tente de novo."); return; }
       toast(editando ? "Ambiente salvo." : "Ambiente incluído.");
       aoSalvar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

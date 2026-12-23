@@ -616,7 +616,7 @@ async function gravarEquipamento(tx: Tx, l: LinhaAnalisada, dados: Record<string
   if (tipoRef && !tipo) throw new ErroLinha("Tipo de equipamento não encontrado (ou inativo).");
   if (l.status === "criar") {
     const t = tipo ?? tipos.get("e:OUTRO");
-    if (!t) throw new ErroLinha("Tipo de equipamento não encontrado.");
+    if (!t) throw new ErroLinha("Tipo de equipamento não encontrado. Atualize a página.");
     const novo = await tx.equipamento.create({ data: { ...(campos as Prisma.EquipamentoUncheckedCreateInput), tipo: t.tipo as Prisma.EquipamentoUncheckedCreateInput["tipo"], tipoEquipamentoId: t.tipoEquipamentoId, empresaId, ativo: true, fotos: [] }, select: { id: true } });
     return { r: "criado", id: novo.id };
   }

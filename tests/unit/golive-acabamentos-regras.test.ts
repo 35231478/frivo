@@ -48,7 +48,7 @@ describe("a) orçamentos: a validade que passou se chama Vencido — em toda a �
     }
     const emails = fonte("lib/email-templates.ts");
     // Varredura EML-04: o assunto sem a pergunta de vendedor ("venceu — podemos renovar?"); o termo continua "vencido"
-    expect(emails).toContain('assunto: "Orçamento {{numero_orcamento}} vencido — {{empresa_nome}}"');
+    expect(emails).toContain('assunto: "Orçamento {{numero_orcamento}} vencido · {{empresa_nome}}"');
     expect(emails).toContain("venceu sem resposta");
     expect(emails).toContain("antes do vencimento");
     expect(emails).not.toMatch(/orçamento[^"]*expir/i);

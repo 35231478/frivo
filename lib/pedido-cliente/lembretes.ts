@@ -27,10 +27,10 @@ export type SituacaoPedidoCliente = (typeof SITUACOES_PEDIDO)[number];
 export const ehSituacaoPedido = (v: unknown): v is SituacaoPedidoCliente => typeof v === "string" && (SITUACOES_PEDIDO as readonly string[]).includes(v);
 
 /** No escritório (etiqueta da OS/orçamento, sino, gaveta) */
-export const ETIQUETA_CONFERIR = "Pedido recebido — conferir";
+export const ETIQUETA_CONFERIR = "Pedido recebido, a conferir";
 /** No portal, a situação de cada pedido de compra enviado */
 export const ROTULO_SITUACAO_PORTAL: Record<SituacaoPedidoCliente, string> = {
-  CONFERIR: "Recebido — em conferência",
+  CONFERIR: "Recebido, em conferência",
   CONFIRMADO: "Confirmado",
   RECUSADO: "Recusado",
   RESOLVIDO: "Resolvido por outro meio",
@@ -59,7 +59,7 @@ export const limparMotivoRecusa = limparMotivo;
 /* ───────── quem vê "Pedido de compra" no portal ───────── */
 
 export const PERMISSAO_PEDIDO_PORTAL = "enviarPedidoCompra";
-export const MSG_SEM_PERMISSAO_PEDIDO_PORTAL = "Sem permissão para enviar o pedido de compra.";
+export const MSG_SEM_PERMISSAO_PEDIDO_PORTAL = "Sem permissão para enviar o pedido de compra. Fale com o administrador.";
 const mesmoEmail = (a: string | null | undefined, b: string | null | undefined) =>
   !!a?.trim() && !!b?.trim() && a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -210,7 +210,7 @@ export function variaveisLembrete(p: { contatoNome: string | null | undefined; c
  */
 export function variaveisLembreteSemPortal(p: { contatoNome: string | null | undefined; clienteNome: string; itens: ItemLembrete[]; base: string }): Record<string, string> {
   const { link_portal: _semPortal, ...v } = variaveisLembrete({ ...p, link: "" });
-  const link = (i: ItemLembrete) => (i.documento ? ` — <a href="${escapar(`${p.base}${i.documento}`)}">${i.tipo === "os" ? "Relatório da OS" : "Orçamento"}</a>` : "");
+  const link = (i: ItemLembrete) => (i.documento ? `: <a href="${escapar(`${p.base}${i.documento}`)}">${i.tipo === "os" ? "Relatório da OS" : "Orçamento"}</a>` : "");
   return { ...v, lista_pendencias: `<ul>${p.itens.map((i) => `<li>${escapar(linhaItem(i))}${link(i)}</li>`).join("")}</ul>` };
 }
 

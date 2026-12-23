@@ -96,7 +96,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
       if (!res.ok) {
         // CNPJ ou e-mail de login já em uso: o servidor aponta o campo
         const campo = d.campo ?? (/CNPJ/.test(d.erro ?? "") ? "cnpj" : /login|e-mail/i.test(d.erro ?? "") ? "admin.email" : null);
-        erros.erroDaApi(d.campos ? d : campo ? { campos: { [campo]: d.erro } } : d, "Não foi possível criar a empresa.");
+        erros.erroDaApi(d.campos ? d : campo ? { campos: { [campo]: d.erro } } : d, "Não foi possível criar a empresa. Tente de novo.");
         return;
       }
       setCriada({ nome: f.nomeFantasia || f.razaoSocial, adminEmail: d.adminEmail, perfis: d.perfis, tiposOs: d.tiposOs });
@@ -124,7 +124,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
     try {
       const res = await fetch(`/api/admin/empresas/${e.id}/nova-senha-admin`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível gerar a nova senha.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível gerar a nova senha. Tente de novo.", "erro"); return; }
       setSenhaGerada({ empresa: nome, nome: d.admin.nome, email: d.admin.email, senha: d.senha });
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setGerando(null); }
   }
@@ -139,7 +139,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
     try {
       const res = await fetch(`/api/admin/empresas/${e.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: !e.ativo }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível alterar a empresa.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível alterar a empresa. Tente de novo.", "erro"); return; }
       setEmpresas((lista) => lista.map((x) => (x.id === e.id ? { ...x, ativo: d.ativo, encerraEm: d.ativo ? null : x.encerraEm } : x)));
       toast(d.ativo ? "Empresa reativada." : "Empresa inativada.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setMudando(null); }
@@ -337,7 +337,7 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
     fetch(`/api/admin/empresas/${empresa.id}`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setFalhouCarga(true); setErro(d.erro ?? "Não foi possível carregar a empresa."); return; }
+      if (!r.ok) { setFalhouCarga(true); setErro(d.erro ?? "Não foi possível carregar a empresa. Tente de novo."); return; }
       const e = d.empresa as DadosEmpresa;
       setF({ razaoSocial: e.razaoSocial ?? "", nomeFantasia: e.nomeFantasia ?? "", cnpj: e.cnpj ?? "", email: e.email ?? "", telefone: e.telefone ?? "" });
       setEventos(d.eventos ?? []);
@@ -352,7 +352,7 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     if (falhouCarga) return;
-    if (!cnpjValido(f.cnpj)) { setErro("CNPJ inválido."); return; }
+    if (!cnpjValido(f.cnpj)) { setErro("CNPJ inválido. Confira o campo."); return; }
     setErro(""); setSalvando(true);
     try {
       const res = await fetch(`/api/admin/empresas/${empresa.id}`, {

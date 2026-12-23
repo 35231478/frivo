@@ -54,7 +54,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       },
     },
   });
-  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
 
   // Sem "Ver custo e margem", o custo dos materiais não sai do servidor
   if (!podeVerCusto(session.user)) return NextResponse.json({ ...orcamento, servicos: semCustoNosServicos(orcamento.servicos) });
@@ -71,7 +71,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (foraDoEscopo) return foraDoEscopo;
 
   const existente = await prisma.orcamento.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
 
@@ -167,7 +167,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const ligadas = new Set((await prisma.orcamentoOs.findMany({ where: { orcamentoId: id }, select: { ordemServicoId: true } })).map((o) => o.ordemServicoId));
   const osNovas = [...new Set(data.ordensServicoIds)].filter((o) => !ligadas.has(o));
   if ((await idsNoEscopo(session.user!, "ordens", osNovas)).length !== osNovas.length) {
-    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   }
 
   // Valida que as OS vinculadas pertencem ao mesmo tenant e cliente (evita vínculo cross-tenant)
@@ -284,7 +284,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
   const r = await cancelarOrcamento(id, { empresaId, usuarioId: guard.session.user!.id, usuarioNome: guard.session.user!.name ?? "usuário" });
-  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Orçamento não encontrado" : r.motivo }, { status: statusHttp(r) });
+  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Orçamento não encontrado. Atualize a página." : r.motivo }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true, status: "CANCELADO" });
 }
 
@@ -297,9 +297,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const body = await req.json().catch(() => ({}));
-  if (body?.ativo !== true) return NextResponse.json({ erro: "Ação inválida" }, { status: 400 });
+  if (body?.ativo !== true) return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
 
   const r = await reativarOrcamento(id, { empresaId, usuarioId: guard.session.user!.id, usuarioNome: guard.session.user!.name ?? "usuário" });
-  if (!r.ok) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: statusHttp(r) });
+  if (!r.ok) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true, status: r.dados?.status });
 }

@@ -71,7 +71,7 @@ export function NovaContagem({ pessoas, veiculos, categorias }: { pessoas: Opcao
     for (const [k, v] of Object.entries(esc)) corpo.set(k, v);
     const r = await fetch("/api/estoque/contagens/planilha", { method: "POST", body: corpo });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { setErros(j.campos ?? {}); setErro(j.erro ?? "Não foi possível ler a planilha."); return null; }
+    if (!r.ok) { setErros(j.campos ?? {}); setErro(j.erro ?? "Não foi possível ler a planilha. Tente de novo."); return null; }
     return j;
   }
 
@@ -117,7 +117,7 @@ export function NovaContagem({ pessoas, veiculos, categorias }: { pessoas: Opcao
         body: JSON.stringify({ localTipo: local, veiculoId: local === "VEICULO" ? veiculoId : null, categoriaProdutoId: categoriaProdutoId || null, responsavelId, observacao: observacao || null }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(j.campos ?? {}); if (!j.campos) setErro(j.erro ?? "Não foi possível abrir a contagem."); return; }
+      if (!r.ok) { setErros(j.campos ?? {}); if (!j.campos) setErro(j.erro ?? "Não foi possível abrir a contagem. Tente de novo."); return; }
       toast(`Contagem CNT-${j.numero} aberta com ${j.itens} produtos.`);
       setAberto(false);
       router.refresh();

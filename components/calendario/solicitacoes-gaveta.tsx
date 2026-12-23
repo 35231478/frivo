@@ -73,7 +73,7 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, tiposO
       const ler = async (url: string) => {
         const res = await fetch(url, { cache: "no-store" });
         const data = await res.json().catch(() => null);
-        if (!res.ok || !Array.isArray(data)) throw new Error(data?.erro ?? "Não foi possível carregar as solicitações.");
+        if (!res.ok || !Array.isArray(data)) throw new Error(data?.erro ?? "Não foi possível carregar as solicitações. Tente de novo.");
         return data;
       };
       const [os, wa] = await Promise.all([

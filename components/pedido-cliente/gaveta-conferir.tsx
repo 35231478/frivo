@@ -55,7 +55,7 @@ export function GavetaConferir({ aberto, onFechar, pedidoId }: { aberto: boolean
     }).catch(() => null);
     const j = await res?.json().catch(() => ({}));
     setEnviando(false);
-    if (!res?.ok) { setErro(j?.erro ?? "Não foi possível concluir a conferência."); return; }
+    if (!res?.ok) { setErro(j?.erro ?? "Não foi possível concluir a conferência. Tente de novo."); return; }
     // Confirmado sem nada novo para ligar (os itens já tinham pedido): não diz que liberou o faturamento
     toast(acao === "recusar" ? (j?.email?.ok ? "Pedido recusado. O cliente recebeu o motivo por e-mail e o vê no portal." : "Pedido recusado. O cliente vê o motivo no portal.")
       : j?.ligadas && (j.ligadas.os || j.ligadas.orcamentos) ? "Pedido do cliente confirmado. O faturamento foi liberado." : "Pedido do cliente confirmado.");

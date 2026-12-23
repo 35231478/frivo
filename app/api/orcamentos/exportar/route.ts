@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
     },
   }));
 
-  const cabecalho = ["Identificador", "Cliente", "Nome", "Situação", "Moeda", "Serviços", "Produtos", "Despesas", "Desconto", "ISS", "Total", "Validade", "Criado em", "Criado por", "Vendedor", "OS gerada"];
+  const cabecalho = ["Número", "Cliente", "Nome", "Situação", "Moeda", "Serviços", "Produtos", "Despesas", "Desconto", "ISS", "Total", "Validade", "Criado em", "Criado por", "Vendedor", "OS gerada"];
   const corpo = linhas.map((o) => [
     o.codigo,
     nomeExibido(o.cliente),

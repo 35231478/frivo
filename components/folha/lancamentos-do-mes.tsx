@@ -63,7 +63,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
     try {
       const res = await fetch(`/api/folha/lancamentos?colaboradorId=${encodeURIComponent(colaboradorId)}`, { cache: "no-store" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroCarga(d.erro ?? "Não foi possível carregar os lançamentos."); return; }
+      if (!res.ok) { setErroCarga(d.erro ?? "Não foi possível carregar os lançamentos. Tente de novo."); return; }
       setEstado(d); setErroCarga("");
     } catch { setErroCarga("Sem conexão. Tente de novo."); }
   }, [colaboradorId]);
@@ -99,7 +99,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
         body: JSON.stringify(editando ? c : { colaboradorId, ...c }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar o lançamento."); if (res.status === 409) void carregar(); return; }
+      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar o lançamento. Tente de novo."); if (res.status === 409) void carregar(); return; }
       toast(editando ? "Lançamento alterado." : LANCADO[r.tipo]);
       setEditando(null); setR(novo()); erros.limparTudo();
       await carregar(); aoMudar?.();

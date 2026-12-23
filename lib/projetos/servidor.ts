@@ -27,10 +27,10 @@ export class ErroProjeto extends Error {
   constructor(public campo: string | null, mensagem: string, public status = 400) { super(mensagem); }
 }
 
-export const MSG_PROJETO_NAO_ENCONTRADO = "Obra não encontrada.";
-export const MSG_ETAPA_NAO_ENCONTRADA = "Etapa não encontrada.";
-export const MSG_DOCUMENTO_NAO_ENCONTRADO = "Documento não encontrado.";
-export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado.";
+export const MSG_PROJETO_NAO_ENCONTRADO = "Obra não encontrada. Atualize a página.";
+export const MSG_ETAPA_NAO_ENCONTRADA = "Etapa não encontrada. Atualize a página.";
+export const MSG_DOCUMENTO_NAO_ENCONTRADO = "Documento não encontrado. Atualize a página.";
+export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado. Atualize a página.";
 export const MSG_PROJETO_INATIVO = "A obra está inativa. Reative para alterar.";
 
 const num = (d: Prisma.Decimal | number | null | undefined): number | null => (d === null || d === undefined ? null : Number(d));
@@ -56,10 +56,10 @@ export async function validarVinculosProjeto(
     d.unidadeId ? prisma.unidade.findFirst({ where: { id: d.unidadeId, empresaId }, select: { id: true, nome: true, clienteId: true, ativo: true } }) : null,
     d.responsavelId ? prisma.usuario.findFirst({ where: { id: d.responsavelId, empresaId }, select: { id: true, nome: true, ativo: true } }) : null,
   ]);
-  if (!cliente) throw new ErroProjeto("clienteId", "Cliente não encontrado.", 404);
+  if (!cliente) throw new ErroProjeto("clienteId", "Cliente não encontrado. Atualize a página.", 404);
   if (d.unidadeId && (!unidade || unidade.clienteId !== d.clienteId)) throw new ErroProjeto("unidadeId", "O local não é deste cliente.");
   if (unidade && !unidade.ativo && unidade.id !== atual?.unidadeId) throw new ErroProjeto("unidadeId", "O local está inativo.");
-  if (d.responsavelId && !responsavel) throw new ErroProjeto("responsavelId", "Responsável não encontrado.", 404);
+  if (d.responsavelId && !responsavel) throw new ErroProjeto("responsavelId", "Responsável não encontrado. Atualize a página.", 404);
   if (responsavel && !responsavel.ativo && responsavel.id !== atual?.responsavelId) throw new ErroProjeto("responsavelId", "O responsável está inativo.");
   return { clienteNome: cliente.nomeFantasia || cliente.nome, unidadeNome: unidade?.nome ?? null, responsavelNome: responsavel?.nome ?? null };
 }
@@ -78,9 +78,9 @@ export async function validarVinculosEtapa(empresaId: string, d: VinculosEtapa, 
   ]);
   if (d.tecnicoId && !tecnico) throw new ErroProjeto("tecnicoId", "Técnico não encontrado.", 404);
   if (tecnico && !tecnico.ativo && d.tecnicoId !== atual?.tecnicoId) throw new ErroProjeto("tecnicoId", "O técnico está inativo.");
-  if (d.equipeId && !equipe) throw new ErroProjeto("equipeId", "Equipe não encontrada.", 404);
+  if (d.equipeId && !equipe) throw new ErroProjeto("equipeId", "Equipe não encontrada. Atualize a página.", 404);
   if (equipe && equipe.status !== "ATIVA" && d.equipeId !== atual?.equipeId) throw new ErroProjeto("equipeId", "A equipe está inativa.");
-  if (d.tipoOsId && !tipoOs) throw new ErroProjeto("tipoOsId", "Tipo de OS não encontrado.", 404);
+  if (d.tipoOsId && !tipoOs) throw new ErroProjeto("tipoOsId", "Tipo de OS não encontrado. Atualize a página.", 404);
   if (atual && tipoOs && !tipoOs.ativo && d.tipoOsId !== atual.tipoOsId) throw new ErroProjeto("tipoOsId", "O tipo de OS está inativo.");
 }
 

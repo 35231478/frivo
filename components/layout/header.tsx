@@ -175,7 +175,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   email: "E-mail",
   "formularios-por-tipo": "Formulários por tipo",
   portal: "Portal",
-  "sem-permissao": "Sem permissão",
+  "sem-permissao": "Sem permissão para esta ação. Fale com o administrador.",
   pendencias: "Pendências",
   // Auditoria CA (22/12): as pastas que ainda viravam texto cru da URL (o teste auditoria-ca-trilha passa por todas)
   "nfe-produto": "NF-e de produto",

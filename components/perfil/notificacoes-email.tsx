@@ -28,7 +28,7 @@ export function NotificacoesEmail({ endpoint = "/api/perfil/notificacoes-email",
   async function trocar(id: string, ligado: boolean) {
     setTipos((ts) => ts?.map((t) => (t.id === id ? { ...t, ligado } : t)) ?? ts);
     const r = await fetch(endpoint, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [id]: ligado }) }).catch(() => null);
-    if (!r?.ok) { setTipos((ts) => ts?.map((t) => (t.id === id ? { ...t, ligado: !ligado } : t)) ?? ts); toast("Não foi possível salvar a preferência.", "erro"); }
+    if (!r?.ok) { setTipos((ts) => ts?.map((t) => (t.id === id ? { ...t, ligado: !ligado } : t)) ?? ts); toast("Não foi possível salvar a preferência. Tente de novo.", "erro"); }
   }
 
   if (erro) return <p className="text-sm text-atrasado-texto" data-email-erro>Não foi possível carregar os avisos por e-mail.</p>;

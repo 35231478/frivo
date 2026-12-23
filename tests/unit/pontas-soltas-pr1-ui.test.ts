@@ -99,7 +99,7 @@ describe("C3: checklist do tipo de equipamento com a leitura falhando", () => {
   it("erro: a mensagem e Tentar de novo; sem editor, sem Adicionar item e sem Salvar", async () => {
     responder("GET /api/tipos-equipamento/te1/checklist", { status: 500, corpo: {} });
     await abrir();
-    expect(texto($("[data-checklist-erro]"))).toContain("Não foi possível carregar o checklist.");
+    expect(texto($("[data-checklist-erro]"))).toContain("Não foi possível carregar o checklist. Tente de novo.");
     expect($("[data-checklist-tipo]")).toBeNull();
     expect($("[data-checklist-vazio]")).toBeNull();
     expect($("[data-adicionar-item]")).toBeNull();

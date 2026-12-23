@@ -76,7 +76,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
         const r = await fetch(`/api/tipos-equipamento/${tipoId}/checklist${modeloId ? `?modelo=${modeloId}` : ""}`);
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !d || !Array.isArray(d.itens)) { setErroLeitura((d && typeof d.erro === "string" && d.erro) || "Não foi possível carregar o checklist."); return; }
+        if (!r.ok || !d || !Array.isArray(d.itens)) { setErroLeitura((d && typeof d.erro === "string" && d.erro) || "Não foi possível carregar o checklist. Tente de novo."); return; }
         setItens(d.itens.map(daApi));
         setSugestao(Array.isArray(d.sugestao) ? d.sugestao : []);
         setModelos(Array.isArray(d.modelos) ? d.modelos : []);
@@ -129,7 +129,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar o checklist." }); return; }
+      if (!res.ok) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar o checklist. Tente de novo." }); return; }
       setItens(d.itens.map(daApi)); setSujo(false);
       if (Array.isArray(d.modelos)) setModelos(d.modelos);
       setMsg({ tipo: "ok", texto: "Checklist salvo. Vale para as próximas respostas das OS." });
@@ -360,7 +360,7 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onS
     try {
       const r = await fetch(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o modelo."); return null; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o modelo. Tente de novo."); return null; }
       return d as { id?: string };
     } catch { setErro("Sem conexão. Tente de novo."); return null; } finally { setSalvando(false); }
   }

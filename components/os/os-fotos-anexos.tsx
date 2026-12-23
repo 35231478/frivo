@@ -108,7 +108,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     if (!res?.ok) {
       const data = await res?.json().catch(() => null);
       setGaleria((g) => ({ ...g, fotos: g.fotos.map((x) => (x.chave === f.chave ? { ...x, noRelatorio: f.noRelatorio } : x)) }));
-      toast(data?.erro ?? "Não foi possível mudar a foto no relatório.", "erro");
+      toast(data?.erro ?? "Não foi possível mudar a foto no relatório. Tente de novo.", "erro");
     }
   }
 
@@ -122,7 +122,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     const url = f.origem === "ANEXO" ? `/api/ordens/${osId}/anexos/${f.id}` : `/api/ordens/${osId}/fotos/${f.id}?origem=${f.origem}`;
     const res = await fetch(url, { method: "DELETE" }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
-    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir a foto.", "erro"); return; }
+    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir a foto. Tente de novo.", "erro"); return; }
     setGaleria((g) => ({ ...g, fotos: g.fotos.filter((x) => x.chave !== f.chave) }));
     setLightbox(null);
     if (f.origem === "ANEXO") setExcluidos((n) => n + 1);
@@ -489,7 +489,7 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
       if (motivo === MSG_SEM_CONEXAO_ENVIO) { restam.push(img); continue; }
       const r = await enviarArquivo(`/api/ordens/${osId}/anexos`, dataUrlParaArquivo(img.dataUrl, nomeArquivoFoto(legenda, `${Date.now().toString(36)}${i || ""}`)), { referencia, legenda: legenda.trim() });
       if (r.ok && r.dados.tipo === "foto") enviadas.push(r.dados.foto);
-      else { restam.push(img); motivo = r.ok ? "Não foi possível enviar a foto." : r.erro; }
+      else { restam.push(img); motivo = r.ok ? "Não foi possível enviar a foto. Tente de novo." : r.erro; }
     }
     setEnviando(0);
     if (enviadas.length) onEnviadas(enviadas, !restam.length);
@@ -594,7 +594,7 @@ function ModalLegenda({ osId, foto, onFechar, onSalva }: { osId: string; foto: F
     }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     setSalvando(null);
-    if (!res?.ok) { setErro(data?.erro ?? "Não foi possível salvar a legenda."); return; }
+    if (!res?.ok) { setErro(data?.erro ?? "Não foi possível salvar a legenda. Tente de novo."); return; }
     onSalva(data.legenda);
     toast(qual === "restaurar" ? "Legenda do sistema restaurada." : "Legenda atualizada.");
   }

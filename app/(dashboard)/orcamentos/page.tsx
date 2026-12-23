@@ -205,7 +205,7 @@ export default async function OrcamentosPage({
             tela="orcamentos" padrao="criado" barra={faixa}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-              { id: "codigo", titulo: "Código", largura: 92, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
+              { id: "codigo", titulo: "Número", largura: 92, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
               // Na ordem do Field. Contratante e Marcadores: abertas só na empresa que usa (as duas seguem em "Colunas")
               { id: "cliente", titulo: "Cliente", largura: 180, ordenar: "cliente", classe: "truncate" },
               { id: "contratante", titulo: "Contratante", largura: 108, oculta: contratantes.length === 0, classe: "truncate" },
@@ -220,7 +220,7 @@ export default async function OrcamentosPage({
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
               ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 100, classe: "truncate" }] : []),
               { id: "validade", titulo: "Validade", largura: 90 },
-              { id: "criado", titulo: "Criado", largura: 90, ordenar: "criado", saiSemEspaco: 1 },
+              { id: "criado", titulo: "Data", largura: 90, ordenar: "criado", saiSemEspaco: 1 },
               { id: "acoes", titulo: "Editar", fixa: true, largura: 52, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {

@@ -111,7 +111,7 @@ export async function registrarAceiteLocal(
   dados: AceiteLocal, origem: OrigemDoAceite = {}, agora: Date = new Date(),
 ): Promise<{ aceite: AceiteDaOs; jaEstava: boolean }> {
   const os = await prisma.ordemServico.findFirst({ where: { id: quem.osId, empresaId: quem.empresaId }, select: { id: true, status: true } });
-  if (!os) throw new ErroAceite("OS não encontrada", 404);
+  if (!os) throw new ErroAceite("OS não encontrada. Atualize a página.", 404);
   if (os.status === "CANCELADA") throw new ErroAceite(MSG_OS_CANCELADA, 409);
   if (quem.exigirOsConcluida && os.status !== "CONCLUIDA") throw new ErroAceite(MSG_OS_NAO_CONCLUIDA, 409);
   await garantirAceite(os.id, quem.empresaId);
@@ -158,7 +158,7 @@ export interface PedidoDeAceite {
 /** `so`: a janela Compartilhar (parte 6) manda só por e-mail ou só pelo WhatsApp; sem ele, os dois de uma vez */
 export async function pedirAceite(ator: { empresaId: string; usuarioId: string; restrito: boolean }, osId: string, origem: string, agora: Date = new Date(), so?: "email" | "whatsapp"): Promise<PedidoDeAceite> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId: ator.empresaId }, select: SELECT_OS_PEDIDO });
-  if (!os) throw new ErroAceite("OS não encontrada", 404);
+  if (!os) throw new ErroAceite("OS não encontrada. Atualize a página.", 404);
   const atual = await aceiteDaOs(os.id, ator.empresaId);
   const motivo = motivoSemAceite(os.status, atual);
   if (motivo) throw new ErroAceite(motivo, 409);
@@ -232,7 +232,7 @@ export async function confirmarAceitePublico(
   token: string, dados: AceitePublico, origem: OrigemDoAceite & { contato?: { id: string; clienteId: string; empresaId: string } | null } = {}, agora: Date = new Date(),
 ): Promise<{ confirmadoEm: string; nome: string; comRessalva: boolean; avaliacao: number | null }> {
   const a = await aceitePorToken(token);
-  if (!a) throw new ErroAceite("Link de confirmação não encontrado", 404);
+  if (!a) throw new ErroAceite("Link de confirmação não encontrado. Atualize a página.", 404);
   const os = a.ordemServico;
   if (os.status === "CANCELADA") throw new ErroAceite(MSG_OS_CANCELADA, 409);
   if (a.situacao === "CONFIRMADO") throw new ErroAceite(MSG_JA_CONFIRMADO, 409);
@@ -263,7 +263,7 @@ export async function confirmarAceitePublico(
  */
 export async function marcarAceiteVisto(osId: string, empresaId: string, agora: Date = new Date()): Promise<boolean> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true } });
-  if (!os) throw new ErroAceite("OS não encontrada", 404);
+  if (!os) throw new ErroAceite("OS não encontrada. Atualize a página.", 404);
   const { count } = await prisma.osAceite.updateMany({ where: { ordemServicoId: osId, empresaId, situacao: "CONFIRMADO", vistoEm: null }, data: { vistoEm: agora } });
   return count === 1;
 }

@@ -240,11 +240,11 @@ describe("PMOC › aviso de vencimento no plano", () => {
   });
 
   it("o servidor recusou a ciência: a faixa continua e o motivo aparece", async () => {
-    respostas[`POST ${URL_P}/aviso`] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas[`POST ${URL_P}/aviso`] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrirEditor();
     await clicar($("[data-ciente]"));
     expect(faixa()).toBeTruthy();
-    expect(texto($("[data-erro-pmoc]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-pmoc]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
   });
 });
 
@@ -277,10 +277,10 @@ describe("PMOC › aba Histórico", () => {
     expect(leituras()).toBe(1);
     await clicar($("[data-ciente]"));
     expect(leituras()).toBe(2);
-    respostas[`GET ${URL_P}/historico`] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas[`GET ${URL_P}/historico`] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrirEditor();
     await clicar($("[role=tab][data-aba='historico']"));
-    expect(texto($("[data-erro-historico]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-historico]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
   });
 });
 

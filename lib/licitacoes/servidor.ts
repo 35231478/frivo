@@ -131,7 +131,7 @@ export async function pessoasDaEmpresa(empresaId: string): Promise<{ id: string;
 
 async function conferirResponsavel(tx: Tx, empresaId: string, responsavelId: string | null) {
   if (responsavelId && !(await tx.usuario.findFirst({ where: { id: responsavelId, empresaId, ativo: true }, select: { id: true } }))) {
-    throw new ErroLicitacao("Responsável não encontrado.", 404, { responsavelId: "Escolha uma pessoa da empresa." });
+    throw new ErroLicitacao("Responsável não encontrado. Atualize a página.", 404, { responsavelId: "Escolha uma pessoa da empresa." });
   }
 }
 
@@ -151,7 +151,7 @@ const dadosCartao = (d: LicitacaoInput) => ({
 
 async function daEmpresa(empresaId: string, id: string) {
   const l = await prisma.licitacao.findFirst({ where: { id, empresaId }, select: { id: true, etapa: true } });
-  if (!l) throw new ErroLicitacao("Licitação não encontrada.", 404);
+  if (!l) throw new ErroLicitacao("Licitação não encontrada. Atualize a página.", 404);
   return l;
 }
 
@@ -184,7 +184,7 @@ export async function excluirLicitacao(empresaId: string, id: string, usuarioId?
 export async function moverLicitacao(empresaId: string, id: string, etapa: string): Promise<void> {
   const l = await daEmpresa(empresaId, id);
   if (!ehAberta(l.etapa)) throw new ErroLicitacao("Licitação encerrada. Reabra para mover.", 409);
-  if (!ehAberta(etapa)) throw new ErroLicitacao("Etapa inválida.", 400, { etapa: "Escolha a etapa." });
+  if (!ehAberta(etapa)) throw new ErroLicitacao("Etapa inválida. Atualize a página e tente de novo.", 400, { etapa: "Escolha a etapa." });
   await prisma.licitacao.updateMany({ where: { id, empresaId }, data: { etapa } });
 }
 
@@ -206,7 +206,7 @@ export async function encerrarLicitacao(empresaId: string, id: string, d: Encerr
 export async function reabrirLicitacao(empresaId: string, id: string, etapa: string): Promise<void> {
   const l = await daEmpresa(empresaId, id);
   if (!ehEncerrada(l.etapa)) throw new ErroLicitacao("Licitação não está encerrada.", 409);
-  if (!ehAberta(etapa)) throw new ErroLicitacao("Etapa inválida.", 400, { etapa: "Escolha a etapa." });
+  if (!ehAberta(etapa)) throw new ErroLicitacao("Etapa inválida. Atualize a página e tente de novo.", 400, { etapa: "Escolha a etapa." });
   // A ata já tem pedidos: reabrir deixaria o consumo sem licitação ganha
   if (await prisma.licitacaoPedido.count({ where: { empresaId, licitacaoId: id } })) {
     throw new ErroLicitacao("A ata já tem pedidos. Exclua os pedidos para reabrir.", 409);

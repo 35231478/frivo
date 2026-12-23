@@ -62,7 +62,7 @@ export function MarcadoresOs({ osId, rota = osId ? `/api/ordens/${osId}/marcador
     try {
       const r = await fetch(rota, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: novos.map((m) => m.id) }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar os marcadores."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar os marcadores. Tente de novo."); return; }
       setMarcados(Array.isArray(d.marcadores) ? d.marcadores : novos);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
@@ -73,7 +73,7 @@ export function MarcadoresOs({ osId, rota = osId ? `/api/ordens/${osId}/marcador
     try {
       const r = await fetch("/api/os-marcadores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome, cor }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.marcador) { setErro(d.erro ?? "Não foi possível criar o marcador."); setOcupado(false); return; }
+      if (!r.ok || !d.marcador) { setErro(d.erro ?? "Não foi possível criar o marcador. Tente de novo."); setOcupado(false); return; }
       setLista((l) => [...(l ?? []), d.marcador].sort((a, b) => a.nome.localeCompare(b.nome)));
       setBusca("");
       await gravar([...marcados, d.marcador]);

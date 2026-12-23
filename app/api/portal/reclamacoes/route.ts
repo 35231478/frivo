@@ -22,7 +22,7 @@ import { mostrarServicoAnterior, textoServicoAnterior } from "@/lib/garantia/reg
  */
 export async function POST(req: NextRequest) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!sessao?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;

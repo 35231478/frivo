@@ -15,7 +15,7 @@ import { ehImagem } from "@/lib/os/galeria";
 import { documentoDeAnexo, fotoDeAnexo, SELECT_ANEXO_GALERIA } from "@/lib/os/galeria-server";
 import { osDaEmpresa } from "@/lib/os-server";
 
-const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 const alvo = z.object({ origem: z.enum(ORIGENS_ANEXO), dono: z.string().min(1).max(60) });
 
 /** As mesmas portas de excluir em cada lugar: quem pode excluir pode recuperar; de outra empresa, 404 */

@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   const usuarioId = session.user!.id!;
 
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { acao, dia: diaTexto, hora, de, para, confirmarConflito, avisarClientes } = lido.data;
   const ids = [...new Set(lido.data.ids)];
 

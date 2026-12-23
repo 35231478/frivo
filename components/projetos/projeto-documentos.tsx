@@ -47,7 +47,7 @@ export function ProjetoDocumentos({ projeto, podeEditar }: { projeto: ProjetoTel
     try {
       const res = await fetch(`${base}/${d.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visivelCliente: !d.visivelCliente }) });
       const j = await res.json().catch(() => null);
-      if (!res.ok) { toast(j?.erro ?? "Não foi possível alterar.", "erro"); return; }
+      if (!res.ok) { toast(j?.erro ?? "Não foi possível alterar. Tente de novo.", "erro"); return; }
       toast(d.visivelCliente ? "Documento oculto do cliente." : "Documento visível ao cliente no portal."); router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setTrocando(null); }
   }
@@ -62,7 +62,7 @@ export function ProjetoDocumentos({ projeto, podeEditar }: { projeto: ProjetoTel
     try {
       const res = await fetch(`${base}/${d.id}`, { method: "PUT", body: fd });
       const j = await res.json().catch(() => null);
-      if (!res.ok) { toast(j?.erro ?? "Não foi possível substituir o documento.", "erro"); return; }
+      if (!res.ok) { toast(j?.erro ?? "Não foi possível substituir o documento. Tente de novo.", "erro"); return; }
       toast("Documento substituído."); router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setTrocando(null); }
   }
@@ -150,7 +150,7 @@ function EnviarDocumento({ base, onFechar }: { base: string; onFechar: () => voi
     try {
       const res = await fetch(base, { method: "POST", body: fd });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível enviar o documento."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível enviar o documento. Tente de novo."); return; }
       toast("Documento enviado."); onFechar(); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }

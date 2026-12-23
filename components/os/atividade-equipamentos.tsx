@@ -87,7 +87,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErro(d.erro ?? "Não foi possível vincular.");
+        setErro(d.erro ?? "Não foi possível vincular. Tente de novo.");
         if (res.status === 409 && Array.isArray(d.conflitos)) setConflitos(d.conflitos.map((c: { equipamentoId: string }) => c.equipamentoId));
         return;
       }
@@ -127,7 +127,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
       const d = await res.json().catch(() => ({}));
       // O servidor achou registros (observação, material): a pergunta, com o que existe
       if (res.status === 409 && d.existe && e) { setPergunta({ e, existe: d.existe }); return; }
-      setErro(d.erro ?? "Não foi possível remover."); return;
+      setErro(d.erro ?? "Não foi possível remover. Tente de novo."); return;
     }
     carregar();
   }
@@ -135,7 +135,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
   async function desvincularCom(e: EquipamentoTela, d: { modo: "apagar" } | { modo: "mover"; destinoId: string }): Promise<string | null> {
     const res = await fetch(`${base}/equipamentos/${e.vinculoId}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).catch(() => null);
     if (!res) return "Sem conexão. Tente de novo.";
-    if (!res.ok) return (await res.json().catch(() => ({}))).erro ?? "Não foi possível remover.";
+    if (!res.ok) return (await res.json().catch(() => ({}))).erro ?? "Não foi possível remover. Tente de novo.";
     setPergunta(null);
     carregar();
     carregarRemovidos();
@@ -146,7 +146,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
     setErro("");
     const res = await fetch(`/api/ordens/${osId}/equipamentos-removidos/${removidoId}`, { method: "POST" }).catch(() => null);
     if (!res) { setErro("Sem conexão. Tente de novo."); return; }
-    if (!res.ok) { setErro((await res.json().catch(() => ({}))).erro ?? "Não foi possível recuperar."); return; }
+    if (!res.ok) { setErro((await res.json().catch(() => ({}))).erro ?? "Não foi possível recuperar. Tente de novo."); return; }
     carregar();
     carregarRemovidos();
   }

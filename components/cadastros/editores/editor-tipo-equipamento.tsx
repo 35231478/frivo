@@ -237,7 +237,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
     const valor = !row[campo];
     atualizarLocal(chave, { [campo]: valor } as Partial<Vinculo>);
     // auditoria 05/12, C7: a chave volta E a falha aparece (antes revertia em silêncio)
-    const falha = await gravarVinculo(`${base}/${row.id}`, "PUT", { [campo]: valor }, "Não foi possível atualizar o vínculo.");
+    const falha = await gravarVinculo(`${base}/${row.id}`, "PUT", { [campo]: valor }, "Não foi possível atualizar o vínculo. Tente de novo.");
     if (falha) { setErro(falha); atualizarLocal(chave, { [campo]: !valor } as Partial<Vinculo>); }
   }
 
@@ -252,7 +252,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
         confirmarTexto: "Excluir vínculo", perigo: true,
       }))) return;
       setErro("");
-      const falha = await gravarVinculo(`${base}/${row.id}`, "DELETE", null, "Não foi possível remover o vínculo.");
+      const falha = await gravarVinculo(`${base}/${row.id}`, "DELETE", null, "Não foi possível remover o vínculo. Tente de novo.");
       if (falha) { setErro(falha); return; }
       toast("Vínculo excluído.");
     }

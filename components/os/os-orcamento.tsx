@@ -208,7 +208,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
   const buscarAvulso = async (produtoId: string) => {
     const res = await fetch(`/api/ordens/${osId}/orcamento/catalogo?produtoId=${encodeURIComponent(produtoId)}`, { cache: "no-store" });
     const d = await res.json().catch(() => null);
-    return res.ok && d?.material ? { material: d.material } : { erro: d?.erro ?? "Não foi possível adicionar o material." };
+    return res.ok && d?.material ? { material: d.material } : { erro: d?.erro ?? "Não foi possível adicionar o material. Tente de novo." };
   };
 
   /** A edição da linha como USO, no painel da leva 1: só o que mudou vai para o servidor */
@@ -233,10 +233,10 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
         const corpo: Record<string, unknown> = {};
         for (const k of alterados) corpo[k] = k === "descricao" ? valores[k] : k === "motivoPrecoTabela" ? valores[k] || null : numeroDoCampo(valores[k]);
         if ("quantidade" in corpo && !(Number(corpo.quantidade) > 0)) throw new Error("Quantidade deve ser maior que zero.");
-        if ("valorUnitario" in corpo && corpo.valorUnitario === null) throw new Error("Valor unitário inválido.");
+        if ("valorUnitario" in corpo && corpo.valorUnitario === null) throw new Error("Valor unitário inválido. Confira o campo.");
         const res = await fetch(`/api/ordens/${osId}/orcamento/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
         const d = await res.json().catch(() => null);
-        if (!res.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível salvar o item.");
+        if (!res.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível salvar o item. Tente de novo.");
         setItens((prev) => prev.map((x) => (x.id === id ? { ...x, ...d } : x)));
       },
       // O serviço com (ou que pode ter) materiais: o editor completo continua nesta tela

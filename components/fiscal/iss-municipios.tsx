@@ -68,7 +68,7 @@ export function IssMunicipios() {
     if (!ok) return;
     setErro("");
     const res = await fetch(`/api/fiscal/iss-municipios/${r.id}`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir."); return; }
+    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir. Tente de novo."); return; }
     toast(`${rotuloMunicipio(r)} saiu da tabela.`);
     await carregar();
   }

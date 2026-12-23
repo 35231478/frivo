@@ -23,7 +23,7 @@ import { notasDoCliente } from "@/lib/portal/notas-portal-server";
 import { linhasDeNotas } from "@/lib/portal/notas-portal";
 import { NotasFiscaisPortal } from "@/components/portal/notas-fiscais-portal";
 
-export const metadata: Metadata = { title: "Portal — Faturas" };
+export const metadata: Metadata = { title: "Portal · Faturas" };
 export const dynamic = "force-dynamic";
 
 export default async function PortalFinanceiro() {

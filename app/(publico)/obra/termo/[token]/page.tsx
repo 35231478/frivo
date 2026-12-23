@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   const { token } = await params;
   const t = tokenTermoValido(token) ? await prisma.projetoTermoEntrega.findUnique({ where: { token }, select: { projeto: { select: { numero: true, empresaId: true } } } }) : null;
   // G5: a prévia do link com a empresa da obra, nunca o Frivo
-  return metadataDaEmpresa(t?.projeto.empresaId, { titulo: t ? `Termo de entrega — obra ${t.projeto.numero}` : "Termo de entrega", caminho: `/obra/termo/${encodeURIComponent(token)}` });
+  return metadataDaEmpresa(t?.projeto.empresaId, { titulo: t ? `Termo de entrega da obra ${t.projeto.numero}` : "Termo de entrega", caminho: `/obra/termo/${encodeURIComponent(token)}` });
 }
 
 /**

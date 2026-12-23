@@ -113,9 +113,9 @@ export async function salvarCadastro(entidade: EntidadeCadastro, id: string | nu
     });
     const d = await res.json().catch(() => null);
     // `campos` (ERRO NO CAMPO): o editor próprio marca o campo certo (e-mail de login em uso, nome repetido…)
-    if (!res.ok || !d?.id) return { ok: false, erro: d?.erro ?? "Não foi possível salvar.", ...(d?.campos ? { campos: d.campos } : {}) };
+    if (!res.ok || !d?.id) return { ok: false, erro: d?.erro ?? "Não foi possível salvar. Tente de novo.", ...(d?.campos ? { campos: d.campos } : {}) };
     return { ok: true, item: d };
-  } catch { return { ok: false, erro: "Erro de conexão: nada foi salvo." }; }
+  } catch { return { ok: false, erro: "Sem conexão: nada foi salvo. Tente de novo." }; }
 }
 type Aba = "ativos" | "inativos" | "todos";
 const ABAS: { id: Aba; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Inativos" }, { id: "todos", label: "Todos" }];
@@ -228,7 +228,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
       if (meu !== pedido.current) return; // chegou uma resposta antiga: ignora
       if (!r.ok || !Array.isArray(d?.itens)) { setErroLista(d?.erro ?? `Não foi possível carregar ${def.plural}.`); return; }
       setDados(d);
-    } catch { if (meu === pedido.current) setErroLista("Erro de conexão ao carregar a lista."); }
+    } catch { if (meu === pedido.current) setErroLista("Sem conexão para carregar a lista. Tente de novo."); }
     finally { if (meu === pedido.current) setCarregando(false); }
   }, [entidade, def.plural, chaveConsulta]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -792,7 +792,7 @@ function FormularioCadastro({
       });
       const d = await res.json().catch(() => null);
       // O erro do servidor cai no campo certo ({ erro, campos }: nome/código repetido, validação…)
-      if (!res.ok || !d?.id) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!res.ok || !d?.id) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       if (continuar && onSalvoContinuar) {
         onSalvoContinuar(d);
         erros.limparTudo();
@@ -802,7 +802,7 @@ function FormularioCadastro({
         return;
       }
       onSalvo(d);
-    } catch { erros.definirGeral("Erro de conexão: nada foi salvo."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão: nada foi salvo. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   // Campo com permissão própria (ex.: dados fiscais da NFS-e): sem ela fica só leitura e não é enviado

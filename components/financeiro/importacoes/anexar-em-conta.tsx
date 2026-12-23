@@ -23,7 +23,7 @@ export function AnexarEmConta({ docId, aoFechar, aoAnexar }: { docId: string; ao
         const r = await fetch(`${url}?q=${encodeURIComponent(q.trim())}`);
         const d = await r.json();
         if (!vale) return;
-        if (r.ok) { setContas(d.contas); setErro(""); } else setErro(d.erro ?? "Não foi possível pesquisar.");
+        if (r.ok) { setContas(d.contas); setErro(""); } else setErro(d.erro ?? "Não foi possível pesquisar. Tente de novo.");
       } catch { if (vale) setErro("Sem conexão. Tente de novo."); }
     }, q ? 300 : 0);
     return () => { vale = false; clearTimeout(espera); };
@@ -34,7 +34,7 @@ export function AnexarEmConta({ docId, aoFechar, aoAnexar }: { docId: string; ao
     try {
       const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contaId: c.id }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível anexar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível anexar. Tente de novo.", "erro"); return; }
       aoAnexar(d.numero);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setGravando(""); }
   }

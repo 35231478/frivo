@@ -16,7 +16,7 @@ const VARIAVEIS = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"] as 
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user!;
   if (u.role !== "ADMIN") return NextResponse.json({ erro: MSG_SO_ADMIN }, { status: 403 });
   const corpo = await req.json().catch(() => ({}));

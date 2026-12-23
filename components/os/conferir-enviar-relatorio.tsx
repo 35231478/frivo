@@ -43,7 +43,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
     fetch(url).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar. Tente de novo."); return; }
       setDados(d);
       setMarcados(new Set((d as Conferencia).destinatarios.filter((x) => x.canais.includes("EMAIL")).map((x) => x.contatoId)));
     }).catch(() => vivo && setErro("Sem conexão. Tente de novo."));
@@ -77,7 +77,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
     try {
       const r = await pedir({ canal: "WHATSAPP", contatoIds: [d.contatoId] });
       const [envio] = r.envios;
-      if (!r.ok || !envio?.whatsappUrl) { aba.fechar(); toast(r.erro ?? "Não foi possível abrir o WhatsApp.", "erro"); return; }
+      if (!r.ok || !envio?.whatsappUrl) { aba.fechar(); toast(r.erro ?? "Não foi possível abrir o WhatsApp. Tente de novo.", "erro"); return; }
       aba.ir(envio.whatsappUrl);
       setResultados((x) => [envio, ...x]);
       onEnviado();
@@ -93,7 +93,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
       // A mensagem com o link deste envio só existe depois do servidor: sem gesto, a cópia pode ser recusada
       const r = await pedir({ canal: "WHATSAPP", contatoIds: [d.contatoId] });
       const [envio] = r.envios;
-      if (!r.ok || !envio?.mensagem) { toast(r.erro ?? "Não foi possível preparar a mensagem.", "erro"); return; }
+      if (!r.ok || !envio?.mensagem) { toast(r.erro ?? "Não foi possível preparar a mensagem. Tente de novo.", "erro"); return; }
       setResultados((x) => [envio, ...x]);
       toast((await copiarTexto(envio.mensagem)) ? "Mensagem copiada." : "Não foi possível copiar. Copie a mensagem abaixo.", "info");
       onEnviado();

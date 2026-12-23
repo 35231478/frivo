@@ -31,7 +31,7 @@ export function GavetaEquipes({ aberto, onFechar, podeGerenciar, inicio }: { abe
       .then(async (r) => {
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar as equipes."); return; }
+        if (!r.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar as equipes. Tente de novo."); return; }
         setDados(d);
       })
       .catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });

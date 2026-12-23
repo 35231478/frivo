@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!;
   const permitidos = ladosPermitidos(u);
-  if (!permitidos.length) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!permitidos.length) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const sp = new URL(req.url).searchParams;
   const formato = (FORMATOS_EXPORTAR as readonly string[]).includes(sp.get("formato") ?? "") ? (sp.get("formato") as FormatoExportar) : "pdf";

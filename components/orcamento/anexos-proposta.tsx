@@ -56,7 +56,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
   async function salvarLegenda() {
     if (!editando) return;
     const r = await fetch(`${base}/${editando.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ legenda: editando.legenda }) }).catch(() => null);
-    if (!r?.ok) { const j = await r?.json().catch(() => ({})); toast(j?.erro ?? "Não foi possível salvar a legenda.", "erro"); return; }
+    if (!r?.ok) { const j = await r?.json().catch(() => ({})); toast(j?.erro ?? "Não foi possível salvar a legenda. Tente de novo.", "erro"); return; }
     setEditando(null);
     await depois();
   }

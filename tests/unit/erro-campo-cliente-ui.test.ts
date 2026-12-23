@@ -158,7 +158,7 @@ describe("salvar com erro", () => {
   });
 
   it("a resposta antiga do zod (detalhes) também cai no campo", async () => {
-    rotas["POST /api/clientes"] = { status: 400, corpo: { erro: "Dados inválidos", detalhes: { formErrors: [], fieldErrors: { nome: ["Nome deve ter pelo menos 2 caracteres"] } } } };
+    rotas["POST /api/clientes"] = { status: 400, corpo: { erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: { formErrors: [], fieldErrors: { nome: ["Nome deve ter pelo menos 2 caracteres"] } } } };
     await montar();
     await digitar(campo("cpfCnpj"), "11.222.333/0001-81");
     await digitar(campo("nome"), "Polar");
@@ -173,7 +173,7 @@ describe("salvar com erro", () => {
     await digitar(campo("cpfCnpj"), "11.222.333/0001-81");
     await digitar(campo("nome"), "Polar Demo Refrigeração");
     await clicar($("[data-salvar-cliente]"));
-    expect(txt($("[data-resumo-erros]"))).toBe("Erro de conexão.");
+    expect(txt($("[data-resumo-erros]"))).toBe("Sem conexão. Tente de novo.");
     expect(caixa.querySelector('[aria-invalid="true"]')).toBeNull();
     expect(document.activeElement).toBe($("[data-resumo-erros]"));
   });

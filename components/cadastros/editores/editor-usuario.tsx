@@ -36,7 +36,7 @@ export function ModalAcessoUsuario({ usuario, inicial = null, linkInicial = null
     if (!usuario || inicial) return;
     let vivo = true;
     fetch(`/api/usuarios/${usuario.id}/acesso`)
-      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setEstado(d); else setErro(d.erro ?? "Não foi possível carregar o acesso."); })
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setEstado(d); else setErro(d.erro ?? "Não foi possível carregar o acesso. Tente de novo."); })
       .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
   }, [usuario?.id, inicial]);
@@ -81,7 +81,7 @@ function DoisFatoresDoUsuario({ usuarioId, nome, inicial }: { usuarioId: string;
     try {
       const r = await fetch(`/api/usuarios/${usuarioId}/acesso`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "zerar-2fa" }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível zerar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível zerar. Tente de novo.", "erro"); return; }
       if (d.doisFatores) setDf(d.doisFatores);
       toast("Verificação em duas etapas zerada.");
     } catch { toast("Sem conexão: nada foi alterado. Tente de novo.", "erro"); }

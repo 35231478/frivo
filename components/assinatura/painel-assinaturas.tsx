@@ -56,7 +56,7 @@ function CartaoPlano({ ordem, plano, aoSalvar }: { ordem: number; plano: PlanoTe
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(d.erros ?? {}); toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { setErros(d.erros ?? {}); toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       setErros({});
       aoSalvar(d.plano);
       toast("Plano salvo.");
@@ -132,8 +132,8 @@ function Historico({ empresaId }: { empresaId: string }) {
     fetch(`/api/admin/assinaturas/${empresaId}/historico`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar."); else setEventos(d.eventos ?? []);
-    }).catch(() => { if (vivo) setErro("Não foi possível carregar."); });
+      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar. Tente de novo."); else setEventos(d.eventos ?? []);
+    }).catch(() => { if (vivo) setErro("Não foi possível carregar. Tente de novo."); });
     return () => { vivo = false; };
   }, [empresaId]);
   if (erro) return <p className="text-sm text-atrasado">{erro}</p>;
@@ -174,7 +174,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return false; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return false; }
       setPainel(d as Painel);
       toast(sucesso);
       return true;

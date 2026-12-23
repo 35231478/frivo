@@ -34,7 +34,7 @@ export async function POST(_: NextRequest, { params }: Params) {
       relatorios: { where: { escopo: "MEDICAO_COMPLETA" }, include: { medicao: { select: { tokenPublico: true, status: true } } } },
     },
   });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   // Lote 8: a OS de garantia não gera cobrança, nem a de contrato (lib/garantia/regras)
   if (os.emGarantia) return NextResponse.json({ erro: MSG_OS_GARANTIA_NAO_COBRA }, { status: 409 });
   if (os.status !== "CONCLUIDA") {

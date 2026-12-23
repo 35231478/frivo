@@ -74,7 +74,7 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     ajudaCompetencia: "Mês a que a receita pertence. O vencimento é quando o cliente paga.",
     ajudaCodigo: "Número que o cliente usa para identificar a cobrança, como o pedido de compra.",
     avisoUma: "Receita criada.",
-    avisoErro: "Não foi possível criar a receita.",
+    avisoErro: "Não foi possível criar a receita. Tente de novo.",
     erroContraparte: "Selecione o cliente.",
   },
   despesa: {
@@ -96,7 +96,7 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     ajudaCompetencia: "Mês a que a despesa pertence. O vencimento é quando a empresa paga.",
     ajudaCodigo: "Número que identifica a conta no fornecedor, como o da nota ou do pedido.",
     avisoUma: "Despesa criada.",
-    avisoErro: "Não foi possível criar a despesa.",
+    avisoErro: "Não foi possível criar a despesa. Tente de novo.",
     erroContraparte: "Selecione o fornecedor.",
   },
 };

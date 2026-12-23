@@ -59,7 +59,7 @@ export async function enviarParaFila(arquivos: File[], aoLer?: (feitos: number, 
     d = await r.json().catch(() => ({}));
     if (!r.ok) { toast(d.erro ?? "Não foi possível enviar os arquivos.", "erro"); return null; }
   } catch {
-    toast("Sem conexão. Tente novamente.", "erro");
+    toast("Sem conexão. Tente de novo.", "erro");
     return null;
   }
   const recebidos = d.recebidos ?? [];
@@ -290,7 +290,7 @@ function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila;
     setOcupado("lancar");
     try {
       const { ok, d: r } = await postar(`/api/contas-pagar/importacoes/${d.id}/lancar`, { descricao: f.descricao, valor: f.valor, vencimento: f.vencimento, categoriaId: f.categoriaId || null, ...mais });
-      if (!ok) { toast(r.erro ?? "Não foi possível criar a despesa.", "erro"); return; }
+      if (!ok) { toast(r.erro ?? "Não foi possível criar a despesa. Tente de novo.", "erro"); return; }
       toast(`Conta ${r.numero} criada, com o arquivo anexado.`);
       router.push(hrefDoc(aba));
       router.refresh();

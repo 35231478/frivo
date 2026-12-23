@@ -783,7 +783,7 @@ async function conferirContaPagamento(id: string, empresaId: string, existente?:
   const msg = (erro: string): Gravacao => falha(400, erro, "contaPagamentoId");
   if (existente && id === existente.id) return msg("A fatura é paga por outra conta, não pelo próprio cartão.");
   const c = await prisma.contaBancaria.findFirst({ where: { id, empresaId }, select: { tipo: true, ativo: true } });
-  if (!c) return msg("Conta não encontrada.");
+  if (!c) return msg("Conta não encontrada. Atualize a página.");
   if (c.tipo === "CARTAO_CREDITO") return msg("A fatura é paga por uma conta, não por outro cartão.");
   if (!c.ativo && id !== existente?.contaPagamentoId) return msg("Conta inativa: escolha uma conta ativa.");
   return null;

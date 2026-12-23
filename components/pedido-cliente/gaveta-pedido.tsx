@@ -105,7 +105,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
     }).catch(() => null);
     const j = await res?.json().catch(() => ({}));
     setEnviando(false);
-    if (!res?.ok) { setErro(erroDoEnvio(res?.status, j, "Não foi possível salvar o pedido.")); return; }
+    if (!res?.ok) { setErro(erroDoEnvio(res?.status, j, "Não foi possível salvar o pedido. Tente de novo.")); return; }
     concluir(editando ? "Pedido do cliente corrigido." : "Pedido do cliente informado.", j?.alerta);
   }
 
@@ -119,7 +119,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
     }).catch(() => null);
     const j = await res?.json().catch(() => ({}));
     setEnviando(false);
-    if (!res?.ok) { setErro(j?.erro ?? "Não foi possível liberar."); return; }
+    if (!res?.ok) { setErro(j?.erro ?? "Não foi possível liberar. Tente de novo."); return; }
     concluir(j?.liberadas > 1 ? `${j.liberadas} liberados sem pedido do cliente.` : "Liberado sem pedido do cliente.");
   }
 

@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   if (erro) return resposta;
   const u = session.user;
   const p = reajusteSchema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (p.data.previa) return NextResponse.json(await calcularReajuste(u.empresaId, p.data));
   try {
     const r = await aplicarReajuste(u.empresaId, u.id, p.data);

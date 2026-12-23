@@ -11,7 +11,7 @@ async function entrar(params: Params["params"]): Promise<{ resposta: NextRespons
   const session = await auth();
   if (!session?.user) return { resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
   const { tipo, id } = await params;
-  if (!ehTipoExcluivel(tipo)) return { resposta: NextResponse.json({ erro: "Não encontrado" }, { status: 404 }) };
+  if (!ehTipoExcluivel(tipo)) return { resposta: NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 }) };
   const u = session.user;
   const semModulo = await exigirModuloNaApi(u.empresaId, TIPOS_EXCLUIVEIS[tipo].modulo);
   if (semModulo) return { resposta: semModulo };

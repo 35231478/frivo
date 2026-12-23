@@ -25,7 +25,7 @@ const STATUS_OPCOES: { valor: string; label: string; descricao: string; icone: R
   { valor: "AGUARDANDO_ASSINATURA", label: "Aguardando assinatura", descricao: "Sem cobranças até ser assinado e ativado", icone: PenLine, cor: "text-acento" },
   { valor: "SUSPENSO", label: "Suspenso", descricao: "Suspenso temporariamente", icone: PauseCircle, cor: "text-atencao-texto" },
   { valor: "EM_RENOVACAO", label: "Em renovação", descricao: "Em processo de renovação", icone: RefreshCw, cor: "text-acento" },
-  { valor: "ENCERRADO", label: "Encerrado", descricao: "Encerrado naturalmente ao fim da vigência", icone: FileCheck, cor: "text-ink-muted" },
+  { valor: "ENCERRADO", label: "Encerrado", descricao: "Encerrado na data de término", icone: FileCheck, cor: "text-ink-muted" },
   { valor: "CANCELADO", label: "Cancelado", descricao: "Cancelado antes do prazo", icone: XCircle, cor: "text-atrasado" },
 ];
 

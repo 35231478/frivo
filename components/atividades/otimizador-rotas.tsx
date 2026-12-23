@@ -37,7 +37,7 @@ export function OtimizadorRotas({ colaboradores, aberto, onFechar, diaInicial }:
       const q = new URLSearchParams({ dia, ...(tecnicoId && { tecnicoId }) });
       const r = await fetch(`/api/atividades/otimizador?${q.toString()}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErro(j?.erro ?? "Não foi possível montar as rotas."); setRotas(null); return; }
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível montar as rotas. Tente de novo."); setRotas(null); return; }
       setRotas(j.rotas as RotaColaborador[]);
     } catch {
       setErro("Sem conexão. Tente de novo.");

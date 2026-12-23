@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   const u = session.user!;
   if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
-  if (!(await temModulo(u.empresaId, "financeiro"))) return NextResponse.json({ erro: "Módulo desativado" }, { status: 403 });
+  if (!(await temModulo(u.empresaId, "financeiro"))) return NextResponse.json({ erro: "Módulo desligado. Ligue em Configurações › Módulos." }, { status: 403 });
 
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const agora = new Date();

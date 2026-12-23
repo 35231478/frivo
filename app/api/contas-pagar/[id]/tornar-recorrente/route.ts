@@ -22,7 +22,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const empresaId = guard.session.user.empresaId;
 
   const parsed = recorrenciaUpdateSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
   // A regra aceita colaborador e categoria: sem a permissão Folha, a conta comum não vira folha por aqui
   const viraFolha = await recusaVirarFolha(guard.session.user!, d);
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // A conta dá a descrição, o favorecido e o valor que faltarem; a regra precisa estar completa
   const conta = await prisma.contaPagar.findFirst({ where: { id, empresaId } });
-  if (!conta) return NextResponse.json({ erro: "Conta não encontrada." }, { status: 404 });
+  if (!conta) return NextResponse.json({ erro: "Conta não encontrada. Atualize a página." }, { status: 404 });
   const base = conta.dataVencimento ?? hojeDiaCivil();
   const completa = {
     ...d,

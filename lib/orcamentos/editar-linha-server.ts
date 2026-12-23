@@ -30,10 +30,10 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
     where: { id: orcamentoId, empresaId },
     include: { servicos: { orderBy: { ordem: "asc" }, include: { materiais: { orderBy: { ordem: "asc" } } } }, produtos: { orderBy: { ordem: "asc" } }, despesas: true },
   });
-  if (!o) return { ok: false, status: 404, erro: "Orçamento não encontrado" };
+  if (!o) return { ok: false, status: 404, erro: "Orçamento não encontrado. Atualize a página." };
   const servico = o.servicos.find((s) => s.id === linhaId);
   const produto = servico ? undefined : o.produtos.find((p) => p.id === linhaId);
-  if (!servico && !produto) return { ok: false, status: 404, erro: "Item não encontrado" };
+  if (!servico && !produto) return { ok: false, status: 404, erro: "Item não encontrado. Atualize a página." };
 
   const motivo = motivoDaLinhaDoOrcamento({ materialId: produto?.materialId }, { status: o.status, faturado: !!(await orcamentoJaFaturado(orcamentoId)) });
   if (motivo) return { ok: false, status: 400, erro: motivo };

@@ -7,7 +7,7 @@ import { acessoPedidoNoPortal, pedidosEnviadosPeloPortal, pendentesDoCliente } f
 import { PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
 import { temModulo } from "@/lib/modulos/servidor";
 
-export const metadata: Metadata = { title: "Portal — Pedido de compra" };
+export const metadata: Metadata = { title: "Portal · Pedido de compra" };
 export const dynamic = "force-dynamic";
 
 /**

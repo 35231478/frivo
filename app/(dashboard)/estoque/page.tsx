@@ -60,7 +60,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
    * conhece as colunas novas) mostraria as escondidas por padrão.
    */
   const colunas: ColunaPro[] = [
-    { id: "codigo", titulo: "Cód.", largura: 72, ordenar: "codigo", dica: "Código do produto no Frivo" },
+    { id: "codigo", titulo: "SKU", largura: 72, ordenar: "codigo", dica: "Código (SKU) do produto" },
     { id: "origem", titulo: "Cód. origem", largura: 110, ordenar: "origem", oculta: true, classe: "truncate", dica: DICA_ORIGEM },
     { id: "nome", titulo: "Produto", ordenar: "nome", obrigatoria: true, classe: "truncate" },
     { id: "descricao", titulo: "Descrição", largura: 220, oculta: true, classe: "truncate" },
@@ -74,7 +74,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
       { id: "custoMedio", titulo: "Custo médio (R$)", alinhar: "direita", largura: 130, dica: DICA_CUSTO_MEDIO } as ColunaPro,
       { id: "custoTotal", titulo: "Custo total (R$)", alinhar: "direita", largura: 130, dica: DICA_CUSTO_TOTAL } as ColunaPro,
     ] : []),
-    { id: "preco", titulo: "Preço (R$)", alinhar: "direita", largura: 110, dica: DICA_PRECO },
+    { id: "preco", titulo: "Preço de venda (R$)", alinhar: "direita", largura: 110, dica: DICA_PRECO },
     { id: "local", titulo: "Local", largura: 170, ordenar: "local", classe: "truncate", dica: DICA_LOCAL },
     { id: "situacao", titulo: "Situação", largura: 150 },
     // ES-10 (varredura 16/12): a linha e o nome já abrem o extrato; a coluna de ações fica só com o "Lançar"

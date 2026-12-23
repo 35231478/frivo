@@ -15,11 +15,11 @@ export async function POST() {
   const guard = await exigirPermissao("financeiro", "visualizar");
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!;
-  if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   // A tela pede o módulo Fiscal (NFS-e); a rota também: com ele desligado, não chama o PlugNotas (varredura 22/12)
   const semFiscal = await exigirModuloNaApi(guard.session.user!.empresaId, "fiscal");
   if (semFiscal) return semFiscal;
   const r = await buscarRecebidas(guard.session.user!.empresaId, { manual: true });
   const status = r.ok ? 200 : r.motivo === "inativa" || r.motivo === "sem_emitente" || r.motivo === "certificado" ? 409 : r.motivo === "ambiente" ? 503 : 502;
-  return NextResponse.json(r.ok ? r : { ...r, erro: r.erro ?? "Não foi possível buscar as notas agora." }, { status });
+  return NextResponse.json(r.ok ? r : { ...r, erro: r.erro ?? "Não foi possível buscar as notas agora. Tente de novo." }, { status });
 }

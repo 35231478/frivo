@@ -30,7 +30,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ erro: "Opções inválidas" }, { status: 400 });
 
   const o = await prisma.orcamento.findFirst({ where: { id, empresaId }, select: { status: true, validadeEm: true } });
-  if (!o) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!o) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
   if (!opcoesDocumentoEditaveis(o.status)) return NextResponse.json({ erro: motivoOpcoesTravadas(o.status) }, { status: 409 });
   // Field: o orçamento vencido fica travado até o Reabrir (lib/orcamentos/painel.ts)
   if (travadoPorVencer(o)) return NextResponse.json({ erro: MOTIVO_REABRA }, { status: 409 });

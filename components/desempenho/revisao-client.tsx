@@ -47,7 +47,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
     try {
       const r = await fetch(`/api/desempenho/penalidades${situacao ? `?situacao=${situacao}` : ""}`);
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a lista."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a lista. Tente de novo."); return; }
       setDados(d);
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, []);
@@ -59,7 +59,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
     try {
       const r = await fetch(`/api/desempenho/penalidades/${item.id}/decisao`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ situacao: "A_REVISAR" }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível rever a decisão."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível rever a decisão. Tente de novo."); return; }
       toast("Decisão desfeita: o item voltou para a revisão.");
       await carregar(filtro);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupada(null); }
@@ -77,7 +77,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
     try {
       const r = await fetch(`/api/desempenho/penalidades/${item.id}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível excluir a reclamação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível excluir a reclamação. Tente de novo."); return; }
       toast("Reclamação excluída.");
       await carregar(filtro);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupada(null); }
@@ -180,7 +180,7 @@ function Decisao({ item, situacao, aoFechar, aoSalvar }: PropsDialogo & { item: 
     try {
       const r = await fetch(`/api/desempenho/penalidades/${item.id}/decisao`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ situacao, motivo }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível gravar a decisão."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível gravar a decisão. Tente de novo."); return; }
       toast(conta ? "Decisão registrada: conta no escore." : "Decisão registrada: não conta no escore.");
       aoSalvar();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -226,7 +226,7 @@ function Reclamacao({ item, colaboradores, aoFechar, aoSalvar }: PropsDialogo & 
         method: item ? "PUT" : "POST", headers: JSON_HEADERS, body: JSON.stringify({ ...form, osNumero: form.osNumero || null }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a reclamação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a reclamação. Tente de novo."); return; }
       toast(item ? "Reclamação salva." : "Reclamação registrada: entra como item a revisar.");
       aoSalvar();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

@@ -171,13 +171,13 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
       if (comBoleto.length) {
         // Confere a renegociação inteira antes de mexer no banco: não se cancela um boleto à toa
         const e = await postar({ ensaio: true });
-        if (!e.ok) { setErro(e.d.erro ?? "Não foi possível renegociar."); return; }
+        if (!e.ok) { setErro(e.d.erro ?? "Não foi possível renegociar. Tente de novo."); return; }
         const falhou = await cancelarBoletos();
         if (falhou) { setErro(falhou); return; }
       }
       const { ok, d } = await postar();
       if (!ok) {
-        setErro(`${d.erro ?? "Não foi possível renegociar."}${comBoleto.length ? " Os boletos antigos já foram cancelados." : ""}`);
+        setErro(`${d.erro ?? "Não foi possível renegociar. Tente de novo."}${comBoleto.length ? " Os boletos antigos já foram cancelados." : ""}`);
         if (comBoleto.length) await carregar(marcadas.map((m) => m.id));
         return;
       }

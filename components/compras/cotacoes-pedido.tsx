@@ -68,7 +68,7 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
     try {
       const r = await fetch(`/api/pedidos-compra/${pedidoId}/cotacoes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fornecedorIds: escolhidos }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErroPedir(j.erro ?? "Não foi possível pedir a cotação."); return; }
+      if (!r.ok) { setErroPedir(j.erro ?? "Não foi possível pedir a cotação. Tente de novo."); return; }
       toast(j.criadas === 1 ? "Cotação pedida a 1 fornecedor. Mande o link para ele responder." : `Cotação pedida a ${j.criadas} fornecedores. Mande o link para cada um.`);
       setPedindo(false); setEscolhidos([]); setBusca("");
       await recarregar();
@@ -107,7 +107,7 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
     try {
       const r = await fetch(`/api/pedidos-compra/${pedidoId}/cotacoes/${digitando.id}/resposta`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) return j.erro ?? "Não foi possível salvar a resposta.";
+      if (!r.ok) return j.erro ?? "Não foi possível salvar a resposta. Tente de novo.";
       toast(`Resposta de ${digitando.fornecedor.nome} salva.`);
       setDigitando(null);
       await recarregar();

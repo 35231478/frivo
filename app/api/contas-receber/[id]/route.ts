@@ -50,7 +50,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
   const d = await detalhesDaConta(empresaId, id);
-  if (!d) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!d) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ...d, contexto: await contextoDasAcoes(empresaId) });
 }
 
@@ -74,7 +74,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       categoriaFinanceira: { select: { nome: true } }, centroCusto: { select: { nome: true } }, contaBancaria: { select: { nome: true } },
     },
   });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   // O lançamento parcelado não se edita: o dinheiro (e as ações) estão nas parcelas
   if (existente.status === "PARCELADO") return NextResponse.json({ erro: "Conta parcelada: edite as parcelas." }, { status: 409 });
 
@@ -344,7 +344,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
 
   const conta = await prisma.contaReceber.findFirst({ where: { id, empresaId }, include: { notasFiscais: { select: { status: true } } } });
-  if (!conta) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!conta) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const motivo = motivoNaoExcluir({ ...conta, notas: conta.notasFiscais, renegociacao: await ehRenegociacao(prisma, conta) });
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
   const corpo = await req.json().catch(() => ({}));

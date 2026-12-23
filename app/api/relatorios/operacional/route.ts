@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("relatorios", "exportar");
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!;
-  if (!pode(u.permissoes, "relatorios", "visualizar", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  if (!pode(u.permissoes, "relatorios", "visualizar", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const desligado = await exigirModuloNaApi(u.empresaId, "relatorios");
   if (desligado) return desligado;
 

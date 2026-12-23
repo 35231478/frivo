@@ -67,7 +67,7 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
   useEffect(() => {
     fetch(`/api/folha/colaboradores/${colaboradorId}`)
       .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.erro); aplicar(d); })
-      .catch((x) => setErro(x?.message || "Não foi possível carregar os dados financeiros."))
+      .catch((x) => setErro(x?.message || "Não foi possível carregar os dados financeiros. Tente de novo."))
       .finally(() => setCarregando(false));
   }, [colaboradorId]);
 
@@ -121,7 +121,7 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
   }
 
   if (carregando) return <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando dados financeiros…</p>;
-  if (!e || !custo) return <p className="text-sm text-atrasado">{erro || "Não foi possível carregar os dados financeiros."}</p>;
+  if (!e || !custo) return <p className="text-sm text-atrasado">{erro || "Não foi possível carregar os dados financeiros. Tente de novo."}</p>;
 
   const diarista = e.regime === "DIARISTA";
   const campo = (k: CampoValor, rotulo: string, opts: { hint?: string; prefixo?: string; placeholder?: string } = {}) => (

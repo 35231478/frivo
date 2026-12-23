@@ -31,7 +31,7 @@ export interface ConversaResumo {
 }
 
 export const MSG_OS_CANCELADA = "OS cancelada: a conversa fica só para leitura.";
-export const MSG_SEM_CONVERSA = "Conversa não encontrada.";
+export const MSG_SEM_CONVERSA = "Conversa não encontrada. Atualize a página.";
 /** A conversa de OS CANCELADA fica só para leitura; a CONCLUÍDA segue aberta (vira histórico e pode continuar). */
 export const somenteLeitura = (status: string | null | undefined) => status === "CANCELADA";
 

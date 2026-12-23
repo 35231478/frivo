@@ -91,7 +91,7 @@ describe("faixa de sugestões de item", () => {
   });
 
   it("a rota recusando (403) não atrapalha: a faixa só não aparece", async () => {
-    resposta = { ok: false, corpo: { erro: "Sem permissão para esta ação" } };
+    resposta = { ok: false, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await montar("c1");
     expect($$("[data-sugestoes-itens]")).toHaveLength(0);
   });

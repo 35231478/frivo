@@ -57,7 +57,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
     const r = await fetch(`/api/documentos-empresa${anteriores ? "?anteriores=1" : ""}`).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     if (!r) { setDados(null); setErroLista("Sem conexão: os documentos não foram carregados. Tente de novo."); return; }
-    if (!r.ok || !Array.isArray(d?.documentos)) { setDados(null); setErroLista(d?.erro ?? "Não foi possível carregar os documentos."); return; }
+    if (!r.ok || !Array.isArray(d?.documentos)) { setDados(null); setErroLista(d?.erro ?? "Não foi possível carregar os documentos. Tente de novo."); return; }
     setDados(d);
   }, [anteriores]);
   useEffect(() => { void carregar(); }, [carregar]);

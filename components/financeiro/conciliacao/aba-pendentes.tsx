@@ -163,7 +163,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         }) }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar. Tente de novo.", "erro"); return; }
       const n = d.feitos.length, f = d.falhas.length;
       if (n) toast(n === 1 ? "1 lançamento conciliado." : `${n} lançamentos conciliados.`);
       if (f) toast(`${f === 1 ? "1 lançamento não foi conciliado" : `${f} lançamentos não foram conciliados`}: ${d.falhas[0].erro}`, "erro");
@@ -183,7 +183,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     const r = await enviar(`/api/financeiro/conciliacao/${encodeURIComponent(linha.id)}/conciliar`, { chave });
     if (r.ok) { toast("Lançamento conciliado."); atualizar(); return; }
     // O valor mudou no formulário: a conta fica criada, e o Pesquisar abre com ela marcada para fechar a diferença
-    toast(r.erro ?? "Não foi possível conciliar.", "erro");
+    toast(r.erro ?? "Não foi possível conciliar. Tente de novo.", "erro");
     setBuscando({ linha, escolher: chave });
   }
   function desvincularLote() {

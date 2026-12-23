@@ -33,7 +33,7 @@ async function chamadoDoContato(params: Params["params"]) {
   const { empresaId, clienteId } = sessao.user;
   const { id } = await params;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId, clienteId, ...escopoDasOs(sessao.user) }, select: { id: true, status: true } });
-  if (!os) return { resposta: erro("Chamado não encontrado.", 404) };
+  if (!os) return { resposta: erro("Chamado não encontrado. Atualize a página.", 404) };
   return { os, empresaId, contatoId: sessao.user.id, autor: sessao.user.name?.trim() || sessao.user.clienteNome || "Cliente" };
 }
 

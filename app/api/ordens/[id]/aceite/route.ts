@@ -16,7 +16,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const { ator, resposta } = await guardaDoAceite(id, "visualizar");
   if (!ator) return resposta;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId: ator.empresaId }, select: { status: true } });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   const aceite = await aceiteDaOs(id, ator.empresaId, { comAssinatura: true });
   return NextResponse.json(
     { estado: estadoDoAceite(os.status, aceite), statusOs: os.status, aceite, caminhoPublico: aceite ? caminhoPublicoAceite(aceite.token) : null, pedirAvaliacao: await pedeAvaliacao(ator.empresaId) },
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { ator, resposta } = await guardaDoAceite(id, "editar");
   if (!ator) return resposta;
   const parsed = aceiteLocalSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   return responderAceite(async () => {
     const r = await registrarAceiteLocal(
       { empresaId: ator.empresaId, usuarioId: ator.usuarioId, osId: id, exigirOsConcluida: true, vistoPeloEscritorio: !ator.restrito }, parsed.data,

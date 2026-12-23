@@ -24,10 +24,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { produtoId } = await params;
   const parsed = precoVendaSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   const produto = await prisma.produto.findFirst({ where: { id: produtoId, empresaId }, select: { id: true, nome: true, valorPadrao: true } });
-  if (!produto) return NextResponse.json({ erro: "Produto não encontrado" }, { status: 404 });
+  if (!produto) return NextResponse.json({ erro: "Produto não encontrado. Atualize a página." }, { status: 404 });
 
   const d = parsed.data;
   const preco = d.modo === "margem" ? precoPorMargem(d.custoBase, d.margem) : arred2(d.preco);

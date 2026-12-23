@@ -12,8 +12,8 @@ export async function POST(_: NextRequest, { params }: { params: Promise<{ id: s
   const { id } = await params;
   const u = session.user!;
   const pedido = await carregarPedido(id, u.empresaId);
-  if (!pedido) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  if (!podeEditarPedido(u, pedido)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  if (!pedido) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
+  if (!podeEditarPedido(u, pedido)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const semModulo = await exigirModuloNaApi(u.empresaId, "compras");
   if (semModulo) return semModulo;
   const temNf = pedidoTemNf(pedido);

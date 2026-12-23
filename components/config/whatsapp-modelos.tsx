@@ -71,7 +71,7 @@ export function WhatsappModelos() {
     try {
       const r = await fetch(`/api/configuracoes/whatsapp/modelos/${encodeURIComponent(m.id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       setVendo(j.modelo); setModelos((l) => l && l.map((x) => (x.id === m.id ? j.modelo : x)));
       toast(ativo ? "Modelo ativo." : "Modelo inativo.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setMudando(false); }

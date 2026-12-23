@@ -86,7 +86,7 @@ export function ChecklistDiario({ colaboradores }: { colaboradores: { id: string
     try {
       const r = await fetch(`/api/checklist-diario?de=${de}&ate=${ate}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível carregar o histórico."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível carregar o histórico. Tente de novo."); return; }
       setDados({ ativo: !!d.ativo, desde: typeof d.desde === "string" ? d.desde : null, linhas: d.linhas ?? [] });
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [de, ate]);

@@ -330,7 +330,7 @@ export const MSG_DESPESAS_DESLIGADAS_CORRIGIR = "Lançar despesas pelo app está
 /** N2: o rótulo discreto de "Minhas despesas" com o lançamento desligado */
 export const ROTULO_DESPESAS_SO_LEITURA = "Lançamento desligado pela empresa: só leitura";
 export const MSG_SEM_COLABORADOR = "Seu usuário não está ligado a um colaborador. Fale com o escritório.";
-export const MSG_JA_DECIDIDA = "Esta despesa já foi decidida.";
+export const MSG_JA_DECIDIDA = "Esta despesa já foi decidida. Atualize a página.";
 /** Despesa lançada fora de uma OS: a fila agrupa por este id no lugar da atividade */
 export const SEM_OS = "sem-os";
 

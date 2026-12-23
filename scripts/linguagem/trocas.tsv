@@ -764,7 +764,7 @@ erros	Cliente inválido.	Cliente inválido. Escolha outro.	*	app/api/ordens/rout
 erros	Cliente inválido.	Cliente inválido. Escolha outro.	testes
 erros	Cliente não encontrado	Cliente não encontrado. Atualize a página.	*
 erros	Cliente não encontrado.	Cliente não encontrado. Atualize a página.	*
-erros	Cliente não encontrado.	Cliente não encontrado. Atualize a página.	testes	tests/unit/projetos-pg.test.ts
+erros	Cliente não encontrado.	Cliente não encontrado. Atualize a página.	testes	tests/unit/helpers/asaas-falso.ts
 erros	CNPJ inválido.	CNPJ inválido. Confira o campo.	components/admin/empresas-admin.tsx components/forms/unidades-manager.tsx
 erros	CNPJ inválido.	CNPJ inválido. Confira o campo.	tests/unit/dica-ui.test.ts tests/unit/leva-i2-a-ui.test.ts
 erros	Colaborador inválido.	Colaborador inválido. Escolha outro.	*
@@ -1460,7 +1460,7 @@ erros	Natureza de operação não encontrada.	Natureza de operação não encont
 erros	Nota descartada não encontrada.	Nota descartada não encontrada. Atualize a página.	*
 erros	Nota fiscal não encontrada.	Nota fiscal não encontrada. Atualize a página.	*
 erros	Nota não encontrada	Nota não encontrada. Atualize a página.	*
-erros	Nota não encontrada	Nota não encontrada. Atualize a página.	testes	tests/unit/contrato-recorrente-pr3b-pg.test.ts tests/unit/nfse-emissao-pg.test.ts
+erros	Nota não encontrada	Nota não encontrada. Atualize a página.	testes	tests/unit/contrato-recorrente-pr3b-pg.test.ts tests/unit/nfse-emissao-pg.test.ts tests/unit/nfse-cancelamento-pg.test.ts
 erros	Nota não encontrada.	Nota não encontrada. Atualize a página.	*
 erros	Nota não encontrada.	Nota não encontrada. Atualize a página.	testes
 erros	O arquivo passa de 1 MB.	O arquivo passa de 1 MB. Envie um arquivo menor.	*

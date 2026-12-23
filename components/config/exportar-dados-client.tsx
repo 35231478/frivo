@@ -74,7 +74,7 @@ export function ExportarDadosClient({ inicial, usuarioId, confirmarCom }: { inic
     try {
       const r = await fetch(URL_LISTA, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ parte, comFotos }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível pedir a exportação."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível pedir a exportação. Tente de novo."); return; }
       await carregar();
     } catch {
       setErro("Sem conexão. Tente de novo.");

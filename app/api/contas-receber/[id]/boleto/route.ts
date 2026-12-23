@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = emitirSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   // CPF/CNPJ não é obrigatório no cadastro (tela única, 22/12): o boleto pede na hora de emitir, antes de chamar o banco
   const doc = await prisma.contaReceber.findFirst({ where: { id, empresaId }, select: { clienteCnpj: true, cliente: { select: { cpfCnpj: true } } } });
@@ -55,7 +55,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const parsed = vencimentoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Vencimento inválido." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Vencimento inválido. Confira o campo." }, { status: 400 });
   try {
     const conta = await alterarVencimentoDoBoleto(guard.session.user.empresaId, id, parsed.data.vencimento, guard.session.user.id);
     return NextResponse.json(conta);

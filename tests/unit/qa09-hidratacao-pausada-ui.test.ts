@@ -23,16 +23,16 @@ afterEach(async () => { await act(async () => root?.unmount()); caixa?.remove();
 
 describe("QA-09: o selo Pausada não depende do relógio na renderização do servidor", () => {
   it("sem relógio: só o motivo; com relógio: o motivo e há quanto tempo", () => {
-    expect(textoPausada(pausa, null)).toBe("Pausada — Falta de peça/material");
-    expect(textoPausada(pausa, Date.parse("2026-12-08T12:12:30.000Z"))).toBe("Pausada — Falta de peça/material — há 12 min");
-    expect(textoPausada(pausa, "2026-12-08T14:05:00.000Z")).toBe("Pausada — Falta de peça/material — há 2 h 5 min");
+    expect(textoPausada(pausa, null)).toBe("Pausada: Falta de peça/material");
+    expect(textoPausada(pausa, Date.parse("2026-12-08T12:12:30.000Z"))).toBe("Pausada: Falta de peça/material, há 12 min");
+    expect(textoPausada(pausa, "2026-12-08T14:05:00.000Z")).toBe("Pausada: Falta de peça/material, há 2 h 5 min");
   });
 
   it("o servidor e a primeira renderização do navegador batem, mesmo com o minuto virando no meio", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-08T12:12:59.900Z"));
     const html = renderToString(createElement(TextoPausada, { pausa }));
-    expect(html).toContain("Pausada — Falta de peça/material");
+    expect(html).toContain("Pausada: Falta de peça/material");
     expect(html).not.toContain("há");
     // o navegador hidrata já no minuto seguinte
     vi.setSystemTime(new Date("2026-12-08T12:13:00.100Z"));
@@ -41,7 +41,7 @@ describe("QA-09: o selo Pausada não depende do relógio na renderização do se
     await act(async () => { root = hydrateRoot(caixa!, createElement(TextoPausada, { pausa }), { onRecoverableError: (e) => erros.push(e) }); });
     expect(erros).toEqual([]);
     // depois de montar, o "há" aparece com o relógio do navegador
-    expect(caixa.textContent).toBe("Pausada — Falta de peça/material — há 13 min");
+    expect(caixa.textContent).toBe("Pausada: Falta de peça/material, há 13 min");
   });
 
   it("a lista de OS e as atividades da OS usam o componente (nenhum new Date() no selo)", () => {

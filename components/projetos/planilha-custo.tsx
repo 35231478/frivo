@@ -58,7 +58,7 @@ export function AdicionarDoCatalogo({ base, catalogo, capitulo, onFechar, onAdic
     try {
       const r = await fetch(`${base}/apoio?custos=${encodeURIComponent(produtoId)}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível buscar o custo."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível buscar o custo. Tente de novo."); return; }
       const custo = typeof d?.custos?.[produtoId] === "number" ? d.custos[produtoId] as number : null;
       if (custo === null) toast("Produto sem custo de compra: informe o custo unitário.", "info");
       onAdicionar([{ ...ItemVazioGrade, descricao: p.nome, unidade: p.unidade, quantidade: q!, valorUnitario: custo ?? 0, produtoId: p.id }]);
@@ -105,7 +105,7 @@ export function AplicarModelo({ composicoes, capitulo, onFechar, onAplicar }: {
     try {
       const r = await fetch(`/api/projetos/composicoes/${id}/aplicar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ multiplicador: mult }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível aplicar o modelo."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível aplicar o modelo. Tente de novo."); return; }
       onAplicar((d as CapituloGrade).itens);
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }
   }
@@ -155,7 +155,7 @@ export function SalvarCapituloComoModelo({ capituloId, nomeSugerido, onFechar, o
     try {
       const r = await fetch("/api/projetos/composicoes/de-capitulo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ capituloId, nome, unidade: unidade || null, unidades }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o modelo."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o modelo. Tente de novo."); return; }
       toast(`Modelo ${d.nome} salvo.`); onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }
   }
@@ -202,7 +202,7 @@ export function ModelosDeComposicao({ podeEditar, catalogo, onFechar }: { podeEd
   async function excluir(c: ComposicaoTela) {
     if (!(await confirmar({ titulo: `Excluir o modelo ${c.nome}?`, mensagem: "As obras que já usaram o modelo não mudam.", confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/projetos/composicoes/${c.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível excluir o modelo.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível excluir o modelo. Tente de novo.", "erro"); return; }
     toast("Modelo excluído."); void carregar();
   }
   if (editando) return <EditorModelo inicial={editando === "novo" ? null : editando} catalogo={catalogo} onVoltar={() => setEditando(null)} onSalvo={() => { setEditando(null); void carregar(); }} onFechar={onFechar} />;
@@ -275,7 +275,7 @@ function EditorModelo({ inicial, catalogo, onVoltar, onSalvo, onFechar }: { inic
           const m = /^itens\.(\d+)\.(\w+)$/.exec(k);
           return [m && cheiasIdx[Number(m[1])] !== undefined ? `itens.${cheiasIdx[Number(m[1])]}.${m[2]}` : k, v];
         }));
-        erros.erroDaApi({ ...d, campos }, "Não foi possível salvar o modelo."); return;
+        erros.erroDaApi({ ...d, campos }, "Não foi possível salvar o modelo. Tente de novo."); return;
       }
       toast("Modelo salvo."); onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }

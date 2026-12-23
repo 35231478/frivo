@@ -51,11 +51,11 @@ export function GavetaOsCalendario({ card, onFechar, onReagendado }: {
     fetch(`/api/ordens/${card.id}`, { cache: "no-store" })
       .then(async (r) => {
         const d = await r.json().catch(() => null);
-        if (!r.ok) throw new Error((d && typeof d.erro === "string" && d.erro) || "Não foi possível abrir a OS.");
+        if (!r.ok) throw new Error((d && typeof d.erro === "string" && d.erro) || "Não foi possível abrir a OS. Tente de novo.");
         return d;
       })
       .then((d) => { if (ativo) setOs(d); })
-      .catch((e: Error) => { if (ativo) setErro(e.message || "Não foi possível abrir a OS."); });
+      .catch((e: Error) => { if (ativo) setErro(e.message || "Não foi possível abrir a OS. Tente de novo."); });
     return () => { ativo = false; };
   }, [card.id]);
 

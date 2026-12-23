@@ -45,7 +45,7 @@ export function NovaOs({ onFechar }: { onFechar: () => void }) {
     const parar = new AbortController();
     const espera = setTimeout(() => {
       fetch(`${ROTA}?q=${encodeURIComponent(q)}`, { signal: parar.signal })
-        .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.erro ?? "Não foi possível pesquisar os clientes."); return d; })
+        .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.erro ?? "Não foi possível pesquisar os clientes. Tente de novo."); return d; })
         .then((d) => { setErro(""); setAchados({ q, lista: d.clientes ?? [] }); })
         .catch((e) => { if (e?.name !== "AbortError") setErro(e instanceof TypeError ? MSG_NOVA_OS_SEM_SINAL : e.message); });
     }, 300);
@@ -73,7 +73,7 @@ export function NovaOs({ onFechar }: { onFechar: () => void }) {
         body: JSON.stringify({ clienteId: cliente.id, unidadeId: localId || null, tipoOsId: tipoId || null, descricao: descricao.trim() }),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErros(d?.campos ?? {}); setErro(d?.erro ?? "Não foi possível criar a OS."); return; }
+      if (!r.ok) { setErros(d?.campos ?? {}); setErro(d?.erro ?? "Não foi possível criar a OS. Tente de novo."); return; }
       toast(`${d.numero} criada.`);
       onFechar();
       if (d.atividadeId) irPara({ ver: "os", a: d.atividadeId });

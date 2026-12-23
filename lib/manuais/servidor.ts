@@ -61,7 +61,7 @@ export async function enviarManual(
   const modelo = limpar(envio.modelo, 120) || null;
   const nomeArquivo = nomeSeguro(envio.arquivo.nome);
   const bytes = envio.arquivo.bytes;
-  if (!bytes.length) throw new ErroManual("Arquivo vazio.", 400);
+  if (!bytes.length) throw new ErroManual("Arquivo vazio. Envie outro.", 400);
   const tipo = tipoDoEnvio(bytes, nomeArquivo);
   if (tipo === "PDF" && bytes.length > MAX_BYTES_PDF) throw new ErroManual(MSG.pdfGrande, 413);
   if (tipo === "TABELA" && bytes.length > MAX_BYTES_TABELA) throw new ErroManual(MSG.tabelaGrande, 413);

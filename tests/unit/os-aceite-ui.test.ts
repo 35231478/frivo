@@ -139,9 +139,9 @@ describe("Quadro de assinatura do cliente (aceite no local)", () => {
     await clicar($("[data-confirmar-aceite]"));
     expect(confirmados).toEqual([{ nome: "João Pereira da Silva", assinatura: ASSINATURA, avaliacao: null, avaliacaoComentario: null }]);
     expect($("[data-erro-aceite]")).toBeNull();
-    falha = "Sem permissão para registrar o aceite do cliente.";
+    falha = "Sem permissão para registrar o aceite do cliente. Fale com o administrador.";
     await clicar($("[data-confirmar-aceite]"));
-    expect(texto($("[data-erro-aceite]"))).toBe("Sem permissão para registrar o aceite do cliente.");
+    expect(texto($("[data-erro-aceite]"))).toBe("Sem permissão para registrar o aceite do cliente. Fale com o administrador.");
     expect(confirmados).toHaveLength(2);
   });
 
@@ -205,7 +205,7 @@ describe("Aceite na OS (escritório)", () => {
     respostas[G] = { status: 200, corpo: { estado: "NAO_SE_APLICA", statusOs: "EM_ANDAMENTO", aceite: null, caminhoPublico: null } };
     await abrir(permissoesTotais(), "EM_ANDAMENTO");
     expect($("[data-aceite-os]")).toBeNull();
-    respostas[G] = { status: 403, corpo: { erro: "Sem permissão" } };
+    respostas[G] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrir();
     expect($("[data-aceite-os]")).toBeNull();
   });
@@ -327,7 +327,7 @@ describe("Aceite na OS (escritório)", () => {
       expect(releituras).toBe(0);
       // O servidor recusou: o sino não é relido à toa
       respostas[G] = { status: 200, corpo: confirmado() };
-      respostas[VISTO] = { status: 403, corpo: { erro: "Sem permissão" } };
+      respostas[VISTO] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
       await abrir();
       expect(escritas()).toHaveLength(1);
       expect(releituras).toBe(0);
@@ -565,9 +565,9 @@ describe("Confirmação pelo link público", () => {
     expect(texto($("[data-erro-aceite-publico]"))).toBe("Este serviço já foi confirmado.");
     expect(navegacao.refresh).toHaveBeenCalledTimes(1);
     navegacao.refresh.mockClear();
-    respostas[CONFIRMAR] = { status: 404, corpo: { erro: "Link de confirmação não encontrado" } };
+    respostas[CONFIRMAR] = { status: 404, corpo: { erro: "Link de confirmação não encontrado. Atualize a página." } };
     await clicar($("[data-confirmar-aceite-publico]"));
-    expect(texto($("[data-erro-aceite-publico]"))).toBe("Link de confirmação não encontrado");
+    expect(texto($("[data-erro-aceite-publico]"))).toBe("Link de confirmação não encontrado. Atualize a página.");
     expect(navegacao.refresh).not.toHaveBeenCalled();
   });
 });
@@ -630,10 +630,10 @@ describe("Portal do cliente: pendências e o novo chamado", () => {
     expect($("[data-chamado-bloqueado]")).toBeNull();
     expect(texto($("[data-chamado-emergencia]"))).toBe("Chamado de emergência. As confirmações continuam pendentes para depois.");
     await digitar("form textarea", "Chiller parado, UTI sem climatização");
-    respostas["POST /api/portal/chamados"] = { status: 409, corpo: { erro: "Antes de abrir um novo chamado, confirme os serviços pendentes — ou abra como emergência." } };
+    respostas["POST /api/portal/chamados"] = { status: 409, corpo: { erro: "Antes de abrir um novo chamado, confirme os serviços pendentes ou abra como emergência." } };
     await clicar($("form button[type='submit']"));
     expect(pedidos[0].corpo).toMatchObject({ descricao: "Chiller parado, UTI sem climatização", emergencia: true });
-    expect(texto($("form"))).toContain("Antes de abrir um novo chamado, confirme os serviços pendentes — ou abra como emergência.");
+    expect(texto($("form"))).toContain("Antes de abrir um novo chamado, confirme os serviços pendentes ou abra como emergência.");
     expect(navegacao.push).not.toHaveBeenCalled();
     respostas["POST /api/portal/chamados"] = { status: 201, corpo: { id: "novo2" } };
     await clicar($("form button[type='submit']"));

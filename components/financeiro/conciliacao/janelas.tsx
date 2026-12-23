@@ -167,7 +167,7 @@ function ImportarExtrato({ aberto, onFechar, conta }: { aberto: boolean; onFecha
     try {
       const r = await fetch("/api/financeiro/conciliacao/importar", { method: "POST", body: corpo });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível importar o arquivo."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível importar o arquivo. Tente de novo."); return; }
       setFeito({ novos: d.novos, repetidos: d.repetidos, fim: d.fim });
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
@@ -237,7 +237,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
       const u = new URLSearchParams({ conta: conta.id, de: `${mes}-01`, ate: fimDoMes(mes), q });
       const r = await fetch(`/api/financeiro/conciliacao/arquivados?${u}`, { cache: "no-store" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar. Tente de novo."); return; }
       setDados(d);
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [conta.id, mes, q]);
@@ -438,7 +438,7 @@ export function Automacoes({ aberto, onFechar, deDocumentos = false }: {
     try {
       const r = await fetch("/api/financeiro/conciliacao/automacoes");
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as automações."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as automações. Tente de novo."); return; }
       setLista(deDocumentos ? (d.automacoes as Automacao[]).filter((a) => a.tipo === "DESPESA") : d.automacoes);
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [deDocumentos]);

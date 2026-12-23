@@ -19,7 +19,7 @@ const centavos = (n: number) => Math.round(n * 100) / 100;
 async function contaTravada(tx: Tx, empresaId: string, contaId: string) {
   await tx.$queryRaw`SELECT id FROM contas_pagar WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
   const conta = await tx.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-  if (!conta) throw new ErroConta(404, "Não encontrada");
+  if (!conta) throw new ErroConta(404, "Registro não encontrado. Atualize a página.");
   return conta;
 }
 
@@ -112,7 +112,7 @@ export async function estornarPagamentoPagar(tx: Tx, p: { empresaId: string; con
     where: { id: pg!.id, estornadoEm: null },
     data: { estornadoEm: new Date(), motivoEstorno: motivo, estornadoPorId: p.usuarioId ?? null },
   });
-  if (ok.count !== 1) throw new ErroConta(409, "Este pagamento já foi estornado.");
+  if (ok.count !== 1) throw new ErroConta(409, "Este pagamento já foi estornado. Atualize a página.");
   const juros = Number(pg!.jurosMulta ?? 0);
   const ajuste = ajusteDoTotal(pg!);
   if (ajuste !== 0) {

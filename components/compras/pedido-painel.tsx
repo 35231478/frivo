@@ -118,7 +118,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
     try {
       const res = await fetch(`/api/compras/notas/${nota.notaId}/vinculos?pedidoId=${encodeURIComponent(pedido.id)}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível desvincular.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível desvincular. Tente de novo.", "erro"); return; }
       toast(`NF ${nota.numero} desvinculada.`);
       await recarregar();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
@@ -151,10 +151,10 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
     try {
       const res = await fetch(`/api/pedidos-compra/${pedido.id}/reabrir`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível reabrir.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível reabrir. Tente de novo.", "erro"); return; }
       toast("Pedido reaberto.");
       await recarregar();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   // ES-08 (varredura 16/12): cancelar pede o motivo, como a contagem e a nota; vai para o histórico do pedido
@@ -171,7 +171,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivoCancelar.trim() }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroCancelar(d.erro ?? "Não foi possível cancelar."); return; }
+      if (!res.ok) { setErroCancelar(d.erro ?? "Não foi possível cancelar. Tente de novo."); return; }
       setCancelando(false);
       toast("Pedido cancelado.");
       await recarregar();

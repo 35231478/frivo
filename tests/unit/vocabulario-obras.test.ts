@@ -64,7 +64,7 @@ describe("vocabulário único nas telas de Obras", () => {
   });
 
   it("mensagens, trilha e lista vazia", () => {
-    expect(MSG_PROJETO_NAO_ENCONTRADO).toBe("Obra não encontrada.");
+    expect(MSG_PROJETO_NAO_ENCONTRADO).toBe("Obra não encontrada. Atualize a página.");
     expect(MSG_PROJETO_INATIVO).toBe("A obra está inativa. Reative para alterar.");
     expect([ACOES_HISTORICO.CRIOU, ACOES_HISTORICO.EDITOU]).toEqual(["Criou a obra", "Editou a obra"]);
     expect(mensagemListaVazia(lerFiltrosProjetos({}), true)).toBe("Cadastre a primeira obra em Nova obra.");

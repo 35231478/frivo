@@ -72,7 +72,7 @@ export function VistaFichaEquipamento({ valor }: { valor: string }) {
         const j = await r.json().catch(() => null);
         if (!vivo) return;
         // Erro do servidor (5xx) passa: "Tentar de novo". Recusa (QR desconhecido, sem permissão) não muda tentando
-        if (!r.ok) { setE({ fase: "erro", texto: j?.erro ?? "Não foi possível abrir a ficha agora.", tentar: r.status >= 500 }); return; }
+        if (!r.ok) { setE({ fase: "erro", texto: j?.erro ?? "Não foi possível abrir a ficha agora. Tente de novo.", tentar: r.status >= 500 }); return; }
         const ficha = j as FichaEquipamento;
         // Está numa OS dele hoje (o aparelho não sabia): abre o equipamento dentro dela
         if (ficha.atividadeHoje) { irPara({ ver: "os", a: ficha.atividadeHoje.atividadeId, e: ficha.equipamento.id }, true); return; }

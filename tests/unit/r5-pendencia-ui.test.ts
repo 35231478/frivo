@@ -168,11 +168,11 @@ describe("dispensar", () => {
 
   it("o erro do servidor fica no formulário (ex.: já resolvida)", async () => {
     await cartao({ pendencia: PENDENCIA, orcamentos: [] });
-    respostas["POST /api/ordens/os1/pendencia-orcamento"] = { status: 409, corpo: { erro: "A pendência já foi resolvida." } };
+    respostas["POST /api/ordens/os1/pendencia-orcamento"] = { status: 409, corpo: { erro: "A pendência já foi resolvida. Atualize a página." } };
     await clicar(botao("Dispensar"));
     digitar($("[data-motivo-dispensa]") as HTMLTextAreaElement, "Cliente desistiu");
     await clicar($("[data-confirmar-dispensa]"));
-    expect($("[data-erro-dispensa]")?.textContent).toBe("A pendência já foi resolvida.");
+    expect($("[data-erro-dispensa]")?.textContent).toBe("A pendência já foi resolvida. Atualize a página.");
   });
 });
 

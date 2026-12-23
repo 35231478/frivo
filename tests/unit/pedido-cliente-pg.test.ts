@@ -166,7 +166,7 @@ describe.skipIf(!URL_PG)("pedido do cliente (PostgreSQL real)", () => {
     expect(r.status).toBe(400);
     for (const valor of [-1, "abc"]) {
       r = await chamar("pedidos-cliente", "POST", {}, { numero: "4500", valor, osIds: ["oFat1"] });
-      expect([r.status, r.json.erro]).toEqual([400, "Valor do pedido inválido."]);
+      expect([r.status, r.json.erro]).toEqual([400, "Valor do pedido inválido. Confira o campo."]);
     }
     r = await chamar("pedidos-cliente", "POST", {}, { numero: " 4500012345 ", data: "2026-11-25", valor: 1200, observacao: "Pedido do semestre", osIds: ["oFat1", "oFat2"],
       anexo: { conteudo: dataUrl("image/png", PNG), nome: "pedido.png" } });

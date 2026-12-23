@@ -61,7 +61,7 @@ export function SeletorCategoria({ tipo, valor, onChange, itens: itensProp, vazi
       body: JSON.stringify({ nome: v.nome, tipo, grupo: false, grupoId: v.grupoId || null }),
     });
     const d = await r.json().catch(() => null);
-    if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar a categoria.");
+    if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar a categoria. Tente de novo.");
     ultimo.current = d.id;
     if (itensProp) setExtras((s) => [...s, d]);
     else proprio.setItens((s) => [...s, d]);

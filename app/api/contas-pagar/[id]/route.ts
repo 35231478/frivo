@@ -53,7 +53,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     where: { id, empresaId: guard.session.user.empresaId },
     include: { pagamentos: { orderBy: { dataPagamento: "desc" } }, pedidoCompra: { select: { numero: true } }, categoriaFinanceira: { select: { id: true, nome: true, cor: true, ativo: true } }, centroCusto: { select: { id: true, nome: true, ativo: true } }, fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } } },
   });
-  if (!conta) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!conta) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const { permissoes, role, empresaId } = guard.session.user;
   return NextResponse.json(semDestinoDePagamento(conta, podeVerDadosPagamento(permissoes, role, await modulosDesligados(empresaId))));
 }
@@ -70,9 +70,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     where: { id, empresaId },
     include: { despesaCampo: { select: { id: true, pagamento: true } }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } } },
   });
-  if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const parsed = schemaEdicao.safeParse(await req.json());
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const d = parsed.data;
   const viraFolha = await recusaVirarFolha(guard.session.user!, d);
   if (viraFolha) return viraFolha;
@@ -260,7 +260,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     where: { id, empresaId },
     include: { despesaCampo: { select: { id: true } }, _count: { select: { despesasReembolso: true } } },
   });
-  if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   // Cancelar (não excluir) para preservar histórico; paga, no todo ou em parte, não cancela (sumiria com a saída do caixa);
   // a despesa de campo (reembolso) também não. Pacote D: vale a regra mais protetora (#1319), com pagamento lançado o

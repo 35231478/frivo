@@ -27,7 +27,7 @@ const soFora = async (empresaId: string, semFolha: boolean): Promise<Prisma.Cont
 
 export async function contasParaDocumento(empresaId: string, docId: string, q: string, semFolha: boolean): Promise<ContaDoDocumento[]> {
   const d = await detalheDoDocumento(empresaId, docId);
-  if (!d) throw new ErroFila("Documento não encontrado.", 404);
+  if (!d) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
   const texto = q.trim().slice(0, 100);
   const cnpj = d.leitura?.fornecedorDocumento?.replace(/\D/g, "") || null;
   const doFornecedor: Prisma.ContaPagarWhereInput[] = [
@@ -61,7 +61,7 @@ export async function anexarNaConta(empresaId: string, usuarioId: string | null,
   const fora = await soFora(empresaId, semFolha);
   return prisma.$transaction(async (tx) => {
     const conta = await tx.contaPagar.findFirst({ where: { id: contaId, empresaId, AND: fora }, select: { id: true, numero: true, status: true } });
-    if (!conta) throw new ErroFila("Conta a pagar não encontrada.", 404);
+    if (!conta) throw new ErroFila("Conta a pagar não encontrada. Atualize a página.", 404);
     if (conta.status === "CANCELADO") throw new ErroFila("Esta conta foi cancelada. Escolha outra.", 409);
     // Pega a linha: dois pedidos ao mesmo tempo (ou um Criar despesa junto) nunca usam o mesmo documento duas vezes
     const pegou = await tx.documentoImportado.updateMany({
@@ -69,7 +69,7 @@ export async function anexarNaConta(empresaId: string, usuarioId: string | null,
     });
     if (pegou.count !== 1) {
       const existe = await tx.documentoImportado.count({ where: { id: docId, empresaId } });
-      throw existe ? new ErroFila("Este documento já saiu da fila.", 409) : new ErroFila("Documento não encontrado.", 404);
+      throw existe ? new ErroFila("Este documento já saiu da fila.", 409) : new ErroFila("Documento não encontrado. Atualize a página.", 404);
     }
     const a = await tx.documentoImportado.findUniqueOrThrow({
       where: { id: docId }, select: { nome: true, tipo: true, tamanho: true, conteudo: true, chaveArquivo: true, sha256: true, arquivoPendente: true },

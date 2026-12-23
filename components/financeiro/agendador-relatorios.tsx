@@ -253,7 +253,7 @@ export function AgendadorRelatorios({ inicial, agendaveis, somenteLeitura, email
   async function alternarAtivo(a: AgendamentoTela) {
     const r = await fetch(`/api/relatorios/agendamentos/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: !a.ativo }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.erro ?? "Não foi possível alterar.", "erro"); return; }
+    if (!r.ok) { toast(j.erro ?? "Não foi possível alterar. Tente de novo.", "erro"); return; }
     trocar(j.agendamento);
     toast(a.ativo ? "Agendamento pausado." : "Agendamento ativado.");
   }

@@ -200,7 +200,7 @@ export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" 
     try {
       const r = await fetch("/api/assinatura", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "conferir-cupom", cupom: texto }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setPrevia(null); setErroCupom(d.erro ?? "Não foi possível conferir o cupom."); return; }
+      if (!r.ok) { setPrevia(null); setErroCupom(d.erro ?? "Não foi possível conferir o cupom. Tente de novo."); return; }
       setPrevia(d as PreviaCupom);
     } finally {
       setConferindo(false);
@@ -240,7 +240,7 @@ export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" 
     try {
       const r = await fetch("/api/assinatura", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir agora.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir agora. Tente de novo.", "erro"); return; }
       setTela(d as TelaAssinatura);
       setEscolhido(null);
       setVendoPlanos(false);

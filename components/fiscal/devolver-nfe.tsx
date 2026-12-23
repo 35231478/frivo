@@ -35,7 +35,7 @@ export function DevolverNfe({ notaId, rotulo, onFechar, onPronto }: { notaId: st
     fetch(url, { cache: "no-store" }).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível abrir a nota."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível abrir a nota. Tente de novo."); return; }
       setDados(d);
       setTextos(Object.fromEntries((d as PropostaDevolucao).itens.map((i) => [i.ordem, qtd(i.disponivel)])));
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });

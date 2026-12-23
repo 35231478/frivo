@@ -46,7 +46,7 @@ export function FechamentoDesempenho({ mesInicial, mesAtual, pode }: { mesInicia
     try {
       const r = await fetch(`/api/desempenho/fechamentos?mes=${competencia}`);
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar o fechamento."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar o fechamento. Tente de novo."); return; }
       setDados(d);
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, []);
@@ -283,7 +283,7 @@ function Fechar({ previa, aoFechar, aoSalvar }: PropsDialogo & { previa: PreviaD
     try {
       const r = await fetch("/api/desempenho/fechamentos", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ competencia: previa.competencia, ...(precisaConfirmar && { ciente: true }) }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível fechar o mês."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível fechar o mês. Tente de novo."); return; }
       // Sucesso é toast (padrão da casa); o erro fica no diálogo
       const total = formatarMoeda(d?.folha?.total ?? previa.folha.total);
       const comissao = d?.folha?.totalComissao ?? previa.folha.totalComissao ?? 0;
@@ -337,7 +337,7 @@ function Reabrir({ fechamento, aoFechar, aoSalvar }: PropsDialogo & { fechamento
     try {
       const r = await fetch(`/api/desempenho/fechamentos/${fechamento.id}/reabrir`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ motivo }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível reabrir o mês."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível reabrir o mês. Tente de novo."); return; }
       toast(`${rotuloCompetencia(fechamento.competencia)} reaberto: os valores voltam a ser projeção.`);
       aoSalvar();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -372,7 +372,7 @@ function FolhaAntiga({ resumo, aoFechar }: { resumo: FechamentoResumo; aoFechar:
     fetch(`/api/desempenho/fechamentos/${resumo.id}`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a folha."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a folha. Tente de novo."); return; }
       setFolha(d);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };

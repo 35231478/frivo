@@ -46,7 +46,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos }: GrupoFormPr
     if (!id || ehVariacao) return;
     let vivo = true;
     fetch(`/api/produtos/${id}/variacoes`)
-      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro ?? "Não foi possível carregar as variações."); return j; })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro ?? "Não foi possível carregar as variações. Tente de novo."); return j; })
       .then((d) => { if (vivo) aplicar(d); })
       .catch((e) => { if (vivo) setErroCarga(e.message); });
     return () => { vivo = false; };
@@ -89,7 +89,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos }: GrupoFormPr
       };
       const r = await fetch(`/api/produtos/${id}/variacoes`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar as variações."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar as variações. Tente de novo."); return; }
       aplicar(j);
       const partes = [j.criadas ? `${j.criadas} ${j.criadas === 1 ? "criada" : "criadas"}` : null, j.inativadas ? `${j.inativadas} ${j.inativadas === 1 ? "inativada" : "inativadas"}` : null].filter(Boolean);
       toast(partes.length ? `Variações salvas: ${partes.join(", ")}.` : "Variações salvas.");

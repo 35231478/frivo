@@ -109,7 +109,7 @@ const valorOk = (v: number | null) => (v != null && v > 0 && v < 100_000_000 ? c
 /** A resposta da IA → a leitura, com cada campo conferido. Puro (os testes chamam direto) */
 export function sanearLeituraReceitaIa(bruto: unknown, hoje: Date = new Date()): LeituraReceita {
   const p = Resposta.safeParse(bruto);
-  if (!p.success) throw new ErroDocumento("Não foi possível ler o documento agora.", 502);
+  if (!p.success) throw new ErroDocumento("Não foi possível ler o documento agora. Tente de novo.", 502);
   const r = p.data;
   if (!r.legivel) throw new ErroDocumento(`Não consegui ler este documento${r.problema_imagem ? ` (${r.problema_imagem})` : ""}. Tente outra foto ou preencha à mão.`, 422);
 
@@ -177,7 +177,7 @@ export async function lerDocumentoReceitaComIa(
   opts: { cliente?: ClienteOcr; hoje?: Date } = {},
 ): Promise<LeituraReceitaComIa> {
   const { bytes, tipo } = entrada;
-  if (tipo === "imagem" && bytes.length > TAMANHO_MAX_FOTO) throw new ErroDocumento("Foto maior que 5 MB.", 413);
+  if (tipo === "imagem" && bytes.length > TAMANHO_MAX_FOTO) throw new ErroDocumento("Foto maior que 5 MB. Envie um arquivo menor.", 413);
   if (tipo === "pdf" && bytes.length > TAMANHO_MAX_PDF) throw new ErroDocumento("PDF maior que 10 MB.", 413);
   const base64 = Buffer.from(bytes).toString("base64");
   const arquivo: ArquivoOcr = tipo === "pdf" ? { tipo: "pdf", base64 } : { tipo: "imagem", mediaType: tipoImagem(bytes), base64 };

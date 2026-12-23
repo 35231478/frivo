@@ -40,7 +40,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "sel", titulo: "Selecionar", fixa: true, largura: 36, semTitulo: true, classe: "pl-3" },
   { id: "codigo", titulo: "Código", largura: 150, obrigatoria: true },
   { id: "equipamento", titulo: "Equipamento", obrigatoria: true, minimo: 180, classe: "truncate" },
-  { id: "status", titulo: "Status", largura: 100 },
+  { id: "status", titulo: "Situação", largura: 100 },
   { id: "motivo", titulo: "Motivo", largura: 240, classe: "truncate" },
   { id: "criado", titulo: "Criado em", largura: 110 },
   { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 128, alinhar: "direita" },
@@ -147,7 +147,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
       mensagem: `Fica livre para outro equipamento. ${item.equipamento?.nome ?? "O equipamento"} e o histórico não mudam.`,
       perigo: true, confirmarTexto: "Desvincular",
     }))) return;
-    await gravar(item, { equipamentoId: null }, `Etiqueta ${item.codigo} desvinculada.`, "Não foi possível desvincular a etiqueta.");
+    await gravar(item, { equipamentoId: null }, `Etiqueta ${item.codigo} desvinculada.`, "Não foi possível desvincular a etiqueta. Tente de novo.");
   }
 
   const selo = (x: QrItem) => (
@@ -201,9 +201,9 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
       ),
     },
     {
-      id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${FILTROS_STATUS_QR.find((f) => f.valor === filtroStatus)?.rotulo ?? filtroStatus}`,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${FILTROS_STATUS_QR.find((f) => f.valor === filtroStatus)?.rotulo ?? filtroStatus}`,
       render: () => (
-        <Select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} aria-label="Status" className="w-full" data-filtro-status>
+        <Select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} aria-label="Situação" className="w-full" data-filtro-status>
           {FILTROS_STATUS_QR.map((f) => <option key={f.valor} value={f.valor}>{f.rotulo}</option>)}
         </Select>
       ),
@@ -309,7 +309,7 @@ function ModalGerar({ aberto, onFechar, onPronto, proximoCodigo }: { aberto: boo
     setErro(""); setGerando(true);
     try {
       const res = await fetch("/api/qrcodes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantidade }) });
-      if (!res.ok) { setErro(await erroDa(res, "Não foi possível gerar os QR Codes.")); return; }
+      if (!res.ok) { setErro(await erroDa(res, "Não foi possível gerar os QR Codes. Tente de novo.")); return; }
       onPronto(quantidade);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
   }
@@ -354,7 +354,7 @@ function ModalVincular({ item, equipamentos, onFechar, onPronto }: { item: QrIte
     setErro(""); setSalvando(true);
     try {
       const res = await fetch(`/api/qrcodes/${item.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoId }) });
-      if (!res.ok) { setErro(await erroDa(res, "Não foi possível vincular a etiqueta.")); return; }
+      if (!res.ok) { setErro(await erroDa(res, "Não foi possível vincular a etiqueta. Tente de novo.")); return; }
       limpar();
       onPronto(item.codigo);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

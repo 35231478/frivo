@@ -209,7 +209,7 @@ export async function enviarRelatorio(empresaId: string, projetoId: string, cana
         variaveis: { cliente_nome: nomeExibido(p.cliente), obra: nomeObra, periodo: textoPeriodo, link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
-      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
+      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
     }
   }
   if (!erroEmail) {

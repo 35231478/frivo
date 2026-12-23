@@ -65,7 +65,7 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
   async function ligar(outra: OsAchada) {
     const r = await fetch(`/api/ordens/${osId}/vinculos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vinculadaId: outra.id }) });
     const d = await r.json().catch(() => null);
-    if (!r.ok) { toast(d?.erro ?? "Não foi possível vincular.", "erro"); return; }
+    if (!r.ok) { toast(d?.erro ?? "Não foi possível vincular. Tente de novo.", "erro"); return; }
     setLigadas((l) => [...l, d.ligada]);
     setAdicionando(false);
     toast(`OS ${outra.numero} vinculada.`);
@@ -73,7 +73,7 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
 
   async function ligarOrcamento(o: OrcamentoLivre) {
     const r = await fetch(`/api/ordens/${osId}/orcamentos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orcamentoId: o.id }) }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível vincular o orçamento.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível vincular o orçamento. Tente de novo.", "erro"); return; }
     setAdicionando(false);
     toast(`Orçamento ${o.codigo} vinculado.`);
     router.refresh();
@@ -83,7 +83,7 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
     const ok = await confirmar({ titulo: "Remover vínculo?", mensagem: `${nome} deixa de aparecer nos vínculos desta OS (e esta OS, nos dela).`, confirmarTexto: "Remover", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/ordens/${osId}/vinculos?vinculoId=${encodeURIComponent(vinculoId)}`, { method: "DELETE" });
-    if (!r.ok) { toast("Não foi possível remover o vínculo.", "erro"); return; }
+    if (!r.ok) { toast("Não foi possível remover o vínculo. Tente de novo.", "erro"); return; }
     setLigadas((l) => l.filter((x) => x.vinculoId !== vinculoId));
   }
 

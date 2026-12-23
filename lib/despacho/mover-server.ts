@@ -64,10 +64,10 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
       ordemServico: { select: { id: true, numero: true, status: true, previsaoConclusao: true } },
     },
   });
-  if (!ativ) return falha(404, "Atividade não encontrada.");
+  if (!ativ) return falha(404, "Atividade não encontrada. Atualize a página.");
   const os = ativ.ordemServico;
   const foraDoEscopo = await escopoBarra("ordem", os.id); // COM-1: "Ver só os próprios" → 404
-  if (foraDoEscopo) return falha(foraDoEscopo.status, "Atividade não encontrada.", { resposta: foraDoEscopo });
+  if (foraDoEscopo) return falha(foraDoEscopo.status, "Atividade não encontrada. Atualize a página.", { resposta: foraDoEscopo });
   if (os.status === "CONCLUIDA" || os.status === "CANCELADA") return falha(422, MSG_OS_FECHADA);
   if (ativ.status !== "AGENDADA") return falha(422, MSG_JA_COMECOU);
 

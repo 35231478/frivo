@@ -44,7 +44,7 @@ export function AdmissaoConfigClient() {
     (async () => {
       try {
         const res = await fetch("/api/admissoes/config");
-        if (!res.ok) { setErro("Não foi possível carregar a configuração."); return; }
+        if (!res.ok) { setErro("Não foi possível carregar a configuração. Tente de novo."); return; }
         setCfg(await res.json());
       } catch { setErro("Sem conexão. Tente de novo."); }
     })();

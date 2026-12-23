@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null);
   const arquivo = form?.get("arquivo");
   if (!form || !(arquivo instanceof Blob)) return NextResponse.json({ erro: "Envie o arquivo da planilha (CSV ou .xlsx)." }, { status: 400 });
-  if (arquivo.size > MAX_BYTES_PLANILHA) return NextResponse.json({ erro: "Arquivo maior que 2 MB." }, { status: 400 });
+  if (arquivo.size > MAX_BYTES_PLANILHA) return NextResponse.json({ erro: "Arquivo maior que 2 MB. Envie um arquivo menor." }, { status: 400 });
   const etapa = form.get("etapa") === "confirmar" ? "confirmar" : "previa";
   const atualizarExistentes = form.get("atualizar") === "1";
 

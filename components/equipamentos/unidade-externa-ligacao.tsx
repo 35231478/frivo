@@ -50,7 +50,7 @@ export function UnidadeExternaLigacao({ equipamentoId, externo, interno, ligadaA
     try {
       const r = await fetch(`/api/equipamentos/${equipamentoId}/ligacao`);
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível carregar os equipamentos.", "erro"); setEscolhendo(false); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível carregar os equipamentos. Tente de novo.", "erro"); setEscolhendo(false); return; }
       setOpcoes(Array.isArray(d.opcoes) ? d.opcoes : []);
     } catch {
       toast("Sem conexão. Tente de novo.", "erro");

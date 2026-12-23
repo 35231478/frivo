@@ -117,11 +117,11 @@ export function lerDadosPedido(d: DadosPedido): Falha | { numero: string; data: 
   const dataTxt = typeof d.data === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.data) ? d.data : null;
   // dia civil (coluna DATE): o informado, ou hoje em Brasília
   const data = new Date(`${dataTxt ?? chaveHojeBR()}T00:00:00.000Z`);
-  if (Number.isNaN(data.getTime())) return falha(400, "Data do pedido inválida.");
+  if (Number.isNaN(data.getTime())) return falha(400, "Data do pedido inválida. Confira o campo.");
   let valor: number | null = null;
   if (d.valor !== undefined && d.valor !== null && d.valor !== "") {
     valor = Number(d.valor);
-    if (!Number.isFinite(valor) || valor < 0 || valor > 1e10) return falha(400, "Valor do pedido inválido.");
+    if (!Number.isFinite(valor) || valor < 0 || valor > 1e10) return falha(400, "Valor do pedido inválido. Confira o campo.");
     valor = Math.round(valor * 100) / 100;
   }
   const observacao = typeof d.observacao === "string" ? d.observacao.trim().slice(0, 1000) || null : null;
@@ -189,7 +189,7 @@ export async function registrarPedido(
   let clienteDaFatura: string | null = null;
   if (ligar.medicaoId) {
     const m = await prisma.medicao.findFirst({ where: { id: ligar.medicaoId, empresaId: quem.empresaId }, select: { clienteId: true, itens: { select: { ordemServicoId: true, orcamentoId: true } } } });
-    if (!m) return falha(404, "Fatura não encontrada.");
+    if (!m) return falha(404, "Fatura não encontrada. Atualize a página.");
     clienteDaFatura = m.clienteId;
     let daFaturaOs = m.itens.map((i) => i.ordemServicoId).filter(Boolean) as string[];
     let daFaturaOrc = m.itens.map((i) => i.orcamentoId).filter(Boolean) as string[];
@@ -205,7 +205,7 @@ export async function registrarPedido(
   }
   if (!osIds.length && !orcamentoIds.length && !ligar.medicaoId) return falha(400, "Escolha ao menos uma OS ou orçamento.");
   const { oss, orcs } = await alvos(quem.empresaId, [...new Set(osIds)], [...new Set(orcamentoIds)]);
-  if (oss.length !== new Set(osIds).size || orcs.length !== new Set(orcamentoIds).size) return falha(404, "OS ou orçamento não encontrado.");
+  if (oss.length !== new Set(osIds).size || orcs.length !== new Set(orcamentoIds).size) return falha(404, "OS ou orçamento não encontrado. Atualize a página.");
   const clientes = new Set([...oss.map((o) => o.clienteId), ...orcs.map((o) => o.clienteId), ...(clienteDaFatura ? [clienteDaFatura] : [])]);
   if (clientes.size !== 1) return falha(400, "Um pedido do cliente cobre OS e orçamentos de um cliente só. Selecione itens do mesmo cliente.");
   const clienteId = [...clientes][0];
@@ -269,7 +269,7 @@ export async function confirmarPedidoDoPortal(quem: Quem, pedidoId: string) {
     where: { id: pedidoId, empresaId: quem.empresaId },
     select: { id: true, numero: true, valor: true, situacao: true, clienteId: true, osPropostas: true, orcamentosPropostos: true },
   });
-  if (!p) return falha(404, "Pedido do cliente não encontrado.");
+  if (!p) return falha(404, "Pedido do cliente não encontrado. Atualize a página.");
   if (p.situacao === "RESOLVIDO") return falha(409, MSG_PEDIDO_RESOLVIDO);
   if (p.situacao === "RETIRADO") return falha(409, MSG_PEDIDO_RETIRADO);
   if (p.situacao !== "CONFERIR") return falha(409, "Este pedido já foi conferido.");
@@ -296,7 +296,7 @@ export async function recusarPedidoDoPortal(quem: Quem, pedidoId: string, motivo
   const motivo = limparMotivo(motivoBruto);
   if (!motivo) return falha(400, MSG_MOTIVO_RECUSA);
   const p = await prisma.pedidoCliente.findFirst({ where: { id: pedidoId, empresaId: quem.empresaId }, select: { id: true, numero: true, situacao: true, clienteId: true, osPropostas: true, orcamentosPropostos: true } });
-  if (!p) return falha(404, "Pedido do cliente não encontrado.");
+  if (!p) return falha(404, "Pedido do cliente não encontrado. Atualize a página.");
   if (p.situacao === "RESOLVIDO") return falha(409, MSG_PEDIDO_RESOLVIDO);
   if (p.situacao === "RETIRADO") return falha(409, MSG_PEDIDO_RETIRADO);
   if (p.situacao !== "CONFERIR") return falha(409, "Este pedido já foi conferido.");
@@ -331,7 +331,7 @@ export async function totalLigado(osIds: string[], orcamentoIds: string[]) {
 /** Corrigir o pedido (número, data, valor, observação, anexo) — as ligações ficam */
 export async function editarPedido(quem: Quem, pedidoId: string, dados: DadosPedido & { manterAnexo?: boolean }) {
   const atual = await prisma.pedidoCliente.findFirst({ where: { id: pedidoId, empresaId: quem.empresaId }, select: { id: true, numero: true, ordens: { select: { id: true } }, orcamentos: { select: { id: true } } } });
-  if (!atual) return falha(404, "Pedido do cliente não encontrado.");
+  if (!atual) return falha(404, "Pedido do cliente não encontrado. Atualize a página.");
   const lido = lerDadosPedido(dados);
   if ("ok" in lido) return lido;
   await prisma.$transaction(async (tx) => {
@@ -358,7 +358,7 @@ export async function liberarSemPedido(quem: Quem, ligar: { osIds?: string[]; or
   const orcamentoIds = [...new Set(ligar.orcamentoIds ?? [])].slice(0, 500);
   if (!osIds.length && !orcamentoIds.length) return falha(400, "Escolha ao menos uma OS ou orçamento.");
   const { oss, orcs } = await alvos(quem.empresaId, osIds, orcamentoIds);
-  if (oss.length !== osIds.length || orcs.length !== orcamentoIds.length) return falha(404, "OS ou orçamento não encontrado.");
+  if (oss.length !== osIds.length || orcs.length !== orcamentoIds.length) return falha(404, "OS ou orçamento não encontrado. Atualize a página.");
   const agora = new Date();
   const dados = { pedidoLiberadoEm: agora, pedidoLiberadoPorId: quem.usuarioId, pedidoLiberadoMotivo: motivo };
   await prisma.$transaction(async (tx) => {

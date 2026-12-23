@@ -137,7 +137,7 @@ export function ChecklistTemplatesClient() {
     try {
       const novo = editando === "novo";
       const res = await fetch(novo ? "/api/checklist-templates" : `/api/checklist-templates/${editando}`, { method: novo ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar o modelo.")); return; }
+      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar o modelo. Tente de novo.")); return; }
       const salvo: Modelo = await res.json();
       setModelos((p) => mesclarModeloSalvo(p ?? [], salvo, novo));
       router.refresh(); // C6: o "Checklist obrigatório no app" (lista do servidor) vê o modelo novo/renomeado

@@ -75,7 +75,7 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
       const r = await fetch(`/api/atendimento/conversas?${q}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
       if (n !== pedidoLista.current) return;
-      if (!r.ok) { setErroLista(j?.erro ?? "Não foi possível carregar as conversas."); return; }
+      if (!r.ok) { setErroLista(j?.erro ?? "Não foi possível carregar as conversas. Tente de novo."); return; }
       setLista(j.conversas); setTemMais(!!j.temMais); setContagens(j.contagens); setErroLista(null);
     } catch { if (n === pedidoLista.current) setErroLista("Sem conexão. Tentando de novo…"); }
   }, [filtro, busca, quantas]);

@@ -63,7 +63,7 @@ export function BotaoBaixarFechamento({ mes, rotulo = "Baixar o fechamento", var
     setBaixando(true); setErro(null);
     try {
       const r = await fetch(`/api/contador/pacote/baixar?mes=${mes}`);
-      if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível montar o arquivo."); return; }
+      if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível montar o arquivo. Tente de novo."); return; }
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement("a");
       a.href = url; a.download = nomeDoZip(mes);

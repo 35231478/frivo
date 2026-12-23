@@ -129,13 +129,13 @@ export async function registrarCarregado(empresaId: string, usuarioId: string, d
     prisma.veiculo.findFirst({ where: { id: d.veiculoId, empresaId }, select: { id: true } }),
     prisma.produto.findFirst({ where: { id: d.produtoId, empresaId, ativo: true }, select: { id: true, controlaEstoque: true } }),
   ]);
-  if (!veiculo) throw new ErroCarregado(400, "Veículo inválido.");
-  if (!produto) throw new ErroCarregado(400, "Produto inválido.");
+  if (!veiculo) throw new ErroCarregado(400, "Veículo inválido. Escolha outro.");
+  if (!produto) throw new ErroCarregado(400, "Produto inválido. Escolha outro.");
   if (!produto.controlaEstoque) throw new ErroCarregado(400, "Este produto não controla estoque.");
   if (d.ordemServicoId && !(await prisma.ordemServico.findFirst({ where: { id: d.ordemServicoId, empresaId }, select: { id: true } })))
-    throw new ErroCarregado(400, "OS inválida.");
+    throw new ErroCarregado(400, "OS inválida. Atualize a página e tente de novo.");
   if (d.atividadeId && !(await prisma.atividadeOs.findFirst({ where: { id: d.atividadeId, empresaId, ...(d.ordemServicoId && { ordemServicoId: d.ordemServicoId }) }, select: { id: true } })))
-    throw new ErroCarregado(400, "Atividade inválida.");
+    throw new ErroCarregado(400, "Atividade inválida. Atualize a página e tente de novo.");
   const t = await prisma.estoqueTransferencia.create({
     data: {
       empresaId, veiculoId: veiculo.id, produtoId: produto.id, quantidade: arred(d.quantidade),

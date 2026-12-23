@@ -19,6 +19,6 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (folha) return folha;
   const u = guard.session.user;
   const d = await detalheContaPagar(u.empresaId, id, { permissoes: u.permissoes as Permissoes, role: u.role });
-  if (!d) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!d) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(d);
 }

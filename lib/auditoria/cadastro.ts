@@ -22,8 +22,8 @@ const EXTRAS: { key: string; label: string; formato?: FormatoTrilha; relacao?: s
   { key: "exigirDoisFatores", label: "Exigir verificação em duas etapas", formato: "simnao" },
   { key: "regraPercentual", label: "Ajuste da tabela", formato: "percentual" },
   { key: "regraAplicaEm", label: "O ajuste vale para" },
-  { key: "vigenciaInicio", label: "Início da vigência", formato: "data" },
-  { key: "vigenciaFim", label: "Fim da vigência", formato: "data" },
+  { key: "vigenciaInicio", label: "Data de início", formato: "data" },
+  { key: "vigenciaFim", label: "Data de término", formato: "data" },
   { key: "rascunho", label: "Rascunho", formato: "simnao" },
   { key: "precosBloqueados", label: "Preços bloqueados", formato: "simnao" },
 ];

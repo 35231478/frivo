@@ -74,7 +74,7 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
     try {
       const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroLinha({ id, erro: d.erro ?? "Não foi possível concluir." }); return; }
+      if (!res.ok) { setErroLinha({ id, erro: d.erro ?? "Não foi possível concluir. Tente de novo." }); return; }
       aoTerminar(d);
     } catch { setErroLinha({ id, erro: MSG_SEM_CONEXAO }); } finally { setOcupado(null); }
   }
@@ -291,7 +291,7 @@ function EditarLocais({ pessoa, locais, onCancelar, onSalvo }: { pessoa: PessoaT
         body: JSON.stringify({ locais: marcados, localPadrao: padrao || null }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo(d.pessoa);
     } catch { setErro(MSG_SEM_CONEXAO); } finally { setSalvando(false); }
   }
@@ -318,7 +318,7 @@ function AvisoDoConvite({ convite, quemConvida, clienteNome, onFechar }: { convi
   const { pessoa, link } = convite;
   const mensagem = link ? mensagemDoConvite({ nome: pessoa.nome, quemConvidou: quemConvida, clienteNome, link, validadeHoras: convite.validadeConviteHoras }) : null;
   const validade = `vale ${convite.validadeConviteHoras} h`;
-  const apoio = convite.conviteEnviado ? `O link ${validade}. Também pode ir pelo WhatsApp.` : `${convite.conviteErro ?? "Erro no envio."} Mande o link pelo WhatsApp (${validade}).`;
+  const apoio = convite.conviteEnviado ? `O link ${validade}. Também pode ir pelo WhatsApp.` : `${convite.conviteErro ?? "E-mail não enviado. Tente de novo."} Mande o link pelo WhatsApp (${validade}).`;
   const zap = mensagem ? (pessoa.whatsapp ? whatsappLink(pessoa.whatsapp, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`) : null;
   return (
     <div className="bg-white rounded-card border border-surface-border shadow-card p-5 space-y-3" role="status" data-aviso-convite={convite.conviteEnviado ? "enviado" : "nao-enviado"}>

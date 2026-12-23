@@ -53,7 +53,7 @@ describe("resposta de erro da API", () => {
     expect(e).toEqual({ geral: null, campos: { nome: "Nome curto" } });
   });
   it("só o `erro` de sempre: vai para a faixa", () => {
-    expect(lerErroDaApi({ erro: "Sem permissão" })).toEqual({ geral: "Sem permissão", campos: {} });
+    expect(lerErroDaApi({ erro: "Sem permissão para esta ação. Fale com o administrador." })).toEqual({ geral: "Sem permissão para esta ação. Fale com o administrador.", campos: {} });
     expect(lerErroDaApi({ error: "x" }).geral).toBe("x");
     expect(lerErroDaApi(null, "Não foi possível salvar. Tente de novo.").geral).toBe("Não foi possível salvar. Tente de novo.");
     expect(lerErroDaApi("texto").geral).toBe("texto");

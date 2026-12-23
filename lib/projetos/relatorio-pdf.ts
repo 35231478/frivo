@@ -37,7 +37,7 @@ function topo(d: Desenho, r: RelatorioObra, logo: PDFImage | null) {
   d.escrever(periodo, d.largura - MARGEM - d.normal.widthOfTextAtSize(periodo, 9.5), 50, { tamanho: 9.5, cor: C.branco });
   d.y = 122;
   d.campos([
-    { rotulo: "Obra", valor: `${r.obra.numero} — ${r.obra.titulo}` },
+    { rotulo: "Obra", valor: `${r.obra.numero} · ${r.obra.titulo}` },
     { rotulo: "Cliente", valor: [r.obra.cliente, r.obra.cpfCnpj].filter(Boolean).join(" · ") },
     ...(r.obra.local ? [{ rotulo: "Local", valor: r.obra.local }] : []),
     ...(r.obra.responsavel ? [{ rotulo: "Responsável", valor: r.obra.responsavel }] : []),
@@ -91,7 +91,7 @@ function ordens(d: Desenho, r: RelatorioObra, n: number) {
 
 export async function gerarPdfRelatorio(r: RelatorioObra, op: { lerFoto?: LerFotoDiario } = {}): Promise<RelatorioPdf> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`${r.obra.numero} — Relatório da obra`); doc.setAuthor(r.empresa.nome); doc.setSubject("Relatório da obra");
+  doc.setTitle(`${r.obra.numero} · Relatório da obra`); doc.setAuthor(r.empresa.nome); doc.setSubject("Relatório da obra");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
   const d = new Desenho(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold),
     { empresa: r.empresa.nome, titulo: `${r.obra.numero} · Relatório da obra`, geradoEm: dataBR(r.emitidoEm) });

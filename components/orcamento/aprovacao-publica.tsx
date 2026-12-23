@@ -58,7 +58,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         if (foiRespondido(err)) router.refresh(); // a resposta de antes se perdeu: a página mostra o que vale
-        setErro(err.erro ?? "Não foi possível registrar a aprovação.");
+        setErro(err.erro ?? "Não foi possível registrar a aprovação. Tente de novo.");
         return;
       }
       router.refresh();

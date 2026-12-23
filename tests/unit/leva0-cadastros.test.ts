@@ -333,7 +333,7 @@ describe("4. isolamento entre empresas", () => {
     it("checklist de veículo: modelo de outra empresa e item de outro modelo", async () => {
       const checklists = () => import("@/app/api/checklists/route");
       expect((await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckB", itens: [] })).json.erro).toBe("Modelo de checklist: opção inválida. Escolha de novo.");
-      expect((await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [{ itemTemplateId: "iB" }] })).json.erro).toBe("Item de checklist inválido.");
+      expect((await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [{ itemTemplateId: "iB" }] })).json.erro).toBe("Item de checklist inválido. Atualize a página e tente de novo.");
       expect(criou("checklistPreenchido")).toBe(false);
       expect((await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [{ itemTemplateId: "iA", valor: "OK" }] })).status).toBe(201);
     });

@@ -62,7 +62,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
     try {
       const r = await fetch("/api/fiscal/recebidas/atualizar", { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível buscar as notas agora.", "erro"); router.refresh(); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível buscar as notas agora. Tente de novo.", "erro"); router.refresh(); return; }
       toast(d.motivo === "cedo" ? "A lista acabou de ser atualizada." : mensagemDaBusca(d.novas ?? 0, !!d.incompleta, d.importadas ?? 0));
       router.refresh();
     } catch {
@@ -134,7 +134,7 @@ export function PainelBusca({ busca, podeAtivar }: { busca: DadosRecebidas["busc
     try {
       const r = await fetch("/api/fiscal/recebidas/ativar", { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível ligar a busca.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível ligar a busca. Tente de novo.", "erro"); return; }
       toast(d.ok ? `Busca ligada. ${mensagemDaBusca(d.novas ?? 0, !!d.incompleta, d.importadas ?? 0)}` : `Busca ligada. ${d.erro ?? ""}`.trim(), d.ok ? "sucesso" : "info");
       router.refresh();
     } catch {

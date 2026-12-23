@@ -16,7 +16,7 @@ export async function reabrirContaPagar({ empresaId, id, usuarioId }: Quem) {
       where: { id, empresaId },
       include: { notaCompra: { select: { status: true } }, despesaCampo: { select: { id: true } }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } } },
     });
-    if (!c) throw new ErroConta(404, "Não encontrada");
+    if (!c) throw new ErroConta(404, "Registro não encontrado. Atualize a página.");
     const motivo = motivoNaoReabrirPagar({
       ...c, notaStatus: c.notaCompra?.status, temDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0, temFechamento: c._count.fechamentoLinhas > 0,
     });
@@ -33,7 +33,7 @@ export async function reabrirContaPagar({ empresaId, id, usuarioId }: Quem) {
 export async function reabrirContaReceber({ empresaId, id, usuarioId }: Quem) {
   return prisma.$transaction(async (tx) => {
     const c = await tx.contaReceber.findFirst({ where: { id, empresaId } });
-    if (!c) throw new ErroConta(404, "Não encontrado");
+    if (!c) throw new ErroConta(404, "Registro não encontrado. Atualize a página.");
     const motivo = motivoNaoReabrirReceber({ ...c, renegociacao: await ehRenegociacao(tx, c) });
     if (motivo) throw new ErroConta(409, motivo);
     const { count } = await tx.contaReceber.updateMany({

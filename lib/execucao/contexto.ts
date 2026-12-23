@@ -93,7 +93,7 @@ export async function carregarContexto(
   } as const;
   const where = { id: atividadeId, empresaId: ator.empresaId, ...(op.osId && { ordemServicoId: op.osId }) };
   const achada = await prisma.atividadeOs.findFirst({ where, select });
-  if (!achada) return falha(404, "Atividade não encontrada");
+  if (!achada) return falha(404, "Atividade não encontrada. Atualize a página.");
   if (ator.escopo.restrito) {
     const minha = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ...filtroEscopo(ator.escopo) }, select: { id: true } });
     if (!minha) return falha(403, MSG_FORA_DO_ESCOPO);
@@ -131,7 +131,7 @@ export async function travaDiaFuturo(ctx: ContextoExecucao, quando: Date): Promi
 /** Rotas REST da OS: guarda de permissão + contexto. */
 export async function contextoExecucao(osId: string, atividadeId: string, equipamentoId?: string): Promise<ContextoExecucao | Falha> {
   const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]]);
-  if (guard.erro) return { ok: false, status: guard.resposta.status, erro: "Sem permissão", resposta: guard.resposta };
+  if (guard.erro) return { ok: false, status: guard.resposta.status, erro: "Sem permissão para esta ação. Fale com o administrador.", resposta: guard.resposta };
   return carregarContexto(atorDaSessao(guard.session), atividadeId, { osId, equipamentoId, canal: "escritorio" });
 }
 

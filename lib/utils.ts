@@ -536,7 +536,7 @@ export const LABELS_TIPO_RELATORIO: Record<string, string> = {
 };
 
 export const TITULO_RELATORIO: Record<string, string> = {
-  PMOC: "RELATÓRIO DE MANUTENÇÃO — PMOC",
+  PMOC: "RELATÓRIO DE MANUTENÇÃO DO PMOC",
   MANUTENCAO: "RELATÓRIO DE MANUTENÇÃO",
   MEDICAO: "RELATÓRIO DE MEDIÇÃO",
 };

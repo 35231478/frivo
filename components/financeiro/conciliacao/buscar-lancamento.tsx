@@ -87,7 +87,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
         const r = await fetch(`/api/financeiro/conciliacao/${encodeURIComponent(linha.id)}/buscar?${u}`, { cache: "no-store" });
         const d = await r.json().catch(() => ({}));
         if (!vivo) return;
-        if (!r.ok) { setErro(d.erro ?? "Não foi possível buscar."); return; }
+        if (!r.ok) { setErro(d.erro ?? "Não foi possível buscar. Tente de novo."); return; }
         setLista(d.candidatos); setTotal(d.total ?? d.candidatos.length);
       } catch { if (vivo) setErro("Sem conexão. Tente de novo."); }
     }, 250);
@@ -143,7 +143,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
         body: JSON.stringify({ chaves: escolhidos.map((c) => c.chave), ...(mexidas.length && { revisoes: mexidas }), ...(deOutras && { trazerDeOutraConta: true }) }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar. Tente de novo.", "erro"); return; }
       // Alguma conta escolhida ainda tem boleto valendo no banco: o lembrete vai junto
       const boleto = escolhidos.some(temBoletoEmitido);
       toast(boleto ? `Lançamento conciliado. ${MSG_BOLETO_AO_CONCILIAR.depois}` : "Lançamento conciliado.", boleto ? "info" : "sucesso");
@@ -225,7 +225,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
             <Button size="sm" className="h-9 sm:ml-auto" onClick={abrirNovo} disabled={!lanca} title={lanca ? undefined : entrada ? SEM_PERMISSAO_RECEITA_CONCILIACAO : SEM_PERMISSAO_DESPESA_CONCILIACAO} data-buscar-novo><Plus className="w-4 h-4" />{entrada ? "Nova receita" : "Nova despesa"}</Button>
           </div>
           {(maisFiltros || situacao) && (
-            <div className="flex flex-wrap gap-2 border-t border-surface-linha px-4 py-3" role="group" aria-label="Tipo de lançamento" data-buscar-situacao>
+            <div className="flex flex-wrap gap-2 border-t border-surface-linha px-4 py-3" role="group" aria-label="Tipo de movimentação" data-buscar-situacao>
               {rotulosSituacaoBusca(entrada).map((o) => (
                 <button key={o.v} type="button" aria-pressed={situacao === o.v} onClick={() => setSituacao(o.v)} data-situacao={o.v || "TODOS"}
                   className={cn("rounded-full border px-3 py-1 text-sm", situacao === o.v ? "border-primary-600 bg-primary-50 font-semibold text-primary-700" : "border-surface-border text-ink hover:bg-surface-alt")}>{o.l}</button>

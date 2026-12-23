@@ -798,7 +798,7 @@ export function OrcamentoForm({
       if (podeEnviarAoSalvar && enviarAoSalvar && saved?.id && !avulsaDireta) {
         try {
           const { ok, dados } = await pedirEnvio(saved.id, "EMAIL");
-          const r = ok ? resultadoEmail(dados) : { tipo: "erro" as const, msg: dados.erro ?? "Não foi possível enviar o e-mail." };
+          const r = ok ? resultadoEmail(dados) : { tipo: "erro" as const, msg: dados.erro ?? "Não foi possível enviar o e-mail. Tente de novo." };
           guardarAvisoDoEnvio(saved.id, { tipo: r.tipo === "ok" ? "sucesso" : "erro", msg: ok ? r.msg : `Orçamento salvo, mas não enviado: ${r.msg}` });
         } catch {
           guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: "Orçamento salvo, mas não enviado: erro de conexão. Use Compartilhar." });

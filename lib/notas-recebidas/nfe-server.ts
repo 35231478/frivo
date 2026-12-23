@@ -179,7 +179,7 @@ export async function manifestar(empresaId: string, notaId: string, operacao: Ma
     where: { id: notaId, empresaId },
     select: { id: true, tipo: true, chave: true, ambiente: true, situacaoFiscal: true, dataEmissao: true, manifestacao: true, manifestacaoSituacao: true },
   });
-  if (!n) throw new ErroRecebidas("Nota não encontrada.", 404);
+  if (!n) throw new ErroRecebidas("Nota não encontrada. Atualize a página.", 404);
   const motivo = motivoNaoManifestar({ ...n, cancelada: n.situacaoFiscal === "CANCELADA" });
   if (motivo) throw new ErroRecebidas(motivo, 409);
   const just = operacao === "NAO_REALIZADA" ? (justificativa ?? "").trim() : null;

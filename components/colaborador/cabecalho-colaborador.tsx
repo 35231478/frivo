@@ -85,7 +85,7 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
     try {
       const res = await fetch(`/api/tecnicos/${id}/demitir`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data, motivo }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível demitir."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível demitir. Tente de novo."); return; }
       onFechar();
       toast("Colaborador demitido.");
       router.refresh();

@@ -484,7 +484,7 @@ describe("motor", () => {
     const def = { ...IMPORTACOES.produtos, validar: (v: any) => { if (v.nome === "boom") throw new Error("x"); return IMPORTACOES.produtos.validar(v, { existentes: new Map(), refs: {}, podeAtualizar: true }); } };
     const a = analisar([["nome"], ["boom"], ["ok"]], def, { existentes: new Map(), refs: {}, podeAtualizar: true });
     expect(a.linhas.map((l) => l.status)).toEqual(["erro", "criar"]);
-    expect(a.linhas[0].erros).toEqual(["Não foi possível ler esta linha."]);
+    expect(a.linhas[0].erros).toEqual(["Não foi possível ler esta linha. Tente de novo."]);
   });
 
   it("chaveNome: sem acento, minúsculas, espaços simples", () => {

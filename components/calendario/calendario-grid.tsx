@@ -288,13 +288,13 @@ export function CalendarioGrid({
           setConflito({ card, fromDay, destino, conflitos: err.conflitos });
           return;
         }
-        throw new Error(err.erro ?? "Não foi possível reagendar a OS.");
+        throw new Error(err.erro ?? "Não foi possível reagendar a OS. Tente de novo.");
       }
       toast(`${rotuloDaOs(card.numero)} movida para ${dataCurta(destino)}.`);
       router.refresh();
     } catch (err: any) {
       voltarNaTela(card, fromDay, destino);
-      toast(err.message ?? "Não foi possível reagendar a OS.", "erro");
+      toast(err.message ?? "Não foi possível reagendar a OS. Tente de novo.", "erro");
     }
   }
 

@@ -112,7 +112,7 @@ export function useNotaNfe(inicial: NotaNfeTela | null, aoMudar?: (n: NotaNfeTel
     try {
       const res = await fetch(`/api/fiscal/nfe/${nota.id}`);
       const d = await lerJson(res);
-      if (!res.ok) { if (!silencioso) toast(d.erro ?? "Não foi possível consultar a nota.", "erro"); return; }
+      if (!res.ok) { if (!silencioso) toast(d.erro ?? "Não foi possível consultar a nota. Tente de novo.", "erro"); return; }
       atualizar(d.nota);
     } catch { if (!silencioso) toast("Sem conexão. Tente de novo.", "erro"); } finally { setConsultando(false); }
   }, [nota, atualizar]);
@@ -129,7 +129,7 @@ export function useNotaNfe(inicial: NotaNfeTela | null, aoMudar?: (n: NotaNfeTel
     try {
       const res = await fetch(`/api/fiscal/nfe/${nota.id}/reenviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       const d = await lerJson(res);
-      if (!res.ok) { setPendencias(d.pendencias ?? []); toast(d.erro ?? "Não foi possível enviar de novo.", "erro"); return; }
+      if (!res.ok) { setPendencias(d.pendencias ?? []); toast(d.erro ?? "Não foi possível enviar de novo. Tente de novo.", "erro"); return; }
       tentativas.current = 0;
       atualizar(d.nota);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setReenviando(false); }
@@ -259,7 +259,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
         const res = await fetch("/api/fiscal/nfe/proposta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entrada()) });
         const d = await lerJson(res);
         if (n !== pedido.current) return;
-        if (!res.ok || !d?.origem) { setErro(d.erro ?? "Não foi possível montar a nota."); return; }
+        if (!res.ok || !d?.origem) { setErro(d.erro ?? "Não foi possível montar a nota. Tente de novo."); return; }
         setErro("");
         setProposta(d);
         setNaturezaId((v) => v ?? d.naturezaId);
@@ -278,7 +278,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
       const d = await lerJson(res);
       if (!res.ok) {
         if (d.pendencias?.length && proposta) setProposta({ ...proposta, pendencias: d.pendencias });
-        toast(d.erro ?? "Não foi possível emitir a nota.", "erro");
+        toast(d.erro ?? "Não foi possível emitir a nota. Tente de novo.", "erro");
         return;
       }
       setEnviada(d.nota);

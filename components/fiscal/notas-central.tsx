@@ -118,7 +118,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
     try {
       const r = await fetch(`/api/fiscal/notas/${id}/consultar`, { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível consultar o PlugNotas.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível consultar o PlugNotas. Tente de novo.", "erro"); return; }
       toast(d.status === "CONCLUIDO" ? "Nota emitida." : d.status === "REJEITADO" ? "A prefeitura rejeitou a nota." : "Situação consultada no PlugNotas.", d.status === "REJEITADO" ? "erro" : "sucesso");
       setVersaoDetalhe((v) => v + 1);
       router.refresh();
@@ -132,7 +132,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
     try {
       const r = await fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir a nota.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir a nota. Tente de novo.", "erro"); return; }
       toast(MSG_EXCLUIR_NOTA.feito);
       setDetalheId((atual) => (atual === id ? null : atual));
       router.refresh();
@@ -430,7 +430,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
     let vivo = true;
     setErro(null);
     fetch(`/api/fiscal/notas/${id}`)
-      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setNota(d); else setErro(d.erro ?? "Não foi possível carregar a nota."); })
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setNota(d); else setErro(d.erro ?? "Não foi possível carregar a nota. Tente de novo."); })
       .catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [id, versao]);

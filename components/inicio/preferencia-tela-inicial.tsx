@@ -60,7 +60,7 @@ export function PreferenciaTelaInicial({ grande = false }: { grande?: boolean })
         body: JSON.stringify({ [visao.contexto]: id === PADRAO ? null : id }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok || !ehVisao(j)) { toast(j?.erro ?? "Não foi possível salvar a tela inicial.", "erro"); return; }
+      if (!r.ok || !ehVisao(j)) { toast(j?.erro ?? "Não foi possível salvar a tela inicial. Tente de novo.", "erro"); return; }
       setVisao(j);
       toast("Tela inicial salva. Vale a partir da próxima entrada.");
     } catch {

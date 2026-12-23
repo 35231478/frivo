@@ -175,7 +175,7 @@ describe("leitura da NF-e (layout 4.00)", () => {
 
   it("recusa com motivo: não é NF-e, layout/modelo errado, chave inválida, não autorizada, DOCTYPE, sem itens", () => {
     const erro = (x: string) => { try { lerNfe(x); return null; } catch (e) { expect(e).toBeInstanceOf(ErroNfe); return (e as Error).message; } };
-    expect(erro("")).toBe("Arquivo vazio.");
+    expect(erro("")).toBe("Arquivo vazio. Envie outro.");
     expect(erro("<html><body>oi</body></html>")).toMatch(/não é uma NF-e/);
     expect(erro("isso não é xml <<<")).toMatch(/não é uma NF-e|não é um XML válido/);
     expect(erro(XML1.replace('versao="4.00">\n      <ide>', 'versao="3.10">\n      <ide>'))).toBe("Layout 3.10 não suportado: só NF-e 4.00.");

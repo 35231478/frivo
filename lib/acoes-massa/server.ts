@@ -218,7 +218,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
         select: { numero: true, chamadoNumero: true, status: true, prioridade: true, descricao: true, criadoEm: true, previsaoConclusao: true, prazoExecucao: true, dataConclusao: true,
           cliente: { select: { nome: true } }, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, contrato: { select: { numero: true } } },
       });
-      return [["Número", "Chamado", "Cliente", "Local", "Status", "Prioridade", "Responsável", "Contrato", "Descrição", "Aberta em", "Data prevista", "Prazo", "Concluída em"],
+      return [["Número", "Chamado", "Cliente", "Local", "Status", "Prioridade", "Responsável", "Contrato", "Descrição", "Data de abertura", "Data prevista", "Prazo", "Data de conclusão"],
         ...rs.map((r) => [r.numero, r.chamadoNumero ?? "", r.cliente.nome, r.unidade?.nome ?? "", LABELS_STATUS_OS[r.status] ?? r.status, LABELS_PRIORIDADE[r.prioridade] ?? r.prioridade,
           r.responsavel?.nome ?? "", r.contrato?.numero ?? "", r.descricao, d(r.criadoEm), d(r.previsaoConclusao), d(prazoEfetivo(r)), d(r.dataConclusao)])];
     }
@@ -255,7 +255,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
         where, orderBy: { dataInicio: "desc" },
         select: { numero: true, tipo: true, status: true, periodicidade: true, valorMensal: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true } } },
       });
-      return [["Número", "Cliente", "Tipo", "Status", "Periodicidade", "Valor mensal (R$)", "Início", "Fim"],
+      return [["Número", "Cliente", "Tipo", "Status", "Frequência", "Valor mensal (R$)", "Data de início", "Data de término"],
         ...rs.map((r) => [r.numero, r.cliente.nome, LABELS_TIPO_CONTRATO[r.tipo] ?? r.tipo, LABELS_STATUS_CONTRATO[r.status] ?? r.status, LABELS_PERIODICIDADE[r.periodicidade] ?? r.periodicidade, n(r.valorMensal), d(r.dataInicio), d(r.dataFim)])];
     }
     case "veiculos": {

@@ -62,7 +62,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
     setErro("");
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar a entrega."); return; }
+    if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar a entrega. Tente de novo."); return; }
     setDados(d);
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -95,7 +95,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
     if (!(await confirmar({ titulo, mensagem, confirmarTexto: "Remover", perigo: true }))) return;
     const r = await fetch(url, { method: "DELETE" }).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!r?.ok) { toast(d?.erro ?? "Não foi possível remover.", "erro"); return; }
+    if (!r?.ok) { toast(d?.erro ?? "Não foi possível remover. Tente de novo.", "erro"); return; }
     toast(feito); atualizar();
   }
   const removerEquipamento = (e: EntregaTela["equipamentos"][number]) => void remover(`${base}/equipamentos?equipamentoId=${e.id}`, "Remover o equipamento da obra?",
@@ -297,7 +297,7 @@ export function CadastroLote({ projetoId, dados, onFechar, onSalvo }: { projetoI
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega/equipamentos`, { method: "POST", ...json(corpo) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível cadastrar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível cadastrar. Tente de novo."); return; }
       toast(d.avisoQr ?? textoCadastroLote(d.criados + d.vinculados), d.avisoQr ? "info" : "sucesso");
       onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -400,7 +400,7 @@ function StartupModal({ projetoId, opcoes, equipamentos, onFechar, onGerada }: {
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega/startup`, { method: "POST", ...json({ tipoOsId, tecnicoId: tecnicoId || null, dataAgendada: dia || null, equipamentoIds: [...ids] }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar a OS."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar a OS. Tente de novo."); return; }
       toast(`${d.numero} gerada.`);
       onGerada();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -622,7 +622,7 @@ function TermoAcoes({ projetoId, modo, temLink, onFeito, onFechar, garantia, err
     try {
       const r = await fetch(base, { method: "PUT", ...json({ novoLink: true }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar o link."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível gerar o link. Tente de novo."); return; }
       toast("Novo link gerado.");
     } finally { setEnviando(null); }
   }
@@ -640,7 +640,7 @@ function TermoAcoes({ projetoId, modo, temLink, onFeito, onFechar, garantia, err
     try {
       const r = await fetch(`${base}/anexar`, { method: "POST", body: f });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível anexar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível anexar. Tente de novo."); return; }
       toast("Termo anexado. Obra entregue.");
       onFeito();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(null); }
@@ -731,7 +731,7 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega/entregar`, { method: "POST", ...json({ garantiaMeses: g.meses }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível entregar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível entregar. Tente de novo."); return; }
       if (cancelaAoEntregar) {
         const c = await cancelarFuturasDaObra(projetoId, motivoEntrega);
         toast(`Obra entregue. ${c.texto}`, c.ok ? "sucesso" : "erro");

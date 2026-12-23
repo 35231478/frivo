@@ -18,7 +18,7 @@ const EXTENSOES = ["pdf", "png", "jpg", "jpeg", "webp", "heic", "gif"];
 
 /** O motivo de a tela não aceitar o arquivo (null = pode ir; o servidor confere de novo pelos bytes) */
 export function motivoAnexoRecusado(a: { name: string; type?: string | null; size: number }): string | null {
-  if (a.size === 0) return "Arquivo vazio.";
+  if (a.size === 0) return "Arquivo vazio. Envie outro.";
   const ext = a.name.includes(".") ? a.name.slice(a.name.lastIndexOf(".") + 1).toLowerCase() : "";
   const tipo = (a.type ?? "").toLowerCase();
   const tipoOk = tipo === "application/pdf" || (tipo.startsWith("image/") && TIPOS_ANEXO_RECEBER.includes(tipo === "image/jpg" ? "image/jpeg" : tipo));

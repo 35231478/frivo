@@ -242,7 +242,7 @@ export function lerPreco(corpo: { valor?: unknown; moeda?: unknown; fonte?: unkn
 }
 
 export async function salvarPreco(chave: string, corpo: Record<string, unknown>, autor: string | null) {
-  if (!PRECO_POR_CHAVE.has(chave)) throw new ErroCustos("Item não encontrado.", 404);
+  if (!PRECO_POR_CHAVE.has(chave)) throw new ErroCustos("Item não encontrado. Atualize a página.", 404);
   const lido = lerPreco(corpo);
   if (!lido.ok) return lido;
   try {

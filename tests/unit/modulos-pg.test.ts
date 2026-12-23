@@ -230,7 +230,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       logar({ id: "uOp", role: "OPERADOR", permissoes: montarPermissoes({ ordens: ["visualizar"] }) });
       const r = await criarVeiculo();
       expect(r.status).toBe(403);
-      expect(r.json.erro).toContain("Sem permissão");
+      expect(r.json.erro).toContain("Sem permissão para esta ação. Fale com o administrador.");
       expect(r.json.modulo).toBeUndefined();
     });
   });

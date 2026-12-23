@@ -55,7 +55,7 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
     const mensagem = c.destinatarios.length ? "Sai da OS e do portal do cliente. O e-mail já enviado não volta." : "Sai da OS e do portal do cliente.";
     if (!(await confirmar({ titulo: "Excluir o comentário?", mensagem, confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/ordens/${osId}/comentarios-externos/${c.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     setComentarios((l) => l.filter((x) => x.id !== c.id)); toast("Comentário excluído.");
   }
 
@@ -70,7 +70,7 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
       for (const f of arquivos) corpo.append("anexos", f, f.name);
       const r = await fetch(`/api/ordens/${osId}/comentarios-externos`, { method: "POST", body: corpo });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível enviar o comentário.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível enviar o comentário. Tente de novo.", "erro"); return; }
       if (d?.comentario) setComentarios((l) => [...l, d.comentario]);
       setTexto(""); setArquivos([]);
       if (d?.email?.enviado) toast("Comentário enviado ao cliente.");

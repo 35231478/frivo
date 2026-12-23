@@ -288,7 +288,7 @@ export async function criarAdmissao(
   let colaboradorId = limpo(dados.colaboradorId);
   if (colaboradorId) {
     const t = await prisma.tecnico.findFirst({ where: { id: colaboradorId, empresaId: ator.empresaId }, select: { id: true } });
-    if (!t) throw new ErroAdmissao("Colaborador não encontrado", 404);
+    if (!t) throw new ErroAdmissao("Colaborador não encontrado. Atualize a página.", 404);
     const viva = await admissaoViva(ator.empresaId, colaboradorId);
     if (viva) {
       throw new ErroAdmissao(
@@ -343,7 +343,7 @@ export async function criarAdmissao(
 
 async function daEmpresa(empresaId: string, admissaoId: string) {
   const a = await prisma.admissao.findFirst({ where: { id: admissaoId, empresaId }, select: SELECT_RH });
-  if (!a) throw new ErroAdmissao("Admissão não encontrada", 404);
+  if (!a) throw new ErroAdmissao("Admissão não encontrada. Atualize a página.", 404);
   return a;
 }
 
@@ -452,7 +452,7 @@ export async function confirmarSemEmail(
   ator: { empresaId: string; usuarioId: string }, admissaoId: string, agora: Date = new Date(),
 ): Promise<AdmissaoDoRh> {
   const a = await prisma.admissao.findFirst({ where: { id: admissaoId, empresaId: ator.empresaId }, select: { id: true, situacao: true, rascunho: true, semEmailConfirmadoEm: true, colaboradorId: true } });
-  if (!a) throw new ErroAdmissao("Admissão não encontrada", 404);
+  if (!a) throw new ErroAdmissao("Admissão não encontrada. Atualize a página.", 404);
   if (!podeConfirmarSemEmail(a.situacao)) {
     throw new ErroAdmissao(`Esta admissão está em "${ROTULO_SITUACAO[a.situacao as SituacaoAdmissao] ?? a.situacao}": não há o que confirmar.`, 409);
   }
@@ -595,7 +595,7 @@ export interface ProgressoAdmissao {
 
 export async function progressoDaAdmissao(empresaId: string, admissaoId: string, agora: Date = new Date()): Promise<ProgressoAdmissao> {
   const a = await prisma.admissao.findFirst({ where: { id: admissaoId, empresaId }, select: { ...SELECT_RH, rascunho: true } });
-  if (!a) throw new ErroAdmissao("Admissão não encontrada", 404);
+  if (!a) throw new ErroAdmissao("Admissão não encontrada. Atualize a página.", 404);
   const cfg = await configDaEmpresa(empresaId);
   const form = formDaAdmissao(a.rascunho, a.colaborador.nome);
   const linhas = await documentosDa(a.colaborador.id, cfg.documentos);
@@ -854,7 +854,7 @@ export async function enviarCodigoEmail(
     // O código não saiu (modelo inativo, falha do provedor): marca a tentativa — sem hash e com a data — para a
     // conclusão não cobrar um código que nunca chegou (o candidato ficaria preso). Um envio que dá certo apaga a marca.
     await prisma.admissao.update({ where: { id: a.id }, data: { emailCodigoHash: null, emailCodigoExpiraEm: agora, emailCodigoTentativas: 0 } });
-    return { enviado: false, para, expiraEm: "", erro: envio.erro ?? "Não foi possível enviar o código." };
+    return { enviado: false, para, expiraEm: "", erro: envio.erro ?? "Não foi possível enviar o código. Tente de novo." };
   }
   await prisma.admissao.update({
     where: { id: a.id },
@@ -943,7 +943,7 @@ export async function removerDocumento(token: string, documentoId: string, agora
     where: { id: documentoId, colaboradorId: a.colaborador.id, excluidoEm: null, tipo: { in: cfg.documentos.map((d) => d.id) } },
     data: { excluidoEm: agora },
   });
-  if (count !== 1) throw new ErroAdmissao("Documento não encontrado", 404);
+  if (count !== 1) throw new ErroAdmissao("Documento não encontrado. Atualize a página.", 404);
 }
 
 /* ───────── concluir o preenchimento ───────── */
@@ -1092,7 +1092,7 @@ export async function avisarRh(admissaoId: string, origem: string): Promise<{ ok
       empresa: { select: SELECT_EMPRESA_EMAIL },
     },
   });
-  if (!a) return { ok: false, erro: "Admissão não encontrada" };
+  if (!a) return { ok: false, erro: "Admissão não encontrada. Atualize a página." };
   if (a.criadoPor && !a.criadoPor.ativo) return { ok: false, erro: "Quem gerou o convite não tem mais acesso ao sistema" };
   const para = limpo(a.criadoPor?.email);
   if (!para) return { ok: false, erro: "Quem gerou o convite não tem e-mail no cadastro" };

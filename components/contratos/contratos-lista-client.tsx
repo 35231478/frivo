@@ -126,7 +126,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
     { id: "encerrados", rotulo: "Encerrados (R$/mês)", v: c.encerrados.v, q: c.encerrados.q, cor: "text-ink-muted", dica: "Contratos na situação Encerrado." },
     {
       id: "vencidos", rotulo: "Vencidos (R$/mês)", v: c.vencidos.v, q: c.vencidos.q, cor: c.vencidos.q > 0 ? "text-atrasado-texto" : "text-ink",
-      dica: "Contratos ativos com o fim da vigência já passado: continuam ativos até alguém renovar ou encerrar.",
+      dica: "Contratos ativos com a data de término já passada: continuam ativos até alguém renovar ou encerrar.",
     },
     {
       id: "vencendo", rotulo: "Vencendo (R$/mês)", v: c.vencendo.v, q: c.vencendo.q, cor: c.vencendo.q > 0 ? "text-atencao-texto" : "text-ink",
@@ -225,7 +225,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
             ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 172 }] : []),
             { id: "fim", titulo: "Data de término", ordenar: "dataFim", largura: 150 },
-            { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120, oculta: true },
+            { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, da data de início à data de término.", largura: 120, oculta: true },
             { id: "status", titulo: "Situação", ordenar: "status", largura: 176 },
             { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate", oculta: true },
             ...(podeEditar ? [{ id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 56, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" }] : []),
@@ -233,7 +233,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           linhas={contratos.map((ct) => ({
             id: ct.id, atributos: { "data-contrato": ct.id }, href: `/contratos/${ct.id}`,
             classe: cn(ct.vencido && "bg-atrasado-claro/60 hover:bg-atrasado-claro", (ct.status === "ENCERRADO" || ct.status === "CANCELADO") && "opacity-60"),
-            titulos: { cliente: ct.cliente, fim: ct.dataFim ? undefined : "Sem data de fim: vigência indeterminada" },
+            titulos: { cliente: ct.cliente, fim: ct.dataFim ? undefined : "Sem data de término: vigência indeterminada" },
             celulas: {
               sel: massa ? <CheckboxLinha id={ct.id} rotulo={ct.numero} /> : null,
               numero: <Link prefetch={false} href={`/contratos/${ct.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{ct.numero}</Link>,
@@ -375,7 +375,7 @@ function filtrosContratos({ get, navegar, diasAviso, opcoesClientes }: {
     },
     {
       id: "frequencia", label: "Frequência", params: ["frequencia"], etiqueta: () => `Frequência: ${rotuloDe(frequencias, get("frequencia"))}`,
-      render: () => <SelectFiltro valor={get("frequencia")} onChange={(v) => navegar({ frequencia: v || null })} vazio="Toda frequência" rotulo="Frequência" className={largo} opcoes={frequencias} />,
+      render: () => <SelectFiltro valor={get("frequencia")} onChange={(v) => navegar({ frequencia: v || null })} vazio="Todas as frequências" rotulo="Frequência" className={largo} opcoes={frequencias} />,
     },
     {
       id: "cliente", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoesClientes, get("clienteId"))}`,

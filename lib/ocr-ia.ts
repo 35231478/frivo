@@ -28,7 +28,7 @@ export const umDe = (valores: string[]) => ({ anyOf: [{ type: "string", enum: va
 /** Separa "data:image/jpeg;base64,...." e valida tipo/tamanho. */
 export function lerDataUrl(dataUrl: unknown): { mediaType: (typeof TIPOS_IMAGEM)[number]; base64: string } {
   const m = typeof dataUrl === "string" ? /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl) : null;
-  if (!m) throw new ErroOcr("Imagem inválida.", 400);
+  if (!m) throw new ErroOcr("Imagem inválida. Envie outra.", 400);
   const mediaType = m[1] as (typeof TIPOS_IMAGEM)[number];
   if (!TIPOS_IMAGEM.includes(mediaType)) throw new ErroOcr("Formato não suportado (use JPG, PNG ou WEBP).", 400);
   if (Math.floor((m[2].length * 3) / 4) > TAMANHO_MAX_BYTES) throw new ErroOcr("Imagem muito grande.", 413);
@@ -89,7 +89,7 @@ export async function chamarClaudeArquivo(
     if (e instanceof Anthropic.AuthenticationError) throw new ErroOcr("Leitura por IA indisponível: chave da Anthropic inválida.", 503);
     if (e instanceof Anthropic.RateLimitError) throw new ErroOcr("Muitas leituras ao mesmo tempo. Tente de novo em instantes.", 429);
     if (e instanceof Anthropic.APIError) throw new ErroOcr(`Serviço de IA indisponível (${e.status ?? "erro"}).`, 502);
-    throw new ErroOcr("Não foi possível falar com o serviço de IA.", 502);
+    throw new ErroOcr("Não foi possível falar com o serviço de IA. Tente de novo.", 502);
   }
   if (resposta.stop_reason === "refusal") throw new ErroOcr("A IA não processou esta imagem.", 422);
   if (resposta.stop_reason === "max_tokens") throw new ErroOcr("A resposta da IA veio incompleta.", 502);

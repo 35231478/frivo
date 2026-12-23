@@ -32,7 +32,7 @@ import { dentroDoPrazoDoComentario } from "@/lib/portal/voltas";
 import { bloqueioDoChamado } from "@/lib/portal/voltas-server";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
-export const metadata: Metadata = { title: "Portal — Chamado" };
+export const metadata: Metadata = { title: "Portal · Chamado" };
 export const dynamic = "force-dynamic";
 
 export default async function PortalChamadoDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ video?: string | string[] }> }) {

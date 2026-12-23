@@ -170,10 +170,10 @@ describe("criar orçamento sem sair da OS", () => {
   });
 
   it("falha ao abrir (sem permissão no servidor) mostra o erro na gaveta", async () => {
-    respostas["GET /api/orcamentos/form-dados"] = { status: 403, corpo: { erro: "Sem permissão" } };
+    respostas["GET /api/orcamentos/form-dados"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await montar();
     await clicar($("[data-criar-orcamento]"));
-    expect($("[data-gaveta-orcamento] [role='alert']")?.textContent).toBe("Sem permissão");
+    expect($("[data-gaveta-orcamento] [role='alert']")?.textContent).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect($("[data-orcamento-form]")).toBeNull();
   });
 

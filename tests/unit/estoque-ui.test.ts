@@ -63,7 +63,7 @@ describe("Lançar estoque", () => {
     await montar(2);
     expect($('[role="dialog"]')).toBeNull();
     await clicar($("[data-lancar]"));
-    expect(texto()).toContain("Lançar estoque · Gás R410A");
+    expect(texto()).toContain("Nova movimentação · Gás R410A");
     expect(texto()).toContain("Saldo atual: 2 kg");
     await digitar("valor", "10");
     await digitar("custo", "45,90");
@@ -142,10 +142,10 @@ describe("Lançar estoque", () => {
     await enviar();
     expect($('[role="alert"]')!.textContent).toBe("A quantidade precisa ser maior que zero.");
     expect(enviados).toEqual([]);
-    resposta = { status: 404, corpo: { erro: "Produto não encontrado" } };
+    resposta = { status: 404, corpo: { erro: "Produto não encontrado. Atualize a página." } };
     await digitar("valor", "1");
     await enviar();
-    expect($('[role="alert"]')!.textContent).toBe("Produto não encontrado");
+    expect($('[role="alert"]')!.textContent).toBe("Produto não encontrado. Atualize a página.");
     expect(refresh).not.toHaveBeenCalled();
     resposta = { status: 201, corpo: { saldo: -0.5, aviso: "Atenção: o saldo ficou negativo (-0,5 kg). O lançamento foi feito; confira as entradas." } };
     await digitar("valor", "0,5");
@@ -153,7 +153,7 @@ describe("Lançar estoque", () => {
     expect($('[role="alert"]')!.textContent).toContain("o saldo ficou negativo (-0,5 kg)");
     expect(enviados.at(-1)!.corpo).toEqual({ operacao: "ENTRADA", quantidade: 0.5 }); // sem custo digitado: não manda custo
     // "Lançar outro" volta ao formulário limpo
-    await clicar(botao("Lançar outro"));
+    await clicar(botao("Nova movimentação"));
     expect($<HTMLInputElement>('input[name="valor"]')!.value).toBe("");
   });
 });

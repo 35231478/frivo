@@ -28,7 +28,7 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   if (erro) return resposta;
   const { id } = await params;
   const p = variacoesSchema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   try {
     const u = session.user;
     const r = await salvarVariacoes(u.empresaId, id, p.data);

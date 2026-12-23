@@ -292,7 +292,7 @@ describe("captura no aparelho", () => {
     await r.enviar();
     expect(await fila()).toHaveLength(1);
     expect(r.atual.ultimoEnvioEm).toBeNull();
-    resposta = () => ok({ erro: "Posição inválida" }, 400);
+    resposta = () => ok({ erro: "Posição inválida. Atualize a página e tente de novo." }, 400);
     await r.enviar();
     expect(await fila()).toEqual([]);
     expect(r.atual.ultimoEnvioEm).toBeNull(); // não conta como enviado

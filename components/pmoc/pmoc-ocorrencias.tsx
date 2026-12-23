@@ -72,7 +72,7 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
     fetch(`/api/pmocs/${pmocId}/ocorrencias`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as ocorrências."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as ocorrências. Tente de novo."); return; }
       const ocorrencias: OcorrenciaPmoc[] = Array.isArray(d.ocorrencias) ? d.ocorrencias : [];
       setLista(ocorrencias); setOrdens(Array.isArray(d.ordens) ? d.ordens : []);
       setGerar({ orcamento: !!d.gerar?.orcamento, os: !!d.gerar?.os });
@@ -94,7 +94,7 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${o.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível alterar a ocorrência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível alterar a ocorrência. Tente de novo."); return; }
       guardar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupada(null); }
   }
@@ -272,7 +272,7 @@ function GerarOrcamento({ pmocId, ocorrencia, aoFechar }: { pmocId: string; ocor
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${ocorrencia.id}/orcamento`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar o orçamento."); return; }
+      if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar o orçamento. Tente de novo."); return; }
       router.push(`/orcamentos/${d.id}`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -317,7 +317,7 @@ function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; oc
         method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ execucao: { dataAgendada: agendarPara || null, ...corpoExecucao(execucao) } }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar a OS."); if (d.campos?.execucao) setFaltaExecutor(true); return; }
+      if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar a OS. Tente de novo."); if (d.campos?.execucao) setFaltaExecutor(true); return; }
       router.push(`/ordens/${d.id}`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -363,7 +363,7 @@ function TrazerDoPeriodo({ pmocId, aoFechar, aoTrazer }: { pmocId: string; aoFec
     fetch(`/api/pmocs/${pmocId}/ocorrencias/periodo`, { cache: "no-store" }).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível montar a prévia."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível montar a prévia. Tente de novo."); return; }
       setPrevia(d);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
@@ -374,7 +374,7 @@ function TrazerDoPeriodo({ pmocId, aoFechar, aoTrazer }: { pmocId: string; aoFec
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/periodo`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível trazer as ocorrências."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível trazer as ocorrências. Tente de novo."); return; }
       aoTrazer();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -502,7 +502,7 @@ function FormularioOcorrencia({ pmocId, ocorrencia, equipamentos, ordens, aoFech
         method: ocorrencia ? "PUT" : "POST", headers: JSON_HEADERS, body: JSON.stringify(corpo),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar a ocorrência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar a ocorrência. Tente de novo."); return; }
       aoSalvar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -592,7 +592,7 @@ function ResolverOcorrencia({ pmocId, ocorrencia, aoFechar, aoSalvar }: PropsDia
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${ocorrencia.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ situacao: "RESOLVIDA", ...form }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível resolver a ocorrência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível resolver a ocorrência. Tente de novo."); return; }
       aoSalvar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -623,7 +623,7 @@ function ExcluirOcorrencia({ pmocId, ocorrencia, aoFechar, aoSalvar }: PropsDial
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${ocorrencia.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível excluir a ocorrência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível excluir a ocorrência. Tente de novo."); return; }
       aoSalvar(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }

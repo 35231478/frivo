@@ -40,7 +40,7 @@ export function RevisoesDeComissao() {
     try {
       const r = await fetch(`/api/comissoes/revisoes/${decidindo.r.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decisao: decidindo.decisao, motivo }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível registrar a decisão."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível registrar a decisão. Tente de novo."); return; }
       toast(decidindo.decisao === "ESTORNAR" ? "Comissão estornada." : "Comissão mantida.");
       setDecidindo(null); setMotivo("");
       await carregar();

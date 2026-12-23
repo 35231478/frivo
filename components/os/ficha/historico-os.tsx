@@ -185,7 +185,7 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
                         <div className="relative mt-2" data-historico-dado-tecnico>
                           <pre className="max-h-64 overflow-auto rounded-lg border border-surface-border bg-surface-page p-3 pr-10 text-[11px] leading-relaxed text-ink whitespace-pre-wrap break-all">{dadoTecnico(h)}</pre>
                           <button type="button" title="Copiar" aria-label="Copiar os dados técnicos"
-                            onClick={() => { void navigator.clipboard?.writeText(dadoTecnico(h)).then(() => toast("Dados técnicos copiados.")).catch(() => toast("Não foi possível copiar.", "erro")); }}
+                            onClick={() => { void navigator.clipboard?.writeText(dadoTecnico(h)).then(() => toast("Dados técnicos copiados.")).catch(() => toast("Não foi possível copiar. Tente de novo.", "erro")); }}
                             className="absolute right-2 top-2 p-1.5 rounded-md text-ink-muted hover:text-acento hover:bg-white"><Copy className="w-3.5 h-3.5" aria-hidden /></button>
                         </div>
                       )}

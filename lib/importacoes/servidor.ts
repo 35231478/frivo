@@ -71,8 +71,8 @@ export async function receberArquivos(
   const r: ResultadoReceber = { recebidos: [], repetidos: [], recusados: [] };
   for (const a of arquivos) {
     const nome = nomeSeguro(a.nome);
-    if (!a.bytes.length) { r.recusados.push({ nome, erro: "Arquivo vazio." }); continue; }
-    if (a.bytes.length > TAMANHO_MAX_DOCUMENTO) { r.recusados.push({ nome, erro: "Arquivo maior que 10 MB." }); continue; }
+    if (!a.bytes.length) { r.recusados.push({ nome, erro: "Arquivo vazio. Envie outro." }); continue; }
+    if (a.bytes.length > TAMANHO_MAX_DOCUMENTO) { r.recusados.push({ nome, erro: "Arquivo maior que 10 MB. Envie um arquivo menor." }); continue; }
     const mime = mimeDosBytes(a.bytes);
     if (!mime) { r.recusados.push({ nome, erro: "Envie o XML da NF-e, o PDF ou a foto do documento." }); continue; }
     if (mime === "application/xml" && !lerDocumentoSemIa({ bytes: a.bytes }).ok) { r.recusados.push({ nome, erro: "Este XML não é de uma NF-e." }); continue; }
@@ -105,7 +105,7 @@ export async function receberArquivos(
 
 /** O que a tela mostra para cada falha do leitor de imagem (sem falar de IA: regra "sem cara de IA") */
 const MSG_LEITURA: Record<number, string> = {
-  400: "Não foi possível abrir este arquivo.",
+  400: "Não foi possível abrir este arquivo. Tente de novo.",
   413: "Arquivo grande demais para ler.",
   422: "Não foi possível ler este documento. Preencha à mão.",
   429: "Muitas leituras ao mesmo tempo. Tente de novo em instantes.",
@@ -121,7 +121,7 @@ export const MSG_LER_NA_FILA = "Chegou por e-mail e ainda não foi lido. Use Ler
  */
 export async function lerDocumento(empresaId: string, usuarioId: string | null, id: string, o: { comIa: boolean }): Promise<{ lido: boolean; erro: string | null }> {
   const d = await prisma.documentoImportado.findFirst({ where: { id, empresaId }, select: { id: true, conteudo: true, chaveArquivo: true, tipo: true, situacao: true } });
-  if (!d) throw new ErroFila("Documento não encontrado.", 404);
+  if (!d) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
   if (d.situacao !== "PENDENTE") return { lido: false, erro: null };
   const gravar = async (leitura: LeituraDocumento | null, erro: string | null) => {
     await prisma.documentoImportado.updateMany({
@@ -155,7 +155,7 @@ export async function lerDocumento(empresaId: string, usuarioId: string | null, 
     if (!conhecido) console.error("[importacoes] leitura falhou:", e);
     const status = conhecido ? e.status : 502;
     await registrarUso({ ctx, pergunta, erro: conhecido ? e.message : "falhou", duracaoMs: Date.now() - inicio });
-    const naTela = e instanceof ErroDocumento ? e.message : MSG_LEITURA[status] ?? "Não foi possível ler o documento agora.";
+    const naTela = e instanceof ErroDocumento ? e.message : MSG_LEITURA[status] ?? "Não foi possível ler o documento agora. Tente de novo.";
     return gravar(null, status >= 500 && !naTela.includes("à mão") ? `${naTela} Preencha à mão ou leia de novo.` : naTela);
   }
 }
@@ -310,7 +310,7 @@ export interface ResultadoLancar { id: string; ok: boolean; contaId?: string; nu
  */
 export async function lancarDocumento(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> & MaisCamposLancamento = {}): Promise<ResultadoLancar> {
   const det = await detalheDoDocumento(empresaId, id);
-  if (!det) throw new ErroFila("Documento não encontrado.", 404);
+  if (!det) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
   const dados: DadosLancamento = {
     descricao: (ajuste.descricao ?? det.dados.descricao).trim().slice(0, 500),
     valor: ajuste.valor !== undefined ? ajuste.valor : det.dados.valor,
@@ -334,7 +334,7 @@ export async function lancarDocumento(empresaId: string, usuarioId: string | nul
     ?? (regra?.fornecedorId ? await prisma.fornecedor.findFirst({ where: { id: regra.fornecedorId, empresaId }, select: { id: true, nome: true, documento: true, ...PADROES } }) : null);
   if (!categoriaId && f?.categoriaPadrao?.ativo) categoriaId = f.categoriaPadrao.id;
   const arquivo = await prisma.documentoImportado.findFirst({ where: { id, empresaId }, select: { nome: true, tipo: true, tamanho: true, conteudo: true, chaveArquivo: true, sha256: true, arquivoPendente: true } });
-  if (!arquivo) throw new ErroFila("Documento não encontrado.", 404);
+  if (!arquivo) throw new ErroFila("Documento não encontrado. Atualize a página.", 404);
   return prisma.$transaction(async (tx) => {
     const pegou = await tx.documentoImportado.updateMany({
       where: { id, empresaId, situacao: "PENDENTE" }, data: { situacao: "LANCADO", resolvidoEm: new Date(), resolvidoPorId: usuarioId },

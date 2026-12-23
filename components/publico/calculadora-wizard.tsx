@@ -160,7 +160,7 @@ export function CalculadoraWizard({ whatsapp }: { whatsapp?: string | null }) {
 
         {fase === "lead" && (
           <div className="anim-calc-entra space-y-4" data-fase-lead>
-            <h2 className="text-lg font-semibold text-cena-texto">Quase lá — para onde enviamos o orçamento?</h2>
+            <h2 className="text-lg font-semibold text-cena-texto">Dados para receber o orçamento</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input className={INPUT} placeholder="Nome completo *" value={contato.nome} onChange={(e) => { setContato({ ...contato, nome: e.target.value }); setErro(""); }} data-contato-nome />
               <input className={INPUT} inputMode="tel" placeholder="WhatsApp (com DDD) *" value={contato.whatsapp} onChange={(e) => { setContato({ ...contato, whatsapp: e.target.value }); setErro(""); }} data-contato-whatsapp />

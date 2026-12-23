@@ -31,7 +31,7 @@ export function ContatosNoContexto({ clienteId, aoMudar }: { clienteId: string; 
     try {
       const r = await fetch(`/api/clientes/${clienteId}/contatos`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os contatos."); setContatos([]); return; }
+      if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os contatos. Tente de novo."); setContatos([]); return; }
       setContatos(d);
     } catch { setErro("Sem conexão. Tente de novo."); setContatos([]); }
   }, [clienteId]);
@@ -52,7 +52,7 @@ export function ContatosNoContexto({ clienteId, aoMudar }: { clienteId: string; 
         method: atual ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(mudou.map((k) => [k, limpo[k]]))),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !d?.id) { setErro(d?.erro ?? "Não foi possível salvar o contato."); return; }
+      if (!r.ok || !d?.id) { setErro(d?.erro ?? "Não foi possível salvar o contato. Tente de novo."); return; }
       setContatos((l) => (atual ? (l ?? []).map((c) => (c.id === d.id ? { ...c, ...d } : c)) : [...(l ?? []), d]));
       toast(atual ? "Contato atualizado." : "Contato adicionado.");
       setAberto(null);
