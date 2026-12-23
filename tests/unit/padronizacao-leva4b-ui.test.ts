@@ -672,7 +672,7 @@ describe("lista de veículos", () => {
     expect($("[data-indicadores]")).toBeNull();
     // Frota sempre; os outros só com contagem (Inativos 1, Sem checklist hoje 1)
     // (a mesma faixa no celular e na barra da tabela: a última é a da tabela)
-    expect($$("[data-contador]", $$("[data-contadores-lista]").at(-1)!).map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "inativos", "sem_checklist"]);
+    expect($$("[data-contador]", $$("[data-contadores-lista]").at(-1)!).map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "disponiveis", "inativos", "sem_checklist"]);
     await clicar($("[data-mais-acoes]", topo));
     // VO-05: Exportar para o Excel (a planilha da frota, que já existia no servidor) entrou no Mais ações
     expect($$("[data-menu-acoes] [data-item]").map((b) => b.getAttribute("data-item"))).toEqual(["importar", "exportar"]);
