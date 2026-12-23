@@ -107,15 +107,13 @@ nos relatórios, na impressão e nos PDFs do financeiro, nada pode sair cortado 
 - **Prints:** `prints/tela/antes-*` e `prints/tela/depois-*` (1366 a 125%, menu fixo); `prints/antes-papel-*` e
   `prints/depois-papel-*` (impressão); `prints/depois-pdf-*` (1ª página dos PDFs).
 
-## Ficou de fora: os relatórios de 12 meses a 110 e 125% em 1366
+## Relatórios de 12 meses a 110 e 125% em 1366
 
-Nos 14 casos que sobram, a tabela de 12 meses rola dentro do cartão, com a 1ª coluna presa; a página não rola. Os
-relatórios são DRE, Visão de caixa, Receitas e despesas por categoria e Análise por centro de custo. Todos cabem a 80 e
-90% em 1366 e em todos os zooms em 1920.
+Decisão do Edione (23/12): como no Conta Azul. Os meses ficam todos na mesma tabela, com centavos, e a rolagem para o
+lado é só dentro da tabela; a página não rola. A 1ª coluna fica presa à esquerda e a do Total, à direita (com Previsto e
+Realizado, as duas do Total). Vale para DRE, DRE por centro de custo, Visão de caixa, Análise por categorias e Análise
+por centros de custo (`data-total-preso`, regra em `app/globals.css`). No celular só a 1ª coluna fica presa, porque as
+duas cobririam a tabela.
 
-Treze colunas de valor com centavos (12 meses e o total) pedem cerca de 1180 px; a 125% com o menu fixo sobram 763.
-Caber exige uma escolha de produto, por exemplo:
-
-1. Mostrar um semestre por vez (6 meses e o total), com a troca no topo do relatório.
-2. Tirar os centavos só nessas tabelas, abaixo de uma largura.
-3. Deixar como está: rolagem só dentro da tabela, com a descrição presa à esquerda.
+Treze colunas de valor com centavos (12 meses e o total) pedem cerca de 1180 px; a 125% com o menu fixo sobram 763. Por
+isso os 14 casos da medida com rolagem dentro da tabela são esperados.

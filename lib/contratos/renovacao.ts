@@ -61,8 +61,21 @@ export function podeRenovar(c: { status: string; dataFim: unknown }): boolean {
   return (STATUS_CONTRATO_ATIVO as readonly string[]).includes(c.status) && !!c.dataFim;
 }
 
+const ehFimDeMes = (chave: string) => { const [a, m, d] = chave.split("-").map(Number); return new Date(Date.UTC(a, m, 0)).getUTCDate() === d; };
+
+/**
+ * O fim da vigência N meses depois. A que termina no último dia do mês continua terminando no último dia: 28/02/2027 + 12
+ * meses = 29/02/2028 (e não 28/02, que deixaria um dia sem contrato), 30/04 + 6 meses = 31/10. As outras, o mesmo dia.
+ */
+export function fimMaisMeses(fimAtual: string, meses: number): string {
+  const fim = maisMeses(fimAtual, meses);
+  if (!ehFimDeMes(fimAtual)) return fim;
+  const [a, m] = fim.split("-").map(Number);
+  return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
+}
+
 /** O fim novo sugerido: 12 meses depois do fim atual */
-export const fimSugerido = (fimAtual: string) => maisMeses(fimAtual, MESES_RENOVACAO_PADRAO);
+export const fimSugerido = (fimAtual: string) => fimMaisMeses(fimAtual, MESES_RENOVACAO_PADRAO);
 
 /** A situação da vigência para a faixa da ficha e a lista: vencido, vencendo (nos dias da empresa) ou nada */
 export function situacaoDaVigencia(fim: string | null | undefined, dias: number, hoje: string): "vencido" | "vencendo" | null {
@@ -111,7 +124,7 @@ export type EntradaRenovacao = z.infer<typeof renovacaoSchema>;
 export function erroDoFimNovo(fimAtual: string, fimNovo: string): string | null {
   if (!chaveValida(fimNovo)) return "Informe o novo fim da vigência.";
   if (fimNovo <= fimAtual) return `O novo fim precisa ser depois de ${dataDaChave(fimAtual)}.`;
-  if (fimNovo > maisMeses(fimAtual, 120)) return "O novo fim pode ser de no máximo 10 anos depois do fim atual.";
+  if (fimNovo > fimMaisMeses(fimAtual, 120)) return "O novo fim pode ser de no máximo 10 anos depois do fim atual.";
   return null;
 }
 
@@ -162,5 +175,5 @@ export function mesesAteOFimNovo(fimAtual: string, fimNovo: string): number | nu
   if (!chaveValida(fimAtual) || !chaveValida(fimNovo) || fimNovo <= fimAtual) return null;
   const [a, b] = [fimAtual, fimNovo].map((k) => k.split("-").map(Number));
   const n = (b[0] - a[0]) * 12 + (b[1] - a[1]);
-  return n >= 1 && n <= RENOVAR_MESES_MAX && maisMeses(fimAtual, n) === fimNovo ? n : null;
+  return n >= 1 && n <= RENOVAR_MESES_MAX && fimMaisMeses(fimAtual, n) === fimNovo ? n : null;
 }

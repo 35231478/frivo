@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais, PRESETS, type Permissoes } from "@/lib/permissoes";
 import { motivoNaoReciboPagar, motivoReciboNoPagamento, recebedorDoRecibo } from "@/lib/financeiro/recibo-pagamento";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -100,5 +100,58 @@ describe.skipIf(!URL_PG)("Recibo do pagamento (PostgreSQL real)", () => {
     const paga = await conta({ status: "PAGO_TOTAL", valorPago: 850, saldoRestante: 0 });
     logar(montarPermissoes({ financeiro: ["contasReceber"] }));
     try { await expect(R({ params: Promise.resolve({ id: paga.id }) })).rejects.toThrow("REDIRECT /sem-permissao"); } finally { logar(); }
+  });
+
+  it("pagamento de folha: só com a permissão Folha, e o título não leva o nome de quem recebeu", async () => {
+    const R = await Recibo();
+    const { generateMetadata } = await import("@/app/(impressao)/financeiro/contas-pagar/[id]/recibo/page");
+    await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "Caio Fictício", cpf: "1", telefone: "1", email: "t1@x.com" } });
+    const salario = await conta({ status: "PAGO_TOTAL", valorPago: 3210, valorTotal: 3210, saldoRestante: 0, tecnicoId: "t1", fornecedor: "Caio Fictício", descricao: "Salário" });
+    const params = Promise.resolve({ id: salario.id });
+    const titulo = async () => JSON.stringify((await generateMetadata({ params })).title);
+    try {
+      logar(montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa", "contasReceber"] }));
+      await expect(R({ params })).rejects.toThrow("REDIRECT /sem-permissao");
+      expect(await titulo()).not.toContain("Caio");
+      // A mesma pessoa continua emitindo o recibo de um fornecedor
+      const comum = await conta({ status: "PAGO_TOTAL", valorPago: 850, saldoRestante: 0, fornecedorId: "f1" });
+      expect(renderToStaticMarkup(await R({ params: Promise.resolve({ id: comum.id }) }))).toContain("data-recibo-texto");
+      logar(montarPermissoes({ financeiro: ["visualizar", "folha"] }));
+      expect(texto(renderToStaticMarkup(await R({ params })))).toContain("R$ 3.210,00");
+      expect(await titulo()).toContain("Caio");
+      logar(permissoesTotais(), "u9", "e2");
+      await expect(R({ params })).rejects.toThrow("NOT_FOUND");
+      expect(await titulo()).not.toContain("Caio");
+    } finally { logar(); }
+  });
+
+  it("imprimir extrato, competência e fluxo de caixa, por perfil: só com Fluxo de caixa, e a folha sem nome para quem não tem Folha", async () => {
+    const paginas = {
+      extrato: (await import("@/app/(dashboard)/financeiro/extrato/imprimir/page")).default,
+      competencia: (await import("@/app/(dashboard)/financeiro/competencia/imprimir/page")).default,
+      fluxo: (await import("@/app/(dashboard)/financeiro/fluxo-caixa/imprimir/page")).default,
+    };
+    await prisma.tecnico.create({ data: { id: "t2", empresaId: "e1", nome: "Rui Fictício", cpf: "2", telefone: "1", email: "t2@x.com" } });
+    const salario = await conta({ status: "PAGO_TOTAL", valorPago: 4321, valorTotal: 4321, saldoRestante: 0, tecnicoId: "t2", fornecedor: "Rui Fictício", descricao: "Salário do Rui", dataPagamento: new Date("2026-12-18T15:00:00Z"), dataCompetencia: new Date("2026-12-01T00:00:00Z") });
+    await prisma.pagamentoContaPagar.create({ data: { contaPagarId: salario.id, valor: 4321, dataPagamento: new Date("2026-12-18T00:00:00Z") } });
+    const imprimir = async (nome: keyof typeof paginas) =>
+      texto(renderToStaticMarkup(await paginas[nome]({ searchParams: Promise.resolve({ de: "2026-12-01", ate: "2026-12-31", periodo: "custom" }) })));
+    try {
+      for (const perfil of ["SUPERVISOR", "ADMINISTRATIVO", "TECNICO", "AUXILIAR"]) {
+        logar(PRESETS[perfil]);
+        for (const nome of Object.keys(paginas) as (keyof typeof paginas)[]) await expect(imprimir(nome), `${perfil} ${nome}`).rejects.toThrow("REDIRECT /sem-permissao");
+      }
+      for (const [perfil, veFolha] of [["FINANCEIRO", true], ["CONTADOR", false]] as const) {
+        logar(PRESETS[perfil]);
+        for (const nome of ["extrato", "competencia"] as const) {
+          const t = await imprimir(nome);
+          expect([perfil, nome, /Rui/.test(t)]).toEqual([perfil, nome, veFolha]);
+        }
+        expect(await imprimir("fluxo")).not.toContain("Rui");
+      }
+      // Outra empresa: nada da primeira
+      logar(permissoesTotais(), "u9", "e2");
+      for (const nome of ["extrato", "competencia"] as const) expect(await imprimir(nome)).not.toMatch(/Rui|Clima Total/);
+    } finally { logar(); }
   });
 });

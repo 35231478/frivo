@@ -10,6 +10,7 @@ import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, hojeDiaCiv
 import { CARD_SO_COBRANCAS, condCardPeriodoPagar, condCardPeriodoReceber, condPeriodoVencimento } from "@/lib/listas/filtros";
 import { whereAtividades } from "@/lib/atividades/lista";
 import { atividadesDoDia } from "@/lib/operacao/atividades-do-dia-server";
+import { ondeDiaDeHoje } from "@/lib/os/em-curso-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import type { AtividadePainel } from "@/lib/dashboard/operacao-dia";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
@@ -102,7 +103,7 @@ export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, 
  * situações e a mesma regra do dia) e, dos técnicos delas, o nome e a foto (para os rostos de "em paralelo").
  */
 export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined, dia: string, agora = new Date()) {
-  const lista = await atividadesDoDia(empresaId, quem ?? {}, dia, agora);
+  const lista = await atividadesDoDia(empresaId, quem ?? {}, dia, agora, { emCurso: true });
   const ids = [...new Set(lista.flatMap((a) => a.tecnicoIds))];
   const [tecnicos, fotos] = ids.length
     ? await Promise.all([
@@ -112,7 +113,7 @@ export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined,
     : [[], new Map<string, string>()];
   const atividades: AtividadePainel[] = lista.map((a) => ({
     id: a.id, osId: a.osId, numero: a.numero, cliente: a.cliente, titulo: a.titulo, inicio: a.inicio, semHorario: a.semHorario,
-    duracaoMin: a.duracaoMin, situacao: a.situacao, tecnicoIds: a.tecnicoIds,
+    duracaoMin: a.duracaoMin, situacao: a.situacao, tecnicoIds: a.tecnicoIds, desde: a.desde,
   }));
   return {
     dia, hoje: hojeBR(agora), atividades,
@@ -191,7 +192,7 @@ export async function dadosEquipe(empresaId: string, agora = new Date(), eo: Esc
   const dia = await dadosOsDoDia(empresaId, agora, eo);
   const pendentes = dia.total ? await prisma.atividadeOs.findMany({
     where: {
-      empresaId, dataAgendada: { gte: inicioHojeBR(agora), lt: inicioHojeBR(agora, 1) }, status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
+      empresaId, AND: [await ondeDiaDeHoje(empresaId, agora)], status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
       ordemServico: comEscopo({ status: { not: "CANCELADA" } } as EscopoOs, eo),
     },
     orderBy: [{ dataAgendada: "asc" }, { id: "asc" }], take: 200,
