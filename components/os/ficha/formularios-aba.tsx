@@ -2,30 +2,28 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
-import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
-import { toast } from "@/components/ui/avisos";
+import { confirmar } from "@/components/ui/avisos";
+import { RespostasDoFormulario } from "@/components/os/ficha/formulario-respostas";
 import { cn, formatarDataHora } from "@/lib/utils";
 import type { FotoGaleria } from "@/lib/os/galeria";
 import {
-  POR_PAGINA, ROTULO_SITUACAO_FORMULARIO, filtrarFormularios, textoPontos, tiposDeFormulario, tituloRespostas,
-  type FormularioDaOs, type PerguntaDoFormulario, type SituacaoFormulario,
+  POR_PAGINA, ROTULO_SITUACAO_FORMULARIO, filtrarFormularios, tiposDeFormulario, type FormularioDaOs, type SituacaoFormulario,
 } from "@/lib/os/ficha/formularios-field";
 
 /**
  * OS IGUAL AO FIELD, PARTE 3: a aba Formulários. Esquerda: "Tipo de formulário", Responder, a busca, Atualizar, um
  * cartão por formulário (situação, pontos, nome, Público ou Privado, quem respondeu e quem editou por último) e a
- * paginação. Direita: "Respostas (n)", Visibilidade, Arquivar e Salvar; cada pergunta num quadro numerado, com as
- * opções e os pontos de cada uma, a resposta e as fotos. Frivo: "Equipamentos da visita" no fim da lista leva à
+ * paginação. Direita: "Respostas (n)", Visibilidade, Arquivar e Salvar, com as respostas editáveis ali mesmo
+ * (components/os/ficha/formulario-respostas). Frivo: "Equipamentos da visita" no fim da lista leva à
  * visita, na Geral, onde está o resto do atendimento do equipamento.
  */
 
 const TOM_SITUACAO: Record<SituacaoFormulario, TomStatus> = { RESPONDIDO: "ok", EM_ANDAMENTO: "atencao", NAO_RESPONDIDO: "previsto" };
 
-export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContagem }: {
+export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContagem, onMudou }: {
   osId: string;
   /** As fotos da galeria da OS (o endereço de cada foto das respostas) */
   fotos: FotoGaleria[];
@@ -34,6 +32,8 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
   onVerVisita: (atividadeId: string) => void;
   /** O número do selo da aba acompanha o que a lista trouxe */
   onContagem?: (n: number) => void;
+  /** Uma resposta, foto ou legenda mudou: a OS em volta (Anexos, relatório) se atualiza */
+  onMudou?: () => void;
 }) {
   const [lista, setLista] = useState<FormularioDaOs[] | null>(null);
   const [erro, setErro] = useState(false);
@@ -44,6 +44,9 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
   const [pagina, setPagina] = useState(0);
   const [aberto, setAberto] = useState<string | null>(null);
   const respostasRef = useRef<HTMLElement>(null);
+  /** Há resposta alterada sem salvar no formulário aberto */
+  const semSalvar = useRef(false);
+  const sairSemSalvar = async () => !semSalvar.current || confirmar({ titulo: "Sair sem salvar?", mensagem: "As respostas alteradas neste formulário serão perdidas.", confirmarTexto: "Sair sem salvar", cancelarTexto: "Continuar editando", perigo: true });
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -66,10 +69,21 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
   const tipos = tiposDeFormulario(lista ?? []);
   const temArquivados = (lista ?? []).some((f) => f.arquivado);
 
-  function escolher(f: FormularioDaOs) {
+  async function escolher(f: FormularioDaOs) {
+    if (f.chave !== atual?.chave) {
+      if (!(await sairSemSalvar())) return;
+      semSalvar.current = false;
+    }
     setAberto(f.chave);
     // no celular as respostas ficam embaixo da lista
     if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 1023px)").matches) respostasRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }
+
+  /** Depois de gravar: a lista se refaz no servidor (situação, pontos, quem editou) com o mesmo formulário aberto */
+  async function gravou() {
+    if (atual) setAberto(atual.chave);
+    await carregar();
+    onMudou?.();
   }
 
   function mudou(f: FormularioDaOs) {
@@ -117,7 +131,7 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
               {lista.length ? (arquivados ? "Nenhum formulário arquivado." : "Nenhum formulário com esse filtro.") : "Nenhum formulário nesta OS. O checklist de cada equipamento atendido aparece aqui."}
             </p>
           ) : visiveis.map((f) => (
-            <CartaoFormulario key={f.chave} f={f} selecionado={atual?.chave === f.chave} onEscolher={() => escolher(f)} />
+            <CartaoFormulario key={f.chave} f={f} selecionado={atual?.chave === f.chave} onEscolher={() => void escolher(f)} />
           ))}
           {atual && (
             <button type="button" onClick={() => onVerVisita(atual.atividade.id)} data-equipamentos-da-visita
@@ -150,7 +164,10 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
 
       {/* direita: as respostas */}
       <section ref={respostasRef} className="min-w-0 border-t lg:border-t-0 border-surface-border" aria-label="Respostas do formulário" data-respostas-formulario>
-        {atual ? <Respostas key={atual.chave} osId={osId} f={atual} fotos={fotos} podeEditar={podeEditar} onMudou={mudou} />
+        {atual ? (
+          <RespostasDoFormulario key={atual.chave} osId={osId} f={atual} fotos={fotos} podeEditar={podeEditar} onMudou={mudou} onGravou={gravou}
+            onSemSalvar={(sim) => { semSalvar.current = sim; }} onVerAtividade={() => onVerVisita(atual.atividade.id)} />
+        )
           : <p className="p-6 text-sm text-ink-muted">Escolha um formulário na lista para ver as respostas.</p>}
       </section>
     </div>
@@ -179,104 +196,5 @@ function CartaoFormulario({ f, selecionado, onEscolher }: { f: FormularioDaOs; s
         {linha("Última edição em:", f.editado?.em ? formatarDataHora(f.editado.em) : null)}
       </div>
     </button>
-  );
-}
-
-function Respostas({ osId, f, fotos, podeEditar, onMudou }: {
-  osId: string; f: FormularioDaOs; fotos: FotoGaleria[]; podeEditar: boolean; onMudou: (f: FormularioDaOs) => void;
-}) {
-  const [privado, setPrivado] = useState(f.privado);
-  const [salvando, setSalvando] = useState<"salvar" | "arquivar" | null>(null);
-  const [lightbox, setLightbox] = useState<{ itens: ItemLightbox[]; indice: number } | null>(null);
-  const porId = useMemo(() => new Map(fotos.filter((x) => x.origem === "EXECUCAO").map((x) => [x.id, x])), [fotos]);
-
-  async function gravar(corpo: { privado?: boolean; arquivar?: boolean }, qual: "salvar" | "arquivar") {
-    setSalvando(qual);
-    try {
-      const r = await fetch(`/api/ordens/${osId}/formularios/estado`, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chave: f.chave, ...corpo }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar o formulário.", "erro"); return; }
-      onMudou({ ...f, privado: d.privado, arquivado: d.arquivado });
-      toast(qual === "salvar" ? "Formulário salvo." : d.arquivado ? "Formulário arquivado." : "Formulário desarquivado.");
-    } catch { toast("Erro de conexão. Tente de novo.", "erro"); } finally { setSalvando(null); }
-  }
-
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-surface-border">
-        <h2 className="text-lg font-semibold text-ink flex-1 min-w-[10rem]" data-titulo-respostas>{tituloRespostas(f)}</h2>
-        <label className="flex items-center gap-1 text-sm text-ink-muted">
-          Visibilidade:
-          <select value={privado ? "privado" : "publico"} onChange={(e) => setPrivado(e.target.value === "privado")} disabled={!podeEditar}
-            aria-label="Visibilidade" data-visibilidade className="bg-transparent text-sm font-semibold text-acento rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-acento cursor-pointer disabled:cursor-default">
-            <option value="publico">Público</option>
-            <option value="privado">Privado</option>
-          </select>
-        </label>
-        {podeEditar && (
-          <>
-            <Button variant="outline" size="sm" onClick={() => gravar({ arquivar: !f.arquivado }, "arquivar")} loading={salvando === "arquivar"} data-arquivar-formulario>
-              {f.arquivado ? <ArchiveRestore className="w-4 h-4" aria-hidden /> : <Archive className="w-4 h-4" aria-hidden />}
-              {f.arquivado ? "Desarquivar" : "Arquivar"}
-            </Button>
-            <Button size="sm" onClick={() => gravar({ privado }, "salvar")} disabled={privado === f.privado} loading={salvando === "salvar"} data-salvar-formulario>Salvar</Button>
-          </>
-        )}
-      </div>
-      <ol className="p-5 space-y-4">
-        {f.perguntas.length === 0 && <li className="text-sm text-ink-muted">Este equipamento não tem perguntas no checklist.</li>}
-        {f.perguntas.map((p, i) => (
-          <Pergunta key={p.id} n={i + 1} p={p} fotos={p.fotos.map((id) => porId.get(id)).filter((x): x is FotoGaleria => !!x)}
-            onAbrirFoto={(itens, indice) => setLightbox({ itens, indice })} />
-        ))}
-      </ol>
-      {lightbox && <Lightbox itens={lightbox.itens} indice={lightbox.indice} onIndice={(i) => setLightbox({ ...lightbox, indice: i })} onFechar={() => setLightbox(null)} />}
-    </>
-  );
-}
-
-function Pergunta({ n, p, fotos, onAbrirFoto }: { n: number; p: PerguntaDoFormulario; fotos: FotoGaleria[]; onAbrirFoto: (itens: ItemLightbox[], indice: number) => void }) {
-  const itens: ItemLightbox[] = fotos.map((f) => ({ src: f.src, baixar: f.baixar, nomeArquivo: `foto-${f.id}.jpg`, titulo: f.legenda, detalhes: [p.texto] }));
-  return (
-    <li className="rounded-card border border-surface-border p-4 space-y-3" data-pergunta={n} data-alerta={p.alerta ? "" : undefined}>
-      <p className="font-semibold text-ink">{n}. {p.texto}</p>
-      {p.opcoes ? (
-        <ul className="space-y-1.5" role="radiogroup" aria-label={p.texto}>
-          {p.opcoes.map((o) => (
-            <li key={o.texto} className="flex items-center gap-2 text-sm" role="radio" aria-checked={o.marcada} data-opcao-marcada={o.marcada ? "" : undefined}>
-              <span className={cn("w-4 h-4 rounded-full shrink-0", o.marcada ? "border-[5px] border-acento bg-white" : "border-2 border-surface-border")} aria-hidden />
-              <span className={cn(o.marcada ? "text-ink font-medium" : "text-ink-muted")}>{o.texto}</span>
-              <span className="text-xs italic text-ink-subtle">{textoPontos(o.pontos)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : p.arquivo && p.arquivo.startsWith("data:image") ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={p.arquivo} alt={p.texto} className="max-h-40 rounded-lg border border-surface-border bg-white" />
-      ) : (
-        <p className={cn("rounded-lg border border-surface-border px-3 py-2 text-sm max-w-md", p.resposta ? "text-ink" : "text-ink-subtle", p.alerta && "border-atencao text-atencao")} data-resposta>
-          {p.resposta ?? "Sem resposta"}
-        </p>
-      )}
-      {p.observacao && <p className="text-sm text-ink-muted" data-observacao-pergunta>Observação: {p.observacao}</p>}
-      {fotos.length > 0 && (
-        <ul className="space-y-2" data-fotos-pergunta>
-          {fotos.map((f, i) => (
-            <li key={f.chave} className="flex items-start gap-3">
-              <button type="button" onClick={() => onAbrirFoto(itens, i)} aria-label={`Abrir a foto ${i + 1}`} className="shrink-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={f.mini ?? f.src} alt="" className="w-24 h-20 object-cover rounded-lg border border-surface-border" />
-              </button>
-              <div className="min-w-0">
-                <p className="text-xs text-ink-muted">Legenda</p>
-                <p className="text-sm text-ink">{f.legenda}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
   );
 }

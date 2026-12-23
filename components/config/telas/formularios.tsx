@@ -1,7 +1,7 @@
 "use client";
 
-import { toast } from "@/components/ui/avisos";
-import { useState, useEffect, useMemo } from "react";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { useState, useEffect, useMemo, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,7 +14,9 @@ import { Drawer } from "@/components/ui/drawer";
 import { TelaCadastroApoio } from "@/components/config/tela-cadastro-apoio";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
-import { CampoBusca, ListaVazia, SkeletonLista } from "@/components/listagem/listagem-ui";
+import { CampoBusca, ListaVazia, Paginacao, SkeletonLista } from "@/components/listagem/listagem-ui";
+import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
+import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
@@ -28,13 +30,14 @@ import { FormularioHistorico, FormularioVinculos } from "@/components/config/for
 import { MAX_BYTES_MODELO, MSG_MODELO_GRANDE, lerArquivoDeModelo, modeloParaArquivo, nomeDoArquivo } from "@/lib/formularios/exportacao";
 import { PERIODOS_DATA, dentroDoPeriodo, type PeriodoData } from "@/lib/formularios/filtros";
 import {
-  Plus, Pencil, Check, Copy, FilePlus2,
+  Archive, ArchiveRestore, Plus, Pencil, Check, Copy, FilePlus2,
   ListChecks, Link2, History, Upload, FileDown, FileSpreadsheet, BookOpen,
 } from "lucide-react";
 
 const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Os tipos de equipamento e de OS que pedem cada formulário ficam na aba Vínculos. Arquivar tira o formulário das próximas OS; as respostas já dadas continuam no histórico.";
 
 // Modelo único (22/12): a lista no padrão do Field (Nome, Visibilidade, Perguntas, Criado em, Última atualização)
+const COLUNA_SELECAO: ColunaPro = { id: "sel", titulo: "Selecionar", cabecalho: <CheckboxSelecaoPagina />, fixa: true, largura: 44 };
 const COLUNAS: ColunaPro[] = [
   { id: "nome", titulo: "Nome", obrigatoria: true, minimo: 160 },
   { id: "visibilidade", titulo: "Visibilidade", largura: 112 },
@@ -128,6 +131,8 @@ export function TelaFormularios() {
   const [filtroCriacao, setFiltroCriacao] = useState<PeriodoData>("");
   const [filtroAtualizacao, setFiltroAtualizacao] = useState<PeriodoData>("");
   const [inativos, setInativos] = useState<Formulario[] | null>(null);
+  const [pagina, setPagina] = useState(1);
+  const [porPagina, setPorPagina] = useState<number>(TAMANHO_OPERACIONAL);
 
   // auditoria 05/12, C4: falha na leitura é ERRO (mensagem + Tentar de novo), não "Nenhum formulário cadastrado"
   const [erroLista, setErroLista] = useState("");
@@ -253,6 +258,32 @@ export function TelaFormularios() {
     && (!filtroVisibilidade || (f.visibilidade ?? "PUBLICO") === filtroVisibilidade)
     && dentroDoPeriodo(f.criadoEm, filtroCriacao) && dentroDoPeriodo(f.atualizadoEm, filtroAtualizacao)), [daAba, q, filtroVisibilidade, filtroCriacao, filtroAtualizacao]);
   const comFiltro = !!q || !!filtroVisibilidade || !!filtroCriacao || !!filtroAtualizacao;
+  // 25 por página, como no Field; outro filtro ou outra aba volta à primeira
+  useEffect(() => { setPagina(1); }, [aba, q, filtroVisibilidade, filtroCriacao, filtroAtualizacao, porPagina]);
+  const paginaAtual = Math.min(pagina, Math.max(1, Math.ceil(filtrados.length / porPagina)));
+  const daPagina = useMemo(() => filtrados.slice((paginaAtual - 1) * porPagina, paginaAtual * porPagina), [filtrados, paginaAtual, porPagina]);
+  const idsDaPagina = useMemo(() => daPagina.map((f) => f.id), [daPagina]);
+
+  /** Arquivar ou desarquivar os marcados, um a um (a mesma ação da linha); o que falhar continua na aba */
+  async function arquivarMarcados(ids: string[]) {
+    const arquiva = aba !== "inativos";
+    const n = ids.length === 1 ? "1 formulário" : `${ids.length} formulários`;
+    if (!(await confirmar({
+      titulo: `${arquiva ? "Arquivar" : "Desarquivar"} ${n}?`, confirmarTexto: arquiva ? "Arquivar" : "Desarquivar",
+      mensagem: arquiva ? "Eles saem das próximas OS. As respostas já dadas continuam no histórico, e eles podem ser desarquivados." : "Eles voltam a valer nas próximas OS.",
+    }))) return;
+    const feitos = new Set<string>();
+    for (const id of ids) {
+      const r = await fetch(`/api/formularios/${id}`, arquiva ? { method: "DELETE" } : { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: true }) }).catch(() => null);
+      if (r?.ok) feitos.add(id);
+    }
+    const movidos = (daAba ?? []).filter((f) => feitos.has(f.id));
+    const [tira, poe] = arquiva ? [setFormularios, setInativos] : [setInativos, setFormularios];
+    tira((p) => (p ?? []).filter((f) => !feitos.has(f.id)));
+    poe((p) => [...(p ?? []), ...movidos].sort(porNome));
+    if (feitos.size < ids.length) toast(`${arquiva ? "Arquivados" : "Desarquivados"}: ${feitos.size} de ${ids.length}. Tente de novo.`, "erro");
+    else toast(`${n} ${arquiva ? "arquivado" : "desarquivado"}${ids.length === 1 ? "" : "s"}.`);
+  }
 
 
   const acoes = (f: Formulario) => (
@@ -358,13 +389,15 @@ export function TelaFormularios() {
               acao={podeGerenciar && !comFiltro && aba === "ativos" ? <Button type="button" onClick={() => setBiblioteca(true)} data-biblioteca-vazio><BookOpen className="w-4 h-4" aria-hidden /> Abrir a biblioteca</Button> : undefined} />
           </div>
         ) : (
-          <>
+          <SelecaoLinhasProvider idsPagina={idsDaPagina}>
+            {podeGerenciar && <BarraMarcados arquivados={aba === "inativos"} onArquivar={arquivarMarcados} />}
             {/* Celular: cada registro vira um cartão */}
             <ul className="sm:hidden space-y-2" data-cartoes>
-                {filtrados.map((f) => (
+                {daPagina.map((f) => (
                   <li key={f.id} data-cartao={f.id} className="border border-surface-border rounded-lg bg-white p-3 flex items-start gap-2">
+                    {podeGerenciar && <CheckboxSelecao id={f.id} rotulo={f.nome} />}
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-ink break-words">{f.nome}</p>
+                      <button type="button" onClick={() => abrir(f)} className="text-left text-sm font-medium text-ink break-words hover:text-acento" data-abrir-cartao={f.id}>{f.nome}</button>
                       {f.origemBiblioteca && <SeloBiblioteca />}
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 text-xs">
                         <dt className="text-ink-subtle">Visibilidade</dt><dd className="text-ink"><SeloVisibilidade v={f.visibilidade} /></dd>
@@ -377,11 +410,12 @@ export function TelaFormularios() {
                 ))}
               </ul>
             <TabelaPro
-            tela="config-formularios" quebra="sm" className="hidden sm:block border border-surface-border rounded-lg overflow-hidden" colunas={COLUNAS} atributos={{ "data-tabela-formularios": true }}
+            tela="config-formularios" quebra="sm" className="hidden sm:block border border-surface-border rounded-lg overflow-hidden" colunas={podeGerenciar ? [COLUNA_SELECAO, ...COLUNAS] : COLUNAS} atributos={{ "data-tabela-formularios": true }}
             barra={<span className="text-xs text-ink-muted" data-total-formularios>{filtrados.length} {filtrados.length === 1 ? "formulário" : "formulários"}</span>}
-            linhas={filtrados.map((f) => ({
-              id: f.id, atributos: { "data-formulario": f.id }, titulos: { nome: f.nome },
+            linhas={daPagina.map((f) => ({
+              id: f.id, atributos: { "data-formulario": f.id }, titulos: { nome: f.nome }, aoAbrir: () => abrir(f),
               celulas: {
+                sel: <CheckboxSelecao id={f.id} rotulo={f.nome} />,
                 nome: <span className="inline-flex items-center gap-2 min-w-0"><span className={PLANILHA.nome}>{f.nome}</span>{f.origemBiblioteca && <SeloBiblioteca />}</span>, visibilidade: <SeloVisibilidade v={f.visibilidade} />,
                 campos: <span className="tabular-nums">{f.campos.length}</span>,
                 criadoEm: <span className="tabular-nums text-ink-muted">{f.criadoEm ? dataHora(f.criadoEm) : "-"}</span>,
@@ -390,7 +424,9 @@ export function TelaFormularios() {
               },
             }))}
             />
-          </>
+            <Paginacao estilo="field" padrao={TAMANHO_OPERACIONAL} total={filtrados.length} pagina={paginaAtual} porPagina={porPagina}
+              onNavegar={(m) => { if ("por" in m) setPorPagina(Number(m.por) || TAMANHO_OPERACIONAL); if ("pagina" in m) setPagina(Number(m.pagina) || 1); }} />
+          </SelecaoLinhasProvider>
         )}
 
         {somenteLeitura && <SomenteLeitura />}
@@ -521,6 +557,23 @@ function EscolhaDeModelo({ onEscolher, onBiblioteca }: { onEscolher: (m: ModeloF
 const SeloBiblioteca = () => (
   <span title="Importado da biblioteca" data-da-biblioteca className="inline-flex items-center shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-linha text-ink-muted">Biblioteca</span>
 );
+
+/** Os marcados da página e o que fazer com eles (só aparece com alguma linha marcada) */
+function BarraMarcados({ arquivados, onArquivar }: { arquivados: boolean; onArquivar: (ids: string[]) => Promise<void> }): ReactNode {
+  const { selecionados, limpar } = useSelecaoLinhas();
+  const [enviando, setEnviando] = useState(false);
+  if (!selecionados.size) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-surface-border bg-surface-page px-3 py-2 text-sm" data-marcados>
+      <span className="text-ink font-medium tabular-nums">{selecionados.size === 1 ? "1 selecionado" : `${selecionados.size} selecionados`}</span>
+      <Button type="button" variant="outline" size="sm" loading={enviando} data-arquivar-marcados
+        onClick={async () => { setEnviando(true); try { await onArquivar([...selecionados]); } finally { setEnviando(false); } }}>
+        {arquivados ? <ArchiveRestore className="w-4 h-4" aria-hidden /> : <Archive className="w-4 h-4" aria-hidden />} {arquivados ? "Desarquivar" : "Arquivar"}
+      </Button>
+      <button type="button" onClick={limpar} className="text-ink-muted hover:text-ink" data-limpar-marcados>Limpar seleção</button>
+    </div>
+  );
+}
 
 /** Público ou Interno (o formulário antigo, sem a coluna preenchida, é Público) */
 function SeloVisibilidade({ v }: { v?: Visibilidade }) {
