@@ -617,7 +617,7 @@ export type TermoEntrega = NonNullable<Awaited<ReturnType<typeof carregarTermo>>
 export async function obrasEntreguesDoCliente(empresaId: string, clienteId: string, agora = new Date()) {
   const l = await prisma.projeto.findMany({
     where: { empresaId, clienteId, ativo: true, situacao: { in: ["ENTREGUE", "ENCERRADO"] }, dataEntrega: { not: null } },
-    orderBy: [{ dataEntrega: "desc" }, { numero: "desc" }], take: 20,
+    orderBy: [{ dataEntrega: "desc" }, { numero: "desc" }],
     select: { id: true, numero: true, titulo: true, dataEntrega: true, garantiaMeses: true },
   });
   // GER-05: "vencendo" nos dias de aviso da garantia da obra da empresa

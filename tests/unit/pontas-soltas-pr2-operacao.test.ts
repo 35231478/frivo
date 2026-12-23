@@ -54,14 +54,14 @@ beforeEach(() => {
 });
 
 describe("O1: Etapas com prazo com o escopo 'Ver só os próprios'", () => {
-  it("quem só vê os próprios: a consulta e a contagem levam o filtro das OS (o mesmo da lista de OS)", async () => {
+  it("quem só vê os próprios: a leitura da ordem (que dá o total) e a da página levam o filtro das OS (o mesmo da lista de OS)", async () => {
     sessao.user = restrito;
     const { default: Pagina } = await import("@/app/(dashboard)/ordens/etapas/page");
     await Pagina({ searchParams: Promise.resolve({}) });
     const where = (db.osPrazo.findMany as any).mock.calls[0][0].where;
     expect(where.ordemServico).toEqual({ AND: [{ empresaId: "emp-1" }, filtroOrdens(restrito)] });
     expect(JSON.stringify(where.ordemServico)).toContain("u-vend");
-    expect((db.osPrazo.count as any).mock.calls[0][0].where).toEqual(where);
+    expect((db.osPrazo.findMany as any).mock.calls[1][0].where.AND[0]).toEqual(where);
   });
 
   it("sem a marca: só a empresa, como antes", async () => {

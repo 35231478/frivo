@@ -344,8 +344,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={form.tipoOsId} valor={tecnicosNova} onChange={(v) => { setTecnicosNova(v); if (temExecutor(v)) setErroForm((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
       </FormField>
       <FormGrid>
-        <FormField label="Data/hora agendada">
-          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
+        <FormField label="Data/hora do agendamento">
+          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao}
             onProblema={(p) => { setHoraRuimNova(p); if (!p) setErroForm((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
         </FormField>
         <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">
@@ -590,8 +590,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
           </FormField>
           <FormGrid>
-            <FormField label="Data/hora agendada">
-              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
+            <FormField label="Data/hora do agendamento">
+              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao}
                 onProblema={(p) => { setHoraRuimEdicao(p); if (!p) setErroModal((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
             </FormField>
             <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">

@@ -456,9 +456,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                 <FormField label="Data de admissão" name="dataAdmissao" formato="data">
                   <Controller name="dataAdmissao" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de admissão" />} />
                 </FormField>
-                <FormField label="Status" name="statusColaborador">
+                <FormField label="Situação" name="statusColaborador">
                   {/* Já inativo: o valor fica INATIVO (defaultValues) e a tela só mostra; um select travado mandaria vazio */}
-                  {jaInativo ? <Input value="Inativo" readOnly disabled aria-label="Status" data-status-inativo /> : (
+                  {jaInativo ? <Input value="Inativo" readOnly disabled aria-label="Situação" data-status-inativo /> : (
                   <Select {...register("statusColaborador")} data-status-colaborador>
                     <option value="ATIVO">Ativo</option>
                     <option value="FERIAS">Férias</option>

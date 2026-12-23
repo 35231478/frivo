@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  contadorServicos, dataLongaBR, desdeQuando, gruposDoInicio, linhaParado, listaVelha, LISTA_VELHA_MS, proximoEquipamento, textoPausada,
+  atravessouMeiaNoite, contadorServicos, dataLongaBR, desdeQuando, gruposDoInicio, linhaParado, listaVelha, LISTA_VELHA_MS, proximoEquipamento, textoPausada,
   type SituacaoInicio,
 } from "@/lib/tecnico/inicio-dia";
 import { avisoDaConexao } from "@/components/tecnico/inicio-dia";
@@ -35,6 +35,24 @@ describe("nova tela inicial: os grupos", () => {
     expect(g.destaque).toBe("hoje");
     expect(g.parados).toEqual(["hoje-p", "antes-p", "antes-a"]);
     expect(g.encerradas).toEqual(["antes-c"]);
+  });
+
+  it("virada do dia: a que atravessou a meia-noite segue como a OS de agora; a pausada e a esquecida há dias ficam em Parado", () => {
+    const sit = new Map<string, SituacaoInicio>([["hoje", "a-fazer"], ["ontem", "andamento"], ["chegou", "a-fazer"], ["pausada", "pausada"], ["esquecida", "andamento"]]);
+    const g = (hoje: string[], antes: string[]) => gruposDoInicio(hoje, antes, (id) => sit.get(id)!, (id) => id !== "esquecida");
+    expect(g(["hoje"], ["esquecida", "pausada", "ontem"])).toMatchObject({ destaque: "ontem", destaqueEmAndamento: true, parados: ["esquecida", "pausada"], depois: ["hoje"] });
+    // chegou e ainda não iniciou: segue em destaque ("No local"), sem dizer que está em andamento
+    expect(g(["hoje"], ["chegou"])).toMatchObject({ destaque: "chegou", destaqueEmAndamento: false, parados: [], depois: ["hoje"] });
+    expect(g(["hoje"], ["pausada", "esquecida"])).toMatchObject({ destaque: "hoje", parados: ["pausada", "esquecida"] });
+  });
+
+  it("atravessou a meia-noite: começou ontem ou hoje em Brasília (virada do dia, do mês e do ano)", () => {
+    for (const [ontem, hoje] of [["2026-12-22", "2026-12-23"], ["2027-02-28", "2027-03-01"], ["2026-12-31", "2027-01-01"]]) {
+      const agora = Date.parse(`${hoje}T00:02:00-03:00`);
+      expect(atravessouMeiaNoite(new Date(`${ontem}T23:58:00-03:00`).toISOString(), agora)).toBe(true);
+      expect(atravessouMeiaNoite(new Date(Date.parse(`${ontem}T00:00:00-03:00`) - 1).toISOString(), agora)).toBe(false);
+    }
+    expect(atravessouMeiaNoite(null)).toBe(false);
   });
 
   it("só pausadas: nenhum destaque, tudo em Parado", () => {

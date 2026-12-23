@@ -165,7 +165,7 @@ export function tabelaSituacaoContratos(s: SituacaoContratos, o: { rotuloPeriodo
       colunas: [
         { titulo: "Contrato", largura: 14 },
         { titulo: "Cliente", largura: 30 },
-        { titulo: "Status", largura: 14 },
+        { titulo: "Situação", largura: 14 },
         { titulo: "Situação", largura: 11 },
         { titulo: "A faturar", tipo: "valor" },
         { titulo: "A vencer", tipo: "valor" },

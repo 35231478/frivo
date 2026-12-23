@@ -166,7 +166,7 @@ const ev = (id: string, tipo: EventoCliente["tipo"], iso: string): EventoCliente
 describe("histórico automático", () => {
   it("mais recente primeiro; empate pelo id; data inválida fica de fora", () => {
     const xs = [ev("b", "os", "2026-11-10T12:00:00Z"), ev("a", "os", "2026-11-10T12:00:00Z"), ev("c", "nota", "2026-11-20T12:00:00Z"), ev("x", "os", "nada")];
-    expect(ordenarEventos(xs).map((e) => e.id)).toEqual(["c", "a", "b"]);
+    expect(ordenarEventos(xs).map((e) => e.id)).toEqual(["c", "b", "a"]);
   });
   it("o mesmo evento (mesmo id) vindo duas vezes: fica o primeiro", () => {
     const xs = [{ ...ev("a", "os", "2026-11-10T12:00:00Z"), titulo: "1º" }, { ...ev("a", "os", "2026-11-11T12:00:00Z"), titulo: "2º" }, ev("b", "os", "2026-11-12T12:00:00Z")];

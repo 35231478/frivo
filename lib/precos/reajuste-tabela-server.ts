@@ -10,6 +10,7 @@ import {
   erroDoPedido, planoDeDesfazer, previaDoReajuste,
   type ItemDaTabela, type LinhaReajuste, type PlanoDesfazer, type TipoPreco, type TipoReajuste,
 } from "@/lib/precos/reajuste-tabela";
+import { calcularValorFinalTabela } from "@/lib/tabela-preco-helpers";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 type Falha = { ok: false; status: number; erro: string };
@@ -27,12 +28,16 @@ export async function itensDaTabela(empresaId: string, tabelaId: string, db: Db 
   });
   if (!t) return null;
   return t.itens
-    .map((i) => ({
-      id: i.id, servicoId: i.servicoId, produtoId: i.produtoId, tipoPreco: i.tipoPreco as TipoPreco,
-      valorFixo: num(i.valorFixo), descontoPercent: num(i.descontoPercent), valorFinal: Number(i.valorFinal),
-      descricao: (i.servico ?? i.produto)?.nome ?? "(item removido)",
-      valorPadrao: Number((i.servico ?? i.produto)?.valorPadrao ?? 0),
-    }))
+    .map((i) => {
+      const valorPadrao = Number((i.servico ?? i.produto)?.valorPadrao ?? 0);
+      return {
+        id: i.id, servicoId: i.servicoId, produtoId: i.produtoId, tipoPreco: i.tipoPreco as TipoPreco,
+        valorFixo: num(i.valorFixo), descontoPercent: num(i.descontoPercent),
+        // Desconto %: o reajuste parte do preço que vale hoje, não do gravado quando a tabela foi salva (caçada PC5-1)
+        valorFinal: i.tipoPreco === "DESCONTO_PERCENTUAL" ? calcularValorFinalTabela(i.tipoPreco, null, num(i.descontoPercent), valorPadrao) : Number(i.valorFinal),
+        descricao: (i.servico ?? i.produto)?.nome ?? "(item removido)", valorPadrao,
+      };
+    })
     .sort((a, b) => a.descricao.localeCompare(b.descricao, "pt-BR"));
 }
 
