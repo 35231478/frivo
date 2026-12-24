@@ -11,6 +11,7 @@ import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-ca
 import { BarraFiltros } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 interface Opcao { value: string; label: string }
@@ -147,6 +148,7 @@ export function HistoricoView(p: HistoricoViewProps) {
         {p.acoes && <div className="ml-auto">{p.acoes}</div>}
       </div>
 
+      <PainelDaLista>
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} dica="Pela data e hora em que cada ação foi feita." />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
@@ -194,6 +196,7 @@ export function HistoricoView(p: HistoricoViewProps) {
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="ações" />
         </div>
       </div>
+      </PainelDaLista>
     </div>
   );
 }

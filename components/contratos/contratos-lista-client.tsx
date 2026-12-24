@@ -31,6 +31,7 @@ import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { progressoDaVigencia, textoRestante } from "@/lib/contratos/termino";
 import { Button } from "@/components/ui/button";
@@ -189,6 +190,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       <BarraPresa filtros="[data-topo-contratos]" busca={campoBusca(false)} periodo={null}
         paginas={<PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={setParams} alta />} />
       <FiltrosAplicados filtros={etiquetas} navegar={setParams} />
+      <PainelDaLista>
       <FaixaResumo itens={faixa} ativo={quadroAtivo} onEscolher={escolherQuadro} unidade={["contrato", "contratos"]} quantidadeNoRotulo />
       {/* O vencido continua ativo até alguém renovar ou encerrar: não tem quadro próprio, mas não some da vista */}
       {c.vencidos.q > 0 && status !== "VENCIDO" && (
@@ -303,6 +305,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo="contratos" onNavegar={setParams} irPara />
         </div>
       </div>
+      </PainelDaLista>
     </div>
   );
 }

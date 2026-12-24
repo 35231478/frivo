@@ -10,6 +10,7 @@ import { BuscaSimplesUrl, ConteudoUrl, FiltroSelectUrl, ListaUrl, PaginacaoUrl, 
 
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
@@ -78,6 +79,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
     <div className="space-y-3" data-movimentacoes-manuais>
       <CabecalhoLista titulo="Movimentações manuais" total={total} carregando={pendente} ajuda={<Dica texto={AJUDA} rotulo="Movimentações manuais" lado="direita" />}
         novo={podeLancar ? <NovaMovimentacao veCusto={veCusto} /> : null} />
+      <PainelDaLista>
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data da movimentação." />}
         busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar produto ou observação no período selecionado" />}
@@ -141,6 +143,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
         </ConteudoUrl>
         <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40"><PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="movimentações" /></div>
       </div>
+      </PainelDaLista>
       <Drawer aberto={!!detalhe} onFechar={() => setDetalhe(null)} titulo="Detalhes da movimentação">
         {detalhe && <Detalhes l={detalhe} veCusto={veCusto} />}
       </Drawer>

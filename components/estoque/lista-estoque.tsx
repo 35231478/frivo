@@ -13,6 +13,7 @@ import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, useListaUrl } from "
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useComSelecao, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Dica } from "@/components/ui/dica";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
@@ -125,6 +126,7 @@ function Corpo(props: ListaEstoqueProps) {
       )}
       <div {...parado}><TopoListaEstoque {...props} soFiltros={props.deRelatorios} /></div>
       {!props.deRelatorios && props.abasDaTela}
+      <PainelDaLista>
       <div {...parado}><AbasEstoque contagem={contagemAbas} padrao={abaPadrao} /></div>
 
       <div className="card overflow-hidden">
@@ -245,6 +247,7 @@ function Corpo(props: ListaEstoqueProps) {
           </div>
         </div>
       </div>
+      </PainelDaLista>
     </div>
   );
 }

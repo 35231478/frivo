@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { FileCode, FileSpreadsheet, FileText, FileUp, Map as IconeMapa, Printer, Sheet, Upload } from "lucide-react";
@@ -15,6 +15,7 @@ import { cn, formatarData } from "@/lib/utils";
 import { BuscaUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
@@ -44,7 +45,7 @@ const DICA_SITUACAO = "Ativo aparece nos campos de escolher. Inativo sai deles, 
  * "Customizados" do Field não tem par no Frivo (não há cadastro de campos customizados): fica escrito em
  * docs/os-field/cliques-cadastros.md.
  */
-export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar, situacoes, lugares = { cidades: [], paises: [] } }: {
+export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar, situacoes, lugares = { cidades: [], paises: [] }, children }: {
   podeCriar: boolean; marcadores?: { value: string; label: string; cor: string }[]; total: number;
   /** Tela única (22/12): a aba aberta e as que a pessoa vê, com a contagem de cada uma */
   aba?: AbaPerfil; abas?: { id: AbaPerfil; n: number }[];
@@ -54,6 +55,8 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
   situacoes: { ativo: number; inativo: number };
   /** As cidades e os países que a empresa usa (opções do Mais filtros) */
   lugares?: { cidades: string[]; paises: string[] };
+  /** A tabela da lista: fica no mesmo painel da faixa Ativo, Inativo e Todos */
+  children?: ReactNode;
 }) {
   const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
@@ -166,6 +169,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
       <LinhaPesquisa busca={<BuscaUrl lista="clientes" placeholder="Pesquisar" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" />}
         maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />} />
       <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} onLimpar={limpar} />
+      <PainelDaLista>
       <FaixaQuantidade rotuloAcessivel="Situação dos cadastros" ativa={situacaoDaLista(sp.get("inativos"))}
         onEscolher={(id) => navegar({ inativos: PARAM_SITUACAO[id as SituacaoCadastro], pagina: null })}
         partes={[
@@ -173,6 +177,8 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
           { id: "inativo", rotulo: "Inativo", q: situacoes.inativo, cor: "text-ink-muted" },
           { id: "todos", rotulo: "Todos", q: situacoes.ativo + situacoes.inativo, cor: "text-acento" },
         ]} />
+      {children}
+      </PainelDaLista>
       {podeCriar && <GavetaImportacao entidade="clientes" aberto={importando} onFechar={() => setImportando(false)} />}
       {podeCriar && <GavetaImportacao entidade="clientes" pelaNota aberto={importandoNota} onFechar={() => setImportandoNota(false)} />}
       <MapaClientes aberto={mapaAberto} onFechar={() => setMapaAberto(false)} consulta={sp.toString()} />

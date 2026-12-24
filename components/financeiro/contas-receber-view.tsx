@@ -51,6 +51,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { CHAVES_RECEBER, totaisReceber } from "@/lib/listagem/totais-selecao";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { numeroNoConjunto, recebidaEmParte, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -519,7 +520,8 @@ function ContasReceberCorpo({
         {total > contas.length && <p>Contas {(pagina - 1) * porPagina + 1} a {(pagina - 1) * porPagina + contas.length} de {total} (a página da tela).</p>}
       </div>
       {/* Barra enxuta: período (pelo vencimento) + busca + Conta + "Mais filtros" */}
-      <div className="print:hidden" data-barra-filtros-receber>
+      <PainelDaLista>
+      <div className="p-3 print:hidden" data-barra-filtros-receber>
       <BarraFiltros
         compacto
         periodo={barraPeriodo("Pela data de vencimento.")}
@@ -718,6 +720,7 @@ function ContasReceberCorpo({
           )}
         </div>
       </div>
+      </PainelDaLista>
       <DetalheContaReceber id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe}
         painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} categorias={categorias} fundo="[data-lista-receber]"
         contaDaLista={contaDetalhe ? { ...contaDetalhe, interAtivo, remetente, contaPadraoId } : undefined} />

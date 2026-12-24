@@ -43,6 +43,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { dicaDaParte, type PartePagar } from "@/lib/financeiro/rateio-parte";
 import { CHAVES_PAGAR, totaisPagar } from "@/lib/listagem/totais-selecao";
 import { rotuloSelecao, temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-view";
@@ -431,7 +432,8 @@ function ContasPagarCorpo({
         {total > contas.length && <p>Contas {(pagina - 1) * porPagina + 1} a {(pagina - 1) * porPagina + contas.length} de {total} (a página da tela).</p>}
       </div>
       {/* Barra enxuta: período (pelo vencimento) + busca + Conta + "Mais filtros" */}
-      <div className="print:hidden" data-barra-filtros-pagar>
+      <PainelDaLista>
+      <div className="p-3 print:hidden" data-barra-filtros-pagar>
       <BarraFiltros
         compacto
         periodo={barraPeriodo("Pela data de vencimento.")}
@@ -628,6 +630,7 @@ function ContasPagarCorpo({
           )}
         </div>
       </div>
+      </PainelDaLista>
       <DetalheContaPagar id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe} fundo="[data-lista-pagar]"
         painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} />
     </div>

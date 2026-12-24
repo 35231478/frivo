@@ -4,7 +4,7 @@ import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Ban, Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, Printer, RefreshCw, RotateCcw, TableProperties, Trash2 } from "lucide-react";
@@ -45,6 +45,8 @@ import { CADASTROS, padraoAoCriar, type AcaoCadastro, type CampoCadastro, type C
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
+import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { excluirSemUso } from "@/components/cadastros/excluir-sem-uso";
@@ -545,8 +547,16 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     );
   };
 
-  // Com os três blocos em cima (padraoCa), a lista encosta neles
-  const moldura = cn("border border-surface-border", padraoCa ? "border-t-0 rounded-b-lg" : "rounded-lg");
+  // Produtos e Serviços: os três quadros de Clientes, com o número grande (auditoria do Conta Azul, linha 704)
+  const abasDoAlto = contaAzul && !def.faixas ? (
+    <FaixaQuantidade rotuloAcessivel={`Situação: ${def.plural}`} ativa={aba} onEscolher={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })}
+      partes={abas.map((a) => ({ id: a.id, rotulo: a.label, q: contagem ? contagem[a.id] ?? 0 : 0, cor: a.id === "ativos" ? "text-ok-texto" : a.id === "inativos" ? "text-ink-muted" : "text-acento" }))} />
+  ) : <AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />;
+  // Página no padrão do Conta Azul: filtros, quadros, barra de seleção e tabela num painel só (auditoria, linha 682)
+  const noPainel = !!titulo && contaAzul;
+  const Caixa = noPainel ? PainelDaLista : Fragment;
+  // Com os três blocos em cima (padraoCa), a lista encosta neles; no painel, a moldura é a dele
+  const moldura = noPainel ? "" : cn("border border-surface-border", padraoCa ? "border-t-0 rounded-b-lg" : "rounded-lg");
 
   // Nas telas como as do Conta Azul o rótulo Pesquisar fica em cima e o campo só diz Pesquisar
   const campoBusca = (
@@ -577,7 +587,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                     opcoes={outrosNovos?.map((o) => ({ id: `novo-${o.id}`, rotulo: o.rotulo, icone: o.icone, onClick: () => abrirNovo(o.valores), dados: { "data-acao": `novo-${o.id}` } }))} />
             )}
             // Nos centros de custo a situação fica nos três blocos colados na tabela
-            abas={!padraoCa && <AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />}
+            abas={!padraoCa && abasDoAlto}
           />
         ) : (
         /* Abas + busca + Novo */
@@ -616,16 +626,17 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
         </div>
         )}
 
+        <Caixa>
+        {noPainel && <FiltrosNoPainel def={def} sp={sp} navegar={mudarUrl} semFiltro={filtroFixo} busca={campoBusca} />}
+        {noPainel && <div className={cn("print:hidden", def.faixas && "px-3 py-2")}>{abasDoAlto}</div>}
         {contaAzul && (edicao ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm print:hidden" data-barra-edicao>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm print:hidden" data-barra-edicao>
             <span className="tabular-nums text-ink" aria-live="polite">{mudadas.length} {mudadas.length === 1 ? "registro alterado" : "registros alterados"}</span>
             <Button type="button" variant="secondary" size="sm" onClick={sairDaEdicao} disabled={salvandoEdicao} data-cancelar-edicao>Cancelar</Button>
             <Button type="button" size="sm" onClick={() => void salvarEdicao()} loading={salvandoEdicao} disabled={!mudadas.length} data-salvar-edicao>Salvar</Button>
           </div>
         ) : (
-          <div className="print:hidden">
-            {def.massa && massa && <BarraAcoesMassa fixa itensLote={itensLote} aoConcluir={() => void carregar()} />}
-          </div>
+          def.massa && massa && <div className="px-3 py-2 print:hidden"><BarraAcoesMassa fixa itensLote={itensLote} aoConcluir={() => void carregar()} /></div>
         ))}
         <div>
         {padraoCa && (
@@ -649,11 +660,11 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
               ) : podeCad("criar") && aba !== "inativos" && <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo(filtroFixo ? outrosNovos?.[0]?.valores : undefined)} />} />}
           </div>
         ) : (
-          <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>
+          <div className={cn("transition-opacity", !noPainel && "space-y-3", carregando && "opacity-60")} aria-busy={carregando}>
             {cartoesEmGrupos ? <CartoesEmGrupos itens={itens} def={cartoesEmGrupos} editar={podeCad("editar") ? setEditando : null} acoes={(i) => acoes(i, true)} /> : (<>
             {/* Celular: cada registro vira um cartão */}
             <LugarBarraCartoes tela={`cadastro-${entidade}`} className="sm:hidden [&>div]:border-0 [&>div]:px-3" />
-            <ul className={cn("sm:hidden space-y-2", padraoCa && "pt-3")} data-cartoes>
+            <ul className={cn("sm:hidden space-y-2", padraoCa && "pt-3", noPainel && "p-3")} data-cartoes>
               {itens.map((item) => (
                 <li key={item.id} data-cartao={item.id} className={cn("relative border border-surface-border rounded-lg bg-white p-3", !item.ativo && "text-ink-muted")}>
                   <div className="flex items-start gap-2">
@@ -729,10 +740,13 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
               }))}
             />
             </>)}
-            <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} estilo={titulo ? "field" : undefined} />
+            <div className={noPainel ? "px-4 py-3" : undefined}>
+              <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} estilo={titulo ? "field" : undefined} />
+            </div>
           </div>
         )}
         </div>
+        </Caixa>
       </div>
 
       {def.editorProprio && Editor ? (
@@ -846,6 +860,34 @@ function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; prim
 }
 
 
+/** Os filtros por vínculo do cadastro no menu Mais filtros, com etiqueta */
+function filtrosDoCadastro(def: DefCadastro, sp: { get: (k: string) => string | null }, navegar: (m: Record<string, string | null>) => void, semFiltro?: Record<string, string>): FiltroDef[] {
+  return (def.filtros ?? []).filter((fl) => !(semFiltro && fl.param in semFiltro)).map((fl) => ({
+    id: fl.param, label: fl.rotulo, params: [fl.param],
+    etiqueta: () => {
+      const v = sp.get(fl.param) ?? "";
+      const nome = v === "sem" ? fl.semValor : fl.opcoes?.find((o) => o.valor === v)?.rotulo;
+      return nome ? `${fl.rotulo}: ${nome}` : fl.rotulo;
+    },
+    render: () => <FiltroVinculo filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => navegar({ [fl.param]: v || null })} noPainel />,
+  }));
+}
+
+/** Produtos, Serviços e Tabelas de preços: a pesquisa e o Mais filtros dentro do painel da lista, em cima dos quadros */
+function FiltrosNoPainel({ def, sp, navegar, semFiltro, busca }: {
+  def: DefCadastro; sp: { get: (k: string) => string | null }; navegar: (m: Record<string, string | null>) => void; semFiltro?: Record<string, string>; busca: ReactNode;
+}) {
+  const filtros = filtrosDoCadastro(def, sp, navegar, semFiltro);
+  return (
+    <div>
+      <div className="p-3 print:hidden" data-faixa-filtros>
+        <LinhaPesquisa busca={busca} maisFiltros={filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />} />
+      </div>
+      <div className="px-3 pb-3 empty:hidden print:hidden"><FiltrosAplicados comMenu filtros={filtros} navegar={navegar} /></div>
+    </div>
+  );
+}
+
 /**
  * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o menu
  * Mais filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
@@ -863,15 +905,7 @@ function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carre
 }) {
   const { pode } = usePermissoes();
   const [importando, setImportando] = useState(false);
-  const filtros: FiltroDef[] = (def.filtros ?? []).filter((fl) => !(semFiltro && fl.param in semFiltro)).map((fl) => ({
-    id: fl.param, label: fl.rotulo, params: [fl.param],
-    etiqueta: () => {
-      const v = sp.get(fl.param) ?? "";
-      const nome = v === "sem" ? fl.semValor : fl.opcoes?.find((o) => o.valor === v)?.rotulo;
-      return nome ? `${fl.rotulo}: ${nome}` : fl.rotulo;
-    },
-    render: () => <FiltroVinculo filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => navegar({ [fl.param]: v || null })} noPainel />,
-  }));
+  const filtros = filtrosDoCadastro(def, sp, navegar, semFiltro);
   const reqBaixar = planilhas && PERMISSOES_EXPORTACAO[planilhas.entidade];
   const podeBaixar = !!planilhas && (!reqBaixar || reqBaixar.some(([m, a]) => pode(m, a)));
   const acoes: AcaoLista[] = [
@@ -909,9 +943,6 @@ function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carre
         </>}
         novo={<span className="flex items-center gap-2 print:hidden">{novo}</span>}
       />
-      <LinhaPesquisa busca={busca} maisFiltros={filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />} />
-      {filtros.length > 0 && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />}
-      <div className="print:hidden">{abas}</div>
       {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>
   );

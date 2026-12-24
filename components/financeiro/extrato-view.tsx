@@ -37,6 +37,7 @@ import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefImportarReceitas } from "@/lib/importacao/receitas";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Modal } from "@/components/ui/modal";
 import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/excluir-lancamento";
 import { DesfazerConciliacao } from "@/components/financeiro/conciliacao/desfazer-conciliacao";
@@ -455,6 +456,7 @@ function ExtratoTela(p: ExtratoViewProps) {
         </div>
       </div>
 
+      <PainelDaLista>
       <BarraFiltros
         periodo={travada ? undefined : <BarraPeriodo periodo={periodo} navegar={navegar} />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
@@ -474,7 +476,7 @@ function ExtratoTela(p: ExtratoViewProps) {
         })} />
 
       {travada && p.contaTravada?.ver && (
-        <div className="flex justify-end" role="group" aria-label="Como ver as movimentações" data-ver-movimentacoes={p.contaTravada.ver}>
+        <div className="flex justify-end px-3 py-2" role="group" aria-label="Como ver as movimentações" data-ver-movimentacoes={p.contaTravada.ver}>
           {([["dias", "Por dia"], ["lista", "Lista"]] as const).map(([v, r]) => (
             <button key={v} type="button" onClick={() => navegar({ ver: v })} aria-pressed={p.contaTravada?.ver === v} data-ver={v}
               className={cn("px-3 py-1.5 text-sm font-medium border first:rounded-l-lg last:rounded-r-lg last:-ml-px", p.contaTravada?.ver === v ? "relative border-primary-600 bg-primary-50 text-primary-700" : "border-surface-border bg-white text-ink-muted hover:bg-surface-alt")}>{r}</button>
@@ -586,6 +588,7 @@ function ExtratoTela(p: ExtratoViewProps) {
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="lançamentos" />
         </div>
       </div>}
+      </PainelDaLista>
 
       {/* Com a barra da seleção na tela, um respiro no fim para o rodapé rolar acima dela */}
       {marcadas.length > 0 && <div className="h-24 md:hidden" aria-hidden data-espaco-barra />}

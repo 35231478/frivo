@@ -17,6 +17,7 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Prisma } from "@prisma/client";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
@@ -111,6 +112,7 @@ export default async function MedicoesPage({
         </div>
       </div>
 
+      <PainelDaLista>
       <FiltrosMedicoes
         periodo={periodoTela(periodo)}
         resumoPedido={resumoPedido}
@@ -207,6 +209,7 @@ export default async function MedicoesPage({
           <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="faturas" />
         </div>
       </div>
+      </PainelDaLista>
     </div>
     </ListaUrl>
     <BarraAcoesMassa />

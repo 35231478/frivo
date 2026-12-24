@@ -224,7 +224,7 @@ export default async function ClientesPage({
     <SelecaoMassaProvider entidade="clientes" idsPagina={linhasLista.map(chaveSel)} total={total}>
     <ListaUrl chave="clientes" paramBusca="busca" qAtual={busca} rota="/clientes" navegacao={NAVEGACAO_CLIENTES}>
     <div className="space-y-3">
-      <TopoListaClientes podeCriar={podeCriar} marcadores={marcadores} total={total} aba={aba} abas={abas} podeNovoCadastro={podeCriar || podeFornecedor} situacoes={situacoes} lugares={lugares} />
+      <TopoListaClientes podeCriar={podeCriar} marcadores={marcadores} total={total} aba={aba} abas={abas} podeNovoCadastro={podeCriar || podeFornecedor} situacoes={situacoes} lugares={lugares}>
       <div className="card overflow-hidden">
         <ConteudoUrl>
         {/* Celular: um cartão por cliente */}
@@ -332,6 +332,7 @@ export default async function ClientesPage({
           <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="cadastros" estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
+      </TopoListaClientes>
     </div>
     </ListaUrl>
     <BarraAcoesMassa lugar="celular" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} />
