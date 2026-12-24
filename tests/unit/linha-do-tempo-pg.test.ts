@@ -227,6 +227,22 @@ describe.skipIf(!URL_PG)("Linha do tempo — consulta do dia e o mover (PostgreS
       expect((await mover({ atividadeId: a.ids[0], de: "tBia", para: "tBia", dia: DIA, hora: "12:00" })).status).toBe(200);
     });
 
+    it("D-65: hora nula na visita sem hora marcada troca só o técnico; com hora marcada, a hora fica", async () => {
+      await os([{ tecnicoId: "tBia", dataAgendada: br("12:00") }]);
+      const a = await os([{ tecnicoId: "tAna", dataAgendada: br("12:00"), semHorario: true }]);
+      expect((await mover({ atividadeId: a.ids[0], de: "tAna", para: "tBia", dia: DIA, hora: null })).status).toBe(200);
+      const depois = await prisma.atividadeOs.findUnique({ where: { id: a.ids[0] } });
+      expect([depois.tecnicoId, depois.semHorario, depois.dataAgendada.toISOString()]).toEqual(["tBia", true, br("12:00").toISOString()]);
+      expect((await prisma.osHistorico.findFirst({ where: { ordemServicoId: a.id } })).detalhes).toBe("Movida para 15/12/2026 sem hora marcada na Linha do tempo (de Ana Campo para Bia Campo)");
+      // Alguém marcou a hora enquanto a tela estava aberta: a hora marcada fica e o choque é conferido
+      await prisma.atividadeOs.update({ where: { id: a.ids[0] }, data: { semHorario: false, dataAgendada: br("15:00") } });
+      expect((await mover({ atividadeId: a.ids[0], de: "tBia", para: "tAna", dia: DIA, hora: null })).status).toBe(200);
+      const marcada = await prisma.atividadeOs.findUnique({ where: { id: a.ids[0] } });
+      expect([marcada.tecnicoId, marcada.semHorario, marcada.dataAgendada.toISOString()]).toEqual(["tAna", false, br("15:00").toISOString()]);
+      // A competência continua valendo
+      expect((await mover({ atividadeId: a.ids[0], de: "tAna", para: "tCaio", dia: DIA, hora: null })).status).toBe(400);
+    });
+
     it("as travas: OS concluída (a mesma mensagem da Agenda), atividade já começada, dia e hora inválidos", async () => {
       const fechada = await os([{ tecnicoId: "tAna", dataAgendada: br("09:00") }], { status: "CONCLUIDA" });
       expect(await mover({ atividadeId: fechada.ids[0], de: "tAna", para: "tAna", dia: DIA, hora: "10:00" })).toMatchObject({ status: 422, json: { erro: "Não é possível reagendar OS concluída ou cancelada." } });

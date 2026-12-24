@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, GanttChartSquare, Minus, Plus, RefreshCw, Route, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, GanttChartSquare, Minus, Plus, RefreshCw, Route, Search, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { semAcento } from "@/lib/listagem";
 import { FiltrarAtividades, SEM_FILTRO_ATIVIDADES, type FiltrosAtividades } from "@/components/listagem/filtros-atividades";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -31,7 +32,7 @@ const SEM_TECNICO = "__sem_tecnico__";
 const ALTURA_FAIXA = 34;
 const CHAVE_PREFS = "frivo:linha-do-tempo:prefs";
 
-const AJUDA = "Uma linha por colaborador, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Ponto verde: app do colaborador aberto nos últimos 2 minutos. Clique para abrir a OS. Arraste para outro horário ou outro técnico: o sistema pede confirmação e confere a competência e o conflito de horário. O triângulo na barra é o deslocamento que não cabe no intervalo, pela distância em linha reta.";
+const AJUDA = "Uma linha por colaborador, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Ponto verde: app do colaborador aberto nos últimos 2 minutos. Clique para abrir a OS. Arraste para outro horário ou outro técnico. Com \"Aplicar horário\" desligado, a atividade sem hora marcada troca de linha e segue sem hora. O sistema pede confirmação e confere a competência e o conflito de horário. O triângulo na barra é o deslocamento que não cabe no intervalo, pela distância em linha reta.";
 
 interface Props {
   dia: string;
@@ -50,9 +51,9 @@ interface Props {
 
 
 /** O arrasto em andamento: a barra, a linha de origem, onde está agora e o deslocamento do ponteiro dentro dela */
-interface Arrasto { atividade: AtividadeDoDia; de: string; para: string; ini: number; offsetPx: number; x0: number; y0: number; movendo: boolean }
+interface Arrasto { atividade: AtividadeDoDia; de: string; para: string; /** Minutos do dia; null = segue sem hora marcada (D-65) */ ini: number | null; offsetPx: number; x0: number; y0: number; movendo: boolean }
 /** O que a confirmação mostra */
-interface Pedido { atividade: AtividadeDoDia; de: string; para: string; ini: number; conflitos: string[]; erro: string; forcar: boolean }
+interface Pedido { atividade: AtividadeDoDia; de: string; para: string; ini: number | null; conflitos: string[]; erro: string; forcar: boolean }
 
 function dataBR(dia: string) {
   const [a, m, d] = dia.split("-");
@@ -76,6 +77,9 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
   const [zoom, setZoom] = useState(0);
   const [arrastar, setArrastar] = useState(true);
   const [periodico, setPeriodico] = useState(true);
+  // D-65: ligada, a atividade sem hora marcada ganha a hora de onde é solta; desligada, só troca de linha
+  const [aplicarHora, setAplicarHora] = useState(true);
+  const [busca, setBusca] = useState("");
   const [filtros, setFiltros] = useState<FiltrosAtividades>(SEM_FILTRO_ATIVIDADES);
   const [otimizador, setOtimizador] = useState(false);
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
@@ -89,11 +93,12 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
       const p = JSON.parse(window.localStorage.getItem(CHAVE_PREFS) ?? "{}");
       if (typeof p.arrastar === "boolean") setArrastar(p.arrastar);
       if (typeof p.periodico === "boolean") setPeriodico(p.periodico);
+      if (typeof p.aplicarHora === "boolean") setAplicarHora(p.aplicarHora);
       if (Number.isInteger(p.zoom) && p.zoom >= 0 && p.zoom < NIVEIS_ZOOM.length) setZoom(p.zoom);
     } catch { /* modo privado */ }
   }, []);
-  const lembrar = (p: Partial<{ arrastar: boolean; periodico: boolean; zoom: number }>) => {
-    try { window.localStorage.setItem(CHAVE_PREFS, JSON.stringify({ arrastar, periodico, zoom, ...p })); } catch { /* modo privado */ }
+  const lembrar = (p: Partial<{ arrastar: boolean; periodico: boolean; aplicarHora: boolean; zoom: number }>) => {
+    try { window.localStorage.setItem(CHAVE_PREFS, JSON.stringify({ arrastar, periodico, aplicarHora, zoom, ...p })); } catch { /* modo privado */ }
   };
 
   const atualizar = useCallback(() => iniciar(() => { setAgora(new Date()); router.refresh(); }), [router]);
@@ -117,13 +122,14 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
   // As linhas: os técnicos (todos, com ou sem atividade) que passam no filtro de técnico e de equipe; a linha
   // "Sem técnico" só quando há atividade sem ninguém e nenhum desses dois filtros
   const linhas = useMemo(() => {
+    const procurado = semAcento(busca);
     const lista: { id: string; nome: string; foto: string | null; contatoEm?: string | null; ausencia?: string | null }[] = tecnicos
-      .filter((t) => (!filtros.tecnico || t.id === filtros.tecnico) && (!filtros.equipe || t.equipeIds.includes(filtros.equipe)))
+      .filter((t) => (!filtros.tecnico || t.id === filtros.tecnico) && (!filtros.equipe || t.equipeIds.includes(filtros.equipe)) && semAcento(t.nome).includes(procurado))
       .map((t) => ({ id: t.id, nome: t.nome, foto: t.foto, contatoEm: t.contatoEm, ausencia: t.ausencia }));
     const semNinguem = visiveis.some((a) => a.tecnicoIds.length === 0);
-    if (semNinguem && !filtros.tecnico && !filtros.equipe) lista.unshift({ id: SEM_TECNICO, nome: "Sem colaborador", foto: null });
+    if (semNinguem && !filtros.tecnico && !filtros.equipe && !procurado) lista.unshift({ id: SEM_TECNICO, nome: "Sem colaborador", foto: null });
     return lista;
-  }, [tecnicos, visiveis, filtros.tecnico, filtros.equipe]);
+  }, [tecnicos, visiveis, filtros.tecnico, filtros.equipe, busca]);
 
   const daLinha = useCallback((linha: string) => visiveis.filter((a) => (linha === SEM_TECNICO ? a.tecnicoIds.length === 0 : a.tecnicoIds.includes(linha))), [visiveis]);
 
@@ -165,7 +171,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
     const alvo = e.currentTarget as HTMLElement;
     const offsetPx = iniAtual == null ? 0 : e.clientX - alvo.getBoundingClientRect().left;
     if (podeArrastar && a.movel) alvo.setPointerCapture?.(e.pointerId);
-    setArrasto({ atividade: a, de: linha, para: linha, ini: iniAtual ?? encaixar(minutoEm(e.clientX)), offsetPx, x0: e.clientX, y0: e.clientY, movendo: false });
+    setArrasto({ atividade: a, de: linha, para: linha, ini: iniAtual, offsetPx, x0: e.clientX, y0: e.clientY, movendo: false });
   }
   function aoMover(e: React.PointerEvent) {
     if (!arrasto || !podeArrastar || !arrasto.atividade.movel) return;
@@ -173,7 +179,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
     if (!arrasto.movendo && !andou) return;
     const sob = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-linha-tecnico]");
     const para = sob?.dataset.linhaTecnico ?? arrasto.para;
-    setArrasto({ ...arrasto, movendo: true, para, ini: encaixar(minutoEm(e.clientX - arrasto.offsetPx)) });
+    setArrasto({ ...arrasto, movendo: true, para, ini: arrasto.atividade.semHorario && !aplicarHora ? null : encaixar(minutoEm(e.clientX - arrasto.offsetPx)) });
   }
   function aoSoltar(e: React.PointerEvent) {
     const a = arrasto;
@@ -184,12 +190,16 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
     if (!a.movendo) { if (Math.abs(e.clientX - a.x0) + Math.abs(e.clientY - a.y0) <= 5) router.push(`/ordens/${a.atividade.osId}`); return; }
     if (a.para === SEM_TECNICO) { toast("Solte a atividade na linha de um colaborador.", "erro"); return; }
     const iniAntes = a.atividade.inicio && !a.atividade.semHorario ? minutosNoDia(a.atividade.inicio, dia) : null;
-    if (a.para === a.de && a.ini === iniAntes) return;
+    if (a.para === a.de && a.ini === iniAntes) {
+      if (a.ini === null) toast("Ative \"Aplicar horário\" para marcar a hora ao arrastar.", "erro");
+      return;
+    }
     setPedido({ atividade: a.atividade, de: a.de, para: a.para, ini: a.ini, conflitos: conflitosNaTela(a.atividade, a.para, a.ini), erro: "", forcar: false });
   }
 
   /** O conflito que a tela já enxerga (o servidor confere de novo, com todas as visitas do técnico) */
-  function conflitosNaTela(a: AtividadeDoDia, para: string, ini: number): string[] {
+  function conflitosNaTela(a: AtividadeDoDia, para: string, ini: number | null): string[] {
+    if (ini === null) return [];
     const outras: VisitaMarcada[] = atividades
       .filter((o) => o.id !== a.id && o.tecnicoIds.includes(para) && o.inicio && !o.semHorario && o.situacao !== "CANCELADA")
       .map((o) => ({ id: o.id, inicioMin: minutosNoDia(o.inicio!, dia), duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.numero) }));
@@ -204,7 +214,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           atividadeId: pedido.atividade.id, de: pedido.de === SEM_TECNICO ? null : pedido.de, para: pedido.para,
-          dia, hora: horaDe(pedido.ini), confirmarConflito: pedido.forcar || pedido.conflitos.length > 0,
+          dia, hora: pedido.ini === null ? null : horaDe(pedido.ini), confirmarConflito: pedido.forcar || pedido.conflitos.length > 0,
         }),
       });
       const d = await r.json().catch(() => ({}));
@@ -212,7 +222,8 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
       // VO-44: outra pessoa mudou a visita; a tela recarrega para mostrar onde ela está agora
       if (r.status === 409 && d.codigo === "MUDOU") { toast(d.erro, "erro"); setPedido(null); atualizar(); return; }
       if (!r.ok) { setPedido({ ...pedido, erro: typeof d.erro === "string" ? d.erro : "Não foi possível mover a atividade. Tente de novo." }); return; }
-      toast(`${rotuloDaOs(pedido.atividade.numero)} movida para ${horaDe(pedido.ini)}.`);
+      const destino = pedido.ini === null ? nomeDaLinha(pedido.para) : horaDe(pedido.ini);
+      toast(`${rotuloDaOs(pedido.atividade.numero)} movida para ${destino}.`);
       setPedido(null);
       atualizar();
     } catch {
@@ -272,14 +283,26 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
 
       {/* Opções */}
       <div className="px-3 sm:px-4 py-2 border-b border-surface-border flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <div className="relative w-full sm:w-56">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
+          <input type="text" value={busca} onChange={(e) => setBusca(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setBusca(""); }}
+            placeholder="Pesquisar colaborador" aria-label="Pesquisar colaborador" data-pesquisar-colaborador
+            className="h-9 w-full rounded-lg border border-surface-border bg-white pl-8 pr-8 text-sm text-ink" />
+          {busca && (
+            <button type="button" onClick={() => setBusca("")} aria-label="Limpar pesquisa" title="Limpar pesquisa" className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-ink-muted hover:bg-surface-alt" data-limpar-pesquisa>
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          )}
+        </div>
         {podeMover && (
           <label className="inline-flex items-center gap-2 cursor-pointer">
             <input type="checkbox" checked={arrastar} onChange={(e) => { setArrastar(e.target.checked); lembrar({ arrastar: e.target.checked }); }} data-permitir-arrastar /> Permitir arrastar atividades
           </label>
         )}
-        <label className="inline-flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" checked={periodico} onChange={(e) => { setPeriodico(e.target.checked); lembrar({ periodico: e.target.checked }); }} data-atualizar-periodico /> Atualizar periodicamente
-        </label>
+        <Chave ligada={periodico} onMudar={(v) => { setPeriodico(v); lembrar({ periodico: v }); }} texto="Atualizar periodicamente" data-atualizar-periodico />
+        {podeMover && (
+          <Chave ligada={aplicarHora} desativada={!arrastar} onMudar={(v) => { setAplicarHora(v); lembrar({ aplicarHora: v }); }} texto="Aplicar horário ao arrastar atividades sem hora marcada" data-aplicar-horario />
+        )}
         <span className="ml-auto text-xs text-ink-muted" data-total-atividades>{naTela.length} {naTela.length === 1 ? "atividade" : "atividades"} em {dataBR(dia)}</span>
       </div>
 
@@ -307,7 +330,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
             <div className="col-span-2">
               {tecnicos.length === 0
                 ? <PrimeiraVez frase="Nenhum colaborador com atividade." acao={<Link href="/colaboradores" className="btn-secondary">Ver colaboradores</Link>} data-sem-linhas />
-                : <SemResultado frase="Nenhum colaborador com estes filtros." onLimpar={() => setFiltros(SEM_FILTRO_ATIVIDADES)} data-sem-linhas />}
+                : <SemResultado frase="Nenhum colaborador com estes filtros." onLimpar={() => { setFiltros(SEM_FILTRO_ATIVIDADES); setBusca(""); }} data-sem-linhas />}
             </div>
           )}
           {linhas.map((l) => {
@@ -380,6 +403,9 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
                   })}
                   {fantasma && (() => {
                     const dur = fantasma.atividade.duracaoMin && fantasma.atividade.duracaoMin > 0 ? fantasma.atividade.duracaoMin : 60;
+                    if (fantasma.ini === null) return (
+                      <span className="absolute left-1 top-[5px] z-[3] flex h-7 items-center rounded border-2 border-dashed border-acento bg-white/80 px-1.5 text-xs font-semibold text-acento-hover pointer-events-none whitespace-nowrap" data-fantasma>Sem horário</span>
+                    );
                     return (
                       <span className="absolute h-7 rounded border-2 border-dashed border-acento bg-white/80 text-xs font-semibold text-acento-hover px-1.5 flex items-center z-[3] pointer-events-none whitespace-nowrap"
                         style={{ left: pct(fantasma.ini), width: `max(${larg({ ini: fantasma.ini, fim: fantasma.ini + dur })}, 3.5rem)`, top: 5 }} data-fantasma>
@@ -410,7 +436,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
               <dt className="text-ink-muted">De</dt>
               <dd data-mover-de>{nomeDaLinha(pedido.de)}{pedido.atividade.inicio && !pedido.atividade.semHorario ? `, ${horaDe(minutosNoDia(pedido.atividade.inicio, dia))}` : ", sem horário"}</dd>
               <dt className="text-ink-muted">Para</dt>
-              <dd className="font-semibold text-ink" data-mover-para>{nomeDaLinha(pedido.para)}, {horaDe(pedido.ini)} de {dataBR(dia)}</dd>
+              <dd className="font-semibold text-ink" data-mover-para>{nomeDaLinha(pedido.para)}, {pedido.ini === null ? "sem horário em" : `${horaDe(pedido.ini)} de`} {dataBR(dia)}</dd>
             </dl>
             {pedido.para !== pedido.de && pedido.atividade.tipoOs && (
               <p className="text-xs text-ink-muted">A competência em {pedido.atividade.tipoOs.nome} é conferida ao mover.</p>
@@ -438,6 +464,19 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
         )}
       </Modal>
     </div>
+  );
+}
+
+/** A chave da barra de opções: o interruptor antes do texto, como no Field */
+function Chave({ ligada, onMudar, texto, desativada = false, ...dados }: { ligada: boolean; onMudar: (v: boolean) => void; texto: string; desativada?: boolean; [dado: `data-${string}`]: unknown }) {
+  return (
+    <label className={cn("inline-flex items-center gap-2", desativada ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
+      <button type="button" role="switch" aria-checked={ligada} aria-label={texto} disabled={desativada} onClick={() => onMudar(!ligada)} {...dados}
+        className={cn("relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento focus-visible:ring-offset-2", ligada ? "bg-acento" : "bg-surface-border")}>
+        <span className={cn("inline-block h-4 w-4 rounded-full bg-white shadow transition-transform", ligada ? "translate-x-[18px]" : "translate-x-0.5")} />
+      </button>
+      <span>{texto}</span>
+    </label>
   );
 }
 

@@ -42,6 +42,8 @@ Tela nova, no padrão da Linha do tempo do Field Control, no menu Operações en
 | Atualizar | Busca o dia de novo |
 | Nova OS | Abre a Nova OS com o dia (8h). O + na linha de um técnico também traz o técnico |
 | Permitir arrastar atividades | Liga e desliga o arrastar. Só aparece para quem tem Ordens › Editar |
+| Aplicar horário ao arrastar atividades sem hora marcada | Ligada (padrão): a atividade sem hora ganha a hora de onde é solta. Desligada: só troca de linha e segue sem hora. Fica no navegador |
+| Pesquisar colaborador | Deixa só as linhas de quem tem o nome procurado, sem diferença de acento |
 | Atualizar periodicamente | Vem ligada. A cada 20 s pergunta se o dia mudou e só então busca de novo, com a aba visível |
 | Ausentes com visita no dia | Quem está de férias, afastado ou não trabalha no dia (cadastro do colaborador) e tem visita |
 | Triângulo na barra | O deslocamento estimado (linha reta, a mesma conta da sugestão de horário) não cabe no intervalo desde a visita anterior |
