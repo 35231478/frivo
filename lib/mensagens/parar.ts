@@ -10,7 +10,7 @@ export type GrupoOpcional = (typeof GRUPOS_OPCIONAIS)[number];
 export const TEXTO_GRUPO: Record<GrupoOpcional, { nome: string; detalhe: string }> = {
   VISITA: { nome: "Avisos da visita", detalhe: "Técnico a caminho e chegada ao local." },
   ORCAMENTO: { nome: "Lembretes de orçamento", detalhe: "Orçamento sem resposta, perto de vencer ou vencido." },
-  VENCIMENTO: { nome: "Lembretes de vencimento", detalhe: "Cobrança que ainda vai vencer." },
+  VENCIMENTO: { nome: "Lembretes de vencimento", detalhe: "Cobrança que ainda vai vencer. Com todos os e-mails de cobrança desligados, o WhatsApp também para." },
   PAGAMENTO: { nome: "Confirmações de pagamento", detalhe: "Recibo do pagamento registrado." },
   PEDIDO: { nome: "Lembretes de pedido de compra", detalhe: "Pedido de compra que falta enviar." },
 };
@@ -29,6 +29,9 @@ export const ehGrupo = (v: unknown): v is GrupoOpcional => (GRUPOS_OPCIONAIS as 
 export const chaveEmail = (e: string) => e.trim().toLowerCase();
 
 export const MSG_NINGUEM_RECEBE = "O cliente parou de receber este aviso por e-mail.";
+
+/** Régua: a cobrança que ainda vai vencer não sai por nenhum canal para o cliente que parou de receber */
+export const MSG_PAROU_VENCIMENTO = "O cliente parou de receber os lembretes de vencimento.";
 
 /** Tira quem parou; sem ninguém no "Para", a primeira cópia sobe. null = ninguém mais recebe */
 export function semQuemParou(para: string[], cc: string[], parados: Set<string>): { para: string[]; cc: string[] } | null {
