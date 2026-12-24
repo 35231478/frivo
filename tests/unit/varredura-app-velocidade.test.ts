@@ -131,9 +131,9 @@ describe("g1-08 e g2-73: leituras do servidor juntas", () => {
     expect(p).toMatch(/\[porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso, comFinanceiro\] = await Promise\.all\(/);
     expect(p).not.toMatch(/const (qrcodes|estoque|comMapa) = await temModulo/);
   });
-  it("o retrato da OS lê não concluída, autoria, cadastros em campo e desvínculo juntos", () => {
+  it("o retrato da OS lê não concluída, autoria, cadastros em campo, desvínculo e unidade externa juntos", () => {
     const r = ler("app/api/tecnico/atividades/[atividadeId]/route.ts");
-    expect(r).toMatch(/\[naoConcluida, autoria, meusCadastros, desvincular\] = await Promise\.all\(/);
+    expect(r).toMatch(/\[naoConcluida, autoria, meusCadastros, desvincular, fotosExterna, sugeridas\] = await Promise\.all\(/);
   });
 });
 
