@@ -123,7 +123,7 @@ export function ordemDeSaida(colunas: ColunaComSaida[]): Map<string, number> {
  * A folga vai para a coluna que corta (anotação do Edione, 24/12: em Contas a receber o Resumo cortava com a Situação e a
  * Forma sobrando). Cada coluna chega com a largura de agora, a do conteúdo inteiro numa linha (`natural`) e o menor
  * tamanho que ela aceita (`piso`, o do título). As que têm mais do que o conteúdo pede cedem, na proporção da folga; as que
- * cortam recebem, na proporção do que falta. Ninguém desce abaixo do próprio conteúdo nem recebe mais do que precisa, e a
+ * cortam recebem, na proporção do que falta, depois de cada título partido (largura abaixo do piso) ter o dele. Ninguém desce abaixo do próprio conteúdo nem recebe mais do que precisa, e a
  * soma não muda. Sem nada cortado, ou sem folga, devolve vazio.
  */
 export interface ColunaComFolga { id: string; largura: number; natural: number; piso: number; parada?: boolean }
@@ -132,18 +132,23 @@ export function folgaParaQuemCorta(colunas: ColunaComFolga[]): Map<string, numbe
   const falta = colunas.map((c) => (c.parada ? 0 : Math.max(0, Math.ceil(c.natural - c.largura))));
   const folga = colunas.map((c, i) => (c.parada || falta[i] ? 0 : Math.max(0, Math.floor(c.largura - Math.max(c.natural, c.piso)))));
   const totalFalta = falta.reduce((s, n) => s + n, 0), totalFolga = folga.reduce((s, n) => s + n, 0);
-  const passa = Math.min(totalFalta, totalFolga);
-  if (passa <= 0) return novas;
+  if (Math.min(totalFalta, totalFolga) <= 0) return novas;
+  // Primeiro a que está abaixo do próprio título, que partiria no meio da palavra; o resto vai para o conteúdo cortado
+  const doTitulo = colunas.map((c, i) => Math.min(falta[i], Math.max(0, Math.ceil(c.piso - c.largura))));
+  const totalTitulo = doTitulo.reduce((s, n) => s + n, 0), paraTitulo = Math.min(totalTitulo, totalFolga);
+  const paraConteudo = Math.min(totalFalta - totalTitulo, totalFolga - paraTitulo);
   // O arredondamento fica com a última de cada lado: a soma das larguras é a mesma de antes
-  const repartir = (partes: number[], total: number, sinal: 1 | -1) => {
+  const repartir = (partes: number[], total: number, passa: number, sinal: 1 | -1) => {
+    if (passa <= 0) return;
     let resta = passa, ate = total;
     colunas.forEach((c, i) => {
       if (!partes[i]) return;
       const n = Math.round((resta * partes[i]) / ate);
       ate -= partes[i]; resta -= n;
-      novas.set(c.id, c.largura + sinal * n);
+      novas.set(c.id, (novas.get(c.id) ?? c.largura) + sinal * n);
     });
   };
-  repartir(folga, totalFolga, -1); repartir(falta, totalFalta, 1);
+  repartir(folga, totalFolga, paraTitulo + paraConteudo, -1);
+  repartir(doTitulo, totalTitulo, paraTitulo, 1); repartir(falta.map((n, i) => n - doTitulo[i]), totalFalta - totalTitulo, paraConteudo, 1);
   return novas;
 }

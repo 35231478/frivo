@@ -155,6 +155,13 @@ describe("folgaParaQuemCorta: a coluna com folga cede para a que corta (24/12)",
     expect(n.get("resumo")).toBe(250); expect(n.get("situacao")).toBe(126); expect(n.get("forma")).toBe(164);
     expect(soma(cs, n)).toBe(soma(cs, new Map()));
   });
+  it("a coluna mais estreita que o próprio título recebe antes da que só corta o conteúdo", () => {
+    // Contas a receber em 1280, com a ⓘ no título: Recebimento pede 140 e o Resumo ficava com quase toda a folga
+    const cs = [...receber, { id: "recebimento", largura: 118, natural: 140, piso: 140 }];
+    const n = folgaParaQuemCorta(cs);
+    expect(n.get("recebimento")).toBe(140); expect(n.get("resumo")).toBe(220 + 40 + 80 - 22);
+    expect(soma(cs, n)).toBe(soma(cs, new Map()));
+  });
   it("a que a pessoa ajustou não cede nem recebe", () => {
     const n = folgaParaQuemCorta(receber.map((c) => (c.id === "forma" ? { ...c, parada: true } : c)));
     expect(n.has("forma")).toBe(false); expect(n.get("resumo")).toBe(260);
