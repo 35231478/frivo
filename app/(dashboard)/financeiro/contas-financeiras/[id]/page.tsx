@@ -81,13 +81,16 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const pagina = paginaValida(pedida, porPagina, total);
   const linhas = e.visiveis.slice((pagina - 1) * porPagina, pagina * porPagina);
   // Origem, Recorrência e Forma de pagamento (colunas do CA), parcela, conciliação, comprovante e rateio: só das linhas da página
-  await Promise.all([marcarDadosDoLancamento(empresaId, linhas), e.marcadas ? undefined : marcarLinhas(empresaId, linhas, e.filtros)]);
-  const periodo = periodoTela(e.periodo);
-
-  const preferencias = tela?.preferencias ?? await preferenciasDaEmpresa(empresaId);
   // O perfil somente leitura (Contador) vê as Movimentações (e as Faturas do cartão); as Conciliações pendentes são
   // trabalho de conciliar
   const leitura = u.somenteLeitura === true;
+  const [preferencias, automaticas] = await Promise.all([
+    tela?.preferencias ?? preferenciasDaEmpresa(empresaId),
+    resumoConc && !leitura ? automaticasDaUltimaImportacao(empresaId, id) : null,
+    marcarDadosDoLancamento(empresaId, linhas), e.marcadas ? undefined : marcarLinhas(empresaId, linhas, e.filtros),
+  ]);
+  const periodo = periodoTela(e.periodo);
+
   // C6: o cartão de crédito tem a aba Faturas (e abre nela)
   const cartao = conta.tipo === "CARTAO_CREDITO";
   const abasValidas = cartao ? ["faturas", "pendentes", "movimentacoes"] : ["pendentes", "movimentacoes"];
@@ -98,11 +101,8 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   // que está em aberto só existe na Lista: os cartões e filtros de em aberto abrem nela
   const soNaLista = /_ABERTO$/.test(um(sp.card) ?? "") || ["EM_ABERTO", "VENCIDO"].includes(um(sp.situacao) ?? "") || !!um(sp.abertoMin) || !!um(sp.abertoMax);
   const ver = sp.ver === "lista" || soNaLista || (!resumoConc && sp.ver !== "dias") ? "lista" as const : "dias" as const;
-  const [cartoes, automaticas] = await Promise.all([
-    aba === "movimentacoes" && ver === "dias"
-      ? movimentacoesPorDia({ empresaId, contaId: id, dias, extrato: e, sp, comBanco: !!resumoConc, semFolha: semFolhaPara(u) }, agora) : null,
-    resumoConc && !leitura ? automaticasDaUltimaImportacao(empresaId, id) : null,
-  ]);
+  const cartoes = aba === "movimentacoes" && ver === "dias"
+    ? await movimentacoesPorDia({ empresaId, contaId: id, dias, extrato: e, sp, comBanco: !!resumoConc, semFolha: semFolhaPara(u) }, agora) : null;
   const fat = cartao && aba === "faturas" ? await faturasDaConta(empresaId, id, agora, undefined, semFolhaPara(u)) : null;
   // C7: o "Pagar fatura" sai de uma conta ativa que não é cartão (a de pagamento do cadastro já vem escolhida); o
   // somente leitura (Contador) não paga: sem o botão (e o middleware recusa a gravação)

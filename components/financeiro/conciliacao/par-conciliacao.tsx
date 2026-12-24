@@ -75,6 +75,8 @@ export interface ParConciliacaoProps {
   onEditar: (c: CandidatoFrivo) => void;
   onCompletar: (linha: LinhaBanco) => void;
   aoMudar: () => void;
+  /** Gravado no servidor (conciliado ou arquivado): a linha não é mais pendente */
+  onResolvida: (id: string) => void;
 }
 
 /**
@@ -84,7 +86,7 @@ export interface ParConciliacaoProps {
  */
 export const ParConciliacao = memo(function ParConciliacao({
   conta, linha, achado, hoje, outras, categorias, centros, sugestao, rascunho: r, descricaoInicial, podeConc, podeLancar, selecionado,
-  onRascunho, onSelecionar, onBuscar, onDesvincular, onEditar, onCompletar, aoMudar,
+  onRascunho, onSelecionar, onBuscar, onDesvincular, onEditar, onCompletar, aoMudar, onResolvida,
 }: ParConciliacaoProps) {
   const entrada = tipoDaLinha(linha) === "ENTRADA";
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -115,7 +117,7 @@ export const ParConciliacao = memo(function ParConciliacao({
     // A conta do par ainda tem boleto valendo: o lembrete vai junto (o aviso do par some com a linha)
     const boleto = !!achado && temBoletoEmitido(achado);
     toast(boleto ? `Lançamento conciliado. ${MSG_BOLETO_AO_CONCILIAR.depois}` : "Lançamento conciliado.", boleto ? "info" : "sucesso");
-    aoMudar();
+    onResolvida(linha.id);
   }
 
   async function arquivar() {
@@ -125,7 +127,7 @@ export const ParConciliacao = memo(function ParConciliacao({
     setOcupado("");
     if (!res.ok) { toast(res.erro ?? "Não foi possível arquivar. Tente de novo.", "erro"); return; }
     toast("Lançamento do banco arquivado.");
-    aoMudar();
+    onResolvida(linha.id);
   }
 
   const grau = achado ? grauDoPar(linha, achado) : null;
