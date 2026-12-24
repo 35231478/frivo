@@ -120,9 +120,9 @@ describe("faixa e barra", () => {
 });
 
 describe("o alto da lista", () => {
-  const abrir = async (busca = "", aba: "clientes" | "fornecedores" = "clientes") => {
+  const abrir = async (busca = "", aba: "clientes" | "fornecedores" = "clientes", podeMapa?: boolean) => {
     nav.busca = busca;
-    const topo = createElement(TopoListaClientes, { podeCriar: true, total: 3, aba, abas: [{ id: "todos", n: 5 }, { id: "clientes", n: 3 }, { id: "fornecedores", n: 2 }], situacoes: { ativo: 3, inativo: 1 }, lugares: { cidades: ["Campinas"], paises: ["Brasil"] } });
+    const topo = createElement(TopoListaClientes, { podeCriar: true, total: 3, aba, podeMapa, abas: [{ id: "todos", n: 5 }, { id: "clientes", n: 3 }, { id: "fornecedores", n: 2 }], situacoes: { ativo: 3, inativo: 1 }, lugares: { cidades: ["Campinas"], paises: ["Brasil"] } });
     await montar(createElement(PermissoesProvider, { permissoes: montarPermissoes({}), role: "ADMIN", children: createElement(ListaUrl, { chave: "clientes", paramBusca: "busca", qAtual: "", rota: "/clientes", children: topo }) } as never));
     await esperar();
   };
@@ -135,6 +135,15 @@ describe("o alto da lista", () => {
     await abrir("perfil=fornecedores", "fornecedores");
     await clicar(botao("Exportar"));
     expect(links()[0]).toBe("/api/importacao/fornecedores/exportar");
+  });
+  it("Ver no mapa é de quem vê clientes: quem vê só fornecedores não tem o botão", async () => {
+    await abrir();
+    await clicar(botao("Mais ações"));
+    expect(document.querySelector("[data-mapa-clientes]")).toBeTruthy();
+    act(() => root.unmount()); caixa.remove();
+    await abrir("perfil=fornecedores", "fornecedores", false);
+    expect(document.querySelector("[data-mapa-clientes]")).toBeNull();
+    expect(botao("Imprimir")).toBeTruthy();
   });
   it("cada filtro do cadastro ligado vira etiqueta com o nome", async () => {
     await abrir("cidade=Campinas&pessoa=FISICA&cadastroDe=2027-01-05&ie=110");
