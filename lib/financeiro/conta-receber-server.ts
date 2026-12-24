@@ -212,7 +212,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     clienteId: c.cliente?.id ?? "",
     whatsapp: c.cliente?.whatsappFaturamento ?? c.cliente?.celular ?? c.cliente?.telefone ?? null,
     email: c.cliente?.emailsFaturamento?.[0] ?? c.cliente?.email ?? null,
-    centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
+    centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId, contaBancariaInativa: c.contaBancaria?.ativo === false,
     descontoAntecipado: c.descontoAntecipado == null ? null : num(c.descontoAntecipado), lembreteDiasAntes: c.lembreteDiasAntes,
     boletoEmitidoEm: c.boletoEmitidoEm, boletoVencimento: c.boletoVencimento, boletoLinhaDigitavel: c.boletoLinhaDigitavel,
     boletoCodigoBarras: c.boletoCodigoBarras, boletoPixCopiaECola: c.boletoPixCopiaECola, boletoBanco: c.boletoBanco,

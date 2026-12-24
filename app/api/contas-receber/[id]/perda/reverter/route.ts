@@ -8,7 +8,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { reverterPerda } from "@/lib/financeiro/perda-estorno-server";
-import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
+import { motivoSemConta, msgContaInativa } from "@/lib/financeiro/conta-obrigatoria";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -41,9 +41,10 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   // Conta obrigatória (pergunta 7): recuperar é informar um recebimento. A escolhida; sem ela, a da própria conta
   if (d.modo === "RECUPERAR" && !contaBancaria.contaBancariaId) {
-    const daConta = await prisma.contaReceber.findFirst({ where: { id, empresaId }, select: { contaBancariaId: true } });
+    const daConta = await prisma.contaReceber.findFirst({ where: { id, empresaId }, select: { contaBancariaId: true, contaBancaria: { select: { nome: true, ativo: true } } } });
     const semConta = daConta && motivoSemConta("receber", daConta.contaBancariaId);
     if (semConta) return NextResponse.json({ erro: semConta }, { status: 400 });
+    if (daConta?.contaBancaria && !daConta.contaBancaria.ativo) return erroNoCampo("contaBancariaId", msgContaInativa(daConta.contaBancaria.nome));
   }
   try {
     const r = await prisma.$transaction((tx) => reverterPerda(tx, {

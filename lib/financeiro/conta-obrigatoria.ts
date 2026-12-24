@@ -25,6 +25,9 @@ export const SEM_CONTA_NO_LOTE: Record<LadoFinanceiro, string> = {
   receber: "Sem conta de recebimento: escolha a conta no lote.",
 };
 
+/** A conta da cobrança foi encerrada ou inativada depois: o dinheiro que entra agora vai para outra */
+export const msgContaInativa = (nome: string) => `A conta ${nome} está inativa. Escolha outra conta de recebimento.`;
+
 /** O que falta para informar o pagamento ou o recebimento (null = pode). `conta` é a escolhida (ou a que vem da conta) */
 export function motivoSemConta(lado: LadoFinanceiro, conta: string | null | undefined): string | null {
   return CONTA_OBRIGATORIA[lado] && !conta?.trim() ? SEM_CONTA[lado] : null;
