@@ -32,11 +32,12 @@ import { Barcode, BarChart3, Check, ChevronDown, Download, FileSpreadsheet, File
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_DESPESAS } from "@/lib/importacao/despesas";
+import { ROTULO_PREVISTO_DO_FLUXO } from "@/lib/financeiro/fluxo-mensal";
 import { textoDoFiltroPagar } from "@/lib/financeiro/relacao-pagar";
 import { hrefGraficoDespesas, ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { textoEtiqueta, textoIntervalo, BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { textoEtiqueta, textoIntervalo, BarraFiltros, comOValorAtual, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -47,7 +48,7 @@ import { CHAVES_PAGAR, totaisPagar } from "@/lib/listagem/totais-selecao";
 import { rotuloSelecao, temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-view";
 import { rotuloCompetencia } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { numeroNoConjunto, resumoDoLancamento } from "@/lib/financeiro/parcelas";
-import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { nomesDeCategorias, nomesDeCentros, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCentros, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import {
   DICA_COLUNA_PAGAMENTO, ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR, TELA_TABELA_PAGAR, TELA_TABELA_PAGAR_ANTIGA, dataDaColunaPagamento,
@@ -112,6 +113,8 @@ export interface FiltrosPagar {
   fornecedor: string; card: string; status: string; fornecedorId: string; categoria: string; centro: string; origem: string;
   /** "Mostrar cancelados" ligado (conta como filtro além do período) */
   cancelados?: string;
+  /** "1": só o que forma o Previsto do Fluxo de caixa mensal */
+  previsto?: string;
   /** P6: a Conta da barra ("id1,id2,branco"; vazio = todas) e os Mais filtros do Conta Azul */
   contas?: string; forma?: string; lancDe?: string; lancAte?: string; prevDe?: string; prevAte?: string; pagDe?: string; pagAte?: string;
   recorrencia?: string; boleto?: string; agendado?: string; valorMin?: string; valorMax?: string;
@@ -133,6 +136,8 @@ interface PropsPagar {
   total: number; pagina: number; porPagina: number; totalFiltrado: number; totalAberto: number; podeImportarNf: boolean;
   /** A folha do filtro, junta, para quem não tem a permissão Folha (já somada nos totais) */
   folha?: { quantidade: number; total: number; aberto: number } | null;
+  /** Aberta pelo Previsto do Fluxo de caixa: os pedidos de compra que entram nele (já somados nos totais) */
+  compras?: { quantidade: number; total: number } | null;
   /** A conta padrão da empresa: vem marcada no pagamento das contas sem conta de pagamento */
   contaPadraoId?: string | null;
   /** Junção de 16/12: as abas da tela (Contas a pagar e Despesas de campo) que a pessoa pode abrir */
@@ -166,11 +171,11 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
 const NAVEGACAO_PAGAR = [PARAM_DETALHE, PARAM_PAINEL] as const;
 
 /** Os filtros que contam como "além do período" (o "Total do filtro" do rodapé) */
-const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados", "contas", "forma", "lancDe", "lancAte", "prevDe", "prevAte", "pagDe", "pagAte", "recorrencia", "boleto", "agendado", "valorMin", "valorMax", "cadDe", "cadAte"];
+const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados", "contas", "forma", "lancDe", "lancAte", "prevDe", "prevAte", "previsto", "pagDe", "pagAte", "recorrencia", "boleto", "agendado", "valorMin", "valorMax", "cadDe", "cadAte"];
 
 function ContasPagarCorpo({
   contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
-  total, pagina, porPagina, empresaImpressao, totalFiltrado, totalAberto, folha = null, podeImportarNf, contaPadraoId, abas = [],
+  total, pagina, porPagina, empresaImpressao, totalFiltrado, totalAberto, folha = null, compras = null, podeImportarNf, contaPadraoId, abas = [],
 }: PropsPagar) {
   const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   // ?conta= e &painel= são o painel aberto, não filtro: não entram no filtro lembrado nem contam para "abrir limpa"
@@ -273,14 +278,14 @@ function ContasPagarCorpo({
       <FiltroBusca param="fornecedorId" rotulo="Fornecedor" valor={filtros.fornecedorId} onChange={(v) => navegar({ fornecedorId: v || null })}
         opcoes={fornecedores.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
     ) },
-    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
+    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", nomesDeCategorias(filtros.categoria, categorias)), render: () => (
       /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
       <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
-        opcoes={categorias.filter((x) => !x.grupo && (!x.tipo || x.tipo === "DESPESA" || x.id === filtros.categoria)).map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
+        opcoes={comOValorAtual(categorias.filter((x) => !x.grupo && (!x.tipo || x.tipo === "DESPESA" || x.id === filtros.categoria)).map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` })), filtros.categoria, nomesDeCategorias(filtros.categoria, categorias))} />
     ) },
-    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
+    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", nomesDeCentros(filtros.centro, centros)), render: () => (
       <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
-        opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
+        opcoes={comOValorAtual(centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` })), filtros.centro, nomesDeCentros(filtros.centro, centros))} />
     ) },
     { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], etiqueta: () => textoIntervalo("Data do lançamento", filtros.lancDe, filtros.lancAte, diaBR), render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
     { id: "forma", label: "Forma de pagamento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de pagamento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (
@@ -321,6 +326,8 @@ function ContasPagarCorpo({
     // Como no receber (#759): a data de criação, separada da "Data do lançamento" (a competência)
     { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], etiqueta: () => textoIntervalo("Data de cadastro", filtros.cadDe, filtros.cadAte, diaBR), render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
     filtroCancelados(navegar),
+    // Só na lista aberta pelo Fluxo de caixa mensal: tirar a etiqueta volta às contas todas
+    ...(filtros.previsto ? [filtroCancelados(navegar, ROTULO_PREVISTO_DO_FLUXO, "previsto")] : []),
   ];
 
   const faixa: ItemFaixa[] = CARDS.map((c) => ({ id: c.key, rotulo: c.rotulo, cor: c.cor, dica: c.dica, v: resumo[c.key].v, q: resumo[c.key].q }));
@@ -440,6 +447,13 @@ function ContasPagarCorpo({
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
       <div className="card print:border-0 print:shadow-none print:rounded-none">
+        {/* No alto: os cards são só das contas, e este é o valor que falta para o total de onde a pessoa veio */}
+        {compras && (
+          <div className={cn("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 border-b border-surface-border", comStatus.length > 0 && "print:hidden")} data-linha-compras>
+            <p className="text-ink"><Link href="/compras/pedidos" className="font-medium hover:underline">Pedidos de compra em aberto</Link> <span className="text-xs text-ink-muted">{compras.quantidade} {compras.quantidade === 1 ? "pedido" : "pedidos"}, sem conta a pagar</span></p>
+            <p className="text-sm text-ink-muted tabular-nums"><strong className="text-ink">{formatarMoeda(compras.total)}</strong>{" · "}total com as contas <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong></p>
+          </div>
+        )}
         <div data-tabela-pagar>
           {comStatus.length === 0 ? <div className="hidden md:block print:block"><Vazio /></div> : (
             <TabelaPro
@@ -452,6 +466,7 @@ function ContasPagarCorpo({
               fechoImpresso={(
                 <div className="ml-auto w-96 py-2" data-total-impresso>
                   {folha && <LinhaDoTotal rotulo={`Folha de pagamento, ${folha.quantidade} ${folha.quantidade === 1 ? "conta" : "contas"}`} valor={formatarMoeda(folha.total)} />}
+                  {compras && <LinhaDoTotal rotulo={`Pedidos de compra em aberto, ${compras.quantidade}`} valor={formatarMoeda(compras.total)} />}
                   <LinhaDoTotal rotulo="Em aberto" valor={formatarMoeda(totalAberto)} />
                   <ValorTotal rotulo={comFiltro ? "Total do filtro" : "Total do período"} valor={formatarMoeda(totalFiltrado)} />
                 </div>
@@ -605,7 +620,7 @@ function ContasPagarCorpo({
         {/* No papel, o total já saiu junto da última linha: esta faixa abria uma folha só para ela */}
         <div className={cn("px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5", comStatus.length > 0 && "print:hidden")}>
           <div className="print:hidden"><Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" /></div>
-          {comFiltro && (comStatus.length > 0 || folha) && (
+          {comFiltro && (comStatus.length > 0 || folha || compras) && (
             <p className="text-[13px] text-ink-muted" data-total-filtrado>
               Total do filtro: <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong>
               {" · "}em aberto: <strong className="text-ink" data-total-aberto>{formatarMoeda(totalAberto)}</strong>
