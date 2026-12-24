@@ -141,6 +141,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Conta financeira · Lançamentos arquivados | `components/financeiro/conciliacao/janelas.tsx` | a mesma do período | sim | sim | sim |
 | Conta financeira · Pendentes | `components/financeiro/conciliacao/aba-pendentes.tsx` | sim: “Nenhum lançamento do banco pendente neste mês.” | sim | página | página |
 | Conta financeira e Extrato · Extrato | `components/financeiro/extrato-view.tsx` | a mesma do período | sim | página | página |
+| Conta financeira e Extrato · lançamento | `components/financeiro/editar-lancamento-conciliado.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Conta financeira e Extrato · movimentacoes por dia | `components/financeiro/conciliacao/movimentacoes-por-dia.tsx` | a mesma do período | sim | página | página |
 | Contas a pagar · Pagamentos | `components/financeiro/conta-pagar-acoes.tsx` | sim: “Nenhum pagamento registrado.” | sem pesquisa | sim | sim |
 | Contas a pagar · Recorrência | `components/financeiro/campos-recorrencia.tsx` | sim: “Nenhuma ocorrência com esta regra.” | sem pesquisa | página | página |
@@ -337,10 +338,12 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Ordem de serviço · Despesas | `components/os/despesas-campo-os.tsx` | sim: “Nenhuma despesa adicionada.” | sem pesquisa | página | sim |
 | Ordem de serviço · Equipamentos da atividade | `components/os/atividade-equipamentos.tsx` | não se aplica: não é lista | sim | página | sim |
 | Ordem de serviço · Etapas | `components/os/os-prazos.tsx` | sim: “Nenhuma etapa com prazo nesta OS.” | sem pesquisa | página | sim |
+| Ordem de serviço · excluir atividade | `components/os/ficha/excluir-atividade.tsx` | não se aplica: a janela só lista o que a atividade já tem | sem pesquisa | página | não se aplica: sem a conferência, o servidor confere ao excluir e diz o motivo |
 | Ordem de serviço · Formulários | `components/os/ficha/formularios-aba.tsx` | sim: “Nenhum formulário nesta OS.” | sim | página | sim |
 | Ordem de serviço · Histórico | `components/os/ficha/historico-os.tsx` | sim: “Nenhum registro.” | sim | página | página |
 | Ordem de serviço · Marcadores | `components/os/ficha/marcadores-os.tsx` | sim: “Nenhum marcador cadastrado.” | sim | página | sim |
 | Ordem de serviço · Materiais usados em campo | `components/os/materiais-campo.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
+| Ordem de serviço · material usado em campo | `components/os/usado-em-campo.tsx` | não se aplica: sem material, o quadro não aparece | sem pesquisa | página | sim |
 | Ordem de serviço · Movimentações | `components/os/ficha/movimentacoes-aba.tsx` | sim: “Nenhuma movimentação registrada.” | sim | página | sim |
 | Ordem de serviço · OS atividades | `components/os/os-atividades.tsx` | não se aplica: sem atividade, avisa que a OS não tem executor | sim | página | não se aplica: as atividades vêm com a página; a leitura é dos tipos de OS |
 | Ordem de serviço · OS fotos anexos | `components/os/os-fotos-anexos.tsx` | sim: “Nenhum documento nesta OS.” | sim | página | página |
