@@ -17,6 +17,8 @@ export const LIMITE_CONTADORES = 2;
 export const MSG_LIMITE_CONTADORES =
   `A empresa já tem ${LIMITE_CONTADORES} contadores com acesso (contam os ativos e os convites pendentes). Revogue um para convidar outro.`;
 export const MSG_JA_E_CONTADOR = "Este e-mail já é de um contador desta empresa: use Reenviar convite na lista.";
+/** O e-mail de login é único no Frivo inteiro: quem atende mais de uma empresa usa um e-mail em cada uma */
+export const MSG_CONTADOR_DE_OUTRA_EMPRESA = "Este e-mail já é login em outra empresa do Frivo. Quem atende mais de uma empresa usa um e-mail para cada uma.";
 export const MSG_LOGIN_DE_OUTRO_PERFIL =
   "Este e-mail já é login de um usuário desta empresa com outro perfil. Para ele virar contador, troque o perfil em Configurações › Usuários.";
 export const MSG_NAO_E_CONTADOR = "Este usuário não é um contador desta empresa.";

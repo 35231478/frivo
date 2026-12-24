@@ -17,9 +17,9 @@ import {
   SELECT_LOGIN_CONVITE, convidarLogin, criarConvite, encerrarConvitesAbertos, estadoDoConvite, type ResultadoConvite,
 } from "@/lib/acesso/convite-acesso";
 import { podeReceberLink } from "@/lib/acesso/convite-estado";
-import { MSG_EMAIL_LOGIN_EM_USO, filtroEmailEmUso, normalizarEmailLogin } from "@/lib/acesso/email-unico";
+import { filtroEmailEmUso, normalizarEmailLogin } from "@/lib/acesso/email-unico";
 import {
-  LIMITE_CONTADORES, MSG_JA_E_CONTADOR, MSG_LIMITE_CONTADORES, MSG_LOGIN_DE_OUTRO_PERFIL, MSG_NAO_E_CONTADOR,
+  LIMITE_CONTADORES, MSG_CONTADOR_DE_OUTRA_EMPRESA, MSG_JA_E_CONTADOR, MSG_LIMITE_CONTADORES, MSG_LOGIN_DE_OUTRO_PERFIL, MSG_NAO_E_CONTADOR,
   PERFIL_CONTADOR_PADRAO, situacaoDoContador, situacaoDoLimite, type SituacaoContador, type SituacaoDoLimite,
 } from "@/lib/contador/acessos";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
@@ -129,7 +129,7 @@ export async function convidarContador(p: {
     where: filtroEmailEmUso(email),
     select: { ...SELECT_LOGIN_CONVITE, perfilAcesso: { select: { tipo: true, permissoes: true } } },
   });
-  if (outro && outro.empresaId !== ator.empresaId) return { ok: false, status: 409, erro: MSG_EMAIL_LOGIN_EM_USO, campo: "email" };
+  if (outro && outro.empresaId !== ator.empresaId) return { ok: false, status: 409, erro: MSG_CONTADOR_DE_OUTRA_EMPRESA, campo: "email" };
   if (outro && outro.perfilAcesso?.tipo !== "CONTADOR") return { ok: false, status: 409, erro: MSG_LOGIN_DE_OUTRO_PERFIL, campo: "email" };
   if (outro?.ativo) return { ok: false, status: 409, erro: MSG_JA_E_CONTADOR, campo: "email" };
 

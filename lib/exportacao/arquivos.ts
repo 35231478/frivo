@@ -192,10 +192,13 @@ export function leiaMe(i: InfoLeiaMe): string {
   return linhas.join(FIM_LINHA);
 }
 
+/** O nome da empresa num nome de arquivo: "Refrigeração Ação & Cia." → "refrigeracao-acao-cia" */
+export const empresaNoArquivo = (empresa: string) =>
+  empresa.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "empresa";
+
 /** Nome do .zip: "frivo-dados-<empresa>-<parte>-<aaaa-mm-dd>.zip", só com letras, números e hífen. */
 export function nomeDoZip(empresa: string, parte: Parte | "completa", quando: Date): string {
-  const slug = empresa.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "empresa";
-  return `frivo-dados-${slug}${parte === "tudo" ? "" : `-${parte}`}-${chaveDiaBR(quando)}.zip`;
+  return `frivo-dados-${empresaNoArquivo(empresa)}${parte === "tudo" ? "" : `-${parte}`}-${chaveDiaBR(quando)}.zip`;
 }
 
 /** A ⓘ da tela "Exportar dados" (texto de ajuda: mora aqui, não inline na tela). */

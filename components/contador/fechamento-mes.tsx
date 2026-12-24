@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, Lock, LockOpen } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { MSG_MES_EM_ANDAMENTO, MSG_MOTIVO_REABRIR, ROTULO_ATO, type SituacaoDoMes } from "@/lib/financeiro/mes-fechado";
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
-import { nomeDoZip } from "@/lib/contador/pacote";
 import type { AvisoFechamento } from "@/lib/contador/fechamento";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { formatarDataHora } from "@/lib/utils";
@@ -26,24 +25,28 @@ const CONTEUDO = [
 ];
 
 /** O que falta conferir no mês (busca a cada troca de mês) */
-export function ConferenciaFechamento({ mes, inicial, onSituacao }: {
+export function ConferenciaFechamento({ mes, inicial, onSituacao, leitura = 0 }: {
   mes: string; inicial?: { mes: string; avisos: AvisoFechamento[] };
   /** A situação do mês que chega junto (fechado ou aberto) */
   onSituacao?: (s: SituacaoDoMes) => void;
+  /** Muda quando é hora de ler de novo o mesmo mês (a tela segue com o que tinha até a resposta) */
+  leitura?: number;
 }) {
   const [dados, setDados] = useState(inicial ?? null);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
+  const lida = useRef(leitura);
   useEffect(() => {
-    if (dados?.mes === mes) return;
+    if (dados?.mes === mes && lida.current === leitura) return;
+    lida.current = leitura;
     let vivo = true;
     setErro(false);
     fetch(`/api/contador/fechamento?mes=${mes}`)
       .then(async (r) => { if (!r.ok) throw new Error(); return r.json(); })
       .then((d) => { if (vivo) { setDados(d); onSituacao?.(d.situacao); } })
-      .catch(() => { if (vivo) setErro(true); });
+      .catch(() => { if (vivo && dados?.mes !== mes) setErro(true); }); // reler sem internet: fica o que estava
     return () => { vivo = false; };
-  }, [mes, dados?.mes, tentativa, onSituacao]);
+  }, [mes, dados?.mes, tentativa, onSituacao, leitura]);
 
   if (erro) return <ErroAoCarregar compacto oque="a conferência do mês" onTentar={() => setTentativa((n) => n + 1)} data-conferencia-erro />;
   if (!dados || dados.mes !== mes) return <p className="text-sm text-ink-muted" role="status">Conferindo o mês…</p>;
@@ -68,8 +71,11 @@ export function ConferenciaFechamento({ mes, inicial, onSituacao }: {
   );
 }
 
+/** O nome que o servidor deu ao arquivo (leva a empresa) */
+const nomeNaResposta = (cabecalho: string | null) => cabecalho?.match(/filename="([^"]+)"/)?.[1] ?? null;
+
 /** Baixa o ZIP do mês com o estado na tela (as notas vêm do PlugNotas: pode levar minutos) */
-export function BotaoBaixarFechamento({ mes, rotulo = "Baixar o fechamento", variante = "btn-primary" }: { mes: string; rotulo?: string; variante?: string }) {
+export function BotaoBaixarFechamento({ mes, rotulo = "Baixar o fechamento", variante = "btn-primary", onBaixou }: { mes: string; rotulo?: string; variante?: string; onBaixou?: () => void }) {
   const [baixando, setBaixando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   async function baixar() {
@@ -79,9 +85,10 @@ export function BotaoBaixarFechamento({ mes, rotulo = "Baixar o fechamento", var
       if (!r.ok) { setErro((await r.json().catch(() => ({}))).erro ?? "Não foi possível montar o arquivo. Tente de novo."); return; }
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement("a");
-      a.href = url; a.download = nomeDoZip(mes);
+      a.href = url; a.download = nomeNaResposta(r.headers.get("content-disposition")) ?? `pacote-contador-${mes}.zip`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      onBaixou?.();
     } catch {
       setErro("Sem conexão. Tente de novo.");
     } finally {
@@ -199,6 +206,14 @@ function SituacaoDoFechamento({ situacao, podeFechar, emAndamento, onMudou }: { 
 export function FechamentoMes({ meses, padrao, inicial, podeFechar, mesDeHoje }: Props) {
   const [mes, setMes] = useState(padrao);
   const [situacao, setSituacao] = useState<SituacaoDoMes>(inicial.situacao);
+  // O escritório fecha e reabre o mês com a tela do contador aberta: relê ao baixar e ao voltar para a aba
+  const [leitura, setLeitura] = useState(0);
+  const reler = useCallback(() => setLeitura((n) => n + 1), []);
+  useEffect(() => {
+    const voltou = () => { if (document.visibilityState === "visible") reler(); };
+    document.addEventListener("visibilitychange", voltou);
+    return () => document.removeEventListener("visibilitychange", voltou);
+  }, [reler]);
   return (
     <div className="space-y-4" data-fechamento-mes>
       <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6 space-y-4">
@@ -208,7 +223,7 @@ export function FechamentoMes({ meses, padrao, inicial, podeFechar, mesDeHoje }:
               {meses.map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
             </Select>
           </FormField>
-          <BotaoBaixarFechamento mes={mes} />
+          <BotaoBaixarFechamento mes={mes} onBaixou={reler} />
         </div>
         <ul className="flex flex-wrap gap-2" data-fechamento-conteudo>
           {CONTEUDO.map((c) => (
@@ -218,7 +233,7 @@ export function FechamentoMes({ meses, padrao, inicial, podeFechar, mesDeHoje }:
       </section>
       <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6 space-y-3">
         <h2 className="text-base font-semibold text-ink">Antes de fechar</h2>
-        <ConferenciaFechamento mes={mes} inicial={inicial} onSituacao={setSituacao} />
+        <ConferenciaFechamento mes={mes} inicial={inicial} onSituacao={setSituacao} leitura={leitura} />
       </section>
       {situacao.mes === mes && <SituacaoDoFechamento key={mes} situacao={situacao} podeFechar={podeFechar} emAndamento={mes >= mesDeHoje} onMudou={setSituacao} />}
     </div>
