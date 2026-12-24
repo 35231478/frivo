@@ -20,6 +20,7 @@
  *    (lib/ia/resumo-conclusao), delimitados e SEM tipo, capacidade, marca, modelo, TAG ou número de série.
  * Nomes de local e de serviço saem como foram cadastrados (sem corrigir acento nem grafia). Puro.
  */
+import { motivoParaOCliente } from "@/lib/tecnico/motivos-nao-atendido";
 import { PESO_SITUACAO, PREFIXO_RESOLVIDO, ehResolvido, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import {
   resumoDosEquipamentos, type EquipamentoDoResumo, type LinhaResumo, type NaoAtendidoDoResumo,
@@ -168,8 +169,11 @@ function linhaDosResolvidos(m: Montagem): string | null {
   return `Resolvido na visita: ${ls.slice(0, MAX_ITENS).join("; ")}${resto > 0 ? `; e mais ${resto}` : ""}.`;
 }
 
+/** O motivo da marcação em lote é do sistema: não vai para o cliente nem para a IA */
+const naoAtendidosDoCliente = (e: EntradaResumoCliente) => (e.naoAtendidos ?? []).map((x) => ({ ...x, motivo: motivoParaOCliente(x.motivo) }));
+
 function linhaDosNaoAtendidos(e: EntradaResumoCliente, m: Montagem): string | null {
-  const ns = e.naoAtendidos ?? [];
+  const ns = naoAtendidosDoCliente(e);
   if (!ns.length) return null;
   const variosSetores = m.variosSetores || distintos(ns.map((x) => x.local.complemento)).length > 1;
   const nomeados = ns.slice(0, MAX_ITENS).map((x) => {
@@ -282,7 +286,7 @@ export function dadosResumoClienteIA(e: EntradaResumoCliente): string {
     if (detalhados.length > MAX_DETALHADOS_IA) linhas.push(`- e mais ${detalhados.length - MAX_DETALHADOS_IA} com registro`);
   }
 
-  const ns = e.naoAtendidos ?? [];
+  const ns = naoAtendidosDoCliente(e);
   if (ns.length) {
     linhas.push("Não atendidos:");
     for (const x of ns.slice(0, MAX_DETALHADOS_IA)) {

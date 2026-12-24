@@ -101,6 +101,12 @@ describe("G1: o texto de base do resumo da conclusão (sem IA)", () => {
     expect(observacaoGeral("Serviço realizado: reparo do duto.\n1 ambiente medido: Sala 1.\nPorta emperrada")).toBe("Porta emperrada");
   });
 
+  it("não atendido: o motivo escrito aparece; o da marcação em lote, não (nem para a IA)", () => {
+    const e = { servico: "Preventiva", atendidos: [eq("Sala 1")], naoAtendidos: [{ ...eq("Sala 2"), motivo: "Marcado ao concluir a atividade." }, { ...eq("Sala 3"), motivo: "Sala trancada" }] };
+    expect(textoResumoCliente(e)).toContain("2 equipamentos não atendidos: Sala 2 e Sala 3 (sala trancada).");
+    expect(dadosResumoClienteIA(e)).not.toMatch(/marcado ao concluir/i);
+  });
+
   it("desinstalação: o aparelho foi retirado, o resumo não diz que ele funciona (nem a IA recebe a contagem)", () => {
     const e = { servico: "Desinstalação", atendidos: [eq("Vitrine", null, { situacao: "FUNCIONANDO" })], semSituacao: true };
     expect(textoResumoCliente(e)).toBe("Desinstalação de 1 equipamento no local Vitrine.");
