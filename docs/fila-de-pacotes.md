@@ -1,48 +1,53 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. A ordem é AL, AM, AN, AO, AP, AQ e AR. O AI + AJ + AK (#2173) já está na master, no commit `79cf11249`.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. AL, AM e AN já estão na master (#2234, commit `56285db56`). Na fila, nesta ordem: AO + AP + AQ, AR e AS.
 
 ## Situação
 
 | Pacote | PRs | Ramo | Ponta | Vai para a master em |
 |---|---|---|---|---|
-| AL | 42 | `claude/soma-al` | `d17fff2ff` | #2234 |
-| AM | 31 | `claude/soma-am` | `67f770383` | #2234 |
-| AN | 22 | `claude/soma-an` | `c2d9edb66` | #2234 |
+| AL, AM e AN | 95 | `claude/pacote-fila-24-12-an` | `c2d9edb66` | #2234, já na master |
 | AO | 7 | `claude/soma-ao` | `cdc190b93` | #2235 |
 | AP | 21 | `claude/soma-ap` | `80da4579b` | #2235 |
 | AQ | 13 | `claude/soma-aq` | `547d95605` | #2235 |
-| AR | 28 | `claude/soma-ar` | a ponta do ramo | sem PR ainda |
+| AR | 28 | `claude/soma-ar` | a ponta do ramo | PR próprio, sobre o #2235 |
+| AS | 22 | `claude/soma-as` | a ponta do ramo | sem PR ainda |
 
-- **#2234 (AL + AM + AN):** ramo `claude/pacote-fila-24-12-an`, base `master`.
-- **#2235 (AO + AP + AQ):** ramo `claude/pacote-fila-24-12-aq`, base no ramo do #2234. Depois que o #2234 entrar, conferir se a base passou para `master` antes do merge.
+- **#2235 (AO + AP + AQ):** ramo `claude/pacote-fila-24-12-aq`, base já em `master`. Não recebe mais push: conserto novo vai para o AR.
+- **AR e AS:** cada ramo já contém os anteriores.
 
 ## O que já passou e o que falta testar
 
-### AL + AM + AN (#2234)
-
-- **Passou na CI, na ponta `c2d9edb66`:** suíte inteira (8 de 8 partes), tipos e build.
-- **AM, em outra nuvem:** tipos do projeto inteiro, build e telas em 1440 e 390.
-- **Falta:** o robô da CI. O AN não tem fechamento de quem testa.
-
 ### AO + AP + AQ (#2235)
 
-- **Passou:** tipos do código depois dos consertos de permissão, sem erro, e os testes ligados a cada conflito e a cada correção.
-- **AO, orçamentos:** roteiro clicado em 1440 e 390, com o mesmo total no link, no PDF, na OS, na venda, na obra e na fatura. O roteiro incluía os dois commits que ficaram de fora.
-- **AO, PMOC:** tipos do projeto, partes 1 a 5 de 12 com banco e 1 a 7 de 12 sem banco.
-- **AP, em outra nuvem:** build, telas em 1440 e 390, 8 de 16 partes sem banco e 8 de 30 com banco.
-- **Falta:** a CI do PR, com a suíte inteira. **Nenhuma tela do AQ foi conferida depois da junção, e ninguém assumiu o teste completo dele.** Olhar primeiro: teclado nas listas de escolha e nos itens do orçamento (#2191 a #2196), Contas a pagar, DRE do ano (#2198) e o registro das rotinas (#2188 e #2189).
+- **Passou na CI, na ponta `547d95605`:** suíte inteira (8 de 8 partes), tipos e build. O robô ainda rodava.
+- **AO, em outra nuvem:** suíte sem banco inteira e 9 de 12 partes com banco. As falhas já estão corrigidas na ponta.
+- **AO, orçamentos:** roteiro clicado em 1440 e 390, com o mesmo total no link, no PDF, na OS, na venda, na obra e na fatura.
+- **AP, em outra nuvem:** build e telas em 1440 e 390.
+- **Falta:** conferir as telas do AQ em 1440 e 390 (sessão Detalhe do lançamento).
 
-### AR (sem PR)
+### AR
 
-- **PRs, na ordem:** #2202, #2203, #2204, #2205, #2206, #2210, #2201, #2208, #2212, #2211, #2207, #2209, #2213, #2214, #2215, #2216, #2217, #2218, #2219, #2227, #2223, #2220, #2221, #2222, #2225, #2226, #2200 e #2228.
-- **Passou:** tipos do código sem erro, os 72 arquivos de teste que os PRs mudaram, as travas do projeto e os testes ligados aos arquivos em conflito.
-- **Falta:** tipos dos testes, suíte inteira, build e telas. A sessão que testou o AK assumiu o teste e devolve em `claude/soma-ar-correcoes`.
-- **Olhar primeiro na tela:** Mapa (pino com a ordem da rota e o atraso, grupo com a foto, botão Atualizar), Conciliação com cartão e nome de outra pessoa, ficha do contrato público, Documentos no portal da loja e a pergunta à Frivo IA no app.
+- **PRs, na ordem:** #2202, #2203, #2204, #2205, #2206, #2210, #2201, #2208, #2212, #2211, #2207, #2209, #2213, #2214, #2215, #2216, #2217, #2218, #2219, #2227, #2223, #2220, #2221, #2222, #2225, #2226, #2200 e #2228. A ponta `711193fc5` do #2022 também está nele.
+- **Passou:** tipos do projeto inteiro sem erro, as travas do projeto e os testes ligados aos arquivos mudados (6.890 sem banco e 1.249 com banco).
+- **Em teste:** suíte inteira, dividida em quatro partes entre quatro nuvens, e telas em 1440 e 390. As correções chegam em `claude/soma-ar-correcoes`.
+- **Olhar primeiro na tela:** Mapa, Conciliação com cartão e nome de outra pessoa, ficha do contrato público, Documentos no portal da loja e a pergunta à Frivo IA no app.
+
+### AS
+
+- **PRs, na ordem:** #2230, #2231, #2232, #2233, #2254, #2236, #2237, #2239, #2240, #2241, #2243, #2244, #2246, #2247, #2248, #2249, #2250, #2251, #2253, #2255, #2256 e #2252.
+- **Fora até novo aviso:** #2229 (sendo refeito sobre o #2189), #2238, #2242 e #2245 (em ajuste em Cadastros).
+- **Passou:** os 73 arquivos de teste sem banco que os PRs mudaram, os testes de comissão com banco, as travas de linguagem e de empresa em toda consulta. Os tipos do código deram dois erros, já corrigidos; os testes com banco dos PRs e as outras travas seguem rodando.
+- **Falta:** suíte inteira, build e telas.
+- **Olhar primeiro:**
+  - relatórios de vendas, Relação e Posição de contas: a leitura rápida do #2254 com a regra da fatura vencida sem nota;
+  - comissão do técnico: regra inativada não apaga a prevista (#2246), agora com a leitura em lote do AQ;
+  - documento do PMOC de um local só: o contato responsável sai uma vez (#2237);
+  - listas de Configurações: Marcas, Unidades, Locais de estoque e Categorias de produto seguem o botão Ações do Conta Azul, e as demais têm Editar e Excluir na linha (#2251).
 
 ## Arquivos de SQL
 
-Todos só criam, e todos já foram aplicados em produção pelo dono do produto. Nenhum precisa rodar de novo.
+Todos só criam, e todos já foram aplicados em produção pelo dono do produto. Nenhum precisa rodar de novo. O AS não tem SQL.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -53,35 +58,21 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 | AO | `2027-07-16_orcamento_desconto_pavimento.sql` |
 | AR | `2027-07-15_despesa_litros_veiculo.sql` |
 
-## Consertos de permissão
+## Decisões de 24/12
 
-A varredura dos Pacotes AM a AP está em `docs/varredura/permissao-pacotes-am-ap-24-12.md`. Os consertos do AM entraram pelo AO, no #2235, para não reiniciar a CI do #2234. O custo na lista da Frivo IA e o documento do PMOC no portal já estão assim na master, então o #2235 deve entrar logo depois do #2234.
-
-O agendador de relatórios ganhou uma confirmação ao salvar com e-mail de fora da empresa. É o único comportamento novo do lote.
-
-## Fora dos pacotes, à espera de decisão
-
-Dois commits de `claude/soma-ao-correcoes` mudam o que o cliente vê no link e no PDF do orçamento, também no que já foi enviado:
-
-- **`e32301277`:** o desconto em reais aparece como foi digitado, e o imposto fica todo no preço dos itens. Hoje, R$ 1.500,00 aparece como R$ 1.503,29.
-- **`7c3632d6d`:** o mesmo serviço, em várias linhas, sai com o mesmo preço em todas.
-
-Os dois vão juntos, nesta ordem, depois do #2161. O total aprovado não muda. O link calcula de novo ao abrir, por isso o orçamento já enviado passa a mostrar os valores novos. Os outros quatro commits do mesmo lote, só de aparência, entraram no AO.
-
-## Para o próximo pacote
-
-- **#2253:** a conciliação sugere o débito pago com juros. Entra depois do #2211, que está no AR.
+- **Desconto e preço por linha no orçamento (`e32301277` e `7c3632d6d`):** valem para todos os orçamentos, com uma conta só, sem coluna nova e sem SQL. Os quatro já enviados não têm desconto nem imposto, então nada muda para quem recebeu. Entram pelo AR.
+- **Agendador de relatórios:** a confirmação ao salvar com e-mail de fora da empresa fica.
+- **Consertos de permissão:** a varredura dos Pacotes AM a AP está em `docs/varredura/permissao-pacotes-am-ap-24-12.md`, e os consertos estão no #2235.
 
 ## Pendências pequenas
 
-- **Troca de palavras:** `node scripts/linguagem/trocar.mjs --conferir` aponta 17 trocas em 13 arquivos. Nenhum teste cobra.
 - **Tipos com a pasta `.next` compilada:** `app/(dashboard)/financeiro/fornecedores/page.tsx` acusa TS2344. Já está assim na master e não aparece sem a pasta.
 - **Celular em 390, já na master:** o filtro Todas as etapas da obra passa da borda, e o aviso de vigência vencida em Contratos encosta na borda do cartão.
 
 ## Como retomar
 
-1. **#2234:** com a CI verde, merge. Se cair um teste, corrigir no ramo dele e levar para `claude/pacote-fila-24-12-aq` e para `claude/soma-ar`, com merge.
-2. **#2235:** depois do #2234, conferir a base e a CI, e fazer o merge.
-3. **AR:** juntar a master em `claude/soma-ar`, rodar tipos e suíte, conferir as telas acima e abrir o PR com base na `master`.
+1. **#2235:** com a CI verde, merge.
+2. **AR:** com as quatro partes da suíte verdes, abrir o PR sobre o #2235, ou sobre a `master` se ele já tiver entrado.
+3. **AS:** juntar em `claude/soma-as` a ponta do AR, rodar suíte, build e telas e abrir o PR.
 4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
