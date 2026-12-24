@@ -49,6 +49,12 @@ export default async function OsDetalhePage(props: PropsOs) {
   try { return await paginaDaOs(props); } finally { osPronta(); }
 }
 
+/** O ajuste da abertura mexeu na OS depois desta leitura? */
+async function mudouDesde(lida: { id: string; empresaId: string; atualizadoEm: Date; historico: unknown[] }): Promise<boolean> {
+  const agora = await prisma.ordemServico.findFirst({ where: { id: lida.id, empresaId: lida.empresaId }, select: { atualizadoEm: true, _count: { select: { historico: true } } } });
+  return !agora || agora.atualizadoEm.getTime() !== lida.atualizadoEm.getTime() || agora._count.historico !== lida.historico.length;
+}
+
 async function paginaDaOs({ params, searchParams }: PropsOs) {
   const { id } = await params;
   const { aba, conferir } = await searchParams;
@@ -58,11 +64,11 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const empresaId = session.user.empresaId;
   // Central da OS: o status automático acompanha os fatos — ao abrir, alinha OS antigas que
   // ficaram para trás (idempotente; com ajuste manual não mexe)
-  await sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null);
+  const ajuste = sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null);
 
   // A OS e a chave das especialidades saem juntas (docs/performance-abertura-telas.md: cada ida ao banco em série soma)
   // e as relações da OS saem juntas também, em leituras menores (lib/ler-por-partes): em fila eram 28 idas
-  const [os, comEspecialidades] = await Promise.all([lerPorPartes({
+  const lerOs = () => lerPorPartes({
     where: { id, empresaId },
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, email: true, logo: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
@@ -146,7 +152,12 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
         },
       },
     },
-  } satisfies Prisma.OrdemServicoFindFirstArgs, (a) => prisma.ordemServico.findFirst(a)), mostrarEspecialidades(empresaId)]);
+  } satisfies Prisma.OrdemServicoFindFirstArgs, (a) => prisma.ordemServico.findFirst(a));
+  // Quase nunca há o que ajustar: a OS é lida enquanto o ajuste confere. Se ele mexeu em algo dela (a situação, as datas
+  // ou o histórico), vale a leitura feita de novo, depois dele
+  const [lida, comEspecialidades] = await Promise.all([lerOs(), mostrarEspecialidades(empresaId), ajuste]);
+  if (!lida) notFound();
+  const os = (await mudouDesde(lida)) ? await lerOs() : lida;
   if (!os) notFound();
   // Leva J: as especialidades do técnico junto ao nome (Configurações › Impressão da OS); desligado, a OS nem as recebe
   if (!comEspecialidades) {

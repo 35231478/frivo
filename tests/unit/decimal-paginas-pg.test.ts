@@ -194,6 +194,20 @@ describe.skipIf(!URL_PG)("Decimal não atravessa para o cliente nas páginas do 
     await expect(pagina("ordens/[id]/page", { id: "os2" })).rejects.toThrow("NOT_FOUND");
   });
 
+  it("OS que ficou para trás: o ajuste da abertura já aparece na primeira leitura, com a linha no histórico", async () => {
+    logar();
+    await prisma.ordemServico.create({ data: { id: "os-atras", empresaId: "e1", numero: "OS-0900", clienteId: "c1", criadoPorId: "u1", descricao: "Atrasada", status: "ABERTA",
+      atividades: { create: [{ id: "at-atras", empresaId: "e1", titulo: "Visita", status: "EM_ANDAMENTO" }] } } });
+    const abrir = async () => ((await pagina("ordens/[id]/page", { id: "os-atras" })).arvore as any).props.os;
+    const primeira = await abrir();
+    expect(primeira.status).toBe("EM_ANDAMENTO");
+    expect(primeira.dataInicio).not.toBeNull();
+    expect(primeira.historico.map((h: any) => [h.acao, h.detalhes])).toEqual([["Status automático", "ABERTA → EM_ANDAMENTO"]]);
+    // Sem nada para ajustar, abrir de novo mostra o mesmo
+    expect((await abrir()).historico).toHaveLength(1);
+    await prisma.ordemServico.delete({ where: { id: "os-atras" } });
+  });
+
   it("editar contrato: o formulário recebe valor mensal/total, % de reajuste e o histórico como número; quem só vê vai para a visualização", async () => {
     logar();
     const { problemas, clientes } = await pagina("contratos/[id]/editar/page", { id: "ct1" });
