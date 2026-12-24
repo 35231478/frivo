@@ -14,12 +14,14 @@ QA, com dados fictícios.
 
 ## Conferido, e está certo
 
-- 209 páginas do escritório e 14 do portal, nas três datas: nenhum erro, e nenhuma tela virou o ano antes da hora.
-- 292 consultas da API e as exportações, às 9h e às 22h do mesmo dia: a única diferença é a hora em "Gerado em".
-- Mais de 80 ações de fazer e desfazer às 22h (baixa, estorno, fatura, obra, reajuste, reembolso): no banco, nenhuma data
+- Mais de 200 páginas do escritório nas três datas, e as do portal em 31/12 às 9h e às 22h: nenhuma virou o ano antes da
+  hora. A única diferença sem motivo foi a das métricas (AF3).
+- Quase 300 consultas da API e as exportações, às 9h e às 22h do mesmo dia: a única diferença é a hora em "Gerado em".
+- 87 situações de fazer e desfazer às 22h (baixa, estorno, fatura, obra, reajuste, reembolso): no banco, nenhuma data
   de vencimento, competência ou recebimento caiu em 2027.
-- Recebimento com boleto valendo no banco e fatura separada por retenção, novidades de ontem: sem defeito.
-- As contas de conferência entre lista, fatura e estoque continuam fechando depois de tudo isso.
+- Recebimento com boleto valendo no banco e fatura separada por retenção, novidades de ontem: lidas no código, sem defeito.
+- As contas de conferência entre baixa, fatura e estoque: nenhuma divergência nova depois de tudo isso. As que há vêm de
+  dados de teste e do caso da D-46.
 - Tipos sem erro, build completo e 931 testes ligados ao que mudou.
 
 ## Decisão para o Edione
