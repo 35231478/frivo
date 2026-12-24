@@ -20,6 +20,8 @@ export const MSG_FALHA: Record<TipoFalha, string> = {
 /** A linha abaixo da resposta quando um texto consultado parece um comando para a IA (fixa): na OS e nos outros cadastros */
 export const AVISO_TEXTO_SUSPEITO = "Um texto desta OS parecia um comando e foi ignorado.";
 export const AVISO_TEXTO_SUSPEITO_CADASTRO = "Um texto deste cadastro parecia um comando e foi ignorado.";
+/** No documento lido (Importações): a regra que grava sozinha não grava, e a pessoa confere antes de lançar */
+export const AVISO_TEXTO_SUSPEITO_DOCUMENTO = "Um texto deste documento parece um comando. Confira antes de lançar.";
 
 /** A falha pelo status HTTP, quando a resposta nem chega em JSON (o 504 da hospedagem, por exemplo) */
 export const falhaDoStatus = (status: number): TipoFalha =>

@@ -436,7 +436,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
               onDecidir={() => irAoDestino({ tipo: "bloco", bloco: "adicionais" })} />
           )}
           {/* Como no Field: Resumo da OS, Dados do cliente e Dados da OS */}
-          <ResumoDaOs os={os} />
+          <ResumoDaOs os={os} onAtualizado={() => { toast("Resumo atualizado."); router.refresh(); }} />
           <DadosDoCliente os={os} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))}
             onEscolherLocal={pode("ordens", "editar") && os.status !== "CANCELADA" && !motivoDaTrava(situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })) ? () => setPedidoDeEdicao((n) => n + 1) : undefined} />
           <DadosDaOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />

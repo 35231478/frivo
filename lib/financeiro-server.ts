@@ -1096,9 +1096,11 @@ export async function impactoVoltaDoContrato(contratoId: string, agora = new Dat
 /** As competências que `gerarPrevisaoContratoContasReceber` criaria ou devolveria, e as de antes do mês atual que ela não cria */
 async function cobrancasDaEntradaEmAtivo(contratoId: string, agora: Date) {
   const nada = { previstas: null, semPrevisao: null };
+  // sem-empresa: o contrato foi conferido por quem abre a janela da situação
   const c = await prisma.contrato.findUnique({ where: { id: contratoId } });
   const valor = c ? valorMensalDe(c) : 0;
   if (!c || valor <= 0 || !(await temModulo(c.empresaId, "financeiro"))) return nada;
+  // sem-empresa: as contas do contrato conferido acima
   const contas = await prisma.contaReceber.findMany({
     where: { contratoId, refAno: { not: null }, refMes: { not: null } },
     select: { id: true, refAno: true, refMes: true, status: true, medicaoId: true, valor: true, canceladaEm: true, excluidaEm: true },
@@ -1126,9 +1128,11 @@ async function cobrancasDaEntradaEmAtivo(contratoId: string, agora: Date) {
  * As do mês corrente em diante voltam por `gerarPrevisaoContratoContasReceber`; as do tempo em que ele esteve cancelado, não.
  */
 async function cobrancasDeAntesDoCancelamento(contratoId: string, agora: Date) {
+  // sem-empresa: o contrato foi conferido por quem chama
   const saida = await prisma.contratoHistoricoStatus.findFirst({ where: { contratoId }, orderBy: { createdAt: "desc" }, select: { statusNovo: true } });
   if (saida?.statusNovo !== "CANCELADO") return [];
   const hoje = partesBR(agora);
+  // sem-empresa: as contas do contrato conferido por quem chama
   const contas = await prisma.contaReceber.findMany({
     where: { contratoId, status: "CANCELADO", medicaoId: null, lancamentoId: null, excluidaEm: null, refAno: { not: null }, refMes: { not: null }, canceladaEm: { not: null } },
     select: { id: true, empresaId: true, valor: true, refAno: true, refMes: true, canceladaEm: true }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }],
@@ -1151,6 +1155,7 @@ export async function devolverCobrancasDoCancelamento(contratoId: string, numero
   let voltaram = 0;
   for (const c of await cobrancasDeAntesDoCancelamento(contratoId, agora)) {
     voltaram += await prisma.$transaction((tx) => comMesAberto(tx, c.empresaId, { receber: { id: c.id } }, async () => {
+      // sem-empresa: a conta veio da leitura do contrato, acima
       const r = await tx.contaReceber.updateMany({ where: { id: c.id, status: "CANCELADO", medicaoId: null }, data: { status: "PREVISTO", canceladaEm: null, motivoCancelamento: null } });
       if (r.count) await tx.contaReceberEvento.create({ data: { empresaId: c.empresaId, contaReceberId: c.id, tipo: "REABERTA", detalhe: detalheReaberta(numero), usuarioId: usuarioId ?? null } });
       return r.count;

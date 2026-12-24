@@ -16,6 +16,7 @@ import { partesItemDocumento } from "@/lib/orcamentos/proposta";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { quantidadeDaLinha, totalDoUnitario } from "@/lib/orcamentos/calculo";
 import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
+import { linhasComFaixas } from "@/lib/orcamentos/grupos";
 import { textoQtdMateriais, unitarioParaEdicao } from "@/lib/os/materiais";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -43,6 +44,8 @@ interface ItemOs {
   pecas?: ItemOs[];
   /** Leva I.2: veio do material lançado em campo ("Cobrado à parte") e se ainda espera a conferência */
   materialCampoId?: string | null; conferirCampo?: boolean | null;
+  /** Grupo opcional, copiado do orçamento (lib/orcamentos/grupos) */
+  pavimento?: string | null; ambiente?: string | null; ordem?: number | null;
 }
 /** O item em edição (novo ou existente): o unitário é o BASE quando há materiais */
 interface Edicao {
@@ -321,7 +324,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
       </div>
 
       <div className={cn("divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden", soTipo && visiveis.length === 0 && "hidden")}>
-        {visiveis.map((i) => {
+        {linhasComFaixas(visiveis, (x) => num(x.valorTotal)).map(({ item: i, faixas }) => {
           const derivada = !!i.materialId;
           const doOrcamento = !!i.orcamentoServicoId;
           // Por que esta linha não se edita (registro fechado ou motivo da própria linha) — null = edita
@@ -329,6 +332,11 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
           const emEdicao = edicao?.id === i.id;
           return (
             <div key={i.id} className={cn(i.executado && "bg-ok-claro/60", derivada && "bg-surface-page/60")} data-item-os={i.id} data-tipo-item={i.tipo ?? "SERVICO"} data-linha-derivada={derivada ? "true" : undefined}>
+              {faixas.map((f) => (
+                <div key={f.nivel} className={cn("flex items-baseline justify-between gap-3 border-b border-surface-linha px-3 py-1.5 text-sm", f.nivel === "pavimento" ? "bg-surface-alt font-semibold text-ink" : "bg-white pl-8 font-medium text-ink-muted")} data-faixa-grupo={f.nivel}>
+                  <span className="min-w-0 break-words">{f.nome}</span><span className="shrink-0 tabular-nums" data-subtotal-faixa>{formatarMoeda(f.subtotal)}</span>
+                </div>
+              ))}
               <div className="px-3 py-2 text-sm sm:flex sm:items-center sm:gap-3">
                 <div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
                   {(i.tipo ?? "SERVICO") === "PRODUTO" ? <Package className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden /> : <Wrench className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden />}

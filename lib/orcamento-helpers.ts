@@ -4,6 +4,7 @@ import { calcularDataFimContrato } from "./utils";
 import { calcularOrcamento, descontoGeralPorGrupo, totalDoItem, type ItemCalculo, type TotaisOrcamento } from "./orcamentos/calculo";
 import { prepararServicosComMateriais, type CobrancaMateriais } from "./orcamentos/materiais";
 import { camposMetrosDoMaterial, camposMetrosParaGravar } from "./orcamentos/metros-linha";
+import { grupoDaLinha, posicoesValidas } from "./orcamentos/grupos";
 import { linhasNaoIncluso, normasValidas } from "./orcamentos/proposta";
 import { repeticaoDoPasso } from "@/lib/financeiro/contrato-previsao";
 
@@ -31,15 +32,19 @@ export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number
 
   // Parte 18c: as despesas não passam pelo formulário (têm a tabela delas na aba Itens), mas entram no total geral
   const totais: TotaisOrcamento = calcularOrcamento({ servicos: servicosEfetivos, produtos: todosProdutos, issAliquota, despesas, ...porGrupo });
+  // Com pavimento, a tela manda a posição de cada linha (serviços e produtos juntos); sem, a ordem é a de cada lista
+  const naTela = [...data.servicos, ...data.produtos];
+  const comPosicao = posicoesValidas(naTela);
+  const depoisDeTodas = comPosicao ? Math.max(...naTela.map((l) => l.ordem!)) + 1 : data.produtos.length;
   const item = (it: OrcamentoInput["servicos"][number], idx: number) => ({
     descricao: it.descricao,
     quantidade: it.quantidade,
     valorUnitario: it.valorUnitario,
     valorTotal: totalDoItem(it),
     observacao: it.observacao?.trim() || null,
-    ordem: idx,
+    ordem: comPosicao ? it.ordem! : idx,
+    ...grupoDaLinha(it),
   });
-  const nProdutos = produtosDoUsuario.length;
   return {
     totais,
     campos: {
@@ -72,7 +77,7 @@ export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number
     // Peças (venda à parte) das linhas de serviço: linhas de produto derivadas, depois dos produtos do usuário
     pecas: prep.pecas.map((p, i) => ({
       produtoId: p.material.produtoId ?? null, descricao: p.descricao, quantidade: p.quantidade, valorUnitario: p.valorUnitario, valorTotal: p.valorTotal,
-      observacao: null, ordem: nProdutos + i, idxServico: p.idxServico, idxMaterial: prep.linhas[p.idxServico].materiais.indexOf(p.material as never),
+      observacao: null, ordem: depoisDeTodas + i, ...grupoDaLinha(prep.linhas[p.idxServico].linha), idxServico: p.idxServico, idxMaterial: prep.linhas[p.idxServico].materiais.indexOf(p.material as never),
     })),
   };
 }

@@ -71,7 +71,7 @@ describe("N4: painel financeiro sem a permissão de contas a receber", () => {
   it("sem Contas a receber, nada de contas a receber no painel (nem número, nem link, nem a Nova receita)", () => {
     const servidor = ler("lib/dashboard/visao-geral-server.ts");
     expect(servidor).toContain('dadosReceberPagar(empresaId, { receber: podeVer("financeiro", "contasReceber") }, agora)');
-    expect(servidor).toContain("ver.receber ? Promise.all(PARTES.map(receber)) : null");
+    expect(servidor).toContain("ver.receber ? Promise.all(filtros.map(receber)) : null");
     expect(ler("components/dashboard/secoes.tsx")).toContain("{d.receber && <LadoReceberPagar");
     expect(ler("lib/dashboard/blocos.ts")).toMatch(/id: "faturamento",[^}]*fin\(p, r, "contasReceber"\)/);
     expect(ler("app/(dashboard)/financeiro/page.tsx")).toContain('receber: podeVer("financeiro", "contasReceber")');

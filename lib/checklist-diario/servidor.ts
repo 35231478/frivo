@@ -162,6 +162,7 @@ export async function registrarEnvioDiario(
     // D13: a correção já aplicada (o mesmo envio de novo) não aplica outra vez
     const correcaoJa = !porCliente && existente ? await tx.checklistCorrecao.findUnique({ where: { clientId: envio.clientId }, select: { id: true } }) : null;
     // O checklist do primeiro veículo, reenviado depois da troca: o registro do dia já é o do segundo
+    // sem-empresa: o registro de outra empresa é recusado na linha de baixo
     const checklistJa = !porCliente && existente ? await tx.checklistPreenchido.findUnique({ where: { id: envio.clientId }, select: { empresaId: true, colaboradorId: true } }) : null;
     if (checklistJa && (checklistJa.empresaId !== empresaId || checklistJa.colaboradorId !== tecnicoId)) throw new ErroEnvioDiario("Envio inválido. Atualize a página e tente de novo.");
     const decisao = (porCliente && existente) || correcaoJa || checklistJa ? "repetido"

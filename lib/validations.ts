@@ -30,6 +30,7 @@ import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zo
 import { cnpjValido, formatarDocumento } from "@/lib/documento";
 import { registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { quantidadeDaLinha } from "@/lib/orcamentos/calculo";
+import { MAX_NOME_GRUPO } from "@/lib/orcamentos/grupos";
 import { PASSO_COBRANCA_MAX } from "@/lib/financeiro/contrato-previsao";
 
 const valorOpcional = z.preprocess(
@@ -769,6 +770,10 @@ export const orcamentoItemSchema = z.object({
   materiais: z.array(materialOrcamentoSchema).max(200, "Uma linha vai até 200 materiais.").optional(),
   valorManual: z.boolean().default(false),
   ...camposMetros,
+  /** Grupo opcional (lib/orcamentos/grupos) e a posição da linha na tela, com serviços e produtos juntos */
+  pavimento: z.string().trim().max(MAX_NOME_GRUPO, `Pavimento com até ${MAX_NOME_GRUPO} caracteres.`).optional().nullable(),
+  ambiente: z.string().trim().max(MAX_NOME_GRUPO, `Ambiente com até ${MAX_NOME_GRUPO} caracteres.`).optional().nullable(),
+  ordem: z.number().int().min(0).max(100_000).optional().nullable(),
 });
 
 const descontoGrupo = z.preprocess(

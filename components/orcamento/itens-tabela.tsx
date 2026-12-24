@@ -20,6 +20,7 @@ import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/
 import { useErrosCtx } from "@/components/ui/formulario-erros";
 import { catalogoDoCliente } from "@/lib/precos/catalogo-cliente";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { AlcaDaLinha, AdicionarPavimento, DestinoDoItem, FaixasAntes, GrupoDaLinha } from "@/components/orcamento/pavimentos";
 
 export interface ItemTabela {
   id: string;            // uuid local
@@ -58,6 +59,10 @@ export interface ItemTabela {
   metrosMedidos?: number | null;
   /** A linha veio da lista lida dos documentos do orçamento (lib/ia/orcamento/itens); salvar a marca como levada (não é gravada) */
   daLista?: DaLista;
+  /** Pavimento e ambiente da linha, opcionais, e a posição dela na tela (lib/orcamentos/grupos) */
+  pavimento?: string | null;
+  ambiente?: string | null;
+  ordem?: number | null;
   /** Tabela única (components/orcamento/itens-unicos): de qual lista a linha é (não é gravado) */
   grupo?: GrupoItem;
 }
@@ -442,7 +447,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
         </div>
       </div>
 
-      <div className={cn("border border-surface-border rounded-lg overflow-hidden", rotuloBusca && !itens.length && "hidden")} role="table" aria-label={titulo} ref={lista}>
+      <div className={cn("border border-surface-border rounded-lg overflow-hidden", rotuloBusca && !itens.length && "hidden")} role="table" aria-label={titulo} ref={lista} data-itens-tabela>
         <div className={cn(COLUNAS, "hidden sm:grid bg-surface-alt border-b border-surface-border px-3 py-1.5")} role="row">
           {["Descrição", "Qtd", "Unitário", "Total"].map((c, i) => (
             <span key={c} role="columnheader" className={cn("font-semibold text-ink-muted text-[11px] uppercase tracking-wider", i > 0 && "text-right")}>{c}</span>
@@ -470,9 +475,11 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
           const partes = doCatalogo ? partesEditaveisDoItem(it.descricao, catalogo.find((c) => c.id === it.catalogoId)?.nome) : { nome: it.descricao, detalhe: null };
           return (
             <div key={it.id} className="border-b border-surface-border last:border-b-0">
-            <div role="row" data-item-linha data-linha={it.id} data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
+            <FaixasAntes id={it.id} />
+            <div role="row" data-item-linha data-linha={it.id} data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha relative data-[cai=antes]:shadow-[inset_0_2px_0_0_theme(colors.acento.DEFAULT)] data-[cai=depois]:shadow-[inset_0_-2px_0_0_theme(colors.acento.DEFAULT)] gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
               <div role="cell" className="col-span-3 sm:col-span-1 min-w-0" {...cDesc.wrapper}>
               <div className="flex items-start sm:items-center gap-2 min-w-0">
+                {!derivada && <AlcaDaLinha id={it.id} nome={partes.nome} />}
                 <div className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap items-center gap-x-1.5">
                   <NomeDoItem
                     valor={partes.nome}
@@ -535,7 +542,12 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                 <DescricaoItem valor={partes.detalhe} nome={partes.nome} onChange={(d) => atualizar(it.id, { descricao: juntarPartesDoItem(partes.nome, d) })} />
               )}
               {/* Observação: logo abaixo da descrição, discreta (como no PDF). Peça dos materiais não tem: edita-se lá */}
-              {!derivada && <div className="pl-0.5"><ObservacaoItem valor={it.observacao ?? ""} onChange={(v) => atualizar(it.id, { observacao: v })} descricao={partes.nome} /></div>}
+              {!derivada && (
+                <div className="flex flex-wrap items-center gap-x-3 pl-0.5 [&>:not(button):not(label)]:w-full">
+                  <ObservacaoItem valor={it.observacao ?? ""} onChange={(v) => atualizar(it.id, { observacao: v })} descricao={partes.nome} />
+                  <GrupoDaLinha id={it.id} />
+                </div>
+              )}
               </div>
 
               <label role="cell" className="block" {...cQtd.wrapper}>
@@ -610,6 +622,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
 
       <div className="space-y-1" data-campo-nome={nome} data-campo-com-erro={erroLista ? "" : undefined}>
       {rotuloBusca && <p className="text-sm font-medium text-ink" aria-hidden>{rotuloBusca}<span className="ml-0.5 text-atrasado">*</span></p>}
+      <DestinoDoItem />
       <div className={cn("flex flex-wrap items-center gap-2", rotuloBusca && "lg:max-w-3xl")}>
         <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} onLivre={adicionarLivre} placeholder={labelAdicionar} tabela={tabela} tabelaDoClienteId={tabelaDoClienteId ?? tabela?.id ?? null} cadastros={cadastros ?? (cadastro ? [cadastro] : [])} erroId={erroLista ? `${idErro}-lista` : undefined} />
         <button
@@ -619,6 +632,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
         >
           <Plus className="w-4 h-4" /> Linha em branco
         </button>
+        <AdicionarPavimento />
       </div>
       {erroLista && <p id={`${idErro}-lista`} className="text-xs text-atrasado-texto font-medium" data-erro-campo>{erroLista}</p>}
       </div>

@@ -218,7 +218,7 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     expect($$("[role=tablist] > button").map((b) => b.getAttribute("data-aba"))).toEqual(["acompanhamento", "identificacao", "equipamentos", "ambientes", "cronograma", "ocorrencias", "historico"]);
     expect(texto($("[role=tablist]"))).not.toMatch(/em breve/i);
     // Etapa 3: documento em PDF, aviso de vencimento, envio ao cliente e histórico entraram — cada um na sua rota
-    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["acompanhamento", "ambientes", "aprovacao", "art", "aviso", "copia", "cronograma", "devolucao", "documento", "enviar", "equipamentos", "executor", "futuras", "historico", "impacto", "ocorrencias", "prorrogacao", "relatorio-mensal", "renovacao", "route.ts"]);
+    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["acompanhamento", "ambientes", "aprovacao", "art", "aviso", "copia", "cronograma", "devolucao", "documento", "enviar", "equipamentos", "executor", "futuras", "historico", "impacto", "mes", "ocorrencias", "prorrogacao", "relatorio-mensal", "renovacao", "route.ts"]);
     // O cronograma (regras e geração de OS) continua sem saber de envio ao cliente nem de PDF. A exceção é o push ao
     // colaborador escalado, quando a OS dele muda de dia ou é cancelada (docs/varredura/cacada-avisos.md)
     const fonte = ["components/pmoc/pmoc-cronograma.tsx", "lib/pmoc-cronograma.ts", "lib/pmoc-cronograma-server.ts", "lib/pmoc-cronograma-rotas.ts"]

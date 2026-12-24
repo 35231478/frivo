@@ -77,7 +77,7 @@ describe("Relatórios › Agendador de relatórios", () => {
     await tela();
     expect($("[data-agendador-vazio]")?.textContent).toContain("Programe o envio automático de relatórios");
     expect($$("[data-novo-agendamento]").map((a) => a.getAttribute("href"))).toEqual(["/financeiro/agendador/novo"]);
-    expect($<HTMLAnchorElement>("[data-voltar-relatorios]")!.getAttribute("href")).toBe("/financeiro/relatorios");
+    expect($<HTMLAnchorElement>("[data-voltar]")!.getAttribute("href")).toBe("/financeiro/relatorios");
     expect($("[data-sem-email]")).toBeNull();
   });
 

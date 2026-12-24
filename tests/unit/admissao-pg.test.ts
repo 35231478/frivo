@@ -317,7 +317,8 @@ describe.skipIf(!URL_PG)("Admissão digital (PostgreSQL real)", () => {
     const adm = await chamar("admitir", "POST", { id: a.id });
     expect(adm.json).toMatchObject({ situacao: "ADMITIDO" });
     expect(await colaborador(a.colaborador.id)).toMatchObject({ ativo: true, statusColaborador: "ATIVO" });
-    expect((await colaborador(a.colaborador.id)).dataAdmissao?.toISOString()).toBe(AGORA.toISOString());
+    // O dia, sem a hora de quem clicou: a folha lê o mês deste campo
+    expect((await colaborador(a.colaborador.id)).dataAdmissao?.toISOString()).toBe("2026-11-16T00:00:00.000Z");
   });
 
   it("EQ-02: Reativar (botão e em massa) não ativa quem tem admissão aberta; manda concluir pela Admissão", async () => {

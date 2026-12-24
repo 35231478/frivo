@@ -27,7 +27,7 @@ async function abrirLista(sp: Record<string, string> = {}) {
     contratos: { id: string; vencimentos: import("@/lib/contratos/proximo-vencimento").VencimentosDoContrato }[];
     resumo: { cartoes: Record<"encerrados" | "vencidos" | "vencendo" | "ativos" | "todos", Cartao> };
     hoje: string;
-  };
+  } & { total: number; somaMensalFiltrada: number; resumo: { valorMensalTotal: number; valorAnualTotal: number; porComecar: Cartao } };
 }
 
 describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (PostgreSQL real)", () => {
@@ -62,6 +62,7 @@ describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (Post
       ct("ct-suspenso", "e1", "SUSPENSO", dia(100), 50),
       ct("ct-cancelado", "e1", "CANCELADO", dia(100), 9000),
       ct("ct-vizinha", "e2", "ATIVO", dia(20), 5000),
+      { ...ct("ct-futuro", "e1", "ATIVO", null, 600), dataInicio: dia(120) }, // só começa depois deste mês
     ] });
     // ct-ativo: uma recebida (antiga), uma cancelada (mais antiga ainda), uma atrasada e uma prevista
     const cr = (id: string, contratoId: string, status: string, venc: Date, valor: number, empresaId = "e1") => ({
@@ -87,9 +88,10 @@ describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (Post
       encerrados: { q: 1, v: 700 },
       vencidos: { q: 1, v: 250 },
       vencendo: { q: 1, v: 400 },
-      ativos: { q: 4, v: 1950 }, // 1000 + 300 + 400 + 250
-      todos: { q: 6, v: 2700 }, // ativos + encerrado 700 + suspenso 50
+      ativos: { q: 5, v: 1700 }, // 1000 + 300 + 400: o vencido (250) e o que ainda vai começar (600) não cobram neste mês
+      todos: { q: 7, v: 3300 }, // os 5 ativos (2550) + encerrado 700 + suspenso 50
     });
+    expect(resumo).toMatchObject({ valorMensalTotal: 1700, valorAnualTotal: 20400, porComecar: { q: 1, v: 600 } });
     // os cartões são da empresa inteira: um filtro não mexe neles
     const { resumo: comFiltro } = await abrirLista({ status: "ENCERRADO" });
     expect(comFiltro.cartoes).toEqual(resumo.cartoes);
@@ -131,8 +133,8 @@ describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (Post
       reaj("ct-vencido", "2025-02-10T12:00:00Z"), reaj("ct-vencido", "2025-06-10T12:00:00Z"), // o último é o de junho
     ] });
     const ids = async (sp: Record<string, string> = {}) => (await abrirLista(sp)).contratos.map((c) => c.id).sort();
-    expect(await ids()).toEqual(["ct-ativo", "ct-trimestral", "ct-vencendo", "ct-vencido"]);
-    expect(await ids({ status: "TODOS" })).toEqual(["ct-ativo", "ct-encerrado", "ct-suspenso", "ct-trimestral", "ct-vencendo", "ct-vencido"]);
+    expect(await ids()).toEqual(["ct-ativo", "ct-futuro", "ct-trimestral", "ct-vencendo", "ct-vencido"]);
+    expect(await ids({ status: "TODOS" })).toEqual(["ct-ativo", "ct-encerrado", "ct-futuro", "ct-suspenso", "ct-trimestral", "ct-vencendo", "ct-vencido"]);
     expect(await ids({ servicoId: "sv1" })).toEqual(["ct-ativo"]);
     expect(await ids({ formaPagamento: "PIX", contaBancariaId: "cb1" })).toEqual(["ct-ativo"]);
     expect(await ids({ ultimoReajuste: "2025-02" })).toEqual(["ct-vencendo"]);
@@ -182,5 +184,15 @@ describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (Post
     const r = await (await ler(["ct-ativo", "ct-trimestral", "ct-encerrado", "ct-vizinha"])).json();
     expect(r.map((v: any) => [v.contratoId, !!v.fim, v.renovavel]).sort()).toEqual([["ct-ativo", true, true], ["ct-encerrado", true, false], ["ct-trimestral", false, false]]);
     expect((await ler(Array.from({ length: 101 }, (_, i) => `x${i}`))).status).toBe(400);
+  });
+
+  it("a soma da lista em Ativos é a do quadro; o vencido segue na lista, e no filtro Vencido a soma é a dele", async () => {
+    logarComo(sessao);
+    const ativos = await abrirLista();
+    expect([ativos.total, ativos.somaMensalFiltrada]).toEqual([5, 1700]);
+    expect(ativos.contratos.map((c) => c.id)).toContain("ct-vencido");
+    const vencidos = await abrirLista({ status: "VENCIDO" });
+    expect([vencidos.total, vencidos.somaMensalFiltrada]).toEqual([1, 250]);
+    expect((await abrirLista({ busca: "ct-ven" })).somaMensalFiltrada).toBe(400);
   });
 });

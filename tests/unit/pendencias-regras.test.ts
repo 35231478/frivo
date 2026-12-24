@@ -162,6 +162,8 @@ describe("as regras novas como where", () => {
       status: { in: ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] },
       OR: [
         { atividades: { some: { status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, tecnicoId: null } } },
+        // Técnico inativo ou demitido: ninguém vai atender até trocar
+        { atividades: { some: { status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, tecnico: { ativo: false } } } },
         { atividades: { none: { status: { not: "CANCELADA" } } } },
       ],
       // PMOC B-1: a OS do cronograma do PMOC só conta do mês corrente para trás (a do mês e as atrasadas)

@@ -19,7 +19,7 @@ import {
 import { LABELS_GRAVIDADE, ROTULO_GERAL, contarOcorrencias, resumoDasOcorrencias, textoDaSituacao, type GravidadeOcorrencia } from "@/lib/pmoc-ocorrencias";
 import { chaveDiaBR } from "@/lib/fuso";
 import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, linhasDosParametros, situacaoLaudo, textoSituacaoLaudo, type ParametrosLaudo, type ResultadoLaudo } from "@/lib/pmoc-laudos";
-import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type ExecucaoClassificada, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
+import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type ExecucaoClassificada, type SituacaoExecucao, textoDaExecucao } from "@/lib/pmoc-cumprimento";
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj, formatarDataHora } from "@/lib/utils";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import type { EmpresaTimbre } from "@/lib/orcamentos/proposta";
@@ -74,7 +74,7 @@ export interface OcorrenciaDoDocumento {
   /** "AAAA-MM-DD" */
   data: string; criadoEm?: string;
   /** null = geral da unidade */
-  equipamento: Pick<EquipamentoDoDocumento, "patrimonio" | "nome" | "marca" | "modelo"> | null;
+  equipamento: (Pick<EquipamentoDoDocumento, "patrimonio" | "nome" | "marca" | "modelo"> & { unidadeId?: string }) | null;
   descricao: string; gravidade: string; situacao: string; resolvidaEm: string | null; resolucao: string | null;
   /** PMOC C4: o número da OS de origem (onde foi encontrada; sem ela, a OS corretiva). Ausente = registrada à mão */
   os?: string | null;
@@ -83,7 +83,7 @@ export interface OcorrenciaDoDocumento {
 }
 /** O último laudo da qualidade do ar de um local do plano (null = nenhum registrado) */
 export interface LaudoDoDocumento {
-  local: string;
+  local: string; unidadeId?: string;
   laudo: { dataColeta: string; laboratorio: string; validade: string; resultado: string; observacao: string | null; parametros?: ParametrosLaudo | null } | null;
 }
 /** O RT do plano no formato das trocas */
@@ -105,9 +105,11 @@ export interface DadosDocumento {
   };
   /** `endereco` (numa linha) e `contato` (telefone e e-mail): o proprietário, locatário ou preposto da Portaria 3.523, Anexo I, item 2 */
   cliente: { nome: string; nomeFantasia: string | null; cpfCnpj: string | null; endereco?: string | null; contato?: string | null };
-  unidade: { nome: string; telefone?: string | null; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
+  unidade: { id?: string; nome: string; telefone?: string | null; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
   /** Todos os locais cobertos, o do plano primeiro, com o endereço (ausente ou um só = vale `unidade`) */
   locais?: DadosDocumento["unidade"][];
+  /** Só um dos locais do plano (lib/pmoc-local); ausente = o plano inteiro */
+  recorte?: { local: string; total: number };
   equipamentos: EquipamentoDoDocumento[];
   /** O que saiu do plano e tem manutenção registrada nele: continua no registro com a TAG e o nome */
   retirados?: EquipamentoDoDocumento[];
@@ -392,6 +394,11 @@ export function textoTecnico(descricao: string | null | undefined, padraoEmpresa
 const aplicaSe = (item: ItemCronograma, nomes: ItemDoDocumento | undefined) =>
   item.equipamentoId ? nomes?.equipamentoRotulo || "Um equipamento" : item.tipoEquipamentoId ? nomes?.tipoEquipamentoNome || "Um tipo de equipamento" : "Todos os equipamentos";
 
+/** "Unidade Norte, 1 dos 5 locais do plano" (vazio = o plano inteiro) */
+export const campoDoRecorte = (d: Pick<DadosDocumento, "recorte">): CampoDoc[] => (d.recorte ? [{ rotulo: "Abrangência", valor: `${d.recorte.local}, 1 dos ${d.recorte.total} locais do plano` }] : []);
+/** O nome do plano no arquivo, com o local quando é o documento dele */
+export const nomeComLocal = (d: Pick<DadosDocumento, "pmoc" | "recorte">) => (d.recorte ? `${d.pmoc.nome} - ${d.recorte.local}` : d.pmoc.nome);
+
 /** Nome de arquivo do documento, sem caracteres que o sistema de arquivos recusa */
 export function nomeArquivoDocumento(nome: string): string {
   const limpo = nome.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
@@ -475,7 +482,7 @@ export function montarCumprimento(d: DadosDocumento, nomeDoServico: (cronogramaI
     execucoes: registroDasExecucoes(d, c.execucoes, nomeDoServico),
     pendencias: c.pendencias.map((x) => ({
       data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), servico: nomeDoServico(x.cronogramaId), os: x.osNumero ?? "—",
-      situacao: x.situacao === "NAO_REALIZADA" ? `${ROTULO_SITUACAO.NAO_REALIZADA}: ${motivoNaoRealizada(x)}` : ROTULO_SITUACAO[x.situacao],
+      situacao: textoDaExecucao(x),
       osHref: hrefDaOs(d, x.osId),
     })),
   };
@@ -660,6 +667,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
       { grupo: "Plano", campos: [
         // DOC-81: a vigência uma vez só (a linha "Situação" repetia a data de fim)
         { rotulo: "Vigência", valor: vigencia },
+        ...campoDoRecorte(d),
         { rotulo: "Equipamentos cobertos", valor: String(ativos.length) },
         { rotulo: "Empresa responsável", valor: d.empresa.nome },
       ] },
@@ -686,7 +694,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     laudos: linhasDosLaudos(d),
     ambientes: montarAmbientes(d.ambientes, ativos),
     geradoEm: dataBR(chaveDiaBR(d.geradoEm)),
-    nomeArquivo: nomeArquivoDocumento(d.pmoc.nome),
+    nomeArquivo: nomeArquivoDocumento(nomeComLocal(d)),
   };
 }
 
