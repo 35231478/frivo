@@ -164,7 +164,7 @@ export async function materiaisDosProdutosAvulsos(tx: Tx, empresaId: string, osI
   const kits = await kitsDosProdutos(empresaId, ids, tx);
   const custos = await custosMedios(empresaId, [...ids, ...[...kits.values()].flatMap((k) => k.itens.map((c) => c.produtoId))], tx);
   const custo = (id: string) => custos.get(id) ?? null;
-  const linhas = comQuantidade.flatMap((i) => {
+  const linhas = comQuantidade.flatMap((i): Prisma.OsMaterialCreateManyInput[] => {
     const kit = kits.get(i.produtoId), produto = produtos.get(i.produtoId);
     // Kit de produtos: o físico são os itens dele, um material para cada
     if (kit) return kit.itens.filter((c) => c.controlaEstoque).flatMap((c, ordem) => {
