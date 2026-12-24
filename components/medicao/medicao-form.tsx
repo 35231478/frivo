@@ -24,6 +24,7 @@ import { anoBR, mesBR } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ClienteOpt {
   id: string;
@@ -112,7 +113,7 @@ export function MedicaoForm({
   // Preço da tabela do cliente: travado, como no orçamento; "Alterar preço de tabela" libera (lib/precos/trava-tabela)
   const podeAlterarPrecoTabela = usePermissoes().pode("orcamentos", "alterarPrecoTabela");
   const [erro, setErro] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // Como no orçamento: ao abrir uma medição salva (ou trocar de cliente), os itens da tabela do cliente ficam
   // marcados (o item novo recebe o preço da tabela; o já gravado mantém o seu); sem tabela, destravam
   const [motivoPrecoTabela, setMotivoPrecoTabela] = useState("");
@@ -214,7 +215,7 @@ export function MedicaoForm({
       ...(inicial?.versao && { versao: inicial.versao }),
     };
 
-    setSalvando(true);
+    if (!comecar()) return;
     try {
       const url = mode === "novo" ? "/api/medicoes" : `/api/medicoes/${inicial!.id}`;
       const method = mode === "novo" ? "POST" : "PUT";
@@ -226,12 +227,13 @@ export function MedicaoForm({
         return;
       }
       const saved = await res.json();
+      vaiSair();
       router.push(`/financeiro/faturas/${saved.id}`);
       router.refresh();
     } catch {
       setErro("Sem conexão. Tente de novo.");
     } finally {
-      setSalvando(false);
+      terminar();
     }
   }
 

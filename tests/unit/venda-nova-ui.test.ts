@@ -386,12 +386,15 @@ describe("lote 2: número, itens, desconto, frete e rodapé", () => {
   });
   it("registro antigo com um desconto em cada grupo: abrir e salvar não muda; outro desconto vale para os dois", async () => {
     respostas["PUT /api/orcamentos/o9"] = { status: 200, corpo: { id: "o9" } };
-    await montar({ mode: "editar", venda: VENDA, inicial: { id: "o9", nome: "X", clienteId: "c1", tipo: "COMUM", issAliquota: 0, ordensServicoIds: [], descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 5, tipoDescontoProdutos: "VALOR",
+    const abrir = () => montar({ mode: "editar", venda: VENDA, inicial: { id: "o9", nome: "X", clienteId: "c1", tipo: "COMUM", issAliquota: 0, ordensServicoIds: [], descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 5, tipoDescontoProdutos: "VALOR",
       servicos: [{ id: "a", descricao: "Limpeza", quantidade: 1, valorUnitario: 500, valorTotal: 500 }], produtos: [{ id: "b", descricao: "Filtro", quantidade: 1, valorUnitario: 100, valorTotal: 100 }] } });
+    await abrir();
     expect($("[data-descontos-diferentes]")).not.toBeNull();
     await salvar();
     const put = () => chamadas.filter((c) => c.metodo === "PUT").at(-1)!.corpo;
     expect(put()).toMatchObject({ descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 5, tipoDescontoProdutos: "VALOR" });
+    // Salvo, a tela sai: a segunda mudança é numa abertura nova
+    act(() => root.unmount()); caixa.remove(); await abrir();
     await clicar($("[data-desconto-tipo=PERCENTUAL]"));
     await digitar($("[data-desconto-valor]"), "20");
     await salvar();
@@ -407,6 +410,7 @@ describe("lote 2: número, itens, desconto, frete e rodapé", () => {
     expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual(["salvar-emitir", "salvar-outra", "salvar-imprimir"]);
     await clicar($("[data-item=salvar-imprimir]")); await esperar();
     expect(foiPara.at(-1)).toBe("/orcamento/tok1/imprimir");
+    act(() => root.unmount()); caixa.remove(); await avulsa(); await adicionarServico();
     await clicar($("[data-salvar-mais]")); await clicar($("[data-item=salvar-outra]")); await esperar();
     expect(foiPara.at(-1)).toBe("/orcamentos/novo?venda=avulsa");
   });

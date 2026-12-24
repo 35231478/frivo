@@ -42,6 +42,7 @@ import { resumoDosPrazos } from "@/lib/os/ficha/secoes";
 import { autorDoRegistro } from "@/lib/os/quem-abriu";
 import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 /**
  * As abas fora da Geral (e o "Previsto e executado", recolhido) vêm em arquivos à parte, baixados quando a aba abre
@@ -103,7 +104,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const [abrirRelatorios, setAbrirRelatorios] = useState(abaInicial === "relatorios" ? 1 : 0);
   const [versaoNaoLidas, setVersaoNaoLidas] = useState(0);
   const naoLidas = useNaoLidasDaOs(initialOs.id, versaoNaoLidas);
-  const [gerandoMedicao, setGerandoMedicao] = useState(false);
+  const { salvando: gerandoMedicao, comecar: comecarMedicao, terminar: terminarMedicao, vaiSair } = useSalvarUmaVez();
   const [abrirVisita, setAbrirVisita] = useState<{ id: string; vez: number } | null>(null);
   // O selo da aba Formulários: o que a página contou, e depois o que a aba trouxe
   const [formulariosQtd, setFormulariosQtd] = useState<number>(typeof os.formulariosQtd === "number" ? os.formulariosQtd : 0);
@@ -206,13 +207,14 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   }
 
   async function gerarMedicao() {
-    setGerandoMedicao(true); setErroAcao("");
+    if (!comecarMedicao()) return;
+    setErroAcao("");
     try {
       const res = await fetch(`/api/ordens/${os.id}/gerar-medicao`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
-      if (res.ok) router.push(`/financeiro/faturas/${data.id}`);
+      if (res.ok) { vaiSair(); router.push(`/financeiro/faturas/${data.id}`); }
       else setErroAcao(data.erro ?? "Não foi possível gerar a medição. Tente de novo.");
-    } catch { setErroAcao("Sem conexão. Tente de novo."); } finally { setGerandoMedicao(false); }
+    } catch { setErroAcao("Sem conexão. Tente de novo."); } finally { terminarMedicao(); }
   }
 
   function abrirConferir() {
