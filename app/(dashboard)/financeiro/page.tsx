@@ -92,8 +92,8 @@ export default async function FinanceiroDashboardPage() {
       );
       case "saldo": return <SecaoSaldo d={d as DadosBloco["saldo"]} verExtrato={podeVer("financeiro", "fluxoCaixa")} />;
       case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} menu={relatorios.fluxo} />;
-      // A barra abre a Visão de competência (a mesma soma) para quem a vê: Financeiro › Fluxo de caixa
-      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} naCompetencia={podeVer("financeiro", "fluxoCaixa")} menu={relatorios.vendas} />;
+      // Os números abrem a Relação de vendas (a mesma soma), com a permissão da seção: Financeiro › Contas a receber
+      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} menu={relatorios.vendas} />;
       default: return null;
     }
   }

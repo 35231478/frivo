@@ -9,12 +9,14 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { HREF_A_FATURAR } from "@/lib/orcamentos/ciclo";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import {
-  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, textoMaiorAtraso, textoOrigens,
+  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao,
   type ParteFinanceira,
 } from "@/lib/dashboard/visao-geral";
 import { ladoVisivel, type LadoPainel } from "@/lib/dashboard/preferencia-painel";
 import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-server";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { rotuloMes } from "@/lib/periodo";
+import { cn } from "@/lib/utils";
 
 /**
  * As seções da Visão geral (18/12). Os números são grandes e centrados, a cor fica só no valor (verde no que entra,
@@ -166,8 +168,29 @@ export function SecaoFluxo({ d, menu }: { d: DadosBloco["fluxo"]; menu?: ItemMen
   return <Painel id="fluxo" titulo="Fluxo de caixa diário" menu={menu}><GraficoFluxoPainel dias={d.dias} /></Painel>;
 }
 
-export function SecaoFaturamento({ d, naCompetencia = false, menu }: { d: DadosBloco["faturamento"]; naCompetencia?: boolean; menu?: ItemMenuPainel[] }) {
-  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`} menu={menu}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} naCompetencia={naCompetencia} /></Painel>;
+const mesDe = (dia: string) => rotuloMes(dia.slice(0, 7)).split(" ")[0];
+
+/** As vendas do mês até hoje contra as do mês anterior até o mesmo dia, em cima do gráfico do ano */
+export function SecaoFaturamento({ d, menu }: { d: DadosBloco["faturamento"]; menu?: ItemMenuPainel[] }) {
+  const variacao = textoVariacao(d.atual.valor, d.anterior.valor);
+  const abaixo = d.atual.valor < d.anterior.valor;
+  return (
+    <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`} menu={menu}>
+      <div className="mb-4 text-center" data-mes-contra-anterior>
+        <Link href={hrefVendasDoPeriodo(d.atual)} className="block hover:opacity-80" data-numero-painel="vendas-mes">
+          <Rs valor={d.atual.valor} className="block font-display text-[22px] font-medium text-ink" />
+          <span className="block text-xs text-ink-muted mt-1">{mesDe(d.atual.de)} até hoje</span>
+        </Link>
+        <p className="mt-1 text-xs text-ink-muted">
+          {variacao && <span className={cn("font-medium", variacao === "Igual" ? "text-ink" : abaixo ? "text-atrasado" : "text-ok")} data-variacao-vendas>{variacao} · </span>}
+          <Link href={hrefVendasDoPeriodo(d.anterior)} className="hover:underline" data-numero-painel="vendas-mes-anterior">
+            {mesDe(d.anterior.de)} até o dia {Number(d.anterior.ate.slice(8))}: <Rs valor={d.anterior.valor} />
+          </Link>
+        </p>
+      </div>
+      <GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} />
+    </Painel>
+  );
 }
 
 export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; className?: string }) {

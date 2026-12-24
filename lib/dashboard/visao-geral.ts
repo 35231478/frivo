@@ -5,6 +5,7 @@
  */
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { LISTA_PAGAR, LISTA_RECEBER, hrefLista, type ParamsLista } from "@/lib/financeiro/painel-links";
+import { hrefRelacaoVendas } from "@/lib/financeiro/vendas-detalhe";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 
 /** As três partes de A receber e de A pagar, como no Conta Azul */
@@ -25,14 +26,37 @@ export const FILTRO_PARTE: Record<ParteFinanceira, ParamsLista> = {
 export const hrefReceber = (parte: ParteFinanceira) => hrefLista(LISTA_RECEBER, FILTRO_PARTE[parte]);
 export const hrefPagar = (parte: ParteFinanceira) => hrefLista(LISTA_PAGAR, FILTRO_PARTE[parte]);
 
+/* ───────── Gráfico de vendas ───────── */
+
 /**
- * O que a barra de um mês ("AAAA-MM") do Gráfico de vendas abre. O gráfico soma pela data da venda (a competência), e
- * a Visão de competência nas receitas soma igual: a barra e a lista dão o mesmo total (prova de 22/12: dezembro 74.235,80
- * no gráfico abria a lista pelo vencimento, com 52.115,80). Quem não vê a competência (Financeiro › Fluxo de caixa)
- * segue na lista de contas a receber do mês.
+ * O que a barra de um mês ("AAAA-MM") e os totais do Gráfico de vendas abrem: a Relação de vendas do mesmo período, que
+ * soma as mesmas contas. Antes a barra abria a Visão de competência, que soma também os juros e as multas recebidos e o
+ * saldo renegociado: com doze meses de dados, dezembro dava 1.228.340,48 no gráfico e 1.230.123,48 na lista.
  */
-export const hrefFaturamentoMes = (mes: string, naCompetencia = false) =>
-  naCompetencia ? `/financeiro/competencia?${new URLSearchParams({ mes, card: "RECEITAS" })}` : hrefLista(LISTA_RECEBER, { mes, card: "TOTAL" });
+export const hrefFaturamentoMes = (mes: string) => hrefRelacaoVendas({ mes });
+export const hrefVendasDoPeriodo = (p: { de: string; ate: string }) => hrefRelacaoVendas({ de: p.de, ate: p.ate });
+
+/**
+ * O mês de hoje, até hoje, e o anterior até o mesmo dia ("AAAA-MM-DD"). O mês anterior mais curto vai até o último dia
+ * dele (31 de março compara com fevereiro inteiro); em janeiro, o anterior é dezembro do outro ano.
+ */
+export function mesContraAnterior(hoje: string): { atual: { de: string; ate: string }; anterior: { de: string; ate: string } } {
+  const [ano, mes, dia] = hoje.split("-").map(Number);
+  const ultimo = new Date(Date.UTC(ano, mes - 1, 0));
+  const anterior = ultimo.toISOString().slice(0, 7);
+  return {
+    atual: { de: `${hoje.slice(0, 7)}-01`, ate: hoje },
+    anterior: { de: `${anterior}-01`, ate: `${anterior}-${String(Math.min(dia, ultimo.getUTCDate())).padStart(2, "0")}` },
+  };
+}
+
+/** "8,3% acima", "8,3% abaixo" ou "Igual"; sem venda no anterior não há porcentagem */
+export function textoVariacao(atual: number, anterior: number): string | null {
+  if (anterior <= 0) return null;
+  const v = Math.round(((atual - anterior) / anterior) * 1000) / 10;
+  if (v === 0) return "Igual";
+  return `${Math.abs(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% ${v > 0 ? "acima" : "abaixo"}`;
+}
 
 /* ───────── Precisa da sua atenção (Painel operacional) ───────── */
 

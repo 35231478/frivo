@@ -15,7 +15,7 @@ import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import type { AtividadePainel } from "@/lib/dashboard/operacao-dia";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
-import { vendasNoPeriodo } from "@/lib/financeiro/vendas-periodo-server";
+import { valoresDasVendas } from "@/lib/financeiro/vendas-relatorios-server";
 import { resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
@@ -29,7 +29,7 @@ import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/de
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
-import { FILTRO_PARTE, hrefLancamentosSemConta, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
+import { FILTRO_PARTE, hrefLancamentosSemConta, mesContraAnterior, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
 import { FONTES_VENCIMENTOS, type BlocoId, type FonteVencimento } from "@/lib/dashboard/blocos";
 import { dadosOsDoDia } from "@/lib/dashboard/dados";
 import { totalAFaturar } from "@/lib/financeiro/a-faturar";
@@ -170,16 +170,24 @@ export async function dadosFluxo(empresaId: string, agora = new Date()): Promise
 
 /**
  * As VENDAS de cada mês do ano corrente (o "Gráfico de vendas" da Visão geral do Conta Azul; o "vendas por mês" do
- * Edione): as contas a receber pela data da venda, a competência (a mesma data da DRE); a conta sem competência vale
- * pelo vencimento. A conta é a da Visão de competência (lib/financeiro/vendas-periodo-server): o parcelado inteiro no
- * dia do lançamento, sem as canceladas e sem a renegociação (vale a cobrança original).
- * Antes o gráfico somava pelo mês do VENCIMENTO, que é a cobrança, não a venda.
+ * Edione), pela data da venda (a competência), e o mês corrente contra o anterior até o mesmo dia. A conta é a da
+ * Relação de vendas, que cada número abre: o parcelado inteiro no dia do lançamento, pelo valor da nota (o imposto
+ * retido na fonte conta), sem as canceladas e sem a renegociação (vale a cobrança original).
+ * Em janeiro, busca também dezembro: o gráfico é do ano, a comparação é com o mês anterior.
  */
 export async function dadosFaturamento(empresaId: string, agora = new Date()) {
-  const ano = hojeBR(agora).slice(0, 4);
+  const hoje = hojeBR(agora), ano = hoje.slice(0, 4);
+  const comparacao = mesContraAnterior(hoje);
+  const de = comparacao.anterior.de < `${ano}-01-01` ? comparacao.anterior.de : `${ano}-01-01`;
+  const vendas = (await valoresDasVendas(empresaId, { de, ate: `${ano}-12-31` }, agora)).map((v) => ({ dia: v.dia, centavos: Math.round(v.valor * 100) }));
+  const somar = (p: { de: string; ate: string }) => vendas.reduce((t, v) => (v.dia >= p.de && v.dia <= p.ate ? t + v.centavos : t), 0) / 100;
   const meses = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`);
-  const valores = await Promise.all(meses.map((mes) => vendasNoPeriodo(empresaId, lerPeriodo({ mes }, agora))));
-  return { ano: Number(ano), mesAtual: hojeBR(agora).slice(0, 7), meses: meses.map((mes, i) => ({ mes, valor: valores[i] })) };
+  return {
+    ano: Number(ano), mesAtual: hoje.slice(0, 7),
+    meses: meses.map((mes) => ({ mes, valor: somar({ de: `${mes}-01`, ate: `${mes}-31` }) })),
+    atual: { ...comparacao.atual, valor: somar(comparacao.atual) },
+    anterior: { ...comparacao.anterior, valor: somar(comparacao.anterior) },
+  };
 }
 
 /* ───────── Equipe hoje ───────── */

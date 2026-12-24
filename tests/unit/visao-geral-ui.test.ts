@@ -24,7 +24,7 @@ import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/g
 import { NovoRegistro } from "@/components/dashboard/novo-registro";
 import { DestaqueImplantacao } from "@/components/dashboard/destaque-implantacao";
 import {
-  alternarOcultos, COOKIE_OCULTAR_VALORES, FILTRO_PARTE, hrefPagar, hrefReceber, textoMaiorAtraso, textoOrigens,
+  alternarOcultos, COOKIE_OCULTAR_VALORES, FILTRO_PARTE, hrefPagar, hrefReceber, mesContraAnterior, textoMaiorAtraso, textoOrigens, textoVariacao,
   valoresOcultos, VALOR_OCULTO,
 } from "@/lib/dashboard/visao-geral";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
@@ -304,7 +304,31 @@ describe("Faturamento", () => {
     const meses = Array.from({ length: 12 }, (_, i) => ({ mes: `2026-${String(i + 1).padStart(2, "0")}`, valor: i < 6 ? 0 : 30000 + i * 1000 }));
     render(createElement(GraficoFaturamento, { meses, mesAtual: "2026-12" }));
     expect(caixa.querySelectorAll("[data-mes-painel]")).toHaveLength(12);
-    expect(href('[data-mes-painel="2026-07"]')).toBe("/financeiro/contas-receber?mes=2026-07&card=TOTAL");
+    expect(href('[data-mes-painel="2026-07"]')).toBe("/financeiro/relatorios/vendas-relacao?mes=2026-07");
+  });
+
+  it("o mês até hoje contra o anterior até o mesmo dia, cada valor com a lista dele", () => {
+    const d = (atual: number, anterior: number) => ({
+      ano: 2027, mesAtual: "2027-01", meses: [],
+      atual: { de: "2027-01-01", ate: "2027-01-24", valor: atual }, anterior: { de: "2026-12-01", ate: "2026-12-24", valor: anterior },
+    });
+    render(createElement(SecaoFaturamento, { d: d(1100, 1000) } as any));
+    expect(txt($("[data-mes-contra-anterior]"))).toMatch(/1\.100,00.*Janeiro até hoje.*10% acima · Dezembro até o dia 24 ?:.*1\.000,00/);
+    expect(href('[data-numero-painel="vendas-mes"]')).toBe("/financeiro/relatorios/vendas-relacao?de=2027-01-01&ate=2027-01-24");
+    expect(href('[data-numero-painel="vendas-mes-anterior"]')).toBe("/financeiro/relatorios/vendas-relacao?de=2026-12-01&ate=2026-12-24");
+    render(createElement(SecaoFaturamento, { d: d(500, 1000) } as any));
+    expect(txt($("[data-variacao-vendas]"))).toContain("50% abaixo");
+    // A empresa que começou ontem: sem venda no mês anterior, sem porcentagem
+    render(createElement(SecaoFaturamento, { d: d(500, 0) } as any));
+    expect(caixa.querySelector("[data-variacao-vendas]")).toBeNull();
+  });
+
+  it("os dias comparados: o mês anterior mais curto, o dia 1º do mês e o do ano", () => {
+    expect(mesContraAnterior("2026-12-24")).toEqual({ atual: { de: "2026-12-01", ate: "2026-12-24" }, anterior: { de: "2026-11-01", ate: "2026-11-24" } });
+    expect(mesContraAnterior("2026-03-31").anterior).toEqual({ de: "2026-02-01", ate: "2026-02-28" });
+    expect(mesContraAnterior("2028-03-30").anterior).toEqual({ de: "2028-02-01", ate: "2028-02-29" });
+    expect(mesContraAnterior("2027-01-01")).toEqual({ atual: { de: "2027-01-01", ate: "2027-01-01" }, anterior: { de: "2026-12-01", ate: "2026-12-01" } });
+    expect([textoVariacao(1000, 1000), textoVariacao(1083, 1000), textoVariacao(0, 1000), textoVariacao(5, 0)]).toEqual(["Igual", "8,3% acima", "100% abaixo", null]);
   });
 });
 
@@ -426,7 +450,8 @@ describe("Topo", () => {
   });
 
   it("o título do gráfico de vendas fica só com o nome e o ⋮; a Nova fatura vai no menu, só para quem pode faturar", () => {
-    const d = { ano: 2026, mesAtual: 12, meses: [] } as any;
+    const zero = { de: "2026-12-01", ate: "2026-12-18", valor: 0 };
+    const d = { ano: 2026, mesAtual: "2026-12", meses: [], atual: zero, anterior: zero } as any;
     render(createElement(SecaoFaturamento, { d, menu: [{ id: "nova-fatura", rotulo: "Nova fatura", href: "/financeiro/faturas/nova" }] } as any));
     expect($('[data-link-secao="faturamento"]')).toBeNull();
     expect(txt(caixa)).not.toContain("Nova fatura");
