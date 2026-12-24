@@ -44,7 +44,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
   const depois = async () => { await carregar(); router.refresh(); };
 
   const envio = useEnvioAnexos({
-    url: base, preparar: { imagemPrecisaAbrir: true }, vagas: { restam: MAX - (anexos?.length ?? 0), maximo: MAX },
+    url: base, preparar: { imagemPrecisaAbrir: true, fotoLeve: true }, vagas: { restam: MAX - (anexos?.length ?? 0), maximo: MAX },
     aoEnviar: () => {}, aoTerminar: (n) => { if (n) void depois(); },
   });
   function enviar(e: React.ChangeEvent<HTMLInputElement>) {

@@ -18,7 +18,17 @@ export interface OpcoesPreparar {
   limite?: number;
   /** A imagem precisa abrir (galeria, relatório, documento do cliente): a HEIC que o navegador não abre é recusada */
   imagemPrecisaAbrir?: boolean;
+  /**
+   * A foto serve para ver na tela e no papel, não para guardar o original: vai reduzida mesmo quando cabe no envio. A do
+   * celular (2 a 4 MB) levava meio minuto no 3G, e o cliente baixava o mesmo peso ao abrir o link
+   */
+  fotoLeve?: boolean;
 }
+
+/** Foto até isto vai como está */
+const FOTO_JA_LEVE = 600 * 1024;
+/** Lado maior e qualidade da foto leve: legível impressa em meia página */
+const FOTO_LEVE = [1600, 0.8] as const;
 
 /** A foto reduzida para caber num envio continua legível para imprimir */
 const FOTO_ANEXO = [[2560, 0.85], [2048, 0.8], [1600, 0.75]] as const;
@@ -49,6 +59,14 @@ export async function prepararArquivo(f: File, op: OpcoesPreparar = {}): Promise
     } catch {
       if (tipo === "image/heic" && (op.imagemPrecisaAbrir || f.size > limite)) return { ok: false, erro: MSG_HEIC_NAO_ABRE };
     }
+  }
+  // PNG fica: costuma ser desenho ou print, que o JPEG borra
+  if (op.fotoLeve && (tipo === "image/jpeg" || tipo === "image/webp") && f.size > FOTO_JA_LEVE && f.size <= limite) {
+    try {
+      const { dataUrlParaArquivo, reduzirImagem } = await import("@/lib/imagem-cliente");
+      const { imagem } = await reduzirImagem(f, ...FOTO_LEVE);
+      if (imagem.bytes < f.size) return { ok: true, arquivo: dataUrlParaArquivo(imagem.dataUrl, nomeJpg(f.name)) };
+    } catch { /* o navegador não abriu: segue como veio */ }
   }
   if (f.size > limite) {
     return { ok: false, erro: limite === LIMITE_ENVIO_ANEXO ? msgArquivoGrande(f.size) : `Arquivo de ${(f.size / 1024 / 1024).toFixed(1).replace(".", ",")} MB: o limite é ${MB(limite)}. Reduza o arquivo e envie de novo.` };
