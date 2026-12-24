@@ -7,6 +7,7 @@
  *
  * Regra pura: a tela, a rota e os testes.
  */
+import { deLocalBR } from "@/lib/fuso";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { z } from "zod";
 
@@ -57,6 +58,8 @@ export const extrasDocumentoSchema = z.array(z.object({
   valor: z.union([z.string(), z.number()]).optional().nullable(),
   contaPagarId: z.string().max(40).optional().nullable(),
   dataInicioValidade: z.string().max(40).optional().nullable(),
+  infracaoEm: z.string().max(40).optional().nullable(),
+  condutorId: z.string().max(40).optional().nullable(),
 }).passthrough()).max(50).catch([]);
 
 /**
@@ -69,6 +72,14 @@ export function extrasDoDocumento(
   const valor = tipoTemDespesa(tipo) ? lerValorDespesa(extra?.valor) : null;
   const conta = extra?.contaPagarId && contasDoVeiculo.has(extra.contaPagarId) ? extra.contaPagarId : null;
   return { valor, contaPagarId: conta, dataInicioValidade: tipoTemDespesa(tipo) ? diaOuNada(extra?.dataInicioValidade) : null };
+}
+
+/** A multa: só no tipo OUTRO. Sem a hora, vale o meio-dia (a data não muda de dia); sem a data, não há infração nem condutor */
+export function multaDoDocumento(tipo: string, extra: { infracaoEm?: string | null; condutorId?: string | null } | undefined): { infracaoEm: Date | null; condutorId: string | null } {
+  const v = (tipo === "OUTRO" && extra?.infracaoEm) || "";
+  const quando = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(v) ? deLocalBR(v.length === 10 ? `${v}T12:00` : v) : null;
+  const vale = !!quando && !Number.isNaN(quando.getTime());
+  return { infracaoEm: vale ? quando : null, condutorId: (vale && extra?.condutorId) || null };
 }
 
 /** A descrição da conta com o veículo: "Troca de óleo · veículo ABC1D23 Strada" (documentos e manutenções) */

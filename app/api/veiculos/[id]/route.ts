@@ -5,7 +5,8 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { validarDocumentoDataUrl, validarFotos } from "@/lib/anexos-server";
 import { veiculoSchema } from "@/lib/validations";
-import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
+import { multaDoDocumento } from "@/lib/veiculos/despesas";
+import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { organizarFotosVeiculo } from "@/lib/veiculo-fotos";
 import { ehTecnicoPuro } from "@/lib/tecnico/modo";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -98,6 +99,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
   // Despesa do documento (PR 6): o valor e a conta a pagar já gerada (só uma conta que já era deste veículo)
   const extras = extrasDocumentoSchema.parse(comAContaJaGerada((Array.isArray(body?.documentos) ? body.documentos : []) as DocumentoDoVeiculo[], existente.documentos));
+  try {
+    await validarRefsEmpresa("tecnico", extras.map((e) => e.condutorId), empresaId, "Condutor");
+  } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   const contasDoVeiculo = await contasDosDocumentos(id);
   // Frente primeiro (capa), depois traseira, laterais e outros
   const { fotos, fotosRotulos } = organizarFotosVeiculo(fotosValidadas.fotos, rotulosBrutos);
@@ -134,6 +138,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
           arquivoUrl: d.arquivoUrl,
           dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null,
           ...extrasDoDocumento(d.tipo, extras[i], new Set(contasDoVeiculo.keys())),
+          ...multaDoDocumento(d.tipo, extras[i]),
         })),
       } }),
     },
