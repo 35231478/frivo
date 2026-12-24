@@ -15,6 +15,7 @@
 
 import { PDFDocument } from "pdf-lib";
 import { C, MARGEM, type Desenho } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { embutirFoto } from "@/lib/pdf/imagem";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
@@ -92,14 +93,14 @@ function blocoDependentes(d: Desenho, dependentes: DependenteFicha[]) {
   );
 }
 
-async function desenharFicha(dados: DadosFicha): Promise<{ bytes: Uint8Array; paginas: number }> {
+async function folhasDaFicha(dados: DadosFicha, ajustes: AjustesFolhas) {
   const doc = await PDFDocument.create();
   doc.setTitle(`Ficha de admissão · ${dados.colaborador.nome}`);
   doc.setAuthor(dados.empresa.nome);
   doc.setSubject("Ficha de Admissão (eSocial S-2200)");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
 
-  const padrao = await documentoPadrao(doc, dados.empresa, `Ficha de admissão de ${dados.colaborador.nome}`, dados.geradoEm), { d } = padrao;
+  const padrao = await documentoPadrao(doc, dados.empresa, `Ficha de admissão de ${dados.colaborador.nome}`, dados.geradoEm, ajustes), { d } = padrao;
   d.novaPagina();
   timbre(padrao, "Ficha de admissão", { linhas: [["eSocial", "Evento S-2200"]] });
   d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
@@ -120,7 +121,11 @@ async function desenharFicha(dados: DadosFicha): Promise<{ bytes: Uint8Array; pa
   }
 
   d.rodapes(d.paginas.length);
-  return { bytes: await doc.save(), paginas: doc.getPageCount() };
+  return { d, salvar: async () => ({ bytes: await doc.save(), paginas: doc.getPageCount() }) };
+}
+
+async function desenharFicha(dados: DadosFicha): Promise<{ bytes: Uint8Array; paginas: number }> {
+  return comUltimaFolhaCheia((ajustes) => folhasDaFicha(dados, ajustes));
 }
 
 /** O nome do arquivo que o RH recebe — o contador arquiva por nome, então ele diz o que é. */
@@ -151,18 +156,14 @@ export interface DadosContratoPdf {
 }
 
 
-/**
- * O contrato como prova: o texto que a pessoa leu e aceitou, mais quem assinou, quando, de onde e
- * a foto tirada na hora. É este arquivo que responde "o que foi assinado?" dois anos depois.
- */
-export async function gerarContratoPdf(dados: DadosContratoPdf): Promise<ArquivoGerado & { paginas: number }> {
+async function folhasDoContrato(dados: DadosContratoPdf, ajustes: AjustesFolhas) {
   const doc = await PDFDocument.create();
   doc.setTitle(`Contrato assinado · ${dados.colaborador.nome}`);
   doc.setAuthor(dados.empresa.nome);
   doc.setSubject("Contrato de trabalho assinado eletronicamente");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
 
-  const padrao = await documentoPadrao(doc, dados.empresa, `Contrato de trabalho de ${dados.colaborador.nome}`, dados.geradoEm), { d } = padrao;
+  const padrao = await documentoPadrao(doc, dados.empresa, `Contrato de trabalho de ${dados.colaborador.nome}`, dados.geradoEm, ajustes), { d } = padrao;
   d.novaPagina();
   timbre(padrao, "Contrato de trabalho", { linhas: [["Situação", "Assinado"]] });
   d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
@@ -186,7 +187,7 @@ export async function gerarContratoPdf(dados: DadosContratoPdf): Promise<Arquivo
     d.escrever("Foto tirada na assinatura", MARGEM, d.y, { tamanho: 8.25, cor: C.apoio });
     d.y += 14;
     d.pagina.drawImage(selfie, { x: MARGEM, y: d.altura - d.y - alturaFoto, width: larguraFoto, height: alturaFoto });
-    d.y += alturaFoto + 12;
+    d.y += alturaFoto; d.espaco(12);
   }
   d.paragrafo(
     "Documento assinado eletronicamente pelo colaborador, por link próprio, com registro de data, hora e endereço de IP.",
@@ -194,9 +195,17 @@ export async function gerarContratoPdf(dados: DadosContratoPdf): Promise<Arquivo
   );
 
   d.rodapes(d.paginas.length);
-  return {
+  return { d, salvar: async () => ({
     bytes: await doc.save(),
     paginas: doc.getPageCount(),
     nomeArquivo: `Contrato assinado - ${dados.colaborador.nome}.pdf`.replace(/\s+/g, " "),
-  };
+  }) };
+}
+
+/**
+ * O contrato como prova: o texto que a pessoa leu e aceitou, mais quem assinou, quando, de onde e
+ * a foto tirada na hora. É este arquivo que responde "o que foi assinado?" dois anos depois.
+ */
+export async function gerarContratoPdf(dados: DadosContratoPdf): Promise<ArquivoGerado & { paginas: number }> {
+  return comUltimaFolhaCheia((ajustes) => folhasDoContrato(dados, ajustes));
 }
