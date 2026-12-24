@@ -135,7 +135,9 @@ describe("Dados da empresa", () => {
   it("com nota autorizada o CNPJ fica só leitura com o motivo; o regime só se muda em Dados fiscais", async () => {
     await abrir({ cnpjTravado: true });
     expect(campo("CNPJ")!.disabled).toBe(true); expect($("[data-cnpj-travado]")).toBeTruthy();
-    expect(txt($("[data-regime-tributario]"))).toMatch(/Simples.*Editar em Dados fiscais/);
+    expect(txt($("[data-regime-tributario]"))).toMatch(/Simples.*Optante MEI.*Editar em Dados fiscais/);
+    const mei = $<HTMLInputElement>("[data-optante-mei]")!;
+    expect([mei.checked, mei.disabled]).toEqual([false, true]);
   });
 
   it("sem o Fiscal, Buscar dados não mexe no CNAE", async () => {
