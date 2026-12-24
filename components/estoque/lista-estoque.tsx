@@ -143,9 +143,10 @@ function Corpo(props: ListaEstoqueProps) {
             semProduto ? (
               <PrimeiraVez
                 frase="Nenhum produto no estoque."
-                texto={<>Entram aqui os produtos que controlam estoque, do cadastro em {props.hrefCadastro
-                  ? <Link prefetch={false} href={props.hrefCadastro} className="font-semibold text-primary-600 hover:underline" data-link-cadastro-produtos>Estoque › Produtos</Link>
-                  : "Estoque › Produtos"}.</>}
+                texto={props.hrefCadastro
+                  ? <>Entram aqui os produtos que controlam estoque, do cadastro em <Link prefetch={false} href={props.hrefCadastro} className="font-semibold text-primary-600 hover:underline" data-link-cadastro-produtos>Estoque › Produtos</Link>.</>
+                  // Sem a permissão do cadastro, a tela de Produtos responde Sem permissão: diz quem cadastra
+                  : "O cadastro de produtos é de quem tem acesso a Configurações."}
                 // A empresa sem produto ganha o caminho direto para o primeiro cadastro
                 acao={props.podeCadastrar && <AcaoVazio rotulo="Novo produto" href="/estoque/produtos?novo=1" data-cadastrar-produto />}
               />
@@ -173,7 +174,7 @@ function Corpo(props: ListaEstoqueProps) {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2 min-w-0">
                           {codigo != null && <span className={cn(PLANILHA.codigo, "shrink-0 text-ink-muted")} data-codigo-cartao>{codigo}</span>}
-                          <Link prefetch={false} href={`/estoque/${p.id}`} className="font-semibold text-ink hover:text-primary-600 truncate" title={p.nome}>{p.nome}</Link>
+                          <Link prefetch={false} href={`/estoque/${p.id}`} className="font-semibold text-ink hover:text-primary-600 min-w-0 break-words line-clamp-2" title={p.nome}>{p.nome}</Link>
                           {!p.ativo && <Inativo />}
                         </div>
                         {saldo ? (
