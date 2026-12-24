@@ -208,10 +208,10 @@ function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Ac
             <Receipt className="w-4 h-4" /> Emitir recibo
           </a>
         )}
-        {/* Aprovar pagamento: até a decisão, os dois botões ficam no lugar do Informar pagamento */}
+        {/* Aprovar pagamento: até a decisão, os dois ficam no lugar do Informar pagamento (no celular, o Recusar fica no Mais) */}
         {aberta && acoes.semAprovacao && acoes.podeDecidir && !d.aprovacao?.lancadaPorMim && (
           <>
-            {!acoes.naoRecusar && <Button variant="secondary" onClick={() => acoes.abrir("recusar")} data-detalhes-recusar>Recusar</Button>}
+            {!acoes.naoRecusar && <Button variant="secondary" onClick={() => acoes.abrir("recusar")} className="hidden sm:inline-flex" data-detalhes-recusar>Recusar</Button>}
             <Button onClick={() => void acoes.aprovar()} loading={acoes.agendando} data-detalhes-aprovar><ShieldCheck className="w-4 h-4" /> Aprovar</Button>
           </>
         )}
