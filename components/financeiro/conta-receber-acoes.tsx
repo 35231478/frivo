@@ -39,6 +39,7 @@ import {
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { CompletarCliente } from "@/components/clientes/completar-cliente";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
+import { boletoComAtraso, MSG_VENCIMENTO_SEM_AVISO, MSG_VENCIMENTO_TIRA_ENCARGOS } from "@/lib/financeiro/boleto-vencido";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
 import { boletoAindaVale, cancelarBoletoAntes, MSG_BOLETO_AO_RECEBER } from "@/lib/financeiro/boleto-ao-receber";
@@ -1500,6 +1501,8 @@ export function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes
           <FormField label="Novo vencimento" hint="O banco muda o mesmo boleto. A linha digitável pode mudar.">
             <InputData value={novoVenc} onChange={(v) => setNovoVenc(v)} />
           </FormField>
+          {boletoComAtraso(conta.boletoVencimento) && <p className="text-sm text-ink" data-aviso-encargos>{MSG_VENCIMENTO_TIRA_ENCARGOS}</p>}
+          <p className="text-sm text-ink-muted" data-aviso-cliente>{MSG_VENCIMENTO_SEM_AVISO}</p>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => { setNovoVenc(null); setErroVenc(""); }} disabled={alterando}>Voltar</Button>
             <Button loading={alterando} onClick={alterarVencimento} data-salvar-vencimento>Salvar no banco</Button>
