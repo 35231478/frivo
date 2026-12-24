@@ -33,6 +33,7 @@ import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { contarAndamento, detalhesDaOs, PRIORIDADE_DESTAQUE, resumoEquipamentos } from "@/lib/tecnico/topo-os";
 import { MSG_CONCLUIDA, faixaSomenteLeitura, type OrigemConclusao } from "@/lib/tecnico/somente-leitura";
 import { MSG_EXECUCAO_SEM_PERMISSAO, MSG_PASSOU_PARA_OUTRO, rotuloConferir, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
+import { MSG_OS_NAO_INICIA } from "@/lib/tecnico/assinatura-pendente";
 import type { SituacaoAndamento } from "@/lib/tecnico/andamento";
 import { textoAgendadaPara } from "@/lib/tecnico/aviso-cliente";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -436,6 +437,8 @@ function BotaoPrincipal({ acao, tocando, proximo, onAcao }: { acao: AcaoOs; toca
     case "consulta":
       // Só OS › Visualizar: nenhum botão que a fila não conseguiria enviar; a linha diz o porquê
       return <p className="min-h-[60px] px-2 inline-flex w-full items-center justify-center text-center text-sm text-ink-muted" data-acao-principal="consulta">{MSG_EXECUCAO_SEM_PERMISSAO}</p>;
+    case "assinatura-pendente":
+      return <p className="min-h-[60px] px-2 inline-flex w-full items-center justify-center text-center text-sm text-ink-muted" data-acao-principal="assinatura-pendente">{MSG_OS_NAO_INICIA}</p>;
     case "aguardando-pedido":
       return <button type="button" disabled data-acao-principal="aguardando-pedido" className={cn(BOTAO, "bg-surface-linha text-ink-muted")}><Hourglass className="w-6 h-6" aria-hidden /> Aguardando pedido</button>;
     case "retomar":
