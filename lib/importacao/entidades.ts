@@ -14,7 +14,7 @@ import { digitos, formatarDocumento, tipoDocumento } from "@/lib/documento";
 import { formatarMoeda, LABELS_ORIGEM, LABELS_PERIODICIDADE, LABELS_SEGMENTO, LABELS_TIPO_CONTATO, LABELS_TIPO_CONTRATO, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { normalizarCodigoProduto, normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { formatarNcm, ORIGEM_MERCADORIA } from "@/lib/compras/rotulos";
-import { formatarCest } from "@/lib/nfe/fiscal-produto";
+import { formatarCest, normalizarGtin } from "@/lib/nfe/fiscal-produto";
 import {
   chaveNome, mesmoValor, numero, opcao, texto, tipoChave, type ColunaImportacao, type ContextoImportacao, type DefImportacao, type LinhaAnalisada, type OpcaoRef, type ResultadoLinha,
 } from "@/lib/importacao/motor";
@@ -872,10 +872,13 @@ const produtos: DefImportacao = {
       if (!id && cod.codigo == null && ctx.existentes.has(`sku:${sku}`)) chaves.unshift(`sku:${sku}`);
       else if (dono && dono !== alvo) erros.push(`sku: o código “${texto(v.sku)}” já é de outro produto.`);
     }
+    // O código de barras é opcional: o que não confere fica de fora com aviso, e não barra o produto
+    const ean = normalizarGtin(texto(v.ean));
+    if (ean.erro) avisos.push(`ean: “${texto(v.ean)}” não é um código de barras válido e fica de fora.`);
     const r = validarPeloCadastro(CADASTROS.produtos, {
       nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, estoqueMinimo: estoque, estoqueMaximo: maximo, uso: uso.valor,
       sku: texto(v.sku), localEstoque: texto(v.local_estoque), codigoOrigem: origem,
-      ncm: texto(v.ncm), cest: texto(v.cest), origemMercadoria: mercadoria.valor, unidadeTributavel: texto(v.unidade_tributavel), gtin: texto(v.ean),
+      ncm: texto(v.ncm), cest: texto(v.cest), origemMercadoria: mercadoria.valor, unidadeTributavel: texto(v.unidade_tributavel), gtin: ean.valor ?? undefined,
     }, erros, rotulo, chaves, ctx);
     if (inativoNaOrigem(v) && !chaves.some((k) => ctx.existentes.has(k))) avisos.push(AVISO_INATIVO);
     return r.ok && avisos.length ? { ...r, avisos } : r;

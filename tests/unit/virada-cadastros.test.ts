@@ -84,6 +84,11 @@ describe("produtos, serviços, estoque e equipamentos", () => {
     const e = analisar([CAB_P, ["P9", "Filtro G4", "UN", null, null, 3, null, null, null]], IMPORTACOES.estoque, ctx({ existentes: new Map([["nome:filtro g4", "p1"]]) }));
     expect(e.linhas[0]).toMatchObject({ status: "atualizar", existenteId: "p1" });
   });
+  it("o código de barras que não confere fica de fora, e o produto entra", () => {
+    const p = analisar([["Nome", "Código EAN"], ["Filtro", "7890000000001"]], IMPORTACOES.produtos, ctx());
+    expect(p.linhas[0]).toMatchObject({ status: "criar", avisos: ["ean: “7890000000001” não é um código de barras válido e fica de fora."] });
+    expect(p.linhas[0].dados?.gtin).toBeUndefined();
+  });
   it("serviço: custo e código municipal", () => {
     const s = analisar([["Código", "Nome do serviço", "Custo (R$)", "Código do serviço municipal"], ["S01", "Preventiva", "10,00", "14.01"]], IMPORTACOES.servicos, ctx());
     expect(s.linhas[0].dados).toMatchObject({ valorCusto: 10, codigoMunicipal: "14.01" });
