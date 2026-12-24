@@ -64,7 +64,7 @@ const props = (o: Record<string, unknown> = {}) => ({
   contas: [
     base,
     { ...base, id: "cp2", numero: "NF 4521/1-2", descricao: "NF 4521/1 — parcela 2/3", valorTotal: 98765.4, valorPago: 765.4, saldoRestante: 98000,
-      status: "PAGO_PARCIAL", dataVencimento: "2026-11-02T00:00:00.000Z", temBoleto: true, notaCompra: { id: "n9", numero: "4521/1" },
+      status: "PAGO_PARCIAL", dataVencimento: "2026-11-02T00:00:00.000Z", temBoleto: true, linhaDigitavel: "23791111111111111111511170000134216260000379672", notaCompra: { id: "n9", numero: "4521/1" },
       fornecedor: { id: null, nome: "Fornecedor antigo em texto", documento: null, ativo: true, semCadastro: true } },
   ],
   resumo, periodo: { tipo: "mes", mes: "2026-11", de: null, ate: null, rotulo: "Novembro de 2026" },
@@ -187,8 +187,44 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect(txt($("[data-a-pagar]", l2))).toBe("98.000,00");
     expect($<HTMLAnchorElement>("[data-origem-conta]", l2)!.getAttribute("href")).toBe("/estoque/notas/n9");
     expect(txt($("[data-origem-conta]", l2))).toBe("NF 4521/1");
-    expect($("[data-tem-boleto]", l2)).not.toBeNull();
+    expect($("[data-copiar-pagamento=boleto]", l2)).not.toBeNull();
     expect(txt($("[data-fornecedor]", l2))).toBe("Fornecedor antigo em texto(sem cadastro)");
+  });
+
+  it("copiar em um toque na lista: o código de barras e o Pix, no computador e no celular (44 px); sem eles, nada", async () => {
+    const copiar = vi.fn(async (_: string) => {});
+    const antes = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copiar } });
+    const p = props();
+    await montarTela({ contas: [p.contas[0], { ...p.contas[1], pix: "financeiro@tubos.exemplo" }] });
+    expect($("[data-linha-conta=cp1] [data-copiar-pagamento]")).toBeNull();
+    const l2 = $("[data-linha-conta=cp2]")!, c2 = $("[data-cartao-conta=cp2]")!;
+    await clicar($("[data-copiar-pagamento=boleto]", l2));
+    expect(copiar).toHaveBeenLastCalledWith("23791111111111111111511170000134216260000379672");
+    expect($("[data-copiar-pagamento=boleto]", l2)!.hasAttribute("data-copiado")).toBe(true);
+    expect($("[data-copiar-pagamento=boleto]", c2)!.className).toContain("w-11 h-11");
+    await clicar($("[data-copiar-pagamento=pix]", c2));
+    expect(copiar).toHaveBeenLastCalledWith("financeiro@tubos.exemplo");
+    // Copiar não abre o detalhe da conta
+    expect($("[data-detalhe-lancamento]")).toBeNull();
+    if (antes) Object.defineProperty(navigator, "clipboard", antes); else delete (navigator as any).clipboard;
+  });
+
+  it("a pagar por conta: a soma de cada conta bancária; clicar filtra por ela, clicar de novo tira", async () => {
+    await montarTela();
+    expect($("[data-a-pagar-por-conta]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    const porConta = [{ id: "cbA", nome: "Banco Azul", quantidade: 3, aberto: 1500.5 }, { id: null, nome: "Sem conta", quantidade: 1, aberto: 80 }];
+    await montarTela({ porConta });
+    expect($$("[data-a-pagar-conta]").map((b) => [txt(b), b.title])).toEqual([["Banco AzulR$ 1.500,50", "3 contas"], ["Sem contaR$ 80,00", "1 conta"]]);
+    await clicar($("[data-a-pagar-conta=cbA]"));
+    expect(ultimaUrl()).toContain("contas=cbA");
+    act(() => root.unmount()); caixa.remove();
+    nav.qs = "contas=branco";
+    await montarTela({ porConta, filtros: { ...props().filtros, contas: "branco" } });
+    expect($("[data-a-pagar-conta=branco]")!.getAttribute("aria-pressed")).toBe("true");
+    await clicar($("[data-a-pagar-conta=branco]"));
+    expect(ultimaUrl()).not.toContain("contas=");
   });
 
   it("celular: as mesmas contas em cartões (md:hidden) com valor, situação, vencimento, o que falta e o ⋮", async () => {
