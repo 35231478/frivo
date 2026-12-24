@@ -43,11 +43,11 @@ const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Os
 const COLUNA_SELECAO: ColunaPro = { id: "sel", titulo: "Selecionar", cabecalho: <CheckboxSelecaoPagina />, fixa: true, largura: 44 };
 const COLUNAS: ColunaPro[] = [
   { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 160 },
-  { id: "visibilidade", titulo: "Visibilidade", ordenar: "visibilidade", largura: 112 },
-  { id: "campos", titulo: "Perguntas", ordenar: "campos", largura: 96, alinhar: "direita" },
+  { id: "visibilidade", titulo: "Visibilidade", ordenar: "visibilidade", largura: 128 },
+  { id: "campos", titulo: "Perguntas", ordenar: "campos", largura: 124, alinhar: "direita" },
   { id: "criadoEm", titulo: "Criado em", ordenar: "criadoEm", largura: 140 },
-  { id: "atualizadoEm", titulo: "Última atualização", ordenar: "atualizadoEm", largura: 150 },
-  { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 116, alinhar: "direita" },
+  { id: "atualizadoEm", titulo: "Última atualização", ordenar: "atualizadoEm", largura: 178 },
+  { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 156, alinhar: "direita" },
 ];
 
 const ABAS: readonly { id: AbaAtivosInativos; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Arquivados" }];
