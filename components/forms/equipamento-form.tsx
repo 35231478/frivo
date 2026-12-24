@@ -764,7 +764,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 </FormField>
               </FormGrid>
               {unidadeSel && (unidadeSel.logradouro || unidadeSel.cidade) && (
-                <MapaEndereco logradouro={unidadeSel.logradouro ?? undefined} numero={unidadeSel.numero ?? undefined} cidade={unidadeSel.cidade ?? undefined} estado={unidadeSel.estado ?? undefined} cep={unidadeSel.cep ?? undefined} />
+                <MapaEndereco logradouro={unidadeSel.logradouro ?? undefined} numero={unidadeSel.numero ?? undefined} cidade={unidadeSel.cidade ?? undefined} estado={unidadeSel.estado ?? undefined} />
               )}
             </div>
           )}

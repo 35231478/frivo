@@ -57,6 +57,8 @@ interface MedicaoAcoesProps {
   boletosEmAberto?: number;
   /** Todas as cobranças em aberto já têm boleto no banco (cobrancasComBoleto): não oferece outro */
   comBoleto?: boolean;
+  /** Fatura de contrato liberada sem o número do pedido: dá para informar enquanto a nota não saiu */
+  semPedido?: boolean;
   /** Emite NFS-e aqui (módulo fiscal e permissão): o "Emitir nota" abre a emissão no quadro da NFS-e */
   emiteNota?: boolean;
 }
@@ -108,7 +110,7 @@ const FEITO = (acao: string, doc: string): string => ({
   DESFAZER_BOLETO: "Registro do boleto desfeito.",
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer, boletosEmAberto = 0, comBoleto = false }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer, boletosEmAberto = 0, comBoleto = false, semPedido = false }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -282,6 +284,9 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
   }
   if (podeMexer && status === "AGUARDANDO_PC") {
     acoes.push({ id: "pedido", passo: "PEDIDO", rotulo: "Informar pedido do cliente", icone: ScrollText, dados: { "data-registrar-pc": "" }, onClick: () => setPainel("PC") });
+  }
+  if (podeMexer && status === "PC_RECEBIDO" && semPedido) {
+    acoes.push({ id: "pedido", rotulo: "Informar pedido do cliente", icone: ScrollText, dados: { "data-registrar-pc": "" }, onClick: () => setPainel("PC") });
   }
   // PR2: com a NFS-e aqui, "Emitir nota" (abre a emissão no quadro da NFS-e) é o passo; registrar a nota feita fora fica no menu
   if (podeMexer && status === "PC_RECEBIDO") {

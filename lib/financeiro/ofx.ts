@@ -159,3 +159,18 @@ export function lerOfx(texto: string): LeituraOfx {
     },
   };
 }
+
+/**
+ * O mesmo identificador numa linha de outro dia ou de outro valor não é a mesma linha: há banco que recomeça a contagem
+ * a cada arquivo. Sem isto, a linha nova sumia como se já estivesse na conta. Ela ganha um identificador próprio, com a
+ * data e o valor, igual a cada importação (importar o arquivo de novo não duplica). `jaNaConta`: as linhas da conta com
+ * os identificadores do arquivo. A mesma data e o mesmo valor com outra descrição continua sendo a mesma linha.
+ */
+export function separarCodigoRepetido(linhas: readonly LinhaOfx[], jaNaConta: readonly Pick<LinhaOfx, "idBanco" | "data" | "valor">[]): LinhaOfx[] {
+  const porId = new Map(jaNaConta.map((l) => [l.idBanco, l]));
+  return linhas.map((l) => {
+    const j = porId.get(l.idBanco);
+    if (!j || (j.data === l.data && Math.round(j.valor * 100) === Math.round(l.valor * 100))) return l;
+    return { ...l, idBanco: `${l.idBanco}@${l.data}:${l.valor.toFixed(2)}` };
+  });
+}

@@ -131,11 +131,12 @@ describe("aba Movimentações (igual ao Field)", () => {
   });
 
   it("sem nenhuma: o vazio do Field com o 0, e o texto do filtro", async () => {
+    const VAZIO = "0Nenhuma movimentação registrada.O que sair do estoque ou voltar para ele por esta OS aparece aqui.";
     resposta = { status: 200, corpo: { movimentacoes: [] } };
     await montar();
-    expect(txt($("[data-movimentacoes-vazio]"))).toBe("0Nenhuma movimentação registrada."); // título e uma frase, como no Field (linha 52)
+    expect(txt($("[data-movimentacoes-vazio]"))).toBe(VAZIO); // título e uma frase, como no Field (#2220)
     await escolher($("[data-filtro-movimentacoes]"), "inventario");
-    expect(txt($("[data-movimentacoes-vazio]"))).toBe("0Nenhuma movimentação registrada.");
+    expect(txt($("[data-movimentacoes-vazio]"))).toBe(VAZIO);
   });
 
   it("os botões do Frivo no alto chamam a sua ação; sem a permissão, não aparecem", async () => {

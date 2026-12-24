@@ -11,6 +11,7 @@ import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { BuscarLancamento } from "@/components/financeiro/conciliacao/buscar-lancamento";
+import { RegraDaLinha } from "@/components/financeiro/conciliacao/configurar-conciliacao";
 import { EditarEmLote } from "@/components/financeiro/conciliacao/editar-em-lote";
 import { EditarEncontrado, NovoLancamentoNoPainel } from "@/components/financeiro/conciliacao/lancamento-no-painel";
 import { enviar, ParConciliacao, type ContaOpcao, type ParTela } from "@/components/financeiro/conciliacao/par-conciliacao";
@@ -25,8 +26,9 @@ import {
   ehAberto, filtrarPendentes, ordenarPendentes, ROTULO_ORDEM, tipoDaLinha,
   type CandidatoFrivo, type FiltroTipoPendente, type LinhaBanco, type OrdemPendentes, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
+import { paresDeDevolucao } from "@/lib/financeiro/conciliacao-devolucao";
 import {
-  aplicarEdicao, grauDoPar, idsDaSelecao, rascunhoInicial, rascunhoPronto, ROTULO_SELECAO, textoSelecionados,
+  aplicarEdicao, grauDoPar, idsDaSelecao, rascunhoInicial, regraDaLinha, rascunhoPronto, ROTULO_SELECAO, textoSelecionados,
   type EdicaoEmLote, type RascunhoLinha, type SelecaoPendentes,
 } from "@/lib/financeiro/conciliacao-selecao";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -94,6 +96,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const [buscando, setBuscando] = useState<{ linha: LinhaBanco; escolher: string | null } | null>(null);
   const [editando, setEditando] = useState<CandidatoFrivo | null>(null);
   const [completando, setCompletando] = useState<LinhaBanco | null>(null);
+  const [comRegra, setComRegra] = useState<LinhaBanco | null>(null);
   const [editarLote, setEditarLote] = useState(false);
   // Só o que a pessoa mexeu; o resto é o rascunho inicial (a descrição do banco e a sugestão)
   const [rascunhos, setRascunhos] = useState<Record<string, RascunhoLinha>>({});
@@ -103,6 +106,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     const porId = new Map(pares.map((p) => [p.linha.id, p]));
     return ordenarPendentes(filtrarPendentes(pares.map((p) => p.linha), tipo, q), ordem).map((l) => porId.get(l.id)!);
   }, [pares, tipo, q, ordem]);
+  const devolucoes = useMemo(() => paresDeDevolucao(pares.map((p) => p.linha)), [pares]);
   // Os primeiros já na abertura; os demais entram sozinhos em seguida (marcar todos e os contadores valem para todos)
   const desenhar = useAosPoucos(visiveis.length);
 
@@ -209,6 +213,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     atualizar();
   }
 
+  const regra = comRegra && regraDaLinha(comRegra, rascunhos[comRegra.id] ?? iniciais.get(comRegra.id)!);
   // Celular: sem lançamento marcado, os botões do lote saem (o primeiro par da conciliação sobe)
   const semMarcados = marcados.length ? undefined : "max-md:hidden";
   return (
@@ -292,10 +297,10 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             </div>
             <CadastrosCompartilhados>
             {visiveis.slice(0, desenhar).map((p) => (
-              <ParConciliacao key={p.linha.id} conta={conta} linha={p.linha} achado={parDe(p)} hoje={hoje} outras={outras}
+              <ParConciliacao key={p.linha.id} conta={conta} linha={p.linha} outroLado={devolucoes.get(p.linha.id)} achado={parDe(p)} hoje={hoje} outras={outras}
                 categorias={categorias.itens} centros={centros.itens} sugestao={sugestoes[p.linha.id] ?? null}
                 rascunho={rascunhoDe(p)} descricaoInicial={iniciais.get(p.linha.id)!.descricao} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)}
-                onRascunho={mudarRascunho} onSelecionar={alternar} onBuscar={buscar} onDesvincular={desvincular} onEditar={setEditando} onCompletar={setCompletando} aoMudar={atualizar} />
+                onRascunho={mudarRascunho} onSelecionar={alternar} onBuscar={buscar} onDesvincular={desvincular} onEditar={setEditando} onCompletar={setCompletando} onRegra={setComRegra} aoMudar={atualizar} />
             ))}
             </CadastrosCompartilhados>
             {desenhar < visiveis.length && <p className="py-2 text-center text-sm text-ink-muted" role="status" data-completando>Carregando mais {visiveis.length - desenhar}…</p>}
@@ -306,6 +311,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         onFechar={() => { setBuscando(null); if (buscando?.escolher) router.refresh(); }} onConciliado={() => { setBuscando(null); atualizar(); }} />
       <EditarEmLote aberto={editarLote} entradas={semPar.filter((p) => tipoDaLinha(p.linha) === "ENTRADA").length} saidas={semPar.filter((p) => tipoDaLinha(p.linha) === "SAIDA").length} comPar={comPar.length}
         categorias={categorias.itens} centros={centros.itens} onFechar={() => setEditarLote(false)} onAplicar={aplicarEmLote} />
+      <RegraDaLinha inicial={regra} onFechar={() => setComRegra(null)} onSalva={() => { setComRegra(null); router.refresh(); }} />
       <EditarEncontrado candidato={editando} onFechar={() => setEditando(null)} onAlterada={() => router.refresh()} />
       <NovoLancamentoNoPainel entrada={!!completando && tipoDaLinha(completando) === "ENTRADA"} campos={completando && camposDoRascunho(completando, rascunhos[completando.id] ?? iniciais.get(completando.id)!, conta.id)}
         onVoltar={() => setCompletando(null)} onCriada={(id) => { if (completando) void conciliarCriada(completando, id); }} />

@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ROTA_LISTA_OS, escFechaPainelOs, fecharPainelOs, type ModoPainelOs } from "@/lib/os/painel";
+import { ROTA_LISTA_OS, escFechaPainelOs, fecharPainelOs, origemDaOs, type ModoPainelOs } from "@/lib/os/painel";
+import { devolverAoChegar, enderecoAtual, origemDaTela, type Origem } from "@/components/ui/memoria-da-origem";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
 import { sairDaEdicao } from "@/components/os/ficha/edicao-aberta";
@@ -11,7 +12,8 @@ import { sairDaEdicao } from "@/components/os/ficha/edicao-aberta";
  * O painel da OS por cima da lista (Field, parte 1b). A OS aberta pela lista entra pela rota interceptada
  * (`ordens/@camada/(.)[id]`) e chega aqui com o modo "sobre-lista": a lista continua montada por baixo, com filtros,
  * página e rolagem, e o X volta para ela no histórico. Quem chega por um link (WhatsApp, e-mail, aviso) carrega a
- * página da OS direto ("direto"): a lista vem por baixo pela mesma camada e o X leva à lista.
+ * página da OS direto ("direto"): a lista vem por baixo pela mesma camada e o X leva à lista. Aberta de outra tela
+ * (Início, Linha do tempo, Mapa...), também é "direto", e o X volta para essa tela, no endereço e na rolagem do clique.
  */
 const ModoCtx = createContext<ModoPainelOs>("direto");
 
@@ -68,6 +70,9 @@ function devolverRolagem() {
   requestAnimationFrame(() => { r.scrollTop = alvo; });
 }
 
+/** A tela de onde a OS aberta "direto" veio (null: por um link) */
+let veioDe: Origem | null = null;
+
 interface PainelCtx { fechar: () => void }
 const PainelCtx = createContext<PainelCtx | null>(null);
 /** O cabeçalho da OS usa para trocar a seta de voltar pelo X (null fora do painel) */
@@ -80,8 +85,13 @@ export function PainelOs({ titulo, children }: { titulo: string; children: React
   // Com uma edição não salva dentro (Editar atividade), o X e o Esc perguntam antes
   const fechar = useCallback(() => sairDaEdicao(() => {
     if (fecharPainelOs(modo) === "voltar") router.back();
+    else if (veioDe) { devolverAoChegar(veioDe); router.push(veioDe.url, { scroll: false }); }
     else router.push(ROTA_LISTA_OS);
   }), [modo, router]);
+
+  useEffect(() => {
+    if (modo === "direto") veioDe = origemDaOs(origemDaTela(enderecoAtual()), veioDe);
+  }, [modo]);
 
   // A lista por baixo não rola nem recebe foco enquanto o painel está aberto; ao fechar, está onde estava
   useLayoutEffect(() => {

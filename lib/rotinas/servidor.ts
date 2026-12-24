@@ -418,6 +418,8 @@ export async function painelDasRotinas(agora = new Date()): Promise<LinhaRotina[
         falhas = falhas.concat(bancos.map((x) => ({ empresa: `${nome(x.empresaId)} (Itaú)`, quando: x.ultimoErroEm as Date, erro: x.ultimoErro ?? "", vezes: 1 })));
       }
     }
+    // A rodada que caiu inteira não tem empresa: sem esta linha, a tela dizia "Com falha" ao lado de "Nenhuma falha"
+    if (u?.situacao === "FALHOU" && u.iniciadaEm >= desde && !falhas.length) falhas = [{ empresa: "Rodada inteira", quando: u.iniciadaEm, erro: "", vezes: 1 }];
     return {
       id, nome: def.nome, origem: def.origem, horario: horarioDaRotina(def), observacao: def.observacao ?? null,
       falta: falta ? { tipo: falta.tipo, texto: falta.texto } : null,
