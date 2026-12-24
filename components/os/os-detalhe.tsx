@@ -31,6 +31,7 @@ import { SecaoOsRecolhida } from "@/components/os/ficha/secoes-os";
 import { PainelOs } from "@/components/os/ficha/painel-os";
 import { AvisoChegadaOs } from "@/components/os/central/aviso-chegada";
 import { ForaDoPlanoOs } from "@/components/pmoc/fora-do-plano-os";
+import { DesinstaladosOs } from "@/components/os/desinstalados-os";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
@@ -459,6 +460,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           {/* Avisos do Frivo embaixo das atividades: como no Field, elas começam no alto da coluna. O "Cheguei" que não avisou o
               cliente (lib/os/aviso-chegada) também está em Pendências, até o "Ciente" */}
           <AvisoChegadaOs osId={os.id} clienteId={os.cliente?.id} avisos={os.avisosChegada ?? []} />
+          {/* 24/12: o equipamento desinstalado nesta OS que segue ativo no cadastro */}
+          <DesinstaladosOs itens={os.desinstalados ?? []} />
           {/* Item 4 (PMOC 12/2026): o equipamento do cliente que não está no plano vigente do local — incluir? */}
           <ForaDoPlanoOs osId={os.id} itens={os.foraDoPlano ?? []} />
 
