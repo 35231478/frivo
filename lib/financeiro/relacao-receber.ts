@@ -8,6 +8,8 @@ import { DIAS_SEM_AVISO, AVISO_PENDENTE } from "@/lib/financeiro-status";
 import { BOLETO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { ROTULO_CARD_RECEBER, ROTULO_ORIGEM_FILTRO, ROTULO_SITUACAO_FILTRO, contasDoFiltro, type OrigemFiltro } from "@/lib/financeiro/lista-receber";
+import { ROTULO_PREVISTO_DO_FLUXO } from "@/lib/financeiro/fluxo-mensal";
+import { nomesDeCategorias, nomesDeCentros } from "@/lib/financeiro/categoria";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 
 type SP = Record<string, string | undefined>;
@@ -46,14 +48,15 @@ export function textoDoFiltroReceber(sp: SP, periodoRotulo: string, nomes: Nomes
     out.push(`Conta: ${contas.length ? contas.map((id) => (id === CONTA_EM_BRANCO ? "(Em branco)" : nomeDe(nomes.contas, id, "(conta não encontrada)"))).join(", ") : "nenhuma"}`);
   }
   if (sp.clienteId) out.push(`Cliente: ${nomeDe(nomes.clientes, sp.clienteId, "(cliente não encontrado)")}`);
-  if (sp.categoria) out.push(`Categoria: ${nomeDe(nomes.categorias, sp.categoria, "(categoria não encontrada)")}`);
-  if (sp.centro) out.push(`Centro de custo: ${nomeDe(nomes.centros, sp.centro, "(centro não encontrado)")}`);
+  if (sp.categoria) out.push(`Categoria: ${nomesDeCategorias(sp.categoria, nomes.categorias ?? []) ?? "(categoria não encontrada)"}`);
+  if (sp.centro) out.push(`Centro de custo: ${nomesDeCentros(sp.centro, nomes.centros ?? []) ?? "(centro não encontrado)"}`);
   const lanc = faixaDatas(sp.lancDe, sp.lancAte);
   if (lanc) out.push(`Data do lançamento: ${lanc}`);
   if (sp.forma) out.push(`Forma de recebimento: ${LABELS_FORMA_PAGAMENTO[sp.forma] ?? sp.forma}`);
   if (sp.fatura === "1") out.push("Só faturas");
   const origem = ROTULO_ORIGEM_FILTRO[sp.origem as OrigemFiltro];
   if (origem) out.push(`Origem do lançamento: ${origem}`);
+  if (sp.previsto === "1") out.push(ROTULO_PREVISTO_DO_FLUXO);
   const prev = faixaDatas(sp.prevDe, sp.prevAte);
   if (prev) out.push(`Previsão de recebimento: ${prev}`);
   const rec = faixaDatas(sp.recDe, sp.recAte);

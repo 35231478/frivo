@@ -202,7 +202,7 @@ export function FormField({ label, error, name, formato, valor, required, hint, 
       {dica ? (
         <div className="flex items-center gap-1">{rotulo}<Dica texto={dica} rotulo={label} lado="direita" /></div>
       ) : rotulo}
-      <CampoCtx.Provider value={{ invalido: !!erro, descricaoId, idDoRotulo: filhoUnico ? id : undefined }}>{campo}</CampoCtx.Provider>
+      <CampoCtx.Provider value={{ invalido: !!erro, obrigatorio: !!required, descricaoId, idDoRotulo: filhoUnico ? id : undefined }}>{campo}</CampoCtx.Provider>
       {hint && !erro && <p id={dicaId} className="text-xs text-ink-muted">{hint}</p>}
       {erro && <p id={erroId} className="text-xs text-atrasado-texto font-medium" data-erro-campo>{erro}</p>}
     </div>

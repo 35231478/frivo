@@ -151,7 +151,7 @@ const withPWA = withPWAInit({
 // - webpackBuildWorker: compila num processo à parte, que termina antes da geração das páginas e devolve a memória.
 //   O Next só liga sozinho quando não há `webpack` próprio, e o next-pwa tem o dele. O PWA sai igual (medido);
 // - webpackMemoryOptimizations: um pouco menos de memória na compilação (medido: também um pouco mais rápido);
-// - na Vercel, sem o cache do webpack (16/12): com ele a compilação chegava a 5,5 GB de RSS e o deploy morria.
+// - na Vercel (16/12) e no build do CI (24/12), sem o cache do webpack: com ele a compilação usa 4 GB a mais.
 const naVercel = !!process.env.VERCEL;
 // No CI, o job "Build de produção" também pula a checagem de tipos (FRIVO_BUILD_SEM_TIPOS=1): o job Typecheck do MESMO
 // CI roda `tsc --noEmit` no projeto inteiro (inclusive testes e scripts, mais do que o next build olha) e o portão
@@ -159,12 +159,13 @@ const naVercel = !!process.env.VERCEL;
 const semTiposNoBuild = naVercel || process.env.FRIVO_BUILD_SEM_TIPOS === "1";
 
 /**
- * Cache do webpack desligado só no build de produção da Vercel (16/12, docs/build-memoria.md). O cache em disco é
+ * Cache do webpack desligado no build de produção da Vercel (16/12) e no job "Build de produção" do CI (24/12, com
+ * FRIVO_BUILD_SEM_CACHE=1). Medições em docs/build-memoria.md. O cache em disco é
  * guardado e serializado dentro do processo da compilação: com ele esse processo chegou a 5,5 GB de RSS e a máquina
- * de 8 GB da Vercel matou o build. Sem ele a compilação fica em cerca de 3,5 GB. No CI, local e no `next dev` continua.
+ * de 8 GB da Vercel matou o build. Sem ele a compilação fica em cerca de 3,5 GB. Local e no `next dev` continua.
  */
 export function semCacheDoWebpack(env: Record<string, string | undefined>, dev: boolean): boolean {
-  return !!env.VERCEL && !dev;
+  return (!!env.VERCEL || env.FRIVO_BUILD_SEM_CACHE === "1") && !dev;
 }
 
 /**
@@ -262,7 +263,7 @@ export const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: semTiposNoBuild },
   eslint: { ignoreDuringBuilds: naVercel },
   experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true },
-  // Na Vercel (produção) sem o cache do webpack: era o que levava a compilação a 5,5 GB e estourava a máquina de 8 GB
+  // Na Vercel (produção) e no build do CI sem o cache do webpack: ver semCacheDoWebpack
   webpack: (config, { dev, isServer }) => {
     if (semCacheDoWebpack(process.env, dev)) config.cache = false;
     if (!isServer) config.module.rules.push(regraSemEfeitoColateral(process.cwd()));

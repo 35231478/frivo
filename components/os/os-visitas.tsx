@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { CalendarPlus, CalendarRange, ChevronDown, ChevronRight, ListChecks, Loader2, MoveRight, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -45,7 +46,11 @@ type Dialogo = { tipo: "planejar" } | { tipo: "incluir" } | { tipo: "mover"; vis
  * e acompanha o progresso somado. Sem plano, oferece "Planejar visitas" quando a OS tem uma atividade
  * com vários equipamentos. Planejar e ajustar exigem "Ordens de serviço › Editar".
  */
-export function OsVisitas({ osId, onMudou }: { osId: string; onMudou?: () => void }) {
+export function OsVisitas({ osId, onMudou, lugarDoConvite }: {
+  osId: string; onMudou?: () => void;
+  /** Onde o convite aparece (depois das atividades). Sem ele, no próprio lugar; o plano pronto fica sempre no alto */
+  lugarDoConvite?: HTMLElement | null;
+}) {
   const { pode } = usePermissoes();
   const podeEditar = pode("ordens", "editar");
   const [estado, setEstado] = useState<EstadoVisitasTela | null>(null);
@@ -88,7 +93,7 @@ export function OsVisitas({ osId, onMudou }: { osId: string; onMudou?: () => voi
   // Sem plano: só o convite, quando há o que dividir
   if (!plano) {
     if (!estado.origem || estado.bloqueio || !podeEditar) return null;
-    return (
+    const convite = (
       <>
         <div className="flex items-center gap-3 flex-wrap border border-surface-border bg-surface-alt rounded-lg px-4 py-3" data-convite-visitas>
           <CalendarRange className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
@@ -101,6 +106,8 @@ export function OsVisitas({ osId, onMudou }: { osId: string; onMudou?: () => voi
         {dialogo?.tipo === "planejar" && <DialogoPlanejar estado={estado} enviando={enviando} erro={erro} onFechar={() => setDialogo(null)} onConfirmar={(c) => enviar(c, "Visitas planejadas.")} />}
       </>
     );
+    if (lugarDoConvite === undefined) return convite;
+    return lugarDoConvite ? createPortal(convite, lugarDoConvite) : null;
   }
 
   const pendentes = visitas.filter((v) => v.pendente);

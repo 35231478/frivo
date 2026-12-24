@@ -10,7 +10,7 @@ const rotulos = (p: string) => gerarBreadcrumb(p).map((i) => i.label);
 describe("caminho no topo do financeiro", () => {
   it("notas fiscais, notas recebidas e competência com o nome do menu", () => {
     expect(rotulos("/financeiro/notas-fiscais")).toEqual(["Financeiro", "Notas fiscais"]);
-    expect(rotulos("/financeiro/notas-recebidas")).toEqual(["Financeiro", "Notas recebidas"]);
+    expect(rotulos("/financeiro/notas-recebidas")).toEqual(["Financeiro", "Notas de compras"]);
     expect(rotulos("/financeiro/competencia")).toEqual(["Financeiro", "Visão de competência"]);
   });
 
