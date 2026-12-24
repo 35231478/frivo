@@ -127,7 +127,7 @@ function deAte(de: string, ate: string, expressao: string, ambiguo?: OutraLeitur
 
 /* O verbo diz se é o que passou ou o que vem: "quanto recebi em janeiro" é o janeiro passado; "o que vence em janeiro", o próximo */
 const PASSOU = /\b(?:foi|foram|fui|fomos|fez|fiz|fizemos|fizeram|teve|tive|tivemos|tiveram|deu|deram|entrou|entraram|saiu|sairam|(?:receb|vend|atend|venc)(?:i|eu|emos|eram)|(?:pag|fech|gast|lucr|ganh|compr|trabalh|visit|instal|aprov|us|consert)(?:uei|ei|ou|amos|aram)|fatur(?:ei|ou|amos|aram)|troquei|trocou|trocaram|abri|abriu|abriram|conclui|concluiu|concluiram|terminou|ficou|ficaram|(?:recebid|pag|faturad|vendid|concluid|realizad|vencid|gast|aprovad|atendid)[oa]s?|passad[oa]s?)\b/;
-const VEM = /\b(?:vai|vao|vou|vamos|tem (?:que|para)|entra|entram|entrar|receber|pagar|vence|vencem|vencer|vencendo|vencimento|agend(?:a|ar|e)|marca|marcar|marque|remarca|remarcar|previst[oa]s?|previsao|falta|faltam|lanca|lancar|cobra|cobrar|que vem|proxim[oa]s?)\b/;
+const VEM = /\b(?:vai|vao|vou|vamos|tem (?:que|para)|entra|entram|entrar|receber|pagar|vence|vencem|vencer|vencendo|vencimento|agend(?:a|ar|e)|marca|marcar|marque|remarca|remarcar|previst[oa]s?|previsao|falta|faltam|lanca|lancar|cobra|cobrar|voltar|retornar|esta para|estao para|que vem|proxim[oa]s?)\b/;
 /* Resultado, margem, vendas e comissão são do que já aconteceu ("margem de março") */
 const JA_FOI = /\b(?:margem|lucro|resultado|faturamento|vendas|comissao|comissoes|desempenho)\b/;
 function tempoDaFala(norm: string): "passou" | "vem" | null {

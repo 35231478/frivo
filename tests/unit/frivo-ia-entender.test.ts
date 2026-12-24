@@ -48,6 +48,7 @@ describe("periodoDaFala: o período em datas, com a semana de segunda a domingo"
 
   it.each([
     // o verbo diz se passou ou se vem
+    ["que cliente está para voltar em janeiro", ["2027-01-01", "2027-01-31", false]],
     ["e em janeiro, o que tem pra entrar?", ["2027-01-01", "2027-01-31", false]],
     ["quanto recebi em janeiro", ["2026-01-01", "2026-01-31", false]],
     ["margem de março", ["2026-03-01", "2026-03-31", false]],
@@ -165,6 +166,7 @@ describe("numerosSemFonte: a resposta não pode inventar dinheiro nem contagem",
     // o ano no fim da linha não vira contagem da linha de baixo; o milhar conta inteiro
     expect(numerosSemFonte("Garantia até 01/03/2027\nEquipamentos: 1", [{ garantia: "01/03/2027" }], "", AGORA)).toEqual([]);
     expect(numerosSemFonte("São 1.250 contas.", [{ total: 1250 }])).toEqual([]);
+    expect(numerosSemFonte("Prejuízo de R$ 340,00: -R$ 340,00.", [{ resultado: -340 }])).toEqual([]);
     expect(numerosSemFonte("São 1.250 contas.", [{ total: 250 }])).toEqual(["1.250 contas"]);
   });
 

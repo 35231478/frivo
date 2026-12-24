@@ -52,7 +52,8 @@ export function numerosSemFonte(resposta: string, dados: unknown[], pergunta = "
   const conhecidos = numerosDosDados([dados, pergunta]);
   const tem = (n: number) => [...conhecidos].some((k) => Math.abs(k - n) < 0.005);
   const sobra: string[] = [];
-  for (const m of resposta.matchAll(DINHEIRO)) if (!tem(reais(m[1]))) sobra.push(m[0]);
+  // -340 nos dados é "-R$ 340,00" ou "prejuízo de R$ 340,00" na frase
+  for (const m of resposta.matchAll(DINHEIRO)) if (!tem(reais(m[1])) && !tem(-reais(m[1]))) sobra.push(m[0]);
   for (const m of semAcento(resposta.toLowerCase()).matchAll(CONTAGEM)) {
     const n = reais(m[1]);
     // "1 conta", "nenhuma" e o zero não enganam ninguém
