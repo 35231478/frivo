@@ -484,8 +484,13 @@ function FormItem({ edicao: e, setEdicao, total, salvar, cancelar, salvando, cli
   );
 }
 
-/** O texto da linha do item da OS: o nome; a descrição (sem a marca da importação) fica no título, ao passar o mouse */
+/** O texto da linha do item da OS: o nome e, em uma linha menor, a descrição sem a marca da importação (o ambiente do orçamento) */
 function TextoDoItemOs({ item }: { item: { descricao: string; servicoId?: string | null; produtoId?: string | null } }) {
   const { nome, detalhe } = partesItemDocumento(item.descricao, { vinculado: !!(item.servicoId || item.produtoId) });
-  return <span className="text-ink truncate" title={detalhe ? `${nome} — ${detalhe}` : undefined} data-nome-item-os>{nome}</span>;
+  return (
+    <span className="min-w-0 max-w-full" title={detalhe ? `${nome} — ${detalhe}` : undefined}>
+      <span className="block truncate text-ink" data-nome-item-os>{nome}</span>
+      {detalhe && <span className="block truncate text-xs text-ink-muted" data-detalhe-item-os>{detalhe}</span>}
+    </span>
+  );
 }

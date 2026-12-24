@@ -119,6 +119,12 @@ describe("Mês do almoxarifado: a aba Produtos", () => {
 });
 
 describe("Itens da OS sem orçamento", () => {
+  it("o ambiente do item do orçamento aparece na linha, sem precisar passar o mouse; item sem ele tem só o nome", async () => {
+    const item = (id: string, descricao: string) => ({ id, tipo: "PRODUTO", produtoId: "fita", descricao, quantidade: 1, valorUnitario: 15, valorTotal: 15, executado: false, materiais: [] });
+    await montar([item("a", "Fita — Subsolo · Garagem"), item("b", "Fita")]);
+    expect(linhas().map((l) => [txt(l.querySelector("[data-nome-item-os]")), txt(l.querySelector("[data-detalhe-item-os]"))])).toEqual([["Fita", "Subsolo · Garagem"], ["Fita", ""]]);
+  });
+
   it("serviço do catálogo com composição: painel (kit explodido), tubo 3→5 = 840, peça derivada só leitura; POST com snapshot e total; totais separados", async () => {
     await montar();
     expect(txt(document.body)).toContain("Nenhum item na OS.");

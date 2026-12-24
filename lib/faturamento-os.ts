@@ -239,7 +239,7 @@ export async function itensAprovadosDaOs(db: Db, osId: string): Promise<{ orcado
 const SELECT_ORC_DA_OS = {
   tipo: true, descontoServicos: true, tipoDescontoServicos: true, descontoProdutos: true, tipoDescontoProdutos: true, issAliquota: true,
   servicos: { select: { id: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true } },
-  produtos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, produtoId: true } },
+  produtos: { select: { descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, produtoId: true } },
 } as const;
 
 /* ───────────────────────── P5 — faturamento parcial ───────────────────────── */
