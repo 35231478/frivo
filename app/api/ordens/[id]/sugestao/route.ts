@@ -26,8 +26,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const sp = req.nextUrl.searchParams;
   const data = sp.get("data") || chaveDiaBR(new Date());
-  if (!diaValido(data)) return NextResponse.json({ erro: "Data inválida." }, { status: 400 });
+  if (!diaValido(data)) return NextResponse.json({ erro: "Data inválida. Confira o campo." }, { status: 400 });
   const sugestoes = await sugestoesDaGaveta(prisma, session.user!.empresaId, id, { atividadeId: sp.get("atividadeId") || null, dia: data });
-  if (!sugestoes) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!sugestoes) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(sugestoes);
 }

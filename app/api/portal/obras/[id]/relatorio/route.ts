@@ -14,10 +14,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (g.resposta) return g.resposta;
   const { id } = await params;
   const origem = new URL(req.url).origin;
-  if (!(await obraDoPortal(g.acesso, id, origem))) return NextResponse.json({ erro: "Obra não encontrada." }, { status: 404 });
+  if (!(await obraDoPortal(g.acesso, id, origem))) return NextResponse.json({ erro: "Obra não encontrada. Atualize a página." }, { status: 404 });
   const q = new URL(req.url).searchParams;
   const r = await carregarRelatorio({ empresaId: g.acesso.empresaId, projetoId: id }, origem, periodoDoRelatorio(q.get("de"), q.get("ate")), new Date(),
     { semFinanceiro: !portalVeFinanceiroDoRelatorio(g.acesso) });
-  if (!r) return NextResponse.json({ erro: "Obra não encontrada." }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "Obra não encontrada. Atualize a página." }, { status: 404 });
   return respostaPdfArquivo(await gerarPdfRelatorio(r), !q.get("baixar"));
 }

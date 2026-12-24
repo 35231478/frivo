@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ entidade: string; id: string }> };
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   const { entidade, id } = await ctx.params;
-  if (entidade !== "tabelas-preco") return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (entidade !== "tabelas-preco") return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const g = await exigirCadastro(CADASTROS["tabelas-preco"], "editar");
   if ("resposta" in g) return g.resposta;
   const corpo = await req.json().catch(() => ({}));

@@ -13,7 +13,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const r = await gerarRelatorioMensal({ id, empresaId: guard.session.user!.empresaId }, req.nextUrl.searchParams.get("mes"), new Date(), req.nextUrl.origin);
   if (!r.ok) return r.motivo === "PLANO"
-    ? NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 })
+    ? NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 })
     : NextResponse.json({ erro: "Escolha um mês da vigência do plano, até o mês atual." }, { status: 400 });
   return respostaPdf(r.pdf, req.nextUrl.searchParams.get("inline") === "1");
 }

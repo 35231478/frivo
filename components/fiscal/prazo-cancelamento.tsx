@@ -35,9 +35,9 @@ export function PrazoCancelamento({ podeEditar = true }: { podeEditar?: boolean 
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo: tipo || null, valor: tipo ? Number(valor) : null }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setRegra(d); toast("Prazo de cancelamento salvo.");
-    } catch { setErro("Sem conexão. Tente novamente."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   if (!regra) return null;

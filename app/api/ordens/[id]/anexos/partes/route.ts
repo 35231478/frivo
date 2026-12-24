@@ -34,13 +34,13 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id: osId } = await params;
   const foraDoEscopo = await escopoBarra("ordem", osId); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
-  if (!(await osDaEmpresa(osId, empresaId))) return erro("OS não encontrada", 404);
+  if (!(await osDaEmpresa(osId, empresaId))) return erro("OS não encontrada. Atualize a página.", 404);
   if (!(await armazenamentoLigado())) return erro(MSG_SEM_ARMAZENAMENTO, 409);
 
   const q = req.nextUrl.searchParams;
   const envio = q.get("envio") ?? "", parte = Number(q.get("parte")), partes = Number(q.get("partes"));
   const nome = nomeSeguro(q.get("nome") || "arquivo");
-  if (!ENVIO_VALIDO.test(envio) || !Number.isInteger(parte) || !Number.isInteger(partes) || parte < 0 || partes < 1 || parte >= partes) return erro("Dados inválidos.", 400);
+  if (!ENVIO_VALIDO.test(envio) || !Number.isInteger(parte) || !Number.isInteger(partes) || parte < 0 || partes < 1 || parte >= partes) return erro("Dados inválidos. Confira os campos e tente de novo.", 400);
   if (partes > PARTES_MAX) return erro(MSG_VIDEO_OS_GRANDE, 413);
 
   const clientId = `os-anexo:${usuarioId}:${osId}:${envio}`;
@@ -48,10 +48,10 @@ export async function POST(req: NextRequest, { params }: Params) {
   const pronto = await gravado();
   if (pronto) return NextResponse.json({ tipo: "documento", documento: documentoDeAnexo(osId, pronto), repetido: true });
 
-  if (Number(req.headers.get("content-length") ?? 0) > PARTE_BYTES) return erro("Dados inválidos.", 413);
+  if (Number(req.headers.get("content-length") ?? 0) > PARTE_BYTES) return erro("Dados inválidos. Confira os campos e tente de novo.", 413);
   const bytes = new Uint8Array(await req.arrayBuffer().catch(() => new ArrayBuffer(0)));
   if (!bytes.length) return erro(MSG_ANEXO_VAZIO, 400);
-  if (bytes.length > PARTE_BYTES) return erro("Dados inválidos.", 413);
+  if (bytes.length > PARTE_BYTES) return erro("Dados inválidos. Confira os campos e tente de novo.", 413);
   if (parte === 0) {
     // Recusa já na primeira parte: o tipo pelos bytes e, no documento, a conta das partes contra o limite de 10 MB
     const tipo = tipoDoAnexoGrande(bytes, nome);

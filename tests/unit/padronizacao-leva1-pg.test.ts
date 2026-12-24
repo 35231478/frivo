@@ -238,8 +238,8 @@ describe.skipIf(!URL_PG)("Leva 1: Tipos de OS e Tipos de problema no cadastro pa
       for (const rota of [generica, antiga]) {
         expect((await rota.colecao(e, "GET")).status).toBe(200);
         expect((await rota.item(e, A, "GET")).status).toBe(200);
-        expect((await rota.colecao(e, "POST", { nome: "Sem permissão" })).status).toBe(403);
-        expect((await rota.item(e, A, "PATCH", { nome: "Sem permissão" })).status).toBe(403);
+        expect((await rota.colecao(e, "POST", { nome: "Sem permissão para esta ação. Fale com o administrador." })).status).toBe(403);
+        expect((await rota.item(e, A, "PATCH", { nome: "Sem permissão para esta ação. Fale com o administrador." })).status).toBe(403);
         expect((await rota.item(e, A, "PATCH", { ativo: false })).status).toBe(403);
         expect((await rota.item(e, I, "PATCH", { ativo: true })).status).toBe(403);
         expect((await rota.item(e, A, "DELETE")).status).toBe(403);

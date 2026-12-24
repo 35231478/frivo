@@ -40,7 +40,7 @@ export function CancelarDocumento({
         body: JSON.stringify({ motivo }),
       });
       const json = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(json?.erro ?? "Não foi possível cancelar."); return; }
+      if (!r.ok) { setErro(json?.erro ?? "Não foi possível cancelar. Tente de novo."); return; }
       onCancelado(json);
       toast("Documento cancelado. O registro fica no histórico.");
       onFechar();

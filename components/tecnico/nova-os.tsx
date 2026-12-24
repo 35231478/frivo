@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
 import { irPara } from "@/components/tecnico/contexto";
 import type { ClienteNovaOs } from "@/lib/tecnico/nova-os-server";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 const ROTA = "/api/tecnico/ordens";
 export const MSG_NOVA_OS_SEM_SINAL = "Sem internet. A Nova OS precisa de sinal.";
@@ -45,7 +46,7 @@ export function NovaOs({ onFechar }: { onFechar: () => void }) {
     const parar = new AbortController();
     const espera = setTimeout(() => {
       fetch(`${ROTA}?q=${encodeURIComponent(q)}`, { signal: parar.signal })
-        .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.erro ?? "Não foi possível pesquisar os clientes."); return d; })
+        .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.erro ?? "Não foi possível pesquisar os clientes. Tente de novo."); return d; })
         .then((d) => { setErro(""); setAchados({ q, lista: d.clientes ?? [] }); })
         .catch((e) => { if (e?.name !== "AbortError") setErro(e instanceof TypeError ? MSG_NOVA_OS_SEM_SINAL : e.message); });
     }, 300);
@@ -73,7 +74,7 @@ export function NovaOs({ onFechar }: { onFechar: () => void }) {
         body: JSON.stringify({ clienteId: cliente.id, unidadeId: localId || null, tipoOsId: tipoId || null, descricao: descricao.trim() }),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErros(d?.campos ?? {}); setErro(d?.erro ?? "Não foi possível criar a OS."); return; }
+      if (!r.ok) { setErros(d?.campos ?? {}); setErro(d?.erro ?? "Não foi possível criar a OS. Tente de novo."); return; }
       toast(`${d.numero} criada.`);
       onFechar();
       if (d.atividadeId) irPara({ ver: "os", a: d.atividadeId });
@@ -105,7 +106,7 @@ export function NovaOs({ onFechar }: { onFechar: () => void }) {
           {!cliente && buscando && <p className="text-sm text-ink-muted" role="status">Pesquisando…</p>}
           {!cliente && achados?.q === q && q.length >= 2 && (
             achados.lista.length === 0
-              ? <p className="text-sm text-ink-muted" role="status">Nenhum cliente encontrado.</p>
+              ? <SemResultado compacto busca={q} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} />
               : <ul className="space-y-2">{achados.lista.map((c) => (
                   <li key={c.id}><button type="button" onClick={() => escolher(c)} className={cn(OPCAO, "border-surface-border")} data-opcao-cliente={c.id}>{c.nome}</button></li>
                 ))}</ul>

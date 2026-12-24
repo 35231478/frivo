@@ -571,7 +571,7 @@ export const itemKitSchema = z.object({
   escalaComprimento: z.boolean().optional().default(false), arredondaCima: z.boolean().optional().default(false),
   // O preço do item dentro do kit; vazio = o valor de venda do produto
   valorUnitario: z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? Number(v.replace(",", ".")) : v),
-    z.number({ invalid_type_error: "Valor unitário inválido." }).min(0, "O valor unitário não pode ser negativo.").max(99_999_999, "Valor unitário muito alto.").nullable()).optional(),
+    z.number({ invalid_type_error: "Valor unitário inválido. Confira o campo." }).min(0, "O valor unitário não pode ser negativo.").max(99_999_999, "Valor unitário muito alto.").nullable()).optional(),
 }).strict();
 export const itensKitSchema = z.preprocess(listaOuJson, z.array(itemKitSchema, { invalid_type_error: "Itens do kit inválidos." }).max(500, "Um kit vai até 500 itens.").superRefine(comRegra(erroDosItensDoKit)));
 export const conversoesCompraSchema = z.preprocess(listaOuJson, z.array(z.object({
@@ -710,7 +710,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ],
     colunas: [
       { key: "nome", label: "Nome", ordenar: "nome", larga: true },
-      { key: "codigo", label: "Código", formato: "codigo", largura: 136, ordenar: "codigo" },
+      { key: "codigo", label: "SKU", formato: "codigo", largura: 136, ordenar: "codigo" },
       // Frente F (item 6): Simples, Com variação ou Variação (como o Formato do Conta Azul)
       { key: "formato", label: "Formato" },
       { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso", oculta: true },
@@ -1049,7 +1049,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "email", label: "E-mail", tipo: "email", placeholder: "contato@fornecedor.com.br" },
       { key: "observacoes", label: "Observações", tipo: "textarea" },
     ],
-    colunas: [{ key: "nome", label: "Fornecedor", ordenar: "nome" }, { key: "documento", label: "CNPJ / CPF", ordenar: "documento" }, { key: "contato", label: "Contato" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
+    colunas: [{ key: "nome", label: "Nome", ordenar: "nome" }, { key: "documento", label: "CPF/CNPJ", ordenar: "documento" }, { key: "contato", label: "Contato" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
     ...schemas({
       nome: nome.transform(padronizarNome), documento: documentoSchema, telefone: textoOpcional(30), email: emailOpcional, observacoes: textoOpcional(2000),
     }, { documento: null, telefone: null, email: null, observacoes: null }),
@@ -1672,7 +1672,7 @@ export function camposValidacao(e: z.ZodError, def: DefCadastro): Record<string,
 /** Mensagem legível do erro de validação (campo desconhecido incluso). */
 export function mensagemValidacao(e: z.ZodError, def: DefCadastro): string {
   const i = e.issues[0];
-  if (!i) return "Dados inválidos.";
+  if (!i) return "Dados inválidos. Confira os campos e tente de novo.";
   if (i.code === "unrecognized_keys") return `Campo não permitido: ${i.keys.join(", ")}.`;
   const campo = def.campos.find((c) => c.key === i.path[0])?.label;
   return campo ? `${campo}: ${i.message}` : i.message;

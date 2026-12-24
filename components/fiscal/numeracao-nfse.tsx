@@ -7,6 +7,7 @@ import { Dica } from "@/components/ui/dica";
 import { Input } from "@/components/ui/input";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { erroNumeracaoRps, rotuloSerieRps, type SerieRps } from "@/lib/nfse/numeracao-rps";
+import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 
 interface Dados { series: SerieRps[]; automatica: boolean; nacional: boolean; ambiente: string }
 interface Rascunho { nova: boolean; serie: string; numero: string }
@@ -55,7 +56,7 @@ export function NumeracaoNfse() {
     const r = await fetch("/api/fiscal/numeracao", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ serie, numero }) }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setOcupado(false);
-    if (!r?.ok || !Array.isArray(d?.series)) { setErro({ campo: d?.campo ?? null, texto: d?.erro ?? "Não foi possível salvar." }); return; }
+    if (!r?.ok || !Array.isArray(d?.series)) { setErro({ campo: d?.campo ?? null, texto: d?.erro ?? "Não foi possível salvar. Tente de novo." }); return; }
     setDados(d as Dados); setForm(null);
     toast("Numeração salva no emissor.");
   }
@@ -74,13 +75,9 @@ export function NumeracaoNfse() {
         )}
       </div>
 
-      {aviso && (
-        <p className="text-xs text-ink-muted" role="status" data-aviso-numeracao>
-          {aviso} <button type="button" onClick={() => void carregar()} className="font-medium text-primary-700 hover:underline">Atualizar</button>
-        </p>
-      )}
+      {aviso && <ErroAoCarregar compacto oque="a numeração" motivo={aviso} onTentar={() => void carregar()} data-aviso-numeracao />}
       {!dados && !aviso && <p className="text-xs text-ink-muted">Consultando o emissor…</p>}
-      {dados && dados.series.length === 0 && <p className="text-xs text-ink-muted" data-sem-series>Nenhuma série no emissor.</p>}
+      {dados && dados.series.length === 0 && !form && <PrimeiraVez compacto frase="Nenhuma série no emissor." data-sem-series />}
       {dados && dados.series.length > 0 && (
         <ul className="divide-y divide-surface-border rounded-lg border border-surface-border" data-lista-series>
           {dados.series.map((s) => (

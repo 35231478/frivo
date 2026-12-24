@@ -42,7 +42,7 @@ beforeEach(() => {
       if (metodo === "PUT") servidor[chave] = JSON.parse(String(init.body));
       return new Response(JSON.stringify({ chave, valor: servidor[chave] ?? null }), { status: 200 });
     }
-    const r = respostas[url] ?? { status: 404, corpo: { erro: "Nota não encontrada" } };
+    const r = respostas[url] ?? { status: 404, corpo: { erro: "Nota não encontrada. Atualize a página." } };
     return new Response(JSON.stringify(r.corpo), { status: r.status });
   }));
 });
@@ -265,7 +265,7 @@ describe("lista de notas: a visualização rápida", () => {
     await lista({ doFinanceiro: true });
     await clicar($('tr[data-linha="n1"] td[data-celula="fornecedor"]'));
     await esperar();
-    expect(txt($("[data-gaveta-nota] [role='alert']"))).toBe("Nota não encontrada");
+    expect(txt($("[data-gaveta-nota] [role='alert']"))).toBe("Não foi possível carregar a nota.Nota não encontrada. Tentar de novo");
     expect($("[data-abrir-nota]")!.getAttribute("href")).toBe("/estoque/notas/n1?de=contas-pagar");
   });
 

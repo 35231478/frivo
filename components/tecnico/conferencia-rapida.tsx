@@ -19,6 +19,7 @@ import {
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
 import type { GuardaRapida } from "@/lib/tecnico/offline/rapida";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const plural = (n: number) => (n === 1 ? "1 foto" : `${n} fotos`);
 /** g2-66: "2 fotos de antes"; as duas: "3 fotos: 2 de antes e 1 de depois" (antes, "2 fotos · 2 antes") */
@@ -130,7 +131,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
     <Modal aberto folha titulo="Conferir fotos" onFechar={onFechar}>
       <div className="space-y-4" data-conferencia-rapida>
         {!carregada && <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
-        {vazio && <p className="text-sm text-ink-muted">Nenhuma foto da câmera rápida nesta OS ainda.</p>}
+        {vazio && <PrimeiraVez compacto frase="Nenhuma foto da câmera rápida nesta OS." />}
 
         {pendentes.length > 0 && (
           <section className="space-y-2" data-conferencia-pendentes>
@@ -254,7 +255,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
                 secoes={[{ rotulo: "Nesta OS", equipamentos: x.equipamentos.map((e) => e.equipamento) }, { rotulo: "Outros do local", equipamentos: outrosDaUnidade }]}
                 qrDe={(id) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo}
                 onEscolher={(id) => { const g = escolher; setEscolher(null); void resolver(g, { tipo: "equipamento", equipamentoId: id, por: "tecnico" }); }} />
-            ) : <p className="text-sm text-ink-muted">Nenhum equipamento neste local: cadastre pelo “Etiquetar novo”.</p>}
+            ) : <PrimeiraVez compacto frase="Nenhum equipamento neste local." texto="Cadastre pelo “Etiquetar novo”." />}
           </div>
         </Modal>
       )}
