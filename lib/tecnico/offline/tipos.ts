@@ -219,6 +219,8 @@ export interface ExecucaoTela {
   } & Partial<PerfilTipoOs>) | null;
     /** G12: a concluída, quando terminou e o resumo (do servidor ou do "concluir" na fila); ausente em retratos antigos */
     concluidaEm?: Date | string | null; resumo?: string | null;
+    /** OS reaberta: o resumo escrito na conclusão anterior; ausente em retratos antigos */
+    resumoAnterior?: string | null;
   };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   bloqueada: boolean;
