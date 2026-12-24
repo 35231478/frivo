@@ -56,6 +56,9 @@ describe("orcadoRealizado", () => {
     // Margens: prevista (30.000 − 22.880) ÷ 30.000 = 23,7%; real até agora (12.000 − 12.804,60) ÷ 12.000 = −6,7%;
     // projetada (30.000 − 24.444,44) ÷ 30.000 = 18,5%
     expect([r.margemPrevista, r.margemReal, r.margemProjetada]).toEqual([23.7, -6.7, 18.5]);
+    // Nada realizado ainda: a margem real não aparece (seria 100%)
+    const SEM = { ...REAL, material: { ...REAL.material, itens: [], notasItens: [], despesas: 0 }, maoDeObra: { ...REAL.maoDeObra, valor: 0 }, despesas: 0, contas: { ...REAL.contas, total: 0 } };
+    expect(orcadoRealizado(CAPS, SEM, [], { receita: 30000, receitaAteAgora: 12000 })).toMatchObject({ margemReal: null, margemPrevista: 23.7 });
     expect(r.acima).toEqual([{ chave: "c3", nome: "Mão de obra", orcado: 6000, realizado: 6600, excesso: 600 }, { chave: "c4", nome: "Terceiros", orcado: 4000, realizado: 4800, excesso: 800 }]);
   });
 

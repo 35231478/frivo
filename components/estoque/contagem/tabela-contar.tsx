@@ -79,7 +79,7 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
     if (outro) campo(outro.produtoId)?.focus(); else if (e.key === "Enter") gravar(i);
   }
   const executar = async (f: () => void | Promise<void>) => { setSaindo(true); try { if (await gravarTudo()) await f(); } finally { setSaindo(false); } };
-  const sair = () => { if (tela) tela.voltar({ salvo: true }); else router.push(lista); };
+  const sair = () => { if (tela) tela.voltar({ salvo: true }); else { router.push(lista); router.refresh(); } };
 
   return (
     <div className="space-y-4 pb-4" data-tabela-contar data-situacao={dados.situacao} data-sem-aviso="">

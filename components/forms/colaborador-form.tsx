@@ -79,7 +79,7 @@ const CAMPO_ABA: Record<string, Aba> = {
 /** Quem não vê o CPF (perfil com "Ocultar CPF, RG e documentos") salva a ficha sem ele: o servidor mantém o do cadastro */
 const CPF_OCULTO = "CPF não exibido";
 
-type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
+type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null; emailSai?: boolean };
 
 /**
  * `podeFolha` (permissão "Financeiro › Custo de pessoal") mostra a aba "Dados financeiros / Folha".
@@ -87,7 +87,7 @@ type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
  * `podeAdmissao` (permissão "Admissão digital › gerenciar") mostra a aba "Admissão": o convite, o
  * progresso do link e a prova da assinatura.
  */
-export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosPessoais = true, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [], assinatura, pagamento, preencher }: ColaboradorFormProps & { /** Cadastro novo da própria pessoa (Primeiros passos › Eu atendo em campo): nome e e-mail do login */ preencher?: { nome: string; email: string }; somenteLeitura?: boolean; verDadosPessoais?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
+export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosPessoais = true, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [], assinatura, pagamento, preencher, comecando = false }: ColaboradorFormProps & { /** Empresa nova: habilidades já marcadas e o convite logo depois de cadastrar */ comecando?: boolean; /** Cadastro novo da própria pessoa (Primeiros passos › Eu atendo em campo): nome e e-mail do login */ preencher?: { nome: string; email: string }; somenteLeitura?: boolean; verDadosPessoais?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const idForm = useIdDoForm();
@@ -140,8 +140,14 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
 
   useEffect(() => {
     // Competências = os tipos de OS da empresa (Configurações › Tipos de OS); o inativo some da lista, menos o já marcado
-    fetch("/api/tipos-os").then((r) => r.json()).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {}).finally(() => setTiposCarregados(true));
+    fetch("/api/tipos-os").then((r) => r.json()).then((d) => {
+      const lista: TipoOsOpt[] = Array.isArray(d) ? d : [];
+      setTiposOs(lista);
+      // Sem isto, o técnico recém-cadastrado não aparecia em OS nenhuma
+      if (comecando && !initialData) setCompetenciaIds((p) => (p.length ? p : lista.filter((t) => t.ativo !== false).map((t) => t.id)));
+    }).catch(() => {}).finally(() => setTiposCarregados(true));
     fetch("/api/veiculos?resumo=1").then((r) => (r.ok ? r.json() : [])).then((d) => setVeiculos(Array.isArray(d) ? d : [])).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir a ficha
   }, []);
 
   // Ao marcar "Usa o app de campo" sem perfil escolhido, sugere o Técnico (o de menor acesso). Ao desmarcar, NUNCA
@@ -271,8 +277,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
       for (const aviso of Array.isArray(salvo?.avisos) ? salvo.avisos : []) toast(String(aviso), "info");
       // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
       vaiSair();
-      if (irAoAcesso.current && !isEditing && salvo?.id) { router.push(`/colaboradores/${salvo.id}/editar?aba=acesso`); return; }
-      if (painel) painel.fechar(); else router.push("/colaboradores");
+      if ((irAoAcesso.current || (comecando && campo && podeAcesso && !preencher)) && !isEditing && salvo?.id) { router.push(`/colaboradores/${salvo.id}/editar?aba=acesso`); return; }
+      // "Eu atendo em campo" veio dos Primeiros passos e volta para eles: o login já existe, não há convite
+      if (painel) painel.fechar(); else router.push(preencher && !isEditing ? "/dashboard" : "/colaboradores");
       router.refresh();
     } catch {
       erros.definirGeral("Sem conexão. Tente de novo.");
@@ -375,7 +382,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                   </div>
                 </div>
               </FormField>
-              <FormGrid>
+              <FormGrid cols={3}>
                 <FormField label="Nome completo" required name="nome">
                   <Input {...register("nome")} caixa="nome" />
                 </FormField>
@@ -384,8 +391,11 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                     <Input {...register("cpf")} placeholder="000.000.000-00" inputMode="numeric" />
                   </FormField>
                 )}
+                <FormField label="E-mail" name="email" formato="email">
+                  <Input {...register("email")} caixa="email" type="email" placeholder="colaborador@empresa.com.br" />
+                </FormField>
               </FormGrid>
-              <FormGrid cols={3}>
+              <FormGrid cols={4}>
                 {verDadosPessoais && (
                   <FormField label="RG" name="rg">
                     <Input {...register("rg")} placeholder="00.000.000-0" />
@@ -394,15 +404,10 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                 <FormField label="Data de nascimento" name="dataNascimento" formato="data">
                   <Controller name="dataNascimento" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de nascimento" />} />
                 </FormField>
-                <FormField label="E-mail" name="email" formato="email">
-                  <Input {...register("email")} caixa="email" type="email" placeholder="colaborador@empresa.com.br" />
-                </FormField>
-              </FormGrid>
-              <FormGrid cols={3}>
                 <FormField label="Telefone" required name="telefone" formato="telefone">
                   <Input {...register("telefone")} placeholder="(00) 00000-0000" inputMode="tel" />
                 </FormField>
-                <div className="sm:col-span-2 flex flex-col justify-end gap-1 pb-1" data-telefone-whatsapp>
+                <div className={cn("flex flex-col justify-end gap-1 pb-1", antigos.length > 0 && "sm:col-span-2")} data-telefone-whatsapp>
                   <div className="sm:max-w-[14rem]"><ToggleSwitch checked={telefoneWhatsapp} onChange={setTelefoneWhatsapp} label="É WhatsApp" disabled={somenteLeitura} /></div>
                   {antigos.length > 0 && (
                     <p className="text-xs text-ink-muted" data-numeros-antigos>
@@ -414,7 +419,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
             </FormSection>
 
             <FormSection title="Endereço">
-              <FormGrid cols={3}>
+              <FormGrid cols={4}>
                 <CampoCep nome="cep" valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
                   onEndereco={(d) => {
                     // O mesmo jeito de toda tela (lib/cep › enderecoDoCep): o logradouro do colaborador é "endereco"
@@ -422,13 +427,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                     for (const [k, v] of Object.entries(novo)) setValue(k as "endereco", (v as string) ?? "", { shouldDirty: true });
                   }} />
                 <FormField label="Logradouro" className="sm:col-span-2" name="endereco"><Input {...register("endereco")} caixa="endereco" placeholder="Rua, avenida…" /></FormField>
-              </FormGrid>
-              <FormGrid cols={3}>
                 <FormField label="Número" name="numero"><Input {...register("numero")} /></FormField>
                 <FormField label="Complemento"><Input caixa="endereco" {...register("complemento")} /></FormField>
                 <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
-              </FormGrid>
-              <FormGrid>
                 <FormField label="Cidade" name="cidade"><Input {...register("cidade")} caixa="cidade" /></FormField>
                 <FormField label="Estado" name="estado"><Input {...register("estado")} placeholder="UF" maxLength={2} /></FormField>
               </FormGrid>
@@ -623,7 +624,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
 
               {isEditing && acessoInicial ? (
                 <AcessoAppColaborador tecnicoId={initialData.id} nome={initialData.nome} emailSalvo={acessoInicial.email}
-                  telefone={initialData.telefone ?? null} empresaNome={acessoInicial.empresaNome ?? null} inicial={acessoInicial} />
+                  telefone={initialData.telefone ?? null} empresaNome={acessoInicial.empresaNome ?? null} inicial={acessoInicial} emailSai={acessoInicial.emailSai}
+                  onEmail={(e) => { if (!watch("email")) setValue("email", e); }} />
               ) : (
                 <div className="space-y-3">
                   <p className="text-sm text-ink-muted">O convite sai na ficha, logo depois de cadastrar.</p>

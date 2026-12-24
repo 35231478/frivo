@@ -80,7 +80,7 @@ describe("próximo passo: um botão só; o resto no Mais ações", () => {
     expect(principal()!.hasAttribute("data-proximo-emitir-nota")).toBe(true);
     // Um botão só no topo: o próximo passo e o "Mais ações"
     expect([...caixa.querySelectorAll("[data-acoes-medicao] > *")].map((e) => txt(e))).toEqual(["Emitir nota", "Mais ações"]);
-    expect(await itensDoMenu()).toEqual(["Registrar NF emitida", "Informar recebimento", "Ver página do cliente", "Cancelar fatura"]);
+    expect(await itensDoMenu()).toEqual(["Enviar ao cliente", "Registrar NF emitida", "Informar recebimento", "Cancelar fatura"]);
 
     await act(async () => { $("[data-proximo-emitir-nota]")!.click(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -114,6 +114,19 @@ describe("próximo passo: um botão só; o resto no Mais ações", () => {
     expect(principal()!.hasAttribute("data-registrar-nf")).toBe(true);
   });
 
+  it("empresa que ainda não configurou a NFS-e: receber é o botão, a forma é Pix e o quadro leva a configurar", async () => {
+    const { NotasFiscais } = await import("@/components/fiscal/nfse-notas");
+    await montar(createElement(Fragment, null,
+      await acoes({ proximo: "RECEBIMENTO", emiteNota: true, bancoAtivo: false }),
+      createElement(NotasFiscais, { medicaoId: "m1", origem: "MEDICAO", abrirEmissao: false, configurarEm: "/configuracoes/dados-fiscais#emitente-nfse" })));
+    expect(txt(principal())).toBe("Informar recebimento");
+    expect(txt(caixa)).toContain("Emissão de NFS-e não configurada.");
+    expect($("[data-configurar-nfse]")!.getAttribute("href")).toBe("/configuracoes/dados-fiscais#emitente-nfse");
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    await act(async () => { (principal() as HTMLButtonElement).click(); });
+    expect([...caixa.querySelectorAll("select")].map((e) => (e as HTMLSelectElement).value)).toContain("PIX");
+  });
+
   it("boleto gerado: 'Informar recebimento' é o botão; aguardando o cliente, reenviar o link (a aprovação manual no menu)", async () => {
     await montar(await acoes({ status: "BOLETO_GERADO", proximo: "RECEBIMENTO" }));
     expect(principal()!.hasAttribute("data-registrar-pagamento")).toBe(true);
@@ -133,7 +146,7 @@ describe("próximo passo: um botão só; o resto no Mais ações", () => {
   it("nota a caminho da prefeitura (próximo passo null): nenhum botão principal, tudo no Mais ações", async () => {
     await montar(await acoes({ proximo: null, emiteNota: true }));
     expect(principal()).toBeNull();
-    expect(await itensDoMenu()).toEqual(["Emitir nota", "Registrar NF emitida", "Informar recebimento", "Ver página do cliente", "Cancelar fatura"]);
+    expect(await itensDoMenu()).toEqual(["Enviar ao cliente", "Emitir nota", "Registrar NF emitida", "Informar recebimento", "Cancelar fatura"]);
   });
 
   it("fatura paga: a página do cliente e o Cancelar desligado, com o motivo, no Mais ações", async () => {
