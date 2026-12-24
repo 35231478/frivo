@@ -28,6 +28,9 @@ export type DiasPeriodo = { de: string | null; ate: string | null } | null;
 
 export const noPeriodo = (dia: string, dias: DiasPeriodo) => !dias || ((!dias.de || dia >= dias.de) && (!dias.ate || dia <= dias.ate));
 
+/** A ordem de dois dias "AAAA-MM-DD" (só números: a ordem do texto é a do calendário, sem o custo do localeCompare) */
+export const compararDia = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 export const hrefContaPagar = (id: string) => `/financeiro/contas-pagar/${id}`;
 /**
  * PR C: a lista com o painel "Detalhes da despesa" aberto (o `hrefContaPagar` continua valendo: a página da conta
@@ -198,7 +201,7 @@ export function movimentosRealizados(e: FontesRealizado, dias: DiasPeriodo = nul
     lista.push({ ...comum, id: `ts-${t.id}`, tipo: "SAIDA", contaBancariaId: t.contaOrigemId, nome: t.destinoNome });
     lista.push({ ...comum, id: `te-${t.id}`, tipo: "ENTRADA", contaBancariaId: t.contaDestinoId, nome: t.origemNome });
   }
-  return lista.sort((a, b) => a.dia.localeCompare(b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || a.numero.localeCompare(b.numero));
+  return lista.sort((a, b) => compararDia(a.dia, b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || a.numero.localeCompare(b.numero));
 }
 
 /** Entradas, saídas e saldo de uma lista de movimentos (em centavos: a soma bate com a lista) */

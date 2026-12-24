@@ -14,7 +14,7 @@ import { estruturaDaDre } from "@/lib/financeiro/dre-config-server";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { movimentosDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
-import type { LinhaRateio } from "@/lib/financeiro/rateio";
+import { lerRateios } from "@/lib/financeiro/leitura-direta";
 import type { BaseDre, MovimentoDre } from "@/lib/financeiro/dre";
 import { PILULAS_DRE, SEM_FILTRO_DRE, TITULO_PILULA_DRE, filtrarMovimentosDre, opcoesDaDre, type PilulaDre } from "@/lib/financeiro/dre-filtros";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
@@ -34,41 +34,6 @@ export interface DreCentrosDaEmpresa extends DreCentros {
   filtros: FiltroMontado[];
 }
 
-type LinhaRateioDb = {
-  categoriaId: string;
-  valor: unknown;
-  percentual: unknown;
-  centros: { centroCustoId: string; valor: unknown; percentual: unknown }[];
-};
-
-const paraLinhas = (rs: LinhaRateioDb[]): LinhaRateio[] => rs.map((r) => ({
-  categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual),
-  centros: r.centros.map((c) => ({ centroCustoId: c.centroCustoId, valor: Number(c.valor), percentual: Number(c.percentual) })),
-}));
-
-const SELECT_RATEIO = {
-  categoriaId: true, valor: true, percentual: true, ordem: true,
-  centros: { orderBy: { id: "asc" as const }, select: { centroCustoId: true, valor: true, percentual: true } },
-};
-
-/** Os rateios das contas, por conta (a ordem da tela: os centavos que sobram vão para a primeira linha) */
-async function rateiosDasContas(empresaId: string, receber: string[], pagar: string[], db: Db) {
-  const [rs, ps] = await Promise.all([
-    receber.length
-      ? db.contaReceberRateio.findMany({ where: { empresaId, contaReceberId: { in: receber } }, orderBy: [{ ordem: "asc" }, { id: "asc" }], select: { contaReceberId: true, ...SELECT_RATEIO } })
-      : Promise.resolve([]),
-    pagar.length
-      ? db.contaPagarRateio.findMany({ where: { empresaId, contaPagarId: { in: pagar } }, orderBy: [{ ordem: "asc" }, { id: "asc" }], select: { contaPagarId: true, ...SELECT_RATEIO } })
-      : Promise.resolve([]),
-  ]);
-  const agrupar = <T extends LinhaRateioDb>(xs: T[], chave: (x: T) => string) => {
-    const m = new Map<string, LinhaRateioDb[]>();
-    for (const x of xs) { const k = chave(x); if (!m.has(k)) m.set(k, []); m.get(k)!.push(x); }
-    return new Map([...m].map(([k, v]) => [k, paraLinhas(v)]));
-  };
-  return { receber: agrupar(rs, (x) => x.contaReceberId), pagar: agrupar(ps, (x) => x.contaPagarId) };
-}
-
 /** Um valor da DRE e a conta de onde veio (para achar o rateio); `soCentros`: retenção, divide só pelos centros */
 export interface MovimentoDaConta { m: MovimentoDre; conta: { lista: "receber" | "pagar"; id: string } | null; soCentros?: boolean }
 
@@ -80,11 +45,11 @@ export interface MovimentoDaConta { m: MovimentoDre; conta: { lista: "receber" |
 export async function dividirPelosRateios(empresaId: string, itens: readonly MovimentoDaConta[], db: Db = prisma): Promise<{ movimentos: MovimentoDre[]; comRateio: number }> {
   const receber = new Set<string>(), pagar = new Set<string>();
   for (const i of itens) if (i.conta) (i.conta.lista === "receber" ? receber : pagar).add(i.conta.id);
-  const rateios = await rateiosDasContas(empresaId, [...receber], [...pagar], db);
+  const [doReceber, doPagar] = await Promise.all([lerRateios(empresaId, "receber", [...receber], db), lerRateios(empresaId, "pagar", [...pagar], db)]);
   const movimentos: MovimentoDre[] = [];
   const divididas = new Set<string>();
   for (const i of itens) {
-    const linhas = i.conta ? (i.conta.lista === "receber" ? rateios.receber : rateios.pagar).get(i.conta.id) : undefined;
+    const linhas = i.conta ? (i.conta.lista === "receber" ? doReceber : doPagar).get(i.conta.id) : undefined;
     if (linhas && linhas.length >= 2 && !i.soCentros) divididas.add(`${i.conta!.lista}:${i.conta!.id}`);
     movimentos.push(...dividirPeloRateio(i.m, linhas, i.soCentros));
   }

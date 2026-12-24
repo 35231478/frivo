@@ -143,7 +143,9 @@ describe("F1: onde a regra é usada", () => {
   it("com o P0 do pagar, o pagamento leva a conta gravada nele", () => {
     const srv = ler("lib/financeiro/movimentos-server.ts");
     expect(srv).not.toMatch(/contaDoPagamento/);
-    expect(srv).toMatch(/id: true, valor: true, dataPagamento: true, estornadoEm: true, contaBancariaId: true,/);
+    // As colunas do pagamento vêm da leitura direta (velocidade, 24/12; a igualdade com o Prisma: leitura-direta-pg)
+    expect(srv).toMatch(/then\(\(ids\) => lerPagamentos\(empresaId, ids, db\)\)/);
+    expect(ler("lib/financeiro/leitura-direta.ts")).toMatch(/pagEstorno: "p\.estornado_em", pagConta: "p\.conta_bancaria_id"/);
     expect(srv).toMatch(/contaBancariaId: p\.contaBancariaId,/);
   });
 
