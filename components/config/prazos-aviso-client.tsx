@@ -20,7 +20,7 @@ type Textos = Record<Chave, string>;
 /** `modulo`: o campo some (e não é gravado) quando a empresa desligou o módulo */
 const CAMPOS: { chave: Chave; label: string; dica: string; modulo?: string }[] = [
   { chave: "garantiaEquipamento", label: "Garantia do equipamento (dias)", dica: "A garantia do equipamento aparece como vencendo quando o fim está dentro destes dias. 0 = só no próprio dia." },
-  { chave: "foraDaFaixa", label: "Medições fora da faixa (dias)", dica: "O painel inicial e a lista de equipamentos contam as medições fora da faixa dos últimos dias. Mínimo de 1." },
+  { chave: "foraDaFaixa", label: "Medições fora da faixa (dias)", dica: "O filtro Medição da lista de equipamentos conta as medições fora da faixa dos últimos dias. Mínimo de 1." },
   { chave: "garantiaObra", label: "Garantia da obra (dias)", dica: "A obra entregue mostra “Garantia a vencer” quando o fim está dentro destes dias. 0 = só no próprio dia.", modulo: "projetos" },
   { chave: "veiculo", label: "Documentos e revisões do veículo (dias)", dica: "O documento e a revisão do veículo avisam quando a data está dentro destes dias. 0 = só no próprio dia.", modulo: "veiculos" },
 ];

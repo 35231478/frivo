@@ -7,6 +7,7 @@
  * numeradas, com as opções e os pontos de cada uma e as fotos.
  */
 
+import { avaliarFaixa, faixaNaUnidade } from "@/lib/checklist/faixas";
 import { ROTULO_STATUS } from "@/lib/execucao/pendencias";
 import { ehEscolha, opcoesDaEscolha, respostasSimNao, valoresMultiplos } from "@/lib/formularios/perguntas";
 import type { EditorDaPergunta } from "@/lib/os/ficha/formularios-editar";
@@ -131,12 +132,14 @@ const numeroBr = (n: number) => String(n).replace(".", ",");
 
 /** Uma pergunta do checklist do equipamento, com as três opções do app (sem pontos: o checklist não pontua) */
 export function perguntaDoChecklist(item: {
-  id: string; texto: string; tipoResposta: string; unidade: string | null; valorMin?: number | null; valorMax?: number | null;
+  id: string; texto: string; tipoResposta: string; unidade: string | null; grandeza?: string | null; valorMin?: number | null; valorMax?: number | null;
 }, r: { status: string | null; observacao: string | null; valor: number | null; unidade: string | null } | undefined, fotos: string[]): PerguntaDoFormulario {
   if (item.tipoResposta === "MEDICAO") {
     const valor = r?.valor ?? null;
     const unidade = r?.unidade || item.unidade || "";
-    const fora = valor !== null && ((item.valorMin != null && valor < item.valorMin) || (item.valorMax != null && valor > item.valorMax));
+    // A faixa vai para a unidade medida (o técnico mede em °F ou bar, e a faixa está em °C ou psi), como no app
+    const faixa = faixaNaUnidade({ valorMin: item.valorMin ?? null, valorMax: item.valorMax ?? null, unidade: item.unidade, grandeza: item.grandeza }, unidade || null);
+    const fora = ["acima", "abaixo"].includes(avaliarFaixa(valor, faixa) ?? "");
     return { id: item.id, texto: item.texto, resposta: valor === null ? null : `${numeroBr(valor)}${unidade ? ` ${unidade}` : ""}`, opcoes: null, observacao: limpo(r?.observacao), fotos, alerta: fora, arquivo: null };
   }
   if (item.tipoResposta === "TEXTO_LONGO") {

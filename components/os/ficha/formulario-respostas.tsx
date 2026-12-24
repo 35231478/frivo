@@ -269,10 +269,14 @@ function Resposta({ p, r, edita, avaliado, onMudar, onAbrir }: {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={p.arquivo} alt={p.texto} className="max-h-40 rounded-lg border border-surface-border bg-white" />
       ) : (
+        <>
         <p className={cn("rounded-lg border border-surface-border px-3 py-2 text-sm max-w-md whitespace-pre-wrap", p.resposta ? "text-ink" : "text-ink-subtle", p.alerta && "border-atencao text-atencao")} data-resposta>
           {p.resposta ?? "Sem resposta"}
           {edita && e?.de === "item" && e.calculada && <span className="block text-xs text-ink-muted">Calculado pelas outras medições.</span>}
         </p>
+        {/* A borda de alerta sozinha não dizia o motivo: a faixa aparece também na resposta só leitura */}
+        {e?.de === "item" && e.esperado && <p className={cn("text-xs", p.alerta ? "font-semibold text-atencao-texto" : "text-ink-muted")} data-esperado>{e.esperado}</p>}
+        </>
       )}
       {observa ? (
         <label className="block space-y-1">
