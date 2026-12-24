@@ -278,6 +278,23 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     expect(depois.ultimoAvisoTexto).toBe(`boleto pago ${c.numero}`);
   });
 
+  it("aguardando pagamento e vencido no Itaú: a conta não baixa e a conferência diária segue até o pagamento com multa e juros", async () => {
+    const id = await novaConta();
+    await chamar("contas-receber/[id]/boleto", "POST", { id }, {});
+    const nn = (await conta(id)).boletoNossoNumero;
+    const { conferirBoletosEmAberto } = await import("@/lib/financeiro/boleto-conferir-server");
+    for (const situacao of ["Aguardando Pagamento", "emPagamento", "Vencida"]) {
+      itau.situacao[nn] = situacao;
+      await conferirBoletosEmAberto("e1");
+      expect(await conta(id), situacao).toMatchObject({ status: "A_RECEBER", boletoStatus: "EMITIDO", recebimentos: [] });
+    }
+    itau.situacao[nn] = "Paga"; itau.pagamento[nn] = { valor: "000000000000072100", data: "2027-01-10" };
+    await conferirBoletosEmAberto("e1");
+    const paga = await conta(id);
+    expect(paga).toMatchObject({ status: "RECEBIDO", boletoStatus: "PAGO" });
+    expect(paga.recebimentos.map((r: any) => [Number(r.valor), Number(r.jurosMulta)])).toEqual([[700, 21]]);
+  });
+
   it("com o Inter e o Itaú ligados, a emissão nova continua pelo Inter (o de sempre)", async () => {
     const { criptografar } = await import("@/lib/crypto");
     await prisma.integracaoInter.create({ data: { empresaId: "e1", ativo: true, ambiente: "PRODUCAO", clientId: "cid", clientSecret: criptografar("S"), certificado: criptografar("C"), chavePrivada: criptografar("K") } });

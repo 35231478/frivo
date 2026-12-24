@@ -175,14 +175,18 @@ export function situacaoDaRespostaItau(json: any): string {
   return s ? semAcento(String(s)).trim().toUpperCase() : "";
 }
 
-/** O que a conta faz com a situação do Itaú */
+/**
+ * O que a conta faz com a situação do Itaú. Só o que diz que o dinheiro entrou vale como pago: "Aguardando Pagamento" e
+ * "emPagamento" ainda são boleto em aberto. O vencido também continua em aberto: no Itaú ele é pago depois do dia, com
+ * multa e juros, e a conferência precisa seguir olhando para ele até o pagamento ou a baixa.
+ */
 export function conferenciaItau(situacao: string): Conferencia {
   const s = situacao.toUpperCase();
   if (!s) return "DESCONHECIDA";
-  if (/PAG|LIQUID/.test(s)) return "PAGO";
+  if (/AGUARD|PENDENTE|EM_?\s?PAGAMENTO|A PAGAR|NAO (FOI )?(PAG|LIQUID)/.test(s)) return "EM_ABERTO";
+  if (/\bPAG[OA]\b|LIQUIDAD|PAGAMENTO (EFETUADO|CONFIRMADO|REALIZADO)|BAIXAD[OA] POR (PAGAMENTO|LIQUIDACAO)/.test(s)) return "PAGO";
   if (/BAIX|CANCEL|EXCLU/.test(s)) return "CANCELADO";
-  if (/VENCID/.test(s)) return "VENCIDO";
-  if (/ABERT|A VENCER|REGISTR|EMITID/.test(s)) return "EM_ABERTO";
+  if (/ABERT|VENCID|A VENCER|REGISTR|EMITID/.test(s)) return "EM_ABERTO";
   return "DESCONHECIDA";
 }
 
