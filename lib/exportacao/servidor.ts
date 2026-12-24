@@ -19,7 +19,7 @@ import { SO_COBRANCAS } from "@/lib/financeiro/parcelas-server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDoClienteNaPlanilha } from "@/lib/clientes/sem-documento";
-import { defPara, OPCOES_PERIODICIDADE, OPCOES_TIPO_CONTRATO, type EntidadeImportacao } from "@/lib/importacao/entidades";
+import { defPara, OPCOES_TIPO_CONTRATO, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import type { OpcaoRef } from "@/lib/importacao/motor";
 import { carregarExportacao } from "@/lib/importacao/servidor";
 import {
@@ -34,6 +34,7 @@ import {
   arquivosDaParte, BOM, COLUNAS, conjuntoCsv, dia, dinheiro, documentoCsv, instante, leiaMe, linhaCsv, numero, rotulo, simNao,
   type ArquivoId, type ArquivoProprio, type InfoLeiaMe, type Parte,
 } from "@/lib/exportacao/arquivos";
+import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 
 /** Registros por consulta. */
 export const LOTE = 500;
@@ -122,7 +123,7 @@ function contratos(empresaId: string, conta: Contagem) {
   const lotes = emLotes((depoisDe, take) => prisma.contrato.findMany({
     where: { empresaId, ...depois(depoisDe) }, orderBy: porId, take,
     select: {
-      id: true, numero: true, tipo: true, status: true, dataInicio: true, dataFim: true, valorMensal: true, periodicidade: true, diaVencimento: true,
+      id: true, numero: true, tipo: true, status: true, dataInicio: true, dataFim: true, valorMensal: true, periodicidade: true, intervaloMeses: true, diaVencimento: true,
       descricaoServicos: true, artNumero: true, observacoes: true,
       cliente: { select: { cpfCnpj: true, nome: true } },
       unidades: { where: { unidade: { empresaId } }, select: { unidade: { select: { nome: true } } } },
@@ -131,7 +132,7 @@ function contratos(empresaId: string, conta: Contagem) {
   return csvEmPedacos(def.colunas.map((c) => c.titulo), mapear(lotes, (cs) => cs.map((c) => {
     const v: Record<string, string> = {
       numero: c.numero, cnpj_cpf: chaveDoClienteNaPlanilha(c.cliente), tipo: rotuloOpcao(OPCOES_TIPO_CONTRATO, c.tipo), situacao: situacaoContratoImportacao(c.status),
-      data_inicio: dia(c.dataInicio), data_fim: dia(c.dataFim), valor_mensal: dinheiro(n(c.valorMensal)), periodicidade: rotuloOpcao(OPCOES_PERIODICIDADE, c.periodicidade),
+      data_inicio: dia(c.dataInicio), data_fim: dia(c.dataFim), valor_mensal: dinheiro(n(c.valorMensal)), periodicidade: rotuloPeriodicidade(c),
       dia_vencimento: c.diaVencimento == null ? "" : String(c.diaVencimento), unidades: c.unidades.map((u) => u.unidade.nome).join("; "),
       descricao_servicos: c.descricaoServicos ?? "", art_numero: c.artNumero ?? "", observacoes: c.observacoes ?? "",
     };
@@ -283,7 +284,7 @@ function contasReceber(empresaId: string, conta: Contagem) {
       id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, dataRecebimento: true, formaPagamento: true,
       parcelaNumero: true, parcelaTotal: true, categoria: true, refMes: true, refAno: true, observacao: true, criadoEm: true, clienteCnpj: true, dataCompetencia: true, banco: true,
       cliente: { select: { cpfCnpj: true, nome: true } }, categoriaFinanceira: { select: { nome: true } },
-      contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true } }, orcamento: { select: { codigo: true } },
+      contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } }, orcamento: { select: { codigo: true } },
       lancamento: { select: { contrato: { select: { numero: true } }, orcamento: { select: { codigo: true } } } },
       recorrenciaNumero: true, recorrencia: { select: { ocorrencias: true } }, contratoId: true,
       centroCusto: { select: { nome: true } }, contaBancaria: { select: { nome: true } }, rateios: RATEIOS,

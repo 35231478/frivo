@@ -31,7 +31,7 @@ import {
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { ultimoReajuste, type ResumoAno } from "@/lib/contratos/parcela";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
-import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
+import { passoCobranca, type Repeticao } from "@/lib/financeiro/contrato-previsao";
 import { ROTULO_MODO, ROTULO_SEM_MODO, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
 import { mesesDaVigencia } from "@/lib/contratos/renovacao";
@@ -50,7 +50,7 @@ import { PrimeiraVez } from "@/components/ui/sem-dado";
 type Data = Date | string;
 
 export interface ContratoParaVer {
-  id: string; numero: string; status: string; tipo: string; periodicidade: string;
+  id: string; numero: string; status: string; tipo: string; periodicidade: string; intervaloMeses: number | null;
   valorMensal: number | null; valorTotal: number | null;
   /** Contratos (itens, 15/12): os itens de serviço e o desconto (o valor da cobrança é derivado deles) */
   itens?: { id: string; descricao: string; quantidade: number; valorUnitario: number; servico: { nome: string; codigo: string | null } | null }[];
@@ -223,7 +223,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
             <OutrasAcoesContrato contrato={{ id: c.id, numero: c.numero, status: c.status, cliente: nomeCliente, clienteId: c.cliente.id }}
               podeEditar={p.podeEditar} podeCancelar={p.podeCancelar} duplicarHref={p.duplicarHref} abrir={p.acaoInicial === "encerrar" || p.acaoInicial === "atualizar" ? p.acaoInicial : null} />
             {p.podeEditar && (
-              <EditarContrato contratoId={c.id} proxima={p.proximaParcela ?? null} periodicidade={c.periodicidade} referencia={c.nfseReferencia} abrirAoCarregar={p.acaoInicial === "editar"} />
+              <EditarContrato contratoId={c.id} proxima={p.proximaParcela ?? null} repeticao={c} referencia={c.nfseReferencia} abrirAoCarregar={p.acaoInicial === "editar"} />
             )}
             {p.renovacao && <RenovarContrato dados={p.renovacao} abrirAoCarregar={p.acaoInicial === "renovar"} />}
           </div>
@@ -268,8 +268,8 @@ function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, po
 }
 
 /** "1 mês", "3 meses", "1 ano": de quanto em quanto tempo a venda se repete */
-function textoRepetir(periodicidade: string): string {
-  const passo = passoCobranca(periodicidade);
+function textoRepetir(repeticao: Repeticao): string {
+  const passo = passoCobranca(repeticao);
   if (passo % 12 === 0) return passo === 12 ? "1 ano" : `${passo / 12} anos`;
   return passo === 1 ? "1 mês" : `${passo} meses`;
 }
@@ -280,7 +280,7 @@ function Recorrencia({ contrato: c, podeEditar }: ContratoVisualizacaoProps) {
   return (
     <>
       <Secao id="vigencia" titulo="Configurações de recorrência" icone={<CalendarDays className="w-3.5 h-3.5" />} colunas={4} linhas={[
-        ["Repetir venda a cada", textoRepetir(c.periodicidade)],
+        ["Repetir venda a cada", textoRepetir(c)],
         ["Vigência total", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
         ["Vigência restante", restante],
         ["Data de término", c.dataFim ? formatarData(c.dataFim) : "Indeterminado"],

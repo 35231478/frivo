@@ -16,6 +16,7 @@ import { EquipamentosCobertos, type EquipamentoDaProposta, type LocalDaProposta 
 import { useState } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { rotuloRt } from "@/lib/rt/registro";
+import { passoCobranca, repeticaoDoPasso } from "@/lib/financeiro/contrato-previsao";
 import { OPCOES_DIA_DO_MES } from "@/lib/orcamentos/recorrencia";
 import { RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
@@ -23,6 +24,8 @@ import { PrimeiraVez } from "@/components/ui/sem-dado";
 export interface PropostaState {
   valorMensal: string;
   frequenciaContrato: string;
+  /** Os meses, no intervalo sem nome próprio (4, 18, 24…) */
+  intervaloContrato: number | null;
   diaExecucao: string;
   dataInicioContrato: string;
   vigenciaMeses: string;
@@ -45,11 +48,16 @@ export interface PropostaState {
 }
 
 export const PROPOSTA_VAZIA: PropostaState = {
-  valorMensal: "", frequenciaContrato: "MENSAL", diaExecucao: "", dataInicioContrato: "",
+  valorMensal: "", frequenciaContrato: "MENSAL", intervaloContrato: null, diaExecucao: "", dataInicioContrato: "",
   vigenciaMeses: "12", condicaoPagamento: "", diaFaturamento: "", diaVencimentoContrato: "", perfilFaturamento: "",
   exigePcAntesNf: false, responsavelTecnicoId: "", artNumero: "", artId: "", termoReferencia: "",
   visitasPorPeriodo: "", equipamentosCobertos: [], prazoEmergencial: "", prazoNormal: "",
   horarioAtendimento: "",
+};
+
+const repeticaoDaProposta = (passo: number) => {
+  const r = repeticaoDoPasso(passo);
+  return { frequenciaContrato: r.periodicidade, intervaloContrato: r.intervaloMeses };
 };
 
 interface PropostaCamposProps {
@@ -85,9 +93,9 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
       {/* Configurações de recorrência (22/12, como no Conta Azul): a venda recorrente é o contrato; estes campos vão para ele */}
       <div className="card-padded" data-recorrencia>
         <RecorrenciaCampos
-          valor={{ frequencia: proposta.frequenciaContrato, inicio: proposta.dataInicioContrato, diaGeracao: proposta.diaFaturamento, meses: proposta.vigenciaMeses }}
+          valor={{ passo: passoCobranca({ periodicidade: proposta.frequenciaContrato, intervaloMeses: proposta.intervaloContrato }), inicio: proposta.dataInicioContrato, diaGeracao: proposta.diaFaturamento, meses: proposta.vigenciaMeses }}
           onChange={(p) => onChange({
-            ...(p.frequencia !== undefined && { frequenciaContrato: p.frequencia }), ...(p.inicio !== undefined && { dataInicioContrato: p.inicio }),
+            ...(p.passo !== undefined && repeticaoDaProposta(p.passo)), ...(p.inicio !== undefined && { dataInicioContrato: p.inicio }),
             ...(p.diaGeracao !== undefined && { diaFaturamento: p.diaGeracao }), ...(p.meses !== undefined && { vigenciaMeses: p.meses }),
           })}
         >

@@ -432,7 +432,7 @@ describe("recorrente", () => {
     await clicar($("[data-tipo-venda-opcao=RECORRENTE]"));
     await escolher($<HTMLSelectElement>("[data-termino]"), "PERSONALIZAR");
     await digitar($("[data-ocorrencias]"), "9");
-    await escolher($<HTMLSelectElement>("[data-repetir-quantidade]"), "2");
+    await digitar($("[data-repetir-quantidade]"), "2");
     expect($<HTMLInputElement>("[data-ocorrencias]")!.value).toBe("9");
     await adicionarServico();
     await digitar($$<HTMLInputElement>("[data-campo-nome=valorMensal] input")[0], "1200");

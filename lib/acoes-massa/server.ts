@@ -4,7 +4,7 @@ import { protegerFormula } from "@/lib/exportacao/formula";
 import { documentoCsv } from "@/lib/exportacao/arquivos";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import {
-  formatarData, nomeMes, LABELS_PERIODICIDADE, LABELS_PRIORIDADE, LABELS_SEGMENTO, LABELS_STATUS_CONTRATO, LABELS_STATUS_MEDICAO, LABELS_STATUS_ORCAMENTO,
+  formatarData, nomeMes, LABELS_PRIORIDADE, LABELS_SEGMENTO, LABELS_STATUS_CONTRATO, LABELS_STATUS_MEDICAO, LABELS_STATUS_ORCAMENTO,
   LABELS_STATUS_OS, LABELS_TIPO_CONTRATO, LABELS_TIPO_MEDICAO, LABELS_TIPO_ORCAMENTO,
 } from "@/lib/utils";
 import { lerFiltros } from "@/lib/equipamento-listagem";
@@ -40,6 +40,7 @@ import { definirAtivoDoCadastro, excluirDoCadastro } from "@/lib/clientes/massa-
 import { abaPerfil, abaTemFornecedoresAvulsos, chaveDoAvulso, idDoAvulso, podeVerClientes, podeVerFornecedores } from "@/lib/clientes/perfis";
 import { cancelarQrcode, inativarQrcode, reativarQrcode } from "@/lib/qrcodes/regras";
 import { filtrarQrcodes, lerFiltroQr, paraLinhaQr, SELECT_LINHA_QR } from "@/lib/qrcodes/lista";
+import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 
 /** Executor de cada ação (as mesmas funções das rotas individuais). */
 export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, ctx: ContextoItem) => Promise<ResultadoItem>>>> = {
@@ -258,10 +259,10 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
     case "contratos": {
       const rs = await prisma.contrato.findMany({
         where, orderBy: { dataInicio: "desc" },
-        select: { numero: true, tipo: true, status: true, periodicidade: true, valorMensal: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true } } },
+        select: { numero: true, tipo: true, status: true, periodicidade: true, intervaloMeses: true, valorMensal: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true } } },
       });
       return [["Número", "Cliente", "Tipo", "Situação", "Frequência", "Valor mensal (R$)", "Data de início", "Data de término"],
-        ...rs.map((r) => [r.numero, r.cliente.nome, LABELS_TIPO_CONTRATO[r.tipo] ?? r.tipo, LABELS_STATUS_CONTRATO[r.status] ?? r.status, LABELS_PERIODICIDADE[r.periodicidade] ?? r.periodicidade, n(r.valorMensal), d(r.dataInicio), d(r.dataFim)])];
+        ...rs.map((r) => [r.numero, r.cliente.nome, LABELS_TIPO_CONTRATO[r.tipo] ?? r.tipo, LABELS_STATUS_CONTRATO[r.status] ?? r.status, rotuloPeriodicidade(r), n(r.valorMensal), d(r.dataInicio), d(r.dataFim)])];
     }
     case "veiculos": {
       const rs = await prisma.veiculo.findMany({

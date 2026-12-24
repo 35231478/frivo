@@ -30,6 +30,7 @@ import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zo
 import { cnpjValido, formatarDocumento } from "@/lib/documento";
 import { registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { quantidadeDaLinha } from "@/lib/orcamentos/calculo";
+import { PASSO_COBRANCA_MAX } from "@/lib/financeiro/contrato-previsao";
 
 const valorOpcional = z.preprocess(
   (v) =>
@@ -332,6 +333,13 @@ export const MAX_DESCRICAO_SERVICOS = 1000;
 /** O mesmo limite do Field */
 export const MAX_NOME_CONTRATO = 50;
 
+/** "Repetir a cada": inteiro de 1 a 60 meses; vazio = a periodicidade de nome próprio; ausente = não informado */
+const intervaloDaCobranca = z.preprocess(
+  (v) => (v === undefined ? undefined : v === "" || v === null ? null : Number(v)),
+  z.number({ invalid_type_error: "Informe de quantos em quantos meses." }).int("Informe um número inteiro.")
+    .min(1, "Repetir a cada: de 1 a 60 meses.").max(PASSO_COBRANCA_MAX, "Repetir a cada: de 1 a 60 meses ou de 1 a 5 anos.").nullable().optional(),
+);
+
 /**
  * Contrato. Campos que saíram do formulário (NFS-e, itens inclusos, visitas, "exibir RT na NFS-e")
  * NÃO estão aqui: o Zod descarta chave desconhecida, então nada novo é gravado neles e o valor
@@ -347,6 +355,8 @@ export const contratoSchema = z.object({
   tipo: z.nativeEnum(TipoContrato),
   status: z.nativeEnum(StatusContrato).default(StatusContrato.ATIVO),
   periodicidade: z.nativeEnum(Periodicidade).default(Periodicidade.MENSAL),
+  // Repetir a cada N meses sem nome próprio (4, 18, 24…). Ausente = tela aberta antes: vale a periodicidade
+  intervaloMeses: intervaloDaCobranca,
   valorMensal: valorOpcional,
   valorTotal: valorOpcional,
   dataInicio: z.string({ required_error: "Data de início é obrigatória" }).min(1, "Data de início é obrigatória"),
@@ -815,6 +825,7 @@ export const orcamentoSchema = z.object({
     (v) => (v === "" || v == null ? null : v),
     z.nativeEnum(Periodicidade).nullable()
   ).default(null),
+  intervaloContrato: intervaloDaCobranca,
   diaExecucao: intOpcional(1, 31),
   dataInicioContrato: z.string().optional().nullable(),
   vigenciaMeses: intOpcional(1, 120),

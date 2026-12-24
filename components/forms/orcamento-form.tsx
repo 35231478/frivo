@@ -96,6 +96,7 @@ type EquipamentoOpt = EquipamentoDaProposta;
 interface PropostaInicial {
   valorMensal?: number | null;
   frequenciaContrato?: string | null;
+  intervaloContrato?: number | null;
   diaExecucao?: number | null;
   dataInicioContrato?: Date | string | null;
   vigenciaMeses?: number | null;
@@ -262,6 +263,7 @@ function propostaInicialToState(p?: PropostaInicial): PropostaState {
   return {
     valorMensal: toInput(p.valorMensal),
     frequenciaContrato: p.frequenciaContrato ?? "MENSAL",
+    intervaloContrato: p.intervaloContrato ?? null,
     diaExecucao: toInput(p.diaExecucao),
     dataInicioContrato: p.dataInicioContrato ? chaveDiaCivil(p.dataInicioContrato) : "",
     // Proposta gravada sem vigência = contrato por prazo indeterminado; o orçamento comum que vira recorrente abre com 12
@@ -828,6 +830,7 @@ export function OrcamentoForm({
       Object.assign(payload, {
         valorMensal: proposta.valorMensal || null,
         frequenciaContrato: proposta.frequenciaContrato || null,
+        intervaloContrato: proposta.intervaloContrato,
         diaExecucao: proposta.diaExecucao || null,
         dataInicioContrato: proposta.dataInicioContrato || null,
         vigenciaMeses: proposta.vigenciaMeses || null,

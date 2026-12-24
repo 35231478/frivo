@@ -104,7 +104,7 @@ export default async function ContasReceberPage({
           medicao: { select: { numero: true, avulsa: true, status: true } },
           orcamento: { select: { codigo: true } },
           // Número da parcela (18/12): a vigência do contrato dá o "7/12" da cobrança da competência
-          contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
+          contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } },
           projeto: { select: { numero: true } },
           projetoMedicao: { select: { numero: true } },
           notasFiscais: { select: { status: true, numero: true } },

@@ -30,6 +30,7 @@ import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
 import { abaPerfil, whereClientesDaAba } from "@/lib/clientes/perfis";
+import { FREQUENCIA_OUTRA } from "@/lib/financeiro/contrato-previsao";
 
 export { literalNaBusca };
 
@@ -384,7 +385,9 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
       { cliente: { nomeFantasia: { contains: sp.busca, mode: "insensitive" } } },
     ];
   }
-  if (sp.frequencia) where.periodicidade = sp.frequencia;
+  // O intervalo sem nome próprio (a cada 4 meses) guarda a periodicidade de baixo: só aparece em "Outro intervalo"
+  if (sp.frequencia === FREQUENCIA_OUTRA) where.intervaloMeses = { not: null };
+  else if (sp.frequencia) Object.assign(where, { periodicidade: sp.frequencia, intervaloMeses: null });
   if (sp.clienteId) where.clienteId = sp.clienteId;
   // Mais filtros, como no Conta Azul: o serviço dos itens (ou o serviço padrão), a forma de pagamento e a conta do contrato
   const e: any[] = [];
