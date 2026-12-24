@@ -87,6 +87,10 @@ export interface ResumoDoPlano {
   noTeste: boolean;
   /** O que foi pago pelo período; null = ainda não pago. */
   valorPagoCentavos: number | null;
+  /** O pagamento deste período foi estornado ou contestado: não há valor pago nem a pagar. */
+  estornado?: boolean;
+  /** O período foi pago em outro plano (trocou no meio do mês): o nome dele, para o valor pago não parecer do plano atual. */
+  planoDoPeriodo?: string;
   /** O preço do plano sem desconto. */
   valorOriginalCentavos: number | null;
   proxima: { data: string; valorCentavos: number } | null;
@@ -148,15 +152,36 @@ const paraCobranca = (c: {
 
 const RESUMO_VAZIO: ResumoDoPlano = { periodo: null, noTeste: false, valorPagoCentavos: null, valorOriginalCentavos: null, proxima: null, cartao: null };
 
-function resumoDe(a: AssinaturaFrivo & { plano: { valorCentavos: number | null } | null }, cobrancas: CobrancaTela[], termos: TermosDaAssinatura | null, hoje: string): ResumoDoPlano {
+/**
+ * O período de cada fatura vai até a véspera da seguinte. Quem vence no dia 31 paga em 28/02 e depois em 31/03: sem isto,
+ * o de fevereiro acabaria em 27/03 e o histórico teria dias sem período. A cancelada não conta (não há mês depois dela).
+ */
+export function periodosSemBuraco<T extends Pick<CobrancaTela, "situacao" | "vencimento" | "periodo">>(cobrancas: T[]): T[] {
+  return cobrancas.map((c) => {
+    const seguinte = cobrancas.filter((x) => x.situacao !== "CANCELADA" && x.vencimento > c.vencimento).map((x) => x.vencimento).sort()[0];
+    const vespera = seguinte ? somarDias(seguinte, -1) : null;
+    return vespera && vespera > c.periodo.ate && vespera <= somarDias(c.periodo.ate, 3) ? { ...c, periodo: { ...c.periodo, ate: vespera } } : c;
+  });
+}
+
+function resumoDe(a: AssinaturaFrivo & { plano: { nome: string; valorCentavos: number | null } | null }, cobrancas: CobrancaTela[], termos: TermosDaAssinatura | null, hoje: string): ResumoDoPlano {
   const testeAte = a.testeAte ? chaveDiaCivil(a.testeAte) : null;
   const cancelada = a.situacao === "CANCELADA";
   // As que valem (nem canceladas nem estornadas), da mais nova para a mais velha; cancelada, só as pagas
   const validas = cobrancas.filter((c) => c.situacao === "PAGA" || (!cancelada && emAberto(c.situacao)));
   const pagas = validas.filter((c) => c.situacao === "PAGA");
-  const vigente = validas.find((c) => c.vencimento <= hoje) ?? pagas.at(-1) ?? null;
+  let vigente = validas.find((c) => c.vencimento <= hoje) ?? pagas.at(-1) ?? null;
+  // O último mês pago já passou e nada está em aberto: o mês de agora foi estornado ou contestado (mostra ele), ou não há
+  // mês nenhum correndo (ex.: a isenção tirada antes de assinar de novo). Cancelada, fica o último mês pago
+  let estornado = false;
+  if (!cancelada && vigente?.situacao === "PAGA" && vigente.periodo.ate < hoje) {
+    vigente = cobrancas.find((c) => c.situacao === "ESTORNADA" && c.vencimento <= hoje && c.periodo.ate >= hoje) ?? null;
+    estornado = !!vigente;
+  }
   const noTeste = !!testeAte && (testeAte >= hoje ? a.situacao === "TESTE" || !pagas.length : !vigente);
   const periodo = noTeste ? { de: a.testeDesde ? chaveDiaCivil(a.testeDesde) : null, ate: testeAte! } : vigente?.periodo ?? null;
+
+  const planoDoPeriodo = !noTeste && vigente?.situacao === "PAGA" && vigente.planoNome && a.plano?.nome && vigente.planoNome !== a.plano.nome ? vigente.planoNome : null;
 
   let proxima: ResumoDoPlano["proxima"] = null;
   if (!cancelada && a.asaasAssinaturaId && validas.length) {
@@ -172,9 +197,9 @@ function resumoDe(a: AssinaturaFrivo & { plano: { valorCentavos: number | null }
     }
   }
   return {
-    periodo, noTeste, proxima,
+    periodo, noTeste, proxima, ...(!noTeste && estornado ? { estornado } : {}), ...(planoDoPeriodo ? { planoDoPeriodo } : {}),
     valorPagoCentavos: !noTeste && vigente?.situacao === "PAGA" ? vigente.valorCentavos : null,
-    valorOriginalCentavos: (noTeste ? null : vigente?.valorCheioCentavos) ?? a.valorCheioCentavos ?? a.plano?.valorCentavos ?? a.valorCentavos,
+    valorOriginalCentavos: (noTeste || planoDoPeriodo ? null : vigente?.valorCheioCentavos) ?? a.valorCheioCentavos ?? a.plano?.valorCentavos ?? a.valorCentavos,
     cartao: a.formaPagamento === "CARTAO" ? pagas.find((c) => c.cartao)?.cartao ?? null : null,
   };
 }
@@ -242,7 +267,7 @@ export async function telaDaAssinatura(empresaId: string, agora: Date = new Date
   const hoje = chaveDiaCivil(hojeDiaCivil(agora));
   const ate = a && temOQueCancelar(a, hoje) ? await fimDoUsoAoCancelar(a, agora) : null;
   const cupomEncerrado = !!a && !!termos && beneficioEncerrado(a, termos, hoje);
-  const cobrancas = (a?.cobrancas ?? []).map(paraCobranca);
+  const cobrancas = periodosSemBuraco((a?.cobrancas ?? []).map(paraCobranca));
   return {
     modo: modoAsaas(),
     hoje,
@@ -826,6 +851,8 @@ export interface LinhaPainel {
   testeAte: string | null;
   proximoVencimento: string | null;
   diasAtraso: number;
+  /** O teste acabou sem assinar: somente leitura, sem fatura nenhuma em atraso. */
+  testeAcabou?: boolean;
   planoId: string | null;
   /** Já escolheu a forma de pagamento (tem assinatura no Asaas). */
   assinou: boolean;
@@ -913,7 +940,7 @@ export async function painelDoDono(agora: Date = new Date()) {
       precoGarantidoAte: a?.precoGarantidoAte ? chaveDiaCivil(a.precoGarantidoAte) : null,
       descontoAte: a?.descontoAte && !a.descontoEncerradoEm ? chaveDiaCivil(a.descontoAte) : null,
       reajuste: reajusteDe(a),
-      estorno: estornoDa.get(e.id) ?? null,
+      testeAcabou: estado.testeAcabou === true, estorno: estornoDa.get(e.id) ?? null,
     };
   });
   // O recebido em cada um dos últimos 6 meses (faturas pagas, pelo dia do pagamento em Brasília)
@@ -922,16 +949,16 @@ export async function painelDoDono(agora: Date = new Date()) {
     centavos: pagas.filter((c) => c.pagaEm && chaveDiaCivil(c.pagaEm).slice(0, 7) === mes).reduce((s, c) => s + c.valorCentavos, 0),
   }));
   // Receita recorrente por mês: as assinaturas pagantes (fora do teste e das isentas), em dia ou em atraso
-  // (só quem assinou: o teste que acabou sem assinar fica em atraso, mas não é receita)
+  // (só quem assinou: o teste que acabou sem assinar fica somente leitura, mas não é receita)
   // (a cancelada não é receita, mesmo usando até o fim do mês pago)
   const pagantes = linhas.filter((l) => l.assinou && !l.cancelada && (l.fase === "EM_DIA" || l.fase === "CARENCIA" || l.fase === "LEITURA"));
   const resumo = {
     mrrCentavos: pagantes.reduce((s, l) => s + (l.valorCentavos ?? 0), 0),
     pagantes: pagantes.length,
     emTeste: linhas.filter((l) => l.fase === "TESTE").length,
-    // (a cancelada fica somente leitura, mas não deve nada)
-    emAtraso: linhas.filter((l) => !l.cancelada && ((l.fase === "CARENCIA" && l.diasAtraso > 0) || l.fase === "LEITURA")).length,
-    somenteLeitura: linhas.filter((l) => !l.cancelada && l.fase === "LEITURA").length,
+    // (a cancelada e o teste que acabou sem assinar ficam somente leitura, mas não há fatura em atraso)
+    emAtraso: linhas.filter((l) => !l.cancelada && !l.testeAcabou && ((l.fase === "CARENCIA" && l.diasAtraso > 0) || l.fase === "LEITURA")).length,
+    somenteLeitura: linhas.filter((l) => !l.cancelada && !l.testeAcabou && l.fase === "LEITURA").length,
     isentas: linhas.filter((l) => l.fase === "ISENTA").length,
     /** Testes que terminam nos próximos 7 dias (hoje incluído). */
     testesAcabando: linhas.filter((l) => l.fase === "TESTE" && l.diasDeTeste !== null && l.diasDeTeste <= 7).length,

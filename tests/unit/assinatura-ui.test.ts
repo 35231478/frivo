@@ -67,6 +67,19 @@ const tela = (o: Partial<TelaAssinatura> = {}): TelaAssinatura => ({
 });
 
 describe("Plano e faturamento", () => {
+  it("Valor pago: o mês pago em outro plano diz qual; o estornado diz Estornado; sem período correndo, nenhum valor", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const base = { situacao: "ATIVA", planoId: "p1", planoNome: "Completo", valorCentavos: 69700, formaPagamento: "PIX" as const, testeAte: null, assinou: true, cupom: null, reajuste: null };
+    const ver = async (resumo: object) => {
+      const div = await montar(createElement(PlanoEAssinatura, { inicial: tela({ rotulo: "Em dia", estado: estado({ fase: "EM_DIA" }) as any, assinatura: base, resumo: { ...RESUMO, ...resumo } }) }));
+      return ["[data-periodo]", "[data-valor-pago]"].map((s) => div.querySelector(s)!.textContent!.replace(/\u00a0/g, " "));
+    };
+    const periodo = { de: "2027-01-05", ate: "2027-02-04" };
+    expect(await ver({ periodo, valorPagoCentavos: 39700, planoDoPeriodo: "Essencial" })).toEqual(["Período05/01/2027 a 04/02/2027", "Valor pagoR$ 397,00 (plano Essencial)"]);
+    expect(await ver({ periodo, estornado: true })).toEqual(["Período05/01/2027 a 04/02/2027", "Valor pagoEstornado"]);
+    expect(await ver({ periodo: null })).toEqual(["Período–", "Valor pago–"]);
+  });
+
   it("sem assinatura: teste grátis (confirma) e Assinar com a forma escolhida; nenhum campo de cartão", async () => {
     const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
     const div = await montar(createElement(PlanoEAssinatura, { inicial: tela() }));

@@ -188,7 +188,8 @@ some, e a volta é por "Assinar".
 o valor e a data, e o resumo avisa quantas são. Se a contestação volta a paga, o selo da fatura some.
 
 O resumo do topo mostra a receita por mês (assinantes em dia), assinantes, empresas em teste, testes que acabam em 7
-dias, garantias que acabam em 60 dias (sem reajuste marcado), atrasados e o recebido em cada um dos últimos 6 meses.
+dias, garantias que acabam em 60 dias (sem reajuste marcado), atrasados (só com fatura vencida; o teste que acabou sem
+assinar mostra o dia em que acabou) e o recebido em cada um dos últimos 6 meses.
 Na lista, o "Preço garantido até" fica em destaque nos últimos 60 dias, e o reajuste marcado aparece com valor e data.
 
 ## Nota fiscal da mensalidade (Admin › Assinaturas › Nota fiscal)
@@ -285,7 +286,9 @@ Corrigido com a prova:
 Configurações › Plano e faturamento, só para o administrador da empresa. Quatro abas (`?aba=`):
 
 - **Resumo do plano:**
-  - cartão Plano atual com plano, recorrência, período, valor pago, valor original e o cupom com a validade;
+  - cartão Plano atual com plano, recorrência, período, valor pago, valor original e o cupom com a validade. O mês pago
+    antes de trocar de plano diz em qual plano foi pago; o estornado ou contestado diz "Estornado"; sem mês correndo
+    (isenção tirada antes de assinar), período e valor ficam com traço. O período vai até a véspera da fatura seguinte;
   - no mesmo cartão, o uso (técnicos, usuários de escritório e Frivo IA no teste), "Mudar de plano" e, discreto,
     "Cancelar assinatura";
   - embaixo, Próxima renovação e Forma de pagamento, com "Editar";

@@ -261,6 +261,15 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     expect(document.querySelector('[data-evento="PRORROGACAO"]')?.textContent).toContain("Edione");
   });
 
+  it("o teste que acabou sem assinar: o dia em que acabou, e nunca 'dias de atraso' (não há fatura)", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const acabou = { ...linha, empresaId: "ta", nome: "Não assinou", cupom: null, fase: "LEITURA", rotulo: "Somente leitura", testeAte: "2027-01-31", testeAcabou: true, diasAtraso: 31 };
+    const div = await montar(createElement(PainelAssinaturas, { inicial: { ...painel, linhas: [acabou] } as any }));
+    const t = div.querySelector('[data-linha-empresa="ta"]')?.textContent;
+    expect(t).toContain("teste acabou em 31/01/2027");
+    expect(t).not.toContain("atraso");
+  });
+
   it("Aplicar cupom no menu da empresa: no teste e assinada, sim; sem assinatura ou já com cupom, desabilitado com o motivo", async () => {
     const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
     const casos = [

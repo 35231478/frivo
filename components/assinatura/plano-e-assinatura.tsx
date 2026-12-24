@@ -375,7 +375,8 @@ export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" 
                   <h4 className="text-sm font-semibold text-ink">Valores detalhados</h4>
                   <dl className="space-y-2">
                     <Linha rotulo="Valor pago" dados={{ "data-valor-pago": "" }}>
-                      {resumo.valorPagoCentavos !== null ? reais(resumo.valorPagoCentavos) : resumo.noTeste ? "Sem cobrança no teste" : aPagar ? "Em aberto" : "Nenhum pagamento"}
+                      {resumo.valorPagoCentavos !== null ? `${reais(resumo.valorPagoCentavos)}${resumo.planoDoPeriodo ? ` (plano ${resumo.planoDoPeriodo})` : ""}`
+                        : resumo.noTeste ? "Sem cobrança no teste" : resumo.estornado ? "Estornado" : !resumo.periodo ? "–" : aPagar ? "Em aberto" : "Nenhum pagamento"}
                     </Linha>
                     <Linha rotulo="Valor original do plano" dados={{ "data-valor-original": "" }}>{reais(resumo.valorOriginalCentavos)}</Linha>
                   </dl>
