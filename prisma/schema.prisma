@@ -1832,6 +1832,7 @@ model Tecnico {
   veiculoPadrao         Veiculo?                        @relation("VeiculoPadraoColaborador", fields: [veiculoId], references: [id], onDelete: SetNull)
   checklistsDiarios     ChecklistDiario[]
   hodometros VeiculoHodometro[]
+  multas     VeiculoDocumento[]
   cargo                 Cargo?                          @relation(fields: [cargoId], references: [id])
   perfilAcesso          PerfilAcesso?                   @relation(fields: [perfilAcessoId], references: [id])
   clientesResponsavel   Cliente[]
@@ -8807,11 +8808,16 @@ model VeiculoDocumento {
   contaPagarId   String?              @map("conta_pagar_id")
   /// D-36: o início da validade (seguro, IPVA, licenciamento) é a competência da conta gerada. Vazio = vale o vencimento
   dataInicioValidade DateTime?        @map("data_inicio_validade") @db.Date
+  /// A multa (tipo OUTRO): a data e a hora da infração e quem estava com o veículo (prisma/sql/2027-07-16_multa_condutor.sql)
+  infracaoEm     DateTime?            @map("infracao_em")
+  condutorId     String?              @map("condutor_id")
   criadoEm       DateTime             @default(now()) @map("criado_em")
 
-  veiculo Veiculo @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  veiculo  Veiculo  @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  condutor Tecnico? @relation(fields: [condutorId], references: [id], onDelete: SetNull)
 
   @@index([contaPagarId])
+  @@index([condutorId])
   @@map("veiculo_documentos")
 }
 

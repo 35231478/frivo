@@ -4,7 +4,8 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { validarDocumentoDataUrl, validarFotos } from "@/lib/anexos-server";
 import { veiculoSchema } from "@/lib/validations";
-import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
+import { multaDoDocumento } from "@/lib/veiculos/despesas";
+import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { organizarFotosVeiculo } from "@/lib/veiculo-fotos";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -84,6 +85,9 @@ export async function POST(req: NextRequest) {
     docsValidados.push({ ...d, arquivoUrl: r.conteudo });
   }
   const extras = extrasDocumentoSchema.parse(body?.documentos);
+  try {
+    await validarRefsEmpresa("tecnico", extras.map((e) => e.condutorId), empresaId, "Condutor");
+  } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   // Frente primeiro (capa), depois traseira, laterais e outros
   const { fotos, fotosRotulos } = organizarFotosVeiculo(fotosValidadas.fotos, rotulosBrutos);
 
@@ -106,6 +110,7 @@ export async function POST(req: NextRequest) {
           arquivoUrl: d.arquivoUrl,
           dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null,
           ...extrasDoDocumento(d.tipo, extras[i], new Set()),
+          ...multaDoDocumento(d.tipo, extras[i]),
         })),
       },
     },

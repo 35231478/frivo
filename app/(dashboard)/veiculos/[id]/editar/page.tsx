@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound } from "next/navigation";
+import { paraLocalBR } from "@/lib/fuso";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -79,6 +80,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
       // D-43: pago; vale enquanto a data for esta
       pago: quitados.includes(d.id),
       dataInicioValidade: d.dataInicioValidade ? d.dataInicioValidade.toISOString() : null,
+      infracaoEm: paraLocalBR(d.infracaoEm) || null, condutorId: d.condutorId,
     })),
     checklists: veiculo.checklists.map((c) => ({
       id: c.id, status: c.status, criadoEm: c.criadoEm.toISOString(),

@@ -4,6 +4,7 @@ import { aVista } from "@/components/ui/a-vista";
 import { fraseDoErro } from "@/lib/forms/erros";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
+import { MultaDoDocumento } from "@/components/veiculos/multa-do-documento";
 import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { prepararDataUrl } from "@/lib/anexos-enviar";
@@ -74,8 +75,8 @@ const TIPOS_MANUT = [
 interface Opt { id: string; nome: string; ativo?: boolean }
 /** `valor` e `contaPagarId`: a despesa do documento (seguro, IPVA, licenciamento) e a conta a pagar já gerada (PR 6) */
 /** `pagoAte`: o vencimento que a conta paga cobriu (D-43); mudou a data, o aviso volta */
-interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null; pagoAte?: string | null; dataInicioValidade: string | null }
-const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null, dataInicioValidade: null };
+interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null; pagoAte?: string | null; infracaoEm: string | null; condutorId: string | null; dataInicioValidade: string | null }
+const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null, dataInicioValidade: null, infracaoEm: null, condutorId: null };
 /** A conta a pagar do documento, para o link (só de quem vê o Financeiro) */
 export interface ContaDaDespesa { numero: string; status: string }
 
@@ -155,7 +156,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       tipo: d.tipo, nome: d.nome, arquivoUrl: d.arquivoUrl ?? null,
       dataVencimento: d.dataVencimento ? String(d.dataVencimento).slice(0, 10) : null,
       dataInicioValidade: d.dataInicioValidade ? String(d.dataInicioValidade).slice(0, 10) : null,
-      valor: d.valor != null ? String(Number(d.valor)) : "", contaPagarId: d.contaPagarId ?? null,
+      valor: d.valor != null ? String(Number(d.valor)) : "", contaPagarId: d.contaPagarId ?? null, infracaoEm: d.infracaoEm ?? null, condutorId: d.condutorId ?? null,
       pagoAte: d.pago && d.dataVencimento ? String(d.dataVencimento).slice(0, 10) : null,
     })),
   );
@@ -169,7 +170,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   const [manutencoes, setManutencoes] = useState<any[]>(initialData?.manutencoes ?? []);
 
   useEffect(() => {
-    fetch(comManter("/api/tecnicos", [initialData?.responsavelId])).then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch(comManter("/api/tecnicos", [initialData?.responsavelId, ...(initialData?.documentos ?? []).map((d: any) => d.condutorId)])).then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
     // As equipes ativas com líder e membros: a Equipe do veículo é a do motorista (só leitura)
     fetch("/api/equipes?resumo=1").then((r) => r.json()).then((d) => setEquipes(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
@@ -346,6 +347,10 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                     </FormField>
                   )}
                 </div>
+                {doc.tipo === "OUTRO" && veiculoId && (
+                  <MultaDoDocumento veiculoId={veiculoId} infracaoEm={doc.infracaoEm ?? ""} condutorId={doc.condutorId ?? ""} colaboradores={colaboradores}
+                    onMudar={(m) => setDocumentos((p) => p.map((d, idx) => (idx === i ? { ...d, ...m } : d)))} />
+                )}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <Button type="button" variant="secondary" onClick={() => escolherArquivo(i)} className="text-xs py-1 px-2.5 h-auto">
