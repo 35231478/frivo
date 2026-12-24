@@ -407,14 +407,19 @@ export async function relatorioConcluido(empresaId: string, atividadeId: string,
   }
 }
 
-/** A OS concluiu: o automático de cada atividade concluída dela (lib/os/ao-concluir-server) */
+/**
+ * A OS concluiu: o relatório automático (lib/os/ao-concluir-server). O relatório é um por OS, com todas as atividades:
+ * cada contato recebe um e-mail, não um por atividade. A OS reaberta manda de novo só se concluiu atividade depois do
+ * último envio; sem isso, vale a atividade já enviada (só o contato marcado depois recebe).
+ */
 export async function relatoriosDaOsConcluida(osId: string, empresaId: string, usuarioId: string | null): Promise<number> {
   const { modo } = await configDoEnvio(empresaId);
   if (modo !== "AUTOMATICO") return 0;
-  const atividades = await prisma.atividadeOs.findMany({ where: { ordemServicoId: osId, empresaId, status: "CONCLUIDA" }, select: { id: true }, orderBy: { criadoEm: "asc" } });
-  let enviados = 0;
-  for (const a of atividades) enviados += (await relatorioConcluido(empresaId, a.id, usuarioId)).enviados;
-  return enviados;
+  const atividades = await prisma.atividadeOs.findMany({ where: { ordemServicoId: osId, empresaId, status: "CONCLUIDA" }, select: { id: true, concluidaEm: true }, orderBy: [{ concluidaEm: { sort: "asc", nulls: "first" } }, { criadoEm: "asc" }, { id: "asc" }] });
+  const ultimo = await prisma.relatorioEnvio.findFirst({ where: { empresaId, ordemServicoId: osId, automatico: true }, orderBy: { criadoEm: "desc" }, select: { atividadeId: true, criadoEm: true } });
+  const nova = atividades.filter((a) => !ultimo || (a.concluidaEm && a.concluidaEm > ultimo.criadoEm && a.id !== ultimo.atividadeId)).at(-1);
+  const alvo = nova ?? atividades.find((a) => a.id === ultimo?.atividadeId);
+  return alvo ? (await relatorioConcluido(empresaId, alvo.id, usuarioId)).enviados : 0;
 }
 
 /* ───────── o que a OS mostra ───────── */
