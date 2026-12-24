@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { permissoesDoUsuario, permissoesExcedentes, type Permissoes } from "@/lib/permissoes";
 import { gravarPreferenciaEmailDe, lerPreferenciaEmailDe } from "@/lib/notificacoes-email/servidor";
+import { modulosDesligados } from "@/lib/modulos/servidor";
 import { emailLigado, lerPreferenciaEmail, tiposEmailDoUsuario } from "@/lib/notificacoes-email/tipos";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
@@ -23,7 +24,7 @@ async function carregar(params: Params["params"]) {
     select: { id: true, nome: true, role: true, perfilAcesso: { select: { ativo: true, permissoes: true } } },
   });
   if (!u) return { resposta: NextResponse.json({ erro: "Usuário não encontrado. Atualize a página." }, { status: 404 }) };
-  return { eu, u, tipos: tiposEmailDoUsuario(permissoesDoUsuario(u), u.role) };
+  return { eu, u, tipos: tiposEmailDoUsuario(permissoesDoUsuario(u), u.role, await modulosDesligados(eu.empresaId)) };
 }
 
 export async function GET(_: NextRequest, { params }: Params) {

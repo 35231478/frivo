@@ -127,7 +127,7 @@ describe.skipIf(!URL_PG)("reajuste de janeiro: 39 contratos (PostgreSQL real, re
     const r = await P.enviarCartas("e1", ["jan02", "jan13"], ANA);
     expect(r).toMatchObject({ feitos: 1, falhas: [{ erro: "O cliente está sem e-mail no cadastro." }] });
     expect(emails.lista).toHaveLength(1);
-    expect(emails.lista[0]).toMatchObject({ empresaId: "e1", tipo: "CARTA_REAJUSTE", para: "cliente1@x.com", variaveis: { indice_reajuste: "IPCA", percentual_reajuste: "4,46%", mes_referencia: "jan/2027" } });
+    expect(emails.lista[0]).toMatchObject({ empresaId: "e1", tipo: "CARTA_REAJUSTE", para: ["cliente1@x.com"], variaveis: { indice_reajuste: "IPCA", percentual_reajuste: "4,46%", mes_referencia: "jan/2027" } });
     expect(emails.lista[0].anexos).toHaveLength(1);
     expect((await linha("jan02")).carta).toMatchObject({ email: "cliente1@x.com" });
     // O e-mail que não saiu não conta como enviado

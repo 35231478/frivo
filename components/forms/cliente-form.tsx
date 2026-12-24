@@ -163,8 +163,19 @@ const CAMPOS_DA_SECAO: Record<string, string[]> = {
   endereco: ["cep", "endereco", "numero", "complemento", "bairro", "cidade", "estado"],
   cobranca: ["emailsFaturamento", "whatsappFaturamento", "comprasNome", "comprasEmail", "comprasTelefone"],
   observacoes: ["observacoes"],
+  comunicacao: ["emailsCopia"],
 };
 const CAMPO_SECAO: Record<string, string> = Object.fromEntries(Object.entries(CAMPOS_DA_SECAO).flatMap(([secao, campos]) => campos.map((c) => [c, secao])));
+
+/** O que o cliente recebe por e-mail; desligada, o e-mail não sai para nenhum contato dele */
+const EMAILS_DO_CLIENTE = [
+  { campo: "emailReceberBoletos", rotulo: "Boletos", dica: "O boleto na emissão e a segunda via." },
+  { campo: "emailReceberLembretes", rotulo: "Lembretes de cobrança", dica: "Os lembretes de vencimento e as cobranças em atraso." },
+  { campo: "emailReceberConfirmacoes", rotulo: "Confirmação de pagamento", dica: "O aviso de que o pagamento foi recebido." },
+  { campo: "emailReceberOrcamentos", rotulo: "Orçamentos", dica: "O orçamento enviado e os lembretes dele." },
+  { campo: "emailReceberOs", rotulo: "Avisos de OS", dica: "Os avisos da visita e da OS." },
+  { campo: "emailReceberRelatorios", rotulo: "Relatórios e faturas", dica: "O relatório do serviço e a fatura do mês." },
+] as const;
 
 /** A data gravada (DATE) como aaaa-mm-dd para o campo */
 const diaDoCampo = (v: Date | string | null | undefined) => (v ? (v instanceof Date ? v.toISOString() : v).slice(0, 10) : "");
@@ -274,7 +285,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   // CLI-07: a chave "Portal ativo" saiu (o acesso é pelo convite de cada contato). O valor só serve ao aviso de
   // cadastro antigo com o portal desligado; liberar um acesso ou enviar um convite liga o portal do cliente.
   const [portalAtivo, setPortalAtivo] = useState<boolean>(initialData?.portalAtivo ?? false);
-  const [prefsEmail] = useState({
+  // O que o cliente recebe por e-mail (aba Comunicação): cada chave é conferida no envio (lib/email)
+  const [prefsEmail, setPrefsEmail] = useState({
     emailReceberBoletos: initialData?.emailReceberBoletos ?? true,
     emailReceberRelatorios: initialData?.emailReceberRelatorios ?? true,
     emailReceberLembretes: initialData?.emailReceberLembretes ?? true,
@@ -282,7 +294,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     emailReceberOrcamentos: initialData?.emailReceberOrcamentos ?? true,
     emailReceberOs: initialData?.emailReceberOs ?? true,
   });
-  const [emailsCopia] = useState<string[]>(initialData?.emailsCopia ?? []);
+  const [emailsCopia, setEmailsCopia] = useState<string[]>(initialData?.emailsCopia ?? []);
   // Cobrança e faturamento (reaproveita colunas já existentes; sem schema novo). Salvos no create e edit.
   // "Boleto único mensal" e "Reembolsa as despesas de campo" saíram da tela (decisão de 07/12): as colunas ficam
   // e a edição não as envia, então o valor gravado continua como está.
@@ -1017,10 +1029,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         {/* Cobrança e faturamento: para onde vão as faturas/cobranças (sem e-mail/WhatsApp, vai ao contato principal) */}
         <SecaoCadastro {...secao("cobranca")} titulo="Cobrança e faturamento" icone={<Wallet className="w-4 h-4" />} resumo={emailsFaturamento.join(", ")}>
           <FormGrid>
-            <FormField label="E-mails de cobrança" name="emailsFaturamento" dica="Pode informar mais de um e-mail. Sem nenhum, a cobrança vai para o e-mail do contato principal do cliente.">
+            <FormField label="E-mails de cobrança" name="emailsFaturamento" dica="Pode informar mais de um e-mail. Sem nenhum, a cobrança vai aos contatos marcados em Notas Fiscais e Boletos, na aba Comunicação; sem eles, ao principal.">
               <EmailsInput value={emailsFaturamento} onChange={setEmailsFaturamento} />
             </FormField>
-            <FormField label="WhatsApp de cobrança" name="whatsappFaturamento" formato="telefone" dica="Sem este número, a cobrança por WhatsApp vai para o WhatsApp do contato principal do cliente.">
+            <FormField label="WhatsApp de cobrança" name="whatsappFaturamento" formato="telefone" dica="Sem este número, vai ao contato marcado em Notas Fiscais e Boletos por WhatsApp; sem ele, ao contato principal.">
               <WhatsAppInput {...register("whatsappFaturamento")} placeholder="(00) 00000-0000" />
             </FormField>
           </FormGrid>
@@ -1160,6 +1172,19 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       {isEditing && (consulta || perfis.cliente) && (
         <SecaoCadastro {...secao("comunicacao")} titulo="Preferências de comunicação" icone={<Send className="w-4 h-4" />}
           dica={`Quais contatos recebem cada tipo de comunicação e por qual canal. Os contatos ficam em ${consulta ? "Geral" : "Contatos"}.`}>
+          <fieldset disabled={consulta || !podeCliente} className="min-w-0 mb-6 space-y-3" data-emails-do-cliente>
+            <h4 className="text-sm font-semibold text-ink">E-mails que o cliente recebe</h4>
+            <div className="grid sm:grid-cols-2 gap-x-8">
+              {EMAILS_DO_CLIENTE.map((e) => (
+                <ToggleSwitch key={e.campo} checked={prefsEmail[e.campo]} onChange={(v) => setPrefsEmail((p) => ({ ...p, [e.campo]: v }))}
+                  label={e.rotulo} dica={e.dica} disabled={consulta || !podeCliente} />
+              ))}
+            </div>
+            <FormField label="E-mails em cópia" name="emailsCopia" dica="Recebem cópia dos boletos, cobranças, notas, orçamentos e avisos de OS enviados ao cliente.">
+              <EmailsInput value={emailsCopia} onChange={setEmailsCopia} />
+            </FormField>
+            {!consulta && podeCliente && <p className="text-xs text-ink-muted">Vale depois de salvar o cadastro. Os contatos abaixo são salvos na hora.</p>}
+          </fieldset>
           <fieldset disabled={consulta || !podeCliente} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={naTela("comunicacao")} onGerenciar={irParaContatos} linkContatos={linkContatos} /></fieldset>
         </SecaoCadastro>
       )}

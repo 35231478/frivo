@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { modeloAtual } from "@/lib/relatorio-envio/modelo";
-import { TEMPLATES_PARA_CARREGAR } from "@/lib/email-templates";
+import { MODELOS_DE_ACESSO, MSG_MODELO_DE_ACESSO, TEMPLATES_PARA_CARREGAR } from "@/lib/email-templates";
 
 const schema = z.object({
   tipo: z.string().min(1),
@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
+  if (!parsed.data.ativo && MODELOS_DE_ACESSO.has(parsed.data.tipo)) return NextResponse.json({ erro: MSG_MODELO_DE_ACESSO }, { status: 400 });
   const tpl = await prisma.emailTemplate.upsert({
     where: { empresaId_tipo: { empresaId, tipo: parsed.data.tipo } },
     create: { empresaId, ...parsed.data },

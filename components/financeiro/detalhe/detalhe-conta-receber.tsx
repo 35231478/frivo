@@ -26,6 +26,7 @@ import {
 import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
 import { Bloco, Campo, PainelDetalhe, QuadroValores, Recolhivel, Subtitulo, TabelaMovimentos, ValorGrande, type LinhaMovimento } from "@/components/financeiro/detalhe/painel-detalhe";
 import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
+import { AvisoBoletoProblema } from "@/components/financeiro/detalhe/aviso-boleto-problema";
 import { EditorInline } from "@/components/financeiro/detalhe/editor-inline";
 import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categorias";
 import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
@@ -259,6 +260,7 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
       {erro && <ErroAoCarregar oque="a conta" motivo={erro} onTentar={() => { setErro(""); recarregar(); }} data-erro-detalhe />}
       {!d && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted" data-carregando-detalhe><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
       {d && <AvisoMesFechado mes={d.mesFechado} />}
+      {d && <AvisoBoletoProblema conta={{ status: d.status, boletoStatus: d.boleto?.status, recebimentos: (d.recebimentos ?? []).filter((r) => !r.estornadoEm) }} />}
       {d && conta && (
         <Corpo d={d} conta={conta} acoes={acoes} podeEditar={podeEditar} temNfse={temNfse} categorias={listaCategorias}
           onAbrirConta={onAbrirConta} recarregar={() => { recarregar(); router.refresh(); onAlterada?.(); }} registrarAbrirSecao={(f) => { abrirSecaoRef.current = f; }} />

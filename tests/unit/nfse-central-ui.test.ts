@@ -799,6 +799,7 @@ describe("cancelar nota autorizada (Financeiro › Cancelar NFS-e)", () => {
     const j = $("[data-cancelar-nfse]", document)!;
     expect(($('[data-opcao="venda"]', j) as HTMLInputElement).disabled).toBe(true);
     expect(txt($("[data-venda-bloqueada]", j))).toBe(bloqueio);
+    expect(txt($("[data-mudar-valor]", j))).toBe("A nota nova sai com o valor da fatura. Para mudar o valor, cancele a nota e a venda, corrija a cobrança e fature de novo.");
   });
 
   it("fora do prazo: explica, aponta a prefeitura e registra o cancelamento feito lá", async () => {

@@ -41,3 +41,9 @@ export function apagarRascunho(chave: string | null, armazem = doNavegador()): v
   if (!chave || !armazem) return;
   try { armazem.removeItem(chave); } catch { /* sem acesso */ }
 }
+
+/** Há orçamento não salvo guardado neste aparelho? (a página "Sem conexão" diz que nada se perdeu) */
+export function temRascunhoGuardado(armazem: (Armazem & Pick<Storage, "length" | "key">) | null = doNavegador() as Storage | null): boolean {
+  if (!armazem) return false;
+  try { return Array.from({ length: armazem.length }, (_, i) => armazem.key(i)).some((k) => !!k?.startsWith(`${PREFIXO}:`)); } catch { return false; }
+}

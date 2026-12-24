@@ -10,7 +10,7 @@
  * Assim nada do que já filtra por ENVIADO (lembretes, aprovação, ações em massa) muda, e "Vencido"
  * é sempre exato (não depende de uma rotina rodar).
  */
-import { diaCivilPassou } from "@/lib/fuso";
+import { diaCivilPassou, inicioHojeBR } from "@/lib/fuso";
 
 export type EtapaCiclo =
   | "RASCUNHO" | "ENVIADO" | "VISUALIZADO" | "APROVADO" | "RECUSADO" | "EXPIRADO" | "CANCELADO" | "CONVERTIDO";
@@ -177,6 +177,16 @@ export const DIAS_ORCAMENTO_VENCENDO_PADRAO = 3;
 
 /** O valor do filtro na URL da lista de orçamentos (`?validade=vencendo`) */
 export const FILTRO_VENCENDO = "vencendo";
+
+/**
+ * `?semResposta=7` na lista (24/12): enviados há 7 ou 15 dias ou mais que o cliente ainda não respondeu, inclusive os que
+ * venceram nesse meio-tempo. Conta em dias do calendário de Brasília, desde o último envio.
+ */
+export const PRAZOS_SEM_RESPOSTA = [7, 15] as const;
+export type PrazoSemResposta = (typeof PRAZOS_SEM_RESPOSTA)[number];
+export const lerSemResposta = (v: string | null | undefined): PrazoSemResposta | null => PRAZOS_SEM_RESPOSTA.find((d) => String(d) === v) ?? null;
+export const hrefSemResposta = (dias: PrazoSemResposta) => `/orcamentos?semResposta=${dias}&periodo=todos`;
+export const whereSemResposta = (dias: PrazoSemResposta, agora: Date) => ({ status: "ENVIADO" as const, enviadoEm: { lt: inicioHojeBR(agora, 1 - dias) } });
 
 /** `?faturar=1` na lista de orçamentos: os aprovados ainda sem fatura (o "A faturar" do Painel financeiro) */
 export const FILTRO_A_FATURAR = "1";

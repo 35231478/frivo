@@ -23,7 +23,7 @@ import { comResumoDePush, enviarPush, quemSao, usuarioDeCadaTecnico, usuariosCom
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
+  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgOrcamentoAberto, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
@@ -59,6 +59,24 @@ export async function comLoteDePush<T>(fn: () => Promise<T>): Promise<T> {
     if (fila.length === 1) agendarPush(fila[0]);
     else if (fila.length) agendarPush(() => comResumoDePush(async () => { for (const enviar of fila) await enviar(); }));
   }
+}
+
+const juntos = new WeakMap<object, Map<string, unknown[]>>();
+/**
+ * Como o agendarPush, para o aviso que reúne vários itens num envio só: dentro de `comLoteDePush`, os itens da mesma
+ * `chave` são somados e `fn` roda uma vez, com todos. Fora do lote, roda com os que vieram.
+ */
+export function agendarJunto<T>(chave: string, itens: T[], fn: (todos: T[]) => Promise<unknown>): void {
+  if (!itens.length) return;
+  const fila = agendados.getStore();
+  if (!fila) return agendarPush(() => fn(itens));
+  const doLote = juntos.get(fila) ?? new Map<string, unknown[]>();
+  juntos.set(fila, doLote);
+  const ja = doLote.get(chave);
+  if (ja) { ja.push(...itens); return; }
+  const todos = [...itens];
+  doLote.set(chave, todos);
+  agendarPush(() => fn(todos));
 }
 
 /** Os avisos juntados durante uma transação, soltos depois dela (gravação desfeita não avisa ninguém) */
@@ -600,6 +618,14 @@ export async function notificarRelatorioAprovado(empresaId: string, relatorioId:
   if (!r) return null;
   return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", registro: { tipo: "ordem", id: r.ordemServico.id }, usuarios: await usuariosDaEmpresa(empresaId), chave: `relatorio-aprovado:${r.id}`,
     mensagem: msgRelatorioAprovado({ osId: r.ordemServico.id, osNumero: r.ordemServico.numero, cliente: nomeCliente(r.ordemServico.cliente), quem: r.assinadoPor }) });
+}
+
+/** O cliente abriu a proposta (a primeira vez de cada envio): só o vendedor recebe, ou quem criou, sem vendedor */
+export async function notificarOrcamentoAberto(empresaId: string, orcamentoId: string, eventoId: string) {
+  const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, codigo: true, nome: true, status: true, vendedorId: true, criadoPorId: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  if (!o || o.status !== "ENVIADO") return null;
+  return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", registro: { tipo: "orcamento", id: o.id }, usuarios: [o.vendedorId ?? o.criadoPorId], chave: `orcamento:${o.id}:ABERTO:${eventoId}`,
+    mensagem: msgOrcamentoAberto({ id: o.id, codigo: o.codigo, nome: o.nome, cliente: nomeCliente(o.cliente) }) });
 }
 
 export async function notificarRespostaOrcamento(empresaId: string, orcamentoId: string) {

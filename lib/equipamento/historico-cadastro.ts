@@ -32,6 +32,8 @@ export const CAMPOS_DO_HISTORICO_EQUIPAMENTO: Record<string, string> = {
   potencia: "Potência",
   fase: "Fase",
   correnteNominal: "Corrente nominal",
+  temperaturaMin: "Temperatura mínima (°C)",
+  temperaturaMax: "Temperatura máxima (°C)",
   dataInstalacao: "Instalação",
   dataFabricacao: "Fabricação",
   garantiaInicio: "Início da garantia",
@@ -61,6 +63,7 @@ export function textoDoValorEquipamento(campo: string, v: unknown): string | nul
     const [a, m, d] = v.slice(0, 10).split("-");
     return `${d}/${m}/${a}`;
   }
+  if (typeof v === "number") return v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   if (typeof v === "boolean") return v ? "Sim" : "Não";
   const s = String(v).trim();
   return s ? s : null;

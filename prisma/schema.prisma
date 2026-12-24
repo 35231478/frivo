@@ -2398,6 +2398,9 @@ model Equipamento {
   fase                String?
   correnteNominal     String?         @map("corrente_nominal")
   observacoesTecnicas String?         @map("observacoes_tecnicas")
+  /// Câmara fria: a faixa de temperatura esperada, em °C (prisma/sql/2027-07-15_equipamento_faixa_temperatura.sql). Só avisa
+  temperaturaMin      Float?          @map("temperatura_min")
+  temperaturaMax      Float?          @map("temperatura_max")
   // Local em hierarquia: Cliente -> Unidade (unidadeId) -> Setor -> Ambiente (coluna `localizacao`)
   setor               String?
   localizacao         String?

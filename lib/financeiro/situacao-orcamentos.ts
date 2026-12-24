@@ -31,6 +31,30 @@ export interface OrcamentoSituacao {
   /** AAAA-MM-DD */
   criadoEm: string; validade: string | null;
   etapa: EtapaCiclo; valor: number;
+  /** Só no recusado: o que o cliente disse (no link) ou a equipe registrou */
+  motivo?: string | null;
+}
+
+/** Um motivo dos perdidos: o que o cliente disse na recusa, ou o vencido sem resposta */
+export interface MotivoPerdido { motivo: string; quantidade: number; valor: number }
+export const MOTIVO_VENCEU = "Venceu sem resposta";
+export const MOTIVO_NAO_INFORMADO = "Sem motivo informado";
+const MOTIVOS_A_VISTA = 8;
+
+/** Recusados e vencidos por motivo, o de maior quantidade primeiro. Textos iguais (sem diferença de maiúscula e ponto final) somam juntos */
+export function motivosDosPerdidos(orcamentos: readonly Pick<OrcamentoSituacao, "etapa" | "valor" | "motivo">[]): MotivoPerdido[] {
+  const soma = new Map<string, { motivo: string; q: number; v: number }>();
+  for (const x of orcamentos) {
+    if (x.etapa !== "RECUSADO" && x.etapa !== "EXPIRADO") continue;
+    const motivo = x.etapa === "EXPIRADO" ? MOTIVO_VENCEU : (x.motivo ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "") || MOTIVO_NAO_INFORMADO;
+    const s = soma.get(motivo.toLocaleLowerCase("pt-BR")) ?? { motivo, q: 0, v: 0 };
+    s.q += 1; s.v += cent(x.valor);
+    soma.set(motivo.toLocaleLowerCase("pt-BR"), s);
+  }
+  const lista = [...soma.values()].sort((a, b) => b.q - a.q || b.v - a.v || a.motivo.localeCompare(b.motivo, "pt-BR"));
+  const resto = lista.length > MOTIVOS_A_VISTA + 1 ? lista.splice(MOTIVOS_A_VISTA) : [];
+  if (resto.length) lista.push({ motivo: `Outros ${resto.length} motivos`, q: resto.reduce((t, x) => t + x.q, 0), v: resto.reduce((t, x) => t + x.v, 0) });
+  return lista.map((x) => ({ motivo: x.motivo, quantidade: x.q, valor: x.v / 100 }));
 }
 
 export interface EtapaResumo { etapa: EtapaCiclo; rotulo: string; quantidade: number; valor: number; percentual: number }
@@ -41,6 +65,8 @@ export interface SituacaoOrcamentos {
   total: { quantidade: number; valor: number };
   /** Aprovados e convertidos sobre os que tiveram desfecho (null = nenhum desfecho) */
   aprovacao: { quantidade: number | null; valor: number | null };
+  /** Por que os recusados e os vencidos do período não fecharam (antes do filtro) */
+  motivos: MotivoPerdido[];
   /** Os orçamentos (da etapa escolhida, ou todos), o mais novo primeiro */
   orcamentos: OrcamentoSituacao[];
   etapa: EtapaCiclo | null;
@@ -72,6 +98,7 @@ export function montarSituacaoOrcamentos(o: { orcamentos: readonly OrcamentoSitu
       quantidade: desfecho.q ? um((aprov.q / desfecho.q) * 100) : null,
       valor: desfecho.v ? um((aprov.v / desfecho.v) * 100) : null,
     },
+    motivos: motivosDosPerdidos(o.orcamentos),
     orcamentos, etapa: o.etapa ?? null,
   };
 }
@@ -124,6 +151,11 @@ export function tabelaSituacaoOrcamentos(s: SituacaoOrcamentos, o: { rotuloPerio
           { celulas: ["Em valor", s.aprovacao.valor] },
         ],
       },
+      ...(s.motivos.length ? [{
+        titulo: "Motivos dos perdidos",
+        colunas: [{ titulo: "Motivo", largura: 40 }, { titulo: "Orçamentos", tipo: "numero" as const }, { titulo: "Valor", tipo: "valor" as const }],
+        linhas: s.motivos.map((m) => ({ celulas: [m.motivo, m.quantidade, m.valor] })),
+      }] : []),
       {
         titulo: "Orçamentos",
         larguraPrimeiraPdf: 60,

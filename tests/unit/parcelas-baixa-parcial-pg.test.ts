@@ -206,7 +206,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     expect(await chamar("contas-receber/[id]", "PUT", { id: c.id }, { valor: 800 })).toMatchObject({ status: 409, json: { erro: "Já tem recebimento: o valor não muda." } });
     const demais = await receber(c.id, { valor: 600.01, data: "2026-11-06" });
     expect(demais.status).toBe(400);
-    expect(demais.json.erro).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\.$/);
+    expect(demais.json.erro).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\. Lance a sobra em Juros ou em uma nova receita\.$/);
 
     const r2 = await receber(c.id, { data: "2026-11-12" }); // sem valor = o que falta
     expect(r2).toMatchObject({ status: 201, json: { quitou: true, saldo: 0, valor: 600 } });

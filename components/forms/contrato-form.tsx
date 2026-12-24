@@ -56,7 +56,8 @@ import { ItensDoContrato, itemDaTabela, linhaDoItem } from "@/components/contrat
 import type { CadastroCatalogo, CatalogoItem, ItemTabela } from "@/components/orcamento/itens-tabela";
 import { SERVICO } from "@/components/cadastro-rapido/definicoes";
 import { itensDaCobranca, problemaDoContratoSemValor, problemaDosItens, servicoPrincipal, totaisDoContrato, type DescontoContrato } from "@/lib/contratos/itens";
-import { mesesDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
+import { mesesDaVigencia } from "@/lib/contratos/renovacao";
+import { totalDasCobrancas, type ParcelaDoTotal } from "@/lib/contratos/total-vigencia";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
@@ -164,6 +165,8 @@ interface ContratoFormProps {
   proximaParcela?: ProximaParcela | null;
   /** Contrato com órgão público ou Sistema S: quanto já subiu por aditivo (avisa perto de 25%). null/ausente = particular */
   acrescimos?: Acrescimos | null;
+  /** As cobranças já existentes, para o Valor total somar o que elas valem (só na edição) */
+  cobrancasDoTotal?: { parcelas: ParcelaDoTotal[]; hoje: number } | null;
 }
 
 /**
@@ -174,7 +177,7 @@ interface ContratoFormProps {
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, acrescimos, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
+export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, acrescimos, cobrancasDoTotal, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const idForm = useIdDoForm();
@@ -510,13 +513,16 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     } catch {} finally { setGerandoNumero(false); }
   }
 
-  // Meses COBRADOS na vigência (CO4) e o total = valor de cada cobrança × cobranças (D1): a mesma conta do servidor
-  // e da renovação (lib/contratos/renovacao)
+  // Meses COBRADOS na vigência (CO4) e o total = a soma das cobranças reais (lib/contratos/total-vigencia, a conta da ficha)
   const mesesVigencia = dataInicioVal ? mesesDaVigencia(dataInicioVal, dataFimVal || null) : null;
   const valorMensalNum = valorMensalVal;
   const passo = passoCobranca(repeticao);
   const cobrancasNaVigencia = mesesVigencia != null ? Math.ceil(mesesVigencia / passo) : null;
-  const valorTotalCalc = dataInicioVal ? valorTotalDaVigencia(valorMensalNum, dataInicioVal, dataFimVal || null, repeticao) : null;
+  const daTela = { ...repeticao, dataInicio: dataInicioVal ?? "", dataFim: dataFimVal || null, valor: valorMensalNum ?? null };
+  const gravado = initialData
+    ? { periodicidade: initialData.periodicidade, intervaloMeses: initialData.intervaloMeses, dataInicio: toDateInput(initialData.dataInicio), dataFim: toDateInput(initialData.dataFim) || null, valor: initialData.valorMensal != null ? Number(initialData.valorMensal) : null }
+    : undefined;
+  const valorTotalCalc = dataInicioVal ? totalDasCobrancas(daTela, cobrancasDoTotal?.parcelas ?? [], cobrancasDoTotal?.hoje ?? 0, gravado) : null;
   const { pode: podePerm } = usePermissoes();
   const podeAutomatizar = podePerm("financeiro", "medicoes");
   const faturamentoAutomaticoVal = !!watch("faturamentoAutomatico");
@@ -735,7 +741,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               {valorMensalNum != null ? formatarMoeda(valorMensalNum) : "—"}
             </div>
           </FormField>
-          <FormField label="Valor total (R$)" hint={passo > 1 ? "Calculado: valor da cobrança × cobranças na vigência" : "Calculado: valor mensal × meses de vigência"}>
+          <FormField label="Valor total (R$)" hint="Soma das cobranças da vigência" dica="As cobranças já feitas pelo valor de cada uma e as próximas pelo valor atual.">
             <div className="flex h-10 items-center rounded-lg border border-surface-border bg-surface-alt/60 px-3 text-sm font-medium text-ink" data-valor-total>
               {valorTotalCalc != null ? formatarMoeda(valorTotalCalc) : "—"}
               {passo > 1 && cobrancasNaVigencia != null && <span className="ml-1.5 text-xs font-normal text-ink-muted">({cobrancasNaVigencia} {cobrancasNaVigencia === 1 ? "cobrança" : "cobranças"})</span>}

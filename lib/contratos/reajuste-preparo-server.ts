@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, diaCivilDeChave, hojeDiaCivil } from "@/lib/fuso";
-import { emailCobranca } from "@/lib/cliente/cobranca-destino";
+import { destinoFinanceiro } from "@/lib/cliente/contato-marcado";
 import { enviarEmail } from "@/lib/email";
 import { enderecoEmLinha } from "@/lib/orcamentos/proposta";
 import { vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
@@ -128,7 +128,7 @@ export async function gerarCartas(empresaId: string, ids: string[], usuario: { n
   return { bytes, nomeArquivo: cartas.length === 1 ? `Carta de reajuste ${cartas[0].numero}.pdf` : `Cartas de reajuste (${cartas.length}).pdf` };
 }
 
-/** A carta por e-mail, uma por contrato, com o PDF anexo, para o e-mail de cobrança do cliente */
+/** A carta por e-mail, uma por contrato, com o PDF anexo, para o e-mail de cobrança do cliente (sem ele, os marcados no Financeiro, o principal e o cadastro) */
 export async function enviarCartas(empresaId: string, ids: string[], usuario: { nome: string | null }, agora = new Date()): Promise<ResultadoLote> {
   const { linhas, cartas } = await dadosDasCartas(empresaId, ids, agora);
   const empresa = await empresaDaCarta(empresaId);
@@ -137,10 +137,10 @@ export async function enviarCartas(empresaId: string, ids: string[], usuario: { 
     const x = porId.get(id);
     if (!x) throw new ErroReajuste("Sem o valor novo para a carta: informe o percentual antes.");
     const { cliente } = await prisma.contrato.findFirstOrThrow({ where: { id, empresaId }, select: { cliente: { select: { id: true, nome: true, email: true, emailsFaturamento: true } } } });
-    const para = await emailCobranca(cliente);
-    if (!para) throw new ErroReajuste("O cliente está sem e-mail no cadastro.");
+    const { emails } = await destinoFinanceiro(cliente);
+    if (!emails.length) throw new ErroReajuste("O cliente está sem e-mail no cadastro.");
     const r = await enviarEmail(empresaId, {
-      tipo: "CARTA_REAJUSTE", para, referenciaId: id, referenciaTipo: "Contrato",
+      tipo: "CARTA_REAJUSTE", para: emails, referenciaId: id, referenciaTipo: "Contrato",
       variaveis: {
         cliente_nome: cliente.nome, numero_contrato: x.carta.numero, indice_reajuste: x.carta.indice, percentual_reajuste: textoPercentual(x.carta.percentual),
         valor_atual: formatarMoeda(x.carta.valorAtual), valor_novo: formatarMoeda(x.carta.valorNovo), mes_referencia: textoCompetencia(x.carta.valeDesde),
@@ -148,6 +148,6 @@ export async function enviarCartas(empresaId: string, ids: string[], usuario: { 
       anexos: [{ nome: `Carta de reajuste ${x.carta.numero}.pdf`, conteudo: await cartasDeReajustePdf(empresa, [x.carta], agora) }],
     });
     if (!r.ok) throw new ErroReajuste(r.erro ?? "O e-mail não saiu.");
-    await registrarCarta(empresaId, x.l, usuario, para, agora);
+    await registrarCarta(empresaId, x.l, usuario, emails.join(", "), agora);
   });
 }

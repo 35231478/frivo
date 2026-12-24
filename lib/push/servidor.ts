@@ -22,7 +22,7 @@ import { emModoTecnico } from "@/lib/tecnico/modo";
 import { noEscopo, pedidoVisivel } from "@/lib/escopo/proprios-server";
 import { chavesVapid } from "@/lib/push/config";
 import { apagarInscricao, motivoDaResposta, servicoDoEndpoint, situacaoDaResposta, trechoDoCorpo, type ResultadoAparelho } from "@/lib/push/diagnostico";
-import { CHAVE_PREFERENCIA_PUSH, deveReceber, lerPreferenciaPush, type MensagemPush, type QuemRecebe, type TipoPush } from "@/lib/push/tipos";
+import { CHAVE_PREFERENCIA_PUSH, deveReceber, lerPreferenciaPush, type MensagemPush, type QuemRecebe, MODULO_DO_TIPO, type TipoPush } from "@/lib/push/tipos";
 import { lerRegrasApp } from "@/lib/push/regras-app";
 import { JANELA_RESUMO_MS, decidirEnvio, msgResumo } from "@/lib/push/resumo";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -45,11 +45,6 @@ export interface PedidoPush {
    */
   registro?: { tipo: "ordem" | "orcamento" | "pedido"; id: string };
 }
-
-/** O módulo da empresa de cada aviso do escritório: desligado, o aviso não sai (o toque abriria uma tela desligada) */
-const MODULO_DO_TIPO: Partial<Record<TipoPush, string>> = {
-  DESPESA: "financeiro", PAGAMENTO_RECEBIDO: "financeiro", CONTA_VENCE: "financeiro", IA_LIMITE: "frivoIa", ORCAMENTO_RESPOSTA: "orcamentos", ESTOQUE_NEGATIVO: "estoque", WHATSAPP_ALARME: "whatsapp",
-};
 
 async function registroNoEscopo(usuarioId: string, q: QuemRecebe, pedido: PedidoPush): Promise<boolean> {
   if (!pedido.registro) return true;

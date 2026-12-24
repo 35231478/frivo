@@ -23,7 +23,8 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if (g.erro) return g.resposta;
   const parsed = transferenciaSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
-  const r = await editarTransferencia(g.session.user!.empresaId, (await ctx.params).id, parsed.data);
+  const u = g.session.user!;
+  const r = await editarTransferencia(u.empresaId, (await ctx.params).id, parsed.data, undefined, undefined, u.id ?? null);
   if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos }, { status: r.status });
   return NextResponse.json({ id: r.id });
 }
