@@ -66,7 +66,7 @@ describe("descrição do item em linha própria", () => {
     }
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
     await act(async () => { root!.render(createElement(Tela)); });
-    const nome = $<HTMLInputElement>("input[aria-label='Descrição do item']")!;
+    const nome = $<HTMLInputElement>("[aria-label='Descrição do item']")!;
     const desc = $<HTMLTextAreaElement>("[data-descricao-cadastrada]")!;
     expect(nome.value).toBe("Instalação split");
     expect(desc.value).toBe("Até 12.000 BTU, com suporte");
@@ -75,7 +75,7 @@ describe("descrição do item em linha própria", () => {
     await digitar(desc, "Até 18.000 BTU ");
     expect(atual[0].descricao).toBe("Instalação split — Até 18.000 BTU ");
     expect($<HTMLTextAreaElement>("[data-descricao-cadastrada]")!.value).toBe("Até 18.000 BTU "); // o espaço não some
-    await digitar($("input[aria-label='Descrição do item']"), "Instalação de split");
+    await digitar($("[aria-label='Descrição do item']"), "Instalação de split");
     expect(atual[0].descricao).toBe("Instalação de split — Até 18.000 BTU ");
     // apagar a descrição tira a linha dela
     await digitar($("[data-descricao-cadastrada]"), "");
@@ -90,7 +90,7 @@ describe("descrição do item em linha própria", () => {
       itens: [{ id: "l1", descricao: "Visita técnica — urgente", quantidade: 1, valorUnitario: 100 }],
     }));
     expect(html).not.toContain("data-descricao-cadastrada");
-    expect(html).toContain('value="Visita técnica — urgente"');
+    expect(html).toMatch(/<textarea[^>]*aria-label="Descrição do item"[^>]*>Visita técnica — urgente<\/textarea>/);
   });
 });
 

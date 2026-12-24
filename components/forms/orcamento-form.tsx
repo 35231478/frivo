@@ -736,6 +736,12 @@ export function OrcamentoForm({
       if (!linhaSimples?.descricao.trim()) faltando.itemDescricao = "Informe a descrição.";
       if (!(Number(linhaSimples?.valorUnitario) > 0)) faltando.itemValor = "Informe o valor.";
     } else if (servicos.length === 0 && produtos.length === 0) faltando.servicos = "Adicione ao menos um serviço ou produto.";
+    // Linha com valor ou observação e sem descrição: ela não ia para o servidor, e o valor sumia sem aviso
+    if (!simples) {
+      const semNome = (l: ItemTabela) => !l.descricao.trim() && !l.derivada && (Number(l.valorUnitario) > 0 || Number(l.valorTotal) > 0 || !!l.observacao?.trim());
+      servicos.forEach((s, i) => { if (semNome(s)) faltando[`servicos.${i}.descricao`] = "Informe a descrição."; });
+      produtos.forEach((p, i) => { if (semNome(p)) faltando[`produtos.${i}.descricao`] = "Informe a descrição."; });
+    }
     // Linha com descrição e sem quantidade: o servidor recusaria sem dizer qual
     servicos.forEach((s, i) => { if (s.descricao.trim() && !(Number(s.quantidade) > 0)) faltando[`servicos.${i}.quantidade`] = "Quantidade maior que zero."; });
     produtos.forEach((p, i) => { if (p.descricao.trim() && !p.derivada && !(Number(p.quantidade) > 0)) faltando[`produtos.${i}.quantidade`] = "Quantidade maior que zero."; });

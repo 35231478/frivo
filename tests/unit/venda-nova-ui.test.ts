@@ -74,7 +74,7 @@ const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy
 async function digitar(el: Element | null | undefined, v: string) {
   expect(el).toBeTruthy();
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v);
+    Object.getOwnPropertyDescriptor(el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value")!.set!.call(el, v);
     el!.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await esperar();
@@ -352,7 +352,7 @@ describe("lote 2: número, itens, desconto, frete e rodapé", () => {
     await adicionarProduto(); await adicionarServico();
     expect($$("[data-item-linha]").map((l) => l.getAttribute("data-grupo"))).toEqual(["SERVICO", "PRODUTO"]);
     await clicar($$("button").find((b) => b.textContent?.includes("Linha em branco")));
-    await digitar($$<HTMLInputElement>("[data-item-linha][data-grupo=SERVICO] input[aria-label='Descrição do item']")[1], "Suporte");
+    await digitar($$<HTMLInputElement>("[data-item-linha][data-grupo=SERVICO] [aria-label='Descrição do item']")[1], "Suporte");
     await escolher($$<HTMLSelectElement>("select[data-grupo-item]")[0], "PRODUTO");
     await salvar();
     expect(postOrcamento().servicos.map((l: any) => l.descricao)).toEqual(["Limpeza de split"]);
