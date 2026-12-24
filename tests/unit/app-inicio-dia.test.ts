@@ -104,6 +104,7 @@ describe("nova tela inicial: textos", () => {
     expect(textoPausada("")).toBe("Pausada");
     // 23/12: "Pausada por outro" se lia como outra pessoa
     expect(textoPausada("Outro")).toBe("Pausada por outro motivo");
+    expect(textoPausada("Retirado para a oficina")).toBe("Pausada: retirado para a oficina");
   });
 
   it("a linha do cartão em Parado: sem prazo nem Atrasada", () => {

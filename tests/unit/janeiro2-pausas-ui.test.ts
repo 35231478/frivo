@@ -145,7 +145,7 @@ describe("app: pausar", () => {
   it("retrato antigo (sem a lista): os padrões, mandados sem id (o servidor confere pelo nome)", async () => {
     const { motivosDoRetrato } = await import("@/components/tecnico/pausa");
     const ms = motivosDoRetrato({} as any);
-    expect(ms).toHaveLength(7);
+    expect(ms).toHaveLength(8);
     expect(ms[0]).toEqual({ id: "padrao:Falta de peça/material", nome: "Falta de peça/material", tipo: "IMPEDIMENTO", pedeTexto: false });
     expect(motivosDoRetrato({ motivosPausa: MOTIVOS } as any)).toBe(MOTIVOS);
     const { BotaoPausar } = await import("@/components/tecnico/pausa");

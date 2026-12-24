@@ -96,6 +96,8 @@ export function textoPausada(motivo: string | null | undefined): string {
   const sigla = /^[A-ZÀ-Ý]{2}/.test(m);
   const minuscula = sigla ? m : m.charAt(0).toLocaleLowerCase("pt-BR") + m.slice(1);
   if (/^aguardando\b/i.test(m)) return `Pausada, ${minuscula}`;
+  // "Retirado para a oficina": o que aconteceu com o aparelho, não a causa
+  if (/^(retirad|levad)[oa]s?\b/i.test(m)) return `Pausada: ${minuscula}`;
   return `Pausada por ${minuscula}`;
 }
 
