@@ -12,7 +12,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AQ | 13 | `claude/soma-aq` | `547d95605` | #2235, já na master |
 | AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, já na master |
 | AS | 22 | `claude/pacote-fila-24-12-as`, igual a `claude/soma-as` | `8008657c3` | #2291, aberto sobre a master |
-| AT | 29 | `claude/soma-at` | `bfc8f6e5c` | sem PR até o AS entrar |
+| AT | 29 | `claude/soma-at` | `6779d9531` | sem PR até o AS entrar |
 | AU | 29 | `claude/soma-au` | a ponta do ramo | sem PR ainda |
 
 - **AS, AT e AU:** cada ramo já contém os anteriores.
@@ -57,6 +57,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Boleto pago em conta já recebida (#2280):** o aviso novo convive com a confirmação de pagamento. A emissão do Inter não mudou.
 - **Demais conflitos:** linhas vizinhas; os dois lados ficaram.
 - **Passou:** tipos do projeto inteiro (8.238 arquivos), os testes que os PRs mudaram, os 177 arquivos ligados aos conflitos (89 sem banco e 88 com banco) e as travas de linguagem e de empresa em toda consulta. O teste do envio do PMOC por local espera os destinatários em lista (#2242).
+- **Correções já juntas:** no orçamento, as linhas do Medir ambiente e das sugestões entram no pavimento escolhido em Adicionar em. Testes ligados verdes (25 arquivos).
+- **Contrato de 14 meses:** o teste conhece o aviso de cobrança já emitida do #2281; a suspensão não mudou.
 - **Falta:** abrir o PR, a suíte inteira e o build na CI dele, e as telas.
 - **Olhar primeiro:**
   - conciliação: sugestão e automática com o nome de outro cliente na linha do banco, e o débito com juros;
@@ -78,6 +80,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Conciliação em lote (#2304 com #2253):** a linha com devolução e a que parece conta paga com juros ficam de fora, cada uma com o seu aviso.
 - **Perfis prontos (#2294):** a permissão Ver o mapa convive com o dia no Mapa, e o Supervisor segue aprovando despesa de campo.
 - **Robô de regressão (#2314):** `npm run regressao` depois da compilação do pacote. As cenas do local aberto e das colunas de Histórico de viagens seguem a tela de hoje.
+- **Alerta de avaria (#2298):** Veículos com avaria é o nome no sino e em Alertas.
 - **Modelos de e-mail (#2307):** o texto de fábrica novo vale para a cópia nunca editada, e os modelos de acesso continuam sempre ativos.
 - **Olhar primeiro:**
   - Contas a pagar com a exigência ligada: aprovar, recusar, pagar em lote e conciliar;
