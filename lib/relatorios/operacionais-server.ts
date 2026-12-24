@@ -3,7 +3,6 @@
  * estoque, Custo de pessoal, Manutenções de contratos e Cumprimento de prazos. Cada um lê os mesmos dados da tela, com os
  * mesmos filtros do endereço, e pede a mesma permissão dela.
  */
-import type { Session } from "next-auth";
 import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { ROTULO_SITUACAO_ESTOQUE } from "@/lib/estoque/regras";
@@ -13,19 +12,20 @@ import { retentavel, ROTULO_ETAPA, ROTULO_SITUACAO } from "@/lib/faturamento/rot
 import { competenciaDe, REGIME_LABEL, rotuloCompetencia } from "@/lib/folha/calculo";
 import { filtrarFolha } from "@/lib/folha/lista";
 import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
-import { folhaAtual } from "@/lib/folha/server";
+import { folhaAtual, folhaFechada } from "@/lib/folha/server";
 import { anoBR, mesBR, partesBR } from "@/lib/fuso";
 import { PERMISSOES_EXPORTACAO, temRequisito } from "@/lib/importacao/servidor";
 import { manutencoesDoMes, type StatusMes } from "@/lib/contratos/relatorio-manutencoes-server";
 import { lerPeriodo } from "@/lib/periodo";
-import { pode } from "@/lib/permissoes";
+import { pode, type Permissoes } from "@/lib/permissoes";
 import { alvoDoRelatorio, relatorioCumprimento } from "@/lib/prazos/cumprimento-server";
 import { PRAZOS, ROTULO_ESTADO, ROTULO_PRAZO, textoPercentual } from "@/lib/prazos/cumprimento";
 import type { ColunaTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { formatarData, nomeMes } from "@/lib/utils";
 import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 
-type Usuario = NonNullable<Session["user"]>;
+/** A sessão da tela ou, no Agendador, o responsável com a permissão de agora */
+interface Usuario { id?: string; empresaId: string; permissoes: Permissoes | null | undefined; role?: string }
 type Params = Record<string, string | undefined>;
 interface Operacional { modulo: string; abre: (u: Usuario) => boolean; tabela: (u: Usuario, sp: Params, agora: Date) => Promise<RelatorioTabela> }
 
@@ -73,7 +73,7 @@ export const OPERACIONAIS: Readonly<Record<string, Operacional>> = {
     },
   },
   "posicao-estoque": {
-    modulo: "estoque", abre: (u) => pode(u.permissoes, "estoque", "visualizar", u.role) && temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role),
+    modulo: "estoque", abre: (u) => pode(u.permissoes, "estoque", "visualizar", u.role) && temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes ?? ({} as Permissoes), u.role),
     async tabela(u, sp, agora) {
       const custo = usuarioVeCustoDeCompra(u);
       // A mesma aba da tela aberta sem nada no endereço
@@ -95,9 +95,12 @@ export const OPERACIONAIS: Readonly<Record<string, Operacional>> = {
   "custo-pessoal": {
     modulo: "folha", abre: (u) => pode(u.permissoes, "financeiro", "folha", u.role),
     async tabela(u, sp, agora) {
-      const { ano, mes } = partesBR(agora), competencia = competenciaDe(ano, mes);
+      const { ano, mes } = partesBR(agora), atual = competenciaDe(ano, mes);
+      // A tela é a do mês de hoje; o Agendador pede o mês do período. O mês passado já fechado sai da foto dele
+      const competencia = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes ?? "") ? sp.mes! : atual;
+      const foto = competencia < atual ? await folhaFechada(u.empresaId, competencia) : [];
       const busca = (sp.q ?? "").trim().slice(0, 100);
-      const linhas = filtrarFolha((await folhaAtual(u.empresaId, competencia)).linhas, busca);
+      const linhas = filtrarFolha(foto.length ? foto : (await folhaAtual(u.empresaId, competencia)).linhas, busca);
       const soma = (f: (l: (typeof linhas)[number]) => number) => centavos(linhas.map(f));
       return {
         titulo: "Custo de pessoal", arquivo: `custo-pessoal-${competencia}`,
@@ -160,3 +163,6 @@ export const OPERACIONAIS: Readonly<Record<string, Operacional>> = {
     },
   },
 };
+
+/** A pessoa pode exportar? Vale para os relatórios desta lista; os outros têm a sua própria regra */
+export const podeExportarOperacional = (id: string, u: Omit<Usuario, "empresaId">): boolean => OPERACIONAIS[id]?.abre({ ...u, empresaId: "" }) ?? true;

@@ -38,13 +38,15 @@ import { progressoDaVigencia, textoRestante } from "@/lib/contratos/termino";
 import { Button } from "@/components/ui/button";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
+import { ProximoVencimento } from "@/components/contratos/proximo-vencimento";
+import { SEM_VENCIMENTOS, textoVencidas, type VencimentosDoContrato } from "@/lib/contratos/proximo-vencimento";
 
 interface ContratoView {
   id: string; numero: string; nome?: string | null; cliente: string; clienteLogo: string | null; periodicidade: string; intervaloMeses?: number | null; valorMensal: number | null;
   dataInicio: string; dataFim: string | null; status: string; vencido: boolean; vencendo: boolean;
   proximaOs: { id: string; numero: string; status: string; previsaoConclusao: string | null } | null;
-  /** A cobrança em aberto mais antiga do contrato (previsão ou conta liberada) */
-  proximoVencimento?: { id: string; data: string; valor: number; status: string } | null;
+  /** A próxima cobrança em aberto e as vencidas (lib/contratos/proximo-vencimento-server) */
+  vencimentos?: VencimentosDoContrato | null;
   /** O reajuste aplicado há pouco (lib/contratos/reajuste-server › DIAS_APLICADOS): o cifrão da linha */
   reajusteRecente?: { em: string; percentual: number; de: number; para: number } | null;
 }
@@ -208,7 +210,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               <Link prefetch={false} href={`/contratos/${ct.id}`} className="min-w-0 flex-1">
                 <p className="text-sm"><span className="font-mono font-semibold text-primary-600">{ct.numero}</span> <span className="text-ink font-medium">{ct.cliente}</span></p>
                 {ct.nome && <p className="text-sm text-ink break-words" data-nome-contrato>{ct.nome}</p>}
-                <p className="text-xs text-ink-muted">{rotuloPeriodicidade(ct)} · {ct.dataFim ? `até ${formatarData(ct.dataFim)}` : "indeterminado"}{ct.proximoVencimento ? ` · vence ${formatarData(ct.proximoVencimento.data)}` : ""}</p>
+                <p className="text-xs text-ink-muted">{rotuloPeriodicidade(ct)} · {ct.dataFim ? `até ${formatarData(ct.dataFim)}` : "indeterminado"}{ct.vencimentos?.proximo ? ` · vence ${formatarData(ct.vencimentos.proximo.data)}` : ""}{ct.vencimentos?.vencidas && <span className="font-medium text-atrasado-texto"> · {textoVencidas(ct.vencimentos.vencidas.quantidade)}</span>}</p>
                 <div className="mt-1.5 flex items-center gap-2">
                   {ct.vencido ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-atrasado-claro text-atrasado-texto">Vencido</span>
                     : ct.vencendo ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-atencao-claro text-atencao-texto">Vencendo</span>
@@ -245,7 +247,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             // 1366: as colunas do dia a dia à vista; Frequência, Valor/ano e Próxima OS ligam no menu Colunas
             { id: "frequencia", titulo: "Frequência", largura: 128, oculta: true },
             { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
-            ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 172 }] : []),
+            ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A próxima cobrança em aberto, de hoje em diante. As que já venceram aparecem embaixo, em vermelho.", largura: 172 }] : []),
             { id: "fim", titulo: "Data de término", ordenar: "dataFim", largura: 150 },
             { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, da data de início à data de término.", largura: 120, oculta: true },
             { id: "valor", titulo: "Valor (R$)", ordenar: "valorMensal", largura: 124, alinhar: "direita", dica: "O valor de cada cobrança." },
@@ -276,7 +278,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               ),
               ano: <span className={cn(PLANILHA.numero, PLANILHA.apagado)}>{ct.valorMensal != null ? formatarMoeda(ct.valorMensal * 12 / passoCobranca(ct)) : "—"}</span>,
               inicio: <span className={cn(PLANILHA.apagado, PLANILHA.data)}>{formatarData(ct.dataInicio)}</span>,
-              proximoVencimento: <ProximoVencimento pv={ct.proximoVencimento ?? null} hoje={hoje} />,
+              proximoVencimento: <ProximoVencimento v={ct.vencimentos ?? SEM_VENCIMENTOS} />,
               fim: <Termino ct={ct} hoje={hoje} />,
               progresso: <Progresso ct={ct} hoje={hoje} />,
               status: ct.vencido
@@ -329,18 +331,6 @@ function CifraoReajuste({ r }: { r: NonNullable<ContratoView["reajusteRecente"]>
 
 /** Encerrado e cancelado não têm mais prazo correndo: sem "Restam" nem barra */
 const encerrado = (status: string) => status === "ENCERRADO" || status === "CANCELADO";
-
-/** Próximo vencimento: a data da cobrança em aberto mais antiga; vencida, em vermelho */
-function ProximoVencimento({ pv, hoje }: { pv: ContratoView["proximoVencimento"] | null; hoje: string }) {
-  if (!pv) return <span className="text-xs text-ink-subtle">—</span>;
-  const atrasada = pv.data.slice(0, 10) < hoje;
-  return (
-    <span className={cn(PLANILHA.data, atrasada ? "text-atrasado-texto font-medium" : "text-ink")} data-proximo-vencimento={pv.data.slice(0, 10)}
-      title={`${atrasada ? "Vencida" : "Vence"} em ${formatarData(pv.data)}: ${formatarMoeda(pv.valor)}`}>
-      {formatarData(pv.data)}
-    </span>
-  );
-}
 
 /** Término: a data do fim e, embaixo, quanto falta ("Restam 5 meses"); em amarelo perto do fim, vermelho vencido */
 function Termino({ ct, hoje }: { ct: ContratoView; hoje: string }) {

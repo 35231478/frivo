@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirDespesasCampo } from "@/lib/permissoes-server";
+import { PERMISSOES_VER_DESPESAS } from "@/lib/despesas-campo/acesso";
 import { fotoDaDespesa, soEscritorio } from "@/lib/execucao/despesas";
 import { respostaDoArquivo } from "@/lib/arquivos/servidor";
 
@@ -7,7 +8,7 @@ type Params = { params: Promise<{ id: string }> };
 
 /** A foto do cupom (escritório: qualquer despesa da empresa). */
 export async function GET(_: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("financeiro", "visualizar");
+  const guard = await exigirDespesasCampo(PERMISSOES_VER_DESPESAS);
   if (guard.erro) return guard.resposta;
   const fora = soEscritorio(guard.session);
   if (fora) return fora;

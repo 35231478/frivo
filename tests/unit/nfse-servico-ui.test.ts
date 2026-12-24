@@ -44,7 +44,9 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url, "http://localhost");
     if (init?.method === "POST" || init?.method === "PATCH") {
-      enviados.push({ metodo: init.method, corpo: JSON.parse(String(init.body)) });
+      // `antes` (o que a tela abriu, #2027) é da conferência de duas pessoas: tests/unit/config-ao-mesmo-tempo.test.ts
+      const { antes: _aberto, ...corpo } = JSON.parse(String(init.body));
+      enviados.push({ metodo: init.method, corpo });
       if (recusar) return new Response(JSON.stringify({ erro: recusar }), { status: 400 });
       return new Response(JSON.stringify({ ...HERDA, id: "s9" }), { status: 200 });
     }

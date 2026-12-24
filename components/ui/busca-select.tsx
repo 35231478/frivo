@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { filtrarPorBusca } from "@/lib/locais/busca";
 import { cn } from "@/lib/utils";
 import { useCampo } from "@/components/ui/campo-contexto";
 import { Search, X, ChevronDown, Plus } from "lucide-react";
@@ -98,7 +99,7 @@ export function BuscaSelect({
   // Cadastro de milhares: o texto sem acento é feito uma vez, ao pesquisar, e não a cada letra
   const pesquisando = aberto && !!q;
   const semAcentos = useMemo(() => (pesquisando ? options.map((o) => semAcento(o.busca ? `${o.label} ${o.busca}` : o.label)) : null), [options, pesquisando]);
-  const filtradas = useMemo(() => (q && semAcentos ? options.filter((_, i) => semAcentos[i].includes(q)) : options), [options, semAcentos, q]);
+  const filtradas = useMemo(() => (q && semAcentos ? filtrarPorBusca(options, (_, i) => semAcentos[i], q) : options), [options, semAcentos, q]);
   const visiveis = filtradas.slice(0, TETO);
   const escondidas = filtradas.length - visiveis.length;
 

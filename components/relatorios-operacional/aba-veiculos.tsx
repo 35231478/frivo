@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CalendarDays, Car, CircleParking, Gauge, Route, Wrench } from "lucide-react";
 import type { ParamsUrl } from "@/lib/listagem";
-import { cn } from "@/lib/utils";
+import { cn, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PARAMS_PERIODO } from "@/lib/periodo";
@@ -12,7 +12,11 @@ import { textoVariacao } from "@/lib/relatorios-operacional/variacao";
 import { textoKm } from "@/lib/veiculos/hodometro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { LinhaVeiculoRelatorio, PainelVeiculos } from "@/lib/relatorios-operacional/veiculos-server";
+import { GRUPOS_CUSTO_VEICULO, ROTULO_CUSTO_VEICULO, SEM_VEICULO, type GrupoCustoVeiculo } from "@/lib/relatorios-operacional/custo-veiculo";
+import { avisoForaDoCusto } from "@/lib/relatorios-operacional/tabelas";
+import type { CustoDoVeiculo, PainelCustos } from "@/lib/relatorios-operacional/veiculos-custo-server";
 import { Bloco, CartaoNumero } from "./pecas";
+import { Dica } from "@/components/ui/dica";
 import { GraficoPontos } from "./grafico-pontos";
 import { COR_CARTAO } from "./cores";
 import { SemResultado } from "@/components/ui/sem-dado";
@@ -79,6 +83,58 @@ export function AbaVeiculos({ painel, sp }: { painel: PainelVeiculos; sp: Params
           />
         )}
       </div>
+      {painel.custos && <CustoPorVeiculo custos={painel.custos} sp={sp} />}
+    </div>
+  );
+}
+
+/** O custo de cada veículo pelas contas a pagar. Cada valor abre os lançamentos que o formaram */
+function CustoPorVeiculo({ custos, sp }: { custos: PainelCustos; sp: ParamsUrl }) {
+  const href = (v?: CustoDoVeiculo, cat?: GrupoCustoVeiculo) => hrefLista("veiculos", sp, { lista: "vei-custos", ...(v && { veiculo: v.id ?? SEM_VEICULO }), ...(cat && { cat }) });
+  const valor = (n: number, v?: CustoDoVeiculo, cat?: GrupoCustoVeiculo) => (n === 0 ? <span className={PLANILHA.apagado}>—</span>
+    : <Link href={href(v, cat)} prefetch={false} aria-label={`${cat ? ROTULO_CUSTO_VEICULO[cat] : "Custo"} de ${v?.placa ?? "todos"}: ${formatarMoeda(n)}. Abrir a lista`} className={cn("tabular-nums text-acento hover:underline", !cat && "font-semibold")}>{formatarMoeda(n)}</Link>);
+  const porKm = (v: CustoDoVeiculo) => (v.porKm === null ? null : formatarMoeda(v.porKm));
+  const fora = avisoForaDoCusto(custos);
+  return (
+    <div className="card overflow-hidden" data-bloco="tabela-custos">
+      {custos.veiculos.length === 0 ? <SemResultado periodo frase="Nenhum custo de veículo no período." data-lista-vazia /> : (
+        <TabelaPro
+          tela="relatorio-custo-veiculos"
+          barra={<span className="inline-flex items-center gap-1 text-sm text-ink-muted">Custo por veículo <Dica rotulo="Custo por veículo" texto="Soma das contas a pagar do período, pela competência. A despesa de campo entra no veículo da atividade ou do checklist do dia." /></span>}
+          colunas={[
+            { id: "placa", titulo: "Placa", largura: 130, obrigatoria: true }, { id: "modelo", titulo: "Modelo", classe: "truncate" },
+            ...GRUPOS_CUSTO_VEICULO.map((g) => ({ id: g, titulo: g === "pedagio" ? "Pedágio e estac." : ROTULO_CUSTO_VEICULO[g], largura: g === "documentos" ? 180 : 150, alinhar: "direita" as const })),
+            { id: "total", titulo: "Total", largura: 130, obrigatoria: true, alinhar: "direita" }, { id: "porKm", titulo: "R$ por km", largura: 110, alinhar: "direita" },
+          ]}
+          linhas={[
+            ...custos.veiculos.map((v) => ({
+              id: v.id ?? SEM_VEICULO, atributos: { "data-custo-veiculo": v.id ?? SEM_VEICULO }, titulos: { modelo: v.modelo || undefined },
+              celulas: {
+                placa: <span className={v.id ? PLANILHA.codigo : PLANILHA.nome}>{v.placa}</span>, modelo: <span className={cn(PLANILHA.nome, "truncate")}>{v.modelo}</span>,
+                ...Object.fromEntries(GRUPOS_CUSTO_VEICULO.map((g) => [g, valor(v.grupos[g], v, g)])), total: valor(v.total, v),
+                porKm: <span className={cn("tabular-nums", v.porKm === null && PLANILHA.apagado)}>{porKm(v) ?? "—"}</span>,
+              },
+            })),
+            {
+              id: "total", atributos: { "data-custo-total": "" },
+              celulas: { placa: <span className="font-semibold text-ink">Total</span>, modelo: null, ...Object.fromEntries(GRUPOS_CUSTO_VEICULO.map((g) => [g, valor(custos.grupos[g], undefined, g)])), total: valor(custos.total), porKm: null },
+            },
+          ]}
+          cartoes={
+            <div className="p-3 grid grid-cols-1 gap-2">
+              {custos.veiculos.map((v) => (
+                <Link key={v.id ?? SEM_VEICULO} href={href(v)} prefetch={false} className="card block p-3 hover:border-acento" data-cartao-custo-veiculo={v.id ?? SEM_VEICULO}>
+                  <span className="flex justify-between gap-2"><span className={cn("font-semibold text-acento", v.id && "font-display tabular-nums")}>{v.placa}</span><span className="text-sm font-semibold tabular-nums text-ink">{formatarMoeda(v.total)}</span></span>
+                  <span className="flex justify-between gap-2 text-xs text-ink-muted mt-0.5"><span className="truncate">{v.modelo}</span>{v.porKm !== null && <span className="tabular-nums whitespace-nowrap">{porKm(v)} por km</span>}</span>
+                  <span className="block text-xs text-ink-muted mt-1">{GRUPOS_CUSTO_VEICULO.filter((g) => v.grupos[g]).map((g) => `${ROTULO_CUSTO_VEICULO[g]} ${formatarMoeda(v.grupos[g])}`).join(" · ")}</span>
+                </Link>
+              ))}
+              <Link href={href()} prefetch={false} className="flex justify-between gap-2 px-3 py-2 text-sm font-semibold text-ink" data-cartao-custo-total><span>Total</span><span className="tabular-nums text-acento">{formatarMoeda(custos.total)}</span></Link>
+            </div>
+          }
+        />
+      )}
+      {fora && <p className="px-4 sm:px-5 py-3 border-t border-surface-border text-sm text-atencao-texto tabular-nums" data-fora-do-custo>{fora}</p>}
     </div>
   );
 }

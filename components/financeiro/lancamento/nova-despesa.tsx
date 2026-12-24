@@ -89,8 +89,10 @@ export function comCamposDoDocumento(p: PreenchimentoDocumento | undefined, d: D
  * linha digitável abaixo da forma (Boleto, à vista, sem repetir). Repetir lançamento é o bloco comum (P4,
  * lib/financeiro/recorrencia.ts: sempre com fim, com o rateio e o código), o mesmo da receita.
  */
-export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, importacaoId = null, importacao, lerAoEntrar, manutencao }: {
+export function NovaDespesa({ contaPadraoId, cartaoId = null, copia, cabecalho, documentoId, importacaoId = null, importacao, lerAoEntrar, manutencao }: {
   contaPadraoId?: string | null;
+  /** "Adicionar lançamento" na fatura (?cartao=): a conta já vem com o cartão e o Salvar volta para as faturas dele */
+  cartaoId?: string | null;
   copia?: CamposDaConta;
   /** D-44: a manutenção do veículo que esta despesa paga; os campos dela vêm em `copia` e o Salvar volta para a ficha */
   manutencao?: { id: string; veiculo: { id: string; placa: string } };
@@ -147,12 +149,12 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
   const telaCheia = useTelaCheia();
   const formulario = (
     // A leitura troca a tela inteira pelo que foi lido (key): os campos entram preenchidos e marcados
-    <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
+    <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} contaInicialId={cartaoId} copia={copia}
       documento={comCamposDoDocumento(leitura ? preenchimentoDaLeitura(leitura, anexoGrande ? null : arquivoLido) : undefined, importacao)} noPainelNova={importacao?.painel}
       anexoInicial={!leitura && !anexoGrande ? arquivoLido : null}
       cadastroContraparte={leitura ? cadastroDoFornecedor(leitura) : null}
       aoSalvar={() => { setLeitura(null); setArquivoLido(null); setDaManutencao(undefined); if (daFila) marcarLancado(daFila.id); }}
-      voltarPara={daFila ? URL_IMPORTAR_IA.despesa : daManutencao ? `/veiculos/${daManutencao.veiculo.id}/editar?aba=manutencoes` : undefined}
+      voltarPara={daFila ? URL_IMPORTAR_IA.despesa : daManutencao ? `/veiculos/${daManutencao.veiculo.id}/editar?aba=manutencoes` : cartaoId ? `/financeiro/contas-financeiras/${encodeURIComponent(cartaoId)}?aba=faturas` : undefined}
       encaixes={{
         antesDasInformacoes: leitura ? <AvisoLeitura leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} />
           : daManutencao ? <p className="text-sm text-ink-muted" data-da-manutencao>Manutenção do veículo <span className="font-medium text-ink">{daManutencao.veiculo.placa}</span>. Confira o vencimento e salve.</p>

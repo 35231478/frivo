@@ -2,7 +2,7 @@ import { MSG_EQUIPAMENTO_ALTERADO, versaoVencida } from "@/lib/equipamento/versa
 import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
 import { criarComArquivo } from "@/lib/arquivos/servidor";
 import { NextRequest, NextResponse } from "next/server";
-import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
+import { aplicarMudanca } from "@/lib/equipamento/mudanca-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { definirAtivoEquipamento } from "@/lib/acoes-massa/regras";
@@ -98,14 +98,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   ]);
   await registrarAlteracaoEquipamento(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name },
     { ...existente, ...nomesAntes }, { ...atualizado, ...nomesDepois });
-  // PMOC B-1: levado para a unidade de OUTRO cliente: sai sozinho das OS futuras dos planos do cliente antigo
-  let pmoc: string | null = null;
-  const clienteAntes = (await prisma.unidade.findUnique({ where: { id: existente.unidadeId }, select: { clienteId: true } }))?.clienteId;
-  if (clienteAntes && clienteAntes !== unidade.clienteId) {
-    pmoc = textoRetirada(await retirarEquipamentoDasFuturas(id, {
-      empresaId, usuarioId: session.user!.id, podeCancelarOs: pode(session.user!.permissoes, "ordens", "excluir", session.user!.role),
-    }, "mudou de cliente"));
-  }
+  // Outro local ou outro cliente: OS futuras dos planos e evaporadoras ligadas (lib/equipamento/mudanca-server)
+  const pmoc = await aplicarMudanca(id, {
+    empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name, podeCancelarOs: pode(session.user!.permissoes, "ordens", "excluir", session.user!.role),
+  }, existente.unidadeId, { unidadeId: unidade.id, clienteId: unidade.clienteId });
   return NextResponse.json({ ...atualizado, pmoc });
 }
 

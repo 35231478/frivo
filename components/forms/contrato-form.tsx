@@ -70,7 +70,8 @@ import { localDePrestacao, localUnico, rotuloMunicipio } from "@/lib/fiscal/iss-
 import { Calculado, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { BlocoRecolhido, CampoVendedor, type DadosDaVenda, type VendaNaTela } from "@/components/orcamento/venda-campos";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
-import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { LOCAIS_SEM_BUSCA, localCombina } from "@/lib/locais/busca";
 
 // Endereço novo no contrato: campos do cadastro rápido de unidade + bairro/complemento (o painel antigo os tinha)
 const CAMPOS_UNIDADE_CONTRATO: CampoRapido[] = [
@@ -257,6 +258,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // Novo endereço inline (aba Locais)
   // Novo endereço (local coberto) pelo cadastro rápido compartilhado
   const [novaUnidade, setNovaUnidade] = useState(false);
+  const [buscaLocal, setBuscaLocal] = useState("");
   // Criar endereço aqui já era permitido a quem cuida do contrato; mantém isso e soma quem edita clientes
   const podeCriarUnidade = usePodeCriar(PERMISSAO_UNIDADE_CONTRATO);
 
@@ -657,6 +659,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const unidadeIdsAtuais = (watch("unidadeIds") ?? []) as string[];
 
   // O local da prestação (a cidade da nota e do ISS) sai dos locais do contrato ou do cadastro do cliente, como no servidor
+  const outrosLocais = unidades.filter((u) => !unidadeIdsAtuais.includes(u.id));
+  const outrosVistos = outrosLocais.filter((u) => localCombina(u, buscaLocal));
   const locaisDoContrato = [...unidades.filter((u) => unidadeIdsAtuais.includes(u.id)), ...(localPendente ? [localPendente] : [])];
   const dosLocais = localDePrestacao([localUnico(locaisDoContrato)]);
   const localPrestacao = dosLocais ?? localDePrestacao([enderecoCliente?.end]);
@@ -1020,6 +1024,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                     </button>
                   </div>
                 )}
+                {/* Muitos locais: a lista rola aqui dentro, sem esticar o formulário */}
+                <div className={unidadeIdsAtuais.length > LOCAIS_SEM_BUSCA ? "space-y-2 max-h-[420px] overflow-y-auto" : "space-y-2"}>
                 {unidades.filter((u) => unidadeIdsAtuais.includes(u.id)).map((u) => (
                   <div key={u.id} className="flex items-start gap-3 p-3 border border-surface-border rounded-lg" data-local={u.id}>
                     <Building2 className="w-4 h-4 text-ink-muted shrink-0 mt-0.5" />
@@ -1035,6 +1041,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                     </button>
                   </div>
                 ))}
+                </div>
                 {!localPendente && unidadeIdsAtuais.length === 0 && (
                   <PrimeiraVez compacto frase="Nenhum local coberto." />
                 )}
@@ -1043,8 +1050,19 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               {/* Outros endereços do cliente: adicionar */}
               {unidades.some((u) => !unidadeIdsAtuais.includes(u.id)) && (
                 <div className="space-y-2">
-                  <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Outros endereços do cliente</p>
-                  {unidades.filter((u) => !unidadeIdsAtuais.includes(u.id)).map((u) => (
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Outros endereços do cliente ({outrosLocais.length})</p>
+                    {outrosVistos.length > 1 && (
+                      <button type="button" onClick={() => setValue("unidadeIds", [...unidadeIdsAtuais, ...outrosVistos.map((u) => u.id)])} data-adicionar-todos-locais
+                        className="alvo-44 text-sm font-semibold text-acento hover:underline">{buscaLocal.trim() ? `Adicionar os ${outrosVistos.length} da pesquisa` : `Adicionar todos (${outrosVistos.length})`}</button>
+                    )}
+                  </div>
+                  {outrosLocais.length > LOCAIS_SEM_BUSCA && (
+                    <Input value={buscaLocal} onChange={(e) => setBuscaLocal(e.target.value)} placeholder="Pesquisar nome, endereço, CEP ou CNPJ" aria-label="Pesquisar local" autoComplete="off" data-busca-local-contrato />
+                  )}
+                  {outrosVistos.length === 0 && <SemResultado compacto busca={buscaLocal.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBuscaLocal("")} />}
+                  <div className="space-y-2 max-h-[420px] overflow-y-auto" data-outros-locais>
+                  {outrosVistos.map((u) => (
                     <button
                       key={u.id} type="button" onClick={() => setValue("unidadeIds", [...unidadeIdsAtuais, u.id])} data-adicionar-local={u.id}
                       className="w-full flex items-start gap-3 p-3 border border-dashed border-surface-border rounded-lg hover:border-primary-300 text-left transition-colors"
@@ -1056,6 +1074,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                       </div>
                     </button>
                   ))}
+                  </div>
                 </div>
               )}
 

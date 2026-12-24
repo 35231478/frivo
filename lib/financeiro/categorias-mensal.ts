@@ -8,6 +8,7 @@
  * - Transferência e saldo inicial não entram (não são receita nem despesa).
  * Regras PURAS; o servidor busca só da empresa.
  */
+import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { nomeDaCategoria, SEM_CATEGORIA, type LancamentoMensal } from "@/lib/financeiro/fluxo-mensal";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { BASE_ANALISE } from "@/lib/financeiro/analise-categorias";
@@ -54,13 +55,14 @@ export function montarCategoriasMensal(p: {
 }): CategoriasMensal {
   const lado = p.tipo === "receitas" ? "ENTRADA" : "SAIDA";
   const idx = new Map(p.meses.map((m, i) => [m, i]));
-  const mapa = new Map<string, { nome: string; categoriaId: string | null; c: number[] }>();
+  const mapa = new Map<string, { nome: string; ids: Set<string | null>; c: number[] }>();
   for (const l of p.lancamentos) {
     if (l.tipo !== lado) continue;
     const i = idx.get(l.dia.slice(0, 7));
     if (i === undefined) continue;
     const nome = nomeDaCategoria(l, p.categorias);
-    const atual = mapa.get(nome) ?? { nome, categoriaId: nome === SEM_CATEGORIA ? null : p.categorias.find((c) => c.nome === nome)?.id ?? null, c: p.meses.map(() => 0) };
+    const atual = mapa.get(nome) ?? { nome, ids: new Set<string | null>(), c: p.meses.map(() => 0) };
+    atual.ids.add(categoriaDaConta(l, p.categorias)?.id ?? null);
     atual.c[i] += cent(l.valor);
     mapa.set(nome, atual);
   }
@@ -68,7 +70,8 @@ export function montarCategoriasMensal(p: {
   const linhas = [...mapa.values()]
     .map((x) => {
       const t = x.c.reduce((a, b) => a + b, 0);
-      return { nome: x.nome, categoriaId: x.categoriaId, valores: x.c.map(reais), total: reais(t), percentual: total ? Math.round((t / total) * 1000) / 10 : 0 };
+      // O mesmo nome em duas categorias (a de receita e a de despesa) soma numa linha só, sem id: a linha não é de uma delas
+      return { nome: x.nome, categoriaId: x.ids.size === 1 ? [...x.ids][0] : null, valores: x.c.map(reais), total: reais(t), percentual: total ? Math.round((t / total) * 1000) / 10 : 0 };
     })
     .filter((l) => l.total !== 0)
     // A maior primeiro (como a análise); empate pelo nome, "Sem categoria" no fim do empate

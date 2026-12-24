@@ -13,16 +13,20 @@ import { ehPessoaFisica, nomesAoTrocarTipo, nomesNoFormulario, nomesParaGravar }
 import { SecaoCadastro } from "@/components/clientes/secao-cadastro";
 import { InputData } from "@/components/ui/input-data";
 import { Button } from "@/components/ui/button";
+import { AvisosImpacto } from "@/components/ui/inativar-registro";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { enderecoDoCep } from "@/lib/cep";
+import { CampoNumero } from "@/components/ui/campo-numero";
+import { AvisosDaConsulta } from "@/components/clientes/avisos-consulta";
+import { avisoDaSituacao, mudancasDaConsulta, type MudancasDaConsulta } from "@/lib/clientes/consulta-cnpj";
 import { cnpjValido } from "@/lib/documento";
 import { tipoDoDocumento } from "@/lib/clientes/fornecedor-valores";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDaConsulta, temEndereco, CAMPOS_ENDERECO, PERGUNTA_LOCAL_PRINCIPAL, perguntarAtualizarLocal } from "@/lib/clientes/endereco-principal";
-import { itensDoNovo, sinaisDoCliente, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import { etiquetasDoTopo, itensDoNovo, sinaisDoCliente, type LadoAPagar, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { CabecalhoCliente, subtituloDoCliente } from "@/components/clientes/cabecalho-cliente";
 import { ConversasWhatsappCliente, type ConversaDoCliente } from "@/components/clientes/conversas-whatsapp";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -59,6 +63,7 @@ import type { Acao } from "@/lib/permissoes";
 import { MaisAcoesCliente } from "@/components/clientes/mais-acoes-cliente";
 import { cn, formatarCpfCnpj, formatarTelefone, LABELS_SEGMENTO } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
+import { AvisoParecidos } from "@/components/clientes/aviso-parecidos";
 import { DICA_MODO_PEDIDO, MODOS_PEDIDO, ROTULO_MODO_PEDIDO, camposDoModo, modoDoCliente, type ModoPedido } from "@/lib/pedido-cliente/regra";
 import type { Cliente, Tecnico, Unidade, Configuracao, ContatoCliente } from "@prisma/client";
 import type { ContatoSeguro } from "@/lib/contato-cliente";
@@ -82,7 +87,7 @@ export interface FornecedorAvulsoForm { id: string; nome: string; documento: str
   inscricaoEstadual?: string | null; indicadorInscricaoEstadual?: string | null; inscricaoMunicipal?: string | null;
   cep?: string | null; endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null;
   contatos?: { id: string; nome: string; cargo: string | null; tipo: string; telefone: string | null; whatsapp: string | null; email: string | null; principal: boolean }[]; marcadores?: Marcador[] }
-interface CadastroAchado { tipo: "cliente" | "fornecedor"; nome?: string; href?: string; etiquetas?: string[]; oculto?: boolean }
+interface CadastroAchado { ativo?: boolean; tipo: "cliente" | "fornecedor"; nome?: string; href?: string; etiquetas?: string[]; oculto?: boolean }
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string | Date };
 
 interface ClienteFormProps {
@@ -96,6 +101,8 @@ interface ClienteFormProps {
     _count?: { contratos: number };
     /** Projetos O-5 (PR C): as obras entregues e a garantia de cada uma (a ficha em consulta) */
     obrasEntregues?: ObraEntregueFicha[];
+    /** Cadastro inativo: o que ainda segue em andamento (contrato, OS, conta) */
+    pendencias?: string[];
     /** Frente F, item 5: o fornecedor ligado (etiqueta Fornecedor do cadastro único) */
     fornecedor?: { id: string; nome: string; perfilFornecedor?: boolean } | null;
     marcadores?: { marcador: Marcador }[] | null;
@@ -111,6 +118,8 @@ interface ClienteFormProps {
   totalProximos30Dias?: number;
   /** Quanto está em atraso (parcelas vencidas em aberto): "Inadimplente" só aparece com valor */
   valorEmAtraso?: number;
+  /** O lado a pagar (o cadastro também é fornecedor), só para quem vê o Contas a pagar */
+  aPagar?: LadoAPagar | null;
   /** Há atraso? (quem não vê o financeiro recebe só isto, sem os valores: "Inadimplente" sem o valor) */
   emAtraso?: boolean;
   /** Perdas (inadimplência) nos últimos 12 meses: alerta informativo, não bloqueia */
@@ -165,7 +174,7 @@ const validarCadastro: Resolver<ClienteInput> = async (valores, contexto, opcoes
   return { values: {}, errors: { ...outros, nomeFantasia: valores.nomeFantasia?.trim() ? { type: "custom", message: nome?.message } : { type: "required", message: "Informe o nome fantasia." } } };
 };
 
-export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, excluivel, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [], fornecedorAvulso, perfilInicial }: ClienteFormProps) {
+export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, aPagar, perdas12m, excluivel, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [], fornecedorAvulso, perfilInicial }: ClienteFormProps) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const telaCheia = useTelaCheia();
@@ -226,6 +235,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     document.querySelector(`[data-secao-cadastro="${abaPedida}"]`)?.scrollIntoView({ block: "start" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // O que a consulta do CNPJ achou diferente do cadastro, e a situação que não é ativa
+  const [avisosConsulta, setAvisosConsulta] = useState<{ situacao: string | null; mudancas: MudancasDaConsulta | null } | null>(null);
   const [cnpjInfo, setCnpjInfo] = useState<{ nome: string; cidade?: string; estado?: string } | null>(null);
 
   // UX-2/E5: salvar um cliente novo aterrissa NESTA ficha (?criado=1) — confirma e já oferece as ações (o "Novo ▾")
@@ -362,6 +373,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const optanteSimplesVal = watch("optanteSimples") ?? false;
   const orgaoPublicoVal = watch("orgaoPublico") ?? false;
   const empresa = !ehPessoaFisica(tipoPessoa);
+  /** Estrangeira: telefone, código postal, cidade e estado livres (o formato do Brasil não vale) */
+  const deFora = tipoPessoa === "ESTRANGEIRA";
 
   async function buscarCnpj() {
     const cnpj = watch("cpfCnpj")?.replace(/\D/g, "") ?? "";
@@ -370,11 +383,15 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     const noCnpj = (m: string) => { erros.definirCampo("cpfCnpj", m); erros.focar("cpfCnpj"); };
     if (cnpj.length !== 14) { noCnpj(MSG_FORMATO.cnpjIncompleto); return; }
     if (!cnpjValido(cnpj)) { noCnpj(MSG_FORMATO.cnpjInvalido); return; }
-    setBuscandoCnpj(true); erros.limpar("cpfCnpj");
+    setBuscandoCnpj(true); erros.limpar("cpfCnpj"); setAvisosConsulta(null);
     try {
       const res = await fetch(`/api/cnpj/${cnpj}`);
       if (!res.ok) { const err = await res.json().catch(() => ({})); noCnpj(err.erro ?? "Erro ao consultar CNPJ."); return; }
       const data = await res.json();
+      setAvisosConsulta({
+        situacao: avisoDaSituacao(data),
+        mudancas: isEditing ? mudancasDaConsulta({ nome: watch("nome"), ...Object.fromEntries(CAMPOS_ENDERECO.map((c) => [c, watch(c) ?? ""])) }, data) : null,
+      });
       if (data.nome) { setValue("nome", data.nome); setRazaoSocialBloqueada(true); }
       setCnpjInfo({ nome: data.nome ?? "", cidade: data.cidade, estado: data.estado });
       // Cliente que já existe: o fantasia e o Simples só se estiverem vazios (o que já está no cadastro fica)
@@ -561,7 +578,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       const partes = partesDoFornecedor(), abertas = partesAoAbrir.current;
       const mexidas = Object.fromEntries(Object.entries(partes).filter(([k, lista]) => JSON.stringify(lista) !== JSON.stringify(abertas?.[k as keyof typeof partes])));
       const res = await gravarConferindoMudanca(avulso ? `/api/cadastros-perfis/fornecedor/${avulso.id}` : "/api/cadastros-perfis/fornecedor",
-        { ...montarFornecedor(v), ...(avulso ? { ...mexidas, antes: fornecedorAoAbrir.current } : partes) }, avulso ? "PUT" : "POST");
+        { ...montarFornecedor(v), ...(avulso ? { ...mexidas, antes: { ...fornecedorAoAbrir.current, ...abertas } } : partes) }, avulso ? "PUT" : "POST");
       const r = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (r?.existente) setAchado(r.existente);
@@ -600,7 +617,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const veFinanceiro = veFinanceiroDoCliente(pode);
   const sinais = isEditing ? sinaisDoCliente({
     clienteId: initialData!.id, ativo: ativoVal, valorEmAtraso: veFinanceiro ? valorEmAtraso ?? 0 : 0, totalProximos30Dias: veFinanceiro ? totalProximos30Dias ?? 0 : 0,
-    emAtraso: emAtraso ?? (valorEmAtraso ?? 0) > 0,
+    emAtraso: emAtraso ?? (valorEmAtraso ?? 0) > 0, aPagar,
+    etiquetas: etiquetasDoTopo({ cliente: initialData!.perfilCliente !== false, fornecedor: !!initialData!.fornecedor && initialData!.fornecedor.perfilFornecedor !== false }),
     contratosAtivos: initialData!._count?.contratos ?? 0, satisfacao: satisfacaoAceite, podeVerReceber: pode("financeiro", "contasReceber") && temModulo("financeiro"),
     podeVerContratos: pode("contratos", "visualizar") && temModulo("contratos"),
   }) : [];
@@ -658,6 +676,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           </div>
         )}
 
+        {consulta && !ativoVal && <AvisosImpacto avisos={initialData?.pendencias} titulo="Cadastro inativo com pendência:" />}
         {isEditing && <AlertaPerdasCliente clienteId={initialData!.id} perdas={perdas12m} />}
 
         {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
@@ -777,7 +796,17 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               na hora; no cadastro novo e no que é só fornecedor, junto com ele */}
           <MarcadoresOs osId={null} rota={isEditing ? `/api/clientes/${initialData!.id}/marcadores` : null} className=""
               iniciais={isEditing ? (initialData!.marcadores ?? []).map((v) => v.marcador) : marcadores} podeEditar={podeSalvar} podeCadastrar={pode("clientes", "editar") || pode("ordens", "editar") || podeFornecedor} onMudar={setMarcadores} />
+          {avisosConsulta && tipoPessoa === "JURIDICA" && (
+            <AvisosDaConsulta situacao={avisosConsulta.situacao} mudancas={avisosConsulta.mudancas}
+              onManterRazao={(era) => { setValue("nome", era, { shouldDirty: true }); setRazaoSocialBloqueada(false); setAvisosConsulta((a) => a && { ...a, mudancas: a.mudancas && { ...a.mudancas, razaoSocial: null } }); }}
+              onUsarEndereco={(campos) => {
+                for (const c of CAMPOS_ENDERECO) setValue(c, c === "estado" ? campos[c].toUpperCase().slice(0, 2) : campos[c], { shouldDirty: true });
+                setAvisosConsulta((a) => a && { ...a, mudancas: a.mudancas && { ...a.mudancas, endereco: null } });
+              }} />
+          )}
           {achado && <AvisoCadastroAchado achado={achado} perfis={perfis} />}
+          {/* Cadastro novo: telefone, e-mail ou nome de quem já está na empresa, matriz e filial (só avisa) */}
+          {!isEditing && !avulso && <AvisoParecidos semDocumento dados={{ nome: watch("nome"), nomeFantasia: watch("nomeFantasia"), documento: tipoPessoa === "ESTRANGEIRA" ? null : watch("cpfCnpj"), telefone: telefoneVal, celular: celularVal, email: watch("email") }} />}
           {tipoPessoa === "ESTRANGEIRA" && (
             <FormGrid>
               <FormField label="País" name="pais">
@@ -803,11 +832,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           {/* IN-10: o telefone, o celular e o e-mail do próprio cadastro (a lista e a OS já usam) */}
           <div data-contato-do-cadastro>
             <FormGrid cols={3}>
-              <FormField label="Telefone" name="telefone" formato="telefone" required={exigidos.has("telefone") && !soFornecedor}>
-                <PhoneInput {...register("telefone")} placeholder="(00) 0000-0000" />
+              <FormField label="Telefone" name="telefone" formato={deFora ? undefined : "telefone"} required={exigidos.has("telefone") && !soFornecedor}>
+                <PhoneInput {...register("telefone")} placeholder={deFora ? "Com o código do país" : "(00) 0000-0000"} />
               </FormField>
-              <FormField label="Celular" name="celular" formato="telefone" required={exigidos.has("celular") && !soFornecedor}>
-                <PhoneInput {...register("celular")} placeholder="(00) 00000-0000" />
+              <FormField label="Celular" name="celular" formato={deFora ? undefined : "telefone"} required={exigidos.has("celular") && !soFornecedor}>
+                <PhoneInput {...register("celular")} placeholder={deFora ? "Com o código do país" : "(00) 00000-0000"} />
               </FormField>
               <FormField label="E-mail" name="email" formato="email" required={exigidos.has("email") && !soFornecedor}>
                 <Input {...register("email")} type="email" placeholder="contato@cliente.com.br" />
@@ -909,27 +938,29 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <div className="space-y-4" data-endereco-principal>
             <FormGrid cols={4}>
               {/* O campo de CEP de todo formulário (lib/cep pelo CampoCep): completou, preenche rua, bairro, cidade e UF */}
-              <CampoCep nome="cep" required={exigidos.has("cep") && !soFornecedor} valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
+              {deFora ? (
+                <FormField label="Código postal" name="cep"><Input {...register("cep")} maxLength={20} data-codigo-postal /></FormField>
+              ) : <CampoCep nome="cep" required={exigidos.has("cep") && !soFornecedor} valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
                 onEndereco={(d) => {
                   const novo = enderecoDoCep({ endereco: watch("endereco"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado") }, d, { logradouro: "endereco", bairro: "bairro", cidade: "cidade", estado: "estado" });
                   for (const [k, v] of Object.entries(novo)) setValue(k as "endereco", (v as string) ?? "", { shouldDirty: true });
-                }} />
+                }} />}
               <FormField label="Logradouro" className="sm:col-span-2" name="endereco">
                 <Input {...register("endereco")} caixa="endereco" placeholder="Rua, avenida…" />
               </FormField>
-              <FormField label="Número" name="numero"><Input {...register("numero")} /></FormField>
+              <CampoNumero nome="numero" valor={watch("numero") ?? ""} onValor={(v) => setValue("numero", v, { shouldDirty: true })} />
               <FormField label="Complemento"><Input {...register("complemento")} caixa="endereco" /></FormField>
               <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
               {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
               <FormField label="Cidade" name="cidade">
-                <CampoMunicipio cidade={watch("cidade") ?? ""} uf={watch("estado") ?? ""}
-                  onChange={({ cidade, uf }) => { setValue("cidade", cidade, { shouldDirty: true }); setValue("estado", uf, { shouldDirty: true }); }} />
+                {deFora ? <Input {...register("cidade")} caixa="endereco" /> : <CampoMunicipio cidade={watch("cidade") ?? ""} uf={watch("estado") ?? ""}
+                  onChange={({ cidade, uf }) => { setValue("cidade", cidade, { shouldDirty: true }); setValue("estado", uf, { shouldDirty: true }); }} />}
               </FormField>
-              <FormField label="UF">
+              {deFora ? <FormField label="Estado ou província"><Input {...register("estado")} maxLength={60} /></FormField> : <FormField label="UF">
                 <Select {...register("estado")} placeholder="UF">
                   {ESTADOS_BR.map((uf) => (<option key={uf} value={uf}>{uf}</option>))}
                 </Select>
-              </FormField>
+              </FormField>}
             </FormGrid>
           </div>
         </SecaoCadastro>
@@ -1143,7 +1174,7 @@ function AvisoCadastroAchado({ achado, perfis }: { achado: CadastroAchado; perfi
   const href = falta ? `${achado.href}?perfil=${falta}` : achado.href;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" role="status" data-cadastro-achado>
-      <span>Já existe o cadastro <strong>{achado.nome}</strong>{achado.etiquetas?.length ? ` (${achado.etiquetas.join(", ")})` : ""} com este CPF/CNPJ.</span>
+      <span>Já existe o cadastro <strong>{achado.nome}</strong>{achado.etiquetas?.length ? ` (${achado.etiquetas.join(", ")})` : ""} com este CPF/CNPJ{achado.ativo === false ? ", inativo" : ""}.</span>
       <a href={href} className="font-semibold underline underline-offset-2" data-abrir-cadastro-achado>Abrir cadastro</a>
     </div>
   );

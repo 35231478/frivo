@@ -1,6 +1,6 @@
 "use client";
 
-import { semAcento } from "@/lib/listagem";
+import { filtrarPorBusca } from "@/lib/locais/busca";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { Check, ChevronDown, ExternalLink, Layers, Loader2, Lock, MapPin, Pencil, Plus, Search, X } from "lucide-react";
@@ -17,6 +17,7 @@ import { aplicarSugestao, notaDaSugestao } from "@/lib/cadastros/autofill-cnpj";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { Acao } from "@/lib/permissoes";
 import { AvisoSerieDuplicada } from "@/components/equipamentos/aviso-serie-duplicada";
+import { AvisoParecidos } from "@/components/clientes/aviso-parecidos";
 
 /**
  * Select com CADASTRO RÁPIDO ("criar sem sair da tela").
@@ -44,6 +45,8 @@ export interface OpcaoCadastro {
   label: string;
   /** Texto secundário na lista (ex.: cidade). */
   descricao?: string;
+  /** Outro texto que acha a opção e não aparece (ex.: CEP e CNPJ do local) */
+  busca?: string;
 }
 
 export interface CampoRapido {
@@ -51,20 +54,28 @@ export interface CampoRapido {
   label: string;
   obrigatorio?: boolean;
   placeholder?: string;
-  /** "cep" preenche logradouro/bairro/cidade/estado (se existirem) via ViaCEP. */
-  tipo?: "texto" | "cep" | "uf" | "textarea" | "select" | "cor";
-  /** Opções quando `tipo: "select"`. */
+  /** "cep" preenche logradouro/bairro/cidade/estado (se existirem) via ViaCEP. "escolha": botões lado a lado, um toque. */
+  tipo?: "texto" | "cep" | "uf" | "textarea" | "select" | "escolha" | "cor";
+  /** Opções quando `tipo: "select"` ou `tipo: "escolha"`. */
   opcoes?: { value: string; label: string }[];
+  /** Quando `tipo: "escolha"`: o motivo de não dar para trocar com estes valores (outro campo já decide) */
+  decidido?: (valores: Record<string, string>) => string | null;
+  /** O que muda nos outros campos quando este muda (ex.: o CPF digitado decide que é pessoa física) */
+  aoMudar?: (valor: string) => Record<string, string>;
   /** Colunas no grid de 6 (celular sempre ocupa a linha toda). */
   colunas?: 2 | 3 | 4 | 6;
   maxLength?: number;
   inputMode?: "text" | "numeric" | "decimal" | "tel" | "email";
   /** Nº de série de equipamento: avisa (sem bloquear) se já existe outro com a mesma etiqueta. */
   avisoSerie?: boolean;
+  /** Cadastro de cliente ou fornecedor: avisa (sem bloquear) quando já existe um parecido na empresa. */
+  avisoParecidos?: boolean;
   /** A frase da ⓘ ao lado do rótulo */
   dica?: string;
   /** Botão "Consultar" ao lado do campo: sugere os outros campos a partir deste (ex.: CNPJ). */
   consulta?: ConsultaDoCampo;
+  /** O campo só vale para estes valores (ex.: País, no cadastro estrangeiro). Escondido, não é exigido nem enviado */
+  visivel?: (valores: Record<string, string>) => boolean;
 }
 
 /**
@@ -78,7 +89,7 @@ export interface ConsultaDoCampo {
   disponivel?: (valores: Record<string, string>) => boolean;
   /** O valor do campo já dá para consultar? (ex.: 14 dígitos) */
   pronto: (valor: string) => boolean;
-  /** Busca e devolve { campo: valor sugerido } (lance Error(msg) em falha) */
+  /** Busca e devolve { campo: valor sugerido } (lance Error(msg) em falha). `_aviso` vira a frase de atenção, não um campo */
   buscar: (valor: string) => Promise<Record<string, string>>;
 }
 
@@ -201,8 +212,8 @@ export function SelectCadastroRapido({
 
   const selecionada = opcoes.find((o) => o.value === value);
   const filtradas = useMemo(() => {
-    const q = semAcento(busca);
-    return q ? opcoes.filter((o) => semAcento(`${o.label} ${o.descricao ?? ""}`).includes(q)) : opcoes;
+    // Cada palavra em qualquer ordem: "flores goiania" acha o local da Rua das Flores, em Goiânia
+    return busca.trim() ? filtrarPorBusca(opcoes, (o) => `${o.label} ${o.descricao ?? ""} ${o.busca ?? ""}`, busca) : opcoes;
   }, [opcoes, busca]);
 
   // Dentro de um FormField com erro: borda vermelha + aria (o `erro` explícito ganha)
@@ -305,7 +316,7 @@ export function SelectCadastroRapido({
                   i === ativo && "bg-primary-50",
                   o.value === value ? "bg-primary-50 text-primary-700 font-medium" : "text-ink")}
               >
-                <span className="flex-1 min-w-0 truncate">
+                <span className="flex-1 min-w-0 truncate max-sm:whitespace-normal" title={o.descricao ? `${o.label} — ${o.descricao}` : undefined}>
                   {o.label}{o.descricao && <span className="text-ink-subtle font-normal"> — {o.descricao}</span>}
                 </span>
                 {o.value === value && <Check className="w-4 h-4 shrink-0" />}
@@ -329,6 +340,7 @@ export function SelectCadastroRapido({
         campos={campos} criar={criar} linkCadastroCompleto={linkCadastroCompleto}
         valoresIniciais={{ ...valoresIniciais, ...(campoBusca && busca.trim() ? { [campoBusca]: busca.trim() } : {}) }}
         onCriado={(o) => { setModal(false); setBusca(""); onChange(o.value); }}
+        existente={{ pode: (id) => opcoes.some((o) => o.value === id), usar: (id) => { setModal(false); setBusca(""); onChange(id); } }}
       />
     </div>
   );
@@ -526,6 +538,9 @@ export function EdicaoNoContextoModal(props: {
   );
 }
 
+/** O aviso de cadastro parecido oferece "Usar este" quando o cadastro achado está na lista do seletor */
+export interface UsarExistente { pode: (id: string) => boolean; usar: (id: string) => void }
+
 /* ───────── Mini-formulário ───────── */
 /**
  * O mini-cadastro sozinho, para telas com seletor próprio (busca de catálogo,
@@ -537,12 +552,13 @@ export function CadastroRapidoModal(props: {
   valoresIniciais?: Record<string, string>; onCriado: (o: OpcaoCadastro) => void;
   /** Texto do botão de salvar (padrão: "Salvar e selecionar"). */
   rotuloSalvar?: string;
+  existente?: UsarExistente;
 }) {
   return <MiniCadastro {...props} valoresIniciais={props.valoresIniciais ?? {}} />;
 }
 
 function MiniCadastro({
-  aberto, onFechar, titulo, contexto, campos, criar, linkCadastroCompleto, valoresIniciais, onCriado, rotuloSalvar, modo = "criar", faixa, extra, acaoSecundaria,
+  aberto, onFechar, titulo, contexto, campos, criar, linkCadastroCompleto, valoresIniciais, onCriado, rotuloSalvar, modo = "criar", faixa, extra, acaoSecundaria, existente,
 }: {
   aberto: boolean; onFechar: () => void; titulo: string; contexto?: string;
   campos: CampoRapido[]; criar: Props["criar"]; linkCadastroCompleto?: string;
@@ -554,6 +570,7 @@ function MiniCadastro({
   /** O que vem depois dos botões (outra parte do mesmo cadastro, que grava por conta própria) */
   extra?: React.ReactNode;
   acaoSecundaria?: { rotulo: string; onClick: () => void };
+  existente?: UsarExistente;
 }) {
   const [valores, setValores] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
@@ -567,7 +584,7 @@ function MiniCadastro({
   const valoresRef = useRef(valores);
   valoresRef.current = valores;
   const idBase = useId();
-  const [notaConsulta, setNotaConsulta] = useState<{ campo: string; texto: string; erro?: boolean } | null>(null);
+  const [notaConsulta, setNotaConsulta] = useState<{ campo: string; texto: string; aviso?: string; erro?: boolean } | null>(null);
 
   // Reinicia a cada abertura (com o texto da busca, se houver)
   useEffect(() => {
@@ -575,7 +592,7 @@ function MiniCadastro({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);
 
-  const set = (k: string, v: string) => setValores((s) => ({ ...s, [k]: v }));
+  const set = (k: string, v: string) => setValores((s) => ({ ...s, [k]: v, ...campos.find((c) => c.nome === k)?.aoMudar?.(v) }));
 
   async function preencherPeloCep(cepBruto: string) {
     const digitos = cepBruto.replace(/\D/g, "");
@@ -593,7 +610,7 @@ function MiniCadastro({
       setValores((s) => {
         const vindo = enderecoDoCep(s, r.endereco, { logradouro: "logradouro", bairro: "bairro", cidade: "cidade", estado: "estado" });
         const novo: Record<string, string> = { ...s };
-        for (const [k, v] of Object.entries(vindo)) if (nomes.has(k) && v) novo[k] = v;
+        for (const [k, v] of Object.entries(vindo)) if (nomes.has(k) && v !== undefined) novo[k] = v;
         return novo;
       });
     } finally { if (cepDigitado.current === digitos) setBuscandoCep(false); }
@@ -609,7 +626,7 @@ function MiniCadastro({
       // Os valores do momento em que a resposta chega: o que foi digitado durante a consulta fica
       const r = aplicarSugestao(valoresRef.current, sugestao, outros.map((x) => x.nome));
       setValores(r.valores);
-      setNotaConsulta({ campo: c.nome, texto: notaDaSugestao(r.preenchidos, Object.fromEntries(outros.map((x) => [x.nome, x.label])), c.consulta.origem) });
+      setNotaConsulta({ campo: c.nome, aviso: sugestao._aviso, texto: notaDaSugestao(r.preenchidos, Object.fromEntries(outros.map((x) => [x.nome, x.label])), c.consulta.origem) });
       setFaltando((f) => { const n = new Set(f); for (const k of r.preenchidos) n.delete(k); return n; });
     } catch (e) {
       setNotaConsulta({ campo: c.nome, texto: e instanceof Error && e.message ? e.message : "Não foi possível consultar. Preencha manualmente.", erro: true });
@@ -617,12 +634,13 @@ function MiniCadastro({
   }
 
   async function salvar() {
-    const falta = new Set(campos.filter((c) => c.obrigatorio && !(valores[c.nome] ?? "").trim()).map((c) => c.nome));
+    const falta = new Set(campos.filter((c) => c.visivel?.(valores) !== false && c.obrigatorio && !(valores[c.nome] ?? "").trim()).map((c) => c.nome));
     setFaltando(falta);
     if (falta.size) { setErro("Preencha os campos obrigatórios."); return; }
     setSalvando(true); setErro("");
     try {
-      const aparados = Object.entries(valores).map(([k, v]) => [k, v.trim()] as const);
+      const escondidos = new Set(campos.filter((c) => c.visivel?.(valores) === false).map((c) => c.nome));
+      const aparados = Object.entries(valores).filter(([k]) => !escondidos.has(k)).map(([k, v]) => [k, v.trim()] as const);
       // Criar: campo vazio não vai. Editar: vai (apagar o que estava escrito é uma mudança)
       const limpos = Object.fromEntries(modo === "editar" ? campos.map((c) => [c.nome, (valores[c.nome] ?? "").trim()]) : aparados.filter(([, v]) => v));
       onCriado(await criar(limpos));
@@ -646,12 +664,16 @@ function MiniCadastro({
         {contexto && <p className="text-xs text-ink-muted -mt-1">Cadastro rápido {contexto}. Os dados já preenchidos no formulário são mantidos.</p>}
 
         <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
-          {campos.map((c, i) => {
+          {campos.filter((c) => c.visivel?.(valores) !== false).map((c, i) => {
             // Campo com consulta: o botão e a frase não podem ficar dentro do <label> (entrariam no nome do
             // campo para o leitor de tela). A caixa vira <div> e o rótulo aponta para o campo pelo id.
-            const comConsulta = !!c.consulta && c.consulta.disponivel?.(valores) !== false;
+            // A forma não muda quando o botão some (CPF no lugar do CNPJ): trocar a caixa tiraria o foco de quem digita.
+            const comConsulta = !!c.consulta;
+            const comBotao = comConsulta && c.consulta!.disponivel?.(valores) !== false;
             const id = `${idBase}-${c.nome}`;
-            const Caixa = comConsulta ? "div" : "label";
+            const escolha = c.tipo === "escolha";
+            const Caixa = comConsulta || escolha ? "div" : "label";
+            const decidido = escolha ? c.decidido?.(valores) ?? null : null;
             const titulo = (
               <>
                 {c.label}{c.obrigatorio && <span className="text-atrasado"> *</span>}
@@ -663,8 +685,26 @@ function MiniCadastro({
             <Caixa key={c.nome} className={cn("block", COLS[c.colunas ?? 6])}>
               {comConsulta
                 ? <label htmlFor={id} className="block text-xs font-medium text-ink mb-1">{titulo}</label>
-                : <span className="block text-xs font-medium text-ink mb-1">{titulo}</span>}
-              {c.tipo === "select" ? (
+                : <span id={escolha ? id : undefined} className="block text-xs font-medium text-ink mb-1">{titulo}</span>}
+              {escolha ? (
+                <div role="radiogroup" aria-labelledby={id} title={decidido ?? undefined} data-escolha={c.nome}
+                  className={cn("grid h-11 auto-cols-fr grid-flow-col overflow-hidden rounded-lg border bg-white sm:h-[42px]", faltando.has(c.nome) ? "border-atrasado/40" : "border-surface-campo")}>
+                  {(c.opcoes ?? []).map((o, n) => {
+                    const ativa = valores[c.nome] === o.value;
+                    const travada = !!decidido && !ativa;
+                    return (
+                      <label key={o.value}
+                        className={cn("flex items-center justify-center px-2 text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-acento/40",
+                          n > 0 && "border-l border-surface-border",
+                          ativa ? "bg-acento text-white" : "text-ink hover:bg-surface-alt",
+                          travada ? "cursor-not-allowed opacity-60" : "cursor-pointer")}>
+                        <input type="radio" name={id} value={o.value} className="sr-only" checked={ativa} disabled={travada} onChange={() => set(c.nome, o.value)} />
+                        {o.label}
+                      </label>
+                    );
+                  })}
+                </div>
+              ) : c.tipo === "select" ? (
                 <select value={valores[c.nome] ?? ""} onChange={(e) => set(c.nome, e.target.value)} className={cn(inputCls, faltando.has(c.nome) && "border-atrasado/40")}>
                   {!c.obrigatorio || !(valores[c.nome]) ? <option value="">{c.placeholder ?? "Selecione"}</option> : null}
                   {(c.opcoes ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -705,15 +745,18 @@ function MiniCadastro({
                 return (
                   <div className="flex gap-2">
                     {entrada}
-                    <button type="button" onClick={() => void consultar(c)} disabled={!!consultando || !pronto} data-consultar={c.nome}
+                    {comBotao && <button type="button" onClick={() => void consultar(c)} disabled={!!consultando || !pronto} data-consultar={c.nome}
                       title={pronto ? `Consultar: ${c.consulta.origem.toLowerCase()}` : "Preencha o campo para consultar"}
                       className="shrink-0 inline-flex items-center gap-1.5 px-3 text-sm font-medium rounded-lg border border-surface-border text-ink hover:bg-surface-alt disabled:opacity-50 disabled:hover:bg-transparent">
                       {consultando === c.nome ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Search className="w-4 h-4" aria-hidden />} Consultar
-                    </button>
+                    </button>}
                   </div>
                 );
               })()}
               {c.tipo === "cep" && dicaCep && <p role="status" className="text-xs mt-1 text-ink-muted" data-dica-cep={dicaCep}>{DICA_CEP[dicaCep]}</p>}
+              {notaConsulta?.campo === c.nome && notaConsulta.aviso && (
+                <p role="status" data-aviso-consulta className="text-xs mt-1 font-medium text-atencao-texto">{notaConsulta.aviso}</p>
+              )}
               {notaConsulta?.campo === c.nome && (
                 <p role="status" data-nota-consulta={notaConsulta.erro ? "erro" : "ok"} className={cn("text-xs mt-1", notaConsulta.erro ? "text-atrasado" : "text-ink-muted")}>{notaConsulta.texto}</p>
               )}
@@ -722,6 +765,11 @@ function MiniCadastro({
           })}
         </div>
         {campos.filter((c) => c.avisoSerie).map((c) => <AvisoSerieDuplicada key={c.nome} numero={valores[c.nome] ?? ""} />)}
+
+        {modo === "criar" && campos.some((c) => c.avisoParecidos) && aberto && (
+          <AvisoParecidos dados={{ nome: valores.nome, nomeFantasia: valores.nomeFantasia, documento: valores.cpfCnpj || valores.documento, telefone: valores.telefone, celular: valores.celular, email: valores.email }}
+            podeUsar={(p) => !!existente?.pode(p.chave)} aoUsar={(p) => existente?.usar(p.chave)} />
+        )}
 
         {erro && <p className="text-sm text-atrasado bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>}
 

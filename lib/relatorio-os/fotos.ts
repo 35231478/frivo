@@ -45,6 +45,20 @@ export function faixasDeFotos(fotos: FotoRelatorio[]): FaixaFotos[] {
   return faixas;
 }
 
+/**
+ * As faixas curtas lado a lado (pedido de 24/12, só no PDF): faixas seguidas com menos de `n` fotos dividem a mesma
+ * linha enquanto a soma couber nela. A ordem não muda, e a faixa com uma linha cheia ou mais continua sozinha.
+ */
+export function faixasLadoALado<T extends { fotos: readonly unknown[] }>(faixas: T[], n: number): T[][] {
+  const linhas: { faixas: T[]; total: number }[] = [];
+  for (const f of faixas) {
+    const ultima = linhas[linhas.length - 1];
+    if (ultima && ultima.total + f.fotos.length <= n) { ultima.faixas.push(f); ultima.total += f.fotos.length; }
+    else linhas.push({ faixas: [f], total: f.fotos.length });
+  }
+  return linhas.map((l) => l.faixas);
+}
+
 /** A legenda que vale mostrar embaixo da foto: a que só repete o título da faixa (antes, depois ou o item) sai (null) */
 export function legendaNaFaixa(f: FotoRelatorio): string | null {
   const l = (f.legenda ?? "").trim();

@@ -176,35 +176,35 @@
 175,"Equipamentos, lista",Identificação,Nome inteiro,Cortada com espaço sobrando ao lado,detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
 176,"OS, lista",Equipe,Uma linha,O nome em duas linhas deixava a lista desigual,detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
 177,"Contrato aberto, Ocorrências",Datas,Em ordem,"Fora de ordem, e coluna Prazo só com traços",detalhe,no master desde 24/12: #1772, pelo Pacote Z (#1848)
-178,Atividades do dia,Linha da visita,"Número, cliente, situação, tipo de OS, local com endereço, descrição, quem vai e o horário de início e fim","Só horário, tipo, cliente e número: sem endereço, descrição nem quem vai",muda o trabalho,em PR: #1827
-179,Atividades do dia,Filtros,"Gaveta com identificador, descrição, tipo de OS (vários) e outros mais abaixo",Não tinha filtro nenhum,muda o trabalho,em PR: #1827
-180,Atividades do dia,Contagem no alto,Não aparece no print,Só o resumo por situação,detalhe,em PR: #1827
-181,Atividades do dia,Botões do alto,"Otimizador, Filtrar e criar",Só o link para a Agenda,incomoda,em PR: #1827
-182,Atividades do dia,Seleção em lote,Caixa em cada linha,Não tinha,incomoda,em PR: #1827
-183,Atividades do dia,Ao clicar na linha,"Falta print; em Atividades, a OS abre por cima da lista",Saía da lista para a página da OS,incomoda,em PR: #1827
-184,Atividades do dia,Linha do agora e separação por hora,Não tem,Separava as visitas por hora,detalhe,em PR: #1827: a tela segue a lista do Field; no Início a separação por hora continua
-185,"Atividades, lista",Filtro Tipo de OS,Vários de uma vez,Um só,detalhe,em PR: #1827
-186,Solicitações,Tela própria,"Item no menu, com lista à esquerda e a solicitação aberta à direita","Só a lista de OS já filtrada, sem item no menu",muda o trabalho,em PR: #1828
-187,Solicitações,Aceitar e recusar,Falta print da solicitação aberta,Só na gaveta da Agenda ou dentro da OS,muda o trabalho,em PR: #1828
-188,Solicitações,Aceitas e recusadas,Situação de cada uma,"A recusada sumia entre as OS canceladas, sem mostrar quem recusou nem o motivo",incomoda,em PR: #1828
-189,Solicitações,Filtros,"Situação, identificador, tipo de OS, abertura e responsável",Os da lista de OS,incomoda,"em PR: #1828: situação nas abas e os outros na gaveta, com cliente a mais"
-190,Solicitações,Estado vazio,"Nenhuma solicitação selecionada, no quadro da direita",Lista de OS vazia,detalhe,em PR: #1828
-191,Solicitações,Exportar,"Exportar em Excel, no alto",Só na lista de OS,detalhe,"em PR: #1828: em Mais ações, com o que está filtrado"
+178,Atividades do dia,Linha da visita,"Número, cliente, situação, tipo de OS, local com endereço, descrição, quem vai e o horário de início e fim","Só horário, tipo, cliente e número: sem endereço, descrição nem quem vai",muda o trabalho,no master desde 24/12: #1827, pelo Pacote AC (#1933)
+179,Atividades do dia,Filtros,"Gaveta com identificador, descrição, tipo de OS (vários) e outros mais abaixo",Não tinha filtro nenhum,muda o trabalho,no master desde 24/12: #1827, pelo Pacote AC (#1933)
+180,Atividades do dia,Contagem no alto,Não aparece no print,Só o resumo por situação,detalhe,no master desde 24/12: #1827, pelo Pacote AC (#1933)
+181,Atividades do dia,Botões do alto,"Otimizador, Filtrar e criar",Só o link para a Agenda,incomoda,no master desde 24/12: #1827, pelo Pacote AC (#1933)
+182,Atividades do dia,Seleção em lote,Caixa em cada linha,Não tinha,incomoda,no master desde 24/12: #1827, pelo Pacote AC (#1933)
+183,Atividades do dia,Ao clicar na linha,"Falta print; em Atividades, a OS abre por cima da lista",Saía da lista para a página da OS,incomoda,no master desde 24/12: #1827, pelo Pacote AC (#1933)
+184,Atividades do dia,Linha do agora e separação por hora,Não tem,Separava as visitas por hora,detalhe,no master desde 24/12: #1827, pelo Pacote AC (#1933): a tela segue a lista do Field; no Início a separação por hora continua
+185,"Atividades, lista",Filtro Tipo de OS,Vários de uma vez,Um só,detalhe,no master desde 24/12: #1827, pelo Pacote AC (#1933)
+186,Solicitações,Tela própria,"Item no menu, com lista à esquerda e a solicitação aberta à direita","Só a lista de OS já filtrada, sem item no menu",muda o trabalho,no master desde 24/12: #1828, pelo Pacote AC (#1933)
+187,Solicitações,Aceitar e recusar,Falta print da solicitação aberta,Só na gaveta da Agenda ou dentro da OS,muda o trabalho,no master desde 24/12: #1828, pelo Pacote AC (#1933)
+188,Solicitações,Aceitas e recusadas,Situação de cada uma,"A recusada sumia entre as OS canceladas, sem mostrar quem recusou nem o motivo",incomoda,no master desde 24/12: #1828, pelo Pacote AC (#1933)
+189,Solicitações,Filtros,"Situação, identificador, tipo de OS, abertura e responsável",Os da lista de OS,incomoda,"no master desde 24/12: #1828, pelo Pacote AC (#1933): situação nas abas e os outros na gaveta, com cliente a mais"
+190,Solicitações,Estado vazio,"Nenhuma solicitação selecionada, no quadro da direita",Lista de OS vazia,detalhe,no master desde 24/12: #1828, pelo Pacote AC (#1933)
+191,Solicitações,Exportar,"Exportar em Excel, no alto",Só na lista de OS,detalhe,"no master desde 24/12: #1828, pelo Pacote AC (#1933): em Mais ações, com o que está filtrado"
 192,Solicitações,Visão em quadro,Alterna entre lista e quadro por situação,Só a lista,detalhe,"fica: são três situações, já separadas nas abas; rever se houver uso"
 193,Solicitações,Nova solicitação,O escritório abre uma solicitação,"A solicitação vem só do cliente (portal, QR Code e WhatsApp); o escritório abre a OS direto",incomoda,fica: evita dois passos para o mesmo serviço; decisão de negócio anotada para o Edione
 194,Solicitações,Selecionar tudo,Caixa em cada solicitação,Não tem,detalhe,"fica: cada solicitação pede data, hora e responsável; recusar várias de uma vez espera o print das ações do lote"
 195,Solicitações,Gerenciar e painel de números,Dois botões no alto,Não tem,detalhe,falta print do que abrem
 196,Recorrências,Tela de recorrências,"Item no menu com lista: Situação, Cliente, Colaborador, Tipo de OS, Recorrência e Editar","Não tem. A repetição sai do PMOC, do contrato e da próxima manutenção do equipamento",muda o trabalho,"decisão de negócio: a recomendação é fazer depois da virada, para a visita que se repete sem contrato nem PMOC; precisa de tabela nova"
-197,Mapa,Botões de zoom,"Embaixo, à direita","No alto, à esquerda, sobre os pinos",detalhe,em PR: #1829
+197,Mapa,Botões de zoom,"Embaixo, à direita","No alto, à esquerda, sobre os pinos",detalhe,no master desde 24/12: #1829, pelo Pacote AC (#1933)
 198,Mapa,Barra do dia,"Data, setas, Hoje e Opções","Data, setas e Hoje",detalhe,falta print do que abre em Opções
 199,Mapa,Frase embaixo do título,Não tem,Última posição conhecida de cada colaborador. Não é tempo real.,detalhe,fica: avisa que a posição pode ser antiga
 200,Mapa,Lista ao lado,Só o mapa,Lista de quem está no mapa e de quem está sem localização,detalhe,"fica: útil, o despachante acha a pessoa pelo nome"
-201,Reembolsos,A pagar e Histórico de pagamentos,Duas abas,"Aprovadas numa lista só, sem separar o que falta pagar do que foi pago",incomoda,"em PR: #1830: filtro Reembolso, com A pagar e Pago, dentro de Despesas de campo"
+201,Reembolsos,A pagar e Histórico de pagamentos,Duas abas,"Aprovadas numa lista só, sem separar o que falta pagar do que foi pago",incomoda,"no master desde 24/12: #1830, pelo Pacote AC (#1933): filtro Reembolso, com A pagar e Pago, dentro de Despesas de campo"
 202,Reembolsos,Lugar no menu,Item próprio no operacional,"Aba de Contas a pagar, no financeiro",detalhe,"fica: o financeiro segue o Conta Azul, e a despesa aprovada já vira conta a pagar"
 203,Reembolsos,Barra de filtros e faixa de totais,"Período e Colaborador, com pesquisa","Período, pesquisa e Mais filtros, com quatro quadros de valor",detalhe,"fica: peças comuns do financeiro, com outra sessão"
 204,"Clientes, lista",Colunas,"Nome, CPF/CNPJ, Primeira visita, Última visita, Total de visitas e Média","Nome, Tipo, CPF/CNPJ, E-mail, Telefone, Situação, Última visita, Total de visitas e Média",detalhe,"fica: decisão de 23/12, a lista segue o Conta Azul e Primeira visita está em Colunas"
 205,"Clientes, lista",Botões do alto,"Exportar, Customizados, Mapa, Colunas, Filtrar, Atualizar e Novo cliente","Importar, Imprimir, Exportar, Mais ações e Novo cadastro; Mapa em Mais ações",detalhe,"fica: decisão de 23/12, a lista segue o Conta Azul"
-206,"Clientes, lista, 390",Texto da pesquisa,Curto,Cortado no celular (Pesquisar cadastrc),detalhe,"em PR: #1791, da sessão da barra de filtros"
+206,"Clientes, lista, 390",Texto da pesquisa,Curto,Cortado no celular (Pesquisar cadastrc),detalhe,"no master desde 24/12: #1791, pelo Pacote AC (#1933), da sessão da barra de filtros"
 207,"Cliente aberto, 390",X de fechar,"No alto, à direita",Caía na linha das ações,incomoda,"no master desde 24/12: #1643, pelo Pacote X (#1714)"
 208,Cliente aberto,Exportar e Arquivar,Botões no alto,Dentro de Mais ações,detalhe,"fica: uso raro, e o alto da tela fica igual ao das outras fichas"
 209,"Relatórios, todas as abas",Filtros,"À vista, ao lado do período",Dentro do botão Filtrar,muda o trabalho,em PR: #1863
@@ -242,3 +242,21 @@
 241,Localizações,Filtros,"Falta print; nas outras listas, vários filtros",Só Inativos,incomoda,em PR: #1940: Cliente e Cidade
 242,Localizações,Local aberto,Falta print,Sem caminho para abrir uma OS no local,incomoda,em PR: #1940
 243,Localizações,Cartão no celular,Falta print,Não mostrava quantos equipamentos há no local,detalhe,em PR: #1940
+244,"OS, aba Produtos",Material usado em campo,Aparece na aba,A aba dizia que não havia produto; o material só aparecia em Movimentações,incomoda,em PR: #1977
+245,"Relatórios, Despesas",Despesas por tipo,Uma linha por tipo,"O mesmo tipo em duas linhas, quando um registro guardava o nome no lugar do código",incomoda,em PR: #1978
+246,"Relatórios, OS e Atividades",Tipos de OS com o mesmo nome,Falta print,Uma linha e uma opção de filtro para cada um; agora são um só,incomoda,em PR: #1978
+247,Localizações,"Ordem, logo e lápis da lista","As mais novas primeiro, com a logo do cliente e o lápis na ponta","Ordem alfabética, sem logo e sem lápis",incomoda,em PR: #1979
+248,Localizações,Excluir no local aberto,No menu de opções,"Botão à vista; no celular, sozinho em uma segunda linha",detalhe,em PR: #1979
+249,Localizações,"Arquivar, principal, endereço, mapa e contatos","Mesmas funções, com outros nomes",Equivalente,detalhe,fica: nenhuma diferença a corrigir
+250,Equipamento aberto,Inativar e Excluir,No menu de opções,"Botões à vista; no celular, uma segunda linha",detalhe,em PR: #1980
+251,Equipamento,Foto ao editar,"Tamanho pequeno, com os campos à vista",Ocupava a tela inteira no computador,incomoda,em PR: #1980
+252,Equipamentos,"Número de série, modelo e tipo na lista",Colunas da lista,"Colunas opcionais, no menu Colunas",detalhe,fica: já existe; a pessoa escolhe
+253,"OS, Mais opções",Ordem do menu,"Imprimir, Arquivar atividades, Abrir relatório",Arquivar vinha primeiro,detalhe,em PR: #1981
+254,"OS, Mais opções",Exportar para outro sistema,Tem,Não tem,detalhe,fica: o financeiro é do próprio Frivo
+255,"OS, Comentários",Campo de escrever,À vista sem rolar,Abaixo da dobra quando havia aviso de garantia,incomoda,em PR: #1981
+256,"OS, quando dá errado",Excluir atividade com registro,Falta print,"Excluía a atividade com material lançado, e a baixa do estoque ficava sem origem",muda o trabalho,em PR: #1982
+257,"OS, quando dá errado",Concluir sem formulário,Falta print,"Dizia o que falta, sem levar até lá",incomoda,em PR: #1983
+258,"OS, quando dá errado",Trocar o tipo com formulário respondido,Falta print,"Guardava as respostas, sem avisar",incomoda,em PR: #1984
+259,"OS, quando dá errado",Cancelar com material reservado,Falta print,A janela não dizia que o material continua reservado,incomoda,"em PR: #1946, da sessão do almoxarifado"
+260,"OS, quando dá errado",Reabrir,Falta print,Pede o motivo e diz o que impede e onde resolver,detalhe,fica: já resolvido
+261,"OS, quando dá errado",Duas pessoas editando a mesma OS,Falta print,Mostra o que a outra pessoa mudou e pergunta antes de gravar,detalhe,fica: já resolvido

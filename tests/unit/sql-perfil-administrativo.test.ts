@@ -31,12 +31,13 @@ function psql(args: string[], schema = SCHEMA) {
 const sql = (q: string, schema = SCHEMA) => psql(["-c", q], schema);
 const valoresDoEnum = (schema = SCHEMA) => sql(`SELECT string_agg(e.enumlabel, ',' ORDER BY e.enumsortorder) FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE t.typname = 'TipoPerfilAcesso' AND n.nspname = '${schema}'`, schema);
 
-/** A garantia de cortesia e o fechar mês (23/12) nascem desligados: no perfil gravado pelo SQL, de antes dela, a ausência vale desligada */
+/** A garantia de cortesia, o fechar mês (23/12) e o aprovar despesas de campo (24/12) nascem desligados: no perfil gravado pelo SQL, de antes dela, a ausência vale desligada */
 function semGarantia() {
   const { garantiaCortesia, ...ordens } = administrativo().permissoes.ordens as Record<string, boolean>;
   const { fecharMes, ...financeiro } = administrativo().permissoes.financeiro as Record<string, boolean>;
-  expect([garantiaCortesia, fecharMes]).toEqual([false, false]);
-  return { ...administrativo().permissoes, ordens, financeiro };
+  const { aprovarDespesas, ...equipes } = administrativo().permissoes.equipes as Record<string, boolean>;
+  expect([garantiaCortesia, fecharMes, aprovarDespesas]).toEqual([false, false, false]);
+  return { ...administrativo().permissoes, ordens, financeiro, equipes };
 }
 
 describe("SQL do perfil Administrativo: o que cada arquivo faz (leitura)", () => {

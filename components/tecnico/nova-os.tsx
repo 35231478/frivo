@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
 import { irPara } from "@/components/tecnico/contexto";
 import type { ClienteNovaOs } from "@/lib/tecnico/nova-os-server";
+import { LOCAIS_SEM_BUSCA, enderecoDoLocal, localCombina } from "@/lib/locais/busca";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 const ROTA = "/api/tecnico/ordens";
@@ -28,6 +29,7 @@ export function NovaOs({ onFechar: fechar }: { onFechar: () => void }) {
   const [achados, setAchados] = useState<{ q: string; lista: ClienteNovaOs[] } | null>(null);
   const [cliente, setCliente] = useState<ClienteNovaOs | null>(null);
   const [localId, setLocalId] = useState("");
+  const [buscaLocal, setBuscaLocal] = useState("");
   const [tipos, setTipos] = useState<{ id: string; nome: string }[]>([]);
   const [tipoId, setTipoId] = useState("");
   const [descricao, setDescricao] = useState("");
@@ -40,6 +42,8 @@ export function NovaOs({ onFechar: fechar }: { onFechar: () => void }) {
     restaurar: (c) => { setCliente(c.cliente); setLocalId(c.localId); setTipoId(c.tipoId); setDescricao(c.descricao); },
   });
   const onFechar = () => { guardado.esquecer(); fechar(); };
+  // O local já escolhido continua à vista mesmo fora da pesquisa
+  const locaisVistos = (cliente?.locais ?? []).filter((l) => l.id === localId || localCombina(l, buscaLocal));
 
   useEffect(() => {
     let vivo = true;
@@ -61,6 +65,7 @@ export function NovaOs({ onFechar: fechar }: { onFechar: () => void }) {
 
   function escolher(c: ClienteNovaOs) {
     setCliente(c);
+    setBuscaLocal("");
     setLocalId(c.locais.length === 1 ? c.locais[0].id : "");
     setErros({});
   }
@@ -122,11 +127,15 @@ export function NovaOs({ onFechar: fechar }: { onFechar: () => void }) {
         {cliente && cliente.locais.length > 0 && (
           <FormField label="Local" required={cliente.locais.length > 1} name="unidadeId" error={erros.unidadeId}>
             <div className="space-y-2" role="radiogroup" aria-label="Local">
-              {cliente.locais.map((l) => (
+              {cliente.locais.length > LOCAIS_SEM_BUSCA && (
+                <Input value={buscaLocal} onChange={(e) => setBuscaLocal(e.target.value)} placeholder={`Pesquisar entre ${cliente.locais.length} locais`} aria-label="Pesquisar local" autoComplete="off" className="h-12 rounded-card text-base" data-busca-local-app />
+              )}
+              {locaisVistos.length === 0 && <SemResultado compacto busca={buscaLocal.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBuscaLocal("")} />}
+              {locaisVistos.map((l) => (
                 <button key={l.id} type="button" role="radio" aria-checked={localId === l.id} onClick={() => setLocalId(l.id)} data-local-nova-os={l.id}
                   className={cn(OPCAO, localId === l.id ? "border-primary-600 bg-primary-50" : "border-surface-border")}>
                   {localId === l.id ? <Check className="w-5 h-5 shrink-0 text-primary-700" aria-hidden /> : <MapPin className="w-5 h-5 shrink-0 text-ink-muted" aria-hidden />}
-                  <span className="min-w-0"><span className="block font-semibold leading-tight">{l.nome}</span>{l.cidade && <span className="block text-sm text-ink-muted">{l.cidade}</span>}</span>
+                  <span className="min-w-0"><span className="block font-semibold leading-tight">{l.nome}</span>{enderecoDoLocal(l) && <span className="block text-sm text-ink-muted">{enderecoDoLocal(l)}</span>}</span>
                 </button>
               ))}
             </div>

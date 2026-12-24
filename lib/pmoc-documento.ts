@@ -24,6 +24,7 @@ import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj,
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import type { EmpresaTimbre } from "@/lib/orcamentos/proposta";
 import { registroCompletoRt } from "@/lib/rt/registro";
+import { anterioresNoDocumento, type RtDoPlano, type TrocaDeRt } from "@/lib/pmoc-troca-rt";
 import { equipamentosDoAmbiente, linhasDosAmbientes, textoArea, textoBtuh, totaisDosAmbientes, type AmbienteDados } from "@/lib/pmoc-ambientes";
 
 /* ───────── o que entra ───────── */
@@ -85,13 +86,18 @@ export interface LaudoDoDocumento {
   local: string;
   laudo: { dataColeta: string; laboratorio: string; validade: string; resultado: string; observacao: string | null; parametros?: ParametrosLaudo | null } | null;
 }
+/** O RT do plano no formato das trocas */
+export const rtDoPmoc = (p: DadosDocumento["pmoc"]): RtDoPlano =>
+  ({ tecnicoId: p.rtTecnicoId ?? null, nome: p.rtNome, crea: p.rtCrea, registroUf: p.rtRegistroUf ?? null, rnp: p.rtRnp ?? null, artId: null, artNumero: p.artNumero });
 export interface DadosDocumento {
   empresa: EmpresaDoDocumento;
   pmoc: {
     nome: string; descricao: string | null; status: string; ativo: boolean; dataInicio: string; dataExpiracao: string;
     rtNome: string | null; rtCrea: string | null; artNumero: string | null; artArquivoNome: string | null;
     /** A UF do registro e o RNP do responsável técnico ligado ao plano (o cadastro dele; sem vínculo, nenhum) */
-    rtRegistroUf?: string | null; rtRnp?: string | null;
+    rtRegistroUf?: string | null; rtRnp?: string | null; rtTecnicoId?: string | null;
+    /** As trocas de RT na vigência: cada mês sai com o RT e a ART que valiam nele (lib/pmoc-troca-rt) */
+    trocasRt?: TrocaDeRt[];
     /** Fiscalização: o telefone e o e-mail do RT (Portaria 3.523, Anexo I) */
     rtContato?: string | null;
     /** D4: o contrato ligado (suspenso pausa o plano; cancelado/encerrado o encerra) */
@@ -663,6 +669,8 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
         { rotulo: "Registro", valor: registroCompletoRt({ crea: d.pmoc.rtCrea, registroUf: d.pmoc.rtRegistroUf, rnp: d.pmoc.rtRnp }) || "Não informado" },
         ...(txt(d.pmoc.rtContato) ? [{ rotulo: "Contato", valor: txt(d.pmoc.rtContato) }] : []),
         { rotulo: "ART nº", valor: txt(d.pmoc.artNumero) || "Não informada" },
+        // Troca de RT no meio da vigência: quem respondia antes, com a ART dele
+        ...(d.pmoc.trocasRt?.length ? anterioresNoDocumento(d.pmoc.trocasRt, rtDoPmoc(d.pmoc), d.pmoc.dataInicio, d.pmoc.dataExpiracao) : []),
       ] },
     ],
     rt: { nome: txt(d.pmoc.rtNome), crea: txt(d.pmoc.rtCrea), registroUf: txt(d.pmoc.rtRegistroUf), rnp: txt(d.pmoc.rtRnp) },

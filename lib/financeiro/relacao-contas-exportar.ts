@@ -65,7 +65,7 @@ export function linhasPlanilha(r: Relacao): (string | number)[][] {
 }
 
 /** O formato de cada coluna da planilha: as três de texto e os valores em reais (1.234,56) */
-export const FORMATOS_PLANILHA = [undefined, undefined, undefined, ...COLUNAS_VALOR.map(() => "valor" as const)];
+export const FORMATOS_PLANILHA = ["data" as const, undefined, undefined, ...COLUNAS_VALOR.map(() => "valor" as const)];
 
 /** O número como o CSV brasileiro escreve: "-1500,00" (sem milhar; o Excel lê como número) */
 export const numeroCsv = (v: number) => v.toFixed(2).replace(".", ",");

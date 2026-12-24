@@ -57,7 +57,7 @@ export function equipamentoDoResumo(e: EquipamentoTela): EquipamentoDoResumo {
     const faixa = temValor ? faixaNaUnidade({ valorMin: it.valorMin ?? null, valorMax: it.valorMax ?? null, unidade: it.unidade, grandeza: it.grandeza }, unidade) : null;
     return [{
       texto: it.texto, status: r.status ?? null, observacao: (r.observacao ?? "").trim() || null,
-      medicao: temValor ? { valor: r.valor!, unidade, fora: foraDaFaixa(r.valor, faixa) } : null,
+      medicao: temValor ? { valor: r.valor!, unidade, ...(faixa && { faixa }), fora: foraDaFaixa(r.valor, faixa) } : null,
     }];
   });
   const obs = (e.observacao ?? "").trim();

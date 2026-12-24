@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { acharClientesIA } from "@/lib/ia/nomes-server";
 import { comEscopo } from "@/lib/escopo/proprios";
-import { escopoOs, filtroNumero, lista, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA } from "@/lib/ia/base";
+import { clientesVisiveis, escopoOs, filtroNumero, lista, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA } from "@/lib/ia/base";
 import { acharEquipamentosIA, alertasDosFormularios, repeticoes, type AlertaFormulario, type TipoAlerta } from "@/lib/ia/formularios-server";
 
 const MAX_ITENS = 10;
@@ -62,7 +62,7 @@ const detalhes = (alertas: readonly AlertaFormulario[], max = 15) => alertas.sli
 /** O cliente citado: um só (ou nenhum achado); com parecidos, a IA pergunta qual */
 async function clienteDaPergunta(nome: string | undefined, ctx: ContextoIA) {
   if (!nome) return { ids: undefined as string[] | undefined };
-  const achados = await acharClientesIA(nome, ctx.empresaId);
+  const achados = await acharClientesIA(nome, ctx.empresaId, { visiveis: clientesVisiveis(ctx) });
   if (!achados.length) return { erro: { encontrados: 0, mensagem: `Nenhum cliente com "${t(nome, 80)}" nesta empresa.` } };
   return { ids: achados.map((c) => c.id), nomes: achados.map((c) => c.nomeFantasia || c.nome) };
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Copy, Hourglass, Loader2, MessageSquareWarning, PenLine, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
@@ -10,7 +11,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AssinaturaDoCliente } from "@/components/os/aceite-assinatura";
 import { Estrelas } from "@/components/os/estrelas";
 import { formatarDataHora } from "@/lib/utils";
-import { ROTULO_ESTADO, notaDoAceite, provaDoAceite, recadoDoPedido, rotuloDaOs, rotuloDoAceite, temRessalva, textoAguardandoAceite, textoDaRecusa, textoDoAceite, textoDoCanal, type AceiteLocal, type EstadoAceite } from "@/lib/os/aceite";
+import { MOTIVO_AUSENTE, foiAusencia, ROTULO_ESTADO, notaDoAceite, provaDoAceite, recadoDoPedido, rotuloDaOs, rotuloDoAceite, temRessalva, textoAguardandoAceite, textoDaRecusa, textoDoAceite, textoDoCanal, type AceiteLocal, type EstadoAceite } from "@/lib/os/aceite";
 import { atualizarSino } from "@/lib/ui/sino";
 import type { AceiteDaOs, PedidoDeAceite } from "@/lib/os/aceite-server";
 
@@ -33,6 +34,7 @@ export function useAceiteOs({ osId, statusOs, aoMudar }: {
   const [dados, setDados] = useState<Resposta | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [assinando, setAssinando] = useState(false);
+  const [ausente, setAusente] = useState(false);
   const [erro, setErro] = useState("");
 
   const guardar = useCallback((d: Resposta) => {
@@ -91,6 +93,18 @@ export function useAceiteOs({ osId, statusOs, aoMudar }: {
     return null;
   }
 
+  async function registrarAusente(observacao: string): Promise<string | null> {
+    try {
+      const res = await fetch(`/api/ordens/${osId}/aceite/ausente`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ observacao: observacao.trim() || null }) });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) return r.erro ?? "Não foi possível registrar. Tente de novo.";
+    } catch { return "Sem conexão. Tente de novo."; }
+    setAusente(false);
+    toast("Cliente ausente registrado.");
+    await carregar();
+    return null;
+  }
+
   const estado = dados?.estado ?? null;
   const aceite = dados?.aceite ?? null;
   // OS concluída antes de existir o aceite: quem edita pode pedir a confirmação mesmo assim
@@ -100,6 +114,7 @@ export function useAceiteOs({ osId, statusOs, aoMudar }: {
   return {
     dados, estado, aceite, semRegistro, podeEditar, pedir, enviando, erro, assinando,
     enviar, copiar, colher: () => { setErro(""); setAssinando(true); }, fecharAssinatura: () => setAssinando(false), assinar,
+    ausente, abrirAusente: () => { setErro(""); setAusente(true); }, fecharAusente: () => setAusente(false), registrarAusente,
   };
 }
 export type ControleAceite = ReturnType<typeof useAceiteOs>;
@@ -146,6 +161,36 @@ function ModalDoAceite({ controle, numero, cliente }: { controle: ControleAceite
   );
 }
 
+/** Cliente ausente: quem registra responde pelo próprio nome; a confirmação do cliente segue pendente */
+function ModalClienteAusente({ controle, numero, cliente }: { controle: ControleAceite; numero: string; cliente: string }) {
+  const [observacao, setObservacao] = useState("");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  async function registrar() {
+    setErro(""); setSalvando(true);
+    const falha = await controle.registrarAusente(observacao);
+    setSalvando(false);
+    if (falha) setErro(falha);
+  }
+  return (
+    <Modal aberto onFechar={controle.fecharAusente} titulo="Cliente ausente">
+      <div className="space-y-4" data-cliente-ausente>
+        <p className="text-sm text-ink"><strong>{rotuloDaOs(numero)} · {cliente}</strong></p>
+        <p className="text-sm text-ink-muted">Fica registrado quem informou, o dia e a hora. A confirmação do cliente continua pendente.</p>
+        {erro && <p role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-ausente>{erro}</p>}
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium text-ink">Observação</span>
+          <Textarea value={observacao} onChange={(e) => setObservacao(e.target.value.slice(0, 280))} rows={2} aria-label="Observação" data-observacao-ausente />
+        </label>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={controle.fecharAusente} disabled={salvando}>Cancelar</Button>
+          <Button type="button" onClick={() => void registrar()} loading={salvando} data-registrar-ausente>Registrar</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 /**
  * Na tela da OS (ficha da OS): o aceite no fim do atendimento. Confirmado, a prova. Aguardando, nada de faixa
  * (o status já está na frase do topo e as ações no botão "Pedir a confirmação do cliente" ou no Mais):
@@ -160,6 +205,7 @@ export function AceiteNaOs({ controle, numero, cliente }: { controle: ControleAc
       {recusa && <ClienteNaoAssinou recusa={recusa} />}
       {/* o erro de um envio aparece no cabeçalho, perto do botão */}
       <ModalDoAceite controle={controle} numero={numero} cliente={cliente} />
+      {controle.ausente && <ModalClienteAusente controle={controle} numero={numero} cliente={cliente} />}
     </div>
   );
 }
@@ -170,7 +216,7 @@ function ClienteNaoAssinou({ recusa }: { recusa: NonNullable<AceiteDaOs["recusa"
     <section className="bg-atencao-claro border border-atencao/30 rounded-card px-4 py-3 flex items-start gap-3" data-aceite-recusado>
       <MessageSquareWarning className="w-5 h-5 shrink-0 mt-0.5 text-atencao-texto" aria-hidden />
       <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="text-sm font-semibold text-atencao-texto">Cliente não assinou</p>
+        <p className="text-sm font-semibold text-atencao-texto">{foiAusencia(recusa) ? MOTIVO_AUSENTE : "Cliente não assinou"}</p>
         <p className="text-sm text-ink break-words">{textoDaRecusa(recusa)}</p>
       </div>
     </section>

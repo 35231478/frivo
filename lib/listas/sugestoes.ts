@@ -4,6 +4,7 @@
  * que a lista não acharia. Empresa sempre da sessão; permissão = ver o módulo da lista.
  * Devolve só id, rótulo, um detalhe curto e o link do registro (nada além do que a lista mostra).
  */
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { BUSCA_SEM_ACENTO, ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { whereClientes, whereContratos, whereOrcamentos, whereOrdens, wherePedidosCompra } from "@/lib/listas/filtros";
@@ -82,7 +83,7 @@ export const SUGESTOES: Record<string, DefSugestao> = {
     buscar: async (empresaId, q) => (await p.equipamento.findMany({
       where: montarWhere(empresaId, lerFiltros({ q }), {}, undefined, await BUSCA_SEM_ACENTO.equipamentos(empresaId, q)), select: { id: true, nome: true, marca: true, modelo: true, unidade: { select: { cliente: { select: { nome: true } } } } },
       orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
-    })).map((e: any) => ({ id: e.id, rotulo: e.nome || `${e.marca} ${e.modelo}`, detalhe: e.unidade?.cliente?.nome ?? null, href: `/equipamentos/${e.id}` })),
+    })).map((e: any) => ({ id: e.id, rotulo: nomeOuFabricante(e), detalhe: e.unidade?.cliente?.nome ?? null, href: `/equipamentos/${e.id}` })),
   },
   veiculos: {
     modulo: "veiculos",

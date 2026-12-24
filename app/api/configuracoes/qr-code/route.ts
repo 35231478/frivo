@@ -1,3 +1,4 @@
+import { conferirConfig, lerEnvioDaRota } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
@@ -46,16 +47,20 @@ export async function PUT(req: NextRequest) {
   // Caçada PC-4: com QR Codes desligado a tela some; a API também não grava (403 com o módulo)
   const desligado = await exigirModuloNaApi(empresaId, "qrcodes");
   if (desligado) return desligado;
-  const parsed = qrConfigSchema.safeParse(await req.json().catch(() => null));
+  const envio = await lerEnvioDaRota(req);
+  const parsed = qrConfigSchema.safeParse(envio.corpo);
   if (!parsed.success) {
     return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   }
 
+  const { dados, recusa } = conferirConfig(envio, parsed.data, mesclarQrConfig((await prisma.configuracao.findUnique({ where: { empresaId }, select: { qrConfig: true } }))?.qrConfig),
+    { whatsappNumero: "WhatsApp para contato", linkSite: "Link do site", mensagemBoasVindas: "Mensagem de boas-vindas" }, (v) => qrConfigSchema.safeParse(v).data);
+  if (recusa) return recusa;
   await prisma.configuracao.upsert({
     where: { empresaId },
-    create: { empresaId, qrConfig: parsed.data },
-    update: { qrConfig: parsed.data },
+    create: { empresaId, qrConfig: dados },
+    update: { qrConfig: dados },
   });
 
-  return NextResponse.json(parsed.data);
+  return NextResponse.json(dados);
 }
