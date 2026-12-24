@@ -60,8 +60,8 @@ export interface PedidoTabela { empresaId: string; sp: Record<string, string>; q
 type Gerador = (p: PedidoTabela) => Promise<RelatorioTabela[]>;
 
 const GERADORES: Record<string, Gerador> = {
-  "dre-centro-custo": async ({ empresaId, sp, agora }) => {
-    const d = await dreCentrosDaEmpresa(empresaId, sp, agora);
+  "dre-centro-custo": async ({ empresaId, sp, quem, agora }) => {
+    const d = await dreCentrosDaEmpresa(empresaId, sp, agora, undefined, { semFolha: semFolhaPara(quem) });
     return [tabelaDreCentros(d, { rotuloPeriodo: d.periodo.rotulo, arquivo: arquivoDreCentros(d.periodo.dias ?? null, d.periodo.mes, d.base), base: d.base, filtros: filtrosEmTexto(d.filtros) })];
   },
   "visao-caixa-centro": (p) => GERADORES["dre-centro-custo"]({ ...p, sp: { ...p.sp, regime: "caixa" } }),

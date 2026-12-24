@@ -238,16 +238,21 @@ export function opcoesDaDre(movimentos: readonly MovimentoComOrigem[], categoria
 
 /* ───────── A célula ───────── */
 
-/** Os movimentos que formam a célula: a seção, o grupo, a categoria ou o resultado (`linha`), na coluna do período */
+/** Os movimentos que formam uma linha da DRE: a seção, o grupo, a categoria ou o resultado (`linha`) */
+export function movimentosDaLinhaDre<T extends MovimentoDre>(movimentos: readonly T[], categorias: readonly CategoriaDre[], linha: string, itens?: readonly ItemEstruturaDre[]): T[] {
+  const porId = mapa(categorias), somadas = linhasDoTotal(linha, itens);
+  return movimentos.filter((m) => {
+    const c = classificarMovimentoDre(m, porId, itens);
+    return somadas ? somadas.has(c.secao) : linha === c.secao || linha === c.idGrupo || linha === c.idCategoria;
+  });
+}
+
+/** Os movimentos que formam a célula: a linha (acima), na coluna do período */
 export function movimentosDaCelula<T extends MovimentoDre>(movimentos: readonly T[], categorias: readonly CategoriaDre[], o: {
   linha: string; coluna: number | null; ano: number; periodicidade: Periodicidade; itens?: readonly ItemEstruturaDre[];
 }): T[] {
-  const porId = mapa(categorias);
-  const somadas = linhasDoTotal(o.linha, o.itens);
-  return movimentos.filter((m) => {
+  return movimentosDaLinhaDre(movimentos.filter((m) => {
     const col = colunaDoDia(m.dia, o.ano, o.periodicidade);
-    if (col === null || (o.coluna !== null && col !== o.coluna)) return false;
-    const c = classificarMovimentoDre(m, porId, o.itens);
-    return somadas ? somadas.has(c.secao) : o.linha === c.secao || o.linha === c.idGrupo || o.linha === c.idCategoria;
-  });
+    return col !== null && (o.coluna === null || col === o.coluna);
+  }), categorias, o.linha, o.itens);
 }
