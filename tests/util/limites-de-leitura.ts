@@ -40,6 +40,7 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "lib/chat/conversa-os-servidor.ts": [1, "avisa"],
   "lib/clientes/historico-emails-server.ts": [1, "recentes"],
   "lib/comissoes/servidor.ts": [1, "avisa"],
+  "lib/conferencia-mudanca/servidor.ts": [1, "recentes"],
   "lib/contratos/acompanhamento-server.ts": [1, "avisa"],
   "lib/contratos/reajuste-server.ts": [1, "recentes"],
   "lib/estoque/contagem-server.ts": [1, "busca"],
@@ -94,6 +95,7 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   // Só o dia da última mudança depois da aprovação: a busca começa pela mais nova
   "lib/pmoc-aprovacao-server.ts": [1, "recentes"],
   "lib/pmoc-laudos-server.ts": [2, "avisa"],
+  "lib/portal/historico-acesso-server.ts": [1, "pagina"],
   "lib/portal/notas-portal-server.ts": [1, "avisa"],
   "lib/precos/clientes-tabela-server.ts": [1, "busca"],
   "lib/precos/contratos-tabela-server.ts": [1, "avisa"],

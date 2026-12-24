@@ -247,6 +247,18 @@ describe.skipIf(!URL_PG)("Frivo IA: a prévia do que muda e o Desfazer (PostgreS
       expect(r.feito!.desfazer).toBeUndefined();
     });
 
+    // Pacote AN: o escopo do técnico (#2122) vale também aqui. No app, a mudança de visita não se confirma pelo chat
+    it("o técnico não muda a visita pelo chat: nada é gravado e não há o que desfazer", async () => {
+      await montar("operacao");
+      entrar("tecnico");
+      sessao.atual.user.tecnicoId = "t1";
+      const antes = await vale();
+      const r = await mandar((await propor({ ferramenta: "preparar_agendamento", entrada: { os: "OS-106", data: "2026-12-18", hora: "14:00" } }, "tecnico")).token);
+      expect(r.status, r.erro).toBe(403);
+      expect(r.feito).toBeUndefined();
+      expect(await vale()).toEqual(antes);
+    });
+
     it("conta que não tinha banco: a volta não seria exata", async () => {
       await montar("financeiro");
       const r = await mandar((await propor({ ferramenta: "preparar_mudanca_conta", entrada: { acao: "trocar_banco", lado: "pagar", contas: ["CP-p3"], contaBancaria: "Itaú" } })).token);

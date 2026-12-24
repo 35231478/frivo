@@ -35,6 +35,7 @@ export async function resumoDosLocais(user: Contato, agora = new Date()): Promis
   const [locais, equipamentos, ocorrencias, planos, laudos, abertas, tiposDeVisita, orcamentos] = await Promise.all([
     locaisDoPortal(user, { soAtivos: true }),
     verEquip ? equipamentosDoPortal(user) : Promise.resolve([]),
+    // sem-empresa: a empresa e o cliente estão em ondeAtencaoDoCliente
     verEquip ? atencaoNoPortal(empresaId).then((mostra) => (mostra ? prisma.pmocOcorrencia.findMany({
       where: ondeAtencaoDoCliente(user), select: { tipo: true, equipamentoId: true, equipamento: { select: { unidadeId: true } } },
     }) : [])) : Promise.resolve([]),

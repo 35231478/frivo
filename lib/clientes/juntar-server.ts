@@ -48,7 +48,7 @@ export function ligacoesDe(alvo: Alvo): Ligacao[] {
 const q = (s: string) => `"${s.replace(/"/g, "")}"`;
 
 const ROTULO: Record<string, string> = {
-  ContatoCliente: "contatos", Unidade: "locais", Equipamento: "equipamentos", AnexoCliente: "anexos", ComunicacaoPreferencia: "preferências de e-mail", ClienteMarcadorVinculo: "marcadores",
+  ContatoCliente: "contatos", Unidade: "locais", Equipamento: "equipamentos", AnexoCliente: "anexos", ComunicacaoPreferencia: "preferências de e-mail", ClienteMarcadorVinculo: "marcadores", AcessoPortalEvento: "linhas do histórico do portal",
   FornecedorContato: "contatos do fornecedor", FornecedorAnexo: "anexos do fornecedor", FornecedorMarcadorVinculo: "marcadores do fornecedor", ProdutoConversaoCompra: "conversões de compra",
   NotaFiscalProduto: "notas fiscais de produto", PedidoClienteLembrete: "lembretes de pedido", PortalVideoEnvio: "vídeos enviados pelo portal", Licitacao: "licitações", VeiculoManutencao: "manutenções de veículo",
 };

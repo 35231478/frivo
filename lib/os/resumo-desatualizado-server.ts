@@ -8,6 +8,7 @@ interface AtividadeConferida { id: string; ordemServicoId: string; titulo: strin
 
 /** A última conclusão ou atualização do resumo desta atividade, na hora do servidor */
 async function valeDesde(a: AtividadeConferida): Promise<Date | null> {
+  // sem-empresa: a atividade vem da OS já conferida (conferir, ou o relatório de quem pediu)
   const h = await prisma.osHistorico.findFirst({
     where: { ordemServicoId: a.ordemServicoId, OR: [
       { acao: "Status da atividade alterado", detalhes: { startsWith: `"${a.titulo}":`, endsWith: "→ CONCLUIDA" } },
@@ -74,6 +75,7 @@ export async function atualizarResumosDesatualizados(osId: string, empresaId: st
   const lista = await conferir(osId, empresaId);
   for (const x of lista) {
     await prisma.$transaction([
+      // sem-empresa: a lista vem de conferir(), que lê pela empresa
       prisma.atividadeOs.update({ where: { id: x.atividadeId }, data: { resumo: x.novo } }),
       prisma.osHistorico.create({ data: { ordemServicoId: osId, usuarioId, acao: ACAO_RESUMO_ATUALIZADO, detalhes: `"${x.titulo}" · Entrou: ${x.equipamentos.join("; ")} · Antes: ${x.gravado}` } }),
     ]);
