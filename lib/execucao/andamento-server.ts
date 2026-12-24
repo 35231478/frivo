@@ -8,7 +8,6 @@ import { comEscopo, daOs } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
-import { inicioHojeBR } from "@/lib/fuso";
 import { limiteHoras, ultimaDe } from "@/lib/tecnico/andamento";
 import type { AndamentoRetrato } from "@/lib/tecnico/offline/tipos";
 
@@ -41,17 +40,18 @@ export async function andamentoParaRetrato(empresaId: string, atividadeId: strin
 }
 
 /**
- * Sino do gestor: atividades EM ANDAMENTO há mais do limite da empresa, ou começadas antes de hoje (as antigas, sem
- * início gravado, pela hora agendada). Devolve a contagem e a OS da mais antiga (o link do aviso).
+ * Sino do gestor: atividades EM ANDAMENTO há mais do limite da empresa (as antigas, sem início gravado, pela hora
+ * agendada). Devolve a contagem e a OS da mais antiga (o link do aviso).
  */
 /**
  * O filtro das atividades ESQUECIDAS em andamento (a mesma regra do sino e do push): passou do limite da empresa
- * ou começou antes de hoje (as antigas, sem início gravado, pela hora agendada).
+ * (as antigas, sem início gravado, pela hora agendada).
  */
 export async function whereAtividadesEsquecidas(empresaId: string, agora: Date = new Date()): Promise<Prisma.AtividadeOsWhereInput> {
   const { limiteHoras: horas } = await andamentoDaEmpresa(empresaId);
-  // Antes deste instante = passou do limite; antes do começo de hoje = outro dia (o mais tarde dos dois vale)
-  const corte = new Date(Math.max(agora.getTime() - horas * 3_600_000, inicioHojeBR(agora).getTime()));
+  // Antes deste instante = passou do limite. 24/12: a que só atravessou a meia-noite (a câmara fria das 22h) não está
+  // esquecida; antes, à 0h o técnico e o escritório recebiam o aviso no meio do atendimento
+  const corte = new Date(agora.getTime() - horas * 3_600_000);
   return {
     empresaId, status: "EM_ANDAMENTO",
     // D1: pausada não está "esquecida" (o relógio está parado; o impedimento tem aviso próprio)

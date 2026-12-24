@@ -19,7 +19,7 @@ import {
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { totalDaConta } from "@/lib/arredondar";
 
-const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
+const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { BAIXA_REPETIDA: "atrasado", ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
 
 interface Resposta {
   conferencia: { situacao: SituacaoConferenciaOs; item: ItemFila } | null;
@@ -92,7 +92,7 @@ export const PainelConferir = forwardRef<HTMLElement, {
     try {
       if (!(await aprovarConferencia())) return;
       toast("Conferência aprovada.");
-      if (depois === "proxima" && dados?.proxima) { router.push(urlConferirOs(dados.proxima.id)); return; }
+      if (depois === "proxima" && dados?.proxima) { router.push(urlConferirOs(dados.proxima.id)); router.refresh(); return; }
       onMudou();
       onFechar();
     } finally { setEnviando(null); }
@@ -118,7 +118,7 @@ export const PainelConferir = forwardRef<HTMLElement, {
         return;
       }
       avisarFaturado(d);
-      router.push(hrefEmitirFatura(d.id));
+      router.push(hrefEmitirFatura(d.id)); router.refresh();
     } finally { setEnviando(null); }
   }
 

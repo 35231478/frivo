@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -191,6 +192,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
       onSalvo(r.item);
       const mes = imp?.ok && typeof d?.fim === "string" ? `&mes=${d.fim.slice(0, 7)}` : "";
       router.push(`/financeiro/contas-financeiras/${encodeURIComponent(String(r.item.id))}?aba=pendentes${imp?.ok ? mes : "&importar=1"}`);
+      router.refresh(); // o Voltar do navegador relê a lista
       return;
     }
     setSalvando(false);
@@ -220,9 +222,9 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
   const resumo3 = saldoInicialEm && saldoInicial != null ? `Início em ${formatarData(saldoInicialEm)} · Saldo ${formatarMoeda(saldoInicial)}` : "";
 
   return (
-    <Modal aberto={aberto} onFechar={onFechar} titulo={item ? `Editar ${item.nome}` : "Cadastrar conta financeira"} telaCheia="larga">
+    <Modal aberto={aberto} onFechar={onFechar} titulo={item ? `Editar ${item.nome}` : "Cadastrar conta financeira"} telaCheia>
       <div className="space-y-4 pb-5" data-editor-conta-financeira>
-        {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
+        {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
         {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Conta inativa: não aparece nos lançamentos novos até ser reativada.</p>}
 
         <PassoCartao n={1} titulo="Escolha o tipo de conta" aberto={aberto1 === 1} feito={feitos.has(1)} resumo={tipo ? ROTULO_TIPO[tipo] : ""} onEditar={() => editarPasso(1)}>

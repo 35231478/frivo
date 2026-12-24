@@ -19,7 +19,7 @@ import {
 import { LABELS_GRAVIDADE, ROTULO_GERAL, contarOcorrencias, resumoDasOcorrencias, textoDaSituacao, type GravidadeOcorrencia } from "@/lib/pmoc-ocorrencias";
 import { chaveDiaBR } from "@/lib/fuso";
 import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, linhasDosParametros, situacaoLaudo, textoSituacaoLaudo, type ParametrosLaudo, type ResultadoLaudo } from "@/lib/pmoc-laudos";
-import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
+import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type ExecucaoClassificada, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj, formatarDataHora } from "@/lib/utils";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import type { EmpresaTimbre } from "@/lib/orcamentos/proposta";
@@ -97,8 +97,9 @@ export interface DadosDocumento {
     /** D4: o contrato ligado (suspenso pausa o plano; cancelado/encerrado o encerra) */
     contrato?: ContratoDoPmoc;
   };
-  cliente: { nome: string; nomeFantasia: string | null; cpfCnpj: string | null };
-  unidade: { nome: string; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
+  /** `endereco` (numa linha) e `contato` (telefone e e-mail): o proprietário, locatário ou preposto da Portaria 3.523, Anexo I, item 2 */
+  cliente: { nome: string; nomeFantasia: string | null; cpfCnpj: string | null; endereco?: string | null; contato?: string | null };
+  unidade: { nome: string; telefone?: string | null; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
   /** Todos os locais cobertos, o do plano primeiro, com o endereço (ausente ou um só = vale `unidade`) */
   locais?: DadosDocumento["unidade"][];
   equipamentos: EquipamentoDoDocumento[];
@@ -108,6 +109,10 @@ export interface DadosDocumento {
   estado: EstadoCronograma;
   itens: ItemDoDocumento[];
   atividades: AtividadesDoTipo[];
+  /** Quem atendeu cada equipamento em cada OS do plano, e quando (ausente = o registro das execuções sai sem o nome) */
+  atendimentos?: { osId: string; equipamentoId: string; feitoEm: string | null; tecnico: string | null }[];
+  /** Os meses aprovados pelo RT no sistema; `alterada` = o registro do mês mudou depois. `em` = "AAAA-MM-DD" */
+  aprovacoes?: { mes: string; rtNome: string; em: string; alterada: boolean }[];
   /** O livro de ocorrências do plano (ausente = nenhuma) */
   ocorrencias?: OcorrenciaDoDocumento[];
   /** O último laudo da qualidade do ar de cada local do plano (o do plano primeiro; ausente = a seção não sai) */
@@ -151,6 +156,8 @@ export interface CelulaCumprimentoDoc {
 }
 export interface LinhaCumprimentoDoc { tag: string; descricao: string; grupo?: GrupoDoLocal; celulas: (CelulaCumprimentoDoc | null)[]; /** "87%" | "—" */ percentual: string }
 export interface PendenciaDoc { data: string; equipamento: string; servico: string; os: string; situacao: string; osHref: string | null }
+/** Uma visita realizada: as colunas do Anexo I, item 5, da Portaria 3.523 (data de execução, executado por e aprovado por) */
+export interface ExecucaoDoc { mes: string; data: string; os: string; osHref: string | null; servico: string; equipamentos: number; executadoPor: string; aprovadoPor: string }
 export interface CumprimentoDoc {
   /** "dd/mm/aaaa": até quando foi medido (a data de emissão) */
   ate: string;
@@ -162,6 +169,8 @@ export interface CumprimentoDoc {
   linhas: LinhaCumprimentoDoc[];
   /** O cumprido de cada mês ("—" = nada venceu no mês) */
   totalMes: string[];
+  /** As visitas realizadas, em ordem de mês e de data */
+  execucoes: ExecucaoDoc[];
   pendencias: PendenciaDoc[];
 }
 export interface LinhaLaudoDoc {
@@ -183,7 +192,7 @@ export interface AmbientesDoc {
   /** Alguma área foi estimada (a nota sai) */
   estimada: boolean;
 }
-export interface PlanejamentoDoc { tipo: string; equipamentos: number; atividades: string[]; formularios: { servico: string; nome: string; campos: string[] }[] }
+export interface PlanejamentoDoc { tipo: string; equipamentos: number; /** Os serviços do cronograma que valem para o tipo, com a periodicidade */ servicos: string[]; atividades: string[]; formularios: { servico: string; nome: string; campos: string[] }[] }
 
 /** O que o documento diz da assinatura do cliente: quem, CPF e quando; plano alterado depois sai sem o desenho */
 export function assinaturaNoDocumento(a: NonNullable<DadosDocumento["assinaturaCliente"]>): AssinaturaClienteDoc {
@@ -309,6 +318,24 @@ export function camposDoLocal(d: Pick<DadosDocumento, "unidade" | "locais">): Ca
   ];
 }
 
+/** O endereço (quando não é o de um dos locais) e o contato do cliente: Portaria 3.523, Anexo I, item 2. Sem o dado, sem a linha */
+export function camposDoCliente(d: Pick<DadosDocumento, "cliente" | "unidade" | "locais">): CampoDoc[] {
+  const dosLocais = new Set([d.unidade, ...(d.locais ?? [])].map(enderecoDoc));
+  const endereco = txt(d.cliente.endereco), contato = txt(d.cliente.contato);
+  return [
+    ...(endereco && !dosLocais.has(endereco) ? [{ rotulo: "Endereço do cliente", valor: endereco }] : []),
+    ...(contato ? [{ rotulo: "Contato do cliente", valor: contato }] : []),
+  ];
+}
+
+/** O telefone de cada local (Portaria 3.523, Anexo I, item 1). Sem telefone no cadastro, sem a linha */
+export function telefoneDosLocais(d: Pick<DadosDocumento, "unidade" | "locais">): CampoDoc[] {
+  const locais = d.locais && d.locais.length > 1 ? d.locais : [d.unidade];
+  const comTelefone = locais.filter((l) => txt(l.telefone));
+  if (!comTelefone.length) return [];
+  return [{ rotulo: locais.length > 1 ? "Telefones dos locais" : "Telefone do local", valor: comTelefone.map((l) => (locais.length > 1 ? `${txt(l.nome)}: ${txt(l.telefone)}` : txt(l.telefone))).join("\n") }];
+}
+
 /** Endereço da unidade numa linha: "Rua X, 100 — Sala 2 — Centro — São Paulo/SP — CEP 01000-000" */
 export function enderecoDoc(u: DadosDocumento["unidade"]): string {
   const rua = [txt(u.logradouro), txt(u.numero)].filter(Boolean).join(", ");
@@ -367,6 +394,41 @@ export function nomeArquivoDocumento(nome: string): string {
 
 /* ───────── B4: planejado × executado ───────── */
 
+/** "12/01/2026", "12 a 15/01/2026" ou "30/01 a 02/02/2026" */
+function periodoBR(de: string, ate: string): string {
+  if (de === ate) return dataBR(ate);
+  const [ano, mes, dia] = de.split("-");
+  return `${ate.startsWith(`${ano}-${mes}`) ? dia : ate.startsWith(ano) ? `${dia}/${mes}` : dataBR(de)} a ${dataBR(ate)}`;
+}
+
+/**
+ * O registro da execução, uma linha por OS: quando foi feita, por quem, e quem aprovou o mês. A data é a do atendimento;
+ * sem ela (OS antiga), a do cronograma.
+ */
+export function registroDasExecucoes(d: Pick<DadosDocumento, "atendimentos" | "aprovacoes" | "linksOs">, execucoes: ExecucaoClassificada[], nomeDoServico: (cronogramaId: string) => string): ExecucaoDoc[] {
+  const atendimento = new Map((d.atendimentos ?? []).map((a) => [`${a.osId}|${a.equipamentoId}`, a]));
+  const aprovacao = new Map((d.aprovacoes ?? []).map((a) => [a.mes, a]));
+  const visitas = new Map<string, ExecucaoClassificada[]>();
+  for (const x of execucoes) {
+    if (x.situacao !== "REALIZADA" || !x.osId) continue;
+    const chave = `${x.periodo}|${x.osId}`;
+    visitas.set(chave, [...(visitas.get(chave) ?? []), x]);
+  }
+  return [...visitas.values()].map((v) => {
+    const feitos = v.map((x) => atendimento.get(`${x.osId}|${x.equipamentoId}`));
+    const dias = v.map((x, i) => (feitos[i]?.feitoEm ? chaveDiaBR(new Date(feitos[i]!.feitoEm!)) : x.dia)).sort();
+    const primeiro = dias[0], ultimo = dias[dias.length - 1], ap = aprovacao.get(v[0].periodo);
+    const nomes = [...new Set(feitos.map((a) => txt(a?.tecnico)).filter(Boolean))].sort(ordenar);
+    return {
+      ordem: `${v[0].periodo}|${primeiro}|${(v[0].osNumero ?? "").padStart(12, "0")}`,
+      mes: rotuloMes(v[0].periodo), data: periodoBR(primeiro, ultimo),
+      os: v[0].osNumero ?? "—", osHref: hrefDaOs(d, v[0].osId), servico: [...new Set(v.map((x) => nomeDoServico(x.cronogramaId)))].join(", "),
+      equipamentos: new Set(v.map((x) => x.equipamentoId)).size, executadoPor: nomes.join(", ") || "—",
+      aprovadoPor: !ap ? "—" : ap.alterada ? `Alterado depois da aprovação de ${dataBR(ap.em)}` : `${ap.rtNome}, ${dataBR(ap.em)}`,
+    };
+  }).sort((a, b) => a.ordem.localeCompare(b.ordem)).map(({ ordem: _ordem, ...linha }) => linha);
+}
+
 export const SIGLA_SITUACAO: Record<SituacaoExecucao, string> = { REALIZADA: "OK", ATRASADA: "ATR", NAO_REALIZADA: "NÃO", CANCELADA: "CANC", PREVISTA: "PREV" };
 /** Quando o mesmo equipamento tem mais de uma execução no mês, a célula mostra a pior */
 const GRAVIDADE_SITUACAO: Record<SituacaoExecucao, number> = { NAO_REALIZADA: 4, ATRASADA: 3, PREVISTA: 2, CANCELADA: 1, REALIZADA: 0 };
@@ -404,6 +466,7 @@ export function montarCumprimento(d: DadosDocumento, nomeDoServico: (cronogramaI
   return {
     ate, resumo: resumoDoCumprimento(c.total, ate), percentual: textoPercentual(c.total.percentual), meses, linhas,
     totalMes: meses.map((m) => textoPercentual(c.porMes.get(m)?.percentual ?? null)),
+    execucoes: registroDasExecucoes(d, c.execucoes, nomeDoServico),
     pendencias: c.pendencias.map((x) => ({
       data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), servico: nomeDoServico(x.cronogramaId), os: x.osNumero ?? "—",
       situacao: x.situacao === "NAO_REALIZADA" ? `${ROTULO_SITUACAO.NAO_REALIZADA}: ${motivoNaoRealizada(x)}` : ROTULO_SITUACAO[x.situacao],
@@ -543,16 +606,19 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
   // Planejamento: por tipo de equipamento coberto, o checklist do tipo e os formulários dos serviços do plano
   const servicosDoPlano = new Set(itensAtivos.map((i) => i.tipoOsId));
   const nomeDoServico = new Map(servicos.map((x) => [x.tipoOsId, x.nome]));
-  const grupos = new Map<string, { tipo: string; equipamentos: number; atividades: AtividadesDoTipo | undefined }>();
+  const grupos = new Map<string, { tipo: string; equipamentos: number; ids: Set<string>; atividades: AtividadesDoTipo | undefined }>();
   for (const e of ativos) {
     const atividades = d.atividades.find((a) => (e.tipoEquipamentoId ? a.tipoEquipamentoId === e.tipoEquipamentoId : a.chaveEnum === e.tipo));
     const chave = atividades?.tipoEquipamentoId ?? `enum:${e.tipo}`;
-    const g = grupos.get(chave) ?? { tipo: atividades?.nome ?? tipoDoc(e), equipamentos: 0, atividades };
+    const g = grupos.get(chave) ?? { tipo: atividades?.nome ?? tipoDoc(e), equipamentos: 0, ids: new Set<string>(), atividades };
+    g.ids.add(e.id);
     g.equipamentos++;
     grupos.set(chave, g);
   }
   const planejamento: PlanejamentoDoc[] = [...grupos.values()].sort((a, b) => ordenar(a.tipo, b.tipo)).map((g) => ({
     tipo: g.tipo, equipamentos: g.equipamentos, atividades: g.atividades?.checklist ?? [],
+    servicos: [...new Set(itensAtivos.filter((i) => d.estado.equipamentos.some((e) => g.ids.has(e.id) && equipamentoNoItem(i, e, d.estado.tipos)))
+      .map((i) => `${nomeDoServico.get(i.tipoOsId) ?? "Serviço"} (${rotuloFrequencia(i.intervaloMeses).toLowerCase()})`))],
     formularios: (g.atividades?.formularios ?? []).filter((f) => servicosDoPlano.has(f.tipoOsId)).map((f) => ({ servico: nomeDoServico.get(f.tipoOsId) ?? "Serviço", nome: f.nome, campos: f.campos })),
   }));
 
@@ -581,7 +647,9 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
       { grupo: "Estabelecimento", campos: [
         { rotulo: "Cliente", valor: cliente || "—" },
         { rotulo: "CNPJ/CPF", valor: txt(d.cliente.cpfCnpj) ? formatarCpfCnpj(txt(d.cliente.cpfCnpj)) : "—" },
+        ...camposDoCliente(d),
         ...camposDoLocal(d),
+        ...telefoneDosLocais(d),
       ] },
       { grupo: "Plano", campos: [
         // DOC-81: a vigência uma vez só (a linha "Situação" repetia a data de fim)

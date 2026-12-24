@@ -459,6 +459,21 @@ describe("'Cheguei' leva ao equipamento", () => {
     expect($("[data-vista=equipamento]")!.getAttribute("data-equipamento")).toBe("eqA");
   });
 
+  it("24/12, retorno com a peça: o que ficou pela metade na visita anterior abre primeiro; o começado pelo colega, não", async () => {
+    const r = retrato();
+    r.execucao.equipamentos[1] = { ...r.execucao.equipamentos[1], feito: true, completo: false };
+    await banco.guardarRetrato(r, Date.now());
+    await abrir("/tecnico?ver=os&a=aA&primeiro=1");
+    await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqB", "abriu o que ficou pela metade");
+    act(() => root!.unmount()); root = null; caixa.remove();
+    r.execucao.equipamentos[1] = { ...r.execucao.equipamentos[1], desvinculo: { emCampo: false, porMim: false, colegas: ["Bruno"] } };
+    (r as any).presentes = { perguntar: false, informado: true, informadoEm: null, informadoPor: null, eu: "tA",
+      pessoas: [["tA", "Ana Souza"], ["tB", "Bruno Lima"]].map(([id, nome]) => ({ id, nome, responsavel: id === "tA", presente: true, horas: null })) };
+    await banco.guardarRetrato(r, Date.now());
+    await abrir("/tecnico?ver=os&a=aA&primeiro=1");
+    await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqA", "o do colega fica com ele");
+  });
+
   it("o 1º já feito: vai ao seguinte; tudo feito: fica na OS (sem o atalho no endereço)", async () => {
     const r = retrato();
     r.execucao.equipamentos[0] = { ...r.execucao.equipamentos[0], itens: [], feito: true, completo: true };

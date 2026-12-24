@@ -49,7 +49,7 @@ export function FolhaAntesDeConcluir({
   /** O QR da etiqueta (o mesmo cartão da lista da OS) */
   qrDe?: (id: string) => string | null | undefined;
   /** O atalho: abre o equipamento (nas fotos, quando o que falta é foto) */
-  onIr: (equipamentoId: string, nasFotos?: boolean) => void;
+  onIr: (equipamentoId: string, nasFotos?: boolean | "camera") => void;
   /** O atalho do material: abre o passo Materiais */
   onMateriais: () => void;
   /** Continuar / Concluir mesmo assim: segue para o Concluir */
@@ -130,9 +130,9 @@ export function FolhaAntesDeConcluir({
         {seguir === "continuar" && (
           <button type="button" onClick={onSeguir} data-seguir-para-concluir className={SECUNDARIO}>{ROTULO_SEGUIR_PARA_CONCLUIR}</button>
         )}
-        {/* g2-38: sem a permissão, o caminho é tirar as fotos — o botão principal abre a primeira sala que falta */}
+        {/* g2-38: sem a permissão, o caminho é tirar as fotos — o botão principal abre a câmera na primeira sala que falta */}
         {soFotosTravam(antes) && salasSemFoto[0] && (
-          <button type="button" onClick={() => onIr(salasSemFoto[0].equipamentoId, true)} data-tirar-as-fotos
+          <button type="button" onClick={() => onIr(salasSemFoto[0].equipamentoId, "camera")} data-tirar-as-fotos
             className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold active:bg-primary-700 touch-target">{ROTULO_TIRAR_AS_FOTOS}</button>
         )}
         <button type="button" onClick={onVoltar} data-voltar-antes className="w-full rounded-card border border-surface-border py-3 font-semibold touch-target">Voltar</button>

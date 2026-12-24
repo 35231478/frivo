@@ -15,14 +15,14 @@ export default async function LocalizacaoPage({ params, searchParams }: { params
   const [{ id }, { aba }, session] = await Promise.all([params, searchParams, exigirSessao()]);
   const u = session.user;
   if (!pode(u.permissoes, "clientes", "visualizar", u.role)) redirect("/sem-permissao");
-  const modulos = await mapaDeModulos(u.empresaId, ["equipamentos", "contratos", "pmoc", "projetos", "qrcodes"]);
+  const modulos = await mapaDeModulos(u.empresaId, ["equipamentos", "contratos", "pmoc", "projetos", "qrcodes", "ordens"]);
   const ve = (modulo: string) => modulos[modulo] !== false && pode(u.permissoes, modulo, "visualizar", u.role);
   const dados = await carregarLocal(u.empresaId, id, { equipamentos: ve("equipamentos"), contratos: ve("contratos"), pmoc: ve("pmoc"), projetos: ve("projetos") });
   if (!dados) notFound();
   return (
     <PainelSobreLista titulo={`Localização ${dados.local.nome}`} rotaLista="/localizacoes">
       <NomeNaTrilha id={dados.local.id} nome={dados.local.nome} />
-      <FichaLocalizacao {...dados} abaInicial={aba} podeEditar={pode(u.permissoes, "clientes", "editar", u.role)} verEtiquetas={ve("equipamentos") && ve("qrcodes")} />
+      <FichaLocalizacao {...dados} abaInicial={aba} podeEditar={pode(u.permissoes, "clientes", "editar", u.role)} novaOs={modulos.ordens !== false && pode(u.permissoes, "ordens", "criar", u.role)} verEtiquetas={ve("equipamentos") && ve("qrcodes")} />
     </PainelSobreLista>
   );
 }

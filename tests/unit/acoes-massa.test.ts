@@ -258,6 +258,23 @@ describe("regras por item e resultado parcial", () => {
     expect(db.t.tecnico.find((t) => t.id === "t1")).toMatchObject({ ativo: false, statusColaborador: "INATIVO" });
   });
 
+  it("desfaz: só o que mudou agora e volta inteiro (férias e manutenção não voltam pela ação contrária)", async () => {
+    const ativo = porId(await (await chamar({ entidade: "colaboradores", acao: "inativar", ids: ["t1"] })).json());
+    expect(ativo.t1.desfaz).toBe(true);
+    const deNovo = porId(await (await chamar({ entidade: "colaboradores", acao: "inativar", ids: ["t1"] })).json());
+    expect(deNovo.t1.desfaz).toBeUndefined();
+    Object.assign(db.t.tecnico.find((t) => t.id === "t1")!, { ativo: true, statusColaborador: "FERIAS" });
+    const ferias = porId(await (await chamar({ entidade: "colaboradores", acao: "inativar", ids: ["t1"] })).json());
+    expect(ferias.t1).toMatchObject({ ok: true });
+    expect(ferias.t1.desfaz).toBeUndefined();
+    db.t.veiculo.find((v) => v.id === "v1")!.status = "MANUTENCAO";
+    const oficina = porId(await (await chamar({ entidade: "veiculos", acao: "inativar", ids: ["v1"] })).json());
+    expect(oficina.v1).toMatchObject({ ok: true });
+    expect(oficina.v1.desfaz).toBeUndefined();
+    const volta = porId(await (await chamar({ entidade: "veiculos", acao: "reativar", ids: ["v1"] })).json());
+    expect(volta.v1.desfaz).toBe(true);
+  });
+
   it("gerar QR: cria para quem não tem e devolve o QR de quem já tinha (para imprimir)", async () => {
     const j = await (await chamar({ entidade: "equipamentos", acao: "gerar-qr", ids: ["eq1", "eq2"] })).json();
     const r = porId(j);

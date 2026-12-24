@@ -12,7 +12,7 @@ import { alteracaoDepoisDaAprovacao, atendimentosDasOs, conteudoDosMeses, osDosM
 import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
 
 /** Muda quando o layout do PDF do relatório mensal muda (a versão guardada deixa de valer) */
-const GERADOR_RELATORIO_MENSAL = "pmoc-relatorio-mensal-6"; // 6: os locais do plano e a coluna Local; 5: a última folha com menos de um terço aperta os espaços; 4: o padrão dos documentos (docs/varredura/pdfs.md); 3: o que mudou depois da aprovação do RT (D-29)
+const GERADOR_RELATORIO_MENSAL = "pmoc-relatorio-mensal-7"; // 7: a data de execução, quando não é a do cronograma; 6: os locais do plano e a coluna Local; 5: a última folha com menos de um terço aperta os espaços; 4: o padrão dos documentos (docs/varredura/pdfs.md); 3: o que mudou depois da aprovação do RT (D-29)
 
 export type ResultadoRelatorio =
   | { ok: true; pdf: RelatorioMensalPdf & { versao: string }; modelo: RelatorioMensal; carregado: DocumentoCarregado }

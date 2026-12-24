@@ -13,7 +13,7 @@ import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-r
 import { anoBR, hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
-import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago } from "@/lib/financeiro/boleto-problema";
+import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago, condForaCanceladasSemPagamento } from "@/lib/financeiro/boleto-problema";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
@@ -600,7 +600,7 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   if (chips.length) and.push({ OR: chips });
   // Cancelados fora da lista padrão (continuam existindo; já saem dos cards/totais). O chip "Cancelado"
   // ou "Mostrar cancelados" os traz de volta.
-  if (!statusSel.includes("CANCELADO") && !mostrarCancelados(sp)) and.push({ status: { not: "CANCELADO" } });
+  if (!statusSel.includes("CANCELADO") && !mostrarCancelados(sp)) and.push(sp.boleto === BOLETO_PROBLEMA ? condForaCanceladasSemPagamento() : { status: { not: "CANCELADO" } });
   const card = condCardReceber(sp.card ?? "", agora);
   if (card) and.push(card);
   if (sp.aviso === AVISO_PENDENTE) and.push(condVencidaSemAviso(agora));

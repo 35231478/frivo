@@ -156,7 +156,7 @@ async function criarFaturaComConta(o: Origem): Promise<ResultadoFaturar> {
           create: fatura.linhas.map((l, ordem) => ({
             tipo: l.tipo, descricao: l.descricao, quantidade: l.quantidade, valorUnitario: l.valorUnitario, valorTotal: l.valorTotal,
             servicoId: l.servicoId ?? null, produtoId: l.produtoId ?? null, orcamentoId: l.orcamentoId ?? null,
-            ordemServicoId: l.ordemServicoId ?? null, ordem,
+            ordemServicoId: l.ordemServicoId ?? null, ordem, ...ret.itens[ordem],
           })),
         },
       },

@@ -263,5 +263,23 @@ describe.skipIf(!URL_PG)("Fotos do veículo pelo app (PostgreSQL real)", () => {
       expect(depois).toMatchObject({ ok: true });
       expect((await prisma.veiculo.findUnique({ where: { id: "v1" }, select: { fotos: true } })).fotos[0]).toBe(PNG2);
     });
+
+    // Cada perfil no seu dia (24/12): o pedido chega ao Auxiliar responsável pelo veículo (só OS › Visualizar), e a fila recusava
+    it("quem só consulta OS e responde pelo veículo envia as fotos pedidas; as gravações de OS seguem recusadas", async () => {
+      const p = (await pedido("v1", "POST")).json.pedido;
+      logar(PRESETS.AUXILIAR as Permissoes, { role: "AUXILIAR", id: "u1", tecnicoId: "t1" });
+      const enviar = (operacoes: unknown[]) => chamar("tecnico/sync", "POST", {}, { operacoes, agora: new Date().toISOString() });
+      const foto = op({ pedidoId: p.id, fotos: [{ angulo: "FRENTE", dataUrl: PNG2 }] });
+      const material = { id: randomUUID(), tipo: "material", atividadeId: "a-qualquer", dados: { clientId: randomUUID(), descricao: "Fita", quantidade: 1 } };
+      const r = await enviar([material, foto]);
+      expect(r.status).toBe(200);
+      expect(r.json.resultados.find((x: any) => x.id === foto.id)).toMatchObject({ ok: true });
+      expect(r.json.resultados.find((x: any) => x.id === material.id)).toMatchObject({ ok: false, status: 403 });
+      expect((await enviar([material])).status).toBe(403);
+      // o pedido é de quem responde pelo veículo: outro Auxiliar não atende
+      const p2 = (GESTOR(), (await pedido("v1", "POST")).json.pedido);
+      logar(PRESETS.AUXILIAR as Permissoes, { role: "AUXILIAR", id: "u2", tecnicoId: "t2" });
+      expect((await enviar([op({ pedidoId: p2.id, fotos: [{ angulo: "FRENTE", dataUrl: PNG2 }] })])).json.resultados[0]).toMatchObject({ ok: false, status: 409 });
+    });
   });
 });

@@ -185,7 +185,7 @@ export function BaixasView(p: BaixasViewProps) {
                         {b.href
                           ? <Link href={b.href} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-baixa>{b.nome || "Sem nome"}</Link>
                           : <span className="font-medium text-ink">{b.nome}</span>}
-                        <span className="block text-xs text-ink-muted max-sm:line-clamp-2 sm:truncate max-w-[18rem]">{b.descricao}</span>
+                        <span className="block text-xs text-ink-muted max-sm:line-clamp-2 sm:truncate max-w-[18rem] min-[1600px]:max-w-[26rem]">{b.descricao}</span>
                       </td>
                       <td className="px-3 py-2 text-ink-muted">{b.categoria || "–"}</td>
                       <td className="px-3 py-2 text-ink-muted">{b.centro || "–"}</td>

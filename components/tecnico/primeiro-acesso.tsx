@@ -17,6 +17,7 @@
  * os dados de pagamento, a mesma tela só leitura; "Avisar o escritório" é uma mensagem no chat (a fila de sempre,
  * sem OS). A senha provisória já é trocada antes de o app abrir (lib/acesso/troca-obrigatoria).
  */
+import { agoraMs } from "@/lib/tecnico/relogio";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { leituraDoAparelho } from "@/components/tecnico/simultaneas";
@@ -147,7 +148,7 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
       const temLista = async () => !!(await motor.banco.ler("meuDia").catch(() => null));
       const comSinal = typeof navigator === "undefined" || navigator.onLine !== false;
       if (!(await temLista()) && comSinal) {
-        baixando.current ??= baixarMeuDia(motor, () => chaveDiaBR(new Date())).catch(() => null);
+        baixando.current ??= baixarMeuDia(motor, () => chaveDiaBR(agoraMs())).catch(() => null);
         await baixando.current;
       }
       const r = await leituraDoAparelho(motor).catch(() => null);

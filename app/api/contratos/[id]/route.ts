@@ -2,6 +2,7 @@ import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
 import { DADOS_ALTERADOS, quemEditouContrato } from "@/lib/ao-mesmo-tempo/quem-server";
 import { faturamentoParaGravar } from "@/lib/contratos/faturamento-server";
 import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
+import { textoDosLocais } from "@/lib/contratos/locais";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
@@ -15,14 +16,15 @@ import { materiaisCampoDesde } from "@/lib/contratos/materiais-campo";
 import { semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
 import { ErroItensContrato, gravarItensDoContrato, itensDoContrato, itensParaGravar } from "@/lib/contratos/itens-server";
-import { itensDaCobranca } from "@/lib/contratos/itens";
+import { itensDaCobranca, problemaDoContratoSemValor } from "@/lib/contratos/itens";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { APLICAR_VALOR, motivoDoValor, valorMudou, type AplicarValor } from "@/lib/contratos/valor-contrato";
 import { campoTravadoMudou } from "@/lib/contratos/edicao";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { proximaParcelaPrevista, valorSoNaParcela } from "@/lib/contratos/valor-contrato-server";
 import { diferencas } from "@/lib/auditoria/trilha";
-import { repeticaoParaGravar, rotuloPeriodicidade, type Repeticao } from "@/lib/financeiro/contrato-previsao";
+import { textoDaTroca } from "@/lib/contratos/troca-repeticao";
+import { passoCobranca, repeticaoParaGravar, rotuloPeriodicidade, type Repeticao } from "@/lib/financeiro/contrato-previsao";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 
 type Params = { params: Promise<{ id: string }> };
@@ -59,7 +61,7 @@ async function editar(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
-  const existente = await prisma.contrato.findFirst({ where: { id, empresaId } });
+  const existente = await prisma.contrato.findFirst({ where: { id, empresaId }, include: { unidades: { select: { unidadeId: true } } } });
   if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
@@ -108,6 +110,12 @@ async function editar(req: NextRequest, { params }: Params) {
             .map((it) => ({ ...it, descricao: linhasGravadas[0]?.descricao ?? it.descricao })),
         }
       : { itens: linhasGravadas, descontoTipo: existente.descontoTipo, desconto: Number(existente.desconto) };
+  // O contrato que cobra não é salvo sem item nem valor. Só com os itens da tela: quem manda outra coisa (tela aberta
+  // antes, integração) não é barrado pelo que já estava gravado
+  const semValor = itensDaTela ? problemaDoContratoSemValor({
+    status: existente.status, faturamentoAutomatico: resto.faturamentoAutomatico, itens: itensDaTela, desconto: { tipo: descontoTipo ?? null, valor: desconto ?? null },
+  }) : null;
+  if (semValor) return erroNoCampo(semValor.campo, semValor.erro, 400);
   let itensGravar: Awaited<ReturnType<typeof itensParaGravar>>;
   let faturamentoGravar: Awaited<ReturnType<typeof faturamentoParaGravar>>;
   // Cliente, locais, tipos de OS, técnicos e serviços dos itens precisam ser da mesma empresa (o serviço que o
@@ -204,6 +212,13 @@ async function editar(req: NextRequest, { params }: Params) {
       const nomes = new Map((await tx.cliente.findMany({ where: { empresaId, id: { in: [existente.clienteId, c.clienteId] } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]));
       alteracoes.push(`Cliente: ${nomes.get(existente.clienteId) ?? "—"} → ${nomes.get(c.clienteId) ?? "—"}`);
     }
+    // O local que saiu e o que entrou, pelo nome: é a pergunta de quem abre o contrato meses depois
+    const antesLocais = existente.unidades.map((x) => x.unidadeId);
+    const saiu = antesLocais.filter((x) => !unidadeIds.includes(x)), entrou = unidadeIds.filter((x) => !antesLocais.includes(x));
+    if (saiu.length || entrou.length) {
+      const nomes = new Map((await tx.unidade.findMany({ where: { empresaId, id: { in: [...saiu, ...entrou] } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]));
+      alteracoes.push(textoDosLocais(saiu.map((x) => nomes.get(x) ?? "—"), entrou.map((x) => nomes.get(x) ?? "—")));
+    }
     if (alteracoes.length) {
       await tx.contratoHistoricoStatus.create({
         data: { empresaId, contratoId: id, statusAnterior: existente.status, statusNovo: existente.status, motivo: alteracoes.join("; ").slice(0, 500), usuarioId: session.user!.id },
@@ -235,7 +250,12 @@ async function editar(req: NextRequest, { params }: Params) {
   if (contratoGeraFinanceiro(atualizado.status)) {
     // As previsões abertas acompanham o contrato (valor, vencimento, vigência) e depois
     // nascem os meses que entraram na vigência (idempotente).
-    await sincronizarPrevisoesDoContrato(id, existente, session.user!.id).catch((e) => console.error("[contrato] sincronizar previsões", id, e));
+    const sinc = await sincronizarPrevisoesDoContrato(id, existente, session.user!.id).catch((e) => console.error("[contrato] sincronizar previsões", id, e));
+    // Trocou a repetição no meio de um período já cobrado: o Histórico diz o que aconteceu com os meses do meio
+    const daTroca = sinc && passoCobranca(existente) !== passoCobranca(atualizado) ? textoDaTroca(sinc.troca.cobertos, sinc.troca.avulsos) : null;
+    if (daTroca) {
+      await prisma.contratoHistoricoStatus.create({ data: { empresaId, contratoId: id, statusAnterior: existente.status, statusNovo: existente.status, motivo: `Cobranças: ${daTroca}`, usuarioId: session.user!.id } });
+    }
     await gerarPrevisaoContratoContasReceber(id, session.user!.id).catch(() => 0);
     // O contrato NÃO gera OS periódica: ela vem do plano de manutenção (PMOC), ligado a este contrato
   } else {

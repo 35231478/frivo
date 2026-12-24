@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { aVista } from "@/components/ui/a-vista";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,7 @@ const paraHorario = (linhas: Linha[]): HorarioComercial => ({ dias: linhas.flatM
  * Sem Configurações › gerenciar: só leitura.
  */
 export function HorarioComercialClient({ inicial, podeEditar }: { inicial: HorarioComercial; podeEditar: boolean }) {
+  const router = useRouter();
   const [linhas, setLinhas] = useState<Linha[]>(() => paraLinhas(inicial));
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -44,6 +47,7 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Horário comercial salvo. Vale para os prazos de atendimento calculados daqui em diante.");
+      router.refresh();
     } catch {
       setMsg("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }
@@ -88,7 +92,7 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
         {" "}Os prazos já gravados nas OS não mudam.
       </p>
 
-      {msg && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-horario>{msg}</p>}
+      {msg && <p ref={aVista} role="alert" className="text-sm font-medium text-atrasado" data-erro-horario>{msg}</p>}
       {podeEditar ? (
         <div className="flex justify-end gap-2">
           <VoltarAoPadrao aplicar={() => { setLinhas(paraLinhas(horarioDe(JORNADA_PADRAO))); setMsg(null); }} />

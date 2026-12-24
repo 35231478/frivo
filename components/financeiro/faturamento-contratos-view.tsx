@@ -20,6 +20,7 @@ import { chaveCompetencia } from "@/lib/faturamento/faturar-mes";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const TOM_SITUACAO: Record<string, TomStatus> = {
   PENDENTE: "previsto", AGUARDANDO: "atencao", PENDENCIA: "atrasado", FALHA: "atrasado-solido", CONCLUIDA: "ok", CANCELADA: "previsto",
@@ -115,7 +116,7 @@ function ContratosManuais({ manuais }: { manuais: ContratoManualDoMes[] }) {
           <li key={m.contratoId} className="px-4 py-2.5 flex items-center justify-between gap-3 text-sm" data-contrato-manual={m.contratoId}>
             <span className="min-w-0">
               <span className="block font-medium text-ink truncate">{m.cliente}</span>
-              <Link prefetch={false} href={`/contratos/${m.contratoId}`} className="text-[11px] text-ink-subtle hover:underline">{m.contratoNumero}</Link>
+              <LinkSePode prefetch={false} href={`/contratos/${m.contratoId}`} className="text-[11px] text-ink-subtle hover:underline">{m.contratoNumero}</LinkSePode>
             </span>
             <span className="flex items-center gap-3 shrink-0">
               <span className="font-semibold text-ink tabular-nums">{formatarMoeda(m.valor)}</span>
@@ -174,7 +175,8 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
       <BarraPeriodo atualizar rotulo="Competência" periodo={periodo} navegar={navegar} somenteMes dica="Pela competência: o mês de referência da cobrança." />
       {/* Nenhum contrato automático: os 4 cards seriam zeros acima do vazio */}
       {resumo.contratos.q > 0 && <GradeCards colunas={4}>
-        <CardResumo id="contratos" rotulo="Contratos automáticos" icone={FileSignature} cor="text-ink" v={resumo.contratos.v} q={resumo.contratos.q} unidade={["contrato", "contratos"]} />
+        <CardResumo id="contratos" rotulo="Contratos automáticos" icone={FileSignature} cor="text-ink" v={resumo.contratos.v} q={resumo.contratos.q} unidade={["contrato", "contratos"]}
+          dica="O valor soma só os contratos que cobram no mês." />
         <CardResumo id="concluidas" rotulo="Concluídas" icone={CheckCircle2} cor="text-ok" v={resumo.concluidas.v} q={resumo.concluidas.q} unidade={["contrato", "contratos"]} />
         <CardResumo id="andamento" rotulo="Em andamento" icone={Hourglass} cor="text-atencao" v={resumo.andamento.v} q={resumo.andamento.q} unidade={["contrato", "contratos"]}
           dica="Na fila para a próxima rodada ou esperando alguém (o cliente aprovar, o pedido de compra)." />
@@ -188,7 +190,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
           {soAtencao
             ? <SemResultado frase="Nada parado neste mês." />
             : <PrimeiraVez frase="Nenhum contrato com faturamento automático." texto="Ligue Faturamento automático no contrato, em Valores e faturamento."
-                acao={<Link href="/contratos" className="btn-secondary" data-abrir-contratos>Abrir contratos</Link>} />}
+                acao={<LinkSePode semAcesso={null} href="/contratos" className="btn-secondary" data-abrir-contratos>Abrir contratos</LinkSePode>} />}
         </div>
       ) : (
         <section className="card overflow-hidden" data-faturamento-lista>
@@ -234,7 +236,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
                     <span className="block min-w-0">
                       <span className="block font-medium text-ink truncate">{l.cliente}</span>
                       <span className="block text-[11px] text-ink-subtle truncate">
-                        <Link prefetch={false} href={`/contratos/${l.contratoId}`} className="hover:underline">{l.contratoNumero}</Link> · {l.frequencia}{l.aprovacaoAutomatica ? " · aprova sozinho" : ""}
+                        <LinkSePode prefetch={false} href={`/contratos/${l.contratoId}`} className="hover:underline">{l.contratoNumero}</LinkSePode> · {l.frequencia}{l.aprovacaoAutomatica ? " · aprova sozinho" : ""}
                       </span>
                     </span>
                   ),

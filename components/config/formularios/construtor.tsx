@@ -290,7 +290,7 @@ function CartaoPergunta({ c, n, anteriores, problema, somenteLeitura, avaliado, 
             </select>
             {!somenteLeitura && (
               <span className="inline-flex items-center shrink-0">
-                <button type="button" onClick={onDuplicar} aria-label={`Duplicar a pergunta ${n}`} title="Duplicar" data-duplicar-pergunta className="p-1.5 text-ink-muted hover:text-ink"><Copy className="w-4 h-4" aria-hidden /></button>
+                <button type="button" onClick={onDuplicar} aria-label={`Clonar a pergunta ${n}`} title="Clonar" data-duplicar-pergunta className="p-1.5 text-ink-muted hover:text-ink"><Copy className="w-4 h-4" aria-hidden /></button>
                 <button type="button" onClick={onExcluir} aria-label={`Excluir a pergunta ${n}`} title="Excluir" data-excluir-pergunta className="p-1.5 text-atrasado/80 hover:text-atrasado"><Trash2 className="w-4 h-4" aria-hidden /></button>
               </span>
             )}

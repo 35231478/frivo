@@ -17,7 +17,7 @@ import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { EditarNoContexto, SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE, EQUIPAMENTO, TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import { CalendarClock, Link2, Lock, Plus, Wrench, X } from "lucide-react";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
 import { Sugestao, useSugestoesAbertura } from "@/components/os/sugestao-abertura";
 import { AvisoGarantiaNovaOs, useGarantiaDaNovaOs } from "@/components/os/garantia-nova-os";
@@ -39,6 +39,7 @@ import { CartaoVisita, DETALHES_VAZIOS, DetalhesDaVisita, corpoDetalhes, corpoVi
 import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoContador } from "@/lib/os/ficha/editar-atividade";
+import { avisoFormularioObrigatorio, type TipoComFormularios } from "@/lib/os/formulario-obrigatorio";
 import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS, agendaDeHoje } from "@/lib/os/nova-os";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
@@ -83,8 +84,10 @@ export default function NovaOrdemPage() {
   const opcoesExecucao = useOpcoesExecucao();
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
-  const [tiposOs, setTiposOs] = useState<{ id: string; nome: string; ativo: boolean; prazoExecucaoDias?: number | null }[]>([]);
+  const [tiposOs, setTiposOs] = useState<({ id: string; nome: string; ativo: boolean; prazoExecucaoDias?: number | null } & TipoComFormularios)[]>([]);
   const [tipoOsId, setTipoOsId] = useState("");
+  // Quem trabalha sozinho não escolhe a si mesmo a cada OS (a mesma regra da atividade nova e de Editar atividade)
+  useExecutorUnico(true, opcoesExecucao, tipoOsId, execucao, setExecucao);
   const [agendarPara, setAgendarPara] = useState("");
   // Agenda (anotação do Edione, 07/12): agendar exige horário; o dia escolhido já traz a hora padrão da empresa
   const horaPadrao = useHoraPadraoAgenda();
@@ -132,12 +135,16 @@ export default function NovaOrdemPage() {
   const [verTodosAtendidos, setVerTodosAtendidos] = useState(false);
   // Princípio 9: o histórico do cliente SUGERE o tipo e quem executa — nada é preenchido no escuro
   const sugestoes = useSugestoesAbertura(clienteId);
+  const avisoFormulario = avisoFormularioObrigatorio(tiposOs.find((t) => t.id === tipoOsId), atendidos);
   // o mesmo tipo que o seletor usa para filtrar por competência
   const tipoDoFiltro = tipoOsId;
   const execSugerido = sugestoes.executor ? aplicarExecutor(sugestoes.executor, opcoesExecucao, tipoDoFiltro) : null;
   // Lote 8: o último serviço no mesmo equipamento (ou local) em garantia; "Abrir como garantia" e o técnico do serviço
   const garantia = useGarantiaDaNovaOs(clienteId, form.unidadeId, atendidos.map((e) => e.id));
-  const [emGarantia, setEmGarantia] = useState(false);
+  // A marca vale para o serviço em que foi feita: trocou o cliente, o local ou o equipamento, o serviço é outro e ela cai
+  const [garantiaMarcada, setGarantiaMarcada] = useState<string | null>(null);
+  const servicoDaGarantia = garantia?.servico?.osId ?? null;
+  const emGarantia = !!servicoDaGarantia && garantiaMarcada === servicoDaGarantia;
   const garantiaVigente = garantia?.servico?.situacao === "vigente";
   // Fora do prazo, por cortesia (com o motivo), para quem tem "Dar garantia fora do prazo"
   const [motivoCortesia, setMotivoCortesia] = useState("");
@@ -196,7 +203,9 @@ export default function NovaOrdemPage() {
   }, []);
 
   useEffect(() => {
-    if (!clienteId) { setUnidades([]); setContratos([]); return; }
+    // O que era do cliente anterior sai na hora: enquanto o novo carrega, nada dele pode ser escolhido
+    setUnidades([]); setContratos([]);
+    if (!clienteId) { setCarregandoUnidades(false); return; }
     setCarregandoUnidades(true);
     let vivo = true;
     fetch(`/api/unidades?clienteId=${clienteId}`).then((r) => r.json()).then((d) => {
@@ -206,8 +215,8 @@ export default function NovaOrdemPage() {
       // QA-44: cliente com um local só: ele já vem escolhido (o que veio da URL ou da solicitação continua valendo)
       if (lista.length === 1) setForm((f) => (f.unidadeId ? f : { ...f, unidadeId: lista[0].id }));
     }).catch(() => {})
-      .finally(() => setCarregandoUnidades(false));
-    if (temContratos) fetch(`/api/contratos?clienteId=${clienteId}`).then((r) => r.json()).then(setContratos).catch(() => {});
+      .finally(() => { if (vivo) setCarregandoUnidades(false); });
+    if (temContratos) fetch(`/api/contratos?clienteId=${clienteId}`).then((r) => r.json()).then((d) => { if (vivo) setContratos(Array.isArray(d) ? d : []); }).catch(() => {});
     return () => { vivo = false; };
   }, [clienteId, temContratos]);
 
@@ -245,10 +254,21 @@ export default function NovaOrdemPage() {
 
 
 
-  // O botão fica no alto; a atividade nova entra no fim da coluna e a tela rola até ela
+  /**
+   * Trocar o cliente no meio: sai o que era do anterior (local, contrato, equipamentos, acordo de atendimento, garantia e
+   * retorno programado). Fica o que é do serviço: tipo, descrição, prioridade, prazo, atividades, marcadores e anexos.
+   */
+  function trocarCliente(v: string) {
+    if (v === escolhaCliente) return;
+    setClienteId(v); setAtendidos([]); setAvisoSemCliente(false); setChamado(false); setRetorno(null);
+    setGarantiaMarcada(null); setMotivoCortesia("");
+    setForm((f) => ({ ...f, unidadeId: "", contratoId: "" }));
+  }
+
+  // O botão fica no alto; a atividade nova entra no fim da coluna, com a equipe da anterior, e a tela rola até ela
   function novaAtividade() {
     const numero = outras.length + 2;
-    setOutras((l) => [...l, visitaNova(proximaChave.current++)]);
+    setOutras((l) => [...l, { ...visitaNova(proximaChave.current++), execucao: l.at(-1)?.execucao ?? execucao }]);
     setTimeout(() => raizRef.current?.querySelector(`[data-visita-nova="${numero}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" }), 0);
   }
 
@@ -347,7 +367,7 @@ export default function NovaOrdemPage() {
               <div className="flex-1 min-w-0">
                 <ClienteCombobox
                   value={escolhaCliente}
-                  onChange={(v) => { setClienteId(v); setAtendidos([]); setAvisoSemCliente(false); setForm((f) => ({ ...f, unidadeId: "", contratoId: "" })); }}
+                  onChange={trocarCliente}
                   placeholder="Selecione o cliente"
                   nome="clienteId"
                 />
@@ -459,6 +479,16 @@ export default function NovaOrdemPage() {
           )}
         </FormSection>
 
+        {/* Como no Field: a descrição, obrigatória, vem junto dos dados da OS e antes dos equipamentos */}
+        <FormSection title="Descrição">
+          <FormField label="Descreva o serviço ou problema" required name="descricao" hint={textoContador(form.descricao, DESCRICAO_OS_MAX)}>
+            <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value.slice(0, DESCRICAO_OS_MAX) }))} rows={4} placeholder="Descreva o que precisa ser feito…" />
+          </FormField>
+          <FormField label="Observações" dica="Aparece no relatório que o cliente recebe.">
+            <Textarea value={form.observacoes} onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))} rows={2} placeholder="Informações adicionais…" />
+          </FormField>
+        </FormSection>
+
         {/* Campo-ponte: sem o módulo Equipamentos, a seção inteira some da Nova OS */}
         {temEquipamentos && (
           <FormSection title="Equipamentos atendidos" dica={DICA_EQUIPAMENTOS}>
@@ -498,6 +528,7 @@ export default function NovaOrdemPage() {
               >
                 <Link2 className="w-4 h-4" aria-hidden="true" /> {atendidos.length ? "Editar equipamentos" : "Vincular equipamento"}
               </Button>
+              {avisoFormulario && <p className="mt-2 text-xs text-ink-muted" data-formulario-obrigatorio>{avisoFormulario}</p>}
               {avisoSemCliente && !clienteId && (
                 <p id="aviso-sem-cliente" role="alert" data-aviso-sem-cliente className="mt-2 text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">
                   {escolhaCliente ? "Cadastro ainda sem equipamentos. O vínculo é feito na OS, depois de salvar."
@@ -521,17 +552,6 @@ export default function NovaOrdemPage() {
           </FormSection>
         )}
 
-
-
-        <FormSection title="Descrição">
-          <FormField label="Descreva o serviço ou problema" required name="descricao" hint={textoContador(form.descricao, DESCRICAO_OS_MAX)}>
-            <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value.slice(0, DESCRICAO_OS_MAX) }))} rows={4} placeholder="Descreva o que precisa ser feito…" />
-          </FormField>
-          <FormField label="Observações" dica="Aparece no relatório que o cliente recebe.">
-            <Textarea value={form.observacoes} onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))} rows={2} placeholder="Informações adicionais…" />
-          </FormField>
-        </FormSection>
-
         {podeEditarOs && (
           <FormSection title={arquivos.length ? `Anexos (${arquivos.length})` : "Anexos"}>
             <AnexosNovaOs arquivos={arquivos} onChange={setArquivos} travado={salvando || !!criada} />
@@ -541,7 +561,7 @@ export default function NovaOrdemPage() {
 
         <div className="min-w-0 space-y-6" data-atividades-nova-os>
         {/* Lote 8: garantia do serviço anterior, do equipamento e das peças, antes de escolher quem executa */}
-        <AvisoGarantiaNovaOs consulta={garantia} emGarantia={emGarantia && (garantiaVigente || garantiaCortesia)} onEmGarantia={setEmGarantia}
+        <AvisoGarantiaNovaOs consulta={garantia} emGarantia={emGarantia && (garantiaVigente || garantiaCortesia)} onEmGarantia={(v) => { if (servicoDaGarantia !== garantiaMarcada) setMotivoCortesia(""); setGarantiaMarcada(v ? servicoDaGarantia : null); }}
           motivoCortesia={motivoCortesia} onMotivoCortesia={setMotivoCortesia}
           onUsarTecnico={execDoServico ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
 

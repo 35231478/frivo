@@ -3,13 +3,14 @@
 /**
  * Lacunas de Compras e Estoque: RECEBER a compra sem NF (a "Compra" do Conta Azul) e DEVOLVER ao fornecedor.
  *
- *  - Receber: por item, total ou parte (o que falta vem preenchido) e o preço; frete,
+ *  - Receber: por item, total ou parte (o que falta vem preenchido) e o preço; o que veio a mais entra e o pedido sobe junto; frete,
  *    seguro, impostos, outros custos e desconto em R$ ou %; quando chegou (data e hora); a categoria, o centro de custo e o
  *    pagamento, no mesmo bloco da Nova compra, com o vencimento e o valor de cada parcela. O que foi combinado no
  *    pedido já vem preenchido, menos o que outro recebimento levou.
  *  - Recebimentos: cada um com os itens, o total e as parcelas geradas; Devolver tira do estoque pelo custo e abate
  *    nas parcelas em aberto.
  */
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useMemo, useState } from "react";
 import { PackageCheck, Undo2 } from "lucide-react";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
@@ -45,6 +46,10 @@ const txt = (n: number | null | undefined) => (n == null ? "" : String(Math.roun
 const preco = (n: number | null | undefined) => (n == null ? "" : Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? n.toFixed(2).replace(".", ",") : txt(n));
 
 interface LinhaForm { pedidoItemId: string; descricao: string; unidade: string; temProduto: boolean; falta: number; quantidade: string; preco: string }
+
+/** Quanto a quantidade digitada passa do que falta no pedido */
+const aMais = (l: LinhaForm) => { const q = num(l.quantidade); return q > l.falta + 1e-6 ? Math.round((q - l.falta) * 10_000) / 10_000 : 0; };
+const AMais = ({ l }: { l: LinhaForm }) => (aMais(l) > 0 ? <span className="block text-[11px] text-atencao-texto" data-a-mais>{qtd(aMais(l))} {l.unidade} a mais que o pedido</span> : null);
 
 /** O custo combinado no pedido que nenhum recebimento levou ainda (0 = campo vazio) */
 function custoQueFalta(pedido: PedidoTela, campo: keyof CustosCompra): string {
@@ -110,7 +115,6 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
     if (!calc.ativos.length) return "Informe a quantidade recebida de ao menos um item.";
     for (const x of calc.ativos) {
       if (!x.l.temProduto) return `${x.l.descricao}: escolha o produto do item (Editar) para dar entrada no estoque.`;
-      if (!Number.isFinite(x.q) || x.q > x.l.falta + 1e-6) return `${x.l.descricao}: falta receber ${qtd(x.l.falta)} ${x.l.unidade}.`;
       if (!Number.isFinite(x.p) || x.p < 0) return `${x.l.descricao}: preço inválido.`;
     }
     if ([frete, seguro, impostos, outras, desconto].some((v) => !Number.isFinite(num(v)) || num(v) < 0)) return "Valores de frete, seguro, impostos, outros custos e desconto não podem ser negativos.";
@@ -132,7 +136,7 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
     setEnviando(true);
     try {
       const res = await enviarConferindoRepetida(`/api/pedidos-compra/${pedido.id}/recebimentos`, {
-          itens: calc.ativos.map((x) => ({ pedidoItemId: x.l.pedidoItemId, quantidade: x.q, valorUnitario: x.p })),
+          itens: calc.ativos.map((x) => ({ pedidoItemId: x.l.pedidoItemId, quantidade: x.q, valorUnitario: x.p, ...(aMais(x.l) > 0 && { aMais: aMais(x.l) }) })),
           frete: num(frete) || 0, seguro: num(seguro) || 0, impostos: num(impostos) || 0, outrasDespesas: num(outras) || 0,
           ...(descontoTipo === "%" ? { descontoPercentual: num(desconto) || 0 } : { desconto: num(desconto) || 0 }),
           data, ...(hora && { hora }), ...pagamento.corpo(), ...(!temFinanceiro && { gerarFinanceiro: false }),
@@ -167,6 +171,7 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
                   <span className="text-ink-muted tabular-nums whitespace-nowrap">falta {qtd(l.falta)} {l.unidade}</span>
                 </div>
                 {!l.temProduto && <p className="text-[11px] text-atencao-texto">Sem produto: não entra no estoque.</p>}
+                <AMais l={l} />
                 <div className="grid grid-cols-2 gap-2">
                   <FormField label="Receber"><Input value={l.quantidade} onChange={(e) => mudar(k, "quantidade", e.target.value)} inputMode="decimal" className="text-right" disabled={!l.temProduto || l.falta <= 0} data-qtd-receber-cartao /></FormField>
                   <FormField label="Preço (R$)"><Input value={l.preco} onChange={(e) => mudar(k, "preco", e.target.value)} inputMode="decimal" className="text-right" /></FormField>
@@ -195,6 +200,7 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
                     <td className="px-3 py-2 text-ink">
                       {l.descricao}
                       {!l.temProduto && <span className="block text-[11px] text-atencao-texto">Sem produto: não entra no estoque.</span>}
+                      <AMais l={l} />
                     </td>
                     <td className="px-3 py-2 text-right text-ink-muted tabular-nums whitespace-nowrap">{qtd(l.falta)} {l.unidade}</td>
                     <td className="px-3 py-2"><Input value={l.quantidade} onChange={(e) => mudar(k, "quantidade", e.target.value)} inputMode="decimal" className="text-right" aria-label={`Receber ${l.descricao}`} disabled={!l.temProduto || l.falta <= 0} data-qtd-receber /></td>
@@ -251,7 +257,7 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
           </ul>
         </div>
 
-        {erro && <p role="alert" className="text-sm text-atrasado" data-erro-receber>{erro}</p>}
+        {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado" data-erro-receber>{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
           <Button type="button" onClick={confirmar} loading={enviando} data-confirmar-receber><PackageCheck className="w-4 h-4" /> Receber</Button>
@@ -366,7 +372,7 @@ export function DevolverFornecedor({ url, compra: recebimento, onFechar, onFeito
           <Input value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(""); }} maxLength={500} placeholder="Ex.: peça com defeito" data-motivo-devolver />
         </FormField>
         <p className="text-sm text-ink">Valor devolvido: <span className="font-semibold tabular-nums" data-valor-devolver>{formatarMoeda(valor)}</span></p>
-        {erro && <p role="alert" className="text-sm text-atrasado">{erro}</p>}
+        {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado">{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
           <Button type="button" onClick={confirmar} loading={enviando} data-confirmar-devolver><Undo2 className="w-4 h-4" /> Devolver</Button>

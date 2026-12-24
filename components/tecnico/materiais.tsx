@@ -2,17 +2,23 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, Minus, Plus, Search, Trash2 } from "lucide-react";
-import { maisMenos, passoDaUnidade } from "@/lib/tecnico/materiais-concluir";
+import { passoDaUnidade } from "@/lib/tecnico/materiais-concluir";
+import { formatarQtd } from "@/lib/estoque/regras";
+import { paraEstoque, paraUso, usoDoProduto, type UsoAtivo } from "@/lib/estoque/unidade-uso";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { CabecalhoSecao } from "@/components/tecnico/abas-os";
 import { rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
+import { usePodeGravar } from "@/components/tecnico/pausa";
 import { lerNumero } from "@/components/tecnico/equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { arred } from "@/lib/estoque/regras";
-import { avisoSemSaldo, buscarNoCatalogo, disponivelParaUso, estoqueDoVeiculo, QTD_MAX, textoQuantidade, textoSaldo, type MaterialTela, type ProdutoCatalogo } from "@/lib/tecnico/materiais";
+import {
+  andarQuantidade, avisoDoEscritorio, avisoSemSaldo, buscarNoCatalogo, disponivelParaUso, estoqueDoVeiculo, QTD_MAX, quantidadeInicial, textoQuantidade, textoSaldo,
+  type MaterialDoEscritorio, type MaterialTela, type ProdutoCatalogo,
+} from "@/lib/tecnico/materiais";
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
@@ -31,6 +37,54 @@ export function useCatalogo(ativo: boolean) {
   return produtos;
 }
 
+const mostrarNumero = (n: number) => (Number.isFinite(n) ? String(arred(n)).replace(".", ",") : "");
+/**
+ * A quantidade do produto com UNIDADE DE USO (tubo estocado em kg, usado em metro): digita-se em metro e o que sobe é o
+ * valor em kg. Sem unidade de uso, o campo de sempre. `estoque` é sempre o texto na unidade de estoque.
+ */
+export function useQuantidadeUso(uso: UsoAtivo | null, estoque: string, onEstoque: (v: string) => void) {
+  const [digitado, setDigitado] = useState<{ texto: string; estoque: string } | null>(null);
+  if (!uso) return { texto: estoque, mudar: onEstoque };
+  // O que a pessoa digitou vale enquanto a quantidade for a dela; o + e o − mudam a quantidade e o texto acompanha
+  const n = lerNumero(estoque);
+  const texto = digitado?.estoque === estoque ? digitado.texto : n === null || !Number.isFinite(n) ? estoque : mostrarNumero(paraUso(n, uso.fator));
+  return {
+    texto,
+    mudar: (t: string) => {
+      const q = lerNumero(t);
+      const novo = q === null || !Number.isFinite(q) ? t : mostrarNumero(paraEstoque(q, uso.fator));
+      setDigitado({ texto: t, estoque: novo });
+      onEstoque(novo);
+    },
+  };
+}
+/** "= 0,246 kg", embaixo da quantidade digitada na unidade de uso */
+export function EmEstoque({ uso, estoque }: { uso: UsoAtivo | null; estoque: number | null }) {
+  if (!uso || estoque === null || !Number.isFinite(estoque)) return null;
+  return <span className="text-sm text-ink-muted tabular-nums" data-em-estoque>= {formatarQtd(arred(estoque))} {uso.unidade}</span>;
+}
+
+/** O que o escritório já separou ou usou nesta OS: à vista antes de lançar, para não baixar duas vezes */
+export function MateriaisDoEscritorio({ lista }: { lista: readonly MaterialDoEscritorio[] | null | undefined }) {
+  if (!lista?.length) return null;
+  return (
+    <div className="rounded-card border border-surface-border bg-white overflow-hidden" data-materiais-escritorio>
+      <p className="px-3 pt-2 text-sm font-semibold text-ink-muted">Lançado pelo escritório</p>
+      <ul className="divide-y divide-surface-border">
+        {lista.map((m, i) => (
+          <li key={`${m.produtoId ?? m.descricao}|${i}`} className="px-3 py-2 min-h-[48px] flex items-center gap-3" data-material-escritorio={m.produtoId ?? ""}>
+            <span className="min-w-0 flex-1 leading-snug">
+              <span className="block text-base text-ink break-words">{m.descricao}</span>
+              <span className="block text-sm text-ink-muted">{m.usado > 0 ? "Usado" : "Separado"}</span>
+            </span>
+            <span className="shrink-0 text-base font-semibold text-ink tabular-nums">{textoQuantidade(m.usado > 0 ? m.usado : m.separado, m.unidade, m)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** g2-25: o (i) dos materiais, curto (o resto a tela já mostra: a busca, o saldo, a quantidade) */
 export const DICA_MATERIAIS = "Passou do saldo, lança assim mesmo e o escritório é avisado. O separado para esta OS é abatido.";
 
@@ -43,16 +97,22 @@ export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento }
   /** undefined = todos da atividade; string = só os deste equipamento */ equipamentoId?: string;
   nomeEquipamento?: (id: string) => string | null;
 }) {
-  const so = x.bloqueada;
+  // Quem só consulta a OS (OS › Visualizar, o Auxiliar) vê a lista: o catálogo e o lançamento o servidor recusa
+  const podeGravar = usePodeGravar();
+  const so = x.bloqueada || !podeGravar;
   const todos = x.materiais ?? [];
   const lista = equipamentoId === undefined ? todos : todos.filter((m) => m.equipamentoId === equipamentoId);
   const [aberto, setAberto] = useState<MaterialTela | "novo" | null>(null);
+  // O lançado sem sinal ainda não traz a unidade de uso (vem do servidor): o catálogo do aparelho diz qual é
+  const catalogo = useCatalogo(lista.some((m) => m.pendente && m.produtoId && !m.unidadeUso));
+  const usoDe = (m: MaterialTela) => (m.unidadeUso ? m : catalogo?.find((p) => p.id === m.produtoId));
   return (
     <section className="space-y-2" data-materiais={equipamentoId ?? "atividade"}>
       {/* g2-24: o cabeçalho das abas (sem o ícone de enfeite, o (i) à direita); g2-25: o (i) curto */}
       <CabecalhoSecao titulo="Materiais usados" dica={DICA_MATERIAIS}
         contagem={lista.length > 0 && <span data-contagem-materiais>{lista.length}</span>} />
 
+      {equipamentoId === undefined && <MateriaisDoEscritorio lista={x.doEscritorio} />}
       {lista.length > 0 && (
         <ul className="rounded-card border border-surface-border bg-white divide-y divide-surface-border">
           {lista.map((m) => {
@@ -66,7 +126,7 @@ export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento }
                     <span className="block font-semibold text-ink truncate">{m.descricao}</span>
                     <span className="block text-xs text-ink-muted truncate">{[equip, m.doCliente && "Do cliente", !m.meu && m.criadoPor, m.pendente && "no celular"].filter(Boolean).join(" · ")}</span>
                   </span>
-                  <span className="text-base font-bold text-ink tabular-nums shrink-0" data-qtd>{textoQuantidade(m.quantidade, m.unidade)}</span>
+                  <span className="text-base font-bold text-ink tabular-nums shrink-0" data-qtd>{textoQuantidade(m.quantidade, m.unidade, usoDe(m))}</span>
                   {pode && <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" />}
                 </button>
               </li>
@@ -149,10 +209,18 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
   const saldo = saldoDoUso(x, catalogo, linha, produto);
   const unid = linha?.unidade ?? produto?.unidade ?? (unidade || "un");
   // Do cliente: não sai do estoque, então não há saldo a avisar
-  const aviso = qtdOk && saldo && !doCliente ? avisoSemSaldo(arred(n! - saldo.jaNoEstoque), saldo.disponivel, unid) : null;
+  // Unidade de uso do cadastro: a linha lançada traz a dela; a nova, a do catálogo
+  const comUso = linha?.unidadeUso ? linha : produto ?? catalogo?.find((p) => p.id === linha?.produtoId) ?? null;
+  const uso = usoDoProduto({ ...comUso, unidade: unid });
+  const campo = useQuantidadeUso(uso, qtd, setQtd);
+  const aviso = qtdOk && saldo && !doCliente ? avisoSemSaldo(arred(n! - saldo.jaNoEstoque), saldo.disponivel, unid, comUso) : null;
+  // O que o escritório já baixou desta OS, lançado de novo em campo, sairia duas vezes do estoque
+  const avisoEscritorio = !linha && !doCliente ? avisoDoEscritorio(x.doEscritorio, produto?.id) : null;
   // A17: o − e o + andam de meio em meio nas unidades contínuas (L, m, kg…) e de um em um nas outras
-  const passo = (d: 1 | -1) => setQtd(String(maisMenos(Number.isFinite(n ?? NaN) ? n ?? 0 : 0, unid, d)).replace(".", ","));
-  const rotuloPasso = String(passoDaUnidade(unid)).replace(".", ",");
+  const passo = (d: 1 | -1) => setQtd(mostrarNumero(andarQuantidade(Number.isFinite(n ?? NaN) ? n ?? 0 : 0, unid, comUso, d)));
+  const rotuloPasso = String(passoDaUnidade(uso?.unidadeUso ?? unid)).replace(".", ",");
+  // Ao escolher, a quantidade começa em 1 da unidade em que se digita (1 m, não 1 kg de tubo)
+  const escolher = (p: ProdutoCatalogo) => { setProduto(p); if (usoDoProduto(p)) setQtd(mostrarNumero(quantidadeInicial(p.unidade, p))); };
 
   async function salvar() {
     if (!escolhido || !qtdOk) return;
@@ -176,7 +244,7 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
   async function remover() {
     if (!linha) return;
     const fim = "Sai desta OS; para voltar, lance de novo.";
-    const okExcluir = await confirmar({ titulo: "Excluir material?", mensagem: `${linha.descricao} · ${textoQuantidade(linha.quantidade, linha.unidade)}. ${fim}`, perigo: true, confirmarTexto: "Excluir" });
+    const okExcluir = await confirmar({ titulo: "Excluir material?", mensagem: `${linha.descricao} · ${textoQuantidade(linha.quantidade, linha.unidade, comUso)}. ${fim}`, perigo: true, confirmarTexto: "Excluir" });
     if (!okExcluir) return;
     await registrar([{ tipo: "materialRemover", atividadeId, dados: linha.id && !linha.pendente ? { id: linha.id } : { clientId: linha.clientId } }]);
     toast("Material excluído.");
@@ -200,11 +268,11 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
             <ul className="divide-y divide-surface-border max-h-[45vh] overflow-y-auto" data-resultados-material>
               {lista.map((p) => (
                 <li key={p.id}>
-                  <button type="button" onClick={() => setProduto(p)} data-produto={p.id} className="w-full text-left py-3 flex items-center gap-3 active:bg-surface-alt touch-target">
+                  <button type="button" onClick={() => escolher(p)} data-produto={p.id} className="w-full text-left py-3 flex items-center gap-3 active:bg-surface-alt touch-target">
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold text-ink">{p.nome}</span>
                       <span className="block text-xs text-ink-muted">{[p.codigo != null && `Cód. ${p.codigo}`, p.unidade].filter(Boolean).join(" · ")}</span>
-                      {!busca.trim() && typeof p.saldo === "number" && <span className="block text-xs text-ink-muted tabular-nums" data-saldo-veiculo>{textoQuantidade(p.saldo, p.unidade)} no veículo</span>}
+                      {!busca.trim() && typeof p.saldo === "number" && <span className="block text-xs text-ink-muted tabular-nums" data-saldo-veiculo>{textoQuantidade(p.saldo, p.unidade, p)} no veículo</span>}
                     </span>
                     <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" />
                   </button>
@@ -236,16 +304,18 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
               {!linha && <button type="button" onClick={() => { setProduto(null); setAvulso(false); }} className="text-sm font-semibold text-primary-700 px-2 touch-target">Trocar</button>}
             </div>
             <div className="space-y-1">
-              <span className="text-sm font-semibold text-ink">Quantidade ({linha?.unidade ?? produto?.unidade ?? (unidade || "un")})</span>
+              <span className="text-sm font-semibold text-ink">Quantidade ({uso?.unidadeUso ?? unid})</span>
               <div className="flex items-stretch gap-2">
                 <button type="button" onClick={() => passo(-1)} aria-label={`Menos ${rotuloPasso}`} className="w-16 rounded-card border border-surface-border bg-white inline-flex items-center justify-center touch-target"><Minus className="w-6 h-6" /></button>
-                <input value={qtd} onChange={(e) => setQtd(e.target.value)} inputMode="decimal" aria-label="Quantidade" data-qtd-material
+                <input value={campo.texto} onChange={(e) => campo.mudar(e.target.value)} inputMode="decimal" aria-label="Quantidade" data-qtd-material
                   className={cn("flex-1 min-w-0 rounded-card border px-3 py-3 text-center text-2xl font-bold tabular-nums", qtdOk ? "border-surface-border" : "border-atrasado")} />
                 <button type="button" onClick={() => passo(1)} aria-label={`Mais ${rotuloPasso}`} className="w-16 rounded-card border border-surface-border bg-white inline-flex items-center justify-center touch-target"><Plus className="w-6 h-6" /></button>
               </div>
+              {uso && qtdOk && <p><EmEstoque uso={uso} estoque={n} /></p>}
               <BotaoDoCliente ativo={doCliente} onTrocar={() => setDoCliente((v) => !v)} chave="material" />
               {!qtdOk && <p className="text-xs text-atrasado-texto" data-qtd-invalida>Informe uma quantidade maior que zero.</p>}
-              {saldo && !aviso && <p className="text-sm text-ink-muted" data-saldo-material>{textoSaldo(saldo.disponivel, saldo.separado, unid)}</p>}
+              {saldo && !aviso && <p className="text-sm text-ink-muted" data-saldo-material>{textoSaldo(saldo.disponivel, saldo.separado, unid, comUso)}</p>}
+              {avisoEscritorio && <p className="rounded-card bg-surface-alt border border-surface-border text-ink px-3 py-2 text-sm font-semibold" role="status" data-aviso-escritorio>{avisoEscritorio}</p>}
               {aviso && <p className="rounded-card bg-surface-alt border border-surface-border text-ink px-3 py-2 text-sm font-semibold" role="status" data-aviso-sem-saldo>{aviso}</p>}
             </div>
             {x.equipamentos.length > 0 && (

@@ -7,15 +7,17 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPeriodo } from "@/lib/periodo";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { filtroOrdens, soProprios } from "@/lib/escopo/proprios";
 import { somaKm } from "@/lib/veiculos/hodometro";
 import { hodometrosDoPeriodo } from "@/lib/veiculos/hodometro-server";
 import type { ListaVeiculo, RecorteLista } from "./abas";
-import { whereColaborador } from "./atividades";
+import { whereColaboradores } from "./atividades";
 import { faixaDoPeriodo, type ContextoRelatorio } from "./contexto";
 import { serieDoPeriodo, type SerieGrafico } from "./grafico";
+import { diasAnteriores } from "./variacao";
 
 export interface LinhaVeiculoRelatorio { id: string; placa: string; modelo: string; status: string; usado: boolean; dias: number; horas: number;
   /** Quilômetros rodados no período; null = sem leituras que bastem; ausente = o hodômetro ainda não é registrado */
@@ -26,6 +28,8 @@ export interface PainelVeiculos {
   usos: number; horas: number;
   /** A soma dos quilômetros rodados dos veículos do relatório */
   km?: number | null;
+  /** O tempo e os quilômetros dos mesmos dias logo antes do período; null = o período não tem começo ou fim */
+  anterior: { horas: number; km: number | null } | null;
   /** Os dias de uso por dia: cada um é um veículo */
   serie: SerieGrafico;
   /** Os usados no período, do mais para o menos usado */
@@ -48,14 +52,14 @@ export function horasDosTrajetos(trajetos: readonly [number, number][]): number 
  * e uma por checklist diário. Colunas: a = atividade, t = colaborador do checklist, v = veículo.
  */
 async function sinaisDeUso(ctx: ContextoRelatorio): Promise<Prisma.Sql> {
-  const { empresaId, filtros: { periodo, veiculoId, tecnicoId } } = ctx;
+  const { empresaId, filtros: { periodo, veiculoId, tecnicoIds } } = ctx;
   const { gte = null, lt = null } = faixaDoPeriodo(periodo) ?? {}, de = periodo.dias?.de, ate = periodo.dias?.ate;
   const nosDias = (dia: Prisma.Sql) => Prisma.sql`${de ? Prisma.sql`AND ${dia} >= ${de}::date` : Prisma.empty} ${ate ? Prisma.sql`AND ${dia} <= ${ate}::date` : Prisma.empty}`;
   // Quem vê só o que é dele, e o filtro Colaborador: as atividades passam pelo mesmo filtro das outras abas
   let so = Prisma.empty;
-  if (tecnicoId || soProprios(ctx.quem, "ordens")) {
+  if (tecnicoIds.length || soProprios(ctx.quem, "ordens")) {
     const delas = await lerListaInteira((j) => prisma.atividadeOs.findMany({
-      where: { AND: [{ empresaId, veiculoId: veiculoId ?? { not: null }, ordemServico: filtroOrdens(ctx.quem) }, tecnicoId ? whereColaborador(tecnicoId) : {}] }, orderBy: { id: "asc" }, select: { id: true }, ...j,
+      where: { AND: [{ empresaId, veiculoId: veiculoId ?? { not: null }, ordemServico: filtroOrdens(ctx.quem) }, whereColaboradores(tecnicoIds)] }, orderBy: { id: "asc" }, select: { id: true }, ...j,
     }), 5000);
     so = Prisma.sql`AND a.id = ANY(${delas.map((a) => a.id)}::text[])`;
   }
@@ -73,7 +77,7 @@ async function sinaisDeUso(ctx: ContextoRelatorio): Promise<Prisma.Sql> {
     SELECT NULL, c.tecnico_id, c.veiculo_id, c.dia, NULL, NULL
     FROM checklist_diario c
     WHERE c.empresa_id = ${empresaId} AND c.situacao = 'FEITO' AND ${veiculoId ? Prisma.sql`c.veiculo_id = ${veiculoId}` : Prisma.sql`c.veiculo_id IS NOT NULL`}
-      ${tecnicoId ? Prisma.sql`AND c.tecnico_id = ${tecnicoId}` : Prisma.empty} ${nosDias(Prisma.sql`c.dia`)}
+      ${tecnicoIds.length ? Prisma.sql`AND c.tecnico_id = ANY(${tecnicoIds}::text[])` : Prisma.empty} ${nosDias(Prisma.sql`c.dia`)}
   ) AS s`;
 }
 
@@ -88,12 +92,12 @@ async function lerUsos(ctx: ContextoRelatorio): Promise<Uso[]> {
 
 /** Os veículos da empresa ou, com um colaborador, os que ele usou, o padrão dele e os da equipe. O inativo só entra se foi usado. */
 async function lerFrota(ctx: ContextoRelatorio, usos: readonly Uso[]): Promise<LinhaVeiculoRelatorio[]> {
-  const { empresaId, filtros: { veiculoId, tecnicoId } } = ctx;
+  const { empresaId, filtros: { veiculoId, tecnicoIds } } = ctx;
   const usados = new Map<string, Uso[]>();
   for (const u of usos) { const l = usados.get(u.veiculoId); if (l) l.push(u); else usados.set(u.veiculoId, [u]); }
   const ids = [...usados.keys()];
-  const doColaborador: Prisma.VeiculoWhereInput = tecnicoId ? { OR: [
-    { id: { in: ids } }, { colaboradoresPadrao: { some: { id: tecnicoId } } }, { responsavelId: tecnicoId }, { equipe: { OR: [{ liderId: tecnicoId }, { membros: { some: { id: tecnicoId } } }] } },
+  const doColaborador: Prisma.VeiculoWhereInput = tecnicoIds.length ? { OR: [
+    { id: { in: ids } }, { colaboradoresPadrao: { some: { id: { in: tecnicoIds } } } }, { responsavelId: { in: tecnicoIds } }, { equipe: { OR: [{ liderId: { in: tecnicoIds } }, { membros: { some: { id: { in: tecnicoIds } } } }] } },
   ] } : {};
   const [hodometros, veiculos] = await Promise.all([hodometrosDoPeriodo(empresaId, ctx.filtros.periodo.dias, veiculoId), prisma.veiculo.findMany({
     where: { empresaId, ...(veiculoId && { id: veiculoId }), AND: [{ OR: [{ status: { not: "INATIVO" } }, { id: { in: ids } }] }, doColaborador] },
@@ -110,13 +114,23 @@ const NO_CARTAO: Record<Exclude<ListaVeiculo, "vei-usos">, (v: LinhaVeiculoRelat
   "vei-uso": (v) => v.usado, "vei-parados": (v) => !v.usado && v.status !== "MANUTENCAO", "vei-manutencao": (v) => !v.usado && v.status === "MANUTENCAO", "vei-todos": () => true,
 };
 
+/** O período anterior, com o mesmo veículo e os mesmos colaboradores: só os números da variação */
+async function lerAnterior(ctx: ContextoRelatorio): Promise<PainelVeiculos["anterior"]> {
+  const dias = diasAnteriores(ctx.filtros.periodo.dias);
+  if (!dias) return null;
+  const antes: ContextoRelatorio = { ...ctx, filtros: { ...ctx.filtros, periodo: lerPeriodo(dias, ctx.agora) } };
+  const usos = await lerUsos(antes);
+  const frota = await lerFrota(antes, usos);
+  return { horas: usos.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0), km: somaKm(frota.map((v) => v.km ?? null)) };
+}
+
 export async function painelVeiculos(ctx: ContextoRelatorio): Promise<PainelVeiculos> {
-  const usos = await lerUsos(ctx);
+  const [usos, anterior] = await Promise.all([lerUsos(ctx), lerAnterior(ctx)]);
   const frota = await lerFrota(ctx, usos);
   const quantos = (l: keyof typeof NO_CARTAO) => frota.filter(NO_CARTAO[l]).length;
   return {
     emUso: quantos("vei-uso"), parados: quantos("vei-parados"), manutencao: quantos("vei-manutencao"), total: frota.length,
-    usos: usos.length, horas: usos.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0),
+    anterior, usos: usos.length, horas: usos.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0),
     ...(frota.some((v) => v.km !== undefined) && { km: somaKm(frota.map((v) => v.km ?? null)) }),
     serie: serieDoPeriodo(ctx.filtros.periodo.dias, usos.map((u) => u.dia), (is) => is.length),
     veiculos: frota.filter((v) => v.usado).sort((a, b) => b.dias - a.dias || b.horas - a.horas || a.placa.localeCompare(b.placa)),
@@ -134,9 +148,12 @@ export interface LinhaUsoRelatorio { id: string; veiculoId: string; placa: strin
 }
 
 /** Os dias de uso: de todos, de um veículo ou de um ponto do gráfico */
-export async function listaDeUsos(ctx: ContextoRelatorio, r: RecorteLista): Promise<{ todos: Uso[]; horas: number; detalhar: (l: Uso[]) => Promise<LinhaUsoRelatorio[]> }> {
-  const todos = (await lerUsos(ctx)).filter((u) => (!r.veiculo || u.veiculoId === r.veiculo) && (!r.em || u.dia.startsWith(r.em)));
-  return { todos, horas: todos.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0), detalhar: (l) => detalharUsos(ctx, l) };
+export async function listaDeUsos(ctx: ContextoRelatorio, r: RecorteLista): Promise<{ todos: Uso[]; horas: number; /** Os quilômetros rodados desses veículos no período; ausente no ponto do gráfico e sem o hodômetro */ km?: number | null; detalhar: (l: Uso[]) => Promise<LinhaUsoRelatorio[]> }> {
+  const usos = await lerUsos(ctx);
+  // O ponto do gráfico é um pedaço do período: os quilômetros são do período inteiro
+  const frota = r.em ? [] : (await lerFrota(ctx, usos)).filter((v) => !r.veiculo || v.id === r.veiculo);
+  const todos = usos.filter((u) => (!r.veiculo || u.veiculoId === r.veiculo) && (!r.em || u.dia.startsWith(r.em)));
+  return { todos, horas: todos.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0), ...(frota.some((v) => v.km !== undefined) && { km: somaKm(frota.map((v) => v.km ?? null)) }), detalhar: (l) => detalharUsos(ctx, l) };
 }
 
 /** Quem usou, em que OS e se houve checklist: lido só para os usos que aparecem */

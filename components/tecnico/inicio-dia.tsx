@@ -14,6 +14,7 @@
  * Movimento só com função e curto (150 a 250 ms), desligado com prefers-reduced-motion (app/globals.css, "inicio").
  * Sem gradiente, sem borda colorida na esquerda dos cartões, toques de 44 px ou mais.
  */
+import { agoraMs, horaCertaDe } from "@/lib/tecnico/relogio";
 import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronRight, ClipboardPlus, CloudOff, Clock3, Pause, Plus, QrCode, Receipt, RefreshCw } from "lucide-react";
@@ -195,8 +196,8 @@ export type AvisoConexao = { causa: "sem-internet" | "nao-enviada" | "sessao" | 
  * Sincronização), a lista que não atualizou (o servidor não respondeu) ou que ficou velha (mais de 1 h). Fora disso,
  * nada: o "Atualizado às" saiu (puxar a tela atualiza).
  */
-export function avisoDaConexao(e: Pick<EstadoSync, "situacao" | "pendentes" | "erros" | "recusaEnvio">, lista: ListaDoAparelho | null, agora: number = Date.now()): AvisoConexao | null {
-  const em = lista?.baixadoEm ?? null;
+export function avisoDaConexao(e: Pick<EstadoSync, "situacao" | "pendentes" | "erros" | "recusaEnvio">, lista: ListaDoAparelho | null, agora: number = agoraMs()): AvisoConexao | null {
+  const em = lista?.baixadoEm ? horaCertaDe(lista.baixadoEm) : null;
   if (e.situacao === "offline") {
     const fila = e.pendentes === 1 ? "1 gravação" : `${e.pendentes} gravações`;
     return { causa: "sem-internet", texto: `Sem internet.${em && lista?.dados ? ` Lista guardada ${quandoFoi(em, agora)}.` : ""}${e.pendentes ? ` ${fila} no celular, sobe quando voltar.` : ""}`, acao: null };
@@ -208,7 +209,7 @@ export function avisoDaConexao(e: Pick<EstadoSync, "situacao" | "pendentes" | "e
   }
   if (!lista?.dados || !em || lista.conferindo) return null;
   if (lista.doAparelho) return { causa: "nao-atualizou", texto: `Não foi possível atualizar. ${listaDe(em, agora)}`, acao: "tentar" };
-  if (listaVelha(lista.baixadoEm, agora)) return { causa: "lista-velha", texto: listaDe(em, agora), acao: "tentar" };
+  if (listaVelha(em, agora)) return { causa: "lista-velha", texto: listaDe(em, agora), acao: "tentar" };
   return null;
 }
 
@@ -456,18 +457,18 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
 }
 
 /** Sem mais nada depois: "Nada mais agendado hoje" e "Ver agenda" (o dia vazio, num cartão) */
-export function NadaMaisHoje({ vazio }: { vazio: boolean }) {
+export function NadaMaisHoje({ vazio, naoDesceu }: { vazio: boolean; /** A lista guardada é de outro dia: os serviços de hoje não estão no celular */ naoDesceu?: boolean }) {
   // Dia vazio: um cartão com o aviso e o "Ver agenda" ao lado. Depois dos cartões: a linha discreta, com o "Ver agenda"
   // embaixo (como no desenho)
   if (vazio) return (
-    <div className={CARTAO} data-nada-mais data-dia-vazio>
-      <PrimeiraVez compacto frase="Nada agendado hoje."
+    <div className={CARTAO} data-nada-mais data-dia-vazio data-nao-desceu={naoDesceu || undefined}>
+      <PrimeiraVez compacto frase={naoDesceu ? "Serviços de hoje não baixados." : "Nada agendado hoje."}
         acao={<button type="button" onClick={() => irPara({ ver: "agenda" })} className="px-3 text-sm font-semibold text-primary-700 touch-target" data-ver-agenda>Ver agenda</button>} />
     </div>
   );
   return (
-    <div className="flex flex-col items-start px-1 pt-1" data-nada-mais>
-      <p className="text-sm text-ink-muted">Nada mais agendado hoje</p>
+    <div className="flex flex-col items-start px-1 pt-1" data-nada-mais data-nao-desceu={naoDesceu || undefined}>
+      <p className="text-sm text-ink-muted">{naoDesceu ? "Serviços de hoje não baixados. Abrir o app com internet." : "Nada mais agendado hoje"}</p>
       <button type="button" onClick={() => irPara({ ver: "agenda" })} className="min-h-[44px] text-sm font-semibold text-primary-700 touch-target" data-ver-agenda>Ver agenda</button>
     </div>
   );

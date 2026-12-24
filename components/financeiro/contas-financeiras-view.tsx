@@ -15,6 +15,7 @@ import { CaixaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { AcoesLinha, BOTAO_NOME } from "@/components/ui/acoes-linha";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { MenuTopoCelular } from "@/components/ui/menu-topo-celular";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { PageHeader } from "@/components/ui/page-header";
@@ -281,20 +282,10 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
                 <Button type="button" variant="secondary" className="max-md:hidden" onClick={() => setConfigurando(true)} data-configurar-conciliacao>
                   <Settings2 className="w-4 h-4" /> Configurar conciliação
                 </Button>
-                <div className="md:hidden order-first" data-menu-topo-celular>
-                  <MenuAcoes rotulo="Mais ações">
-                    {(fechar) => <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); setConfigurando(true); }}>Configurar conciliação</ItemMenu>}
-                  </MenuAcoes>
-                </div>
-              </>
-            )}
-            {/* No celular, só o Nova conta fica à vista */}
-            {preferencias && podeVerDetalhe && (
-              <span className="sm:hidden" data-mais-opcoes-contas>
-                <MenuAcoes rotulo="Mais opções">
+                <MenuTopoCelular>
                   {(fechar) => <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); setConfigurando(true); }}>Configurar conciliação</ItemMenu>}
-                </MenuAcoes>
-              </span>
+                </MenuTopoCelular>
+              </>
             )}
           </>
         )}

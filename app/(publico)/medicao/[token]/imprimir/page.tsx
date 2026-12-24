@@ -10,6 +10,7 @@ import { abertaPeloPortal } from "@/lib/portal/fatura-portal";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { medicaoVencidaNoLink } from "@/lib/publico/validade-server";
+import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 
 type Busca = Promise<Record<string, string | string[] | undefined>>;
@@ -27,13 +28,13 @@ export default async function ImprimirMedicaoPage({ params, searchParams }: { pa
 
   const medicao = await prisma.medicao.findUnique({
     where: { tokenPublico: token },
-    include: { empresa: true, cliente: true, itens: { orderBy: { ordem: "asc" } } },
+    include: { empresa: true, cliente: true, itens: { orderBy: { ordem: "asc" }, include: { servico: { select: { retInss: true } } } } },
   });
   if (!medicao) notFound();
   // SEG-12: cancelada, a impressão também mostra só "cancelado"
-  if (medicaoCancelada(medicao.status)) return <DocumentoCancelado />;
+  if (medicaoCancelada(medicao.status)) return <DocumentoCancelado empresa={await empresaDoLink(medicao.empresaId)} />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
-  if (await medicaoVencidaNoLink(medicao)) return <LinkVencido />;
+  if (await medicaoVencidaNoLink(medicao)) return <LinkVencido empresa={await empresaDoLink(medicao.empresaId)} />;
 
   // DOC-42: as mesmas seções da página (consolidado, resumo mensal e relatórios do mês), com as fotos por referência
   // no tamanho de impressão (DOC-44)

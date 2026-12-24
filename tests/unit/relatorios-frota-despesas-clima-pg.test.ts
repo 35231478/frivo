@@ -215,9 +215,18 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
     expect([sem.temTipos, sem.retornos]).toEqual([false, 2]);
   });
 
+  it("a variação compara com os mesmos dias logo antes, com o mesmo filtro; todo o período não tem com o que comparar", async () => {
+    // 19 a 21/12 olha 16 a 18/12: o tempo do dia 18 é o que o próprio dia 18 mostra
+    const depois = await vei.painelVeiculos(ctx({ de: "2026-12-19", ate: "2026-12-21" })), antes = await vei.painelVeiculos(ctx({ de: "2026-12-16", ate: "2026-12-18" }));
+    expect(antes.horas).toBeGreaterThan(0);
+    expect(depois.anterior).toEqual({ horas: antes.horas, km: antes.km ?? null });
+    expect((await vei.painelVeiculos(ctx({ de: "2026-12-19", ate: "2026-12-21", veiculoId: "v2" }))).anterior!.horas).toBe(0);
+    expect((await vei.painelVeiculos(ctx({ periodo: "todos" }))).anterior).toBeNull();
+  });
+
   const FILTROS: Record<string, string>[] = [
     {}, { periodo: "todos" }, { mes: "2026-12" }, { mes: "2026-11" }, { de: "2026-12-18", ate: "2026-12-19" }, { de: "2026-11-01", ate: "2026-12-31" }, { clienteId: "c1" }, { clienteId: "c2", periodo: "todos" }, { tecnicoId: "tC" },
-    { tecnicoId: "tJ", periodo: "todos" }, { veiculoId: "v1" }, { categoria: "COMBUSTIVEL" }, { categoria: "COMBUSTIVEL", tecnicoId: "tJ", clienteId: "c2" },
+    { tecnicoId: "tJ", periodo: "todos" }, { veiculoId: "v1" }, { categoria: "COMBUSTIVEL" }, { categoria: "COMBUSTIVEL", tecnicoId: "tJ", clienteId: "c2" }, { tecnicoId: "tC,tJ", periodo: "todos" },
   ];
   it.each(FILTROS)("todo número é o total da lista que ele abre: %j", async (filtro) => {
     const c = ctx(filtro);
@@ -225,10 +234,10 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
     expect(v.emUso + v.parados + v.manutencao).toBe(v.total);
     for (const [n, l] of [[v.emUso, "vei-uso"], [v.parados, "vei-parados"], [v.manutencao, "vei-manutencao"], [v.total, "vei-todos"]] as const) expect(await total(c, r(l)), l).toBe(n);
     const usos = await lista(c, r("vei-usos"));
-    expect([usos.total, usos.horas]).toEqual([v.usos, v.horas]);
+    expect([usos.total, usos.horas, usos.km]).toEqual([v.usos, v.horas, v.km]);
     expect(v.serie.pontos.reduce((n, x) => n + (x.valor ?? 0), 0)).toBe(v.usos);
     for (const pt of v.serie.pontos) if (pt.valor) expect(await total(c, r("vei-usos", { em: pt.chave })), pt.chave).toBe(pt.valor);
-    for (const x of v.veiculos) { const li = await lista(c, r("vei-usos", { veiculo: x.id })); expect([li.total, li.horas], x.placa).toEqual([x.dias, x.horas]); }
+    for (const x of v.veiculos) { const li = await lista(c, r("vei-usos", { veiculo: x.id })); expect([li.total, li.horas, li.km], x.placa).toEqual([x.dias, x.horas, x.km]); }
 
     const d = await des.painelDespesasDaTela(c, true);
     const cent = (x: number) => Math.round(x * 100);
@@ -238,6 +247,7 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
       expect([li.total, li.valor], l).toEqual([x.quantas, x.valor]);
       expect(li.linhas.reduce((n: number, y: any) => n + cent(y.valor), 0), l).toBe(cent(x.valor));
     }
+    expect(await total(c, r("des-aprovar")), "a aprovar").toBe(d.aguardando);
     for (const [grupos, k] of [[d.porTipo, "cat"], [d.porColaborador, "colab"]] as const) {
       expect(grupos.reduce((n, g) => n + cent(g.valor), 0)).toBe(cent(d.total.valor));
       for (const g of grupos) { const li = await lista(c, r("des-total", { [k]: g.id })); expect([li.total, li.valor], g.nome).toEqual([g.quantas, g.valor]); }

@@ -8,6 +8,8 @@
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { chaveDePara } from "@/lib/compras/nfe";
+import { mesmaUnidade } from "@/lib/estoque/preco";
 import { formatarData } from "@/lib/utils";
 import { montarEmailHtml } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
@@ -40,8 +42,8 @@ export async function notaParaConciliar(db: Db, empresaId: string, notaId: strin
       itens: {
         orderBy: { numeroItem: "asc" },
         select: {
-          id: true, numeroItem: true, produtoId: true, descricaoFornecedor: true, quantidade: true, valorUnitario: true, fatorConversao: true,
-          produto: { select: { nome: true } }, vinculosPedido: { select: { quantidade: true } },
+          id: true, numeroItem: true, produtoId: true, codigoFornecedor: true, descricaoFornecedor: true, unidade: true, quantidade: true, valorUnitario: true, fatorConversao: true,
+          produto: { select: { nome: true, unidade: true } }, vinculosPedido: { select: { quantidade: true } },
         },
       },
     },
@@ -50,6 +52,13 @@ export async function notaParaConciliar(db: Db, empresaId: string, notaId: strin
   const escolhido = new Map(naTela.map((e) => [e.itemId, e]));
   const ids = [...new Set(naTela.flatMap((e) => (e.produtoId ? [e.produtoId] : [])))];
   const nomes = new Map(ids.length ? (await db.produto.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } })).map((p) => [p.id, p.nome]) : []);
+  // "1 PC = 1 un" já aprendido deste fornecedor vale como conversão; o fator 1 sem isso é só "ninguém informou"
+  const aprendidos = new Set((await db.deParaProdutoFornecedor.findMany({
+    where: { empresaId, fornecedorId: nota.fornecedorId, codigoFornecedor: { in: nota.itens.map((i) => chaveDePara(i.codigoFornecedor)) }, fatorConversao: 1 },
+    select: { codigoFornecedor: true, produtoId: true, unidadeOrigem: true },
+  })).map((d) => `${d.codigoFornecedor}:${d.produtoId}:${(d.unidadeOrigem ?? "").trim().toLowerCase()}`));
+  const convertido = (i: (typeof nota.itens)[number]) => Number(i.fatorConversao) !== 1 || mesmaUnidade(i.unidade, i.produto?.unidade)
+    || aprendidos.has(`${chaveDePara(i.codigoFornecedor)}:${i.produtoId}:${i.unidade.trim().toLowerCase()}`);
   const conc: NotaConc = {
     id: nota.id, numero: `${nota.numero}/${nota.serie}`, fornecedorId: nota.fornecedorId, dataEmissao: nota.dataEmissao,
     itens: nota.itens.map((i) => {
@@ -59,6 +68,7 @@ export async function notaParaConciliar(db: Db, empresaId: string, notaId: strin
       return {
         id: i.id, numeroItem: i.numeroItem, produtoId, produtoNome: e ? nomes.get(produtoId ?? "") ?? null : i.produto?.nome ?? null, descricao: i.descricaoFornecedor,
         quantidade, valorUnitario: arred4(Number(i.valorUnitario) / fator),
+        semConversao: (e ? !!e.fator : !!i.produtoId && convertido(i)) ? null : i.unidade,
         disponivel: arred4(quantidade - (i.vinculosPedido ?? []).reduce((s, v) => s + Number(v.quantidade), 0)),
       };
     }),

@@ -415,9 +415,9 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     const x = await baixar("veiculos", "exportar");
     const linhas = lerXlsx(x.buf);
     expect(linhas[0].join(",")).toBe("placa,modelo,marca,ano,ano_modelo,tipo,combustivel,cor,chassi,renavam,quilometragem,responsavel_cpf,observacoes,id_sistema");
-    const volta = await importar("veiculos", devolta(linhas), "confirmar");
-    // Os dois da placa repetida casam pelo id_sistema
-    expect(volta.json).toMatchObject({ criados: 0, atualizados: 3, comErro: 0 });
+    const volta = await importar("veiculos", devolta(linhas), "previa");
+    // Os dois da placa repetida casam pelo id_sistema; sem mudança, nada é regravado
+    expect(volta.json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, erros: 0, fora: 3 });
   });
 
   it("veículos: permissão (Frota › gerenciar) e módulo Frota desligado = 403", async () => {

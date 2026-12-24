@@ -2,11 +2,12 @@
 
 import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
+import { useEnderecoNaHora } from "@/components/listagem/use-endereco-na-hora";
 import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Ban, Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, Printer, RefreshCw, RotateCcw, TableProperties, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -221,7 +222,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const massa = useMassa(def);
   const router = useRouter();
   const pathname = usePathname();
-  const sp = useSearchParams();
+  const { sp, mudar } = useEnderecoNaHora(pathname);
   // As faixas próprias (Todas, Ativas, Agendadas…) ou Ativos / Inativos / Todos; a primeira é a padrão e fica fora da URL
   const abas = def.faixas ? def.faixas.map((x) => ({ id: x.id, label: x.rotulo })) : abasDe(def);
   const aba: Aba = abas.find((x) => x.id === sp.get("aba"))?.id ?? abas[0].id;
@@ -251,12 +252,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const [errosEdicao, setErrosEdicao] = useState<Record<string, string>>({});
   const [salvandoEdicao, setSalvandoEdicao] = useState(false);
 
-  function mudarUrl(m: Record<string, string | null>, manterPagina = false) {
-    const p = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(m)) { if (v) p.set(k, v); else p.delete(k); }
-    if (!manterPagina && !("pagina" in m)) p.delete("pagina");
-    router.replace(`${pathname}${p.toString() ? `?${p}` : ""}`, { scroll: false });
-  }
+  const mudarUrl = (m: Record<string, string | null>, manterPagina = false) => mudar(m, { manterPagina });
 
   // Atalho "?novo=1" (ex.: "Cadastrar produto" no Estoque vazio): abre o formulário novo uma vez e tira o parâmetro
   const abriuNovoDaUrl = useRef(false);
@@ -266,6 +262,25 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     const doLink = outrosNovos?.find((o) => Object.entries(o.valores).every(([k, v]) => sp.get(k) === v));
     if (podeCad("criar")) abrirNovo(doLink?.valores);
     mudarUrl({ novo: null, ...Object.fromEntries(Object.keys(doLink?.valores ?? {}).map((k) => [k, null])) }, true);
+  });
+
+  // Atalho "?editar=<id>&campo=<campo>" (o botão do motivo da falha de uma nota): abre o registro uma vez, já no campo
+  const [campoDoLink, setCampoDoLink] = useState<string | null>(null);
+  const abriuEditarDaUrl = useRef(false);
+  useEffect(() => {
+    const id = sp.get("editar");
+    if (abriuEditarDaUrl.current || !id) return;
+    abriuEditarDaUrl.current = true;
+    const campo = sp.get("campo");
+    mudarUrl({ editar: null, campo: null }, true);
+    if (!podeCad("editar")) return;
+    void fetch(`/api/cadastros/${entidade}/${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then(async (r) => {
+        const item = r.ok ? await r.json() : null;
+        if (!item?.id) { toast(`${Titulo} não encontrad${def.feminino ? "a" : "o"}.`, "erro"); return; }
+        setCampoDoLink(def.campos.some((c) => c.key === campo) ? campo : null); setEditando(item);
+      })
+      .catch(() => toast("Sem conexão. Tente de novo.", "erro"));
   });
 
   // Itens por página: a preferência lembrada vale ao abrir (se a URL não disser outro)
@@ -757,7 +772,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
         />
       ) : (
         <FormularioCadastro
-          def={def} titulo={Titulo} editando={editando} emJanela={padraoCa} origem={origemClone} onFechar={() => { setEditando(null); setOrigemClone(null); }} grupos={grupos} secaoRegistro={secaoRegistro}
+          def={def} titulo={Titulo} editando={editando} emJanela={padraoCa} origem={origemClone} campoInicial={campoDoLink} onFechar={() => { setEditando(null); setOrigemClone(null); setCampoDoLink(null); }} grupos={grupos} secaoRegistro={secaoRegistro}
           maisAcoes={situacaoForaDaLinha ? (i) => maisAcoes(i) : undefined} valoresNovo={valoresNovo} esconder={esconder}
           podeSituacao={(i) => podeCad(i.ativo ? "inativar" : "reativar")}
           onSalvo={() => { avisarSalvo(); setEditando(null); setOrigemClone(null); void carregar(); }}
@@ -1082,7 +1097,7 @@ export function secoesDoFormulario(campos: readonly CampoCadastro[]): { titulo: 
 
 /* ───────── Painel de criar/editar ───────── */
 export function FormularioCadastro({
-  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro, origem = null, onSalvoContinuar, maisAcoes, valoresNovo = {}, esconder, podeSituacao, emJanela,
+  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro, origem = null, onSalvoContinuar, maisAcoes, valoresNovo = {}, esconder, podeSituacao, emJanela, campoInicial,
 }: {
   def: DefCadastro; titulo: string; editando: Item | "novo" | null; onFechar: () => void; onSalvo: (i: Item) => void;
   grupos?: CadastroPadraoProps["grupos"]; secaoRegistro?: CadastroPadraoProps["secaoRegistro"];
@@ -1099,6 +1114,8 @@ export function FormularioCadastro({
   esconder?: CadastroPadraoProps["esconder"];
   /** Quem pode inativar ou reativar vê o interruptor de situação no formulário em tela cheia */
   podeSituacao?: (item: Item) => boolean;
+  /** O campo que recebe o foco ao abrir (o link do motivo da falha de uma nota) */
+  campoInicial?: string | null;
 }) {
   const [form, setForm] = useState<Record<string, string>>({});
   // Cada abertura remonta as seções próprias (estado local delas começa do registro aberto)
@@ -1116,6 +1133,7 @@ export function FormularioCadastro({
     erros.limparTudo();
     setAbertura((n) => n + 1);
     setForm({ ...Object.fromEntries(def.campos.map((c) => [c.key, item ? valorParaForm(c, item[c.key]) : origem ? valorDoClone(c) : vazioParaForm(def, c)])), ...(!item && valoresNovo) });
+    if (item && campoInicial) erros.focar(campoInicial);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editando]);
 
@@ -1284,7 +1302,7 @@ export function FormularioCadastro({
   );
 }
 
-/** Seção compacta: campos curtos em duas colunas (uma no celular); textos longos na largura toda. */
+/** Seção compacta: campos curtos em duas colunas (uma no celular, quatro na tela cheia: app/globals.css); textos longos na largura toda. */
 export function GrupoDuasColunas({ campos, valores, mudar, bloqueado }: GrupoFormProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3" data-grupo-colunas>

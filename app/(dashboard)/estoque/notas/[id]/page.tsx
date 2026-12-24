@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { LABELS_FORMA_PAGAMENTO, cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { carregarNota, ErroNota, parcelasDoRascunho } from "@/lib/compras/notas";
-import { chaveDePara, custosUnitariosDaNota, diaNoBrasil, lerNfe, type DuplicataNfe } from "@/lib/compras/nfe";
+import { chaveDePara, custosUnitariosDaNota, diaNoBrasil, fatoresDoXml, lerNfe, type DuplicataNfe } from "@/lib/compras/nfe";
 import { parcelasDaNf } from "@/lib/compras/parcelas";
 import { custosMedios } from "@/lib/estoque/custo";
 import { avisoCusto, formatarFator, formatarPct, mesmaUnidade } from "@/lib/estoque/preco";
@@ -29,6 +29,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
 import { obraDosItensDaNota, obrasParaLigar } from "@/lib/projetos/materiais-server";
 import { ObraDaNota } from "@/components/projetos/obra-da-nota";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export const metadata: Metadata = { title: "Nota de compra" };
 
@@ -44,8 +45,8 @@ const moeda4 = (n: number) => n.toLocaleString("pt-BR", { style: "currency", cur
  * financeiro); depois = resultado (estoque + contas a pagar). `?de=contas-pagar`: veio do atalho
  * "Lançar a partir de NF" do Financeiro (o "voltar" leva para lá).
  */
-export default async function NotaCompraPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ de?: string }> }) {
-  const [{ id }, session, sp] = await Promise.all([params, exigirModuloNaPagina("estoque"), searchParams ?? Promise.resolve({} as { de?: string })]);
+export default async function NotaCompraPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ de?: string; devolver?: string }> }) {
+  const [{ id }, session, sp] = await Promise.all([params, exigirModuloNaPagina("estoque"), searchParams ?? Promise.resolve({} as { de?: string; devolver?: string })]);
   const doFinanceiro = sp.de === "contas-pagar";
   const u = session.user;
   // Estoque › Visualizar OU Financeiro › Fiscal (o contador): o portão do middleware deixa a página conferir
@@ -94,7 +95,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
             <p className="text-xl font-bold tabular-nums text-ink">{formatarMoeda(Number(nota.valorTotal))}</p>
             <span className={cn("text-[11px] font-semibold px-2.5 py-1 rounded-full", COR_STATUS_NOTA[nota.status])} data-status-nota={nota.status}>{LABEL_STATUS_NOTA[nota.status]}</span>
             {/* Importada por engano: descarta (a lançada segue pelo estorno) */}
-            {devolucao && gerencia && financeiro && !u.somenteLeitura && <div><DevolverNota notaId={nota.id} devolucao={devolucao} contas={nota.contasPagar.map((c) => ({ status: c.status }))} /></div>}
+            {devolucao && gerencia && financeiro && !u.somenteLeitura && <div><DevolverNota notaId={nota.id} devolucao={devolucao} contas={nota.contasPagar.map((c) => ({ status: c.status }))} jaAberto={sp.devolver === "1"} /></div>}
             {!lancada && gerencia && <div><DescartarNota id={nota.id} numero={nota.numero} serie={nota.serie} voltarPara={doFinanceiro ? "/estoque/notas?de=contas-pagar" : "/estoque/notas"} /></div>}
           </div>
         </div>
@@ -187,7 +188,7 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
   const custos = await custosMedios(empresaId, nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])), prisma, { excetoNotaId: nota.id });
   const comConversao = await prisma.produto.findMany({ where: { empresaId, id: { in: [...new Set(nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])))] } }, select: { id: true, conversoesCompra: SELECT_CONVERSOES } });
   const conversoes = new Map(comConversao.map((p) => [p.id, conversoesDe(p)]));
-  const custosNota = custosUnitariosDaNota(nota.xml);
+  const custosNota = custosUnitariosDaNota(nota.xml), doXml = fatoresDoXml(nota.xml);
   const parecidos = await produtosParecidos(empresaId, nota.itens.filter((i) => !i.produtoId).map((i) => ({ id: i.id, descricao: i.descricaoFornecedor, gtin: i.gtin })));
   return nota.itens.map((i) => {
     const dp = aprendido.get(chaveDePara(i.codigoFornecedor));
@@ -199,6 +200,7 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
       fiscal: { ncm: i.ncm, cest: i.cest, gtin: i.gtin, origemMercadoria: i.origem, unidadeTributavel: i.unidadeTributavel },
       fator: Number(i.fatorConversao),
       fatorAprendido: dp && dp.produtoId === i.produtoId ? { unidade: dp.unidadeOrigem, fator: Number(dp.fatorConversao) } : null,
+      fatorDoXml: doXml.get(i.numeroItem) ?? null,
       produto: p ? {
         id: p.id, nome: p.nome, unidade: p.unidade, preco: p.valorPadrao == null ? null : Number(p.valorPadrao),
         margemVenda: p.margemVenda == null ? null : Number(p.margemVenda), custo: custos.get(p.id) ?? null, conversoes: conversoes.get(p.id),
@@ -282,7 +284,7 @@ function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vincul
   const entradas = movs.filter((m) => Number(m.quantidade) > 0).length;
   const comPreco = nota.itens.filter((i) => i.produto && precoRascunho(i));
   const pedidoNoCartao = !!nota.pedidoCompra && vinculos.some((v) => v.pedidoId === nota.pedidoCompra!.id);
-  const pedidoDaConta = nota.pedidoCompra && !pedidoNoCartao && <p className="px-4 py-2.5 border-t border-surface-border text-xs text-ink-muted" data-pedido-da-conta>Pedido de compra <Link href={`/compras/pedidos/${nota.pedidoCompra.id}`} className="font-semibold text-primary-600 hover:underline">{nota.pedidoCompra.numero}</Link>.</p>;
+  const pedidoDaConta = nota.pedidoCompra && !pedidoNoCartao && <p className="px-4 py-2.5 border-t border-surface-border text-xs text-ink-muted" data-pedido-da-conta>Pedido de compra <LinkSePode href={`/compras/pedidos/${nota.pedidoCompra.id}`} className="font-semibold text-primary-600 hover:underline">{nota.pedidoCompra.numero}</LinkSePode>.</p>;
   return (
     <div className="space-y-4" data-resultado>
       <p className="flex items-center gap-2 text-sm font-semibold text-success-700 bg-success-50 border border-success-200 rounded-lg px-3 py-2">

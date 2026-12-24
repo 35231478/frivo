@@ -59,8 +59,6 @@ export const iniciaAtividade = (ops: readonly { tipo: string }[]) => ops.some((o
  * se perde; a atividade continua concluída); o resto volta recusado com este código, e a mensagem diz quem concluiu.
  */
 export const STATUS_JA_CONCLUIDA = 410;
-// A1: a foto movida entre Antes e Depois entra como a foto (a correção do grupo acompanha a foto tirada sem sinal)
-export const ENTRAM_DEPOIS_DE_CONCLUIDA: ReadonlySet<string> = new Set(["foto", "resposta", "fotoMomento"]);
 
 /**
  * Um dia inteiro (23/12) — O TÉCNICO FOI TROCADO enquanto este aparelho estava sem sinal: o que o técnico anterior
@@ -70,6 +68,12 @@ export const ENTRAM_DEPOIS_DE_CONCLUIDA: ReadonlySet<string> = new Set(["foto", 
  */
 export const STATUS_TECNICO_TROCADO = 423;
 export const ENTRAM_DEPOIS_DA_TROCA: ReadonlySet<string> = new Set(["foto", "fotoMomento", "fotoOs", "resposta", "tudoOk", "audio", "formulario", "situacaoEquipamento", "iniciarLimpeza"]);
+/**
+ * Uma semana de rua (24/12) — N9 com a mesma lista da troca. Dupla nos chillers, o João sem sinal: a Maria concluiu e o
+ * "Tudo normal" dele (o checklist inteiro num toque), a situação e o início do serviço voltavam recusados, enquanto a foto
+ * e a resposta dada item a item entravam. A1: a foto movida entre Antes e Depois entra como a foto.
+ */
+export const ENTRAM_DEPOIS_DE_CONCLUIDA: ReadonlySet<string> = ENTRAM_DEPOIS_DA_TROCA;
 
 /**
  * A gravação `tipo` espera uma recusada da mesma atividade, gravada antes dela? A mensagem do chat nunca espera

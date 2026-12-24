@@ -125,7 +125,7 @@ export function MapaCalor({ locais, hrefDe, tamanho }: { locais: LocalNoMapa[]; 
       <span className="block h-2 w-32 my-1 rounded-sm" style={{ background: `linear-gradient(to right, ${escalaCalor.join(", ")})` }} aria-hidden />
       <span className="flex justify-between"><span>Menos</span><span>Mais</span></span>
     </div>
-    <MapContainer center={BRASIL} zoom={4} scrollWheelZoom className="h-full w-full" data-mapa-leaflet>
+    <MapContainer center={BRASIL} zoom={4} scrollWheelZoom className="h-full w-full [&_.leaflet-tile-pane]:[filter:saturate(0.4)_brightness(1.05)]" data-mapa-leaflet>
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Manchas locais={locais} />
       <Numeros locais={locais} hrefDe={hrefDe} />

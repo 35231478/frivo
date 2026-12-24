@@ -9,12 +9,13 @@
  * (as abertas e os meses que entraram), o reajuste que já chegou vai junto se a pessoa marcou, e a comissão de
  * renovação segue a regra da empresa ("Renovação também gera", lib/comissoes).
  */
+import type { Prisma } from "@prisma/client";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { gerarPrevisaoContratoContasReceber, sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
 import { decidirReajuste, ErroReajuste, reajustarComPercentual } from "@/lib/contratos/reajuste-server";
-import { condContratoVencendo } from "@/lib/contratos/vigencia";
+import { condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
 import type { VigenciaDoContrato } from "@/lib/contratos/atualizar";
 import {
   diasAvisoContrato, erroDoFimNovo, motivoDaRenovacao, podeRenovar, valorTotalDaVigencia, type EntradaRenovacao,
@@ -31,17 +32,29 @@ export async function diasAvisoContratoDaEmpresa(empresaId: string): Promise<num
 }
 
 /** Pendências: o que entra em `foraDoNumero` (nada quando não há contrato vencendo, como os documentos da empresa) */
-export type ContratosVencendo = { contratosVencendo?: number; contratoVencendoId?: string | null };
+export type ContratosVencendo = { contratosVencendo?: number; contratoVencendoId?: string | null; contratosVencidos?: number; contratoVencidoId?: string | null };
 export const SEM_CONTRATOS_VENCENDO: ContratosVencendo = {};
 
-/** Pendências: os contratos ativos com o fim nos dias de aviso da empresa (um só: ele, para abrir a ficha) */
+/**
+ * Pendências: os contratos ativos com o fim nos dias de aviso da empresa e os que já passaram do fim (um só: ele, para
+ * abrir a ficha). O vencido continua ativo e para de cobrar: sem o aviso, ninguém o renova nem encerra.
+ */
 export async function contarContratosVencendo(empresaId: string, agora = new Date()): Promise<ContratosVencendo> {
-  const where = { empresaId, ...condContratoVencendo(await diasAvisoContratoDaEmpresa(empresaId), agora) };
-  const [total, primeiro] = await Promise.all([
-    prisma.contrato.count({ where }),
-    prisma.contrato.findFirst({ where, orderBy: { dataFim: "asc" }, select: { id: true } }),
+  const contar = async (cond: Prisma.ContratoWhereInput) => {
+    const where = { empresaId, ...cond };
+    const [total, primeiro] = await Promise.all([
+      prisma.contrato.count({ where }),
+      prisma.contrato.findFirst({ where, orderBy: { dataFim: "asc" }, select: { id: true } }),
+    ]);
+    return { total, id: total === 1 ? primeiro?.id ?? null : null };
+  };
+  const [vencendo, vencidos] = await Promise.all([
+    diasAvisoContratoDaEmpresa(empresaId).then((dias) => contar(condContratoVencendo(dias, agora))), contar(condContratoVencido(agora)),
   ]);
-  return total ? { contratosVencendo: total, contratoVencendoId: total === 1 ? primeiro?.id ?? null : null } : SEM_CONTRATOS_VENCENDO;
+  return {
+    ...(vencendo.total && { contratosVencendo: vencendo.total, contratoVencendoId: vencendo.id }),
+    ...(vencidos.total && { contratosVencidos: vencidos.total, contratoVencidoId: vencidos.id }),
+  };
 }
 
 /** A vigência dos contratos escolhidos em "Atualizar contratos": o fim de agora e se dá para renovar */

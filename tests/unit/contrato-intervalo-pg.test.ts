@@ -106,7 +106,8 @@ describe.skipIf(!URL_PG)("Contrato a cada 4 meses (PostgreSQL real)", () => {
     const r = await chamarRota("contratos/[id]", "PUT", { ...LIVRE, dataFim: "2030-12-31", valorMensal: 1100, periodicidade: "ANUAL", intervaloMeses: 24 }, { id: livre });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     const abertas = await prisma.contaReceber.findMany({ where: { contratoId: livre, status: "PREVISTO", excluidaEm: null, OR: [{ refAno: { gt: 2028 } }, { refAno: 2028, refMes: { gte: 2 } }] }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }] });
-    expect(abertas.map((c: any) => `${c.refAno}-${c.refMes}`)).toEqual(["2029-1"]);
+    // maio e setembro de 2028 vêm antes da primeira cobrança do ritmo novo: seguem como estavam, senão o período ficava sem cobrança
+    expect(abertas.map((c: any) => `${c.refAno}-${c.refMes}:${Number(c.valor)}`)).toEqual(["2028-5:1100", "2028-9:1100", "2029-1:1100"]);
     const h = await prisma.contratoHistoricoStatus.findMany({ where: { contratoId: livre } });
     expect(JSON.stringify(h)).toMatch(/A cada 4 meses.*A cada 2 anos/);
   });

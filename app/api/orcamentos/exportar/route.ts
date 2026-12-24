@@ -1,4 +1,5 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { NextRequest } from "next/server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
     where, orderBy, ...janela,
     // só as colunas que a planilha usa: o orçamento inteiro tem textos longos (velocidade, 24/12)
     select: {
-      codigo: true, dataOrcamento: true, criadoEm: true, dataVenda: true, nome: true, status: true, validadeEm: true, visualizadoEm: true,
+      codigo: true, tipo: true, valorMensal: true, dataOrcamento: true, criadoEm: true, dataVenda: true, nome: true, status: true, validadeEm: true, visualizadoEm: true,
       totalServicos: true, totalProdutos: true, totalDespesas: true, desconto: true, tipoDesconto: true, valorIss: true, totalGeral: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
       criadoPor: { select: { nome: true } },
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest) {
     // sempre em R$: o orçamento antigo guarda o desconto em %
     numero(valorDesconto(Number(o.totalServicos) + Number(o.totalProdutos), o.desconto, o.tipoDesconto)),
     numero(o.valorIss),
-    numero(o.totalGeral),
+    numero(valorDaNegociacao(o)),
     o.validadeEm ? formatarData(o.validadeEm) : "—",
     formatarData(o.criadoEm),
     o.criadoPor.nome,
