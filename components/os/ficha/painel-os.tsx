@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ROTA_LISTA_OS, escFechaPainelOs, fecharPainelOs, type ModoPainelOs } from "@/lib/os/painel";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
+import { sairDaEdicao } from "@/components/os/ficha/edicao-aberta";
 
 /**
  * O painel da OS por cima da lista (Field, parte 1b). A OS aberta pela lista entra pela rota interceptada
@@ -76,10 +77,11 @@ export function PainelOs({ titulo, children }: { titulo: string; children: React
   const modo = useContext(ModoCtx);
   const router = useRouter();
   const painelRef = useRef<HTMLDivElement>(null);
-  const fechar = useCallback(() => {
+  // Com uma edição não salva dentro (Editar atividade), o X e o Esc perguntam antes
+  const fechar = useCallback(() => sairDaEdicao(() => {
     if (fecharPainelOs(modo) === "voltar") router.back();
     else router.push(ROTA_LISTA_OS);
-  }, [modo, router]);
+  }), [modo, router]);
 
   // A lista por baixo não rola nem recebe foco enquanto o painel está aberto; ao fechar, está onde estava
   useLayoutEffect(() => {

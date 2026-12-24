@@ -352,6 +352,36 @@ describe("Editar atividade: Classificação e Visualizado em", () => {
     classificacao: { id: "c1", nome: "Instalação" },
   };
 
+  it("a hora errada de um campo continua travando depois que o outro é acertado, e a data que existia não some", async () => {
+    const { EditarAtividadePagina } = await import("@/components/os/ficha/editar-atividade");
+    await montar(createElement(EditarAtividadePagina, { osId: "os1", onSalvo: () => {}, atividade: { ...ATIVIDADE, status: "CONCLUIDA", iniciadaEm: "2026-12-11T12:00:00Z", concluidaEm: "2026-12-11T13:00:00Z" } }));
+    const hora = (rotulo: string) => $<HTMLInputElement>(`input[aria-label="${rotulo} — hora"]`);
+    await digitar(hora("Data e hora de início"), "");
+    await digitar(hora("Data e hora de conclusão"), "");
+    await digitar(hora("Data e hora de conclusão"), "11:00");
+    await clicar($("[data-salvar-atividade]"));
+    expect(texto("[data-erro-editar-atividade]")).toBe("Início: informe um horário válido (hh:mm).");
+    expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+    await digitar(hora("Data e hora de início"), "09:00");
+    await digitar($(`input[aria-label="Data/hora do agendamento — data"]`), "");
+    await clicar($("[data-salvar-atividade]"));
+    expect(texto("[data-erro-editar-atividade]")).toBe("Informe a data e a hora do agendamento.");
+    expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+  });
+
+  it("sair com alterações pergunta; sem alterações, sai direto", async () => {
+    const { EditarAtividadePagina, TrilhaEditarAtividade } = await import("@/components/os/ficha/editar-atividade");
+    const { Avisos } = await import("@/components/ui/avisos");
+    const voltou = vi.fn();
+    await montar(createElement("div", null, createElement(Avisos), createElement(TrilhaEditarAtividade, { onVoltar: voltou }), createElement(EditarAtividadePagina, { osId: "os1", atividade: ATIVIDADE, onSalvo: () => {} })));
+    await clicar($("[data-voltar-geral]"));
+    expect(voltou).toHaveBeenCalledTimes(1);
+    await digitar($(`textarea[aria-label="Observação da atividade"]`), "Levar escada");
+    await clicar($("[data-voltar-geral]"));
+    expect(voltou).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("[role=alertdialog], [role=dialog]")?.textContent).toContain("Descartar");
+  });
+
   it("Situação e Classificação lado a lado; trocar a classificação vai no salvar; o pé mostra o Visualizado em", async () => {
     respostas["GET /api/classificacoes-atividade"] = { status: 200, corpo: [{ id: "c1", nome: "Instalação" }, { id: "c2", nome: "Manutenção" }] };
     respostas["PUT /api/ordens/os1/atividades/at1"] = { status: 200, corpo: {} };
