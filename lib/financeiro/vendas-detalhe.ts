@@ -34,7 +34,7 @@ export const SUB_ITENS: Record<TipoItem, string> = {
 export const URL_ITENS_VENDIDOS = "/financeiro/relatorios/vendas-itens";
 export const API_ITENS_VENDIDOS = "/api/financeiro/relatorios/vendas-itens";
 export const AJUDA_SITUACAO =
-  "Recebido: as baixas, com juros e multa, menos desconto e tarifa. Em aberto: o que falta receber. Vencido: a parte do em aberto que venceu antes de hoje. A conta parcelada soma as parcelas.";
+  "Recebido: as baixas, com juros e multa, menos desconto e tarifa. Em aberto: o que falta receber. Vencido: a parte do em aberto que venceu antes de hoje, sem a previsão de contrato ainda não cobrada. A conta parcelada soma as parcelas.";
 export const AJUDA_ITENS =
   "Os itens da fatura; sem fatura, os do orçamento ou do contrato. O valor da venda se reparte pelos itens na proporção de cada um, então a soma dos itens é o valor vendido.";
 
