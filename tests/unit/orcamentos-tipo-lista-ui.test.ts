@@ -34,13 +34,13 @@ const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await 
 const TIPOS = [{ value: "COMUM", label: "Orçamento" }, { value: "PROPOSTA_CONTRATO", label: "Proposta de Contrato" }];
 const CHIPS = [{ param: "situacoes", rotulo: "Situações", opcoes: [{ value: "APROVADO", label: "Aprovado" }] }];
 
-async function montar(tipos: { value: string; label: string }[]) {
+async function montar(tipos: { value: string; label: string }[], props: object = {}) {
   const { ListaUrl } = await import("@/components/listagem/lista-url");
   const { TopoListaOrcamentos } = await import("@/components/orcamento/topo-lista-orcamentos");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => {
     root!.render(createElement(ListaUrl, { chave: "orcamentos", paramBusca: "busca", qAtual: "", lembrarFiltros: false,
-      children: createElement(TopoListaOrcamentos, { total: 3, podeCriar: true, tipos, chips: CHIPS, diasVencendo: null } as any) }));
+      children: createElement(TopoListaOrcamentos, { total: 3, podeCriar: true, tipos, chips: CHIPS, diasVencendo: null, ...props } as any) }));
   });
   await esperar();
   await clicar($("[data-mais-filtros]"));
@@ -72,5 +72,39 @@ describe("CO-21: o Tipo só com proposta de contrato", () => {
     expect(p).toContain("tiposDaListaOrcamentos(empresaId)");
     expect(p).toContain('...(tipos.length ? [{ id: "tipo", titulo: "Tipo"');
     expect(p).toContain("tipos={tipos}");
+  });
+});
+
+describe("Nova venda só para quem aprova: a venda já nasce aprovada", () => {
+  const rotulos = () => $$("a").map((a) => a.textContent?.trim().replace(/(.)Novo$/, "$1")).filter((t) => t?.startsWith("Nov"));
+  it("com Aprovar: as duas vendas e o orçamento", async () => {
+    await montar([], { podeVender: true });
+    expect(rotulos()).toEqual(expect.arrayContaining(["Nova venda de produto", "Nova venda de serviço", "Novo orçamento"]));
+  });
+  it("sem Aprovar: só Novo orçamento, no botão principal", async () => {
+    await montar([], { podeVender: false });
+    expect(rotulos()).toEqual(["Novo orçamento"]);
+    expect($("[data-nova-venda]")).toBeNull();
+  });
+  it("no celular, onde os botões entram em Mais ações: a venda também só para quem aprova", async () => {
+    const menu = async () => {
+      await act(async () => { $(".md\\:hidden [data-mais-acoes], [data-mais-acoes]")!.click(); });
+      return $$("[role=menuitem]").map((m) => m.textContent?.trim());
+    };
+    await montar([], { podeVender: false });
+    expect((await menu()).some((r) => /Nova venda/.test(r ?? ""))).toBe(false);
+    act(() => root?.unmount()); document.body.innerHTML = "";
+    await montar([], { podeVender: true });
+    expect(await menu()).toEqual(expect.arrayContaining(["Nova venda de serviço", "Novo orçamento"]));
+  });
+  it("sem Criar: nenhum botão", async () => {
+    await montar([], { podeCriar: false, podeVender: false });
+    expect(rotulos()).toEqual([]);
+  });
+  it("as telas pedem Orçamentos › Aprovar para a venda", () => {
+    const ler = (f: string) => fs.readFileSync(path.resolve(__dirname, "../..", f), "utf8");
+    expect(ler("app/(dashboard)/orcamentos/page.tsx")).toContain('podeCriar && pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role)');
+    expect(ler("app/(dashboard)/orcamentos/page.tsx")).toContain('sp.negociacao === "VENDA" && podeVender');
+    expect(ler("app/(dashboard)/financeiro/page.tsx")).toContain('podeVer("orcamentos", "criar") && podeVer("orcamentos", "aprovar")');
   });
 });
