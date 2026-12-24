@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, Copy, FilePlus2 } from "lucide-react";
 import { LABELS_FORMA_PAGAMENTO, cn } from "@/lib/utils";
+import { avisoVencimentoSemBanco } from "@/lib/financeiro/vencimento-banco";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
@@ -851,6 +852,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             )}
             <FormField label={parcelado || repetir ? "1º vencimento" : "Vencimento"} name="dataVencimento" valor={vencimento} required={!legado.vencimento} {...destaque("dataVencimento")}>
               <InputData value={vencimento} onChange={(v) => setF((x) => ({ ...x, vencimento: v, diaCobranca: "" }))} aria-label={parcelado || repetir ? "Primeiro vencimento" : "Vencimento"} />
+              {tipo === "despesa" && avisoVencimentoSemBanco(vencimento) && <p className="mt-1 text-xs text-ink-muted" data-vencimento-sem-banco>{avisoVencimentoSemBanco(vencimento)}</p>}
             </FormField>
             {aoLadoDoVencimento}
             {parcelado && (
