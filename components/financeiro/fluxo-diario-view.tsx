@@ -28,6 +28,8 @@ export interface FluxoDiarioViewProps {
   dias: DiaFluxo[];
   totais: TotaisFluxo;
   saldoAnterior: number;
+  /** O das contas que começam no período (FluxoDiario) */
+  saldoInicial: number;
   saldoFinal: number;
   vazio: boolean;
   /** As contas ativas (o seletor) e as escolhidas (ids e "branco") */

@@ -179,6 +179,10 @@ describe("F4: a tela no lugar das abas", () => {
     expect(ler("app/(dashboard)/financeiro/fluxo-caixa/imprimir/page.tsx")).toMatch(/pode\(u\.permissoes, "financeiro", "fluxoCaixa", u\.role\)/);
   });
 
+  it("a página entrega à tela o saldo anterior, o inicial e o final do servidor", () => {
+    for (const c of ["saldoAnterior", "saldoInicial", "saldoFinal"]) expect(pagina).toContain(`${c}={f.${c}}`);
+  });
+
   it("as abas Previsto e Realizado saíram (e as peças só delas)", () => {
     expect(pagina).not.toMatch(/AbasLink|ABAS_FLUXO|Previsto no mês|AJUDA_REALIZADO/);
     expect(existsSync(path.resolve(__dirname, "../../components/financeiro/fluxo-periodo.tsx"))).toBe(false);
