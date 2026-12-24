@@ -17,9 +17,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | #2341, já na master |
 | AW | 11, com os 8 do AV, e quatro consertos | `claude/pacote-fila-24-12-aw`, igual a `claude/soma-aw` | `48a743302` | #2341, já na master |
 | AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | `c18bde918` | #2345, já na master |
-| AY | 1 (#2347), dois consertos e a CI | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, sobre a master | a ponta do ramo | PR próprio |
+| AY | 2 (#2347 e #2348), dois consertos e a CI | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** vai para o AY enquanto o PR dele não abrir, e depois para o AZ.
+- **O que chegar agora:** vai para o AZ, com os PRs de Paridade com o Conta Azul.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -180,10 +180,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### AY
 
-- **PRs:** #2347 (CI com as regras de memória da Vercel e lint de verdade). O #2346 entrou direto na master. Sem SQL.
+- **PRs:** #2347 (CI com as regras de memória da Vercel e lint de verdade) e #2348 (cinco frases do termo aditivo, do desconto e da glosa). O #2346 entrou direto na master. Sem SQL.
 - **Consertos achados na conferência do AX** (`claude/soma-ax-correcoes`, `6e5dbbb1e`): número de contrato repetido por duas pessoas salvando juntas vira aviso no campo Número; o Valor contratado do quadro Execução não cai mais com glosa ou retenção antes da nota. Tipos dos arquivos mexidos, 6 testes sem banco e 38 com banco verdes. Falta ver os dois em tela.
 - **CI:** os oito grupos de teste divididos de novo pelo tempo medido, e o limite de cada um sobe de 20 para 30 minutos. Os mesmos 3.056 arquivos, nenhum pulado (`docs/ci-tempo.md`). A primeira rodada do PR confirma.
-- **Falta entrar:** os PRs de Paridade com o Conta Azul. O que não chegar a tempo fica para o pacote seguinte.
+- **Ficou para o AZ:** a Paridade com o Conta Azul, que não abriu PR até as 18h55.
 
 ## Arquivos de SQL
 
