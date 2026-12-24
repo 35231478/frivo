@@ -48,6 +48,9 @@ const abrir = async (tela = TELA()) => { const { ComissoesClient } = await impor
 const ALCANCE = "POST /api/comissoes/regras/alcance";
 const gravou = () => chamadas.filter((c) => /regras(\/r1)?$/.test(c.url));
 
+/** A tela manda junto o que leu ao abrir (`antes`), para o servidor conferir a mudança de outra pessoa */
+const semAntes = ({ antes: _lido, ...corpo }: any) => corpo;
+
 describe("D3: a regra do técnico avisa antes de pegar serviço já feito", () => {
   const nova = async (papel: string) => { await clicar($("[data-nova-regra]")); await escolher($("[data-campo-papel]"), papel); await digitar($("[data-campo-valor]"), "5"); await clicar($("[data-salvar-regra]")); };
   it("com OS já atendidas: pergunta com o número; Voltar não grava, confirmar grava", async () => {
@@ -120,7 +123,7 @@ describe("Pagamento das comissões", () => {
     await clicar($("[data-voltar-ao-padrao]"));
     expect(chamadas).toHaveLength(0);
     await clicar(salvar());
-    expect(chamadas[0].corpo).toEqual({ quando: "RECEBIMENTO", liquidaImpostos: false, vencimentoTipo: "DIA_UTIL", vencimentoDia: 5, executorQuando: "CONCLUSAO_OS", tiposRetorno: ["t2"], renovacaoGera: false, retornoDias: 30 });
+    expect(semAntes(chamadas[0].corpo)).toEqual({ quando: "RECEBIMENTO", liquidaImpostos: false, vencimentoTipo: "DIA_UTIL", vencimentoDia: 5, executorQuando: "CONCLUSAO_OS", tiposRetorno: ["t2"], renovacaoGera: false, retornoDias: 30 });
   });
 });
 
@@ -133,7 +136,7 @@ describe("D15: a folha e a admissão", () => {
     await montar(createElement(ConfigurarLancamentoFolha, { inicial, padrao, encargos: [], simples: true }));
     await clicar($("[data-voltar-ao-padrao]"));
     await clicar($("[data-salvar-config-folha]"));
-    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toEqual(JSON.parse(JSON.stringify(padrao)));
+    expect(semAntes(chamadas.find((c) => c.metodo === "PUT")!.corpo)).toEqual(JSON.parse(JSON.stringify(padrao)));
   });
   it("Admissão: prazos e documentos voltam; o contrato e as orientações ficam", async () => {
     const gravada = { contratoModelo: "Texto da empresa", orientacoes: "Exame", documentos: [], validadeDias: 30, experienciaDias: 0, experienciaProrrogacaoDias: 10, camposDesconhecidos: [] };
@@ -143,7 +146,7 @@ describe("D15: a folha e a admissão", () => {
     await clicar($("[data-voltar-ao-padrao]"));
     await clicar($("[data-salvar-config]"));
     const { DOCUMENTOS_PADRAO } = await import("@/lib/admissao/admissao");
-    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toEqual({ contratoModelo: "Texto da empresa", orientacoes: "Exame", documentos: DOCUMENTOS_PADRAO, validadeDias: 7, experienciaDias: 45, experienciaProrrogacaoDias: 45 });
+    expect(semAntes(chamadas.find((c) => c.metodo === "PUT")!.corpo)).toEqual({ contratoModelo: "Texto da empresa", orientacoes: "Exame", documentos: DOCUMENTOS_PADRAO, validadeDias: 7, experienciaDias: 45, experienciaProrrogacaoDias: 45 });
   });
 });
 
