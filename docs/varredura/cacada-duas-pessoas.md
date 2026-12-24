@@ -26,10 +26,10 @@ Continua a docs/varredura/cacada-mesmo-cadastro.md, que deixou as configuraçõe
 
 ## Conferido nas telas de verdade
 
-- Uma pessoa sozinha mudou e salvou, campo por campo, 21 configurações e 20 cadastros: nenhuma pergunta falsa.
+- Uma pessoa sozinha mudou e salvou, campo por campo, 22 configurações e 21 cadastros: nenhuma pergunta falsa.
 - Com duas pessoas em campos diferentes, as duas mudanças ficaram em todas as telas medidas.
 - Com as duas no mesmo campo, a pergunta sai em 1440 e 390. "Voltar" não grava e "Salvar mesmo assim" grava.
-- DRE, Visão de caixa, Comissões, Checklist de veículo e WhatsApp foram conferidos só pelos testes, sem passar pela tela.
+- Conferidos só pelos testes, sem passar pela tela: DRE, Visão de caixa, Comissões, Checklist de veículo, WhatsApp, Conta financeira, Modelo de documento e Centro de custo.
 
 ## Fica como está
 
