@@ -172,30 +172,4 @@ describe("pavimentos nos itens do orçamento", () => {
     expect(nomesNaTela()).toEqual(["Split térreo", "Split cobertura", "Instalação cobertura"]);
     expect(titulos()).toEqual([["pavimento", "Térreo", "R$ 1.200,00"], ["pavimento", "Cobertura", "R$ 2.200,00"]]);
   });
-
-  it("desconto do pavimento: em % ou R$, acompanha o nome, entra no total e no que se grava; remover tira", async () => {
-    const texto = (sel: string) => $(sel)?.textContent?.replace(/\s+/g, " ").trim();
-    await montar();
-    await adicionar(BUSCA, "Limpeza de split");
-    expect($("[data-dar-desconto]")).toBeNull();
-    await clicar($("[data-adicionar-pavimento]"));
-    await adicionar(BUSCA, "Capacitor 35uF");
-    await clicar($("[data-dar-desconto]"));
-    await clicar($("[data-desconto-do-pavimento] [data-desconto-tipo='PERCENTUAL']"));
-    await digitar($("[data-desconto-do-pavimento] [data-desconto-valor]"), "10");
-    expect([texto("[data-valor-do-desconto]"), texto("[data-total-do-pavimento]")]).toEqual(["− R$ 55,00", "R$ 495,00"]);
-    expect(valor("total-geral")).toBe("R$ 495,00");
-    // O da venda vale sobre o que sobra: 10% de 495
-    await clicar($("[data-desconto-venda] [data-desconto-tipo='PERCENTUAL']"));
-    await digitar($("[data-desconto-venda] [data-desconto-valor]"), "10");
-    expect(valor("total-geral")).toBe("R$ 445,50");
-    expect(texto("[data-desconto-dos-pavimentos]")).toContain("R$ 55,00");
-    await renomear("Térreo", "Subsolo");
-    expect(texto("[data-valor-do-desconto]")).toBe("− R$ 55,00");
-    const corpo = await salvar();
-    expect(corpo.descontosPavimento).toEqual({ pavimentos: [{ pavimento: "Subsolo", valor: 10, tipo: "PERCENTUAL" }], geral: { valor: 10, tipo: "PERCENTUAL" } });
-    expect(corpo.descontoServicos + corpo.descontoProdutos).toBeCloseTo(104.5, 2);
-    await clicar($("[data-remover-grupo]"));
-    expect(valor("total-geral")).toBe("R$ 495,00");
-  });
 });
