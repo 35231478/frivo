@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { trocarVendedorSchema } from "@/lib/comissoes/regras";
 import { trocarVendedor } from "@/lib/comissoes/servidor";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -11,6 +11,9 @@ import { escopoBarra } from "@/lib/escopo/proprios-server";
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("orcamentos", "trocarVendedor");
   if (guard.erro) return guard.resposta;
+  // "Trocar vendedor" fica fora do módulo no catálogo (a OS também a usa); a PROPOSTA, não: desligado, ninguém mexe nela
+  const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "orcamentos");
+  if (semModulo) return semModulo;
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
