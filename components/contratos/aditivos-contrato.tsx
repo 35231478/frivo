@@ -19,6 +19,7 @@ import { toast } from "@/components/ui/avisos";
 import { mudaPrazo, mudaValor, MOVIMENTOS, nomeNoTermo, numeroSugerido, oQueFaltaNoContrato, TIPOS_ADITIVO, variacao, type AditivoParaVer, type EquipamentoDoTermo, type Movimento } from "@/lib/contratos/aditivos";
 import { hrefAcaoDaFicha } from "@/lib/contratos/acoes-linha";
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+import { semAcento } from "@/lib/listagem";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 
 interface ContratoDoTermo { id: string; clienteId: string; dataFim: string | null; valorMensal: number | null }
@@ -170,8 +171,8 @@ function EquipamentosDoTermo({ clienteId, valor, onChange, erro }: { clienteId: 
     }).catch(() => {});
     return () => { vale = false; };
   }, [clienteId]);
-  const termo = busca.trim().toLowerCase();
-  const achados = termo ? todos.filter((e) => e.nome.toLowerCase().includes(termo) && !valor.some((x) => x.equipamentoId === e.id)) : [];
+  const termo = semAcento(busca);
+  const achados = termo ? todos.filter((e) => semAcento(e.nome).includes(termo) && !valor.some((x) => x.equipamentoId === e.id)) : [];
   const incluir = (e: { id: string; nome: string }, movimento: Movimento) => { onChange([...valor, { equipamentoId: e.id, nome: e.nome, movimento }]); setBusca(""); };
   if (!todos.length && !valor.length) return null;
   return (
