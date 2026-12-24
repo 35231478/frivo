@@ -119,6 +119,8 @@ export function AbaPendentes({ conta, pares: recebidos, resumo: recebido, aviso,
   const [editando, setEditando] = useState<CandidatoFrivo | null>(null);
   const [completando, setCompletando] = useState<LinhaBanco | null>(null);
   const [editarLote, setEditarLote] = useState(false);
+  // A mesma lista em todo desenho: uma nova faria todas as linhas serem redesenhadas
+  const outras = useMemo(() => contas.filter((c) => c.id !== conta.id && c.ativo), [contas, conta.id]);
   // Só o que a pessoa mexeu; o resto é o rascunho inicial (a descrição do banco e a sugestão)
   const [rascunhos, setRascunhos] = useState<Record<string, RascunhoLinha>>({});
   const [lote, setLote] = useState<"" | "conciliar" | "arquivar">("");
@@ -130,7 +132,8 @@ export function AbaPendentes({ conta, pares: recebidos, resumo: recebido, aviso,
   // Os primeiros já na abertura; os demais entram sozinhos em seguida (marcar todos e os contadores valem para todos)
   const desenhar = useAosPoucos(visiveis.length);
 
-  const iniciais = useMemo(() => new Map(pares.map((p) => [p.linha.id, rascunhoInicial(p.linha, sugestoes[p.linha.id])])), [pares, sugestoes]);
+  // De tudo que o servidor mandou: a linha que sai da tela não troca o rascunho das outras (só ela é redesenhada)
+  const iniciais = useMemo(() => new Map(recebidos.map((p) => [p.linha.id, rascunhoInicial(p.linha, sugestoes[p.linha.id])])), [recebidos, sugestoes]);
   const mudarRascunho = useCallback((id: string, m: Partial<RascunhoLinha>) => setRascunhos((r) => ({ ...r, [id]: { ...(r[id] ?? iniciais.get(id)!), ...m } })), [iniciais]);
   const alternar = useCallback((id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
   const desvincular = useCallback((id: string) => setDispensados((d) => new Set(d).add(id)), []);
@@ -163,7 +166,6 @@ export function AbaPendentes({ conta, pares: recebidos, resumo: recebido, aviso,
     { chave: "RECEBIMENTOS", rotulo: "Recebimentos", n: resumo.recebimentos, cor: "text-ok-texto" },
     { chave: "PAGAMENTOS", rotulo: "Pagamentos", n: resumo.pagamentos, cor: "text-atrasado" },
   ];
-  const outras = contas.filter((c) => c.id !== conta.id && c.ativo);
   // O par que vale na tela: o encontrado, se ninguém desvinculou
   const parDe = (p: ParTela) => (p.par && !dispensados.has(p.linha.id) ? p.par : null);
   const marcados = visiveis.filter((p) => sel.has(p.linha.id));
