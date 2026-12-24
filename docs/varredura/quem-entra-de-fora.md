@@ -32,7 +32,7 @@ O Frivo não tem portal do parceiro. Quem é de fora entra como técnico e vê s
 | Chamado pelo QR Code | não se aplica | ok | ok | ok | um envio |
 
 - O segundo envio era recusado pelo servidor: nada foi gravado em dobro.
-- Nenhuma página mostrou custo, margem ou anotação interna. Nenhuma rola para o lado em 390.
+- Das 108 páginas abertas, nenhuma mostrou custo, margem ou anotação do cadastro (cliente, local, equipamento, conta). Nenhuma rola para o lado em 390.
 - Prévia do WhatsApp com a empresa certa. Faltava nos planos do contrato.
 - O aviso de link vencido ou cancelado não dizia de qual empresa era.
 - O cliente não conseguia ampliar a página com os dedos.
@@ -46,6 +46,6 @@ Não existem no Frivo: página pública para assinar o contrato (só os planos) 
 3. Assinatura do contrato por link e página para parar de receber: não existem.
 4. Boleto pago ou cancelado diz "Este boleto não vale mais. Peça um novo a quem cobrou.", sem a empresa e também para quem já pagou. Os boletos não foram tocados.
 5. O relatório e a confirmação do serviço mostram o endereço IP de quem confirmou.
-6. As Observações da OS aparecem para o cliente no relatório.
+6. As observações da OS, da atividade e do relatório do técnico aparecem para o cliente. A equipe precisa saber disso ao escrever.
 7. O contador não recebe aviso quando o mês já enviado é reaberto.
 8. O contador removido e convidado de novo entra com a senha antiga.
