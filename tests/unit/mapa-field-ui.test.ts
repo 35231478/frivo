@@ -11,6 +11,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
+import { readFileSync } from "node:fs";
 import { createRoot, type Root } from "react-dom/client";
 import { MESMO_LUGAR_PX, agrupar } from "@/lib/mapa/agrupar";
 import type { RespostaMapa, TecnicoNoMapa } from "@/lib/tecnico/posicao";
@@ -93,6 +94,12 @@ describe("agrupamento por região (regra pura)", () => {
 });
 
 describe("Mapa no padrão do Field", () => {
+  it("o zoom fica embaixo à direita, um só", () => {
+    const fonte = readFileSync("components/mapa/mapa-leaflet.tsx", "utf8");
+    expect(fonte).toContain("zoomControl={false}");
+    expect(fonte.match(/<ZoomControl position="bottomright"/g)).toHaveLength(1);
+  });
+
   it("as atividades do dia viram pinos na cor da situação; sem coordenadas vão para a lista (nada some)", async () => {
     await abrir();
     expect(mapa().getAttribute("data-pinos")).toBe("1:AGENDADA,2:IMPEDIDA");

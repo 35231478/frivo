@@ -177,6 +177,15 @@ export function msgOsReagendada(a: AtividadeResumo & { antes?: Date | string | n
   };
 }
 
+/** O cliente ou o local da OS mudou: o endereço que o técnico tinha não vale mais */
+export function msgOsOutroLocal(a: AtividadeResumo & { local?: string | null }): MensagemPush {
+  return {
+    titulo: `Endereço alterado: ${a.osNumero}`,
+    corpo: juntar(a.cliente, a.local ?? null, quandoBR(a.quando, !a.soDia)),
+    url: urlAppAtividade(a.atividadeId), tag: `atividade-${a.atividadeId}`, acao: "Abrir OS",
+  };
+}
+
 export function msgOsCancelada(a: { osNumero: string; cliente?: string | null; atividadeId: string; motivo?: string | null }): MensagemPush {
   return {
     titulo: `OS cancelada: ${a.osNumero}`,

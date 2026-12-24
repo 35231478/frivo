@@ -27,6 +27,8 @@ interface Def {
   partes?: readonly string[];
   /** Ids sem chave estrangeira no banco */
   soltos?: readonly (readonly [modelo: string, campo: string, lista?: boolean])[];
+  /** Usos contados de outro jeito: a ligação sai de `partes` e entra aqui (cada registro conta uma vez) */
+  usos?: readonly ConsultaVinculo[];
   /** Usos que dependem do conteúdo (ex.: o evento de envio, e não o de criação) */
   extras?: readonly ConsultaVinculo[];
   nome: (r: Linha) => string;
@@ -37,6 +39,12 @@ interface Def {
   /** O que a exclusão desfaz junto, para a pergunta (null = nada) */
   leva?: (r: Linha, tx: Tx) => Promise<string | null>;
 }
+
+/** A OS gerada pelo orçamento tem duas ligações com ele, e a fatura uma por item: na tela, uma OS e uma fatura */
+const USOS_DO_ORCAMENTO: readonly ConsultaVinculo[] = [
+  { modelo: "OrdemServico", where: (id) => ({ orcamentoOrigemId: id, orcamentos: { none: { orcamentoId: id } } }) },
+  { modelo: "Medicao", where: (id) => ({ itens: { some: { orcamentoId: id } } }) },
+];
 
 const texto = (campo: string) => (r: Linha) => String(r[campo] ?? "");
 
@@ -70,8 +78,8 @@ const DEFS: Record<TipoExcluivel, Def> = {
     },
   },
   orcamento: {
-    modelo: "Orcamento", tabela: "orcamentos", nome: texto("codigo"),
-    partes: ["OrcamentoAnexo", "OrcamentoIaDocumento", "OrcamentoIaMensagem", "OrcamentoIaItem", "OrcamentoIaAjuste", "OrcamentoEvento", "OrcamentoVersao",
+    modelo: "Orcamento", tabela: "orcamentos", nome: texto("codigo"), usos: USOS_DO_ORCAMENTO,
+    partes: ["OrdemServico.orcamentoOrigemId", "MedicaoItem", "OrcamentoAnexo", "OrcamentoIaDocumento", "OrcamentoIaMensagem", "OrcamentoIaItem", "OrcamentoIaAjuste", "OrcamentoEvento", "OrcamentoVersao",
       "OrcamentoServico", "OrcamentoProduto", "OrcamentoDespesa", "OrcamentoMaterial", "OrcamentoMarcadorVinculo"],
     soltos: [["PedidoClienteLembrete", "orcamentoId"]],
     // Como no Conta Azul, o enviado, o visualizado, o recusado e o cancelado saem. O aprovado tem o aceite do cliente: fica
@@ -166,7 +174,7 @@ const juntar = (p: string[]) => (p.length <= 1 ? p.join("") : `${p.slice(0, -1).
 /** Consultas de uso do tipo (o teste confere que nenhuma tabela nova fica de fora) */
 export const consultasDoTipo = (tipo: TipoExcluivel): ConsultaVinculo[] => {
   const d = DEFS[tipo];
-  return [...consultasPara(d.modelo, d.partes, d.soltos), ...(d.extras ?? [])];
+  return [...consultasPara(d.modelo, d.partes, d.soltos), ...(d.usos ?? []), ...(d.extras ?? [])];
 };
 
 async function motivoParaNao(tipo: TipoExcluivel, r: Linha, tx: Tx, ator: AtorExclusao): Promise<string | null> {
