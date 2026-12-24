@@ -44,6 +44,7 @@ import { cobrancaLigada } from "@/lib/assinatura/ligada";
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { AvisoAssinatura } from "@/components/assinatura/aviso-assinatura";
 import { AtalhosTeclado } from "@/components/layout/atalhos-teclado";
+import { ColarValor } from "@/components/ui/colar-valor";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Sem sessão válida (inclusive usuário inativado): limpa o cookie e vai para o login, que volta a este endereço
@@ -126,6 +127,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           {/* N + letra cria (o menu Novo) e "?" lista os atalhos: só no painel, não no app do técnico */}
           <AtalhosTeclado />
           <RegistrarAcesso />
+          <ColarValor />
           <SplashScreen />
           {/* iPhone instalado: a barra de status é translúcida e o relógio é sempre branco; sobre o cabeçalho branco ele
               sumia. A faixa na cor do Frivo fica por cima de tudo, só na altura da área segura (0 fora do iPhone) */}
