@@ -63,3 +63,6 @@ export function seloComAprovacao<T extends { chave: string; label: string; class
   if (!s || (s === "APROVADA" && (sv.chave === "AGENDADO" || sv.chave === "PARCIAL"))) return sv;
   return { ...sv, label: ROTULO_APROVACAO[s], classe: CLASSE_APROVACAO[s] };
 }
+
+/** O que ainda falta pagar: só aí há o que aprovar */
+export const STATUS_A_APROVAR = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] as const;
