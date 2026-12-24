@@ -24,7 +24,7 @@ import { urlDoAtalho, type PeriodoTela } from "@/lib/periodo";
 
 /**
  * As colunas da lista de notas, na ordem do Conta Azul: Emissão, Fornecedor, Série-NF, Valor, Nota fiscal (PDF e XML) e
- * Situação. As outras o usuário liga e reordena no menu "Colunas" (a preferência é dele, em todas as telas iguais).
+ * Status. As outras o usuário liga e reordena no menu "Colunas" (a preferência é dele, em todas as telas iguais).
  */
 export const COLUNAS_NOTAS: ColunaPro[] = [
   { id: "emissao", titulo: "Emissão", largura: 104 },
@@ -32,7 +32,7 @@ export const COLUNAS_NOTAS: ColunaPro[] = [
   { id: "nf", titulo: "Série-NF", largura: 130, obrigatoria: true },
   { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
   { id: "arquivo", titulo: "Nota fiscal", largura: 110 },
-  { id: "situacao", titulo: "Situação", largura: 190, obrigatoria: true },
+  { id: "situacao", titulo: "Status", largura: 190, obrigatoria: true },
   { id: "chave", titulo: "Chave de acesso", largura: 230, oculta: true },
   { id: "cnpj", titulo: "CNPJ do fornecedor", largura: 156, oculta: true },
   { id: "entrada", titulo: "Entrada", largura: 104, oculta: true },

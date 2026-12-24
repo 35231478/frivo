@@ -97,7 +97,7 @@ describe("Compras: a tabela", () => {
     await montar();
     const t = $("[data-tabela-pedidos]")!;
     const cab = [...t.querySelectorAll("thead th")].map(txt).filter(Boolean);
-    expect(cab).toEqual(["Selecionar a página", "Nº do pedido", "Compra", "Previsão", "Nº da NF", "Fornecedor", "Tipo", "Valor (R$)", "Tipo de movimento", "Enviar", "Ações"]);
+    expect(cab).toEqual(["Selecionar a página", "Nº do pedido", "Data da compra", "Previsão", "Nº da NF", "Fornecedor", "Tipo", "Valor (R$)", "Tipo de movimento", "Enviar", "Ações"]);
     expect([...t.querySelectorAll("tbody tr")].map((r) => r.getAttribute("data-recorrente") ?? r.getAttribute("data-linha"))).toEqual(["r1", "c1", "c2"]);
     expect(txt($("[data-linha='c1'] [data-valor]"))).toBe("1.234,50");
     expect(txt($("[data-linha='c2'] [data-notas]"))).toBe("4571");
