@@ -15,7 +15,7 @@ export async function execucaoParaVer(empresaId: string, c: Contrato, porAno: re
   if (!(await contratoPublico(empresaId, c.id, c.cliente))) return null;
   const contas = await prisma.contaReceber.findMany({
     where: { empresaId, contratoId: c.id, excluidaEm: null, refAno: { not: null }, refMes: { not: null } },
-    select: { refAno: true, refMes: true, status: true, valor: true, medicao: { select: { status: true, valorLiquido: true, valorRetencoes: true, descontoValor: true } } },
+    select: { refAno: true, refMes: true, status: true, valor: true, medicao: { select: { status: true, valorLiquido: true, valorRetencoes: true, valorTotal: true } } },
   });
   const faturadas = contas.filter((x) => x.status !== "PREVISTO" && x.status !== "CANCELADO");
   const chaves = new Set(faturadas.map((x) => `${x.refAno}-${x.refMes}`));
@@ -27,9 +27,10 @@ export async function execucaoParaVer(empresaId: string, c: Contrato, porAno: re
     // O que já foi faturado e ainda não entrou (a previsão não é conta a receber do órgão)
     aReceber: Math.max(0, porAno.reduce((s, a) => s + a.aReceber, 0) - abertas),
     // A mesma competência pode ter a conta cancelada e a que valeu depois: vale a viva
+    // O desconto é o que o total tem a menos que os itens: em R$ ou em %, a mesma conta da glosa na fatura
     parcelas: contas.filter((x) => x.status !== "CANCELADO" || !chaves.has(`${x.refAno}-${x.refMes}`)).map((x) => ({
       ano: x.refAno!, mes: x.refMes!, status: x.status, valor: Number(x.valor),
-      fatura: x.medicao && x.medicao.status !== "CANCELADA" ? { liquido: Number(x.medicao.valorLiquido), retencoes: Number(x.medicao.valorRetencoes), desconto: Number(x.medicao.descontoValor) } : null,
+      fatura: x.medicao && x.medicao.status !== "CANCELADA" ? { liquido: Number(x.medicao.valorLiquido), retencoes: Number(x.medicao.valorRetencoes), desconto: Math.max(0, Number(x.medicao.valorTotal) - Number(x.medicao.valorLiquido)) } : null,
     })),
   }), c.valorGlobal == null ? null : Number(c.valorGlobal));
 }

@@ -105,6 +105,36 @@ describe.skipIf(!URL_PG)("empenhos do contrato público (PostgreSQL real)", () =
     expect((await chamar("contratos/[id]/empenhos/[empenhoId]", "DELETE", { id: "pub1", empenhoId: novo })).status).toBe(200);
   });
 
+  it("empenho só com fatura cancelada se exclui; o número corrigido vai para a fatura sem nota", async () => {
+    const novo = async (numero: string) => (await chamar("contratos/[id]/empenhos", "POST", { id: "pub2" }, form({ numero }))).json.id as string;
+    const errado = await novo("2027NE00077"), cancelada = await fatura("pub2", "pub"), mantem = await fatura("pub2", "pub", { pcNumero: "OF 9/2027" }), sem = await fatura("pub2", "pub");
+    for (const m of [cancelada, mantem, sem]) await chamar("medicoes/[id]/empenho", "PUT", { id: m }, { empenhoId: errado });
+    expect((await chamar("contratos/[id]/empenhos/[empenhoId]", "PUT", { id: "pub2", empenhoId: errado }, form({ numero: "2027NE000777" }))).status).toBe(200);
+    expect(await ler(sem)).toMatchObject({ pcNumero: "2027NE000777" });
+    expect(await ler(mantem)).toMatchObject({ pcNumero: "OF 9/2027" });
+    for (const m of [mantem, sem]) await chamar("medicoes/[id]/empenho", "PUT", { id: m }, { empenhoId: null });
+    await prisma.medicao.update({ where: { id: cancelada }, data: { status: "CANCELADA" } });
+    expect((await chamar("contratos/[id]/empenhos/[empenhoId]", "DELETE", { id: "pub2", empenhoId: errado })).status).toBe(200);
+    expect(await ler(cancelada)).toMatchObject({ status: "CANCELADA", empenhoId: null });
+  });
+
+  it("glosa dada em %: a mesma na fatura e no quadro Execução do contrato", async () => {
+    const { execucaoParaVer } = await import("@/lib/contratos/execucao-server");
+    const m = await fatura("pub2", "pub", { mes: 3, descontoPercent: 10, valorLiquido: 900 });
+    await prisma.contaReceber.create({ data: { empresaId: "e1", clienteId: "pub", contratoId: "pub2", medicaoId: m, numero: "CR-GL", descricao: "Mensalidade", valor: 900, status: "A_RECEBER", dataVencimento: new Date("2027-04-10T00:00:00Z"), refAno: 2027, refMes: 3 } });
+    const c = await prisma.contrato.findUnique({ where: { id: "pub2" }, include: { itens: true, cliente: { select: { orgaoPublico: true } } } });
+    expect((await server.empenhoNaFatura("e1", await prisma.medicao.findUnique({ where: { id: m } })))?.glosa).toBe(100);
+    expect(await execucaoParaVer("e1", c, [])).toMatchObject({ faturado: 900, glosa: 100 });
+  });
+
+  it("aprovar a fatura que já saiu de um empenho não volta a esperar o pedido", async () => {
+    const { situacaoDaFaturaAprovada } = await import("@/lib/pedido-cliente/server");
+    const m = await fatura("pub1", "pub", { status: "AGUARDANDO_APROVACAO" });
+    expect((await situacaoDaFaturaAprovada(m)).status).toBe("AGUARDANDO_PC");
+    await chamar("medicoes/[id]/empenho", "PUT", { id: m }, { empenhoId: id });
+    expect((await situacaoDaFaturaAprovada(m)).status).toBe("PC_RECEBIDO");
+  });
+
   it("a glosa mostra o motivo só além do desconto do contrato; gravar o motivo não mexe no empenho", async () => {
     const m = await fatura("pub2", "pub", { valorLiquido: 880, descontoValor: 120 });
     const na = async () => server.empenhoNaFatura("e1", await prisma.medicao.findUnique({ where: { id: m } }));
