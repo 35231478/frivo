@@ -238,8 +238,9 @@ describe("consultas do dashboard", () => {
       // O Gráfico de vendas: só o dia e o valor das vendas do ano (e as com imposto retido), a mesma conta da Relação de vendas
       "contaReceber.findMany", "contaReceber.findMany",
       "contrato.findMany", "documentoEmpresa.findMany", "equipamento.findMany", "pmoc.findMany", "veiculo.findMany",
-      // Os que vencem e os já pagos (D-43, documentosQuitados), os dois com recorte de datas
-      "veiculoDocumento.findMany", "veiculoDocumento.findMany",
+      // Os que vencem e os já pagos (D-43, documentosQuitados), os dois com recorte de datas. O terceiro são os seguros e
+      // licenciamentos dos veículos: sem o mais novo, não dá para saber qual já foi renovado
+      "veiculoDocumento.findMany", "veiculoDocumento.findMany", "veiculoDocumento.findMany",
     ]);
   });
 
