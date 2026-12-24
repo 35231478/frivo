@@ -337,7 +337,9 @@ middleware). O `voltar=relatorios` é navegação, não filtro: nenhuma lista o 
   - 3.01 Receita bruta, 4.01 Deduções, 4.02 Custos e 4.03 a 4.09 Despesas operacionais;
   - 3.02 Receitas financeiras e 4.10 Despesas financeiras;
   - outros 3.x Outras receitas, 4.11 e outros 4.x Outras despesas;
-  - 5.x Investimentos e financiamentos: aparecem no fim, mas fora do resultado.
+  - 5.x Investimentos e financiamentos: aparecem no fim, mas fora do resultado. Vão junto, de 3.03, o empréstimo recebido
+    (bancos, instituições e sócios), o AFAC e a integralização de capital: é dívida ou capital, não receita. A linha
+    escolhida em Configurar DRE continua valendo.
 
   Categoria sem grupo (ou lançamento sem categoria) entra em Outras receitas ou Outras despesas, pelo lado. Os
   resultados ficam entre as seções: Receita líquida, Lucro bruto, Resultado operacional e Resultado líquido.
