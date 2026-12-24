@@ -142,7 +142,7 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
     try {
       const res = await fetch(`/api/medicoes/${medicaoId}/boleto`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setFeedback({ tipo: "erro", msg: d.erro ?? "Não foi possível emitir o boleto." }); return; }
+      if (!res.ok) { setFeedback({ tipo: "erro", msg: d.erro ?? "Não foi possível emitir o boleto. Tente de novo." }); return; }
       toast(textoBoletosDaFatura(d), d.emailNaoSaiu?.length || d.emEspera?.length ? "info" : "sucesso");
       setPainel(null);
       router.refresh();
@@ -212,7 +212,7 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
       await navigator.clipboard.writeText(publicUrl());
       toast(`Link copiado. A ${doc.toLowerCase()} segue em rascunho.`);
     } catch {
-      setFeedback({ tipo: "erro", msg: "Não foi possível copiar o link." });
+      setFeedback({ tipo: "erro", msg: "Não foi possível copiar o link. Tente de novo." });
     }
   }
 

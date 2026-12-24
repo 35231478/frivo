@@ -11,9 +11,9 @@ type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "visualizar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
@@ -29,14 +29,14 @@ export async function GET(_: NextRequest, { params }: Params) {
 
 export async function POST(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
   const cliente = await prisma.cliente.findFirst({ where: { id, empresaId } });
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
   const parsed = contatoClienteSchema.safeParse(body);

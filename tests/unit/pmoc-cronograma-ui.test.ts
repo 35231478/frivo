@@ -141,7 +141,7 @@ describe("aba Cronograma: o que mostra", () => {
     respostas[`GET ${URL_CRON}`].corpo = tela({ itens: [], semCronograma: ["q1", "qC"], ordens: [], totais: { futuras: 0, passadas: 0 } });
     await abrirAba();
     expect($("[data-fora-do-cronograma]")).toBeNull();
-    expect(texto($("[data-sem-itens]"))).toBe("Nenhum item no cronograma. Crie o primeiro em “Novo item”.");
+    expect(texto($("[data-sem-itens]"))).toBe("Nenhum item no cronograma.O primeiro sai em Novo item.");
   });
 
   it("agenda diferente do cronograma: a aba avisa e o botão de reagendar ganha destaque", async () => {
@@ -156,9 +156,9 @@ describe("aba Cronograma: o que mostra", () => {
   });
 
   it("falha ao carregar: mostra o erro do servidor, sem tela em branco", async () => {
-    respostas[`GET ${URL_CRON}`] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas[`GET ${URL_CRON}`] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrirAba();
-    expect(texto($("[data-erro-cronograma]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-cronograma]"))).toBe("Sem permissão para ver o cronograma.O administrador da empresa libera o acesso em Configurações.");
   });
 });
 

@@ -24,7 +24,7 @@ export const MSG_DATA = "Informe a data da transferência.";
 export const MSG_DATA_FUTURA = "A data vai até hoje.";
 export const MSG_VALOR = "Informe um valor maior que zero.";
 export const MSG_CONTA_INATIVA = "Esta conta está inativa. Escolha uma conta ativa.";
-export const MSG_CONTA_NAO_ENCONTRADA = "Conta não encontrada.";
+export const MSG_CONTA_NAO_ENCONTRADA = "Conta não encontrada. Atualize a página.";
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 

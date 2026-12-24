@@ -111,7 +111,7 @@ export const ParConciliacao = memo(function ParConciliacao({
       : r.aba === "novo" ? await enviar(`${base}/novo-lancamento`, { descricao: r.descricao, categoriaId: r.categoriaId, contraparteId: r.contraparteId || null, centroCustoId: r.centroCustoId || null })
       : await enviar(`${base}/transferencia`, { outraContaId: r.outraContaId, descricao: r.descricao });
     setOcupado("");
-    if (!res.ok) { setErros(res.campos ?? {}); toast(res.erro ?? "Não foi possível conciliar.", "erro"); return; }
+    if (!res.ok) { setErros(res.campos ?? {}); toast(res.erro ?? "Não foi possível conciliar. Tente de novo.", "erro"); return; }
     // A conta do par ainda tem boleto valendo: o lembrete vai junto (o aviso do par some com a linha)
     const boleto = !!achado && temBoletoEmitido(achado);
     toast(boleto ? `Lançamento conciliado. ${MSG_BOLETO_AO_CONCILIAR.depois}` : "Lançamento conciliado.", boleto ? "info" : "sucesso");

@@ -13,7 +13,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const modelo = await prisma.checklistTemplate.findFirst({ where: { id, empresaId }, select: { _count: { select: { preenchidos: true } } } });
-  if (!modelo) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!modelo) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { checklistDiarioAtivo: true, checklistDiarioTemplateId: true } });
   return NextResponse.json({ bloqueio: motivoNaoInativarModeloChecklist(id, cfg), avisos: avisosInativarModeloChecklist(modelo._count.preenchidos) });
 }

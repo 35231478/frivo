@@ -16,6 +16,8 @@ import { nomeDoMes, type PreferenciasComAutomatica } from "@/lib/financeiro/conc
 import { MSG_AUTOMATICA } from "@/lib/financeiro/conciliacao-automatica";
 import { MSG_SALDO_BANCO } from "@/lib/financeiro/conciliacao-saldo";
 import type { SaldoBancoDaConta } from "@/lib/financeiro/conciliacao-saldo-server";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Janela = null | "importar" | "arquivados" | "configurar" | "saldos";
 interface Ctx { abrir: (j: Exclude<Janela, null>) => void }
@@ -196,7 +198,7 @@ function ImportarExtrato({ aberto, onFechar, conta, aoVerArquivados }: { aberto:
     try {
       const r = await fetch("/api/financeiro/conciliacao/importar", { method: "POST", body: corpo });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível importar o arquivo."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível importar o arquivo. Tente de novo."); return; }
       setFeito({ importacaoId: d.importacaoId, novos: d.novos, repetidos: d.repetidos, arquivados: d.arquivados ?? 0, conciliados: d.conciliados ?? 0, fim: d.fim });
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
@@ -257,7 +259,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
       const u = new URLSearchParams({ conta: conta.id, de: `${mes}-01`, ate: fimDoMes(mes), q });
       const r = await fetch(`/api/financeiro/conciliacao/arquivados?${u}`, { cache: "no-store" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar. Tente de novo."); return; }
       setDados(d);
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [conta.id, mes, q]);
@@ -322,7 +324,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
           <span className="text-sm text-ink-muted">{sel.size} selecionado(s)</span>
           <Button variant="outline" size="sm" onClick={() => void restaurar()} disabled={!sel.size || ocupado || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-restaurar>Restaurar</Button>
         </div>
-        {erro && <p className="text-sm text-atrasado">{erro}</p>}
+        {erro && <ErroAoCarregar compacto oque="os lançamentos arquivados" motivo={erro} onTentar={() => void carregar()} />}
         {/* Celular: um cartão por linha (data, origem, descrição, valor, situação e a caixa), como o resto do Frivo */}
         <div className="sm:hidden rounded-card border border-surface-border" data-cartoes-arquivados>
           {linhas.length > 0 && (
@@ -333,7 +335,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
           )}
           <ul className="divide-y divide-surface-border">
             {!dados ? <li className="px-3 py-6 text-center text-sm text-ink-muted">Carregando…</li>
-              : linhas.length === 0 ? <li className="px-3 py-6 text-center text-sm text-ink-muted">Nenhum lançamento arquivado neste mês.</li>
+              : linhas.length === 0 ? <li><SemResultado compacto periodo frase="Nenhum lançamento arquivado neste mês." /></li>
               : linhas.map((l) => (
                 <li key={l.id} className={cn("flex gap-3 px-3 py-2.5", sel.has(l.id) && "bg-primary-50/60")} data-arquivado={l.id}>
                   <input type="checkbox" className="mt-1" aria-label={`Selecionar ${l.descricao}`} checked={sel.has(l.id)} onChange={() => alternar(l.id)} />
@@ -363,7 +365,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
             </thead>
             <tbody>
               {!dados ? <tr><td colSpan={6} className="px-3 py-6 text-center text-ink-muted">Carregando…</td></tr>
-                : linhas.length === 0 ? <tr><td colSpan={6} className="px-3 py-6 text-center text-ink-muted" data-sem-arquivados>Nenhum lançamento arquivado neste mês.</td></tr>
+                : linhas.length === 0 ? <tr><td colSpan={6} data-sem-arquivados><SemResultado compacto periodo frase="Nenhum lançamento arquivado neste mês." /></td></tr>
                 : linhas.map((l) => (
                   <tr key={l.id} className="border-t border-surface-border" data-arquivado={l.id}>
                     <td className="px-3 py-2"><input type="checkbox" aria-label={`Selecionar ${l.descricao}`} checked={sel.has(l.id)} onChange={() => alternar(l.id)} /></td>

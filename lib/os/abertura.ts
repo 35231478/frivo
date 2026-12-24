@@ -60,11 +60,11 @@ export async function prepararExecucao(empresaId: string, exec: unknown): Promis
   if (!exec || !parsed.success || !def) return { erro: MSG_SEM_EXECUTOR };
   const tipoOsId = parsed.data.tipoOsId || null;
   const tipoOs = tipoOsId ? await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true, nome: true, prazoExecucaoDias: true } }) : null;
-  if (tipoOsId && !tipoOs) return { erro: "Tipo de OS inválido." };
+  if (tipoOsId && !tipoOs) return { erro: "Tipo de OS inválido. Escolha outro." };
   const classificacaoId = parsed.data.classificacaoId || null;
-  if (classificacaoId && !(await prisma.classificacaoAtividade.findFirst({ where: { id: classificacaoId, empresaId, ativo: true }, select: { id: true } }))) return { erro: "Classificação inválida." };
+  if (classificacaoId && !(await prisma.classificacaoAtividade.findFirst({ where: { id: classificacaoId, empresaId, ativo: true }, select: { id: true } }))) return { erro: "Classificação inválida. Atualize a página e tente de novo." };
   const lida = parsed.data.dataAgendada ? new Date(parsed.data.dataAgendada) : null;
-  if (lida && Number.isNaN(lida.getTime())) return { erro: "Data agendada inválida." };
+  if (lida && Number.isNaN(lida.getTime())) return { erro: "Data agendada inválida. Confira o campo." };
   if (lida && parsed.data.semHorario) return { erro: MSG_AGENDAR_SEM_HORARIO };
   const { dataAgendada, semHorario } = agendaDaAbertura(lida, parsed.data.semHorario);
   try {

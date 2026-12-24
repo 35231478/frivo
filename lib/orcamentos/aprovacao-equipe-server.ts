@@ -13,7 +13,7 @@ export async function registrarAprovacaoDaEquipe(
   empresaId: string, orcamentoId: string, d: AprovacaoEquipe, quem: { id: string; nome: string }, agora: Date = new Date(),
 ): Promise<ResultadoAprovacaoEquipe> {
   const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, status: true, validadeEm: true } });
-  if (!o) return { ok: false, status: 404, erro: "Orçamento não encontrado" };
+  if (!o) return { ok: false, status: 404, erro: "Orçamento não encontrado. Atualize a página." };
   if (!(PODE_APROVAR_PELA_EQUIPE as readonly string[]).includes(o.status)) {
     return { ok: false, status: 400, erro: o.status === "APROVADO" ? "Este orçamento já está aprovado." : "Este orçamento não pode mais ser aprovado." };
   }

@@ -15,5 +15,5 @@ export async function contratoDaOs(
   if (!(await temModulo(empresaId, "contratos"))) return { contratoId: undefined };
   if (!contratoId) return { contratoId: null };
   const c = await prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { id: true } });
-  return c ? { contratoId: c.id } : { erro: "Contrato inválido." };
+  return c ? { contratoId: c.id } : { erro: "Contrato inválido. Escolha outro." };
 }

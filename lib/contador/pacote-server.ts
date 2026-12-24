@@ -320,7 +320,7 @@ export async function enviarPacote(p: EnviarPacote): Promise<{ envio: EnvioPacot
   } catch (e) {
     const final = await prisma.pacoteContadorEnvio.update({
       where: { id: envio.id },
-      data: { situacao: "FALHOU", erro: e instanceof Error ? e.message : "Não foi possível montar o pacote.", concluidoEm: new Date() },
+      data: { situacao: "FALHOU", erro: e instanceof Error ? e.message : "Não foi possível montar o pacote. Tente de novo.", concluidoEm: new Date() },
       select: SELECT_TELA,
     });
     return { envio: paraTela(final) };

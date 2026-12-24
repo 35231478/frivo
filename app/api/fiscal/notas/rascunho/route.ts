@@ -28,7 +28,7 @@ export async function PUT(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const user = guard.session.user!;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Requisição inválida" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   try {
     const rascunho = await salvarRascunho({ id: user.id, empresaId: user.empresaId }, parsed.data.medicaoId, parsed.data.discriminacoes, parsed.data.emails);
     return NextResponse.json({ rascunho });
@@ -39,7 +39,7 @@ export async function DELETE(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "fiscal");
   if (guard.erro) return guard.resposta;
   const medicaoId = req.nextUrl.searchParams.get("medicaoId");
-  if (!medicaoId || medicaoId.length > 40) return NextResponse.json({ erro: "Requisição inválida" }, { status: 400 });
+  if (!medicaoId || medicaoId.length > 40) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   try {
     await descartarRascunho(guard.session.user!.empresaId, medicaoId);
     return NextResponse.json({ ok: true });

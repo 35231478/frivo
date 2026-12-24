@@ -52,7 +52,7 @@ export function filtrarPelasPilulas<T extends Classificado>(
     const nome = (v: string) => (v === SEM ? ROTULO_SEM[p] : p === "origem" ? ROTULO_ORIGEM_EXTRATO[v as OrigemLancamento]
       : p === "pessoa" ? undefined : (p === "categoria" ? nomes.categorias : p === "centro" ? nomes.centros : nomes.contas).get(v));
     for (const r of registros) for (const v of valores(r, p)) {
-      if (!opcoes.has(v)) opcoes.set(v, { valor: v, rotulo: nome(v) ?? (p === "pessoa" && r.nomePessoa ? r.nomePessoa : "Não encontrado") });
+      if (!opcoes.has(v)) opcoes.set(v, { valor: v, rotulo: nome(v) ?? (p === "pessoa" && r.nomePessoa ? r.nomePessoa : "Registro não encontrado. Atualize a página.") });
     }
     const lista = p === "origem" ? ORIGENS_EXTRATO.flatMap((x) => opcoes.get(x) ?? [])
       : [...opcoes.values()].sort((a, b) => Number(a.valor === SEM) - Number(b.valor === SEM) || a.rotulo.localeCompare(b.rotulo, "pt-BR", { sensitivity: "base" }));

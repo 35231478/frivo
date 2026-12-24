@@ -18,6 +18,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { SelectFiltro } from "@/components/listagem/listagem-ui";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 const Traco = () => <span className="text-ink-subtle">—</span>;
 
@@ -56,7 +57,7 @@ export function ViagensLista({ viagens, total, pagina, porPagina, veiculos, peri
         {limite && <p className="text-sm text-atencao-texto" data-limite-viagens>{`Limite de ${limite.toLocaleString("pt-BR")} viagens. Reduza o período.`}</p>}
         <div className="card overflow-hidden">
           <ConteudoUrl>
-            {viagens.length === 0 ? <p className="py-12 text-center text-sm text-ink-muted" data-lista-vazia>Nenhuma viagem no período.</p> : (
+            {viagens.length === 0 ? <SemResultado periodo frase="Nenhuma viagem no período." data-lista-vazia /> : (
               <>
                 <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
                   {viagens.map((v) => (

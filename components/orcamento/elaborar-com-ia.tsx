@@ -12,6 +12,7 @@ import {
   DOCUMENTO_MAX_BYTES, MIME_PDF, conferirAnuncio, resumoDocumento, type DocumentoIA,
 } from "@/lib/ia/orcamento/documentos";
 import { ROTULO_RESUMO, rotuloCitacao, type CitacaoIA, type MensagemIA, type SegmentoIA } from "@/lib/ia/orcamento/conversa";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * FRIVO IA, FASE 3 (Entrega A) — "Elaborar com a IA" no orçamento: o botão no topo e o painel ao lado, preso a este
@@ -92,7 +93,7 @@ function RespostaIA({ m, orcamentoId }: { m: MensagemIA; orcamentoId: string }) 
 
 async function lerJson(r: Response) {
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora.");
+  if (!r.ok) throw new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora. Tente de novo.");
   return d;
 }
 
@@ -126,7 +127,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
       setEstado({ disponivel: !!d.disponivel, documentos: d.documentos ?? [], mensagens: d.mensagens ?? [] });
       setErroCarga(null);
     } catch (e) {
-      setErroCarga(e instanceof Error ? e.message : "Não foi possível abrir.");
+      setErroCarga(e instanceof Error ? e.message : "Não foi possível abrir. Tente de novo.");
     }
   }, [orcamentoId]);
 
@@ -202,7 +203,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
       setEstado((e) => (e ? { ...e, mensagens: [...e.mensagens, d.pergunta, d.resposta] } : e));
       if ("pergunta" in corpo) setPergunta("");
     } catch (e) {
-      setErroPergunta(e instanceof Error ? e.message : "Não foi possível responder agora.");
+      setErroPergunta(e instanceof Error ? e.message : "Não foi possível responder agora. Tente de novo.");
     } finally {
       setPensando(null);
     }
@@ -238,7 +239,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
             {!estado && !erroCarga && (
               <div className="flex-1 flex items-center justify-center text-sm text-ink-muted gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Abrindo</div>
             )}
-            {erroCarga && <p className="m-4 text-sm text-atrasado" role="alert">{erroCarga}</p>}
+            {erroCarga && <ErroAoCarregar oque="a conversa" motivo={erroCarga} onTentar={() => { setErroCarga(null); void carregar(); }} />}
 
             {estado && (
               <>
