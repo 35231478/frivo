@@ -226,6 +226,8 @@ describe.skipIf(!URL_PG)("Frivo IA: quem pode ver o quê (PostgreSQL real)", () 
     });
 
     it("com 'Exibir dados do cliente' desligado, nem o nome, nem o local, nem o endereço saem", async () => {
+      await prisma.cliente.updateMany({ where: { empresaId: "e1" }, data: { endereco: "Rua das Palmeiras", numero: "120", bairro: "Jardim Escondido" } });
+      expect(texto(await usar("visitas", { quando: "proximas" }, "tecnico"))).toContain("Rua das Palmeiras");
       await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appExibirDadosCliente: false } });
       const nomes: string[] = (await prisma.cliente.findMany({ where: { empresaId: "e1" }, select: { nome: true, nomeFantasia: true } })).flatMap((c: any) => [c.nome, c.nomeFantasia]).filter(Boolean);
       for (const f of ia.ferramentasDisponiveis(ctxDe("tecnico")).filter((x) => !x.nome.startsWith("preparar_"))) {
@@ -233,6 +235,7 @@ describe.skipIf(!URL_PG)("Frivo IA: quem pode ver o quê (PostgreSQL real)", () 
           const s = texto(await usar(f.nome, entrada, "tecnico"));
           expect(nomes.filter((n) => s.includes(n)), `${f.nome} ${JSON.stringify(entrada)}`).toEqual([]);
           expect(s).not.toMatch(/"(endereco|unidade|local|lugar)"/);
+          expect(s, f.nome).not.toMatch(/Palmeiras|Jardim Escondido/);
         }
       }
       // O escritório não muda

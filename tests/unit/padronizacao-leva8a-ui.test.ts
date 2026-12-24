@@ -107,6 +107,7 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
     // CE-06: antes sumia, sem dizer por quê
     expect(itemDoMenu("cancelar")!.getAttribute("aria-disabled")).toBe("true");
     expect(itemDoMenu("cancelar")!.getAttribute("title")).toMatch(/[Ee]storn/);
+    // O valor e as datas seguem travados no formulário (editar-despesa-ui); aqui, só abre
     expect(itemDoMenu("editar")!.getAttribute("aria-disabled")).not.toBe("true");
     await clicar(itemDoMenu("editar"));
     expect(onPainel).toHaveBeenCalledWith("editar");
