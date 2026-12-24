@@ -59,7 +59,7 @@ export function ListasProntasEmTodos({ onFechar, onAplicado }: { onFechar: () =>
       });
       const d = await r.json().catch(() => null);
       if (!r.ok) { setErro(d?.erro ?? "Não foi possível aplicar as listas. Tente de novo."); return; }
-      toast(d.criados ? `${modelosNovos(d.criados)} de checklist em ${d.tipos === 1 ? "1 tipo" : `${d.tipos} tipos`} de equipamento.` : "Nenhum modelo novo: tudo já estava montado.");
+      toast(d.criados ? `${modelosNovos(d.criados)} de checklist ${d.criados === 1 ? "criado" : "criados"} em ${d.tipos === 1 ? "1 tipo" : `${d.tipos} tipos`} de equipamento.` : "Nenhum modelo novo: tudo já estava montado.");
       onAplicado();
     } catch { setErro(SEM_CONEXAO); } finally { setSalvando(false); }
   }
@@ -78,7 +78,7 @@ export function ListasProntasEmTodos({ onFechar, onAplicado }: { onFechar: () =>
                 {dados.tiposOs.map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-3 px-3 py-1.5">
                     <span className="min-w-0 text-sm text-ink break-words">{t.nome}</span>
-                    <Select aria-label={`Lista de ${t.nome}`} value={escolhas[t.id] ?? ""} onChange={(e) => escolher(t.id, e.target.value)} className="w-44 shrink-0" data-lista-do-tipo-os={t.id}>
+                    <Select aria-label={`Lista de ${t.nome}`} value={escolhas[t.id] ?? ""} onChange={(e) => escolher(t.id, e.target.value)} className="w-48 sm:w-56 shrink-0" data-lista-do-tipo-os={t.id}>
                       <option value="">Checklist atual</option>
                       {SERVICOS_PRONTOS.map((s) => <option key={s} value={s}>{NOME_SERVICO_PRONTO[s]}</option>)}
                     </Select>
