@@ -225,7 +225,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <CaixaPesquisa rotulo="Pesquise o lançamento do banco" className="basis-full sm:basis-auto sm:w-80">
-              <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" atalho={false} />
+              <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" />
             </CaixaPesquisa>
             {/* Sempre à vista, apagado sem filtro, como no Conta Azul */}
             <button type="button" onClick={() => { setQ(""); setTipo("TODOS"); }} disabled={!q && tipo === "TODOS"} data-limpar-pendentes
