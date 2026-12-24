@@ -3,7 +3,7 @@
  *
  * O perfil de acesso pode ter um "Limite de desconto (%)" (vazio = sem limite). Conta o desconto digitado (em R$ ou %, por
  * grupo ou por pavimento) MAIS o que ficou abaixo do preço de tabela no valor unitário, sobre a soma dos itens a preço de
- * tabela. Acima do limite, o orçamento salva e fica "Aguardando aprovação": não vai ao cliente e não é aprovado até quem
+ * tabela. Acima do limite, o orçamento salva e fica "Desconto a aprovar": não vai ao cliente e não é aprovado até quem
  * tem Orçamentos › Aprovar desconto decidir. A situação da negociação (Rascunho, Enviado…) não muda.
  */
 import { ajusteDosMateriais, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
@@ -11,7 +11,7 @@ import { round2, totalDoUnitario } from "@/lib/orcamentos/calculo";
 
 export type SituacaoDesconto = "AGUARDANDO" | "APROVADO" | "RECUSADO";
 export const ROTULO_DESCONTO: Record<SituacaoDesconto, string> = {
-  AGUARDANDO: "Aguardando aprovação", APROVADO: "Desconto aprovado", RECUSADO: "Desconto recusado",
+  AGUARDANDO: "Desconto a aprovar", APROVADO: "Desconto aprovado", RECUSADO: "Desconto recusado",
 };
 export const CLASSE_DESCONTO: Record<SituacaoDesconto, string> = {
   AGUARDANDO: "bg-atencao-claro text-atencao-texto", APROVADO: "bg-ok-claro text-ok-texto", RECUSADO: "bg-atrasado-claro text-atrasado-texto",

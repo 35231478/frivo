@@ -32,7 +32,7 @@ export function AvisoLimiteDesconto({ conta, limite, vendaAprovada = false }: { 
   return (
     <p className="text-sm text-atencao-texto" role="status" data-aviso-limite-desconto>
       Desconto de {pctBR(conta.percentual)}, acima do limite de {pctBR(limite)}.{" "}
-      {vendaAprovada ? "A venda aprovada não salva com ele." : "Ao salvar, fica aguardando aprovação."}
+      {vendaAprovada ? "A venda aprovada não salva com ele." : "Ao salvar, fica com desconto a aprovar."}
       {conta.abaixoTabela > 0 && <span className="block text-xs">Inclui {formatarMoeda(conta.abaixoTabela)} abaixo do preço de tabela.</span>}
     </p>
   );

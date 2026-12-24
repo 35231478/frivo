@@ -60,7 +60,7 @@ export function AtalhosOrcamentos({ resumoPedido = null, vistorias = null, desco
             ativo, onClick: () => navegar({ semResposta: ativo ? null : String(dias), mes: null, de: null, ate: null, periodo: ativo ? null : "todos" }),
           })) : []),
         ...(descontos != null && !vendoVistorias ? [{
-          id: "desconto", rotulo: "Aguardando aprovação", valor: descontos, icone: ShieldCheck, dica: "Orçamentos com desconto acima do limite do perfil, de qualquer período.",
+          id: "desconto", rotulo: "Desconto a aprovar", valor: descontos, icone: ShieldCheck, dica: "Orçamentos com desconto acima do limite do perfil, de qualquer período.",
           ativo: desconto, onClick: () => navegar(desconto ? { desconto: null } : { desconto: "AGUARDANDO", mes: null, de: null, ate: null, periodo: "todos" }),
         }] : []),
         ...(resumoPedido && !vendoVistorias ? [{
