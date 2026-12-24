@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AU já está tudo na master (#2234, #2235, #2286, #2291, #2319 e #2330, commit `e5517659d`). Na fila: AW, com o AV dentro. O AX recebe o que chegar depois.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AU já está tudo na master (#2234, #2235, #2286, #2291, #2319 e #2330, commit `e5517659d`). Na fila: AW, com o AV dentro, e AX, por cima dele.
 
 ## Situação
 
@@ -16,8 +16,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AU | 36 | `claude/pacote-fila-24-12-au`, igual a `claude/soma-au` | `a63013c80` | #2330, já na master |
 | AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | dentro do PR do AW |
 | AW | 11, com os 8 do AV, e quatro consertos | `claude/soma-aw`, por cima do AV | a ponta do ramo | PR próprio, sobre a master |
+| AX | 10, até agora | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, por cima do AW | a ponta do ramo | PR próprio, depois do AW |
 
-- **AV e AW:** fechados para PR novo. O que chegar agora vai para o AX, a começar pelos PRs de Listas e de Paridade com o Conta Azul.
+- **AV e AW:** fechados para PR novo. O que chegar agora vai para o AX. Faltam os PRs de Paridade com o Conta Azul.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -148,9 +149,26 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - link do cliente: aprovar, recusar e pedir ajuste com o desconto à espera;
   - contrato de órgão público: empenhos, saldo e a fatura com o número do empenho; termos aditivos e apostilas, com o arquivo assinado.
 
+### AX
+
+- **PRs, na ordem:** #2332, #2338, #2340, #2336, #2335, #2337, #2333, #2334, #2339 (tempo de gravar e de abrir) e #2343 (Nova OS para o responsável). Sem SQL.
+- **Contrato (#2333 com os empenhos do AW):** a ficha lê o contrato em partes, e os empenhos, os aditivos e os dados do órgão saem na mesma leva.
+- **Salvar OS (#2334 com o AV):** as conferências saem juntas, com o texto novo do AV.
+- **Conciliação (#2339 com o AW):** a linha conciliada sai na hora, e o aviso de devolução continua.
+- **Nova OS para você (#2343 com o #2334):** fica a função do #2343. A outra avisava só os técnicos adicionais.
+- **Testes acertados:** o banco simulado conhece a consulta nova da numeração, e a configuração da empresa é lida em separado na sessão. A regra de um aparelho por vez não mudou.
+- **Falta:** a suíte inteira, o build e o robô na CI do PR, e as telas com o pacote junto.
+- **Olhar primeiro:**
+  - numeração: duas gravações ao mesmo tempo de OS, venda e conta, e o próximo número depois de uma importação;
+  - venda: aprovar com OS, estoque, conta a receber e comissão;
+  - conciliação: conciliar uma linha e em lote, e a recusa com o mês fechado;
+  - ficha da OS, do orçamento, do contrato e do equipamento;
+  - app do técnico: concluir a OS, com o relatório por e-mail;
+  - Nova OS com responsável e adicionais: cada pessoa recebe um aviso.
+
 ## Arquivos de SQL
 
-Todos só criam, e todos já foram aplicados em produção pelo dono do produto. Nenhum precisa rodar de novo. O AS não tem SQL.
+Todos só criam, e todos já foram aplicados em produção pelo dono do produto. Nenhum precisa rodar de novo. O AS e o AX não têm SQL.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -179,7 +197,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 ## Como retomar
 
 1. **AW, com o AV dentro:** com a CI do PR verde, merge.
-2. **AX:** montar por cima do AW o que chegar agora.
+2. **AX:** depois do AW na master, juntar a master e abrir o PR.
 3. **Conserto de tela do AU ou do AW:** entra no AX, para não reiniciar a CI do AW.
 4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
