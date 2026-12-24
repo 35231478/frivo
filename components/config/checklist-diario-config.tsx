@@ -6,6 +6,7 @@
  * ligar/desligar, dias da semana, o modelo usado e quem é obrigado (todos com veículo padrão, ou só os escolhidos).
  * Sem Configurações/Frota › gerenciar: só leitura.
  */
+import { aVista } from "@/components/ui/a-vista";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -170,7 +171,7 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
         </div>
       )}
 
-      {erro && <p role="alert" className="rounded-lg bg-atrasado-claro px-3 py-2 text-sm text-atrasado-texto" data-erro-config-diario>{erro}</p>}
+      {erro && <p ref={aVista} role="alert" className="rounded-lg bg-atrasado-claro px-3 py-2 text-sm text-atrasado-texto" data-erro-config-diario>{erro}</p>}
       {podeGerenciar
         ? <div className="flex justify-end border-t border-surface-linha pt-3"><Button onClick={salvar} loading={salvando} data-salvar-config-diario>Salvar</Button></div>
         : <p className="text-xs text-ink-muted">Somente leitura: requer Configurações ou Frota › gerenciar.</p>}

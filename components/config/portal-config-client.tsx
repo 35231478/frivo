@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_PORTAL } from "@/lib/config/padroes";
 import { useEffect, useState } from "react";
@@ -79,7 +80,7 @@ export function PortalConfigClient() {
   return (
     <div className="space-y-4" data-portal-config>
       {erro && (carregado
-        ? <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-portal>{erro}</div>
+        ? <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-portal>{erro}</div>
         : <ErroAoCarregar oque="a configuração do portal" onTentar={() => { setErro(null); setTentativa((n) => n + 1); }} data-erro-portal />)}
       <fieldset disabled={!podeEditar || !carregado} className="space-y-4 min-w-0">
       <FormGrid cols={2}>

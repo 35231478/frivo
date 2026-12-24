@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,7 +133,7 @@ export function FormLicitacao({ inicial, pessoas, onSalvo, onCancelar }: {
           <Textarea value={v.observacao} onChange={(e) => mudar("observacao", e.target.value)} maxLength={1000} rows={2} placeholder="Opcional" />
         </Campo>
       </div>
-      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-licitacao>{erro}</p>}
+      {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto" data-erro-licitacao>{erro}</p>}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onCancelar} disabled={ocupado}>Cancelar</Button>
         <Button size="sm" onClick={salvar} loading={ocupado} data-salvar-licitacao>{v.id ? "Salvar" : "Cadastrar"}</Button>

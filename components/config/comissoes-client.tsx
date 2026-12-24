@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { aVista } from "@/components/ui/a-vista";
 import { DICA_COMISSAO_GARANTIA } from "@/lib/garantia/regras";
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { numeroDigitado } from "@/lib/forms/erros";
@@ -468,7 +469,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                     <Input value={teto.valor} onChange={(e) => setTeto((x) => (x ? { ...x, valor: e.target.value } : x))} inputMode="decimal" placeholder="1.500,00" data-teto-valor />
                   </FormField>
                 </div>
-                {erroTeto && <p role="alert" className="text-sm text-atrasado-texto" data-erro-teto>{erroTeto}</p>}
+                {erroTeto && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto" data-erro-teto>{erroTeto}</p>}
                 <div className="flex justify-end gap-2">
                   <Button type="button" variant="secondary" size="sm" onClick={() => setTeto(null)}>Cancelar</Button>
                   <Button type="button" size="sm" onClick={salvarTeto} loading={salvandoTeto} data-salvar-teto>{teto.id ? "Salvar teto" : "Criar teto"}</Button>
@@ -588,7 +589,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                 )}
               </div>
             </div>
-            {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-regra>{erro}</p>}
+            {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto" data-erro-regra>{erro}</p>}
           </div>
         )}
       </Drawer>

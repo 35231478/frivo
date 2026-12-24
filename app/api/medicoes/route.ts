@@ -1,3 +1,4 @@
+import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { travarParaFaturar } from "@/lib/faturamento-os";
@@ -66,10 +67,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const parsed = medicaoSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { erro: "Dados inválidos. Confira os campos e tente de novo.", detalhes: parsed.error.flatten() },
-      { status: 400 }
-    );
+    return erroDeValidacao(parsed.error);
   }
   const data = parsed.data;
 

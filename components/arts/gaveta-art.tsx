@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { prepararArquivoArt } from "@/lib/arts/arquivo-cliente";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Loader2, MessageCircle, Pencil, Plus, Trash2 } from "lucide-react";
@@ -125,7 +126,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
   return (
     <Drawer aberto={!!artId} onFechar={onFechar} titulo={art ? `ART ${art.numero}` : "ART"} largura="w-full sm:w-[640px]">
       <div className="space-y-5" data-gaveta-art>
-        {erro && (art ? <p role="alert" className="text-sm text-atrasado">{erro}</p> : <ErroAoCarregar oque="a ART" motivo={erro} onTentar={() => void carregar()} />)}
+        {erro && (art ? <p ref={aVista} role="alert" className="text-sm text-atrasado">{erro}</p> : <ErroAoCarregar oque="a ART" motivo={erro} onTentar={() => void carregar()} />)}
         {!art && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</p>}
         {art && editando && (
           <FormArt clientes={clientes} rts={rts} clienteFixo={clienteFixo}

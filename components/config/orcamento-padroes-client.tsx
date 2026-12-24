@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { aVista } from "@/components/ui/a-vista";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_ORCAMENTO } from "@/lib/config/padroes";
 import { useState } from "react";
@@ -218,7 +219,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
         </FormSection>
       </fieldset>
 
-      {msg && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-padroes-orcamento>{msg}</div>}
+      {msg && <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-padroes-orcamento>{msg}</div>}
       {podeEditar ? (
         <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-surface-linha">
           <VoltarAoPadrao fica="ISS, Não incluso e Normas ficam como estão." aplicar={() => {

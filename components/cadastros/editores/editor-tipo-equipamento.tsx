@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { semAcento } from "@/lib/listagem";
 import { useEffect, useId, useState } from "react";
 import { Check, X, Search, FileText, Settings2, AlertTriangle, Loader2, ListChecks } from "lucide-react";
@@ -279,7 +280,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
 
   return (
     <div className="space-y-3">
-      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-vinculos>{erro}</div>}
+      {erro && <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-vinculos>{erro}</div>}
 
       {/* Busca de formulário */}
       <div className="relative">

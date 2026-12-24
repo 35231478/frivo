@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useState } from "react";
 import { CheckCircle2, XCircle, Plug, Copy, MessageCircle, Send, AlertTriangle, Unplug, KeyRound } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -185,7 +186,7 @@ export function WhatsappConfigClient() {
         </div>
       </details>
 
-      {msg && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-whatsapp>{msg}</div>}
+      {msg && <div ref={aVista} role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-whatsapp>{msg}</div>}
 
       {passos && (
         <ul className="space-y-1.5 text-sm" data-passos-teste>

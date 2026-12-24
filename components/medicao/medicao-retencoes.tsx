@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Percent, X } from "lucide-react";
@@ -110,7 +111,7 @@ export function MedicaoRetencoes({ medicaoId, base, liquido, gravadas, sugestao,
         </div>
       )}
       {bloqueio && <p className="text-xs text-ink-muted mt-2" data-bloqueio-retencoes>{bloqueio}</p>}
-      {erro && <p className="text-sm text-atrasado-texto mt-2" role="alert" data-erro-retencoes>{erro}</p>}
+      {erro && <p ref={aVista} className="text-sm text-atrasado-texto mt-2" role="alert" data-erro-retencoes>{erro}</p>}
       {editavel && (
         <div className="flex justify-end gap-2 mt-3">
           {onFechar && <Button variant="ghost" onClick={onFechar} className="w-full sm:w-auto">Cancelar</Button>}

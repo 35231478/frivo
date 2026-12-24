@@ -1,5 +1,8 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
+import { fraseDoErro } from "@/lib/forms/erros";
+import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
@@ -237,7 +240,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
         ...(isEditing && { antes: aoAbrir, fotosMexidas: JSON.stringify(resumoDasFotos(fotos, fotosRotulos)) !== JSON.stringify(aoAbrir.fotos) }),
       }, isEditing ? "PUT" : "POST");
       if (res.status === 413) { setErro("As fotos e os documentos somam mais que o limite de um envio. Remova algum, salve e anexe depois."); return; }
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar o veículo."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(fraseDoErro(e, "Não foi possível salvar o veículo.")); return; }
       const salvo = await res.json().catch(() => ({}));
       const criadas = Number(salvo?.despesas?.criadas ?? 0);
       const contas = criadas === 1 ? " Conta a pagar gerada." : criadas > 1 ? ` ${criadas} contas a pagar geradas.` : "";
@@ -246,6 +249,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       if (salvo?.despesas?.aviso) toast(salvo.despesas.aviso, "erro");
       vaiSair();
       // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
+      // Gravou: o painel fecha sem perguntar "Descartar edições?" (o salvar daqui é um botão, não o envio de um formulário)
+      marcarFormularioSalvo();
       if (painel) painel.fechar(); else router.push("/veiculos");
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
@@ -409,7 +414,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           ))}
         </div>
 
-        {erro && <div className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro><AlertCircle className="w-4 h-4 shrink-0" /> {erro}</div>}
+        {erro && <div ref={aVista} className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro><AlertCircle className="w-4 h-4 shrink-0" /> {erro}</div>}
 
         <Bloco numero={1} titulo="Identificação" descricao="Os dados do documento do veículo (CRLV).">
           <FormGrid cols={3}>
@@ -669,8 +674,7 @@ const MANUTENCAO_NOVA = { tipo: "PREVENTIVA", descricao: "", quilometragem: "", 
 
 /** O erro que a rota devolveu ({ erro }) ou o texto de reserva */
 async function erroDa(res: Response, reserva: string): Promise<string> {
-  const j = await res.json().catch(() => null);
-  return (j && typeof j.erro === "string" && j.erro) || reserva;
+  return fraseDoErro(await res.json().catch(() => null), reserva);
 }
 
 function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitura, contas, lanca, onRegistrada, onRevisao }: {

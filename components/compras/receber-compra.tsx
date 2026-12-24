@@ -10,6 +10,7 @@
  *  - Recebimentos: cada um com os itens, o total e as parcelas geradas; Devolver tira do estoque pelo custo e abate
  *    nas parcelas em aberto.
  */
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useMemo, useState } from "react";
 import { PackageCheck, Undo2 } from "lucide-react";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
@@ -256,7 +257,7 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
           </ul>
         </div>
 
-        {erro && <p role="alert" className="text-sm text-atrasado" data-erro-receber>{erro}</p>}
+        {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado" data-erro-receber>{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
           <Button type="button" onClick={confirmar} loading={enviando} data-confirmar-receber><PackageCheck className="w-4 h-4" /> Receber</Button>
@@ -371,7 +372,7 @@ export function DevolverFornecedor({ url, compra: recebimento, onFechar, onFeito
           <Input value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(""); }} maxLength={500} placeholder="Ex.: peça com defeito" data-motivo-devolver />
         </FormField>
         <p className="text-sm text-ink">Valor devolvido: <span className="font-semibold tabular-nums" data-valor-devolver>{formatarMoeda(valor)}</span></p>
-        {erro && <p role="alert" className="text-sm text-atrasado">{erro}</p>}
+        {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado">{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
           <Button type="button" onClick={confirmar} loading={enviando} data-confirmar-devolver><Undo2 className="w-4 h-4" /> Devolver</Button>

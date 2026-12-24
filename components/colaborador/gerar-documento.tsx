@@ -1,5 +1,6 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Check, Eye, FileSignature, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -180,7 +181,7 @@ export function GerarDocumento({
     <Modal aberto={aberto} onFechar={onFechar} titulo={titulo} tamanho="lg">
       <div className="space-y-4" data-gerar-documento>
         {erro && (
-          <div role="alert" data-erro-gerar className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">
+          <div ref={aVista} role="alert" data-erro-gerar className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">
             {erro}
           </div>
         )}

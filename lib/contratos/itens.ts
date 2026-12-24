@@ -9,6 +9,7 @@
  * Puro (sem banco): a tela, a rota e a medição usam as mesmas contas.
  */
 import { round2, totalDoUnitario, valorDesconto } from "@/lib/orcamentos/calculo";
+import { MSG_QTD_ALTA, MSG_TOTAL_ALTO, MSG_VALOR_ALTO, QTD_MAX, VALOR_MAX_CONTRATO } from "@/lib/valor-minimo";
 import { passoCobranca, rotuloReferencia, type Repeticao } from "@/lib/financeiro/contrato-previsao";
 
 export type TipoDescontoContrato = "VALOR" | "PERCENTUAL";
@@ -46,7 +47,11 @@ export function problemaDosItens(itens: readonly ItemContrato[], d: DescontoCont
     if (!it.descricao.trim()) return { campo: `itens.${i}.descricao`, erro: "Informe a descrição do item." };
     if (!(num(it.quantidade) > 0)) return { campo: `itens.${i}.quantidade`, erro: "A quantidade tem de ser maior que zero." };
     if (num(it.valorUnitario) < 0) return { campo: `itens.${i}.valorUnitario`, erro: "O valor não pode ser negativo." };
+    if (num(it.quantidade) > QTD_MAX) return { campo: `itens.${i}.quantidade`, erro: MSG_QTD_ALTA };
+    if (num(it.valorUnitario) > VALOR_MAX_CONTRATO) return { campo: `itens.${i}.valorUnitario`, erro: MSG_VALOR_ALTO };
   }
+  // O valor da cobrança sai da soma: ela também tem de caber no banco (antes, erro 500)
+  if (totaisDoContrato(itens, { tipo: null, valor: null }).itens > VALOR_MAX_CONTRATO) return { campo: `itens.${itens.length - 1}.valorUnitario`, erro: MSG_TOTAL_ALTO };
   const v = num(d.valor);
   if (v < 0) return { campo: "desconto", erro: "O desconto não pode ser negativo." };
   if (d.tipo === "PERCENTUAL" && v > 100) return { campo: "desconto", erro: "O desconto vai até 100%." };

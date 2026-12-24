@@ -1,5 +1,7 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
+import { fraseDoErro } from "@/lib/forms/erros";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { SecaoInativos } from "@/components/forms/secao-inativos";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -122,14 +124,14 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
         const res = await fetch(`/api/clientes/${clienteId}/contatos`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível criar o contato. Tente de novo."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível criar o contato. Tente de novo.")); return; }
         const novo = await res.json();
         setContatos((prev) => [...prev, novo]);
       } else {
         const res = await fetch(`/api/clientes/${clienteId}/contatos/${editando}`, {
           method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível atualizar. Tente de novo."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível atualizar. Tente de novo.")); return; }
         const atualizado = await res.json();
         setContatos((prev) => prev.map((c) => (c.id === editando ? atualizado : c)));
       }
@@ -205,7 +207,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
           )}
         </div>
       )}
-      {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
+      {erro && <div ref={aVista} className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
 
       {ordenados.length === 0 && !editando && (
         <PrimeiraVez compacto frase="Nenhum contato cadastrado." data-sem-contatos />

@@ -1,5 +1,7 @@
 "use client";
 
+import { aVista } from "@/components/ui/a-vista";
+import { fraseDoErro } from "@/lib/forms/erros";
 import { ehFoto } from "@/lib/anexos-enviar";
 import { useState, useEffect, useRef } from "react";
 import { mensagemDaFoto, reduzirImagem } from "@/lib/imagem-cliente";
@@ -101,7 +103,7 @@ export function EquipeForm({ initialData, voltarPara = "/equipes" }: { initialDa
       });
       const e = await res.json().catch(() => ({}));
       if (res.status === 409 && e.requerConfirmacao) { setConfirmar(e.desvincular ?? []); return; }
-      if (!res.ok) { setErro(e.erro ?? "Não foi possível salvar a equipe."); return; }
+      if (!res.ok) { setErro(fraseDoErro(e, "Não foi possível salvar a equipe.")); return; }
       toast("Equipe salva.");
       router.push(voltarPara);
       router.refresh();
@@ -111,7 +113,7 @@ export function EquipeForm({ initialData, voltarPara = "/equipes" }: { initialDa
   return (
     <div className="space-y-5" data-form-equipe>
       {erro && (
-        <div role="alert" className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-equipe>
+        <div ref={aVista} role="alert" className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-equipe>
           <AlertCircle className="w-4 h-4 shrink-0" aria-hidden /> {erro}
         </div>
       )}
