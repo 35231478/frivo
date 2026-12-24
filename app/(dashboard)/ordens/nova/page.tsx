@@ -438,23 +438,21 @@ export default function NovaOrdemPage() {
           {/* Só com contrato (é ele que promete prazo de atendimento) */}
           {form.contratoId && (
             <div className="space-y-3" data-chamado-do-cliente>
-              <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
-                <input type="checkbox" checked={chamado} data-e-chamado
-                  onChange={(e) => setChamado(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500" />
-                <span>
-                  Chamado do cliente
-                  <span className="block text-xs text-ink-muted">O cliente pediu este atendimento. O prazo de atendimento do contrato conta a partir de agora.</span>
-                </span>
-              </label>
-              {chamado && (
-                <FormGrid>
+              <FormGrid>
+                {/* O mesmo nome da OS aberta (Field, linha 158) */}
+                <FormField label="Acordo de atendimento" hint={chamado ? "Chamado do cliente: o prazo conta a partir de agora." : undefined}>
+                  <Select value={chamado ? "contrato" : ""} onChange={(e) => setChamado(e.target.value === "contrato")} data-e-chamado>
+                    <option value="">Sem acordo</option>
+                    <option value="contrato">Prazo do contrato</option>
+                  </Select>
+                </FormField>
+                {chamado && (
                   <FormField label="Chamado aberto em" hint="Preenchido pelo sistema ao salvar. Não pode ser alterado.">
                     {/* Travado: quem preenche é o sistema, então não há hora inválida para avisar ao formulário */}
                     <InputDataHora aria-label="Chamado aberto em" disabled value={new Date(agora).toISOString()} onChange={() => {}} onProblema={() => {}} />
                   </FormField>
-                </FormGrid>
-              )}
+                )}
+              </FormGrid>
             </div>
           )}
         </FormSection>
@@ -576,7 +574,7 @@ export default function NovaOrdemPage() {
               do campo (QA-36) */}
           <FormField label="Equipe ou colaboradores" required name="execucao"
             valor={`${tipoDoFiltro}|${execucao.tecnicoIds.join(",")}|${semCompetenciaNoTipo(execucao, opcoesExecucao.tecnicos, tipoDoFiltro).length}`}>
-            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao} onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} erro={faltaExecutor} />
+            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao} onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} erro={faltaExecutor} enxuto />
             {sugestoes.executor && execSugerido && (
               <Sugestao oQue="executor" atributo="executor" nome={sugestoes.executor.nome} vezes={sugestoes.executor.vezes}
                 escondida={temExecutor(execucao)} onUsar={() => { setExecucao(execSugerido); setFaltaExecutor(false); }} />

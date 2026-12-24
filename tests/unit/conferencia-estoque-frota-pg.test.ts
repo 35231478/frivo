@@ -299,6 +299,31 @@ describe.skipIf(!URL_PG)("conferência do estoque e da frota (PostgreSQL real)",
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: false } });
   });
 
+  it("primeira contagem do veículo: o registrado que não foi achado é falta; o que já havia nele não é sobra", async () => {
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: true } });
+    await prisma.veiculo.create({ data: { id: "kombi", empresaId: "e1", placa: "KMB1A11", modelo: "Kombi" } });
+    const { registrarCarregado } = await import("@/lib/estoque/veiculo"), { saldosPorLocal } = await import("@/lib/estoque/locais-server");
+    const doVeiculo = { localTipo: "VEICULO", veiculoId: "kombi" };
+    const onde = async (p: string) => { const l = (await saldosPorLocal("e1", [p])).get(p)!; return [l[0].quantidade, l.find((x) => x.localId === "kombi")!.quantidade]; };
+    // 15 na empresa, 3 no veículo, contados 2: falta 1. Antes, a peça que faltou voltava sozinha para o almoxarifado (13)
+    await produto("kcap"); await mover("kcap", "ENTRADA", 15, { custoUnitario: 10 });
+    await registrarCarregado("e1", "u-e1", { veiculoId: "kombi", produtoId: "kcap", quantidade: 3 });
+    await pausa();
+    const id = await contagem("kcap", 2, doVeiculo);
+    expect(await diferencas(id)).toEqual([[3, 2, -1, -10]]);
+    await cont.decidirContagem(ator, id, { aprovar: "todos" });
+    expect([await saldo("kcap"), await razao("kcap"), ...(await onde("kcap"))]).toEqual([14, 14, 12, 2]);
+    // Contado a mais do que o registrado: já estava no veículo; vira a base, sem diferença e sem mexer na empresa
+    await produto("kfit"); await mover("kfit", "ENTRADA", 20, { custoUnitario: 1 });
+    await registrarCarregado("e1", "u-e1", { veiculoId: "kombi", produtoId: "kfit", quantidade: 3 });
+    await pausa();
+    const b = await contagem("kfit", 5, doVeiculo);
+    expect(await diferencas(b)).toEqual([]);
+    await cont.decidirContagem(ator, b, { aprovar: "todos" });
+    expect([await saldo("kfit"), ...(await onde("kfit"))]).toEqual([20, 15, 5]);
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: false } });
+  });
+
   /**
    * Decisão de 22/12: o esperado no almoxarifado é o saldo da empresa menos o que está nos veículos. Conta à mão (12,50 o kg):
    *   entrada 100; VAN1 contada com 6, carrega 4,5 e usa 2,25 → empresa 97,75, VAN1 8,25

@@ -45,7 +45,7 @@ import { AlertTriangle, Barcode, BarChart3, Check, ChevronDown, Download, FileSp
 import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { textoEtiqueta, textoIntervalo, BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { textoEtiqueta, textoIntervalo, BarraFiltros, comOValorAtual, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -58,11 +58,12 @@ import {
   ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO, ROTULO_SITUACAO_FILTRO, SITUACOES_FILTRO_RECEBER, TELA_TABELA_RECEBER, TELA_TABELA_RECEBER_ANTIGA,
   migrarPreferenciaReceber, valorAReceber, type OrigemFiltro,
 } from "@/lib/financeiro/lista-receber";
+import { ROTULO_PREVISTO_DO_FLUXO } from "@/lib/financeiro/fluxo-mensal";
 import { textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
-import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { nomesDeCategorias, nomesDeCentros, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import { plural } from "@/lib/texto/plural";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -134,6 +135,8 @@ export interface FiltrosReceber {
   conta?: string;
   /** "Mostrar cancelados" ligado (conta como filtro além do período) */
   cancelados?: string;
+  /** "1": só o que forma o Previsto do Fluxo de caixa mensal */
+  previsto?: string;
   /** FIN-12: "pendente" = só as vencidas há mais de DIAS_SEM_AVISO dias sem aviso ao cliente (alerta do painel) */
   aviso?: string;
   /** "problema" = só os boletos com problema (lib/financeiro/boleto-problema; o cartão do banco abre assim) */
@@ -323,14 +326,14 @@ function ContasReceberCorpo({
       <FiltroBusca param="clienteId" rotulo="Cliente" valor={filtros.clienteId} onChange={(v) => navegar({ clienteId: v || null })}
         opcoes={clientes.map((c) => ({ value: c.id, label: c.nome }))} />
     ) },
-    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
+    { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", nomesDeCategorias(filtros.categoria, categorias)), render: () => (
       /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
       <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
-        opcoes={categorias.filter((c) => !c.grupo && (!c.tipo || c.tipo === "RECEITA" || c.id === filtros.categoria)).map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` }))} />
+        opcoes={comOValorAtual(categorias.filter((c) => !c.grupo && (!c.tipo || c.tipo === "RECEITA" || c.id === filtros.categoria)).map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` })), filtros.categoria, nomesDeCategorias(filtros.categoria, categorias))} />
     ) },
-    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
+    { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", nomesDeCentros(filtros.centro, centros)), render: () => (
       <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro ?? ""} onChange={(v) => navegar({ centro: v || null })}
-        opcoes={centros.map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativo)` }))} />
+        opcoes={comOValorAtual(centros.map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativo)` })), filtros.centro ?? "", nomesDeCentros(filtros.centro, centros))} />
     ) },
     { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], etiqueta: () => textoIntervalo("Data do lançamento", filtros.lancDe, filtros.lancAte, diaBR), render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
     { id: "forma", label: "Forma de recebimento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de recebimento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (
@@ -385,6 +388,8 @@ function ContasReceberCorpo({
       </select>
     ) },
     filtroCancelados(navegar),
+    // Só na lista aberta pelo Fluxo de caixa mensal: tirar a etiqueta volta às contas todas
+    ...(filtros.previsto ? [filtroCancelados(navegar, ROTULO_PREVISTO_DO_FLUXO, "previsto")] : []),
   ];
 
   const faixa: ItemFaixa[] = CARDS.map((c) => ({ id: c.key, rotulo: c.rotulo, cor: c.cor, dica: c.dica, v: resumo[c.key].v, q: resumo[c.key].q }));
@@ -806,7 +811,7 @@ function MarcaPerda({ valor }: { valor: number }) {
 }
 
 /** FIN-21: algum filtro além do período (busca, card, Conta, painel "Mais filtros") */
-export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "centro", "forma", "contas", "origem", "fatura", "lancDe", "lancAte", "prevDe", "prevAte", "recDe", "recAte", "recorrencia", "cadDe", "cadAte", "valorMin", "valorMax", "status", "cancelados", "aviso", "boleto"]): boolean {
+export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "centro", "forma", "contas", "origem", "fatura", "lancDe", "lancAte", "prevDe", "prevAte", "previsto", "recDe", "recAte", "recorrencia", "cadDe", "cadAte", "valorMin", "valorMax", "status", "cancelados", "aviso", "boleto"]): boolean {
   return chaves.some((k) => !!(f as Record<string, unknown>)[k]);
 }
 

@@ -206,6 +206,10 @@ export function FiltroBusca({ valor, onChange, opcoes, rotulo, vazio = "Todos", 
   );
 }
 
+/** As opções com o valor da URL que não é uma delas ("sem categoria", mais de uma), para o campo dizer o que está filtrado */
+export const comOValorAtual = (opcoes: { value: string; label: string }[], valor: string, nome: string | undefined) =>
+  (valor && nome && !opcoes.some((o) => o.value === valor) ? [{ value: valor, label: nome }, ...opcoes] : opcoes);
+
 /** Texto ou número livre que vai para a URL com atraso (sem Enter) — "Banco", "Valor de", "Número da OS"… */
 export function FiltroTextoUrl({ param, navegar, placeholder, tipo = "text", rotulo }: {
   param: string; navegar: Navegar; placeholder?: string; tipo?: "text" | "number"; rotulo?: string;

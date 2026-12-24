@@ -252,6 +252,45 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
     });
   });
 
+  describe("o plano que cobre mais de um local (PMOC, o ano inteiro)", () => {
+    it("os laudos e o nome de cada local, e a visita remarcada ou perdida na data da agenda", async () => {
+      const { laudosSemPlanoDoPortal, planosDoPortal } = await import("@/lib/pmoc-portal-server");
+      const os = (id: string, numero: string, unidadeId: string, status = "AGENDADA") => ({ id, empresaId: "e1", numero, clienteId: "c1", unidadeId, criadoPorId: "uA", descricao: "Preventiva", status });
+      const eq = (id: string, unidadeId: string) => ({ id, empresaId: "e1", unidadeId, tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca", modelo: `Split ${id}` });
+      await prisma.unidade.createMany({ data: [{ id: "uM1", empresaId: "e1", clienteId: "c1", nome: "Matriz" }, { id: "uM2", empresaId: "e1", clienteId: "c1", nome: "Ginásio" }] });
+      await prisma.equipamento.createMany({ data: [eq("qM1", "uM1"), eq("qM2", "uM2")] });
+      await prisma.pmoc.create({ data: { id: "pMulti", empresaId: "e1", clienteId: "c1", unidadeId: "uM1", nome: "PMOC de dois locais", dataInicio: dia("2027-01-01"), dataExpiracao: dia("2027-12-31"), status: "PUBLICADO" } });
+      await prisma.pmocEquipamento.createMany({ data: [{ pmocId: "pMulti", equipamentoId: "qM1" }, { pmocId: "pMulti", equipamentoId: "qM2" }] });
+      await prisma.pmocCronograma.create({ data: { id: "crM", pmocId: "pMulti", tipoOsId: "to1", dataInicio: dia("2027-01-10"), diaExecucao: 10 } });
+      await prisma.ordemServico.createMany({ data: [os("osM1", "OS-901", "uM1"), os("osM2", "OS-902", "uM2"), os("osM3", "OS-903", "uM2")] });
+      await prisma.atividadeOs.createMany({ data: [
+        // o previsto (05/03) já passou, mas a visita foi remarcada para 20/03
+        { ordemServicoId: "osM1", empresaId: "e1", titulo: "Preventiva", status: "AGENDADA", dataAgendada: new Date("2027-03-20T12:00:00Z") },
+        // o dia passou sem atendimento
+        { ordemServicoId: "osM2", empresaId: "e1", titulo: "Preventiva", status: "AGENDADA", dataAgendada: new Date("2027-03-05T12:00:00Z") },
+        // prevista para 10/04 e adiantada para 02/04
+        { ordemServicoId: "osM3", empresaId: "e1", titulo: "Preventiva", status: "AGENDADA", dataAgendada: new Date("2027-04-02T12:00:00Z") },
+      ] });
+      const ex = (periodo: string, data: string, ordemServicoId: string, equipamentoId: string) => ({ pmocId: "pMulti", cronogramaId: "crM", equipamentoId, periodo, dataPrevista: dia(data), ordemServicoId });
+      await prisma.pmocExecucao.createMany({ data: [ex("2027-03", "2027-03-05", "osM1", "qM1"), ex("2027-03", "2027-03-05", "osM2", "qM2"), ex("2027-04", "2027-04-10", "osM3", "qM2")] });
+      await prisma.laudoQualidadeAr.create({ data: { empresaId: "e1", unidadeId: "uM2", dataColeta: dia("2027-02-01"), validade: dia("2027-08-01"), laboratorio: "Lab (fictício)", resultado: "CONFORME", arquivoNome: "laudo.pdf", arquivoTipo: "application/pdf", arquivoTamanho: 1, conteudo: "" } });
+
+      const p = (await planosDoPortal("e1", "c1", { verOS: true, locais: null }, AGORA)).find((x) => x.id === "pMulti")!;
+      expect(p.locais.map((l) => [l.unidadeNome, l.laudos.length])).toEqual([["Matriz", 0], ["Ginásio", 1]]);
+      expect(p.proximas!.map((o) => [o.numero, o.data, o.local, !!o.aReagendar])).toEqual([
+        ["OS-902", "2027-03-05", "Ginásio", true], ["OS-901", "2027-03-20", "Matriz", false], ["OS-903", "2027-04-02", "Ginásio", false],
+      ]);
+      // o Usuário de local vê só o local dele
+      expect((await planosDoPortal("e1", "c1", { verOS: true, locais: ["uM1"] }, AGORA))[0].locais.map((l) => l.unidadeId)).toEqual(["uM1"]);
+      // o plano de um local só não repete o nome do local em cada visita
+      expect((await planosDoPortal("e1", "c1", { verOS: true, locais: null }, AGORA)).find((x) => x.id === "p1")!.proximas![0]).not.toHaveProperty("local");
+      // o laudo do segundo local está no plano, não em "local sem plano"
+      expect((await laudosSemPlanoDoPortal("e1", "c1", p.locais.map((l) => l.unidadeId), null, AGORA)).map((l) => l.unidadeId)).not.toContain("uM2");
+      await prisma.pmoc.update({ where: { id: "pMulti" }, data: { ativo: false } });
+      await prisma.laudoQualidadeAr.deleteMany({ where: { unidadeId: "uM2" } });
+    });
+  });
+
   describe("fiscalização — o registro do mês no portal", () => {
     it("planosDoPortal traz os meses do relatório; a rota abre o PDF do mês do plano do cliente e recusa o resto", async () => {
       const { planosDoPortal } = await import("@/lib/pmoc-portal-server");

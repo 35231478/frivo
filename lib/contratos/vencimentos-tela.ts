@@ -2,13 +2,14 @@
  * Os vencimentos que o formulário do contrato mostra (como no Conta Azul: "o primeiro e os próximos vencimentos"). Usa a
  * MESMA conta da previsão (lib/financeiro/contrato-previsao): a tela só traduz os campos digitados. Regra pura.
  */
-import { MESES_POR_PERIODICIDADE, PRAZO_PADRAO_DIAS, competenciasDoContrato, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
+import { PRAZO_PADRAO_DIAS, passoCobranca, competenciasDoContrato, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 
 export interface CamposVencimento {
   /** AAAA-MM-DD */
   inicio: string | null | undefined;
   fim?: string | null;
   periodicidade?: string | null;
+  intervaloMeses?: number | null;
   diaFaturamento?: unknown;
   tipoVencimento?: string | null;
   diasAposVencimento?: unknown;
@@ -48,7 +49,7 @@ const numero = (v: unknown) => (v === "" || v == null || !Number.isFinite(Number
 export function vencimentosPrevistos(c: CamposVencimento, o: { hoje: string; quantidade?: number; diaCliente?: number | null; aPartirDe?: string | null }): string[] {
   const inicio = civil(c.inicio), hoje = civil(o.hoje);
   if (!inicio || !hoje) return [];
-  const passo = MESES_POR_PERIODICIDADE[c.periodicidade ?? ""] ?? 1;
+  const passo = passoCobranca(c);
   const fim = civil(c.fim);
   const conta = {
     dataInicio: inicio, primeiroVencimento: civil(c.primeiroVencimento), diaFaturamento: numero(c.diaFaturamento), diaVencimento: c.diaVencimento ?? null,

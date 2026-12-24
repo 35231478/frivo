@@ -261,4 +261,19 @@ describe.skipIf(!URL_PG)("Estoque — lista com uma informação por coluna (Pos
     const fita = x.find((l) => l[col("nome")] === "Fita PVC")!;
     expect([fita[col("local_estoque")], fita[col("codigo_origem")]]).toEqual(["Almoxarifado · prateleira A1", "FLD-0200"]);
   });
+
+  it("separado para OS pesa no custo médio da compra seguinte, e o valor em estoque é o que foi pago", async () => {
+    logar();
+    await prisma.produto.create({ data: { id: "p-sep", empresaId: "e1", codigo: 990, nome: "Zeta contatora", unidade: "un" } });
+    await mov("p-sep", "ENTRADA", 10, { custoUnitario: 40 });
+    await mov("p-sep", "RESERVA", 10, { refId: "os-x" });
+    await mov("p-sep", "ENTRADA", 10, { custoUnitario: 50 });
+    const { custosMedios } = await import("@/lib/estoque/custo");
+    expect((await custosMedios("e1", ["p-sep"])).get("p-sep")).toBe(45);
+    // Usou as 10: o consumo desfaz a reserva e sai do estoque; a próxima compra pondera só as 10 que ficaram
+    await mov("p-sep", "ESTORNO_RESERVA", 10, { refId: "os-x" });
+    await mov("p-sep", "SAIDA", 10, { refId: "os-x" });
+    await mov("p-sep", "ENTRADA", 10, { custoUnitario: 55 });
+    expect((await custosMedios("e1", ["p-sep"])).get("p-sep")).toBe(50);
+  });
 });

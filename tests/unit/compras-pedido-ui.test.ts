@@ -319,6 +319,17 @@ describe("painel do pedido", () => {
     expect($("[data-acoes-pedido]")!.children).toHaveLength(0);
   });
 
+  it("celular: o menu traz o que os botões trazem, e cada item faz o mesmo", async () => {
+    const { PedidoPainel } = await import("@/components/compras/pedido-painel");
+    await renderizar(createElement(PedidoPainel, { inicial: { ...PEDIDO, podeDuplicar: true, podeConcluirSemNf: true, podeExcluir: true } }));
+    await act(async () => { $<HTMLButtonElement>("[data-acoes-pedido-celular] [data-mais-acoes]")!.click(); });
+    const itens = () => [...document.querySelectorAll('[role="menuitem"]')];
+    expect(itens().map((i) => i.textContent)).toEqual(["WhatsApp", "E-mail", "Baixar PDF", "Concluir sem NF", "Clonar", "Cancelar", "Excluir"]);
+    await act(async () => { (itens().find((i) => i.textContent === "Cancelar") as HTMLElement).click(); });
+    expect(itens()).toHaveLength(0);
+    expect(document.querySelector("[data-form-cancelar-pedido]")).toBeTruthy();
+  });
+
   it("Editar abre o editor inline; salvar volta com o pedido novo; Cancelar pede o motivo", async () => {
     respostas["PUT /api/pedidos-compra/pc1"] = { status: 200, corpo: { ...PEDIDO, observacao: "Nova obs", mudancas: ["Observação alterada"] } };
     const { PedidoPainel } = await import("@/components/compras/pedido-painel");

@@ -27,6 +27,8 @@ import {
 } from "@/lib/compras/pedido";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
+/** O preço pago no que já chegou, pela NF ou pelo recebimento sem NF */
+const pago = (i: PedidoTela["itens"][number]) => i.valorPago ?? i.valorReal;
 const qtd = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
 
 /** "OS 2026-0012" / "Orçamento ORC-2026-0003" / "Avulso — Reposição de estoque", com link */
@@ -180,6 +182,9 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
     );
   };
   const total = totalEstimadoPedido(pedido.itens);
+  const resumo = c?.resumo ?? (c && { totalItens: c.totalItens, custos: c.custos, total: c.total });
+  /** As parcelas do que ainda não chegou: as mesmas da previsão no fluxo de caixa */
+  const previstas = c?.previstas ?? (c && !c.recebidaEm && c.gerarFinanceiro ? c.parcelas : []);
   /** O mesmo envio, como item dos três pontos (celular) */
   const itemEnvio = (canal: CanalEnvioPedido, rotulo: string, Icone: typeof Mail, fechar: () => void) => {
     const falta = naoEnviaPor(canal, pedido);
@@ -329,7 +334,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
                   <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase">Qtd</th>
                   {veValores && <>
                     <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase hidden sm:table-cell">Estimado</th>
-                    <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase hidden sm:table-cell">Real (NF)</th>
+                    <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase hidden sm:table-cell">Preço pago</th>
                   </>}
                 </tr>
               </thead>
@@ -340,7 +345,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
                       {i.descricao}
                       {i.produtoNome && i.produtoNome !== i.descricao && <span className="block text-[11px] text-ink-muted">{i.produtoNome}</span>}
                       {veValores && <span className="sm:hidden block text-[11px] text-ink-muted">
-                        Estimado {i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}{i.valorReal != null ? ` · Real ${formatarMoeda(i.valorReal)}` : ""}
+                        Estimado {i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}{pago(i) != null ? ` · Pago ${formatarMoeda(pago(i)!)}` : ""}
                       </span>}
                     </td>
                     <td className="px-3 py-2 text-right text-ink-muted whitespace-nowrap tabular-nums">
@@ -353,20 +358,22 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
                     </td>
                     {veValores && <>
                       <td className="px-3 py-2 text-right text-ink-muted tabular-nums hidden sm:table-cell">{i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}</td>
-                      <td className="px-3 py-2 text-right font-semibold text-ink tabular-nums hidden sm:table-cell">{i.valorReal != null ? formatarMoeda(i.valorReal) : "—"}</td>
+                      <td className="px-3 py-2 text-right font-semibold text-ink tabular-nums hidden sm:table-cell">{pago(i) != null ? formatarMoeda(pago(i)!) : "—"}</td>
                     </>}
                   </tr>
                 ))}
               </tbody>
-              {c && c.total > 0 && c.total !== total ? (
+              {resumo && resumo.total > 0 && resumo.total !== total ? (
                 <tfoot className="text-sm">
-                  {([["Itens", c.totalItens], ["Desconto", -c.custos.desconto], ["Frete", c.custos.frete], ["Seguro", c.custos.seguro], ["Impostos", c.custos.impostos], ["Outros custos", c.custos.outrasDespesas]] as [string, number][])
+                  {/* No celular a tabela tem 2 colunas: o rótulo e o valor, sem célula a mais */}
+                  {([["Itens", resumo.totalItens], ["Desconto", -resumo.custos.desconto], ["Frete", resumo.custos.frete], ["Seguro", resumo.custos.seguro], ["Impostos", resumo.custos.impostos], ["Outros custos", resumo.custos.outrasDespesas]] as [string, number][])
                     .filter(([, v]) => v !== 0).map(([r, v]) => (
-                      <tr key={r}><td colSpan={2} className="px-3 py-1 text-right text-xs text-ink-muted">{r}</td><td colSpan={2} className="px-3 py-1 text-right text-ink-muted tabular-nums">{v < 0 ? `− ${formatarMoeda(-v)}` : formatarMoeda(v)}</td></tr>
+                      <tr key={r}><td className="hidden sm:table-cell" colSpan={2} /><td className="px-3 py-1 text-right text-xs text-ink-muted">{r}</td><td className="px-3 py-1 text-right text-ink-muted tabular-nums">{v < 0 ? `− ${formatarMoeda(-v)}` : formatarMoeda(v)}</td></tr>
                     ))}
                   <tr className="border-t border-surface-border">
-                    <td colSpan={2} className="px-3 py-2 text-right text-xs font-semibold text-ink-muted">Total da compra</td>
-                    <td className="px-3 py-2 text-right font-bold text-ink tabular-nums" colSpan={2} data-total-compra={c.total}>{formatarMoeda(c.total)}</td>
+                    <td className="hidden sm:table-cell" colSpan={2} />
+                    <td className="px-3 py-2 text-right text-xs font-semibold text-ink-muted">Total da compra</td>
+                    <td className="px-3 py-2 text-right font-bold text-ink tabular-nums" data-total-compra={resumo.total}>{formatarMoeda(resumo.total)}</td>
                   </tr>
                 </tfoot>
               ) : total > 0 && (
@@ -381,8 +388,8 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
               )}
             </table>
           </div>
-          {c && !c.recebidaEm && c.gerarFinanceiro && c.parcelas.length > 0 && !encerrado && (
-            <p className="text-sm text-ink" data-parcelas-previstas><span className="text-ink-muted">Pagamento previsto:</span> {c.parcelas.map((p) => `${formatarData(p.vencimento)} · ${formatarMoeda(p.valor)}`).join("; ")}</p>
+          {previstas.length > 0 && !encerrado && (
+            <p className="text-sm text-ink" data-parcelas-previstas><span className="text-ink-muted">{pedido.status === "PARCIAL" ? "Pagamento previsto do restante:" : "Pagamento previsto:"}</span> {previstas.map((p) => `${formatarData(p.vencimento)} · ${formatarMoeda(p.valor)}`).join("; ")}</p>
           )}
         </>
       )}

@@ -10,7 +10,7 @@
  * Nos dois casos fica uma linha no Histórico do contrato com o antes e o depois.
  */
 import { formatarData, formatarMoeda } from "@/lib/utils";
-import { PREFIXO_EVENTO_CONTRATO, rotuloReferencia, passoCobranca } from "@/lib/financeiro/contrato-previsao";
+import { PREFIXO_EVENTO_CONTRATO, rotuloReferencia, passoCobranca, type Repeticao } from "@/lib/financeiro/contrato-previsao";
 
 export const APLICAR_VALOR = ["PROXIMA", "TODAS"] as const;
 export type AplicarValor = (typeof APLICAR_VALOR)[number];
@@ -34,9 +34,9 @@ export const valorMudou = (antes: number | null | undefined, depois: number | nu
 export const numeroDaParcela = (p: Pick<ProximaParcela, "numero" | "total">) => (p.numero == null ? null : p.total ? `${p.numero}/${p.total}` : String(p.numero));
 
 /** "parcela 2/24, Ref. 01/2027" */
-export function descricaoDaParcela(p: Pick<ProximaParcela, "numero" | "total" | "refAno" | "refMes">, periodicidade?: string | null, referencia?: string | null): string {
+export function descricaoDaParcela(p: Pick<ProximaParcela, "numero" | "total" | "refAno" | "refMes">, repeticao?: Repeticao | string | null, referencia?: string | null): string {
   const n = numeroDaParcela(p);
-  const ref = `Ref. ${rotuloReferencia(p.refAno, p.refMes, passoCobranca(periodicidade), referencia)}`;
+  const ref = `Ref. ${rotuloReferencia(p.refAno, p.refMes, passoCobranca(repeticao), referencia)}`;
   return n ? `parcela ${n}, ${ref}` : `parcela ${ref}`;
 }
 
@@ -60,11 +60,11 @@ export const PREFIXO_HISTORICO_VALOR = "Valor";
  */
 export function motivoDoValor(o: {
   antes: number; depois: number; aplicar: AplicarValor | null; proxima: ProximaParcela | null;
-  periodicidade?: string | null; referencia?: string | null;
+  repeticao?: Repeticao | string | null; referencia?: string | null;
 }): string {
   const de = `${formatarMoeda(o.antes)} → ${formatarMoeda(o.depois)}`;
   if (!o.proxima) return `${PREFIXO_HISTORICO_VALOR}: ${de}.`;
-  const parcela = descricaoDaParcela(o.proxima, o.periodicidade, o.referencia);
+  const parcela = descricaoDaParcela(o.proxima, o.repeticao, o.referencia);
   if (o.aplicar === "PROXIMA") {
     const vence = o.proxima.vencimento ? ` (vence ${formatarData(o.proxima.vencimento)})` : "";
     return `${PREFIXO_HISTORICO_VALOR} só da ${parcela}${vence}: ${de}. O contrato e as demais parcelas seguem com ${formatarMoeda(o.antes)}.`;

@@ -6,7 +6,7 @@ import { pode } from "@/lib/permissoes";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { contasDeVeiculo, origemDaContaPagar } from "@/lib/financeiro/extrato-lancamento-server";
 import { hrefAnexoPagar } from "@/lib/financeiro/anexos-receber";
-import { CAMPO_CARD_PAGAR, CARDS_PERIODO_PAGAR, condCardPeriodoPagar, condPeriodoVencimento } from "@/lib/listas/filtros";
+import { CAMPO_CARD_PAGAR, CARDS_PERIODO_PAGAR, condCardPeriodoPagar, condPeriodoDosCards } from "@/lib/listas/filtros";
 import { periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { hojeDiaCivil } from "@/lib/fuso";
@@ -15,7 +15,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
-import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta, resumoDaFolha, somaDoFiltroPagar } from "@/lib/financeiro/lista-pagar-server";
+import { comprasDoPrevisto, consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta, resumoDaFolha, somaDoFiltroPagar } from "@/lib/financeiro/lista-pagar-server";
 import { PAGAMENTOS_COM_ENCARGO, valorLancadoPagar } from "@/lib/financeiro/pagamento-pagar";
 import { rateioNoValor } from "@/lib/financeiro/rateio";
 import { parteDaContaPagar } from "@/lib/financeiro/rateio-parte";
@@ -50,10 +50,10 @@ export default async function ContasPagarPage({
 
   // Cards do período: só o período (busca e filtros do painel mexem só na lista). Abertos pelo
   // saldo restante, "Pagos" pelo valor pago (o pagamento parcial também), "Total" pelo valor das contas (CAMPO_CARD_PAGAR).
-  const noPeriodo = condPeriodoVencimento(periodo);
+  const noPeriodo = condPeriodoDosCards(periodo, sp, "pagar");
   const soma = (card: (typeof CARDS_PERIODO_PAGAR)[number]) =>
     prisma.contaPagar.aggregate({
-      where: { empresaId, AND: [noPeriodo ?? {}, condCardPeriodoPagar(card, agora) ?? {}] as object[] },
+      where: { empresaId, AND: [...noPeriodo, condCardPeriodoPagar(card, agora) ?? {}] as object[] },
       _sum: { [CAMPO_CARD_PAGAR[card]]: true }, _count: true,
     });
 
@@ -80,7 +80,7 @@ export default async function ContasPagarPage({
     // A Conta da barra (P6): o cadastro de contas bancárias, as ativas primeiro (as inativas continuam filtráveis)
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),
   ]);
-  const folha = await resumoDaFolha(filtro);
+  const [folha, compras] = await Promise.all([resumoDaFolha(filtro), comprasDoPrevisto(empresaId, sp)]);
   const pagina = paginaValida(paginaPedida, porPagina, total);
   // Ordem (P6: as colunas ordenáveis): a página na ordem da tela (lib/financeiro/lista-pagar-server)
   const consulta = total ? await consultaNaOrdemPagar(filtro, janela(pagina, porPagina), agora) : null;
@@ -159,7 +159,7 @@ export default async function ContasPagarPage({
         fornecedor: sp.fornecedor ?? "", card: sp.card ?? "", status: sp.status ?? "", fornecedorId: sp.fornecedorId ?? "",
         categoria: sp.categoria ?? "", centro: sp.centro ?? "", origem: sp.origem === "RECORRENTE" ? "REPETICAO" : sp.origem ?? "", cancelados: sp.cancelados ?? "",
         // P6: a Conta da barra, os Mais filtros do Conta Azul e a ordem das colunas
-        contas: sp.contas ?? "", forma: sp.forma ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "",
+        contas: sp.contas ?? "", forma: sp.forma ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "", previsto: sp.previsto === "1" ? "1" : "",
         pagDe: sp.pagDe ?? "", pagAte: sp.pagAte ?? "", recorrencia: sp.recorrencia ?? "", boleto: sp.boleto ?? "", agendado: sp.agendado ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
         cadDe: sp.cadDe ?? "", cadAte: sp.cadAte ?? "",
         ordem: ordem.chave, dir: ordem.dir,
@@ -169,9 +169,9 @@ export default async function ContasPagarPage({
       contasBancarias={contasBancarias} contasEscolhidas={contasDoFiltro(sp.contas)}
       categorias={categorias} centros={centros} fornecedores={fornecedores}
       total={total} pagina={pagina} porPagina={porPagina}
-      folha={folha}
-      totalFiltrado={(Math.round(somaFiltrada.total * 100) + Math.round((folha?.total ?? 0) * 100)) / 100}
-      totalAberto={(Math.round(somaFiltrada.aberto * 100) + Math.round((folha?.aberto ?? 0) * 100)) / 100}
+      folha={folha} compras={compras}
+      totalFiltrado={(Math.round(somaFiltrada.total * 100) + Math.round((folha?.total ?? 0) * 100) + Math.round((compras?.total ?? 0) * 100)) / 100}
+      totalAberto={(Math.round(somaFiltrada.aberto * 100) + Math.round((folha?.aberto ?? 0) * 100) + Math.round((compras?.total ?? 0) * 100)) / 100}
       podeImportarNf={podeImportarNf}
       contaPadraoId={contaPadraoId}
       abas={abasContasPagar(u.permissoes, u.role)}

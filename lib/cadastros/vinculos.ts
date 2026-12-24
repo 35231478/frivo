@@ -30,6 +30,9 @@ const SEM_CHAVE: Partial<Record<ModeloComVinculo, readonly [modelo: string, camp
   servico: [["OrcamentoIaItem", "servicoId"], ["Contrato", "servicosNFSeIds", true]],
   categoriaProduto: [["ContagemEstoque", "categoriaProdutoId"]],
   tipoOs: [["ContratoRecorrenciaLocal", "tipoOsId"], ["ChecklistModelo", "tiposOsIds", true]],
+  // A nota guarda a natureza e a série só pelo id (sem chave estrangeira)
+  naturezaOperacao: [["NotaFiscalProduto", "naturezaId"]],
+  nfeSerie: [["NotaFiscalProduto", "serieId"]],
   localEstoque: [["MovimentacaoEstoque", "localId"], ["EstoqueTransferencia", "localId"]],
   unidade: [["ContratoRecorrenciaLocal", "unidadeId"]],
 };

@@ -302,15 +302,18 @@ export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo,
         <span className="font-medium text-ink">{total.toLocaleString("pt-BR")}</span>{rotulo ? ` ${rotulo}` : ""}
       </p>
       <div className="flex items-center gap-1.5 flex-wrap">
-        <select
-          value={porPagina} aria-label="Itens por página" data-por-pagina
-          onChange={(e) => { const n = Number(e.target.value); gravarTamanhoPreferido(n); onNavegar({ por: n === padrao ? null : String(n) }); }}
-          className="bg-white border border-surface-border rounded-lg px-2 h-9 text-sm text-ink focus:outline-none focus:border-primary-500 mr-1"
-        >
-          {TAMANHOS_PAGINA.map((n) => <option key={n} value={n}>{n} por página</option>)}
-        </select>
+        <label className="flex items-center gap-1.5 text-ink-muted whitespace-nowrap mr-1">
+          <span><span className="max-sm:sr-only">Registros </span><span className="max-sm:capitalize">por</span> página</span>
+          <select
+            value={porPagina} aria-label="Registros por página" data-por-pagina
+            onChange={(e) => { const n = Number(e.target.value); gravarTamanhoPreferido(n); onNavegar({ por: n === padrao ? null : String(n) }); }}
+            className="bg-white border border-surface-border rounded-lg px-2 h-9 text-sm text-ink focus:outline-none focus:border-primary-500"
+          >
+            {TAMANHOS_PAGINA.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
         <button type="button" disabled={pagina <= 1} onClick={() => ir(pagina - 1)} className={cn(btn, "border-surface-border bg-white text-ink-muted hover:text-primary-600")} title="Página anterior" aria-label="Página anterior" data-pagina-anterior>
-          <ChevronLeft className="w-4 h-4 mx-auto" />
+          <span className="flex items-center gap-1"><ChevronLeft className="w-4 h-4" /><span className="max-sm:sr-only">Anterior</span></span>
         </button>
         {/* Números: no celular só "3 / 12" */}
         <span className="sm:hidden text-ink-muted tabular-nums px-1">{pagina} / {totalPaginas}</span>
@@ -323,7 +326,7 @@ export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo,
             >{n}</button>
           ))}
         <button type="button" disabled={pagina >= totalPaginas} onClick={() => ir(pagina + 1)} className={cn(btn, "border-surface-border bg-white text-ink-muted hover:text-primary-600")} title="Próxima página" aria-label="Próxima página" data-pagina-proxima>
-          <ChevronRight className="w-4 h-4 mx-auto" />
+          <span className="flex items-center gap-1"><span className="max-sm:sr-only">Próximo</span><ChevronRight className="w-4 h-4" /></span>
         </button>
         {irPara && totalPaginas > 1 && <IrParaPagina totalPaginas={totalPaginas} onIr={ir} />}
       </div>
