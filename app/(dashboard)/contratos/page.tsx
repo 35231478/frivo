@@ -67,7 +67,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   // Os cartões do alto (item 4, como no CA): contagem e soma de cada situação, da empresa inteira (os filtros não mexem
   // neles; o que a lista filtrada soma fica na faixa da tabela). Mesmas regras de lib/contratos/vigencia
   const somaDe = (cond: object) =>
-    prisma.contrato.groupBy({ by: ["periodicidade"], where: { empresaId, ...cond }, _sum: { valorMensal: true }, _count: { _all: true } });
+    prisma.contrato.groupBy({ by: ["periodicidade", "intervaloMeses"], where: { empresaId, ...cond }, _sum: { valorMensal: true }, _count: { _all: true } });
   const ABERTAS = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
 
   const [contratos, agregadoFiltrado, gAtivos, gVencendo, gVencidos, gEncerrados, gTodos, clientes, servicos, contas] = await Promise.all([
@@ -92,7 +92,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       orderBy: [SORT_MAP[sort](dir), { id: "asc" }],
       ...janela(pagina, porPagina),
     }),
-    prisma.contrato.groupBy({ by: ["periodicidade"], where, _sum: { valorMensal: true } }),
+    prisma.contrato.groupBy({ by: ["periodicidade", "intervaloMeses"], where, _sum: { valorMensal: true } }),
     // D14: ativos = Ativo e Em renovação; vencido = ativo com o fim antes de hoje (lib/contratos/vigencia)
     somaDe(condContratoAtivo()),
     somaDe(condContratoVencendo(diasAviso, agora)),
@@ -128,6 +128,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       cliente: nomeExibido(c.cliente),
       clienteLogo: c.cliente.logo ?? null,
       periodicidade: c.periodicidade,
+      intervaloMeses: c.intervaloMeses,
       valorMensal: c.valorMensal ? Number(c.valorMensal) : null,
       dataInicio: c.dataInicio.toISOString(),
       dataFim: fim ? fim.toISOString() : null,

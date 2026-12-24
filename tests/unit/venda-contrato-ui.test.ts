@@ -120,7 +120,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     expect($("[data-situacao-venda]")).toBeNull();
     expect($("[data-formulario-contrato]")!.textContent).not.toContain("Situação da negociação");
     // Os campos calculados e os padrões
-    expect($<HTMLInputElement>("[data-recorrencia] input:not([type=hidden])")!.value).toBe("23/12/2026");
+    expect($<HTMLInputElement>("[data-recorrencia] input:not([type=hidden]):not([type=number])")!.value).toBe("23/12/2026");
     expect($<HTMLSelectElement>("[data-dia-geracao]")!.value).toBe("23");
     expect($("[data-primeira-venda]")!.textContent).toBe("23/12/2026");
     expect($("[data-data-termino]")!.textContent).toBe("22/12/2027");

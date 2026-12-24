@@ -25,7 +25,7 @@ export function BotaoNovaReceita() {
   return (
     <MenuAcoes rotulo="Nova receita" largura="min-w-60" ocupado={false} dadosGatilho={{ "data-nova-receita": "" }}
       classeGatilho="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"
-      gatilho={<><Plus className="w-4 h-4" /> Nova receita <ChevronDown className="w-4 h-4" /></>}>
+      gatilho={<><Plus className="w-4 h-4" aria-hidden /> <span>Nova<span className="max-sm:sr-only"> receita</span></span> <ChevronDown className="w-4 h-4" /></>}>
       {() => (
         <>
           {comIa && (

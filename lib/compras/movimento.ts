@@ -77,22 +77,68 @@ export function motivoParcelas(total: number, ps: readonly ParcelaPlano[]): stri
   return cent(soma) === cent(total) ? null : `As parcelas somam ${brl(soma)} e o total da compra é ${brl(total)}.`;
 }
 
+const CUSTOS = Object.keys(SEM_CUSTOS) as (keyof CustosCompra)[];
+const porCusto = (f: (c: keyof CustosCompra) => number) => Object.fromEntries(CUSTOS.map((c) => [c, cent(f(c))])) as unknown as CustosCompra;
+
+/** Frete, seguro, impostos, outros custos e desconto que os recebimentos sem NF já levaram; o devolvido ao fornecedor devolve a parte dele */
+export function custosLevados(recebimentos: readonly (CustosCompra & { itens: readonly { quantidade: number; devolvido: number; valorUnitario: number }[] })[]): CustosCompra {
+  const ficou = recebimentos.map((r) => {
+    const soma = (f: (i: (typeof r.itens)[number]) => number) => r.itens.reduce((s, i) => s + f(i), 0);
+    const valor = soma((i) => i.quantidade * i.valorUnitario), q = soma((i) => i.quantidade);
+    return valor > 0 ? soma((i) => (i.quantidade - i.devolvido) * i.valorUnitario) / valor : q > 0 ? soma((i) => i.quantidade - i.devolvido) / q : 1;
+  });
+  return porCusto((c) => recebimentos.reduce((s, r, k) => s + r[c] * ficou[k], 0));
+}
+
+/** O custo combinado no pedido que ainda não veio em nenhum recebimento (o campo já preenchido de Receber) */
+export const custosQueFaltam = (combinado: CustosCompra, levados: CustosCompra) => porCusto((c) => Math.max(0, combinado[c] - levados[c]));
+
+/** Item do pedido com o que já chegou: a quantidade e o valor pago, das NFs vinculadas e dos recebimentos sem NF */
+export interface ItemRecebido {
+  quantidade: number; valorEstimado: number | null; recebido: number; valorRecebido: number;
+  /** A parte do recebido que veio por NF: ela traz o próprio frete e desconto */
+  recebidoPorNf: number;
+  /** Preço real gravado sem nada recebido (pedido antigo) */
+  valorReal?: number | null;
+}
+const falta = (i: ItemRecebido) => Math.max(0, i.quantidade - i.recebido);
+
+/**
+ * O TOTAL DA COMPRA, o mesmo na lista e no detalhe: o que chegou, pelo preço pago, mais o que falta, pelo combinado.
+ * Os custos são os combinados ou os que os recebimentos levaram a mais; tudo recebido sem NF, só os que vieram.
+ */
+export function resumoDaCompra(itens: readonly ItemRecebido[], combinado: CustosCompra, levados: CustosCompra): { totalItens: number; custos: CustosCompra; total: number } {
+  const totalItens = cent(itens.reduce((s, i) => {
+    if (!(i.recebido > 0)) return s + totalDaLinha(i.quantidade, i.valorReal ?? i.valorEstimado ?? 0);
+    return s + cent(i.valorRecebido) + totalDaLinha(falta(i), i.valorEstimado ?? i.valorRecebido / i.recebido);
+  }, 0));
+  const soRecebimentos = itens.length > 0 && itens.every((i) => i.recebido > 0 && falta(i) <= 1e-6 && i.recebidoPorNf === 0);
+  const custos = soRecebimentos ? levados : porCusto((c) => Math.max(combinado[c], levados[c]));
+  return { totalItens, custos, total: cent(totalItens + custos.frete + custos.seguro + custos.impostos + custos.outrasDespesas - custos.desconto) };
+}
+
+/**
+ * As parcelas combinadas do que ainda NÃO chegou (o que chegou já é conta a pagar): os itens que faltam pelo preço
+ * combinado, com o frete e o desconto que nenhum recebimento levou. Na entrega por NF, eles vão na proporção.
+ */
+export function parcelasQueFaltam(p: { itens: readonly ItemRecebido[]; custos: CustosCompra; levados: CustosCompra; parcelas: unknown; prazo: string | null }): ParcelaPlano[] {
+  const { itens, total } = totaisDaCompra(p.itens, p.custos);
+  if (!(total > 0)) return [];
+  const soma = (q: (i: ItemRecebido) => number) => p.itens.reduce((s, i) => s + totalDaLinha(q(i), i.valorEstimado ?? 0), 0);
+  const itensQueFaltam = cent(soma(falta)), semOsDaNf = soma((i) => falta(i) + Math.min(i.recebidoPorNf, i.quantidade));
+  const parte = itens > 0 ? (semOsDaNf > 0 ? Math.min(1, itensQueFaltam / semOsDaNf) : 0) : p.itens.some((i) => i.recebido > 0) ? 0 : 1;
+  const c = custosQueFaltam(p.custos, p.levados);
+  const resto = cent(itensQueFaltam + (c.frete + c.seguro + c.impostos + c.outrasDespesas - c.desconto) * parte);
+  const plano = lerParcelas(p.parcelas);
+  return parcelasParaTotal(plano.length ? plano : p.prazo ? [{ vencimento: p.prazo, valor: total }] : [], resto);
+}
+
 /**
  * A PREVISÃO do pedido no fluxo de caixa: as parcelas combinadas, só do que ainda não chegou (o que chegou já é conta a
  * pagar). Só o Pedido de compra escolhido na tela da compra e que gera financeiro: cotação, compra e pedido antigo ficam fora.
  */
-export function previsaoDoPedido(p: {
-  status: string; movimento?: string | null; gerarFinanceiro: boolean; parcelas: unknown; prazo: string | null; custos: CustosCompra;
-  itens: readonly { quantidade: number; valorEstimado: number | null; recebido: number }[];
-}): ParcelaPlano[] {
-  if (p.movimento !== "PEDIDO" || !p.gerarFinanceiro || !["SOLICITADO", "COTANDO", "PARCIAL"].includes(p.status)) return [];
-  const { itens, total } = totaisDaCompra(p.itens, p.custos);
-  if (!(total > 0)) return [];
-  const falta = itens > 0
-    ? cent(p.itens.reduce((s, i) => s + Math.max(0, i.quantidade - i.recebido) * (i.valorEstimado ?? 0), 0)) / itens
-    : p.status === "PARCIAL" ? 0 : 1;
-  const plano = lerParcelas(p.parcelas);
-  return parcelasParaTotal(plano.length ? plano : p.prazo ? [{ vencimento: p.prazo, valor: total }] : [], cent(total * falta));
+export function previsaoDoPedido(p: { status: string; movimento?: string | null; gerarFinanceiro: boolean } & Parameters<typeof parcelasQueFaltam>[0]): ParcelaPlano[] {
+  return p.movimento === "PEDIDO" && p.gerarFinanceiro && ["SOLICITADO", "COTANDO", "PARCIAL"].includes(p.status) ? parcelasQueFaltam(p) : [];
 }
 
 /* ───────── Corpo das rotas ───────── */
@@ -130,8 +176,12 @@ export const camposCompra = {
   }).optional().nullable(),
 };
 
-/** Os campos que faltam para o movimento escolhido (vazio = pode salvar). Um lugar só para a tela e a rota */
+/**
+ * Os campos que faltam para o movimento escolhido (vazio = pode salvar). Um lugar só para a tela e a rota. A compra que já
+ * existe só pede o motivo para virar Cancelada; a nova que nasce cancelada pede também o que foi comprado.
+ */
 export function faltaNaCompra(d: {
+  nova?: boolean;
   movimento: MovimentoTela; tipoCompra: TipoCompra; fornecedorId?: string | null; dataCompra?: string | null; prazoNecessario?: string | null;
   dataRecebimento?: string | null; categoriaId?: string | null; gerarFinanceiro: boolean; parcelas: readonly ParcelaPlano[]; custos: CustosCompra;
   motivoCancelamento?: string | null; repetir?: { proximaEm: string; fimEm?: string | null } | null;
@@ -140,7 +190,7 @@ export function faltaNaCompra(d: {
   const e: Record<string, string> = {};
   if (d.movimento === "CANCELADA") {
     if ((d.motivoCancelamento ?? "").trim().length < 3) e.motivoCancelamento = "Informe o motivo.";
-    return e;
+    if (!d.nova) return e;
   }
   const cotacao = d.movimento === "COTACAO", compra = d.movimento === "COMPRA";
   if (!d.itens.length) e.itens = "Inclua ao menos um item.";
@@ -159,7 +209,7 @@ export function faltaNaCompra(d: {
   }
   const { itens, total } = totaisDaCompra(d.itens, d.custos);
   if (d.custos.desconto > cent(itens + d.custos.frete + d.custos.seguro + d.custos.impostos + d.custos.outrasDespesas)) e.desconto = "O desconto passou do valor da compra.";
-  else if (temFinanceiro && !cotacao && d.gerarFinanceiro) {
+  else if (temFinanceiro && !cotacao && d.movimento !== "CANCELADA" && d.gerarFinanceiro) {
     if (!d.categoriaId) e.categoriaId = "Escolha a categoria.";
     const m = total > 0 ? motivoParcelas(total, d.parcelas) : null;
     if (m) e.parcelas = m;

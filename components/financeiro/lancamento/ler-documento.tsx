@@ -234,7 +234,7 @@ export function AvisoLeitura({ leitura, extras = [] }: { leitura: LeituraComplet
 export function tituloDuplicidade(duplicadas: Duplicidade[]): string | null {
   const d = duplicadas[0];
   if (!d) return null;
-  if (d.tipo === "nota") return `Esta NF-e já está em Notas de compra (nº ${d.numero}).`;
+  if (d.tipo === "nota") return `Esta NF-e já está em Notas de compras (nº ${d.numero}).`;
   if (d.motivo === "chave") return duplicadas.length > 1 ? "Esta NF-e já foi lançada em outras contas." : "Esta NF-e já foi lançada em outra conta.";
   if (d.motivo === "boleto") return "Este boleto já foi lançado em outra conta.";
   return "Já existe conta deste fornecedor com o mesmo valor e vencimento.";

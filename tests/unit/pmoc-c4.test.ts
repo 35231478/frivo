@@ -228,3 +228,37 @@ describe("o envio do relatório", () => {
     expect(envioSchema.parse({ canal: "LINK", mes: "2027-02" })).toEqual({ canal: "LINK", mes: "2027-02" });
   });
 });
+
+describe("o plano de vários locais e o equipamento que saiu dele (PMOC, o ano inteiro)", () => {
+  const u2 = { unidadeId: "u2", unidadeNome: "Ginásio" };
+  const base = (): DadosDocumento => {
+    const d = dados([
+      ex("q10", "2027-02", os("f", { status: "CONCLUIDA", numero: "OS-20", equipamentoIds: ["q10", "q2", "q1"] })), ex("q2", "2027-02", os("f", { status: "CONCLUIDA", numero: "OS-20", equipamentoIds: ["q10", "q2", "q1"] })),
+      ex("q1", "2027-02", os("g", { status: "CONCLUIDA", numero: "OS-21", equipamentoIds: ["q1"] })), ex("q7", "2027-02", os("g", { status: "CONCLUIDA", numero: "OS-21", equipamentoIds: ["q7"] })),
+    ]);
+    return {
+      ...d, equipamentos: [equip("q1", u2), equip("q2"), equip("q10", { patrimonio: "AC-0010" })], retirados: [equip("q7", { ativo: false, nome: "Split trocado", ...u2 })],
+      locais: [{ nome: "Sede Centro", logradouro: "Rua 1", numero: "100" }, { nome: "Ginásio", logradouro: "Rua 2", numero: "50" }],
+    };
+  };
+
+  it("diz todos os locais, o local de cada equipamento e o nome do que saiu do plano; a ordem é o local e a TAG", async () => {
+    const r = montarRelatorioMensal(base(), "2027-02");
+    expect(r.identificacao.filter((c) => /Loca|Endere/.test(c.rotulo))).toEqual([
+      { rotulo: "Locais", valor: "Sede Centro, Ginásio" }, { rotulo: "Endereços", valor: "Sede Centro: Rua 1, 100\nGinásio: Rua 2, 50" },
+    ]);
+    expect(r.manutencoes.map((m) => [m.local, m.equipamento])).toEqual([
+      ["Ginásio", "AC-001 · Split q1"], ["Ginásio", "AC-007 · Split trocado"], ["Sede Centro", "AC-002 · Split q2"], ["Sede Centro", "AC-0010 · Split q10"],
+    ]);
+    const texto = await textoDoPdf((await gerarPdfRelatorioMensal(r)).bytes);
+    for (const t of ["Locais", "Ginásio: Rua 2, 50", "Split trocado"]) expect(texto).toContain(t);
+  });
+
+  it("um local só: sem a coluna e sem o plural; o mesmo endereço em todos sai uma vez", () => {
+    const um = montarRelatorioMensal(dados(EXECUCOES), "2027-02");
+    expect(um.identificacao.find((c) => c.rotulo === "Local")?.valor).toBe("Sede Centro");
+    expect(um.manutencoes.every((m) => m.local === undefined)).toBe(true);
+    const igual = montarRelatorioMensal({ ...base(), locais: [{ nome: "Bloco A", logradouro: "Rua 1" }, { nome: "Bloco B", logradouro: "Rua 1" }] }, "2027-02");
+    expect(igual.identificacao.find((c) => c.rotulo === "Endereço")?.valor).toBe("Rua 1");
+  });
+});

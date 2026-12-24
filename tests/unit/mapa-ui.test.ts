@@ -130,6 +130,19 @@ describe("Mapa: última posição conhecida de cada técnico", () => {
     expect(mapa().getAttribute("data-pedidos-enquadrar")).not.toBe(antes);
   });
 
+  it("no celular, Enquadrar e Atualizar ficam nos três pontos; no computador, nada muda (Field, linha 164)", async () => {
+    await abrirMapa();
+    for (const b of ["[data-enquadrar]", "[data-atualizar-mapa]"]) expect($(b)!.className).toContain("max-md:hidden");
+    const pontos = $("header [data-mais-acoes]")!;
+    expect(pontos.closest(".md\\:hidden")).not.toBeNull();
+    const antes = mapa().getAttribute("data-pedidos-enquadrar");
+    await clicar(pontos);
+    const itens = [...document.querySelectorAll("[role=menuitem]")];
+    expect(itens.map((i) => texto(i))).toEqual(["Enquadrar todos", "Atualizar"]);
+    await clicar(itens[0]);
+    expect(mapa().getAttribute("data-pedidos-enquadrar")).not.toBe(antes);
+  });
+
   it("'Atualizar' busca as posições de novo: quem enviou posição sai da lista 'sem localização' e entra no mapa", async () => {
     await abrirMapa();
     vi.setSystemTime(MEIO_DIA + 3 * MIN);
