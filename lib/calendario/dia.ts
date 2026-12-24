@@ -5,13 +5,13 @@
 import { DURACAO_PADRAO_MIN, PASSO_MIN, encaixar } from "@/lib/linha-do-tempo/regras";
 import { grupoDoCard, type GrupoStatus } from "@/lib/calendario/cores";
 
-export interface EquipeDaAgenda { id: string; nome: string; cor?: string | null; /** Os nomes de quem é da equipe (o balão do cabeçalho) */ membros: string[] }
+export interface EquipeDaAgenda { id: string; nome: string; cor?: string | null; /** Os nomes de quem é da equipe (o balão do cabeçalho) */ membros: string[]; /** Quem está fora no dia, com o motivo ("Ana: férias") */ ausentes?: string[] }
 
 /** A coluna das visitas sem equipe (nem no responsável) */
 export const SEM_EQUIPE = "__sem_equipe__";
 
 interface CartaoDoDia { hora: string | null; desde?: string | null; duracaoMin?: number | null; equipeIds?: string[] }
-export interface ColunaDoDia<C> { id: string; nome: string; membros: string[]; comHora: C[]; semHorario: C[] }
+export interface ColunaDoDia<C> { id: string; nome: string; membros: string[]; ausentes: string[]; comHora: C[]; semHorario: C[] }
 
 export const minutosDaHora = (hora: string) => { const [h, m] = hora.split(":").map(Number); return h * 60 + m; };
 
@@ -22,10 +22,10 @@ export const encaixarNoDia = (min: number, passo = PASSO_MIN) => encaixar(min, p
 
 export function colunasDoDia<C extends CartaoDoDia>(cards: C[], equipes: EquipeDaAgenda[], equipeId = ""): ColunaDoDia<C>[] {
   const ativas = new Set(equipes.map((e) => e.id));
-  const coluna = (id: string, nome: string, membros: string[], dela: C[]): ColunaDoDia<C> => ({
-    id, nome, membros, comHora: dela.filter((c) => c.hora && !c.desde), semHorario: dela.filter((c) => !c.hora || c.desde),
+  const coluna = (id: string, nome: string, membros: string[], dela: C[], ausentes: string[] = []): ColunaDoDia<C> => ({
+    id, nome, membros, ausentes, comHora: dela.filter((c) => c.hora && !c.desde), semHorario: dela.filter((c) => !c.hora || c.desde),
   });
-  const colunas = equipes.filter((e) => !equipeId || e.id === equipeId).map((e) => coluna(e.id, e.nome, e.membros, cards.filter((c) => c.equipeIds?.includes(e.id))));
+  const colunas = equipes.filter((e) => !equipeId || e.id === equipeId).map((e) => coluna(e.id, e.nome, e.membros, cards.filter((c) => c.equipeIds?.includes(e.id)), e.ausentes));
   // A equipe inativada depois também cai aqui: a visita não some
   const semDono = equipeId ? [] : cards.filter((c) => !c.equipeIds?.some((id) => ativas.has(id)));
   if (semDono.length || !colunas.length) colunas.push(coluna(SEM_EQUIPE, "Sem equipe", [], semDono));

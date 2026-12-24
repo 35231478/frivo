@@ -231,6 +231,7 @@ export function CalendarioDia({ dia, feriado, hoje, cards, equipes, equipeId, di
                     )}
                   </div>
                   <p className="truncate text-[11px] text-ink-muted" data-carga-equipe>{textoDaCarga(c)}</p>
+                  {c.ausentes.length > 0 && <p className="truncate text-[11px] font-medium text-atencao-texto" title={c.ausentes.join("\n")} data-ausentes-equipe>{c.ausentes.length === 1 ? c.ausentes[0] : `${c.ausentes.length} ausentes`}</p>}
                 </div>
               ))}
             </div>

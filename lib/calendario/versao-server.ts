@@ -1,7 +1,8 @@
 /**
  * A VERSÃO DA AGENDA num período: um texto curto que muda quando qualquer visita ou OS do período muda (hora, dia, equipe,
  * situação, "A caminho", pausa). A Agenda e a Linha do tempo perguntam por ele de tempos em tempos e só buscam a tela de
- * novo quando ele mudou: dois despachantes veem o mesmo quadro sem recarregar 60 OS a cada pergunta.
+ * novo quando ele mudou: dois despachantes veem o mesmo quadro sem recarregar 60 OS a cada pergunta. A visita em andamento
+ * conta sempre, porque pode ter atravessado a meia-noite.
  */
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ export async function versaoDaAgenda(empresaId: string, periodo: { gte: Date; lt
   const { gte, lt } = periodo;
   const [l] = await prisma.$queryRaw<{ v: string }[]>`
     WITH v AS (
-      SELECT id, atualizado_em FROM atividades_os WHERE empresa_id = ${empresaId} AND data_agendada >= ${gte} AND data_agendada < ${lt}
+      SELECT id, atualizado_em FROM atividades_os WHERE empresa_id = ${empresaId} AND ((data_agendada >= ${gte} AND data_agendada < ${lt}) OR status = 'EM_ANDAMENTO')
     )
     SELECT concat_ws('|',
       (SELECT concat(count(*), ':', max(atualizado_em)) FROM v),

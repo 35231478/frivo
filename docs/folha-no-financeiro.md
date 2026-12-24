@@ -22,6 +22,12 @@ SQL: `prisma/sql/2027-07-07_folha_no_financeiro.sql`, aplicado antes de publicar
 - Contas mais informação dão sempre o custo da folha. O teste confere.
 - Na prévia, a pessoa muda fornecedor, descrição, valor, categoria, centro de custo, competência e vencimento.
 
+## Quem saiu no mês
+
+Quem foi demitido durante o mês entra na folha dele, marcado "demitido neste mês", com o custo do mês e a hora extra lançada
+antes (D-42). Em Lançar no financeiro a conta da pessoa vem desmarcada, porque o acerto é pago na rescisão. As guias e os
+benefícios são do conjunto: vêm marcados e dizem quantos demitidos têm. Confira o valor com o contador.
+
 ## Configuração por regime
 
 No Simples e no MEI o item INSS nasce desligado e aparece só como informação. No Anexo III, o INSS patronal já está no DAS;

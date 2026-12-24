@@ -57,6 +57,10 @@ export interface LeituraDocumento {
   destinatarioNome?: string | null;
   /** Importações: o que é (o serviço, a compra da fatura do cartão), como está escrito */
   descricao?: string | null;
+  /** Importações: a página do PDF de onde saiu (a 1ª é 1), conferida no texto do arquivo */
+  pagina?: number | null;
+  /** Importações: o CNPJ de quem emitiu, como lido, quando não passa na conferência: só diz se a nota é da própria empresa */
+  emitenteLido?: string | null;
   /** O contato e o endereço do fornecedor (o "Cadastrar fornecedor" da Nova despesa já abre com eles) */
   fornecedorTelefone: string | null;
   fornecedorEmail: string | null;

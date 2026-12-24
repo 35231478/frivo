@@ -10,6 +10,7 @@ import {
 import { lerFiltros } from "@/lib/equipamento-listagem";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
+import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
 import { LABELS_STATUS_VEICULO, TIPOS_VEICULO, lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
 import { LABELS_FUNCAO, LABELS_STATUS_COLABORADOR, lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
 import { spDaListaContratos, whereClientes, whereContratos, whereFornecedoresAvulsos, whereMedicoes, whereOrcamentos } from "@/lib/listas/filtros";
@@ -160,7 +161,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       // Tela única: só o lado que a pessoa vê e, nas abas Todos e Fornecedores, também quem é só fornecedor ("f:<id>")
       const p = (m: string, a: Acao) => !quem || pode(quem.permissoes, m, a, quem.role ?? undefined);
       const ve = { clientes: podeVerClientes(p), fornecedores: podeVerFornecedores(p) };
-      const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : [], ve);
+      const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : [], ve, filtroOrdens(quem));
       const dosClientes = await pegar(prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.cliente.count({ where }));
       const whereAvulsos = abaTemFornecedoresAvulsos(abaPerfil(sp.perfil, ve), ve) ? await ignorarAcento("Fornecedor", empresaId, whereFornecedoresAvulsos(empresaId, sp)) : null;
       if (!whereAvulsos) return dosClientes;
@@ -182,7 +183,9 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       return pegar(prisma.contrato.findMany({ where, select: { id: true }, take }), prisma.contrato.count({ where }));
     }
     case "veiculos": {
-      const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp), {}, undefined, sp.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, sp.q) : []);
+      // Os mesmos avisos da lista: os dias da empresa e sem o documento já pago (D-43)
+      const [dias, quitados] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId)]);
+      const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp), {}, dias, sp.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, sp.q) : [], quitados);
       return pegar(prisma.veiculo.findMany({ where, select: { id: true }, take }), prisma.veiculo.count({ where }));
     }
     case "colaboradores": {

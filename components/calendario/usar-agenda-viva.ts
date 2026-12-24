@@ -15,13 +15,14 @@ export function avisarAgendaOcupada(ocupada: boolean) {
  * DOIS DESPACHANTES: a mudança de um aparece na tela do outro sem ninguém clicar em Atualizar. Só pergunta com a tela à vista
  * e só chama `atualizar` quando a versão do período mudou. Sem rede, tenta de novo na próxima volta.
  */
-export function useAgendaViva({ de, ate, versao, atualizar }: { de: string; ate: string; versao: string; atualizar: () => void }) {
+export function useAgendaViva({ de, ate, versao, atualizar, ligada = true }: { de: string; ate: string; versao: string; atualizar: () => void; /** A pessoa pode desligar (Linha do tempo) */ ligada?: boolean }) {
   const atual = useRef(versao);
   const ocupada = useRef(false);
   const chamar = useRef(atualizar);
   chamar.current = atualizar;
   useEffect(() => { atual.current = versao; }, [versao]);
   useEffect(() => {
+    if (!ligada) return;
     let vivo = true, perguntando = false;
     const conferir = async () => {
       if (perguntando || ocupada.current || document.visibilityState !== "visible") return;
@@ -37,5 +38,5 @@ export function useAgendaViva({ de, ate, versao, atualizar }: { de: string; ate:
     document.addEventListener("visibilitychange", conferir);
     window.addEventListener(EVENTO_AGENDA_OCUPADA, aoOcupar);
     return () => { vivo = false; clearInterval(id); document.removeEventListener("visibilitychange", conferir); window.removeEventListener(EVENTO_AGENDA_OCUPADA, aoOcupar); };
-  }, [de, ate]);
+  }, [de, ate, ligada]);
 }

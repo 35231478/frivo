@@ -69,6 +69,23 @@ describe.skipIf(!URL_PG)("Despacho na Agenda (PostgreSQL real)", () => {
     await visita("1", "08:00"); await visita("2", "08:00", OUTRO);
   });
 
+  it("a versão do dia enxerga a visita em andamento que veio de outro dia", async () => {
+    await prisma.atividadeOs.update({ where: { id: "2" }, data: { status: "EM_ANDAMENTO", iniciadaEm: br("08:00", OUTRO) } });
+    const antes = (await versao()).json.versao;
+    await prisma.atividadeOs.update({ where: { id: "2" }, data: { status: "CONCLUIDA", concluidaEm: br("09:00", OUTRO) } });
+    expect((await versao()).json.versao).not.toBe(antes);
+  });
+
+  it("quem está fora no dia vem com o motivo só quando a tela informa o dia", async () => {
+    const { tecnicosDaOperacao } = await import("@/lib/operacao/atividades-do-dia-server");
+    await prisma.tecnico.update({ where: { id: "b1" }, data: { statusColaborador: "FERIAS" } });
+    try {
+      const de = async (dia?: string) => (await tecnicosDaOperacao("e1", [], false, dia)).tecnicos.map((t: any) => [t.id, t.ausencia]);
+      expect(await de(DIA)).toEqual([["a1", null], ["a2", null], ["b1", "férias"], ["b2", null], ["c1", null]]);
+      expect((await de()).every(([, a]) => a === undefined)).toBe(true);
+    } finally { await prisma.tecnico.update({ where: { id: "b1" }, data: { statusColaborador: "ATIVO" } }); }
+  });
+
   it("Mês e Semana: quem arrasta com a tela velha recebe MUDOU e a mudança do outro fica", async () => {
     const naTela = { dia: DIA, hora: "08:00" };
     expect((await arrastar("os1", { data: "2027-01-20", atividadeId: "1", naTela })).status).toBe(200);
