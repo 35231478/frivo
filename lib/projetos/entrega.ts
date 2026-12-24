@@ -185,11 +185,14 @@ export function expandirLinhaContrato(item: LinhaContrato, jaNaGrade = 0): Linha
   return Array.from({ length: n }, () => linhaVazia({ itemId: item.id, descricaoItem: item.descricao }));
 }
 
-/** "Repetir para as linhas abaixo": o tipo, a marca, o modelo e a capacidade da linha vão para as de baixo (série e TAG não) */
+/**
+ * "Repetir para as linhas abaixo": o tipo, a marca, o modelo e a capacidade da linha vão para as de baixo (série e TAG
+ * não). Só para as do mesmo item do contrato: a evaporadora não repete na condensadora.
+ */
 export function repetirAbaixo(linhas: readonly LinhaEquipamento[], i: number): LinhaEquipamento[] {
   const o = linhas[i];
   if (!o) return [...linhas];
-  return linhas.map((l, j) => (j > i ? { ...l, tipoEquipamentoId: o.tipoEquipamentoId, marca: o.marca, modelo: o.modelo, capacidade: o.capacidade } : l));
+  return linhas.map((l, j) => (j > i && l.descricaoItem === o.descricaoItem ? { ...l, tipoEquipamentoId: o.tipoEquipamentoId, marca: o.marca, modelo: o.modelo, capacidade: o.capacidade } : l));
 }
 
 /* ───────── o cadastro em lote ───────── */
