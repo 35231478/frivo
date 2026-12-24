@@ -12,6 +12,8 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { CamposVeiculoDespesa, litrosErrados } from "@/components/veiculos/campos-veiculo-despesa";
+import { lerLitros, litrosParaCampo, pedeLitros, pedeVeiculo, textoLitros, veiculoDoDia, type VeiculosDaDespesa } from "@/lib/execucao/veiculo-despesa";
 import { BotaoDitar, Miniatura } from "@/components/tecnico/captura";
 import { BotaoCamera, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
@@ -72,6 +74,7 @@ export function despesasDoAparelho(fila: OperacaoFila[], servidor: DespesaTela[]
     const d = o.dados;
     return [{
       id: null, clientId: d.clientId, categoria: d.categoria, valor: d.valor, data: d.data, pagamento: d.pagamento, meio: meioGravado(d.pagamento, d.meio), descricao: d.descricao ?? null,
+      litros: d.litros, veiculoId: d.veiculoId,
       osNumero: null, situacao: "PENDENTE" as const, motivoRecusa: null, pendente: true, fotoLocal: d.foto, atividadeFila: o.atividadeId,
       ...(o.estado === "erro" && { erroEnvio: o.erro ?? "Recusada pelo servidor." }),
     }];
@@ -105,6 +108,8 @@ export function minhasDespesas(fila: OperacaoFila[], servidor: DespesaTela[]): D
       ...d, categoria: e.categoria, valor: e.valor, data: e.data, pagamento: e.pagamento,
       // a correção do app de antes não manda o meio: continuando paga pela empresa, fica o que já estava (como no servidor)
       meio: meioGravado(e.pagamento, e.meio ?? (d.pagamento === "EMPRESA" ? d.meio : null)), descricao: (e.descricao ?? "").trim() || null,
+      litros: pedeLitros(e.categoria) ? (e.litros === undefined ? d.litros : e.litros) : null,
+      ...(!pedeVeiculo(e.categoria) ? { veiculoId: null, veiculo: null } : e.veiculoId !== undefined && e.veiculoId !== d.veiculoId ? { veiculoId: e.veiculoId, veiculo: null } : {}),
       ...(e.foto && { fotoLocal: e.foto }),
       ...(noAparelho && (reenvio ? { reenviadaNoAparelho: true, situacao: "PENDENTE" as const, motivoRecusa: null } : { corrigidaNoAparelho: true })),
     }));
@@ -157,6 +162,20 @@ export function useDespesasConhecidas({ baixar = false }: { baixar?: boolean } =
   return conhecidas;
 }
 
+/** Os veículos da empresa e o de cada dia do colaborador: vêm com o Meu dia guardado no aparelho, então valem sem sinal */
+function useVeiculosDoAparelho(): VeiculosDaDespesa | null {
+  const { motor, estado } = useTecnico();
+  const [veiculos, setVeiculos] = useState<VeiculosDaDespesa | null>(null);
+  useEffect(() => {
+    if (!motor) return;
+    let vivo = true;
+    void Promise.resolve().then(() => motor.banco.ler<{ dados: { veiculosDespesa?: VeiculosDaDespesa | null } }>("meuDia"))
+      .then((g) => { if (vivo) setVeiculos(g?.dados?.veiculosDespesa ?? null); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [motor, estado.versao]);
+  return veiculos;
+}
+
 /** "Minhas despesas": as do colaborador (servidor + o que está no aparelho) e o botão de lançar. */
 export function VistaDespesas() {
   const { motor, estado, config, usuario } = useTecnico();
@@ -192,6 +211,8 @@ export function VistaDespesas() {
     });
   }, [motor, estado.versao]);
   const lista = useMemo(() => minhasDespesas(fila, servidor ?? []), [fila, servidor]);
+  const veiculos = useVeiculosDoAparelho();
+  const placaDe = (d: DespesaTela) => d.veiculo ?? veiculos?.lista.find((v) => v.id === d.veiculoId)?.placa;
   // N2 (decisão do Edione): lançamento desligado = só leitura (vê situação, aprovação e reembolso; sem Lançar, Corrigir e Excluir).
   // Segunda rodada (22/12): quem só consulta OS também (a fila recusa as despesas dele: o que o servidor recusa não aparece)
   const soLeitura = !config.lancarDespesas || !usuario.podeGravar;
@@ -258,6 +279,8 @@ export function VistaDespesas() {
                   <span className="tabular-nums">{dataBR(d.data)}</span>
                   {d.osNumero && <span className="font-semibold text-ink">{d.osNumero}</span>}
                   <span data-pagamento-despesa>{pagamentoNaLista(d.pagamento, d.meio)}</span>
+                  {d.litros != null && <span className="tabular-nums" data-litros-na-lista>{textoLitros(d.litros)}</span>}
+                  {placaDe(d) && <span data-veiculo-na-lista>{placaDe(d)}</span>}
                   {d.descricao && <span className="min-w-0 break-words">{d.descricao}</span>}
                 </p>
                 <p className="flex flex-wrap gap-x-3 text-sm">
@@ -377,6 +400,12 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
   const pagamento: Pagamento | null = escolhida?.pagamento ?? null;
   const meio: MeioDespesa | null = escolhida?.meio ?? null;
   const [descricao, setDescricao] = useState(corrigir?.descricao ?? "");
+  // O veículo do dia já vem escolhido; o que a pessoa trocar vale (null = ainda não trocou). Os litros são opcionais
+  const veiculos = useVeiculosDoAparelho();
+  const [litros, setLitros] = useState(litrosParaCampo(corrigir?.litros));
+  const [veiculoTrocado, setVeiculoTrocado] = useState<string | null>(null);
+  const veiculoGravado = corrigir && pedeVeiculo(corrigir.categoria) ? corrigir.veiculoId ?? "" : null;
+  const veiculoId = veiculoTrocado ?? veiculoGravado ?? veiculoDoDia(veiculos, data);
   const [foto, setFoto] = useState<string | null>(null);
   // P-20: o botão do cupom abre a câmera do app (a galeria é o atalho dentro dela; sem câmera ao vivo, o botão de foto)
   const passosCupom = (): PassoFoto[] => [{ chave: "cupom", rotulo: "Foto do cupom", onFoto: (d) => setFoto(d) }];
@@ -394,12 +423,20 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
   const semOsBloqueada = politica.exigeOs && !atividadeId && !corrigir;
   // g4-22: na correção, "Salvar correção" só depois de mudar alguma coisa
   const semMudanca = !!corrigir && !foto && categoria === corrigir.categoria && n === corrigir.valor && data === corrigir.data
-    && forma === formaDaDespesa(corrigir.pagamento, corrigir.meio) && descricao.trim() === (corrigir.descricao ?? "").trim();
-  const pronta = falta.length === 0 && !semOsBloqueada && !semMudanca;
+    && forma === formaDaDespesa(corrigir.pagamento, corrigir.meio) && descricao.trim() === (corrigir.descricao ?? "").trim()
+    && (!pedeLitros(categoria) || lerLitros(litros) === (corrigir.litros ?? null)) && (veiculoGravado === null || veiculoId === veiculoGravado);
+  const pronta = falta.length === 0 && !litrosErrados(categoria, litros) && !semOsBloqueada && !semMudanca;
   // REEMBOLSO: acima do limite da categoria — avisa e deixa lançar (o escritório vê o sinal)
   const avisoLimite = categoria && valorOk
     ? avisoDoLimite(categoria, excessoDoLimite(politica, { categoria, valor: n, doDia: somaDoDia(conhecidas, categoria, data, corrigir?.clientId) }))
     : null;
+
+  // Sem os veículos no aparelho (cópia guardada de antes), ou na correção que não mexeu neles, o campo não vai: o servidor
+  // põe o do dia na despesa nova e deixa como está na corrigida
+  const doVeiculo = {
+    ...(pedeLitros(categoria) && (lerLitros(litros) !== null || corrigir?.litros != null) && { litros: lerLitros(litros) }),
+    ...(pedeVeiculo(categoria) && (veiculoTrocado !== null || (veiculos && veiculoGravado === null)) && { veiculoId: veiculoId || null }),
+  };
 
   async function lancar() {
     if (!pronta || !motor) return;
@@ -407,13 +444,13 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
     try {
       const semSinal = typeof navigator !== "undefined" && !navigator.onLine;
       if (corrigir) {
-        const dados: EdicaoDespesa = { clientId: corrigir.clientId, categoria: categoria!, valor: n, data, pagamento: pagamento!, ...(meio && { meio }), descricao: descricao.trim(), ...(foto && { foto }) };
+        const dados: EdicaoDespesa = { clientId: corrigir.clientId, categoria: categoria!, valor: n, data, pagamento: pagamento!, ...(meio && { meio }), descricao: descricao.trim(), ...doVeiculo, ...(foto && { foto }) };
         await motor.registrar([{ tipo: reenviar ? "despesaReenviar" : "despesaEditar", atividadeId: corrigir.atividadeFila ?? SEM_OS, dados }]);
         // g4-25: curto (o indicador do topo já mostra o que espera o sinal)
         if (reenviar) toast(semSinal ? "Reenvio guardado." : "Despesa reenviada.");
         else toast(semSinal ? "Correção guardada." : "Despesa corrigida.");
       } else {
-        const dados: DadosDespesa = { clientId: novoClientId(), categoria: categoria!, valor: n, data, pagamento: pagamento!, ...(meio && { meio }), ...(foto && { foto }), ...(descricao.trim() && { descricao: descricao.trim() }) };
+        const dados: DadosDespesa = { clientId: novoClientId(), categoria: categoria!, valor: n, data, pagamento: pagamento!, ...(meio && { meio }), ...doVeiculo, ...(foto && { foto }), ...(descricao.trim() && { descricao: descricao.trim() }) };
         await motor.registrar([{ tipo: "despesa", atividadeId: atividadeId ?? SEM_OS, dados }]);
         toast(semSinal ? "Despesa guardada." : "Despesa lançada.");
       }
@@ -467,6 +504,8 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
             <InputData value={data} onChange={setData} aria-label="Dia da despesa" className="[&_input[data-input-data]]:h-12 [&_input[data-input-data]]:rounded-card [&_input[data-input-data]]:text-base" />
           </FormField>
         </div>
+        <CamposVeiculoDespesa app categoria={categoria} litros={litros} onLitros={setLitros} veiculoId={veiculoId} onVeiculo={setVeiculoTrocado} veiculos={veiculos}
+          atual={corrigir?.veiculoId && corrigir.veiculo ? { id: corrigir.veiculoId, placa: corrigir.veiculo } : null} />
         <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label="Como foi paga">
           {FORMAS_PAGAMENTO_APP.map((f) => (
             <button key={f.id} type="button" role="radio" aria-checked={forma === f.id} onClick={() => setForma(f.id)} data-forma-pagamento={f.id} data-pagamento={f.pagamento}

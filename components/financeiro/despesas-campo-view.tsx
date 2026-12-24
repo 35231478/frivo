@@ -32,6 +32,8 @@ import {
 } from "@/lib/tecnico/despesas";
 import { semSinalDeAtencao } from "@/lib/reembolso/sinais";
 import { ROTULO_QUANDO, type QuandoTipo } from "@/lib/reembolso/config";
+import { lerLitros, litrosParaCampo, pedeLitros, pedeVeiculo, textoLitros } from "@/lib/execucao/veiculo-despesa";
+import { CamposVeiculoDespesa, litrosErrados, useVeiculosDaDespesa } from "@/components/veiculos/campos-veiculo-despesa";
 import { gruposDoSeletor, previaDespesaEmpresa, type ContaDaEmpresa } from "@/lib/financeiro/despesa-campo-conta";
 import type { DespesaEscritorio, DespesaExcluida, SituacoesDespesas } from "@/lib/execucao/despesas";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -440,6 +442,8 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
         <dl className="divide-y divide-surface-border">
           {linha("Colaborador", <>{d.colaborador}{c ? ` · ${c.colaborador.equipe}` : ""}</>)}
           {linha("Despesa", <>{d.categoriaNome} · {formatarMoeda(d.valor)} · {dataBR(d.data)}</>)}
+          {d.litros != null && linha("Litros", <>{textoLitros(d.litros)} · {formatarMoeda(d.valor / d.litros)} por litro</>, "litros")}
+          {d.veiculo && linha("Veículo", <Link href={`/veiculos/${d.veiculo.id}/editar`} className="text-acento hover:underline">{d.veiculo.placa}</Link>, "veiculo")}
           {linha("Quem pagou", <>{PAGAMENTO_ESCRITORIO[d.pagamento]}{d.pagamento === "EMPRESA" && d.meio && MEIO_DO_APP[d.meio] ? ` · ${MEIO_DO_APP[d.meio]}` : ""}{d.pagamento === "EMPRESA" && d.contaQuePagou ? ` · ${d.contaQuePagou}` : ""}</>, "quem-pagou")}
           {d.descricao && linha("Descrição", d.descricao)}
           {linha("OS", c?.os ? <><Link href={`/ordens/${c.os.id}`} className="text-acento hover:underline">{c.os.numero}</Link> · {c.os.cliente}{c.os.unidade ? ` · ${c.os.unidade}` : ""}{c.os.cidade ? ` (${c.os.cidade})` : ""}{c.os.contrato ? ` · contrato ${c.os.contrato}` : ""}</> : "Sem OS", "os")}
@@ -751,18 +755,23 @@ function ModalDesfazer({ acao, d, onFechar, onFeito }: { acao: "desaprovar" | "e
   );
 }
 
-/** O escritório corrige valor e categoria antes de pagar, com o motivo (o que o colaborador lançou fica no histórico) */
+/** O escritório corrige valor, categoria, litros e veículo antes de pagar, com o motivo (o que o colaborador lançou fica no histórico) */
 function ModalCorrigir({ d, onFechar, onFeito }: { d: DespesaEscritorio; onFechar: () => void; onFeito: () => void }) {
   const [valor, setValor] = useState(d.valor.toFixed(2).replace(".", ","));
   const [categoria, setCategoria] = useState<CategoriaDespesa>(d.categoria);
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [litros, setLitros] = useState(litrosParaCampo(d.litros));
+  const [veiculoId, setVeiculoId] = useState(d.veiculo?.id ?? "");
+  const veiculos = useVeiculosDaDespesa("");
   const novo = lerValor(valor);
-  const mudou = categoria !== d.categoria || Math.round(novo * 100) !== Math.round(d.valor * 100);
-  const ok = novo > 0 && mudou && motivo.trim().length >= 3;
+  const mudou = (pedeLitros(categoria) && lerLitros(litros) !== (d.litros ?? null)) || (pedeVeiculo(categoria) && veiculoId !== (d.veiculo?.id ?? "")) || categoria !== d.categoria || Math.round(novo * 100) !== Math.round(d.valor * 100);
+  const ok = novo > 0 && mudou && !litrosErrados(categoria, litros) && motivo.trim().length >= 3;
   async function corrigir() {
     setSalvando(true);
-    const erro = await enviar(`/api/despesas-campo/${d.id}/corrigir`, { valor: novo, categoria, motivo: motivo.trim() });
+    const erro = await enviar(`/api/despesas-campo/${d.id}/corrigir`, {
+      valor: novo, categoria, ...(pedeLitros(categoria) && { litros: lerLitros(litros) }), ...(pedeVeiculo(categoria) && { veiculoId: veiculoId || null }), motivo: motivo.trim(),
+    });
     setSalvando(false);
     if (erro) { toast(erro, "erro"); return; }
     toast("Despesa corrigida. O colaborador foi avisado.");
@@ -783,6 +792,7 @@ function ModalCorrigir({ d, onFechar, onFeito }: { d: DespesaEscritorio; onFecha
             {CATEGORIAS_DESPESA.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </Select>
         </label>
+        <CamposVeiculoDespesa categoria={categoria} litros={litros} onLitros={setLitros} veiculoId={veiculoId} onVeiculo={setVeiculoId} veiculos={veiculos} atual={d.veiculo} />
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-ink">Motivo</span>
           <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} rows={2} aria-label="Motivo da correção" data-motivo-correcao />
