@@ -118,6 +118,17 @@ describe("DRE: a tela", () => {
     await clicar($("[data-analise-horizontal]"));
     // fevereiro sobre janeiro: +20%; abril não compara com fevereiro (março não tem movimento)
     expect($$('[data-secao-dre="RECEITA_BRUTA"] [data-ah]').map(txt)).toEqual(["—", "20,0%", "—", "—"]);
+    expect($$("[data-total-ano-anterior]")).toHaveLength(0);
+  });
+
+  it("a análise horizontal do Total é contra o ano anterior: o percentual, o valor de lá e o ano no título", async () => {
+    await montar({ anoAnterior: { [d.linhas.flatMap((l) => (l.tipo === "secao" && l.secao.secao === "RECEITA_BRUTA" ? [l.secao.id] : []))[0]]: 20000 } });
+    await clicar($("[data-analise-horizontal]"));
+    // 28.000 contra 20.000; os meses continuam contra o mês logo antes
+    expect($$('[data-secao-dre="RECEITA_BRUTA"] [data-ah]').map(txt)).toEqual(["—", "20,0%", "—", "40,0%20.000,00"]);
+    expect($$("thead th").map(txt).filter((t) => t.startsWith("AH%"))).toEqual(["AH%", "AH%", "AH%", "AH% 2025"]);
+    // Sem lançamento no ano anterior, um traço
+    expect(txt($$('[data-secao-dre="CUSTOS"] [data-ah]').at(-1)!)).toBe("—");
   });
 
   it("ano, data e periodicidade valem ao escolher", async () => {
