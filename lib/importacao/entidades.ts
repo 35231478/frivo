@@ -572,6 +572,9 @@ export const chaveParecido = (clienteId: string, unidadeId: string, marca: strin
   `${clienteId}|${unidadeId}|${chaveNome(marca)}|${chaveNome(modelo)}|${chaveNome(capacidade ?? "")}`;
 const livre = (v: Celula) => { const t = texto(v); return t ? apararTextoLivre(t) : undefined; };
 
+/** A data do cadastro como a planilha a mostra e a lê de volta: dd/mm/aaaa */
+const diaBR = (v: unknown) => (v ? new Date(v as string | Date).toISOString().slice(0, 10).split("-").reverse().join("/") : "");
+
 const equipamentos: DefImportacao = {
   entidade: "equipamentos", singular: "equipamento", plural: "equipamentos", chaveDescricao: "id_sistema, nº de série ou patrimônio/TAG",
   avisoPrevia: "Sem nº de série nem patrimônio/TAG, a linha entra com aviso: reimportar a mesma planilha criaria de novo. Os possíveis duplicados (mesmo cliente, unidade, marca, modelo e capacidade) aparecem para revisão.",
@@ -588,6 +591,9 @@ const equipamentos: DefImportacao = {
     { chave: "setor", titulo: "setor", ajuda: "Andar, bloco, setor", exemplo: "Térreo", apelidos: ["andar", "bloco", "pavimento"] },
     { chave: "numero_serie", titulo: "numero_serie", ajuda: "Nº de série (chave para não duplicar)", exemplo: "LGX-0001", apelidos: ["serie", "n_serie", "no_de_serie", "n_de_serie", "numero_de_serie", "serial"] },
     { chave: "patrimonio", titulo: "patrimonio", ajuda: "Patrimônio ou TAG / etiqueta do cliente (chave quando não há nº de série)", exemplo: "", apelidos: ["tag", "etiqueta", "patrimonio_tag", "codigo_patrimonio", "tag_patrimonio"] },
+    { chave: "data_instalacao", tipo: "data", titulo: "data_instalacao", ajuda: "Data da instalação (dd/mm/aaaa)", exemplo: "10/03/2025", apelidos: ["instalacao", "data_de_instalacao", "data_da_instalacao", "instalado_em"] },
+    { chave: "garantia_inicio", tipo: "data", titulo: "garantia_inicio", ajuda: "Início da garantia (dd/mm/aaaa)", exemplo: "10/03/2025", apelidos: ["inicio_da_garantia", "inicio_garantia", "garantia_de"] },
+    { chave: "garantia_fim", tipo: "data", titulo: "garantia_fim", ajuda: "Fim da garantia (dd/mm/aaaa)", exemplo: "10/03/2026", apelidos: ["fim_da_garantia", "fim_garantia", "garantia_ate", "garantia", "validade_da_garantia", "vencimento_da_garantia"] },
     { chave: "nome", titulo: "nome", ajuda: "Apelido do equipamento (opcional)", exemplo: "", apelidos: ["identificacao", "descricao"] },
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
@@ -614,6 +620,7 @@ const equipamentos: DefImportacao = {
       tipo: nomeLigado(e.tipoEquipamento) || (e.tipoEquipamentoId ? rotuloDe(refs.tipo ?? [], `c:${e.tipoEquipamentoId}`) : undefined) || (LABELS_TIPO_EQUIPAMENTO[e.tipo as string] ?? txt(e.tipo)),
       marca: txt(e.marca), modelo: txt(e.modelo), capacidade: txt(e.capacidade), fluido: txt(e.fluido), tensao: txt(e.tensao),
       ambiente: txt(e.localizacao), setor: txt(e.setor), numero_serie: txt(e.numeroSerie), patrimonio: txt(e.patrimonio),
+      data_instalacao: diaBR(e.dataInstalacao), garantia_inicio: diaBR(e.garantiaInicio), garantia_fim: diaBR(e.garantiaAte),
       nome: txt(e.nome), observacoes: txt(e.observacoes), id_sistema: txt(e.id),
     };
   },
@@ -646,6 +653,10 @@ const equipamentos: DefImportacao = {
     if (tipo.erro) erros.push(`${tipo.erro} Outro tipo se cadastra em Configurações › Tipos de equipamento.`);
     const cap = lerCapacidade(v.capacidade);
     if (cap.erro) erros.push(cap.erro);
+    const dataInstalacao = lerData(v.data_instalacao, "data_instalacao", erros);
+    const garantiaInicio = lerData(v.garantia_inicio, "garantia_inicio", erros);
+    const garantiaAte = lerData(v.garantia_fim, "garantia_fim", erros);
+    if (garantiaInicio && garantiaAte && garantiaInicio > garantiaAte) erros.push("garantia_inicio: deve ser anterior ao fim da garantia.");
     // Cada chave com o que a pessoa DIGITOU (as mensagens mostram o valor dela, não o normalizado)
     const digitado: [string, string][] = [...(id ? [[`id:${id}`, id] as [string, string]] : []), ...(serie ? [[`serie:${chaveCodigo(serie)}`, serie] as [string, string]] : []), ...(patrimonio ? [[`pat:${chaveCodigo(patrimonio)}`, patrimonio] as [string, string]] : [])];
     // Série/patrimônio que já está em MAIS de um equipamento: não dá para saber qual atualizar
@@ -681,6 +692,7 @@ const equipamentos: DefImportacao = {
         clienteId, unidadeId, semChave, tipoRef: tipo.valor, marca, modelo, capacidade: cap.valor,
         fluido: normalizarFluido(texto(v.fluido)), tensao: normalizarTensao(texto(v.tensao)),
         localizacao: ambiente, setor: livre(v.setor), numeroSerie: serie, patrimonio, nome: livre(v.nome), observacoes: pLivre(texto(v.observacoes)),
+        dataInstalacao, garantiaInicio, garantiaAte,
       },
     };
   },
