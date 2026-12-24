@@ -416,12 +416,13 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
             <span key={item.href} className="flex items-center gap-1.5 min-w-0">
               <ChevronRight className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
               {isLast ? (
-                <span className="font-semibold text-ink truncate">{item.label}</span>
+                <span className="font-semibold text-ink truncate" title={item.label}>{item.label}</span>
               ) : !item.temPagina ? (
-                <span className="text-ink-muted truncate" data-trilha-sem-pagina>{item.label}</span>
+                <span className="text-ink-muted truncate" title={item.label} data-trilha-sem-pagina>{item.label}</span>
               ) : (
                 <Link
                   href={item.href}
+                  title={item.label}
                   className="text-ink-muted hover:text-primary-600 transition-colors truncate"
                 >
                   {item.label}

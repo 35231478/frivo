@@ -104,6 +104,17 @@ export async function esperarEstilos(page, tetoMs = 15_000) {
 }
 
 /**
+ * Tira o mouse de cima da tela que acabou de abrir. A cada navegação o mouse do navegador de teste volta ao canto 0,0, sobre
+ * o menu lateral, que abre por cima do título. Por isso o movimento vem depois de abrir, com a espera de o menu fechar.
+ */
+export async function afastarMouse(page) {
+  const janela = page.viewportSize();
+  if (!janela) return;
+  await page.mouse.move(janela.width - 2, janela.height - 2).catch(() => {});
+  await page.waitForFunction(() => !document.querySelector("[data-menu-lateral=hover]"), null, { timeout: 2000, polling: 100 }).catch(() => {});
+}
+
+/**
  * O clique levou o foco a outro lugar (um campo que abriu, a busca)? O foco sair do botão clicado ANTES não é efeito:
  * acontece em qualquer clique, e escondia todo botão morto que vinha depois de outro botão.
  */
@@ -288,7 +299,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       const tClique = Date.now();
       // a página pode ter recarregado sozinha: sem isto, o "Imprimir" abria a impressão de verdade e parecia não fazer nada
       await page.evaluate(SCRIPT_ACOES).catch(() => {});
-      const antes = await page.evaluate(estadoDaTela, alvo).catch(() => null);
+      let antes = await page.evaluate(estadoDaTela, alvo).catch(() => null);
       if (!antes) continue;
       const giros0 = await page.evaluate(contarGiros).catch(() => 0);
       const req0 = monitor.estado.requisicoes;
@@ -300,6 +311,9 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       await loc.click({ timeout: 1500 }).catch(async () => {
         // algo por cima (um toast, uma camada esquecida): Esc e tenta de novo uma vez
         await page.keyboard.press("Escape").catch(() => {});
+        // o Esc pode ter fechado a ficha que cobria o botão: a foto é de novo daqui, senão a janela que fechou esconde a que abriu
+        await page.waitForTimeout(300);
+        antes = (await page.evaluate(estadoDaTela, alvo).catch(() => null)) ?? antes;
         await loc.click({ timeout: 1000 }).catch(() => { clicou = false; });
       });
       if (DEBUG) console.log(`  [clique] ${c.papel} "${c.nome}" ${clicou ? "ok" : "não clicável"} ${Date.now() - tClique} ms`);
