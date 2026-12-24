@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, CreditCard, Info, Receipt, Wallet } from "lucide-react";
+import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, CreditCard, Info, Plus, Receipt, Wallet } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Kpi } from "@/components/ui/kpi";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -38,6 +38,8 @@ export interface FaturasCartaoProps {
   hrefEditar: string | null;
   /** C7: o que o "Pagar fatura" precisa (sem isto, o botão não aparece: cartão inativo ou somente leitura) */
   pagar?: Omit<PagarFaturaProps, "mes" | "aPagar" | "baixas"> | null;
+  /** "Adicionar lançamento" (padrão Conta Azul): a Nova despesa com este cartão; sem ele, o botão não aparece */
+  hrefAdicionar?: string | null;
 }
 
 /** A fatura que abre: a pedida; senão, a mais antiga ainda a pagar (fechada, vencida, paga em parte); senão, a aberta */
@@ -48,7 +50,7 @@ export function faturaInicial(faturas: readonly Fatura[], mes: string | null): F
   return aPagar[aPagar.length - 1] ?? faturas.find((f) => f.situacao === "ABERTA" && !f.futura) ?? faturas[0] ?? null;
 }
 
-export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pagar }: FaturasCartaoProps) {
+export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pagar, hrefAdicionar }: FaturasCartaoProps) {
   if (!faturas) {
     return (
       <div className="rounded-card border border-atencao/30 bg-atencao-claro px-4 py-3 text-sm text-atencao-texto flex items-start gap-2" data-faturas-aviso>
@@ -114,8 +116,13 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
       </section>
 
       <section className="bg-white border border-surface-border rounded-card shadow-card overflow-hidden" data-fatura-lancamentos>
-        <header className="px-4 py-3 border-b border-surface-border">
+        <header className="flex items-center justify-between gap-3 px-4 py-2 min-h-11 border-b border-surface-border">
           <h3 className="text-sm font-semibold text-ink">Lançamentos <span className="text-ink-muted font-normal">({f.lancamentos.length})</span></h3>
+          {hrefAdicionar && (
+            <Link href={hrefAdicionar} className="inline-flex items-center gap-1 min-h-11 sm:min-h-0 text-sm font-medium text-acento hover:underline" data-adicionar-lancamento>
+              <Plus className="w-4 h-4" aria-hidden />Adicionar lançamento
+            </Link>
+          )}
         </header>
         {f.lancamentos.length === 0 && f.saldoAnterior <= 0 ? (
           <PrimeiraVez frase={MSG_FATURA.vazia} data-fatura-vazia />

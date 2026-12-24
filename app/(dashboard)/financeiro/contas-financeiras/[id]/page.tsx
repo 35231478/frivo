@@ -144,6 +144,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
           mes={typeof sp.fatura === "string" && /^\d{4}-\d{2}$/.test(sp.fatura) ? sp.fatura : null}
           cartaoId={id}
           hrefEditar={leitura ? null : `/financeiro/contas-financeiras/${encodeURIComponent(id)}/editar`}
+          hrefAdicionar={conta.ativo && !leitura && p("financeiro", "fluxoCaixa") ? `/financeiro/contas-pagar/nova?cartao=${encodeURIComponent(id)}` : null}
           pagar={conta.ativo && !leitura ? {
             cartaoId: id, hoje, contaPadraoId: conta.contaPagamentoId,
             contas: d.contas.filter((c) => c.ativo && c.tipo !== "CARTAO_CREDITO" && c.id !== id).map((c) => ({ id: c.id, nome: c.nome })),

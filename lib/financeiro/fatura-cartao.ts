@@ -99,6 +99,26 @@ export function faturaDoLancamento(
   return dia ? { mes: faturaDoDia(dia, d), dia } : null;
 }
 
+/** Os dias do cartão, a partir da conta escolhida num formulário; null = não é cartão ou está sem os dias */
+export function diasDoCartao(item: object | null | undefined): { diaFechamento: number; diaVencimento: number } | null {
+  const conta = item as { tipo?: unknown; diaFechamento?: unknown; diaVencimento?: unknown } | null | undefined;
+  if (!conta || conta.tipo !== "CARTAO_CREDITO" || !conta.diaFechamento || !conta.diaVencimento) return null;
+  return { diaFechamento: Number(conta.diaFechamento), diaVencimento: Number(conta.diaVencimento) };
+}
+
+/** O vencimento que a tela preenche na compra no cartão (padrão Conta Azul): o da fatura em que o dia da compra cai */
+export const vencimentoNoCartao = (dia: string, d: { diaFechamento: number; diaVencimento: number }) => cicloDaFatura(faturaDoDia(dia, d), d).vencimento;
+
+/** A fatura que vence neste dia ("AAAA-MM"); null = nenhuma (a pessoa escolheu outro dia) */
+export const faturaQueVence = (vencimento: string, d: { diaFechamento: number; diaVencimento: number }) =>
+  cicloDaFatura(vencimento.slice(0, 7), d).vencimento === vencimento ? vencimento.slice(0, 7) : null;
+
+/** As parcelas mensais no cartão: uma em cada fatura, no vencimento dela (o dia 31 volta a 31 depois de fevereiro) */
+export function parcelasNasFaturas<T extends { vencimento: string }>(ps: readonly T[], d: { diaFechamento: number; diaVencimento: number }): T[] {
+  const mes = ps[0] && faturaQueVence(ps[0].vencimento, d);
+  return mes ? ps.map((p, i) => ({ ...p, vencimento: cicloDaFatura(somarMeses(mes, i), d).vencimento })) : [...ps];
+}
+
 /** A última fatura que fechou até o dia (a que estava para pagar quando tudo antes dela já foi pago) */
 export const faturaPagaNoDia = (dia: string, d: { diaFechamento: number; diaVencimento: number }) => somarMeses(faturaDoDia(dia, d), -1);
 

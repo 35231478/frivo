@@ -33,6 +33,7 @@ import {
 } from "@/lib/financeiro/recorrencia";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { ROTULO_BAIXA, diaDaBaixa, motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
+import { diasDoCartao, faturaQueVence, parcelasNasFaturas, rotuloMesFatura, vencimentoNoCartao } from "@/lib/financeiro/fatura-cartao";
 import { RodapeDoPainel, ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { GradeRetencoes, alvoDasLinhas, detalheDasLinhas, linhasCompletas, linhasIniciais, type LinhasRetencao } from "@/components/medicao/medicao-retencoes";
@@ -262,6 +263,8 @@ export interface FormLancamentoProps {
   tipo: TipoLancamento;
   /** A conta bancária padrão da empresa: já vem como conta de recebimento (ou de pagamento) */
   contaPadraoId?: string | null;
+  /** A conta que já vem escolhida no lugar da padrão ("Adicionar lançamento" na fatura do cartão) */
+  contaInicialId?: string | null;
   /** A categoria que já vem escolhida (a receita de produto abre com a categoria de venda de produtos) */
   categoriaInicial?: string;
   encaixes?: EncaixesLancamento;
@@ -305,7 +308,7 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, anexoInicial, aoSalvar, voltarPara, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao, noPainelNova }: FormLancamentoProps) {
+export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, anexoInicial, aoSalvar, voltarPara, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao, noPainelNova }: FormLancamentoProps) {
   const umaConta = !!noPainelNova && !noPainelNova.inteira, estreito = !!noPainelNova?.estreito;
   const cfg = umaConta ? { ...CONFIG_LANCAMENTO[tipo], contraparteObrigatoria: false } : CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
@@ -334,7 +337,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const [f, setF] = useState<Form>(() => (edicao ? daConta(edicao.conta)
     : copia ? { ...daConta(copia), competencia: copia.competencia ?? copia.vencimento ?? chaveHojeBR(), vencimento: copia.vencimento, parcelamento: parcelamentoDe(copia.parcelas), contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
     : documento ? doDocumento(documento, contaPadraoId, categoriaInicial)
-    : vazio(contaPadraoId, categoriaInicial)));
+    : vazio(contaInicialId ?? contaPadraoId, categoriaInicial)));
   // O destaque de cada campo (só na Nova aberta pela leitura de um documento): a dica embaixo e a cor do campo
   // (o Salvar e criar nova abre a Nova em branco: os destaques vão embora com o que foi lido)
   const [comDocumento, setComDocumento] = useState(!!documento && !edicao && !copia);
@@ -379,7 +382,11 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const repetir = cfg.temRepeticao && !edicao && f.repetir;
   const parcelado = !repetir && geraParcelas(f.parcelamento);
   const qtd = f.parcelamento === "AVISTA" ? 1 : f.parcelamento;
-  const vencimento = f.vencimento ?? vencimentoPadrao(f.competencia, f.parcelamento);
+  // Despesa no cartão (padrão Conta Azul): o vencimento é o da fatura em que a compra cai; dá para trocar
+  const [diasCartao, setDiasCartao] = useState<ReturnType<typeof diasDoCartao>>(null);
+  const noCartao = tipo === "despesa" && !edicao ? diasCartao : null;
+  const vencimento = f.vencimento ?? (noCartao && f.competencia ? vencimentoNoCartao(f.competencia, noCartao) : vencimentoPadrao(f.competencia, f.parcelamento));
+  const faturaDoVencimento = noCartao && vencimento ? faturaQueVence(vencimento, noCartao) : null;
   const intervalo: IntervaloParcelas = f.intervalo === "DIAS" ? { tipo: "DIAS", dias: Number(f.dias) } : { tipo: "MENSAL" };
   const motivoIntervalo = parcelado ? motivoIntervaloInvalido(intervalo) : null;
 
@@ -390,7 +397,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const [baixado, setBaixado] = useState(false);
   const [diaBaixa, setDiaBaixa] = useState<string | null>(null);
   const comBaixa = aceitaBaixa && baixado;
-  const baixaEm = diaBaixa ?? diaDaBaixa(vencimento, chaveHojeBR());
+  // No cartão, a compra sai no dia dela (a fatura vence depois)
+  const baixaEm = diaBaixa ?? diaDaBaixa(noCartao ? f.competencia : vencimento, chaveHojeBR());
 
   // Retenções na fonte (Nova receita): o "Valor" é o da nota; a conta, as parcelas e o rateio vão pelo líquido
   // Com a regra automática da empresa (Dados fiscais), a grade vem marcada pelo regime do cliente e pelo valor, até o
@@ -436,7 +444,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     if (!ps || ps.length < 2 || !OPCOES_PARCELAMENTO.includes(ps.length)) return null;
     return { chave: JSON.stringify([valor ?? null, ps.length, venc ?? "", "MENSAL", String(DIAS_INTERVALO_PADRAO)]), plano: ps };
   });
-  const planoBase = parcelado && (valorConta ?? 0) > 0 && vencimento && !motivoIntervalo ? dividirEmParcelas(valorConta!, qtd, vencimento, intervalo) : [];
+  const divididas = parcelado && (valorConta ?? 0) > 0 && vencimento && !motivoIntervalo ? dividirEmParcelas(valorConta!, qtd, vencimento, intervalo) : [];
+  const planoBase = noCartao && intervalo.tipo === "MENSAL" ? parcelasNasFaturas(divididas, noCartao) : divididas;
   const plano = ajuste?.chave === chavePlano ? ajuste.plano : planoBase;
   const motivoPlano = parcelado && plano.length ? motivoPlanoInvalido(valorConta ?? 0, plano) : null;
   const mudarLinha = (i: number, campo: keyof ParcelaPlano, v: string) => setAjuste({ chave: chavePlano, plano: mudarParcela(plano, i, campo, v) });
@@ -467,7 +476,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const ligarRepeticao = (ligar: boolean) => setF((x) => ({ ...x, repetir: ligar, ...(ligar && { parcelamento: "AVISTA" as const }) }));
   // A regra como o servidor monta (regraDaEntrada): o dia de cobrança é o do 1º vencimento; a competência anda junto
   const comDia = repetir && temDiaDeCobranca(f.repeticao.unidade);
-  const diaCobranca = comDia && vencimento ? Number(f.diaCobranca) || Number(vencimento.slice(8, 10)) : null;
+  const diaCobranca = comDia && vencimento ? Number(f.diaCobranca) || (faturaDoVencimento ? noCartao!.diaVencimento : Number(vencimento.slice(8, 10))) : null;
   const regra: RegraComFim | null = repetir && vencimento ? {
     ...f.repeticao, diaVencimento: diaCobranca ?? Number(vencimento.slice(8, 10)), primeiroVencimento: vencimento, competenciaInicial: f.competencia || vencimento,
   } : null;
@@ -599,7 +608,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
       setAnexos([]);
       setComDocumento(false);
-      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setBaixado(false); setDiaBaixa(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
+      if (depois === "nova") { setF(vazio(contaInicialId ?? contaPadraoId, categoriaInicial)); setAjuste(null); setBaixado(false); setDiaBaixa(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { terminar(); }
@@ -849,7 +858,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 </Select>
               </FormField>
             )}
-            <FormField label={parcelado || repetir ? "1º vencimento" : "Vencimento"} name="dataVencimento" valor={vencimento} required={!legado.vencimento} {...destaque("dataVencimento")}>
+            <FormField label={parcelado || repetir ? "1º vencimento" : "Vencimento"} name="dataVencimento" valor={vencimento} required={!legado.vencimento}
+              hint={destaque("dataVencimento").hint ?? (faturaDoVencimento ? `Fatura de ${rotuloMesFatura(faturaDoVencimento)}` : undefined)} className={destaque("dataVencimento").className}>
               <InputData value={vencimento} onChange={(v) => setF((x) => ({ ...x, vencimento: v, diaCobranca: "" }))} aria-label={parcelado || repetir ? "Primeiro vencimento" : "Vencimento"} />
             </FormField>
             {aoLadoDoVencimento}
@@ -879,7 +889,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             </FormField>
             <FormField label={cfg.rotuloConta} name="contaBancariaId" valor={f.contaBancariaId} required={comBaixa} className={aoLadoDoVencimento ? undefined : "col-span-2 lg:col-span-1"}
               hint={contaPadraoId && f.contaBancariaId === contaPadraoId ? "Conta padrão da empresa" : undefined}>
-              <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
+              <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="" editavel onChange={(v) => upd("contaBancariaId", v)} aoConhecer={(c) => setDiasCartao(diasDoCartao(c))} nome="contaBancariaId" />
             </FormField>
           </div>
           {repetir && mostrar(encaixes.naRepeticao, estado) && <div data-encaixe="repeticao">{mostrar(encaixes.naRepeticao, estado)}</div>}

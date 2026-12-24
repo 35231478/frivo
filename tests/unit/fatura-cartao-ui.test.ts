@@ -45,6 +45,13 @@ async function montar(props: Partial<Parameters<typeof FaturasCartao>[0]> = {}) 
 }
 
 describe("aba Faturas do cartão", () => {
+  it("Adicionar lançamento leva à Nova despesa com o cartão; sem permissão, não aparece", async () => {
+    await montar();
+    expect($("[data-adicionar-lancamento]")).toBeNull();
+    await montar({ hrefAdicionar: "/financeiro/contas-pagar/nova?cartao=c1" });
+    expect($("[data-adicionar-lancamento]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/nova?cartao=c1");
+  });
+
   it("a parcela dos próximos meses: a fatura aparece como Futura e não se paga; a tela abre na de agora", async () => {
     const faturas = faturasDoCartao([mov("x", "2027-01-10", 50, { emAberto: { contaId: "x" } }), mov("y", "2027-01-10", 50, { mesDaCompra: "2027-03", emAberto: { contaId: "y" } })], D, "2027-01-20");
     const pagar = { cartaoId: "c1", hoje: "2027-01-20", contaPadraoId: null, contas: [] } as any;
