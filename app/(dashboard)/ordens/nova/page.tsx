@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { useRouter } from "next/navigation";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
+import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -249,12 +250,9 @@ export default function NovaOrdemPage() {
     setTimeout(() => raizRef.current?.querySelector(`[data-visita-nova="${numero}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" }), 0);
   }
 
-  // A OS criada entra no lugar do formulário no histórico: fechar a OS leva à lista (ou à tela de onde a pessoa veio),
-  // e não a um formulário em branco. Aberta direto (sem tela anterior), a lista de OS entra por baixo
-  function abrirCriada(id: string) {
-    if (window.history.length <= 1) { router.push(`/ordens/${id}`); return; }
-    router.replace(`/ordens/${id}`);
-  }
+  // Como no orçamento: a OS criada entra no lugar do formulário, carregando a página. Pelo router, a entrada que o
+  // "Sair sem salvar?" guarda no histórico ficava por baixo, e fechar a OS levava a um formulário em branco
+  const abrirCriada = (id: string) => abrirFichaCriada(`/ordens/${id}`, { substituir: true });
 
   async function salvar() {
     if (criada) { abrirCriada(criada.id); return; }
