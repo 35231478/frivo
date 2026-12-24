@@ -16,6 +16,7 @@ import { Modal } from "@/components/ui/modal";
 import { StatusPill } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Paginacao } from "@/components/listagem/listagem-ui";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { plural } from "@/lib/texto/plural";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import {
@@ -113,7 +114,7 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
     });
   }
   return (
-    <section className="card p-0 overflow-hidden" data-cliente-a-faturar={cliente.id}>
+    <section className="overflow-hidden" data-cliente-a-faturar={cliente.id}>
       <table className="w-full text-sm">
         <thead>
           <tr className="bg-surface-alt">
@@ -278,16 +279,14 @@ export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar }
 
   return (
     <div className="space-y-4 pb-24" data-tela-a-faturar>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h1 className="page-title">Faturar o mês</h1>
-          <Dica rotulo="Faturar o mês" texto="Mensalidades, OS concluídas e orçamentos executados da competência, com uma fatura por cliente (serviços com retenções diferentes saem em faturas separadas). Desmarque o que fica para depois." />
-        </div>
-        <Link href="/financeiro/contas-receber" className="btn-secondary" data-voltar-receber>Contas a receber</Link>
+      <div className="flex items-center gap-2">
+        <h1 className="page-title">Faturar o mês</h1>
+        <Dica rotulo="Faturar o mês" texto="Mensalidades, OS concluídas e orçamentos executados da competência, com uma fatura por cliente (serviços com retenções diferentes saem em faturas separadas). Desmarque o que fica para depois." />
       </div>
 
-      <div className="flex items-center gap-2" data-competencia={chaveCompetencia(comp)}>
-        <span className="text-sm text-ink-muted">Competência</span>
+      <PainelDaLista>
+      <div className="p-3 space-y-1" data-competencia={chaveCompetencia(comp)}>
+        <p className="text-xs font-medium text-ink-muted">Competência</p>
         <div className="inline-flex items-center rounded-lg border border-surface-border bg-white">
           <Link href={hrefCompetencia(competenciaVizinha(comp, -1))} className="p-2 text-ink-muted hover:text-ink" aria-label="Mês anterior" data-mes-anterior><ChevronLeft className="w-4 h-4" /></Link>
           <span className="px-2 text-sm font-medium text-ink min-w-40 text-center first-letter:uppercase">{rotuloCompetencia(comp)}</span>
@@ -296,7 +295,7 @@ export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar }
       </div>
 
       {nClientes > 0 && (
-        <div ref={topo} className="card flex items-center justify-between gap-x-6 gap-y-2 flex-wrap px-4 py-3 scroll-mt-20" data-topo-a-faturar>
+        <div ref={topo} className="flex items-center justify-between gap-x-6 gap-y-2 flex-wrap px-4 py-3 scroll-mt-20" data-topo-a-faturar>
           <div className="flex items-center gap-3">
             <Caixa
               marcada={sel.pagina} parcial={!sel.pagina && sel.alguma} desabilitada={!sel.livresDaPagina.length} onChange={alternarPagina}
@@ -328,22 +327,26 @@ export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar }
       )}
 
       {dados.clientes.length === 0 ? (
-        <div className="card">
+        <div>
           <SemResultado periodo frase={`Nada a faturar em ${rotuloCompetencia(comp)}.`} texto="Os contratos do mês já foram cobrados e não há OS ou orçamento executado sem fatura." data-nada-a-faturar />
         </div>
       ) : (
         daPagina.map((c) => <BlocoCliente key={c.id} cliente={c} marcadas={marcadas} setMarcadas={setMarcadas} />)
       )}
 
-      <Paginacao total={nClientes} pagina={pagina} porPagina={porPagina} rotulo="clientes" padrao={POR_PAGINA_FATURAR} onNavegar={navegar} />
+      <div className="px-4 py-3 empty:hidden"><Paginacao total={nClientes} pagina={pagina} porPagina={porPagina} rotulo="clientes" padrao={POR_PAGINA_FATURAR} onNavegar={navegar} /></div>
+      </PainelDaLista>
 
       {dados.clientes.length > 0 && (
         <div className="sticky bottom-0 z-10 -mx-1 px-1" data-rodape-a-faturar>
           {/* Celular: quebra linha, e o Gerar faturas vai para baixo, na largura toda (antes ficava fora da tela) */}
           <div className="card flex items-center justify-between gap-6 px-5 py-3 shadow-lg max-md:flex-wrap max-md:gap-3 max-md:px-4">
-            <p className="text-sm text-ink-muted" data-contagem>
-              {t.itens ? `${qtd(t.clientes, "cliente", "clientes")} · ${qtd(t.itens, "item marcado", "itens marcados")}` : "Nada marcado"}
-            </p>
+            <div className="flex items-center gap-4">
+              <Link href="/financeiro/contas-receber" className="btn-secondary" data-voltar-receber>Voltar</Link>
+              <p className="text-sm text-ink-muted" data-contagem>
+                {t.itens ? `${qtd(t.clientes, "cliente", "clientes")} · ${qtd(t.itens, "item marcado", "itens marcados")}` : "Nada marcado"}
+              </p>
+            </div>
             <div className="flex items-center gap-8 max-md:w-full max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-2 max-md:justify-between">
               <div className="text-right"><p className="text-xs text-ink-muted">Total bruto</p><p className="text-sm font-semibold tabular-nums" data-total-bruto>{formatarMoeda(t.bruto)}</p></div>
               <div className="text-right"><p className="text-xs text-ink-muted inline-flex items-center gap-1">Retenções previstas <Dica rotulo="Retenções previstas" texto="As retenções dos serviços de cada item (ISS retido e federais), pelo cadastro do serviço. O valor final sai na fatura." /></p><p className="text-sm font-semibold tabular-nums" data-total-retencoes>{formatarMoeda(t.retencoes)}</p></div>

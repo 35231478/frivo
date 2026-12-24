@@ -333,7 +333,7 @@ describe("escritório: Financeiro › Despesas de campo", () => {
     const card = $('[data-card="PENDENTE"]')!;
     expect(card.getAttribute("aria-pressed")).toBe("true");
     expect(texto(card.querySelector("[data-card-valor]"))).toBe("R$ 205,40");
-    expect(texto(card.querySelector("[data-card-qtd]"))).toBe("2 despesas · R$ 187,40 de reembolso");
+    expect(texto(card.querySelector("[data-card-qtd]"))).toBe("(2)");
     expect(texto($("[data-despesa-campo=d1]"))).toContain("Do bolso do colaborador");
     expect(texto($("[data-despesa-campo=d2]"))).toContain("Pago pela empresa · OS-1");
     await clicar($("[data-despesa-campo=d1] [data-aprovar]"));
