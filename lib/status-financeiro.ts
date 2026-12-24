@@ -9,19 +9,7 @@ import { STATUS_EM_ABERTO, type StatusFinanceiroCalc } from "@/lib/clientes/stat
  * A regra pura (o que é "em aberto" e o filtro do banco) fica em lib/clientes/status-financeiro-regra.
  */
 export type { StatusFinanceiroCalc };
-export { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
-
-export const LABELS_STATUS_FINANCEIRO_CALC: Record<StatusFinanceiroCalc, string> = {
-  SEM_HISTORICO: "Sem histórico financeiro",
-  ADIMPLENTE: "Adimplente",
-  INADIMPLENTE: "Inadimplente",
-};
-
-export const COR_STATUS_FINANCEIRO_CALC: Record<StatusFinanceiroCalc, string> = {
-  SEM_HISTORICO: "bg-surface-linha text-ink-muted",
-  ADIMPLENTE: "bg-success-50 text-success-700",
-  INADIMPLENTE: "bg-atrasado-claro text-atrasado-texto",
-};
+export { COR_STATUS_FINANCEIRO_CALC, LABELS_STATUS_FINANCEIRO_CALC, whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
 
 /** Vencimento é dia civil: em atraso só depois do dia de Brasília (não às 21h da véspera). */
 const inicioDeHoje = () => hojeDiaCivil();
