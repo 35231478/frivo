@@ -144,6 +144,15 @@ describe.skipIf(!URL_PG)("Implantação, leva 6 — contratos e PMOC por planilh
     const igual = await importar("contratos", csv(ct), "previa");
     expect(igual.json.analise.resumo).toMatchObject({ total: 2, criar: 0, erros: 0, fora: 2 });
 
+    // A mesma opção escrita de outro jeito, e os locais em outra ordem, não são mudança
+    await prisma.unidade.update({ where: { id: "uA2" }, data: { ativo: true } });
+    await prisma.contrato.update({ where: { id: "ct1" }, data: { formaPagamento: "TRANSFERENCIA" } });
+    const outroJeito = ct.map((l) => [...l]);
+    outroJeito[1][col(ct, "tipo")] = "manutencao preventiva";
+    outroJeito[1][col(ct, "forma_pagamento")] = "transferencia";
+    outroJeito[1][col(ct, "unidades")] = "Principal; Filial Norte";
+    expect((await importar("contratos", csv(outroJeito), "previa")).json.analise.resumo).toMatchObject({ total: 2, erros: 0, fora: 2 });
+
     // Uma observação editada: não some calada. A linha nova entra na mesma planilha quando a editada sai
     const editada = ct.map((l) => [...l]);
     editada[1][col(ct, "observacoes")] = "Portaria até 20h";
