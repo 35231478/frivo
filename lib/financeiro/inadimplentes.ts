@@ -33,6 +33,8 @@ export function ehFaixaAtraso(v: unknown): v is FaixaAtraso {
 
 /** A conta como o servidor lê (só da empresa) */
 export interface ContaInadimplencia {
+  /** O link do boleto em aberto, para a mensagem ao cliente */
+  linkBoleto?: string | null;
   id: string;
   numero: string;
   descricao: string;
@@ -52,13 +54,14 @@ export interface ContaInadimplencia {
   boletoStatus?: string | null;
   /** Com pílula de categoria ou centro: a parte marcada de um valor da conta com rateio */
   parte?: (v: number, antes?: number) => number;
-  linkBoleto?: string | null;
 }
 
 /** C4: por que a parcela vencida está "Em andamento" (a cobrança já começou) */
 export interface Andamento { tipo: "COBRADA" | "PROMESSA"; /** AAAA-MM-DD */ em: string; texto: string }
 
 export interface ParcelaVencida {
+  /** O link do boleto em aberto, para a mensagem ao cliente */
+  linkBoleto?: string | null;
   id: string;
   numero: string;
   descricao: string;
@@ -75,8 +78,6 @@ export interface ParcelaVencida {
   /** C4: nulo = atrasada sem cobrança depois do vencimento; senão, o que já foi feito */
   andamento?: Andamento | null;
   boletoStatus?: string | null;
-  /** O link do boleto em aberto, para a mensagem ao cliente */
-  linkBoleto?: string | null;
 }
 
 export interface ClienteInadimplente {
@@ -123,9 +124,10 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     const g = porCliente.get(c.clienteId) ?? { nome: c.clienteNome, parcelas: [], centavos: 0, whatsapp: c.clienteWhatsapp ?? null, email: c.clienteEmail ?? null };
     const vencimento = venc.slice(0, 10);
     g.parcelas.push({
+      ...(c.linkBoleto && { linkBoleto: c.linkBoleto }),
       id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, ...(saldo !== saldoConta && { saldoConta }), valor: c.valor, valorRecebido: c.valorRecebido,
       andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
-      boletoStatus: c.boletoStatus ?? null, ...(c.linkBoleto && { linkBoleto: c.linkBoleto }),
+      boletoStatus: c.boletoStatus ?? null,
     });
     g.centavos += cent(saldo);
     porCliente.set(c.clienteId, g);
