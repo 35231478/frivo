@@ -283,8 +283,8 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
 
     it("editar a foto: trocar grava a nova; tirar a de um item obrigatório é recusado e nada muda", async () => {
       logar(GERENCIA);
-      expect((await chamar("checklists/[id]", "PUT", { itens: [{ itemTemplateId: "i4", foto: "data:image/png;base64,NOVA" }] }, { id: "p1" })).status).toBe(200);
-      expect((await p1()).itens[3].foto).toBe("data:image/png;base64,NOVA");
+      expect((await chamar("checklists/[id]", "PUT", { itens: [{ itemTemplateId: "i4", foto: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBOT1ZB" }] }, { id: "p1" })).status).toBe(200);
+      expect((await p1()).itens[3].foto).toBe("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQBOT1ZB");
       const antes = await retrato();
       const r = await chamar("checklists/[id]", "PUT", { itens: [{ itemTemplateId: "i4", foto: null }] }, { id: "p1" });
       expect([r.status, r.json.erro]).toEqual([400, "Anexe a foto: Foto do painel"]);

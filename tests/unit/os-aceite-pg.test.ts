@@ -351,7 +351,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(a.enviadoEm).toBeInstanceOf(Date);
     expect(await historico(x.id, "Confirmação do cliente pedida")).toEqual(["Confirmação do cliente pedida | por WhatsApp e e-mail: manutencao@hospital.com · WhatsApp (11) 96666-5555 | uA"]);
     const log = await prisma.emailLog.findFirst({ where: { empresaId: "e1", referenciaId: x.id } });
-    expect(log).toMatchObject({ para: "manutencao@hospital.com", assunto: email.subject, referenciaTipo: "OrdemServico", status: "ENVIADO" });
+    expect(log).toMatchObject({ para: "manutencao@hospital.com, copia@hospital.com", assunto: email.subject, referenciaTipo: "OrdemServico", status: "ENVIADO" });
   });
 
   it("chamado do portal: o pedido vai primeiro para quem abriu o chamado (e-mail e WhatsApp dele), tratado pelo nome; reenviar soma e mantém o MESMO link", async () => {
