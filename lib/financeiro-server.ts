@@ -723,7 +723,8 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
       where: {
         OR: [
           { contratoId: contrato.id, refAno: ano, refMes: mes },
-          { empresaId: contrato.empresaId, clienteId: contrato.clienteId, numero },
+          // A cobrança de um contrato já excluído (sem contrato, com a competência gravada) não segura a do que nasceu com o mesmo número
+          { empresaId: contrato.empresaId, clienteId: contrato.clienteId, numero, NOT: { contratoId: null, refAno: { not: null }, excluidaEm: { not: null } } },
         ],
       },
       select: { id: true, status: true, medicaoId: true, canceladaEm: true, excluidaEm: true, observacao: true },
