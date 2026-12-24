@@ -40,6 +40,7 @@ import { FILTRO_PARTE, hrefLancamentosSemConta, mesContraAnterior, type ParteFin
 import { FONTES_VENCIMENTOS, type BlocoId, type FonteVencimento } from "@/lib/dashboard/blocos";
 import { dadosOsDoDia, MAX_EQUIPE } from "@/lib/dashboard/dados";
 import { totalAFaturar } from "@/lib/financeiro/a-faturar";
+import { dadosInadimplentes } from "@/lib/dashboard/inadimplentes-server";
 
 type EscopoOs = Prisma.OrdemServicoWhereInput;
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? c.nomeFantasia || c.nome : "—");
@@ -358,6 +359,7 @@ export type DadosBloco = {
   faturamento: Awaited<ReturnType<typeof dadosFaturamento>>;
   equipe: Awaited<ReturnType<typeof dadosEquipe>>;
   vencimentos: Awaited<ReturnType<typeof dadosVencimentos>>;
+  inadimplentes: Awaited<ReturnType<typeof dadosInadimplentes>>;
 };
 
 export interface ContextoUsuario {
@@ -385,6 +387,7 @@ export async function carregarBlocos(ids: BlocoId[], ctx: ContextoUsuario, agora
     saldo: () => dadosSaldo(empresaId, agora),
     fluxo: () => dadosFluxo(empresaId, agora),
     faturamento: () => dadosFaturamento(empresaId, agora),
+    inadimplentes: () => dadosInadimplentes(empresaId, agora),
     equipe: () => dadosEquipe(empresaId, agora, eo, podeVer("conversas")),
     vencimentos: () => dadosVencimentos(empresaId, fontes, agora),
   };

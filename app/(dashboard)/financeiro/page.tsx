@@ -18,6 +18,7 @@ import { PersonalizarDashboard } from "@/components/dashboard/personalizar-dashb
 import { BlocoComErro } from "@/components/dashboard/ui";
 import { BotaoOcultarValores, ValoresDoPainel } from "@/components/dashboard/valores";
 import { SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo } from "@/components/dashboard/secoes";
+import { SecaoInadimplentes } from "@/components/dashboard/secao-inadimplentes";
 
 export const metadata: Metadata = { title: "Painel financeiro" };
 
@@ -44,7 +45,7 @@ export default async function FinanceiroDashboardPage() {
 
   // Seções que o perfil pode ver, na ordem/visibilidade escolhidas pelo usuário (cookie deste navegador)
   const pref = lerPreferencia(jar.get(COOKIE_PAINEL.financeiro)?.value);
-  const { todos, visiveis } = aplicarPreferencia(blocosPermitidos("financeiro", permissoes, user.role, desligados), pref);
+  const { todos, visiveis, ocultos } = aplicarPreferencia(blocosPermitidos("financeiro", permissoes, user.role, desligados), pref);
   const dados = await carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user });
 
   // O que o perfil pode criar (as mesmas exigências das telas de cadastro). O perfil somente leitura
@@ -80,6 +81,7 @@ export default async function FinanceiroDashboardPage() {
     const titulo = todos.find((b) => b.id === id)!.titulo;
     if (!d || "erro" in d) return <BlocoComErro id={id} titulo={titulo} />;
     switch (id) {
+      case "inadimplentes": return <SecaoInadimplentes d={d as DadosBloco["inadimplentes"]} />;
       case "receber-pagar": return (
         <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("venda", "Nova venda") ?? acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} lado={escolhas.lado}
           // Como no Conta Azul: o relatório das duas listas, à direita, acima de A receber e A pagar
@@ -108,7 +110,7 @@ export default async function FinanceiroDashboardPage() {
             {todos.length > 0 && (
               <PersonalizarDashboard painel="financeiro"
                 blocos={todos.map((b) => ({ id: b.id, titulo: b.titulo, descricao: b.descricao }))}
-                ocultosIniciais={pref.ocultos.filter((id) => todos.some((b) => b.id === id))}
+                ocultosIniciais={ocultos}
               />
             )}
             {visiveis.length > 0 && <BotaoOcultarValores />}
