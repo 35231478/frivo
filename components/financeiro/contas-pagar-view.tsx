@@ -55,6 +55,8 @@ import {
   DICA_COLUNA_PAGAMENTO, DICA_COLUNA_RESUMO, ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR, TELA_TABELA_PAGAR, TELA_TABELA_PAGAR_ANTIGA, dataDaColunaPagamento,
   migrarPreferenciaPagar, valorAPagar, type OrigemPagar,
 } from "@/lib/financeiro/lista-pagar";
+import { APagarPorConta, type APagarNaConta } from "@/components/financeiro/a-pagar-por-conta";
+import { CopiarPagamento } from "@/components/financeiro/copiar-pagamento";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 
@@ -77,6 +79,8 @@ export interface ContaPagarView {
   /** fornecedorDaConta (o cadastro ligado; sem vínculo, o texto antigo) */
   fornecedor: { id: string | null; nome: string; documento: string | null; ativo: boolean; semCadastro: boolean };
   temBoleto: boolean;
+  /** Para copiar na própria lista: a linha digitável e a chave Pix de quem recebe (só para quem vê os dados de pagamento) */
+  linhaDigitavel?: string | null; pix?: string | null;
   notaCompra: { id: string; numero: string } | null;
   pedidoCompra: { numero: string } | null;
   /** Veio de uma despesa que se repete (a regra) e a competência dela */
@@ -140,6 +144,8 @@ interface PropsPagar {
   folha?: { quantidade: number; total: number; aberto: number } | null;
   /** Aberta pelo Previsto do Fluxo de caixa: os pedidos de compra que entram nele (já somados nos totais) */
   compras?: { quantidade: number; total: number } | null;
+  /** Com Vencidos, Vencem hoje ou A vencer escolhido: quanto sai de cada conta bancária */
+  porConta?: APagarNaConta[];
   /** A conta padrão da empresa: vem marcada no pagamento das contas sem conta de pagamento */
   contaPadraoId?: string | null;
   /** Junção de 16/12: as abas da tela (Contas a pagar e Despesas de campo) que a pessoa pode abrir */
@@ -177,7 +183,7 @@ const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categori
 
 function ContasPagarCorpo({
   contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
-  total, pagina, porPagina, empresaImpressao, totalFiltrado, totalAberto, folha = null, compras = null, podeImportarNf, contaPadraoId, abas = [],
+  total, pagina, porPagina, empresaImpressao, totalFiltrado, totalAberto, folha = null, compras = null, porConta = [], podeImportarNf, contaPadraoId, abas = [],
 }: PropsPagar) {
   const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   // ?conta= e &painel= são o painel aberto, não filtro: não entram no filtro lembrado nem contam para "abrir limpa"
@@ -452,6 +458,7 @@ function ContasPagarCorpo({
             <p className="text-sm text-ink-muted tabular-nums"><strong className="text-ink">{formatarMoeda(compras.total)}</strong>{" · "}total com as contas <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong></p>
           </div>
         )}
+        <APagarPorConta contas={porConta} escolhida={filtros.contas || null} onEscolher={(id) => navegar({ contas: id })} />
         <div data-tabela-pagar>
           {comStatus.length === 0 ? <div className="hidden md:block print:block"><Vazio /></div> : (
             <TabelaPro
@@ -553,11 +560,11 @@ function ContasPagarCorpo({
                     origem: <TextoOuLink texto={c.origem ? ROTULO_ORIGEM_PAGAR[c.origem] : null} />,
                     recorrencia: <span className="text-ink">{c.recorrenciaId ? "Sim" : "Não"}</span>,
                     codigo: <TextoOuLink texto={c.codigoReferencia ?? null} />,
-                    // Ao lado de Ações, no máximo dois ícones: o anexo e o boleto
+                    // Ao lado de Ações, no máximo três ícones: o anexo, o boleto e o Pix (os dois copiam)
                     acoes: (
                       <div className="flex items-center justify-end gap-0.5" data-icones-linha>
                         <ClipeDoAnexo anexos={c.anexos ?? []} onDetalhes={() => abrirDetalhe(c.id)} />
-                        {c.temBoleto && <span className="inline-flex items-center justify-center w-7 h-7 text-primary-600" title="Boleto colado: veja no detalhe da conta" data-tem-boleto><Barcode className="w-3.5 h-3.5" /></span>}
+                        <CopiarPagamento conta={c} boleto={<Barcode className="w-3.5 h-3.5" aria-hidden />} />
                         <AcoesComBotao>{acoes(c)}</AcoesComBotao>
                       </div>
                     ),
@@ -592,11 +599,10 @@ function ContasPagarCorpo({
                   {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}>{textoVencida(sv)}</span>}
                   {c.status === "PAGO_PARCIAL" && <span className="text-xs text-ink-muted">Falta {formatarMoeda(naLista(c).saldoRestante)}</span>}
                   {c.notaCompra && <span className="text-xs text-acento">NF {c.notaCompra.numero}</span>}
-                  {c.temBoleto && <Barcode className="w-3.5 h-3.5 text-primary-600" aria-label="Boleto colado" />}
                   {!!c.anexos?.length && <Paperclip className="w-3.5 h-3.5 text-ink-muted" aria-label="Com anexo" />}
                 </div>
               </button>
-              <div className="shrink-0 -mr-1">{acoes(c)}</div>
+              <div className="flex flex-col items-center shrink-0 -mr-1">{acoes(c)}<CopiarPagamento conta={c} celular boleto={<Barcode className="w-4 h-4" aria-hidden />} /></div>
             </li>
           ))}
         </ul>
