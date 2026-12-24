@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   const ativos = await contratosQueCobram(prisma, empresaId, ano, mes);
   const naVigencia = ativos.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes));
   const foraDaVigencia = ativos.filter((c) => !naVigencia.includes(c)).map((c) => c.numero);
-  const noPeriodo = naVigencia.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c.periodicidade)));
+  const noPeriodo = naVigencia.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c)));
   const semCobrancaNoMes = naVigencia.filter((c) => !noPeriodo.includes(c)).map((c) => c.numero);
   const peloAutomatico = noPeriodo.filter((c) => c.faturamentoAutomatico).map((c) => c.numero);
   const contratos = noPeriodo.filter((c) => !c.faturamentoAutomatico);

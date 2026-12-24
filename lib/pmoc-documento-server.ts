@@ -99,23 +99,26 @@ export async function destinoDoCliente(clienteId: string, empresaId: string): Pr
 
 export type ReferenciaDoPlano = { id: string; empresaId: string } | { tokenPublico: string };
 
+const SELECT_LOCAL = { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } satisfies Prisma.UnidadeSelect;
+const SELECT_EQUIPAMENTO = {
+  id: true, ativo: true, patrimonio: true, nome: true, marca: true, modelo: true, tipo: true, tipoEquipamentoId: true, capacidade: true,
+  setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { clienteId: true, ...SELECT_LOCAL } },
+  // T3 (17): a unidade externa (split 1 para 1) ou a condensadora a que ele está ligado (multi-split/VRF)
+  externaMarca: true, externaModelo: true, externaNumeroSerie: true, externaLocal: true,
+  ligadaA: { select: { nome: true, marca: true, modelo: true, patrimonio: true, localizacao: true } },
+} satisfies Prisma.EquipamentoSelect;
+
 const SELECT_DOCUMENTO = {
   id: true, empresaId: true, nome: true, descricao: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true, unidadeId: true,
   rtNome: true, rtCrea: true, artNumero: true, artArquivo: true, artArquivoNome: true, artId: true, contratoId: true,
   contrato: { select: { status: true } },
   responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
   cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
-  unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
+  unidade: { select: SELECT_LOCAL },
   empresa: { select: SELECT_EMPRESA_TIMBRE },
   equipamentos: {
     orderBy: { criadoEm: "asc" as const },
-    select: { equipamento: { select: {
-      id: true, ativo: true, patrimonio: true, nome: true, marca: true, modelo: true, tipo: true, tipoEquipamentoId: true, capacidade: true,
-      setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true, clienteId: true } },
-      // T3 (17): a unidade externa (split 1 para 1) ou a condensadora a que ele está ligado (multi-split/VRF)
-      externaMarca: true, externaModelo: true, externaNumeroSerie: true, externaLocal: true,
-      ligadaA: { select: { nome: true, marca: true, modelo: true, patrimonio: true, localizacao: true } },
-    } } },
+    select: { equipamento: { select: SELECT_EQUIPAMENTO } },
   },
 } satisfies Prisma.PmocSelect;
 
@@ -131,13 +134,20 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   if (!p) return null;
   const cron = await carregarCronograma(prisma, p.id, p.empresaId);
   if (!cron) return null;
-  const equipamentos = p.equipamentos.map(({ equipamento: e }) => ({
+  const paraODocumento = (e: Prisma.EquipamentoGetPayload<{ select: typeof SELECT_EQUIPAMENTO }>) => ({
     // O que mudou para outro cliente sai do documento, como o inativo (lib/pmoc › cobertoPeloPlano)
     id: e.id, ativo: cobertoPeloPlano(e, p.clienteId), patrimonio: e.patrimonio, nome: e.nome, marca: e.marca, modelo: e.modelo, tipo: e.tipo, tipoEquipamentoId: e.tipoEquipamentoId,
     tipoNome: e.tipoEquipamento?.nome ?? null, capacidade: e.capacidade, setor: e.setor, localizacao: e.localizacao, unidadeId: e.unidadeId, unidadeNome: e.unidade?.nome ?? null,
     unidadeExterna: textoExterna(externaDoCadastro(e))
       ?? (e.ligadaA ? [e.ligadaA.patrimonio && `TAG ${e.ligadaA.patrimonio}`, descricaoEquipamento(e.ligadaA), e.ligadaA.localizacao].filter(Boolean).join(", ") : null),
-  }));
+  });
+  const equipamentos = p.equipamentos.map(({ equipamento: e }) => paraODocumento(e));
+  // O equipamento tirado do plano continua no registro do que foi feito nele, com a TAG e o nome
+  const noPlano = new Set(equipamentos.map((e) => e.id));
+  const saiu = [...new Set(cron.estado.execucoes.map((x) => x.equipamentoId))].filter((id) => !noPlano.has(id));
+  const retirados = saiu.length
+    ? (await prisma.equipamento.findMany({ where: { id: { in: saiu }, empresaId: p.empresaId }, select: SELECT_EQUIPAMENTO })).map((e) => ({ ...paraODocumento(e), ativo: false }))
+    : [];
 
   // Atividades: o checklist de cada tipo de equipamento coberto e os formulários ligados aos serviços do plano
   const ativos = equipamentos.filter((e) => e.ativo);
@@ -149,6 +159,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   });
   const servicos = [...new Set(cron.estado.itens.filter((i) => i.ativo).map((i) => i.tipoOsId))];
   const idsTipos = tipos.map((t) => t.id);
+  const enderecoDoLocal = new Map(p.equipamentos.map(({ equipamento: e }) => [e.unidadeId, e.unidade]));
   // O laudo da qualidade do ar: o local do plano e os locais dos equipamentos cobertos (o do plano primeiro)
   const locais = [...new Map([[p.unidadeId, p.unidade?.nome ?? ""], ...ativos.map((e) => [e.unidadeId, e.unidadeNome ?? ""] as [string, string])]).entries()];
   const [checklist, formularios, config, ocorrencias, laudos, diasLaudo, ambientes] = await Promise.all([
@@ -212,7 +223,8 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
       pmoc: { nome: p.nome, descricao: p.descricao, status: p.status, ativo: p.ativo, contrato: p.contrato, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, artArquivoNome: nomeArt,
         rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
         rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null },
-      cliente: p.cliente, unidade: p.unidade, equipamentos, estado: cron.estado,
+      cliente: p.cliente, unidade: p.unidade, equipamentos, retirados,
+      locais: locais.map(([id, nome]) => (id === p.unidadeId ? p.unidade : enderecoDoLocal.get(id)) ?? { nome }), estado: cron.estado,
       itens: cron.linhas.map((l) => ({
         id: l.id, tipoOsNome: l.tipoOs.nome, tipoEquipamentoNome: l.tipoEquipamento?.nome ?? null,
         equipamentoRotulo: l.equipamento ? [l.equipamento.patrimonio, l.equipamento.nome || `${l.equipamento.marca} ${l.equipamento.modelo}`.trim()].filter(Boolean).join(" · ") : null,
@@ -235,7 +247,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
 }
 
 /** Muda quando o layout do PDF do documento muda (a versão guardada deixa de valer) */
-const GERADOR_DOCUMENTO = "pmoc-documento-4"; // 4: a última folha com menos de um terço aperta os espaços; 3: o padrão dos documentos (docs/varredura/pdfs.md)
+const GERADOR_DOCUMENTO = "pmoc-documento-6"; // 6: as tabelas agrupadas por local no plano de mais de um; 5: todos os locais do plano na capa; 4: a última folha com menos de um terço aperta os espaços; 3: o padrão dos documentos (docs/varredura/pdfs.md)
 
 /**
  * O PDF do documento do plano (null = plano não existe para esta referência). DOC-83: guardado pelo conteúdo

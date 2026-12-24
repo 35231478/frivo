@@ -9,7 +9,7 @@ import { FormField, FormSection } from "@/components/ui/form-field";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { round2, type TotaisOrcamento } from "@/lib/orcamentos/calculo";
 import type { Desconto } from "@/lib/orcamentos/desconto-unico";
-import { lerComMilhar, lerNumeroBR } from "@/components/orcamento/itens-tabela";
+import { lerNumeroBR } from "@/components/orcamento/itens-tabela";
 
 export type { Desconto } from "@/lib/orcamentos/desconto-unico";
 
@@ -177,7 +177,7 @@ function CampoDesconto({ valor, onChange }: { valor: Desconto | null; onChange: 
             onChange={(e) => {
               const v = e.target.value.replace(/[^\d.,]/g, "");
               setTexto(v);
-              onChange({ ...estado, valor: Math.max(0, estado.tipo === "VALOR" ? lerComMilhar(v) : lerNumeroBR(v)) });
+              onChange({ ...estado, valor: Math.max(0, lerNumeroBR(v)) });
             }}
             data-desconto-valor
             className="h-10 w-full min-w-0 rounded-r-lg border border-surface-border bg-white px-3 text-right text-sm text-ink tabular-nums focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15"

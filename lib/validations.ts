@@ -1,4 +1,4 @@
-import { temCentavo } from "@/lib/valor-minimo";
+import { MSG_VALOR_ALTO, temCentavo, VALOR_MAX, VALOR_MAX_CONTRATO } from "@/lib/valor-minimo";
 import "@/lib/forms/zod-ptbr";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { z } from "zod";
@@ -30,13 +30,14 @@ import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zo
 import { cnpjValido, formatarDocumento } from "@/lib/documento";
 import { registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { quantidadeDaLinha } from "@/lib/orcamentos/calculo";
+import { PASSO_COBRANCA_MAX } from "@/lib/financeiro/contrato-previsao";
 
 const valorOpcional = z.preprocess(
   (v) =>
     v === "" || v === null || v === undefined || (typeof v === "number" && isNaN(v as number))
       ? undefined
       : Number(v),
-  z.number().positive("Deve ser maior que zero").optional()
+  z.number().positive("Deve ser maior que zero").max(VALOR_MAX_CONTRATO, MSG_VALOR_ALTO).optional()
 );
 
 // decimal opcional aceitando 0 (alíquotas, percentuais) — vazio vira null
@@ -332,6 +333,13 @@ export const MAX_DESCRICAO_SERVICOS = 1000;
 /** O mesmo limite do Field */
 export const MAX_NOME_CONTRATO = 50;
 
+/** "Repetir a cada": inteiro de 1 a 60 meses; vazio = a periodicidade de nome próprio; ausente = não informado */
+const intervaloDaCobranca = z.preprocess(
+  (v) => (v === undefined ? undefined : v === "" || v === null ? null : Number(v)),
+  z.number({ invalid_type_error: "Informe de quantos em quantos meses." }).int("Informe um número inteiro.")
+    .min(1, "Repetir a cada: de 1 a 60 meses.").max(PASSO_COBRANCA_MAX, "Repetir a cada: de 1 a 60 meses ou de 1 a 5 anos.").nullable().optional(),
+);
+
 /**
  * Contrato. Campos que saíram do formulário (NFS-e, itens inclusos, visitas, "exibir RT na NFS-e")
  * NÃO estão aqui: o Zod descarta chave desconhecida, então nada novo é gravado neles e o valor
@@ -347,10 +355,12 @@ export const contratoSchema = z.object({
   tipo: z.nativeEnum(TipoContrato),
   status: z.nativeEnum(StatusContrato).default(StatusContrato.ATIVO),
   periodicidade: z.nativeEnum(Periodicidade).default(Periodicidade.MENSAL),
+  // Repetir a cada N meses sem nome próprio (4, 18, 24…). Ausente = tela aberta antes: vale a periodicidade
+  intervaloMeses: intervaloDaCobranca,
   valorMensal: valorOpcional,
   valorTotal: valorOpcional,
-  dataInicio: z.string({ required_error: "Data de início é obrigatória" }).min(1, "Data de início é obrigatória"),
-  dataFim: z.string().optional(),
+  dataInicio: z.string({ required_error: "Data de início é obrigatória" }).min(1, "Data de início é obrigatória").refine(diaDoCalendario, "Data de início inválida. Confira o dia, o mês e o ano."),
+  dataFim: z.string().refine(diaDoCalendario, "Data de término inválida. Confira o dia, o mês e o ano.").optional(),
   diaVencimento: z.preprocess(
     (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
     z.number().min(1).max(31).optional()
@@ -431,7 +441,7 @@ export const contratoSchema = z.object({
   contaBancariaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
   formaPagamento: z.preprocess((v) => (v === "" ? null : v), z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).nullable()).optional(),
   /** A data da 1ª cobrança ("AAAA-MM-DD"); vazio = pela regra de vencimento */
-  primeiroVencimento: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data inválida.").nullable()).optional(),
+  primeiroVencimento: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data inválida.").refine(diaDoCalendario, "Data inválida.").nullable()).optional(),
   observacoesPagamento: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().max(1000, "Observações de pagamento: no máximo 1000 caracteres.").nullable()).optional(),
   observacaoNota: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable()).optional(),
 
@@ -667,6 +677,9 @@ export const checklistTemplateSchema = z.object({
 /** Edição PARCIAL do modelo de checklist: só muda o que veio (sem defaults que reativariam ou zerariam). */
 export const checklistTemplateEditarSchema = checklistTemplateSchema.partial();
 
+/** Itens respondidos num checklist (o mesmo teto do envio do app) */
+export const ITENS_MAX_CHECKLIST = 200;
+export const MSG_ITENS_CHECKLIST = `O checklist vai até ${ITENS_MAX_CHECKLIST} itens.`;
 export const checklistPreenchidoSchema = z.object({
   veiculoId: z.string().min(1, "Veículo é obrigatório"),
   templateId: z.string().min(1, "Modelo de checklist é obrigatório"),
@@ -676,7 +689,7 @@ export const checklistPreenchidoSchema = z.object({
     valor: z.string().optional().nullable(),
     foto: z.string().optional().nullable(),
     alerta: z.boolean().default(false),
-  })).default([]),
+  })).max(ITENS_MAX_CHECKLIST, MSG_ITENS_CHECKLIST).default([]),
 });
 
 // ─────────────────────────────────────────────
@@ -719,7 +732,7 @@ export const itemOsSchema = z.object({
   produtoId: z.string().max(40).optional().nullable(),
   descricao: z.string().trim().min(1, "Informe a descrição do item.").max(500),
   quantidade: z.preprocess((v) => (v === "" || v == null ? 1 : quantidadeDaLinha(typeof v === "string" ? Number(v.replace(",", ".")) : Number(v))), z.number({ invalid_type_error: "Quantidade inválida." }).positive("Quantidade deve ser > 0")),
-  valorUnitario: z.preprocess((v) => (v === "" || v == null ? 0 : typeof v === "string" ? Number(v.replace(",", ".")) : Number(v)), z.number({ invalid_type_error: "Valor inválido." }).nonnegative("Valor não pode ser negativo")),
+  valorUnitario: z.preprocess((v) => (v === "" || v == null ? 0 : typeof v === "string" ? Number(v.replace(",", ".")) : Number(v)), z.number({ invalid_type_error: "Valor inválido." }).nonnegative("Valor não pode ser negativo").max(VALOR_MAX, MSG_VALOR_ALTO)),
   valorTotal: z.preprocess((v) => (v === "" || v == null ? undefined : typeof v === "string" ? Number(v.replace(",", ".")) : Number(v)), z.number().nonnegative("Valor não pode ser negativo").optional()),
   valorManual: z.boolean().default(false),
   materiais: z.lazy(() => z.array(materialOrcamentoSchema).max(200, "Uma linha vai até 200 materiais.")).optional(),
@@ -815,6 +828,7 @@ export const orcamentoSchema = z.object({
     (v) => (v === "" || v == null ? null : v),
     z.nativeEnum(Periodicidade).nullable()
   ).default(null),
+  intervaloContrato: intervaloDaCobranca,
   diaExecucao: intOpcional(1, 31),
   dataInicioContrato: z.string().optional().nullable(),
   vigenciaMeses: intOpcional(1, 120),
@@ -839,9 +853,9 @@ export const orcamentoSchema = z.object({
   horarioAtendimento: z.string().optional().nullable(),
 
   // Nova venda (lib/orcamentos/venda): ausente = mantém o gravado; null = limpa
-  dataVenda: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data da venda inválida").nullable()).optional(),
+  dataVenda: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data da venda inválida").refine(diaDoCalendario, "Data da venda inválida").nullable()).optional(),
   /** A data do orçamento (a venda usa a dataVenda); ausente ou vazia = mantém, e no novo o dia de hoje */
-  dataOrcamento: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data do orçamento inválida").optional()),
+  dataOrcamento: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data do orçamento inválida").refine(diaDoCalendario, "Data do orçamento inválida").optional()),
   /** Natureza de operação da NF-e; vazia = a sugerida pelo cadastro do cliente */
   naturezaId: z.string().max(40).nullable().optional(),
   categoriaId: z.string().max(40).nullable().optional(),
@@ -849,7 +863,7 @@ export const orcamentoSchema = z.object({
   contaBancariaId: z.string().max(40).nullable().optional(),
   /** Os vencimentos e valores escolhidos (1 = à vista); a soma é acertada para o total do servidor */
   parcelasPlano: z.array(z.object({
-    vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido"),
+    vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido").refine(diaDoCalendario, "Vencimento inválido"),
     valor: z.coerce.number().nonnegative("Valor da parcela não pode ser negativo"),
     /** Vazia = a forma da venda */
     forma: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).nullish(),
@@ -994,6 +1008,7 @@ export function diaDoCalendario(v: string): boolean {
   const m = DIA_ISO.exec(v);
   if (!m) return true;
   const [a, mes, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (a < 1900 || a > 2199) return false; // "0206" é erro de digitação
   const dt = new Date(Date.UTC(a, mes - 1, d));
   return dt.getUTCFullYear() === a && dt.getUTCMonth() === mes - 1 && dt.getUTCDate() === d;
 }
@@ -1012,7 +1027,7 @@ export const contaReceberUpdateSchema = z.object({
   descricao: z.string().optional(),
   /** Categoria financeira pelo ID (Leva 5.1) */
   categoriaId: z.string().optional().nullable(),
-  valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive().refine(temCentavo, "Valor deve ser maior que zero")).optional(),
+  valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive().max(VALOR_MAX, MSG_VALOR_ALTO).refine(temCentavo, "Valor deve ser maior que zero")).optional(),
   dataVencimento: vencimentoDoCalendario,
   dataRecebimento: z.string().optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
@@ -1041,7 +1056,7 @@ export const contaReceberUpdateSchema = z.object({
 
 const valorObrigatorio = z.preprocess(
   (v) => (v === "" || v == null ? undefined : Number(v)),
-  z.number().positive("Valor deve ser maior que zero").refine(temCentavo, "Valor deve ser maior que zero"),
+  z.number().positive("Valor deve ser maior que zero").max(VALOR_MAX, MSG_VALOR_ALTO).refine(temCentavo, "Valor deve ser maior que zero"),
 );
 
 export const contaPagarSchema = z.object({
@@ -1071,7 +1086,7 @@ export const contaPagarSchema = z.object({
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
   /** Parcelado (P1): o plano da tela; cada parcela vira uma conta a pagar. A soma é conferida na rota */
   parcelas: z.array(z.object({
-    vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido"),
+    vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido").refine(diaDoCalendario, "Vencimento inválido"),
     valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number()),
   })).max(48).optional(),
 });
@@ -1207,6 +1222,8 @@ export const pedidoCompraSchema = z.object({
   projetoId: z.string().optional().nullable(),
   /** PC avulso (sem OS/orçamento): o motivo, ex. "Reposição de estoque" */
   motivo: z.string().trim().max(200).optional().nullable(),
+  /** Nova compra: a nota já lançada do fornecedor que esta compra atende */
+  notaCompraId: z.string().trim().max(64).optional().nullable(),
   ...pedidoCompraCampos,
 });
 

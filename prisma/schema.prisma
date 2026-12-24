@@ -497,6 +497,9 @@ model Empresa {
   cnaePrincipal        String?  @map("cnae_principal") @db.VarChar(7)
   /// Data de fundação (início da atividade na Receita), informada ou trazida pelo "Buscar dados" do CNPJ
   dataFundacao         DateTime? @map("data_fundacao") @db.Date
+  /// "Minha empresa vende": Produto mostra a inscrição estadual, Serviço mostra a municipal
+  vendeProduto         Boolean  @default(true) @map("vende_produto")
+  vendeServico         Boolean  @default(true) @map("vende_servico")
   /// Responsável técnico padrão (Tecnico RESPONSAVEL_TECNICO com CREA): o orçamento novo nasce com ele
   responsavelTecnicoId String?  @map("responsavel_tecnico_id")
   plano                Plano    @default(BASICO)
@@ -535,6 +538,7 @@ model Empresa {
   estoqueTransferenciasLocais EstoqueTransferenciaLocal[]
   locaisEstoque           LocalEstoque[]
   unidadesMedida          UnidadeMedida[]
+  feriados                Feriado[]
   produtos                Produto[]
   kitsMaterial            KitMaterial[]
   movimentacoesEstoque    MovimentacaoEstoque[]
@@ -609,6 +613,8 @@ model Empresa {
   anexosPedidoCompra      PedidoCompraAnexo[]
   anexosTransferencia     TransferenciaContaAnexo[]
   anexosFornecedor        FornecedorAnexo[]
+  fornecedorContatos      FornecedorContato[]
+  fornecedorMarcadores    FornecedorMarcadorVinculo[]
   anexosUnidade           UnidadeAnexo[]
   anexosExcluidos         AnexoExcluido[]
   centrosCusto            CentroCusto[]
@@ -632,6 +638,7 @@ model Empresa {
   fornecedores            Fornecedor[]
   emailTemplates          EmailTemplate[]
   emailLogs               EmailLog[]
+  avisosParados           AvisoParado[]
   formTypeMappings        FormTypeMapping[]
 
   configuracao    Configuracao?
@@ -1062,7 +1069,7 @@ model Configuracao {
 
   /// Horário comercial da empresa: a jornada semanal que "só em horário comercial" usa no prazo de
   /// atendimento dos contratos. JSON { dias: [{ dia (0 = domingo … 6 = sábado), inicio "08:00", fim "18:00" }] };
-  /// ausente = segunda a sexta, das 8h às 18h (lib/atendimento/prazo.ts). Feriados ficam à parte.
+  /// ausente = segunda a sexta, das 8h às 18h (lib/atendimento/prazo.ts). Feriados: tabela feriados.
   horarioComercial Json? @map("horario_comercial")
 
   /// R5 (teste de campo 05/12): prazo da pendência "Orçamento a fazer", em dias úteis (os dias com expediente no
@@ -1370,6 +1377,22 @@ model EmailTemplate {
 
   @@unique([empresaId, tipo])
   @@map("email_templates")
+}
+
+/// O cliente parou de receber um aviso opcional por e-mail (link do rodapé ou Minha conta do portal). A linha existe = parou
+model AvisoParado {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  /// Sempre em minúsculas
+  email     String
+  /// VISITA | ORCAMENTO | VENCIMENTO | PAGAMENTO | PEDIDO
+  grupo     String
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, email, grupo])
+  @@map("avisos_parados")
 }
 
 model EmailLog {
@@ -2510,6 +2533,9 @@ model Contrato {
   tipo                 TipoContrato
   status               StatusContrato @default(ATIVO)
   periodicidade        Periodicidade  @default(MENSAL)
+  /// "Repetir a cada N meses ou anos" (como no CA) nos intervalos sem nome (4, 18, 24…): os meses, que vencem a periodicidade.
+  /// Vazio = a periodicidade manda, como sempre. Só se lê por passoCobranca. SQL: prisma/sql/2027-07-14_contrato_intervalo_meses.sql
+  intervaloMeses       Int?           @map("intervalo_meses")
   valorMensal          Decimal?       @map("valor_mensal") @db.Decimal(10, 2)
   valorTotal           Decimal?       @map("valor_total") @db.Decimal(10, 2)
   /// Serviço padrão da mensalidade: a medição do contrato nasce com ele no item (NFS-e sem a
@@ -5292,6 +5318,8 @@ model Orcamento {
   // Proposta de contrato (usados quando tipo = PROPOSTA_CONTRATO)
   valorMensal          Decimal?           @map("valor_mensal") @db.Decimal(12, 2)
   frequenciaContrato   Periodicidade?     @map("frequencia_contrato")
+  /// O intervalo da venda recorrente fora das periodicidades de nome próprio (vira o intervaloMeses do contrato)
+  intervaloContrato    Int?               @map("intervalo_contrato")
   diaExecucao          Int?               @map("dia_execucao")
   dataInicioContrato   DateTime?          @map("data_inicio_contrato")
   vigenciaMeses        Int?               @map("vigencia_meses")
@@ -7006,6 +7034,24 @@ model EstoqueTransferencia {
   @@map("estoque_transferencias")
 }
 
+/// Feriado da empresa (Configurações › Feriados): municipal, estadual ou recesso. Dia sem expediente nos prazos, na fila
+/// de visitas e nos avisos do WhatsApp. Os nacionais não ficam aqui: já contam (lib/dias-uteis).
+model Feriado {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  nome      String
+  data      DateTime @db.Date
+  /// Todo ano no mesmo dia e mês; não = só nesta data (Carnaval, Corpus Christi)
+  todoAno   Boolean  @default(false) @map("todo_ano")
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, data])
+  @@map("feriados")
+}
+
 /// Unidade de medida da empresa (Estoque, padrão Conta Azul). O produto grava a sigla (texto), sem FK: a unidade
 /// inativada sai das novas escolhas e o produto continua com ela. As da lista padrão nascem na primeira leitura.
 model UnidadeMedida {
@@ -7187,6 +7233,9 @@ model Fornecedor {
   recorrenciasCompra PedidoCompraRecorrencia[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
   anexos            FornecedorAnexo[]
+  /// Sem cliente ligado, os contatos e os marcadores são daqui; ligado, valem os do cliente
+  contatos          FornecedorContato[]
+  marcadores        FornecedorMarcadorVinculo[]
   /// D-44: as manutenções de veículo feitas por ele
   manutencoesVeiculo VeiculoManutencao[]
   conversoesCompra  ProdutoConversaoCompra[]
@@ -7201,6 +7250,45 @@ model Fornecedor {
 /// Anexos do fornecedor (paridade com o Conta Azul: contrato, tabela de preços, certidões): o mesmo desenho dos anexos
 /// da conta a pagar — o arquivo fora do banco (chave_arquivo + sha256), e no banco só quando o armazenamento falhou ou
 /// está desligado (arquivoPendente). SQL: prisma/sql/2027-06-29_fornecedor_anexos.sql
+/// Os contatos de quem é só fornecedor (o cliente tem os dele, com portal, em ContatoCliente)
+model FornecedorContato {
+  id           String      @id @default(cuid())
+  empresaId    String      @map("empresa_id")
+  fornecedorId String      @map("fornecedor_id")
+  nome         String
+  cargo        String?
+  tipo         TipoContato @default(OUTRO)
+  telefone     String?
+  whatsapp     String?
+  email        String?
+  principal    Boolean     @default(false)
+  criadoEm     DateTime    @default(now()) @map("criado_em")
+
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+
+  @@index([fornecedorId])
+  @@index([empresaId])
+  @@map("fornecedor_contatos")
+}
+
+/// Os marcadores de quem é só fornecedor (a mesma lista da OS, do orçamento e do cliente)
+model FornecedorMarcadorVinculo {
+  fornecedorId String   @map("fornecedor_id")
+  marcadorId   String   @map("marcador_id")
+  empresaId    String   @map("empresa_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+  marcador   OsMarcador @relation(fields: [marcadorId], references: [id], onDelete: Cascade)
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@id([fornecedorId, marcadorId])
+  @@index([marcadorId])
+  @@index([empresaId])
+  @@map("fornecedor_marcador_vinculos")
+}
+
 model FornecedorAnexo {
   id              String   @id @default(cuid())
   empresaId       String   @map("empresa_id")
@@ -9499,6 +9587,10 @@ model NfseRascunho {
   emails           String[] @default([])
   /// Quem salvou por último (só o id: o nome é lido na hora)
   atualizadoPorId  String?  @map("atualizado_por_id")
+  /// "Excluir nota" da linha pronta para envio: a fatura saiu das notas a emitir (a conta a receber continua). Emitir ou
+  /// salvar o rascunho pela fatura limpa a marca. null = a linha segue na lista
+  excluidaEm       DateTime? @map("excluida_em")
+  excluidaPorId    String?   @map("excluida_por_id")
   criadoEm         DateTime @default(now()) @map("criado_em")
   atualizadoEm     DateTime @updatedAt @map("atualizado_em")
 
@@ -12781,6 +12873,8 @@ model ServicoMunicipio {
   issDevidoNoLocal Boolean  @default(false) @map("iss_devido_no_local")
   /// Código de tributação desta cidade (vai na nota quando o ISS é devido aqui); vazio = o do serviço
   codigoMunicipal  String?  @map("codigo_municipal")
+  /// Reter o INSS quando esta cidade é o local da prestação; vazio = a cidade em ISS por município, senão o serviço
+  retInss          Boolean? @map("ret_inss")
   observacao       String?
   criadoEm         DateTime @default(now()) @map("criado_em")
   atualizadoEm     DateTime @updatedAt @map("atualizado_em")
@@ -13561,6 +13655,8 @@ model OsMarcador {
   vinculosOrcamento OrcamentoMarcadorVinculo[]
   /// E os clientes (como as etiquetas do cliente no Field)
   vinculosCliente   ClienteMarcadorVinculo[]
+  /// E quem é só fornecedor (o mesmo cadastro)
+  vinculosFornecedor FornecedorMarcadorVinculo[]
 
   @@unique([empresaId, nome])
   @@map("os_marcadores")

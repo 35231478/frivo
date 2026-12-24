@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { chaveDiaBR } from "@/lib/fuso";
-import { atividadesDoDia, lerDia, tecnicosDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
+import { atividadesDoDia, lerDia, limitesDoDia, tecnicosDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
+import { versaoDaAgenda } from "@/lib/calendario/versao-server";
+import { nomeDoFeriado } from "@/lib/dias-uteis";
 import { LinhaDoTempo } from "@/components/linha-do-tempo/linha-do-tempo";
 
 export const metadata: Metadata = { title: "Linha do tempo" };
@@ -23,9 +25,11 @@ export default async function LinhaDoTempoPage({ searchParams }: { searchParams:
   const agora = new Date();
   const dia = lerDia(sp.dia) ?? chaveDiaBR(agora);
 
+  // A versão antes das atividades: o que mudar no meio da leitura aparece na próxima pergunta
+  const versao = await versaoDaAgenda(u.empresaId, limitesDoDia(dia));
   const atividades = await atividadesDoDia(u.empresaId, u, dia, agora, { emCurso: true });
   const { tecnicos, equipes } = await tecnicosDaOperacao(u.empresaId, [...new Set(atividades.flatMap((a) => a.tecnicoIds))],
-    pode(u.permissoes, "conversas", "visualizar", u.role));
+    pode(u.permissoes, "conversas", "visualizar", u.role), dia);
   const tipos = [...new Map(atividades.filter((a) => a.tipoOs).map((a) => [a.tipoOs!.id, a.tipoOs!])).values()].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
 
   return (
@@ -34,6 +38,8 @@ export default async function LinhaDoTempoPage({ searchParams }: { searchParams:
       dia={dia}
       hoje={chaveDiaBR(agora)}
       agoraIso={agora.toISOString()}
+      versao={versao}
+      feriado={nomeDoFeriado(dia)}
       atividades={atividades}
       tecnicos={tecnicos}
       equipes={equipes}

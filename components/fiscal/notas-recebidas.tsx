@@ -61,7 +61,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
   return (
     <>
       <CabecalhoLista
-        titulo="Notas recebidas" ajuda={ajuda} total={total} carregando={pendente}
+        titulo="Notas de compras" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
         maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeXml || podeChave || acoes.length ? (

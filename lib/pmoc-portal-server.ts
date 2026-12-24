@@ -4,7 +4,7 @@
  * da qualidade do ar do local (C3). Sempre filtrado pela empresa E pelo cliente da sessão; rascunho, plano inativo e
  * local inativo não aparecem. Nada de valor: o PMOC não tem preço, e a OS aparece só com número e data.
  */
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO, situacaoPmoc } from "@/lib/pmoc";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
@@ -28,8 +28,12 @@ export function situacaoNoPortal(s: { status: string; aIniciar: boolean }): Situ
   return s.aIniciar ? "A_INICIAR" : "VIGENTE";
 }
 
-export interface OsFeitaPortal { id: string; numero: string; data: string | null; relatorio: string | null }
-export interface ProximaPortal { data: string; numero: string | null }
+/** `local`: o nome do local da visita, só no plano que cobre mais de um local */
+export interface OsFeitaPortal { id: string; numero: string; data: string | null; relatorio: string | null; local?: string | null }
+/** `aReagendar`: a visita marcada cujo dia passou sem atendimento (o "A reagendar" do Início, lib/portal/inicio) */
+export interface ProximaPortal { data: string; numero: string | null; local?: string | null; aReagendar?: boolean }
+/** Um local do plano (o do plano e os dos equipamentos cobertos), com os laudos dele */
+export interface LocalDoPlanoPortal { unidadeId: string; unidadeNome: string; laudos: LaudoTela[] }
 export interface PlanoPortal {
   id: string; nome: string; unidadeId: string; unidadeNome: string; dataInicio: string; dataExpiracao: string; situacao: SituacaoPlanoPortal;
   rtNome: string | null; rtCrea: string | null; artNumero: string | null; temArt: boolean;
@@ -41,7 +45,10 @@ export interface PlanoPortal {
   meses?: string[];
   /** null: sem "Ver OS" no portal (a seção não aparece) */
   feitas: OsFeitaPortal[] | null; proximas: ProximaPortal[] | null;
+  /** Os laudos do local do plano */
   laudos: LaudoTela[];
+  /** Os locais que o plano cobre, o do plano primeiro (o plano de vários locais é gravado num só) */
+  locais: LocalDoPlanoPortal[];
   /** D-21: o plano de outro local que cobre equipamentos do local do contato — só o documento (sem OS e sem ART) */
   soDocumento?: boolean;
 }
@@ -104,11 +111,12 @@ async function planosSoDocumento(empresaId: string, clienteId: string, locais: r
   return planos.flatMap((p, i) => {
     const u = cobertos[i];
     if (!u) return [];
+    const doLocal = laudosParaTela(laudos.filter((l) => l.unidadeId === u.id), agora, diasAviso);
     return [{
       id: p.id, nome: p.nome, unidadeId: u.id, unidadeNome: u.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!,
       situacao: situacaoNoPortal(situacaoPmoc(p, agora)), rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: false,
       rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
-      feitas: null, proximas: null, laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === u.id), agora, diasAviso), soDocumento: true,
+      feitas: null, proximas: null, laudos: doLocal, locais: [{ unidadeId: u.id, unidadeNome: u.nome, laudos: doLocal }], soDocumento: true,
     }];
   });
 }
@@ -123,17 +131,27 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
   const planos = await prisma.pmoc.findMany({
     where: ondePlanoDoPortal(empresaId, clienteId, agora, op.locais),
     select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } }, responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
-      unidade: { select: { nome: true } }, contrato: { select: { status: true } } },
+      unidade: { select: { nome: true } }, contrato: { select: { status: true } },
+      // Os outros locais do cliente que o plano cobre (o Usuário de local vê só os dele)
+      equipamentos: {
+        where: { equipamento: { ativo: true, unidade: { ativo: true, clienteId, empresaId, ...(op.locais ? { id: { in: [...op.locais] } } : {}) } } },
+        select: { equipamento: { select: { unidade: { select: { id: true, nome: true } } } } },
+      } },
     orderBy: [{ dataExpiracao: "desc" }, { nome: "asc" }],
   });
   if (!planos.length) return [];
   const ids = planos.map((p) => p.id);
-  const locais = [...new Set(planos.map((p) => p.unidadeId))];
+  const locaisDe = new Map(planos.map((p) => {
+    const outros = new Map(p.equipamentos.flatMap((e) => (e.equipamento.unidade && e.equipamento.unidade.id !== p.unidadeId ? [[e.equipamento.unidade.id, e.equipamento.unidade.nome] as const] : [])));
+    return [p.id, [[p.unidadeId, p.unidade.nome] as const, ...[...outros].sort((a, b) => a[1].localeCompare(b[1], "pt-BR", { numeric: true }))]] as const;
+  }));
+  const locais = [...new Set([...locaisDe.values()].flatMap((l) => l.map(([id]) => id)))];
   const hoje = hojeISO(agora);
   const [execucoes, laudos, diasAviso] = await Promise.all([
     op.verOS ? prisma.pmocExecucao.findMany({
       where: { pmocId: { in: ids } },
-      select: { pmocId: true, dataPrevista: true, ordemServico: { select: { id: true, numero: true, status: true, dataConclusao: true, clienteId: true, empresaId: true } } },
+      select: { pmocId: true, dataPrevista: true, ordemServico: { select: { id: true, numero: true, status: true, dataConclusao: true, clienteId: true, empresaId: true, previsaoConclusao: true, unidade: { select: { nome: true } },
+        atividades: { where: { status: { notIn: ["CANCELADA", "CONCLUIDA"] }, dataAgendada: { not: null } }, select: { dataAgendada: true }, orderBy: { dataAgendada: "asc" }, take: 1 } } } },
     }) : Promise.resolve([]),
     prisma.laudoQualidadeAr.findMany({ where: { empresaId, unidadeId: { in: locais }, ativo: true }, select: SELECT_LAUDO }),
     diasAvisoLaudo(empresaId),
@@ -154,27 +172,36 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
     const semProximas = situacao === "PAUSADO" || situacao === "CONTRATO_ENCERRADO";
     let feitas: OsFeitaPortal[] | null = null;
     let proximas: ProximaPortal[] | null = null;
+    const doPlanoLocais = locaisDe.get(p.id)!;
+    const variosLocais = doPlanoLocais.length > 1;
     if (op.verOS) {
       const doPlano = execucoes.filter((e) => e.pmocId === p.id);
       const vistas = new Map<string, OsFeitaPortal>();
       for (const e of doPlano) {
         const os = e.ordemServico;
         if (!daqui(os) || os!.status !== "CONCLUIDA" || vistas.has(os!.id)) continue;
-        vistas.set(os!.id, { id: os!.id, numero: os!.numero, data: os!.dataConclusao ? chaveDiaCivil(os!.dataConclusao) : dataISO(e.dataPrevista), relatorio: relatorioDe.get(os!.id) ?? null });
+        vistas.set(os!.id, { id: os!.id, numero: os!.numero, data: os!.dataConclusao ? chaveDiaCivil(os!.dataConclusao) : dataISO(e.dataPrevista), relatorio: relatorioDe.get(os!.id) ?? null, ...(variosLocais ? { local: os!.unidade?.nome ?? null } : {}) });
       }
       feitas = [...vistas.values()].sort((a, b) => (b.data ?? "").localeCompare(a.data ?? "")).slice(0, OS_FEITAS_PORTAL);
-      // Próximas: o previsto de hoje em diante que não foi feito nem cancelado (uma data por OS, ou por dia sem OS)
+      // Próximas: o que falta fazer. Com OS, o dia é o da agenda dela (a visita remarcada vale na data nova, e a que
+      // passou sem atendimento continua na lista, a reagendar); sem OS, o dia previsto no cronograma.
       const chaves = new Map<string, ProximaPortal>();
       for (const e of doPlano) {
-        const data = dataISO(e.dataPrevista)!;
-        if (data < hoje) continue;
         const os = e.ordemServico && daqui(e.ordemServico) ? e.ordemServico : null;
         if (os && (os.status === "CONCLUIDA" || os.status === "CANCELADA")) continue;
-        const chave = os ? `os:${os.id}` : `dia:${data}`;
-        if (!chaves.has(chave)) chaves.set(chave, { data, numero: os?.numero ?? null });
+        const previsto = dataISO(e.dataPrevista)!;
+        if (!os) {
+          if (previsto >= hoje && !chaves.has(`dia:${previsto}`)) chaves.set(`dia:${previsto}`, { data: previsto, numero: null });
+          continue;
+        }
+        if (chaves.has(`os:${os.id}`)) continue;
+        const agenda = os.atividades[0]?.dataAgendada;
+        const data = agenda ? chaveDiaBR(agenda) : os.previsaoConclusao ? chaveDiaCivil(os.previsaoConclusao) : previsto;
+        chaves.set(`os:${os.id}`, { data, numero: os.numero, ...(variosLocais ? { local: os.unidade?.nome ?? null } : {}), ...(data < hoje ? { aReagendar: true } : {}) });
       }
       proximas = semProximas ? [] : [...chaves.values()].sort((a, b) => a.data.localeCompare(b.data) || (a.numero ?? "").localeCompare(b.numero ?? "")).slice(0, PROXIMAS_PORTAL);
     }
+    const laudosDosLocais = doPlanoLocais.map(([unidadeId, unidadeNome]) => ({ unidadeId, unidadeNome, laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === unidadeId), agora, diasAviso) }));
     return {
       id: p.id, nome: p.nome, unidadeId: p.unidadeId, unidadeNome: p.unidade.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, situacao,
       rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: !!(p.art?.arquivoNome || p.artArquivoNome),
@@ -182,7 +209,7 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
       rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null,
       meses: mesesDoRelatorio({ dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hoje),
       feitas, proximas,
-      laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === p.unidadeId), agora, diasAviso),
+      laudos: laudosDosLocais[0].laudos, locais: laudosDosLocais,
     };
   });
 }

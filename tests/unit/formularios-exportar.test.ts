@@ -225,7 +225,8 @@ describe("Exportar modelo e Exportar para Excel", () => {
   it("quem só vê também exporta, mas não duplica, não arquiva e não importa", async () => {
     const { TelaFormularios } = await import("@/components/config/telas/formularios");
     await montar(createElement(TelaFormularios), montarPermissoes({ configuracoes: ["visualizar"] }));
-    expect($("[data-importar-formulario]")).toBeNull();
+    expect($("[data-arquivo-modelo]")).toBeNull();
+    expect($("[aria-label='Mais opções']")).toBeNull();
     await clicar($("[data-formulario='f1'] [data-abrir-formulario]"));
     const g = gaveta()!;
     expect($("[data-exportar-modelo]", g)).not.toBeNull();

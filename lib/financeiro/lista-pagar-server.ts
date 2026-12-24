@@ -10,8 +10,11 @@ import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-ser
 import { origemPedeVeiculo } from "@/lib/financeiro/lista-pagar";
 import type { Prisma } from "@prisma/client";
 import { idsDasContasDeVeiculo } from "@/lib/veiculos/despesas-server";
-import { whereListaPagar, type ExtrasPagar } from "@/lib/listas/filtros";
-import { parteDaContaPagar, SELECT_RATEIO_PARTE, somaDasPartesPagar, temFiltroDeClassificacao, type FiltroClassificacao } from "@/lib/financeiro/rateio-parte";
+import { soPrevisto, whereListaPagar, type ExtrasPagar } from "@/lib/listas/filtros";
+import { previsoesDeCompra } from "@/lib/compras/previsao-server";
+import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
+import { contasDoFiltro } from "@/lib/financeiro/lista-receber";
+import { SEM_CLASSIFICACAO, idsDoFiltro, parteDaContaPagar, SELECT_RATEIO_PARTE, somaDasPartesPagar, temFiltroDeClassificacao, type FiltroClassificacao } from "@/lib/financeiro/rateio-parte";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { ORDEM_NA_REGRA_PAGAR, lerOrdemPagar, ordemNoBancoPagar, ordenarNaRegraPagar, type Direcao, type OrdemPagar } from "@/lib/financeiro/lista-pagar";
 import { filtroIdentificaPessoa } from "@/lib/financeiro/sigilo-folha";
@@ -78,6 +81,25 @@ export async function resumoDaFolha(f: Pick<FiltroListaPagar, "folha"> & Partial
   ]);
   if (!t._count._all) return null;
   return { quantidade: t._count._all, total: Number(t._sum.valorTotal ?? 0), pago: Number(t._sum.valorPago ?? 0), aberto: Number(a._sum.saldoRestante ?? 0) };
+}
+
+export interface ResumoDasCompras { quantidade: number; total: number }
+/** O nome da linha na lista e na planilha */
+export const ROTULO_COMPRAS_PREVISTAS = "Pedidos de compra em aberto";
+/** Os filtros do Previsto do Fluxo de caixa; com outro (fornecedor, forma, situação…), o pedido, que ainda não é conta, não entra */
+const FILTROS_DO_PREVISTO = new Set(["periodo", "previsto", "prevDe", "prevAte", "categoria", "centro", "contas", "ordem", "dir", "pagina", "porPagina", "conta", "painel"]);
+
+/**
+ * A linha "Pedidos de compra em aberto" da lista aberta pelo Previsto do Fluxo de caixa (`previsto=1`): o pedido entra no
+ * previsto de lá antes de virar conta a pagar, e aqui vai somado, para o total ser o valor clicado; null = nada a somar.
+ */
+export async function comprasDoPrevisto(empresaId: string, sp: SP): Promise<ResumoDasCompras | null> {
+  if (!soPrevisto(sp) || !sp.prevDe || !sp.prevAte || Object.entries(sp).some(([k, v]) => v && !FILTROS_DO_PREVISTO.has(k))) return null;
+  const contas = contasDoFiltro(sp.contas), categorias = idsDoFiltro(sp.categoria), centros = idsDoFiltro(sp.centro);
+  const parcelas = (await previsoesDeCompra(empresaId, sp.prevAte)).filter((c) => c.dia >= sp.prevDe! && (!contas || contas.includes(c.contaBancariaId ?? CONTA_EM_BRANCO))
+    && (!categorias.length || categorias.includes(c.categoriaId ?? SEM_CLASSIFICACAO)) && (!centros.length || centros.includes(c.centroCustoId ?? SEM_CLASSIFICACAO)));
+  if (!parcelas.length) return null;
+  return { quantidade: new Set(parcelas.map((c) => c.pedidoId)).size, total: parcelas.reduce((s, c) => s + Math.round(c.valor * 100), 0) / 100 };
 }
 
 export interface ConsultaNaOrdemPagar {

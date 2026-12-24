@@ -59,7 +59,7 @@ const linha = (o: Partial<NotaLinha> & { id: string; status: NotaLinha["status"]
   statusLabel: { EM_ABERTO: "Em aberto", ENVIANDO: "Em transmissão", PROCESSANDO: "Em transmissão", CONCLUIDO: "Emitida", REJEITADO: "Falha na emissão", CANCELADO: "Cancelada", INTERROMPIDO: "Interrompida" }[o.status],
   numero: null, autorizadaEm: null, criadoEm: "2026-10-15T15:00:00.000Z", tomadorNome: "Hospital Santa Clara", tomadorCpfCnpj: "60701190000104",
   contratoId: null, origem: "MEDICAO", medicaoId: "m1", medicaoNumero: "MED-2026-0009", medicaoRotulo: null, ordemServicoId: null, osNumero: null, valorServicos: 180,
-  ambiente: "HOMOLOGACAO", motivo: null, temPdf: false, temXml: false, rpsNumero: null, rpsSerie: null, temRascunho: false, cancelamentoStatus: null, ...o,
+  ambiente: "HOMOLOGACAO", motivo: null, temPdf: false, temXml: false, rpsNumero: null, rpsSerie: null, temRascunho: false, cancelamentoStatus: null, vendaMantida: null, ...o,
 });
 const NOTAS: NotaLinha[] = [
   linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122", autorizadaEm: "2026-10-16T13:00:00.000Z", temPdf: true, temXml: true }),
@@ -404,12 +404,12 @@ describe("linha em aberto (a fatura ainda sem NFS-e)", () => {
   const ABERTA = linha({ id: "fatura:m2", status: "EM_ABERTO", medicaoId: "m2", medicaoNumero: "MED-2026-0010", contratoId: "ct9", valorServicos: 1200, ambiente: "" });
   const RASCUNHO = linha({ id: "fatura:m3", status: "EM_ABERTO", statusLabel: "Rascunho", medicaoId: "m3", medicaoNumero: "MED-2026-0011", ambiente: "", temRascunho: true });
 
-  it("Ações: emitir pela fatura, ver o contrato e abrir a fatura; sem PDF, XML nem excluir", async () => {
+  it("Ações: visualizar, emitir pela fatura, ver o contrato, abrir a fatura e excluir; sem PDF nem XML", async () => {
     await tela(DADOS({ notas: [ABERTA] }), true);
     expect(txt($("[data-situacao]", linhaTabela("fatura:m2")))).toBe("Em aberto");
     expect(txt($("[data-negociacao]", linhaTabela("fatura:m2")))).toBe("Contrato");
     const m = await abrirMenu("fatura:m2");
-    expect(itens(m)).toEqual([["emitir", false], ["contrato", false], ["origem", false]]);
+    expect(itens(m)).toEqual([["visualizar", false], ["emitir", false], ["contrato", false], ["origem", false], ["excluir-pronta", false]]);
     // A emissão da fatura abre na própria lista (cliques, tarefa 18)
     await clicar($('[data-item="emitir"]', m));
     expect(chamadas.at(-1)!.url).toBe("/api/fiscal/notas?medicaoId=m2&previa=1");
@@ -429,6 +429,35 @@ describe("linha em aberto (a fatura ainda sem NFS-e)", () => {
     expect(chamadas.filter((c) => c.metodo === "DELETE")).toEqual([{ url: "/api/fiscal/notas/rascunho?medicaoId=m3", metodo: "DELETE" }]);
     expect(avisos.toasts.at(-1)).toEqual(["Rascunho descartado.", "sucesso"]);
     expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("Excluir nota da pronta para envio: confirma dizendo que a conta continua, chama o DELETE e recarrega", async () => {
+    respostas["DELETE /api/fiscal/notas/pronta?medicaoId=m2"] = { status: 200, corpo: { ok: true } };
+    await tela(DADOS({ notas: [ABERTA] }), true);
+    await clicar($('[data-item="excluir-pronta"]', await abrirMenu("fatura:m2")));
+    expect(chamadas.filter((c) => c.metodo === "DELETE")).toEqual([{ url: "/api/fiscal/notas/pronta?medicaoId=m2", metodo: "DELETE" }]);
+    expect(avisos.toasts.at(-1)).toEqual(["Nota excluída. A conta a receber continua.", "sucesso"]);
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("Visualizar NFS-e: mostra a nota sem nada para editar nem enviar, e o botão que passa para a emissão", async () => {
+    const vazio = { cpfCnpj: "60701190000104", cep: "01310100", endereco: "Av. Paulista", numero: "1", bairro: "Centro", cidade: "São Paulo", estado: "SP" };
+    respostas["GET /api/fiscal/notas?medicaoId=m2&previa=1"] = { status: 200, corpo: { notas: [], rascunho: { discriminacoes: { g: "Texto guardado" }, emails: ["a@x.com"], atualizadoEm: "2026-10-20T12:00:00Z", por: "Ana" }, previa: {
+      medicao: { id: "m2", numero: "MED-2026-0010", status: "PC_RECEBIDO", rotulo: "Fatura 10" }, ambiente: "HOMOLOGACAO", ambienteLabel: "Homologação", tomador: { id: "c1", nome: "Hospital", emails: [], ...vazio },
+      pendencias: [], itensSemServico: [], jaEmNota: 0, produtos: { quantidade: 0, valor: 0 },
+      grupos: [{ chave: "g", rotulo: "14.01", codigoLc116: "14.01", codigoTributacao: "140101", aliquota: 3, retido: false, valorServicos: 1200, valorDesconto: 0, discriminacao: "Sugerido", itens: [{ id: "i1", descricao: "Limpeza", quantidade: 1, valorTotal: 1200, desconto: 0 }] }],
+    } } };
+    await tela(DADOS({ notas: [ABERTA] }), true);
+    await clicar($('[data-item="visualizar"]', await abrirMenu("fatura:m2")));
+    const janela = $("[data-ver-nfse]")!;
+    expect(janela).toBeTruthy();
+    const texto = $("[data-discriminacao]", janela) as HTMLTextAreaElement;
+    expect([texto.value, texto.readOnly]).toEqual(["Texto guardado", true]);
+    for (const s of ['[data-acao="confirmar-emissao"]', '[data-acao="salvar-rascunho"]', '[data-acao="descartar-rascunho"]']) expect($(s, janela)).toBeNull();
+    expect(chamadas.filter((c) => c.metodo !== "GET")).toEqual([]);
+    await clicar($('[data-acao="ir-emitir"]', janela));
+    expect($("[data-ver-nfse]")).toBeNull();
+    expect($("[data-emitir-nfse]")).toBeTruthy();
   });
 
   it("marcada, libera Emitir notas fiscais, como a com falha", async () => {
@@ -666,6 +695,7 @@ describe("cancelar nota autorizada (Financeiro › Cancelar NFS-e)", () => {
       { id: "FATURA", rotulo: "Tirar o número da nota da fatura 2026-0009", texto: "A fatura volta a esperar a nota.", disponivel: true, motivo: null },
       { id: "CONTA_RECEBER", rotulo: "Cancelar a conta a receber CR-0001", texto: "Para quando o serviço não será cobrado.", disponivel: false, motivo: "A conta tem boleto ativo: cancele o boleto na conta a receber antes." },
     ],
+    venda: { itens: ["Fatura 2026-0009", "Conta a receber CR-0001 · R$ 180,00"], ficam: ["OS 45"], bloqueio: null },
     motivos: [{ codigo: "1", rotulo: "Erro na emissão" }, { codigo: "2", rotulo: "Serviço não prestado" }, { codigo: "9", rotulo: "Outros" }],
     producaoFechada: false,
     ...o,
@@ -690,9 +720,9 @@ describe("cancelar nota autorizada (Financeiro › Cancelar NFS-e)", () => {
     const j = $("[data-cancelar-nfse]", document)!;
     expect(txt($("[data-regra-prefeitura]", j))).toContain("Senador Canedo/GO");
     expect(txt($("[data-prazo]", j))).toMatch(/^Até 30 dias depois da emissão\. Prazo: 15\/11\/2026/);
-    // conta com boleto ativo: a opção vem desabilitada com o porquê
-    expect(($('[data-efeito="CONTA_RECEBER"]', j) as HTMLInputElement).disabled).toBe(true);
-    expect(txt($('[data-efeito="CONTA_RECEBER"]', j)!.parentElement)).toContain("cancele o boleto na conta a receber antes");
+    // "Só a nota" vem marcada; a conta a receber só sai com a venda
+    expect(($('[data-opcao="nota"]', j) as HTMLInputElement).checked).toBe(true);
+    expect($('[data-efeito="CONTA_RECEBER"]', j)).toBeNull();
     const seguir = () => $('[data-acao="seguir-cancelamento"]', j) as HTMLButtonElement;
     expect(seguir().disabled).toBe(true);
     await digitar($('[data-campo="codigo-cancelamento"]', j), "1");
@@ -709,6 +739,45 @@ describe("cancelar nota autorizada (Financeiro › Cancelar NFS-e)", () => {
       corpo: { acao: "cancelar", codigo: "1", motivo: "Valor errado: era 1.800,00", efeitos: ["FATURA"], protocolo: "" },
     });
     expect(avisos.toasts.at(-1)).toEqual(["Nota cancelada.", "sucesso"]);
+  });
+
+  it("a nota e a venda: mostra o que sai e o que continua, confirma e avisa; a venda que não pôde sair vira aviso de erro", async () => {
+    respostas["GET /api/fiscal/notas/nA/cancelamento"] = { status: 200, corpo: CTX() };
+    respostas["POST /api/fiscal/notas/nA/cancelamento"] = { status: 200, corpo: { status: "CONCLUIDO", resposta: null, venda: { status: "CANCELADA", mensagem: "Venda cancelada com a nota." } } };
+    await tela(DADOS(), PERM);
+    const pedir = async () => {
+      await clicar($('[data-item="cancelar"]', await abrirMenu("nA")));
+      const j = $("[data-cancelar-nfse]", document)!;
+      await clicar($('[data-efeito="FATURA"]', j));
+      await clicar($('[data-opcao="venda"]', j));
+      expect($("[data-efeitos]", j)).toBeNull();
+      expect($$("[data-venda-itens] li", j).map(txt)).toEqual(["Fatura 2026-0009", "Conta a receber CR-0001 · R$ 180,00"]);
+      expect(txt($("[data-venda-ficam]", j))).toBe("Continua, para faturar de novo: OS 45.");
+      await digitar($('[data-campo="codigo-cancelamento"]', j), "1");
+      await digitar($('[data-campo="motivo-cancelamento"]', j), "Valor errado: era 1.800,00");
+      await clicar($('[data-acao="seguir-cancelamento"]', j));
+      expect(txt($("[data-confirmar-cancelamento]", document))).toContain("A venda só é cancelada depois que a prefeitura confirmar.");
+      expect(txt($('[data-acao="confirmar-cancelamento"]', document))).toBe("Cancelar nota e venda");
+      await clicar($('[data-acao="confirmar-cancelamento"]', document));
+    };
+    await pedir();
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toEqual({ acao: "cancelar", codigo: "1", motivo: "Valor errado: era 1.800,00", efeitos: [], venda: true, protocolo: "" });
+    expect(avisos.toasts.at(-1)).toEqual(["Nota e venda canceladas.", "sucesso"]);
+    const mantida = "A nota foi cancelada, mas a venda não. A conta CR-0001 já tem recebimento.";
+    respostas["POST /api/fiscal/notas/nA/cancelamento"] = { status: 200, corpo: { status: "CONCLUIDO", resposta: null, venda: { status: "MANTIDA", mensagem: mantida } } };
+    await pedir();
+    expect(avisos.toasts.at(-1)).toEqual([mantida, "erro"]);
+  });
+
+  it("venda paga: a opção vem apagada com o motivo; a venda que ficou aparece na linha da nota cancelada", async () => {
+    const bloqueio = "A conta CR-0001 já tem recebimento. Estorne no Contas a Receber antes.";
+    respostas["GET /api/fiscal/notas/nA/cancelamento"] = { status: 200, corpo: CTX({ venda: { ...CTX().venda, bloqueio } }) };
+    await tela(DADOS({ notas: [NOTAS[0], linha({ id: "nF", status: "CANCELADO", numero: "9", vendaMantida: "A nota foi cancelada, mas a venda não." })] }), PERM);
+    expect(txt($('[data-tabela] [data-nota="nF"] [data-venda-mantida]'))).toBe("A nota foi cancelada, mas a venda não.");
+    await clicar($('[data-item="cancelar"]', await abrirMenu("nA")));
+    const j = $("[data-cancelar-nfse]", document)!;
+    expect(($('[data-opcao="venda"]', j) as HTMLInputElement).disabled).toBe(true);
+    expect(txt($("[data-venda-bloqueada]", j))).toBe(bloqueio);
   });
 
   it("fora do prazo: explica, aponta a prefeitura e registra o cancelamento feito lá", async () => {

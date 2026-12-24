@@ -67,6 +67,8 @@ export const ENTIDADES_CADASTRO = [
   "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo",
   // D1: motivos de pausa da atividade no app do técnico
   "motivos-pausa",
+  // Dias sem expediente da empresa: entram nos prazos, na fila de visitas e nos avisos do WhatsApp
+  "feriados",
   // Leva 5.2: fornecedor de verdade (ligado na conta a pagar)
   "fornecedores",
   // E2.1: centro de custo (toda conta a pagar; aprendido por fornecedor na nota de compra)
@@ -99,7 +101,7 @@ export type EntidadeCadastro = (typeof ENTIDADES_CADASTRO)[number];
 export type ModeloCadastro = "produto" | "servico" | "cargo" | "categoriaFinanceira" | "perfilAcesso" | "modeloEncargos" | "usuario"
   | "tipoEquipamentoCustom" | "tabelaPreco" | "termoReferenciaTemplate" | "prazoTemplate" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "marca" | "kitMaterial"
   | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia" | "osMarcador" | "classificacaoAtividade"
-  | "naturezaOperacao" | "regraFiscalProduto" | "nfeSerie" | "unidadeMedida" | "localEstoque";
+  | "naturezaOperacao" | "regraFiscalProduto" | "nfeSerie" | "unidadeMedida" | "localEstoque" | "feriado";
 export type AcaoCadastro = "listar" | "criar" | "editar" | "inativar" | "reativar";
 
 /** Basta UMA das permissões. `null` = qualquer usuário logado (catálogo lido nos seletores de outras telas). */
@@ -119,7 +121,7 @@ export interface CampoCadastro {
    * "cadastro": vínculo com outro cadastro (grava o id). "estruturado": valor composto (lista/objeto) editado por
    * uma seção própria (`grupo` com componente): no formulário viaja como JSON; fora da planilha de exportação.
    */
-  tipo?: "texto" | "textarea" | "moeda" | "numero" | "inteiro" | "cor" | "select" | "email" | "booleano" | "cadastro" | "estruturado";
+  tipo?: "texto" | "textarea" | "moeda" | "numero" | "inteiro" | "cor" | "select" | "email" | "booleano" | "data" | "cadastro" | "estruturado";
   opcoes?: { value: string; label: string }[];
   /** tipo "select": as opções são as unidades de medida da empresa (grava a sigla); `opcoes` vale até elas carregarem */
   unidadeDaEmpresa?: boolean;
@@ -157,7 +159,7 @@ export interface ColunaCadastro {
   key: string;
   label: string;
   /** "codigo": código do item (fonte mono; no celular vai junto do nome no título do cartão) */
-  formato?: "texto" | "moeda" | "cor-nome" | "codigo";
+  formato?: "texto" | "moeda" | "data" | "cor-nome" | "codigo";
   /** Coluna de texto longo (descrição): fica elástica na tabela, em vez da largura fixa das demais */
   larga?: boolean;
   /** Valor gravado → rótulo na tela (ex.: uso MATERIAL → "Material"); o que não estiver aqui aparece como veio */
@@ -272,6 +274,10 @@ export interface DefCadastro {
    * vista e formulário em tela cheia (components/cadastros/cadastro-padrao)
    */
   padraoContaAzul?: boolean;
+  /** O título da coluna da situação, quando o Conta Azul usa outro (Serviços: Status) */
+  tituloSituacao?: string;
+  /** A coluna da situação aparece em todas as abas, e não só em Todos (Locais de estoque, como no Conta Azul) */
+  situacaoSempre?: boolean;
   /** Editar e Excluir com o nome à vista na linha, no lugar dos ícones */
   acoesComNome?: boolean;
   /** As faixas do alto da lista (com a contagem de cada uma), no lugar de Ativos / Inativos / Todos. A primeira é a padrão. */
@@ -678,6 +684,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "descricao", secao: SECAO_PRODUTO, label: "Descrição", tipo: "textarea" },
       // Frente F (item 6): atributos e combinações; cada variação é um produto (lib/produtos/variacao-server)
       { key: "variacaoAtributos", label: "Variações", tipo: "estruturado", grupo: GRUPO_VARIACOES },
+      { key: "fotos", label: GRUPO_FOTOS, tipo: "estruturado", grupo: GRUPO_FOTOS },
       // Só no formato Kit: os produtos do kit e os metros de linha (as mesmas regras do kit dos materiais padrão)
       { key: "itensKit", label: "Produtos do kit", tipo: "estruturado", grupo: GRUPO_ITENS_KIT },
       {
@@ -704,20 +711,19 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "pesoLiquidoKg", grupo: GRUPO_MEDIDAS, label: "Peso líquido (kg)", tipo: "numero", placeholder: "0,000" },
       { key: "pesoBrutoKg", grupo: GRUPO_MEDIDAS, label: "Peso bruto (kg)", tipo: "numero", placeholder: "0,000" },
       ...CAMPOS_NFE_PRODUTO,
-      { key: "fotos", label: GRUPO_FOTOS, tipo: "estruturado", grupo: GRUPO_FOTOS },
     ],
     colunas: [
-      { key: "nome", label: "Nome", ordenar: "nome", larga: true },
+      { key: "nome", label: "Produto", ordenar: "nome", larga: true },
       { key: "codigo", label: "SKU", formato: "codigo", largura: 136, ordenar: "codigo" },
       // Frente F (item 6): Simples, Com variação ou Variação (como o Formato do Conta Azul)
       { key: "formato", label: "Formato" },
       { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso", oculta: true },
       { key: "categoriaProduto", label: "Categoria", ordenar: (dir) => ({ categoriaProduto: { nome: dir } }), oculta: true },
       { key: "marca", label: "Marca", ordenar: (dir) => ({ marca: { nome: dir } }), oculta: true },
-      // Como no Conta Azul: estoque disponível (com a unidade), custo médio e valor de venda; o resto, no menu Colunas
-      { key: "saldo", label: "Estoque disponível", ordenar: "saldo", largura: 132, aDireita: true },
-      { key: "custoMedio", label: "Custo médio (R$)", formato: "moeda", largura: 120, aDireita: true },
+      // Como no Conta Azul: valor de venda e estoque disponível (com a unidade); o custo médio e o resto, no menu Colunas
       { key: "valorPadrao", label: "Valor (R$)", formato: "moeda", ordenar: "valorPadrao" },
+      { key: "saldo", label: "Estoque disponível", ordenar: "saldo", largura: 132, aDireita: true },
+      { key: "custoMedio", label: "Custo médio (R$)", formato: "moeda", largura: 120, aDireita: true, oculta: true },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
       { key: "estoqueMinimo", label: "Est. mín.", ordenar: "estoqueMinimo", oculta: true, aDireita: true },
       { key: "estoqueMaximo", label: "Est. máx.", ordenar: "estoqueMaximo", oculta: true, aDireita: true },
@@ -764,7 +770,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   servicos: {
     entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true, criarOutro: true,
     // Como no Conta Azul: Ações na linha, cadastro em tela cheia, Clonar e Excluir (só sem uso)
-    visualizarAoAbrir: true, clonavel: true, naoClonar: ["codigo", "descricao"], excluivel: true, padraoContaAzul: true, soComCusto: ["valorCusto"],
+    visualizarAoAbrir: true, clonavel: true, naoClonar: ["codigo", "descricao"], excluivel: true, padraoContaAzul: true, tituloSituacao: "Status", soComCusto: ["valorCusto"],
     editarNaLista: { nome: "nome", codigo: "codigo", valorCusto: "valorCusto", valorPadrao: "valorPadrao" },
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/servicos",
     busca: ["codigo", "nome", "descricao", "codigoLc116", "codigoMunicipal"], detalheSugestao: "codigo",
@@ -799,10 +805,10 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "observacaoFiscal", label: "Observação fiscal", tipo: "textarea", grupo: "Outros tributos" },
     ],
     colunas: [
-      { key: "nome", label: "Nome", ordenar: "nome", larga: true }, { key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" },
+      { key: "nome", label: "Nome do serviço", ordenar: "nome", larga: true }, { key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" },
       { key: "tipo", label: "Tipo", rotulos: LABEL_TIPO_SERVICO, ordenar: "tipo" },
       { key: "valorCusto", label: "Valor de custo (R$)", formato: "moeda", ordenar: "valorCusto" },
-      { key: "valorPadrao", label: "Valor (R$)", formato: "moeda", ordenar: "valorPadrao" },
+      { key: "valorPadrao", label: "Valor de venda (R$)", formato: "moeda", ordenar: "valorPadrao" },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
       { key: "materiais", label: "Materiais", ordenar: (dir) => ({ materiais: { _count: dir } }), oculta: true },
       { key: "codigoLc116", label: "LC 116", ordenar: "codigoLc116", oculta: true },
@@ -916,12 +922,13 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Nunca saem em resposta nenhuma: o hash da senha, o segredo e os códigos de recuperação da verificação em duas
     // etapas (cifrado e em hash, mas são da pessoa), o passo usado e as marcas de sessão (aparelho ativo, "Sair")
     ocultos: ["senha", "totpSegredo", "totpUltimoPasso", "totpRecuperacao", "sessaoAtiva", "sessoesEncerradas"],
-    incluir: { perfilAcesso: { select: { id: true, nome: true, cor: true, ativo: true } } },
+    incluir: { perfilAcesso: { select: { id: true, nome: true, cor: true, ativo: true, tipo: true } } },
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, caixa: "nome" },
       { key: "email", label: "E-mail", tipo: "email", obrigatorio: true },
     ],
-    colunas: [{ key: "nome", label: "Usuário", ordenar: "nome" }, { key: "perfil", label: "Perfil de acesso", largura: 250, ordenar: (dir) => ({ perfilAcesso: { nome: dir } }) }, { key: "ultimoAcesso", label: "Último acesso", ordenar: (dir) => ({ ultimoAcesso: { sort: dir, nulls: "last" } }) }],
+    // Por perfil: os administradores primeiro (o papel) e cada perfil junto, na ordem dos cartões da tela
+    colunas: [{ key: "nome", label: "Usuário", ordenar: "nome" }, { key: "perfil", label: "Perfil de acesso", largura: 250, ordenar: (dir) => [{ role: dir }, { perfilAcesso: { nome: dir } }, { nome: "asc" }] }, { key: "ultimoAcesso", label: "Último acesso", ordenar: (dir) => ({ ultimoAcesso: { sort: dir, nulls: "last" } }) }],
     ...schemas({
       nome: z.string().trim().min(2, "Informe o nome (mín. 2 letras).").max(120).transform(padronizarNome),
       email: z.string().trim().toLowerCase().email("E-mail inválido.").max(160),
@@ -1092,7 +1099,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({ nome: nome.max(120), comportamento: z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Escolha o comportamento: venda à parte ou incluso no serviço." }) }).optional() }),
   },
   "unidades-medida": {
-    entidade: "unidades-medida", modelo: "unidadeMedida", singular: "unidade de medida", plural: "unidades de medida", feminino: true,
+    entidade: "unidades-medida", modelo: "unidadeMedida", massa: true, singular: "unidade de medida", plural: "unidades de medida", feminino: true,
     // Qualquer usuário logado lê (o campo Unidade do produto); gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/unidades", acoesComNome: true,
     busca: ["nome", "sigla"],
@@ -1112,8 +1119,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }),
   },
   "locais-estoque": {
-    entidade: "locais-estoque", modelo: "localEstoque", singular: "local de estoque", plural: "locais de estoque",
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true,
+    entidade: "locais-estoque", modelo: "localEstoque", massa: true, singular: "local de estoque", plural: "locais de estoque",
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true, situacaoSempre: true,
     busca: ["nome", "descricao"], ordem: [{ padrao: "desc" }, { nome: "asc" }],
     campos: [
       { key: "nome", label: "Nome do local", obrigatorio: true, placeholder: "Ex.: Depósito 2" },
@@ -1211,7 +1218,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }),
   },
   "tipos-os": {
-    clonavel: true, entidade: "tipos-os", modelo: "tipoOs", singular: "tipo de OS", plural: "tipos de OS",
+    clonavel: true, entidade: "tipos-os", modelo: "tipoOs", massa: true, singular: "tipo de OS", plural: "tipos de OS",
     // Catálogo lido nas telas de OS, orçamento, contrato e cliente: qualquer usuário logado lê; gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/tipos-os",
     busca: ["nome", "descricao"],
@@ -1346,8 +1353,32 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }, { categoria: null, temItens: false, validadeDias: null, exigeAssinatura: true }),
   },
 
+  feriados: {
+    entidade: "feriados", modelo: "feriado", singular: "feriado", plural: "feriados",
+    // Ler: qualquer usuário logado; gravar: Configurações › gerenciar. Data repetida e feriado nacional: regras em especificos.ts
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/feriados",
+    busca: ["nome"], ordem: [{ data: "asc" }, { nome: "asc" }],
+    campos: [
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Aniversário da cidade" },
+      { key: "data", label: "Data", tipo: "data", obrigatorio: true },
+      { key: "todoAno", label: "Repete todo ano", tipo: "booleano", ajuda: "Sem repetir, vale só nesta data, como o Carnaval." },
+    ],
+    colunas: [
+      { key: "nome", label: "Nome", ordenar: "nome" },
+      { key: "data", label: "Data", formato: "data", ordenar: "data", largura: 120 },
+      { key: "todoAno", label: "Repete todo ano", rotulos: { true: "Sim", false: "Não" }, ordenar: "todoAno", largura: 150 },
+    ],
+    ...schemas({
+      nome: nome.max(80),
+      data: z.string({ required_error: "Informe a data." }).trim().min(1, "Informe a data.")
+        .refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), "Data inválida.")
+        .transform((v) => new Date(`${v}T00:00:00Z`)),
+      todoAno: booleano,
+    }, { todoAno: false }),
+  },
+
   "motivos-pausa": {
-    entidade: "motivos-pausa", modelo: "motivoPausa", singular: "motivo de pausa", plural: "motivos de pausa",
+    entidade: "motivos-pausa", modelo: "motivoPausa", massa: true, singular: "motivo de pausa", plural: "motivos de pausa",
     // O técnico escolhe ao pausar a atividade no app. Impedimento avisa o escritório e permite encerrar a visita como
     // "Não concluída"; intervalo (almoço) só para o relógio. Ler: qualquer usuário logado; gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/motivos-pausa",
@@ -1407,7 +1438,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
 
   "os-marcadores": {
-    entidade: "os-marcadores", modelo: "osMarcador", singular: "marcador", plural: "marcadores",
+    entidade: "os-marcadores", modelo: "osMarcador", massa: true, singular: "marcador", plural: "marcadores",
     // As etiquetas da OS (Dados da OS › Marcadores; o filtro "Marcador" da lista). Também nascem na própria OS
     // ("+ Adicionar"). Ler: qualquer usuário logado; gravar: Configurações › gerenciar. Sem uso, dá para excluir.
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/marcadores",
@@ -1421,7 +1452,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
 
   "classificacoes-atividade": {
-    entidade: "classificacoes-atividade", modelo: "classificacaoAtividade", singular: "classificação", plural: "classificações", feminino: true,
+    entidade: "classificacoes-atividade", modelo: "classificacaoAtividade", massa: true, singular: "classificação", plural: "classificações", feminino: true,
     // A classificação da atividade (Dados da atividade › Classificação). Também nasce na própria OS ("+ Nova
     // classificação"). Ler: qualquer usuário logado; gravar: Configurações › gerenciar. Sem uso, dá para excluir.
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/classificacoes",
@@ -1437,7 +1468,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "naturezas-operacao": {
     entidade: "naturezas-operacao", modelo: "naturezaOperacao", singular: "natureza de operação", plural: "naturezas de operação", feminino: true,
     modulo: "financeiro", permissoes: PERMISSOES_FISCAL, chave: "id", rota: "/configuracoes/nfe-produto",
-    busca: ["nome", "cfopDentroEstado", "cfopForaEstado"], ordem: [{ ordem: "asc" }, { nome: "asc" }],
+    busca: ["nome", "cfopDentroEstado", "cfopForaEstado"], ordem: [{ ordem: "asc" }, { nome: "asc" }], excluivel: true,
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Venda a contribuinte" },
       { key: "tipo", label: "Tipo", tipo: "select", obrigatorio: true, opcoes: TIPOS_NATUREZA.map((t) => ({ value: t, label: ROTULO_TIPO_NATUREZA[t] })),
@@ -1524,7 +1555,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "series-nfe": {
     entidade: "series-nfe", modelo: "nfeSerie", singular: "série", plural: "séries", feminino: true,
     modulo: "financeiro", permissoes: PERMISSOES_FISCAL, chave: "id", rota: "/configuracoes/nfe-produto",
-    busca: ["nome"], buscaNumero: ["serie", "proximoNumero"], ordem: [{ padrao: "desc" }, { serie: "asc" }],
+    busca: ["nome"], buscaNumero: ["serie", "proximoNumero"], ordem: [{ padrao: "desc" }, { serie: "asc" }], excluivel: true,
     campos: [
       { key: "serie", label: "Série", tipo: "inteiro", obrigatorio: true, placeholder: "Ex.: 1",
         ajuda: "De 0 a 889. Use a mesma série que o contador indicar." },
@@ -1578,15 +1609,15 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
 /**
  * Excluir de vez, como no Conta Azul (Ações: Editar, Excluir, Inativar): o cadastro digitado errado, que nada usa, sai
  * da lista. Em uso, a rota recusa e diz onde (lib/cadastros/vinculos). O usuário, só o que nunca entrou no sistema
- * (lib/cadastros/especificos). Fora: contas financeiras (têm histórico próprio), naturezas e séries da NF-e e categorias
+ * (lib/cadastros/especificos). Fora: contas financeiras (têm histórico próprio) e categorias
  * financeiras (o plano delas decide). Fornecedores, centros de custo e modelos de encargos também se excluem, pelo
  * ExcluirSemUso da tela: aqui, a lixeira sairia repetida na linha.
  */
 /** "Salvar e criar outro" (como no Conta Azul) nos cadastros curtos, que se preenchem em sequência */
-for (const e of ["cargos", "categorias-produto", "marcas", "unidades-medida", "locais-estoque", "tipos-problema", "motivos-pausa", "motivos-urgencia"] as const) CADASTROS[e].criarOutro = true;
+for (const e of ["feriados", "cargos", "categorias-produto", "marcas", "unidades-medida", "locais-estoque", "tipos-problema", "motivos-pausa", "motivos-urgencia"] as const) CADASTROS[e].criarOutro = true;
 
 const EXCLUIVEIS: EntidadeCadastro[] = [
-  "produtos", "servicos", "cargos", "perfis-acesso", "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo",
+  "produtos", "servicos", "cargos", "perfis-acesso", "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo", "feriados",
   "categorias-produto", "marcas", "unidades-medida", "locais-estoque", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento", "usuarios",
 ];
 for (const e of EXCLUIVEIS) CADASTROS[e].excluivel = true;

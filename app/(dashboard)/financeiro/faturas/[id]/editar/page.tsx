@@ -57,6 +57,7 @@ export default async function EditarMedicaoPage({ params }: { params: Promise<{ 
       inicial={{
         id: medicao.id,
         numero: medicao.numero,
+        versao: medicao.atualizadoEm.toISOString(),
         clienteId: medicao.clienteId,
         contratoId: medicao.contratoId,
         tipo: medicao.tipo,

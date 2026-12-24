@@ -78,7 +78,7 @@ const PREVIA: PreviaRenovacao = {
     itemDaPrevia("iQuimica", { tipoOsId: "toQuimica", tipoEquipamentoId: "teSplit", dataInicio: "2027-04-01", intervaloMeses: 6, criadoEm: "2026-11-02T12:00:00.000Z", servico: "Limpeza Química", aplicaA: "Split" }),
     itemDaPrevia("iQ3", { equipamentoId: "q3", intervaloMeses: 3, diaExecucao: 5, criadoEm: "2026-11-03T12:00:00.000Z", aplicaA: "AC-003 · Split do almoxarifado" }),
   ] as PreviaRenovacao["itens"],
-  renovacoes: [],
+  executores: [], ambientes: 0, renovacoes: [],
 };
 async function abrirEditor(props: Record<string, unknown> = {}, permissoes: Permissoes = permissoesTotais()) {
   const { Avisos } = await import("@/components/ui/avisos");
@@ -140,6 +140,22 @@ describe("PMOC › Renovar: o botão", () => {
 });
 
 describe("PMOC › Renovar: o diálogo", () => {
+  it("diz quem executa e os ambientes que vão; o técnico inativo fica de fora, pelo nome", async () => {
+    await abrirDialogo({ ...PREVIA, ambientes: 12, executores: [
+      { rotulo: "Carlos Lima", ativo: true }, { rotulo: "Equipe Sul", ativo: true, servico: "Limpeza Química" }, { rotulo: "Bruno Dias", ativo: false, servico: "Revisão Anual" },
+    ] });
+    expect(texto($("[data-executor-vai]"))).toBe("Quem executa: Carlos Lima, Equipe Sul (Limpeza Química).");
+    // depois da lista dos itens, não entre o título dela e os itens
+    const itens = $$("[data-item-renovado]"), quem = $("[data-executor-vai]")!;
+    expect(itens.length).toBeGreaterThan(0);
+    for (const i of itens) expect(i.compareDocumentPosition(quem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(texto($("[data-ambientes-vao]"))).toBe("12 ambientes climatizados.");
+    expect(texto($("[data-executor-fora]"))).toBe("Quem executa, inativo: Bruno Dias (Revisão Anual). Escolha outro antes de publicar.");
+    // Plano sem executor e sem ambientes: nenhuma das linhas
+    await abrirDialogo();
+    expect([$("[data-executor-vai]"), $("[data-ambientes-vao]"), $("[data-executor-fora]")]).toEqual([null, null, null]);
+  });
+
   it("propõe o nome e a vigência (dia seguinte à expiração + 1 ano), em dd/mm/aaaa, e diz que nasce em rascunho sem gerar OS", async () => {
     await abrirDialogo();
     expect(pedidos.filter((p) => p.url === URL_R).map((p) => p.metodo)).toEqual(["GET"]);
@@ -281,7 +297,7 @@ describe("PMOC › Renovar: depois de renovar", () => {
   it("a faixa de vencimento do plano aponta para 'Renovar' (e não mais para a cópia)", async () => {
     await abrirEditor({ config: { diasAviso: 30, textoPadrao: null } });
     const faixa = texto($("[data-aviso-vencimento]"));
-    expect(faixa).toBe("Expira em 22 dias (11/11/2027). Use “Renovar” para criar o plano da próxima vigência, já com o cronograma. Ciente");
+    expect(faixa).toBe("Expira em 22 dias (11/11/2027). Use “Renovar” para criar o plano da próxima vigência, já com o cronograma. Renovar Ciente");
     expect(faixa).not.toContain("Criar cópia");
   });
 

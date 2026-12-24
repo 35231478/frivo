@@ -44,7 +44,7 @@ describe("custo de referência = custo médio", () => {
       "lib/orcamentos/estoque-margem-server.ts", // margem do orçamento
       "lib/os/materiais-server.ts", // materiais da OS (base da comissão do técnico)
       "lib/projetos/materiais-server.ts", // material da obra
-      "app/api/compras/produtos/route.ts", // sugestão de produto na nota de compra
+      "lib/compras/produtos-da-nota-server.ts", // sugestão de produto na nota de compra
       "app/(dashboard)/estoque/notas/[id]/page.tsx", // aviso "o custo mudou" na nota
       "lib/compras/notas.ts", // aviso ao lançar a nota
     ]) expect(usam).toContain(f);
