@@ -174,7 +174,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
         partes={[
           { id: "ativo", rotulo: "Ativo", q: situacoes.ativo, cor: "text-ok-texto", dica: DICA_SITUACAO },
           { id: "inativo", rotulo: "Inativo", q: situacoes.inativo, cor: "text-ink-muted" },
-          { id: "todos", rotulo: "Todos", q: situacoes.ativo + situacoes.inativo, cor: "text-ink" },
+          { id: "todos", rotulo: "Todos", q: situacoes.ativo + situacoes.inativo, cor: "text-acento" },
         ]} />
       {podeCriar && <GavetaImportacao entidade="clientes" aberto={importando} onFechar={() => setImportando(false)} />}
       {podeCriar && <GavetaImportacao entidade="clientes" pelaNota aberto={importandoNota} onFechar={() => setImportandoNota(false)} />}

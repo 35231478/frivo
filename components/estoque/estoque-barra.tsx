@@ -133,7 +133,7 @@ export function BarraExtrato({ periodo, tipos, origens }: { periodo: PeriodoTela
   );
 }
 
-const COR_ABA: Record<AbaEstoque, string> = { disponivel: "text-ok-texto", reservado: "text-atencao-texto", esgotado: "text-atrasado-texto", todos: "text-ink" };
+const COR_ABA: Record<AbaEstoque, string> = { disponivel: "text-ok-texto", reservado: "text-atencao-texto", esgotado: "text-atrasado-texto", todos: "text-acento" };
 
 /**
  * As abas Disponível, Reservado, Esgotado e Todos com a contagem de cada uma, na faixa do Conta Azul. A aba vai na URL

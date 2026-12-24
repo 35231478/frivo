@@ -133,16 +133,16 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
     ativos: { q: resumo.ativos, v: resumo.valorMensalTotal }, todos: { q: resumo.ativos, v: resumo.valorMensalTotal },
   };
   const faixa: ItemFaixa[] = [
-    { id: "encerrados", rotulo: "Encerrados", v: c.encerrados.v, q: c.encerrados.q, cor: "text-ink-muted", dica: "Contratos com a situação Encerrado. O valor é a soma por mês, em reais." },
+    { id: "encerrados", rotulo: "Encerrados", v: c.encerrados.v, q: c.encerrados.q, cor: "text-atrasado-texto", dica: "Contratos com a situação Encerrado. O valor é a soma por mês." },
     {
-      id: "vencendo", rotulo: "Próximos do término", v: c.vencendo.v, q: c.vencendo.q, cor: c.vencendo.q > 0 ? "text-atencao-texto" : "text-ink",
+      id: "vencendo", rotulo: "Próximos do término", v: c.vencendo.v, q: c.vencendo.q, cor: "text-atencao-texto",
       dica: `Contratos ativos que terminam nos próximos ${resumo.diasAviso} dias (os dias de aviso da empresa, em Configurações).`,
     },
     {
       id: "ativos", rotulo: "Ativos", v: c.ativos.v, q: c.ativos.q, cor: "text-ok-texto",
       dica: `Contratos com a situação Ativo ou Em renovação: ${formatarMoeda(resumo.valorMensalTotal)} por mês, ${formatarMoeda(resumo.valorAnualTotal)} por ano.`,
     },
-    { id: "todos", rotulo: "Todos", v: c.todos.v, q: c.todos.q, cor: "text-ink", dica: "Todos os contratos, menos os cancelados. A soma é o equivalente por mês do valor de cada cobrança." },
+    { id: "todos", rotulo: "Todos", v: c.todos.v, q: c.todos.q, cor: "text-acento", dica: "Todos os contratos, menos os cancelados. A soma é o equivalente por mês do valor de cada cobrança." },
   ];
   const escolherQuadro = (id: string) => setParams({ status: QUADROS[id as Quadro] || null, cancelados: null });
 

@@ -226,7 +226,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
         ]}
       />
 
-      <FaixaResumo itens={itensFaixa} ativo={card} unidade={["lançamento", "lançamentos"]}
+      <FaixaResumo itens={itensFaixa} ativo={card || "TOTAL"} unidade={["lançamento", "lançamentos"]}
         onEscolher={(k) => navegar({ card: k === "TOTAL" || card === k ? null : k })} />
 
       <div className="card overflow-hidden">

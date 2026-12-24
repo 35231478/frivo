@@ -110,10 +110,11 @@ describe("aba NF-e", () => {
     await tela();
     expect(txt($("h1"))).toBe("Notas fiscais de produto");
     expect($$("[data-card]").map((c) => c.getAttribute("data-card"))).toEqual(["canceladas", "pendentes", "emitidas", "total"]);
-    expect(txt($('[data-card="pendentes"] [data-card-qtd]'))).toBe("1 nota · 1 com falha");
+    expect(txt($('[data-card="pendentes"] [data-card-qtd]'))).toBe("(1)");
     expect(txt($('[data-card="emitidas"] [data-card-valor]'))).toBe("R$ 3.700,00");
     expect(txt($('[data-card="total"] [data-card-valor]'))).toBe("R$ 4.640,00");
-    expect(txt($('[data-card="total"] [data-card-qtd]'))).toBe("4 notas");
+    expect(txt($('[data-card="total"] [data-card-qtd]'))).toBe("(4)");
+    expect($('[data-card="total"]')!.getAttribute("aria-pressed")).toBe("true"); expect($$("[data-card] svg")).toHaveLength(0);
     await clicar($('[data-card="pendentes"]'));
     expect(String(nav.replace.mock.calls.at(-1)?.[0])).toContain("situacao=pendentes");
   });

@@ -26,7 +26,7 @@ import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 const AJUDA = "Entradas, saídas, transferências e ajustes lançados à mão. O que vem de compra, venda, OS e inventário fica no histórico do produto.";
-const COR: Record<AbaManual, string> = { entradas: "text-ok-texto", saidas: "text-atrasado", transferencias: "text-acento", custo: "text-ink", todos: "text-ink" };
+const COR: Record<AbaManual, string> = { entradas: "text-ok-texto", saidas: "text-atrasado", transferencias: "text-ink", custo: "text-ink", todos: "text-acento" };
 
 export interface MovimentacoesManuaisProps {
   linhas: LinhaManual[]; contagem: Record<AbaManual, number>; aba: AbaManual; total: number; pagina: number; porPagina: number;

@@ -31,7 +31,7 @@ export interface ListaInventariosProps {
 }
 
 const TOM: Record<SituacaoContagem, TomStatus> = { ABERTA: "atencao", CONFERENCIA: "acento", APROVADA: "ok", CANCELADA: "previsto" };
-const COR: Record<AbaInventario, string> = { concluidos: "text-ok-texto", andamento: "text-atencao-texto", todos: "text-ink" };
+const COR: Record<AbaInventario, string> = { concluidos: "text-ok-texto", andamento: "text-atencao-texto", todos: "text-acento" };
 const NOVO_PLANILHA = { id: "planilha", rotulo: "Novo inventário via planilha", icone: FileSpreadsheet, href: "/estoque/contagens/nova?via=planilha", dados: { "data-novo-inventario-planilha": "" } };
 
 export function ListaInventarios(props: ListaInventariosProps) {
