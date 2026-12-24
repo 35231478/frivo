@@ -8,6 +8,7 @@ import {
   acoesDaNota, acoesDeLeitura, AMBIENTES_FILTRO, faturasParaEmitir, whereAbertas, dataDaNota, GRUPOS_SITUACAO, hrefOrigem, lerFiltros, lerPeriodo, mesAtual, mesVizinho,
   motivoSemArquivo, rotuloMes, TOM_STATUS_NOTA, whereBusca, whereNotas, wherePeriodo,
 } from "@/lib/nfse/central";
+import { whereFalhaResolvida } from "@/lib/nfse/nota";
 
 const agora = new Date("2026-10-29T12:00:00Z");
 const iso = (d: Date | null) => d?.toISOString() ?? null;
@@ -103,8 +104,10 @@ describe("where", () => {
     expect(w.empresaId).toBe("e1");
     expect(w.AND[2]).toEqual({ status: { in: ["REJEITADO", "INTERROMPIDO"] } });
     expect(w.AND[3]).toEqual({ ambiente: "HOMOLOGACAO" });
-    // Linha 722: ao abrir (sem situação), nenhum corte de status
-    expect(whereNotas("e1", lerFiltros({}, agora)).AND.slice(1)).toEqual([{}, {}, {}]);
+    // A com falha já reemitida não conta como falha
+    expect(w.AND.at(-1)).toEqual({ NOT: whereFalhaResolvida() });
+    // Linha 722: ao abrir (sem situação), nenhum corte de status; só a falha já resolvida sai
+    expect(whereNotas("e1", lerFiltros({}, agora)).AND.slice(1)).toEqual([{}, {}, {}, { NOT: whereFalhaResolvida() }]);
     expect(whereNotas("e1", lerFiltros({ situacao: "canceladas" }, agora)).AND.slice(1)).toEqual([{}, { status: { in: ["CANCELADO"] } }, {}]);
   });
 
