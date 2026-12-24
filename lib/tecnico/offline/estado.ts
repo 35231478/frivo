@@ -327,6 +327,9 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       return mudarEquip(op.equipamentoId, (e) => (podeGravarSerie(e.equipamento, op.dados.numeroSerie)
         ? { ...e, equipamento: { ...e.equipamento, numeroSerie: op.dados.numeroSerie.trim() } } : e));
 
+    case "etiquetaIlegivel":
+      return mudarEquip(op.equipamentoId, (e) => ({ ...e, equipamento: { ...e.equipamento, etiquetaIlegivel: true } }));
+
     // Item 7: a foto do cadastro tirada na ficha aparece na hora (sem sinal também); a primeira vale (o servidor só
     // grava no cadastro sem foto)
     case "fotoCadastroEquipamento":

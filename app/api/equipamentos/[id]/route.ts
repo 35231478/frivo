@@ -1,3 +1,4 @@
+import { fecharAvisoDeEtiqueta } from "@/lib/equipamento/etiqueta-ilegivel-server";
 import { MSG_EQUIPAMENTO_ALTERADO, versaoVencida } from "@/lib/equipamento/versao";
 import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
 import { criarComArquivo } from "@/lib/arquivos/servidor";
@@ -98,6 +99,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   ]);
   await registrarAlteracaoEquipamento(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name },
     { ...existente, ...nomesAntes }, { ...atualizado, ...nomesDepois });
+  await fecharAvisoDeEtiqueta(empresaId, id, session.user!.id);
   // Outro local ou outro cliente: OS futuras dos planos e evaporadoras ligadas (lib/equipamento/mudanca-server)
   const pmoc = await aplicarMudanca(id, {
     empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name, podeCancelarOs: pode(session.user!.permissoes, "ordens", "excluir", session.user!.role),
@@ -131,6 +133,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
     // Histórico do cadastro: a edição de dentro da OS também conta
     await registrarAlteracaoEquipamento(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, existente, dados);
+    await fecharAvisoDeEtiqueta(empresaId, id, session.user!.id);
     return NextResponse.json(atualizado);
   }
   if (typeof body.ativo !== "boolean") {
