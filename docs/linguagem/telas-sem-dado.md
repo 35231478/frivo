@@ -388,6 +388,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | PMOC e Novo PMOC · Cronograma | `components/pmoc/pmoc-cronograma.tsx` | sim: “Nenhum item no cronograma.” | sim | sim | sim |
 | PMOC e Novo PMOC · Envio | `components/pmoc/pmoc-envio.tsx` | não se aplica: o envio sempre tem o documento | sem pesquisa | página | não se aplica: aviso a mais no plano: sem ele, o plano continua |
 | PMOC e Novo PMOC · Histórico | `components/pmoc/pmoc-historico.tsx` | sim: “Nenhum registro.” | sem pesquisa | sim | sim |
+| PMOC e Novo PMOC · locais | `components/pmoc/documento-por-local.tsx` | não se aplica: só aparece no plano de mais de um local | sem pesquisa | sim | sim |
 | PMOC e Novo PMOC · PMOC editor | `components/pmoc/pmoc-editor.tsx` | sim: “Nenhum equipamento neste PMOC.” | sem pesquisa | página | sim |
 | PMOC e Novo PMOC · PMOC futuras | `components/pmoc/pmoc-futuras.tsx` | não se aplica: o aviso só aparece com OS futura | sem pesquisa | página | não se aplica: aviso a mais no plano: sem ele, o plano continua |
 | PMOC e Novo PMOC · Renovação | `components/pmoc/pmoc-renovar.tsx` | não se aplica: o plano renovado sempre tem item | sem pesquisa | sim | sim |
