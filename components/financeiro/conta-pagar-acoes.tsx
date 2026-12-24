@@ -22,7 +22,7 @@ import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/re
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
 import { reabrirCancelada } from "@/components/financeiro/reabrir-cancelada";
-import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { motivoNaoAbrirEditarPagar, motivoNaoCancelarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
 import { PainelDetalhe } from "@/components/financeiro/detalhe/painel-detalhe";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
@@ -91,10 +91,10 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const podeEstornar = podeMexer && conta.valorPago > 0 && !motivoNaoEstornarPagamento(conta, {});
   const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
   const ctlPainel: ControlePainel = painel ?? { atual: painelLocal, abrir: setPainelLocal, fechar: () => setPainelLocal(null) };
-  // "Editar" pedido de fora (o menu da linha do extrato e da competência) para a conta paga ou cancelada: o motivo
+  // "Editar" pedido de fora (o menu da linha do extrato e da competência) para a conta cancelada: o motivo
   // na hora e o detalhe fica aberto, sem pedir ao servidor o formulário que ele recusaria (409)
   // (só com a conta carregada: enquanto carrega, o detalhe passa um marcador vazio)
-  const motivoFechada = conta.id ? motivoNaoEditarContaPagar(conta) : null;
+  const motivoFechada = conta.id ? motivoNaoAbrirEditarPagar(conta) : null;
   useEffect(() => {
     if (onPainel || ctlPainel.atual !== "editar" || !motivoFechada) return;
     toast(motivoFechada, "info");
@@ -140,7 +140,8 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const itens = (f: () => void, o: { comPagar?: boolean; onDetalhes?: () => void } = {}) => (
     <>
       {o.comPagar && podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); abrir("pagar"); }} id="pagar">Informar pagamento</ItemMenu>}
-      {podeMexer && !finalizada && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{conta.ehParcela ? "Editar parcela" : "Editar lançamento"}</ItemMenu>}
+      {/* A paga também abre: a categoria, a competência e o centro de custo mudam sem estorno */}
+      {podeMexer && conta.status !== "CANCELADO" && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{conta.ehParcela ? "Editar parcela" : "Editar lançamento"}</ItemMenu>}
       {podeMexer && !finalizada && (conta.agendadoEm
         ? <ItemMenu icone={CalendarX} onClick={() => { f(); void agendar("desagendar"); }} id="desagendar">Desmarcar como agendado</ItemMenu>
         : <ItemMenu icone={CalendarCheck} onClick={() => { f(); void agendar("agendar"); }} id="agendar">Marcar como agendado</ItemMenu>)}
@@ -156,13 +157,8 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
         <ItemMenu icone={Repeat} onClick={() => { f(); abrir("recorrente"); }} id="tornar-recorrente">Repetir lançamento</ItemMenu>
       )}
       {podeMexer && conta.status === "CANCELADO" && <ItemMenu icone={RotateCcw} onClick={() => { f(); void reabrir(); }} id="reabrir">Reabrir lançamento</ItemMenu>}
-      {/* CE-06: a paga mostra por que não edita nem cancela (antes as ações sumiam) */}
-      {podeMexer && conta.status === "PAGO_TOTAL" && (
-        <>
-          <ItemMenu icone={Pencil} desabilitado motivo={motivoNaoEditarContaPagar(conta)} id="editar">Editar lançamento</ItemMenu>
-          <ItemMenu icone={Ban} desabilitado motivo={naoCancelar} perigo id="cancelar">Cancelar lançamento</ItemMenu>
-        </>
-      )}
+      {/* CE-06: a paga mostra por que não cancela (antes a ação sumia) */}
+      {podeMexer && conta.status === "PAGO_TOTAL" && <ItemMenu icone={Ban} desabilitado motivo={naoCancelar} perigo id="cancelar">Cancelar lançamento</ItemMenu>}
       {/* Paga não cancela (o servidor também recusa): o dinheiro já saiu. Paga em parte: estorna antes */}
       {podeMexer && !finalizada && (
         <>
@@ -308,7 +304,7 @@ function EditarLancamentoPagar({ id, numero, onCancelar, onPronto, onSalvoInform
       {dados && (
         <div data-editar-conta ref={formRef}>
           <EditarDespesa conta={dados.conta} focoBoleto={focoBoleto}
-            noPainel={{ onVoltar: sair, onSalvo: onPronto, informar: { rotulo: "Salvar e informar pagamento", motivo: null, onSalvo: onSalvoInformar } }} />
+            noPainel={{ onVoltar: sair, onSalvo: onPronto, informar: dados.conta.paga ? undefined : { rotulo: "Salvar e informar pagamento", motivo: null, onSalvo: onSalvoInformar } }} />
         </div>
       )}
     </PainelDetalhe>

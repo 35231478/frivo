@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { ContaDoEditar } from "@/components/financeiro/lancamento/editar-despesa";
-import { MSG_VALOR_DESPESA_CAMPO, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
+import { MSG_VALOR_DESPESA_CAMPO, ehPagaPorInteiro, motivoNaoAbrirEditarPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { regraSemFim } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { aceitaObraNoEditar, contraparteDaConta, motivoContraparteTravada, ehReembolsoDeCampo } from "@/lib/financeiro/lancamento";
@@ -21,7 +21,7 @@ export type ResultadoEditarPagar =
   | { conta: ContaDoEditar; titulo: string; subtitulo: string | null }
   /** Não é da empresa ou não existe */
   | { erro: "nao-encontrada" }
-  /** Paga ou cancelada: encerrada (a rota PUT também recusa) */
+  /** Cancelada: encerrada (a rota PUT também recusa). A paga abre com a categoria, a competência e o centro de custo */
   | { erro: "fechada"; motivo: string };
 
 /** A despesa pronta para o Editar, ou por que não abre */
@@ -37,7 +37,7 @@ export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { 
     },
   });
   if (!conta) return { erro: "nao-encontrada" };
-  const fechada = motivoNaoEditarContaPagar(conta);
+  const fechada = motivoNaoAbrirEditarPagar(conta);
   if (fechada) return { erro: "fechada", motivo: fechada };
 
   // A regra antiga sem fim pede o término no "esta e as próximas" (P4, sempre com fim)
@@ -77,6 +77,7 @@ export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { 
       recorrenciaSemFim: !!regra && regraSemFim(regra),
       contraparteTravada: travada, valorTravado: temDespesaDeCampo(conta) ? MSG_VALOR_DESPESA_CAMPO : null,
       aceitaObra: aceitaObraNoEditar(conta, comProjetos, pode(quem.permissoes ?? null, "projetos", "visualizar", quem.role)),
+      paga: ehPagaPorInteiro(conta),
       mesFechado: fechados.get(conta.id) ?? null,
     },
   };
