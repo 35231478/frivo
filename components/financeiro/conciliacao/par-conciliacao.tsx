@@ -179,7 +179,7 @@ export const ParConciliacao = memo(function ParConciliacao({
                   <p className="text-sm font-medium text-ink break-words">
                     {achado.href ? <Link href={achado.href} className="hover:underline">{achado.descricao}</Link> : achado.descricao}
                   </p>
-                  <p className="text-xs text-ink-muted tabular-nums">{[br(achado.dia), achado.contaNome ?? (achado.origem === "TRANSFERENCIA" ? null : conta.nome)].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs text-ink-muted tabular-nums">{[br(achado.compra ?? achado.dia), achado.contaNome ?? (achado.origem === "TRANSFERENCIA" ? null : conta.nome)].filter(Boolean).join(" · ")}</p>
                 </div>
                 <div className="text-right shrink-0 space-y-1">
                   <p className="text-sm font-semibold tabular-nums">{valorTexto(achado.valor)}</p>
