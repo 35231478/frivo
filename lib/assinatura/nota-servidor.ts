@@ -344,7 +344,7 @@ const TRAVA_MS = 60_000;
  * nesse meio-tempo só é gravada, nunca emitida em dobro.
  */
 export async function tentarNotaDeNovo(cobrancaId: unknown, autorNome: string | null): Promise<PainelNota> {
-  if (typeof cobrancaId !== "string" || !cobrancaId) throw new ErroAssinatura("Fatura não encontrada.", 404);
+  if (typeof cobrancaId !== "string" || !cobrancaId) throw new ErroAssinatura("Fatura não encontrada. Atualize a página.", 404);
   const gw = gatewayAsaas();
   if (!gw) throw new ErroAssinatura(MSG_SEM_CHAVE, 409);
   const lida = await lerConfig();
@@ -352,7 +352,7 @@ export async function tentarNotaDeNovo(cobrancaId: unknown, autorNome: string | 
   const faltas = faltasDaNota(lida.config);
   if (faltas.length) throw new ErroAssinatura(`Falta preencher: ${faltas.map((f) => f.rotulo).join(", ")}.`, 409);
   const c = await prisma.cobrancaFrivo.findUnique({ where: { id: cobrancaId }, include: { nota: true } });
-  if (!c) throw new ErroAssinatura("Fatura não encontrada.", 404);
+  if (!c) throw new ErroAssinatura("Fatura não encontrada. Atualize a página.", 404);
   if (c.situacao !== "PAGA") throw new ErroAssinatura("A nota só sai de fatura paga.", 409);
   if (c.nota && !["RECUSADA", "SEM_NOTA"].includes(c.nota.situacao) && !(c.nota.situacao === "CANCELADA" && !c.nota.numero)) {
     throw new ErroAssinatura(c.nota.situacao === "EMITIDA" ? "A nota desta fatura já foi emitida." : "A nota desta fatura está em andamento.", 409);

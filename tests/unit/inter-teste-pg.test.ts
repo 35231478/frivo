@@ -38,7 +38,7 @@ vi.mock("https", async () => {
       const igual = banco.cobrancas.find((c) => Date.now() - c.em < 30 * 60_000 && c.seuNumero === corpo.seuNumero && c.valor === corpo.valorNominal && c.venc === corpo.dataVencimento && c.doc === corpo.pagador.cpfCnpj);
       if (igual) {
         const r = banco.repetido;
-        if (r === "recusa") return [400, { title: "Requisição inválida", detail: "Cobrança já solicitada." }];
+        if (r === "recusa") return [400, { title: "Pedido inválido. Atualize a página e tente de novo.", detail: "Cobrança já solicitada." }];
         if (r === "mesmo codigo") return [200, { codigoSolicitacao: igual.codigo }];
         if (r === "cala") return "cala";
         if (r === "429") { banco.repetido = "recusa"; return [429, { title: "Limite" }]; }

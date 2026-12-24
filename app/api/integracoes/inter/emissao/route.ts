@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   const g = await exigirAdmin();
   if (!g.ok) return g.resposta;
   const p = schema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const quem: QuemTesta = g.usuario, d = p.data;
   try {
     if (d.acao === "INICIAR") await iniciarTeste(g.empresaId, quem);

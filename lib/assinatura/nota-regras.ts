@@ -124,7 +124,7 @@ export function lerConfigNota(corpo: unknown): { ok: true; dados: ConfigNota } |
   else if (texto(c.regime)) erros.regime = "Regime inválido.";
   d.issRetido = c.issRetido === true || c.issRetido === "sim" ? true : c.issRetido === false || c.issRetido === "nao" ? false : null;
   const situacao = texto(c.pisCofinsSituacao);
-  if (situacao && operacaoDe(situacao) === null) erros.pisCofinsSituacao = "Situação inválida.";
+  if (situacao && operacaoDe(situacao) === null) erros.pisCofinsSituacao = "Situação inválida. Atualize a página e tente de novo.";
   d.pisCofinsSituacao = situacao || null;
   // Fora do regime normal, PIS/COFINS da operação não vão para o Asaas: não ficam gravados sem uso
   if (d.regime !== "NORMAL") { d.pisCofinsSituacao = null; d.operacaoPis = null; d.operacaoCofins = null; }

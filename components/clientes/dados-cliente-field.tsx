@@ -82,7 +82,7 @@ function CamposDaGeral({ cliente }: { cliente: ClienteDaGeral & { id: string } }
         const e = lerErroDaApi(resposta);
         const { nomeFantasia, ...campos } = e.campos;
         setErros(nomeFantasia ? { ...campos, nome: nomeFantasia } : campos);
-        if (!Object.keys(e.campos).length) toast(e.geral ?? "Não foi possível salvar.", "erro");
+        if (!Object.keys(e.campos).length) toast(e.geral ?? "Não foi possível salvar. Tente de novo.", "erro");
         return;
       }
       // Volta como o servidor gravou (o nome com a caixa certa)

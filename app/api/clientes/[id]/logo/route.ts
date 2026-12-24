@@ -15,12 +15,12 @@ const MAX_LOGO_SIZE = 2 * 1024 * 1024; // 2 MB
 /** A imagem da logo, para a lista de clientes não carregar uma imagem inteira por linha. O endereço leva a data da mudança. */
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const p = (m: Parameters<typeof pode>[1], a: Parameters<typeof pode>[2]) => pode(session.user!.permissoes, m, a, session.user!.role);
-  if (!podeVerClientes(p) && !podeVerFornecedores(p)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!podeVerClientes(p) && !podeVerFornecedores(p)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const cliente = await prisma.cliente.findFirst({ where: { id: (await params).id, empresaId: session.user!.empresaId }, select: { logo: true } });
   const arquivo = cliente?.logo ? bytesDaImagem(cliente.logo) : null;
-  if (!arquivo) return NextResponse.json({ erro: "Imagem não encontrada" }, { status: 404 });
+  if (!arquivo) return NextResponse.json({ erro: "Imagem não encontrada. Atualize a página." }, { status: 404 });
   return new NextResponse(new Uint8Array(arquivo.bytes), { headers: { "Content-Type": arquivo.tipo, "Cache-Control": "private, max-age=86400", ...CABECALHOS_IMAGEM_PREMIACAO } });
 }
 

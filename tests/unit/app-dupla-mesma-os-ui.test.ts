@@ -106,7 +106,7 @@ describe("a OS aberta em dupla confere sozinha o que o colega fez", () => {
 
   it("a OS passa para outro técnico com ela aberta: a tela fica sabendo na consulta seguinte; de volta, desfaz", async () => {
     await motor.baixarRetrato("aA");
-    recusa = { status: 403, corpo: { erro: "Sem permissão" } };
+    recusa = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await motor.conferirRetrato("aA");
     expect(motor.passaramParaOutro.size).toBe(0); // 403 de permissão não é a OS trocada
     recusa = { status: 403, corpo: { erro: "Esta atividade não está atribuída a este colaborador. Fale com o escritório.", foraDoEscopo: true } };

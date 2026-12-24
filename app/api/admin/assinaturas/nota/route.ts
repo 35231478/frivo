@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
       case "desligar": return ligarNota(false, autor);
       case "reenviar": return reenviarConfigNota();
       case "tentar": return tentarNotaDeNovo(corpo.cobrancaId, autor);
-      default: throw new ErroAssinatura("Ação inválida.", 400);
+      default: throw new ErroAssinatura("Ação inválida. Atualize a página e tente de novo.", 400);
     }
   });
 }
