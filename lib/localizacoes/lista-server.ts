@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { idsSemAcento } from "@/lib/busca-sem-acento";
+import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL, um, variantesDocumento, type MapaOrdem, type ParamsUrl } from "@/lib/listagem";
 
 /**
@@ -47,15 +48,34 @@ async function whereBusca(empresaId: string, q: string): Promise<Prisma.UnidadeW
   ] };
 }
 
+const escolhas = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 100);
+
+export interface OpcoesLocalizacoes { clientes: { value: string; label: string }[]; cidades: { value: string; label: string }[] }
+/** As opções dos filtros: só o que tem local (o cliente sem local e a cidade sem ninguém não filtram nada) */
+export async function opcoesDasLocalizacoes(empresaId: string): Promise<OpcoesLocalizacoes> {
+  const [clientes, cidades] = await Promise.all([
+    prisma.cliente.findMany({ where: { empresaId, unidades: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
+    prisma.unidade.groupBy({ by: ["cidade"], where: { empresaId, cidade: { not: null } } }),
+  ]);
+  // "Recife" e "RECIFE" são a mesma cidade para quem escolhe: uma opção só
+  const nomes = new Map<string, string>();
+  for (const { cidade } of cidades) { const c = (cidade ?? "").trim(); if (c && !nomes.has(c.toLowerCase())) nomes.set(c.toLowerCase(), c); }
+  return { clientes: opcoesDeClientes(clientes), cidades: [...nomes.values()].sort((a, b) => a.localeCompare(b, "pt-BR")).map((c) => ({ value: c, label: c })) };
+}
+
 /** `tudo`: a lista inteira do filtro, para a planilha */
 export async function carregarLocalizacoes(empresaId: string, sp: ParamsUrl, { tudo = false }: { tudo?: boolean } = {}): Promise<{ linhas: LinhaLocalizacao[]; total: number; pagina: number; porPagina: number }> {
   const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
-  const inativos = um(sp.inativos) === "1";
+  const inativos = um(sp.inativos) === "1", clientes = escolhas(um(sp.cliente)), cidades = escolhas(um(sp.cidade));
   const where: Prisma.UnidadeWhereInput = {
     empresaId,
     // O local de cliente inativo é inativo: não recebe atendimento
     ...(inativos ? { OR: [{ ativo: false }, { cliente: { ativo: false } }] } : { ativo: true, cliente: { ativo: true } }),
-    AND: [await whereBusca(empresaId, um(sp.q).trim())],
+    AND: [
+      await whereBusca(empresaId, um(sp.q).trim()),
+      clientes.length ? { clienteId: { in: clientes } } : {},
+      cidades.length ? { OR: cidades.map((c) => ({ cidade: { equals: c, mode: "insensitive" as const } })) } : {},
+    ],
   };
   const total = await prisma.unidade.count({ where });
   const pagina = paginaValida(pedida, porPagina, total);

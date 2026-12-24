@@ -6,10 +6,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { permissoesTotais } from "@/lib/permissoes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), url: "q=ma" }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: vi.fn(), back: () => {} }),
-  usePathname: () => "/localizacoes", useSearchParams: () => new URLSearchParams("q=ma"),
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: nav.replace, back: () => {} }),
+  usePathname: () => "/localizacoes", useSearchParams: () => new URLSearchParams(nav.url),
 }));
 let root: Root;
 let pedidos: { url: string; metodo: string; corpo: any }[] = [];
@@ -22,7 +22,7 @@ const contatos = [{ id: "ct1", nome: "Rita", cargo: null, telefone: "1133330000"
 const vinculos = [{ id: "equipamentos", titulo: "Equipamentos", total: 1, itens: [{ id: "eq1", titulo: "Split LG", detalhe: "Sala 2", href: "/equipamentos/eq1" }], hrefTodos: "/equipamentos?cliente=c1&unidade=l1" }];
 
 beforeEach(() => {
-  pedidos = []; nav.push.mockClear(); nav.refresh.mockClear();
+  pedidos = []; nav.url = "q=ma"; nav.replace.mockClear(); nav.push.mockClear(); nav.refresh.mockClear();
   vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
     const metodo = init?.method ?? "GET";
     pedidos.push({ url: String(u), metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null });
@@ -77,6 +77,14 @@ describe("o local aberto", () => {
     // Trocar de aba não desmonta o formulário
     expect($("[data-formulario-local]")).not.toBeNull();
   });
+  it("Nova OS sai do local com o cliente e o local; sem permissão, local inativo ou cliente inativo, não aparece", async () => {
+    await ficha({ novaOs: true });
+    expect($("[data-nova-os-local]")!.getAttribute("href")).toBe("/ordens/nova?clienteId=c1&unidadeId=l1");
+    for (const [o, l] of [[{}, {}], [{ novaOs: true }, { ativo: false, principal: false }], [{ novaOs: true, cliente: { ...cliente, ativo: false } }, {}]] as const) {
+      await ficha(o, l);
+      expect($("[data-nova-os-local]")).toBeNull();
+    }
+  });
   it("só leitura: sem formulário, com os contatos em lista", async () => {
     await ficha({ podeEditar: false });
     expect($("[data-formulario-local]")).toBeNull();
@@ -86,9 +94,10 @@ describe("o local aberto", () => {
 
 describe("a lista", () => {
   const linha = { id: "l1", nome: "Matriz", principal: true, ativo: true, clienteId: "c1", cliente: "Padaria", endereco: "Rua A, 10", cidade: "São Paulo/SP", contato: null, telefone: null, equipamentos: 2, documento: "11.222.333/0001-81", criadoEm: "2026-01-05T12:00:00Z" };
-  const lista = async (pode: object) => {
+  const opcoes = { clientes: [{ value: "c1", label: "Padaria" }, { value: "c2", label: "Hotel" }], cidades: [{ value: "São Paulo", label: "São Paulo" }] };
+  const lista = async (pode: object, o: object = {}) => {
     const { LocalizacoesLista } = await import("@/components/localizacoes/localizacoes-lista");
-    await montar(createElement(LocalizacoesLista, { linhas: [linha], total: 1, pagina: 1, porPagina: 25, totalPaginas: 1, q: "ma", verEquipamentos: true, pode } as any));
+    await montar(createElement(LocalizacoesLista, { linhas: [linha], opcoes, total: 1, pagina: 1, porPagina: 25, totalPaginas: 1, q: "ma", verEquipamentos: true, pode, ...o } as any));
   };
   it("Nome, CPF/CNPJ, Cliente e Criado em; a linha abre o local; QR Code, Excel e Nova localização", async () => {
     await lista({ exportar: true, etiquetas: true, novo: true });
@@ -100,6 +109,28 @@ describe("a lista", () => {
     await clicar("[data-mais-acoes]");
     expect($("[data-etiquetas]")!.getAttribute("href")).toBe("/qrcodes/imprimir?unidades=l1&de=/localizacoes");
     expect($("[data-exportar]")!.getAttribute("href")).toBe("/api/unidades/exportar?q=ma");
+  });
+  it("filtra por cliente e por cidade, com mais de uma escolha, e diz o nome do que está ligado", async () => {
+    nav.url = "cliente=c1&cidade=São Paulo";
+    await lista({ exportar: false, etiquetas: false, novo: false });
+    expect(txt()).toContain("Cliente: Padaria");
+    expect(txt()).toContain("Cidade: São Paulo");
+    await clicar("[data-abrir-filtros]");
+    await act(async () => { [...document.querySelectorAll<HTMLElement>("[data-escolha]")].find((e) => e.getAttribute("data-escolha") === "c2")!.click(); });
+    await esperar();
+    expect(decodeURIComponent(String(nav.replace.mock.calls.at(-1)![0]))).toContain("cliente=c1,c2");
+  });
+  it("vazia por causa do filtro não diz que não há localização cadastrada", async () => {
+    nav.url = "cidade=Recife";
+    await lista({ exportar: false, etiquetas: false, novo: true }, { linhas: [], total: 0, q: "" });
+    expect($("[data-lista-vazia]")).not.toBeNull();
+    expect(txt()).not.toContain("Nenhuma localização cadastrada");
+  });
+  it("no celular, o cartão mostra quantos equipamentos há no local, para quem vê Equipamentos", async () => {
+    await lista({ exportar: false, etiquetas: false, novo: false });
+    expect($("[data-equipamentos-cartao]")!.textContent).toBe("2 equipamentos");
+    await lista({ exportar: false, etiquetas: false, novo: false }, { verEquipamentos: false });
+    expect($("[data-equipamentos-cartao]")).toBeNull();
   });
   it("sem as permissões, só a lista", async () => {
     await lista({ exportar: false, etiquetas: false, novo: false });

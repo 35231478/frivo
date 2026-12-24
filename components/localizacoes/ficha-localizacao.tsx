@@ -4,7 +4,7 @@ import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, FileText, History, Info, Link2, Paperclip, Phone, QrCode, Wrench, X } from "lucide-react";
+import { ChevronLeft, FileText, History, Info, Link2, Paperclip, Phone, Plus, QrCode, Wrench, X } from "lucide-react";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
 import { meiosDoContato } from "@/lib/clientes/ficha";
 import type { DadosDoLocal } from "@/lib/localizacoes/ficha-server";
@@ -25,8 +25,10 @@ type Aba = (typeof ABAS)[number][0];
 export const abaDoLocal = (aba?: string): Aba => ABAS.find(([id]) => id === aba)?.[0] ?? "geral";
 
 /** O local aberto: os dados, o que está ligado a ele, os atendimentos, os anexos e o histórico; os contatos à direita */
-export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, abaInicial, podeEditar, verEtiquetas }: DadosDoLocal & {
+export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, abaInicial, podeEditar, verEtiquetas, novaOs = false }: DadosDoLocal & {
   abaInicial?: string; podeEditar: boolean; verEtiquetas: boolean;
+  /** Quem pode criar OS abre a Nova OS já com o cliente e o local */
+  novaOs?: boolean;
 }) {
   const router = useRouter();
   const painel = usePainelSobreLista();
@@ -62,6 +64,11 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
           {verEtiquetas && (
             <Link href={`/qrcodes/imprimir?unidades=${local.id}&de=${encodeURIComponent(`/localizacoes/${local.id}`)}`} className="btn-secondary min-h-[44px]" title="Imprimir as etiquetas dos equipamentos deste local" data-etiquetas-local>
               <QrCode className="w-4 h-4" aria-hidden /> QR Code
+            </Link>
+          )}
+          {novaOs && local.ativo && cliente.ativo && (
+            <Link href={`/ordens/nova?clienteId=${cliente.id}&unidadeId=${local.id}`} className="btn-primary min-h-[44px] sm:order-1" data-nova-os-local>
+              <Plus className="w-4 h-4" aria-hidden /> Nova OS
             </Link>
           )}
           {!(local.principal && local.ativo) && (
