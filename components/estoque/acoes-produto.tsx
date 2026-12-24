@@ -1,14 +1,17 @@
 "use client";
 
-import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CircleDollarSign, History, Scale } from "lucide-react";
+import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CircleDollarSign, History, Scale, ShoppingCart } from "lucide-react";
+import { hrefComprar } from "@/lib/compras/sugestao-compra";
 import { AcoesComBotao, ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 
 /**
  * O menu Ações de um produto no estoque, como no Conta Azul: Adicionar entrada, saída e ajuste de custo médio, e Ver
  * histórico de movimentações. A transferência e o ajuste de saldo são do Frivo. Quem só vê o estoque tem o histórico.
  */
-export function AcoesProdutoEstoque({ id, nome, podeLancar, veCusto, comBotao }: {
+export function AcoesProdutoEstoque({ id, nome, podeLancar, veCusto, podeComprar, comBotao }: {
   id: string; nome: string; podeLancar: boolean; veCusto: boolean;
+  /** Compras › Gerenciar: a compra nova já com este produto */
+  podeComprar?: boolean;
   /** Na tabela, "Ações ▾"; nos cartões do celular, o ⋮ */
   comBotao?: boolean;
 }) {
@@ -27,6 +30,7 @@ export function AcoesProdutoEstoque({ id, nome, podeLancar, veCusto, comBotao }:
               <SeparadorMenu />
             </>
           )}
+          {podeComprar && <ItemMenu id="comprar" icone={ShoppingCart} href={hrefComprar([id])} onClick={fechar}>Comprar</ItemMenu>}
           <ItemMenu id="historico" icone={History} href={`/estoque/${id}`} onClick={fechar}>Ver histórico de movimentações</ItemMenu>
         </>
       )}

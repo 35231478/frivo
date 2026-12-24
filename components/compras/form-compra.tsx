@@ -44,7 +44,7 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { LABEL_MOVIMENTO, LABEL_TIPO_COMPRA, SEM_CUSTOS, TIPOS_COMPRA, faltaNaCompra, totaisDaCompra, totalDaLinha, type CustosCompra, type MovimentoTela, type TipoCompra } from "@/lib/compras/movimento";
 import { FREQUENCIAS, LABEL_FREQUENCIA, somarPeriodo, type Frequencia } from "@/lib/compras/recorrencia";
-import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
+import type { ProdutoParaComprar, SugestaoCompra } from "@/lib/compras/sugestao-compra";
 import { MOTIVO_AVULSO_PADRAO, lerNumeroCampo, numeroParaCampo, textoUltimaCompra, valorSugerido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
 
 interface ItemForm {
@@ -73,11 +73,13 @@ const CARD = "bg-white rounded-card shadow-card border border-surface-border p-5
 const TITULO = "text-base font-semibold text-ink";
 const fmtDica = { moeda: formatarMoeda, data: (d: string | Date) => formatarData(d) };
 
-export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFinanceiro, podeLancar }: {
+export function FormCompra({ pedido, modelo, itensIniciais, movimentoInicial = "PEDIDO", temFinanceiro, podeLancar }: {
   /** Editando esta compra; sem ela, uma nova */
   pedido?: PedidoTela;
   /** Duplicar: a compra nova começa com os dados desta */
   modelo?: PedidoTela;
+  /** Situação do estoque › Comprar: os produtos escolhidos, com o que falta de cada um */
+  itensIniciais?: ProdutoParaComprar[];
   movimentoInicial?: "COTACAO" | "PEDIDO" | "COMPRA";
   /** Módulo Financeiro ligado: sem ele, não há categoria nem pagamento */
   temFinanceiro: boolean;
@@ -109,7 +111,8 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
   const [codigo, setCodigo] = useState(editando ? c?.codigoReferencia ?? "" : "");
   const [centro, setCentro] = useState(c?.centroCusto?.id ?? "");
   const [categoria, setCategoria] = useState(c?.categoria?.id ?? "");
-  const [itens, setItens] = useState<ItemForm[]>(() => (de?.itens.length ? de.itens.map((i) => doPedido(i, !editando)) : [novoItem()]));
+  const [itens, setItens] = useState<ItemForm[]>(() => (de?.itens.length ? de.itens.map((i) => doPedido(i, !editando))
+    : itensIniciais?.length ? itensIniciais.map((i) => ({ ...novoItem(), ...i, quantidade: numeroParaCampo(i.quantidade), _auto: i.valor === null })) : [novoItem()]));
   const [custos, setCustos] = useState<CustosCompra>(c?.custos ?? SEM_CUSTOS);
   const [repetir, setRepetir] = useState(false);
   const [frequencia, setFrequencia] = useState<Frequencia>("MENSAL");

@@ -8,6 +8,7 @@
  *  - produto e serviço com código aparecem "15 · Gás R410A" / "LIMP01 · Limpeza" (acha rápido).
  */
 import { rotuloComCodigo } from "@/lib/cadastros/codigos";
+import { codigoDoProduto } from "@/lib/produtos/codigo";
 
 export interface ItemCadastro { id: string; nome: string; ativo?: boolean | null; [k: string]: unknown }
 
@@ -31,7 +32,8 @@ export function opcoesCadastro<T extends ItemCadastro>(
   for (const t of itens) {
     const ativo = t.ativo !== false;
     if (!ativo && !atual.has(valorDe(t))) continue; // inativo só fica se for o valor atual
-    const nome = rotuloComCodigo(t.codigo as string | number | null | undefined, t.nome);
+    // O produto aparece pelo Código (SKU), como na lista e na Situação do estoque; sem ele, pelo número
+    const nome = rotuloComCodigo(codigoDoProduto(t as { sku?: string | null; codigo?: number | null }), t.nome);
     ops.push({ valor: valorDe(t), rotulo: ativo ? nome : `${nome} ${marca}`, item: t, inativo: !ativo, avulso: false });
   }
   const conhecidos = new Set(ops.map((o) => o.valor));

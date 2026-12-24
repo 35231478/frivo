@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  JANELA_MESES, MINIMO_COMPRAS, faltaParaOMinimo, inicioDaJanela, motivoDoPreco, sugestoesDeCompra,
+  JANELA_MESES, MINIMO_COMPRAS, faltaParaOMinimo, hrefComprar, inicioDaJanela, motivoDoPreco, sugestoesDeCompra,
   type CompraDoHistorico, type ProdutoEmFalta,
 } from "@/lib/compras/sugestao-compra";
 
@@ -103,6 +103,19 @@ describe("quanto falta e em que ordem", () => {
     const muitos = Array.from({ length: 30 }, (_, i) => produto(`p${i}`, 0, 1));
     expect(sugestoesDeCompra(muitos, [])).toHaveLength(6);
     expect(sugestoesDeCompra(muitos, [], { maximo: 3 })).toHaveLength(3);
+  });
+
+  it("o que já está em pedido aberto conta: coberto sai da lista, coberto em parte pede só o resto", () => {
+    const r = sugestoesDeCompra([
+      { ...produto("coberto", 2, 6), aCaminho: 5 }, { ...produto("parte", 1, 6), aCaminho: 2 }, { ...produto("maximo", 2, 6), estoqueMaximo: 20, aCaminho: 6 },
+      { ...produto("exato", 2, 6), aCaminho: 4 }, produto("sem", 1, 6),
+    ], []);
+    expect(r.map((s) => [s.produtoId, s.faltam, s.aCaminho])).toEqual([["sem", 5, 0], ["parte", 3, 2]]);
+  });
+
+  it("o link de Comprar leva os produtos escolhidos", () => {
+    expect(hrefComprar(["a", "b"])).toBe("/compras/pedidos/novo?produtos=a,b");
+    expect(hrefComprar(Array.from({ length: 150 }, (_, i) => `p${i}`)).split(",")).toHaveLength(100);
   });
 
   it("nada em falta, nada a sugerir (a tela não mostra faixa)", () => {

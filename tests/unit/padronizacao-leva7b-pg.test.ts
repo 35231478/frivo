@@ -354,6 +354,30 @@ describe.skipIf(!URL_PG)("Leva 7B — Comprar (PostgreSQL real)", () => {
     expect(gas.valorUnitario).toBeNull();
   });
 
+  it("o pedido de reposição aberto desconta da sugestão; o da OS e a cotação, não; o recebido em parte conta o que falta chegar", async () => {
+    const { itensParaComprar, sugestoesDoEstoque } = await import("@/lib/compras/sugestao-compra-server");
+    const usuario = await prisma.usuario.findFirst({ where: { empresaId: "e1" } });
+    const cliente = await prisma.cliente.create({ data: { empresaId: "e1", nome: "Cliente (fictício)" } });
+    const os = await prisma.ordemServico.create({ data: { empresaId: "e1", numero: "OS-7B", clienteId: cliente.id, criadoPorId: usuario.id, descricao: "Troca (fictícia)" } });
+    let n = 0;
+    const pedido = (quantidade: number, extra: Record<string, unknown> = {}) => prisma.pedidoCompraInterno.create({ data: {
+      empresaId: "e1", numero: `PC-7B-${++n}`, status: "SOLICITADO", movimento: "PEDIDO", solicitanteId: usuario.id,
+      itens: { create: [{ descricao: "Gás R410A", quantidade, unidade: "un", produtoId: "pGas" }] }, ...extra,
+    }, include: { itens: true } });
+    const gas = async () => (await sugestoesDoEstoque("e1")).find((s) => s.produtoId === "pGas");
+    // Mínimo 4, saldo 1: faltam 3
+    await pedido(9, { ordemServicoId: os.id });
+    await pedido(9, { status: "COTANDO", movimento: "COTACAO" });
+    await pedido(9, { status: "CANCELADO" });
+    expect(await gas()).toMatchObject({ faltam: 3, aCaminho: 0 });
+    await pedido(1);
+    expect(await gas()).toMatchObject({ faltam: 2, aCaminho: 1 });
+    // Escolhido na Situação do estoque: entra com o que falta; o que não falta entra com 1; o de outra empresa, nunca
+    expect((await itensParaComprar("e1", ["pTubo", "pGas", "pE2", "pGas"])).map((i) => [i.produtoId, i.quantidade])).toEqual([["pTubo", 1], ["pGas", 2]]);
+    await pedido(2);
+    expect(await gas()).toBeUndefined();
+  });
+
   it("a rota devolve a sugestão para quem pode criar pedido avulso", async () => {
     await nota({ id: "nf1", fornecedor: "Frigelar", dias: 100, itens: [["pGas", 900]] });
     await nota({ id: "nf2", fornecedor: "Frigelar", dias: 5, itens: [["pGas", 950]] });
