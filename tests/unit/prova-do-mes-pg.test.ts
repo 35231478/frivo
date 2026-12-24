@@ -223,6 +223,8 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
     const linhas: any[] = (await dreDaEmpresa(E, "competencia", { ano: "2026" }, agora)).linhas;
     const dre = (id: string, i: number) => (linhas.find((l) => (l.secao?.id ?? l.id) === id).secao ?? linhas.find((l) => l.id === id)).valores[i];
     const vendas = await dadosFaturamento(E, agora);
+    const { relacaoVendasDaEmpresa, vendasClientesDaEmpresa, vendasVendedoresDaEmpresa, itensVendidosDaEmpresa } = await import("@/lib/financeiro/vendas-relatorios-server");
+    const { retencoesDoPeriodo } = await import("@/lib/financeiro/relatorio-retencoes-server");
     for (const mes of MESES.filter((m) => m < "2027")) {
       const i = Number(mes.slice(5)) - 1;
       // O lançamento parcelado conta uma vez, no mês dele, pela soma das parcelas que valem; a renegociação não é venda
@@ -250,6 +252,17 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
       const c = await competenciaDaEmpresa(E, { mes }, agora);
       const lancado = (tipo: string) => soma(c.visiveis.filter((l) => !l.encargo && l.tipo === tipo).map((l) => l.valor));
       conferir(mes, "Vendas do mês", vendido, { "Gráfico de vendas do painel": vendas.meses[i].valor });
+      // Os relatórios de vendas mostram o bruto da nota: o imposto retido na fonte volta para o valor da venda
+      const retido = soma((await retencoesDoPeriodo(E, { de: `${mes}-01`, ate: `${mes}-${new Date(Date.UTC(2026, i + 1, 0)).getUTCDate()}` }, agora)).map((x) => x.total));
+      if (mes === "2026-11") expect(retido).toBe(650);
+      if (mes === "2026-12") expect(vendido).toBe(43487.02); // sem os 300,00 da parcela cancelada
+      const relacao = await relacaoVendasDaEmpresa(E, { mes }, { exportar: true }, agora);
+      const porItem = await itensVendidosDaEmpresa(E, { mes, tipo: "servicos" }, agora);
+      conferir(mes, "Vendas do mês, com o imposto retido", r2(vendido + retido), {
+        "Relação de vendas": relacao.total.valor, "Relação de vendas, linha a linha": soma(relacao.linhas.map((l) => l.valor)),
+        "Vendas por cliente": (await vendasClientesDaEmpresa(E, { mes }, agora)).maiores!.total.valor,
+        "Vendas por vendedor": (await vendasVendedoresDaEmpresa(E, { mes }, agora)).total.valor, "Serviços prestados": porItem.vendido,
+      });
       conferir(mes, "Receitas na competência", receitas, { Competência: lancado("ENTRADA") });
       conferir(mes, "Perdas do mês", perda, { "DRE (Outras despesas)": -soma((linhas.find((l) => l.secao?.id === "OUTRAS_DESPESAS")?.secao.grupos ?? []).filter((g: any) => g.id.endsWith("perdas-receber")).map((g: any) => g.valores[i])) });
       conferir(mes, "Despesas do mês", despesas, { Competência: lancado("SAIDA") });
@@ -324,6 +337,65 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
     conferir("2026-11", "Material das OS", 380, { "Margem da OS": os.material + (await linha("os", "OS-0002")).material });
   });
 
+  /** A planilha (CSV com ";"): as linhas e a soma de uma coluna */
+  const planilha = async (r: Response) => {
+    const [cab, ...corpo] = (await r.text()).replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean)
+      .map((l) => [...l.matchAll(/(?:^|;)(?:"((?:[^"]|"")*)"|([^;]*))/g)].map((m) => (m[1] ?? m[2] ?? "").replace(/""/g, '"')));
+    const coluna = (n: string) => { const i = cab.indexOf(n); expect(i, `coluna ${n}`).toBeGreaterThanOrEqual(0); return corpo.map((l) => l[i]); };
+    return { linhas: corpo.length, coluna, soma: (n: string) => soma(coluna(n).map((v) => Number(v.replace(/\./g, "").replace(",", ".")))) };
+  };
+
+  it("lista, total do filtro e planilha: o mesmo valor em cada filtro de Contas a receber, Contas a pagar e Orçamentos", async () => {
+    const { NextRequest } = await import("next/server");
+    const rotas = { receber: await import("@/app/api/contas-receber/exportar/route"), pagar: await import("@/app/api/contas-pagar/exportar/route") };
+    const renegociadas = await prisma.contaReceber.findMany({ where: { empresaId: E, status: "RENEGOCIADO" }, select: { numero: true } });
+    expect(renegociadas.length).toBeGreaterThan(0);
+    let comDinheiro = 0;
+    for (const lado of LADOS) {
+      const busca = lado === "receber" ? "q" : "fornecedor";
+      const filtros: Record<string, string>[] = [
+        ...MESES.map((mes) => ({ mes })), { mes: "2026-10", cancelados: "1" }, { ordem: "situacao" }, { valorMin: "100", valorMax: "900" },
+        ...["VENCIDO", "VENCE_HOJE", "A_VENCER", lado === "receber" ? "RECEBIDO" : "PAGO", "TOTAL"].map((card) => ({ card })),
+        // A conta com rateio entra só com a parte filtrada
+        ...["manutencao", "escritorio"].map((c) => ({ categoria: `${E}-${c}` })), ...["campo", "sede"].map((c) => ({ centro: `${E}-${c}` })),
+        { [busca]: "FICTICIO" }, // a pesquisa sem acento
+      ].map((f) => ("mes" in f ? f : { periodo: "todos", ...f }) as Record<string, string>);
+      for (const f of filtros) {
+        const quando = `Contas a ${lado} com ${JSON.stringify(f)}`;
+        const tela = await pagina(`contas-${lado}`, f);
+        const p = await planilha(await rotas[lado].GET(new NextRequest(`http://x/api?${new URLSearchParams(f)}`)));
+        // Da renegociada, o total conta só o que já tinha entrado: o resto está nas contas novas
+        const numeros = p.coluna("Número"), valores = p.coluna("Valor"), baixados = p.coluna(lado === "receber" ? "Recebido" : "Pago");
+        const n = (v: string) => Number(v.replace(/\./g, "").replace(",", "."));
+        const total = soma(numeros.map((x, i) => n(lado === "receber" && renegociadas.some((r: any) => r.numero === x) ? baixados[i] : valores[i])));
+        expect.soft([p.linhas, total], quando).toEqual([tela.total, r2(tela.totalFiltrado)]);
+        if (lado === "receber") expect.soft(p.soma("Em aberto"), `em aberto, ${quando}`).toBe(r2(tela.abertoFiltrado));
+        if (total) comDinheiro++;
+      }
+    }
+    expect(comDinheiro).toBeGreaterThan(20);
+    // Orçamentos: os quadros são os da planilha de cada um
+    const { situacaoOrcamentosDaEmpresa } = await import("@/lib/financeiro/situacao-orcamentos-server");
+    const rota = await import("@/app/api/orcamentos/exportar/route");
+    const quadro = async (f: Record<string, string>) => (await planilha(await rota.GET(new NextRequest(`http://x/api?${new URLSearchParams({ periodo: "todos", ...f })}`)))).soma("Total");
+    const orcado = await sql(`SELECT sum(total_geral) v FROM orcamentos WHERE empresa_id = $1`, E);
+    const partes = [await quadro({ card: "PREVISTO" }), await quadro({ card: "APROVADO" }), await quadro({ card: "CANCELADO" })];
+    expect(partes.every((v) => v > 0)).toBe(true);
+    conferir("todos", "Orçamentos", orcado, { "Planilha de orçamentos": await quadro({}), "Quadros da lista": soma(partes), "Situação dos orçamentos": (await situacaoOrcamentosDaEmpresa(E, sessao.atual.user, { periodo: "todos" }, agora)).total.valor });
+  });
+
+  it("estoque: o total é o das linhas, e a planilha tem o saldo da lista", async () => {
+    const { listarEstoque } = await import("@/lib/estoque/servidor");
+    const { carregarExportacao } = await import("@/lib/importacao/servidor");
+    const lista = await listarEstoque(E, {}, { comCusto: true });
+    const todos = (await listarEstoque(E, {}, { comCusto: true, todos: true })).itens;
+    expect(lista.total).toBe(todos.length);
+    const saldo = await sql(`SELECT sum(saldo) v FROM produtos WHERE empresa_id = $1 AND ativo AND controla_estoque`, E);
+    const arquivo: any[] = await carregarExportacao("estoque", E, { verCusto: true });
+    conferir("hoje", "Quantidade em estoque", saldo, { "Total da lista": lista.totais.disponivel, "Linhas da lista": soma(todos.map((i) => i.saldo)), Planilha: soma(arquivo.map((p) => p.saldo)) });
+    conferir("hoje", "Custo do estoque", soma(todos.map((i) => i.custoTotal)), { "Total da lista": lista.totais.custo! });
+  });
+
   it("portal do cliente: o em aberto é o da Posição de contas", async () => {
     const { posicaoDaEmpresa } = await import("@/lib/financeiro/posicao-contas-server");
     const linhas = (await posicaoDaEmpresa(E, { lado: "receber" }, LADOS, agora)).linhas;
@@ -337,5 +409,27 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
       const certo = await sql(`SELECT sum(valor - valor_recebido) v FROM contas_receber WHERE empresa_id = $1 AND cliente_id = '${id}' AND excluida_em IS NULL AND status IN ('A_RECEBER','ATRASADO')`, E);
       conferir("hoje", `Em aberto de ${nome}`, certo, { "Portal do cliente": total, "Posição de contas": linhas.find((l) => l.chave === id)!.emAberto });
     }
+  });
+
+  // Por último: gera a fatura de verdade
+  it("Faturar o mês: o total marcado é o da fatura, da conta e da venda, e não cobra de novo", async () => {
+    const { aFaturarDoMes, gerarFaturasDoMes } = await import("@/lib/faturamento/faturar-mes-server");
+    const { chavesValidas, marcacaoInicial, totaisDeTudo, totaisGerais } = await import("@/lib/faturamento/faturar-mes");
+    const { vendasNoPeriodo } = await import("@/lib/financeiro/vendas-periodo-server");
+    const { lerPeriodo } = await import("@/lib/periodo");
+    const comp = { ano: 2026, mes: 12 };
+    const antes = await vendasNoPeriodo(E, lerPeriodo({ mes: "2026-12" }, agora));
+    const d = await aFaturarDoMes(E, comp), marcadas = marcacaoInicial(d);
+    const r = await gerarFaturasDoMes({ empresaId: E, usuarioId: U, competencia: comp, selecao: d.clientes.map((c) => ({ clienteId: c.id, chaves: chavesValidas(c, marcadas) })), podeEmitirNota: false });
+    const ids = r.faturas.map((f) => `'${f.id}'`).join(",");
+    expect(r.fora).toEqual([]);
+    // O contrato com o reajuste do aniversário: 1.234,56 + 5,5%
+    conferir("2026-12", "Faturar o mês", 1302.46, {
+      "Total da tela": totaisDeTudo(d).liquido, "Total marcado": totaisGerais(d, marcadas).liquido, "Resumo da geração": r.total,
+      Fatura: await sql(`SELECT sum(valor_liquido) v FROM medicoes WHERE id IN (${ids})`), "Conta a receber": await sql(`SELECT sum(valor) v FROM contas_receber WHERE medicao_id IN (${ids})`),
+    });
+    // A mensalidade já era venda de dezembro: a fatura usa a conta dela, sem somar outra
+    expect(await vendasNoPeriodo(E, lerPeriodo({ mes: "2026-12" }, agora))).toBe(antes);
+    expect(totaisDeTudo(await aFaturarDoMes(E, comp))).toMatchObject({ itens: 0, liquido: 0 });
   });
 });
