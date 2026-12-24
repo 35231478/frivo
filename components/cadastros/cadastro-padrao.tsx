@@ -43,6 +43,7 @@ import { CADASTROS, padraoAoCriar, type AcaoCadastro, type CampoCadastro, type C
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
+import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { excluirSemUso } from "@/components/cadastros/excluir-sem-uso";
@@ -536,7 +537,11 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                 : <BotaoNovo rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} dados={{ "data-acao": "novo-cadastro" }}
                     opcoes={outrosNovos?.map((o) => ({ id: `novo-${o.id}`, rotulo: o.rotulo, icone: o.icone, onClick: () => abrirNovo(o.valores), dados: { "data-acao": `novo-${o.id}` } }))} />
             )}
-            abas={<AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />}
+            // Produtos e Serviços: os três quadros de Clientes, com o número grande (auditoria do Conta Azul, linha 704)
+            abas={contaAzul && !def.faixas ? (
+              <FaixaQuantidade rotuloAcessivel={`Situação: ${def.plural}`} ativa={aba} onEscolher={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })}
+                partes={abas.map((a) => ({ id: a.id, rotulo: a.label, q: contagem ? contagem[a.id] ?? 0 : 0, cor: a.id === "ativos" ? "text-ok-texto" : a.id === "inativos" ? "text-ink-muted" : "text-ink" }))} />
+            ) : <AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />}
           />
         ) : (
         /* Abas + busca + Novo */

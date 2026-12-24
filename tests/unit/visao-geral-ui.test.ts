@@ -410,12 +410,12 @@ describe("Topo", () => {
     expect(ler("app/(dashboard)/orcamentos/novo/page.tsx")).toContain('"orcamentos", "criar"');
   });
 
-  it("a seção do gráfico de vendas leva à Nova fatura, só para quem pode faturar", () => {
+  it("o título do gráfico de vendas fica só com o nome e o ⋮; a Nova fatura vai no menu, só para quem pode faturar", () => {
     const d = { ano: 2026, mesAtual: 12, meses: [] } as any;
-    render(createElement(SecaoFaturamento, { d, novaFatura: { rotulo: "Nova fatura", href: "/financeiro/faturas/nova" } }));
-    expect(href('[data-link-secao="faturamento"]')).toBe("/financeiro/faturas/nova");
-    render(createElement(SecaoFaturamento, { d }));
+    render(createElement(SecaoFaturamento, { d, menu: [{ id: "nova-fatura", rotulo: "Nova fatura", href: "/financeiro/faturas/nova" }] } as any));
     expect($('[data-link-secao="faturamento"]')).toBeNull();
+    expect(txt(caixa)).not.toContain("Nova fatura");
+    expect(ler("app/(dashboard)/financeiro/page.tsx")).toMatch(/podeVer\("financeiro", "medicoes"\) && gravaAqui \? \[\{ id: "nova-fatura"/);
   });
 
   it("a implantação é uma faixa fina, sem barra de progresso", () => {
