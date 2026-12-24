@@ -217,4 +217,17 @@ describe("Detalhe e Receber", () => {
     expect(post.corpo).toMatchObject({ data: chaveHojeBR(), formaPagamento: "PIX", categoriaId: "catD", gerarFinanceiro: true, frete: 20, planoParcelas: PEDIDO.compra!.parcelas });
     expect(feito).toHaveBeenCalled();
   });
+
+  it("Receber mais do que o pedido: avisa na linha, sem recusar, e manda a sobra", async () => {
+    respostas["POST /api/pedidos-compra/pc1/recebimentos"] = { status: 201, corpo: { valorTotal: 145, contas: [{}, {}], avisos: [] } };
+    const { ReceberCompra } = await import("@/components/compras/receber-compra");
+    await renderizar(createElement(ReceberCompra, { pedido: PEDIDO, aberto: true, onFechar: () => {}, onFeito: () => {} }));
+    expect($("[data-a-mais]")).toBeNull();
+    await digitar($("[data-qtd-receber]"), "5");
+    expect(texto($("[data-a-mais]"))).toBe("1 un a mais que o pedido");
+    await clicar($("[data-confirmar-receber]"));
+    const post = chamadas.filter((c) => c.metodo === "POST").at(-1)!;
+    expect(post, texto($("[data-erro-receber]"))).toBeTruthy();
+    expect(post.corpo.itens).toEqual([{ pedidoItemId: "i1", quantidade: 5, valorUnitario: 25, aMais: 1 }]);
+  });
 });
