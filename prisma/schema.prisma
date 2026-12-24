@@ -535,6 +535,7 @@ model Empresa {
   estoqueTransferenciasLocais EstoqueTransferenciaLocal[]
   locaisEstoque           LocalEstoque[]
   unidadesMedida          UnidadeMedida[]
+  feriados                Feriado[]
   produtos                Produto[]
   kitsMaterial            KitMaterial[]
   movimentacoesEstoque    MovimentacaoEstoque[]
@@ -1062,7 +1063,7 @@ model Configuracao {
 
   /// Horário comercial da empresa: a jornada semanal que "só em horário comercial" usa no prazo de
   /// atendimento dos contratos. JSON { dias: [{ dia (0 = domingo … 6 = sábado), inicio "08:00", fim "18:00" }] };
-  /// ausente = segunda a sexta, das 8h às 18h (lib/atendimento/prazo.ts). Feriados ficam à parte.
+  /// ausente = segunda a sexta, das 8h às 18h (lib/atendimento/prazo.ts). Feriados: tabela feriados.
   horarioComercial Json? @map("horario_comercial")
 
   /// R5 (teste de campo 05/12): prazo da pendência "Orçamento a fazer", em dias úteis (os dias com expediente no
@@ -7004,6 +7005,24 @@ model EstoqueTransferencia {
   @@index([empresaId, veiculoId, criadoEm])
   @@index([produtoId])
   @@map("estoque_transferencias")
+}
+
+/// Feriado da empresa (Configurações › Feriados): municipal, estadual ou recesso. Dia sem expediente nos prazos, na fila
+/// de visitas e nos avisos do WhatsApp. Os nacionais não ficam aqui: já contam (lib/dias-uteis).
+model Feriado {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  nome      String
+  data      DateTime @db.Date
+  /// Todo ano no mesmo dia e mês; não = só nesta data (Carnaval, Corpus Christi)
+  todoAno   Boolean  @default(false) @map("todo_ano")
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, data])
+  @@map("feriados")
 }
 
 /// Unidade de medida da empresa (Estoque, padrão Conta Azul). O produto grava a sigla (texto), sem FK: a unidade

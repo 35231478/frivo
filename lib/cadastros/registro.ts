@@ -67,6 +67,8 @@ export const ENTIDADES_CADASTRO = [
   "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo",
   // D1: motivos de pausa da atividade no app do técnico
   "motivos-pausa",
+  // Dias sem expediente da empresa: entram nos prazos, na fila de visitas e nos avisos do WhatsApp
+  "feriados",
   // Leva 5.2: fornecedor de verdade (ligado na conta a pagar)
   "fornecedores",
   // E2.1: centro de custo (toda conta a pagar; aprendido por fornecedor na nota de compra)
@@ -99,7 +101,7 @@ export type EntidadeCadastro = (typeof ENTIDADES_CADASTRO)[number];
 export type ModeloCadastro = "produto" | "servico" | "cargo" | "categoriaFinanceira" | "perfilAcesso" | "modeloEncargos" | "usuario"
   | "tipoEquipamentoCustom" | "tabelaPreco" | "termoReferenciaTemplate" | "prazoTemplate" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "marca" | "kitMaterial"
   | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia" | "osMarcador" | "classificacaoAtividade"
-  | "naturezaOperacao" | "regraFiscalProduto" | "nfeSerie" | "unidadeMedida" | "localEstoque";
+  | "naturezaOperacao" | "regraFiscalProduto" | "nfeSerie" | "unidadeMedida" | "localEstoque" | "feriado";
 export type AcaoCadastro = "listar" | "criar" | "editar" | "inativar" | "reativar";
 
 /** Basta UMA das permissões. `null` = qualquer usuário logado (catálogo lido nos seletores de outras telas). */
@@ -119,7 +121,7 @@ export interface CampoCadastro {
    * "cadastro": vínculo com outro cadastro (grava o id). "estruturado": valor composto (lista/objeto) editado por
    * uma seção própria (`grupo` com componente): no formulário viaja como JSON; fora da planilha de exportação.
    */
-  tipo?: "texto" | "textarea" | "moeda" | "numero" | "inteiro" | "cor" | "select" | "email" | "booleano" | "cadastro" | "estruturado";
+  tipo?: "texto" | "textarea" | "moeda" | "numero" | "inteiro" | "cor" | "select" | "email" | "booleano" | "data" | "cadastro" | "estruturado";
   opcoes?: { value: string; label: string }[];
   /** tipo "select": as opções são as unidades de medida da empresa (grava a sigla); `opcoes` vale até elas carregarem */
   unidadeDaEmpresa?: boolean;
@@ -157,7 +159,7 @@ export interface ColunaCadastro {
   key: string;
   label: string;
   /** "codigo": código do item (fonte mono; no celular vai junto do nome no título do cartão) */
-  formato?: "texto" | "moeda" | "cor-nome" | "codigo";
+  formato?: "texto" | "moeda" | "data" | "cor-nome" | "codigo";
   /** Coluna de texto longo (descrição): fica elástica na tabela, em vez da largura fixa das demais */
   larga?: boolean;
   /** Valor gravado → rótulo na tela (ex.: uso MATERIAL → "Material"); o que não estiver aqui aparece como veio */
@@ -1346,6 +1348,30 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }, { categoria: null, temItens: false, validadeDias: null, exigeAssinatura: true }),
   },
 
+  feriados: {
+    entidade: "feriados", modelo: "feriado", singular: "feriado", plural: "feriados",
+    // Ler: qualquer usuário logado; gravar: Configurações › gerenciar. Data repetida e feriado nacional: regras em especificos.ts
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/feriados",
+    busca: ["nome"], ordem: [{ data: "asc" }, { nome: "asc" }],
+    campos: [
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Aniversário da cidade" },
+      { key: "data", label: "Data", tipo: "data", obrigatorio: true },
+      { key: "todoAno", label: "Repete todo ano", tipo: "booleano", ajuda: "Sem repetir, vale só nesta data, como o Carnaval." },
+    ],
+    colunas: [
+      { key: "nome", label: "Nome", ordenar: "nome" },
+      { key: "data", label: "Data", formato: "data", ordenar: "data", largura: 120 },
+      { key: "todoAno", label: "Repete todo ano", rotulos: { true: "Sim", false: "Não" }, ordenar: "todoAno", largura: 150 },
+    ],
+    ...schemas({
+      nome: nome.max(80),
+      data: z.string({ required_error: "Informe a data." }).trim().min(1, "Informe a data.")
+        .refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), "Data inválida.")
+        .transform((v) => new Date(`${v}T00:00:00Z`)),
+      todoAno: booleano,
+    }, { todoAno: false }),
+  },
+
   "motivos-pausa": {
     entidade: "motivos-pausa", modelo: "motivoPausa", singular: "motivo de pausa", plural: "motivos de pausa",
     // O técnico escolhe ao pausar a atividade no app. Impedimento avisa o escritório e permite encerrar a visita como
@@ -1583,10 +1609,10 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
  * ExcluirSemUso da tela: aqui, a lixeira sairia repetida na linha.
  */
 /** "Salvar e criar outro" (como no Conta Azul) nos cadastros curtos, que se preenchem em sequência */
-for (const e of ["cargos", "categorias-produto", "marcas", "unidades-medida", "locais-estoque", "tipos-problema", "motivos-pausa", "motivos-urgencia"] as const) CADASTROS[e].criarOutro = true;
+for (const e of ["feriados", "cargos", "categorias-produto", "marcas", "unidades-medida", "locais-estoque", "tipos-problema", "motivos-pausa", "motivos-urgencia"] as const) CADASTROS[e].criarOutro = true;
 
 const EXCLUIVEIS: EntidadeCadastro[] = [
-  "produtos", "servicos", "cargos", "perfis-acesso", "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo",
+  "produtos", "servicos", "cargos", "perfis-acesso", "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo", "feriados",
   "categorias-produto", "marcas", "unidades-medida", "locais-estoque", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento", "usuarios",
 ];
 for (const e of EXCLUIVEIS) CADASTROS[e].excluivel = true;

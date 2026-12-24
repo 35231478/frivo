@@ -51,6 +51,7 @@ import { custoDoKit } from "@/lib/estoque/composicao";
 import { kitMaterialComNome, montarItensKit, montarMateriaisServico } from "@/lib/estoque/composicao-server";
 import { montarMaterialEquipamento } from "@/lib/execucao/material-padrao";
 import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
+import { feriadosNacionais } from "@/lib/dias-uteis";
 import { custosMedios } from "@/lib/estoque/custo";
 import { bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { dadosDasContas } from "@/lib/financeiro/contas-bancarias-server";
@@ -1126,6 +1127,33 @@ const categoriasProduto: RegrasCadastro = {
   },
 };
 
+/* ───────── Feriados ───────── */
+const diaDe = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
+/** O dia já é feriado: nacional (já conta) ou outro do cadastro, na mesma data ou que repete no mesmo dia e mês */
+async function feriadoRepetido(empresaId: string, data: unknown, todoAno: boolean, exceto?: string): Promise<string | null> {
+  const dia = diaDe(data), diaMes = dia.slice(5);
+  const nacional = todoAno ? [2027, 2028].every((ano) => feriadosNacionais(ano).has(`${ano}-${diaMes}`)) : feriadosNacionais(Number(dia.slice(0, 4))).has(dia);
+  if (nacional) return "Esta data é feriado nacional e já conta sem cadastro.";
+  const outros = await prisma.feriado.findMany({ where: { empresaId, ...(exceto && { id: { not: exceto } }) }, select: { nome: true, data: true, todoAno: true, ativo: true } });
+  const o = outros.find((f) => diaDe(f.data) === dia || ((f.todoAno && (todoAno || dia >= diaDe(f.data))) && diaDe(f.data).slice(5) === diaMes));
+  return o ? `Esta data já é do feriado “${o.nome}”${o.ativo ? "" : " (inativo: reative-o)"}.` : null;
+}
+const feriados: RegrasCadastro = {
+  async criar(dados, ator) {
+    const rep = await feriadoRepetido(ator.empresaId, dados.data, dados.todoAno === true);
+    if (rep) return falha(409, rep, "data");
+    return { ok: true, item: await prisma.feriado.create({ data: { nome: String(dados.nome), data: dados.data as Date, todoAno: dados.todoAno === true, empresaId: ator.empresaId } }) };
+  },
+  async editar(existente, dados, ator) {
+    const data = dados.data ?? existente.data, todoAno = (dados.todoAno ?? existente.todoAno) === true;
+    if (diaDe(data) !== diaDe(existente.data) || todoAno !== existente.todoAno) {
+      const rep = await feriadoRepetido(ator.empresaId, data, todoAno, existente.id);
+      if (rep) return falha(409, rep, "data");
+    }
+    return { ok: true, item: await prisma.feriado.update({ where: { id: existente.id }, data: dados as { nome?: string; data?: Date; todoAno?: boolean } }) };
+  },
+};
+
 /* ───────── Estoque: unidades de medida e locais de estoque ───────── */
 async function unidadeRepetida(empresaId: string, sigla: string, exceto?: string): Promise<string | null> {
   const todas = await prisma.unidadeMedida.findMany({ where: { empresaId, ...(exceto && { id: { not: exceto } }) }, select: { sigla: true, nome: true, ativo: true } });
@@ -1486,6 +1514,7 @@ export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "os-marcadores": nomeUnico("osMarcador", "um marcador"),
   "classificacoes-atividade": nomeUnico("classificacaoAtividade", "uma classificação"),
   "motivos-pausa": motivosPausa,
+  feriados,
   "naturezas-operacao": naturezasOperacao,
   "regras-fiscais": regrasFiscais,
   "series-nfe": seriesNfe,
