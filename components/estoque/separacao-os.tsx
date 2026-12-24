@@ -136,7 +136,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
       ) : (
         <div className="card overflow-hidden">
           <TabelaPro
-            tela="separacao-os" colunas={COLUNAS_SEPARACAO} atributos={{ "data-tabela-separacao": true }}
+            tela="separacao-os" colunasNoCabecalho colunas={COLUNAS_SEPARACAO} atributos={{ "data-tabela-separacao": true }}
             barra={<span>{materiais.length === 1 ? "1 material" : `${materiais.length} materiais`}</span>}
             cartoes={(
               <ul className="divide-y divide-surface-border" data-cartoes>

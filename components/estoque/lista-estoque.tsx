@@ -2,7 +2,6 @@
 
 import { useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
-import { Boxes } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AcoesProdutoEstoque } from "@/components/estoque/acoes-produto";
 import { BarraEdicao, useEditarNaLista } from "@/components/estoque/editar-na-lista";
@@ -14,6 +13,7 @@ import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, useListaUrl } from "
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useComSelecao, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Dica } from "@/components/ui/dica";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
@@ -128,11 +128,12 @@ function Corpo(props: ListaEstoqueProps) {
   return (
     <div className="space-y-3" ref={raiz} {...(!edicao.ativa && { "data-sem-aviso": "" })} data-situacao-estoque>
       {props.deRelatorios && (
-        <CabecalhoRelatorio id="posicao-estoque" icone={<Boxes className="w-5 h-5 text-ink-muted" />} titulo="Posição de estoque" ajuda={AJUDA_ESTOQUE}
+        <CabecalhoRelatorio id="posicao-estoque" titulo="Posição de estoque" ajuda={AJUDA_ESTOQUE}
           acoes={<>{props.podeExportar && <ExportarDaTela id="posicao-estoque" />}<AtualizarRelatorio /></>} />
       )}
       <div {...parado}><TopoListaEstoque {...props} soFiltros={props.deRelatorios} /></div>
       {!props.deRelatorios && props.abasDaTela}
+      <PainelDaLista>
       <div {...parado}><AbasEstoque contagem={contagemAbas} padrao={abaPadrao} /></div>
 
       <div className="card overflow-hidden">
@@ -201,7 +202,7 @@ function Corpo(props: ListaEstoqueProps) {
               {/* Computador: a tabela com as colunas na ordem do Conta Azul; o resto liga no menu Colunas */}
               <div data-tabela-estoque>
                 <TabelaProUrl
-                  tela="situacao-estoque" padrao="nome"
+                  tela="situacao-estoque" padrao="nome" colunasNoCabecalho
                   barra={<div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">{comSelecao && barra()}{!edicao.ativa && contadores}</div>}
                   colunas={colunas}
                   linhas={itens.map((p) => {
@@ -254,6 +255,7 @@ function Corpo(props: ListaEstoqueProps) {
           </div>
         </div>
       </div>
+      </PainelDaLista>
     </div>
   );
 }

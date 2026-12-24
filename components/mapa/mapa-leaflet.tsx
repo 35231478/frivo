@@ -3,7 +3,7 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, Marker, Popup, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import { CartaoAtividade, CartaoPosicao } from "@/components/mapa/cartao-posicao";
 import { iniciais } from "@/lib/utils";
 import { frescor, type Frescor, type PosicaoNoMapa, type TecnicoNoMapa } from "@/lib/tecnico/posicao";
@@ -207,7 +207,9 @@ export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {},
   ], [tecnicos, atividades]);
   const centro = useMemo<L.LatLngTuple>(() => (itens[0] ? [itens[0].lat, itens[0].lng] : empresa ? [empresa.lat, empresa.lng] : BRASIL), []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <MapContainer center={centro} zoom={itens.length ? 13 : 4} scrollWheelZoom className="h-full w-full" data-mapa-leaflet>
+    <MapContainer center={centro} zoom={itens.length ? 13 : 4} scrollWheelZoom zoomControl={false} className="h-full w-full" data-mapa-leaflet>
+      {/* O zoom embaixo à direita, como no Field */}
+      <ZoomControl position="bottomright" zoomInTitle="Aproximar" zoomOutTitle="Afastar" />
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Enquadramento itens={itens} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} marcadores={marcadores} />
       {empresa && <Marker position={[empresa.lat, empresa.lng]} icon={iconeEmpresa()} title={empresa.nome} alt={`Empresa: ${empresa.nome}`} zIndexOffset={-200}><Popup>{empresa.nome}</Popup></Marker>}

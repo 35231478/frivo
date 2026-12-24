@@ -474,8 +474,8 @@ export async function contarPedidosAtrasados(empresaId: string, agora: Date = ne
  * (ou, na fatura sem OS nem orçamento — a de contrato —, se o cliente exige o pedido); senão, segue, já com o
  * número do pedido das linhas.
  */
-export async function situacaoDaFaturaAprovada(medicaoId: string): Promise<{ status: "AGUARDANDO_PC" | "PC_RECEBIDO"; pcNumero: string | null }> {
-  const m = await prisma.medicao.findUnique({
+export async function situacaoDaFaturaAprovada(medicaoId: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<{ status: "AGUARDANDO_PC" | "PC_RECEBIDO"; pcNumero: string | null }> {
+  const m = await db.medicao.findUnique({
     where: { id: medicaoId },
     select: {
       cliente: { select: { exigePcAntesNf: true } },

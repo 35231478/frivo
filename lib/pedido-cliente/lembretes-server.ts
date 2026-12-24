@@ -81,6 +81,7 @@ export async function lembrarCliente(
   if (!r.ok) {
     // não saiu: devolve as chaves para a próxima rodada tentar de novo
     await prisma.pedidoClienteLembrete.deleteMany({ where: { envio } });
+    if ("semDestinatario" in r && r.semDestinatario) return "nada"; // o contato parou de receber este aviso: não é falha
     console.error("[lembrete do pedido do cliente] envio falhou", cliente.id, r.erro);
     return "erro";
   }

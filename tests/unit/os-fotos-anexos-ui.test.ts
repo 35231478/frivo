@@ -239,30 +239,50 @@ describe("excluir", () => {
 });
 
 describe("adicionar foto", () => {
-  it("exige foto, referência e legenda (sem isso não chama o servidor); aberto pela seção, já vem com o equipamento", async () => {
+  /** 24/12: "Adicionar foto" abre direto a escolha do arquivo; a janela vem depois, já com as fotos */
+  async function escolher(gatilho: Element | null, arquivos: File[]) {
+    const input = $("[data-escolher-foto]") as HTMLInputElement;
+    const clique = vi.spyOn(input, "click").mockImplementation(() => {});
+    await clicar(gatilho);
+    expect(clique).toHaveBeenCalledTimes(1);
+    expect($("[data-modal-foto]")).toBeNull();
+    clique.mockRestore();
+    await act(async () => { Object.defineProperty(input, "files", { value: arquivos, configurable: true }); input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await vi.waitFor(() => expect($("[data-modal-foto]")).not.toBeNull());
+  }
+  const jpg = (nome = "IMG_1.jpg") => new File([new Uint8Array([0xff, 0xd8, 0xff])], nome, { type: "image/jpeg" });
+
+  it("exige referência e legenda (sem isso não chama o servidor); aberto pela seção, já vem com o equipamento", async () => {
     await montar();
-    await clicar($("[data-adicionar-foto]"));
+    await escolher($("[data-adicionar-foto]"), [jpg()]);
     const modal = $("[data-modal-foto]")!;
     expect($<HTMLSelectElement>("[data-referencia-foto]", modal)!.value).toBe("");
     // opções: equipamentos da OS + Geral
     expect([...$<HTMLSelectElement>("[data-referencia-foto]", modal)!.options].map((o) => o.value)).toEqual(["", "eqA", "eqB", "GERAL"]);
+    await vi.waitFor(() => expect($("[data-previa-foto]")).not.toBeNull(), { timeout: 3000 });
     await clicar($("[data-enviar-foto]", modal));
-    expect(txt($("[data-erro-foto]"))).toContain("Escolha a foto.");
     expect(txt($("[data-erro-foto]"))).toContain("Escolha a que a foto se refere");
     expect(txt($("[data-erro-foto]"))).toContain("Escreva uma legenda");
     expect($("[data-erro-foto]")!.getAttribute("role")).toBe("alert");
     expect(chamadas).toEqual([]);
     await clicar($('button[aria-label="Fechar"]'));
 
-    await clicar($("[data-adicionar-foto-secao]", secao("eqB")));
+    await escolher($("[data-adicionar-foto-secao]", secao("eqB")), [jpg()]);
     expect($<HTMLSelectElement>("[data-referencia-foto]")!.value).toBe("eqB");
+  });
+
+  it("OS sem equipamento: a referência já vem “Geral da OS” e o cursor vai à legenda", async () => {
+    await montar({ ...GALERIA(), equipamentos: [], fotos: [] });
+    await escolher($("[data-adicionar-foto]"), [jpg()]);
+    expect($<HTMLSelectElement>("[data-referencia-foto]")!.value).toBe("GERAL");
+    await vi.waitFor(() => expect(document.activeElement).toBe($("[data-legenda-foto]")), { timeout: 3000 });
   });
 
   it("comprime no navegador, envia com a referência e a legenda e a foto entra na seção certa com toast", async () => {
     const onMudou = await montar();
     respostas["POST /api/ordens/os1/anexos"] = { status: 201, corpo: { tipo: "foto", foto: foto("ANEXO:novo", { legenda: "Placa da condensadora", equipamentoId: "eqB", enviadoEm: "2026-10-26T12:00:00.000Z" }) } };
-    await clicar($("[data-adicionar-foto-secao]", secao("eqB")));
-    await anexar($("[data-input-foto]"), new File([new Uint8Array([0xff, 0xd8, 0xff])], "IMG_9999.jpg", { type: "image/jpeg" }));
+    reduzirImagemMock.mockClear();
+    await escolher($("[data-adicionar-foto-secao]", secao("eqB")), [jpg("IMG_9999.jpg")]);
     // A tela carrega a compressão com import() dinâmico: a 1ª carga pode levar mais que alguns ticks (CI lento).
     // Espera a chamada de verdade e a prévia que vem dela, em vez de um número fixo de ticks.
     await vi.waitFor(() => expect(reduzirImagemMock).toHaveBeenCalled(), { timeout: 3000 });
@@ -291,11 +311,9 @@ describe("adicionar foto", () => {
 
   it("30 fotos de uma vez: uma por pedido, com a mesma referência e legenda; as que falham ficam na janela para enviar de novo", async () => {
     await montar();
-    await clicar($("[data-adicionar-foto-secao]", secao("eqB")));
-    const input = $("[data-input-foto]")!;
-    expect(input.hasAttribute("multiple")).toBe(true);
+    expect($("[data-escolher-foto]")!.hasAttribute("multiple")).toBe(true);
     const trinta = Array.from({ length: 30 }, (_, i) => new File([new Uint8Array([0xff, 0xd8, 0xff, i])], `IMG_${i}.HEIC`, { type: i % 2 ? "" : "image/heic" })); // no Windows, sem tipo
-    await act(async () => { Object.defineProperty(input, "files", { value: trinta, configurable: true }); input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await escolher($("[data-adicionar-foto-secao]", secao("eqB")), trinta);
     await vi.waitFor(() => expect($$("[data-previa-foto]")).toHaveLength(30), { timeout: 5000 });
     await digitar($("[data-legenda-foto]"), "Dutos do 3º andar");
     let n = 0;
@@ -318,10 +336,8 @@ describe("adicionar foto", () => {
 
   it("vídeo no lugar da foto: recusado na hora, dizendo o que fazer; as fotos boas entram na janela", async () => {
     await montar();
-    await clicar($("[data-adicionar-foto]"));
-    const input = $("[data-input-foto]")!;
     const mp4 = new File([new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d])], "obra.mp4", { type: "video/mp4" });
-    await act(async () => { Object.defineProperty(input, "files", { value: [mp4, new File([new Uint8Array([0xff, 0xd8, 0xff])], "ok.jpg", { type: "image/jpeg" })], configurable: true }); input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await escolher($("[data-adicionar-foto]"), [mp4, jpg("ok.jpg")]);
     await vi.waitFor(() => expect($$("[data-previa-foto]")).toHaveLength(1), { timeout: 5000 });
     expect(txt($("[data-erro-foto]"))).toContain("“obra.mp4”: ");
     expect(txt($("[data-erro-foto]"))).toMatch(/[Vv]ídeo/);
