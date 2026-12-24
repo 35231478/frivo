@@ -99,7 +99,7 @@ describe("3. menu lateral", () => {
     const s = ler("components/layout/sidebar.tsx");
     expect(s).toContain("localStorage.setItem(chaveMenuLateral(usuarioId), fixacao)");
     expect(s).toContain("guardarFixacao(usuario.id, nova, true)");
-    expect(s).toContain("onMouseEnter={variant === \"desktop\" ? () => hoverDepois(true) : undefined}");
+    expect(s).toContain("onMouseEnter={comMouse ? () => hoverDepois(true) : undefined}");
   });
 });
 
@@ -137,7 +137,9 @@ describe("3b. menu lateral do painel (anotação do Edione, 07/12): abre com o m
     expect(ESPERA_ABRIR_MENU).toBeGreaterThan(0);
     expect(ESPERA_FECHAR_MENU).toBeGreaterThan(ESPERA_ABRIR_MENU);
     const s = ler("components/layout/sidebar.tsx");
-    expect(s).toContain("onFocus={variant === \"desktop\" ? () => hoverDepois(true) : undefined}");
+    // Com mouse ou teclado como antes; no toque (tablet deitado) o menu abre pelo botão da faixa
+    expect(s).toMatch(/const comMouse = variant === "desktop" && !toque/);
+    expect(s).toContain("onFocus={comMouse ? () => hoverDepois(true) : undefined}");
     // Anotação do Edione (16/12): o botão redondo pendurado na borda parecia amador; agora é um ícone discreto
     // dentro do menu, ao lado do perfil, só com o menu aberto
     expect(s).not.toContain("absolute -right-3");
