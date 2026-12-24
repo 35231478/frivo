@@ -116,9 +116,9 @@ describe("Outras ações do contrato aberto", () => {
   }));
   const abrir = async () => { await clicar(document.querySelector("[data-outras-acoes-contrato]")); return [...document.querySelectorAll("[data-menu-acoes] [data-item]")].map((i) => [i.getAttribute("data-item"), i.hasAttribute("data-desabilitado")]); };
 
-  it("quem edita: Atualizar, Encerrar, Cancelar, Duplicar e Imprimir; nenhum Excluir (contrato não se apaga)", async () => {
+  it("quem edita: Desconto por alguns meses, Atualizar, Encerrar, Cancelar, Duplicar e Imprimir; nenhum Excluir (contrato não se apaga)", async () => {
     await tela();
-    expect(await abrir()).toEqual([["atualizar", false], ["encerrar", false], ["cancelar", false], ["duplicar", false], ["imprimir", false]]);
+    expect(await abrir()).toEqual([["desconto-meses", false], ["atualizar", false], ["encerrar", false], ["cancelar", false], ["duplicar", false], ["imprimir", false]]);
     expect(document.querySelector("[data-item=duplicar]")!.getAttribute("href")).toBe("/contratos/novo?duplicar=ct1");
   });
   it("só leitura: só Imprimir; encerrado: Atualizar e Encerrar apagados", async () => {
