@@ -53,11 +53,12 @@ const DEFS: Record<TipoExcluivel, Def> = {
     partes: ["OrcamentoAnexo", "OrcamentoIaDocumento", "OrcamentoIaMensagem", "OrcamentoIaItem", "OrcamentoIaAjuste", "OrcamentoEvento", "OrcamentoVersao",
       "OrcamentoServico", "OrcamentoProduto", "OrcamentoDespesa", "OrcamentoMaterial", "OrcamentoMarcadorVinculo"],
     soltos: [["PedidoClienteLembrete", "orcamentoId"]],
-    extras: [{ modelo: "OrcamentoEvento", where: (id) => ({ orcamentoId: id, tipo: { startsWith: "ENVIADO" } }) }],
+    // Como no Conta Azul, o enviado, o visualizado, o recusado e o cancelado saem. O aprovado tem o aceite do cliente: fica
     trava: (r) => {
       if (r.pedidoClienteId) return "Orçamento com pedido do cliente: cancele.";
-      return r.status !== "RASCUNHO" || r.enviadoEm || r.visualizadoEm ? "Só o rascunho que nunca foi enviado se exclui: cancele." : null;
+      return r.status === "APROVADO" || r.status === "CONVERTIDA" || r.assinadoEm ? "Orçamento aprovado não se exclui: cancele." : null;
     },
+    leva: (r) => Promise.resolve(r.enviadoEm || r.visualizadoEm ? "o link que o cliente recebeu" : null),
   },
   obra: {
     modelo: "Projeto", tabela: "projetos", nome: texto("numero"),
