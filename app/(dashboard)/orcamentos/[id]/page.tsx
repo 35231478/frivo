@@ -44,6 +44,7 @@ import { PainelOrcamento } from "@/components/orcamento/painel-orcamento";
 import { rotuloCondicaoPagamento, rotuloTipoDeVenda } from "@/lib/orcamentos/condicao-pagamento";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import { AvisoAjustePedido } from "@/components/orcamento/aviso-ajuste-pedido";
+import { AvisoRecusado } from "@/components/orcamento/aviso-recusado";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { MOTIVO_REABRA, lerAbaOrcamento, respostaPorFora, travadoPorVencer } from "@/lib/orcamentos/painel";
 import { RegistrarAprovacao } from "@/components/orcamento/aprovacao-equipe";
@@ -200,6 +201,7 @@ export default async function OrcamentoDetalhePage({
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6" data-aba-conteudo="geral">
       <div className="flex flex-col gap-6 min-w-0">
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
+        {etapa === "RECUSADO" && orcamento.recusaMotivo && <AvisoRecusado quem={orcamento.recusadoPor} motivo={orcamento.recusaMotivo} em={orcamento.recusadoEm} />}
         {/* No escritório o botão está no topo; no celular o topo só tem ícones, então o próximo passo fica aqui */}
         {podeRegistrarAprovacao && <div className="lg:hidden"><RegistrarAprovacao orcamentoId={orcamento.id} mostrar /></div>}
         <section className="card-padded" data-dados-orcamento>
