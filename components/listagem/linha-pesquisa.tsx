@@ -11,7 +11,7 @@ import { LupaEmBotao } from "@/components/listagem/listagem-ui";
  */
 export function CaixaPesquisa({ rotulo = "Pesquisar", children, className }: { rotulo?: string; children: ReactNode; className?: string }) {
   return (
-    <label className={cn("flex flex-col gap-1 min-w-0 flex-1 sm:flex-none sm:w-64", className)} data-busca-caixa>
+    <label className={cn("flex flex-col gap-1 min-w-0 flex-1 sm:flex-none sm:w-60 [&_[data-busca]]:h-9", className)} data-busca-caixa>
       <span className="text-xs font-medium text-ink-muted">{rotulo}</span>
       <LupaEmBotao.Provider value>{children}</LupaEmBotao.Provider>
     </label>
@@ -45,7 +45,7 @@ export function LinhaPesquisa({ periodo, rotulo, busca, campos, maisFiltros, dep
         <CaixaPesquisa rotulo={rotulo ?? (periodo ? "Pesquisar no período selecionado" : undefined)}>{busca}</CaixaPesquisa>
         {campos && <div className="max-sm:order-1 max-sm:basis-full min-w-0">{campos}</div>}
         {maisFiltros}
-        {depois && <div className="max-sm:order-2 max-sm:basis-full min-w-0">{depois}</div>}
+        {depois && <div className="max-sm:order-2 max-sm:basis-full min-w-0 empty:hidden">{depois}</div>}
       </div>
     </LinhaComFiltros>
   );
