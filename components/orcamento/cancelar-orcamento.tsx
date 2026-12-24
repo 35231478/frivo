@@ -31,7 +31,7 @@ export function CancelarOrcamento({ id, codigo, venda, aprovado, aberto, onFecha
     fetch(`/api/orcamentos/${id}/impacto`, { cache: "no-store" }).then(async (r) => {
       const d = await r.json().catch(() => null);
       if (!vivo) return;
-      if (r.ok && d) setImpacto(d); else setFalha(d?.erro ?? "Não foi possível carregar.");
+      if (r.ok && d) setImpacto(d); else setFalha(d?.erro ?? "Não foi possível carregar. Tente de novo.");
     }).catch(() => { if (vivo) setFalha("Sem conexão."); });
     return () => { vivo = false; };
   }, [aberto, id, vez]);

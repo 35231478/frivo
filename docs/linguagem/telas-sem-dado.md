@@ -234,6 +234,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Meu perfil · Comissões | `components/perfil/minhas-comissoes.tsx` | sim | sem pesquisa | página | sim |
 | Orçamento · Ajustes | `components/orcamento/ajustes-do-orcamento.tsx` | sim: “Nenhuma versão guardada.” | sem pesquisa | sim | sim |
 | Orçamento · Anexos | `components/orcamento/anexos-proposta.tsx` | sim: “Nenhum anexo na proposta.” | sem pesquisa | página | sim |
+| Orçamento · Cancelar | `components/orcamento/cancelar-orcamento.tsx` | não se aplica: a lista do que impede só aparece quando algo impede | sem pesquisa | sim | sim |
 | Orçamento · Compra do que falta | `components/orcamento/compra-faltantes.tsx` | não se aplica: o bloco só aparece quando falta material | sem pesquisa | página | não se aplica: aviso a mais no orçamento: sem ele, o orçamento continua |
 | Orçamento · Conversa | `components/orcamento/elaborar-com-ia.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Orçamento · Documento | `components/orcamento/orcamento-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |

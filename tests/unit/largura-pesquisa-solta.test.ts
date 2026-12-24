@@ -15,6 +15,7 @@ const SOLTAS = [
 describe("a pesquisa solta não ocupa a largura da página", () => {
   it.each(SOLTAS)("%s", (f) => {
     const t = readFileSync(path.join(RAIZ, f), "utf8");
-    expect(t).toMatch(/<div className="[^"]*max-w-sm[^"]*"[^>]*>\s*<(BuscaSimplesUrl|CampoBusca) /);
+    // A largura vem da caixa em volta, da CaixaPesquisa (240 px, ou a do className) ou do cabeçalho da lista (larguraBusca)
+    expect(t).toMatch(/<div className="[^"]*max-w-sm[^"]*"[^>]*>\s*<(BuscaSimplesUrl|CampoBusca) |<CaixaPesquisa[^>]*>\s*<CampoBusca |larguraBusca="sm:w-64"[^>]*busca=\{<CampoBusca /);
   });
 });
