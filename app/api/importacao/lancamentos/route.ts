@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   const inicio = Date.now();
   const form = await req.formData().catch(() => null);
   const arquivo = form?.get("arquivo");
-  if (!form || !(arquivo instanceof Blob)) return NextResponse.json({ erro: "Envie o arquivo da planilha (.xlsx ou .csv)." }, { status: 400 });
+  if (!form || !(arquivo instanceof Blob)) return NextResponse.json({ erro: "Envie o arquivo da planilha (.xlsx, .xls ou .csv)." }, { status: 400 });
   if (arquivo.size > MAX_BYTES_IMPORTACAO) return NextResponse.json({ erro: "Arquivo maior que 5 MB." }, { status: 400 });
   const nome = (arquivo as File).name ?? "";
   const conta = form.get("conta");

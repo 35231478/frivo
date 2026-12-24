@@ -237,7 +237,7 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR A — a planilha do contrato (Postgre
       expect(l.json.erros.map((e: any) => e.linha)).toEqual([5]);
     });
 
-    it("sem a coluna de descrição, pede para ligar; arquivo vazio, .xls antigo ou falso dão erro no campo do arquivo", async () => {
+    it("sem a coluna de descrição, pede para ligar; arquivo vazio, .xls quebrado ou falso dão erro no campo do arquivo", async () => {
       const sem = await chamar("importar", "POST", { id: obra, form: arquivo("x.csv", Buffer.from("Cod;Qtd;Preço\n1;2;3\n")) });
       expect(sem.json.colunas.faltando).toEqual(["Descrição"]);
       expect(sem.json.capitulos).toEqual([]);
@@ -246,7 +246,7 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR A — a planilha do contrato (Postgre
       expect((await chamar("importar", "POST", { id: obra, form: ligada })).json.capitulos[0].itens[0]).toMatchObject({ descricao: "1", quantidade: 2, valorUnitario: 3 });
       expect((await chamar("importar", "POST", { id: obra, form: new FormData() })).json).toEqual({ erro: "Escolha o arquivo.", campos: { arquivo: "Escolha o arquivo." } });
       const xls = await chamar("importar", "POST", { id: obra, form: arquivo("velho.xls", Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0, 0, 0])) });
-      expect([xls.status, xls.json.campos.arquivo]).toEqual([400, "Formato .xls (Excel 97-2003) não suportado. No Excel, use “Salvar como” → .xlsx ou CSV."]);
+      expect([xls.status, xls.json.campos.arquivo]).toEqual([400, "Arquivo Excel inválido ou corrompido. Envie outro."]);
       const falso = await chamar("importar", "POST", { id: obra, form: arquivo("falso.xlsx", Buffer.from("isto não é um Excel")) });
       expect([falso.status, falso.json.campos.arquivo]).toEqual([400, "Arquivo inválido: não parece um .xlsx."]);
     });

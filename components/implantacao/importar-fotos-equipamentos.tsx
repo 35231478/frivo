@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Image as ImageIcon, Loader2, Upload } from "lucide-react";
+import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
@@ -127,7 +128,7 @@ function Assistente({ onConcluido }: { onConcluido: () => void }) {
       {etapa !== "gravando" && etapa !== "feito" && (
         <section className="card-padded space-y-3">
           <h2 className="card-title">2. Envie a planilha preenchida</h2>
-          <input ref={inputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          <input ref={inputRef} type="file" accept={ACEITA_PLANILHA}
             className="hidden" onChange={(e) => escolher(e.target.files?.[0])} data-campo="arquivo-fotos" />
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" variant="secondary" onClick={() => inputRef.current?.click()} disabled={etapa === "analisando"}>
@@ -136,7 +137,7 @@ function Assistente({ onConcluido }: { onConcluido: () => void }) {
             {arquivo && <span className="flex items-center gap-1.5 text-sm text-ink min-w-0"><FileSpreadsheet className="w-4 h-4 text-ink-muted shrink-0" /><span className="truncate">{arquivo.name}</span></span>}
             {etapa === "analisando" && <span className="flex items-center gap-1.5 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Analisando…</span>}
           </div>
-          <p className="text-xs text-ink-muted">Excel (.xlsx) ou CSV. Nada é baixado nem gravado antes da sua confirmação.</p>
+          <p className="text-xs text-ink-muted">Excel (.xlsx ou .xls) ou CSV. Nada é baixado nem gravado antes da sua confirmação.</p>
         </section>
       )}
       {erro && <p className="flex items-start gap-2 text-sm text-atrasado" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {erro}</p>}

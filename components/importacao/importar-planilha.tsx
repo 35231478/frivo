@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileUp, Link2, Loader2, Upload } from "lucide-react";
+import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
@@ -275,7 +276,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
       {etapa !== "feito" && (
         <section className="card-padded space-y-3">
           <h2 className="card-title">{aceitaXml ? "2. Envie os XML" : "2. Envie a planilha preenchida"}</h2>
-          <input ref={inputRef} type="file" accept={aceitaXml ? ".xml,text/xml,application/xml" : ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+          <input ref={inputRef} type="file" accept={aceitaXml ? ".xml,text/xml,application/xml" : ACEITA_PLANILHA}
             multiple={aceitaXml} className="hidden" onChange={(e) => escolher(e.target.files)} data-campo="arquivo" />
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" variant="secondary" onClick={() => inputRef.current?.click()} disabled={etapa === "analisando" || etapa === "gravando"}>
@@ -289,7 +290,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
               Vários de uma vez (até 500 notas e 5 MB juntos). Nenhum dado é gravado antes da confirmação.
               <Dica rotulo="Notas que ficam de fora" lado="direita" texto="Ficam de fora, com o motivo: nota de compra, de outra empresa, para a própria empresa, sem destinatário ou repetida. Arquivo que não é NF-e também fica de fora." />
             </p>
-          ) : <p className="text-xs text-ink-muted">Excel (.xlsx) ou CSV, até 5 MB e 5.000 linhas. A planilha entra inteira ou não entra.</p>}
+          ) : <p className="text-xs text-ink-muted">Excel (.xlsx ou .xls) ou CSV, até 5 MB e 5.000 linhas. A planilha entra inteira ou não entra.</p>}
           {xmlRecusados.length > 0 && (
             <div className="text-xs space-y-1" data-xml-recusados>
               <p className="font-medium text-atencao-texto">{xmlRecusados.length === 1 ? "1 arquivo ficou de fora:" : `${xmlRecusados.length} arquivos ficaram de fora:`}</p>

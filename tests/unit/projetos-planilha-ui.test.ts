@@ -322,10 +322,10 @@ describe("importar e copiar", () => {
     await clicar($('[data-acao="aplicar-ligacao"]'));
     expect(JSON.parse(pedidos.at(-1)!.corpo.ligadas)).toMatchObject({ descricao: "Serviço", codigo: "Cod", quantidade: "Qtd" });
     expect($("[data-previa-importacao]")).toBeTruthy();
-    respostas[`POST ${BASE}/importar`] = { status: 400, corpo: { erro: "Formato .xls (Excel 97-2003) não suportado.", campos: { arquivo: "Formato .xls (Excel 97-2003) não suportado." } } };
+    respostas[`POST ${BASE}/importar`] = { status: 400, corpo: { erro: "Arquivo Excel inválido ou corrompido. Envie outro.", campos: { arquivo: "Arquivo Excel inválido ou corrompido. Envie outro." } } };
     await escolherArquivo("velho.xls");
     await clicar($("[data-ler-arquivo]"));
-    expect(texto($("[data-importar-dialogo]"))).toContain("Formato .xls (Excel 97-2003) não suportado.");
+    expect(texto($("[data-importar-dialogo]"))).toContain("Arquivo Excel inválido ou corrompido. Envie outro.");
   });
 
   it("copiar de outra obra: escolhe, confirma a substituição e recarrega", async () => {
