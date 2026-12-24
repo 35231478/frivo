@@ -104,7 +104,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
       const comoPaga = parcelas > 1 ? `, em ${parcelas} parcelas mensais (a 1ª no vencimento da fatura).` : ".";
       const ok = await confirmar({
         titulo: `Faturar ${origem}`,
-        mensagem: `Gera a fatura de ${quanto}, já liberada para a nota fiscal. A conta a receber sai pelo líquido${comoPaga}`,
+        mensagem: `Gera a fatura de ${quanto}, já liberada para a nota fiscal. A conta a receber sai sem as retenções${comoPaga}`,
         confirmarTexto: "Faturar", cancelarTexto: "Voltar",
       });
       if (!ok) return;

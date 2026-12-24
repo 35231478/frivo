@@ -11,6 +11,12 @@ describe("próximo passo da fatura", () => {
   const passo = (status: string, o: Partial<Parameters<typeof proximoPasso>[0]> = {}) =>
     proximoPasso({ status, emiteNota: true, emiteBoleto: true, ...o });
 
+  it("empresa que ainda não configurou a NFS-e: depois da fatura, o passo é o recebimento", () => {
+    expect(passo("PC_RECEBIDO", { semEmissao: true })).toEqual({ chave: "RECEBIMENTO", rotulo: "Informar recebimento" });
+    expect(passo("PC_RECEBIDO", { semEmissao: true, notaEmAndamento: true })).toBeNull();
+    expect(passo("PC_RECEBIDO", { semEmissao: true, emiteNota: false })).toEqual({ chave: "NOTA", rotulo: "Registrar nota emitida" });
+  });
+
   it("um passo por situação, na ordem do ciclo", () => {
     expect(passo("RASCUNHO")).toEqual({ chave: "ENVIAR", rotulo: "Enviar para aprovação" });
     expect(passo("AGUARDANDO_APROVACAO")?.chave).toBe("AGUARDA_CLIENTE");

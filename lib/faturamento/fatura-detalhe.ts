@@ -29,6 +29,8 @@ export function proximoPasso(f: {
   status: string;
   /** Emite NFS-e aqui: módulo fiscal ligado e permissão Financeiro › fiscal */
   emiteNota: boolean;
+  /** A empresa ainda não configurou a emissão (Dados fiscais): a nota não é o próximo passo, o recebimento é */
+  semEmissao?: boolean;
   /** Banco ligado e permissão de emitir boleto */
   emiteBoleto: boolean;
   /** Alguma nota desta fatura está ENVIANDO/PROCESSANDO */
@@ -42,6 +44,7 @@ export function proximoPasso(f: {
     case "AGUARDANDO_PC": return { chave: "PEDIDO", rotulo: "Informar pedido do cliente" };
     case "PC_RECEBIDO":
       if (f.notaEmAndamento) return null;
+      if (f.emiteNota && f.semEmissao) return { chave: "RECEBIMENTO", rotulo: "Informar recebimento" };
       return { chave: "NOTA", rotulo: f.emiteNota ? "Emitir nota" : "Registrar nota emitida" };
     case "NF_EMITIDA":
       if (f.comBoleto) return { chave: "RECEBIMENTO", rotulo: "Informar recebimento" };
