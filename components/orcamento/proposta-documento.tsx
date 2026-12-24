@@ -9,7 +9,7 @@ import { TextoItemDocumento, type ItemDoc } from "@/components/orcamento/orcamen
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloRt } from "@/lib/rt/registro";
 import { enderecoEmLinha, numeroFormalOrcamento, quantidadesAlinhadas } from "@/lib/orcamentos/proposta";
-import { CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
+import { CabecalhoDasFolhas, nomeDaFolha, CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
 import { DOC, ValorTotal } from "@/components/documento/estilo-documento";
 import { rotuloDocumento } from "@/lib/documento";
 import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
@@ -125,8 +125,11 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
   ] as [string, string | null | undefined][]).filter((l): l is [string, string] => !!l[1]);
   const aprovada = o.status === "APROVADO" || o.status === "CONVERTIDA";
 
+  const folha = nomeDaFolha(o.codigo);
+
   return (
-    <div className="bg-white text-ink print:text-[12px]" data-documento-proposta>
+    <div className="bg-white text-ink print:text-[12px]" data-documento-proposta data-folha={folha}>
+      <CabecalhoDasFolhas empresa={empresa} documento={`Proposta Nº ${numeroFormalOrcamento(o.codigo)}`} cliente={nomeExibido(cliente)} folha={folha} />
       <MarcaCancelado status={o.status} />
       <CabecalhoDocumento empresa={empresa} rotulo="Proposta" numero={numeroFormalOrcamento(o.codigo)} titulo="Proposta de contrato de manutenção"
         emitidoEm={o.criadoEm} atributosNumero={{ "data-numero-proposta": true }}>
@@ -234,7 +237,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
         )}
       </section>
 
-      <RodapeDocumento empresa={empresa} documento={`Proposta Nº ${numeroFormalOrcamento(o.codigo)}`} />
+      <RodapeDocumento empresa={empresa} documento={`Proposta Nº ${numeroFormalOrcamento(o.codigo)}`} folha={folha} />
     </div>
   );
 }

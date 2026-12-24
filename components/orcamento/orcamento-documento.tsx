@@ -1,6 +1,6 @@
 import { linhaLonga, quebraDaLinha, TextoCorrido } from "@/components/documento/texto-corrido";
 import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
-import { CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
+import { CabecalhoDasFolhas, nomeDaFolha, CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
 import { CorpoTabela, DOC, ValorTotal } from "@/components/documento/estilo-documento";
 import { EditarLinhaOrcamento } from "@/components/orcamento/editar-linha-orcamento";
 import { formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone, cn } from "@/lib/utils";
@@ -269,8 +269,12 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
   );
   const ultimoGrupo = despesas.length ? "despesas" : orcamento.produtos.length ? "produtos" : "serviços";
 
+  const nomeDocumento = `${orcamento.dataVenda ? "Venda" : "Orçamento"} Nº ${numeroFormalOrcamento(orcamento.codigo)}`;
+  const folha = nomeDaFolha(orcamento.codigo);
+
   return (
-    <div className="bg-white text-ink print:text-[12px]" data-documento-orcamento={versao}>
+    <div className="bg-white text-ink print:text-[12px]" data-documento-orcamento={versao} data-folha={folha}>
+      <CabecalhoDasFolhas empresa={empresa} documento={nomeDocumento} cliente={para.razaoSocial} folha={folha} />
       <MarcaCancelado status={orcamento.status} />
       {/* Timbre: logo, razão social, CNPJ/IE/IM, endereço e contatos — do cadastro da empresa */}
       {/* DOC-09: o cabeçalho único dos documentos (rótulo e número, "Emitido em" e o título no centro) */}
@@ -560,7 +564,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       )}
 
       {/* DOC-09: o rodapé único */}
-      <RodapeDocumento empresa={empresa} documento={`${orcamento.dataVenda ? "Venda" : "Orçamento"} Nº ${numeroFormalOrcamento(orcamento.codigo)}`} />
+      <RodapeDocumento empresa={empresa} documento={nomeDocumento} folha={folha} />
     </div>
   );
 }
