@@ -52,6 +52,8 @@ const ICONE: Record<TipoConta, ComponentType<{ className?: string }>> = {
   POUPANCA: PiggyBank, RECEBIMENTO: DollarSign, APLICACAO_AUTOMATICA: Database, OUTRAS: Banknote,
 };
 
+/** Cartão com fatura em aberto começa negativo, como no Conta Azul */
+const DICA_SALDO_DO_CARTAO = "Se o cartão deve, use o menos: -250,00";
 const texto = (v: unknown) => (v == null ? "" : String(v));
 const numeroOuNulo = (v: unknown) => (v == null || v === "" ? null : Number(v));
 
@@ -352,8 +354,8 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
             <FormField label="Início dos lançamentos no Frivo" required error={erros.saldoInicialEm} hint={`Informe uma data até ${formatarData(hoje)}`}>
               <InputData value={saldoInicialEm} onChange={(v) => { setSaldoInicialEm(v); setFeitos((f) => new Set([...f, 3])); }} aria-label="Início dos lançamentos no Frivo" />
             </FormField>
-            <FormField label="Saldo final da conta no dia anterior" required error={erros.saldoInicial}>
-              <InputDinheiro valor={saldoInicial} onChange={(v) => { setSaldoInicial(v); setFeitos((f) => new Set([...f, 3])); }} aria-label="Saldo final da conta no dia anterior" data-campo="saldoInicial" />
+            <FormField label="Saldo final da conta no dia anterior" required error={erros.saldoInicial} hint={tipo === "CARTAO_CREDITO" ? DICA_SALDO_DO_CARTAO : undefined}>
+              <InputDinheiro comSinal valor={saldoInicial} onChange={(v) => { setSaldoInicial(v); setFeitos((f) => new Set([...f, 3])); }} aria-label="Saldo final da conta no dia anterior" data-campo="saldoInicial" />
             </FormField>
           </div>}
         </PassoCartao>
