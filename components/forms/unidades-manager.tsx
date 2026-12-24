@@ -31,7 +31,8 @@ import { enderecoDoLocal, PERGUNTA_ENDERECO_PRINCIPAL, perguntarAtualizarEnderec
 import { confirmar } from "@/components/ui/avisos";
 import { MODOS_PEDIDO, ROTULO_HERDA, ROTULO_MODO_PEDIDO } from "@/lib/pedido-cliente/regra";
 import { cn, comparaNatural } from "@/lib/utils";
-import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { LOCAIS_SEM_BUSCA, localCombina } from "@/lib/locais/busca";
 
 const CAMPOS_ENDERECO_UNIDADE = { logradouro: "logradouro", bairro: "bairro", cidade: "cidade", estado: "estado" } as const;
 
@@ -121,6 +122,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   // PMOC PR C (C3): o local cujos laudos da qualidade do ar estão abertos
   const [laudosDe, setLaudosDe] = useState<string | null>(laudos?.abrir && unidadesIniciais.some((u) => u.id === laudos.abrir) ? laudos.abrir : null);
   const [unidades, setUnidades] = useState<Unidade[]>(unidadesIniciais);
+  const [buscaLocal, setBuscaLocal] = useState("");
   useEffect(() => { onLocais?.(unidades); }, [unidades, onLocais]);
   const [inativas, setInativas] = useState<Unidade[]>(inativosIniciais);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
@@ -321,6 +323,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
     return comparaNatural(a.nome, b.nome);
   });
 
+  const vistas = ordenadas.filter((u) => u.id === editando || localCombina(u, buscaLocal));
+
   function renderFormInline() {
     return (
       <div className={unico ? "rounded-card border border-surface-border bg-white p-4 space-y-4" : "border border-frivo-200 bg-frivo-50/30 rounded-lg p-4 space-y-4"} data-formulario-local>
@@ -443,9 +447,16 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       )}
 
       {/* Leva H: lista enxuta — nome, selo Principal e o endereço numa linha; as ações ao lado (sem sanfona) */}
-      {ordenadas.length > 0 && (
+      {ordenadas.length > LOCAIS_SEM_BUSCA && (
+        <div className="flex items-center gap-3">
+          <Input value={buscaLocal} onChange={(e) => setBuscaLocal(e.target.value)} placeholder="Pesquisar nome, endereço, CEP ou CNPJ" aria-label="Pesquisar local" autoComplete="off" className="flex-1" data-busca-locais />
+          <span className="text-sm text-ink-muted tabular-nums shrink-0" data-conta-locais>{buscaLocal.trim() ? `${vistas.length} de ${ordenadas.length}` : `${ordenadas.length} locais`}</span>
+        </div>
+      )}
+      {ordenadas.length > 0 && vistas.length === 0 && <SemResultado compacto busca={buscaLocal.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBuscaLocal("")} />}
+      {vistas.length > 0 && (
         <ul className="rounded-lg border border-surface-border divide-y divide-surface-border bg-white" data-lista-enderecos>
-          {ordenadas.map((u) => {
+          {vistas.map((u) => {
             if (editando === u.id) return <li key={u.id} className="p-2">{renderFormInline()}</li>;
             const linha = enderecoEmUmaLinha(u);
             const dist = calcDistancia(u);

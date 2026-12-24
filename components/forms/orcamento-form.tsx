@@ -1,7 +1,7 @@
 "use client";
 
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
-import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
+import { comManter } from "@/lib/cadastros/manter";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useRouter } from "next/navigation";
@@ -57,6 +57,8 @@ import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/pre
 import { confirmar, toast } from "@/components/ui/avisos";
 import { nomeAutomaticoOrcamento, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
 import { Select } from "@/components/ui/select";
+import type { LocalParaBuscar } from "@/lib/locais/busca";
+import { SeletorLocal } from "@/components/ui/seletor-local";
 import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
 import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
 import { aplicarMetros } from "@/lib/orcamentos/metros-linha";
@@ -252,7 +254,7 @@ export interface PadroesOrcamentoForm {
 }
 
 interface OpcoesDestinatario {
-  unidades: { id: string; nome: string; principal: boolean; cidade: string | null; estado: string | null; ativo?: boolean }[];
+  unidades: (LocalParaBuscar & { principal: boolean; cidade: string | null; estado: string | null })[];
   contatos: { id: string; nome: string; cargo: string | null; principal: boolean; email: string | null }[];
   /** A cidade do cadastro do cliente (local do ISS sem unidade); undefined = ainda não leu */
   cliente?: { cidade: string | null; estado: string | null; diaFaturamento?: number | null; inadimplente?: boolean; perfilNfe?: PerfilNfe } | null;
@@ -1144,13 +1146,8 @@ export function OrcamentoForm({
                   <div className="flex items-center gap-1.5" data-campo-com-edicao="unidade">
                     <div className="flex-1 min-w-0">
                       {/* R5: no orçamento que nasce da OS, a unidade é a da OS e não muda (o servidor também grava a dela) */}
-                      <Select value={unidadeId} onChange={(e) => setUnidadeId(e.target.value)} placeholder="Endereço do cliente" data-unidade-orcamento
-                        disabled={!!osOrigem} data-unidade-da-os={osOrigem ? "" : undefined}>
-                        {unidadeId && !destinos.unidades.some((u) => u.id === unidadeId) && <option value={unidadeId}>Unidade atual</option>}
-                        {destinos.unidades.map((u) => (
-                          <option key={u.id} value={u.id}>{nomeComSituacao(u)}{u.cidade ? ` — ${u.cidade}${u.estado ? `/${u.estado}` : ""}` : ""}</option>
-                        ))}
-                      </Select>
+                      <SeletorLocal value={unidadeId} onChange={setUnidadeId} locais={destinos.unidades} vazio="Endereço do cliente" disabled={!!osOrigem}
+                        atributos={{ "data-unidade-orcamento": "", "data-unidade-da-os": osOrigem ? "" : undefined }} />
                     </div>
                     {unidadeId && !osOrigem && <EditarNoContexto comMoldura id={unidadeId} rotulo="Editar a unidade selecionada" edicao={UNIDADE.edicao(clienteId, recarregarDestinos)} />}
                   </div>

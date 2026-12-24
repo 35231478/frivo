@@ -1,6 +1,6 @@
 "use client";
 
-import { semAcento } from "@/lib/listagem";
+import { filtrarPorBusca } from "@/lib/locais/busca";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { Check, ChevronDown, ExternalLink, Layers, Loader2, Lock, MapPin, Pencil, Plus, Search, X } from "lucide-react";
@@ -43,6 +43,8 @@ export interface OpcaoCadastro {
   label: string;
   /** Texto secundário na lista (ex.: cidade). */
   descricao?: string;
+  /** Outro texto que acha a opção e não aparece (ex.: CEP e CNPJ do local) */
+  busca?: string;
 }
 
 export interface CampoRapido {
@@ -200,8 +202,8 @@ export function SelectCadastroRapido({
 
   const selecionada = opcoes.find((o) => o.value === value);
   const filtradas = useMemo(() => {
-    const q = semAcento(busca);
-    return q ? opcoes.filter((o) => semAcento(`${o.label} ${o.descricao ?? ""}`).includes(q)) : opcoes;
+    // Cada palavra em qualquer ordem: "flores goiania" acha o local da Rua das Flores, em Goiânia
+    return busca.trim() ? filtrarPorBusca(opcoes, (o) => `${o.label} ${o.descricao ?? ""} ${o.busca ?? ""}`, busca) : opcoes;
   }, [opcoes, busca]);
 
   // Dentro de um FormField com erro: borda vermelha + aria (o `erro` explícito ganha)
@@ -304,7 +306,7 @@ export function SelectCadastroRapido({
                   i === ativo && "bg-primary-50",
                   o.value === value ? "bg-primary-50 text-primary-700 font-medium" : "text-ink")}
               >
-                <span className="flex-1 min-w-0 truncate">
+                <span className="flex-1 min-w-0 truncate max-sm:whitespace-normal" title={o.descricao ? `${o.label} — ${o.descricao}` : undefined}>
                   {o.label}{o.descricao && <span className="text-ink-subtle font-normal"> — {o.descricao}</span>}
                 </span>
                 {o.value === value && <Check className="w-4 h-4 shrink-0" />}
