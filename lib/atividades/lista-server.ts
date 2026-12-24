@@ -36,6 +36,21 @@ async function whereDaLista(empresaId: string, sp: ParamsUrl, agora: Date, quem:
 
 export interface OpcoesAtividades { clientes: { value: string; label: string }[]; colaboradores: { value: string; label: string }[]; tiposOs: { value: string; label: string }[] }
 
+/** O que os filtros da gaveta oferecem (Atividades e Atividades do dia) */
+export async function opcoesDosFiltros(empresaId: string): Promise<OpcoesAtividades> {
+  const [clientes, colaboradores, tiposOs] = await Promise.all([
+    prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
+    // Lote 9: o filtro "Colaborador" é por quem executa (o técnico); antes listava os usuários do sistema e não achava nada
+    prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+  ]);
+  return {
+    clientes: opcoesDeClientes(clientes),
+    colaboradores: colaboradores.map((u) => ({ value: u.id, label: u.nome })),
+    tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
+  };
+}
+
 export async function carregarAtividades(empresaId: string, sp: ParamsUrl, agora: Date, quem: QuemVe | null | undefined): Promise<{
   linhas: LinhaAtividade[]; total: number; pagina: number; porPagina: number; opcoes: OpcoesAtividades;
 }> {
@@ -44,23 +59,15 @@ export async function carregarAtividades(empresaId: string, sp: ParamsUrl, agora
   const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const daPagina = (p: number) => prisma.atividadeOs.findMany({ where, orderBy, select: SELECT_ATIVIDADE_LISTA, ...janela(p, porPagina) });
 
-  const [total, paginaPedida, clientes, colaboradores, tiposOs] = await Promise.all([
+  const [total, paginaPedida, opcoes] = await Promise.all([
     prisma.atividadeOs.count({ where }),
     daPagina(pedida),
-    prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
-    // Lote 9: o filtro "Colaborador" é por quem executa (o técnico); antes listava os usuários do sistema e não achava nada
-    prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    opcoesDosFiltros(empresaId),
   ]);
   const pagina = paginaValida(pedida, porPagina, total);
   const atividades = pagina === pedida ? paginaPedida : await daPagina(pagina);
   return {
-    linhas: atividades.map(linhaAtividade), total, pagina, porPagina,
-    opcoes: {
-      clientes: opcoesDeClientes(clientes),
-      colaboradores: colaboradores.map((u) => ({ value: u.id, label: u.nome })),
-      tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
-    },
+    linhas: atividades.map(linhaAtividade), total, pagina, porPagina, opcoes,
   };
 }
 

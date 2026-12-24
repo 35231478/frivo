@@ -201,7 +201,7 @@ function EscolherOrcamento({ osId, onEscolher }: { osId: string; onEscolher: (o:
   );
 }
 
-/** A busca da OS pelo número, pelo cliente ou pela descrição */
+/** A busca da OS pelo número, pelo cliente, pelo local ou pela descrição */
 function BuscarOs({ osId, jaLigadas, onEscolher }: { osId: string; jaLigadas: string[]; onEscolher: (o: OsAchada) => void }) {
   const [busca, setBusca] = useState("");
   const [opcoes, setOpcoes] = useState<OsAchada[] | null>(null);
@@ -223,7 +223,7 @@ function BuscarOs({ osId, jaLigadas, onEscolher }: { osId: string; jaLigadas: st
     <div className="space-y-2" data-buscar-os-vinculo>
         <div className="relative">
           <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-          <Input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Número da OS, cliente ou descrição" aria-label="Pesquisar a OS para vincular" className="pl-9" />
+          <Input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Número da OS, cliente, local ou descrição" aria-label="Pesquisar a OS para vincular" className="pl-9" />
         </div>
       {opcoes && livres.length === 0 && (falhouBusca ? <ErroAoCarregar compacto oque="as OS" onTentar={() => setTentativa((n) => n + 1)} /> : <SemResultado compacto busca={busca.trim()} onLimpar={() => setBusca("")} />)}
       {livres.length > 0 && (

@@ -52,9 +52,17 @@ describe("O catálogo", () => {
     expect(modulosDoCatalogo()).toContain("relatorios");
   });
 
-  it("a Análise de inadimplentes abre a página dela, primeira da Análise financeira, com a permissão do receber", () => {
+  it("linhas 728 e 729: a etiqueta de cada relatório é o grupo do catálogo, e Inadimplentes tem um nome só", () => {
+    const visao = readFileSync("components/financeiro/dre-view.tsx", "utf8").match(/grupo=\{p\.base === "competencia" \? "([^"]+)" : "([^"]+)"\}/)!;
+    const grupoDe = (id: string) => catalogoRelatorios(2026).find((g) => g.relatorios.some((r) => r.id === id))!.nome;
+    expect([visao[1], visao[2]]).toEqual([grupoDe("dre"), grupoDe("visao-de-caixa")]);
+    const tela = readFileSync("components/financeiro/inadimplentes-view.tsx", "utf8").match(/NOME_TELA = "([^"]+)"/)![1];
+    expect(catalogoRelatorios(2026).flatMap((g) => g.relatorios).find((r) => r.id === "inadimplentes")!.nome).toBe(tela);
+  });
+
+  it("Inadimplentes abre a página dela, primeira da Análise financeira, com a permissão do receber", () => {
     const g = cat.find((x) => x.id === "analise-financeira")!;
-    expect(g.relatorios[0]).toMatchObject({ id: "inadimplentes", nome: "Análise de inadimplentes", href: "/financeiro/relatorios/inadimplentes", modo: "pagina" });
+    expect(g.relatorios[0]).toMatchObject({ id: "inadimplentes", nome: "Inadimplentes", href: "/financeiro/relatorios/inadimplentes", modo: "pagina" });
     expect(g.relatorios[0].exige).toEqual({ modulo: "financeiro", permissao: ["financeiro", "contasReceber"] });
   });
 

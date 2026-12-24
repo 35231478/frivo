@@ -120,6 +120,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/linha-do-tempo", icone: GanttChartSquare, label: "Linha do tempo", modulo: "calendario", acao: "visualizar", juntoCom: ["ordens", "visualizar"] },
           // Última posição dos técnicos: só a gestão (Equipes › Gerenciar)
           { href: "/mapa", icone: MapPinned, label: "Mapa", modulo: "equipes", acao: "gerenciar" },
+          // Solicitações (Field): os pedidos dos clientes pelo portal, pelo QR Code e pelo WhatsApp. OS › Visualizar
+          { href: "/solicitacoes", icone: Inbox, label: "Solicitações", modulo: "ordens", acao: "visualizar" },
           // Projetos / obras (O-1): a obra com etapas e OS geradas; módulo desligável e permissão própria
           { href: "/projetos", icone: Building2, label: "Obras" },
         ],

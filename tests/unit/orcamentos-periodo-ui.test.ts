@@ -40,14 +40,13 @@ const NOV = { tipo: "mes", mes: "2026-11", de: null, ate: null, rotulo: "Novembr
 
 async function montar(props: Record<string, unknown> = {}, comVazio = false) {
   const { ListaUrl } = await import("@/components/listagem/lista-url");
-  const { FaixaOrcamentos, QuadrosOrcamentos, VerTodoPeriodo } = await import("@/components/orcamento/orcamentos-periodo");
+  const { AtalhosOrcamentos, QuadrosOrcamentos, VerTodoPeriodo } = await import("@/components/orcamento/orcamentos-periodo");
   const { TopoListaOrcamentos } = await import("@/components/orcamento/topo-lista-orcamentos");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => {
     root.render(createElement(ListaUrl, { chave: "orcamentos", paramBusca: "busca", qAtual: "", lembrarFiltros: false, children: [
-      createElement(TopoListaOrcamentos, { key: "t", total: 8, podeCriar: true, tipos: [{ value: "SERVICO", label: "Serviço" }], chips: CHIPS, diasVencendo: null } as any),
+      createElement(TopoListaOrcamentos, { key: "t", total: 8, podeCriar: true, tipos: [{ value: "SERVICO", label: "Serviço" }], chips: CHIPS, diasVencendo: null, periodo: NOV, atalhos: createElement(AtalhosOrcamentos, props as any) } as any),
       createElement(QuadrosOrcamentos, { key: "q", resumo: (props.resumo as any) ?? resumo }),
-      createElement("div", { key: "f", "data-faixa": true }, createElement(FaixaOrcamentos, { periodo: NOV, ...props } as any)),
       comVazio ? createElement(VerTodoPeriodo, { key: "v" }) : null,
     ] }));
   });
@@ -66,7 +65,14 @@ describe("Orçamentos: o alto da lista, o período e os contadores do funil", ()
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Orçamentos");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("8");
-    expect(topo.querySelector('[data-busca-lista] input[aria-label="Pesquisar orçamentos"]')).not.toBeNull();
+    // A pesquisa mora na linha dos filtros, embaixo do título, como no Conta Azul: rótulo em cima e a lupa num botão
+    expect(topo.querySelector("input")).toBeNull();
+    const linha = $("[data-linha-pesquisa]")!;
+    expect(txt(linha.querySelector("[data-periodo-rotulo-tela]"))).toBe("Período");
+    expect(txt(linha.querySelector("[data-busca-caixa] > span"))).toBe("Pesquisar no período selecionado");
+    expect(linha.querySelector('input[aria-label="Pesquisar orçamentos"]')!.getAttribute("placeholder")).toBe("Pesquisar");
+    expect(linha.querySelector("[data-botao-lupa]")).not.toBeNull();
+    expect(txt(linha)).toContain("Tipo de negociaçãoTodosVendasOrçamentosMais filtros");
     expect(topo.querySelector("[data-novo-orcamento]")!.getAttribute("href")).toBe("/orcamentos/novo");
     expect($("[data-atualizar-orcamentos]")).toBeNull();
     expect($("[data-chips-orcamentos]")).toBeNull(); // os chips moram no painel Filtros

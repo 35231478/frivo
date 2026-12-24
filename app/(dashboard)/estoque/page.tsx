@@ -6,7 +6,7 @@ import { PERMISSOES_EXPORTACAO, temRequisito } from "@/lib/importacao/servidor";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { LABEL_USO, USOS } from "@/lib/estoque/categoria";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
-import { contarAlertas, FILTROS_SITUACAO, listarEstoque, SEM_CATEGORIA } from "@/lib/estoque/servidor";
+import { FILTROS_SITUACAO, listarEstoque, SEM_CATEGORIA } from "@/lib/estoque/servidor";
 import { ListaEstoque } from "@/components/estoque/lista-estoque";
 import { AbasDaTela } from "@/components/layout/abas-da-tela";
 
@@ -21,16 +21,15 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
   const u = (await exigirModuloNaPagina("estoque")).user;
   // Custo médio: só para quem pode ver custo de compra (para os outros a coluna nem existe e o dado nem é calculado)
   const veCusto = usuarioVeCustoDeCompra(u);
-  const [lista, alertas, categorias] = await Promise.all([
+  const [lista, categorias] = await Promise.all([
     listarEstoque(u.empresaId, sp, { comCusto: veCusto, abaPadrao: "disponivel" }),
-    contarAlertas(u.empresaId),
     prisma.categoriaProduto.findMany({ where: { empresaId: u.empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
   ]);
-  const { itens, total, pagina, porPagina, busca, contagemAbas, abaPadrao, totais, locais, local } = lista;
+  const { itens, total, pagina, porPagina, busca, contagemAbas, contagemSituacao, abaPadrao, totais, locais, local } = lista;
   return (
     <ListaEstoque
       itens={itens} total={total} pagina={pagina} porPagina={porPagina} busca={busca} contagemAbas={contagemAbas} abaPadrao={abaPadrao} totais={totais}
-      deRelatorios={sp.voltar === "relatorios"} alertas={alertas} locais={locais} local={local} veCusto={veCusto}
+      deRelatorios={sp.voltar === "relatorios"} alertas={contagemSituacao} locais={locais} local={local} veCusto={veCusto}
       podeLancar={pode(u.permissoes, "estoque", "gerenciar", u.role)}
       podeInventario={pode(u.permissoes, "estoque", "aprovarContagem", u.role)}
       podeExportar={temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role)}
