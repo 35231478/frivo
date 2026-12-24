@@ -67,7 +67,7 @@ async function devolverNotaSemTrava({ empresaId, usuarioId, notaId, corpo }: { e
       where: { id: notaId, empresaId },
       select: { id: true, numero: true, serie: true, status: true, valorTotal: true, fornecedor: { select: { nome: true } }, vinculosPedido: { select: { pedidoId: true }, distinct: ["pedidoId"] } },
     });
-    if (!nota) throw new ErroRecebimento(404, "Nota não encontrada.");
+    if (!nota) throw new ErroRecebimento(404, "Nota não encontrada. Atualize a página.");
     if (nota.status !== "LANCADA") throw new ErroRecebimento(409, "Nota ainda não lançada: não há o que devolver.");
     const dev = (await devolucoesDasNotas(empresaId, [nota], tx)).get(nota.id);
     if (!dev) throw new ErroRecebimento(409, "Esta nota não deu entrada no estoque: não há o que devolver.");

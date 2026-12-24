@@ -19,6 +19,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const parsed = corpoSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Itens inválidos." }, { status: 400 });
   const r = await sugestoesDaNota(guard.session.user!.empresaId, id, undefined, parsed.data.itens);
-  if (!r) return NextResponse.json({ erro: "Nota não encontrada." }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "Nota não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ sugestoes: sugestoesParaTela(r.sugestoes), automaticoId: r.automatico?.pedidoId ?? null });
 }

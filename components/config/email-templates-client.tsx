@@ -79,7 +79,7 @@ export function EmailTemplatesClient() {
   async function excluir(id: string) {
     try {
       const res = await fetch(`/api/email/templates/${id}`, { method: "DELETE" });
-      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível excluir o modelo."), "erro"); return false; }
+      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível excluir o modelo. Tente de novo."), "erro"); return false; }
       setTemplates((p) => p.filter((x) => x.id !== id));
       setEditando(null);
       toast("Modelo de e-mail excluído.");
