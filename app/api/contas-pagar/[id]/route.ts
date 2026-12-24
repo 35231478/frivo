@@ -312,7 +312,7 @@ async function editar(req: NextRequest, { params }: Params) {
       detalhe: [
         oQueMudou(existente, d, { categoriaId: categoria.categoriaId, centroCustoId: centro.centroCustoId, contaBancariaId: contaPagamento.contaBancariaId }),
         // Trocar a chave de quem recebe é o caminho de uma fraude: fica no Histórico, mascarada
-        ...(mudaPix ? [`Chave Pix: ${mascararChave(chaveAtual && deduzirTipo(chaveAtual), chaveAtual)} → ${mascararChave(pix?.ok ? pix.tipo : null, chaveNova)}`] : []),
+        ...(mudaPix ? [`Chave Pix: ${mascararChave(chaveAtual ? deduzirTipo(chaveAtual) : null, chaveAtual)} → ${mascararChave(pix?.ok ? pix.tipo : null, chaveNova)}`] : []),
       ].filter(Boolean).join("; "),
     }, tx);
   }));

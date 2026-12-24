@@ -11,6 +11,7 @@ import { CampoChavePix } from "@/components/financeiro/campo-chave-pix";
 import { lerChavePix } from "@/lib/financeiro/chave-pix";
 import { CampoObra } from "@/components/financeiro/lancamento/nova-despesa";
 import { FormLancamento, type CamposDaConta, type EdicaoLancamento } from "@/components/financeiro/lancamento/form-lancamento";
+import { contraparteDaDespesa } from "@/lib/financeiro/lancamento";
 import {
   AJUDA_ESCOPO, ESCOPOS, MAX_OCORRENCIAS, MSG_TERMINO_INVALIDO, ROTULO_ESCOPO, ocorrenciasValidas, type EscopoEdicao,
 } from "@/lib/financeiro/conta-pagar-recorrencia";
