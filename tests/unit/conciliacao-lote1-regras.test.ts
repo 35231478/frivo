@@ -13,9 +13,11 @@ const cand = (x: Partial<CandidatoFrivo>): CandidatoFrivo => ({
 });
 
 describe("barra de seleção", () => {
-  it("o grau: mesma data é Encontramos; outra data é Quase lá", () => {
-    expect(grauDoPar({ dia: "2026-12-05" }, { dia: "2026-12-05" })).toBe("ENCONTRAMOS");
-    expect(grauDoPar({ dia: "2026-12-05" }, { dia: "2026-12-07" })).toBe("QUASE_LA");
+  it("o grau: mesma data é Encontramos; outra data ou o nome de outra pessoa é Quase lá", () => {
+    expect(grauDoPar(linha(100), cand({}))).toBe("ENCONTRAMOS");
+    expect(grauDoPar(linha(100), cand({ dia: "2026-12-07" }))).toBe("QUASE_LA");
+    expect(grauDoPar(linha(100), cand({ nome: "Loja Moda Centro" }))).toBe("QUASE_LA");
+    expect(grauDoPar(linha(100, { descricao: "DEPOSITO" }), cand({ nome: "Loja Moda Centro" }))).toBe("ENCONTRAMOS");
   });
   it("cada opção do menu escolhe as linhas dela", () => {
     const itens: ItemSelecao[] = [{ id: "a", grau: "ENCONTRAMOS", sugestao: false }, { id: "b", grau: "QUASE_LA", sugestao: false }, { id: "c", grau: null, sugestao: true }, { id: "d", grau: null, sugestao: false }];

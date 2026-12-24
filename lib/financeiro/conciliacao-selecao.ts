@@ -1,19 +1,20 @@
 /**
  * Conciliação, a barra de seleção e o rascunho de cada linha do banco (regras puras, sem banco), como no Conta Azul:
- *  - o grau da sugestão: "Encontramos" (mesmo valor e mesma data) ou "Quase lá" (mesmo valor, até 5 dias de diferença);
+ *  - o grau da sugestão: "Encontramos" (mesmo valor e mesma data) ou "Quase lá" (mesmo valor, até 5 dias de diferença, ou
+ *    a mesma data com o nome de outra pessoa na linha do banco);
  *  - o menu Selecionar lançamentos (Todos, Encontramos, Quase lá, Com alguma sugestão, Sem lançamento sugerido);
  *  - o rascunho: o que a pessoa preencheu no Novo lançamento ou na Nova transferência de uma linha, antes de conciliar;
  *  - Editar em lote: aplica os campos preenchidos nas linhas selecionadas de cada lado (recebimento, pagamento).
  */
-import { distanciaDias, tipoDaLinha, type CandidatoFrivo, type LinhaBanco, type SugestaoLancamento } from "@/lib/financeiro/conciliacao";
+import { distanciaDias, nomeConfere, tipoDaLinha, type CandidatoFrivo, type LinhaBanco, type SugestaoLancamento } from "@/lib/financeiro/conciliacao";
 
 export type GrauSugestao = "ENCONTRAMOS" | "QUASE_LA";
 export const ROTULO_GRAU: Record<GrauSugestao, string> = { ENCONTRAMOS: "Encontramos", QUASE_LA: "Quase lá" };
 /** O que o selo quer dizer (na dica do selo) */
-export const EXPLICA_GRAU: Record<GrauSugestao, string> = { ENCONTRAMOS: "Mesmo valor e mesma data.", QUASE_LA: "Mesmo valor, data próxima." };
+export const EXPLICA_GRAU: Record<GrauSugestao, string> = { ENCONTRAMOS: "Mesmo valor e mesma data.", QUASE_LA: "Mesmo valor, com a data ou o nome diferente." };
 
-export const grauDoPar = (linha: Pick<LinhaBanco, "dia">, par: Pick<CandidatoFrivo, "dia">): GrauSugestao =>
-  (distanciaDias(linha.dia, par.dia) === 0 ? "ENCONTRAMOS" : "QUASE_LA");
+export const grauDoPar = (linha: Pick<LinhaBanco, "dia" | "descricao">, par: Pick<CandidatoFrivo, "dia" | "origem" | "descricao" | "nome" | "razaoSocial">): GrauSugestao =>
+  (distanciaDias(linha.dia, par.dia) === 0 && (par.origem === "TRANSFERENCIA" || nomeConfere(linha, par) !== "OUTRO") ? "ENCONTRAMOS" : "QUASE_LA");
 
 /* ───────── Selecionar lançamentos ───────── */
 
