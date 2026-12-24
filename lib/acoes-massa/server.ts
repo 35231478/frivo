@@ -4,7 +4,7 @@ import { protegerFormula } from "@/lib/exportacao/formula";
 import { documentoCsv } from "@/lib/exportacao/arquivos";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import {
-  formatarData, nomeMes, LABELS_PERIODICIDADE, LABELS_PRIORIDADE, LABELS_SEGMENTO, LABELS_STATUS_CONTRATO, LABELS_STATUS_MEDICAO, LABELS_STATUS_ORCAMENTO,
+  formatarData, nomeMes, LABELS_PRIORIDADE, LABELS_SEGMENTO, LABELS_STATUS_CONTRATO, LABELS_STATUS_MEDICAO, LABELS_STATUS_ORCAMENTO,
   LABELS_STATUS_OS, LABELS_TIPO_CONTRATO, LABELS_TIPO_MEDICAO, LABELS_TIPO_ORCAMENTO,
 } from "@/lib/utils";
 import { lerFiltros } from "@/lib/equipamento-listagem";
@@ -33,13 +33,15 @@ import { emitirNfseDoOrcamento } from "@/lib/nfse/emitir-orcamento-server";
 import type { EntidadeCadastro } from "@/lib/cadastros/registro";
 import {
   cancelarOrcamento, cancelarOs, excluirOrcamento, definirAtivoCadastro, definirAtivoEquipamento, gerarQrEquipamento, inativarColaborador,
-  inativarVeiculo, reativarColaborador, reativarContrato, reativarOrcamento, reativarVeiculo, suspenderContrato,
+  inativarVeiculo, inativarEquipe, reativarEquipe, reativarColaborador, reativarContrato, reativarOrcamento, reativarVeiculo, suspenderContrato,
   type ContextoItem, type ResultadoItem,
 } from "@/lib/acoes-massa/regras";
 import { definirAtivoDoCadastro, excluirDoCadastro } from "@/lib/clientes/massa-server";
 import { abaPerfil, abaTemFornecedoresAvulsos, chaveDoAvulso, idDoAvulso, podeVerClientes, podeVerFornecedores } from "@/lib/clientes/perfis";
+import { lerFiltrosEquipes, whereEquipes } from "@/lib/equipes/listagem";
 import { cancelarQrcode, inativarQrcode, reativarQrcode } from "@/lib/qrcodes/regras";
 import { filtrarQrcodes, lerFiltroQr, paraLinhaQr, SELECT_LINHA_QR } from "@/lib/qrcodes/lista";
+import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 
 /** Executor de cada ação (as mesmas funções das rotas individuais). */
 export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, ctx: ContextoItem) => Promise<ResultadoItem>>>> = {
@@ -52,6 +54,7 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
   clientes: { inativar: (id, ctx) => definirAtivoDoCadastro(id, false, ctx), reativar: (id, ctx) => definirAtivoDoCadastro(id, true, ctx), excluir: excluirDoCadastro },
   orcamentos: { inativar: cancelarOrcamento, reativar: reativarOrcamento, "emitir-nfse": emitirNfseDoOrcamento, excluir: excluirOrcamento },
   contratos: { inativar: suspenderContrato, reativar: reativarContrato },
+  equipes: { inativar: inativarEquipe, reativar: reativarEquipe },
   veiculos: { inativar: inativarVeiculo, reativar: reativarVeiculo },
   colaboradores: { inativar: inativarColaborador, reativar: reativarColaborador },
   produtos: { ...cadastro("produtos"), "definir-categoria": definirCategoriaProduto },
@@ -69,6 +72,12 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
   "categorias-produto": cadastro("categorias-produto"),
   marcas: cadastro("marcas"),
   "kits-material": cadastro("kits-material"),
+  "tipos-os": cadastro("tipos-os"),
+  "motivos-pausa": cadastro("motivos-pausa"),
+  "unidades-medida": cadastro("unidades-medida"),
+  "locais-estoque": cadastro("locais-estoque"),
+  "os-marcadores": cadastro("os-marcadores"),
+  "classificacoes-atividade": cadastro("classificacoes-atividade"),
   qrcodes: { inativar: inativarQrcode, reativar: reativarQrcode, cancelar: cancelarQrcode },
   faturas: { "emitir-nfse": emitirNfseDaFatura },
 };
@@ -113,11 +122,14 @@ export async function rotulos(entidade: Entidade, ids: string[], empresaId: stri
     case "veiculos":
       pares = (await prisma.veiculo.findMany({ where, select: { id: true, placa: true, modelo: true } })).map((r) => [r.id, `${r.placa} · ${r.modelo}`]);
       break;
+    case "equipes":
+      pares = (await prisma.equipe.findMany({ where, select: { id: true, nome: true } })).map((r) => [r.id, r.nome]);
+      break;
     case "colaboradores":
       pares = (await prisma.tecnico.findMany({ where, select: { id: true, nome: true } })).map((r) => [r.id, r.nome]);
       break;
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
-    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material":
+    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material": case "tipos-os": case "motivos-pausa": case "unidades-medida": case "locais-estoque": case "os-marcadores": case "classificacoes-atividade":
       pares = await rotulosCadastro(entidade, ids, empresaId);
       break;
     case "qrcodes":
@@ -161,7 +173,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       // Tela única: só o lado que a pessoa vê e, nas abas Todos e Fornecedores, também quem é só fornecedor ("f:<id>")
       const p = (m: string, a: Acao) => !quem || pode(quem.permissoes, m, a, quem.role ?? undefined);
       const ve = { clientes: podeVerClientes(p), fornecedores: podeVerFornecedores(p) };
-      const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : [], ve);
+      const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : [], ve, filtroOrdens(quem));
       const dosClientes = await pegar(prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.cliente.count({ where }));
       const whereAvulsos = abaTemFornecedoresAvulsos(abaPerfil(sp.perfil, ve), ve) ? await ignorarAcento("Fornecedor", empresaId, whereFornecedoresAvulsos(empresaId, sp)) : null;
       if (!whereAvulsos) return dosClientes;
@@ -188,12 +200,16 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp), {}, dias, sp.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, sp.q) : [], quitados);
       return pegar(prisma.veiculo.findMany({ where, select: { id: true }, take }), prisma.veiculo.count({ where }));
     }
+    case "equipes": {
+      const where = whereEquipes(empresaId, lerFiltrosEquipes(sp));
+      return pegar(prisma.equipe.findMany({ where, select: { id: true }, take }), prisma.equipe.count({ where }));
+    }
     case "colaboradores": {
       const where = montarWhereColaboradores(empresaId, { ...lerFiltrosColaboradores(sp), semDadosPessoais: ocultaDadosPessoais(quem?.permissoes, quem?.role ?? undefined) }, {}, [], sp.q ? await BUSCA_SEM_ACENTO.colaboradores(empresaId, sp.q) : []);
       return pegar(prisma.tecnico.findMany({ where, select: { id: true }, take }), prisma.tecnico.count({ where }));
     }
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
-    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material":
+    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material": case "tipos-os": case "motivos-pausa": case "unidades-medida": case "locais-estoque": case "os-marcadores": case "classificacoes-atividade":
       return idsCadastro(entidade, sp, empresaId, MAX_SELECAO);
     case "qrcodes": {
       // A tela filtra a lista inteira no cliente: aqui, o MESMO filtro (lib/qrcodes/lista) sobre as mesmas linhas
@@ -258,10 +274,10 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
     case "contratos": {
       const rs = await prisma.contrato.findMany({
         where, orderBy: { dataInicio: "desc" },
-        select: { numero: true, tipo: true, status: true, periodicidade: true, valorMensal: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true } } },
+        select: { numero: true, tipo: true, status: true, periodicidade: true, intervaloMeses: true, valorMensal: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true } } },
       });
       return [["Número", "Cliente", "Tipo", "Situação", "Frequência", "Valor mensal (R$)", "Data de início", "Data de término"],
-        ...rs.map((r) => [r.numero, r.cliente.nome, LABELS_TIPO_CONTRATO[r.tipo] ?? r.tipo, LABELS_STATUS_CONTRATO[r.status] ?? r.status, LABELS_PERIODICIDADE[r.periodicidade] ?? r.periodicidade, n(r.valorMensal), d(r.dataInicio), d(r.dataFim)])];
+        ...rs.map((r) => [r.numero, r.cliente.nome, LABELS_TIPO_CONTRATO[r.tipo] ?? r.tipo, LABELS_STATUS_CONTRATO[r.status] ?? r.status, rotuloPeriodicidade(r), n(r.valorMensal), d(r.dataInicio), d(r.dataFim)])];
     }
     case "veiculos": {
       const rs = await prisma.veiculo.findMany({
@@ -272,6 +288,16 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
       return [["Placa", "Marca", "Modelo", "Ano", "Tipo", "Status", "Km atual", "Próxima revisão", "Seguro vence", "Responsável", "Equipe"],
         ...rs.map((r) => [r.placa, r.marca ?? "", r.modelo, r.ano ?? "", TIPOS_VEICULO[r.tipo] ?? r.tipo, LABELS_STATUS_VEICULO[r.status] ?? r.status, r.quilometragemAtual != null ? String(r.quilometragemAtual) : "", d(r.proximaRevisaoData), d(r.seguroVencimento),
           r.responsavel?.nome ?? "", r.equipe?.nome ?? ""])];
+    }
+    case "equipes": {
+      const rs = await prisma.equipe.findMany({
+        where, orderBy: { nome: "asc" },
+        select: { nome: true, status: true, criadoEm: true, lider: { select: { nome: true } },
+          membros: { where: { ativo: true }, select: { nome: true }, orderBy: { nome: "asc" } },
+          veiculos: { where: { status: { not: "INATIVO" } }, select: { placa: true }, orderBy: { placa: "asc" } } },
+      });
+      return [["Equipe", "Líder", "Colaboradores", "Veículos", "Situação", "Cadastrada em"],
+        ...rs.map((r) => [r.nome, r.lider?.nome ?? "", r.membros.map((m) => m.nome).join(", "), r.veiculos.map((v) => v.placa).join(", "), r.status === "ATIVA" ? "Ativa" : "Inativa", d(r.criadoEm)])];
     }
     case "colaboradores": {
       // Sem salário, CPF/RG e endereço: a exportação da lista traz só o que a lista mostra
@@ -285,7 +311,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
           r.especialidades.join(", "), d(r.dataAdmissao), LABELS_STATUS_COLABORADOR[r.ativo ? r.statusColaborador : "INATIVO"]])];
     }
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
-    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material":
+    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material": case "tipos-os": case "motivos-pausa": case "unidades-medida": case "locais-estoque": case "os-marcadores": case "classificacoes-atividade":
       return linhasCadastro(entidade, ids, empresaId);
     case "qrcodes": {
       const rs = (await prisma.qrcode.findMany({ where, select: SELECT_LINHA_QR, orderBy: { criadoEm: "desc" } })).map(paraLinhaQr);

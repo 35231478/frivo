@@ -161,7 +161,7 @@ export function motivoNaoLancar(d: {
 
 /** O aviso da conta (ou da NF-e em Notas de compra) que parece ser o mesmo documento */
 export function textoDuplicada(x: Pick<Duplicidade, "tipo" | "numero" | "valor" | "vencimento" | "motivo">): string {
-  const quem = x.tipo === "nota" ? `A NF-e ${x.numero} de Notas de compra` : `A conta ${x.numero}`;
+  const quem = x.tipo === "nota" ? `A NF-e ${x.numero} de Notas de compras` : `A conta ${x.numero}`;
   const porque = x.motivo === "chave" ? "tem a mesma chave da NF-e" : x.motivo === "boleto" ? "tem o mesmo boleto" : "tem o mesmo fornecedor e o mesmo valor";
   return `${quem} ${porque}.`;
 }

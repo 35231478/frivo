@@ -113,7 +113,7 @@ export function corpoTecnicos(v: ValorTecnicos) {
  * colaborador o adiciona. O cadastro rápido (#9/#10) fica no rodapé da lista.
  * Respeita a competência: com tipo de OS, só entra quem tem competência nele.
  */
-export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, carregando, onTecnicoCriado, onCompetencia, conhecidos, cartoes = false }: {
+export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, carregando, onTecnicoCriado, onCompetencia, conhecidos, cartoes = false, jaTrocando = false, enxuto = false }: {
   tecnicos: TecnicoOpcao[];
   equipes: EquipeOpcao[];
   tipoOsId: string;
@@ -127,6 +127,10 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
   conhecidos?: Conhecidos;
   /** Editar atividade, como no Field: a equipe, o cartão do responsável ("Trocar") e a lista dos outros colaboradores */
   cartoes?: boolean;
+  /** Com `cartoes`: a lista do responsável já nasce aberta (a pessoa acabou de tocar em "Trocar técnico") */
+  jaTrocando?: boolean;
+  /** Nova OS, como no Field: uma linha curta e o atalho de habilitar só ao pedir */
+  enxuto?: boolean;
 }) {
   const podeGerenciar = usePodeCriar(TECNICO.permissao);
   const [habilitando, setHabilitando] = useState(false);
@@ -188,7 +192,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
   // QA-36: com o campo já acusando o erro (ao salvar), a mensagem fica só lá; aqui ela aparece ao escolher
   const campoComErro = !!useCampo()?.invalido;
 
-  const [trocando, setTrocando] = useState(false);
+  const [trocando, setTrocando] = useState(jaTrocando);
   const [adicionando, setAdicionando] = useState(false);
   const [verCompetencias, setVerCompetencias] = useState(false);
   const criar = async (v: Record<string, string>) => {
@@ -212,9 +216,20 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
     setTrocando(false);
   }
 
+  // Quem trava a atividade (escolhido sem a competência) abre o atalho sozinho: é a saída do erro
+  const mostrarAtalho = !enxuto || verCompetencias || semCompetencia.length > 0;
   const habilitar = opcoesHabilitar.length > 0 && (
     <div data-ocultos-competencia className="text-[11px] text-ink-muted space-y-1.5">
-      {ocultosCompetencia > 0 && (
+      {ocultosCompetencia > 0 && enxuto && (
+        <p className="flex items-center gap-1 flex-wrap">
+          {ocultosCompetencia} {ocultosCompetencia > 1 ? "colaboradores" : "colaborador"} sem competência neste tipo de OS
+          <Dica rotulo="Competência" texto="Quem não tem a competência não aparece na lista. Ela também se habilita em Colaboradores › Competências." />
+          {podeGerenciar && onCompetencia && !mostrarAtalho && (
+            <button type="button" onClick={() => setVerCompetencias(true)} className="font-semibold text-acento hover:underline" data-abrir-habilitar>Habilitar</button>
+          )}
+        </p>
+      )}
+      {ocultosCompetencia > 0 && !enxuto && (
         <p>
           {ocultosCompetencia} colaborador{ocultosCompetencia > 1 ? "es" : ""} fora da lista: este tipo de OS não está marcado em{" "}
           <a href="/colaboradores" target="_blank" rel="noreferrer" className="font-semibold text-primary-600 hover:underline">Colaboradores › Habilidades</a>.
@@ -222,7 +237,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       )}
       {/* Y6: saída INLINE — habilita a competência sem abandonar o formulário (quem pode gerenciar colaboradores).
           Fora do contexto do campo: o erro de "quem executa" não pinta este atalho de vermelho */}
-      {podeGerenciar && onCompetencia && (
+      {mostrarAtalho && podeGerenciar && onCompetencia && (
         <CampoCtx.Provider value={null}>
           <BuscaSelect
             rotulo="Habilitar um colaborador neste tipo de OS" atributos={{ "data-habilitar-competencia": "" }}
@@ -373,7 +388,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       )}
 
       {/* QA-44: nada de "Obrigatório" antes de tentar salvar (o asterisco do rótulo diz isso; a falta acusa no campo ao salvar) */}
-      {(valor.tecnicoIds.length > 1 || tipoOsId) && (
+      {(valor.tecnicoIds.length > 1 || (tipoOsId && !enxuto)) && (
         <p className="text-[11px] text-ink-subtle" data-dica-quem-executa>
           {valor.tecnicoIds.length > 1
             ? "Todos podem executar e concluir a atividade; o responsável responde por ela."
@@ -571,7 +586,7 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
       {aberto && (
         <div className="absolute z-40 left-0 right-0 top-full mt-1 bg-white border border-surface-border rounded-lg shadow-card-hover overflow-hidden">
           <ul ref={listaRef} id={idLista} role="listbox" aria-label="Equipes e colaboradores" className="max-h-72 overflow-y-auto py-1">
-            {opcoes.length === 0 && <li role="presentation" className="px-3 py-3 text-xs text-ink-subtle italic">Nenhuma equipe ou colaborador para “{busca.trim()}”.</li>}
+            {opcoes.length === 0 && <li role="presentation" className="px-3 py-3 text-xs text-ink-subtle italic">{carregando ? "Carregando…" : `Nenhuma equipe ou colaborador para “${busca.trim()}”.`}</li>}
             {opcoes.map((o, i) => {
               const escolhida = o.tipo === "equipe" ? escolhidas.includes(o.id) : false;
               const grupo = o.tipo === "colaborador" ? "Colaboradores" : o.tipo === "equipe" ? "Equipes" : "";
@@ -607,7 +622,7 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
           {podeCriar && (
             <button
               type="button" onClick={() => { const nome = busca.trim(); fechar(false); setCadastro(nome); }} data-novo-colaborador
-              className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-primary-600 hover:bg-primary-50 border-t border-surface-border bg-surface-page"
+              className="w-full flex items-center gap-2 px-3 py-2.5 max-lg:min-h-11 text-sm font-semibold text-primary-600 hover:bg-primary-50 border-t border-surface-border bg-surface-page"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               {busca.trim() && opcoes.length === 0 ? `Cadastrar “${busca.trim()}”` : "Novo colaborador"}

@@ -6,16 +6,16 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import {
-  OPCOES_DIA_DO_MES, UNIDADES_REPETICAO, dataPrimeiraVenda, dataTermino, frequenciaDaRepeticao, maxOcorrencias, mesesDasOcorrencias,
-  ocorrenciasDosMeses, repeticaoDaFrequencia, textoVigencia, type UnidadeRepeticao,
+  MAX_REPETICAO, OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, intervaloDaRepeticao, maxOcorrencias, mesesDasOcorrencias,
+  ocorrenciasDosMeses, repeticaoDoIntervalo, textoVigencia, type UnidadeRepeticao,
 } from "@/lib/orcamentos/recorrencia";
 import { formatarData } from "@/lib/utils";
 
 const VIGENCIAS = [6, 12, 24, 36];
 
 export interface RecorrenciaState {
-  /** A periodicidade do contrato (MENSAL…ANUAL) */
-  frequencia: string;
+  /** De quantos em quantos meses a venda se repete */
+  passo: number;
   /** AAAA-MM-DD */
   inicio: string;
   /** Dia da geração das vendas (1 a 31; 31 = último dia do mês) */
@@ -53,28 +53,17 @@ export function RecorrenciaCampos({ valor, onChange, terminoEmData, inicioTravad
   const emData = !!terminoEmData?.ativo;
   // Vigência fora das opções prontas (18 meses, por exemplo): Término em "Personalizar…", em número de ocorrências
   const [personalizado, setPersonalizado] = useState(() => !emData && !!vigencia && !VIGENCIAS.includes(vigencia));
-  const ocorrencias = ocorrenciasDosMeses(vigencia ?? 12, valor.frequencia);
+  const ocorrencias = ocorrenciasDosMeses(vigencia ?? 12, valor.passo);
   const termino = emData ? terminoEmData!.fim : dataTermino(valor.inicio, vigencia);
   const primeiraVenda = dataPrimeiraVenda(valor.inicio, valor.diaGeracao ? Number(valor.diaGeracao) : null);
-  const { quantidade, unidade } = repeticaoDaFrequencia(valor.frequencia);
-  const mudarFrequencia = (q: number, u: UnidadeRepeticao) => {
-    const frequencia = frequenciaDaRepeticao(q, u);
-    onChange({ frequencia, ...(personalizado && vigencia ? { meses: String(mesesDasOcorrencias(ocorrencias, frequencia)) } : {}) });
-  };
+  const mudarPasso = (passo: number) =>
+    onChange({ passo, ...(personalizado && vigencia ? { meses: String(mesesDasOcorrencias(ocorrencias, passo)) } : {}) });
 
   return (
     <FormSection title="Configurações de recorrência">
       <FormGrid cols={3}>
-        <FormField label="Repetir venda a cada" required={diaObrigatorio} name={nomes?.frequencia} valor={valor.frequencia} dica="De quanto em quanto tempo a venda se repete, sempre pelo valor total da venda.">
-          <div className="flex gap-2">
-            <Select value={String(quantidade)} onChange={(e) => mudarFrequencia(Number(e.target.value), unidade)} className="w-20" aria-label="Repetir a cada: quantidade" data-repetir-quantidade>
-              {UNIDADES_REPETICAO[unidade].map((q) => <option key={q} value={q}>{q}</option>)}
-            </Select>
-            <Select value={unidade} onChange={(e) => mudarFrequencia(1, e.target.value as UnidadeRepeticao)} className="flex-1" aria-label="Repetir a cada: unidade" data-repetir-a-cada={valor.frequencia}>
-              <option value="MES">{quantidade > 1 ? "meses" : "mês"}</option>
-              <option value="ANO">ano</option>
-            </Select>
-          </div>
+        <FormField label="Repetir venda a cada" required={diaObrigatorio} name={nomes?.frequencia} valor={String(valor.passo)} dica="De quanto em quanto tempo a venda se repete, sempre pelo valor total da venda.">
+          <RepetirACada passo={valor.passo} onChange={mudarPasso} />
         </FormField>
         <FormField label="Data de início" required={diaObrigatorio} name={nomes?.inicio} valor={valor.inicio} dica={inicioTravado}>
           {inicioTravado
@@ -96,7 +85,7 @@ export function RecorrenciaCampos({ valor, onChange, terminoEmData, inicioTravad
               setPersonalizado(v === "PERSONALIZAR");
               if (v === "DATA") { terminoEmData?.onFim(termino ?? ""); terminoEmData?.onAtivar(true); return; }
               if (emData) terminoEmData?.onAtivar(false);
-              onChange({ meses: v === "PERSONALIZAR" ? String(mesesDasOcorrencias(ocorrencias, valor.frequencia)) : v });
+              onChange({ meses: v === "PERSONALIZAR" ? String(mesesDasOcorrencias(ocorrencias, valor.passo)) : v });
             }}>
             {VIGENCIAS.map((m) => <option key={m} value={m}>Após {m} meses</option>)}
             <option value="PERSONALIZAR">Personalizar…</option>
@@ -105,10 +94,10 @@ export function RecorrenciaCampos({ valor, onChange, terminoEmData, inicioTravad
           </Select>
         </FormField>
         {personalizado && !emData && (
-          <FormField label="Após quantas ocorrências" required dica={`Quantas vendas o contrato gera, de 1 a ${maxOcorrencias(valor.frequencia)} nesta frequência.`}>
-            <Input type="number" inputMode="numeric" min="1" max={maxOcorrencias(valor.frequencia)} value={vigencia ? String(ocorrencias) : ""} data-ocorrencias
-              onChange={(e) => onChange({ meses: e.target.value ? String(mesesDasOcorrencias(Number(e.target.value), valor.frequencia)) : "" })}
-              onBlur={() => { if (!vigencia) onChange({ meses: String(mesesDasOcorrencias(12, valor.frequencia)) }); }} />
+          <FormField label="Após quantas ocorrências" required dica={`Quantas vendas o contrato gera, de 1 a ${maxOcorrencias(valor.passo)} nesta frequência.`}>
+            <Input type="number" inputMode="numeric" min="1" max={maxOcorrencias(valor.passo)} value={vigencia ? String(ocorrencias) : ""} data-ocorrencias
+              onChange={(e) => onChange({ meses: e.target.value ? String(mesesDasOcorrencias(Number(e.target.value), valor.passo)) : "" })}
+              onBlur={() => { if (!vigencia) onChange({ meses: String(mesesDasOcorrencias(12, valor.passo)) }); }} />
           </FormField>
         )}
         <FormField label="Data de término" hint={emData ? undefined : <>Vigência total: <span data-vigencia-total>{textoVigencia(vigencia)}</span></>} name={nomes?.fim} valor={termino ?? ""}>
@@ -119,5 +108,31 @@ export function RecorrenciaCampos({ valor, onChange, terminoEmData, inicioTravad
         {children}
       </FormGrid>
     </FormSection>
+  );
+}
+
+/**
+ * "Repetir a cada" [número] [meses ou anos], como no Conta Azul: qualquer intervalo de 1 a 60 meses ou de 1 a 5 anos. O que
+ * a pessoa digita fica no campo até valer; ao sair com um número fora do limite, vale o limite (vazio volta ao anterior).
+ * Trocar para anos mantém o número (2 meses, 2 anos); o que não cabe em anos se converte (18 meses, 2 anos).
+ */
+function RepetirACada({ passo, onChange }: { passo: number; onChange: (passo: number) => void }) {
+  const [unidade, setUnidade] = useState<UnidadeRepeticao>(() => repeticaoDoIntervalo(passo).unidade);
+  const [digitado, setDigitado] = useState<string | null>(null);
+  const naUnidade: UnidadeRepeticao = passo % 12 === 0 ? unidade : "MES";
+  const quantidade = naUnidade === "ANO" ? passo / 12 : passo;
+  const max = MAX_REPETICAO[naUnidade];
+  const aplicar = (q: number, u: UnidadeRepeticao) => { const n = intervaloDaRepeticao(q, u); if (n && n !== passo) onChange(n); };
+  return (
+    <div className="flex gap-2">
+      <Input type="number" inputMode="numeric" min="1" max={max} value={digitado ?? String(quantidade)} className="w-20" aria-label="Repetir a cada: quantidade" data-repetir-quantidade
+        onChange={(e) => { setDigitado(e.target.value); aplicar(Number(e.target.value), naUnidade); }}
+        onBlur={() => { if (digitado) aplicar(Math.min(max, Math.max(1, Math.trunc(Number(digitado)) || quantidade)), naUnidade); setDigitado(null); }} />
+      <Select value={naUnidade} className="flex-1" aria-label="Repetir a cada: unidade" data-repetir-a-cada={passo}
+        onChange={(e) => { const u = e.target.value as UnidadeRepeticao; setUnidade(u); setDigitado(null); aplicar(quantidade <= MAX_REPETICAO[u] ? quantidade : Math.round(passo / 12), u); }}>
+        <option value="MES">{quantidade > 1 ? "meses" : "mês"}</option>
+        <option value="ANO">{quantidade > 1 ? "anos" : "ano"}</option>
+      </Select>
+    </div>
   );
 }

@@ -9,11 +9,11 @@
  */
 import { prisma } from "@/lib/prisma";
 import { custosMedios } from "@/lib/estoque/custo";
-import { controlaEstoqueVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
+import { controlaEstoqueVeiculo, primeiroSaldoDoVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
 import { arred } from "@/lib/estoque/regras";
 import { textoComErros } from "@/lib/importacao/erro-linha";
 import type { Tabela } from "@/lib/folha/planilha";
-import { contasDoAlmoxarifado } from "@/lib/estoque/contagem-almoxarifado";
+import { contasDoAlmoxarifado, registradoNoVeiculo } from "@/lib/estoque/contagem-almoxarifado";
 import { ErroContagem, podeAprovarContagem, saldoDoLocalEm, saldoEm, temOutroLocal, type AtorContagem } from "@/lib/estoque/contagem-server";
 import { lerInventario, type LeituraInventario, type ProdutoDoInventario } from "@/lib/estoque/inventario-planilha";
 import { lerDataInventario, momentoDoInventario, numeroContagem, type LocalContagem } from "@/lib/estoque/contagem";
@@ -94,6 +94,7 @@ export async function criarInventarioPorPlanilha(ator: AtorContagem, e: EscopoIn
     // A17: no veículo com o estoque do veículo ligado, compara com o saldo DO VEÍCULO (a primeira contagem vira a base)
     const doVeiculo = esc.localTipo === "VEICULO" && !!esc.veiculoId && await controlaEstoqueVeiculo(empresaId, tx);
     const saldosVeiculo = doVeiculo ? await saldosDoVeiculo(empresaId, esc.veiculoId!, ids, tx, quando) : null;
+    const registrados = doVeiculo ? await registradoNoVeiculo(tx, empresaId, esc.veiculoId!, ids, quando) : null;
     // Os veículos (com o estoque deles ligado) e os outros locais saem da conta de quem conta o almoxarifado
     const comVeiculos = await controlaEstoqueVeiculo(empresaId, tx);
     const contas = esc.localTipo === "ALMOXARIFADO" && (comVeiculos || await temOutroLocal(tx, empresaId))
@@ -101,7 +102,7 @@ export async function criarInventarioPorPlanilha(ator: AtorContagem, e: EscopoIn
     const saldo = async (produtoId: string, contado: number) => {
       if (esc.localTipo === "LOCAL") return saldoDoLocalEm(tx, empresaId, esc.veiculoId!, produtoId, quando);
       if (contas) return contas.get(produtoId)!.esperado;
-      if (saldosVeiculo) return saldosVeiculo.get(produtoId) ?? arred(contado);
+      if (saldosVeiculo) return saldosVeiculo.get(produtoId) ?? primeiroSaldoDoVeiculo(contado, registrados?.get(produtoId));
       return saldoEm(tx, empresaId, produtoId, quando);
     };
     const itens = [];

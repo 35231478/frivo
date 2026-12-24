@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn, formatarData } from "@/lib/utils";
 import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
 import { descricaoDaParcela, type AplicarValor, type ProximaParcela } from "@/lib/contratos/valor-contrato";
+import { type Repeticao } from "@/lib/financeiro/contrato-previsao";
 
 /** A edição do contrato, já com a escolha feita (`?aplicar=`) */
 export const hrefEditarContrato = (id: string, aplicar?: AplicarValor) => `/contratos/${id}/editar${aplicar ? `?aplicar=${aplicar}` : ""}`;
@@ -17,10 +18,10 @@ export const hrefEditarContrato = (id: string, aplicar?: AplicarValor) => `/cont
  * "Editar" do contrato (23/12, como no Conta Azul): antes de abrir, pergunta se a mudança vale só para a próxima cobrança
  * ou para todas as próximas. Sem cobrança prevista (`proxima` null: suspenso, encerrado, tudo já gerado), abre direto.
  */
-export function EditarContrato({ contratoId, proxima, periodicidade, referencia, abrirAoCarregar = false }: {
+export function EditarContrato({ contratoId, proxima, repeticao, referencia, abrirAoCarregar = false }: {
   contratoId: string;
   proxima: ProximaParcela | null;
-  periodicidade?: string | null;
+  repeticao?: Repeticao | null;
   referencia?: string | null;
   /** O "Editar" da linha da lista (`?acao=editar`) */
   abrirAoCarregar?: boolean;
@@ -42,7 +43,7 @@ export function EditarContrato({ contratoId, proxima, periodicidade, referencia,
     {
       valor: "PROXIMA",
       titulo: proxima.vencimento ? `Só a próxima cobrança, de ${formatarData(proxima.vencimento)}` : "Só a próxima cobrança",
-      dica: `Muda os itens e o valor da ${descricaoDaParcela(proxima, periodicidade, referencia)}. O contrato fica como está.`,
+      dica: `Muda os itens e o valor da ${descricaoDaParcela(proxima, repeticao, referencia)}. O contrato fica como está.`,
     },
     { valor: "TODAS", titulo: "Todas as próximas cobranças", dica: "Muda o contrato. As cobranças previstas acompanham." },
   ] : [];

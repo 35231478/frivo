@@ -5,6 +5,7 @@
  * tipo e grupo de categorias SEM tipo, escolhidas na tela; as categorias padrão são configuração.
  */
 import { Prisma } from "@prisma/client";
+import { mesmoNome } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { lerMapa } from "@/lib/tecnico/despesas";
 import {
@@ -71,12 +72,12 @@ function conferirCodigo(d: Pick<DadosCategoria, "grupo" | "codigo">) {
 }
 
 /**
- * Nome repetido no mesmo lado e no mesmo grupo (sem caixa e sem espaço sobrando) = 409, como os centros de custo.
+ * Nome repetido no mesmo lado e no mesmo grupo (sem caixa, sem acento e sem espaço sobrando) = 409, como os centros de custo.
  * Antes o Enter repetido no formulário gravava várias "Aluguel" no mesmo grupo, em linhas separadas na DRE (caçada C-4).
  */
 async function conferirNomeRepetido(db: Db, empresaId: string, d: { nome: string; tipo: string | null; grupo: boolean; grupoId: string | null }, menosId?: string) {
   const igual = await db.categoriaFinanceira.findFirst({
-    where: { empresaId, tipo: d.tipo, grupo: d.grupo, ...(d.grupo ? {} : { grupoId: d.grupoId }), nome: { equals: d.nome.trim(), mode: "insensitive" }, ...(menosId ? { id: { not: menosId } } : {}) },
+    where: { empresaId, tipo: d.tipo, grupo: d.grupo, ...(d.grupo ? {} : { grupoId: d.grupoId }), ...(await mesmoNome("categoriaFinanceira", empresaId, d.nome, db)), ...(menosId ? { id: { not: menosId } } : {}) },
     select: { ativo: true },
   });
   if (igual) throw new ErroPlano(`Já existe ${d.grupo ? "um grupo" : "uma categoria"} "${d.nome.trim()}" aqui${igual.ativo ? "" : " (inativa: reative em vez de criar outra)"}.`, 409);

@@ -1,0 +1,24 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Undo2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DevolverFornecedor } from "@/components/compras/receber-compra";
+import type { DevolucaoDaNota } from "@/lib/compras/devolucao-nota-server";
+
+/** Devolver ao fornecedor, na nota lançada: o mesmo diálogo da compra sem NF */
+export function DevolverNota({ notaId, devolucao, contas }: { notaId: string; devolucao: DevolucaoDaNota; contas: { status: string }[] }) {
+  const router = useRouter();
+  const [aberto, setAberto] = useState(false);
+  if (!devolucao.itens.some((i) => i.quantidade - i.devolvido > 1e-6)) return null;
+  return (
+    <>
+      <Button variant="secondary" size="sm" onClick={() => setAberto(true)} className="max-md:min-h-11" data-devolver-nota><Undo2 className="w-4 h-4" /> Devolver ao fornecedor</Button>
+      {aberto && (
+        <DevolverFornecedor url={`/api/compras/notas/${notaId}/devolver`} compra={{ ...devolucao.acrescimos, itens: devolucao.itens, contas }}
+          onFechar={() => setAberto(false)} onFeito={() => { setAberto(false); router.refresh(); }} />
+      )}
+    </>
+  );
+}

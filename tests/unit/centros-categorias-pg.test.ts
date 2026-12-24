@@ -153,10 +153,11 @@ describe.skipIf(!URL_PG)("Análise por centros de custo e gráfico por categoria
   it("o filtro de centro; centro de outra empresa vale como todos; sem período, o ano de hoje", async () => {
     const { analiseCentrosDaEmpresa } = await import("@/lib/financeiro/centros-analise-server");
     const b = await analiseCentrosDaEmpresa("e1", { ...MAR_ABR, centro: "ccB" }, AGORA);
-    expect(b.centro).toEqual({ id: "ccB", nome: "Obra Beta" });
+    const pilula = b.filtros.find((f) => f.id === "centro")!;
+    expect(pilula.marcados).toEqual(["ccB"]);
     expect(b.linhas.map((l) => l.nome)).toEqual(["Obra Beta"]);
     expect(b.total.saldo).toBe(6800);
-    expect(b.opcoes).toHaveLength(4);
+    expect(pilula.opcoes).toHaveLength(4);
     expect((await analiseCentrosDaEmpresa("e1", { ...MAR_ABR, centro: "nao-existe" }, AGORA)).linhas).toHaveLength(4);
     const ano = await analiseCentrosDaEmpresa("e1", {}, AGORA);
     expect(ano.periodo.tipo).toBe("ano");
@@ -186,7 +187,7 @@ describe.skipIf(!URL_PG)("Análise por centros de custo e gráfico por categoria
     expect(l.linhas.every((x) => x.href && x.descricao)).toBe(true);
     // Os filtros: o centro (e "sem"), a categoria dentro dele, o tipo; o centro de outra empresa vale como todos
     const beta = await lancamentosCentrosDaEmpresa("e1", { ...MAR_ABR, centro: "ccB" }, {}, AGORA);
-    expect([beta.filtros.centro?.nome, beta.total.saldo, beta.categorias.map((c) => c.nome)]).toEqual(["Obra Beta", 6800, ["Instalação", "Manutenção", "Mão de obra terceirizada"]]);
+    expect([beta.pilulas.find((f) => f.id === "centro")!.marcados, beta.total.saldo, [...new Set(beta.linhas.map((x) => x.categoria))]]).toEqual([["ccB"], 6800, ["Instalação", "Manutenção", "Mão de obra terceirizada"]]);
     expect((await lancamentosCentrosDaEmpresa("e1", { ...MAR_ABR, centro: "ccB", categoria: "catInst" }, {}, AGORA)).total.receitas).toBe(7200);
     expect((await lancamentosCentrosDaEmpresa("e1", { ...MAR_ABR, centro: "sem" }, {}, AGORA)).total).toMatchObject({ receitas: 1000, despesas: 500 });
     expect((await lancamentosCentrosDaEmpresa("e1", { ...MAR_ABR, tipo: "despesas" }, {}, AGORA)).total).toMatchObject({ lancamentos: 4, receitas: 0, despesas: 6200 });
@@ -198,7 +199,7 @@ describe.skipIf(!URL_PG)("Análise por centros de custo e gráfico por categoria
 
   it("categorias: o realizado mês a mês por categoria; o total de cada uma é o da Análise por categorias", async () => {
     const { categoriasMensalDaEmpresa } = await import("@/lib/financeiro/categorias-mensal-server");
-    const { analiseCategoriasDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+    const { analiseCategoriasDaEmpresa } = await import("@/lib/financeiro/analise-categorias-server");
     const r = await categoriasMensalDaEmpresa("e1", MAR_ABR, AGORA);
     expect(r.linhas.map((l) => [l.nome, l.valores, l.total, l.percentual])).toEqual([
       ["Manutenção", [10000, 0], 10000, 62.5], ["Instalação", [0, 6000], 6000, 37.5],
@@ -206,8 +207,8 @@ describe.skipIf(!URL_PG)("Análise por centros de custo e gráfico por categoria
     expect(r.meses.map((m) => m.total)).toEqual([10000, 6000]);
     const d = await categoriasMensalDaEmpresa("e1", { ...MAR_ABR, tipo: "despesas" }, AGORA);
     expect(d.linhas.map((l) => [l.nome, l.valores])).toEqual([["Materiais aplicados", [4000, 0]]]);
-    for (const lado of ["realizado", "previsto"]) {
-      const sp = { ...MAR_ABR, lado };
+    for (const base of ["baixa", "vencimento", "competencia"]) {
+      const sp = { ...MAR_ABR, base };
       const a = await analiseCategoriasDaEmpresa("e1", sp, AGORA);
       for (const tipo of ["receitas", "despesas"] as const) {
         const c = await categoriasMensalDaEmpresa("e1", { ...sp, tipo }, AGORA);

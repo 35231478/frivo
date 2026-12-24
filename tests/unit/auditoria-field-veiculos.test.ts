@@ -33,6 +33,22 @@ describe("veículo por cima da lista", () => {
   });
 });
 
+describe("a janela do veículo e do colaborador, como as outras do Field", () => {
+  it("o X fica no alto à direita também no celular, fora da linha das ações", () => {
+    for (const [f, acoes, x] of [["components/veiculos/cabecalho-veiculo.tsx", "data-acoes-veiculo-topo", "data-fechar-veiculo"], ["components/colaborador/cabecalho-colaborador.tsx", "data-acoes-colaborador-topo", "data-fechar-colaborador"]]) {
+      const s = ler(f);
+      expect(s, f).toMatch(new RegExp(`order-3 w-full sm:order-2 sm:w-auto" ${acoes}`));
+      expect(s.slice(s.indexOf(x), s.indexOf(x) + 80), f).toContain("order-2 sm:order-3");
+    }
+  });
+
+  it("o Salvar fica preso no pé do painel, com o aviso de erro ao lado no veículo", () => {
+    for (const f of ["components/forms/veiculo-form.tsx", "components/forms/colaborador-form.tsx"]) expect(ler(f), f).toContain('painel ? RODAPE_DO_PAINEL : "pt-1"');
+    const v = ler("components/forms/veiculo-form.tsx");
+    expect(v.slice(v.indexOf("data-rodape-veiculo"), v.indexOf("data-salvar-veiculo"))).toContain('role="alert"');
+  });
+});
+
 describe("aproveitamento da tela (auditoria Field, lote 3)", () => {
   it("veículo: na Identificação os dados vêm antes do leitor do CRLV e das fotos (a primeira linha visível sem rolar)", async () => {
     const { readFileSync } = await import("node:fs");

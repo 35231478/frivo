@@ -32,8 +32,9 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
      `--max_old_space_size` herdado do painel sai, e todos os processos (o build worker herda o `NODE_OPTIONS`)
      ficam com um valor só. Fora da Vercel, um teto já presente no `NODE_OPTIONS`, com hífen ou underline, vale.
    - O CI deixou de fixar o heap por fora: a fonte é o script.
-5. **Na Vercel, sem o cache do webpack** (desde 16/12, `semCacheDoWebpack` em `next.config.ts`). No CI, local e no
-   `next dev` o cache continua.
+5. **Na Vercel e no build do CI, sem o cache do webpack** (`semCacheDoWebpack` em `next.config.ts`): na Vercel desde
+   16/12; no job de build do CI desde 24/12, com `FRIVO_BUILD_SEM_CACHE=1` (ver abaixo). Local e no `next dev` o
+   cache continua.
 
 ## Medições
 
@@ -142,6 +143,32 @@ passaram no mesmo commit.
 
 **Atenção:** no ritmo atual, 12 GB duram poucos dias, e o runner tem 16 GB. O próximo passo é reduzir os tipos
 (5 milhões) ou dividir a checagem, e não subir o teto de novo.
+
+## 24/12: build do CI interrompido no meio da compilação
+
+**Problema:** em 24/12, quatro builds do CI pararam cerca de 5 minutos depois de começar a compilar. Três terminaram
+com "The runner has received a shutdown signal" e um ficou mudo até o limite de 20 minutos. Outros builds do mesmo
+período passaram: era intermitente. O log não fala em memória, por isso a medição.
+
+**A causa mais provável:** a mesma de 16/12 na Vercel. O cache do webpack em disco é montado dentro do processo da
+compilação, e já tem 4,9 GB. Com o heap de 12 GB, esse processo chega sozinho a 11,3 GB numa máquina de 16 GB.
+O build com cache terminou na máquina da medição: a prova final é a sequência de builds do CI depois da mudança.
+
+**Medição** (master `e250a844f`, 4 CPUs, 16 GB, as variáveis do job de build do CI; soma do RSS do processo e de todos
+os filhos, a cada 0,3 s; uma rodada de cada):
+
+| Cenário | **Pico total (RSS)** | Maior processo | Menor memória livre na máquina | Tempo |
+|---|---|---|---|---|
+| Com cache, do zero | **11,53 GB** | 11,27 GB | 4,5 GB | 467 s |
+| Com cache, já cheio | **9,44 GB** | 9,18 GB | 6,6 GB | 257 s |
+| **Sem cache (escolhido)** | **7,34 GB** | 7,08 GB | 8,7 GB | 371 s |
+
+**O que os números dizem:**
+- Sem o cache o pico cai 4,2 GB em relação ao build do zero, e 2,1 GB em relação ao cache cheio.
+- O pico é sempre na compilação, a etapa em que os builds do CI pararam.
+- **O que custa:** com o cache cheio e válido, o build é cerca de 2 minutos mais rápido. Do zero, sem cache é mais rápido.
+
+**O que mudou:** só a variável no job de build. O passo que guarda `.next/cache` continua no fluxo.
 
 ## Plano B
 

@@ -6,7 +6,7 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
 /**
  * "Descartar" a nota importada por engano (antes de lançar): o modal padrão dos cadastros, com motivo.
  * A nota é apagada e fica o registro de quem descartou e quando (DELETE /api/compras/notas/[id]).
- * A lançada não mostra o botão (e a rota recusa): o estorno é pela conta a pagar e pelo estoque.
+ * A lançada não mostra o botão (e a rota recusa): ela tem Devolver ao fornecedor (devolver-nota.tsx).
  */
 export function DescartarNota({ id, numero, serie, voltarPara = "/estoque/notas" }: { id: string; numero: string; serie: string; voltarPara?: string }) {
   const router = useRouter();

@@ -13,6 +13,9 @@ import { impactoVeiculo, lerMotivo } from "@/lib/inativacao-server";
 import { inativarVeiculo, reativarVeiculo, statusHttp } from "@/lib/acoes-massa/regras";
 import { extrasDocumentoSchema, extrasDoDocumento } from "@/lib/veiculos/despesas";
 import { contasDosDocumentos, sincronizarDespesasDoVeiculo } from "@/lib/veiculos/despesas-server";
+import { comOQueFica, conferirCadastro } from "@/lib/ao-mesmo-tempo/cadastro";
+import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
+import { CAMPOS_DO_VEICULO, comAContaJaGerada, resumoDasFotos, resumoDosDocumentos, type DocumentoDoVeiculo } from "@/lib/veiculos/edicao-simultanea";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -46,12 +49,30 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
   const { id } = await params;
 
-  const existente = await prisma.veiculo.findFirst({ where: { id, empresaId } });
+  const existente = await prisma.veiculo.findFirst({ where: { id, empresaId }, include: { documentos: { orderBy: { criadoEm: "asc" } } } });
   if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => null);
   const parsed = veiculoSchema.safeParse(body);
   if (!parsed.success) return erroDeValidacao(parsed.error);
+  // 35ª volta: duas pessoas no mesmo veículo. O que esta tela não mexeu fica como está (a quilometragem do checklist, o
+  // IPVA que a outra pessoa incluiu); o que as duas mudaram, pergunta
+  const organizadas = organizarFotosVeiculo(existente.fotos, existente.fotosRotulos);
+  const gravado: Record<string, unknown> = {
+    ...existente, documentos: resumoDosDocumentos(existente.documentos), fotos: resumoDasFotos(organizadas.fotos, organizadas.fotosRotulos),
+  };
+  const enviado: Record<string, unknown> = {
+    ...parsed.data, documentos: resumoDosDocumentos((body?.documentos ?? []) as DocumentoDoVeiculo[]),
+    fotos: body?.fotosMexidas === false ? body?.antes?.fotos : resumoDasFotos(parsed.data.fotos, parsed.data.fotosRotulos),
+  };
+  const juntas = conferirCadastro({ antes: body?.antes, enviado, gravado, campos: CAMPOS_DO_VEICULO });
+  if (body?.gravarPorCima !== true && juntas.conflitos.length) {
+    const resp = juntas.conflitos.find((c) => c.campo === "responsavelId");
+    if (resp && existente.responsavelId) resp.agora = (await prisma.tecnico.findFirst({ where: { id: existente.responsavelId, empresaId }, select: { nome: true } }))?.nome ?? resp.agora;
+    return NextResponse.json(corpoMudou(null, juntas.conflitos), { status: 409 });
+  }
+  const ficam = { documentos: juntas.fica.includes("documentos"), fotos: juntas.fica.includes("fotos") };
+  parsed.data = comOQueFica(parsed.data, gravado, juntas.fica.filter((c) => c !== "documentos" && c !== "fotos"));
 
   const placa = parsed.data.placa.toUpperCase().trim();
   if (placa !== existente.placa) {
@@ -75,7 +96,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     docsValidados.push({ ...d, arquivoUrl: r.conteudo });
   }
   // Despesa do documento (PR 6): o valor e a conta a pagar já gerada (só uma conta que já era deste veículo)
-  const extras = extrasDocumentoSchema.parse(body?.documentos);
+  const extras = extrasDocumentoSchema.parse(comAContaJaGerada((Array.isArray(body?.documentos) ? body.documentos : []) as DocumentoDoVeiculo[], existente.documentos));
   const contasDoVeiculo = await contasDosDocumentos(id);
   // Frente primeiro (capa), depois traseira, laterais e outros
   const { fotos, fotosRotulos } = organizarFotosVeiculo(fotosValidadas.fotos, rotulosBrutos);
@@ -95,8 +116,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       ...rest,
       // o status INATIVO quem grava é inativarVeiculo, logo abaixo (com a anotação)
       ...(virandoInativo && { status: existente.status }),
-      fotos,
-      fotosRotulos,
+      ...(!ficam.fotos && { fotos, fotosRotulos }),
       placa,
       responsavelId: responsavelId || null,
       // Anotação do Edione (varredura operacional, PR 6): a tela do veículo não escolhe mais a equipe (o vínculo é no
@@ -104,7 +124,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       ...(equipeId !== undefined && { equipeId: equipeId || null }),
       proximaRevisaoData: proximaRevisaoData ? new Date(proximaRevisaoData) : null,
       seguroVencimento: seguroVencimento ? new Date(seguroVencimento) : null,
-      documentos: {
+      ...(!ficam.documentos && { documentos: {
         deleteMany: {},
         create: docsValidados.map((d, i) => ({
           tipo: d.tipo,
@@ -113,7 +133,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
           dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null,
           ...extrasDoDocumento(d.tipo, extras[i], new Set(contasDoVeiculo.keys())),
         })),
-      },
+      } }),
     },
   });
   const despesas = await sincronizarDespesasDoVeiculo(id, empresaId, contasDoVeiculo).catch((e) => { console.error("[veiculos] despesas", e); return null; });

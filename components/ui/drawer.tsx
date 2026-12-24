@@ -174,7 +174,7 @@ export function Drawer({ aberto, onFechar, titulo, children, tamanho, largura, t
         <div className="flex items-center justify-between gap-3 px-5 py-4 bg-white border-b border-surface-border shrink-0">
           {setaVoltar && (
             <button type="button" onClick={() => void fecharPerguntando()} title="Voltar" aria-label="Voltar" data-gaveta-voltar
-              className="p-1.5 -ml-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page transition-colors shrink-0">
+              className="alvo-44 p-1.5 -ml-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page transition-colors shrink-0">
               <ArrowLeft className="w-5 h-5" />
             </button>
           )}
@@ -186,7 +186,7 @@ export function Drawer({ aberto, onFechar, titulo, children, tamanho, largura, t
               onClick={() => void fecharPerguntando()}
               title="Fechar"
               aria-label="Fechar"
-              className="p-1.5 -mr-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page transition-colors shrink-0"
+              className="alvo-44 p-1.5 -mr-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page transition-colors shrink-0"
             >
               <X className="w-5 h-5" />
             </button>

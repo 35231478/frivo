@@ -95,7 +95,7 @@ describe("nota de compra: descartar só antes de lançar", () => {
   it("importada e conciliada descartam; lançada (ou com conta a pagar) não", () => {
     expect(motivoNaoDescartarNota({ status: "IMPORTADA", contasPagar: 0 })).toBeNull();
     expect(motivoNaoDescartarNota({ status: "CONCILIADA", contasPagar: 0 })).toBeNull();
-    const msg = "Nota já lançada não se descarta: o estorno é pela conta a pagar e pelo ajuste de estoque.";
+    const msg = "Nota já lançada não se descarta: use Devolver ao fornecedor, na nota.";
     expect(motivoNaoDescartarNota({ status: "LANCADA", contasPagar: 0 })).toBe(msg);
     expect(motivoNaoDescartarNota({ status: "CONCILIADA", contasPagar: 1 })).toBe(msg);
   });

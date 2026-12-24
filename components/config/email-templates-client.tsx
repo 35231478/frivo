@@ -76,6 +76,17 @@ export function EmailTemplatesClient() {
     } catch { return { erro: "Sem conexão. Tente de novo." }; }
   }
 
+  async function excluir(id: string) {
+    try {
+      const res = await fetch(`/api/email/templates/${id}`, { method: "DELETE" });
+      if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível excluir o modelo. Tente de novo."), "erro"); return false; }
+      setTemplates((p) => p.filter((x) => x.id !== id));
+      setEditando(null);
+      toast("Modelo de e-mail excluído.");
+      return true;
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); return false; }
+  }
+
   const lista = useMemo(
     () => templates.map((t) => ({ ...t, rotuloTipo: tipoDoModelo(t.tipo) })).sort((a, b) => a.rotuloTipo.localeCompare(b.rotuloTipo, "pt-BR") || (a.nome ?? "").localeCompare(b.nome ?? "", "pt-BR")),
     [templates],
@@ -122,7 +133,7 @@ export function EmailTemplatesClient() {
         </>
       )}
       {editando && (
-        <EditorModeloEmail key={editando.id} modelo={editando} remetente={remetente} podeEditar={podeEditar} onFechar={() => setEditando(null)} onSalvar={(d) => salvar(editando.id, d)} />
+        <EditorModeloEmail key={editando.id} modelo={editando} remetente={remetente} podeEditar={podeEditar} onFechar={() => setEditando(null)} onSalvar={(d) => salvar(editando.id, d)} onExcluir={() => excluir(editando.id)} />
       )}
     </div>
   );

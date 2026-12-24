@@ -9,7 +9,7 @@ import { futurasNaoIniciadas } from "@/lib/projetos/geracao";
 import { hojeISO } from "@/lib/projetos/regras";
 import { carregarObra } from "@/lib/projetos/os-server";
 import { registrar, type QuemFez } from "@/lib/projetos/servidor";
-import { entraNaTroca, trocarExecutorDaAtividade } from "@/lib/executor-futuras-server";
+import { avisarTrocas, entraNaTroca, trocarExecutorDaAtividade, type TrocaFeita } from "@/lib/executor-futuras-server";
 import type { Executor } from "@/lib/pmoc-executor";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -48,7 +48,8 @@ export interface ResultadoEtapa { aplicadas: string[]; ficaram: { numero: string
 export async function aplicarExecutorDaEtapa(
   empresaId: string, projetoId: string, etapaId: string, de: { tecnicoId: string | null; equipeId: string | null }, quem: QuemFez, agora = new Date(),
 ): Promise<ResultadoEtapa> {
-  return prisma.$transaction(async (tx) => {
+  const avisos: TrocaFeita[] = [];
+  const feito = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-os:${projetoId}`}))`;
     const atual = await tx.projetoEtapa.findFirst({ where: { id: etapaId, projetoId, empresaId }, select: { tecnicoId: true, equipeId: true, tipoOsId: true } });
     const para = atual ? executor(atual) : null;
@@ -59,7 +60,7 @@ export async function aplicarExecutorDaEtapa(
     for (const x of a.alvo) {
       const tipoOsId = x.atividade.tipoOsId ?? atual.tipoOsId;
       if (!tipoOsId) { r.ficaram.push({ numero: x.numero, motivo: "a OS não tem tipo de OS" }); continue; }
-      const comp = await trocarExecutorDaAtividade(tx, empresaId, x.atividade, para, tipoOsId);
+      const comp = await trocarExecutorDaAtividade(tx, empresaId, x.atividade, para, tipoOsId, avisos);
       if (!("responsavel" in comp)) { r.ficaram.push({ numero: x.numero, motivo: comp.motivo }); continue; }
       await tx.osHistorico.create({ data: { ordemServicoId: x.osId, usuarioId: quem.usuarioId, acao: "Executor trocado pela obra", detalhes: `${a.obra.numero}, etapa ${a.etapa.nome}: ${comp.equipeId ? "a equipe" : "o técnico"} da etapa mudou.` } });
       r.aplicadas.push(x.numero);
@@ -70,6 +71,8 @@ export async function aplicarExecutorDaEtapa(
     }
     return r;
   }, { timeout: 120_000, maxWait: 20_000 });
+  await avisarTrocas(empresaId, avisos);
+  return feito;
 }
 
 export function textoEtapa(r: ResultadoEtapa | null): string {

@@ -37,7 +37,7 @@ vi.mock("@/components/cadastros/cadastro-padrao", async () => {
   const CONTADOR = { id: "pC", nome: "Contador do escritório", ativo: true, tipo: "CONTADOR", cor: "#0f766e", descricao: "", permissoes: { financeiro: ["visualizar"] } };
   return {
     salvarCadastro: (...a: unknown[]) => cadastro.salvar(...a),
-    CadastroPadrao: (p: any) => React.createElement("div", null, p.aviso, p.acoesLinha?.(PERFIL, cadastro.recarregar), p.acoesLinha?.(CONTADOR, cadastro.recarregar)),
+    CadastroPadrao: (p: any) => React.createElement("div", null, p.aviso, ...[PERFIL, CONTADOR].map((x) => React.createElement("div", { key: x.id }, p.menuLinha?.(x, () => {}, cadastro.recarregar).antes))),
   };
 });
 // N11: a câmera do leitor não existe no teste (abre direto no aviso)
@@ -211,7 +211,7 @@ describe("C10: trocar o Tipo do perfil", () => {
 });
 
 describe("C11: Duplicar perfil", () => {
-  it("clique duplo grava uma cópia só; o botão trava enquanto grava e avisa o sucesso", async () => {
+  it("clique duplo grava uma cópia só; o item trava enquanto grava e avisa o sucesso", async () => {
     let soltar!: (v: unknown) => void;
     cadastro.salvar.mockImplementation(() => new Promise((r) => { soltar = r; }));
     const { PerfisAcessoTela } = await import("@/components/cadastros/telas/perfis-acesso");
@@ -221,12 +221,12 @@ describe("C11: Duplicar perfil", () => {
     await esperar();
     expect(cadastro.salvar).toHaveBeenCalledTimes(1);
     expect(cadastro.salvar.mock.calls[0][2]).toMatchObject({ nome: "Supervisor de teste (cópia)", tipo: "PERSONALIZADO" });
-    expect($<HTMLButtonElement>("[data-duplicar-perfil='p1']")!.disabled).toBe(true);
+    expect($("[data-duplicar-perfil='p1']")!.getAttribute("aria-disabled")).toBe("true");
     await act(async () => { soltar({ ok: true, item: { id: "p2" } }); });
     await esperar();
     expect(avisos.toast).toHaveBeenCalledWith('Perfil duplicado: "Supervisor de teste (cópia)".');
     expect(cadastro.recarregar).toHaveBeenCalledTimes(1);
-    expect($<HTMLButtonElement>("[data-duplicar-perfil='p1']")!.disabled).toBe(false);
+    expect($("[data-duplicar-perfil='p1']")!.getAttribute("aria-disabled")).toBeNull();
   });
 
   it("C-3: a cópia do perfil Contador continua Contador (somente leitura e no limite de contadores)", async () => {
@@ -244,7 +244,7 @@ describe("C11: Duplicar perfil", () => {
     await clicar($("[data-duplicar-perfil='p1']"));
     expect(document.body.textContent).toContain("Já existe um perfil com esse nome.");
     expect(avisos.toast).not.toHaveBeenCalled();
-    expect($<HTMLButtonElement>("[data-duplicar-perfil='p1']")!.disabled).toBe(false);
+    expect($("[data-duplicar-perfil='p1']")!.getAttribute("aria-disabled")).toBeNull();
   });
 });
 

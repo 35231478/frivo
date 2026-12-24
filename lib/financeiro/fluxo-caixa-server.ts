@@ -8,21 +8,22 @@ import { hojeBR, mesAtual, type Periodo } from "@/lib/periodo";
 import { um, type ParamsUrl } from "@/lib/listagem";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import type { ContaDoExtrato } from "@/lib/financeiro/extrato";
-import { CLASSIFICACAO_RECEBER, saldosDaEmpresa, type Db } from "@/lib/financeiro/movimentos-server";
+import { saldosDaEmpresa, type Db } from "@/lib/financeiro/movimentos-server";
 import { somaSaldos } from "@/lib/financeiro/movimentos";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { origemDaLinhaDoExtrato, type MovimentoComOrigem, type OrigemLancamento } from "@/lib/financeiro/centros-lancamentos";
 import { dividirPelosRateios } from "@/lib/financeiro/dre-centros-server";
+import { idsDe } from "@/lib/leitura-direta";
+import { lerContasPagar, lerContasReceber } from "@/lib/financeiro/leitura-direta";
 import { origensDasContas } from "@/lib/financeiro/origem-contas-server";
 import { SEM_VALOR, listaDaUrl, type OpcaoChip } from "@/lib/financeiro/relacao-contas";
-import { dividirPorCategoria, type ContaDoValor } from "@/lib/financeiro/rateio-categorias-server";
+import type { ContaDoValor } from "@/lib/financeiro/rateio-categorias-server";
 import { mesDoFluxo, montarFluxoDiario, type FluxoDiario } from "@/lib/financeiro/fluxo-diario";
 import { previsoesDeCompra } from "@/lib/compras/previsao-server";
-import { CONTA_EM_BRANCO, ehCompraPrevista, foraDosTotais } from "@/lib/financeiro/extrato";
-import { lerLado, montarAnalise, type AnaliseCategorias, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
+import { CONTA_EM_BRANCO, ehCompraPrevista } from "@/lib/financeiro/extrato";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
-import { anoDoFluxo, lerVer, montarFluxoMensal, type FluxoMensal, type LancamentoMensal, type VerMensal } from "@/lib/financeiro/fluxo-mensal";
+import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO, anoDoFluxo, filtrosDasCategorias, lerVer, montarFluxoMensal, type FluxoMensal, type LancamentoMensal, type VerMensal } from "@/lib/financeiro/fluxo-mensal";
 
 export interface FluxoDiarioDaEmpresa extends FluxoDiario {
   /** Quanto do previsto do mês vem de Pedidos de compra em aberto */
@@ -43,7 +44,7 @@ export interface FluxoDiarioDaEmpresa extends FluxoDiario {
 export async function fluxoDiarioDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<FluxoDiarioDaEmpresa> {
   const mes = mesDoFluxo({ mes: um(sp.mes), ano: um(sp.ano) }, mesAtual(agora));
   const contasParam = um(sp.contas);
-  const e = await extratoDaEmpresa(empresaId, { mes, contas: contasParam || undefined }, agora, db, { comPedidosDeCompra: true });
+  const e = await extratoDaEmpresa(empresaId, { mes, contas: contasParam || undefined }, agora, db, { comPedidosDeCompra: true, marcasDepois: true });
   const hoje = hojeBR(agora);
   const fluxo = montarFluxoDiario(e, { de: e.periodo.dias!.de!, ate: e.periodo.dias!.ate! }, hoje);
   const comprasPrevistas = Math.round(e.linhas.filter((l) => ehCompraPrevista(l) && l.movimentaSaldo).reduce((s, l) => s + l.valor, 0) * 100) / 100;
@@ -52,10 +53,6 @@ export async function fluxoDiarioDaEmpresa(empresaId: string, sp: ParamsUrl, ago
 
 /** A visão da URL: `visao=mensal` abre o mensal; sem ela, o diário */
 export const visaoDoFluxo = (sp: ParamsUrl): "diario" | "mensal" => (um(sp.visao) === "mensal" ? "mensal" : "diario");
-
-/** O previsto do mensal: a receita e a despesa que valem como conta (a cancelada, a perda, a renegociada e o lançamento parcelado ficam fora) */
-export const RECEBER_NO_PREVISTO = ["PREVISTO", "A_RECEBER", "ATRASADO", "RECEBIDO"] as const;
-export const PAGAR_NO_PREVISTO = ["PENDENTE", "PAGO_PARCIAL", "PAGO_TOTAL", "VENCIDO"] as const;
 
 export interface FluxoMensalDaEmpresa extends FluxoMensal {
   ver: VerMensal;
@@ -67,6 +64,8 @@ export interface FluxoMensalDaEmpresa extends FluxoMensal {
   /** Os centros de custo do filtro (null = todos): com ele, não há linhas de saldo */
   centros: string[] | null;
   opcoesCentro: OpcaoChip[];
+  /** O nome da categoria na tabela e o valor dela no filtro das listas (o link de cada valor) */
+  filtroDaCategoria: Record<string, string>;
 }
 
 /** Um valor do mensal, já dividido pelo rateio da conta, com o centro de custo e a conta de onde veio */
@@ -78,16 +77,16 @@ export type MovimentoMensal = MovimentoComOrigem & { linha: string; categoria?: 
  */
 export async function movimentosDoMensal(empresaId: string, ano: number, contasParam: string, agora: Date, db: Db) {
   const dias = { de: `${ano}-01-01`, ate: `${ano}-12-31` };
-  const [e, todosPrevistos] = await Promise.all([
-    extratoDaEmpresa(empresaId, { ...dias, contas: contasParam || undefined }, agora, db, { comPedidosDeCompra: true }), previstosDaEmpresa(empresaId, dias, db),
+  const [e, { previstos: todosPrevistos, receber, pagar }] = await Promise.all([
+    extratoDaEmpresa(empresaId, { ...dias, contas: contasParam || undefined }, agora, db, { comPedidosDeCompra: true, marcasDepois: true }), lerPrevistos(empresaId, dias, db),
   ]);
   const previstos = daContas(todosPrevistos, e.escolhidas);
-  const origens = await origensDasContas(empresaId, previstos.flatMap((l) => (l.conta ? [l.conta] : [])), db);
-  const dividir = async (itens: { m: MovimentoMensal; conta: ContaDoValor | null }[]) => (await dividirPelosRateios(empresaId, itens, db)).movimentos as MovimentoMensal[];
+  const origens = origensDasContas(receber, pagar);
+  const dividir = async (itens: { m: MovimentoMensal; conta: ContaDoValor | null; baixa?: string }[]) => (await dividirPelosRateios(empresaId, itens, db)).movimentos as MovimentoMensal[];
   const [realizados, abertos] = await Promise.all([
     dividir(e.linhas.filter((l) => l.realizada && l.movimentaSaldo).map((l) => ({
       m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, linha: l.origem, origem: origemDaLinhaDoExtrato(l) },
-      conta: contaDaLinha(l),
+      conta: contaDaLinha(l), baixa: l.id,
     }))),
     dividir(previstos.map((l) => {
       const o = l.conta ? origens.get(`${l.conta.lista}:${l.conta.id}`) : { origem: l.origem, centroCustoId: l.centroCustoId ?? null };
@@ -123,7 +122,7 @@ export async function fluxoMensalDaEmpresa(empresaId: string, sp: ParamsUrl, ago
     previstos: dosCentros(previstos, centros),
   });
   return {
-    ...fluxo, ver: lerVer(um(sp.ver)), contas: e.contas, escolhidas: e.escolhidas, contasParam, anoAtual, centros,
+    ...fluxo, filtroDaCategoria: filtrosDasCategorias([...realizados, ...previstos], categorias), ver: lerVer(um(sp.ver)), contas: e.contas, escolhidas: e.escolhidas, contasParam, anoAtual, centros,
     opcoesCentro: [
       ...centrosDb.filter((c) => c.ativo || centros?.includes(c.id)).map((c) => ({ valor: c.id, rotulo: c.nome })),
       { valor: SEM_VALOR, rotulo: "(Sem centro de custo)" },
@@ -147,20 +146,25 @@ export type PrevistoComConta = LancamentoMensal & { contaBancariaId: string | nu
  * valor, pagas ou não, só da empresa. Como no Conta Azul, vale a data de previsão; sem ela, a de vencimento. A cancelada, a perda, a renegociada e o lançamento parcelado ficam fora.
  */
 export async function previstosDaEmpresa(empresaId: string, dias: { de: string; ate: string }, db: Db = prisma): Promise<PrevistoComConta[]> {
+  return (await lerPrevistos(empresaId, dias, db)).previstos;
+}
+
+/** O previsto e as contas de onde ele veio (o mensal usa o centro de custo e a origem delas, sem ler de novo) */
+async function lerPrevistos(empresaId: string, dias: { de: string; ate: string }, db: Db) {
   const gte = new Date(`${dias.de}T00:00:00Z`);
   const lt = new Date(new Date(`${dias.ate}T00:00:00Z`).getTime() + 86_400_000);
   const [receber, pagar, compras] = await Promise.all([
-    db.contaReceber.findMany({
+    idsDe(db.contaReceber.findMany({
       where: { empresaId, excluidaEm: null, status: { in: [...RECEBER_NO_PREVISTO] }, OR: [{ previsaoRecebimento: { gte, lt } }, { previsaoRecebimento: null, dataVencimento: { gte, lt } }] },
-      select: { id: true, valor: true, dataVencimento: true, previsaoRecebimento: true, contaBancariaId: true, ...CLASSIFICACAO_RECEBER },
-    }),
-    db.contaPagar.findMany({
+      select: { id: true },
+    })).then((ids) => lerContasReceber(empresaId, ids, db)),
+    idsDe(db.contaPagar.findMany({
       where: { empresaId, status: { in: [...PAGAR_NO_PREVISTO] }, OR: [{ previsaoPagamento: { gte, lt } }, { previsaoPagamento: null, dataVencimento: { gte, lt } }] },
-      select: { id: true, valorTotal: true, dataVencimento: true, previsaoPagamento: true, contaBancariaId: true, categoriaId: true },
-    }),
+      select: { id: true },
+    })).then((ids) => lerContasPagar(empresaId, ids, db)),
     previsoesDeCompra(empresaId, dias.ate, db),
   ]);
-  return [
+  const previstos: PrevistoComConta[] = [
     ...receber.map((c) => ({
       dia: chaveDiaCivil((c.previsaoRecebimento ?? c.dataVencimento)!), tipo: "ENTRADA" as const, valor: Number(c.valor), categoriaId: c.categoriaId, categoria: c.categoria,
       contaBancariaId: c.contaBancariaId, conta: { lista: "receber" as const, id: c.id },
@@ -175,46 +179,9 @@ export async function previstosDaEmpresa(empresaId: string, dias: { de: string; 
       origem: { lista: "pagar" as const, contaId: "", numero: c.numero, descricao: `Pedido de compra ${c.numero}`, nome: c.fornecedor, href: `/compras/pedidos/${encodeURIComponent(c.pedidoId)}`, valorConta: c.valor },
     })),
   ];
+  return { previstos, receber, pagar };
 }
 
 /** Só os das contas escolhidas (sem conta = "(Em branco)") */
 export const daContas = (lista: PrevistoComConta[], escolhidas: Set<string>) =>
   lista.filter((l) => escolhidas.has(l.contaBancariaId ?? CONTA_EM_BRANCO));
-
-export interface AnaliseDaEmpresa extends AnaliseCategorias {
-  periodo: Periodo;
-  /** Os dias do período ("AAAA-MM-DD") */
-  dias: { de: string; ate: string };
-  lado: LadoAnalise;
-  contas: ContaDoExtrato[];
-  escolhidas: Set<string>;
-  contasParam: string;
-}
-
-/**
- * Análise por categorias (Parte 4.3) do período da URL (o mesmo do extrato: `mes=`, `de=`/`ate=` ou os atalhos), das
- * contas escolhidas, no Realizado (o extrato) ou no Previsto (as contas pelo vencimento).
- */
-/** Os lançamentos da análise por categorias (realizado do extrato ou previsto das contas), do período e das contas da URL */
-export async function lancamentosDaAnalise(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma) {
-  const contasParam = um(sp.contas);
-  const lado = lerLado(um(sp.lado));
-  // Sem período na URL, o mês de hoje
-  const params = { de: um(sp.de), ate: um(sp.ate), mes: um(sp.mes), periodo: um(sp.periodo), ref: um(sp.ref), contas: contasParam || undefined };
-  const e = await extratoDaEmpresa(empresaId, params, agora, db);
-  const dias = { de: e.periodo.dias?.de ?? `${mesAtual(agora)}-01`, ate: e.periodo.dias?.ate ?? hojeBR(agora) };
-  const [previstos, categorias] = await Promise.all([
-    lado === "previsto" ? previstosDaEmpresa(empresaId, dias, db) : Promise.resolve([]),
-    categoriasDaEmpresa(empresaId, db),
-  ]);
-  const lancamentos: LancamentoMensal[] = await dividirPorCategoria<LancamentoMensal & { conta: ContaDoValor | null }>(empresaId, lado === "previsto"
-    ? daContas(previstos, e.escolhidas)
-    : e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
-      .map((l) => ({ dia: l.dia, tipo: l.tipo, valor: l.valor, categoriaId: l.categoriaId, categoria: l.categoria, conta: contaDaLinha(l) })), db);
-  return { lancamentos, categorias, periodo: e.periodo, dias, lado, contas: e.contas, escolhidas: e.escolhidas, contasParam };
-}
-
-export async function analiseCategoriasDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<AnaliseDaEmpresa> {
-  const { lancamentos, categorias, ...resto } = await lancamentosDaAnalise(empresaId, sp, agora, db);
-  return { ...montarAnalise(lancamentos, categorias), ...resto };
-}

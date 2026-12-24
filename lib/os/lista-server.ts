@@ -19,7 +19,6 @@ import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { pausasAbertas } from "@/lib/pausas/servidor";
 import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { FILTRO_SEM_AGENDAMENTO } from "@/lib/listas/filtros";
-import { osEmConferencia } from "@/lib/pedido-cliente/portal-server";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import type { QuemVe } from "@/lib/escopo/proprios";
@@ -36,8 +35,10 @@ import { enderecoEmLinha } from "@/lib/tecnico/cartao";
 import { resumoStatus } from "@/lib/os/status";
 import { temposDasVisitas, ultimaVisita } from "@/lib/os/tempos-lista";
 import { totaisDaOs } from "@/lib/relatorio-os/totais";
-import { compararPorTipo, tiposDaOs } from "@/lib/os/ordem-por-tipo";
+import { tiposDaOs } from "@/lib/os/ordem-por-tipo";
+import { idsNaOrdemDoTipo } from "@/lib/os/ordem-por-tipo-server";
 import { pedidoDasOs, resumoOsAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
+import { FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-cliente/where";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { fotosDasEquipes } from "@/lib/equipes/foto";
 import { FILTRO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
@@ -59,12 +60,8 @@ export const SORT_ORDENS: Record<string, (dir: "asc" | "desc") => Prisma.OrdemSe
   prioridade: (dir) => ({ prioridade: dir }),
 };
 
-/** A ordenação pela coluna Tipo de OS não sai do banco (lib/os/ordem-por-tipo): os ids, já na ordem, de todas as OS do filtro */
+/** A ordenação pela coluna Tipo de OS não sai do banco (lib/os/ordem-por-tipo-server) */
 export const SORT_TIPO = "tipo";
-async function idsNaOrdemDoTipo(where: Prisma.OrdemServicoWhereInput, dir: "asc" | "desc"): Promise<string[]> {
-  const todas = await prisma.ordemServico.findMany({ where, select: { id: true, criadoEm: true, atividades: { select: { tipoOs: { select: { nome: true } } } } } });
-  return todas.map((o) => ({ id: o.id, criadoEm: o.criadoEm, tipos: tiposDaOs(o.atividades.map((a) => a.tipoOs?.nome)) })).sort(compararPorTipo(dir)).map((o) => o.id);
-}
 
 const porId = <T extends { id: string }>(xs: T[]) => new Map(xs.map((x) => [x.id, x]));
 
@@ -82,7 +79,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const daPagina = async (p: number) => {
     if (!porTipo) return prisma.ordemServico.findMany({ where, orderBy, ...janela(p, porPagina) });
     const { skip, take } = janela(p, porPagina);
-    const ids = (await idsNaOrdemDoTipo(where, dir)).slice(skip, skip + take);
+    const ids = (await idsNaOrdemDoTipo(empresaId, where, dir)).slice(skip, skip + take);
     const osDaPagina = porId(await prisma.ordemServico.findMany({ where: { id: { in: ids }, empresaId } }));
     return ids.map((id) => osDaPagina.get(id)).filter((o): o is NonNullable<typeof o> => !!o);
   };
@@ -97,7 +94,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true, nome: true }, orderBy: { numero: "asc" } }),
     // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (contagem e R$)
     // + quantas OS têm pedido do portal para conferir (o filtro rápido "Pedido recebido — conferir")
-    usaPedidoCliente(empresaId).then(async (u) => (u ? { ...(await resumoOsAguardando(where)), conferir: (await osEmConferencia(empresaId)).length } : null)),
+    usaPedidoCliente(empresaId).then(async (u) => (u ? { ...(await resumoOsAguardando(where)), conferir: await prisma.ordemServico.count({ where: await whereOrdensDaLista(empresaId, { ...sp, pedido: FILTRO_CONFERIR_PEDIDO }, agora, quem) }) } : null)),
     // Leva I: quantas OS não têm agendamento (o filtro rápido "Sem agendamento"; o período não as alcança)
     whereOrdensDaLista(empresaId, { ...sp, agenda: FILTRO_SEM_AGENDAMENTO }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
     // PJ4.2 (item 17): quantas OS (no escopo de quem vê) têm material de campo a conferir — o filtro rápido

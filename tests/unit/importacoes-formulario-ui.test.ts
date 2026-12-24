@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * IMPORTAÇÕES › Criar despesa ao lado do arquivo (auditoria de 23/12, linha 259), com o formulário de verdade da Nova
- * despesa: abre com o que foi lido e com a regra, Salvar manda o documento junto, e "Pago" registra o pagamento da conta
- * criada. O pagamento recusado não vira "não salvou": a conta existe, e a tela diz isso.
+ * despesa: abre com o que foi lido e com a regra, Salvar manda o documento junto, e "Pago" é o do formulário, com o
+ * pagamento na mesma gravação (linha 723 da comparação com o Conta Azul).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -85,10 +85,10 @@ const detalhe = (o: Partial<DetalheFila> = {}): DetalheFila => ({
   encontrados: [], anexado: false, gravadoPorRegra: null, duplicadas: [], avisos: [], conta: null, bloqueio: null, ...o,
 });
 const onCriada = vi.fn(), onVoltar = vi.fn();
-async function abrir(d = detalhe()) {
+async function abrir(d = detalhe(), contaPadraoId: string | null = "cb1") {
   onCriada.mockClear(); onVoltar.mockClear();
   const { FormularioDocumento } = await import("@/components/financeiro/importacoes/formulario-documento");
-  await montar(createElement(FormularioDocumento, { d, contaPadraoId: "cb1", onVoltar, onCriada }));
+  await montar(createElement(FormularioDocumento, { d, contaPadraoId, onVoltar, onCriada }));
 }
 const posts = () => chamadas.filter((c) => c.metodo === "POST");
 
@@ -102,42 +102,51 @@ describe("Criar despesa a partir do documento", () => {
     expect(onCriada).toHaveBeenCalledTimes(1);
   });
 
-  it("com Pago: a conta nasce e o pagamento sai em seguida, na conta escolhida", async () => {
-    respostas["POST /api/contas-pagar/cp1/pagamentos"] = { status: 201, corpo: {} };
+  // Linha 723: havia dois "Pago", e o de cima salvava a despesa e tentava o pagamento depois, sem exigir a conta
+  it("um Pago só, o do formulário: a conta nasce paga, na mesma gravação", async () => {
     await abrir();
-    await clicar($("[data-campo-pago] input[type=checkbox]"));
-    expect(txt($("[data-campo-pago]"))).toContain("Data do pagamento");
+    expect($$("input[type=checkbox]").filter((x) => txt(x.closest("label")) === "Pago")).toHaveLength(1);
+    await clicar($("[data-pago]"));
+    expect(txt($("[data-campo-nome=baixaEm]"))).toContain("Data do pagamento");
     await clicar($("[data-salvar]"));
-    expect(posts().map((c) => c.url)).toEqual(["/api/contas-pagar", "/api/contas-pagar/cp1/pagamentos"]);
-    expect(posts()[1].corpo).toMatchObject({ valor: 320, dataPagamento: "2026-12-10", contaBancariaId: "cb1" });
+    expect(posts().map((c) => c.url)).toEqual(["/api/contas-pagar"]);
+    expect(posts()[0].corpo).toMatchObject({ documentoImportadoId: "d1", valorTotal: 320, baixaEm: "2026-12-10", contaBancariaId: "cb1" });
+    expect(avisos.toast).toHaveBeenCalledWith("Despesa criada e paga.");
     expect(onCriada).toHaveBeenCalledTimes(1);
   });
 
-  it("o pagamento recusado: a conta já existe, e o aviso diz o motivo", async () => {
-    respostas["POST /api/contas-pagar/cp1/pagamentos"] = { status: 409, corpo: { erro: "O mês está fechado." } };
-    await abrir();
-    await clicar($("[data-campo-pago] input[type=checkbox]"));
+  it("Pago sem a conta de pagamento: a tela pede a conta e nada é salvo", async () => {
+    await abrir(detalhe(), null);
+    await clicar($("[data-pago]"));
     await clicar($("[data-salvar]"));
-    expect(avisos.toast).toHaveBeenCalledWith("A conta foi criada, mas o pagamento não entrou: O mês está fechado.", "erro");
-    expect(onCriada).toHaveBeenCalledTimes(1);
+    expect(posts()).toEqual([]);
+    expect(txt($('[data-campo-nome="contaBancariaId"]'))).toContain("Informe a conta de pagamento.");
+    expect(onCriada).not.toHaveBeenCalled();
   });
 
   it("parcelado: sem o Pago (cada parcela tem a baixa dela); Voltar fecha", async () => {
     await abrir();
     await act(async () => { const s = $("[data-parcelamento]") as HTMLSelectElement; s.value = "3"; s.dispatchEvent(new Event("change", { bubbles: true })); });
     await esperar();
-    expect($("[data-campo-pago]")).toBeNull();
+    expect($("[data-pago]")).toBeNull();
   });
 
   it("Criar receita: o formulário da receita, com o documento e Recebido", async () => {
     respostas["POST /api/contas-receber"] = { status: 201, corpo: { id: "cr1", numero: "CR-0100" } };
-    respostas["POST /api/contas-receber/cr1/recebimentos"] = { status: 201, corpo: {} };
     await abrir(detalhe({ tipoLancamento: "RECEITA", completa: null, fornecedor: null, cliente: { id: "cli1", nome: "Hospital Modelo" } }));
-    await clicar($("[data-campo-pago] input[type=checkbox]"));
-    expect(txt($("[data-campo-pago]"))).toContain("Recebido");
+    expect($$("input[type=checkbox]").filter((x) => txt(x.closest("label")) === "Recebido")).toHaveLength(1);
+    await clicar($("[data-pago]"));
     await clicar($("[data-salvar]"));
-    expect(posts().map((c) => c.url)).toEqual(["/api/contas-receber", "/api/contas-receber/cr1/recebimentos"]);
-    expect(posts()[0].corpo).toMatchObject({ documentoImportadoId: "d1", clienteId: "cli1", valor: 320 });
-    expect(posts()[1].corpo).toMatchObject({ valor: 320, data: "2026-12-10" });
+    expect(posts().map((c) => c.url)).toEqual(["/api/contas-receber"]);
+    expect(posts()[0].corpo).toMatchObject({ documentoImportadoId: "d1", clienteId: "cli1", valor: 320, baixaEm: "2026-12-10", contaBancariaId: "cb1" });
+  });
+});
+
+describe("O mesmo formulário aberto pela conciliação", () => {
+  it.each([["despesa", false], ["receita", true]])("%s: sem Pago nem Recebido, porque conciliar é que dá a baixa", async (_, entrada) => {
+    const { NovoLancamentoNoPainel } = await import("@/components/financeiro/conciliacao/lancamento-no-painel");
+    await montar(createElement(NovoLancamentoNoPainel, { entrada, campos: {} as never, onVoltar, onCriada }));
+    expect($("[data-salvar]")).not.toBeNull();
+    expect($("[data-pago]")).toBeNull();
   });
 });

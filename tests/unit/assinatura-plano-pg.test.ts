@@ -216,6 +216,38 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
     expect(await avisos.avisarFimDoTeste(new Date("2027-01-29T13:00:00Z"), falha)).toEqual({ avisosEnviados: 0, avisosSoNoSistema: 1 });
   });
 
+  it("o cron não rodou no dia do aviso: ele sai na rodada seguinte, uma vez, com os dias que faltam de verdade", async () => {
+    const antes = await prisma.assinaturaFrivo.findUnique({ where: { empresaId: "eC" } });
+    const assuntos: string[] = [];
+    const enviar = vi.fn(async (_e: string, para: string, assunto: string) => { if (para === "davi@c.exemplo") assuntos.push(assunto); return { ok: true }; });
+    const rodar = (dia: string) => avisos.avisarFimDoTeste(new Date(`${dia}T13:00:00Z`), enviar);
+    const marcas = async () => (await prisma.assinaturaFrivo.findUnique({ where: { empresaId: "eC" } })).avisosTeste;
+    // Sem cron em 25/01 (7 dias): sai no dia 26, e só nele, mesmo com duas rodadas juntas
+    await prisma.assinaturaFrivo.update({ where: { empresaId: "eC" }, data: { avisosTeste: [] } });
+    await Promise.all([rodar("2027-01-26"), rodar("2027-01-26")]);
+    await rodar("2027-01-27");
+    expect(assuntos).toEqual(["Frivo: o teste grátis termina em 6 dias"]);
+    // Sem cron de 28 a 30/01: no último dia, um e-mail só, o de hoje; o dos 3 dias fica dado como avisado
+    await rodar("2027-01-31"); await rodar("2027-01-31");
+    expect(assuntos.slice(1)).toEqual(["Frivo: o teste grátis termina hoje"]);
+    expect((await marcas()).sort()).toEqual([1, 3, 7]);
+    // O teste acabou sem cron no último dia: nenhum "termina" atrasado
+    await prisma.assinaturaFrivo.update({ where: { empresaId: "eC" }, data: { avisosTeste: [7, 3] } });
+    expect(await rodar("2027-02-01")).toEqual({ avisosEnviados: 0, avisosSoNoSistema: 0 });
+    // Volta como estava para os próximos casos
+    await prisma.assinaturaFrivo.update({ where: { empresaId: "eC" }, data: { avisosTeste: antes.avisosTeste } });
+  });
+
+  it("quais avisos estão devidos: o teste curto nunca teve o dos 7, e o que já saiu não volta", () => {
+    const d = avisos.avisosDevidos;
+    expect([d(8, [], 30), d(7, [], 30), d(6, [], 30), d(6, [7], 30), d(3, [7], 30), d(2, [7], 30), d(2, [], 30), d(1, [7, 3], 30), d(0, [], 30)])
+      .toEqual([[], [7], [7], [], [3], [3], [7, 3], [1], []]);
+    // Teste de 5 dias: começa sem aviso; 3 e 1 normalmente.
+    expect([d(5, [], 5), d(3, [], 5), d(2, [], 5)]).toEqual([[], [3], [3]]);
+    // O dos 3 saiu e o dos 7 não: o dos 7 não volta atrasado
+    expect([d(3, [3], 30), d(2, [3], 30)]).toEqual([[], []]);
+  });
+
   it("fim do teste sem assinatura: somente leitura no dia seguinte, sem apagar nada", async () => {
     quando("2027-01-31T13:00:00Z");
     expect((await srv.estadoDaEmpresa("eC")).estado).toMatchObject({ fase: "TESTE", diasDeTeste: 1 });

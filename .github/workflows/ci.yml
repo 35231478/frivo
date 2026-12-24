@@ -59,15 +59,16 @@ jobs:
   # Cada shard é um job isolado com seu próprio Postgres; os testes usam schema por processo, sem colisão.
   # A divisão é pelo TEMPO de cada arquivo (tests/duracoes-testes.json), não pela contagem: com --shard=i/6 os
   # shards iam de 7 a 10 min de teste. O teste ci-dividir-testes confere que todo arquivo cai em exatamente um shard.
+  # São 8 shards desde 24/12: com 6, a média era de 17 min e a máquina lenta do GitHub passava dos 20 sem teste vermelho.
   # O limite de 20 min fica: é o alarme de que a suíte cresceu de novo (e um shard travado não segura a fila).
   testes:
-    name: Testes (shard ${{ matrix.shard }}/6)
+    name: Testes (shard ${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false # um shard vermelho não aborta os outros: vê-se tudo que falhou numa rodada
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       # Checkout com nova tentativa: o GitHub devolve 503 de vez em quando e o job caía sem rodar nada.
       - uses: actions/checkout@v4
@@ -87,9 +88,9 @@ jobs:
       # Postgres 16 de um de três espelhos (o "services:" dependia de um só e caía com "Data limit exceeded"), já com
       # max_locks_per_transaction alto: os testes apagam schemas inteiros em paralelo (.github/actions/postgres).
       - uses: ./.github/actions/postgres
-      - name: Testes (vitest, shard ${{ matrix.shard }}/6, dividido pelo tempo)
+      - name: Testes (vitest, shard ${{ matrix.shard }}/8, dividido pelo tempo)
         run: |
-          node scripts/ci/dividir-testes.mjs ${{ matrix.shard }} 6 > "$RUNNER_TEMP/arquivos.txt"
+          node scripts/ci/dividir-testes.mjs ${{ matrix.shard }} 8 > "$RUNNER_TEMP/arquivos.txt"
           echo "$(wc -l < "$RUNNER_TEMP/arquivos.txt") arquivos neste shard"
           mapfile -t ARQUIVOS < "$RUNNER_TEMP/arquivos.txt"
           npx vitest run "${ARQUIVOS[@]}"
@@ -109,6 +110,8 @@ jobs:
       # A checagem de tipos é a do job Typecheck (tsc no projeto inteiro), exigida pelo mesmo portão: o next build
       # não a repete (eram 3,7 min). O lint continua aqui. O heap vem do scripts/build.mjs (docs/build-memoria.md).
       FRIVO_BUILD_SEM_TIPOS: 1
+      # Sem o cache do webpack, como na Vercel: com ele a compilação chega a 11,5 GB; sem ele, 7,3 (docs/build-memoria.md)
+      FRIVO_BUILD_SEM_CACHE: 1
     steps:
       # Checkout com nova tentativa: o GitHub devolve 503 de vez em quando e o job caía sem rodar nada.
       - uses: actions/checkout@v4

@@ -14,6 +14,8 @@ import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { PontoPresenca } from "@/components/chat/situacao-tecnico";
 import { toast } from "@/components/ui/avisos";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
+import { avisarAgendaOcupada, useAgendaViva } from "@/components/calendario/usar-agenda-viva";
+import { deslocamentosApertados } from "@/lib/linha-do-tempo/despacho";
 import { instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
@@ -28,14 +30,16 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 const SEM_TECNICO = "__sem_tecnico__";
 const ALTURA_FAIXA = 34;
 const CHAVE_PREFS = "frivo:linha-do-tempo:prefs";
-const INTERVALO_ATUALIZAR_MS = 60_000;
 
-const AJUDA = "Uma linha por colaborador, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Ponto verde: app do colaborador aberto nos últimos 2 minutos. Clique para abrir a OS. Arraste para outro horário ou outro técnico: o sistema pede confirmação e confere a competência e o conflito de horário.";
+const AJUDA = "Uma linha por colaborador, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Ponto verde: app do colaborador aberto nos últimos 2 minutos. Clique para abrir a OS. Arraste para outro horário ou outro técnico: o sistema pede confirmação e confere a competência e o conflito de horário. O triângulo na barra é o deslocamento que não cabe no intervalo, pela distância em linha reta.";
 
 interface Props {
   dia: string;
   hoje: string;
   agoraIso: string;
+  /** A versão do dia (lib/calendario/versao-server) e o feriado nacional */
+  versao?: string;
+  feriado?: string | null;
   atividades: AtividadeDoDia[];
   tecnicos: TecnicoDaOperacao[];
   equipes: EquipeDaOperacao[];
@@ -65,13 +69,13 @@ function diaDaSemana(dia: string) {
  * OPERAÇÕES › LINHA DO TEMPO (padrão Field Control). Recebe o dia pronto do servidor; o filtro é na tela (nada é
  * buscado de novo), a data e o "Atualizar" buscam de novo. Técnico sem atividade também tem a linha dele.
  */
-export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipes, tiposOs, podeMover, podeCriar }: Props) {
+export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null, atividades, tecnicos, equipes, tiposOs, podeMover, podeCriar }: Props) {
   const router = useRouter();
   const [atualizando, iniciar] = useTransition();
   const [agora, setAgora] = useState(() => new Date(agoraIso));
   const [zoom, setZoom] = useState(0);
   const [arrastar, setArrastar] = useState(true);
-  const [periodico, setPeriodico] = useState(false);
+  const [periodico, setPeriodico] = useState(true);
   const [filtros, setFiltros] = useState<FiltrosAtividades>(SEM_FILTRO_ATIVIDADES);
   const [otimizador, setOtimizador] = useState(false);
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
@@ -94,12 +98,15 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
 
   const atualizar = useCallback(() => iniciar(() => { setAgora(new Date()); router.refresh(); }), [router]);
   useEffect(() => { setAgora(new Date(agoraIso)); }, [agoraIso]);
-  // O "agora" anda (a linha vermelha e a barra que ainda corre); com "Atualizar periodicamente", busca de novo
+  // O "agora" anda (a linha vermelha e a barra que ainda corre)
   useEffect(() => {
     const relogio = setInterval(() => setAgora(new Date()), 30_000);
-    const busca = periodico ? setInterval(() => { if (document.visibilityState === "visible") atualizar(); }, INTERVALO_ATUALIZAR_MS) : null;
-    return () => { clearInterval(relogio); if (busca) clearInterval(busca); };
-  }, [periodico, atualizar]);
+    return () => clearInterval(relogio);
+  }, []);
+  // "Atualizar periodicamente": pergunta a versão do dia e só busca de novo quando algo mudou, como na Agenda. Com uma barra
+  // na mão ou uma janela aberta, espera
+  useAgendaViva({ de: dia, ate: dia, versao, atualizar, ligada: periodico });
+  useEffect(() => { avisarAgendaOcupada(!!arrasto || !!pedido); return () => avisarAgendaOcupada(false); }, [arrasto, pedido]);
 
   const podeArrastar = podeMover && arrastar;
 
@@ -110,15 +117,19 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
   // As linhas: os técnicos (todos, com ou sem atividade) que passam no filtro de técnico e de equipe; a linha
   // "Sem técnico" só quando há atividade sem ninguém e nenhum desses dois filtros
   const linhas = useMemo(() => {
-    const lista: { id: string; nome: string; foto: string | null; contatoEm?: string | null }[] = tecnicos
+    const lista: { id: string; nome: string; foto: string | null; contatoEm?: string | null; ausencia?: string | null }[] = tecnicos
       .filter((t) => (!filtros.tecnico || t.id === filtros.tecnico) && (!filtros.equipe || t.equipeIds.includes(filtros.equipe)))
-      .map((t) => ({ id: t.id, nome: t.nome, foto: t.foto, contatoEm: t.contatoEm }));
+      .map((t) => ({ id: t.id, nome: t.nome, foto: t.foto, contatoEm: t.contatoEm, ausencia: t.ausencia }));
     const semNinguem = visiveis.some((a) => a.tecnicoIds.length === 0);
     if (semNinguem && !filtros.tecnico && !filtros.equipe) lista.unshift({ id: SEM_TECNICO, nome: "Sem colaborador", foto: null });
     return lista;
   }, [tecnicos, visiveis, filtros.tecnico, filtros.equipe]);
 
   const daLinha = useCallback((linha: string) => visiveis.filter((a) => (linha === SEM_TECNICO ? a.tecnicoIds.length === 0 : a.tecnicoIds.includes(linha))), [visiveis]);
+
+  // O deslocamento que não cabe entre uma visita e a próxima, por técnico
+  const apertados = useMemo(() => new Map(tecnicos.map((t) => [t.id, deslocamentosApertados(atividades.filter((a) => a.tecnicoIds.includes(t.id)), dia, agora)])), [tecnicos, atividades, dia, agora]);
+  const ausentes = useMemo(() => tecnicos.filter((t) => t.ausencia && atividades.some((a) => a.movel && a.tecnicoIds.includes(t.id))), [tecnicos, atividades]);
 
   // VO-12: o total do topo conta as atividades que aparecem em alguma linha (uma vez cada, mesmo com dois técnicos).
   // Antes contava só o filtro de tipo e de situação: com Técnico ou Equipe, a tela mostrava 2 e o total dizia 4
@@ -234,6 +245,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
           <Link href={`?dia=${somarDia(dia, 1)}`} aria-label="Próximo dia" title="Próximo dia" className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-seguinte><ChevronRight className="w-4 h-4" aria-hidden /></Link>
           <Link href={`?dia=${hoje}`} className="inline-flex items-center px-3 py-1 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50" data-hoje>Hoje</Link>
           <span className="hidden lg:inline text-sm text-ink-muted" data-dia-semana>{diaDaSemana(dia)}</span>
+          {feriado && <span className="rounded bg-atencao-claro px-2 py-0.5 text-xs font-medium text-atencao-texto" data-feriado>Feriado: {feriado}</span>}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <div className="flex items-center rounded-lg border border-surface-border" role="group" aria-label="Zoom">
@@ -271,6 +283,13 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
         <span className="ml-auto text-xs text-ink-muted" data-total-atividades>{naTela.length} {naTela.length === 1 ? "atividade" : "atividades"} em {dataBR(dia)}</span>
       </div>
 
+      {ausentes.length > 0 && (
+        <div className="px-3 sm:px-4 py-2 border-b border-surface-border bg-atencao-claro text-sm text-atencao-texto flex flex-wrap items-center gap-x-3 gap-y-1" role="status" data-ausentes>
+          <span className="inline-flex items-center gap-2"><TriangleAlert className="w-4 h-4 shrink-0" aria-hidden />Ausentes com visita no dia:</span>
+          {ausentes.map((t) => <span key={t.id} className="font-semibold" data-ausente={t.id}>{t.nome} ({t.ausencia})</span>)}
+        </div>
+      )}
+
       {/* A grade: a coluna dos técnicos fica parada; as horas rolam de lado com zoom */}
       <div className="overflow-x-auto overscroll-x-contain" data-grade>
         <div className="grid grid-cols-[9rem_minmax(0,1fr)] sm:grid-cols-[13rem_minmax(0,1fr)] min-w-[48rem] lg:min-w-full" style={{ width: `${NIVEIS_ZOOM[zoom] * 100}%` }}
@@ -303,13 +322,14 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
                   {l.id === SEM_TECNICO
                     ? <span className="w-7 h-7 rounded-full border border-dashed border-ink-subtle shrink-0" aria-hidden />
                     : (
-                      <span className="relative shrink-0">
+                      <span className="relative shrink-0 hidden sm:block">
                         <AvatarTecnico nome={l.nome} fotoUrl={l.foto} size={28} />
                         <PontoPresenca estado={{ contatoEm: l.contatoEm ?? null }} agora={agora} />
                       </span>
                     )}
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 break-words text-sm leading-tight text-ink" title={l.nome} data-nome-tecnico>{l.nome}</span>
+                    {l.ausencia && <span className="block text-[11px] leading-tight font-medium text-atencao-texto first-letter:uppercase" data-ausencia>{l.ausencia}</span>}
                     {semHora.length > 0 && (
                       <span className="flex flex-wrap gap-1 mt-0.5" data-sem-horario>
                         {semHora.map((a) => (
@@ -325,7 +345,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
                   </span>
                   {podeCriar && (
                     <Link href={novaOs(l.id)} aria-label={`Nova OS para ${l.nome}`} title={`Nova OS para ${l.nome}`}
-                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded hover:bg-surface-alt text-ink-muted" data-nova-os-tecnico={l.id}>
+                      className="hidden sm:block opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded hover:bg-surface-alt text-ink-muted" data-nova-os-tecnico={l.id}>
                       <Plus className="w-4 h-4" aria-hidden />
                     </Link>
                   )}
@@ -336,6 +356,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
                   {comHora.map(({ a, i }) => {
                     const top = 5 + (faixaDe.get(a.id) ?? 0) * ALTURA_FAIXA;
                     const desloc = intervaloDoDeslocamento(a, dia, agora);
+                    const aperto = apertados.get(l.id)?.get(a.id);
                     const arrastandoEsta = arrasto?.movendo && arrasto.atividade.id === a.id && arrasto.de === l.id;
                     return (
                       <div key={a.id}>
@@ -347,12 +368,12 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
                           className={cn("absolute h-7 rounded px-1.5 text-xs font-medium text-left truncate shadow-sm touch-none z-[2] focus-visible:ring-2 focus-visible:ring-acento",
                             podeArrastar && a.movel ? "cursor-grab" : "cursor-pointer", arrastandoEsta && "opacity-40", a.situacao === "CANCELADA" && "line-through")}
                           style={{ left: pct(i.ini), width: `max(${larg(i)}, 1.75rem)`, top, ...estiloSituacao(a.situacao) }}
-                          title={`${rotuloDaOs(a.numero)} · ${a.cliente}\n${a.titulo}${a.tipoOs ? ` · ${a.tipoOs.nome}` : ""}\n${ROTULO_SITUACAO[a.situacao]} · ${horaDe(Math.round(i.ini))}–${horaDe(Math.round(i.fim))}`}
-                          aria-label={`${rotuloDaOs(a.numero)}, ${a.cliente}, ${ROTULO_SITUACAO[a.situacao]}, ${horaDe(Math.round(i.ini))}`}
+                          title={`${rotuloDaOs(a.numero)} · ${a.cliente}\n${a.titulo}${a.tipoOs ? ` · ${a.tipoOs.nome}` : ""}\n${ROTULO_SITUACAO[a.situacao]} · ${horaDe(Math.round(i.ini))}–${horaDe(Math.round(i.fim))}${aperto ? `\n${textoDoAperto(aperto)}` : ""}`}
+                          aria-label={`${rotuloDaOs(a.numero)}, ${a.cliente}, ${ROTULO_SITUACAO[a.situacao]}, ${horaDe(Math.round(i.ini))}${aperto ? `, ${textoDoAperto(aperto)}` : ""}`}
                           data-atividade={a.id} data-situacao={a.situacao} data-movel={a.movel ? "" : undefined}
                           onPointerDown={(e) => aoApertar(e, a, l.id, i.ini)}
                           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); router.push(`/ordens/${a.osId}`); } }}>
-                          {a.cliente}
+                          {aperto && <TriangleAlert className="mr-1 inline w-3 h-3 align-[-1px]" aria-hidden data-aperto={a.id} />}{a.cliente}
                         </button>
                       </div>
                     );
@@ -394,6 +415,12 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
             {pedido.para !== pedido.de && pedido.atividade.tipoOs && (
               <p className="text-xs text-ink-muted">A competência em {pedido.atividade.tipoOs.nome} é conferida ao mover.</p>
             )}
+            {tecnicos.find((t) => t.id === pedido.para)?.ausencia && pedido.para !== pedido.de && (
+              <p className="flex items-start gap-2 rounded-lg bg-atencao-claro text-atencao-texto px-3 py-2" data-para-ausente>
+                <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+                <span>{nomeDaLinha(pedido.para)} está ausente no dia ({tecnicos.find((t) => t.id === pedido.para)?.ausencia}).</span>
+              </p>
+            )}
             {pedido.conflitos.length > 0 && (
               <p className="flex items-start gap-2 rounded-lg bg-atencao-claro text-atencao-texto px-3 py-2" data-conflito>
                 <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
@@ -414,3 +441,4 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
   );
 }
 
+const textoDoAperto = (a: { precisa: number; tem: number }) => `Deslocamento estimado de ${a.precisa} min; o intervalo é de ${a.tem} min`;

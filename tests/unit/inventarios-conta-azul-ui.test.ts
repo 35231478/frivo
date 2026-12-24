@@ -84,6 +84,7 @@ describe("a lista de Inventários", () => {
     expect($("[data-novo-inventario]")?.closest("a")?.getAttribute("href") ?? $("[data-novo-inventario]")?.getAttribute("href")).toBe("/estoque/contagens/nova");
     expect($$("a[href='/estoque/contagens/nova?via=planilha']").length).toBeGreaterThan(0);
     expect(document.body.textContent).toMatch(/Concluídos.*Em andamento.*Todos/);
+    expect(document.body.textContent).toContain("Período de criação");
     const colunas = $$("thead th").map(texto);
     for (const c of ["Data do inventário", "Data de conclusão", "Descrição", "Situação"]) expect(colunas.some((x) => x.includes(c)), c).toBe(true);
     expect(texto($('tr[data-contagem="1"] [data-conclusao]'))).toBe("21/12/2026");
@@ -92,14 +93,15 @@ describe("a lista de Inventários", () => {
     expect(texto($('tr[data-contagem="2"] [data-situacao]'))).toBe("Em andamento");
   });
 
-  it("menu Ações: o concluído tem resumo e planilha; o aberto sem nada contado se exclui; o contado se cancela com o motivo", async () => {
+  it("menu Ações: Visualizar e Excluir em todos; o Excluir só vale no aberto sem nada contado; o contado se cancela com o motivo", async () => {
     await lista([linha("1", "APROVADA", { contados: 3 }), linha("2", "ABERTA"), linha("3", "ABERTA", { contados: 1, minha: true })]);
-    expect(await menuDa("1")).toEqual(["Ver resumo", "Exportar planilha"]);
+    expect(await menuDa("1")).toEqual(["Visualizar", "Ver resumo", "Exportar planilha", "Excluir"]);
+    expect($('[data-item="excluir"]')?.getAttribute("data-desabilitado")).toBe("");
     await clicar(document.body);
     expect(await menuDa("2")).toEqual(["Visualizar", "Exportar planilha", "Trocar quem conta", "Excluir"]);
-    await clicar($('[data-item="excluir"]'));
+    await clicar($$('[data-item="excluir"]').at(-1)!);
     expect(pedidos.at(-1)).toMatchObject({ url: "/api/estoque/contagens/2", metodo: "DELETE" });
-    expect(await menuDa("3")).toEqual(["Continuar", "Ver resumo", "Exportar planilha", "Trocar quem conta", "Cancelar inventário"]);
+    expect(await menuDa("3")).toEqual(["Continuar", "Visualizar", "Exportar planilha", "Trocar quem conta", "Cancelar inventário", "Excluir"]);
     await clicar($('[data-item="cancelar"]'));
     expect($("[data-form-cancelar-contagem]")).toBeTruthy();
   });

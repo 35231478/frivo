@@ -6,10 +6,10 @@ import { EditorModeloPrazo } from "@/components/cadastros/editores/editor-modelo
 import { plural } from "@/lib/texto/plural";
 
 /** Modelos de etapas com prazo no padrão: inativar/reativar, impacto (etapas em andamento nas OS). */
-export function ModelosPrazoTela() {
+export function ModelosPrazoTela({ titulo, voltar }: { titulo?: string; voltar?: string }) {
   return (
     <CadastroPadrao
-      entidade="modelos-prazo"
+      entidade="modelos-prazo" titulo={titulo} voltar={voltar}
       Editor={EditorModeloPrazo}
       ajuda="Etapas com responsável e prazo (ex.: cotar a peça, comprar, receber), usadas em “Adicionar etapas” na OS. Inativar retira o modelo das novas seleções; as etapas em andamento continuam."
       celula={(col, m) => {

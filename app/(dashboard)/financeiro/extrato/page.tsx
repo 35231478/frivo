@@ -5,7 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { hojeBR, periodoTela } from "@/lib/periodo";
 import { lerPaginacao, paginaValida } from "@/lib/listagem";
-import { extratoDaEmpresa, filtrosDaTela } from "@/lib/financeiro/extrato-server";
+import { extratoDaEmpresa, filtrosDaTela, marcarLinhas } from "@/lib/financeiro/extrato-server";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { ExtratoView } from "@/components/financeiro/extrato-view";
@@ -26,7 +26,7 @@ export default async function ExtratoPage({ searchParams }: { searchParams: Prom
 
   const agora = new Date();
   const [e, saldos, categorias, centros] = await Promise.all([
-    extratoDaEmpresa(empresaId, sp, agora, undefined, { semFolha: semFolhaPara(u) }),
+    extratoDaEmpresa(empresaId, sp, agora, undefined, { semFolha: semFolhaPara(u), marcasDepois: true }),
     saldosDaEmpresa(empresaId, agora),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
@@ -35,8 +35,8 @@ export default async function ExtratoPage({ searchParams }: { searchParams: Prom
   const total = e.visiveis.length;
   const pagina = paginaValida(pedida, porPagina, total);
   const linhas = e.visiveis.slice((pagina - 1) * porPagina, pagina * porPagina);
-  // Origem, Recorrência e Forma de pagamento (colunas do CA): só das linhas da página
-  await marcarDadosDoLancamento(empresaId, linhas);
+  // Origem, Recorrência e Forma de pagamento (colunas do CA), parcela, conciliação, comprovante e rateio: só das linhas da página
+  await Promise.all([marcarDadosDoLancamento(empresaId, linhas), e.marcadas ? undefined : marcarLinhas(empresaId, linhas, e.filtros)]);
 
   return (
     <ExtratoView

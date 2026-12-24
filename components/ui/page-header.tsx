@@ -25,7 +25,7 @@ export function PageHeader({ title, description, dica, backHref, actions, acaoCu
           href={backHref}
           aria-label="Voltar"
           data-voltar
-          className="mt-1 p-2 rounded-lg text-ink-muted hover:text-acento hover:bg-white transition-colors"
+          className="alvo-44 mt-1 p-2 rounded-lg text-ink-muted hover:text-acento hover:bg-white transition-colors"
         >
           <ChevronLeft className="w-5 h-5" />
         </Link>

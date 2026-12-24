@@ -21,7 +21,7 @@ const corpoSchema = z.object({
  * hora (o app diz "Sem sinal" e não grava nada sem ela).
  */
 export async function POST(req: NextRequest, { params }: Params) {
-  const guard = await exigirAlgumaPermissao([["equipamentos", "editar"], ["equipamentos", "criar"]]);
+  const guard = await exigirAlgumaPermissao([["equipamentos", "editar"], ["equipamentos", "criar"]], { noCampo: true });
   if (guard.erro) return guard.resposta;
   const { session } = guard;
   const empresaId = session.user.empresaId;

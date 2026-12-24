@@ -165,7 +165,7 @@ describe("o ⓘ e o vocabulário", () => {
       // a tela do emitente e a central de notas moram no componente; o resto, na própria página
       const junto: Record<string, string> = { [FISCAL]: "components/config/telas/dados-fiscais.tsx", [NOTAS]: CENTRAL };
       const src = ler(arq) + (junto[arq] ? ler(junto[arq]) : "");
-      expect(src, arq).toMatch(/<Dica |dica[=:]|dica=\{/);
+      expect(src, arq).toMatch(/<Dica |dica[=:]|dica=\{|ajuda=/);
     }
   });
 
@@ -196,10 +196,20 @@ describe("folha e NFS-e são razão: nada se apaga", () => {
       const src = ler(arq);
       // A nota com falha (rejeitada ou interrompida) nunca foi emitida: o "Excluir nota com falha" (#1317) é a exceção
       expect(src, arq).not.toMatch(/\bExcluir (foto|fechamento|folha|lançamento|nota(?! com falha))\b/i);
-      // Na central, o único DELETE é o do rascunho da fatura em aberto (texto e e-mails guardados, sem nota emitida)
-      const semDescartar = arq === CENTRAL ? src.replace('fetch(`/api/fiscal/notas/rascunho?medicaoId=${encodeURIComponent(n.medicaoId!)}`, { method: "DELETE" })', "") : src;
-      expect(semDescartar, arq).not.toMatch(/method: "DELETE"/);
+      // Na central, os únicos DELETE são os da fatura em aberto, sem nota emitida: descartar o rascunho e excluir a pronta para envio
+      const semAberta = arq === CENTRAL
+        ? ["rascunho", "pronta"].reduce((t, rota) => t.replace(`fetch(\`/api/fiscal/notas/${rota}?medicaoId=\${encodeURIComponent(n.medicaoId!)}\`, { method: "DELETE" })`, ""), src)
+        : src;
+      expect(semAberta, arq).not.toMatch(/method: "DELETE"/);
     }
+  });
+
+  it("excluir a nota pronta para envio só marca a fatura em aberto: nenhuma nota é apagada", () => {
+    const src = ler("lib/nfse/excluir-pronta-server.ts");
+    expect(src).not.toMatch(/\.(delete|deleteMany)\(|DELETE FROM/i);
+    expect(src).not.toMatch(/notaFiscal\.(update|updateMany|upsert)\(/);
+    // A fatura já enviada ou com nota fica de fora: só a em aberto é achada (a rota responde 409)
+    expect(src).toContain("...whereFaturaEmAberto(empresaId)");
   });
 
   it("na tela da nota, o único DELETE é o da nota com falha (a rota recusa a emitida)", () => {

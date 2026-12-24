@@ -21,7 +21,7 @@ type Params = { params: Promise<{ atividadeId: string }> };
  *  - …de OUTRO cliente: só entra na contagem `outrosClientes` — nome de cliente/unidade nunca sai.
  */
 export async function GET(req: NextRequest, { params }: Params) {
-  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]]);
+  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]], { noCampo: true });
   if (guard.erro) return guard.resposta;
   const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
   if (semApp) return semApp;

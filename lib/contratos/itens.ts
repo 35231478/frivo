@@ -9,7 +9,7 @@
  * Puro (sem banco): a tela, a rota e a medição usam as mesmas contas.
  */
 import { round2, totalDoUnitario, valorDesconto } from "@/lib/orcamentos/calculo";
-import { passoCobranca, rotuloReferencia } from "@/lib/financeiro/contrato-previsao";
+import { passoCobranca, rotuloReferencia, type Repeticao } from "@/lib/financeiro/contrato-previsao";
 
 export type TipoDescontoContrato = "VALOR" | "PERCENTUAL";
 export type ItemContrato = { servicoId: string | null; descricao: string; quantidade: number; valorUnitario: number };
@@ -61,7 +61,7 @@ export function problemaDosItens(itens: readonly ItemContrato[], d: DescontoCont
  * com o valor e o serviço da nota do contrato e o texto de sempre ("Contrato N — mensalidade|cobrança").
  */
 export function itensDaCobranca(c: {
-  numero: string; valorMensal: unknown; servicoId?: string | null; periodicidade?: string | null;
+  numero: string; valorMensal: unknown; servicoId?: string | null; periodicidade?: string | null; intervaloMeses?: number | null;
   itens?: readonly { servicoId: string | null; descricao: string; quantidade: unknown; valorUnitario: unknown }[] | null;
 }): ItemContrato[] {
   if (c.itens?.length) {
@@ -69,19 +69,19 @@ export function itensDaCobranca(c: {
   }
   const valor = num(c.valorMensal);
   if (valor <= 0) return [];
-  return [{ servicoId: c.servicoId ?? null, descricao: descricaoItemUnico(c.numero, c.periodicidade), quantidade: 1, valorUnitario: valor }];
+  return [{ servicoId: c.servicoId ?? null, descricao: descricaoItemUnico(c.numero, c), quantidade: 1, valorUnitario: valor }];
 }
 
 /** O texto do item único (contrato de antes): o mesmo que a cobrança já levava */
-export const descricaoItemUnico = (numero: string, periodicidade?: string | null) =>
-  `Contrato ${numero} — ${passoCobranca(periodicidade) > 1 ? "cobrança" : "mensalidade"}`;
+export const descricaoItemUnico = (numero: string, repeticao?: Repeticao | string | null) =>
+  `Contrato ${numero} — ${passoCobranca(repeticao) > 1 ? "cobrança" : "mensalidade"}`;
 
 /**
  * A descrição da linha na medição (e na nota): a do item; a cada N meses ou com "Período anterior", seguida da
  * referência ("… Ref. jan–mar/2026"). No item único é exatamente o texto de antes (descricaoItemContrato).
  */
-export function descricaoDaLinha(c: { periodicidade?: string | null; nfseReferencia?: string | null }, descricao: string, ano: number, mes: number): string {
-  const passo = passoCobranca(c.periodicidade);
+export function descricaoDaLinha(c: Repeticao & { nfseReferencia?: string | null }, descricao: string, ano: number, mes: number): string {
+  const passo = passoCobranca(c);
   if (passo <= 1 && c.nfseReferencia !== "ANTERIOR") return descricao;
   return `${descricao} Ref. ${rotuloReferencia(ano, mes, passo, c.nfseReferencia)}`;
 }
@@ -128,7 +128,7 @@ export function mensalidadePrevista(itens: readonly ItemContrato[], d: DescontoC
 }
 
 export type ContratoDaFatura = {
-  id: string; numero: string; periodicidade?: string | null; nfseReferencia?: string | null; valorMensal: unknown; servicoId?: string | null;
+  id: string; numero: string; periodicidade?: string | null; intervaloMeses?: number | null; nfseReferencia?: string | null; valorMensal: unknown; servicoId?: string | null;
   descontoTipo: TipoDescontoContrato | null; desconto: unknown;
   itens: readonly { servicoId: string | null; descricao: string; quantidade: unknown; valorUnitario: unknown }[];
 };

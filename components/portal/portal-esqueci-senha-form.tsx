@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2, MailCheck, Send } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
@@ -8,6 +8,7 @@ import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { Input } from "@/components/ui/input";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { validarFormato } from "@/lib/forms/erros";
+import { CHAVE_EMAIL_DA_ENTRADA } from "@/lib/portal/senha-provisoria";
 
 /** "Esqueci minha senha" do portal: a resposta é sempre a mesma (não revela se o e-mail tem acesso). */
 export function PortalEsqueciSenhaForm() {
@@ -17,6 +18,11 @@ export function PortalEsqueciSenhaForm() {
   const erros = useErrosDoFormulario();
   const [mensagem, setMensagem] = useState("");
 
+  // O e-mail digitado na entrada vem junto (guardado só nesta aba)
+  useEffect(() => {
+    try { const e = sessionStorage.getItem(CHAVE_EMAIL_DA_ENTRADA); if (e) setEmail((atual) => atual || e); } catch { /* sem armazenamento */ }
+  }, []);
+
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     if (!erros.validar(email.trim() && !validarFormato("email", email) ? {} : { email: "Informe um e-mail válido." })) return;
@@ -25,6 +31,7 @@ export function PortalEsqueciSenhaForm() {
       const r = await fetch("/api/portal/esqueci-senha", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim() }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível enviar agora. Tente de novo."); return; }
+      try { sessionStorage.setItem(CHAVE_EMAIL_DA_ENTRADA, email.trim()); } catch { /* sem armazenamento */ }
       setMensagem(d.mensagem);
     } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setEnviando(false); }
   }

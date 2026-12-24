@@ -5,13 +5,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, RotateCcw, Trash2, X } from "lucide-react";
+import { GripVertical, PaintBucket, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
-import { confirmar, toast } from "@/components/ui/avisos";
-import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { API_PERSONALIZADOS, SalvarPersonalizado, SEM_CONEXAO } from "@/components/financeiro/relatorios-personalizados";
-import { MSG_PERSONALIZADO, urlParaSalvar, type PersonalizadoAberto } from "@/lib/financeiro/relatorios-personalizados";
+import { AcoesEdicao } from "@/components/relatorios/acoes-edicao";
+import { FormatarColunas } from "@/components/relatorios/formatar-colunas";
+import type { PersonalizadoAberto } from "@/lib/financeiro/relatorios-personalizados";
 import { MAX_COLUNAS, MAX_NIVEIS, ajustarReceita, ehGrupo, ehMedida, receitaParaUrl, type Campo, type Receita } from "@/lib/relatorios/montador";
 
 const SELECT = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink max-w-full";
@@ -74,20 +73,21 @@ function Campos({ id, titulo, ajuda, escolhidos, disponiveis, max, fixo, aoMudar
 const GRAFICOS = [["", "Sem gráfico"], ["barras", "Barras"], ["linhas", "Linhas"]] as const;
 
 /**
- * A edição do relatório (diferenças do Conta Azul, linhas 180 e 181): as linhas, as colunas, os totais e o gráfico. Cada
+ * A edição do relatório (diferenças do Conta Azul, linhas 180 e 181): as linhas, as colunas, os totais, o gráfico e o formato dos números. Cada
  * mudança vai para o endereço e a tabela embaixo já mostra o resultado; Salvar guarda na aba Personalizados.
  */
 export function EditorRelatorio({ campos, receita, padrao, personalizado, nome }: {
   campos: Campo[]; receita: Receita; padrao: Receita; personalizado: PersonalizadoAberto | null; nome: string;
 }) {
   const router = useRouter(), caminho = usePathname(), sp = useSearchParams();
-  const { somenteLeitura } = usePermissoes();
   const [mudando, comecar] = useTransition();
-  const [salvando, setSalvando] = useState(false);
+  const [formatando, setFormatando] = useState(!!receita.formato);
   const porId = new Map(campos.map((c) => [c.id, c]));
   const dos = (ids: string[]) => ids.map((id) => porId.get(id)).filter((c): c is Campo => !!c);
   const grupos = campos.filter(ehGrupo), medidas = campos.filter(ehMedida);
   const agrupado = receita.linhas.length > 0;
+  // Uma coluna por mês: só a primeira medida aparece
+  const formataveis = dos(receita.colunas).filter(ehMedida).slice(0, receita.colunaPor ? 1 : undefined);
   const naColuna = agrupado && !receita.detalhe ? medidas : campos;
 
   const ir = (m: Record<string, string | null>) => {
@@ -97,31 +97,6 @@ export function EditorRelatorio({ campos, receita, padrao, personalizado, nome }
     comecar(() => router.replace(`${caminho}?${q.toString()}`, { scroll: false }));
   };
   const mudar = (r: Partial<Receita>) => ir(receitaParaUrl(ajustarReceita(campos, { ...receita, ...r }, padrao), padrao));
-  const podeGravar = !somenteLeitura && !!personalizado?.podeAlterar;
-
-  async function salvar() {
-    if (!personalizado) return;
-    setSalvando(true);
-    try {
-      const url = urlParaSalvar(window.location.pathname, window.location.search, personalizado.periodoAtual);
-      const r = await fetch(`${API_PERSONALIZADOS}/${personalizado.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, periodoAtual: personalizado.periodoAtual }) });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
-      toast("Relatório salvo.");
-      ir({ editar: null });
-    } catch { toast(SEM_CONEXAO, "erro"); } finally { setSalvando(false); }
-  }
-  async function excluir() {
-    if (!personalizado || !(await confirmar({ titulo: "Excluir relatório personalizado", mensagem: MSG_PERSONALIZADO.excluirPergunta, confirmarTexto: "Excluir", perigo: true }))) return;
-    try {
-      const r = await fetch(`${API_PERSONALIZADOS}/${personalizado.id}`, { method: "DELETE" });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
-      toast(MSG_PERSONALIZADO.excluido);
-      router.push("/financeiro/relatorios?aba=personalizados");
-    } catch { toast(SEM_CONEXAO, "erro"); }
-  }
-
   return (
     <section className={cn("card px-4 py-3 space-y-4 print:hidden", mudando && "opacity-70")} aria-label="Editar relatório" aria-busy={mudando || undefined} data-editor-relatorio>
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -130,13 +105,10 @@ export function EditorRelatorio({ campos, receita, padrao, personalizado, nome }
           <button type="button" className="btn-secondary text-sm inline-flex items-center gap-1.5" onClick={() => ir(Object.fromEntries(Object.keys(receitaParaUrl(padrao, padrao)).map((k) => [k, null])))} data-restaurar-campos>
             <RotateCcw className="w-4 h-4" aria-hidden /> Restaurar campos
           </button>
-          {podeGravar && (
-            <button type="button" className="btn-secondary text-sm inline-flex items-center gap-1.5 text-atrasado" onClick={() => void excluir()} data-excluir-aberto><Trash2 className="w-4 h-4" aria-hidden /> Excluir</button>
-          )}
-          <button type="button" className="btn-secondary text-sm" onClick={() => ir({ editar: null })} data-fechar-edicao>Fechar edição</button>
-          {podeGravar
-            ? <button type="button" className="btn-primary text-sm" disabled={salvando} onClick={() => void salvar()} data-salvar-aberto>{salvando ? "Salvando…" : "Salvar"}</button>
-            : <SalvarPersonalizado nome={personalizado?.nome ?? nome} rotulo="Salvar" principal aoSalvar={(id) => ir({ personalizado: id, editar: null })} />}
+          <button type="button" className={cn("btn-secondary text-sm inline-flex items-center gap-1.5", formatando && "bg-surface-alt")} aria-expanded={formatando} disabled={!formataveis.length} onClick={() => setFormatando((v) => !v)} data-formatar>
+            <PaintBucket className="w-4 h-4" aria-hidden /> Formatar
+          </button>
+          <AcoesEdicao personalizado={personalizado} nome={nome} aoFechar={() => ir({ editar: null })} aoSalvar={(id) => ir({ editar: null, ...(id && { personalizado: id }) })} />
         </div>
       </div>
       <Campos id="linhas" titulo="Linhas" ajuda="Os campos que agrupam, do nível de fora para o de dentro. Sem nenhum, a tabela mostra um registro por linha." max={MAX_NIVEIS}
@@ -164,6 +136,7 @@ export function EditorRelatorio({ campos, receita, padrao, personalizado, nome }
           <input type="checkbox" checked={receita.detalhe} disabled={!agrupado || !!receita.colunaPor} onChange={(e) => mudar({ detalhe: e.target.checked })} data-detalhe-editor /> Abrir cada registro
         </label>
       </div>
+      {formatando && formataveis.length > 0 && <FormatarColunas medidas={formataveis} formatos={receita.formato} aoMudar={(formato) => mudar({ formato })} />}
     </section>
   );
 }

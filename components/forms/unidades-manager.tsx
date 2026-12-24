@@ -32,6 +32,7 @@ import { confirmar } from "@/components/ui/avisos";
 import { MODOS_PEDIDO, ROTULO_HERDA, ROTULO_MODO_PEDIDO } from "@/lib/pedido-cliente/regra";
 import { cn, comparaNatural } from "@/lib/utils";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const CAMPOS_ENDERECO_UNIDADE = { logradouro: "logradouro", bairro: "bairro", cidade: "cidade", estado: "estado" } as const;
 
@@ -126,7 +127,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   const [editando, setEditando] = useState<string | "novo" | null>(null);
   const [form, setForm] = useState<UnidadeFormData>(emptyForm);
   const [erro, setErro] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const [empresaCoords, setEmpresaCoords] = useState<EmpresaCoords>({ latitude: null, longitude: null });
 
   // O formulário único abre preenchido uma vez, com o local (ou o novo) de quando a ficha abriu
@@ -259,7 +260,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
 
   async function salvar() {
     if (!form.nome.trim()) { setErro("Nome do local é obrigatório."); return; }
-    setSalvando(true); setErro("");
+    if (!comecar()) return;
+    setErro("");
     const payload = { ...form, clienteId };
     try {
       if (editando === "novo") {
@@ -270,7 +272,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível criar o local. Tente de novo."); return; }
         const nova = await res.json();
         setUnidades((prev) => [...prev, nova]);
-        if (unico) { marcarFormularioSalvo(); aoSalvarUnico?.(nova); return; }
+        if (unico) { vaiSair(); aoSalvarUnico?.(nova); return; }
       } else {
         // PJ4.2 (decisão 12): o local Principal mudou de endereço e o cliente tinha o de antes: pergunta (só com o "sim")
         const antes = unidades.find((u) => u.id === editando);
@@ -287,7 +289,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         if (unico) { marcarFormularioSalvo(); toast("Local salvo."); aoSalvarUnico?.(atualizada); return; }
       }
       setEditando(null);
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { terminar(); }
   }
 
   async function marcarPrincipal(id: string) {
@@ -457,7 +459,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 flex-wrap text-sm font-semibold text-ink">
                     <MapPin className="w-4 h-4 text-ink-muted shrink-0" aria-hidden />
-                    <span data-endereco-nome>{u.nome}</span>
+                    <span className="min-w-0" data-endereco-nome>{u.nome}</span>
                     {u.principal && <span className="text-[10px] font-semibold uppercase tracking-wider text-acento bg-acento-claro rounded px-1.5 py-0.5" title="Local responsável pelo contrato" data-endereco-principal>Principal</span>}
                     {dist && <span className="inline-flex items-center gap-0.5 text-[11px] font-normal text-ink-muted"><Navigation className="w-3 h-3" aria-hidden /> {dist}</span>}
                   </p>

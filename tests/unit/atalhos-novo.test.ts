@@ -84,7 +84,7 @@ describe("atalhos do Novo", () => {
   it("cada item abre o cadastro dele, já em branco", () => {
     expect(HREF_NOVO).toMatchObject({
       produto: "/configuracoes?aba=operacao&secao=produtos&novo=1", servico: expect.stringMatching(/secao=servicos&novo=1$/),
-      compra: "/compras/pedidos/novo", fornecedor: "/clientes/novo?perfil=fornecedor",
+      compra: "/compras/pedidos/novo?movimento=COMPRA", fornecedor: "/clientes/novo?perfil=fornecedor",
     });
   });
 

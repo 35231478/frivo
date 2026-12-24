@@ -77,7 +77,7 @@ describe("despesas do veículo na ficha", () => {
     await abrir({ geraConta: true, diasAviso: 45, contasDespesa: { cp1: { numero: "CP-2026-0007", status: "PENDENTE" } } });
     const [ipva, cnh] = $$("[data-documento-veiculo]");
     expect(ipva.getAttribute("data-documento-veiculo")).toBe("IPVA");
-    expect($<HTMLInputElement>("[data-valor-despesa]", ipva)?.value).toBe("1234.56");
+    expect($<HTMLInputElement>("[data-valor-despesa]", ipva)?.value).toBe("1.234,56");
     expect($("[data-valor-despesa]", cnh)).toBeNull();
     const link = $<HTMLAnchorElement>("[data-conta-despesa]", ipva);
     expect(txt(link)).toBe("Conta a pagar CP-2026-0007");

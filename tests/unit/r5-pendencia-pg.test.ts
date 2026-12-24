@@ -206,7 +206,7 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     await concluir(vistoria.os, vistoria.at);
     const p = await pendencia(vistoria.os);
     expect(p).toMatchObject({ empresaId: "e1", origem: "CONCLUSAO", situacao: "ABERTA", atividadeId: null });
-    expect(p.prazoEm.toISOString()).toBe(fimDoDiaUtil(p.criadoEm, 2).toISOString());
+    expect(p.prazoEm.toISOString()).toBe(fimDoDiaUtil(p.criadoEm, 2, await (await import("@/lib/atendimento/prazo-server")).jornadaDaEmpresa(prisma, "e1")).toISOString());
     // e-mail: a gestora (ADMIN) e a vendedora (Orçamentos › Criar); nunca quem só vê OS, o técnico, o inativo ou a outra empresa
     expect(h.emails.map((e) => e.para).sort()).toEqual(["ana@x.test", "bia@x.test"]);
     expect(h.emails[0].assunto).toBe(`Orçamento a fazer: ${rotuloDaOs(vistoria.numero)} · Hospital Santa Luzia`);
@@ -388,7 +388,7 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
 
   it("a rotina diária: o aviso de vencida sai uma vez só (quem faz orçamento); a rota exige o segredo", async () => {
     h.emails = [];
-    const depois = new Date(Date.now() + 5 * 86_400_000);
+    const depois = new Date(Date.now() + 10 * 86_400_000); // 2 dias úteis com fim de semana e feriado no meio passam de 5 dias corridos
     const r1 = await srv.processarAvisosPendencias(depois);
     expect(r1.vencidas).toBe(1); // só a do técnico continua aberta
     expect(h.emails.map((e) => e.para).sort()).toEqual(["ana@x.test", "bia@x.test"]);
@@ -449,7 +449,7 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     const agora = new Date("2027-04-15T13:00:00Z"); // quinta, 10h
     const p = await srv.pendenciaAoConcluir(m.os, "e1", agora);
     expect(p).toMatchObject({ origem: "CONCLUSAO" });
-    expect(p!.prazoEm.toISOString()).toBe("2027-04-22T21:00:00.000Z"); // 5 dias úteis: quinta seguinte, 18h
+    expect(p!.prazoEm.toISOString()).toBe("2027-04-23T21:00:00.000Z"); // 5 dias úteis: sexta seguinte, 18h (21/04 é feriado nacional)
     expect((await chamar("tipos-os/[id]", "PUT", { id: "tManut" }, { pedirOrcamento: "false" })).status).toBe(200);
     expect((await prisma.tipoOs.findUnique({ where: { id: "tManut" } })).pedirOrcamento).toBe(false);
     // editar outro campo do tipo não mexe na escolha (a coluna vazia dos tipos antigos segue vazia = Não)

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FileSignature } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 
-const AJUDA = "Abre o contrato novo com o cliente, o local, a descrição e o valor deste orçamento, para conferir e salvar.";
+const AJUDA = "Abre o contrato novo com o cliente, o local, a descrição e o valor deste orçamento, para conferir e salvar. Já faturado, os itens e o valor mensal ficam em branco.";
 
 /**
  * OR-07: o orçamento comum aprovado vira contrato, já preenchido. O botão leva ao contrato novo com ?orcamentoId=;

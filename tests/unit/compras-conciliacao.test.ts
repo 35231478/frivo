@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  avaliarPedido, casarItens, faltaNoItem, LIMIAR_SUGESTAO, notaDepoisDoPedido, palavras, semelhanca, statusPorCobertura,
+  avaliarPedido, casarItens, divergenciasDaNota, faltaNoItem, LIMIAR_SUGESTAO, notaDepoisDoPedido, palavras, produtoParecido, semelhanca, statusPorCobertura,
   statusSemNota, sugerirPedidos, textoVinculo, valorRealDoItem, type ItemNotaConc, type ItemPedidoConc, type NotaConc, type PedidoConc,
 } from "@/lib/compras/conciliacao";
 
@@ -40,6 +40,42 @@ describe("semelhança da descrição", () => {
   });
 });
 
+describe("produto parecido no cadastro (item da nota sem vínculo)", () => {
+  const P = [{ id: "c35", nome: "Capacitor 35 uF" }, { id: "c45", nome: "Capacitor 45 uF" }, { id: "tubo", nome: "Tubo de cobre 1/4", gtin: "7890000000017" }];
+  it("o número colado na unidade é a mesma palavra: 35UF = 35 uF", () => {
+    expect(palavras("CAPACITOR 35UF 440V")).toEqual(["capacitor", "35", "uf", "440"]);
+    expect(semelhanca("GAS R-410A", "Gás R410A")).toBe(1);
+  });
+  it("acha o parecido, nunca o de outra medida; empate e nada parecido não sugerem; o código de barras decide", () => {
+    expect(produtoParecido({ descricao: "CAPACITOR PERM 35UF 440V" }, P)?.id).toBe("c35");
+    expect(produtoParecido({ descricao: "CAPACITOR PERM 50UF" }, P)).toBeNull();
+    expect(produtoParecido({ descricao: "CAPACITOR 35UF" }, [...P, { id: "outro", nome: "Capacitor 35uF" }])).toBeNull();
+    expect(produtoParecido({ descricao: "LUVA SOLDAVEL" }, P)).toBeNull();
+    expect(produtoParecido({ descricao: "ROLO COD 991", gtin: "7890000000017" }, P)?.id).toBe("tubo");
+  });
+});
+
+describe("divergências entre a NF e o pedido", () => {
+  const n = (s: string) => s.replace(/\u00a0/g, " ");
+  it("quantidade a mais, preço diferente e item fora do pedido; entrega menor e preço igual não", () => {
+    const pedido = ped({ itens: [ip("cap", { produtoId: "cap", descricao: "Capacitor", quantidade: 2, valorEstimado: 33.4 }), FIL] });
+    const nota = nf([
+      ni("a", { numeroItem: 1, produtoId: "cap", quantidade: 3, valorUnitario: 34 }),
+      ni("b", { numeroItem: 2, produtoId: "fil", quantidade: 1, valorUnitario: 25 }),
+      ni("c", { numeroItem: 3, descricao: "FRETE ESPECIAL", quantidade: 1 }),
+    ]);
+    expect(avaliarPedido(pedido, nota)!.divergencias.map(n)).toEqual([
+      "Capacitor: a NF traz 3 un e o pedido espera 2 un", "Capacitor: R$ 34,00 por un na NF e R$ 33,40 no pedido", "Fora do pedido: FRETE ESPECIAL",
+    ]);
+    expect(avaliarPedido(ped({ itens: [GAS, FIL] }), nf([NGAS, NFIL]))!.divergencias).toEqual([]);
+  });
+  it("sem preço no pedido não há o que comparar; a sobra não se repete em duas linhas do mesmo produto", () => {
+    expect(divergenciasDaNota([{ descricao: "Gás", unidade: "kg", pedido: 2, sobra: 0, precoNota: 10, precoPedido: null }])).toEqual([]);
+    const pedido = ped({ itens: [ip("x", { produtoId: "g", descricao: "Gás A", quantidade: 1 }), ip("y", { produtoId: "g", descricao: "Gás B", quantidade: 1 })] });
+    expect(avaliarPedido(pedido, nf([ni("a", { produtoId: "g", quantidade: 5 })]))!.divergencias).toEqual(["Gás B: a NF traz 4 un e o pedido espera 1 un"]);
+  });
+});
+
 describe("casarItens: por item, com a quantidade", () => {
   it("produto dos dois lados: só o mesmo produto, nunca pela descrição", () => {
     const pares = casarItens({ itens: [GAS] }, { itens: [ni("x", { produtoId: "outro", descricao: "Gás R410A", quantidade: 2 }), NGAS] });
@@ -47,7 +83,7 @@ describe("casarItens: por item, com a quantidade", () => {
   });
   it("sem produto: descrição ≥ 50% (a do produto do de-para também conta); abaixo não casa", () => {
     const pi = ip("pi", { descricao: "Filtro secador 032", quantidade: 3 });
-    expect(casarItens({ itens: [pi] }, { itens: [ni("a", { descricao: "FILTRO SECADOR 032S SOLDA", quantidade: 3 })] })).toMatchObject([{ criterio: "DESCRICAO", semelhanca: 0.57 }]);
+    expect(casarItens({ itens: [pi] }, { itens: [ni("a", { descricao: "FILTRO SECADOR 032S SOLDA", quantidade: 3 })] })).toMatchObject([{ criterio: "DESCRICAO", semelhanca: 0.86 }]);
     expect(casarItens({ itens: [pi] }, { itens: [ni("a", { descricao: "FILTRO CAPILAR 1/4 SOLDA", quantidade: 3 })] })).toEqual([]);
     const pares = casarItens({ itens: [pi] }, { itens: [ni("a", { descricao: "XPTO 99", produtoId: "fil", produtoNome: "Filtro secador 032", quantidade: 3 })] });
     expect(pares).toMatchObject([{ notaItemId: "a", quantidade: 3, criterio: "DESCRICAO", semelhanca: 1 }]);

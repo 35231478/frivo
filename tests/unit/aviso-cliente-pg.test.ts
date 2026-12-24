@@ -17,6 +17,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { chaveDiaBR } from "@/lib/fuso";
 import { PRESETS, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -122,6 +123,8 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
   beforeEach(async () => {
     resend.enviados.length = 0; resend.falhar = false;
     comoTecnico();
+    // Cada caso é uma visita: o aviso de outra atividade da mesma OS, no mesmo dia, seguraria o deste
+    await prisma.atividadeAviso.deleteMany({ where: { empresaId: "e1" } });
     await permitir({ appAvisarCliente: true, appExibirContatosCliente: true, appExibirDadosCliente: true });
     // Aqui o mesmo técnico toca "Cheguei" em OS de vários clientes só para testar o aviso: as OS simultâneas (leva campo,
     // item 18; padrão "mesmo local") têm o próprio teste (leva-campo-t4-simultaneas-pg)
@@ -156,8 +159,8 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
 
     const [h] = (await historico("osA")).filter((x: any) => x.criadoEm.getTime() === reg.registradoEm.getTime());
     expect(h).toMatchObject({ acao: "Técnico a caminho", usuarioId: "uT", detalhes: `"Preventiva mensal": cliente avisado por e-mail (manutencao@hospital.com) (app do colaborador)` });
-    // O e-mail fica no log de e-mails da empresa, ligado à OS
-    expect(await prisma.emailLog.findFirst({ where: { referenciaId: "osA", assunto: "Técnico a caminho · Clima Total" } })).toMatchObject({ status: "ENVIADO", para: "manutencao@hospital.com", referenciaTipo: "OrdemServico" });
+    // O e-mail fica no log de e-mails da empresa, ligado à OS e com quem recebeu em cópia
+    expect(await prisma.emailLog.findFirst({ where: { referenciaId: "osA", assunto: "Técnico a caminho · Clima Total" } })).toMatchObject({ status: "ENVIADO", para: "manutencao@hospital.com, copia@hospital.com", referenciaTipo: "OrdemServico" });
     // Avisar não é começar o atendimento
     expect((await prisma.atividadeOs.findUnique({ where: { id: a } })).status).toBe("AGENDADA");
   });
@@ -238,6 +241,34 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     expect(resultados.filter(([r]) => r.dados.jaEstava === false)).toHaveLength(1);
     expect(resend.enviados).toHaveLength(1);
     expect(await registros(a)).toHaveLength(1);
+  });
+
+  it("duas atividades da mesma visita: o cliente recebe um 'a caminho' e um 'no local'; os horários das duas ficam", async () => {
+    const [a, b] = [await atividade(), await atividade()];
+    for (const e of ["A_CAMINHO", "CHEGOU"] as const) {
+      await sync([toque(e, a)]);
+      const [r] = await sync([toque(e, b)]);
+      expect(r.dados).toMatchObject({ evento: e, status: "ENVIADO", jaEstava: false });
+    }
+    expect(resend.enviados.map((e) => e.subject)).toEqual([expect.stringMatching(/^Técnico a caminho/), expect.stringMatching(/^Técnico no local/)]);
+    expect(await registros(b)).toHaveLength(2);
+    const [linha] = (await historico("osA")).slice(-1);
+    expect(linha.detalhes).toMatch(/horário registrado; cliente já avisado às \d{2}:\d{2}, na mesma visita/);
+  });
+
+  it("outro técnico na mesma OS: junto, não repete; mais de uma hora depois, é outra chegada e avisa", async () => {
+    const outro = async (min: number) => {
+      const x = await atividade("osA", { tecnicoId: "t2" });
+      const em = new Date(Date.now() - min * MIN);
+      await prisma.atividadeAviso.create({ data: { empresaId: "e1", atividadeId: x, evento: "CHEGOU", dia: new Date(`${chaveDiaBR(new Date())}T00:00:00Z`), registradoEm: em, usuarioId: "uT2", avisoStatus: "ENVIADO", avisoPara: "manutencao@hospital.com", avisoEm: em } });
+    };
+    await outro(5);
+    await sync([toque("CHEGOU", await atividade())]);
+    expect(resend.enviados).toHaveLength(0);
+    await prisma.atividadeAviso.deleteMany({ where: { empresaId: "e1" } });
+    await outro(61);
+    await sync([toque("CHEGOU", await atividade())]);
+    expect(resend.enviados).toHaveLength(1);
   });
 
   it("um por DIA: a atividade que continua amanhã pode avisar de novo", async () => {
@@ -364,6 +395,7 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
       // QA-17: "OS {{numero_os}}" com número que já traz "OS-" não sai dobrado
       expect(resend.enviados[0].html).toContain("Nossa equipe saiu para a OS-0042.");
       await prisma.emailTemplate.update({ where: { empresaId_tipo: { empresaId: "e1", tipo: "TECNICO_A_CAMINHO" } }, data: { ativo: false } });
+      await prisma.atividadeAviso.deleteMany({ where: { empresaId: "e1" } }); // outra visita
       const b = await atividade();
       const [r] = await sync([toque("A_CAMINHO", b)]);
       expect(r.dados.status).toBe("INDISPONIVEL");

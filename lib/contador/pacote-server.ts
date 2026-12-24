@@ -4,6 +4,7 @@
  *  - `montarPacote`: o ZIP do mês (notas emitidas e recebidas com XML e PDF, DRE e relação de contas em PDF e
  *    planilha, LEIA-ME). Arquivo que não vem (o PlugNotas fora do ar, nota sem XML) não derruba o pacote: entra na
  *    lista do que ficou de fora, no LEIA-ME e no histórico;
+ *  - a nota de mês anterior cancelada neste mês vai numa pasta própria: o contador já tinha recebido a nota;
  *  - `enviarPacote`: monta e manda um e-mail para cada contador com acesso. Até o limite vai anexo; acima, link com
  *    validade (só o hash do token fica no banco; o link remonta o ZIP na hora). Tudo fica no histórico;
  *  - `zipDoLink`: o ZIP pelo link do e-mail (sem login), enquanto o link vale.
@@ -33,7 +34,9 @@ import { formatarData } from "@/lib/utils";
 import { listarContadores } from "@/lib/contador/acessos-server";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
-import { arquivosDoFechamento, conferenciaDoMes } from "@/lib/contador/fechamento-server";
+import { arquivoNfe } from "@/lib/nfe/arquivos-nfe-server";
+import { TIPOS_ARQUIVO_NFE } from "@/lib/nfe/arquivos-nfe";
+import { arquivosDoFechamento, canceladasDepoisDoMes, conferenciaDoMes, NFE_DO_PACOTE, SELECT_NFE } from "@/lib/contador/fechamento-server";
 import { avisosDoFechamento } from "@/lib/contador/fechamento";
 import { conferirTokenDoPacote, lerTokenDoPacote, tokenDoPacote } from "@/lib/contador/pacote-link";
 import {
@@ -119,17 +122,42 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
     select: { id: true, numero: true, status: true, ambiente: true, plugnotasId: true },
     orderBy: [{ autorizadaEm: "asc" }, { criadoEm: "asc" }],
   });
-  await emLotes(emitidas, async (n) => {
+  const baixarNfseEmitida = async (n: (typeof emitidas)[number], pasta: string) => {
     const base = `nfse-${limpo(n.numero)}${n.status === "CANCELADO" ? "-cancelada" : ""}`;
     for (const tipo of ["xml", "pdf"] as const) {
       try {
         const a = await baixarNfse(n.ambiente === "PRODUCAO" ? "PRODUCAO" : "HOMOLOGACAO", tipo, n.plugnotasId!);
-        arquivos.push({ nome: `notas-emitidas/nfse/${base}.${tipo}`, bytes: a.bytes });
+        arquivos.push({ nome: `${pasta}/${base}.${tipo}`, bytes: a.bytes });
       } catch (e) {
         pendencias.push(`NFS-e emitida ${n.numero ?? n.id} (${tipo.toUpperCase()}): ${motivo(e)}`);
       }
     }
+  };
+  const baixarNfeEmitida = async (n: { id: string; serie: number; numero: number; status: string }, pasta: string) => {
+    const cancelada = n.status === "CANCELADO";
+    for (const tipo of ["xml", "pdf", ...(cancelada ? ["cancelamento-xml" as const] : [])] as const) {
+      try {
+        const a = await arquivoNfe(empresaId, n.id, tipo);
+        const nome = cancelada && tipo !== "cancelamento-xml" ? a.nome.replace(/(\.\w+)$/, "-cancelada$1") : a.nome;
+        arquivos.push({ nome: `${pasta}/${nome}`, bytes: new Uint8Array(a.bytes) });
+      } catch (e) {
+        pendencias.push(`NF-e emitida ${n.serie}/${n.numero} (${TIPOS_ARQUIVO_NFE[tipo].rotulo}): ${motivo(e)}`);
+      }
+    }
+  };
+  await emLotes(emitidas, (n) => baixarNfseEmitida(n, "notas-emitidas/nfse"));
+
+  // NF-e de produto emitidas (autorizadas ou canceladas): XML, DANFE e, na cancelada, o XML do cancelamento
+  const nfeEmitidas = !fiscal ? [] : await prisma.notaFiscalProduto.findMany({
+    where: { ...NFE_DO_PACOTE(empresaId), ...wherePeriodo({ gte: instante.gte ?? null, lt: instante.lt ?? null }) },
+    select: SELECT_NFE, orderBy: [{ serie: "asc" }, { numero: "asc" }],
   });
+  await emLotes(nfeEmitidas, (n) => baixarNfeEmitida(n, "notas-emitidas/nfe"));
+
+  // A nota de mês anterior cancelada neste mês: o pacote do mês dela já foi, então o cancelamento vai neste
+  const { nfse: nfseDepois, nfe: nfeDepois } = !fiscal ? { nfse: [], nfe: [] } : await canceladasDepoisDoMes(empresaId, instante);
+  await emLotes(nfseDepois, (n) => baixarNfseEmitida(n, "notas-emitidas/canceladas-no-mes"));
+  await emLotes(nfeDepois, (n) => baixarNfeEmitida(n, "notas-emitidas/canceladas-no-mes"));
 
   // NF-e de compra importadas (XML + DANFE simplificada); a chave evita repetir a mesma NF-e da busca automática
   const compras = await prisma.notaCompra.findMany({
@@ -149,13 +177,13 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
   // Notas recebidas pela busca automática (NFS-e: XML guardado + PDF do PlugNotas; NF-e: o XML)
   const recebidas = await prisma.notaRecebida.findMany({
     where: { empresaId, ambiente: "PRODUCAO", dataEmissao: instante },
-    select: { id: true, tipo: true, numero: true, serie: true, chave: true, xml: true, plugnotasId: true, ambiente: true },
+    select: { id: true, tipo: true, numero: true, serie: true, chave: true, xml: true, plugnotasId: true, ambiente: true, situacaoFiscal: true },
     orderBy: { dataEmissao: "asc" },
   });
   let nfseRecebidas = 0, nfeRecebidas = compras.length;
   await emLotes(recebidas.filter((r) => !(r.tipo === "NFE" && chavesCompra.has(r.chave))), async (r) => {
     const pasta = r.tipo === "NFE" ? "nfe" : "nfse";
-    const base = `${pasta}-${r.serie ? `${limpo(r.serie)}-` : ""}${limpo(r.numero)}`;
+    const base = `${pasta}-${r.serie ? `${limpo(r.serie)}-` : ""}${limpo(r.numero)}${r.situacaoFiscal === "CANCELADA" ? "-cancelada" : ""}`;
     if (r.tipo === "NFE") nfeRecebidas++; else nfseRecebidas++;
     if (r.xml) arquivos.push({ nome: `notas-recebidas/${pasta}/${base}.xml`, bytes: texto(r.xml) });
     else pendencias.push(`${r.tipo === "NFE" ? "NF-e" : "NFS-e"} recebida ${r.numero} (XML): não foi guardado`);
@@ -187,11 +215,12 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
   const fechamento = await arquivosDoFechamento(empresaId, mes, agora, { empresa: empresa ?? { nome: nomeEmpresa, cnpj: "" }, geradoEm }, semFolha);
   arquivos.push(...fechamento.arquivos);
   pendencias.push(...fechamento.pendencias);
-  const avisos = avisosDoFechamento(await conferenciaDoMes(empresaId, mes, agora), mes).map((a) => a.texto);
+  // O pacote que está sendo montado já é o de depois da reabertura
+  const avisos = avisosDoFechamento({ ...(await conferenciaDoMes(empresaId, mes, agora)), enviadoAntesDeReabrir: false }, mes).map((a) => a.texto);
 
   // A ordem das pastas fica estável (os downloads em paralelo chegam fora de ordem)
   arquivos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
-  const resumo: ResumoPacote = { mes, nfseEmitidas: emitidas.length, nfseRecebidas, nfeRecebidas, arquivos: arquivos.length + 1, pendencias: pendencias.sort(),
+  const resumo: ResumoPacote = { mes, nfseEmitidas: emitidas.length, nfeEmitidas: nfeEmitidas.length, canceladasNoMes: nfseDepois.length + nfeDepois.length, nfseRecebidas, nfeRecebidas, arquivos: arquivos.length + 1, pendencias: pendencias.sort(),
     extratos: fechamento.extratos, comprovantes: fechamento.comprovantes, avisos,
   };
   const nomes = semRepetir(["LEIA-ME.txt", ...arquivos.map((a) => a.nome)]);
@@ -310,7 +339,7 @@ export async function enviarPacote(p: EnviarPacote): Promise<{ envio: EnvioPacot
     const final = await prisma.pacoteContadorEnvio.update({
       where: { id: envio.id },
       data: {
-        situacao, notasEmitidas: resumo.nfseEmitidas, notasRecebidas: resumo.nfseRecebidas + resumo.nfeRecebidas,
+        situacao, notasEmitidas: resumo.nfseEmitidas + (resumo.nfeEmitidas ?? 0), notasRecebidas: resumo.nfseRecebidas + resumo.nfeRecebidas,
         arquivos: resumo.arquivos, tamanhoBytes: zip.length, comoLink, tokenHash: nonce, expiraEm,
         pendencias: resumo.pendencias, erro: falhas.length ? falhas.join("; ") : null, concluidoEm: new Date(),
       },

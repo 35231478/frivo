@@ -143,12 +143,24 @@ describe("aceitar na gaveta de Solicitações", () => {
   it("sem dia, hora ou quem executa não envia: cada erro no seu campo", async () => {
     await montarGaveta();
     await aceitarDe("s1");
+    await digitar($('input[aria-label="Dia"]'), "");
+    await digitar($('input[aria-label="Hora"]'), "");
     await clicar($("[data-aceitar-e-agendar]"));
     expect(post()).toBeUndefined();
     const erro = (nome: string) => txt($(`[data-campo-nome="${nome}"]`));
     expect(erro("dataHora")).toContain("Escolha o dia do atendimento.");
     expect(erro("horaAceite")).toContain("Escolha a hora do atendimento.");
     expect(erro("execucao")).toContain("Escolha quem executa");
+  });
+
+  it("24/12: abre com o dia de hoje e a hora sugerida, como na Nova OS; falta só quem executa", async () => {
+    await montarGaveta();
+    await aceitarDe("s1");
+    expect($<HTMLInputElement>('input[aria-label="Dia"]')!.value).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+    expect($<HTMLInputElement>('input[aria-label="Hora"]')!.value).toMatch(/^\d{2}:\d{2}$/);
+    await escolherEquipe();
+    await clicar($("[data-aceitar-e-agendar]"));
+    expect(post()?.corpo.dataHora).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   });
 
   it("Aceitar e agendar manda tudo pela rota de sempre, tira da lista, avisa e o calendário recarrega; reclassificar avisa antes", async () => {

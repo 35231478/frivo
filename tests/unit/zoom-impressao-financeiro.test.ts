@@ -72,15 +72,15 @@ describe("faixa de resumo e listas no zoom", () => {
   it("o topo de Contas a receber e a pagar desce os botões para a linha de baixo em vez de empurrar a página", () => {
     for (const arq of ["components/financeiro/contas-receber-view.tsx", "components/financeiro/contas-pagar-view.tsx"]) {
       const v = ler(arq);
-      expect(v).toMatch(/<div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>/);
-      expect(v).toMatch(/className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes/);
+      expect(v).toMatch(/<div className="flex flex-wrap (?:max-md:flex-nowrap )?items-center justify-between gap-3" data-topo-lista>/);
+      expect(v).toMatch(/className="flex flex-wrap (?:max-md:flex-nowrap max-md:shrink-0 )?items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes/);
       expect(v).toMatch(/className="hidden md:flex flex-wrap items-center justify-end gap-2" data-botoes-topo/);
     }
   });
   it("o rótulo da faixa de resumo quebra linha em vez de sair com reticências", () => {
-    const f = ler("components/listagem/faixa-resumo.tsx");
-    expect(f).toMatch(/"block text-\[11px\] text-ink-muted leading-tight \[overflow-wrap:anywhere\]"/);
-    expect(f).not.toMatch(/text-\[11px\] text-ink-muted truncate/);
+    const f = ler("components/listagem/quadro-faixa.tsx");
+    expect(f).toMatch(/"block text-xs text-ink-muted leading-tight \[overflow-wrap:anywhere\]"/);
+    expect(f).not.toMatch(/truncate/);
   });
   it("cada lista diz o que sai primeiro quando nem encolhendo cabe", () => {
     expect(ler("components/financeiro/contas-receber-view.tsx")).toMatch(/id: "forma", titulo: "Forma de recebimento", largura: 184, ordenar: "forma", saiSemEspaco: 1/);

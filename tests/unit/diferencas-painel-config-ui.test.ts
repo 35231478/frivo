@@ -9,7 +9,7 @@ import { ieIsenta } from "@/lib/empresa/inscricao-estadual";
 import { AJUSTE_INICIAL, arrastarLogo, recorteDaLogo, saidaDaLogo, semRecorte } from "@/lib/empresa/recorte-logo";
 import { planilhasDaCentral } from "@/lib/importacao/central";
 import { ENTIDADES_IMPORTACAO } from "@/lib/importacao/entidades";
-import { permissoesTotais, permissoesVazias } from "@/lib/permissoes";
+import { PRESETS, permissoesTotais, permissoesVazias } from "@/lib/permissoes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }), usePathname: () => "/financeiro", useSearchParams: () => new URLSearchParams() }));
@@ -57,19 +57,61 @@ describe("Painel financeiro", () => {
 });
 
 describe("Configurações", () => {
-  async function cabecalho(role: string, permissoes: any, desligados: string[] = []) {
+  async function cabecalho(role: string, permissoes: any, desligados: string[] = [], extra: Record<string, unknown> = {}) {
     const [{ MenuPessoa }, { PermissoesProvider }, { ModulosProvider }] = await Promise.all([import("@/components/layout/menu-pessoa"), import("@/components/providers/permissoes-provider"), import("@/components/providers/modulos-provider")]);
-    await montar(createElement(PermissoesProvider, { role, permissoes, children: createElement(ModulosProvider, { desligados, children: createElement(MenuPessoa, { nome: "Ana", email: "ana@x.com" }) }) }));
+    await montar(createElement(PermissoesProvider, { role, permissoes, children: createElement(ModulosProvider, { desligados, children: createElement(MenuPessoa, { nome: "Ana", email: "ana@x.com", empresaNome: "Clima Fictícia", ...extra }) }) }));
     await clicar('[data-acao="menu-pessoa"]');
   }
-  it("297 e 298: abre pela pessoa, numa gaveta, e o grupo troca dentro dela", async () => {
+  const itens = () => [...document.querySelectorAll("[data-item-gaveta-config]")].map((e) => (e as HTMLElement).dataset.itemGavetaConfig);
+  it("297: o link fica embaixo do nome da empresa e abre a gaveta; \"e plano\" só para quem abre Plano e faturamento", async () => {
+    await cabecalho("ADMIN", permissoesTotais(), [], { planoAparece: true });
+    expect($("[data-empresa-topo]")!.textContent).toBe("Clima FictíciaConfigurações e plano");
+    expect($('[data-item="configuracoes"]')!.textContent).toBe("Configurações e plano");
+    await clicar('[data-acao="configuracoes-topo"]');
+    expect($('[data-item-gaveta-config="assinatura"]')!.getAttribute("href")).toBe("/configuracoes/assinatura");
+    // Empresa sem assinatura, e quem não é administrador: nem o rótulo nem o item
+    for (const [role, extra] of [["ADMIN", {}], ["OPERADOR", { planoAparece: true }]] as const) {
+      await act(async () => root.unmount()); caixa.remove();
+      await cabecalho(role, permissoesTotais(), [], extra);
+      expect($('[data-acao="configuracoes-topo"]')!.textContent).toBe("Configurações");
+      await clicar('[data-acao="configuracoes-topo"]');
+      expect(itens()).not.toContain("assinatura");
+    }
+  });
+  it("298: abre em três blocos de links, e Mais configurações troca a lista na mesma gaveta", async () => {
     await cabecalho("ADMIN", permissoesTotais());
-    await clicar('[data-item="configuracoes"]');
-    expect($("[data-gaveta-atalhos-config]")!.dataset.gavetaAtalhosConfig).toBe("grupos");
-    await clicar('[data-grupo-gaveta-config="empresa"]');
+    await clicar('[data-acao="configuracoes-topo"]');
+    expect($("[data-gaveta-atalhos-config]")!.dataset.gavetaAtalhosConfig).toBe("blocos");
+    expect([...document.querySelectorAll("[data-bloco-gaveta-config]")].map((b) => [...b.querySelectorAll("a")].map((a) => a.textContent!.trim()))).toEqual([
+      ["Dados da empresa", "Usuários", "Perfis de acesso"],
+      ["Dados fiscais (NFS-e)", "NF-e de produto", "Numeração de documentos", "Integrações bancárias"],
+      ["Orçamentos e propostas", "E-mails automáticos", "Locais de estoque"],
+    ]);
+    await clicar("[data-mais-configuracoes]");
+    expect([document.querySelectorAll('[role="dialog"]').length, document.querySelectorAll("[data-grupo-gaveta-config]").length]).toEqual([1, 6]);
     expect($('[data-item-gaveta-config="importar-dados"]')!.getAttribute("href")).toContain("secao=importar-dados");
     await clicar("[data-voltar-gaveta-config]");
-    expect($('[data-grupo-gaveta-config="pessoas"]')).toBeTruthy();
+    expect($("[data-mais-configuracoes]")).toBeTruthy();
+  });
+  it("298: cada link segue a permissão e o módulo; sem nenhum dos mais usados, a gaveta já abre com todas", async () => {
+    await cabecalho("ADMIN", permissoesTotais(), ["fiscal", "orcamentos"]);
+    await clicar('[data-acao="configuracoes-topo"]');
+    const fechados = ["dados-fiscais", "nfe-produto", "orcamento"];
+    expect(itens()).toContain("empresa");
+    expect(itens().filter((i) => fechados.includes(i!))).toEqual([]);
+    await clicar("[data-mais-configuracoes]");
+    expect(itens().filter((i) => fechados.includes(i!))).toEqual([]);
+    await act(async () => root.unmount()); caixa.remove();
+    const soConferir = { ...permissoesVazias(), equipamentos: { visualizar: true, editar: true } };
+    await cabecalho("OPERADOR", soConferir);
+    await clicar('[data-acao="configuracoes-topo"]');
+    expect($("[data-gaveta-atalhos-config]")!.dataset.gavetaAtalhosConfig).toBe("todas");
+    expect(itens()).toEqual(["conferir-cadastro"]);
+    expect($("[data-voltar-gaveta-config]")).toBeNull();
+  });
+  it("297: o contador consulta e não configura: sem o link e sem Configurações", async () => {
+    await cabecalho("OPERADOR", PRESETS.CONTADOR, [], { contador: true });
+    expect([!!$('[data-acao="configuracoes-topo"]'), !!$('[data-item="configuracoes"]'), !!$('[data-item="perfil"]')]).toEqual([false, false, true]);
   });
   it("298: a pesquisa da gaveta acha pela palavra do dia a dia, como a da página", async () => {
     await cabecalho("ADMIN", permissoesTotais());
@@ -82,7 +124,7 @@ describe("Configurações", () => {
   });
   it("297: quem não abre configuração nenhuma só vê o perfil", async () => {
     await cabecalho("OPERADOR", permissoesVazias());
-    expect([!!$('[data-item="configuracoes"]'), !!$('[data-item="perfil"]')]).toEqual([false, true]);
+    expect([!!$('[data-acao="configuracoes-topo"]'), !!$('[data-item="configuracoes"]'), !!$('[data-item="perfil"]')]).toEqual([false, false, true]);
   });
   it("299: Importar dados reúne todas as planilhas do sistema, sem repetir, e respeita permissão e módulo", () => {
     const todas = planilhasDaCentral(() => true, () => true).flatMap((g) => g.planilhas.map((p) => p.entidade));

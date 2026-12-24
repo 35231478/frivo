@@ -3,18 +3,18 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Link2, Lightbulb, ShoppingCart, Unlink, Zap } from "lucide-react";
+import { AlertTriangle, Link2, Lightbulb, ShoppingCart, Unlink, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarMoeda } from "@/lib/utils";
+import type { SugestaoPedidoTela } from "@/lib/compras/conciliacao";
 import { CLASSE_STATUS_PEDIDO, LABEL_STATUS_PEDIDO, type StatusPedido } from "@/lib/compras/pedido";
 
-/** Pedido que combina com a NF e por quê (lib/compras/conciliacao avaliarPedido) */
-export interface SugestaoPedidoTela { pedidoId: string; numero: string; pontos: number; identico: boolean; motivos: string[] }
 /** Pedido já vinculado a esta NF, com o que veio em cada item (lib/compras/conciliacao-server vinculosDaNota) */
 export interface VinculoNotaTela {
   pedidoId: string; numero: string; status: string; automatico: boolean;
   itens: { descricao: string; unidade: string; quantidade: number; pedido: number; recebido: number; valorUnitario: number; notaItem: number; criterio: string }[];
+  divergencias?: string[];
 }
 
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
@@ -24,6 +24,17 @@ function Motivos({ motivos }: { motivos: string[] }) {
     <ul className="mt-1 space-y-0.5 text-xs text-ink-muted list-disc pl-4" data-motivos>
       {motivos.map((m) => <li key={m}>{m}</li>)}
     </ul>
+  );
+}
+
+/** O que não confere entre a NF e o pedido (quantidade a mais, preço diferente, item fora do pedido) */
+function Divergencias({ lista }: { lista?: string[] }) {
+  if (!lista?.length) return null;
+  return (
+    <div className="mt-1.5 flex items-start gap-1.5 rounded-md border border-atencao/20 bg-atencao-claro px-2.5 py-1.5 text-xs text-atencao-texto" role="status" data-divergencias-pedido>
+      <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden />
+      <ul className="space-y-0.5 min-w-0">{lista.map((d) => <li key={d}>{d}</li>)}</ul>
+    </div>
   );
 }
 
@@ -52,6 +63,7 @@ export function SugestoesPedido({ sugestoes, automaticoId, escolhido, onEscolher
                 <span>{idx === 0 ? "Esta NF parece ser do " : "Também pode ser do "}<strong>Pedido {s.numero}</strong>{marcado ? "." : " — vincular?"}</span>
               </p>
               <Motivos motivos={s.motivos} />
+              <Divergencias lista={s.divergencias} />
               {auto && <p className="mt-1 text-xs font-medium text-primary-800 flex items-center gap-1" data-vai-sozinho><Zap className="w-3.5 h-3.5" /> Idêntico ao pedido: vai ser vinculado sozinho ao lançar (dá para desfazer depois).</p>}
               {marcado && <p className="mt-1 text-xs font-medium text-primary-800" data-escolhido>Vai ser vinculado ao lançar a nota.</p>}
             </div>
@@ -126,6 +138,7 @@ export function PedidoDaNota({ notaId, vinculos, sugestoes, podeGerenciar }: {
                     </li>
                   ))}
                 </ul>
+                <Divergencias lista={v.divergencias} />
               </div>
               {podeGerenciar && (
                 <Button variant="ghost" size="sm" className="shrink-0 self-start" onClick={() => desvincular(v)} disabled={!!ocupado} loading={ocupado === v.pedidoId} data-desvincular-pedido={v.pedidoId}>
@@ -144,6 +157,7 @@ export function PedidoDaNota({ notaId, vinculos, sugestoes, podeGerenciar }: {
                 <p className="text-ink flex items-start gap-1.5"><Lightbulb className="w-4 h-4 mt-0.5 shrink-0 text-primary-600" />
                   <span>{vinculos.length ? "O restante desta NF parece ser do " : idx === 0 ? "Esta NF parece ser do " : "Também pode ser do "}<strong>Pedido {s.numero}</strong> — vincular?</span></p>
                 <Motivos motivos={s.motivos} />
+                <Divergencias lista={s.divergencias} />
               </div>
               {podeGerenciar && (
                 <Button variant="secondary" size="sm" className="shrink-0 self-start" onClick={() => vincular(s)} disabled={!!ocupado} loading={ocupado === s.pedidoId} data-vincular-pedido={s.pedidoId}>

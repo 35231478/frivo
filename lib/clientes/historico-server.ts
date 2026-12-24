@@ -6,7 +6,7 @@
  * (lib/clientes/historico: paginaDoHistorico).
  *
  * O financeiro (faturas, pagamentos, cobranças) só entra para quem vê o financeiro (`comFinanceiro`). OS (com os
- * aceites e os e-mails das OS), orçamentos, contratos e documentação da equipe só para quem vê cada módulo
+ * aceites e os e-mails delas), orçamentos, contratos e documentação da equipe só para quem vê cada módulo
  * (`comOrdens`, `comOrcamentos`, `comContratos`, `comDocumentacao`; sem a opção, entram).
  * Com o "Ver só os próprios" da COM-1 (`escopo`), OS, orçamentos, aceites, e-mails das OS, pedidos do cliente e os
  * lembretes deles ficam só os da pessoa: nada que revele o trabalho (ou o volume) dos outros vendedores.
@@ -17,6 +17,7 @@ import { comEscopo } from "@/lib/escopo/proprios";
 import { formatarInstante, formatarMoeda, LABELS_STATUS_CONTRATO } from "@/lib/utils";
 import { ROTULO_SITUACAO_PORTAL } from "@/lib/pedido-cliente/lembretes";
 import { LIMITE_HISTORICO, paginaDoHistorico, ROTULO_NOTA, type EventoCliente } from "./historico";
+import { emailsDoCliente } from "./historico-emails-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta } from "@/lib/financeiro/serie";
@@ -29,7 +30,7 @@ export interface OpcoesHistorico {
   comFinanceiro: boolean; porFonte?: number; limite?: number;
   /** PJ4.2 (decisão 13): a página que continua antes desta data (a anterior trouxe o instante inteiro) */
   ate?: Date | null;
-  comOrdens?: boolean; comOrcamentos?: boolean; comContratos?: boolean; comDocumentacao?: boolean;
+  comOrdens?: boolean; comOrcamentos?: boolean; comContratos?: boolean; comDocumentacao?: boolean; comPmoc?: boolean; comProjetos?: boolean;
   /** "Ver só os próprios" (lib/escopo/proprios: filtroOrdens / filtroOrcamentos); vazio = sem limite */
   escopo?: { ordens?: Prisma.OrdemServicoWhereInput; orcamentos?: Prisma.OrcamentoWhereInput };
   /**
@@ -107,7 +108,7 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     ? { OR: [{ ordemServicoId: { in: osDaPessoa.map((x) => x.id) } }, { orcamentoId: { in: orcDaPessoa.map((x) => x.id) } }] }
     : {};
 
-  const [oss, aceites, orcs, eventosOrc, pedidos, lembretes, contratos, statusContrato, envios, notas, medicoes, recebimentos, cobrancas] = await Promise.all([
+  const [oss, aceites, orcs, eventosOrc, pedidos, lembretes, contratos, statusContrato, envios, notas, medicoes, recebimentos, cobrancas, whatsappFalhou, relatoriosWhatsapp] = await Promise.all([
     !comOs ? [] : prisma.ordemServico.findMany({
       where: comEscopo<Prisma.OrdemServicoWhereInput>({ ...doCliente, ...(faixaPagina && { criadoEm: faixaPagina }), ...noPeriodoOs }, eo), orderBy: desc, take,
       select: {
@@ -135,13 +136,16 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     o.comFinanceiro ? prisma.medicao.findMany({ where: { ...doCliente, ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, numero: true, criadoEm: true, atualizadoEm: true, dataEnvio: true, dataPagamento: true, valorLiquido: true, status: true } }) : [],
     o.comFinanceiro ? prisma.contaReceberRecebimento.findMany({ where: { empresaId, contaReceber: { clienteId }, ...ateEm("data") }, orderBy: [{ data: "desc" }, { id: "desc" }], take, select: { id: true, valor: true, data: true, estornadoEm: true, contaReceber: { select: { descricao: true, ...SELECT_SERIE_RECEBER } } } }) : [],
     o.comFinanceiro ? prisma.contaReceberEvento.findMany({ where: { empresaId, contaReceber: { clienteId }, tipo: "COBRANCA_ENVIADA", ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, criadoEm: true, detalhe: true, contaReceber: { select: { descricao: true, ...SELECT_SERIE_RECEBER } } } }) : [],
+    // A cobrança por WhatsApp que falhou (a que saiu já é uma cobrança enviada; a falha do e-mail está no registro dele)
+    o.comFinanceiro ? prisma.cobrancaLembrete.findMany({ where: { empresaId, contaReceber: { clienteId }, canal: "WHATSAPP", status: "ERRO", ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, criadoEm: true, para: true, erro: true } }) : [],
+    !comOs ? [] : prisma.relatorioEnvio.findMany({ where: { empresaId, canal: "WHATSAPP", ordemServico: comEscopo<Prisma.OrdemServicoWhereInput>({ clienteId }, eo), ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, criadoEm: true, destinatarioNome: true, destino: true, enviadoPor: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true } } } }),
   ]);
 
-  // E-mails do sistema ligados às OS deste cliente (o envio do orçamento já vem pelos eventos do orçamento)
-  const idsOs = oss.map((x) => x.id);
-  const emails = idsOs.length
-    ? await prisma.emailLog.findMany({ where: { empresaId, referenciaTipo: "OrdemServico", referenciaId: { in: idsOs }, ...ateEm("enviadoEm") }, orderBy: [{ enviadoEm: "desc" }, { id: "desc" }], take, select: { id: true, assunto: true, para: true, status: true, enviadoEm: true } })
-    : [];
+  // Todos os e-mails do sistema para este cliente, com a falha (o que tem linha própria não repete)
+  const emails = await emailsDoCliente({
+    empresaId, clienteId, faixa, take, comOrdens: comOs, comOrcamentos: comOrc, comContratos: comCt, comFinanceiro: o.comFinanceiro, comDocumentacao: comDoc,
+    comPmoc: o.comPmoc !== false, comProjetos: o.comProjetos !== false, ordens: eo, orcamentos: eorc, pedidos: pedidoNoEscopo, limitado,
+  });
 
   const ev: EventoCliente[] = [];
   for (const x of oss) {
@@ -194,15 +198,18 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     ev.push(m.status === "CANCELADA"
       ? { id: `fatura-${m.id}`, tipo: "financeiro", titulo: `Fatura ${m.numero} cancelada`, detalhe: valor, quando: m.atualizadoEm, href }
       : { id: `fatura-${m.id}`, tipo: "financeiro", titulo: `Fatura ${m.numero} criada`, detalhe: valor, quando: m.criadoEm, href });
-    if (m.dataEnvio) ev.push({ id: `fatura-env-${m.id}`, tipo: "comunicacao", titulo: `Fatura ${m.numero} enviada ao cliente`, quando: m.dataEnvio, href });
+    if (m.dataEnvio) ev.push({ id: `fatura-env-${m.id}`, tipo: "comunicacao", titulo: `Fatura ${m.numero} enviada ao cliente`, detalhe: emails.faturaPara.get(m.id) ?? null, quando: m.dataEnvio, href });
     if (m.dataPagamento) ev.push({ id: `fatura-pag-${m.id}`, tipo: "financeiro", titulo: `Fatura ${m.numero} paga`, detalhe: valor, quando: m.dataPagamento, href });
   }
   for (const r of recebimentos) {
     ev.push({ id: `receb-${r.id}`, tipo: "financeiro", titulo: `Pagamento recebido · ${formatarMoeda(Number(r.valor))}`, detalhe: resumoDaConta(r.contaReceber), quando: r.data });
     if (r.estornadoEm) ev.push({ id: `receb-est-${r.id}`, tipo: "financeiro", titulo: `Pagamento estornado · ${formatarMoeda(Number(r.valor))}`, detalhe: resumoDaConta(r.contaReceber), quando: r.estornadoEm });
   }
-  for (const c of cobrancas) ev.push({ id: `cobranca-${c.id}`, tipo: "comunicacao", titulo: "Cobrança enviada", detalhe: c.detalhe ?? resumoDaConta(c.contaReceber), quando: c.criadoEm });
-  for (const e of emails) ev.push({ id: `email-${e.id}`, tipo: "comunicacao", titulo: e.status === "ERRO" ? `E-mail não entregue: ${e.assunto}` : `E-mail enviado: ${e.assunto}`, detalhe: e.para, quando: e.enviadoEm });
+  for (const c of cobrancas) ev.push({ id: `cobranca-${c.id}`, tipo: "comunicacao", titulo: "Cobrança enviada", detalhe: [resumoDaConta(c.contaReceber), c.detalhe].filter(Boolean).join(" · "), quando: c.criadoEm });
+  for (const w of whatsappFalhou) ev.push({ id: `cobranca-wa-${w.id}`, tipo: "comunicacao", titulo: "Cobrança por WhatsApp não entregue", detalhe: [w.para, w.erro ? `Motivo: ${w.erro.slice(0, 160)}` : null].filter(Boolean).join(" · ") || null, quando: w.criadoEm });
+  // O WhatsApp abre com a mensagem pronta e quem clicou envia: o sistema não sabe se saiu
+  for (const r of relatoriosWhatsapp) ev.push({ id: `relatorio-wa-${r.id}`, tipo: "comunicacao", titulo: `Relatório da ${rotuloDaOs(r.ordemServico.numero)} aberto no WhatsApp`, detalhe: [r.destinatarioNome, r.destino].filter(Boolean).join(" · "), quando: r.criadoEm, href: `/ordens/${r.ordemServico.id}`, autor: r.enviadoPor?.nome });
+  ev.push(...emails.eventos);
 
   // As fontes que vieram CHEIAS podem ter mais antigos: a página só vai até o mais recente dos cortes delas
   const cortes = [
@@ -210,7 +217,7 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     cheia(eventosOrc, take * 2, (x) => x.criadoEm), cheia(pedidos, take, (x) => x.criadoEm), cheia(lembretes, take, (x) => x.enviadoEm),
     cheia(contratos, take, (x) => x.criadoEm), cheia(statusContrato, take, (x) => x.createdAt), cheia(envios, take, (x) => x.criadoEm),
     cheia(notas, take, (x) => x.criadoEm), cheia(medicoes, take, (x) => x.criadoEm), cheia(recebimentos, take, (x) => x.data),
-    cheia(cobrancas, take, (x) => x.criadoEm), cheia(emails, take, (x) => x.enviadoEm),
+    cheia(cobrancas, take, (x) => x.criadoEm), emails.corte, cheia(whatsappFalhou, take, (x) => x.criadoEm), cheia(relatoriosWhatsapp, take, (x) => x.criadoEm),
   ].filter((d): d is Date => !!d);
   return { eventos: ev, cortes };
 }

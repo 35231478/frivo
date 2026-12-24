@@ -3,7 +3,8 @@
  * grava um evento com o que mudou. O total continua no evento dele ("Valor alterado").
  */
 import type { Prisma } from "@prisma/client";
-import { formatarData, formatarMoeda, LABELS_PERFIL_FATURAMENTO, LABELS_PERIODICIDADE } from "@/lib/utils";
+import { formatarData, formatarMoeda, LABELS_PERFIL_FATURAMENTO } from "@/lib/utils";
+import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 import { rotuloCondicaoPagamento, rotuloTipoDeVenda } from "@/lib/orcamentos/condicao-pagamento";
 import { ROTULO_MODELO, modeloDoDocumento } from "@/lib/orcamentos/documento-opcoes";
 import { NORMAS } from "@/lib/orcamentos/proposta";
@@ -88,7 +89,7 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
       ["Modelo", ROTULO_MODELO[modeloDoDocumento(o)]],
       ...(contrato ? ([
         ["Valor mensal", o.valorMensal == null ? null : formatarMoeda(n(o.valorMensal))],
-        ["Repetir venda a cada", o.frequenciaContrato ? LABELS_PERIODICIDADE[o.frequenciaContrato] ?? null : null],
+        ["Repetir venda a cada", o.frequenciaContrato ? rotuloPeriodicidade({ periodicidade: o.frequenciaContrato, intervaloMeses: o.intervaloContrato }) : null],
         ["Data de início", dia(o.dataInicioContrato)],
         ["Data de término", dia(o.dataFimContrato)],
         ["Vigência", numero(o.vigenciaMeses, " meses")],

@@ -6,7 +6,7 @@
  * trimestral, semestral, anual), pelo valor cadastrado (o de CADA cobrança, sem multiplicar). Uma
  * previsão por competência = o 1º mês do período. A vigência conta pela regra do aniversário (CO4).
  */
-import { formatarData, formatarMoeda } from "@/lib/utils";
+import { formatarData, formatarMoeda, LABELS_PERIODICIDADE } from "@/lib/utils";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { ehDiaUtil } from "@/lib/dias-uteis";
 
@@ -43,21 +43,59 @@ export function ajustarDiaNaoUtil(d: Date, modo: string | null | undefined): Dat
 
 /** D1: de quantos em quantos meses o contrato cobra. Semanal/quinzenal (da recorrência de OS) valem como mensal. */
 export const MESES_POR_PERIODICIDADE: Record<string, number> = { MENSAL: 1, BIMESTRAL: 2, TRIMESTRAL: 3, SEMESTRAL: 6, ANUAL: 12 };
-/** As periodicidades que o seletor de COBRANÇA oferece */
+/** As periodicidades de nome próprio (o filtro da lista e a planilha) */
 export const PERIODICIDADES_COBRANCA = ["MENSAL", "BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"] as const;
-export const passoCobranca = (periodicidade: string | null | undefined) => MESES_POR_PERIODICIDADE[periodicidade ?? ""] ?? 1;
+
+/** O filtro Frequência da lista: os intervalos sem nome próprio */
+export const FREQUENCIA_OUTRA = "OUTRA";
+
+/**
+ * "Repetir a cada N meses ou anos" (como no Conta Azul). O intervalo de nome próprio continua só na periodicidade, com
+ * `intervaloMeses` vazio (todo contrato de antes); os outros (4, 18, 24…) guardam os meses em `intervaloMeses`, que vence.
+ */
+export type Repeticao = { periodicidade?: string | null; intervaloMeses?: number | null };
+/** Até 60 meses ou 5 anos, o mesmo limite da Nova receita (lib/financeiro/recorrencia › PASSO_MAX) */
+export const PASSO_COBRANCA_MAX = 60;
+/** De quantos em quantos meses o contrato cobra. É a ÚNICA leitura: ninguém deve olhar só a periodicidade */
+export function passoCobranca(r: Repeticao | string | null | undefined): number {
+  const c: Repeticao = typeof r === "string" ? { periodicidade: r } : r ?? {};
+  return c.intervaloMeses && c.intervaloMeses >= 1 ? Math.trunc(c.intervaloMeses) : MESES_POR_PERIODICIDADE[c.periodicidade ?? ""] ?? 1;
+}
+type PeriodicidadeCobranca = (typeof PERIODICIDADES_COBRANCA)[number];
+/** Os meses → o que se grava. No intervalo sem nome, a periodicidade guarda a de nome próprio logo abaixo (4 = trimestral) */
+export function repeticaoDoPasso(meses: number): { periodicidade: PeriodicidadeCobranca; intervaloMeses: number | null } {
+  const passo = Math.min(PASSO_COBRANCA_MAX, Math.max(1, Math.trunc(meses) || 1));
+  const periodicidade = [...PERIODICIDADES_COBRANCA].reverse().find((p) => MESES_POR_PERIODICIDADE[p] <= passo)!;
+  return { periodicidade, intervaloMeses: MESES_POR_PERIODICIDADE[periodicidade] === passo ? null : passo };
+}
+/**
+ * O que a rota grava. A tela manda os dois campos; quem manda só a periodicidade (tela aberta antes, integração) não
+ * desfaz o intervalo do contrato que continua na mesma periodicidade.
+ */
+export function repeticaoParaGravar<P extends string>(nova: { periodicidade: P; intervaloMeses?: number | null }, antes?: Repeticao): { periodicidade: P; intervaloMeses: number | null } {
+  if (nova.intervaloMeses) return repeticaoDoPasso(nova.intervaloMeses) as { periodicidade: PeriodicidadeCobranca & P; intervaloMeses: number | null };
+  const manter = nova.intervaloMeses === undefined && antes?.periodicidade === nova.periodicidade;
+  return { periodicidade: nova.periodicidade, intervaloMeses: manter ? antes?.intervaloMeses ?? null : null };
+}
+/** "Mensal", "Anual"… ou "A cada 4 meses", "A cada 2 anos" */
+export function rotuloPeriodicidade(r: Repeticao): string {
+  if (!r.intervaloMeses) return LABELS_PERIODICIDADE[r.periodicidade ?? ""] ?? r.periodicidade ?? "";
+  const texto = textoFrequencia(passoCobranca(r));
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
 
 /**
  * D1: o valor é o de cada cobrança; no total, o equivalente em `meses` meses (trimestral de R$ 900: 300 por mês, 3.600 por
  * ano). O ano sai dos valores cheios, e não do mês já arredondado (1.000 por trimestre são 4.000 no ano, não 3.999,96).
  */
-export const equivalenteEmMeses = (grupos: readonly { periodicidade: string | null; _sum: { valorMensal: unknown } }[], meses: number) =>
-  Math.round(grupos.reduce((s, g) => s + (Number(g._sum.valorMensal ?? 0) * meses) / passoCobranca(g.periodicidade), 0) * 100) / 100;
+export const equivalenteEmMeses = (grupos: readonly (Repeticao & { _sum: { valorMensal: unknown } })[], meses: number) =>
+  Math.round(grupos.reduce((s, g) => s + (Number(g._sum.valorMensal ?? 0) * meses) / passoCobranca(g), 0) * 100) / 100;
 
-/** "por mês" · "a cada 3 meses" · "por ano" */
+/** "por mês" · "a cada 3 meses" · "por ano" · "a cada 2 anos" */
 export function textoFrequencia(passo: number): string {
   if (passo <= 1) return "por mês";
   if (passo === 12) return "por ano";
+  if (passo % 12 === 0) return `a cada ${passo / 12} anos`;
   return `a cada ${passo} meses`;
 }
 
@@ -88,8 +126,9 @@ export function rotuloReferencia(ano: number, mes: number, passo = 1, referencia
  */
 export function competenciasDoContrato(dataInicio: Date, dataFim: Date | null, hoje: Date = hojeDiaCivil(), passo = 1): { ano: number; mes: number }[] {
   const inicio = new Date(dataInicio);
-  // sem fim: ~12 meses à frente (13 > 12 = o maior passo: o anual sempre tem a próxima cobrança)
-  const fim = dataFim ? new Date(dataFim) : addMonths(hoje, 13);
+  // sem fim: ~12 meses à frente (13 > 12: o anual sempre tem a próxima cobrança); de mais de um ano em mais de um ano, a
+  // janela alcança um período inteiro, pelo mesmo motivo
+  const fim = dataFim ? new Date(dataFim) : addMonths(hoje, Math.max(12, passo) + 1);
   const out: { ano: number; mes: number }[] = [];
   // PR4: até o fim (ou a janela de ~12 meses), por mais antigo que seja o contrato (antes: no máximo 120
   // meses a partir do início — contrato indeterminado com mais de 10 anos parava de gerar previsão)
@@ -121,6 +160,7 @@ export function contratoCobraNaCompetencia(dataInicio: Date, dataFim: Date | nul
 export type CobrancaContrato = {
   numero: string;
   periodicidade?: string | null;
+  intervaloMeses?: number | null;
   nfseReferencia?: string | null;
   dataInicio: Date;
   dataFim: Date | null;
@@ -184,7 +224,7 @@ export function diasDoPrazo(c: Pick<CobrancaContrato, "diasAposVencimento" | "di
 
 /** Vencimento da previsão de uma competência (mes 1–12): dia de faturamento + regra de vencimento + dia não útil */
 export function vencimentoDaCompetencia(
-  c: Omit<CobrancaContrato, "numero" | "dataInicio" | "dataFim" | "valorMensal" | "periodicidade"> & { dataInicio?: Date | null },
+  c: Omit<CobrancaContrato, "numero" | "dataInicio" | "dataFim" | "valorMensal" | "periodicidade" | "intervaloMeses"> & { dataInicio?: Date | null },
   ano: number, mes: number, diaCliente?: number | null,
 ): Date {
   const mes0 = mes - 1;
@@ -200,16 +240,27 @@ export function vencimentoDaCompetencia(
   return ajustarDiaNaoUtil(venc, c.ajusteFinsDeSemana);
 }
 
+/** Três anos: todo dia do mês cai em fim de semana ao menos uma vez */
+const MESES_COMPARADOS = 36;
+/**
+ * A regra de vencimento dá outra data em algum mês? Compara as datas, não os campos: gravar o que já valia (os 30 dias
+ * de quem fatura no dia 1, "Manter data original") não é mudança e não refaz o vencimento acertado à mão numa cobrança.
+ */
+function mudouRegraDeVencimento(antes: CobrancaContrato, depois: CobrancaContrato, diaCliente?: number | null): boolean {
+  const ano = new Date(depois.dataInicio).getUTCFullYear();
+  const data = (c: CobrancaContrato, i: number) => vencimentoDaCompetencia({ ...c, primeiroVencimento: null }, ano + Math.floor(i / 12), (i % 12) + 1, diaCliente).getTime();
+  return Array.from({ length: MESES_COMPARADOS }, (_, i) => i).some((i) => data(antes, i) !== data(depois, i));
+}
+
 /** O que mudou na cobrança do contrato entre duas versões */
-export function mudancasDaCobranca(antes: CobrancaContrato, depois: CobrancaContrato) {
+export function mudancasDaCobranca(antes: CobrancaContrato, depois: CobrancaContrato, diaCliente?: number | null) {
   const dia = (d: Date | null) => (d ? new Date(d).getTime() : null);
   return {
     valor: valorMensalDe(antes) !== valorMensalDe(depois),
-    vencimento: (["diaFaturamento", "diaFixoMes", "diaVencimento", "tipoVencimento", "diasAposVencimento", "ajusteFinsDeSemana"] as const)
-      .some((k) => (antes[k] ?? null) !== (depois[k] ?? null))
+    vencimento: mudouRegraDeVencimento(antes, depois, diaCliente)
       || dia(antes.primeiroVencimento ?? null) !== dia(depois.primeiroVencimento ?? null),
     vigencia: dia(antes.dataInicio) !== dia(depois.dataInicio) || dia(antes.dataFim) !== dia(depois.dataFim)
-      || passoCobranca(antes.periodicidade) !== passoCobranca(depois.periodicidade),
+      || passoCobranca(antes) !== passoCobranca(depois),
   };
 }
 
@@ -225,15 +276,15 @@ export const motivoForaDaVigencia = (c: Pick<CobrancaContrato, "numero" | "dataI
   `Fora da vigência do contrato ${c.numero} (${formatarData(c.dataInicio)} a ${c.dataFim ? formatarData(c.dataFim) : "sem fim"})`;
 export const motivoSemValor = (numero: string) => `Contrato ${numero} sem valor mensal`;
 /** A descrição da previsão/conta do contrato: "<descrição da NFS-e ou Contrato N> — Ref. <período>" */
-export const descricaoDaCobranca = (c: { numero: string; descricaoNFSe?: string | null; periodicidade?: string | null; nfseReferencia?: string | null }, ano: number, mes: number) =>
-  `${c.descricaoNFSe?.trim() || `Contrato ${c.numero}`} — Ref. ${rotuloReferencia(ano, mes, passoCobranca(c.periodicidade), c.nfseReferencia)}`;
+export const descricaoDaCobranca = (c: Repeticao & { numero: string; descricaoNFSe?: string | null; nfseReferencia?: string | null }, ano: number, mes: number) =>
+  `${c.descricaoNFSe?.trim() || `Contrato ${c.numero}`} — Ref. ${rotuloReferencia(ano, mes, passoCobranca(c), c.nfseReferencia)}`;
 /**
  * O item do contrato na medição (e na discriminação da NFS-e). Mensal com a referência corrente:
  * "Contrato N — mensalidade" (como sempre foi). A cada N meses: "Contrato N — cobrança Ref. jan–mar/2026".
  * D5 (referência anterior): o período de antes, também no mensal ("mensalidade Ref. 10/2026").
  */
-export function descricaoItemContrato(c: { numero: string; periodicidade?: string | null; nfseReferencia?: string | null }, ano: number, mes: number): string {
-  const passo = passoCobranca(c.periodicidade);
+export function descricaoItemContrato(c: Repeticao & { numero: string; nfseReferencia?: string | null }, ano: number, mes: number): string {
+  const passo = passoCobranca(c);
   if (passo <= 1 && c.nfseReferencia !== "ANTERIOR") return `Contrato ${c.numero} — mensalidade`;
   return `Contrato ${c.numero} — ${passo <= 1 ? "mensalidade" : "cobrança"} Ref. ${rotuloReferencia(ano, mes, passo, c.nfseReferencia)}`;
 }
@@ -278,7 +329,7 @@ export function planoSincronizacao(
       plano.cancelar.push({ id: p.id, motivo: motivoForaDaVigencia(contrato) });
       continue;
     }
-    const passo = passoCobranca(contrato.periodicidade);
+    const passo = passoCobranca(contrato);
     if (!contratoCobraNaCompetencia(contrato.dataInicio, contrato.dataFim, p.refAno, p.refMes, passo)) {
       plano.cancelar.push({ id: p.id, motivo: motivoForaDoPeriodo(contrato.numero, passo) });
       continue;

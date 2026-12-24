@@ -21,7 +21,10 @@ import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { ROTULO_MATERIAIS_A_CONFERIR, URL_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { urlConferirOs } from "@/lib/os/painel-conferir";
 import { ROTULO_OS_A_FATURAR, URL_OS_A_FATURAR, urlDaOsAFaturar } from "@/lib/os/a-faturar";
-import { ROTULO_PENDENCIA_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
+import { ROTULO_PENDENCIA_AVISO_CHEGADA, URL_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada";
+import { urlPendenciaAtividade } from "@/lib/atividades/pendencias";
+import { URL_SOLICITACOES } from "@/lib/solicitacoes";
+import { URL_CLIENTES_SEM_CONTATO_RELATORIO } from "@/lib/relatorio-envio/pendencia";
 import { DIAS_AVISO_CERTIFICADO } from "@/lib/nfse/regras";
 import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
 import { ROTULO_PENDENCIA_RETORNO, urlConfirmarRetorno } from "@/lib/retornos/regras";
@@ -34,12 +37,14 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno" | "duplicada" | "semNfse" | "rotina" | "exportacao";
+export type IconePendencia = "solicitacao" | "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno" | "duplicada" | "semNfse" | "rotina" | "exportacao";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
   osSemTecnico: number; osSemTecnicoId: string | null;
   atendimentosAtraso: number;
+  /** Solicitações de clientes (portal, QR Code, WhatsApp) que ninguém aceitou nem recusou */
+  chamadosPortal?: number;
   atividadesEsquecidas: number; atividadeEsquecidaOsId: string | null;
   /** D1: pausa por impedimento em aberto; visita encerrada como "Não concluída" esperando nova data */
   impedimentosAbertos?: number; impedimentoOsId?: string | null;
@@ -175,7 +180,6 @@ export const ROTULO_AREA: Record<AreaPendencia, string> = {
   operacao: "Operação", comercial: "Comercial", financeiro: "Financeiro", estoque: "Estoque",
 };
 
-const hrefOs = (id: string | null) => (id ? `/ordens/${id}` : "/ordens");
 /** Atendimento WhatsApp: uma conversa só abre ela; várias, a tela de Atendimento no filtro "Em alarme" */
 export const URL_ALARMES_WHATSAPP = "/atendimento?filtro=alarmes";
 const hrefConversa = (valor: number, id: string | null | undefined) => umOuLista(valor, id ?? null, (c) => `/atendimento?c=${encodeURIComponent(c)}`, URL_ALARMES_WHATSAPP);
@@ -209,6 +213,10 @@ interface DefPendencia {
 
 /** Os itens, na ordem do painel. */
 export const PENDENCIAS = {
+  chamadosPortal: {
+    area: "operacao", rotulo: "Solicitações de clientes", tom: "acento", icone: "solicitacao", escopo: "osSemTecnico",
+    valor: (d) => d.chamadosPortal ?? 0, href: () => URL_SOLICITACOES,
+  },
   osSemTecnico: {
     area: "operacao", rotulo: "OS sem técnico", tom: "atencao", icone: "semTecnico", escopo: "osSemTecnico",
     valor: (d) => d.osSemTecnico,
@@ -230,15 +238,18 @@ export const PENDENCIAS = {
   },
   atividadesEsquecidas: {
     area: "operacao", rotulo: "Atividades esquecidas em andamento", tom: "atencao", icone: "esquecida", escopo: "atividadesEsquecidas",
-    valor: (d) => d.atividadesEsquecidas, href: (d) => hrefOs(d.atividadeEsquecidaOsId),
+    valor: (d) => d.atividadesEsquecidas,
+    href: (d) => umOuLista(d.atividadesEsquecidas, d.atividadeEsquecidaOsId, (id) => `/ordens/${id}`, urlPendenciaAtividade("esquecidas")),
   },
   impedimentosAbertos: {
     area: "operacao", rotulo: "Atividades pausadas por impedimento", tom: "atrasado", icone: "impedimento", escopo: "impedimentos",
-    valor: (d) => d.impedimentosAbertos ?? 0, href: (d) => hrefOs(d.impedimentoOsId ?? null),
+    valor: (d) => d.impedimentosAbertos ?? 0,
+    href: (d) => umOuLista(d.impedimentosAbertos ?? 0, d.impedimentoOsId ?? null, (id) => `/ordens/${id}`, urlPendenciaAtividade("impedimento")),
   },
   visitasNaoConcluidas: {
     area: "operacao", rotulo: "Visitas não concluídas (reagendar)", tom: "atencao", icone: "impedimento", escopo: "impedimentos",
-    valor: (d) => d.visitasNaoConcluidas ?? 0, href: (d) => hrefOs(d.naoConcluidaOsId ?? null),
+    valor: (d) => d.visitasNaoConcluidas ?? 0,
+    href: (d) => umOuLista(d.visitasNaoConcluidas ?? 0, d.naoConcluidaOsId ?? null, (id) => `/ordens/${id}`, urlPendenciaAtividade("nao_concluida")),
   },
   comentariosCampo: {
     // CHAT-1: a mensagem do campo abre a conversa da OS (uma só: ela; várias: a lista de Conversas)
@@ -269,18 +280,19 @@ export const PENDENCIAS = {
   },
   relatorioSemContato: {
     // Leva 05/12 (R2): OS concluída esperando o envio do relatório e o cliente sem contato marcado para receber. O toque
-    // abre a aba Comunicação do cliente (um só: ele; vários: o primeiro, e o número cai a cada um resolvido). Na EDIÇÃO:
+    // abre a aba Comunicação do cliente (um só: ele; vários: a lista de clientes só com eles). Na EDIÇÃO:
     // a ficha em consulta não tem a aba Comunicação, e é lá que se marca o contato (varredura 16/12, IN-05)
     area: "operacao", rotulo: "Cliente sem contato para receber relatório", tom: "atencao", icone: "relatorio", escopo: "relatorioSemContato",
     valor: (d) => d.foraDoNumero?.relatoriosSemContato ?? 0,
-    href: (d) => (d.foraDoNumero?.relatorioSemContatoClienteId ? `/clientes/${d.foraDoNumero.relatorioSemContatoClienteId}/editar?aba=comunicacao` : "/clientes"),
+    href: (d) => umOuLista(d.foraDoNumero?.relatoriosSemContato ?? 0, d.foraDoNumero?.relatorioSemContatoClienteId ?? null, (id) => `/clientes/${id}/editar?aba=comunicacao`, URL_CLIENTES_SEM_CONTATO_RELATORIO),
     detalhe: (d) => d.foraDoNumero?.relatorioSemContatoCliente ?? null,
   },
   avisosChegada: {
     // Pedido da sessão App: o "Cheguei" não avisou o cliente (cliente sem e-mail, e-mail da empresa, falha no envio). O
-    // toque abre a OS (o aviso está no Resumo, com o "Ciente"); várias: a mais recente, e o número cai a cada "Ciente"
+    // toque abre a OS (o aviso está no Resumo, com o "Ciente"); várias: a lista de OS só com elas
     area: "operacao", rotulo: ROTULO_PENDENCIA_AVISO_CHEGADA, tom: "atencao", icone: "semNotificacao", escopo: "avisosChegada",
-    valor: (d) => d.foraDoNumero?.avisosChegada ?? 0, href: (d) => hrefOs(d.foraDoNumero?.avisoChegadaOsId ?? null),
+    valor: (d) => d.foraDoNumero?.avisosChegada ?? 0,
+    href: (d) => umOuLista(d.foraDoNumero?.avisosChegada ?? 0, d.foraDoNumero?.avisoChegadaOsId ?? null, (id) => `/ordens/${id}`, URL_AVISOS_CHEGADA),
   },
   semNotificacoes: {
     // Aviso obrigatório (Equipes › App do colaborador) e o celular não recebe: a gestão conversa com o colaborador

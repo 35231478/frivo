@@ -170,7 +170,7 @@ describe("Modelos de documento: o editor", () => {
     const texto = $<HTMLTextAreaElement>("[data-campo-texto]")!.value;
     expect(texto).toContain("{{empresa}}");
     expect(texto, "o exemplo de EPI pergunta a data da entrega").toContain("{{entregaEm}}");
-    expect($<HTMLInputElement>("[data-campo-nome]")!.value).toBe("Ficha de entrega de EPI");
+    expect($<HTMLInputElement>("input[data-campo-nome]")!.value).toBe("Ficha de entrega de EPI");
     expect($("[data-exemplo-modelo]"), "com texto escrito, o convite sai da frente").toBeNull();
     expect($("[data-campos-desconhecidos]"), "o exemplo não cita campo que o sistema não conhece").toBeNull();
   });
@@ -192,14 +192,14 @@ describe("Modelos de documento: o editor", () => {
     await abrirEditor();
     await digitar("[data-campo-texto]", "Texto comprido o bastante para passar.");
     await clicar($("[data-salvar-modelo]"));
-    expect(txt($("[data-erro]"))).toContain("nome");
+    expect(txt($("[data-resumo-erros]"))).toContain("nome");
     expect(chamadas).toHaveLength(0);
   });
 
   it("salvar manda o modelo inteiro para a rota do cadastro", async () => {
     resposta = () => ({ status: 201, dados: { id: "novo" } });
     await abrirEditor();
-    await digitar("[data-campo-nome]", "Ficha de EPI");
+    await digitar("input[data-campo-nome]", "Ficha de EPI");
     await digitar("[data-campo-texto]", "{{empresa}} entrega a {{nome}} os itens abaixo.");
     await digitar("[data-campo-validade]", "180");
     await clicar($("[data-salvar-modelo]"));

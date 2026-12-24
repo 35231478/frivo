@@ -11,6 +11,8 @@ import { createContext, useContext } from "react";
 export interface CampoContexto {
   /** O campo está com erro */
   invalido: boolean;
+  /** O campo é obrigatório: uma data que não existe o deixa vazio, e o formulário recusa */
+  obrigatorio?: boolean;
   /** Ids do texto de erro/dica abaixo do campo (aria-describedby) */
   descricaoId?: string;
   /**

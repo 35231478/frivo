@@ -24,9 +24,8 @@ describe("menu lateral de 16/12: Financeiro", () => {
       // Importações (21/12; no alto desde a auditoria de 23/12, linha 252): a fila única dos documentos que chegam
       [null, ["Painel"]], [null, ["Importações"]], [null, ["Contas a receber"]], [null, ["Inadimplentes"]], [null, ["Contas a pagar"]],
       [null, ["Extrato de movimentações"]], [null, ["Fluxo de caixa"]], [null, ["Visão de competência"]], [null, ["Contas financeiras"]],
-      // Notas recebidas: a busca automática das NFS-e (21/12). Notas de compra (acesso e contador, PR 3): só para quem
-      // tem o fiscal e não tem o Estoque (o contador); a mesma tela de Estoque › Notas de compra
-      [null, ["Notas fiscais"]], [null, ["Notas recebidas"]], [null, ["Notas de compra"]], [null, ["Relatórios"]], [null, ["Fechamento do mês"]], [null, ["Histórico"]],
+      // Notas de compras (linha 660): a mesma lista e o mesmo nome do Estoque, num item só
+      [null, ["Notas fiscais"]], [null, ["Notas de compras"]], [null, ["Relatórios"]], [null, ["Fechamento do mês"]], [null, ["Histórico"]],
       ["Faturamento", ["Faturamento de contratos"]],
       ["Cadastros", ["Categorias", "Centros de custo", "Fornecedores", "Dados fiscais (NFS-e)"]],
     ]);

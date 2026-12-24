@@ -14,6 +14,10 @@ const LINHA_SALDO = neutro.texto;
 /** A transferência usa a cor do lado dela só no contorno (barra vazada), para não depender só da cor */
 const listrada = (cor: string): CSSProperties => ({ boxShadow: `inset 0 0 0 1.5px ${cor}` });
 
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+/** "2026-12-01" vira "01 dez", como no Conta Azul */
+const diaCurto = (dia: string) => `${dia.slice(8, 10)} ${MESES[Number(dia.slice(5, 7)) - 1]}`;
+
 /** O que o leitor de tela lê em cada dia: os cinco números */
 function rotuloDoDia(d: DiaFluxo) {
   const partes = [
@@ -51,16 +55,9 @@ export function GraficoFluxoDiario({ dias, contasParam }: { dias: DiaFluxo[]; co
 
   return (
     <div data-grafico-fluxo-diario>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted mb-3" data-legenda>
-        {SERIES.map((s) => (
-          <span key={s.id} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={s.amostra} aria-hidden /> {s.rotulo}</span>
-        ))}
-        <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded" style={{ background: LINHA_SALDO }} aria-hidden /> Saldo</span>
-      </div>
-
       {/* -mt-2 pt-2: a caixa que rola corta o que passa dela, e a primeira marca do eixo saía pela metade */}
       <div className="overflow-x-auto -mx-1 px-1 -mt-2 pt-2">
-        <div className="flex gap-2 min-w-[640px]">
+        <div className="flex gap-2 min-w-[1180px] lg:min-w-[1000px]">
           <div className="relative h-56 w-14 sm:w-16 shrink-0" aria-hidden="true" data-eixo-y>
             {marcas.map((m) => (
               <span key={m} className="absolute right-0 -translate-y-1/2 text-[10px] sm:text-[11px] text-ink-muted tabular-nums whitespace-nowrap" style={{ top: `${y(m)}%` }}>
@@ -98,6 +95,11 @@ export function GraficoFluxoDiario({ dias, contasParam }: { dias: DiaFluxo[]; co
               <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible" viewBox={`0 0 ${dias.length} 100`} preserveAspectRatio="none" aria-hidden="true">
                 <polyline points={pontos} fill="none" stroke={LINHA_SALDO} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" data-linha-saldo />
               </svg>
+              {/* Um ponto em cada dia; fora do SVG, que estica com a largura e deformaria o círculo */}
+              {dias.map((d, i) => (
+                <span key={d.dia} className="absolute w-[7px] h-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white pointer-events-none" aria-hidden data-ponto-saldo
+                  style={{ left: `${((i + 0.5) / dias.length) * 100}%`, top: `${y(d.saldoFinal)}%`, background: LINHA_SALDO }} />
+              ))}
               {sel && ativo !== null && (
                 <div
                   className={cn("absolute z-10 top-1 w-60 rounded-lg border border-surface-border bg-white shadow-elevated p-3 text-xs pointer-events-none",
@@ -120,11 +122,19 @@ export function GraficoFluxoDiario({ dias, contasParam }: { dias: DiaFluxo[]; co
             </div>
             <div className="flex mt-1.5" aria-hidden="true">
               {dias.map((d) => (
-                <span key={d.dia} className={cn("flex-1 text-center text-[10px] tabular-nums", d.ehHoje ? "font-bold text-ink" : "text-ink-muted")}>{Number(d.dia.slice(8))}</span>
+                <span key={d.dia} className={cn("flex-1 text-center text-[10px] tabular-nums whitespace-nowrap", d.ehHoje ? "font-bold text-ink" : "text-ink-muted")}>{diaCurto(d.dia)}</span>
               ))}
             </div>
           </div>
         </div>
+      </div>
+
+      {/* A legenda no meio, embaixo do gráfico, como no Conta Azul */}
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-ink-muted mt-3" data-legenda>
+        {SERIES.map((s) => (
+          <span key={s.id} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={s.amostra} aria-hidden /> {s.rotulo}</span>
+        ))}
+        <span className="flex items-center gap-1.5"><span className="relative w-4 h-0.5 rounded" style={{ background: LINHA_SALDO }} aria-hidden><span className="absolute left-1/2 top-1/2 w-1.5 h-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: LINHA_SALDO }} /></span> Saldo</span>
       </div>
     </div>
   );

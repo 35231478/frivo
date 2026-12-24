@@ -60,6 +60,11 @@ describe("ordem da regra de ISS", () => {
     const r = servicoNaIncidencia(s, linha({ regraLocal: cidade(GOIANIA, { retIr: false, retCsll: true }) }));
     expect(r).toMatchObject({ retIr: false, retCsll: true, aliquotaISS: 2 });
   });
+
+  it("INSS por cidade no serviço: vale na cidade do local, por cima da cidade e do cadastro; vazio não muda nada", () => {
+    const na = (retInss: boolean | null, onde = GOIANIA) => servicoNaIncidencia({ ...SERVICO, retInss: false, municipios: [doServico(onde, { retInss })] }, linha({ regraLocal: cidade(GOIANIA, { retInss: true }) }));
+    expect([na(false).retInss, na(true).retInss, na(null).retInss, na(false, PRESTADOR).retInss]).toEqual([false, true, true, true]);
+  });
 });
 
 describe("validação e resumo", () => {
@@ -69,7 +74,7 @@ describe("validação e resumo", () => {
     expect(validarRegraServico({ cidade: "Goiânia", uf: "GO", codigoMunicipal: "x".repeat(21) })).toMatchObject({ ok: false });
     const ok = validarRegraServico({ cidade: " Goiânia ", uf: "go", aliquotaISS: "2,5", issRetido: true, codigoMunicipal: " 14.01/A ", retIr: true });
     expect(ok).toEqual({ ok: true, dados: {
-      cidade: "Goiânia", uf: "GO", chave: "GO|goiania", codigoIbge: null, aliquotaISS: 2.5, issRetido: true, issDevidoNoLocal: false, codigoMunicipal: "14.01/A", observacao: null,
+      cidade: "Goiânia", uf: "GO", chave: "GO|goiania", codigoIbge: null, aliquotaISS: 2.5, issRetido: true, issDevidoNoLocal: false, codigoMunicipal: "14.01/A", retInss: null, observacao: null,
     } });
   });
 
@@ -77,5 +82,6 @@ describe("validação e resumo", () => {
     const base = { uf: "GO", cidade: "Goiânia", chave: "GO|goiania", codigoMunicipal: null, issDevidoNoLocal: false };
     expect(resumoRegraServico({ ...base, aliquotaISS: 2.5, issRetido: true, codigoMunicipal: "14.01", issDevidoNoLocal: true })).toBe("ISS 2,5% retido · código 14.01 · ISS devido no local");
     expect(resumoRegraServico({ ...base, aliquotaISS: null, issRetido: false })).toBe("ISS da cidade ou do serviço");
+    expect(resumoRegraServico({ ...base, aliquotaISS: 2, issRetido: false, retInss: true })).toBe("ISS 2% · retém INSS");
   });
 });

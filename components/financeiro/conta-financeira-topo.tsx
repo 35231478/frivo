@@ -14,7 +14,6 @@ import { toast } from "@/components/ui/avisos";
 import { EditorContaFinanceira, type ContaParaCartao } from "@/components/cadastros/editores/editor-conta-financeira";
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
-import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SEM_PERMISSAO_CONCILIAR } from "@/lib/financeiro/conciliacao-permissao";
 
@@ -40,7 +39,7 @@ export interface ContaFinanceiraTopoProps {
 /**
  * O topo do detalhe da conta (docs/fluxo-extrato/proposta.md, Parte 6), como no Conta Azul: o título "Contas
  * financeiras / (nome)", o seletor de conta, Ações da conta ▾ (Editar conta e integração, Editar saldo da
- * conta, Importar extrato (.OFX), Configurar conciliação automática, Ver lançamentos ignorados e, na conta que emite boleto,
+ * conta, Importar extrato (.OFX), Configurar conciliação automática, Ver lançamentos arquivados e, na conta que emite boleto,
  * Configurar boletos), Análise por categorias (a do Fluxo de caixa, já nesta conta e neste mês), o mês, a última
  * importação, o Saldo atual no Frivo e o Valor pendente de conciliação.
  */
@@ -64,7 +63,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
     const q = p.toString();
     router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
   }
-  const [editando, setEditando] = useState<null | "conta" | "saldo">(null);
+  const [editandoSaldo, setEditandoSaldo] = useState(false);
   const [acertando, setAcertando] = useState(false);
   // O mesmo período da tela (mes, ref, de/ate) e esta conta
   const hrefAnalise = (() => {
@@ -86,19 +85,18 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
     <div className="space-y-3">
       <h1 className="page-title flex items-center gap-2 min-w-0" data-titulo-conta>
         <Link href="/financeiro/contas-financeiras" className="hover:underline shrink-0">Contas financeiras</Link>
-        <span className="text-ink-subtle font-normal shrink-0">/</span>
-        <LogoBanco codigoBanco={conta.codigoBanco} banco={conta.bancoNome} semBanco={conta.tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} tamanho="md" />
+        <span className="text-ink-subtle font-normal shrink-0">-</span>
         <span className="text-ink-subtle font-normal truncate" title={conta.nome}>{conta.nome}</span>
       </h1>
 
-      <div className="card p-4 space-y-4">
+      <div className="card p-4 space-y-4 max-md:space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="block">
+          <div className="flex flex-wrap items-end gap-2 max-md:w-full max-md:flex-nowrap">
+            <label className="block max-md:flex-1 max-md:min-w-0">
               <span className="block text-sm font-medium text-ink mb-1">Conta</span>
-              <span className="relative inline-flex">
+              <span className="relative inline-flex max-md:w-full">
                 <select value={conta.id} onChange={(e) => trocarConta(e.target.value)} aria-label="Conta" data-seletor-conta
-                  className="appearance-none h-10 pl-3 pr-9 min-w-[14rem] rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500">
+                  className="appearance-none h-10 pl-3 pr-9 min-w-[14rem] max-md:min-w-0 max-md:w-full rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500">
                   {contas.map((c) => <option key={c.id} value={c.id}>{c.ativo ? c.nome : `${c.nome} (inativa)`}</option>)}
                 </select>
                 <ChevronDown className="w-4 h-4 text-ink-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden />
@@ -106,26 +104,28 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
             </label>
             {(podeEditar || janelas) && (
               <MenuAcoes rotulo="Ações da conta" largura="min-w-64" dadosGatilho={{ "data-acoes-conta": "menu" }} classeGatilho={`${botao} h-10`}
-                gatilho={<>Ações da conta <ChevronDown className="w-4 h-4" /></>}>
+                gatilho={<><span>Ações<span className="max-md:sr-only"> da conta</span></span> <ChevronDown className="w-4 h-4" aria-hidden /></>}>
                 {(fechar) => (
                   <>
-                    {podeEditar && <ItemMenu id="editar-conta" icone={Pencil} onClick={() => { fechar(); setEditando("conta"); }}>Editar conta e integração</ItemMenu>}
+                    {/* A página com os cartões Informações da conta e Saldo inicial, cada um com o seu botão, como no Conta Azul (linha 719) */}
+                    {podeEditar && <ItemMenu id="editar-conta" icone={Pencil} href={`/financeiro/contas-financeiras/${encodeURIComponent(conta.id)}/editar`}>Editar conta e integração</ItemMenu>}
                     {podeEditar && <ItemMenu id="editar-saldo" icone={Wallet} onClick={() => { fechar(); setAcertando(true); }}>Editar saldo da conta</ItemMenu>}
                     {janelas && (
                       <>
                         <ItemMenu id="importar-extrato" icone={FileUp} onClick={() => { fechar(); janelas.abrir("importar"); }}
                           desabilitado={!conta.ativo || !podeConc} motivo={!podeConc ? SEM_PERMISSAO_CONCILIAR : conta.ativo ? null : "Conta inativa: reative para importar."}>Importar extrato (.OFX)</ItemMenu>
                         <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); janelas.abrir("configurar"); }}>Configurar conciliação automática</ItemMenu>
-                        <ItemMenu id="ver-arquivados" icone={Archive} onClick={() => { fechar(); janelas.abrir("arquivados"); }}>Ver lançamentos ignorados</ItemMenu>
+                        <ItemMenu id="ver-arquivados" icone={Archive} onClick={() => { fechar(); janelas.abrir("arquivados"); }}>Ver lançamentos arquivados</ItemMenu>
                       </>
                     )}
+                    <ItemMenu id="analise-categorias" icone={BarChart3} href={hrefAnalise} className="md:hidden">Análise por categorias</ItemMenu>
                     {podeEditar && !!conta.boleto && <ItemMenu id="configurar-boletos" icone={FileText} href={hrefSecaoConfig("banco-inter")}>Configurar boletos</ItemMenu>}
                   </>
                 )}
               </MenuAcoes>
             )}
             {/* Como no Conta Azul: ao lado de Ações da conta; abre a análise do Fluxo de caixa filtrada nesta conta e no mês */}
-            <Link href={hrefAnalise} className={`${botao} h-10`} data-analise-categorias>
+            <Link href={hrefAnalise} className={`${botao} h-10 ${podeEditar || janelas ? "max-md:hidden" : ""}`} data-analise-categorias>
               <BarChart3 className="w-4 h-4" aria-hidden /> Análise por categorias
             </Link>
           </div>
@@ -140,7 +140,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
               </>
             )}
           </div>
-          <div className="flex flex-wrap justify-end gap-6">
+          <div className="flex flex-wrap justify-end gap-6 max-md:w-full max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:[&>*]:text-left max-md:[&_.justify-end]:justify-start">
             <p className="text-right" data-saldo-atual>
               <span className="block text-xs text-ink-muted">Saldo atual no Frivo</span>
               <strong className={`tabular-nums text-lg ${conta.saldo < 0 ? "text-atrasado" : "text-ink"}`}>{formatarMoeda(conta.saldo)}</strong>
@@ -153,7 +153,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
                   {Math.round(conciliacao.saldoBanco.diferenca * 100) === 0 ? "Bate com o Frivo" : `Frivo no dia: ${formatarMoeda(conciliacao.saldoBanco.frivo)}`}
                 </span>
                 {janelas && (
-                  <button type="button" onClick={() => janelas.abrir("saldos")} className="text-xs font-medium text-primary-600 hover:underline" data-ver-saldo-dia>Saldo por dia</button>
+                  <button type="button" onClick={() => janelas.abrir("saldos")} className="alvo-44 text-xs font-medium text-primary-600 hover:underline" data-ver-saldo-dia>Saldo por dia</button>
                 )}
               </div>
             )}
@@ -169,14 +169,14 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
 
       {podeEditar && (
         <AcertarSaldo aberto={acertando} conta={conta} onFechar={() => setAcertando(false)}
-          aoInformarInicial={() => { setAcertando(false); setEditando("saldo"); }}
+          aoInformarInicial={() => { setAcertando(false); setEditandoSaldo(true); }}
           onSalvo={() => { setAcertando(false); router.refresh(); }} />
       )}
       {podeEditar && (
         <EditorContaFinanceira
-          aberto={editando !== null} item={conta} foco={editando === "saldo" ? "saldo" : undefined}
-          onFechar={() => setEditando(null)}
-          onSalvo={() => { toast("Conta salva."); setEditando(null); router.refresh(); }}
+          aberto={editandoSaldo} item={conta} foco="saldo"
+          onFechar={() => setEditandoSaldo(false)}
+          onSalvo={() => { toast("Conta salva."); setEditandoSaldo(false); router.refresh(); }}
           aoMudarFora={() => router.refresh()}
           contas={contas} hoje={hoje}
         />

@@ -80,6 +80,8 @@ export interface GatewayAsaas {
     d: Pick<DadosAssinatura, "valorCentavos" | "billingType" | "descricao">,
     cobrancas: { id: string; vencimento: string; billingType: DadosAssinatura["billingType"] }[],
   ): Promise<void>;
+  /** Muda o valor de UMA fatura a vencer, sem mexer na assinatura (a gerada com antecedência, com o preço da data dela). */
+  mudarValorDaCobranca(id: string, d: { valorCentavos: number; vencimento: string; billingType: DadosAssinatura["billingType"] }): Promise<void>;
   cobrancasDaAssinatura(id: string): Promise<CobrancaAsaas[]>;
   /** A cobrança como está no Asaas agora (null = não existe mais). Confirma o aviso antes de aplicar. */
   cobranca(id: string): Promise<CobrancaAsaas | null>;
@@ -208,6 +210,9 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
         await pedir("POST", `/payments/${encodeURIComponent(c.id)}`, { billingType: c.billingType, value: d.valorCentavos / 100, dueDate: c.vencimento });
       }
     },
+    async mudarValorDaCobranca(id, d) {
+      await pedir("POST", `/payments/${encodeURIComponent(id)}`, { billingType: d.billingType, value: d.valorCentavos / 100, dueDate: d.vencimento });
+    },
     cobrancasDaAssinatura: lista,
     async clienteDaEmpresa(empresaId) {
       const r = await pedir<{ data?: { id: string; deleted?: boolean }[] }>("GET", `/customers?externalReference=${encodeURIComponent(empresaId)}`);
@@ -317,6 +322,7 @@ function gatewaySimulado(): GatewayAsaas {
     // Na simulação, trocar valor ou forma não gera cobrança nova: o servidor atualiza as que estão em aberto
     async atualizarAssinatura() { return { cobrancas: [] }; },
     async encerrarDesconto() { /* o servidor atualiza as faturas simuladas */ },
+    async mudarValorDaCobranca() { /* o servidor atualiza a fatura simulada */ },
     async cobrancasDaAssinatura() { return []; },
     // Na simulação não há o que confirmar fora daqui: vale o que o aviso simulado traz
     async cobranca() { return null; },

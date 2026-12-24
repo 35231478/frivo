@@ -61,6 +61,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
     proposta: {
       valorMensal: orcamento.valorMensal ? Number(orcamento.valorMensal) : null,
       frequenciaContrato: orcamento.frequenciaContrato,
+      intervaloContrato: orcamento.intervaloContrato,
       diaExecucao: orcamento.diaExecucao,
       dataInicioContrato: orcamento.dataInicioContrato,
       vigenciaMeses: orcamento.vigenciaMeses,

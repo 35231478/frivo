@@ -15,6 +15,7 @@ import { competenciaJaCobrada } from "@/lib/faturamento/medicao-contrato-server"
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
+import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
 import { formatarMoeda } from "@/lib/utils";
 
 type Params = { params: Promise<{ id: string }> };
@@ -59,6 +60,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return erroDeValidacao(parsed.error);
   }
   const data = parsed.data;
+  // 35ª volta: a tela manda a versão que abriu. Se a fatura mudou depois, pergunta antes de gravar por cima: a lista de
+  // itens vai inteira, e o item que outra pessoa incluiu sairia da cobrança sem ninguém ver
+  const versao = typeof body?.versao === "string" ? body.versao : null;
+  const mudouAntes = () => NextResponse.json(corpoMudou(null, [], [`Valor da fatura: ${formatarMoeda(Number(existente.valorLiquido))}`]), { status: 409 });
+  if (versao && body.gravarPorCima !== true && versao !== existente.atualizadoEm.toISOString()) return mudouAntes();
   // Serviços/produtos do catálogo precisam ser da mesma empresa
   try {
     await Promise.all([
@@ -88,6 +94,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // O item que já estava na fatura guarda o total gravado enquanto a quantidade e o unitário não mudam: o preço aprovado
   // no orçamento não é sempre quantidade × unitário (15 × 30,48 = 457,20, e o aprovado é 457,14)
   const antigos = new Map((await prisma.medicaoItem.findMany({ where: { medicaoId: id }, select: { id: true, ordemServicoId: true, orcamentoId: true, osItemId: true, quantidade: true, valorUnitario: true, valorTotal: true } })).map((a) => [a.id, a]));
+  // Gravando por cima, o item que a outra pessoa removeu não volta: voltaria sem o vínculo com a OS, e ela seria cobrada de novo
+  const removido = versao ? data.itens.find((it) => it.id && !antigos.has(it.id)) : undefined;
+  if (removido) return NextResponse.json({ erro: `Outra pessoa removeu “${removido.descricao}” desta fatura. Atualize a página.` }, { status: 409 });
   const linhas = data.itens.map((it) => {
     const a = it.id ? antigos.get(it.id) : undefined;
     return { ...it, gravada: a ? { quantidade: Number(a.quantidade), valorUnitario: Number(a.valorUnitario), valorTotal: Number(a.valorTotal) } : null };
@@ -107,8 +116,34 @@ export async function PUT(req: NextRequest, { params }: Params) {
       : { ...it, ordemServicoId: it.ordemServicoId || null, orcamentoId: it.orcamentoId || null, osItemId: null };
   });
 
+  const gravar = itensComVinculo.map((it, idx) => ({
+    id: it.id && antigos.has(it.id) ? it.id : null,
+    tipo: it.tipo,
+    servicoId: it.servicoId || null,
+    produtoId: it.produtoId || null,
+    ordemServicoId: it.ordemServicoId,
+    orcamentoId: it.orcamentoId,
+    osItemId: it.osItemId,
+    descricao: it.descricao,
+    quantidade: it.quantidade,
+    valorUnitario: it.valorUnitario,
+    valorTotal: totalDaLinhaDaFatura(it),
+    codigoMunicipal: it.codigoMunicipal || null,
+    aliquotaISS: it.aliquotaISS ?? null,
+    aliquotaPIS: it.aliquotaPIS ?? null,
+    aliquotaCOFINS: it.aliquotaCOFINS ?? null,
+    aliquotaCSLL: it.aliquotaCSLL ?? null,
+    aliquotaIR: it.aliquotaIR ?? null,
+    observacao: it.observacao ?? null,
+    ordem: idx,
+  }));
+  const mantidos = gravar.flatMap((i) => (i.id ? [i.id] : []));
+
   // Trava (a/c): a edição não pode trazer OS/orçamento já faturado em OUTRA medição viva
   const r = await prisma.$transaction(async (tx) => {
+    // Outra gravação entrou entre a leitura e a escrita: os itens lidos acima já não são os da fatura
+    const [agora] = await tx.$queryRaw<{ atualizado_em: Date }[]>`SELECT atualizado_em FROM medicoes WHERE id = ${id} FOR UPDATE`;
+    if (agora && agora.atualizado_em.getTime() !== existente.atualizadoEm.getTime()) return { mudou: true as const };
     // Caçada FA-6: ainda é rascunho AGORA (outra aba pode ter enviado ao cliente); a linha fica trancada até o fim
     const ainda = await tx.medicao.updateMany({ where: { id, empresaId, status: "RASCUNHO" }, data: { status: "RASCUNHO" } });
     if (ainda.count !== 1) return { conflito: "Esta fatura já saiu do rascunho (outra aba). Atualize a página." };
@@ -143,32 +178,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
       descontoPercent: data.descontoPercent,
       valorLiquido: totais.valorLiquido,
       valorRetencoes: retencoes.total,
+      // O item que continua guarda o id: outra aba aberta ainda o reconhece (e o vínculo com a OS e o material fica)
       itens: {
-        deleteMany: {},
-        create: itensComVinculo.map((it, idx) => ({
-          tipo: it.tipo,
-          servicoId: it.servicoId || null,
-          produtoId: it.produtoId || null,
-          ordemServicoId: it.ordemServicoId,
-          orcamentoId: it.orcamentoId,
-          osItemId: it.osItemId,
-          descricao: it.descricao,
-          quantidade: it.quantidade,
-          valorUnitario: it.valorUnitario,
-          valorTotal: totalDaLinhaDaFatura(it),
-          codigoMunicipal: it.codigoMunicipal || null,
-          aliquotaISS: it.aliquotaISS ?? null,
-          aliquotaPIS: it.aliquotaPIS ?? null,
-          aliquotaCOFINS: it.aliquotaCOFINS ?? null,
-          aliquotaCSLL: it.aliquotaCSLL ?? null,
-          aliquotaIR: it.aliquotaIR ?? null,
-          observacao: it.observacao ?? null,
-          ordem: idx,
-        })),
+        deleteMany: { id: { notIn: mantidos } },
+        update: gravar.flatMap(({ id: itemId, ...item }) => (itemId ? [{ where: { id: itemId }, data: item }] : [])),
+        create: gravar.flatMap(({ id: itemId, ...item }) => (itemId ? [] : [item])),
       },
     },
     }) };
   }, { timeout: 20_000 });
+  if ("mudou" in r) return mudouAntes();
   if ("conflito" in r) return NextResponse.json({ erro: r.conflito }, { status: 409 });
   return NextResponse.json(r.atualizada);
 }

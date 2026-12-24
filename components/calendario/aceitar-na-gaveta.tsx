@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Lock, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { BuscaSelect } from "@/components/ui/busca-select";
@@ -13,7 +14,13 @@ import { isoParaBr } from "@/components/ui/input-data";
 import { toast } from "@/components/ui/avisos";
 import { CamposAgendamento } from "@/components/os/campos-agendamento";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { AvisoConflito } from "@/components/os/nova/aviso-conflito";
+import { lerDuracao } from "@/lib/os/nova-os";
+import { deLocalBR } from "@/lib/fuso";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
+import { agendaDeHoje } from "@/lib/os/nova-os";
+import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import type { ErrosDeCampo } from "@/lib/forms/erros";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
 import type { RegraContratoTela } from "@/lib/contratos/contrato-do-chamado";
@@ -51,12 +58,15 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
   onAceito: (id: string) => void;
 }) {
   const erros = useErrosDoFormulario();
+  const horaPadrao = useHoraPadraoAgenda();
+  const [agendaMexida, setAgendaMexida] = useState(false);
   const [dados, setDados] = useState<DadosDoAceite | null>(null);
   const [falhaCarga, setFalhaCarga] = useState("");
   const [tentativa, setTentativa] = useState(0);
   const opcoes = useOpcoesExecucao();
   const [dia, setDia] = useState("");
   const [hora, setHora] = useState("");
+  const [duracaoMin, setDuracaoMin] = useState("");
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
   const [prioridade, setPrioridade] = useState("NORMAL");
@@ -84,6 +94,13 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
     return () => { vivo = false; };
   }, [id, tentativa]);
 
+  // Como na Nova OS (24/12): o dia já vem hoje, na hora padrão da empresa; se ela passou, a próxima meia hora
+  useEffect(() => {
+    if (agendaMexida) return;
+    const hoje = agendaDeHoje(new Date(), horaPadrao);
+    setDia(chaveDiaBR(hoje)); setHora(horaBR(hoje));
+  }, [horaPadrao, agendaMexida]);
+
   async function aceitar() {
     if (!dados) return;
     const faltando: ErrosDeCampo = {};
@@ -99,7 +116,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
           // "AAAA-MM-DDTHH:mm" de Brasília (o que a rota de aceitar espera)
           dataHora: `${dia}T${hora}`, descricao: dados.descricaoOriginal, prioridade,
           unidadeId: dados.unidadeId, contratoId: contratoId || null, equipamentoId: equipamentoId || null,
-          tipoOsId: tipoOsId || null, observacoes: observacoes.trim() || null, ...corpoExecucao(execucao),
+          tipoOsId: tipoOsId || null, observacoes: observacoes.trim() || null, duracaoMin: lerDuracao(duracaoMin), ...corpoExecucao(execucao),
         }),
       });
       const d = await res.json().catch(() => null);
@@ -129,6 +146,8 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
   const prioridadeMudou = !!dados.urgenciaCliente && prioridade !== dados.prioridade;
   const sugerido = tiposOs.find((t) => t.id === dados.tipoOsSugeridoId);
   const c = dados.contrato;
+  // O choque de horário aparece antes de aceitar; só avisa, como na Nova OS
+  const quandoISO = DIA.test(dia) && HORA.test(hora) ? deLocalBR(`${dia}T${hora}`)?.toISOString() ?? "" : "";
 
   return (
     <ErrosDoFormulario valor={erros}>
@@ -167,13 +186,18 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
 
         <CamposAgendamento
           legenda="Agendamento do atendimento" rotuloDia="Dia" rotuloHora="Hora" obrigatorio
-          dia={dia} hora={hora} onDia={setDia} onHora={setHora} desabilitado={salvando}
+          dia={dia} hora={hora} onDia={(v) => { setAgendaMexida(true); setDia(v); }} onHora={(v) => { setAgendaMexida(true); setHora(v); }} desabilitado={salvando}
           nomeDia="dataHora" nomeHora="horaAceite"
         />
 
         <FormField label="Quem executa" name="execucao" required>
           <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao} erro={faltaExecutor}
             onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} />
+        </FormField>
+        <AvisoConflito quando={quandoISO} tecnicoIds={execucao.tecnicoIds} duracaoMin={duracaoMin} />
+
+        <FormField label="Duração estimada (minutos)" name="duracaoMin" valor={duracaoMin}>
+          <Input type="number" min={1} inputMode="numeric" value={duracaoMin} onChange={(e) => setDuracaoMin(e.target.value)} disabled={salvando} data-duracao-aceite />
         </FormField>
 
         <FormField label="Equipamento" name="equipamentoId">
@@ -208,7 +232,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
           </>
         )}
 
-        <FormField label="Observação" name="observacoes">
+        <FormField label="Observação" name="observacoes" dica="Aparece no relatório que o cliente recebe.">
           <Textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} disabled={salvando} data-observacao-aceite />
         </FormField>
       </div>

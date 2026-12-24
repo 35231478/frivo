@@ -42,7 +42,10 @@ describe("a regra (pura)", () => {
 
   it("cada envio passa o local do assunto (o filtro fica num lugar só, em lib/email)", () => {
     const ler = (f: string) => readFileSync(path.join(RAIZ, f), "utf8");
-    expect(ler("lib/email.ts").match(/TipoComunicacao\.ORCAMENTOS, \{ unidadeId: o\.unidadeId \}/g)).toHaveLength(2);
+    // O orçamento e os lembretes dele: a mesma lista de quem recebe, com o local
+    expect(ler("lib/email.ts").match(/TipoComunicacao\.ORCAMENTOS/g)).toHaveLength(1);
+    expect(ler("lib/email.ts")).toContain("TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId })");
+    expect(ler("lib/email.ts").match(/const dest = await destinatariosDoOrcamento\(o\);/g)).toHaveLength(2);
     expect(ler("lib/execucao/aviso-cliente.ts")).toContain("TipoComunicacao.ORDENS, { unidadeId: os.unidadeId })], os.cliente)");
     expect(ler("lib/execucao/aviso-cliente.ts")).toContain("getContatosComunicacao(os.clienteId, TipoComunicacao.ORDENS, { unidadeId: os.unidadeId })");
     expect(ler("lib/relatorio-envio/server.ts")).toContain("getContatosComunicacao(cliente.id, TipoComunicacao.ORDENS, { unidadeId })");

@@ -116,8 +116,11 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     // Uma página só, na ordem do preenchimento
     const ordem = ["[data-informacoes-contrato]", "[data-classificacao]", "[data-recorrencia]", "[data-itens-do-contrato]", "[data-valor-do-contrato]", "[data-informacoes-pagamento]", "[data-bloco-recolhido=atendimento]"].map((s) => $(s)!);
     for (let i = 1; i < ordem.length; i++) expect(ordem[i - 1].compareDocumentPosition(ordem[i]) & Node.DOCUMENT_POSITION_FOLLOWING, String(i)).toBeTruthy();
+    // Como no Conta Azul (linha 397): não pergunta a situação, o contrato nasce ativo
+    expect($("[data-situacao-venda]")).toBeNull();
+    expect($("[data-formulario-contrato]")!.textContent).not.toContain("Situação da negociação");
     // Os campos calculados e os padrões
-    expect($<HTMLInputElement>("[data-recorrencia] input:not([type=hidden])")!.value).toBe("23/12/2026");
+    expect($<HTMLInputElement>("[data-recorrencia] input:not([type=hidden]):not([type=number])")!.value).toBe("23/12/2026");
     expect($<HTMLSelectElement>("[data-dia-geracao]")!.value).toBe("23");
     expect($("[data-primeira-venda]")!.textContent).toBe("23/12/2026");
     expect($("[data-data-termino]")!.textContent).toBe("22/12/2027");
@@ -160,6 +163,27 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     await montar({ vendaInicial: "RECORRENTE", venda: undefined, soContrato: "Pede a permissão Orçamentos › Criar." });
     expect(titulo()).toContain("Novo contrato");
     for (const t of ["ORCAMENTO", "AVULSA"]) expect($(`[data-tipo-venda-opcao=${t}]`)!.hasAttribute("disabled") || $(`[data-tipo-venda-opcao=${t}]`)!.getAttribute("aria-disabled") === "true", t).toBe(true);
+  });
+
+  it("Mandar antes como proposta (Opções avançadas) leva ao orçamento em andamento, com o cliente e os itens; Aprovada volta ao contrato", async () => {
+    await montar();
+    await adicionarServico();
+    await tipo("RECORRENTE");
+    const chaves = $$("[data-aguardar-assinatura] button[role=switch]");
+    expect(chaves).toHaveLength(2);
+    await clicar(chaves[1]);
+    expect($("[data-formulario-contrato]")).toBeNull();
+    expect($<HTMLSelectElement>("[data-situacao-venda]")!.value).toBe("EM_ANDAMENTO");
+    expect(document.body.innerHTML).toContain("Limpeza de split");
+    await escolher($<HTMLSelectElement>("[data-situacao-venda]"), "APROVADA");
+    expect($("[data-formulario-contrato]")).not.toBeNull();
+    await salvar();
+    expect(postContrato()).toMatchObject({ clienteId: "c1", status: "ATIVO", itens: [{ servicoId: "s1" }] });
+  });
+
+  it("sem a permissão de orçamento, a proposta não é oferecida", async () => {
+    await montar({ vendaInicial: "RECORRENTE", venda: undefined, soContrato: "Pede a permissão Orçamentos › Criar." });
+    expect($$("[data-aguardar-assinatura] button[role=switch]")).toHaveLength(1);
   });
 
   it("quem não cria contratos: a Venda recorrente segue como proposta", async () => {

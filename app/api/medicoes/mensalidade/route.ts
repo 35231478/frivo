@@ -22,14 +22,14 @@ export async function GET(req: NextRequest) {
 
   const ct = await prisma.contrato.findFirst({
     where: { id: sp.get("contratoId")!, empresaId },
-    select: { id: true, numero: true, valorMensal: true, periodicidade: true, nfseReferencia: true, servicoId: true, dataInicio: true, dataFim: true },
+    select: { id: true, numero: true, valorMensal: true, periodicidade: true, intervaloMeses: true, nfseReferencia: true, servicoId: true, dataInicio: true, dataFim: true },
   });
   if (!ct) return NextResponse.json({ erro: "Contrato não encontrado. Atualize a página." }, { status: 404 });
 
   // O mesmo valor do Faturar o mês: a parcela prevista da competência; sem ela, o valor do contrato naquele mês
   const valor = valorMensalDe(ct) > 0
     ? (await valoresPrevistos(prisma, [ct.id], ano, mes)).get(ct.id) ?? (await valoresVigentes(prisma, [ct]))(ct.id, ano, mes) : 0;
-  const cobra = valor > 0 && contratoCobraNaCompetencia(ct.dataInicio, ct.dataFim, ano, mes, passoCobranca(ct.periodicidade));
+  const cobra = valor > 0 && contratoCobraNaCompetencia(ct.dataInicio, ct.dataFim, ano, mes, passoCobranca(ct));
   // A medição viva da competência ou, sem ela, a conta já lançada fora de medição (QA-32)
   const medicao = await cobrancaDoContrato(prisma, ct.id, ano, mes);
   const conta = medicao ? null : await contaLancadaDoContrato(prisma, ct.id, ano, mes);

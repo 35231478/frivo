@@ -6,6 +6,9 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { proximoNumero } from "@/lib/numeracao-server";
+import { comOQueFica, conferirCadastro } from "@/lib/ao-mesmo-tempo/cadastro";
+import { corpoMudou, type CorpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
+import { formatarMoeda } from "@/lib/utils";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { decodificarDataUrl } from "@/lib/anexos-server";
 import {
@@ -152,6 +155,26 @@ async function projetoComoInput(empresaId: string, id: string) {
       clienteNome: p.cliente.nomeFantasia || p.cliente.nome, unidadeNome: p.unidade?.nome ?? null, responsavelNome: p.responsavel?.nome ?? null,
     },
   };
+}
+
+/** 35ª volta: duas pessoas na mesma obra (lib/ao-mesmo-tempo/cadastro). `recusa`: o que as duas mudaram */
+export async function conferirEdicaoDaObra(empresaId: string, id: string, d: ProjetoInput, antes: unknown): Promise<{ dados: ProjetoInput; recusa: CorpoMudou | null }> {
+  const atual = antes ? await projetoComoInput(empresaId, id) : null;
+  if (!atual) return { dados: d, recusa: null };
+  const { input } = atual;
+  const r = conferirCadastro({
+    antes, enviado: d, gravado: input, juntos: [["clienteId", "unidadeId"], ["dataInicio", "dataFim"]],
+    campos: {
+      titulo: { rotulo: "Título" }, descricao: { rotulo: "Descrição" }, clienteId: { rotulo: "Cliente", texto: () => input.clienteNome },
+      unidadeId: { rotulo: "Local", texto: () => input.unidadeNome }, responsavelId: { rotulo: "Responsável", texto: () => input.responsavelNome },
+      dataInicio: { rotulo: "Início previsto", tipo: "dia" }, dataFim: { rotulo: "Fim previsto", tipo: "dia" },
+      valorFechado: { rotulo: "Valor fechado", tipo: "numero", texto: (v) => (v == null ? null : formatarMoeda(Number(v))) },
+    },
+  });
+  const dados = comOQueFica(d, input, r.fica);
+  if (!r.conflitos.length) return { dados, recusa: null };
+  const e = await prisma.projetoHistorico.findFirst({ where: { projetoId: id, acao: "EDITOU" }, orderBy: { criadoEm: "desc" } });
+  return { dados, recusa: corpoMudou(e ? { nome: e.usuarioNome, em: e.criadoEm } : null, r.conflitos) };
 }
 
 export async function editarProjeto(empresaId: string, id: string, d: ProjetoInput, quem: QuemFez): Promise<{ mudou: boolean; detalhes: string[] }> {

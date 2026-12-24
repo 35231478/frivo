@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { formatarCpfCnpj, formatarData, formatarMoeda } from "@/lib/utils";
-import { descricaoDaLeitura, nomeDoDocumento, nomeLegivel, type CampoDocumento } from "@/lib/financeiro/documento-despesa";
+import { descricaoDaLeitura, documentoNaFrase, nomeDoDocumento, nomeLegivel, type CampoDocumento } from "@/lib/financeiro/documento-despesa";
 import { dataUrlParaArquivo, reduzirImagem, FOTO_ETIQUETA } from "@/lib/imagem-cliente";
 import type { Duplicidade, LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 import type { CampoDestacavel, DestaqueCampo, PreenchimentoDocumento } from "@/components/financeiro/lancamento/form-lancamento";
@@ -101,7 +101,7 @@ export function cadastroDoFornecedor(lc: LeituraCompleta): { rotulo: string; val
   const doc = nomeDoDocumento(l);
   return {
     rotulo: "Cadastrar fornecedor",
-    contexto: `com os dados da ${doc}`,
+    contexto: `com os dados ${documentoNaFrase(l, "d")}`,
     valores: {
       nome: nomeLegivel(l.fornecedorNome),
       documento: formatarCpfCnpj(l.fornecedorDocumento),
@@ -212,14 +212,10 @@ export function BotaoLerDocumento<T = LeituraCompleta>({
 /** Depois de ler: uma linha no topo do formulário. Os avisos (outro destinatário, fornecedor inativo) só quando há */
 export function AvisoLeitura({ leitura, extras = [] }: { leitura: LeituraCompleta; extras?: string[] }) {
   const l = leitura.leitura;
-  const nome = nomeDoDocumento(l);
-  // "pelo boleto", "pela NF-e 4521", "pelo recibo 12", "pelo documento"
-  const artigo = l.tipo === "NFE" || l.tipo === "NFSE" ? "pela" : "pelo";
-  const doc = `${artigo} ${l.tipo === "NFE" || l.tipo === "NFSE" ? nome : nome.charAt(0).toLowerCase() + nome.slice(1)}`;
   // O mesmo texto qualquer que seja a leitura (regra do Edione: sem cara de IA nos textos da tela)
   return (
     <div className="rounded-lg border border-acento/20 bg-acento-claro px-4 py-2.5 text-sm" role="status" data-aviso-leitura>
-      <p className="text-ink">Preenchido {doc}. Confira os campos marcados.</p>
+      <p className="text-ink">Preenchido {documentoNaFrase(l, "pel")}. Confira os campos marcados.</p>
       {[...leitura.avisos, ...extras].map((a) => (
         <p key={a} className="mt-1 flex items-start gap-1.5 text-atencao-texto" data-aviso-leitura-extra>
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />{a}
@@ -234,7 +230,7 @@ export function AvisoLeitura({ leitura, extras = [] }: { leitura: LeituraComplet
 export function tituloDuplicidade(duplicadas: Duplicidade[]): string | null {
   const d = duplicadas[0];
   if (!d) return null;
-  if (d.tipo === "nota") return `Esta NF-e já está em Notas de compra (nº ${d.numero}).`;
+  if (d.tipo === "nota") return `Esta NF-e já está em Notas de compras (nº ${d.numero}).`;
   if (d.motivo === "chave") return duplicadas.length > 1 ? "Esta NF-e já foi lançada em outras contas." : "Esta NF-e já foi lançada em outra conta.";
   if (d.motivo === "boleto") return "Este boleto já foi lançado em outra conta.";
   return "Já existe conta deste fornecedor com o mesmo valor e vencimento.";

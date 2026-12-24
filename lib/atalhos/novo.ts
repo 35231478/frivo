@@ -5,7 +5,7 @@ import { podePerfilFornecedor } from "@/lib/clientes/perfis";
 /**
  * Atalhos de teclado do menu Novo (paridade com o Conta Azul), em qualquer tela do painel: Alt + a letra do que criar,
  * como no "Novo registro" do Conta Azul (mesmas letras onde o item existe lá: Alt+R receita, Alt+D despesa, Alt+O
- * orçamento, Alt+V venda, Alt+L cliente, Alt+B contrato, Alt+F fornecedor, Alt+X produto, Alt+Q serviço, Alt+P compra; a OS é Alt+S). No Mac é Option + a letra: vale a TECLA física (e.code), porque
+ * orçamento, Alt+V venda, Alt+L cliente, Alt+B contrato, Alt+F fornecedor, Alt+X produto, Alt+Q serviço, Alt+P compra de produto; a OS é Alt+S). No Mac é Option + a letra: vale a TECLA física (e.code), porque
  * Option+letra digita outro caractere (Option+R = ®). Ctrl+Alt (o AltGr do Windows) é de digitar: passa direto.
  * Também vale N e depois a letra (dois toques), para quem tem o Alt preso pelo navegador ou pelo sistema.
  * Não valem com o foco num campo de texto (lá a tecla é texto) nem com uma janela aberta. Cada pessoa só tem o atalho do
@@ -25,7 +25,7 @@ export const ATALHOS_NOVO: { item: ItemNovo; tecla: string; rotulo: string }[] =
   { item: "fornecedor", tecla: "f", rotulo: "Fornecedor" },
   { item: "produto", tecla: "x", rotulo: "Produto" },
   { item: "servico", tecla: "q", rotulo: "Serviço" },
-  { item: "compra", tecla: "p", rotulo: "Compra" },
+  { item: "compra", tecla: "p", rotulo: "Compra de produto" },
   { item: "receber", tecla: "r", rotulo: "Conta a receber" },
   { item: "pagar", tecla: "d", rotulo: "Conta a pagar" },
 ];

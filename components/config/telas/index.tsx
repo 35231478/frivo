@@ -4,6 +4,7 @@ import { TelaFormularios } from "./formularios";
 import { TelaAppColaborador } from "./app-colaborador";
 import { TelaPrazos } from "./prazos";
 import { TelaImpressaoOs } from "./impressao-os";
+import { TelaFeriados } from "./feriados";
 import { TelaHorarioComercial } from "./horario-comercial";
 import { TelaComissoes } from "./comissoes";
 import { TelaOrcamento } from "./orcamento";
@@ -95,6 +96,7 @@ const TELAS: Record<string, () => ReactNode> = {
   contador: () => <TelaContador />,
   cargos: () => <TelaCargos />,
   "app-colaborador": () => <TelaAppColaborador />,
+  feriados: () => <TelaFeriados />,
   "motivos-pausa": () => <TelaMotivosPausa />,
   marcadores: () => <TelaMarcadores />,
   classificacoes: () => <TelaClassificacoes />,

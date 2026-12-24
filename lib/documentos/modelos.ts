@@ -283,15 +283,22 @@ export interface ModeloEntrada {
   exigeAssinatura?: boolean;
 }
 
+/** O problema do nome e o do texto, cada um no seu campo (o editor mostra os dois de uma vez) */
+export function errosDoTexto(m: Pick<ModeloEntrada, "nome" | "texto">): { nome: string | null; texto: string | null } {
+  const nome = String(m.nome ?? "").trim();
+  const texto = String(m.texto ?? "").trim();
+  return {
+    nome: nome.length < 2 ? "Dê um nome ao modelo." : nome.length > NOME_MAX ? `O nome não pode passar de ${NOME_MAX} caracteres.` : null,
+    texto: texto.length < 10 ? "Escreva o texto do documento." : texto.length > TEXTO_MAX ? `O texto não pode passar de ${TEXTO_MAX} caracteres.` : null,
+  };
+}
+
 /** O que impede um modelo de ser salvo. Null = pode salvar. */
 export function erroDoModelo(m: ModeloEntrada): string | null {
-  const nome = String(m.nome ?? "").trim();
-  if (nome.length < 2) return "Dê um nome ao modelo.";
-  if (nome.length > NOME_MAX) return `O nome não pode passar de ${NOME_MAX} caracteres.`;
+  const { nome, texto } = errosDoTexto(m);
+  if (nome) return nome;
   if (!ehTipoValido(String(m.tipo))) return "Escolha o tipo do documento.";
-  const texto = String(m.texto ?? "").trim();
-  if (texto.length < 10) return "Escreva o texto do documento.";
-  if (texto.length > TEXTO_MAX) return `O texto não pode passar de ${TEXTO_MAX} caracteres.`;
+  if (texto) return texto;
   if (m.categoria && !CATEGORIAS.some((c) => c.id === m.categoria)) return "Categoria desconhecida.";
 
   const def = tipoDe(m.tipo);

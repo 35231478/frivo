@@ -13,11 +13,12 @@ import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TabelaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { ImportarNota } from "@/components/compras/importar-nota";
 import { EnviarNaLinha } from "@/components/compras/enviar-pedido";
 import { OrigemPedido, StatusPedidoBadge } from "@/components/compras/pedido-painel";
-import { useRecorrente } from "@/components/compras/recorrente-na-lista";
+import { MSG_EXCLUIR_RECORRENTE, useRecorrente } from "@/components/compras/recorrente-na-lista";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
@@ -25,6 +26,7 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { temFiltro } from "@/lib/listagem/tem-filtro";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
+import { etiquetaNota } from "@/lib/compras/rotulos";
 import { FAIXAS_COMPRA, LABEL_FAIXA, LABEL_MOVIMENTO, SEM_CUSTOS, totaisDaCompra, type FaixaCompra, type MovimentoTela } from "@/lib/compras/movimento";
 import { CICLO_PEDIDO, LABEL_STATUS_PEDIDO } from "@/lib/compras/pedido";
 import type { LinhaCompra } from "@/lib/compras/lista-server";
@@ -37,7 +39,7 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 const AJUDA = "Cotações, pedidos e compras, os da OS e do orçamento também. A Compra entra no estoque e gera as contas a pagar.";
 const TOM: Record<MovimentoTela, TomStatus> = { COTACAO: "atencao", PEDIDO: "acento", COMPRA: "ok", CANCELADA: "previsto" };
 const COR_FAIXA: Record<FaixaCompra, string> = {
-  COTACAO: "text-atencao-texto", RECORRENTE: "text-ink", PEDIDO: "text-acento", COMPRA: "text-ok-texto", CANCELADA: "text-ink-muted", TODOS: "text-ink",
+  COTACAO: "text-atencao-texto", RECORRENTE: "text-ink", PEDIDO: "text-acento", COMPRA: "text-ok-texto", CANCELADA: "text-ink-muted", TODOS: "text-acento",
 };
 const STATUS = CICLO_PEDIDO.map((s) => ({ value: s, label: LABEL_STATUS_PEDIDO[s] }));
 const ORIGENS = [{ value: "OS", label: "OS" }, { value: "ORCAMENTO", label: "Orçamento" }, { value: "OBRA", label: "Obra" }, { value: "AVULSO", label: "Avulso" }];
@@ -55,7 +57,8 @@ export interface ListaComprasProps {
 /** COMPRAS como no Conta Azul: período e busca, a faixa por tipo de movimento, a seleção com Excluir e o Ações de cada linha */
 export function ListaCompras(props: ListaComprasProps) {
   // Só entra na seleção o que a pessoa pode excluir
-  const ids = useMemo(() => props.linhas.filter((l) => l.podeExcluir).map((l) => l.id), [props.linhas]);
+  const { linhas, regras, podeCriar } = props;
+  const ids = useMemo(() => [...(podeCriar ? regras.map((r) => `r-${r.id}`) : []), ...linhas.filter((l) => l.podeExcluir).map((l) => l.id)], [linhas, regras, podeCriar]);
   return (
     <ListaUrl chave="compras" paramBusca="q" qAtual={props.q}>
       <SelecaoLinhasProvider idsPagina={ids}><Corpo {...props} /></SelecaoLinhasProvider>
@@ -103,7 +106,7 @@ function Filtros({ periodo, compradores }: Pick<ListaComprasProps, "periodo" | "
   return (
     <BarraFiltros
       periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data da compra. O pedido recorrente aparece enquanto a repetição vale." />}
-      busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar nº, item, fornecedor, valor ou nota no período selecionado" />}
+      busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar nº, item, fornecedor, valor ou nota no período selecionado" />}
       paramBusca="q" navegar={navegar}
       filtros={[
         seletor("tipo", "Tipo", "Produto e serviço", TIPOS),
@@ -116,24 +119,26 @@ function Filtros({ periodo, compradores }: Pick<ListaComprasProps, "periodo" | "
   );
 }
 
-/** Exclui as marcadas, uma a uma: a que não pode fica, com o motivo */
-function useExcluirMarcadas(linhas: LinhaCompra[]) {
+/** Exclui as marcadas (compras e recorrentes), uma a uma: a que não pode fica, com o motivo */
+function useExcluirMarcadas(linhas: LinhaCompra[], regras: RecorrenciaTela[]) {
   const router = useRouter();
   const { selecionados, limpar } = useSelecaoLinhas();
   const [ocupado, setOcupado] = useState(false);
   async function excluir() {
-    const alvo = linhas.filter((l) => selecionados.has(l.id));
+    const recorrentes = regras.filter((r) => selecionados.has(`r-${r.id}`)).map((r) => ({ numero: r.nome, url: `/api/compras/recorrentes/${r.id}` }));
+    const compras = linhas.filter((l) => selecionados.has(l.id)).map((l) => ({ numero: l.numero, url: `/api/exclusao/pedido-compra/${l.id}` }));
+    const alvo = [...recorrentes, ...compras];
     const varias = alvo.length > 1;
     if (!(await confirmar({
       titulo: varias ? `Excluir ${alvo.length} compras?` : `Excluir ${alvo[0].numero}?`,
-      mensagem: "Na compra já recebida, a entrada no estoque e as contas a pagar saem junto. Não dá para desfazer.",
+      mensagem: [recorrentes.length > 0 && MSG_EXCLUIR_RECORRENTE, compras.length > 0 && "Na compra já recebida, a entrada no estoque e as contas a pagar saem junto. Não dá para desfazer."].filter(Boolean).join("\n"),
       confirmarTexto: "Excluir", cancelarTexto: "Voltar", perigo: true,
     }))) return;
     setOcupado(true);
     const ficou: string[] = [];
     for (const l of alvo) {
       try {
-        const r = await fetch(`/api/exclusao/pedido-compra/${l.id}`, { method: "DELETE" });
+        const r = await fetch(l.url, { method: "DELETE" });
         if (!r.ok) ficou.push(`${l.numero}: ${(await r.json().catch(() => ({}))).erro ?? "não foi possível excluir."}`);
       } catch { ficou.push(`${l.numero}: sem conexão.`); }
     }
@@ -167,7 +172,7 @@ function Corpo(props: ListaComprasProps) {
   const sp = useSearchParams();
   const { navegar, setBusca } = useListaUrl();
   const { ativa } = useSelecaoLinhas();
-  const lote = useExcluirMarcadas(linhas);
+  const lote = useExcluirMarcadas(linhas, regras);
   const recorrente = useRecorrente(hoje);
   const comSelecao = ativa && podeCriar;
 
@@ -197,7 +202,7 @@ function Corpo(props: ListaComprasProps) {
       id: `r-${r.id}`, atributos: { "data-recorrente": r.id }, aoAbrir: podeCriar ? () => recorrente.editar(r) : undefined,
       titulos: { numero: r.nome, fornecedor: r.fornecedor?.nome },
       celulas: {
-        sel: null,
+        sel: podeCriar ? <CheckboxSelecao id={`r-${r.id}`} rotulo={r.nome} /> : null,
         numero: <span className="text-ink font-medium">{r.nome}</span>,
         data: <span className={PLANILHA.apagado}>{textoFrequencia(r.frequencia, r.intervalo)}</span>,
         previsao: <span className={cn(PLANILHA.data, r.ativo && r.proximaEm <= hoje ? "text-atencao-texto" : PLANILHA.apagado)}>{r.ativo && !encerrada(r) ? formatarData(r.proximaEm) : "—"}</span>,
@@ -211,13 +216,13 @@ function Corpo(props: ListaComprasProps) {
       },
     })),
     ...linhas.map((l): LinhaPro => ({
-      id: l.id, atributos: { "data-linha": l.id }, href: `/compras/pedidos/${l.id}`, titulos: { fornecedor: l.fornecedor?.nome, itens: l.itens },
+      id: l.id, atributos: { "data-linha": l.id }, href: `/compras/pedidos/${l.id}`, titulos: { fornecedor: l.fornecedor?.nome, itens: l.itens, nf: l.notas.map(etiquetaNota).join(", ") },
       celulas: {
         sel: l.podeExcluir ? <CheckboxSelecao id={l.id} rotulo={l.numero} /> : null,
         numero: <Link prefetch={false} href={`/compras/pedidos/${l.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{l.numero}</Link>,
         data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.data)}</span>,
         previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{l.previsao ? formatarData(l.previsao) : "—"}</span>,
-        nf: l.notas.length ? <span className="tabular-nums text-ink-muted" data-notas>{l.notas.map((n) => n.numero).join(", ")}</span> : <span className={PLANILHA.apagado}>—</span>,
+        nf: l.notas.length ? <span className="tabular-nums text-ink-muted" data-notas>{l.notas.map(etiquetaNota).join(", ")}</span> : <span className={PLANILHA.apagado}>—</span>,
         fornecedor: <span className="text-ink-muted">{l.fornecedor?.nome ?? "—"}</span>,
         tipo: <span className="text-ink-muted">{l.tipoCompra === "SERVICO" ? "Serviço" : "Produto"}</span>,
         valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{l.valor == null ? "—" : semMoeda(l.valor)}</span>,
@@ -241,6 +246,7 @@ function Corpo(props: ListaComprasProps) {
   return (
     <div className="space-y-3" data-lista-compras>
       <Topo total={total} podeCriar={podeCriar} podeImportar={props.podeImportar} verRecebidas={props.verRecebidas} />
+      <PainelDaLista>
       <Filtros periodo={periodo} compradores={props.compradores} />
       <FaixaQuantidade rotuloAcessivel="Compras por tipo de movimento" ativa={faixa}
         onEscolher={(id) => navegar({ mov: id === "TODOS" || id === faixa ? null : id.toLowerCase() })}
@@ -248,13 +254,13 @@ function Corpo(props: ListaComprasProps) {
       <div className="card overflow-hidden">
         <ConteudoUrl>
           <TabelaPro
-            tela="compras" quebra="md" atributos={{ "data-tabela-pedidos": true }} vazia={vazia} barra={comSelecao ? barra() : null}
+            tela="compras" colunasNoCabecalho quebra="md" atributos={{ "data-tabela-pedidos": true }} vazia={vazia} barra={comSelecao ? barra() : null}
             colunas={[
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "numero", titulo: "Nº do pedido", largura: 160, obrigatoria: true, classe: "truncate" },
               { id: "data", titulo: "Compra", largura: 100, dica: "A data da compra. No pedido antigo, o dia em que foi criado." },
               { id: "previsao", titulo: "Previsão", largura: 100 },
-              { id: "nf", titulo: "Nº da NF", largura: 110, classe: "truncate" },
+              { id: "nf", titulo: "Nº da NF", largura: 180, classe: "truncate" },
               { id: "fornecedor", titulo: "Fornecedor", minimo: 170, obrigatoria: true, classe: "truncate" },
               { id: "tipo", titulo: "Tipo", largura: 90 },
               { id: "valor", titulo: "Valor (R$)", largura: 120, alinhar: "direita", obrigatoria: true },
@@ -273,6 +279,7 @@ function Corpo(props: ListaComprasProps) {
             {linhasTabela.length === 0 && <li>{vazia}</li>}
             {regras.map((r) => (
               <li key={r.id} className="px-4 py-3 flex items-start gap-2" data-cartao-recorrente={r.id}>
+                {comSelecao && <CheckboxSelecao id={`r-${r.id}`} rotulo={r.nome} className="mt-0.5" />}
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-sm font-semibold text-ink truncate">{r.nome}</p>
                   <PilulaRecorrente r={r} />
@@ -292,7 +299,7 @@ function Corpo(props: ListaComprasProps) {
                   </span>
                   <span className="block text-sm text-ink truncate">{l.fornecedor?.nome ?? "Sem fornecedor"}</span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                    <PilulaMovimento l={l} /><span className="tabular-nums">{formatarData(l.data)}</span>{l.notas.length > 0 && <span>NF {l.notas.map((n) => n.numero).join(", ")}</span>}
+                    <PilulaMovimento l={l} /><span className="tabular-nums">{formatarData(l.data)}</span>{l.notas.length > 0 && <span>{l.notas.map(etiquetaNota).join(", ")}</span>}
                   </span>
                 </Link>
                 {temAcoes(l) && acoes(l)}
@@ -304,6 +311,7 @@ function Corpo(props: ListaComprasProps) {
           <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="compras" />
         </div>
       </div>
+      </PainelDaLista>
       {recorrente.janela}
     </div>
   );

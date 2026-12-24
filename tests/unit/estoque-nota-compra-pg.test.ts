@@ -55,6 +55,8 @@ describe.skipIf(!URL_PG)("nota de compra no PostgreSQL real", () => {
     // item 3 com quantidade 0,0004: lida da NF, mas a entrada (3 casas) recusa — depois de 2 itens já lançados
     const xml = XML1.replace("<qCom>15.0000</qCom>", "<qCom>0.0004</qCom>");
     const { nota } = await lib.importarNota({ empresaId: "e1", usuarioId: "u1", xml });
+    // O aviso da tela diz "NF número/série importada"
+    expect([nota.numero, nota.serie].every((v) => typeof v === "string" && v.length > 0)).toBe(true);
     const itens = await prisma.notaCompraItem.findMany({ where: { notaId: nota.id }, orderBy: { numeroItem: "asc" } });
     const antes = await contagens();
     await expect(lib.lancarNota({
@@ -108,6 +110,8 @@ describe.skipIf(!URL_PG)("nota de compra no PostgreSQL real", () => {
   it("conversão 1 UN = 13,6 kg: 13,600 kg a 100,0000/kg; a 2ª nota já vem com o fator; custo mudou só avisa", async () => {
     await prisma.produto.create({ data: { id: "pR404", empresaId: "e1", codigo: 7, nome: "Gás R404A", unidade: "kg", valorPadrao: 142.86, margemVenda: 30 } });
     const n1 = (await lib.importarNota({ empresaId: "e1", usuarioId: "u1", xml: XML_GAS1 })).nota;
+    expect(n1.numero).toMatch(/^\d+$/); // o aviso "NF 4612/1 importada" lê o número e a série da resposta
+    expect(n1.serie).toBe("1");
     const [gas1, val1] = await prisma.notaCompraItem.findMany({ where: { notaId: n1.id }, orderBy: { numeroItem: "asc" } });
     expect([gas1.cest, gas1.gtin, gas1.origem, gas1.unidadeTributavel, gas1.fatorConversao.toString()]).toEqual(["0100100", "7891234500017", "1", "KG", "1"]);
     await lib.lancarNota({ empresaId: "e1", usuarioId: "u1", notaId: n1.id, escolhas: [{ itemId: gas1.id, produtoId: "pR404", fator: 13.6 }, { itemId: val1.id, novo: { nome: "Válvula 1/4" } }] });

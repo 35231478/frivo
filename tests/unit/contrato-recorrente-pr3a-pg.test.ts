@@ -255,6 +255,21 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     expect(tela.json.resumo.concluidas.q).toBeGreaterThanOrEqual(1);
   });
 
+  it("domingo: a fatura fica pronta, sem e-mail; na segunda ela sai para o cliente aprovar", async () => {
+    const { rodarFaturamentoContratos } = await import("@/lib/faturamento/rotina-contratos-server");
+    const d = await criar({ clienteId: "c7", diaFaturamento: 15, faturamentoAutomatico: true });
+    email.resposta = { ok: true };
+    const doContrato = async () => { const [m] = await medicoesDo(d.id); return [m.status, email.enviados.filter((x) => x === m.id).length]; };
+    em("2026-11-15T11:23:00.000Z"); // domingo
+    await rodarFaturamentoContratos({ semMensagem: true });
+    expect(await doContrato()).toEqual(["RASCUNHO", 0]);
+    em("2026-11-16T11:23:00.000Z");
+    await rodarFaturamentoContratos();
+    expect(await doContrato()).toEqual(["AGUARDANDO_APROVACAO", 1]);
+    // Este contrato não entra nas contagens dos testes seguintes
+    await prisma.contrato.update({ where: { id: d.id }, data: { status: "ENCERRADO" } });
+  });
+
   it("aprovação do cliente: manda por e-mail e espera; o cliente aprova pelo link; a rodada seguinte conclui. E-mail que não sai vira pendência no sino; medição cancelada encerra", async () => {
     const b = await criar({ clienteId: "c7", diaFaturamento: 20, faturamentoAutomatico: true });
     const c = await criar({ clienteId: "c8", diaFaturamento: 20, faturamentoAutomatico: true });

@@ -36,11 +36,16 @@ export interface DadosRenovacao {
   /** D3: o início da vigência ("2026-12-01") e a periodicidade da cobrança, para a prévia da numeração das parcelas */
   inicio?: string;
   periodicidade?: string | null;
+  intervaloMeses?: number | null;
   /** A faixa da ficha: vencido, vencendo nos dias da empresa ou nada */
   situacao: "vencido" | "vencendo" | null;
   /** Dias até o fim (negativo = vencido há tantos dias) */
   dias: number;
   reajuste: ReajusteDaRenovacao | null;
+  /** O índice do contrato, quando ele tem reajuste anual: a gaveta abre nele mesmo sem percentual combinado */
+  indice?: string | null;
+  /** O aniversário que já chegou e espera o percentual ("mai/2027") */
+  aniversarioPendente?: string | null;
   /** O valor do contrato com os itens e o desconto: a prévia do percentual digitado (a conta do servidor) */
   valor?: { mensal: number; itens: readonly ItemContrato[]; desconto: DescontoContrato } | null;
   /** O contrato pede o aceite do cliente: percentual digitado não vale aqui */
@@ -114,11 +119,11 @@ function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; a
     const n = Number(t);
     if (Number.isInteger(n) && n >= 1 && n <= RENOVAR_MESES_MAX) setFimNovo(fimMaisMeses(dados.fimAtual, n));
   };
-  const numeracao = renovar && dados.inicio ? numeracaoNaRenovacao({ inicio: dados.inicio, fimAtual: dados.fimAtual, fimNovo, periodicidade: dados.periodicidade }) : null;
+  const numeracao = renovar && dados.inicio ? numeracaoNaRenovacao({ inicio: dados.inicio, fimAtual: dados.fimAtual, fimNovo, periodicidade: dados.periodicidade, intervaloMeses: dados.intervaloMeses }) : null;
 
   // Reajustar: vem com o que está previsto no contrato; a pessoa pode trocar o índice e o percentual
   const previsto = r?.pct ? String(r.pct).replace(".", ",") : "";
-  const [indice, setIndice] = useState<string>(r?.indice ?? "PERCENTUAL_FIXO");
+  const [indice, setIndice] = useState<string>(r?.indice ?? dados.indice ?? "PERCENTUAL_FIXO");
   const [texto, setTexto] = useState(previsto);
   const digitou = useRef(!!previsto);
   const dica = useAcumuladoDoIndice(indice, aberto && reajustar ? dados.contratoId : "", (p) => { if (!digitou.current) setTexto(String(p).replace(".", ",")); });
@@ -188,7 +193,7 @@ function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; a
         {(valor || r) && (
           <section className="pt-1" data-chave-reajustar>
             <ToggleSwitch label="Reajustar" checked={reajustar} onChange={setReajustar} disabled={salvando || soComAceite || (!valor && !r?.aplicavel)}
-              description={soComAceite ? "Este contrato pede o aceite do cliente: reajuste em Contratos › Reajustes." : r ? `Previsto: ${r.percentual} em ${r.competencia}` : undefined} />
+              description={soComAceite ? "Este contrato pede o aceite do cliente: reajuste em Contratos › Reajustes." : r ? `Previsto: ${r.percentual} em ${r.competencia}` : dados.aniversarioPendente ? `Pendente: aniversário de ${dados.aniversarioPendente}, sem percentual` : undefined} />
             {reajustar && (
               <div className="space-y-3 pb-2">
                 <div className="grid grid-cols-2 gap-3">

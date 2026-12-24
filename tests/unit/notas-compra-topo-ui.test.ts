@@ -47,7 +47,7 @@ describe("Notas de compra: o alto da lista", () => {
   it("uma linha: título, total, busca, Mais filtros e Importar NF de compra; o campo do XML só aparece na gaveta", async () => {
     await montar();
     const topo = $("[data-cabecalho-lista]")!;
-    expect(txt(topo.querySelector("h1"))).toBe("Notas de compra");
+    expect(txt(topo.querySelector("h1"))).toBe("Notas de compras");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("12");
     expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
     expect(topo.querySelector("[data-mais-filtros]")).toBeTruthy();

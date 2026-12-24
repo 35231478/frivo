@@ -84,10 +84,10 @@ export async function futurasComEquipamento(equipamentoId: string, empresaId: st
 
 /**
  * O equipamento inativado (ou levado para a unidade de outro cliente) sai das OS futuras não iniciadas de todos os planos
- * em que está. A OS que fica vazia é cancelada se quem age pode cancelar OS e nada trava; senão fica, e o plano avisa.
+ * em que está (`soDoPlano`: só deste, quando ele é tirado de um plano). A OS que fica vazia é cancelada se quem age pode cancelar OS e nada trava; senão fica, e o plano avisa.
  */
-export async function retirarEquipamentoDasFuturas(equipamentoId: string, ator: Ator, porque: string, agora: Date = new Date()): Promise<RetiradaPlano[]> {
-  const planos = await prisma.pmocEquipamento.findMany({ where: { equipamentoId, pmoc: { empresaId: ator.empresaId } }, select: { pmocId: true } });
+export async function retirarEquipamentoDasFuturas(equipamentoId: string, ator: Ator, porque: string, agora: Date = new Date(), soDoPlano?: string): Promise<RetiradaPlano[]> {
+  const planos = await prisma.pmocEquipamento.findMany({ where: { equipamentoId, ...(soDoPlano ? { pmocId: soDoPlano } : {}), pmoc: { empresaId: ator.empresaId } }, select: { pmocId: true } });
   const eq = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId: ator.empresaId }, select: { nome: true, marca: true, modelo: true } });
   const rotulo = eq ? eq.nome || `${eq.marca} ${eq.modelo}`.trim() : "equipamento";
   const resultado: RetiradaPlano[] = [];

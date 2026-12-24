@@ -7,6 +7,7 @@ export function diaIsoExiste(v: unknown): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
   if (!m) return false;
   const [a, mes, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (a < 1900 || a > 2199) return false; // "0206" é erro de digitação
   const dt = new Date(Date.UTC(a, mes - 1, d));
   return dt.getUTCFullYear() === a && dt.getUTCMonth() === mes - 1 && dt.getUTCDate() === d;
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { InputData } from "@/components/ui/input-data";
-import { Input } from "@/components/ui/input";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { InputNumero } from "@/components/ui/input-numero";
 import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
@@ -73,6 +74,7 @@ export function RegraVigenciaTabela({ valor, onMudar }: { valor: RegraVigenciaEd
   const { regraPercentual, regraValor, regraArredondamento } = camposRegraVigencia(valor);
   const exemplo = regraPercentual != null || regraValor != null ? precoPelaRegra(100, regraPercentual ?? 0, regraValor, arredondamentoDaRegra(regraArredondamento)) : null;
   const emReais = valor.unidade === "REAIS";
+  const noCampo = valor.percentual.trim() === "" ? null : Number(valor.percentual.replace(",", "."));
   const onde = { TODOS: "serviço ou produto", SERVICOS: "serviço", PRODUTOS: "produto" }[valor.aplicaEm];
   const erroDatas = erroVigencia(valor.inicio, valor.fim);
   return (
@@ -96,8 +98,9 @@ export function RegraVigenciaTabela({ valor, onMudar }: { valor: RegraVigenciaEd
           )}
           {valor.sentido && (
             <FormField label={`${valor.sentido === "DESCONTO" ? "Desconto" : "Acréscimo"} (${emReais ? "R$" : "%"})`}>
-              <Input type="number" min="0" max={emReais ? undefined : valor.sentido === "DESCONTO" ? 100 : 1000} step="0.01" inputMode="decimal"
-                value={valor.percentual} onChange={(e) => set({ percentual: e.target.value })} placeholder="Ex.: 20" data-regra-percentual />
+              {emReais
+                ? <InputDinheiro semPrefixo valor={noCampo} onChange={(v) => set({ percentual: v == null ? "" : String(v) })} placeholder="Ex.: 20" data-regra-percentual />
+                : <InputNumero valor={noCampo} onChange={(v) => set({ percentual: v == null ? "" : String(v) })} placeholder="Ex.: 20" data-regra-percentual />}
             </FormField>
           )}
           {valor.sentido && (

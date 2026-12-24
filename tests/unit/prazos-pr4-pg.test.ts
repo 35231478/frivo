@@ -430,11 +430,11 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
 
     it("\"só em horário comercial\" conta pelo expediente DA EMPRESA; mudar a jornada vale dali em diante, sem reescrever OS", async () => {
       const ct = await contrato(todas(4, 12, true));
-      const sexta17 = br("2026-11-20", "17:00");
+      const sexta17 = br("2026-11-13", "17:00");
       // antes de a empresa configurar: jornada padrão → segunda às 11h
       const antes = await chamado(sexta17);
       await aceitar(antes.id, { contratoId: ct, prioridade: "NORMAL" });
-      const pelaPadrao = [iso(br("2026-11-23", "11:00")), iso(br("2026-11-24", "09:00"))];
+      const pelaPadrao = [iso(br("2026-11-16", "11:00")), iso(br("2026-11-17", "09:00"))];
       expect(await limites(antes.id)).toEqual(pelaPadrao);
 
       // quem só vê Configurações não muda; quem gerencia, sim
@@ -457,13 +457,13 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
       logar();
       const depois = await chamado(sexta17);
       await aceitar(depois.id, { contratoId: ct, prioridade: "NORMAL" });
-      expect(await limites(depois.id)).toEqual([iso(br("2026-11-21", "11:00")), iso(br("2026-11-23", "15:00"))]);
+      expect(await limites(depois.id)).toEqual([iso(br("2026-11-14", "11:00")), iso(br("2026-11-16", "15:00"))]);
 
       // contrato em horas corridas não olha a jornada
       const corrido = await contrato(todas(4, 12, false));
       const c = await chamado(sexta17);
       await aceitar(c.id, { contratoId: corrido, prioridade: "NORMAL" });
-      expect(await limites(c.id)).toEqual([iso(br("2026-11-20", "21:00")), iso(br("2026-11-21", "05:00"))]);
+      expect(await limites(c.id)).toEqual([iso(br("2026-11-13", "21:00")), iso(br("2026-11-14", "05:00"))]);
 
       // a outra empresa continua na jornada padrão: a configuração é de cada uma
       comoAdminDaOutra();

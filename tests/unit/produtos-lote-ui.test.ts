@@ -327,13 +327,13 @@ describe("Topo da lista e o campo Uso", () => {
     const gatilho = topo.querySelector("[data-mais-acoes]")!;
     expect(gatilho.getAttribute("aria-label")).toBe("Mais opções");
     await clicar(gatilho);
-    expect([...document.querySelectorAll("[role=menu] [role=menuitem]")].map(txt)).toEqual(["Importar", "Exportar", "Editar em planilha", "Imprimir"]);
+    expect([...document.querySelectorAll("[role=menu] [role=menuitem]")].map(txt)).toEqual(["Importar", "Exportar", "Editar em planilha", "Etiquetas guardadas", "Reajustes de preço", "Imprimir"]);
   });
 
   it("no celular, sem Editar em planilha: a lista é de cartões", async () => {
     await tela();
     await clicar(document.querySelectorAll("[data-topo-conta-azul] [data-mais-acoes]")[1]);
-    expect([...document.querySelectorAll("[role=menu] [role=menuitem]")].map(txt)).toEqual(["Importar", "Exportar", "Imprimir"]);
+    expect([...document.querySelectorAll("[role=menu] [role=menuitem]")].map(txt)).toEqual(["Importar", "Exportar", "Etiquetas guardadas", "Reajustes de preço", "Imprimir"]);
   });
 
   it("Uso: a lista mostra só o nome; a explicação fica na dica do campo", async () => {

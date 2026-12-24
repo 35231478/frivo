@@ -81,7 +81,7 @@ export function ItensDoContrato({ itens, onChange, desconto, onDesconto, catalog
 
       <div className="rounded-lg border border-surface-border bg-surface-alt/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3" data-total-contrato>
         <p className="text-sm font-semibold text-ink">Total de cada cobrança</p>
-        <div className="flex items-end gap-3 text-right tabular-nums">
+        <div className="flex flex-wrap items-end justify-end gap-x-3 gap-y-1 text-right tabular-nums">
           <div><p className="text-[11px] text-ink-muted">Itens (R$)</p><p className="text-sm font-semibold text-ink" data-total-itens>{formatarMoeda(totais.itens)}</p></div>
           <span className="pb-0.5 text-ink-muted">−</span>
           <div><p className="text-[11px] text-ink-muted">Desconto (R$)</p><p className="text-sm font-semibold text-atrasado-texto" data-total-desconto>{formatarMoeda(totais.desconto)}</p></div>

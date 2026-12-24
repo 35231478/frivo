@@ -31,6 +31,9 @@ const LOGO_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 // Relatório único (c): o link da atividade leva ao relatório da OS (tests/unit/relatorio-links-antigos-pg). Aqui se
 // confere o documento da atividade, que continua sendo o do PDF até o passo (e) e a página quando não há para onde ir
+// A hora em que o teste roda não muda o que sai: aqui se escolhe se está no horário de mensagem
+const relogio = vi.hoisted(() => ({ noHorario: true }));
+vi.mock("@/lib/mensagens/horario", async (real) => ({ ...(await real<typeof import("@/lib/mensagens/horario")>()), horarioDeMensagem: () => relogio.noHorario }));
 vi.mock("@/lib/relatorio-os/destino-unico-server", async (orig) => ({ ...(await orig<object>()), destinoDoLinkDaAtividade: async () => null }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 const cab = vi.hoisted(() => ({ atual: new Headers() }));
@@ -214,7 +217,7 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
       expect(resend.enviados).toHaveLength(1);
       const m = resend.enviados[0];
       expect([m.to].flat()).toEqual(["manutencao@hospital.exemplo"]);
-      expect(m.subject).toBe("Relatório de serviço · Clima Total");
+      expect(m.subject).toMatch(/^Relatório de serviço da (OS|CH)\S+ · Clima Total$/);
       const codigo = codigoDe(m.html);
       // Varredura EML-08: o link só no botão (a linha do link sai do corpo; antes vinham o link longo e o botão)
       expect(m.html).toContain(`<a href="${ORIGEM}/r/${codigo}" style=`);
@@ -476,6 +479,27 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
       // reabrir e concluir de novo: o automático já saiu para esse contato
       await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "EM_ANDAMENTO" });
       await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "CONCLUIDA" });
+      expect(resend.enviados).toHaveLength(1);
+    });
+
+    it("AUTOMATICO de noite ou no domingo: fica em espera, anotado uma vez, e a rotina da manhã manda uma vez só", async () => {
+      await modo("AUTOMATICO");
+      const { ACAO_EM_ESPERA, enviarRelatoriosEmEspera } = await import("@/lib/relatorio-envio/espera-server");
+      const rodar = () => enviarRelatoriosEmEspera({ porEmpresa: async (ids: Iterable<string>, fn: (id: string) => Promise<unknown>) => { for (const id of ids) await fn(id); return new Map(); } } as any);
+      const x = await os({ status: "EM_ANDAMENTO" }), reaberta = await os({ status: "EM_ANDAMENTO" });
+      relogio.noHorario = false;
+      try {
+        for (const id of [x.id, reaberta.id]) expect((await chamar("ordens/[id]", "PUT", { id }, { status: "CONCLUIDA" })).status).toBe(200);
+        await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "EM_ANDAMENTO" });
+        await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "CONCLUIDA" });
+        await chamar("ordens/[id]", "PUT", { id: reaberta.id }, { status: "EM_ANDAMENTO" });
+        expect(await rodar()).toEqual({ ordens: 0, enviados: 0 }); // ainda fora do horário
+        expect(resend.enviados).toHaveLength(0);
+        expect(await historico(x.id, ACAO_EM_ESPERA)).toHaveLength(1);
+      } finally { relogio.noHorario = true; }
+      expect(await rodar()).toEqual({ ordens: 1, enviados: 1 }); // a reaberta não manda
+      expect(JSON.stringify(resend.enviados[0].to)).toContain("manutencao@hospital.exemplo");
+      expect((await rodar()).enviados).toBe(0);
       expect(resend.enviados).toHaveLength(1);
     });
 

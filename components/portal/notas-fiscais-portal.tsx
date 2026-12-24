@@ -14,7 +14,7 @@ export function NotasFiscaisPortal({ notas, verValores }: { notas: LinhaNota[]; 
     <PortalSecao titulo={TITULO_NOTAS} apoio={notas.length >= NOTAS_NO_PORTAL ? `últimas ${NOTAS_NO_PORTAL}` : notas.length || undefined}
       corpo="lista" data-notas-portal>
       {notas.length === 0 ? (
-        <PrimeiraVez compacto frase={VAZIO_NOTAS} />
+        <PrimeiraVez compacto frase={VAZIO_NOTAS} texto="O PDF e o XML de cada nota aparecem aqui." />
       ) : (
         <div className="divide-y divide-surface-linha">
           {notas.map((n) => (

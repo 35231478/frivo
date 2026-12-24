@@ -11,6 +11,7 @@ import { aplicarAvisoDeNota, contarNotasComProblema, notaAutomaticaLigada, notaD
 import type { NotaLida } from "@/lib/assinatura/nota-regras";
 import { agendarReajuste, cancelarReajuste } from "@/lib/assinatura/reajuste-servidor";
 import { garantiaAcabando } from "@/lib/assinatura/reajuste";
+import { reajusteDe, valorEm } from "@/lib/assinatura/valor-da-fatura";
 import { MSG_ASSINATURA_NAO_LIBERADA, assinaturaAparece, cobrancaLigada } from "@/lib/assinatura/ligada";
 import { enviarEmailDoFrivo, type EnviarEmail } from "@/lib/assinatura/avisos-teste";
 import { baseUrl } from "@/lib/email";
@@ -145,15 +146,6 @@ const paraCobranca = (c: {
   cartao: c.cartaoFinal ? { bandeira: c.cartaoBandeira, final: c.cartaoFinal } : null,
 });
 
-/** O preço cheio e o valor cobrado na fatura que vence em `data`, com o reajuste marcado e o fim do desconto já contados. */
-function valorEm(a: AssinaturaFrivo, termos: TermosDaAssinatura | null, data: string): number {
-  const r = reajusteDe(a);
-  const base = r && data >= r.data ? r.valorCentavos : (a.valorCheioCentavos ?? a.valorCentavos ?? 0);
-  const comDesconto = !!termos && (!termos.planoId || termos.planoId === a.planoId) && temDescontoNaFatura(termos)
-    && !a.descontoEncerradoEm && (!a.descontoAte || chaveDiaCivil(a.descontoAte) > data);
-  return comDesconto ? valorComDesconto(base, termos!) : base;
-}
-
 const RESUMO_VAZIO: ResumoDoPlano = { periodo: null, noTeste: false, valorPagoCentavos: null, valorOriginalCentavos: null, proxima: null, cartao: null };
 
 function resumoDe(a: AssinaturaFrivo & { plano: { valorCentavos: number | null } | null }, cobrancas: CobrancaTela[], termos: TermosDaAssinatura | null, hoje: string): ResumoDoPlano {
@@ -185,11 +177,6 @@ function resumoDe(a: AssinaturaFrivo & { plano: { valorCentavos: number | null }
     valorOriginalCentavos: (noTeste ? null : vigente?.valorCheioCentavos) ?? a.valorCheioCentavos ?? a.plano?.valorCentavos ?? a.valorCentavos,
     cartao: a.formaPagamento === "CARTAO" ? pagas.find((c) => c.cartao)?.cartao ?? null : null,
   };
-}
-
-/** O reajuste marcado e ainda não aplicado no Asaas (depois de aplicado, o valor novo já é o da assinatura). */
-function reajusteDe(a: { reajusteEm: Date | null; reajusteCentavos: number | null; reajusteAplicadoEm: Date | null } | null | undefined) {
-  return a?.reajusteEm && a.reajusteCentavos != null && !a.reajusteAplicadoEm ? { data: chaveDiaCivil(a.reajusteEm), valorCentavos: a.reajusteCentavos } : null;
 }
 
 /** O reajuste como a empresa vai pagar: com o desconto do cupom, quando ele ainda vale na data (o mesmo valor do e-mail). */

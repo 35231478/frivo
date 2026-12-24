@@ -7,6 +7,7 @@
  *    quando a situação muda, o cookie é regravado (SincronizarAcesso), sem derrubar a sessão de ninguém;
  *  - todo pedido que grava (POST, PUT, PATCH, DELETE) é recusado com 403, menos o que é da própria conta e a assinatura
  *    (ver as faturas e pagar), que destrava o resto;
+ *  - o app do colaborador continua gravando a OS em andamento (ROTAS_DO_CAMPO): o técnico nunca fica preso no meio da OS;
  *  - as telas abrem todas: consultar e exportar continua valendo (também as exportações que saem por POST). Nada é apagado.
  */
 import { LIBERADOS_SOMENTE_LEITURA } from "@/lib/acesso/somente-leitura";
@@ -32,6 +33,13 @@ export const LIBERADOS_ASSINATURA_BLOQUEADA = [...LIBERADOS_SOMENTE_LEITURA, "/a
 export const EXPORTACOES_POR_POST = ["/api/configuracoes/exportar-dados", "/api/configuracoes/exportar-dados/baixar"] as const;
 export const ACOES_DE_LEITURA_EM_MASSA = { rota: "/api/acoes-massa", acoes: ["exportar", "ids-do-filtro"] } as const;
 
+/**
+ * O app do colaborador: a fila do aparelho, a presença, as ajudas da execução e o checklist do veículo sobem mesmo com a
+ * assinatura em atraso. Cada rota confere as permissões (lib/permissoes-server › sessaoDoCampo). Quem não começa OS nova é
+ * a tela do app (lib/tecnico/assinatura-pendente); criar OS pelo app (/api/tecnico/ordens) fica de fora.
+ */
+export const ROTAS_DO_CAMPO = ["sync", "posicao", "sessao", "metricas", "atividades", "equipamentos", "checklist-diario", "assinatura", "estoque", "conversas"].map((r) => `/api/tecnico/${r}`);
+
 /** O middleware só lê o corpo quando precisa: bloqueado, gravando, nas ações em massa. */
 export const precisaDaAcaoDoCorpo = (pathname: string, metodo: string, user: unknown) =>
   assinaturaBloqueadaNoToken(user) && metodo.toUpperCase() === "POST" && pathname === ACOES_DE_LEITURA_EM_MASSA.rota;
@@ -46,7 +54,7 @@ export function assinaturaBloqueadaNoToken(user: unknown): boolean {
 export function decisaoAssinatura(pathname: string, metodo: string, user: unknown, acaoDoCorpo?: unknown): { tipo: "grava"; api: boolean } | null {
   if (!assinaturaBloqueadaNoToken(user)) return null;
   if (METODOS_DE_LEITURA.has(metodo.toUpperCase())) return null;
-  if (LIBERADOS_ASSINATURA_BLOQUEADA.some((r) => sob(pathname, r))) return null;
+  if (LIBERADOS_ASSINATURA_BLOQUEADA.some((r) => sob(pathname, r)) || ROTAS_DO_CAMPO.some((r) => sob(pathname, r))) return null;
   if ((EXPORTACOES_POR_POST as readonly string[]).includes(pathname)) return null;
   if (pathname === ACOES_DE_LEITURA_EM_MASSA.rota && (ACOES_DE_LEITURA_EM_MASSA.acoes as readonly unknown[]).includes(acaoDoCorpo)) return null;
   return { tipo: "grava", api: pathname === "/api" || pathname.startsWith("/api/") };

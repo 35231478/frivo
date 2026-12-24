@@ -183,7 +183,7 @@ export function blocosDasNotas(e: EntradaBlocos): { alertas: AlertaNota[]; bloco
   const certTravaBusca = !!b?.ativa && (!c || c.vencido || /certificad/i.test(b.erro ?? ""));
   const busca: LinhaNota | null = !b ? null
     : !b.ativa
-      ? { id: "busca-nfse", titulo: "Busca automática de NFS-e", estado: "DESCONFIGURADO", detalhe: "As NFS-e emitidas para a empresa não entram sozinhas em Notas recebidas.", acao: "Configurar", href: hrefBusca }
+      ? { id: "busca-nfse", titulo: "Busca automática de NFS-e", estado: "DESCONFIGURADO", detalhe: "As NFS-e emitidas para a empresa não entram sozinhas em Notas de compras.", acao: "Configurar", href: hrefBusca }
       : certTravaBusca
         ? { id: "busca-nfse", titulo: "Busca automática de NFS-e", estado: "RECUSADO", detalhe: b.erro?.trim() || (c?.vencido ? `Certificado A1 vencido em ${dataBr(c.validoAte)}.` : "Nenhum certificado A1 enviado."), acao: "Corrigir", href: "#certificado-a1" }
         : b.erro
@@ -192,7 +192,7 @@ export function blocosDasNotas(e: EntradaBlocos): { alertas: AlertaNota[]; bloco
   // A mesma busca traz as NF-e de produto; o emissor pode recusar só a NF-e, e a busca seguinte tenta de novo
   const buscaNfe: LinhaNota | null = !b || !busca ? null
     : !b.ativa
-      ? { ...busca, id: "busca-nfe", titulo: "Busca automática de NF-e", detalhe: "As NF-e emitidas para a empresa não entram sozinhas em Notas recebidas." }
+      ? { ...busca, id: "busca-nfe", titulo: "Busca automática de NF-e", detalhe: "As NF-e emitidas para a empresa não entram sozinhas em Notas de compras." }
       : busca.estado === "CONFIGURADO" && !b.nfeLigada
         ? { id: "busca-nfe", titulo: "Busca automática de NF-e", estado: "DESCONFIGURADO", detalhe: "O emissor ainda não ligou a busca de NF-e; a próxima atualização tenta de novo.", acao: "Ver notas", href: hrefBusca }
         : { ...busca, id: "busca-nfe", titulo: "Busca automática de NF-e" };

@@ -150,6 +150,22 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     expect((await chamar("relatorio", "GET", { id, query: "mes=2027-02" })).status).toBe(404); // de outra empresa: não existe
   });
 
+  it("equipamento NÃO ATENDIDO na OS concluída (parado): não realizada no relatório, no documento e na lista, com o que o técnico escreveu", async () => {
+    const { id, os } = await planoComHistoria();
+    const gerar = async () => (await (await import("@/lib/pmoc-relatorio-mensal-server")).gerarRelatorioMensal({ id, empresaId: "e1" }, "2027-02", AGORA) as any).modelo;
+    const { numerosDosPlanos } = await import("@/lib/pmoc-cumprimento-server");
+    const naLista = async () => (await numerosDosPlanos(await prisma.pmoc.findMany({ where: { id } }), AGORA)).get(id)!;
+    const antes = { mes: (await gerar()).numeros, lista: await naLista() };
+    expect(antes.mes).toMatchObject({ realizadas: 2, naoRealizadas: 0 });
+    // O "Não atendido" do app: sem o feito, com o motivo
+    await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: os["2027-02"].atividadeId, equipamentoId: "q2" }, data: { feito: false, feitoEm: null, observacao: "Equipamento parado, sem energia." } });
+    const m = await gerar();
+    expect(m.numeros).toMatchObject({ realizadas: 1, naoRealizadas: 1, percentual: "50%" });
+    expect(m.manutencoes.filter((l: any) => l.situacao !== "Realizada").map((l: any) => [l.situacao, l.atendimento])).toEqual([["Não realizada: equipamento não atendido", "Equipamento parado, sem energia."]]);
+    expect(await naLista()).toMatchObject({ devidas: antes.lista.devidas });
+    expect((await naLista()).percentual!).toBeLessThan(antes.lista.percentual!);
+  });
+
   it("ENVIAR O RELATÓRIO POR WHATSAPP: o link do mês, a mensagem própria e o histórico; o cliente abre sem login", async () => {
     const { id } = await planoComHistoria();
     const r = await chamar("enviar", "POST", { id, corpo: { canal: "WHATSAPP", mes: "2027-02" } });
@@ -212,6 +228,21 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     const doc = await PDFDocument.load(publico.bytes!);
     const links = doc.getPages().flatMap((p) => { const a = p.node.lookup(PDFName.of("Annots")); return a instanceof PDFArray ? Array.from({ length: a.size() }, (_, i) => (a.lookup(i, PDFDict).lookup(PDFName.of("A"), PDFDict).lookup(PDFName.of("URI")) as any).decodeText()) : []; });
     expect(new Set(links)).toEqual(new Set(["https://app.exemplo.com/relatorio/os/TokenGeralFevereiro_0001", "https://app.exemplo.com/relatorio/os/TokenGeralCorretiva_0003"]));
+  });
+
+  it("o equipamento tirado do plano continua no relatório e no documento com a TAG e o nome; o de outro local entra em Locais", async () => {
+    const { id } = await planoComHistoria();
+    await prisma.unidade.upsert({ where: { id: "u2" }, update: {}, create: { id: "u2", empresaId: "e1", clienteId: "c1", nome: "Anexo", logradouro: "Rua 2", numero: "50" } });
+    await prisma.equipamento.upsert({ where: { id: "q3" }, update: {}, create: { id: "q3", empresaId: "e1", unidadeId: "u2", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "S4", tipoEquipamentoId: "teSplit", nome: "Split anexo", patrimonio: "AC-003" } });
+    await prisma.pmocEquipamento.create({ data: { pmocId: id, equipamentoId: "q3" } });
+    await prisma.pmocEquipamento.deleteMany({ where: { pmocId: id, equipamentoId: "q2" } });
+    const { modelo } = await (await import("@/lib/pmoc-relatorio-mensal-server")).gerarRelatorioMensal({ id, empresaId: "e1" }, "2027-02", AGORA) as any;
+    expect(modelo.manutencoes.map((m: any) => [m.equipamento, m.local])).toEqual([["AC-001 · Split recepção", "Sede Centro"], ["AC-002 · Split consultório", "Sede Centro"]]);
+    expect(modelo.identificacao.find((c: any) => c.rotulo === "Locais").valor).toBe("Sede Centro, Anexo");
+    const { carregarDocumento } = await import("@/lib/pmoc-documento-server"), { montarDocumento } = await import("@/lib/pmoc-documento");
+    const c = await carregarDocumento({ id, empresaId: "e1" }, AGORA), doc = montarDocumento(c!.dados);
+    expect(JSON.stringify(doc)).not.toContain("retirado do plano");
+    expect(doc.equipamentos.map((e: any) => e.tag)).toEqual(["AC-003", "AC-001"]); // a relação dos cobertos não muda
   });
 
   it("ENVIAR O RELATÓRIO POR E-MAIL: o modelo PMOC_RELATORIO_MENSAL com o mês; mês inválido: 400 no campo", async () => {

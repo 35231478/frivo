@@ -9,14 +9,18 @@
  */
 import { prisma } from "@/lib/prisma";
 import { lerPeriodo } from "@/lib/periodo";
-import { anoBR } from "@/lib/fuso";
+import { anoBR, chaveDiaCivil, periodoDiaCivil } from "@/lib/fuso";
+import type { Prisma } from "@prisma/client";
+import { baseDaAnalise, marcadosDaAnalise, pilulasDasContas } from "@/lib/financeiro/analise-base-server";
+import type { Base } from "@/lib/relatorios/fontes";
+import type { FiltroMontado } from "@/lib/relatorios/montador";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
 import { baseRetencoes, calcularRetencoes, naProporcao, retencoesDaMedicao, retencoesNaProporcao, type Proporcao } from "@/lib/financeiro/retencoes";
 import {
-  diasDoPeriodo, lerAnoRetencoes, lerFiltroRetencoes, lerMesRetencoes, montarRelatorioRetencoes, type ItemRetencao, type RelatorioRetencoes,
+  BASE_RETENCOES, diasDoPeriodo, lerAnoRetencoes, lerFiltroRetencoes, lerMesRetencoes, montarRelatorioRetencoes, type ItemRetencao, type RelatorioRetencoes,
 } from "@/lib/financeiro/relatorio-retencoes";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
@@ -33,7 +37,25 @@ function parcelasQueValem(c: { status: string; parcelas: { valor: unknown; statu
   return { parte: soma(c.parcelas.filter((p) => p.status !== "CANCELADO" && !p.excluidaEm)), todo: soma(c.parcelas) };
 }
 
-export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; ate: string }, agora: Date = new Date(), db: Db = prisma): Promise<ItemRetencao[]> {
+/**
+ * Pelo vencimento ou pela baixa, a nota entra uma vez, no primeiro dia: o primeiro vencimento ou o primeiro recebimento
+ * da conta (ou das parcelas dela). As retenções da nota não se dividem por parcela.
+ */
+type ContaDatada = { dataVencimento: Date | null; dataRecebimento: Date | null; recebimentos: { data: Date }[] };
+function diaPelaBase(c: ContaDatada & { status: string; parcelas: (ContaDatada & { status: string; excluidaEm: Date | null })[] }, base: Base): string | null {
+  const contas: ContaDatada[] = c.status === "PARCELADO" ? c.parcelas.filter((p) => p.status !== "CANCELADO" && !p.excluidaEm) : [c];
+  const datas = contas.flatMap((x) => (base === "vencimento" ? [x.dataVencimento] : x.recebimentos.length ? x.recebimentos.map((r) => r.data) : [x.dataRecebimento]));
+  return datas.filter((d): d is Date => !!d).map((d) => chaveDiaCivil(d)).sort()[0] ?? null;
+}
+function ondePelaBase(base: Base, dias: { de: string; ate: string }): Prisma.ContaReceberWhereInput {
+  const faixa = periodoDiaCivil(dias.de, dias.ate)!;
+  const conta: Prisma.ContaReceberWhereInput = base === "vencimento" ? { dataVencimento: faixa } : { OR: [{ dataRecebimento: faixa }, { recebimentos: { some: { estornadoEm: null, data: faixa } } }] };
+  return { OR: [conta, { parcelas: { some: conta } }] };
+}
+const DATAS = { dataVencimento: true, dataRecebimento: true, recebimentos: { where: { estornadoEm: null }, select: { data: true } } } as const;
+
+/** Sem `base`, a competência (a data da DRE) */
+export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; ate: string }, agora: Date = new Date(), db: Db = prisma, base: Base = "competencia"): Promise<ItemRetencao[]> {
   const contas = await db.contaReceber.findMany({
     where: {
       empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null,
@@ -43,11 +65,11 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
           // Receita avulsa: sem fatura, com a retenção na própria conta
           { medicaoId: null, valorRetencoes: { gt: 0 }, valorBruto: { not: null } },
         ],
-      }, ondeCompetenciaDaReceita(lerPeriodo(dias, agora))],
+      }, base === "competencia" ? ondeCompetenciaDaReceita(lerPeriodo(dias, agora)) : ondePelaBase(base, dias)],
     },
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     select: {
-      id: true, numero: true, status: true, parcelas: { select: { valor: true, status: true, excluidaEm: true } }, dataCompetencia: true, dataVencimento: true, criadoEm: true, refAno: true, refMes: true, categoriaId: true, centroCustoId: true,
+      id: true, numero: true, status: true, parcelas: { select: { valor: true, status: true, excluidaEm: true, ...DATAS } }, dataCompetencia: true, ...DATAS, criadoEm: true, refAno: true, refMes: true, categoriaId: true, centroCustoId: true,
       valorBruto: true, retIssAliquota: true, retIrAliquota: true, retPisAliquota: true, retCofinsAliquota: true, retCsllAliquota: true, retInssAliquota: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       medicao: {
@@ -77,8 +99,8 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
   for (const c of contas) {
     const m = c.medicao;
     if (m && (vistas.has(m.id) || primeiraDaFatura.get(m.id) !== c.id)) continue;
-    const dia = diaDaReceita(c);
-    if (dia < dias.de || dia > dias.ate) continue;
+    const dia = base === "competencia" ? diaDaReceita(c) : diaPelaBase(c, base);
+    if (!dia || dia < dias.de || dia > dias.ate) continue;
     if (m) vistas.add(m.id);
     // Fatura: as retenções da medição; receita avulsa: as da conta, sobre o valor da nota
     const cheias = m ? calcularRetencoes(baseRetencoes(m), retencoesDaMedicao(m))
@@ -111,11 +133,23 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
   return itens;
 }
 
-/** O relatório do pedido (?ano=AAAA&mes=1..12&situacao=…&cliente=…) */
+/** A parte marcada de uma nota com rateio: cada valor dividido e o total refeito pela soma */
+function parteDaNota(i: ItemRetencao, parte: (v: number) => number): ItemRetencao | null {
+  const bruto = parte(i.bruto ?? i.base), base = parte(i.base);
+  const linhas = i.linhas.map((l) => ({ ...l, valor: parte(l.valor) })), total = linhas.reduce((s, l) => s + Math.round(l.valor * 100), 0) / 100;
+  return total > 0 ? { ...i, bruto, base, linhas, total, desconto: (Math.round(bruto * 100) - Math.round(base * 100)) / 100 } : null;
+}
+
+/** O relatório do pedido (?ano=AAAA&mes=1..12&situacao=…&cliente=…&base=…&f_categoria=…) */
 export async function relatorioRetencoesDaEmpresa(
-  empresaId: string, sp: { ano?: string | null; mes?: string | null; situacao?: string | null; cliente?: string | null }, agora: Date = new Date(), db: Db = prisma,
-): Promise<RelatorioRetencoes> {
+  empresaId: string, sp: Record<string, string | undefined>, agora: Date = new Date(), db: Db = prisma,
+): Promise<RelatorioRetencoes & { base: Base; filtros: FiltroMontado[] }> {
   const ano = lerAnoRetencoes(sp.ano, anoBR(agora));
   const mes = lerMesRetencoes(sp.mes);
-  return montarRelatorioRetencoes(ano, mes, await retencoesDoPeriodo(empresaId, diasDoPeriodo(ano, mes), agora, db), lerFiltroRetencoes(sp));
+  const base = baseDaAnalise(sp, BASE_RETENCOES);
+  const itens = await retencoesDoPeriodo(empresaId, diasDoPeriodo(ano, mes), agora, db, base);
+  // O cliente já tem o filtro próprio nesta tela
+  const { partes, filtros } = await pilulasDasContas(empresaId, itens.map((i) => i.contaId), marcadosDaAnalise(sp), ["origem", "categoria", "centro", "conta"]);
+  const visiveis = itens.flatMap((i) => { const parte = partes.get(i.contaId); return (parte && parteDaNota(i, parte)) || []; });
+  return { ...montarRelatorioRetencoes(ano, mes, visiveis, lerFiltroRetencoes(sp)), base, filtros };
 }
