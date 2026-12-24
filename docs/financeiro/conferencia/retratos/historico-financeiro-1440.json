@@ -1,0 +1,46 @@
+{
+ "blocos": [
+  "título: Histórico",
+  "botão: Nova",
+  "campo: Pesquisar no período selecionado /",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "botão: Pesquisar",
+  "botão: Ajuda: Período",
+  "botão: Limpar filtros",
+  "coluna: Data e hora",
+  "coluna: Usuário",
+  "coluna: Ação",
+  "coluna: Valor (R$)",
+  "coluna: Escolher colunas",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: #",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Nova": [
+   "Receita Alt+R",
+   "Despesa Alt+D",
+   "Transferência Alt+T"
+  ],
+  "Colunas": [
+   "",
+   "Data e hora",
+   "",
+   "Usuário",
+   "",
+   "Ação",
+   "",
+   "Valor (R$)",
+   "Restaurar padrão"
+  ]
+ },
+ "cliques": {
+  "Período anterior": "/financeiro/historico"
+ },
+ "preso": []
+}

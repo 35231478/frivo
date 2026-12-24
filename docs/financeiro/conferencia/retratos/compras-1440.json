@@ -1,0 +1,100 @@
+{
+ "blocos": [
+  "título: Compras",
+  "botão: Ajuda: Compras",
+  "botão: Gerar compra pela nota",
+  "link: Nova compra",
+  "botão: Outros jeitos de nova compra",
+  "campo: Pesquisar no período selecionado /",
+  "botão: Período anterior",
+  "botão: Todo o período",
+  "botão: Período seguinte",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Ajuda: Período",
+  "botão: Limpar filtros",
+  "botão: Cotação de compra #",
+  "botão: Pedido recorrente #",
+  "botão: Pedido de compra #",
+  "botão: Compra #",
+  "botão: Cancelada #",
+  "botão: Todos #",
+  "botão: Excluir",
+  "coluna: Selecionar a página",
+  "coluna: Nº do pedido",
+  "coluna: Compra",
+  "coluna: Previsão",
+  "coluna: Nº da NF",
+  "coluna: Fornecedor",
+  "coluna: Tipo",
+  "coluna: Valor (R$)",
+  "coluna: Tipo de movimento",
+  "coluna: Enviar",
+  "coluna: Ações",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Novo da tela": [
+   "Compra",
+   "Pedido de compra",
+   "Cotação de compra"
+  ],
+  "Gerar compra pela nota": [
+   "Importar automaticamente",
+   "Importar XML manualmente"
+  ],
+  "Mais filtros": [
+   "Tipo",
+   "Situação",
+   "Origem",
+   "Só abertos"
+  ],
+  "Ações, pedido": [
+   "Editar",
+   "Receber",
+   "Clonar",
+   "Excluir"
+  ],
+  "Ações, compra com nota": [
+   "Clonar",
+   "Excluir"
+  ],
+  "Ações, nota sem pedido": [
+   "Abrir a nota",
+   "Devolver ao fornecedor",
+   "Baixar PDF",
+   "Baixar XML"
+  ],
+  "Ações, recorrente": [
+   "Editar",
+   "Clonar",
+   "Gerar pedido agora",
+   "Pausar",
+   "Excluir"
+  ],
+  "Enviar": [
+   "E-mail",
+   "WhatsApp",
+   "Baixar PDF"
+  ]
+ },
+ "cliques": {
+  "Nova compra": "/compras/pedidos/novo + janela: Nova compra",
+  "Linha": "/compras/pedidos/… + janela: Pedido PCI-#",
+  "Período": "na própria tela"
+ },
+ "preso": [
+  "Nº do pedido",
+  "Compra",
+  "Previsão",
+  "Nº da NF",
+  "Fornecedor",
+  "Tipo",
+  "Valor (R$)",
+  "Tipo de movimento"
+ ],
+ "volta": "como estava"
+}

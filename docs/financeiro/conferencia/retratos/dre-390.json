@@ -1,0 +1,35 @@
+{
+ "blocos": [
+  "botão: Ano anterior",
+  "botão: #",
+  "botão: Próximo ano",
+  "botão: Atualizar",
+  "botão: Mais filtros",
+  "link: Voltar aos relatórios",
+  "título: DRE Gerencial",
+  "botão: Marcar DRE Gerencial como favorito",
+  "botão: Mais opções",
+  "botão: Ajuda: De onde vem cada seção",
+  "botão: Categoria superior Todos",
+  "botão: Centro de custo Todos",
+  "botão: Nome do cliente ou fornecedor Todos",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: DRE Categoria Mês de competência",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: Total #"
+ ],
+ "menus": {},
+ "cliques": {
+  "Mais ações": "na própria tela",
+  "Categoria superior": "janela: Categoria superior"
+ },
+ "preso": [
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

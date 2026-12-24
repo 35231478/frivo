@@ -1,0 +1,48 @@
+{
+ "blocos": [
+  "título: Serviços",
+  "botão: Mais opções",
+  "botão: Novo serviço",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Ativos #",
+  "botão: Inativos #",
+  "botão: Todos #",
+  "botão: Ações em lote",
+  "coluna: Selecionar a página",
+  "coluna: Nome do serviço",
+  "coluna: Código",
+  "coluna: Tipo",
+  "coluna: Valor de custo (R$)",
+  "coluna: Valor de venda (R$)",
+  "coluna: Status",
+  "coluna: Ações",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Mais opções": [
+   "Importar",
+   "Exportar",
+   "Editar em planilha",
+   "Imprimir"
+  ],
+  "Ações da linha": [
+   "Clonar",
+   "Replicar impostos",
+   "Inativar",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Novo serviço": "janela: Novo serviço",
+  "Editar": "janela: Editar Higienização de dutos com escova",
+  "Linha": "janela: Editar Higienização de dutos com escova"
+ },
+ "preso": [],
+ "volta": "como estava"
+}

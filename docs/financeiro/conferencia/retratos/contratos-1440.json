@@ -1,0 +1,67 @@
+{
+ "blocos": [
+  "título: Contratos",
+  "botão: Imprimir",
+  "botão: Mais opções",
+  "link: Novo contrato",
+  "botão: Ajuda: Contratos",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "botão: Filtrar",
+  "botão: Encerrados (#) R$ #",
+  "botão: Ajuda: Encerrados",
+  "botão: Próximos do término (#) R$ #",
+  "botão: Ajuda: Próximos do término",
+  "botão: Ativos (#) R$ #",
+  "botão: Ajuda: Ativos",
+  "botão: Todos (#) R$ #",
+  "botão: Ajuda: Todos",
+  "botão: Atualizar contratos",
+  "botão: Configurar cobrança",
+  "botão: Suspender",
+  "botão: Reativar",
+  "coluna: Selecionar a página",
+  "coluna: Data de início",
+  "coluna: Número",
+  "coluna: Cliente",
+  "coluna: Próximo vencimento",
+  "coluna: Data de término",
+  "coluna: Valor (R$)",
+  "coluna: Situação",
+  "coluna: Ações",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais ações": [
+   "Relatório de manutenções",
+   "Reajustes a aplicar"
+  ],
+  "Ações da linha": [
+   "Renovar",
+   "Editar",
+   "Atualizar",
+   "Encerrar"
+  ]
+ },
+ "cliques": {
+  "Filtrar": "janela: Filtros",
+  "Encerrados": "/contratos",
+  "Próximos do término": "/contratos",
+  "Todos": "/contratos",
+  "Abrir a linha": "/contratos/conf-d-previsto + janela: Contrato LOJA-#"
+ },
+ "preso": [
+  "Voltar ao topo # - # de #",
+  "Data de início",
+  "Número",
+  "Cliente",
+  "Próximo vencimento",
+  "Data de término",
+  "Valor (R$)",
+  "Situação"
+ ],
+ "volta": "como estava"
+}

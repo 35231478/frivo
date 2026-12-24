@@ -1,0 +1,39 @@
+{
+ "blocos": [
+  "link: Voltar",
+  "título: Unidades de medida",
+  "botão: Ajuda: Sobre unidades de medida",
+  "botão: Imprimir",
+  "botão: Nova unidade de medida",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "botão: Ativas #",
+  "botão: Inativas #",
+  "botão: Todas #",
+  "botão: Ações em lote",
+  "coluna: Selecionar a página",
+  "coluna: Nome",
+  "coluna: Sigla",
+  "coluna: Situação",
+  "coluna: Ações",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Ações da linha": [
+   "Inativar"
+  ]
+ },
+ "cliques": {
+  "Nova unidade de medida": "janela: Nova unidade de medida",
+  "Editar": "janela: Editar Barra",
+  "Linha": "janela: Editar Barra"
+ },
+ "preso": [
+  "Ações",
+  "coluna presa na tabela"
+ ]
+}

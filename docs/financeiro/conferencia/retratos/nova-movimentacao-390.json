@@ -1,0 +1,24 @@
+{
+ "blocos": [
+  "título: Nova movimentação",
+  "botão: Fechar",
+  "campo: Tipo de movimentação",
+  "botão: Ajuda: Tipo de movimentação",
+  "campo: Data",
+  "botão: Ajuda: Data",
+  "campo: Hora",
+  "botão: Abrir calendário",
+  "campo: Local de entrada",
+  "campo: Observação",
+  "botão: Cancelar",
+  "botão: Avançar"
+ ],
+ "menus": {},
+ "cliques": {
+  "Avançar": "janela: Nova movimentação",
+  "Cancelar": "/estoque/movimentacoes"
+ },
+ "preso": [
+  "Nova movimentação Dados Produtos Tipo de movimentação Entrada Saída Transferência Ajuste de custo médio Ajuste de saldo "
+ ]
+}

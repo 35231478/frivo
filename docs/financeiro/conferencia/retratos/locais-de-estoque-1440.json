@@ -1,0 +1,37 @@
+{
+ "blocos": [
+  "link: Voltar",
+  "título: Locais de estoque",
+  "botão: Ajuda: Sobre locais de estoque",
+  "botão: Imprimir",
+  "botão: Novo local de estoque",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "botão: Ativos #",
+  "botão: Inativos #",
+  "botão: Todos #",
+  "botão: Ações em lote",
+  "coluna: Selecionar a página",
+  "coluna: Nome do local",
+  "coluna: Descrição",
+  "coluna: Padrão",
+  "coluna: Situação",
+  "coluna: Ações",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Ações da linha": [
+   "Inativar"
+  ]
+ },
+ "cliques": {
+  "Novo local de estoque": "janela: Novo local de estoque",
+  "Editar": "janela: Editar Depósito #",
+  "Linha": "janela: Editar Depósito #"
+ },
+ "preso": []
+}

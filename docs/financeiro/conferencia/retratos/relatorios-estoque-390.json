@@ -1,0 +1,41 @@
+{
+ "blocos": [
+  "título: Giro de estoque",
+  "botão: Marcar Giro de estoque como favorito",
+  "link: Voltar aos relatórios",
+  "botão: Mais opções",
+  "botão: Período anterior",
+  "botão: #",
+  "botão: Período seguinte",
+  "botão: Atualizar",
+  "botão: Ajuda: Período",
+  "campo: Classe Todas as classes Classe A Classe B Classe C Sem saída",
+  "botão: Ajuda: Giro do estoque",
+  "botão: Classe A # # consumido",
+  "botão: Classe B # # consumido",
+  "botão: Classe C # # consumido",
+  "botão: Sem saída # # parado",
+  "título: Produtos",
+  "botão: Ajuda: Como a curva é feita",
+  "coluna: Produto",
+  "coluna: Classe",
+  "coluna: Saldo inicial",
+  "coluna: Entradas",
+  "coluna: Consumo",
+  "coluna: Ajustes",
+  "coluna: Saldo final",
+  "coluna: Giro",
+  "coluna: Cobertura",
+  "coluna: Custo médio",
+  "coluna: Valor consumido",
+  "coluna: Valor em estoque"
+ ],
+ "menus": {},
+ "cliques": {
+  "Mais ações": "na própria tela"
+ },
+ "preso": [
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

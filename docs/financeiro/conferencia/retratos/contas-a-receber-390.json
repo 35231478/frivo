@@ -1,0 +1,48 @@
+{
+ "blocos": [
+  "botão: Nova receita",
+  "botão: Mais opções",
+  "título: Contas a receber",
+  "botão: Período anterior",
+  "botão: Todo o período",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "campo: Pesquisar no período selecionado",
+  "botão: Pesquisar",
+  "botão: Limpar busca",
+  "botão: Selecionar todas",
+  "botão: Mais filtros",
+  "botão: Limpar filtros",
+  "botão: Vencidos (R$) #",
+  "botão: Vencem hoje (R$) #",
+  "botão: A vencer (R$) #",
+  "botão: Recebidos (R$) #",
+  "botão: Total do período (R$) #",
+  "botão: Ajuda: Vencidos (R$)",
+  "botão: Ajuda: Vencem hoje (R$)",
+  "botão: Ajuda: A vencer (R$)",
+  "botão: Ajuda: Recebidos (R$)",
+  "botão: Ajuda: Total do período (R$)",
+  "botão: Ordenar",
+  "título: Totais do período",
+  "botão: Ver a quebra",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais opções": [
+   "Faturar o mês",
+   "Inadimplentes",
+   "Relação de contas a receber/pagar",
+   "Relatórios financeiros",
+   "Importar por planilha",
+   "Exportar",
+   "Imprimir"
+  ]
+ },
+ "cliques": {
+  "Nova receita": "menu: Receita de serviço, Receita de produto, Receita diversa"
+ },
+ "preso": []
+}

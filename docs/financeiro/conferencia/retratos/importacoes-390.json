@@ -1,0 +1,39 @@
+{
+ "blocos": [
+  "título: Importações",
+  "botão: Ajuda: Importações",
+  "botão: Por planilha",
+  "botão: Enviar",
+  "aba: Pendentes (#)",
+  "aba: Lançados (#)",
+  "aba: Descartados (#)",
+  "aba: Automações",
+  "aba: Integrações",
+  "link: Voltar à lista",
+  "título: Arquivo recebido",
+  "link: Baixar",
+  "botão: Descartar",
+  "título: Confirme o lançamento deste arquivo",
+  "campo: # lançamentos selecionados",
+  "botão: Criar",
+  "botão: Transformar em",
+  "botão: Descartar",
+  "link: Papel e pastas do escritório",
+  "botão: Anexar",
+  "botão: Anexar e informar pagamento",
+  "botão: Criar despesa",
+  "botão: Pesquisar",
+  "botão: Ações"
+ ],
+ "menus": {
+  "Ações do lançamento": [
+   "Transformar em receita",
+   "Descartar"
+  ]
+ },
+ "cliques": {
+  "Criar despesa": "na própria tela",
+  "Pesquisar": "janela: Pesquisar lançamento"
+ },
+ "preso": []
+}

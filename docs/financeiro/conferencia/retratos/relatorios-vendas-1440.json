@@ -1,0 +1,61 @@
+{
+ "blocos": [
+  "link: Editar",
+  "botão: Salvar filtros",
+  "botão: Tela cheia",
+  "título: Relação de vendas",
+  "botão: Marcar Relação de vendas como favorito",
+  "botão: Exportar",
+  "link: Relatórios",
+  "botão: Acessar outro relatório",
+  "campo: Vendedor Todos os vendedores Marina Duarte Sem vendedor",
+  "campo: Situação Todas Recebida Em aberto Vencida Perda",
+  "botão: Período anterior",
+  "botão: #",
+  "botão: Período seguinte",
+  "botão: Atualizar",
+  "botão: Ajuda: Período",
+  "botão: Recebidas # # vendas",
+  "botão: Em aberto, a vencer # # vendas",
+  "botão: Vencidas # # vendas",
+  "botão: Perdas # # vendas",
+  "título: Total por mês",
+  "título: Vendas",
+  "botão: Ajuda: Recebido, em aberto e vencido",
+  "coluna: Cliente",
+  "coluna: Data",
+  "coluna: Origem",
+  "coluna: Nota fiscal",
+  "coluna: Situação da nota",
+  "coluna: Negociação",
+  "coluna: Vendedor",
+  "coluna: Valor bruto",
+  "coluna: Desconto",
+  "coluna: Valor líquido",
+  "coluna: Recebido",
+  "coluna: Em aberto",
+  "coluna: Vencido",
+  "coluna: Situação",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Exportar": [
+   "Imprimir (PDF)",
+   "Planilha (Excel)",
+   "CSV"
+  ]
+ },
+ "cliques": {
+  "Acessar outro relatório": "janela: Acessar outro relatório"
+ },
+ "preso": [
+  "Cliente Data Origem Nota fiscal Situação da nota Negociação Vendedor Valor bruto Desconto Valor líquido Recebido Em aber",
+  "Cliente",
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

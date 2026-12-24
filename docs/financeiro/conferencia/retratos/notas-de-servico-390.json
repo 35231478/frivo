@@ -1,0 +1,57 @@
+{
+ "blocos": [
+  "título: Notas fiscais de serviço",
+  "botão: Ajuda: Notas fiscais de serviço",
+  "link: Nova venda",
+  "botão: Mais opções",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "campo: Pesquisar no período selecionado",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Em aberto (#) R$ #",
+  "botão: Em transmissão (#) R$ #",
+  "botão: Emitidas (#) R$ #",
+  "botão: Com falha (#) R$ #",
+  "botão: Canceladas (#) R$ #",
+  "botão: Total do período (#) R$ #",
+  "botão: Ajuda: Em aberto",
+  "botão: Ajuda: Em transmissão",
+  "botão: Ajuda: Emitidas",
+  "botão: Ajuda: Com falha",
+  "botão: Ajuda: Total do período",
+  "botão: Ordenar",
+  "título: Totais do período",
+  "botão: Recolher",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais ações": [
+   "Exportar",
+   "Imprimir",
+   "Importar",
+   "Baixar as NFS-e do período",
+   "Dados fiscais e certificado",
+   "Dados da empresa"
+  ],
+  "Mais filtros": [
+   "Situação",
+   "Cliente",
+   "Serviço",
+   "Número da venda",
+   "Número da NFS-e",
+   "Número do RPS",
+   "Tipo de negociação",
+   "Ambiente"
+  ]
+ },
+ "cliques": {
+  "Nova venda": "/financeiro/faturas/nova + janela: Nova fatura",
+  "Quadro Com falha": "/financeiro/notas-fiscais"
+ },
+ "preso": []
+}

@@ -1,0 +1,26 @@
+{
+ "blocos": [
+  "link: Voltar",
+  "título: Agendador de relatórios",
+  "link: Novo",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "botão: Ordenar"
+ ],
+ "menus": {
+  "Ações do cartão": [
+   "Editar",
+   "Clonar",
+   "Pausar",
+   "Enviar agora",
+   "Histórico de envios",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Novo agendamento": "/financeiro/agendador/novo + janela: Novo agendamento",
+  "Um cartão": "/financeiro/agendador/… + janela: Editar agendamento"
+ },
+ "preso": [],
+ "volta": "como estava"
+}

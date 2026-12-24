@@ -1,0 +1,41 @@
+{
+ "blocos": [
+  "título: Notas fiscais de produto",
+  "botão: Nova",
+  "botão: Ajuda: Notas fiscais de produto",
+  "botão: Ajuda: Credenciamento na SEFAZ",
+  "link: Preencher o NCM",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "campo: Pesquisar no período selecionado",
+  "botão: Pesquisar",
+  "botão: Ações",
+  "botão: Canceladas (#) R$ #",
+  "botão: Pendentes (#) R$ #",
+  "botão: Ajuda: Pendentes",
+  "botão: Emitidas (#) R$ #",
+  "botão: Total do período (#) R$ #",
+  "botão: Ajuda: Total do período",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Nova": [
+   "Venda: orçamento aprovado (#)",
+   "Venda: pela receita",
+   "Outras naturezas"
+  ],
+  "Ações": [
+   "Enviar NF-e ao contador",
+   "Exportar planilha",
+   "Exportar CSV"
+  ]
+ },
+ "cliques": {
+  "Quadro Pendentes": "/financeiro/notas-fiscais"
+ },
+ "preso": []
+}

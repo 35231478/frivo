@@ -1,0 +1,49 @@
+{
+ "blocos": [
+  "link: Editar",
+  "botão: Salvar filtros",
+  "botão: Tela cheia",
+  "título: Relação dos produtos comprados",
+  "botão: Marcar Relação dos produtos comprados como favorito",
+  "botão: Exportar",
+  "link: Relatórios",
+  "botão: Acessar outro relatório",
+  "botão: Período anterior",
+  "botão: #",
+  "botão: Período seguinte",
+  "botão: Atualizar",
+  "botão: Categorias",
+  "botão: Produtos",
+  "botão: Notas",
+  "botão: Itens",
+  "botão: Ajuda: Período",
+  "título: Itens das compras",
+  "botão: Ajuda: O valor de cada item",
+  "coluna: Produto",
+  "coluna: Data",
+  "coluna: Nota ou pedido",
+  "coluna: Fornecedor",
+  "coluna: Quantidade",
+  "coluna: Valor unitário",
+  "coluna: Valor bruto",
+  "coluna: Desconto",
+  "coluna: Frete e outros",
+  "coluna: Valor líquido",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Exportar": [
+   "Imprimir (PDF)",
+   "Planilha (Excel)",
+   "CSV"
+  ]
+ },
+ "cliques": {},
+ "preso": [
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

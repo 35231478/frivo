@@ -1,0 +1,59 @@
+{
+ "blocos": [
+  "link: Novo",
+  "botão: Mais opções",
+  "título: Orçamentos",
+  "botão: Ajuda: Orçamentos",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "campo: Pesquisar no período selecionado",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Todos",
+  "botão: Vendas",
+  "botão: Orçamentos",
+  "botão: Cancelados (#) R$ #",
+  "botão: Previstos (#) R$ #",
+  "botão: Ajuda: Cancelados",
+  "botão: Ajuda: Previstos",
+  "botão: Aprovados (#) R$ #",
+  "botão: Total do período (#) R$ #",
+  "botão: Ajuda: Aprovados",
+  "botão: Ajuda: Total do período",
+  "botão: Ordenar",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Mais ações": [
+   "Nova venda de serviço",
+   "Novo orçamento",
+   "Imprimir",
+   "Exportar para o Excel",
+   "Situação e motivos dos perdidos"
+  ],
+  "Mais filtros": [
+   "Situações",
+   "Moeda",
+   "Cliente",
+   "Marcadores",
+   "Marcadores do cliente",
+   "Contratante",
+   "Criado por",
+   "Vendedor",
+   "Produto/Serviço",
+   "Tipo de item",
+   "Cancelados"
+  ]
+ },
+ "cliques": {
+  "Abrir o cartão": "/orcamentos/conf-d-v-enviada + janela: Limpeza do ar do escritório"
+ },
+ "preso": [],
+ "volta": "como estava"
+}

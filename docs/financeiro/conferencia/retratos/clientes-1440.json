@@ -1,0 +1,110 @@
+{
+ "blocos": [
+  "título: Clientes e fornecedores",
+  "botão: Mais opções",
+  "botão: Importar",
+  "botão: Imprimir",
+  "botão: Exportar",
+  "link: Novo cadastro",
+  "aba: Todos #",
+  "aba: Clientes #",
+  "aba: Fornecedores #",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Ativo #",
+  "botão: Inativo #",
+  "botão: Todos #",
+  "botão: Ajuda: Ativo",
+  "botão: Inativar",
+  "botão: Excluir",
+  "coluna: Selecionar a página",
+  "coluna: Nome",
+  "coluna: Tipo",
+  "coluna: CPF/CNPJ",
+  "coluna: E-mail",
+  "coluna: Telefone",
+  "coluna: Situação",
+  "coluna: Ações",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Importar": [
+   "Importar planilha",
+   "Importar por nota fiscal de venda"
+  ],
+  "Exportar": [
+   "Exportar em XLSX (Excel)",
+   "Exportar em CSV",
+   "Exportar em XML"
+  ],
+  "Mais ações": [
+   "Cadastros repetidos",
+   "Ver no mapa"
+  ],
+  "Mais filtros": [
+   "Segmento",
+   "Situação financeira",
+   "Pendência",
+   "Cidade",
+   "UF",
+   "País",
+   "Tipo de pessoa",
+   "Código",
+   "Inscrição estadual",
+   "Inscrição municipal",
+   "Data do cadastro"
+  ],
+  "Colunas (⊕)": [
+   "Todas as colunas",
+   "",
+   "Nome",
+   "",
+   "Tipo",
+   "",
+   "CPF/CNPJ",
+   "",
+   "E-mail",
+   "",
+   "Telefone",
+   "",
+   "Situação",
+   "",
+   "Primeira visita",
+   "",
+   "Última visita",
+   "",
+   "Total de visitas",
+   "",
+   "Média de avaliação",
+   "",
+   "Segmento",
+   "",
+   "Marcadores",
+   "",
+   "Locais",
+   "",
+   "OS",
+   "Restaurar padrão"
+  ],
+  "Ações da linha": [
+   "Editar",
+   "Inativar",
+   "Vender",
+   "Orçar",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Novo cadastro": "/clientes/novo + janela: Novo cadastro",
+  "Primeira linha": "/clientes/… + janela: Academia Movimento Atualizado # #",
+  "Aba Fornecedores": "/clientes",
+  "Quadro Inativo": "/clientes"
+ },
+ "preso": [],
+ "volta": "mudou: /clientes?inativos=todos, saiu \"a ordem\""
+}

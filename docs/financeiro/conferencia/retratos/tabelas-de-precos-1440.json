@@ -1,0 +1,45 @@
+{
+ "blocos": [
+  "título: Tabelas de preços",
+  "botão: Ajuda: Sobre tabelas de preços",
+  "botão: Imprimir",
+  "botão: Nova tabela de preços",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "campo: Tipo Todos Com produtos Com serviços Com produtos e serviços",
+  "aba: Todas (#)",
+  "aba: Ativas (#)",
+  "aba: Agendadas (#)",
+  "aba: Rascunhos (#)",
+  "aba: Vencidas (#)",
+  "aba: Inativas (#)",
+  "botão: Ações em lote",
+  "coluna: Selecionar a página",
+  "coluna: Tabela",
+  "coluna: Término",
+  "coluna: Método de ajuste de preços",
+  "coluna: Situação",
+  "coluna: Itens",
+  "coluna: Clientes",
+  "coluna: Ações",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Ações da linha": [
+   "Clonar",
+   "Inativar",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Nova tabela de preços": "janela: Nova tabela de preços",
+  "Linha": "janela: Detalhes da tabela de preços",
+  "Editar": "janela: Editar Condomínios"
+ },
+ "preso": [],
+ "volta": "como estava"
+}

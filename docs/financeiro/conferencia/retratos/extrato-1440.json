@@ -1,0 +1,85 @@
+{
+ "blocos": [
+  "título: Extrato",
+  "botão: Nova",
+  "botão: Relatórios",
+  "botão: Exportar",
+  "botão: Imprimir",
+  "botão: Importar",
+  "campo: Pesquisar no período selecionado /",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "botão: Pesquisar",
+  "botão: Selecionar todas",
+  "botão: Mais filtros",
+  "botão: Limpar filtros",
+  "botão: Receitas em aberto (R$) #",
+  "botão: Receitas realizadas (R$) #",
+  "botão: Despesas em aberto (R$) #",
+  "botão: Despesas realizadas (R$) #",
+  "botão: Total do período (R$) -#",
+  "botão: Ajuda: Receitas em aberto (R$)",
+  "botão: Ajuda: Receitas realizadas (R$)",
+  "botão: Ajuda: Despesas em aberto (R$)",
+  "botão: Ajuda: Despesas realizadas (R$)",
+  "botão: Ajuda: Total do período (R$)",
+  "botão: Ações em lote",
+  "coluna: Selecionar a página",
+  "coluna: Data",
+  "coluna: Resumo do lançamento",
+  "coluna: Situação",
+  "coluna: Valor (R$)",
+  "coluna: Saldo (R$)",
+  "coluna: Ações",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Nova": [
+   "Receita Alt+R",
+   "Despesa Alt+D",
+   "Transferência Alt+T"
+  ],
+  "Relatórios": [
+   "Fluxo de caixa mensal",
+   "Relatórios financeiros"
+  ],
+  "Importar": [
+   "Por planilha manualmente"
+  ],
+  "Mais filtros": [
+   "Baixa",
+   "Categoria",
+   "Centro de custo",
+   "Cliente/Fornecedor",
+   "Data de cadastro",
+   "Forma de pagamento",
+   "Origem do lançamento",
+   "Previsão de pagamento/recebimento",
+   "Recorrência",
+   "Situação",
+   "Situação da conciliação",
+   "Situação do agendamento",
+   "Tipo",
+   "Valor em aberto",
+   "Valor pago/recebido",
+   "Vencimento original"
+  ],
+  "Ações da linha": [
+   "Editar lançamento",
+   "Ver detalhes do lançamento",
+   "Clonar lançamento",
+   "Excluir lançamento"
+  ]
+ },
+ "cliques": {
+  "Abrir a linha": "/financeiro/extrato + janela: Detalhes da despesa"
+ },
+ "preso": [
+  "coluna presa na tabela"
+ ]
+}

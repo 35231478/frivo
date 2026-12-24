@@ -1,0 +1,25 @@
+{
+ "blocos": [
+  "link: Voltar",
+  "título: Contas financeiras",
+  "botão: Ajuda: Contas financeiras",
+  "botão: Nova conta financeira",
+  "botão: Mais opções",
+  "aba: Ativas (#)",
+  "aba: Inativas (#)",
+  "campo: Pesquise pelo nome da conta",
+  "botão: Pesquisar",
+  "botão: Ordenar",
+  "botão: Ajuda: Lançamentos sem conta",
+  "link: Integrações bancárias"
+ ],
+ "menus": {
+  "Mais opções": [
+   "Configurar conciliação"
+  ]
+ },
+ "cliques": {
+  "Nova conta financeira": "janela: Cadastrar conta financeira"
+ },
+ "preso": []
+}

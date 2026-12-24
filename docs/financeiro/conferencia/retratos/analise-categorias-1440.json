@@ -1,0 +1,56 @@
+{
+ "blocos": [
+  "botão: Editar",
+  "botão: Salvar filtros",
+  "botão: Tela cheia",
+  "título: Análise por categorias",
+  "botão: Marcar Análise por categorias como favorito",
+  "botão: Exportar",
+  "link: Relatórios",
+  "botão: Acessar outro relatório",
+  "campo: Filtrar período por Vencimento Competência Baixa",
+  "botão: Período anterior",
+  "botão: #",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "botão: Atualizar",
+  "botão: Origem do lançamento Todos",
+  "botão: Categoria Todos",
+  "botão: Centro de custo Todos",
+  "botão: Conta Todos",
+  "botão: Cliente ou fornecedor Todos",
+  "título: Receitas por categoria",
+  "botão: Expandir",
+  "coluna: Categoria e centro de custo",
+  "coluna: Em aberto",
+  "coluna: Vencido",
+  "coluna: Baixado",
+  "coluna: Total",
+  "coluna: %",
+  "título: Despesas por categoria",
+  "botão: Expandir",
+  "coluna: Categoria e centro de custo",
+  "coluna: Em aberto",
+  "coluna: Vencido",
+  "coluna: Baixado",
+  "coluna: Total",
+  "coluna: %"
+ ],
+ "menus": {
+  "Exportar": [
+   "Imprimir (PDF)",
+   "Planilha (Excel)",
+   "CSV"
+  ]
+ },
+ "cliques": {
+  "Categoria": "janela: Categoria",
+  "Abrir uma categoria": "na própria tela"
+ },
+ "preso": [
+  "Categoria e centro de custo Em aberto Vencido Baixado Total %",
+  "Categoria e centro de custo",
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

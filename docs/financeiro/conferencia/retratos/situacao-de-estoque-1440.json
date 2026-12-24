@@ -1,0 +1,85 @@
+{
+ "blocos": [
+  "título: Situação de estoque",
+  "botão: Mais opções",
+  "botão: Ajuda: Situação de estoque",
+  "link: Novo inventário",
+  "link: Cadastro de produto",
+  "botão: Exportar",
+  "link: Nova movimentação",
+  "botão: Outros jeitos de nova movimentação",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Disponível #",
+  "botão: Reservado #",
+  "botão: Esgotado #",
+  "botão: Todos #",
+  "botão: Editar na lista",
+  "botão: Comprar",
+  "botão: # Saldo negativo",
+  "botão: # Sem estoque",
+  "botão: # Abaixo do mínimo",
+  "coluna: Selecionar a página",
+  "coluna: Produto",
+  "coluna: SKU",
+  "coluna: Local",
+  "coluna: U.M",
+  "coluna: Reservado",
+  "coluna: Disponível",
+  "coluna: Custo médio (R$)",
+  "coluna: Custo total (R$)",
+  "coluna: Preço de venda (R$)",
+  "coluna: Situação",
+  "coluna: Ações",
+  "botão: Ajuda: Total dos filtrados",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais ações": [
+   "Importar planilha",
+   "Importar NF de compra"
+  ],
+  "Exportar": [
+   "Exportar em PDF",
+   "Exportar em Excel",
+   "Exportar em CSV",
+   "Planilha de saldos para importação"
+  ],
+  "Nova movimentação": [
+   "Entrada",
+   "Saída",
+   "Transferência",
+   "Ajuste de custo médio",
+   "Ajuste de saldo"
+  ],
+  "Mais filtros": [
+   "Categoria",
+   "Saldo de estoque",
+   "Local de estoque",
+   "Uso",
+   "Inativos"
+  ],
+  "Ações da linha": [
+   "Adicionar entrada",
+   "Adicionar saída",
+   "Adicionar transferência",
+   "Adicionar ajuste de custo médio",
+   "Adicionar ajuste de saldo",
+   "Comprar",
+   "Ver histórico de movimentações"
+  ]
+ },
+ "cliques": {
+  "Novo inventário": "/estoque/contagens/nova + janela: Novo inventário",
+  "Cadastro de produto": "/estoque/produtos + janela: Novo produto",
+  "Nova movimentação": "/estoque/movimentacoes/nova + janela: Nova movimentação",
+  "Produto": "/estoque/… + janela: Bomba de dreno compacta",
+  "Editar na lista": "na própria tela"
+ },
+ "preso": [],
+ "volta": "como estava"
+}

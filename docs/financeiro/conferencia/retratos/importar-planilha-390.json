@@ -1,0 +1,24 @@
+{
+ "blocos": [
+  "título: Importar receitas e despesas",
+  "botão: Fechar",
+  "título: Uma planilha para tudo",
+  "botão: Baixar modelo",
+  "botão: Escolher arquivo",
+  "botão: Fechar",
+  "botão: Continuar"
+ ],
+ "menus": {
+  "Baixar modelo": [
+   "Excel (.xlsx)",
+   "CSV"
+  ]
+ },
+ "cliques": {
+  "Fechar": "na própria tela"
+ },
+ "preso": [
+  "Importar receitas e despesas Passo # de # Arquivo Uma planilha para tudo Entrada com valor positivo, saída com o sinal d",
+  "Fechar Continuar"
+ ]
+}

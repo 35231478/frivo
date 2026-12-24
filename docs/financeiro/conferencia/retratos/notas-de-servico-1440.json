@@ -1,0 +1,115 @@
+{
+ "blocos": [
+  "título: Notas fiscais de serviço",
+  "botão: Ajuda: Notas fiscais de serviço",
+  "link: Nova venda",
+  "botão: Exportar",
+  "botão: Imprimir",
+  "botão: Mais opções",
+  "campo: Pesquisar no período selecionado /",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Ajuda: Período",
+  "botão: Limpar filtros",
+  "botão: Em aberto (#) R$ #",
+  "botão: Em transmissão (#) R$ #",
+  "botão: Emitidas (#) R$ #",
+  "botão: Com falha (#) R$ #",
+  "botão: Canceladas (#) R$ #",
+  "botão: Total do período (#) R$ #",
+  "botão: Ajuda: Em aberto",
+  "botão: Ajuda: Em transmissão",
+  "botão: Ajuda: Emitidas",
+  "botão: Ajuda: Com falha",
+  "botão: Ajuda: Total do período",
+  "botão: Emitir notas fiscais",
+  "coluna: Selecionar a página",
+  "coluna: Data",
+  "coluna: Número",
+  "coluna: Venda",
+  "coluna: Cliente",
+  "coluna: Valor (R$)",
+  "coluna: Situação",
+  "coluna: Ambiente",
+  "coluna: Ações",
+  "título: Totais do período",
+  "botão: Recolher",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais opções": [
+   "Importar",
+   "Baixar as NFS-e do período",
+   "Dados fiscais e certificado",
+   "Dados da empresa"
+  ],
+  "Mais filtros": [
+   "Situação",
+   "Cliente",
+   "Serviço",
+   "Número da venda",
+   "Número da NFS-e",
+   "Número do RPS",
+   "Tipo de negociação",
+   "Ambiente"
+  ],
+  "Colunas (⊕)": [
+   "Todas as colunas",
+   "",
+   "Data",
+   "",
+   "Número",
+   "",
+   "Venda",
+   "",
+   "Cliente",
+   "",
+   "Valor (R$)",
+   "",
+   "Situação",
+   "",
+   "Ambiente",
+   "Restaurar padrão"
+  ],
+  "Ações da nota em aberto": [
+   "Visualizar NFS-e",
+   "Emitir NFS-e",
+   "Abrir a fatura CNF-E#",
+   "Excluir nota"
+  ],
+  "Ações da nota com falha": [
+   "Visualizar NFS-e",
+   "Abrir a fatura CNF-E#",
+   "Corrigir e reemitir",
+   "Excluir nota"
+  ],
+  "Ações da nota emitida": [
+   "Visualizar NFS-e",
+   "Abrir a fatura CNF-E#",
+   "Baixar DANFSE (PDF)",
+   "Baixar XML",
+   "Cancelar nota"
+  ],
+  "Ações da nota cancelada": [
+   "Visualizar NFS-e",
+   "Abrir a fatura CNF-E#",
+   "Baixar DANFSE (PDF)",
+   "Baixar XML"
+  ]
+ },
+ "cliques": {
+  "Nova venda": "/financeiro/faturas/nova + janela: Nova fatura",
+  "Período": "na própria tela",
+  "Nota emitida": "/financeiro/notas-fiscais/… + janela: Nota fiscal de serviço · NFS-e #",
+  "Fatura": "/financeiro/faturas/… + janela: Fatura CNF-E#",
+  "Quadro Com falha": "/financeiro/notas-fiscais"
+ },
+ "preso": [],
+ "volta": "mudou: /financeiro/notas-fiscais?situacao=emitidas, saiu \"a ordem\""
+}

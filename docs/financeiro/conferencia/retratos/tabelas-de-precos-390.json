@@ -1,0 +1,37 @@
+{
+ "blocos": [
+  "título: Tabelas de preços",
+  "botão: Ajuda: Sobre tabelas de preços",
+  "botão: Imprimir",
+  "botão: Novo",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "campo: Tipo Todos Com produtos Com serviços Com produtos e serviços",
+  "aba: Todas (#)",
+  "aba: Ativas (#)",
+  "aba: Agendadas (#)",
+  "aba: Rascunhos (#)",
+  "aba: Vencidas (#)",
+  "aba: Inativas (#)",
+  "botão: Ações em lote",
+  "botão: Ordenar",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Ações do cartão": [
+   "Editar",
+   "Clonar",
+   "Inativar",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Nova tabela de preços": "janela: Nova tabela de preços",
+  "Cartão": "janela: Detalhes da tabela de preços"
+ },
+ "preso": []
+}
