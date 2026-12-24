@@ -25,28 +25,24 @@ const CONTEUDO = [
 ];
 
 /** O que falta conferir no mês (busca a cada troca de mês) */
-export function ConferenciaFechamento({ mes, inicial, onSituacao, leitura = 0 }: {
+export function ConferenciaFechamento({ mes, inicial, onSituacao }: {
   mes: string; inicial?: { mes: string; avisos: AvisoFechamento[] };
   /** A situação do mês que chega junto (fechado ou aberto) */
   onSituacao?: (s: SituacaoDoMes) => void;
-  /** Muda quando é hora de ler de novo o mesmo mês (a tela segue com o que tinha até a resposta) */
-  leitura?: number;
 }) {
   const [dados, setDados] = useState(inicial ?? null);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
-  const lida = useRef(leitura);
   useEffect(() => {
-    if (dados?.mes === mes && lida.current === leitura) return;
-    lida.current = leitura;
+    if (dados?.mes === mes) return;
     let vivo = true;
     setErro(false);
     fetch(`/api/contador/fechamento?mes=${mes}`)
       .then(async (r) => { if (!r.ok) throw new Error(); return r.json(); })
       .then((d) => { if (vivo) { setDados(d); onSituacao?.(d.situacao); } })
-      .catch(() => { if (vivo && dados?.mes !== mes) setErro(true); }); // reler sem internet: fica o que estava
+      .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [mes, dados?.mes, tentativa, onSituacao, leitura]);
+  }, [mes, dados?.mes, tentativa, onSituacao]);
 
   if (erro) return <ErroAoCarregar compacto oque="a conferência do mês" onTentar={() => setTentativa((n) => n + 1)} data-conferencia-erro />;
   if (!dados || dados.mes !== mes) return <p className="text-sm text-ink-muted" role="status">Conferindo o mês…</p>;
@@ -206,11 +202,19 @@ function SituacaoDoFechamento({ situacao, podeFechar, emAndamento, onMudou }: { 
 export function FechamentoMes({ meses, padrao, inicial, podeFechar, mesDeHoje }: Props) {
   const [mes, setMes] = useState(padrao);
   const [situacao, setSituacao] = useState<SituacaoDoMes>(inicial.situacao);
-  // O escritório fecha e reabre o mês com a tela do contador aberta: relê ao baixar e ao voltar para a aba
-  const [leitura, setLeitura] = useState(0);
-  const reler = useCallback(() => setLeitura((n) => n + 1), []);
+  // O escritório fecha e reabre o mês com a tela do contador aberta: relê ao baixar e ao voltar para a aba.
+  // Sem internet, fica o que estava na tela
+  const [lido, setLido] = useState({ ...inicial, vez: 0 });
+  const mesAtual = useRef(mes);
+  mesAtual.current = mes;
+  const reler = useCallback(async () => {
+    const d: DadosDoMes | null = await fetch(`/api/contador/fechamento?mes=${mesAtual.current}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (d?.mes !== mesAtual.current) return;
+    setLido((l) => ({ ...d, vez: l.vez + 1 }));
+    setSituacao(d.situacao);
+  }, []);
   useEffect(() => {
-    const voltou = () => { if (document.visibilityState === "visible") reler(); };
+    const voltou = () => { if (document.visibilityState === "visible") void reler(); };
     document.addEventListener("visibilitychange", voltou);
     return () => document.removeEventListener("visibilitychange", voltou);
   }, [reler]);
@@ -233,7 +237,7 @@ export function FechamentoMes({ meses, padrao, inicial, podeFechar, mesDeHoje }:
       </section>
       <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6 space-y-3">
         <h2 className="text-base font-semibold text-ink">Antes de fechar</h2>
-        <ConferenciaFechamento mes={mes} inicial={inicial} onSituacao={setSituacao} leitura={leitura} />
+        <ConferenciaFechamento key={lido.vez} mes={mes} inicial={lido} onSituacao={setSituacao} />
       </section>
       {situacao.mes === mes && <SituacaoDoFechamento key={mes} situacao={situacao} podeFechar={podeFechar} emAndamento={mes >= mesDeHoje} onMudou={setSituacao} />}
     </div>

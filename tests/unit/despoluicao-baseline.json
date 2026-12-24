@@ -8,7 +8,7 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 0,
-  "tom": 10,
+  "tom": 11,
   "fraseLonga": 14,
   "orientacao": 11
  },
@@ -33,6 +33,7 @@
   "textoLongo": {},
   "termo": {},
   "tom": {
+   "lib/acesso/recuperacao.ts": 1,
    "lib/acesso/sem-sessao.ts": 1,
    "lib/admissao/admissao-server.ts": 1,
    "lib/comissoes/frase.ts": 1,
