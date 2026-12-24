@@ -46,6 +46,8 @@ interface Item {
   juntoCom?: [string, Acao];
   /** Some para quem TEM esta permissão (o item já aparece em outro grupo do menu para essa pessoa) */
   exceto?: [string, Acao];
+  /** Atalho para uma tela da OUTRA vista: não leva a rota para esta (quem vê as duas continua no menu dela) */
+  daOutraVista?: boolean;
   /** Tela de configuração: some em SOMENTE LEITURA (o contador; lib/acesso/somente-leitura) */
   foraDaLeitura?: boolean;
   /**
@@ -185,7 +187,7 @@ const OPERACIONAL: Secao[] = [
           // Documentos dos colaboradores saindo para o cliente: permissão própria ("Documentos › Enviar ao cliente")
           { href: "/documentacao-equipe", icone: FolderOutput, label: "Documentação da equipe", modulo: "documentos", acao: "enviar", somenteAcao: true },
           // Quem aprova as despesas de campo sem ver o financeiro; os demais as abrem em Contas a pagar
-          { href: "/financeiro/despesas-campo", icone: ReceiptText, label: "Despesas de campo", qualquer: [["equipes", "aprovarDespesas"]], exceto: ["financeiro", "visualizar"] },
+          { href: "/financeiro/despesas-campo", icone: ReceiptText, label: "Despesas de campo", qualquer: [["equipes", "aprovarDespesas"]], exceto: ["financeiro", "visualizar"], daOutraVista: true },
           { href: "/desempenho", icone: Trophy, label: "Desempenho" },
           // D12: o App do colaborador saiu daqui; fica em Configurações › Pessoas e acesso (o link antigo abre a gaveta)
         ],
@@ -287,7 +289,7 @@ const baseHref = (i: Item) => i.href.split("#")[0];
 
 /** Todas as bases de rota marcadas com sua vista (para descobrir a qual módulo uma rota pertence). */
 const BASES_POR_VISTA: { base: string; vista: Vista }[] = (Object.keys(VISTAS) as Vista[]).flatMap((vista) =>
-  VISTAS[vista].flatMap((s) => s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e]).flatMap((i) => [baseHref(i), ...(i.abas ?? []).map((a) => baseHref(a as Item))].map((base) => ({ base, vista }))))),
+  VISTAS[vista].flatMap((s) => s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e]).filter((i) => !i.daOutraVista).flatMap((i) => [baseHref(i), ...(i.abas ?? []).map((a) => baseHref(a as Item))].map((base) => ({ base, vista }))))),
 );
 
 /**
