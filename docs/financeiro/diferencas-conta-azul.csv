@@ -359,7 +359,7 @@
 "358";"Nova venda e Novo orçamento (formulário)";"Rodapé";"O botão principal se chama Salvar em todos os tipos";"O nome muda com o tipo: Criar orçamento, Salvar venda, Salvar e criar contrato";"detalhe";"corrigido (conferido na master de 23/12, #1612)"
 "359";"Nova venda e Novo orçamento (formulário)";"Atalho de teclado";"Alt + V abre a nova venda";"Há Alt + O para orçamento, mas nenhum atalho de venda";"detalhe";"corrigido (conferido na master de 23/12, #1612)"
 "360";"Contratos (lista)";"Botões do topo";"Imprimir fica à vista e imprime a lista";"Não há como imprimir a lista de contratos; só exportar os marcados";"incomoda";"corrigido (conferido na master de 23/12, #1612)"
-"361";"Contratos (lista)";"Filtros";"Mais filtros tem Produto/Serviço";"Não há filtro por produto ou serviço";"incomoda";"corrigir: o filtro só traz serviços, porque o contrato só aceita serviço nos itens"
+"361";"Contratos (lista)";"Filtros";"Mais filtros tem Produto/Serviço";"Não há filtro por produto ou serviço";"incomoda";"corrigido (24/12): o painel Filtros tem Serviço (o serviço da nota ou o de qualquer item). O contrato do Frivo só aceita serviço nos itens, por isso não há produto para filtrar"
 "362";"Contratos (lista)";"Filtros";"Mais filtros tem Forma de pagamento";"Não há filtro por forma de pagamento";"incomoda";"corrigido (conferido na master de 23/12, #1612)"
 "363";"Contratos (lista)";"Filtros";"Mais filtros tem Conta";"Não há filtro por conta de recebimento";"incomoda";"corrigido (conferido na master de 23/12, #1612)"
 "364";"Contratos (lista)";"Filtros";"Mais filtros tem Mês do último reajuste";"Não há filtro por reajuste na lista; o assunto fica em outra tela";"incomoda";"corrigido (conferido na master de 23/12, #1612)"
