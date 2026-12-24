@@ -247,6 +247,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Orçamento · Documento | `components/orcamento/orcamento-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Orçamento · Lista | `components/orcamento/lista-dos-documentos.tsx` | não se aplica: o bloco tem a explicação e o botão Montar a lista | sem pesquisa | sim | sim |
 | Orçamento · Marcadores do contratante | `components/orcamento/marcadores-contratante.tsx` | sim: “Nenhum marcador cadastrado.” | sim | página | página |
+| Orçamento · versões | `components/orcamento/versoes-do-orcamento.tsx` | sim: “Nenhuma versão guardada.” | sem pesquisa | sim | sim |
 | Orçamento | `app/(dashboard)/orcamentos/[id]/page.tsx` | sim | sem pesquisa | página | página |
 | Orçamento e Orçamentos · Ciclo | `components/orcamento/ciclo-orcamento.tsx` | sim: “Nenhum envio registrado.” | sem pesquisa | página | página |
 | Orçamentos · Topo da lista | `components/orcamento/topo-lista-orcamentos.tsx` | sim: “Nada para escolher.” | sim | página | página |

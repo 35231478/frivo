@@ -63,6 +63,7 @@ async function gerarEGuardar(c: { empresaId: string; faturarMesAutoPorId: string
 }
 
 export async function rodarFaturarMesAutomatico(agora: Date = new Date()) {
+  // sem-empresa: rotina do Frivo; lê as empresas com o faturamento automático e anda uma por vez
   const cfgs = await prisma.configuracao.findMany({
     where: { faturarMesAuto: true },
     select: { empresaId: true, faturarMesDia: true, faturarMesUltima: true, faturarMesUltimaEm: true, faturarMesUltimoResumo: true, faturarMesAutoPorId: true },
