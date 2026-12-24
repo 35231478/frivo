@@ -285,11 +285,11 @@ export const situacaoDoCadastro = (inativos: string | undefined) => (inativos ==
 
 /**
  * Quem existe só como fornecedor (sem cliente ligado), com a mesma busca e os mesmos filtros da lista. Os que só existem
- * no cliente (segmento, marcador e situação financeira) deixam esses de fora: null. O tipo de pessoa vem do documento,
+ * no cliente (segmento e situação financeira) deixam esses de fora: null. O tipo de pessoa vem do documento,
  * gravado só com os dígitos: 14 = jurídica, 11 = física ("_" no LIKE é um caractere qualquer).
  */
 export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
-  if ([sp.segmento, sp.status, sp.inadimplentes, sp.etiqueta, sp.marcadorId].some((v) => v?.trim())) return null;
+  if ([sp.segmento, sp.status, sp.inadimplentes].some((v) => v?.trim())) return null;
   const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
   if (tipo === "ESTRANGEIRA") return null;
   const pais = sp.pais?.trim();
@@ -299,6 +299,7 @@ export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
   return {
     empresaId, clienteId: null, perfilFornecedor: true, ...situacaoDoCadastro(sp.inativos),
     ...lugar, ...resto,
+    ...(sp.marcadorId ? { marcadores: comMarcador(sp.marcadorId) } : sp.etiqueta?.trim() ? { marcadores: { some: { marcador: { nome: { equals: sp.etiqueta.trim(), mode: "insensitive" as const } } } } } : {}),
     // Sem país gravado, o fornecedor é do Brasil (o país só é pedido no cadastro estrangeiro)
     ...(pais && (pais === PAIS_BRASIL ? { AND: [{ OR: [{ pais: null }, { pais: igualSemCaixa(pais) }] }] } : { pais: igualSemCaixa(pais) })),
     ...(tipo === "JURIDICA" && { documento: { startsWith: "_".repeat(14) } }),

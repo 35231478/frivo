@@ -610,6 +610,8 @@ model Empresa {
   anexosPedidoCompra      PedidoCompraAnexo[]
   anexosTransferencia     TransferenciaContaAnexo[]
   anexosFornecedor        FornecedorAnexo[]
+  fornecedorContatos      FornecedorContato[]
+  fornecedorMarcadores    FornecedorMarcadorVinculo[]
   anexosUnidade           UnidadeAnexo[]
   anexosExcluidos         AnexoExcluido[]
   centrosCusto            CentroCusto[]
@@ -7206,6 +7208,9 @@ model Fornecedor {
   recorrenciasCompra PedidoCompraRecorrencia[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
   anexos            FornecedorAnexo[]
+  /// Sem cliente ligado, os contatos e os marcadores são daqui; ligado, valem os do cliente
+  contatos          FornecedorContato[]
+  marcadores        FornecedorMarcadorVinculo[]
   /// D-44: as manutenções de veículo feitas por ele
   manutencoesVeiculo VeiculoManutencao[]
   conversoesCompra  ProdutoConversaoCompra[]
@@ -7220,6 +7225,45 @@ model Fornecedor {
 /// Anexos do fornecedor (paridade com o Conta Azul: contrato, tabela de preços, certidões): o mesmo desenho dos anexos
 /// da conta a pagar — o arquivo fora do banco (chave_arquivo + sha256), e no banco só quando o armazenamento falhou ou
 /// está desligado (arquivoPendente). SQL: prisma/sql/2027-06-29_fornecedor_anexos.sql
+/// Os contatos de quem é só fornecedor (o cliente tem os dele, com portal, em ContatoCliente)
+model FornecedorContato {
+  id           String      @id @default(cuid())
+  empresaId    String      @map("empresa_id")
+  fornecedorId String      @map("fornecedor_id")
+  nome         String
+  cargo        String?
+  tipo         TipoContato @default(OUTRO)
+  telefone     String?
+  whatsapp     String?
+  email        String?
+  principal    Boolean     @default(false)
+  criadoEm     DateTime    @default(now()) @map("criado_em")
+
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+
+  @@index([fornecedorId])
+  @@index([empresaId])
+  @@map("fornecedor_contatos")
+}
+
+/// Os marcadores de quem é só fornecedor (a mesma lista da OS, do orçamento e do cliente)
+model FornecedorMarcadorVinculo {
+  fornecedorId String   @map("fornecedor_id")
+  marcadorId   String   @map("marcador_id")
+  empresaId    String   @map("empresa_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+  marcador   OsMarcador @relation(fields: [marcadorId], references: [id], onDelete: Cascade)
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@id([fornecedorId, marcadorId])
+  @@index([marcadorId])
+  @@index([empresaId])
+  @@map("fornecedor_marcador_vinculos")
+}
+
 model FornecedorAnexo {
   id              String   @id @default(cuid())
   empresaId       String   @map("empresa_id")
@@ -13580,6 +13624,8 @@ model OsMarcador {
   vinculosOrcamento OrcamentoMarcadorVinculo[]
   /// E os clientes (como as etiquetas do cliente no Field)
   vinculosCliente   ClienteMarcadorVinculo[]
+  /// E quem é só fornecedor (o mesmo cadastro)
+  vinculosFornecedor FornecedorMarcadorVinculo[]
 
   @@unique([empresaId, nome])
   @@map("os_marcadores")

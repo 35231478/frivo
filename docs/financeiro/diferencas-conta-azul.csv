@@ -466,7 +466,7 @@
 "465";"Novo cadastro (cliente)";"Documento repetido";"Avisa que o documento já existe e deixa decidir";"Recusa o cadastro com erro no campo";"incomoda";"fica por decisão do Edione: o mesmo CPF ou CNPJ abre o cadastro que já existe, nunca cria outro (tela única, 22/12)"
 "466";"Novo cadastro (cliente)";"Rodapé";"Cancelar à esquerda e um Salvar à direita";"Cancelar, Salvar e continuar e Salvar ficam juntos à direita";"detalhe";"corrigido (conferido na master de 23/12, #1612)"
 "467";"Novo cadastro (cliente)";"Editar";"Editar abre a mesma tela cheia do cadastro novo";"Editar abre como página comum, com menu lateral";"incomoda";"corrigido (conferido na master de 23/12, #1612)"
-"468";"Fornecedores";"Cadastro";"Usa o mesmo formulário completo do cliente, em tela cheia";"Abre uma gaveta com cinco campos: nome, documento, telefone, e-mail e observações";"muda o trabalho da pessoa";"corrigir: no cadastro só de fornecedor somem Contatos e Marcadores"
+"468";"Fornecedores";"Cadastro";"Usa o mesmo formulário completo do cliente, em tela cheia";"Abre uma gaveta com cinco campos: nome, documento, telefone, e-mail e observações";"muda o trabalho da pessoa";"em PR #1717: Contatos e Marcadores também em quem é só fornecedor"
 "469";"Fornecedores";"Cadastro";"Tem endereço completo";"Não há endereço do fornecedor";"muda o trabalho da pessoa";"corrigido (conferido na master de 23/12, #1612)"
 "470";"Fornecedores";"Cadastro";"Tem informações fiscais, como inscrição estadual e razão social";"Não há dados fiscais do fornecedor";"incomoda";"corrigido (conferido na master de 23/12, #1612)"
 "471";"Fornecedores";"Botões do topo";"Imprimir fica à vista";"Não há como imprimir a lista";"detalhe";"corrigido (conferido na master de 23/12, #1612)"
