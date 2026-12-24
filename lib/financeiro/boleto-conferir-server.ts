@@ -21,6 +21,7 @@ import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { contaEncerrada } from "@/lib/financeiro/boleto-problema";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { formatarData, formatarMoeda } from "@/lib/utils";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 
 /** A conta bancária onde o dinheiro do boleto do Inter entra (mudou para o adaptador do Inter; o nome de sempre fica) */
@@ -93,7 +94,8 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
         empresaId, contaId: conta.id, data: leitura.dataPagamento(reservaData), formaPagamento: "BOLETO", origem: "BOLETO", boletoPago: true,
         valor: partes.valor > 0 ? partes.valor : undefined, jurosMulta: partes.jurosMulta, desconto: partes.desconto, contaBancariaId,
       }), { timeout: 20_000 });
-      agendarPush(() => notificarRecebimento(empresaId, r.recebimentoId));
+      // O aviso do escritório e, se a conta ficou quitada, a confirmação ao cliente (Confirmação de pagamento)
+      agendarPush(() => Promise.all([notificarRecebimento(empresaId, r.recebimentoId), confirmarQuitadas(r.quitou ? [conta.id] : [])]));
     } catch (e) {
       if (!(e instanceof ErroConta)) throw e;
       // Já recebida à mão (ou travada por outra regra): só o boleto passa a pago

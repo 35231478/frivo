@@ -251,7 +251,7 @@ export const clienteSchema = z.object({
   emailReceberConfirmacoes: z.boolean().default(true),
   emailReceberOrcamentos: z.boolean().default(true),
   emailReceberOs: z.boolean().default(true),
-  emailsCopia: z.array(z.string()).default([]),
+  emailsCopia: z.array(z.string().trim().email("E-mail em cópia inválido.")).default([]),
   // Anotação 07/12 (C4): a tabela do cliente é escolhida só em Tabelas de preços; o formulário do cliente não manda
   // o campo. Sem o campo = não mexe (sem padrão null, que apagaria o vínculo); "" ou null = sem tabela.
   tabelaPrecoId: z.preprocess(

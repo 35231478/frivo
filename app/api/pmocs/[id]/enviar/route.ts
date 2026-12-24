@@ -6,16 +6,17 @@ import { dataBR, dataISO, hojeISO } from "@/lib/pmoc";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { acaoEnvio, bloqueioEnvio, caminhoPublicoDocumento, caminhoPublicoRelatorio, envioSchema, mensagemEnvio, mensagemRelatorioMensal, vigenciaEncerradaEm } from "@/lib/pmoc-avisos";
 import { competenciaValida, rotuloCompetencia } from "@/lib/pmoc-relatorio-mensal";
-import { destinoDoCliente, registrarHistorico, tokenDoPlano } from "@/lib/pmoc-documento-server";
+import { alvoDoPlano, destinoDoCliente, registrarHistorico, tokenDoPlano } from "@/lib/pmoc-documento-server";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
+import { paraDoMailto } from "@/lib/cliente/contato-marcado";
 import { whatsappLink } from "@/lib/utils";
 
 /**
  * Envia o documento do plano ao cliente e registra no histórico do plano. O que vai é o LINK público
  * do documento (não há API de WhatsApp: o padrão do sistema é o link wa.me, que abre a conversa com
  * a mensagem pronta):
- *  - WHATSAPP: link wa.me para o WhatsApp do contato principal do cliente (ou o celular do cadastro);
- *  - EMAIL: pelo e-mail da empresa (Resend) ao contato principal; sem o Resend configurado, devolve o
+ *  - WHATSAPP: link wa.me para o contato marcado em Ordens (aba Comunicação); sem ele, o principal ou o celular do cadastro;
+ *  - EMAIL: pelo e-mail da empresa (Resend) aos marcados em Ordens ou ao principal; sem o Resend configurado, devolve o
  *    mailto para o programa de e-mail de quem está enviando;
  *  - LINK: só o link, para copiar.
  * Exige "PMOC › Editar" (decisão do Edione, 23/12: quem só visualiza vê e baixa) e o plano publicado e ativo.
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const p = await prisma.pmoc.findFirst({
     where: { id, empresaId },
     select: {
-      id: true, nome: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true,
+      id: true, nome: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true, unidadeId: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
     },
   });
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (mes && !competenciaValida(mes, { dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hojeISO()))
     return NextResponse.json({ erro: "Escolha um mês da vigência do plano, até o mês atual.", campos: { mes: "Escolha um mês da vigência do plano, até o mês atual." } }, { status: 400 });
 
-  const destino = await destinoDoCliente(p.clienteId, empresaId);
+  const destino = await destinoDoCliente(p.clienteId, empresaId, await alvoDoPlano(p));
   const telefone = destino.whatsapp ?? "", email = destino.email ?? "";
   const empresaNome = await nomeDaEmpresa(empresaId);
   // PMOC B-1: o plano expirado ainda vai, mas com "Vigência encerrada" na mensagem, no e-mail e no histórico
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const whatsappUrl = telefone ? whatsappLink(telefone, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
   const plano = /pmoc/i.test(p.nome) ? p.nome : `PMOC ${p.nome}`;
   const assunto = mes ? `Relatório de ${rotuloCompetencia(mes)} · ${plano}` : `${plano} · ${empresaNome}`;
-  const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(mensagem)}`;
+  const mailtoUrl = `mailto:${paraDoMailto(destino.emails)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(mensagem)}`;
   const historico = (detalhes: string | null) => registrarHistorico(prisma, {
     pmocId: id, usuarioId: session.user!.id, acao: acaoEnvio(canal, mes),
     detalhes: [detalhes, encerradaEm ? `Vigência encerrada em ${encerradaEm}.` : null].filter(Boolean).join(" ") || null,
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } else if (await emailConfigAtiva(empresaId)) {
     if (!email) return NextResponse.json({ erro: "O cliente não tem e-mail no cadastro. Cadastre o e-mail do contato principal ou envie por WhatsApp." }, { status: 422 });
     const r = await enviarEmail(empresaId, {
-      tipo: mes ? "PMOC_RELATORIO_MENSAL" : "PMOC_DOCUMENTO", para: email, referenciaId: id, referenciaTipo: "Pmoc",
+      tipo: mes ? "PMOC_RELATORIO_MENSAL" : "PMOC_DOCUMENTO", para: destino.emails, referenciaId: id, referenciaTipo: "Pmoc",
       variaveis: { cliente_nome: nomeExibido(p.cliente), pmoc_nome: p.nome, vigencia, link_documento: publicUrl, ...(mes ? { mes_referencia: rotuloCompetencia(mes) } : {}) },
     }).catch(() => ({ ok: false, erro: "E-mail não enviado. Tente de novo." }));
     emailEnviado = r.ok;

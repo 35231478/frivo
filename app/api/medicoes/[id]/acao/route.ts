@@ -15,9 +15,11 @@ import { z } from "zod";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { MEDICAO_APROVADA } from "@/lib/faturamento/rotina-contratos";
 import { formatarMoeda, LABELS_STATUS_MEDICAO, whatsappLink } from "@/lib/utils";
-import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
+import { destinoFinanceiro, paraDoMailto } from "@/lib/cliente/contato-marcado";
 import { ErroConta, cobrancasDaMedicao, cobrancasQueTravamMedicao, liberarCobrancasDaMedicao, registrarRecebimento, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
 
+import { agendarPush } from "@/lib/push/eventos";
+import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -67,9 +69,9 @@ export async function POST(req: NextRequest, { params }: Params) {
       // Tudo conferido antes de marcar enviada: um envio recusado deixa o rascunho como estava
       const motivo = medicao.status === "RASCUNHO" && motivoNaoEnviar({ itens: medicao._count.itens, valorLiquido: Number(medicao.valorLiquido) }, doc);
       if (motivo) return NextResponse.json({ erro: motivo }, { status: 400 });
-      const emailDestino = await emailCobranca(cliente);
-      const whatsappDestino = await whatsappCobranca(cliente);
-      if (canal === "email" && !emailDestino) {
+      // O e-mail e o WhatsApp de cobrança; sem eles, os contatos marcados no Financeiro, o principal e o cadastro
+      const { emails, whatsapp: whatsappDestino } = await destinoFinanceiro(cliente);
+      if (canal === "email" && !emails.length) {
         return NextResponse.json({ erro: "Cliente sem e-mail de faturamento. Preencha no cadastro do cliente para enviar a medição." }, { status: 400 });
       }
       if (canal === "whatsapp" && !whatsappDestino) {
@@ -84,8 +86,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       return NextResponse.json({
         ok: true,
         publicUrl,
-        mailtoUrl: emailDestino
-          ? `mailto:${encodeURIComponent(emailDestino)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`
+        mailtoUrl: emails.length
+          ? `mailto:${paraDoMailto(emails)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`
           : null,
         whatsappUrl: whatsappDestino ? whatsappLink(whatsappDestino, `${corpo}`) : null,
       });
@@ -196,6 +198,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       try { contaBancariaId = (await contaBancariaParaGravar(a.contaBancariaId, empresaId)).contaBancariaId ?? null; }
       catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
       // A fatura paga e as baixas numa transação só: uma baixa recusada não deixa a fatura paga com a conta em aberto
+      const quitadas: string[] = [];
       try {
         const pagou = await prisma.$transaction(async (tx) => {
           await travarMedicaoComCobrancas(tx, id);
@@ -217,10 +220,11 @@ export async function POST(req: NextRequest, { params }: Params) {
           for (const c of abertas) {
             const semConta = motivoSemConta("receber", contaBancariaId ?? c.contaBancariaId);
             if (semConta) throw new ErroConta(400, semConta);
-            await registrarRecebimento(tx, {
+            const r = await registrarRecebimento(tx, {
               empresaId, contaId: c.id, data: dataPg, formaPagamento: a.formaPagamento || null, contaBancariaId,
               origem: "MEDICAO", usuarioId: session.user!.id,
             });
+            if (r.quitou) quitadas.push(c.id);
           }
           return true;
         }, { timeout: 30_000 });
@@ -229,6 +233,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
         throw e;
       }
+      agendarPush(() => confirmarQuitadas(quitadas));
       return NextResponse.json({ ok: true, status: "PAGO" });
     }
 

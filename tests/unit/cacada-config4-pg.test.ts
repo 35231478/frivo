@@ -84,13 +84,13 @@ describe.skipIf(!URL_PG)("Caçada das Configurações, 4ª volta (PostgreSQL rea
     expect(remetente.status).toBe(400);
     expect(remetente.json.erro).toBe("E-mail do remetente: e-mail inválido.");
     expect((await put(rotaEmail, { replyTo: "financeiro" })).json.erro).toBe("E-mail de resposta: e-mail inválido.");
-    const dias = await put(rotaEmail, { diasLembreteVencimento: 99999999999 });
+    const dias = await put(rotaEmail, { diasLembreteOrcamento: 99999999999 });
     expect(dias.status).toBe(400);
     expect(dias.json.erro).toBe("Use de 1 a 365 dias.");
     expect((await put(rotaEmail, { maxLembretesOrcamento: 50 })).status).toBe(400);
     expect((await prisma.emailConfig.findUnique({ where: { empresaId: "e1" } })).remetente).toBe("avisos@clima-ficticio.test");
     // O que é válido continua passando, com espaços aparados
-    expect((await put(rotaEmail, { replyTo: " financeiro@clima-ficticio.test ", diasLembreteVencimento: 3, maxLembretesOrcamento: 3 })).status).toBe(200);
+    expect((await put(rotaEmail, { replyTo: " financeiro@clima-ficticio.test ", diasLembreteOrcamento: 3, maxLembretesOrcamento: 3 })).status).toBe(200);
     expect((await prisma.emailConfig.findUnique({ where: { empresaId: "e1" } })).replyTo).toBe("financeiro@clima-ficticio.test");
   });
 

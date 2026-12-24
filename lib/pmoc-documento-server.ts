@@ -8,6 +8,8 @@ import { corpoDoArquivo } from "@/lib/pdf/fluxo";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { contatosDoAssunto } from "@/lib/cliente/contato-marcado";
+import type { AlvoDoAviso } from "@/lib/portal/avisos-local";
 import { comFormularios, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
 import { cobertoPeloPlano, dataISO } from "@/lib/pmoc";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
@@ -84,19 +86,30 @@ export async function tokenDoPlano(pmocId: string): Promise<string> {
 
 /* ───────── para quem vai ───────── */
 
-export interface DestinoDoCliente { contato: string | null; whatsapp: string | null; email: string | null }
-/** O contato principal ativo do cliente; sem ele (ou sem o dado nele), o que está no cadastro do cliente */
-export async function destinoDoCliente(clienteId: string, empresaId: string): Promise<DestinoDoCliente> {
-  const [contato, cliente] = await Promise.all([
-    prisma.contatoCliente.findFirst({ where: { clienteId, empresaId, ativo: true, principal: true }, select: { nome: true, whatsapp: true, telefone: true, email: true } }),
+export interface DestinoDoCliente { contato: string | null; whatsapp: string | null; email: string | null; emails: string[] }
+/**
+ * Os contatos marcados em Ordens de Serviço e Agendamentos (a seção do PMOC na aba Comunicação); sem nenhum, o contato
+ * principal; sem ele (ou sem o dado nele), o que está no cadastro do cliente. `alvo`: de que local é o documento.
+ */
+export async function destinoDoCliente(clienteId: string, empresaId: string, alvo: AlvoDoAviso = "CLIENTE"): Promise<DestinoDoCliente> {
+  const [{ emails, whatsapp, principal }, cliente] = await Promise.all([
+    contatosDoAssunto(clienteId, "ORDENS", alvo),
     prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { email: true, celular: true, telefone: true } }),
   ]);
   const limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
+  const reserva = principal?.email ?? limpo(cliente?.email);
+  const para = emails.length ? emails : reserva ? [reserva] : [];
   return {
-    contato: limpo(contato?.nome),
-    whatsapp: limpo(contato?.whatsapp) ?? limpo(contato?.telefone) ?? limpo(cliente?.celular) ?? limpo(cliente?.telefone),
-    email: limpo(contato?.email) ?? limpo(cliente?.email),
+    contato: whatsapp ? whatsapp.nome : principal?.nome ?? null,
+    whatsapp: whatsapp?.numero ?? principal?.whatsapp ?? principal?.telefone ?? limpo(cliente?.celular) ?? limpo(cliente?.telefone),
+    email: para.join(", ") || null, emails: para,
   };
+}
+
+/** De que local é o plano, para escolher quem recebe: o do plano; com equipamento de outro local, é do cliente inteiro */
+export async function alvoDoPlano(pmoc: { id: string; unidadeId: string }): Promise<AlvoDoAviso> {
+  const deOutro = await prisma.pmocEquipamento.count({ where: { pmocId: pmoc.id, equipamento: { unidadeId: { not: pmoc.unidadeId } } } });
+  return deOutro ? "CLIENTE" : { unidadeId: pmoc.unidadeId };
 }
 
 /* ───────── documento ───────── */

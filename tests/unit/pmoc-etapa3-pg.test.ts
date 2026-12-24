@@ -328,7 +328,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect(r.json).toMatchObject({ canal: "EMAIL", emailEnviado: true, erroEmail: null, para: "maria@hospital.com.br" });
     expect(email.enviar).toHaveBeenCalledTimes(1);
     expect(email.enviar.mock.calls[0]).toEqual(["e1", {
-      tipo: "PMOC_DOCUMENTO", para: "maria@hospital.com.br", referenciaId: id, referenciaTipo: "Pmoc",
+      tipo: "PMOC_DOCUMENTO", para: ["maria@hospital.com.br"], referenciaId: id, referenciaTipo: "Pmoc",
       variaveis: { cliente_nome: "Hospital Santa Clara", pmoc_nome: "PMOC 2027 — Hospital", vigencia: "12/11/2026 a 11/11/2027", link_documento: r.json.publicUrl },
     }]);
     expect(await historico(id)).toEqual([["Documento enviado por e-mail", "maria@hospital.com.br", "uA"]]);

@@ -55,7 +55,7 @@ export function EmailConfigClient() {
   const [removendo, setRemovendo] = useState(false);
   const [c, setC] = useState<Record<string, any>>({
     ativo: false, remetente: "", nomeRemetente: "", replyTo: "",
-    diasLembreteVencimento: 3, diasLembreteOrcamento: 3, diasLembreteOrcamentoVencendo: 3, diasAposAprovacaoSemOs: 5, maxLembretesOrcamento: 3, pararSeVisualizado: true,
+    diasLembreteOrcamento: 3, diasLembreteOrcamentoVencendo: 3, diasAposAprovacaoSemOs: 5, maxLembretesOrcamento: 3, pararSeVisualizado: true,
   });
   const set = (k: string, v: any) => setC((p) => ({ ...p, [k]: v }));
 
@@ -128,7 +128,10 @@ export function EmailConfigClient() {
         <div className="flex items-center gap-2">
           <Mail className="w-5 h-5 text-primary-600" aria-hidden /><h2 className="section-title">Remetente</h2>
         </div>
-        <ToggleSwitch checked={!!c.ativo} onChange={(v) => set("ativo", v)} label="E-mails ativos" dica="Ativa ou desativa o envio de todos os e-mails automáticos." />
+        <ToggleSwitch checked={!!c.ativo} onChange={(v) => set("ativo", v)} label="E-mails ativos" dica="Inativo, nenhum e-mail sai pelo sistema: avisos, documentos enviados pelos botões, convites e recuperação de senha." />
+        {(!c.ativo || !temApiKey) && (
+          <p className="text-sm text-atencao-texto" role="status" data-email-inativo>Sem envio de e-mail, a recuperação de senha e os convites também não saem.</p>
+        )}
         <FormGrid>
           <FormField label="E-mail remetente"><Input value={c.remetente ?? ""} onChange={(e) => set("remetente", e.target.value)} placeholder="contato@suaempresa.com.br" /></FormField>
         </FormGrid>

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { buildPublicUrl, buildMailtoLink } from "@/lib/orcamento-helpers";
+import { contatosDoAssunto } from "@/lib/cliente/contato-marcado";
 import { whatsappLink } from "@/lib/utils";
 import { emailConfigAtiva, enviarOrcamento } from "@/lib/email";
 import { numeroFormalOrcamento } from "@/lib/orcamentos/proposta";
@@ -18,7 +19,8 @@ const corpoSchema = z.object({ canal: z.enum(["EMAIL", "WHATSAPP", "LINK"]).opti
  * Envia a proposta ao cliente e registra na linha do tempo (rastreável):
  *  - EMAIL: pelo e-mail da empresa (Resend) ao contato A/C (e os de comunicação em cópia); sem o
  *    Resend configurado, devolve o mailto para o e-mail do usuário;
- *  - WHATSAPP: link wa.me para o WhatsApp do contato A/C (ou do cliente);
+ *  - WHATSAPP: link wa.me para o contato A/C; sem número nele, o marcado em Orçamentos (aba Comunicação), o contato
+ *    principal e o cadastro do cliente;
  *  - LINK: só o link (copiar).
  * Marca ENVIADO (a 1ª data de envio fica). "Visualizado" vem quando o cliente abre o link.
  */
@@ -64,8 +66,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const contato = orcamento.contatoCliente?.ativo === false ? null : orcamento.contatoCliente;
   const emailDest = contato?.email || orcamento.cliente.email || "";
   const mailtoUrl = emailDest ? buildMailtoLink(emailDest, empresaNome, `Nº ${numero}`, publicUrl) : null;
-  const telefone = contato?.whatsapp || contato?.telefone || orcamento.cliente.celular || orcamento.cliente.telefone || "";
-  const ola = saudacao(contato?.nome);
+  let telefone = contato?.whatsapp || contato?.telefone || "", quemRecebe = contato?.nome ?? null;
+  if (!telefone) {
+    const { whatsapp, principal } = await contatosDoAssunto(orcamento.clienteId, "ORCAMENTOS", { unidadeId: orcamento.unidadeId });
+    const reserva = whatsapp?.numero ?? principal?.whatsapp ?? principal?.telefone;
+    if (reserva) { telefone = reserva; quemRecebe = (whatsapp ?? principal)!.nome; }
+    else telefone = orcamento.cliente.celular || orcamento.cliente.telefone || "";
+  }
+  const ola = saudacao(quemRecebe);
   const msgWhats =
     `${ola}\n\nSegue o ${venda ? "pedido de venda" : "orçamento"} Nº ${numero} de ${empresaNome}:\n${publicUrl}` +
     (venda ? "" : `\n\nPelo link acima é possível aprovar, recusar ou pedir ajuste.`);
@@ -88,7 +96,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       await evento("ENVIADO", `pelo e-mail do usuário, para ${emailDest}`);
     }
   } else if (canal === "WHATSAPP") {
-    if (whatsappUrl) await evento("ENVIADO_WHATSAPP", contato?.nome ? `${contato.nome} · ${telefone}` : telefone);
+    if (whatsappUrl) await evento("ENVIADO_WHATSAPP", quemRecebe ? `${quemRecebe} · ${telefone}` : telefone);
   } else if (canal === "LINK") {
     await evento("LINK_COPIADO", null);
   } else {

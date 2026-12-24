@@ -259,7 +259,7 @@ export const SECOES_COMUNICACAO = [
   {
     tipo: "FINANCEIRO",
     titulo: "Notas Fiscais e Boletos",
-    descricao: "Recebem NF-e, boletos, cobranças e lembretes de vencimento.",
+    descricao: "Recebem notas, faturas, boletos, cobranças, lembretes de vencimento e cartas de reajuste.",
   },
 ] as const;
 
