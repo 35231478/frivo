@@ -11,6 +11,7 @@ import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server
 import { textoEndereco } from "@/lib/contratos/local-padrao";
 import { licitacaoDoContrato } from "@/lib/licitacoes/contrato-server";
 import { veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import { execucaoParaVer } from "@/lib/contratos/execucao-server";
 import { cobrancasDoContrato } from "@/lib/financeiro/conta-receber-server";
 import { osDoContrato } from "@/lib/contratos/acompanhamento-server";
 import { filtroOrdens } from "@/lib/escopo/proprios";
@@ -64,7 +65,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     include: {
       ...INCLUIR_CONTRATO,
       reajustesPreparo: true,
-      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } },
+      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, orgaoPublico: true } },
       servico: { select: { id: true, nome: true, codigo: true } },
       origemOrcamento: { select: { id: true, codigo: true, tipo: true } },
       artItens: { where: { encerradoEm: null }, select: { artId: true, termino: true, art: { select: { id: true, numero: true, tipo: true, termino: true, encerradaEm: true } } }, take: 1 },
@@ -134,6 +135,9 @@ export default async function ContratoPage({ params, searchParams }: { params: P
 
   const proximaParcela = podeEditar && contrato.status === "ATIVO" ? await proximaParcelaPrevista(prisma, contrato) : null;
 
+  // Órgão público e Sistema S: quanto do contrato já foi faturado e o saldo. Só para quem vê os valores
+  const execucao = cobrancas ? await execucaoParaVer(empresaId, contrato, cobrancas.porAno) : null;
+
   // D1: sem categoria no contrato, a linha diz qual padrão vale (ou que não há nenhuma)
   const categoriaPadrao = contrato.categoriaFinanceira ? null : await categoriaPadraoDoContrato(empresaId);
   const num = (v: unknown) => (v == null ? null : Number(v));
@@ -156,7 +160,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       categoriaPadrao={categoriaPadrao} licitacao={licitacao}
       podeEditar={podeEditar} proximaParcela={proximaParcela} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
       art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
-      cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
+      cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} execucao={execucao} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
       diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel}

@@ -31,6 +31,8 @@ import {
   LABELS_FORMA_PAGAMENTO, LABELS_TIPO_VENCIMENTO, cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda,
 } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import type { Execucao } from "@/lib/contratos/execucao";
+import { ExecucaoDoContrato } from "@/components/contratos/execucao-contrato";
 import { ultimoReajuste, type ResumoAno } from "@/lib/contratos/parcela";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { passoCobranca, type Repeticao } from "@/lib/financeiro/contrato-previsao";
@@ -116,6 +118,8 @@ export interface ContratoVisualizacaoProps {
   /** O próximo vencimento e as vencidas, pela regra da lista; null = não vê as cobranças */
   vencimentos?: VencimentosDoContrato | null;
   cobrancas: { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number; porAno?: ResumoAno[] } | null;
+  /** Contrato com órgão público ou Sistema S: contratado, faturado, glosa, retenções e saldo. null/ausente = particular */
+  execucao?: Execucao | null;
   /** Financeiro › Contas a receber: o "Abrir" de cada cobrança */
   podeAbrirConta: boolean;
   /** Financeiro › Medições: o atalho para o Faturamento de contratos */
@@ -193,6 +197,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
         <div className="card-padded space-y-8" data-secao="contrato">
           <InformacoesDaVenda {...p} />
           <Recorrencia {...p} />
+          {p.execucao && <ExecucaoDoContrato e={p.execucao} />}
           {/* Como no Conta Azul: o que se vende vem logo depois da recorrência; reajuste e multa, embaixo */}
           <ItensDaVisualizacao c={c} />
           <ReajusteEMulta {...p} />
@@ -306,7 +311,7 @@ function textoRepetir(repeticao: Repeticao): string {
   return passo === 1 ? "1 mês" : `${passo} meses`;
 }
 
-function Recorrencia({ contrato: c }: ContratoVisualizacaoProps) {
+function Recorrencia({ contrato: c, execucao }: ContratoVisualizacaoProps) {
   const meses = mesesDaVigencia(chaveDiaCivil(c.dataInicio), c.dataFim ? chaveDiaCivil(c.dataFim) : null);
   const restante = contratoContaComoAtivo(c.status) && c.dataFim ? textoRestante(chaveDiaCivil(c.dataFim), chaveDiaCivil(hojeDiaCivil())) : null;
   return (
@@ -315,7 +320,8 @@ function Recorrencia({ contrato: c }: ContratoVisualizacaoProps) {
         ["Vigência total", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
         ["Vigência restante", restante],
         ["Data de término", c.dataFim ? formatarData(c.dataFim) : "Indeterminado"],
-        ["Valor total da vigência", c.valorTotal != null ? formatarMoeda(c.valorTotal) : null],
+        // No contrato público o valor contratado está na Execução, parcela a parcela: dois totais diferentes confundiam
+        ["Valor total da vigência", !execucao && c.valorTotal != null ? formatarMoeda(c.valorTotal) : null],
       ]} />
   );
 }
