@@ -60,7 +60,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     prisma.medicao.findFirst({
       where: { id, empresaId },
       include: {
-        cliente: { select: { id: true, tipoFaturamento: true, tipoPessoa: true, optanteSimples: true, orgaoPublico: true, ...SELECT_CLIENTE_DOCUMENTO } },
+        cliente: { select: { id: true, tipoFaturamento: true, tipoPessoa: true, optanteSimples: true, orgaoPublico: true, exigePcAntesNf: true, ...SELECT_CLIENTE_DOCUMENTO } },
         contrato: { select: { id: true, numero: true, materiaisCampo: true } },
         itens: { orderBy: { ordem: "asc" }, include: {
           servico: { select: SELECT_RETENCOES_SERVICO },
@@ -157,6 +157,10 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const { recebido, falta } = recebidoDaFatura(liquido, cobrancas.map((c) => ({ ...c, valorRecebido: Number(c.valorRecebido) + (renegociado.get(c.id)?.recebido ?? 0) })));
   const conteudo = conteudoDaFatura({ contrato: medicao.contrato, contas: medicao.contasReceber, itens: medicao.itens, relatorios: medicao.relatorios });
 
+  // Fatura de contrato de cliente que exige o pedido, liberada sem o número: ainda dá para informar antes da nota
+  const semPedido = medicao.cliente.exigePcAntesNf && !medicao.pcNumero && !medicao.itens.some((i) => i.ordemServicoId || i.orcamentoId)
+    && !medicao.notasFiscais.some((n) => aguardandoResposta(n.status));
+
   const obra = obras.get(medicao.id) ?? null;
   const verObra = !!obra && pode(session.user.permissoes, "projetos", "visualizar", session.user.role);
 
@@ -216,11 +220,12 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           contaSugerida={contaSugerida}
           proximo={proximo?.chave ?? null}
           emiteNota={emiteNota}
+          semPedido={semPedido}
           desfazer={await desfazerDaFatura(medicao)}
         />
       </FaturaSituacao>
 
-      <FaturaConteudo itens={conteudo} />
+      <FaturaConteudo itens={conteudo} pedido={medicao.pcNumero} />
 
       <MateriaisCampoMedicao materiais={materiaisCampo} aConferir={aConferirCampo} />
 
