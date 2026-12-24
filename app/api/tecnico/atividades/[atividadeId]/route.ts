@@ -22,7 +22,7 @@ import { relatorioParaRetrato } from "@/lib/execucao/relatorio-envio";
 import { andamentoParaRetrato } from "@/lib/execucao/andamento-server";
 import { comentariosDaOs, ondeTecnicoVe, principalParaMim } from "@/lib/execucao/comentarios";
 import { aceiteParaRetrato } from "@/lib/os/aceite-server";
-import type { Permissoes } from "@/lib/permissoes";
+import { comMarcaDoCampo, type Permissoes } from "@/lib/permissoes";
 import { podeColherAceite } from "@/lib/os/aceite";
 import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
 import { materiaisDaAtividade, separadoDaOsParaUso } from "@/lib/execucao/materiais-campo";
@@ -83,15 +83,16 @@ export async function GET(req: NextRequest, { params }: Params) {
   // Permissões do app (Equipes › App do colaborador): dado do cliente oculto nem sai do servidor
   const config = await carregarConfigApp(empresaId);
   // P-05: a permissão do perfil decide quem pode (Equipamentos › Criar e Editar); a empresa decide se o app oferece
-  const permEquip = permissaoEquipamento(guard.session.user.permissoes as Permissoes, guard.session.user.role);
+  // Assinatura do Frivo em atraso: a OS em andamento continua com as permissões do perfil (lib/permissoes)
+  const { role } = guard.session.user, permissoes = comMarcaDoCampo(guard.session.user.permissoes as Permissoes);
+  const permEquip = permissaoEquipamento(permissoes, role);
   // Cadastro em campo (se a empresa permite e o perfil cria equipamento): unidade, tipos que já existem e sugestões de local
   const cadastro = await cadastroParaRetrato(empresaId, cadastroEmCampo(config, permEquip.criar), { clienteId, unidadeId }, daUnidade);
   // Aviso ao cliente ("A caminho" / "Cheguei"), se a empresa permite: o nome da empresa para a mensagem,
   // e o que já foi registrado hoje (o WhatsApp do cliente não sai para o app: app de campo, item 2)
   const [avisoCliente, avisos] = await Promise.all([osCancelada ? null : avisoParaRetrato(empresaId, config, cartao.osId), avisosDeHoje(atividadeId)]);
   // Aceite do cliente na conclusão da OS: só vai para quem pode colher (N12: OS › Editar ou OS › Concluir)
-  const { permissoes, role } = guard.session.user;
-  const aceite = podeColherAceite(permissoes as Permissoes, role) ? await aceiteParaRetrato(empresaId, cartao.osId, atividadeId) : null;
+  const aceite = podeColherAceite(permissoes, role) ? await aceiteParaRetrato(empresaId, cartao.osId, atividadeId) : null;
   // Checklist de cada tipo da unidade — e, com o cadastro em campo, de cada tipo que dá para escolher:
   // vincular ou cadastrar sem sinal já mostra o checklist do equipamento novo
   const tipoIds = [...new Set([...daUnidade.map((e) => e.tipoEquipamentoId), ...(cadastro?.tipos ?? []).map((t) => t.tipoEquipamentoId)].filter((x): x is string => !!x))];

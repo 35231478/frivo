@@ -24,7 +24,7 @@ import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj,
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import type { EmpresaTimbre } from "@/lib/orcamentos/proposta";
 import { registroCompletoRt } from "@/lib/rt/registro";
-import { linhasDosAmbientes, textoArea, textoBtuh, totaisDosAmbientes, type AmbienteDados } from "@/lib/pmoc-ambientes";
+import { equipamentosDoAmbiente, linhasDosAmbientes, textoArea, textoBtuh, totaisDosAmbientes, type AmbienteDados } from "@/lib/pmoc-ambientes";
 
 /* ───────── o que entra ───────── */
 
@@ -134,8 +134,10 @@ export interface CampoDoc { rotulo: string; valor: string }
 export interface ServicoDoc { tipoOsId: string; codigo: string; nome: string }
 export interface LinhaServicoDoc { codigo: string; servico: string; aplicaSe: string; equipamentos: number; frequencia: string; dia: number; fimSemana: string; inicio: string }
 export interface CelulaDoc { codigo: string; /** "dd/mm" */ data: string; /** "AAAA-MM-DD" */ iso: string }
-export interface LinhaCronogramaDoc { equipamentoId: string; tag: string; descricao: string; local: string; celulas: (CelulaDoc | null)[] }
-export interface LinhaEquipamentoDoc { tag: string; descricao: string; tipo: string; capacidade: string; local: string }
+/** Plano de mais de um local: o local da linha (a faixa da tabela) e, sem ele, o setor e o ambiente. Um local só: ausente */
+export interface GrupoDoLocal { local: string; ambiente: string }
+export interface LinhaCronogramaDoc { equipamentoId: string; tag: string; descricao: string; local: string; grupo?: GrupoDoLocal; celulas: (CelulaDoc | null)[] }
+export interface LinhaEquipamentoDoc { tag: string; descricao: string; tipo: string; capacidade: string; local: string; grupo?: GrupoDoLocal }
 export interface LinhaOcorrenciaDoc {
   data: string; equipamento: string; descricao: string; resolucao: string; gravidade: string; situacao: string;
   /** A OS de origem e o link do relatório dela (concluída). Ausentes = registrada à mão (a linha fica como antes) */
@@ -147,7 +149,7 @@ export interface CelulaCumprimentoDoc {
   /** O relatório da OS daquela manutenção (só a concluída) */
   href?: string | null;
 }
-export interface LinhaCumprimentoDoc { tag: string; descricao: string; celulas: (CelulaCumprimentoDoc | null)[]; /** "87%" | "—" */ percentual: string }
+export interface LinhaCumprimentoDoc { tag: string; descricao: string; grupo?: GrupoDoLocal; celulas: (CelulaCumprimentoDoc | null)[]; /** "87%" | "—" */ percentual: string }
 export interface PendenciaDoc { data: string; equipamento: string; servico: string; os: string; situacao: string; osHref: string | null }
 export interface CumprimentoDoc {
   /** "dd/mm/aaaa": até quando foi medido (a data de emissão) */
@@ -172,6 +174,8 @@ export interface LinhaAmbienteDoc {
   ambiente: string; equipamentos: string; capacidade: string;
   /** Com "*" quando estimada */
   area: string; fixos: string; flutuantes: string; carga: string;
+  /** Plano de mais de um local: o local dos equipamentos do ambiente */
+  local?: string;
 }
 export interface AmbientesDoc {
   linhas: LinhaAmbienteDoc[];
@@ -254,6 +258,12 @@ export function localDoc(e: Pick<EquipamentoDoDocumento, "unidadeNome" | "setor"
 export function localNaTabela(ativos: Pick<EquipamentoDoDocumento, "unidadeNome">[], unidadeDoPlano: string | null | undefined) {
   const unico = !!txt(unidadeDoPlano) && ativos.every((e) => txt(e.unidadeNome) === txt(unidadeDoPlano));
   return (e: Pick<EquipamentoDoDocumento, "unidadeNome" | "setor" | "localizacao">) => (unico && setorESala(e)) || localDoc(e);
+}
+
+/** O local de cada linha quando o plano tem mais de um (null = um só: a capa já diz) */
+export function grupoDoLocal(equipamentos: Pick<EquipamentoDoDocumento, "unidadeNome">[]) {
+  if (new Set(equipamentos.map((e) => txt(e.unidadeNome))).size < 2) return null;
+  return (e: Pick<EquipamentoDoDocumento, "unidadeNome" | "setor" | "localizacao">): GrupoDoLocal => ({ local: txt(e.unidadeNome) || "Sem local", ambiente: setorESala(e) || "—" });
 }
 
 /**
@@ -375,10 +385,12 @@ export function montarCumprimento(d: DadosDocumento, nomeDoServico: (cronogramaI
   // Como na lista de equipamentos: unidade, TAG, descrição; o que saiu do plano vai para o fim
   const ordem = (id: string) => { const e = equipamento.get(id); return e ? `${txt(e.unidadeNome)}|${txt(e.patrimonio) || "~"}|${descricaoEquipamento(e)}` : null; };
   ids.sort((a, b) => { const oa = ordem(a), ob = ordem(b); return oa === null ? (ob === null ? 0 : 1) : ob === null ? -1 : ordenar(oa, ob); });
+  const grupo = grupoDoLocal(d.equipamentos.filter((e) => e.ativo));
   const linhas: LinhaCumprimentoDoc[] = ids.map((id) => {
     const e = equipamento.get(id);
     return {
       tag: e ? txt(e.patrimonio) || "—" : "—", descricao: e ? descricaoEquipamento(e) : "Equipamento retirado do plano",
+      ...(grupo ? { grupo: e ? grupo(e) : { local: "Sem local", ambiente: "—" } } : {}),
       celulas: meses.map((m) => {
         const doMes = c.execucoes.filter((x) => x.equipamentoId === id && x.periodo === m);
         if (!doMes.length) return null;
@@ -454,7 +466,11 @@ const quantos = (n: number | null) => (n === null ? "—" : String(n));
 /** A tabela dos ambientes: os equipamentos do plano (os cobertos) que estão em cada um e os totais */
 export function montarAmbientes(ambientes: AmbienteDados[] | undefined, equipamentos: EquipamentoDoDocumento[]): AmbientesDoc | null {
   if (!ambientes?.length) return null;
-  const linhas = linhasDosAmbientes(ambientes, equipamentos);
+  const grupo = grupoDoLocal(equipamentos);
+  // O ambiente não guarda o local dele: vale o dos equipamentos que estão nele
+  const localDe = (a: AmbienteDados) => [...new Set(equipamentosDoAmbiente(a, equipamentos).map((e) => txt(e.unidadeNome) || "Sem local"))].sort(ordenar).join(" e ") || "Sem equipamento no plano";
+  const linhas = linhasDosAmbientes(ambientes, equipamentos).map((a) => ({ ...a, local: grupo ? localDe(a) : undefined }));
+  if (grupo) linhas.sort((a, b) => ordenar(a.local!, b.local!)); // dentro do local, segue a ordem de setor e nome
   const t = totaisDosAmbientes(ambientes);
   return {
     linhas: linhas.map((a) => {
@@ -467,6 +483,7 @@ export function montarAmbientes(ambientes: AmbienteDados[] | undefined, equipame
         capacidade: fora ? `${textoBtuh(a.capacidade.btuh)}\n${fora} não somado${fora === 1 ? "" : "s"}` : textoBtuh(a.capacidade.btuh),
         area: comAsterisco(textoArea(a.areaM2), a.areaEstimada),
         fixos: quantos(a.ocupantesFixos), flutuantes: quantos(a.ocupantesFlutuantes), carga: textoBtuh(a.cargaTermicaBtuh),
+        ...(a.local ? { local: a.local } : {}),
       };
     }),
     total: { area: comAsterisco(textoArea(t.areaM2), t.areaEstimada), fixos: String(t.ocupantesFixos), flutuantes: String(t.ocupantesFlutuantes) },
@@ -511,9 +528,9 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
   const comExecucao = mesesDaVigencia.map((_, i) => [...porEquipamento.values()].some((linha) => linha[i]));
   const primeiro = comExecucao.indexOf(true), ultimo = comExecucao.lastIndexOf(true);
   const meses = primeiro < 0 ? [] : mesesDaVigencia.slice(primeiro, ultimo + 1);
-  const local = localNaTabela(ativos, d.unidade.nome);
+  const local = localNaTabela(ativos, d.unidade.nome), grupo = grupoDoLocal(ativos);
   const cronograma: LinhaCronogramaDoc[] = emOrdem.map((e) => ({
-    equipamentoId: e.id, tag: txt(e.patrimonio) || "—", descricao: descricaoEquipamento(e), local: local(e),
+    equipamentoId: e.id, tag: txt(e.patrimonio) || "—", descricao: descricaoEquipamento(e), local: local(e), ...(grupo ? { grupo: grupo(e) } : {}),
     celulas: meses.map((_, i) => { const c = porEquipamento.get(e.id)?.[primeiro + i]; return c ? { codigo: c.codigo, data: c.data, iso: c.iso } : null; }),
   }));
 
@@ -584,7 +601,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     art: { numero: txt(d.pmoc.artNumero), arquivo: d.pmoc.artArquivoNome },
     texto: paragrafos(textoTecnico(d.pmoc.descricao, d.textoPadrao)),
     recomendacoes: recomendacoesDeEmergencia([txt(d.empresa.telefone), txt(d.empresa.email)].filter(Boolean).join(" · ")),
-    equipamentos: emOrdem.map((e) => ({ tag: txt(e.patrimonio) || "—", descricao: descricaoComExterna(e), tipo: tipoDoc(e), capacidade: capacidadeDoc(e.capacidade), local: local(e) })),
+    equipamentos: emOrdem.map((e) => ({ tag: txt(e.patrimonio) || "—", descricao: descricaoComExterna(e), tipo: tipoDoc(e), capacidade: capacidadeDoc(e.capacidade), local: local(e), ...(grupo ? { grupo: grupo(e) } : {}) })),
     inativos: d.equipamentos.length - ativos.length,
     servicos, itens, meses, cronograma, totalExecucoes, observacoes, planejamento,
     ocorrencias, resumoOcorrencias: resumoDasOcorrencias(contarOcorrencias(registradas)),

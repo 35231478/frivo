@@ -316,7 +316,7 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
               {RESULTADOS_LAUDO.map((r) => <option key={r} value={r}>{LABEL_RESULTADO[r]}</option>)}
             </Select>
           </FormField>
-          <FormField name="observacao" label="Observação" hint={`Opcional, até ${OBSERVACAO_MAX} caracteres.`}>
+          <FormField name="observacao" label="Observação" dica="Aparece no portal, junto do laudo que o cliente vê." hint={`Opcional, até ${OBSERVACAO_MAX} caracteres.`}>
             <Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} maxLength={OBSERVACAO_MAX} rows={3} aria-label="Observação" />
           </FormField>
           <FormField name="parametros" label="Valores medidos" hint="Opcionais. O limite da RE 9/2003 fica ao lado."

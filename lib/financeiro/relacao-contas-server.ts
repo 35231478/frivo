@@ -82,9 +82,10 @@ interface Contexto {
 }
 
 /** As categorias e os centros da conta: o principal e os do rateio, sem repetir */
-function classificacao(c: Classificacao & { categoria?: string | null }, cx: Contexto): Pick<ParcelaRelacao, "categorias" | "centros" | "rateio"> {
-  const principal = categoriaDaConta(c, cx.categorias)?.id;
+function classificacao(c: Classificacao & { categoria?: string | null }, cx: Contexto): Pick<ParcelaRelacao, "categorias" | "centros" | "rateio" | "categoriaTexto"> {
+  const da = categoriaDaConta(c, cx.categorias), principal = da?.id;
   return {
+    ...(da && !principal && { categoriaTexto: da.nome }),
     categorias: [...new Set([...(principal ? [principal] : []), ...c.rateios.map((r) => r.categoriaId)])],
     centros: [...new Set([...(c.centroCustoId ? [c.centroCustoId] : []), ...c.rateios.flatMap((r) => r.centros.map((x) => x.centroCustoId))])],
     ...(c.rateios.length && { rateio: linhasDoRateio(c.rateios) }),
