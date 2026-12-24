@@ -4,6 +4,8 @@
  * cobrem. O que mexe em elemento de verdade mora em `lib/anotacoes/ancora.ts` (só no cliente).
  */
 
+import { plural } from "@/lib/texto/plural";
+
 /* ───────── status ───────── */
 
 export const STATUS_ANOTACAO = ["aberta", "feita", "descartada"] as const;
@@ -171,7 +173,7 @@ export function exportarMarkdown(anotacoes: AnotacaoParaExportar[], agora = new 
     lista.push(a);
     porTela.set(a.tela, lista);
   }
-  const linhas: string[] = ["# Anotações internas", "", `Exportado em ${dia(agora)} · ${anotacoes.length} anotação(ões)`, ""];
+  const linhas: string[] = ["# Anotações internas", "", `Exportado em ${dia(agora)} · ${plural(anotacoes.length, "anotação", "anotações")}`, ""];
   for (const [tela, itens] of porTela) {
     const titulo = itens.find((i) => i.tituloTela)?.tituloTela;
     linhas.push(`## ${titulo ? `${titulo} — ` : ""}\`${tela}\``, "");

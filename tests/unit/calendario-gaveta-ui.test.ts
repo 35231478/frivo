@@ -66,7 +66,7 @@ beforeEach(() => {
     const corpo = init?.body ? JSON.parse(String(init.body)) : null;
     chamadas.push({ url: u, metodo, corpo });
     if (u.startsWith("/api/usuarios")) return json([{ id: "u9", nome: "Ana Souza" }]);
-    if (metodo === "GET") return servidor.getStatus === 200 ? json({ ...OS_BASE, trava: servidor.trava }) : json({ erro: "Não encontrado" }, servidor.getStatus);
+    if (metodo === "GET") return servidor.getStatus === 200 ? json({ ...OS_BASE, trava: servidor.trava }) : json({ erro: "Registro não encontrado. Atualize a página." }, servidor.getStatus);
     if (metodo === "PUT") return json({ ...OS_BASE, ...corpo });
     if (metodo === "PATCH") return servidor.patchOk ? json({ ok: true }) : json({ erro: "Não é possível reagendar OS concluída ou cancelada." }, 422);
     return json({}, 404);
@@ -247,7 +247,7 @@ describe("Calendário — a gaveta em LEITURA (quem não edita vê, não muda)",
     servidor.getStatus = 404;
     await abrirCalendario();
     await clicar(cartao("2026-11-17"));
-    expect(txt($("[data-erro-gaveta-os]"))).toBe("Não encontrado");
+    expect(txt($("[data-erro-gaveta-os]"))).toBe("Não foi possível carregar a OS.Registro não encontrado. Tentar de novo");
     expect(gaveta()).toBeNull();
     expect($("[data-abrir-os-completa]")).toBeTruthy();
   });

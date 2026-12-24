@@ -473,7 +473,7 @@ export async function arquivoDaRecebida(empresaId: string, id: string, tipo: "xm
     where: { id, empresaId },
     select: { xml: true, plugnotasId: true, ambiente: true, emitenteNome: true, serie: true, numero: true, tipo: true, chave: true, xmlCompleto: true },
   });
-  if (!n) throw new ErroRecebidas("Nota não encontrada.", 404);
+  if (!n) throw new ErroRecebidas("Nota não encontrada. Atualize a página.", 404);
   const nome = `${n.tipo === "NFE" ? "nfe" : "nfse"}-${(n.serie ? `${n.serie}-` : "")}${n.numero}`.replace(/[^\w.-]+/g, "_");
   if (tipo === "xml") {
     if (!n.xml) throw new ErroRecebidas("Esta nota não tem o XML guardado.", 404);

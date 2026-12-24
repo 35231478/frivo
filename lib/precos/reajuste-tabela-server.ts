@@ -100,7 +100,7 @@ export async function reajustarTabela(o: {
   return prisma.$transaction(async (tx) => {
     if (!previa) await travarTabela(tx, o.empresaId, o.tabelaId);
     const itens = await itensDaTabela(o.empresaId, o.tabelaId, tx);
-    if (!itens) return falha(404, "Tabela de preço não encontrada.");
+    if (!itens) return falha(404, "Tabela de preço não encontrada. Atualize a página.");
     // O clique repetido: o mesmo reajuste, da mesma pessoa, segundos depois, somaria 10% sobre 10%
     if (!previa) {
       const ultimo = await loteAtivo(o.empresaId, o.tabelaId, tx);
@@ -133,7 +133,7 @@ export async function desfazerReajuste(o: { empresaId: string; usuarioId: string
   return prisma.$transaction(async (tx) => {
     if (!o.previa) await travarTabela(tx, o.empresaId, o.tabelaId);
     const itens = await itensDaTabela(o.empresaId, o.tabelaId, tx);
-    if (!itens) return falha(404, "Tabela de preço não encontrada.");
+    if (!itens) return falha(404, "Tabela de preço não encontrada. Atualize a página.");
     const lote = await loteAtivo(o.empresaId, o.tabelaId, tx);
     if (!lote) return falha(409, MSG_SEM_REAJUSTE_PARA_DESFAZER);
     const plano = planoDeDesfazer(lote.itens as unknown as LinhaReajuste[], itens);

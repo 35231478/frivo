@@ -22,7 +22,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const r = await separacaoDaOs(guard.session.user!.empresaId, id);
-  if (!r) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(r);
 }
 
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ erro: mensagemSeparacao(parsed.error) }, { status: 400 });
   try {
     const r = await devolverMateriais(session.user!.empresaId, id, session.user!.id, parsed.data.materiais);
-    if (!r) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    if (!r) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
     return NextResponse.json(r);
   } catch (e) { const r = tratar(e); if (r) return r; throw e; }
 }
@@ -53,10 +53,10 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const body = await req.json().catch(() => null);
   const materialId = typeof body?.id === "string" ? body.id.trim() : "";
-  if (!materialId || materialId.length > 40) return NextResponse.json({ erro: "Material inválido." }, { status: 400 });
+  if (!materialId || materialId.length > 40) return NextResponse.json({ erro: "Material inválido. Escolha outro." }, { status: 400 });
   try {
     const r = await desfazerDevolucao(session.user!.empresaId, id, session.user!.id, materialId);
-    if (!r) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    if (!r) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
     return NextResponse.json(r);
   } catch (e) { const r = tratar(e); if (r) return r; throw e; }
 }

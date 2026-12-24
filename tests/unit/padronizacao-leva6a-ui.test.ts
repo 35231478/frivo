@@ -63,7 +63,7 @@ const dica = (rotulo: string) => {
   const b = $(`[data-dica][aria-label="Ajuda: ${rotulo}"]`);
   return b ? txt(document.getElementById(b.getAttribute("aria-describedby") ?? "")) : null;
 };
-const RECUSA = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+const RECUSA = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
 
 beforeAll(async () => {
   // Avisos primeiro e sozinho: importar em paralelo cria duas cópias do módulo simulado
@@ -128,7 +128,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect($("[data-ir-reajustes]")).toBeNull();
   });
 
-  it("o alto é o cabeçalho padrão: título, total, busca, Mais filtros, Imprimir, Mais ações (Relatório e Reajustes) e Novo contrato", async () => {
+  it("o alto é o cabeçalho padrão: título, total, busca, Filtrar, Imprimir, Mais ações (Relatório e Reajustes) e Novo contrato", async () => {
     await abrirLista(permissoesTotais());
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toContain("Contratos");
@@ -138,7 +138,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect(topo.querySelector("[data-novo-contrato]")!.getAttribute("href")).toBe("/contratos/novo");
     // os cartões de resumo saíram do alto; o botão dos filtros leva o nome do Conta Azul (23/12)
     expect($("[data-card-resumo]")).toBeNull();
-    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Mais filtros");
+    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtrar");
     expect(topo.querySelector('[data-botao-topo="imprimir"]')).toBeTruthy();
     await clicar(topo.querySelector("[data-mais-acoes]"));
     expect($('[data-item="imprimir"]')).toBeTruthy(); // o menu do celular leva os botões do topo
@@ -212,7 +212,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
 
   it("lista vazia: o cabeçalho da tabela e a barra da seleção continuam, com a mensagem no lugar das linhas", async () => {
     await abrirLista(permissoesTotais(), []);
-    expect(txt($("[data-tabela-contratos] [data-lista-vazia]"))).toContain("Nenhum resultado encontrado");
+    expect(txt($("[data-tabela-contratos] [data-lista-vazia]"))).toContain("Nenhum contrato nesta situação.");
     expect($("[data-tabela-contratos] th[data-coluna='numero']")).toBeTruthy();
   });
 
@@ -307,7 +307,7 @@ describe("Leva 6A — /contratos/reajustes: a decisão é de quem edita contrato
     respostas["POST /api/contratos/ct1/reajuste"] = RECUSA;
     await abrirReajustes(montarPermissoes({ contratos: ["editar"] }));
     await clicar($("[data-adiar='ct1']"));
-    expect(await toasts()).toEqual([["Sem permissão para esta ação", "erro"]]);
+    expect(await toasts()).toEqual([["Sem permissão para esta ação. Fale com o administrador.", "erro"]]);
     expect(txt($("[data-situacao]"))).toBe("Para aplicar");
     expect(nav.refresh).not.toHaveBeenCalled();
   });

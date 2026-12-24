@@ -38,7 +38,7 @@ import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { comMesAberto, exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
-export const MSG_FECHAMENTO_NAO_ENCONTRADO = "Fechamento não encontrado.";
+export const MSG_FECHAMENTO_NAO_ENCONTRADO = "Fechamento não encontrado. Atualize a página.";
 export const MSG_JA_REABERTO = "Este fechamento já foi reaberto.";
 export const MSG_NADA_A_FECHAR_COMISSAO = "Nenhuma comissão liberada até o fim deste mês: não há o que fechar.";
 export const MSG_COMISSOES_MUDARAM = "As comissões do mês mudaram enquanto você fechava. Atualize a tela e feche de novo.";

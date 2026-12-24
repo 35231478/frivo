@@ -9,7 +9,7 @@ import { rotuloAparelho } from "@/lib/push/tipos";
  */
 export async function GET() {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const subs = await prisma.pushSubscription.findMany({
     where: { userId: session.user!.id }, orderBy: { criadoEm: "desc" },
     select: { id: true, endpoint: true, userAgent: true, criadoEm: true, ultimoEnvioEm: true },

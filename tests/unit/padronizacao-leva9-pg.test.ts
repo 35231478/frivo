@@ -134,7 +134,7 @@ describe.skipIf(!URL_PG)("Leva 9 — Desempenho: o dinheiro atrás da permissão
     SO_VE();
     for (const [nome, chamada] of ROTAS_DE_DINHEIRO()) {
       const r = await chamada();
-      expect([nome, r.status, r.json?.erro]).toEqual([nome, 403, "Sem permissão para esta ação"]);
+      expect([nome, r.status, r.json?.erro]).toEqual([nome, 403, "Sem permissão para esta ação. Fale com o administrador."]);
     }
     expect(await retrato()).toEqual(antes);
   });
@@ -150,7 +150,7 @@ describe.skipIf(!URL_PG)("Leva 9 — Desempenho: o dinheiro atrás da permissão
       ["decidir que conta", () => chamar(R.decisao, "POST", { id: "qualquer" }, { situacao: "CONTA", motivo: "o defeito era do serviço anterior" })],
     ] as const) {
       const r = await chamada();
-      expect([nome, r.status, r.json?.erro]).toEqual([nome, 403, "Sem permissão para esta ação"]);
+      expect([nome, r.status, r.json?.erro]).toEqual([nome, 403, "Sem permissão para esta ação. Fale com o administrador."]);
     }
     expect(await retrato()).toEqual(antes);
   });
@@ -160,7 +160,7 @@ describe.skipIf(!URL_PG)("Leva 9 — Desempenho: o dinheiro atrás da permissão
     sessao.atual = null;
     for (const [nome, chamada] of ROTAS_DE_DINHEIRO()) {
       const r = await chamada();
-      expect([nome, r.status, r.json?.erro]).toEqual([nome, 401, "Não autorizado"]);
+      expect([nome, r.status, r.json?.erro]).toEqual([nome, 401, "Sessão encerrada. Entre de novo."]);
     }
     expect(await retrato()).toEqual(antes);
   });

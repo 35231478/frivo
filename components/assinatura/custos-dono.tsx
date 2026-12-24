@@ -13,6 +13,7 @@ import { toast } from "@/components/ui/avisos";
 import { ITEM_POR_CHAVE } from "@/lib/custos/itens";
 import type { LinhaCusto } from "@/lib/custos/calculo";
 import type { LinhaCustos, PainelCustos, PrecoTela } from "@/lib/custos/servidor";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const brl = (v: number) => BRL.format(v);
@@ -71,7 +72,7 @@ function JanelaPreco({ preco, aoFechar, aoSalvar }: { preco: PrecoTela; aoFechar
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ valor, moeda, fonte }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(j.erros ?? {}); if (!j.erros) toast(j.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { setErros(j.erros ?? {}); if (!j.erros) toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Preço salvo.");
       aoSalvar();
     } finally { setEnviando(false); }
@@ -115,7 +116,7 @@ function JanelaConfig({ painel, aoFechar, aoSalvar }: { painel: PainelCustos; ao
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cotacaoDolar: cotacao, limitePct: limite }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(j.erros ?? {}); if (!j.erros) toast(j.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { setErros(j.erros ?? {}); if (!j.erros) toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Configuração salva.");
       aoSalvar();
     } finally { setEnviando(false); }
@@ -161,14 +162,14 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
     setErro(null);
     const r = await fetch(`/api/admin/assinaturas/custos${m ? `?mes=${m}` : ""}`).catch(() => null);
     const j = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok || !j) { setErro(j?.erro ?? "Não foi possível carregar os custos."); return; }
+    if (!r?.ok || !j) { setErro(j?.erro ?? "Não foi possível carregar os custos. Tente de novo."); return; }
     setPainel(j);
     setMes(j.mes);
   }, []);
 
   useEffect(() => { if (!inicial) void carregar(""); }, [inicial, carregar]);
 
-  if (erro) return <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>;
+  if (erro) return <ErroAoCarregar oque="os custos" motivo={erro} onTentar={() => void carregar(mes)} />;
   if (!painel) return <p className="text-sm text-ink-muted" aria-busy="true">Carregando os custos.</p>;
   const { totais, config } = painel;
 
