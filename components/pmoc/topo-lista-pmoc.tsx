@@ -2,11 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Settings } from "lucide-react";
+import { BadgeCheck, Settings } from "lucide-react";
 import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
-import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
+import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { BuscaUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { URL_MESA_RT } from "@/lib/pmoc-mesa-rt";
 import { PmocConfigModal } from "@/components/pmoc/pmoc-config-botao";
 
 /**
@@ -31,13 +32,14 @@ export function TopoListaPmoc({ total, ajuda, podeCriar, podeEditar, status }: {
     { id: "semRenovacao", label: "Renovação", params: ["semRenovacao"], etiqueta: () => "Sem renovação publicada", render: () => <FiltroCanceladosUrl navegar={navegar} param="semRenovacao" rotulo="Sem renovação publicada" /> },
     { id: "inativos", label: "Inativos", params: ["inativos"], etiqueta: () => "Com os inativos", render: () => <FiltroCanceladosUrl navegar={navegar} param="inativos" rotulo="Mostrar inativos" /> },
   ];
+  const mesaRt: AcaoLista = { id: "mesa-rt", rotulo: "Aprovações do RT", icone: BadgeCheck, href: URL_MESA_RT, dados: { "data-mesa-rt-link": "" } };
   return (
     <>
       <CabecalhoLista
         titulo="PMOC" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="pmoc" placeholder="Pesquisar PMOC" rotulo="Pesquisar por nome, cliente ou local" />}
-        filtros={<BotaoFiltros tela="pmoc" filtros={filtros} navegar={navegar} />}
-        maisAcoes={podeEditar ? <MaisAcoes acoes={[{ id: "config", rotulo: "Configurações do PMOC", icone: Settings, onClick: () => setConfigurando(true), dados: { "data-config-pmoc": "" } }]} /> : null}
+        filtros={<><BotoesTopo botoes={[mesaRt]} /><BotaoFiltros tela="pmoc" filtros={filtros} navegar={navegar} /></>}
+        maisAcoes={<MaisAcoes soCelular={[mesaRt]} acoes={podeEditar ? [{ id: "config", rotulo: "Configurações do PMOC", icone: Settings, onClick: () => setConfigurando(true), dados: { "data-config-pmoc": "" } }] : []} />}
         novo={podeCriar ? <BotaoNovo rotulo="Novo PMOC" href="/pmoc/novo" dados={{ "data-novo-pmoc": "" }} /> : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />

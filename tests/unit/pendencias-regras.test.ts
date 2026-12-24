@@ -102,7 +102,7 @@ describe("catálogo do painel", () => {
       ocorrenciasComigo: "ocorrencias",
       // Varredura operacional, PR 6: os documentos e as despesas do veículo, para quem vê a frota
       documentosVencendo: "veiculos",
-      pmocsVencendo: "pmoc", pmocOsAtrasadas: "pmoc", ocorrenciasNovas: "pmoc", obrasAtrasadas: "projetos", medicoesAEmitir: "medicoesObra", medicoesAguardando: "medicoesObra",
+      pmocsVencendo: "pmoc", pmocOsAtrasadas: "pmoc", pmocDevolvidos: "pmoc", pmocParaAprovar: "pmoc", ocorrenciasNovas: "pmoc", obrasAtrasadas: "projetos", medicoesAEmitir: "medicoesObra", medicoesAguardando: "medicoesObra",
       // Projetos O-3 (PR C): os avisos de custo da obra, para quem vê o custo
       osObraSemMaterial: "custoObra", notasSemObra: "notasSemObra", obrasCustoAcima: "custoObra",
       laudosVencidos: "pmoc", laudosAusentes: "pmoc", laudosVencendo: "pmoc", orcamentosVencendo: "orcamentosVencendo", osAFaturar: "osAFaturar", faturasAuto: "osAFaturar",

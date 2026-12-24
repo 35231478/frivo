@@ -109,7 +109,7 @@ describe("os avisos do número", () => {
       // PJ4.2 (item 17): o material de campo a conferir entra no número
       materiaisConferir: "materiaisConferir",
       // colaborador sem notificações no celular: só no painel, fora do número (é um estado, não a tarefa do dia)
-      semNotificacoes: null, pmocOsAtrasadas: null,
+      semNotificacoes: null, pmocOsAtrasadas: null, pmocDevolvidos: null, pmocParaAprovar: null,
       // Anotações 01/12 (D): as ARTs ficam no painel, fora do número
       artsVencidas: null, artsVencendo: null,
       // Proposta 5.4: os contratos vencendo ficam no painel, fora do número

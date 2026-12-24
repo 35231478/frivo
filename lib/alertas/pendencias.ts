@@ -98,6 +98,8 @@ export interface DadosPendencias {
     semNotificacoes?: number; semNotificacaoTecnicoId?: string | null;
     /** PMOC B-2: OS de PMOC com manutenção atrasada (um plano só: ele) */
     pmocOsAtrasadas?: number; pmocAtrasadoId?: string | null;
+    /** Mesa do RT: meses devolvidos (para quem edita o PMOC) e, para o RT, os do último mês que esperam a aprovação dele */
+    pmocDevolvidos?: number; pmocParaAprovar?: number;
     /** Decisão 2 do PR C: locais com plano vigente e nenhum laudo da qualidade do ar (e o primeiro deles) */
     locaisSemLaudo?: number; localSemLaudo?: AvisoDoLaudo | null;
     /** Projetos (O-1, PR B): obras atrasadas (uma só: ela) */
@@ -317,6 +319,15 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "OS do PMOC atrasadas", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.foraDoNumero?.pmocOsAtrasadas ?? 0,
     href: (d) => (d.foraDoNumero?.pmocAtrasadoId ? `/pmoc/${d.foraDoNumero.pmocAtrasadoId}?aba=cronograma` : "/pmoc?atrasadas=1"),
+  },
+  pmocDevolvidos: {
+    // Mesa do RT: o RT devolveu o mês com o motivo; o escritório corrige e reenvia
+    area: "operacao", rotulo: "Meses do PMOC devolvidos pelo RT", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.foraDoNumero?.pmocDevolvidos ?? 0, href: () => "/pmoc/aprovar?mes=todos&situacao=DEVOLVIDO",
+  },
+  pmocParaAprovar: {
+    area: "operacao", rotulo: "Meses do PMOC para aprovar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.foraDoNumero?.pmocParaAprovar ?? 0, href: () => "/pmoc/aprovar",
   },
   ocorrenciasNovas: {
     // Uma só (ou todas no mesmo plano): a aba Ocorrências do plano; de vários planos, a lista do PMOC

@@ -38,6 +38,8 @@ import { contarFilaSeparacao } from "@/lib/estoque/separacao-server";
 import { contarFilaDevolucao } from "@/lib/estoque/devolucao-server";
 import { contarAvisosPmoc } from "@/lib/pmoc-avisos-server";
 import { contarOsPmocAtrasadas } from "@/lib/pmoc-cumprimento-server";
+import { pode } from "@/lib/permissoes";
+import { pendenciasDaMesa } from "@/lib/pmoc-mesa-rt-server";
 import { contarAvisosLaudo, contarLocaisSemLaudo, SEM_LAUDOS, SEM_LOCAIS_SEM_LAUDO } from "@/lib/pmoc-laudos-server";
 import { contarAvisosArt, SEM_ARTS } from "@/lib/arts/art-server";
 import { situacaoCertificadoInter } from "@/lib/inter-api";
@@ -80,7 +82,7 @@ export interface EntradaSino {
   /** O filtro do escopo do técnico (lib/tecnico/escopo › filtroEscopo) para os aceites */
   filtroTecnico: Parameters<typeof avisosDeAceite>[1];
   /** COM-1: quem vê ("Ver só os próprios" em Orçamentos/OS): as contagens de orçamento e de OS ficam no escopo */
-  quem?: QuemVe;
+  quem?: QuemVe & { tecnicoId?: string | null };
   agora?: Date;
   /** Só o Painel de Pendências pede: as contagens que o sino não usa e custam mais (PMOC B-2: as OS do PMOC atrasadas) */
   painel?: boolean;
@@ -397,6 +399,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...(await boletosAConferir),
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
+  // Mesa do RT: os meses devolvidos ao escritório e os que esperam o RT (só o painel; nunca derruba o painel)
+  const mesaRt = painel && e.pmoc && temPmoc
+    ? await pendenciasDaMesa(empresaId, quem?.tecnicoId ?? null, pode(quem?.permissoes ?? null, "pmoc", "editar", quem?.role ?? undefined), agora).catch((err) => { console.error("[sino] mesa do RT", err); return {}; })
+    : {};
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)
   const avisosChegada = painel && e.avisosChegada
     ? await contarAvisosChegada(empresaId, eo).catch((err) => { console.error("[sino] aviso de chegada", err); return SEM_AVISOS_CHEGADA; })
@@ -418,6 +424,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       contasPagarHoje, contasReceberHoje, contasPagarVencidas, contasReceberVencidas, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total,
       semNotificacoes: semNotificacao.length, semNotificacaoTecnicoId: semNotificacao.length === 1 ? semNotificacao[0].tecnicoId : null,
       pmocOsAtrasadas: pmocAtrasadas.os, pmocAtrasadoId: pmocAtrasadas.planos.length === 1 ? pmocAtrasadas.planos[0] : null,
+      ...mesaRt,
       obrasAtrasadas: obrasAtrasadas.obras, obraAtrasadaId: obrasAtrasadas.obraId,
       ...medicoesObra,
       ...custoObra,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, Copy, Download, ExternalLink, FileText, Mail, MessageCircle, Send, ShieldAlert, ShieldX } from "lucide-react";
+import { BadgeCheck, Copy, Download, ExternalLink, FileText, Mail, MessageCircle, Send, ShieldAlert, ShieldX, Undo2 } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -11,6 +11,7 @@ import type { CanalEnvio } from "@/lib/pmoc-avisos";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
 import { tituloCompetencia } from "@/lib/pmoc-relatorio-mensal";
+import { URL_MESA_RT, type DevolucaoDoMes } from "@/lib/pmoc-mesa-rt";
 import { listaDeMudancas, type AlteracaoDoMes } from "@/lib/pmoc-aprovacao-conteudo";
 import { cn } from "@/lib/utils";
 
@@ -165,7 +166,7 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, o
   );
 }
 
-interface EstadoAprovacao { souRt: boolean; aprovaveis: string[]; aprovacoes: { mes: string; texto: string; alterado?: AlteracaoDoMes | null }[] }
+interface EstadoAprovacao { souRt: boolean; aprovaveis: string[]; aprovacoes: { mes: string; texto: string; alterado?: AlteracaoDoMes | null }[]; devolucoes?: ({ mes: string } & DevolucaoDoMes)[] }
 
 /** As aprovações do plano, com o que mudou em cada mês, e o aprovar ou desfazer do RT */
 function useAprovacoes(pmocId: string, aoMudar?: () => void) {
@@ -208,9 +209,19 @@ function OQueMudou({ alterado, limite }: { alterado: AlteracaoDoMes; limite: num
 export function MesesAlterados({ pmocId, aoMudar }: { pmocId: string; aoMudar?: () => void }) {
   const { estado, salvando, erro, mudar } = useAprovacoes(pmocId, aoMudar);
   const alterados = estado?.aprovacoes.filter((a) => a.alterado) ?? [];
-  if (!estado || !alterados.length) return null;
+  const devolvidos = estado?.devolucoes?.filter((d) => d.devolvido) ?? [];
+  if (!estado || !(alterados.length || devolvidos.length)) return null;
   return (
     <div className="bg-atencao-claro border border-atencao/20 rounded-xl divide-y divide-atencao/20" data-meses-alterados={alterados.length} role="status">
+      {devolvidos.map((d) => (
+        <div key={`d-${d.mes}`} className="px-4 py-3 flex flex-col sm:flex-row sm:items-start gap-3" data-mes-devolvido={d.mes}>
+          <div className="flex-1 min-w-0 space-y-1 text-sm">
+            <p className="font-semibold text-atencao-texto flex items-start gap-1.5"><Undo2 className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> <span>{tituloCompetencia(d.mes)}: devolvido pelo RT</span></p>
+            <p className="text-ink whitespace-pre-line break-words">{d.motivo.texto}</p>
+          </div>
+          <a href={`${URL_MESA_RT}?mes=${d.mes}&situacao=DEVOLVIDO`} className="shrink-0 text-sm font-medium text-primary-600 hover:underline min-h-10 inline-flex items-center">Abrir nas aprovações</a>
+        </div>
+      ))}
       {alterados.map((a) => (
         <div key={a.mes} className="px-4 py-3 flex flex-col sm:flex-row sm:items-start gap-3" data-mes-alterado={a.mes}>
           <div className="flex-1 min-w-0 space-y-1">
