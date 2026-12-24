@@ -14,7 +14,7 @@ import { retornoDiasDaEmpresa } from "@/lib/desempenho/retorno-dias-server";
 import { soProprios } from "@/lib/escopo/proprios";
 import type { RecorteLista } from "./abas";
 import { mesesDoPmoc, SITUACOES_PMOC, type SituacaoPmoc } from "./climatizacao";
-import { faixaDoPeriodo, whereOs, whereOsDoColaborador, type ContextoRelatorio } from "./contexto";
+import { faixaDoPeriodo, whereOs, whereOsDosColaboradores, type ContextoRelatorio } from "./contexto";
 
 /** Lê em lotes de ids, para não passar do limite de parâmetros de uma consulta */
 async function porId<T extends { id: string }>(ids: Iterable<string>, ler: (lote: string[]) => Promise<T[]>): Promise<Map<string, T>> {
@@ -48,14 +48,14 @@ interface ManutencaoLida { id: string; pmocId: string; cronogramaId: string; equ
 const naContagem = (s: SituacaoExecucao): s is SituacaoPmoc => (SITUACOES_PMOC as readonly string[]).includes(s);
 
 async function lerManutencoes(ctx: ContextoRelatorio): Promise<ManutencaoLida[]> {
-  const { clienteId, tecnicoId, periodo } = ctx.filtros;
+  const { clienteId, tecnicoIds, periodo } = ctx.filtros;
   const { de, ate } = mesesDoPmoc(periodo.dias, ctx.agora);
   const planos = await prisma.pmoc.findMany({ where: { AND: [wherePlanosQueCobram(ctx.empresaId), clienteId ? { clienteId } : {}] }, select: { id: true, dataInicio: true, dataExpiracao: true } });
   if (!planos.length) return [];
   // Quem vê só o que é dele, e o filtro Colaborador, alcançam as manutenções das OS dele
-  const peloColaborador = !!tecnicoId || soProprios(ctx.quem, "ordens");
+  const peloColaborador = tecnicoIds.length > 0 || soProprios(ctx.quem, "ordens");
   const porPlano = await execucoesDosPlanos(prisma, planos.map((p) => p.id), {
-    periodo: { ...(de && { gte: de }), lte: ate }, ...(peloColaborador && { ordemServico: { AND: [whereOs(ctx), whereOsDoColaborador(tecnicoId)] } }),
+    periodo: { ...(de && { gte: de }), lte: ate }, ...(peloColaborador && { ordemServico: { AND: [whereOs(ctx), whereOsDosColaboradores(tecnicoIds)] } }),
   }, ctx.agora);
   const hoje = hojeISO(ctx.agora);
   return planos.flatMap((p) => cumprimentoDoPlano(porPlano.get(p.id) ?? [], { dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hoje).execucoes
@@ -126,12 +126,12 @@ const maisNovo = (a: RetornoLido, b: RetornoLido) => b.aberta.getTime() - a.aber
  * repetir); `garantias`, uma por OS de garantia. O filtro Colaborador é o de quem fez o serviço anterior.
  */
 async function lerRetornos(ctx: ContextoRelatorio): Promise<{ retornos: RetornoLido[]; garantias: RetornoLido[] }> {
-  const { empresaId, filtros: { tecnicoId, periodo } } = ctx;
+  const { empresaId, filtros: { tecnicoIds, periodo } } = ctx;
   const faixa = faixaDoPeriodo(periodo) ?? {}, os = whereOs(ctx);
   const [pelosTipos, garantias] = await Promise.all([
     retornoDiasDaEmpresa(empresaId).then((dias) => retornosNoEquipamento(empresaId, { faixa, dias, os })), osDeGarantia(empresaId, { faixa, os }),
   ]);
-  const dele = (x: RetornoLido) => !tecnicoId || x.executores.includes(tecnicoId);
+  const dele = (x: RetornoLido) => !tecnicoIds.length || x.executores.some((id) => tecnicoIds.includes(id));
   // Os equipamentos da OS de garantia: o da OS e os das atividades
   const daOs = await porId(garantias.map((g) => g.os.id), (lote) => prisma.ordemServico.findMany({
     where: { empresaId, id: { in: lote } }, select: { id: true, equipamentoId: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { equipamentos: { select: { equipamentoId: true } } } } },
@@ -166,7 +166,7 @@ export async function painelClimatizacao(ctx: ContextoRelatorio, vePmoc: boolean
   const contar = (chaves: string[]) => { const m = new Map<string, number>(); for (const c of chaves) m.set(c, (m.get(c) ?? 0) + 1); return [...m]; };
   const porEquipamento = contar(retornos.map((x) => x.equipamentoId!)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, MAX_EQUIPAMENTOS);
   // O técnico vê a conta dele, não a de quem estava junto
-  const porTecnico = contar(garantias.flatMap((x) => x.executores).filter((id) => !ctx.filtros.tecnicoId || id === ctx.filtros.tecnicoId));
+  const porTecnico = contar(garantias.flatMap((x) => x.executores).filter((id) => !ctx.filtros.tecnicoIds.length || ctx.filtros.tecnicoIds.includes(id)));
   const [equipamentos, tecnicos] = await Promise.all([
     lerEquipamentos(empresaId, porEquipamento.map(([id]) => id)), porId(porTecnico.map(([id]) => id), (lote) => prisma.tecnico.findMany({ where: { empresaId, id: { in: lote } }, select: { id: true, nome: true } })),
   ]);

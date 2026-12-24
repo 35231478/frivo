@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import bcrypt from "bcryptjs";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { problemaSenha } from "@/lib/acesso/senha";
@@ -9,7 +10,7 @@ import { PAPEL_LOGIN_DO_APP } from "@/lib/colaborador/login-vinculado";
 import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
 import { conferirAcessoAoLoginExistente, perfilDaFichaParaLogin } from "@/lib/colaborador/perfil-do-login";
-import type { Permissoes } from "@/lib/permissoes";
+import { pode, type Permissoes } from "@/lib/permissoes";
 import {
   SELECT_LOGIN_CONVITE, cancelarConviteLogin, convidarLogin, encerrarConvitesAbertos, estadoDoConvite, type LoginConvite,
 } from "@/lib/acesso/convite-acesso";
@@ -195,7 +196,12 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!tecnico) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const body = await req.json().catch(() => ({}));
   const acao = body?.acao;
-  const email = (tecnico.email ?? "").trim();
+  const salvo = (tecnico.email ?? "").trim();
+  // Ficha ainda sem e-mail: ele vem junto com o convite e é gravado nela (o que já existe só muda em Dados pessoais)
+  const informado = !salvo && acao === "convidar" && body?.email != null && body.email !== "" ? z.string().trim().toLowerCase().email().safeParse(body.email) : null;
+  if (informado && !informado.success) return erroNoCampo("email", "E-mail inválido. Confira e tente de novo.");
+  if (informado && !pode(eu.permissoes as Permissoes, "equipes", "gerenciar", eu.role)) return erroNoCampo("email", "Preencher o e-mail da ficha requer a permissão Equipes › Gerenciar.", 403);
+  const email = salvo || (informado?.success ? informado.data : "");
   let usuario = await usuarioLigado(empresaId, email);
 
   if (acao === "cancelar") {
@@ -216,6 +222,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     // SEG-35: o link do convite volta para quem gera; num login com acessos além dos seus, é entrar com eles
     const trava = await conferirAcessoAoLoginExistente(empresaId, { role: eu.role, permissoes: eu.permissoes as Permissoes }, usuario.id);
     if (trava) return NextResponse.json({ erro: trava }, { status: 403 });
+  }
+  // Só preenche o vazio: se outra pessoa gravou o e-mail agora, nada é trocado
+  if (informado) {
+    const { count } = await prisma.tecnico.updateMany({ where: { id: tecnico.id, empresaId, OR: [{ email: null }, { email: "" }] }, data: { email } });
+    if (!count) return erroNoCampo("email", "A ficha já recebeu um e-mail. Atualize a página.", 409);
   }
   if (!usuario) {
     // Login novo SEM senha conhecida (aleatória, só o hash): quem cria a senha é o técnico, pelo link

@@ -90,6 +90,17 @@ describe("folha no financeiro: a prévia", () => {
     expect([fgts.valorFolha, fgts.valor, vemMarcada(fgts)]).toEqual([264, 0, false]);
     expect(p.linhas.filter((l) => l.manuais.length)).toHaveLength(2);
   });
+  it("adiantamento salarial do mês sai do que falta pagar; férias não descontam, mas a linha vem desmarcada e mostra a conta", () => {
+    const manual = (id: string, valor: number, categoria: string) => ({ id, numero: `CP-${id}`, valor, status: "PAGO_TOTAL", paga: true, tecnicoId: "ana", categoriaId: categoria, categoria });
+    const salario = (...manuais: ReturnType<typeof manual>[]) => previa([ANA], { manuais }).linhas.find((l) => l.item === "SALARIO")!;
+    const vale = salario(manual("1", 800, "Adiantamento Salarial"));
+    expect([vale.valorFolha, vale.valor, vemMarcada(vale), vale.manuais, vale.ferias]).toEqual([3120, 2320, false, [{ id: "1", numero: "CP-1", valor: 800, status: "PAGO_TOTAL", paga: true }], undefined]);
+    const ferias = salario(manual("2", 2933.33, "Férias"));
+    expect([ferias.valor, vemMarcada(ferias), ferias.manuais, ferias.ferias?.map((m) => m.numero)]).toEqual([3120, false, [], ["CP-2"]]);
+    // O 13º é pago por fora do salário do mês: a linha continua marcada
+    const decimo = salario(manual("3", 900, "13º Salário - 1ª Parcela"), manual("4", 50, "Adiantamento a fornecedor"));
+    expect([decimo.valor, vemMarcada(decimo), decimo.manuais, decimo.ferias]).toEqual([3120, true, [], undefined]);
+  });
   it("já lançada: a linha mostra a conta, não vem marcada e diz quando a folha mudou", () => {
     const conta = { id: "c", numero: "CP-9", valor: 3120, status: "PAGO_TOTAL", paga: true };
     const [l] = previa([ANA], { lancadas: [{ chave: "SALARIO:ana", valorFolha: 3000, conta }] }).linhas;

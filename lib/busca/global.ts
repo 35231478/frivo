@@ -35,6 +35,12 @@ export function gruposDaBusca(quem: QuemBusca, desligados: ModulosDesligados | n
 export type GrupoExtra = "telas" | "receber" | "pagar" | "fornecedores";
 export const TITULO_EXTRA: Record<GrupoExtra, string> = { telas: "Telas", receber: "Contas a receber", pagar: "Contas a pagar", fornecedores: "Fornecedores" };
 
-/** Um grupo da resposta: só os que acharam algo, cada item com rótulo, detalhe curto e link da ficha */
-export interface GrupoResultado { id: GrupoBusca | GrupoExtra; titulo: string; itens: (Sugestao & { href: string })[] }
+/** A lista do módulo já com o que foi pesquisado: o caminho quando há mais resultados do que cabe no painel */
+const LISTA_DO_GRUPO: Record<GrupoBusca, [string, string]> = {
+  clientes: ["/clientes", "busca"], ordens: ["/ordens", "busca"], equipamentos: ["/equipamentos", "q"], orcamentos: ["/orcamentos", "busca"],
+};
+export const verTudoNoGrupo = (g: GrupoBusca, termo: string) => `${LISTA_DO_GRUPO[g][0]}?${new URLSearchParams({ [LISTA_DO_GRUPO[g][1]]: termo })}`;
+
+/** Um grupo da resposta: só os que acharam algo, cada item com rótulo, detalhe curto e link da ficha. `verTudo`: há mais */
+export interface GrupoResultado { id: GrupoBusca | GrupoExtra; titulo: string; itens: (Sugestao & { href: string })[]; verTudo?: string }
 export interface RespostaBusca { grupos: GrupoResultado[] }

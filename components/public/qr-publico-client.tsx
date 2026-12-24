@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { MessageCircle, Globe, ClipboardList, FileText, Wrench, CalendarClock, MapPin, CheckCircle2, Copy, Upload, X, ShieldCheck } from "lucide-react";
 import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { MSG_VIDEO_DESLIGADO, pareceVideo } from "@/lib/portal/video";
@@ -44,12 +44,9 @@ export function QrPublicoClient({ dados }: { dados: Dados }) {
       {/* A cor da empresa marca o topo; o texto fica em tinta, com contraste garantido */}
       <header className="bg-white border-b border-surface-border border-t-4 px-5 pt-8 pb-8" style={{ borderTopColor: dados.cor }}>
         <div className="max-w-md mx-auto text-center">
-          {dados.logo ? (
-            <img src={dados.logo} alt={dados.empresaNome} className="h-14 mx-auto object-contain mb-3 rounded-lg" />
-          ) : (
-            <h1 className="font-display text-2xl font-bold text-ink">{dados.empresaNome}</h1>
-          )}
-          {dados.logo && <p className="font-semibold text-ink">{dados.empresaNome}</p>}
+          {/* Com logo, o nome vem logo abaixo: a imagem não repete o nome para o leitor de tela */}
+          {dados.logo && <img src={dados.logo} alt="" className="h-14 mx-auto object-contain mb-3 rounded-lg" />}
+          <h1 className={dados.logo ? "font-semibold text-ink" : "font-display text-2xl font-bold text-ink"}>{dados.empresaNome}</h1>
           {dados.boasVindas && <p className="text-sm text-ink-muted mt-2">{dados.boasVindas}</p>}
         </div>
       </header>
@@ -266,25 +263,28 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
     catch { /* sem clipboard (http antigo): o protocolo segue visível para anotar */ }
   }
 
+  // O formulário sai e a confirmação entra: o foco vai junto (o leitor de tela lê o protocolo)
+  const focar = useCallback((el: HTMLElement | null) => el?.focus({ preventScroll: true }), []);
+
   // Y17: confirmação com protocolo COPIÁVEL e o próximo passo dito com todas as letras
   if (ok !== null) {
     return (
-      <section data-confirmacao-qr className="bg-white rounded-card border border-ok/20 shadow-sm p-5 text-center">
+      <section ref={focar} tabIndex={-1} data-confirmacao-qr className="focus:outline-none bg-white rounded-card border border-ok/20 shadow-sm p-5 text-center">
         <CheckCircle2 className="w-8 h-8 text-ok-texto mx-auto mb-2" />
         <p className="font-semibold text-ink">Solicitação enviada.</p>
         {ok && (
           <>
             <p className="text-sm text-ink-muted mt-2">Protocolo</p>
             <p data-protocolo className="font-mono text-lg font-bold text-ink">{ok}</p>
-            <button type="button" data-copiar-protocolo onClick={copiarProtocolo} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-primary-500 text-primary-600 px-3 py-1.5 text-sm font-semibold">
-              <Copy className="w-3.5 h-3.5" /> {copiado ? "Copiado!" : "Copiar protocolo"}
+            <button type="button" data-copiar-protocolo onClick={copiarProtocolo} className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-primary-500 text-primary-600 px-4 text-sm font-semibold">
+              <Copy className="w-3.5 h-3.5" /> {copiado ? "Copiado" : "Copiar protocolo"}
             </button>
           </>
         )}
         <p className="text-sm text-ink-muted mt-3">
           Guarde o protocolo. A equipe recebe a solicitação e entra em contato pelos dados informados.
         </p>
-        <button onClick={() => { setOk(null); onFechar(); }} className="text-sm text-primary-600 hover:underline mt-3">Fechar</button>
+        <button onClick={() => { setOk(null); onFechar(); }} className="mt-1 min-h-[44px] px-4 text-sm text-primary-600 hover:underline">Fechar</button>
       </section>
     );
   }
@@ -296,18 +296,18 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
     <section data-form-qr className="bg-white rounded-card border border-surface-border shadow-sm p-5">
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-semibold text-ink">{titulo}</h2>
-        <button onClick={onFechar} aria-label="Fechar formulário" className="-m-2.5 p-2.5 text-ink-muted hover:text-ink"><X className="w-5 h-5" /></button>
+        <button type="button" onClick={onFechar} aria-label="Fechar formulário" className="-m-2.5 p-2.5 text-ink-muted hover:text-ink"><X className="w-5 h-5" /></button>
       </div>
       {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 mb-3">{erro}</div>}
       <form onSubmit={enviar} className="space-y-3">
         <label className={labelCls}>
           Seu nome <span className="text-atrasado">*</span>
-          <input className={inputCls} placeholder="Como podemos te chamar" value={nome} onChange={(e) => setNome(e.target.value)} required />
+          <input className={inputCls} autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} required />
         </label>
         <p className="text-xs text-ink-muted -mb-1" data-dica-contato>Informe ao menos um contato: e-mail ou telefone.</p>
         <label className={labelCls}>
           E-mail
-          <input className={inputCls} type="email" inputMode="email" autoComplete="email" placeholder="voce@empresa.com.br" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className={inputCls} type="email" inputMode="email" autoComplete="email" placeholder="nome@empresa.com.br" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label className={labelCls}>
           Telefone / WhatsApp
@@ -315,7 +315,7 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
         </label>
         <label className={labelCls}>
           {tipo === "ORCAMENTO" ? "Descreva o que precisa orçar" : "Descreva o problema"} <span className="text-atrasado">*</span>
-          <textarea className={inputCls} rows={3} placeholder={tipo === "ORCAMENTO" ? "Conte o que precisa ser feito" : "O que está acontecendo com o equipamento?"} value={descricao} onChange={(e) => setDescricao(e.target.value)} required />
+          <textarea className={inputCls} rows={3} placeholder={tipo === "ORCAMENTO" ? "Ex.: limpeza de três aparelhos" : "Ex.: pingando, sem gelar, com ruído"} value={descricao} onChange={(e) => setDescricao(e.target.value)} required />
         </label>
         <div>
           <span className={labelCls}>Fotos (opcional)</span>
@@ -328,15 +328,15 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
               </div>
             ))}
             {fotos.length < 6 && (
-              <label className="w-20 h-20 rounded-lg border-2 border-dashed border-surface-border flex flex-col items-center justify-center text-ink-subtle cursor-pointer hover:border-primary-300">
-                <Upload className="w-5 h-5" />
-                <span className="text-[10px]">Adicionar</span>
-                <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFotos(e.target.files)} />
+              <label className="w-20 h-20 rounded-lg border-2 border-dashed border-surface-border flex flex-col items-center justify-center text-ink-muted cursor-pointer hover:border-primary-300 focus-within:border-primary-500 focus-within:ring-4 focus-within:ring-primary-500/10">
+                <Upload className="w-5 h-5" aria-hidden />
+                <span className="text-xs">Adicionar</span>
+                <input type="file" accept="image/*" multiple className="sr-only" aria-label="Adicionar fotos" onChange={(e) => addFotos(e.target.files)} />
               </label>
             )}
           </div>
         </div>
-        <button type="submit" disabled={enviando} className="w-full rounded-lg bg-primary-500 text-white px-4 py-2.5 text-sm font-semibold disabled:opacity-60">
+        <button type="submit" disabled={enviando} className="w-full min-h-[44px] rounded-lg bg-primary-500 text-white px-4 text-sm font-semibold disabled:opacity-60">
           {enviando ? "Enviando…" : "Enviar"}
         </button>
       </form>

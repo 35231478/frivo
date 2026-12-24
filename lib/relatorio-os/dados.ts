@@ -517,8 +517,8 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
   const situacao = LABELS_STATUS_OS[os.status] ?? os.status;
   // DOC-21: a situação já está no cabeçalho ("Situação: Concluída"); o resultado começa pelos números
   const partes = [
-    total ? `${blocos.length} de ${total} equipamento${total === 1 ? "" : "s"} atendido${blocos.length === 1 ? "" : "s"}` : null,
-    ativs.length ? `${concluidas} de ${ativs.length} atividade${ativs.length === 1 ? "" : "s"} concluída${concluidas === 1 ? "" : "s"}` : null,
+    total ? `${blocos.length} de ${total} equipamento${total === 1 ? "" : "s"} atendido${total === 1 || blocos.length === 1 ? "" : "s"}` : null,
+    ativs.length ? `${concluidas} de ${ativs.length} atividade${ativs.length === 1 ? "" : "s"} concluída${ativs.length === 1 || concluidas === 1 ? "" : "s"}` : null,
   ].filter(Boolean);
   const texto = [partes.join(" · "), relatos.join(" ").slice(0, 280)].filter(Boolean).join(". ");
   // A25: o previsto da OS contra os vinculados, pela mesma conta da central da OS (lib/os/previsto-executado)

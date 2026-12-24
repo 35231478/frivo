@@ -2,15 +2,16 @@
 
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, UserX, X } from "lucide-react";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { AvisosImpacto, InativarRegistro, OpcaoInativarLogin } from "@/components/ui/inativar-registro";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { InputData } from "@/components/ui/input-data";
 import { toast } from "@/components/ui/avisos";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -80,13 +81,35 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
   const [gravando, setGravando] = useState(false);
+  // O mesmo impacto do Inativar: o que está com a pessoa e o login do escritório, que a demissão sozinha não bloqueia
+  const [impacto, setImpacto] = useState<{ avisos: string[]; usuarioVinculado?: { email: string } | null } | null>(null);
+  const [falhaVinculos, setFalhaVinculos] = useState("");
+  const [inativarUsuario, setInativarUsuario] = useState(false);
+  const [terminouEmParte, setTerminouEmParte] = useState(false);
+
+  const lerImpacto = useCallback(async () => {
+    setFalhaVinculos("");
+    const res = await fetch(`/api/tecnicos/${id}/impacto`, { cache: "no-store" }).catch(() => null);
+    const d = await res?.json().catch(() => null);
+    if (res?.ok && d) setImpacto(d); else setFalhaVinculos(d?.erro ?? (res ? "Não foi possível carregar. Tente de novo." : "Sem conexão."));
+  }, [id]);
+  useEffect(() => {
+    if (!aberto) return;
+    setImpacto(null); setInativarUsuario(false); setErro(""); setTerminouEmParte(false);
+    void lerImpacto();
+  }, [aberto, lerImpacto]);
+
+  // Confirmar só depois de ver o impacto (ou a falha ao ler, que tem o Tentar de novo)
+  const conferindo = !impacto && !falhaVinculos;
 
   async function demitir() {
     setGravando(true); setErro("");
     try {
-      const res = await fetch(`/api/tecnicos/${id}/demitir`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data, motivo }) });
+      const res = await fetch(`/api/tecnicos/${id}/demitir`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data, motivo, ...(inativarUsuario && { inativarUsuario: true }) }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível demitir. Tente de novo."); return; }
+      // Demitiu, mas o login não saiu: a janela fica aberta dizendo o que faltou
+      if (d.aviso) { setErro(d.aviso); setTerminouEmParte(true); router.refresh(); return; }
       onFechar();
       toast("Colaborador demitido.");
       router.refresh();
@@ -106,10 +129,14 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
           <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={MOTIVO_DEMISSAO_MAX} rows={3} data-campo="motivoDemissao"
             className="mt-1 block w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
         </label>
+        {conferindo && <p className="text-sm text-ink-muted" data-conferindo-vinculos>Verificando vínculos…</p>}
+        <AvisosImpacto avisos={impacto?.avisos} />
+        {impacto?.usuarioVinculado && <OpcaoInativarLogin email={impacto.usuarioVinculado.email} marcado={inativarUsuario} onMarcar={setInativarUsuario} />}
+        {falhaVinculos && <ErroAoCarregar compacto oque="os vínculos" motivo={falhaVinculos} onTentar={() => void lerImpacto()} />}
         {erro && <p className="text-sm text-atrasado" role="alert" data-erro-demitir>{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
-          <Button type="button" variant="danger" onClick={demitir} loading={gravando} disabled={!data} data-confirmar-demitir>Sim, demitir</Button>
+          <Button type="button" variant="danger" onClick={demitir} loading={gravando} disabled={!data || conferindo || terminouEmParte} data-confirmar-demitir>Sim, demitir</Button>
         </div>
       </div>
     </Modal>

@@ -107,6 +107,10 @@ describe.skipIf(!URL_PG)("reajuste de janeiro: 39 contratos (PostgreSQL real, re
     // Sem reajuste no cadastro: recebe o percentual e, se a pessoa quer, fica ligado para os próximos anos
     await P.informarPercentual("e1", { contratos: [{ id: "semregra", ano: 2027 }], indice: "IPCA", percentual: 4.46, ligar: true });
     expect(await prisma.contrato.findUnique({ where: { id: "semregra" }, select: { reajusteAtivo: true, reajusteIndice: true, valorMensal: true } })).toMatchObject({ reajusteAtivo: true, reajusteIndice: "IPCA" });
+    // Índice de 12 meses negativo: a prévia diminui e o contrato continua como está até aplicar
+    await P.informarPercentual("e1", { contratos: [{ id: "jan13", ano: 2027 }], indice: "INPC", percentual: -3.32, ligar: false });
+    expect(await linha("jan13")).toMatchObject({ percentual: -3.32, valorAtual: 2644, valorNovo: 2556.22, falta: null, aplicavel: true });
+    await P.informarPercentual("e1", { contratos: [{ id: "jan13", ano: 2027 }], indice: "INPC", percentual: 4.18, ligar: false });
     // Outra empresa não alcança
     expect((await P.informarPercentual("e2", { contratos: [{ id: "jan01", ano: 2027 }], indice: "IPCA", percentual: 50, ligar: false })).feitos).toBe(0);
   });

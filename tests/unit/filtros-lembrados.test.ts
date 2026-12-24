@@ -15,6 +15,8 @@ describe("filtros lembrados", () => {
   it("guarda a query toda menos a página (volta-se à 1ª)", () => {
     expect(paraLembrar("mes=2026-10&status=AGENDADA&pagina=3&por=50&sort=numero&dir=asc&q=bom")).toBe("mes=2026-10&status=AGENDADA&por=50&sort=numero&dir=asc&q=bom");
     expect(paraLembrar("pagina=2")).toBe("");
+    // O relatório personalizado aberto e a edição dele são daquele momento, não filtro da lista
+    expect(paraLembrar("voltar=relatorios&personalizado=p1&editar=1&situacao=abaixo")).toBe("situacao=abaixo");
     expect(JSON.parse(lembrado("periodo=todos&pagina=2", HOJE))).toEqual({ q: "periodo=todos", dia: HOJE });
   });
   it("só o de hoje volta; de outro dia, vazio ou torto: a lista abre no padrão", () => {

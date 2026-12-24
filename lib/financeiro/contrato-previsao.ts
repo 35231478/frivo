@@ -240,13 +240,24 @@ export function vencimentoDaCompetencia(
   return ajustarDiaNaoUtil(venc, c.ajusteFinsDeSemana);
 }
 
+/** Três anos: todo dia do mês cai em fim de semana ao menos uma vez */
+const MESES_COMPARADOS = 36;
+/**
+ * A regra de vencimento dá outra data em algum mês? Compara as datas, não os campos: gravar o que já valia (os 30 dias
+ * de quem fatura no dia 1, "Manter data original") não é mudança e não refaz o vencimento acertado à mão numa cobrança.
+ */
+function mudouRegraDeVencimento(antes: CobrancaContrato, depois: CobrancaContrato, diaCliente?: number | null): boolean {
+  const ano = new Date(depois.dataInicio).getUTCFullYear();
+  const data = (c: CobrancaContrato, i: number) => vencimentoDaCompetencia({ ...c, primeiroVencimento: null }, ano + Math.floor(i / 12), (i % 12) + 1, diaCliente).getTime();
+  return Array.from({ length: MESES_COMPARADOS }, (_, i) => i).some((i) => data(antes, i) !== data(depois, i));
+}
+
 /** O que mudou na cobrança do contrato entre duas versões */
-export function mudancasDaCobranca(antes: CobrancaContrato, depois: CobrancaContrato) {
+export function mudancasDaCobranca(antes: CobrancaContrato, depois: CobrancaContrato, diaCliente?: number | null) {
   const dia = (d: Date | null) => (d ? new Date(d).getTime() : null);
   return {
     valor: valorMensalDe(antes) !== valorMensalDe(depois),
-    vencimento: (["diaFaturamento", "diaFixoMes", "diaVencimento", "tipoVencimento", "diasAposVencimento", "ajusteFinsDeSemana"] as const)
-      .some((k) => (antes[k] ?? null) !== (depois[k] ?? null))
+    vencimento: mudouRegraDeVencimento(antes, depois, diaCliente)
       || dia(antes.primeiroVencimento ?? null) !== dia(depois.primeiroVencimento ?? null),
     vigencia: dia(antes.dataInicio) !== dia(depois.dataInicio) || dia(antes.dataFim) !== dia(depois.dataFim)
       || passoCobranca(antes) !== passoCobranca(depois),

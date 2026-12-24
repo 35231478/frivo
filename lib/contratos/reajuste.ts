@@ -135,6 +135,9 @@ export const valorReajustado = (valor: number, percentual: number) => round2((Ma
 
 /** O limite do percentual (o mesmo do CA) */
 export const PERCENTUAL_MAXIMO = 99.99;
+/** O percentual digitado vale? O índice de 12 meses pode ser negativo (IGP-M): o valor do contrato diminui */
+export const percentualVale = (p: number) => Number.isFinite(p) && p !== 0 && Math.abs(p) <= PERCENTUAL_MAXIMO;
+export const MSG_PERCENTUAL = "Informe um percentual entre -99,99 e 99,99, diferente de zero.";
 
 /**
  * O valor novo do contrato: o que os itens somam depois do percentual em cada um (é o que fica gravado). Com quantidade
@@ -265,12 +268,12 @@ export function textoCompetencias(cs: readonly Competencia[]): string {
 export const diferencaJaCobrada = (s: Pick<SugestaoReajuste, "jaCobradas" | "valorAtual" | "valorNovo">) =>
   s.jaCobradas.length * (Math.round(s.valorNovo * 100) - Math.round(s.valorAtual * 100)) / 100;
 
-/** "jan/2027 já cobrada no valor antigo: diferença de R$ 50,00, não cobrada." ("" = nenhum mês) */
+/** "jan/2027 já cobrada no valor antigo: diferença de R$ 50,00, não cobrada." ("" = nenhum mês). Índice negativo: cobrada a mais */
 export function textoJaCobradas(s: Pick<SugestaoReajuste, "jaCobradas" | "valorAtual" | "valorNovo">): string {
   if (!s.jaCobradas.length) return "";
   const dif = diferencaJaCobrada(s), n = s.jaCobradas.length;
   const quais = n > 3 ? `${n} cobranças (${textoCompetencia(s.jaCobradas[0])} a ${textoCompetencia(s.jaCobradas[n - 1])})` : textoCompetencias(s.jaCobradas);
-  return `${quais} já ${n === 1 ? "cobrada" : "cobradas"} no valor antigo${dif ? `: diferença de ${formatarMoeda(dif)}, não cobrada` : ""}.`;
+  return `${quais} já ${n === 1 ? "cobrada" : "cobradas"} no valor antigo${dif ? `: diferença de ${formatarMoeda(Math.abs(dif))}, ${dif > 0 ? "não cobrada" : "cobrada a mais"}` : ""}.`;
 }
 
 /** A pergunta da sugestão: "Contrato CT-1 faz aniversário em mar/2027 — aplicar reajuste de 5% (R$ 1.200,00 → R$ 1.260,00)?" */
