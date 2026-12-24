@@ -156,12 +156,19 @@ describe("Mapa no padrão do Field", () => {
     Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => cheia });
     (area as any).requestFullscreen = vi.fn(async () => { cheia = area; document.dispatchEvent(new Event("fullscreenchange")); });
     (document as any).exitFullscreen = vi.fn(async () => { cheia = null; document.dispatchEvent(new Event("fullscreenchange")); });
-    await act(async () => { $("[data-tela-cheia]")!.click(); });
+    await act(async () => { $("[data-mapa-tela-cheia]")!.click(); });
     expect((area as any).requestFullscreen).toHaveBeenCalled();
-    expect($("[data-tela-cheia]")!.getAttribute("aria-pressed")).toBe("true");
+    expect($("[data-mapa-tela-cheia]")!.getAttribute("aria-pressed")).toBe("true");
     expect(mapa().getAttribute("data-tamanho")).toBe("1");
-    await act(async () => { $("[data-tela-cheia]")!.click(); });
-    expect($("[data-tela-cheia]")!.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => { $("[data-mapa-tela-cheia]")!.click(); });
+    expect($("[data-mapa-tela-cheia]")!.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("o botão Tela cheia do mapa não se passa por uma janela em tela cheia: a OS aberta daqui fecha no Mapa", async () => {
+    await abrir();
+    // components/ui/memoria-da-origem não guarda de onde a pessoa veio com um [data-tela-cheia] na página
+    expect($("[data-mapa-tela-cheia]")).not.toBeNull();
+    expect($("[data-tela-cheia]")).toBeNull();
   });
 
   it("+ Nova atividade leva o dia; sem permissão de criar OS, não aparece", async () => {
