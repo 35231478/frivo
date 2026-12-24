@@ -680,6 +680,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "descricao", secao: SECAO_PRODUTO, label: "Descrição", tipo: "textarea" },
       // Frente F (item 6): atributos e combinações; cada variação é um produto (lib/produtos/variacao-server)
       { key: "variacaoAtributos", label: "Variações", tipo: "estruturado", grupo: GRUPO_VARIACOES },
+      { key: "fotos", label: GRUPO_FOTOS, tipo: "estruturado", grupo: GRUPO_FOTOS },
       // Só no formato Kit: os produtos do kit e os metros de linha (as mesmas regras do kit dos materiais padrão)
       { key: "itensKit", label: "Produtos do kit", tipo: "estruturado", grupo: GRUPO_ITENS_KIT },
       {
@@ -706,20 +707,19 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "pesoLiquidoKg", grupo: GRUPO_MEDIDAS, label: "Peso líquido (kg)", tipo: "numero", placeholder: "0,000" },
       { key: "pesoBrutoKg", grupo: GRUPO_MEDIDAS, label: "Peso bruto (kg)", tipo: "numero", placeholder: "0,000" },
       ...CAMPOS_NFE_PRODUTO,
-      { key: "fotos", label: GRUPO_FOTOS, tipo: "estruturado", grupo: GRUPO_FOTOS },
     ],
     colunas: [
-      { key: "nome", label: "Nome", ordenar: "nome", larga: true },
+      { key: "nome", label: "Produto", ordenar: "nome", larga: true },
       { key: "codigo", label: "SKU", formato: "codigo", largura: 136, ordenar: "codigo" },
       // Frente F (item 6): Simples, Com variação ou Variação (como o Formato do Conta Azul)
       { key: "formato", label: "Formato" },
       { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso", oculta: true },
       { key: "categoriaProduto", label: "Categoria", ordenar: (dir) => ({ categoriaProduto: { nome: dir } }), oculta: true },
       { key: "marca", label: "Marca", ordenar: (dir) => ({ marca: { nome: dir } }), oculta: true },
-      // Como no Conta Azul: estoque disponível (com a unidade), custo médio e valor de venda; o resto, no menu Colunas
-      { key: "saldo", label: "Estoque disponível", ordenar: "saldo", largura: 132, aDireita: true },
-      { key: "custoMedio", label: "Custo médio (R$)", formato: "moeda", largura: 120, aDireita: true },
+      // Como no Conta Azul: valor de venda e estoque disponível (com a unidade); o custo médio e o resto, no menu Colunas
       { key: "valorPadrao", label: "Valor (R$)", formato: "moeda", ordenar: "valorPadrao" },
+      { key: "saldo", label: "Estoque disponível", ordenar: "saldo", largura: 132, aDireita: true },
+      { key: "custoMedio", label: "Custo médio (R$)", formato: "moeda", largura: 120, aDireita: true, oculta: true },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
       { key: "estoqueMinimo", label: "Est. mín.", ordenar: "estoqueMinimo", oculta: true, aDireita: true },
       { key: "estoqueMaximo", label: "Est. máx.", ordenar: "estoqueMaximo", oculta: true, aDireita: true },
