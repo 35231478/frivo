@@ -102,7 +102,8 @@ describe.skipIf(!URL_PG)("200 empresas no limite de tempo (PostgreSQL real)", ()
   });
 
   it("duas mensagens por empresa e quatro empresas ao mesmo tempo, nunca mais que isso", async () => {
-    correio.pausa = 15;
+    // Bem mais que as consultas entre um envio e outro: senão, em máquina cheia, as quatro não se encontram
+    correio.pausa = 200;
     await prisma.contaReceber.createMany({ data: EMPRESAS.slice(0, 6).flatMap((e) => Array.from({ length: 5 }, (_, i) => ({ empresaId: e, clienteId: `c-${e}`, numero: `J-${e}-${i}`, descricao: "Serviço", valor: 10, status: "A_RECEBER", dataVencimento: hojeDiaCivil() }))) });
     await dia("/api/cron/regua-cobranca");
     expect([correio.picoDaEmpresa, correio.picoDeEmpresas]).toEqual([2, 4]);

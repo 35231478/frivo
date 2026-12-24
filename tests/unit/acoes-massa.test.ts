@@ -115,7 +115,7 @@ function semear() {
       { id: "eqX", empresaId: "e2", marca: "LG", modelo: "Split", ativo: true },
     ],
     qrcode: [{ id: "qr-velho", empresaId: "e1", codigo: "QR-2026-0001", equipamentoId: "eq2" }],
-    veiculo: [{ id: "v1", empresaId: "e1", placa: "ABC1D23", modelo: "Strada", status: "ATIVO", observacoes: null }, { id: "vX", empresaId: "e2", placa: "XYZ", modelo: "Fiorino", status: "ATIVO" }],
+    veiculo: [{ id: "v1", empresaId: "e1", placa: "ABC1D23", modelo: "Strada", status: "ATIVO", observacoes: null, documentos: [], manutencoes: [] }, { id: "vX", empresaId: "e2", placa: "XYZ", modelo: "Fiorino", status: "ATIVO" }],
     tecnico: [{ id: "t1", empresaId: "e1", nome: "Carlos", ativo: true, observacoes: null, statusColaborador: "ATIVO" }, { id: "tX", empresaId: "e2", nome: "Bia", ativo: true }],
     checklistPreenchido: [], atividadeTecnico: [], usuario: [],
   };

@@ -10,7 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { decode, encode } from "next-auth/jwt";
+import { encode } from "next-auth/jwt";
+import { cookieGravado, tokenDoCookie } from "../util/cookie-sessao";
 import { montarPermissoes, permissoesVazias, portaoBarra } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -59,11 +60,9 @@ describe.skipIf(!URL_PG)("acesso do cadastro de agora (PostgreSQL real + Auth.js
 
   async function lerSessao(cookie: string) {
     const res = await handlers.GET(new NextRequest("http://localhost/api/auth/session", { headers: { cookie } }));
-    // Com muitas permissões o cookie passa de 4 KB e o Auth.js o divide (".0", ".1"), apagando o inteiro
-    const partes = res.headers.getSetCookie().map((c) => c.split(";")[0]).filter((c) => /^authjs\.session-token(\.\d+)?=./.test(c))
-      .sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
-    const valor = partes.map((c) => c.slice(c.indexOf("=") + 1)).join("");
-    return { sessao: await res.json(), regravado: partes.join("; "), partes: partes.length, token: valor ? ((await decode({ salt: COOKIE, secret: SEGREDO, token: valor })) as any) : null };
+    // Com muitas permissões o Auth.js divide o cookie em pedaços
+    const { cookie: regravado } = cookieGravado(res);
+    return { sessao: await res.json(), regravado, token: (await tokenDoCookie(regravado, SEGREDO)) as any };
   }
 
   it("o administrador concede \"Admissão digital › Gerenciar\" ao perfil: a próxima requisição já entra em /admissoes", async () => {

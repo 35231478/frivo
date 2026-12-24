@@ -9,7 +9,8 @@
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { decode, encode } from "next-auth/jwt";
+import { encode } from "next-auth/jwt";
+import { cookieGravado, tokenDoCookie } from "../util/cookie-sessao";
 import type { Banco } from "./helpers/banco-memoria";
 import { montarPermissoes, permissoesTotais, permissoesVazias, portaoBarra } from "@/lib/permissoes";
 
@@ -58,12 +59,12 @@ async function cookieDoLogin(permissoes = SO_ORDENS, role = "OPERADOR") {
 /** Uma "requisição": lê a sessão como `auth()` faz; devolve também o cookie que o servidor regravou. */
 async function lerSessao(cookie: string) {
   const res = await handlers.GET(new NextRequest("http://localhost/api/auth/session", { headers: { cookie } }));
-  const novo = res.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`));
-  const valor = novo?.slice(COOKIE.length + 1).split(";")[0];
+  // Com muitas permissões o Auth.js divide o cookie em pedaços
+  const { cookie: novo } = cookieGravado(res);
   return {
     sessao: await res.json(),
-    cookieNovo: valor ? `${COOKIE}=${valor}` : null,
-    tokenNovo: valor ? await decode({ salt: COOKIE, secret: SEGREDO, token: valor }) : null,
+    cookieNovo: novo || null,
+    tokenNovo: await tokenDoCookie(novo, SEGREDO),
   };
 }
 
