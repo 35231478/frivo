@@ -208,9 +208,7 @@ async function resolver(db: Db, o: { id: string; empresaId: string }, texto: str
  * visita entra uma vez por equipamento; serializado por OS.
  */
 export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string, usuarioId: string | null = null, agora = new Date()): Promise<void> {
-  const ctx = await contexto(empresaId);
-  if (!ctx.config.ligadas) return;
-  const os = await prisma.ordemServico.findFirst({
+  const [config, os] = await Promise.all([configOcorrencias(empresaId), prisma.ordemServico.findFirst({
     where: { id: osId, empresaId },
     select: {
       id: true, numero: true, status: true, clienteId: true, unidadeId: true, orcamentoOrigemId: true,
@@ -219,11 +217,11 @@ export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string
         select: { id: true, tecnicoId: true, concluidaEm: true, equipamentos: { select: { equipamentoId: true, situacao: true, necessidade: true, observacao: true, equipamento: { select: { unidadeId: true } } } } },
       },
     },
-  });
-  if (!os) return;
+  })]);
+  if (!config.ligadas || !os) return;
   const [pausas, ligadas] = await Promise.all([
     prisma.atividadePausa.findMany({
-      where: { empresaId, naoConcluida: true, atividade: { ordemServicoId: os.id }, fim: { gte: ctx.config.ligadasEm } },
+      where: { empresaId, naoConcluida: true, atividade: { ordemServicoId: os.id }, fim: { gte: config.ligadasEm } },
       select: { id: true, motivo: true, observacao: true, atividadeId: true, atividade: { select: { tecnicoId: true } } },
     }),
     // As ligadas a esta OS: a corretiva (gerada ou do orçamento) e as abertas nela
@@ -234,6 +232,9 @@ export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string
   ]);
   const comSituacao = os.atividades.filter((a) => a.equipamentos.some((e) => e.situacao));
   if (!comSituacao.length && !pausas.length && !ligadas.length) return;
+  // As regras e as pessoas só interessam a partir daqui (a OS sem nada a registrar, o caso comum, já saiu acima)
+  const [regras, pessoas] = await Promise.all([regrasDaEmpresa(empresaId), pessoasDaEmpresa(empresaId)]);
+  const ctx: Contexto = { config, regras, pessoas };
 
   const tocadas = new Set<string>(ligadas.map((l) => l.id));
   const novas: string[] = [];

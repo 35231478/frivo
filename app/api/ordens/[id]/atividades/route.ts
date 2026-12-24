@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { z } from "zod";
-import { ErroTecnicos, INCLUDE_TECNICOS_ATIVIDADE, MSG_SEM_EXECUTOR, especialidadesConformeEmpresa, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
+import { ErroTecnicos, INCLUDE_TECNICOS_ATIVIDADE, MSG_SEM_EXECUTOR, avisarTecnicosDaNova, especialidadesConformeEmpresa, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo, tecnicosAoCriar } from "@/lib/atividade-tecnicos";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR } from "@/lib/os/reabrir";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -40,7 +42,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const bloqueio = bloqueioPainelTecnico(session);
   if (bloqueio) return bloqueio;
   const { id } = await params;
-  const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
+  const foraDoEscopo = await escopoBarra("ordem", id, { sessao: session }); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const empresaId = session.user!.empresaId;
 
@@ -73,18 +75,23 @@ export async function POST(req: NextRequest, { params }: Params) {
     const conf = await conferirVinculos(empresaId, id, "nova", equipamentoIds, [...refazer]);
     if (!conf.ok) return NextResponse.json({ erro: conf.erro, conflitos: conf.conflitos }, { status: conf.status });
   }
-  // Tipo de OS precisa ser da mesma empresa
-  try { await validarRefEmpresa("tipoOs", parsed.data.tipoOsId, empresaId, "Tipo de OS"); }
-  catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
-
   // Quem executa (OBRIGATÓRIO): { tecnicoIds, responsavelId?, equipeId? } — o formato antigo (só tecnicoId) continua valendo.
   // Veículo: { veiculoId } escolhido, null = sem veículo, ausente = puxa o da equipe/colaborador.
   const def = lerDefinicao(body);
-  if (!def) return NextResponse.json({ erro: MSG_SEM_EXECUTOR }, { status: 400 });
+  const comErro = <T,>(p: Promise<T>) => p.then((v) => ({ v }), (e: unknown) => ({ e }));
+  // As leituras saem juntas; as recusas seguem na ordem de sempre
+  const [tipo, lidos] = await Promise.all([
+    // Tipo de OS precisa ser da mesma empresa
+    comErro(validarRefEmpresa("tipoOs", parsed.data.tipoOsId, empresaId, "Tipo de OS")),
+    def ? comErro(resolverTecnicos(empresaId, def, parsed.data.tipoOsId || null, { exigir: true })) : null,
+  ]);
+  if ("e" in tipo) { const r = respostaRefEmpresa(tipo.e); if (r) return r; throw tipo.e; }
+  if (!lidos) return NextResponse.json({ erro: MSG_SEM_EXECUTOR }, { status: 400 });
   let tecnicos: Awaited<ReturnType<typeof resolverTecnicos>>;
   let veiculoId: string | null;
   try {
-    tecnicos = await resolverTecnicos(empresaId, def, parsed.data.tipoOsId || null, { exigir: true });
+    if ("e" in lidos) throw lidos.e;
+    tecnicos = lidos.v;
     veiculoId = await resolverVeiculo(empresaId, lerVeiculo(body), tecnicos);
   } catch (e) { if (e instanceof ErroTecnicos) return NextResponse.json({ erro: e.message }, { status: 400 }); throw e; }
 
@@ -95,7 +102,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       ordemServicoId: id,
       titulo: parsed.data.titulo,
       tipoOsId: parsed.data.tipoOsId || null,
-      tecnicoId: tecnicos.responsavel,
+      ...tecnicosAoCriar(tecnicos),
       veiculoId,
       dataAgendada: parsed.data.dataAgendada ? new Date(parsed.data.dataAgendada) : null,
       prazo: parsed.data.prazo ? new Date(parsed.data.prazo) : null,
@@ -105,25 +112,25 @@ export async function POST(req: NextRequest, { params }: Params) {
     },
     select: { id: true },
    });
-   await gravarTecnicos(tx, a.id, tecnicos);
+   avisarTecnicosDaNova(a.id, tecnicos);
    if (equipamentoIds.length) {
      await tx.atividadeEquipamento.createMany({ data: equipamentoIds.map((equipamentoId) => ({ atividadeId: a.id, equipamentoId, ...(refazer.has(equipamentoId) && { refazer: true }) })), skipDuplicates: true });
    }
    return a;
   });
-  const atividade = await prisma.atividadeOs.findUniqueOrThrow({
-    where: { id: criada.id },
-    include: { tipoOs: { select: { id: true, nome: true, cor: true } }, ...INCLUDE_TECNICOS_ATIVIDADE },
-  });
-
-  await prisma.osHistorico.create({
-    data: {
-      ordemServicoId: id, usuarioId: session.user!.id,
-      acao: "Atividade adicionada",
-      detalhes: `${parsed.data.titulo}${equipamentoIds.length ? ` (${equipamentoIds.length} ${equipamentoIds.length === 1 ? "equipamento" : "equipamentos"})` : ""}`,
-    },
-  });
-
-  await sincronizarStatusOs(id, empresaId, session.user!.id);
+  // O histórico e o status da OS são gravados antes de responder; a atividade que a tela recebe é lida ao mesmo tempo
+  const [atividade] = await Promise.all([
+    lerPorPartes({
+      where: { id: criada.id },
+      include: { tipoOs: { select: { id: true, nome: true, cor: true } }, ...INCLUDE_TECNICOS_ATIVIDADE },
+    } satisfies Prisma.AtividadeOsFindUniqueOrThrowArgs, (x) => prisma.atividadeOs.findUniqueOrThrow(x), 2),
+    prisma.osHistorico.create({
+      data: {
+        ordemServicoId: id, usuarioId: session.user!.id,
+        acao: "Atividade adicionada",
+        detalhes: `${parsed.data.titulo}${equipamentoIds.length ? ` (${equipamentoIds.length} ${equipamentoIds.length === 1 ? "equipamento" : "equipamentos"})` : ""}`,
+      },
+    }).then(() => sincronizarStatusOs(id, empresaId, session.user!.id)),
+  ]);
   return NextResponse.json(await especialidadesConformeEmpresa(empresaId, atividade), { status: 201 });
 }

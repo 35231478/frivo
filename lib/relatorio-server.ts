@@ -58,6 +58,13 @@ const includeAtendimento = (carga: CargaFotos) => ({
  * tempo (o app e a sincronização, por exemplo) esperam uma pela outra e a segunda já encontra o relatório da primeira.
  */
 export async function gerarRelatoriosDaOs(osId: string, empresaId: string) {
+  // Chamada a cada mudança da OS: quase sempre o relatório já existe ou ainda não há nada feito. Isso se vê numa leitura,
+  // sem abrir transação nem pegar a trava; só quando ele vai nascer é que se confere de novo, com a trava na mão
+  const [ja, feita] = await Promise.all([
+    prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, escopo: "GERAL" }, select: { id: true } }),
+    prisma.ordemServico.findFirst({ where: { id: osId, empresaId, OR: [{ status: "CONCLUIDA" }, { atividades: { some: { status: "CONCLUIDA" } } }] }, select: { id: true } }),
+  ]);
+  if (ja || !feita) return { criados: 0 };
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`relatorios_os:${osId}`}))`;
     const os = await tx.ordemServico.findFirst({
