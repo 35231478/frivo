@@ -154,7 +154,7 @@ describe("Configurações › Dados da empresa e Preferências", () => {
   it("Orçamentos: ISS com o aviso curto visível e a regra no ⓘ (CF-07)", async () => {
     const { OrcamentoPadroesClient } = await import("@/components/config/orcamento-padroes-client");
     await montar(createElement(OrcamentoPadroesClient, { inicial: CONFIG, podeEditar: true }));
-    expect(txt(caixa)).toContain("Vale para os orçamentos criados a partir de agora.");
+    expect(txt(caixa)).toContain("Vale no orçamento novo, na NFS-e ainda não emitida e na retenção, sem alíquota própria no serviço.");
     expect(dica("Alíquota de ISS sobre serviços (%)")).toContain("No orçamento, aparece em linha própria; no documento do cliente, embutida nos preços.");
   });
 });

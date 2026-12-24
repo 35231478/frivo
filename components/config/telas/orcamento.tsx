@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
+import { temModulo } from "@/lib/modulos/servidor";
 import { PageHeader } from "@/components/ui/page-header";
 import { OrcamentoPadroesClient } from "@/components/config/orcamento-padroes-client";
 import { PrecoCustoConfig } from "@/components/config/preco-custo-config";
@@ -24,8 +25,8 @@ export async function TelaOrcamento() {
       issAliquota: true, aprovacaoGeraOs: true, aprovacaoGeraCobranca: true,
     },
   });
-  // Entrega C da IA: o preço pelo custo só para quem pode ver custo de compra
-  const precoCusto = usuarioVeCustoDeCompra(u) ? await lerConfigPreco(u.empresaId) : null;
+  // Entrega C da IA: o preço pelo custo só para quem pode ver custo de compra, e só com a Frivo IA ligada (nada mais o lê)
+  const precoCusto = usuarioVeCustoDeCompra(u) && (await temModulo(u.empresaId, "frivoIa")) ? await lerConfigPreco(u.empresaId) : null;
   return (
     <div >
       <PageHeader

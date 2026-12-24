@@ -44,6 +44,8 @@ const ROTULOS_GERAIS: Record<string, string> = {
   orcamentoCobrancaMateriais: "Como os materiais entram na cobrança", materiaisToleranciaPct: "Tolerância dos materiais (%)",
   conferenciaQuais: "Quais OS passam pela conferência", conversaOsDiasLeitura: "Dias de leitura da conversa",
 };
+/** Número que a tela sempre mostra preenchido: apagado (vazio) é erro no campo, não "sem mudança"; ausente ou nulo fica como está */
+const numeroObrigatorio = (v: unknown) => (v == null ? undefined : typeof v === "string" && !v.trim() ? NaN : Number(v));
 
 const configuracaoSchema = z.object({
   clienteEmailObrigatorio: z.boolean().optional(),
@@ -154,19 +156,19 @@ const configuracaoSchema = z.object({
   ),
   // Padrões do orçamento novo (cada orçamento grava os seus e pode editar)
   orcamentoValidadeDias: z.preprocess(
-    (v) => (v === "" || v == null ? undefined : Number(v)),
+    numeroObrigatorio,
     z.number({ invalid_type_error: "Validade inválida. Informe de 1 a 365 dias." }).int("A validade é em dias inteiros")
       .min(1, "A validade vai de 1 a 365 dias").max(365, "A validade vai de 1 a 365 dias").optional()
   ),
   // Pedido do cliente (lib/pedido-cliente): o sino avisa a OS que espera o pedido há mais que estes dias
   pedidoClienteDiasAlerta: z.preprocess(
-    (v) => (v === "" || v == null ? undefined : Number(v)),
+    numeroObrigatorio,
     z.number({ invalid_type_error: "Prazo do aviso inválido. Informe de 1 a 90 dias." }).int("O prazo do aviso é em dias inteiros")
       .min(1, "O aviso vai de 1 a 90 dias").max(90, "O aviso vai de 1 a 90 dias").optional()
   ),
   // R5: o prazo do "Orçamento a fazer" (dias úteis depois da conclusão da OS; padrão 2)
   orcamentoPendenciaDias: z.preprocess(
-    (v) => (v === "" || v == null ? undefined : Number(v)),
+    numeroObrigatorio,
     z.number({ invalid_type_error: "Prazo do orçamento a fazer inválido. Informe os dias úteis." }).int("O prazo é em dias úteis inteiros")
       .min(1, `O prazo vai de 1 a ${DIAS_PENDENCIA_MAX} dias úteis`).max(DIAS_PENDENCIA_MAX, `O prazo vai de 1 a ${DIAS_PENDENCIA_MAX} dias úteis`).optional()
   ),

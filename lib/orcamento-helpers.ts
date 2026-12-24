@@ -89,7 +89,8 @@ export interface BaseCondicoes {
 const textoOuNulo = (v: string | null | undefined) => v?.trim() || null;
 
 /** Condições que saem no documento do cliente (prazo, pagamento, garantias, não incluso, normas) */
-export const camposCondicoes = (data: OrcamentoInput, base: BaseCondicoes = {}) => ({
+type CamposCondicoes = Partial<Pick<OrcamentoInput, "tipo" | "prazoExecucao" | "formaPagamento" | "parcelas" | "garantiaServico" | "garantiaPecas" | "naoIncluso" | "normas">>;
+export const camposCondicoes = (data: CamposCondicoes, base: BaseCondicoes = {}) => ({
   prazoExecucao: textoOuNulo(data.prazoExecucao),
   formaPagamento: textoOuNulo(data.formaPagamento),
   // Venda avulsa parcelada: só no orçamento comum (a venda recorrente cobra pelo contrato). Não veio = o gravado
