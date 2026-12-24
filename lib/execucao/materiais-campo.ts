@@ -316,7 +316,7 @@ async function nomesDeUsuarios(empresaId: string, ids: (string | null)[]) {
 
 export interface LinhaEscritorio {
   id: string; atividadeId: string; atividade: string; equipamento: string | null; produtoId: string | null; descricao: string; unidade: string;
-  quantidade: number; veiculo: string | null; daSeparacao: boolean; criadoPor: string | null; criadoEm: string;
+  quantidade: number; veiculo: string | null; daSeparacao: boolean; doCliente: boolean; criadoPor: string | null; criadoEm: string;
   corrigidoPor: string | null; corrigidoEm: string | null; removidoPor: string | null; removidoEm: string | null;
 }
 
@@ -339,7 +339,7 @@ export async function materiaisCampoDaOs(empresaId: string, osId: string): Promi
     id: l.id, atividadeId: l.atividadeId, atividade: l.atividade.titulo,
     equipamento: l.equipamento ? (l.equipamento.nome || `${l.equipamento.marca} ${l.equipamento.modelo}`).trim() : null,
     produtoId: l.produtoId, descricao: l.descricao, unidade: l.unidade, quantidade: Number(l.quantidade),
-    veiculo: l.veiculoId ? placa.get(l.veiculoId) ?? null : null, daSeparacao: !!l.osMaterialId,
+    veiculo: l.veiculoId ? placa.get(l.veiculoId) ?? null : null, daSeparacao: !!l.osMaterialId, doCliente: l.doCliente,
     criadoPor: nome(l.criadoPorId), criadoEm: l.criadoEm.toISOString(),
     corrigidoPor: nome(l.corrigidoPorId), corrigidoEm: l.corrigidoEm?.toISOString() ?? null,
     removidoPor: nome(l.removidoPorId), removidoEm: l.removidoEm?.toISOString() ?? null,
