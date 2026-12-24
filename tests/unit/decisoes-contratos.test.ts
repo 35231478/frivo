@@ -82,7 +82,7 @@ describe("D14: filtro \"Vencido\" da lista usa a regra única", () => {
     const w = whereContratos("e1", { status: "VENCIDO", busca: "CT-9", clienteId: "c1" }, NOITE_DIA_5_BR);
     expect(w.empresaId).toBe("e1");
     expect(w.clienteId).toBe("c1");
-    expect(w.OR).toHaveLength(3);
+    expect((w.OR as object[]).map((o) => Object.keys(o)[0])).toEqual(["numero", "nome", "descricaoServicos", "cliente", "cliente"]);
     expect(w.status).toEqual({ in: ["ATIVO", "EM_RENOVACAO"] });
   });
 });

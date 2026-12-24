@@ -38,6 +38,14 @@ describe("etiquetas de produto", () => {
     await digitar($("[data-tamanho]"), "a4-14");
     expect([quantas(), folhas()]).toEqual([22, 2]);
   });
+  it("no papel, a folha começa no topo (sem o espaço das opções) e os números ficam fora do desenho das barras", async () => {
+    await montar();
+    expect($("[data-etiquetas-produto]")!.className).toContain("print:space-y-0");
+    const barras = $("[data-previa-etiquetas] [data-ean]")!;
+    expect(barras.querySelector("text")).toBeNull();
+    expect(barras.nextElementSibling!.textContent).toBe("7891234567895");
+    expect(document.querySelector("[data-etiquetas-produto] > style")!.textContent).toContain("size: A4 portrait; margin: 0;");
+  });
   it("os três formatos: preço sem código de barras, barras sem preço", async () => {
     await montar();
     const usar = (m: string) => act(async () => { $(`[data-modelo-etiqueta="${m}"]`)!.click(); });

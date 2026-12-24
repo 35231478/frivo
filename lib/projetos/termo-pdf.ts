@@ -7,6 +7,7 @@
 import { embutirFoto } from "@/lib/pdf/imagem";
 import type { Desenho } from "@/lib/pdf/desenho";
 import type { TermoEntrega } from "@/lib/projetos/entrega-server";
+import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { abrirPdfDaObra, alturaAssinatura, assinaturaDoCliente, dataBR, dataHoraBR } from "@/lib/projetos/pdf-comum";
 
 export interface TermoPdf { bytes: Uint8Array; paginas: number; nomeArquivo: string }
@@ -36,8 +37,9 @@ function garantia(d: Desenho, t: TermoEntrega) {
   d.paragrafo(`${m} ${m === 1 ? "mês" : "meses"} contados da entrega, até ${dataBR(t.garantia.ate)}${t.garantia.prevista ? " (se assinado hoje)" : ""}.${t.equipamentos.length ? " Os equipamentos com garantia do fabricante seguem a data informada na tabela." : ""}`, { tamanho: 9.5, depois: 8 });
 }
 
-export async function gerarPdfTermo(t: TermoEntrega): Promise<TermoPdf> {
+async function folhasDoTermo(t: TermoEntrega, ajustes: AjustesFolhas) {
   const { doc, d } = await abrirPdfDaObra({
+    ajustes,
     empresa: t.empresa, obra: t.obra, nome: "Termo de entrega", emitidoEm: t.emitidoEm, direita: [["Situação", t.situacao === "ASSINADO" ? "Assinado" : "Para assinatura"]],
     campos: [{ rotulo: "Data da entrega", valor: t.obra.dataEntrega ? dataBR(t.obra.dataEntrega) : "Na assinatura deste termo" }],
   });
@@ -54,5 +56,9 @@ export async function gerarPdfTermo(t: TermoEntrega): Promise<TermoPdf> {
     a && `Assinado por ${a.nome ?? "—"}${a.documento ? ` (${a.documento})` : ""} em ${a.assinadoEm ? dataHoraBR(a.assinadoEm) : "—"}, ${a.origem === "LINK" ? "pelo link eletrônico" : "no documento anexado pela empresa"}.`,
     a ? await embutirFoto(doc, a.assinaturaUrl) : null, a);
   d.rodapes(d.paginas.length);
-  return { bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: t.nomeArquivo };
+  return { d, salvar: async () => ({ bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: t.nomeArquivo }) };
+}
+
+export async function gerarPdfTermo(t: TermoEntrega): Promise<TermoPdf> {
+  return comUltimaFolhaCheia((ajustes) => folhasDoTermo(t, ajustes));
 }

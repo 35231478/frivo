@@ -16,7 +16,7 @@ import { proximoNumero } from "@/lib/numeracao-server";
 import { ORIGENS_ENTRADA_COM_PRECO } from "@/lib/estoque/regras";
 import { recebimentosDesfeitos } from "@/lib/compras/desfeitos-server";
 import {
-  RECEBIMENTO_DESFEITO, impedimentoConcluirSemNf, impedimentoReabrir, origemDoPedido, pedidoEditavel, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras,
+  RECEBIMENTO_DESFEITO, impedimentoConcluirSemNf, impedimentoReabrir, origemDoPedido, pedidoEditavel, pedidoSemValores, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras, veValoresDoPedido,
   type CompraDoPedidoTela, type NotaDoPedidoTela, type PedidoAcesso, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
 } from "@/lib/compras/pedido";
 
@@ -239,8 +239,12 @@ function precoDaCompra(p: PedidoCompleto, i: PedidoCompleto["itens"][number]): n
   return doRec ? Number(doRec.valorUnitario) : i.valorEstimado == null ? null : Number(i.valorEstimado);
 }
 
-/** O pedido como a tela usa (datas em texto, decimais em número) e o que este usuário pode fazer nele */
+/** O pedido como a tela usa (datas em texto, decimais em número) e o que este usuário pode fazer nele; sem os valores para quem não os vê */
 export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso = p): PedidoTela {
+  const tela = telaCompleta(p, u, acesso);
+  return veValoresDoPedido(u, acesso) ? tela : pedidoSemValores(tela);
+}
+function telaCompleta(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso): PedidoTela {
   const recebido = new Map<string, number>();
   const notas = new Map<string, NotaDoPedidoTela>();
   for (const v of p.vinculos) {

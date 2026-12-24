@@ -4,6 +4,7 @@
  */
 import { PDFDocument, type PDFImage } from "pdf-lib";
 import { C, MARGEM, type Desenho } from "@/lib/pdf/desenho";
+import type { AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type DocumentoPadrao } from "@/lib/pdf/timbre";
 import { empresaDoPdf, type empresaDaObra } from "@/lib/projetos/cabecalho-documento";
 
@@ -15,12 +16,12 @@ export interface ObraDoPdf { numero: string; titulo: string; cliente: string; cp
 /** Abre o documento da obra: o timbre (com o número da obra e a situação) e o quadro com a obra e o cliente */
 export async function abrirPdfDaObra(o: {
   empresa: ReturnType<typeof empresaDaObra>; obra: ObraDoPdf; nome: string; titulo?: string; emitidoEm: string; paisagem?: boolean;
-  direita: readonly (readonly [string, string])[]; campos?: { rotulo: string; valor: string }[];
+  direita: readonly (readonly [string, string])[]; campos?: { rotulo: string; valor: string }[]; ajustes: AjustesFolhas;
 }): Promise<{ doc: PDFDocument; padrao: DocumentoPadrao; d: Desenho }> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${o.obra.numero} — ${o.nome}`); doc.setAuthor(o.empresa.nome); doc.setSubject(o.nome);
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
-  const padrao = await documentoPadrao(doc, empresaDoPdf(o.empresa), `${o.nome} da obra ${o.obra.numero}`, dataBR(o.emitidoEm)), { d } = padrao;
+  const padrao = await documentoPadrao(doc, empresaDoPdf(o.empresa), `${o.nome} da obra ${o.obra.numero}`, dataBR(o.emitidoEm), o.ajustes), { d } = padrao;
   d.novaPagina(!!o.paisagem);
   timbre(padrao, o.titulo ?? o.nome, { rotulo: "Obra Nº", numero: o.obra.numero, linhas: o.direita });
   d.campos([
@@ -56,5 +57,5 @@ export function assinaturaDoCliente(d: Desenho, titulo: string, texto: string | 
   d.reta(MARGEM, d.y, MARGEM + 240, d.y, C.texto, 0.75);
   d.y += 5;
   for (const l of d.linhasDePartes([assinante?.nome, assinante?.documento].filter(Boolean).join(" · "), 240, 8.25)) { d.escrever(l, MARGEM, d.y, { tamanho: 8.25, cor: C.apoio }); d.y += 11; }
-  d.y += 6;
+  d.espaco(6);
 }
