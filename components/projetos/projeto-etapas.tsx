@@ -3,7 +3,7 @@
 import { nomeComSituacao, paraEscolher } from "@/lib/cadastros/manter";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, BookCopy, ChevronDown, Layers, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, BookCopy, ChevronDown, CopyPlus, Layers, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
@@ -24,6 +24,7 @@ import {
   somaDosPesos, textoPercentual, type Frequencia,
 } from "@/lib/projetos/regras";
 import type { EtapaTela, ModeloTela, OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
+import { RepetirEtapa } from "@/components/projetos/repetir-etapa";
 import { BarraAvanco } from "@/components/projetos/barra-avanco";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -34,6 +35,7 @@ const numTexto = (v: number | null) => (v === null ? "" : String(v).replace(".",
 export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: ProjetoTela; opcoes: OpcoesProjeto; podeEditar: boolean }) {
   const router = useRouter();
   const [editando, setEditando] = useState<EtapaTela | "nova" | null>(null);
+  const [repetindo, setRepetindo] = useState<EtapaTela | null>(null);
   const [aplicando, setAplicando] = useState(false);
   const [salvandoModelo, setSalvandoModelo] = useState(false);
   const [movendo, setMovendo] = useState(false);
@@ -114,6 +116,7 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
                 <div className="col-start-2 sm:col-start-auto flex items-center gap-0.5 -ml-1.5 sm:ml-0">
                   <button type="button" onClick={() => mover(i, -1)} disabled={movendo || i === 0} aria-label={`Subir ${e.nome}`} title="Subir" className="p-2 sm:p-1.5 rounded-md text-ink-muted hover:bg-surface-alt disabled:opacity-30" data-subir><ArrowUp className="w-4 h-4" aria-hidden /></button>
                   <button type="button" onClick={() => mover(i, 1)} disabled={movendo || i === etapas.length - 1} aria-label={`Descer ${e.nome}`} title="Descer" className="p-2 sm:p-1.5 rounded-md text-ink-muted hover:bg-surface-alt disabled:opacity-30" data-descer><ArrowDown className="w-4 h-4" aria-hidden /></button>
+                  <button type="button" onClick={() => setRepetindo(e)} aria-label={`Repetir ${e.nome} por andar`} title="Repetir por andar" className="p-2 sm:p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt" data-repetir-etapa-abrir><CopyPlus className="w-4 h-4" aria-hidden /></button>
                   <button type="button" onClick={() => setEditando(e)} aria-label={`Editar ${e.nome}`} title="Editar" className="p-2 sm:p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt" data-editar-etapa><Pencil className="w-4 h-4" aria-hidden /></button>
                   <button type="button" onClick={() => excluir(e)} aria-label={`Excluir ${e.nome}`} title="Excluir" className="p-2 sm:p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-surface-alt" data-excluir-etapa><Trash2 className="w-4 h-4" aria-hidden /></button>
                 </div>
@@ -124,6 +127,7 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
       )}
 
       {podeEditar && <EtapaGaveta projetoId={projeto.id} etapa={editando} opcoes={opcoes} onFechar={() => setEditando(null)} />}
+      {repetindo && <RepetirEtapa projeto={projeto} etapa={repetindo} onFechar={() => setRepetindo(null)} />}
       {aplicando && <AplicarModelo projeto={projeto} onFechar={() => setAplicando(false)} />}
       {salvandoModelo && <SalvarModelo projetoId={projeto.id} onFechar={() => setSalvandoModelo(false)} />}
     </div>
