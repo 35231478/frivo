@@ -23,7 +23,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   }
   // A conferência das faturas no Asaas (só com a chave) e os avisos do fim do teste por e-mail (7, 3 e 1 dia)
-  return responderRotina("assinaturas", async () => ({
-    ...(await conferirAssinaturas()), ...(await conferirNotas()), ...(await avisarFimDoTeste()), ...(await avisarFimDoDesconto()), ...(await reajustesDoDia()),
-  }));
+  return responderRotina("assinaturas", async () => {
+    const conferidas = await conferirAssinaturas();
+    // Asaas fora do ar: as notas ficam para amanhã, e os avisos por e-mail saem no dia certo
+    const notas = conferidas.foraDoAr ? {} : await conferirNotas();
+    return { ...conferidas, ...notas, ...(await avisarFimDoTeste()), ...(await avisarFimDoDesconto()), ...(await reajustesDoDia()) };
+  });
 }
