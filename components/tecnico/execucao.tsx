@@ -54,7 +54,7 @@ import { ModalNaoAtendido, TelaEquipamento } from "@/components/tecnico/equipame
 import { FaixaDesfazer, LinhaArrastavel, useDesvincular } from "@/components/tecnico/desvincular";
 import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
-import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, mexido, naoAtendido, podeEditarLegenda, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, mexido, naoAtendido, podeEditarLegenda, primeiroAoChegar, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { podeMexerNaTela, textoLancadoPor, ultimoToqueNoAparelho } from "@/lib/tecnico/autoria";
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
@@ -183,7 +183,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos, agoraMs(), retrato?.cartao.dia ?? null);
   useEffect(() => {
     if (!primeiro || !tela || !pronta) return;
-    const id = proximoEquipamento(tela, null);
+    const id = primeiroAoChegar(tela);
     irPara({ ver: "os", a: atividadeId }, true);
     if (id) irPara({ ver: "os", a: atividadeId, e: id });
   }, [primeiro, pronta]); // eslint-disable-line react-hooks/exhaustive-deps

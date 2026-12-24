@@ -249,6 +249,24 @@ Passo a passo, defeitos graves e decisões: `docs/app-tecnico/primeira-vez.md`. 
 | Resumo do relatório desatualizado | a conferir (reabrir e concluir de novo) |
 | Lista cortada depois de concluir | a conferir |
 
+## Uma semana de rua (24/12)
+
+Cinco serviços diferentes, de segunda à madrugada de sábado, e as condições ruins do celular. Tabelas e o que não mudou:
+`docs/app-tecnico/uma-semana.md`. Prints: `docs/varredura/prints/app-tecnico/uma-semana/`. Teste no aparelho de verdade:
+`docs/app-tecnico/roteiro-de-teste.md`.
+
+| Tela | Botão / ação | Resultado | Nota |
+| --- | --- | --- | --- |
+| Dupla | trabalho do colega sem sinal, com a OS já concluída | corrigido | 10 das 16 respostas voltavam recusadas; agora entram, com linha no histórico |
+| Formulários | app fechado pelo sistema no meio | corrigido | serviço extra, pausa, nova OS, despesa, equipamento e materiais voltam preenchidos |
+| Meu dia, OS | celular com a data errada | corrigido | "Cheguei" sumia; o dia segue o relógio do escritório |
+| OS | versão nova publicada, celular cheio | corrigido | dizia "ainda não está no celular" com sinal; agora abre de novo sozinho |
+| Meu dia | app aberto de manhã sem sinal | corrigido | mostrava o serviço de ontem |
+| Meu dia | serviço que vira a noite | corrigido | concluído à 1h41, sumia do "Hoje" |
+| Retorno | "Cheguei" | corrigido | abria outro equipamento, não o que ficou pela metade |
+| Concluir | resumo com dois equipamentos no mesmo local | corrigido | "não atendido: Central de água gelada" não dizia qual |
+| Sincronização | sinal que cai no envio, 195 fotos, dois celulares, bateria, memória cheia | ok | nada faltou nem entrou em dobro |
+
 ## Conferência no escritório (OS-1285, como administradora)
 
 | O que o técnico gravou | Onde aparece | Resultado |
