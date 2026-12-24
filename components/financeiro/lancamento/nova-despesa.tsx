@@ -55,7 +55,7 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
     fetch(`/api/projetos${incluir ? `?incluir=${encodeURIComponent(incluir)}` : ""}`).then((r) => r.json()).then((d) => setObras(Array.isArray(d) ? d : [])).catch(() => {});
   }, [incluir]);
   return (
-    <div className="max-w-md">
+    <div className="lg:max-w-[25%]">
       <FormField label="Obra" name="projetoId">
         <Select value={valor} onChange={(e) => onChange(e.target.value)} data-campo-obra-conta>
           <option value="">Sem obra</option>

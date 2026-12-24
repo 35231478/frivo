@@ -611,7 +611,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
       hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={cn(className, destaque("contraparte").className)}>
       {tipo === "receita"
-        ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} initialLabel={comDocumento ? documento?.rotuloContraparte : undefined} />
+        ? <ClienteCombobox placeholder="" value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} initialLabel={comDocumento ? documento?.rotuloContraparte : undefined} />
         // Cadastro único, fase 2: o campo único busca em todos os cadastros; quem é só Cliente ganha a etiqueta
         // Fornecedor ao salvar (o aviso aparece ao escolher). Os colaboradores ficam num grupo no fim
         : <CampoCadastro papel="fornecedor" value={f.contraparteId} placeholder="" disabled={!!edicao?.contraparteTravada}
