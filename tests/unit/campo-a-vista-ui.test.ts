@@ -2,7 +2,12 @@
 /** Tablet (24/12): o campo tocado não fica atrás do teclado nem do rodapé preso da janela (components/ui/campo-a-vista) */
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deixarCampoAVista } from "@/components/ui/campo-a-vista";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { deixarCampoAVista, useCampoAVista } from "@/components/ui/campo-a-vista";
+
+(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+const montar = async (e: React.ReactElement) => { const d = document.body.appendChild(document.createElement("div")), r = createRoot(d); await act(async () => r.render(e)); return { sair: () => act(async () => r.unmount()) }; };
 
 let topoDoCampo = 600, rolaAte = 900;
 const rola = () => document.getElementById("rola")!;
@@ -17,7 +22,7 @@ beforeEach(() => {
   document.elementFromPoint = () => null;
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-const teclado = (altura: number) => vi.stubGlobal("visualViewport", { offsetTop: 0, height: altura });
+const teclado = (altura: number) => vi.stubGlobal("visualViewport", { offsetTop: 0, height: altura, addEventListener() {}, removeEventListener() {} });
 
 describe("o campo em foco à vista", () => {
   it("sobe acima do teclado", () => {
@@ -41,5 +46,21 @@ describe("o campo em foco à vista", () => {
   it("vale em todas as telas do escritório, só no toque", () => {
     expect(readFileSync("components/layout/mobile-shell.tsx", "utf8")).toContain("useCampoAVista();");
     expect(readFileSync("components/ui/campo-a-vista.ts", "utf8")).toContain('matchMedia?.("(pointer: coarse)").matches');
+  });
+  it("a tela cheia abre no topo: o foco inicial não rola; o toque da pessoa no mesmo campo rola", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    topoDoCampo = 600; teclado(500);
+    const { sair } = await montar(createElement(() => { useCampoAVista(); return null; }));
+    const campo = document.getElementById("campo") as HTMLInputElement;
+    // A tela cheia foca a própria tela e logo depois o primeiro campo, com a marca
+    document.getElementById("rola")!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    campo.setAttribute("data-foco-inicial", ""); campo.focus(); campo.removeAttribute("data-foco-inicial");
+    vi.advanceTimersByTime(500);
+    expect(rola().scrollTop).toBe(0);
+    campo.blur(); campo.focus();
+    vi.advanceTimersByTime(500);
+    expect(rola().scrollTop).toBe(600 + 40 + 12 - 500);
+    await sair(); vi.useRealTimers();
   });
 });
