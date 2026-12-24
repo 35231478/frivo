@@ -43,7 +43,7 @@ export function PedirFotosVeiculo({ veiculoId, className = "mb-4" }: { veiculoId
     try {
       const r = await fetch(url, { method: metodo, headers: { "Content-Type": "application/json" }, ...(metodo === "POST" && { body: "{}" }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível agora. Tente de novo.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? metodo === "POST" ? "Não foi possível pedir as fotos. Tente de novo." : "Não foi possível cancelar o pedido. Tente de novo.", "erro"); return; }
       toast(metodo === "POST" ? "Pedido enviado ao app do responsável." : "Pedido de fotos cancelado.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally {
       setGravando(false);

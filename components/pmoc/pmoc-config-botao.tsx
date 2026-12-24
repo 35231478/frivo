@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { DIAS_AVISO_MAX, DIAS_AVISO_MIN } from "@/lib/pmoc-avisos";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Configurações do PMOC desta empresa: com quantos dias de antecedência avisar do vencimento e o
@@ -37,18 +38,19 @@ export function PmocConfigModal({ aberto, onFechar }: { aberto: boolean; onFecha
   const [texto, setTexto] = useState("");
   const [textoDoSistema, setTextoDoSistema] = useState("");
   const [carregando, setCarregando] = useState(false);
+  const [falhou, setFalhou] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
   useEffect(() => { if (aberto) void carregar(); }, [aberto]);
   async function carregar() {
-    setErro(""); setCarregando(true);
+    setErro(""); setFalhou(null); setCarregando(true);
     try {
       const res = await fetch("/api/pmocs/configuracao");
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível carregar."); return; }
+      if (!res.ok) { setFalhou(d.erro ?? ""); return; }
       setDias(String(d.diasAviso)); setDiasLaudo(String(d.diasAvisoLaudo ?? 30)); setTextoDoSistema(d.textoDoSistema ?? ""); setTexto(d.textoPadrao ?? d.textoDoSistema ?? "");
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
+    } catch { setFalhou("Sem conexão"); } finally { setCarregando(false); }
   }
   async function salvar() {
     setErro(""); setSalvando(true);
@@ -67,7 +69,7 @@ export function PmocConfigModal({ aberto, onFechar }: { aberto: boolean; onFecha
 
   return (
       <Modal aberto={aberto} onFechar={onFechar} titulo="Configurações do PMOC" tamanho="lg">
-        <fieldset disabled={carregando} className="space-y-4" data-form-config-pmoc>
+        {falhou !== null ? <ErroAoCarregar oque="as configurações" motivo={falhou} onTentar={() => void carregar()} /> : <fieldset disabled={carregando} className="space-y-4" data-form-config-pmoc>
           <FormField label="Avisar quantos dias antes da expiração" required hint={`De ${DIAS_AVISO_MIN} a ${DIAS_AVISO_MAX} dias`}
             dica="A partir desse prazo o plano aparece no sino e no dashboard como perto de expirar.">
             <Input aria-label="Dias de antecedência do aviso" type="number" inputMode="numeric" min={DIAS_AVISO_MIN} max={DIAS_AVISO_MAX} step={1}
@@ -90,7 +92,7 @@ export function PmocConfigModal({ aberto, onFechar }: { aberto: boolean; onFecha
             <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
             <Button type="button" loading={salvando} onClick={salvar} data-salvar-config>Salvar</Button>
           </div>
-        </fieldset>
+        </fieldset>}
       </Modal>
   );
 }

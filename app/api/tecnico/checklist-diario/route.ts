@@ -16,12 +16,12 @@ const SEM_CACHE = { "Cache-Control": "private, no-store" };
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ ok: false, erro: "Não autorizado" }, { status: 401, headers: SEM_CACHE });
+  if (!session?.user) return NextResponse.json({ ok: false, erro: "Sessão encerrada. Entre de novo." }, { status: 401, headers: SEM_CACHE });
   const u = session.user;
   if (!(await temModulo(u.empresaId, "veiculos"))) return NextResponse.json({ ok: true, acao: "ignorado", registro: null }, { headers: SEM_CACHE });
-  if (!pode(u.permissoes, "veiculos", "checklist", u.role)) return NextResponse.json({ ok: false, erro: "Sem permissão para o checklist de veículo." }, { status: 403, headers: SEM_CACHE });
+  if (!pode(u.permissoes, "veiculos", "checklist", u.role)) return NextResponse.json({ ok: false, erro: "Sem permissão para o checklist de veículo. Fale com o administrador." }, { status: 403, headers: SEM_CACHE });
   const parsed = envioDiarioSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ ok: false, erro: parsed.error.issues[0]?.message ?? "Checklist inválido." }, { status: 400, headers: SEM_CACHE });
+  if (!parsed.success) return NextResponse.json({ ok: false, erro: parsed.error.issues[0]?.message ?? "Checklist inválido. Atualize a página e tente de novo." }, { status: 400, headers: SEM_CACHE });
   const tecnico = await tecnicoDaSessao(session);
   if (!tecnico) return NextResponse.json({ ok: false, erro: "Seu usuário não está ligado a um colaborador." }, { status: 400, headers: SEM_CACHE });
   try {

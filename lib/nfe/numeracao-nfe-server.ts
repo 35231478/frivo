@@ -23,7 +23,7 @@ export type ReservaNumero = { ok: true; serie: number; numero: number; ambiente:
  */
 export async function reservarNumeroNfe(empresaId: string, serieId: string, db: Cliente = prisma): Promise<ReservaNumero> {
   const s = await db.nfeSerie.findFirst({ where: { id: serieId, empresaId }, select: { ativo: true, ambiente: true } });
-  if (!s) return { ok: false, status: 404, erro: "Série não encontrada." };
+  if (!s) return { ok: false, status: 404, erro: "Série não encontrada. Atualize a página." };
   const pode = serieNumera(s);
   if (!pode.ok) return { ok: false, status: 422, erro: pode.motivo };
   const linhas = await db.$queryRaw<{ serie: number; numero: number; ambiente: string }[]>`

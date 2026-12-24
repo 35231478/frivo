@@ -28,7 +28,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   return responderLicitacao(async () => {
     const [documentos, contratos, obras] = await Promise.all([veDocumentos(u), veContratos(u), veObras(u)]);
     const f = await fichaDaLicitacao(u.empresaId, id, { documentos });
-    if (!f) throw new ErroLicitacao("Licitação não encontrada.", 404);
+    if (!f) throw new ErroLicitacao("Licitação não encontrada. Atualize a página.", 404);
     // sem Contratos (ou Obras), o número do contrato (ou da obra) não aparece
     return { ...f, contrato: contratos ? f.contrato : null, obra: obras ? f.obra : null, veContratos: contratos, veObras: obras, veDocumentos: documentos };
   });
@@ -36,7 +36,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 
 const idDe = (b: Record<string, unknown>, k = "alvoId") => {
   const v = b[k];
-  if (typeof v !== "string" || !v) throw new ErroLicitacao("Dados inválidos.", 400);
+  if (typeof v !== "string" || !v) throw new ErroLicitacao("Dados inválidos. Confira os campos e tente de novo.", 400);
   return v;
 };
 function validar<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, v: unknown): T {
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { empresaId } = u;
   const { id } = await params;
   const b = await req.json().catch(() => null);
-  if (!b || typeof b !== "object" || typeof b.acao !== "string") return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!b || typeof b !== "object" || typeof b.acao !== "string") return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   return responderLicitacao(async () => {
     switch (b.acao) {
       case "item.criar": return criarItem(empresaId, u.id, id, validar(itemSchema, b));
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       case "achado.descartar": await descartarAchado(empresaId, u.id, id, idDe(b)); break;
       case "achado.desfazer": await desfazerAchado(empresaId, id, idDe(b)); break;
       case "achado.aceitarGrupo": {
-        if (!(TIPOS_ACHADO as readonly string[]).includes(b.tipo)) throw new ErroLicitacao("Dados inválidos.", 400);
+        if (!(TIPOS_ACHADO as readonly string[]).includes(b.tipo)) throw new ErroLicitacao("Dados inválidos. Confira os campos e tente de novo.", 400);
         return aceitarGrupo(empresaId, u.id, id, b.tipo as TipoAchado);
       }
       case "ata": await salvarAta(empresaId, u.id, id, validar(ataSchema, b)); break;
@@ -90,13 +90,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       case "pedido.excluir": await excluirPedido(empresaId, u.id, id, idDe(b)); break;
       case "cliente": await vincularCliente(empresaId, id, typeof b.clienteId === "string" && b.clienteId ? b.clienteId : null); break;
       case "contrato":
-        if (!(await veContratos(u))) throw new ErroLicitacao("Sem permissão para ver contratos.", 403);
+        if (!(await veContratos(u))) throw new ErroLicitacao("Sem permissão para ver contratos. Fale com o administrador.", 403);
         await vincularContrato(empresaId, id, typeof b.contratoId === "string" && b.contratoId ? b.contratoId : null); break;
       case "obra":
         if (!(await veObras(u))) throw new ErroLicitacao("Sem permissão para ver obras.", 403);
         await vincularObra(empresaId, id, typeof b.projetoId === "string" && b.projetoId ? b.projetoId : null); break;
       case "resumo": await salvarResumo(empresaId, id, validar(textoOpcional, b.resumo)); break;
-      default: throw new ErroLicitacao("Ação inválida.", 400);
+      default: throw new ErroLicitacao("Ação inválida. Atualize a página e tente de novo.", 400);
     }
     return { ok: true };
   });

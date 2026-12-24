@@ -155,7 +155,7 @@ export function BotaoLerDocumento<T = LeituraCompleta>({
     try {
       const r = await fetch(rota, { method: "POST", body: corpo });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento."); return; }
+      if (!r.ok) { setErro(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento. Tente de novo."); return; }
       setLinha(""); setColando(false); setAberto(false);
       onLido(d as T, arquivo);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setLendo(false); }

@@ -204,7 +204,7 @@ describe("a lista", () => {
     url.sp = "busca=zzz";
     await lista([]);
     expect(txt($("[data-barra-contagem]"))).toBe("0 registros selecionados");
-    expect(txt($("[data-tabela-vazia]"))).toContain("Nenhum resultado encontrado");
+    expect(txt($("[data-tabela-vazia]"))).toContain("Nenhum resultado para “zzz”.");
     await clicar($("[data-tabela-vazia] [data-procurar-em-todos]"));
     expect(nav.replace.mock.calls[0][0]).toContain("status=TODOS");
     expect(nav.replace.mock.calls[0][0]).toContain("busca=zzz");

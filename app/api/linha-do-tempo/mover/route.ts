@@ -39,12 +39,12 @@ export async function POST(req: NextRequest) {
   const usuarioId = session.user!.id!;
 
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { atividadeId, de, para, hora, confirmarConflito } = lido.data;
   const dia = lerDia(lido.data.dia);
   const [hh, mm] = hora.split(":").map(Number);
-  if (!dia) return NextResponse.json({ erro: "Data inválida." }, { status: 400 });
-  if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida." }, { status: 400 });
+  if (!dia) return NextResponse.json({ erro: "Data inválida. Confira o campo." }, { status: 400 });
+  if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida. Use o formato 00:00." }, { status: 400 });
   if (!para) return NextResponse.json({ erro: MSG_SEM_TECNICO }, { status: 400 });
 
   const r = await moverAtividade({ empresaId, usuarioId }, { atividadeId, dia, hora, troca: { de, para }, confirmarConflito, conferirTela: true, origem: "na Linha do tempo" });

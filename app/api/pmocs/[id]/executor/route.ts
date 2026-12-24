@@ -13,6 +13,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const q = req.nextUrl.searchParams;
   const para = { tecnicoId: q.get("tecnicoId") || null, equipeId: q.get("tecnicoId") ? null : q.get("equipeId") || null };
   const n = await contarParaOExecutor(id, guard.session.user!.empresaId, q.get("item") || null, para);
-  if (n === null) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (n === null) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ n });
 }

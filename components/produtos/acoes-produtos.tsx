@@ -16,6 +16,7 @@ import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { arred2, margemSobreVenda, precoPorMargem } from "@/lib/estoque/preco";
 import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO, ROTA_ETIQUETAS } from "@/lib/produtos/etiqueta";
 import { ARREDONDAMENTOS, LABEL_ARREDONDAMENTO, type Arredondamento, type TipoReajuste } from "@/lib/produtos/reajuste";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
@@ -89,7 +90,7 @@ export function ReajustePrecoDoLote({ ids, onFechar, limpar, recarregar }: { ids
       const r = await fetch("/api/produtos/reajustes-preco", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, ...conta, previa: true }) }).catch(() => null);
       const d = await r?.json().catch(() => null);
       if (!vivo) return;
-      if (!r?.ok) { setErro(d?.erro ?? "Não foi possível calcular os preços."); return; }
+      if (!r?.ok) { setErro(d?.erro ?? "Não foi possível calcular os preços. Tente de novo."); return; }
       setPrevia(d);
     }, previa ? 350 : 0);
     return () => { vivo = false; clearTimeout(t); };
@@ -115,7 +116,7 @@ export function ReajustePrecoDoLote({ ids, onFechar, limpar, recarregar }: { ids
     try {
       const r = await fetch("/api/produtos/reajustes-preco", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, ...conta, ...(Object.keys(precos).length && { precos }), motivo }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível atualizar os preços."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível atualizar os preços. Tente de novo."); return; }
       setFeito({ id: d.reajusteId, n: d.mudam.length });
       recarregar();
     } catch { setErro("Sem conexão: nada foi alterado. Tente de novo."); } finally { setOcupado(false); }
@@ -232,7 +233,7 @@ export function ReajustePrecoDoLote({ ids, onFechar, limpar, recarregar }: { ids
 async function desfazerReajuste(id: string): Promise<string | null> {
   const r = await fetch(`/api/produtos/reajustes-preco/${id}/desfazer`, { method: "POST" }).catch(() => null);
   const d = await r?.json().catch(() => null);
-  if (!r?.ok) { toast(d?.erro ?? "Não foi possível desfazer.", "erro"); return null; }
+  if (!r?.ok) { toast(d?.erro ?? "Não foi possível desfazer. Tente de novo.", "erro"); return null; }
   const base = `Reajuste desfeito: ${d.voltaram} ${d.voltaram === 1 ? "preço voltou" : "preços voltaram"}.`;
   return d.mantidos ? `${base} ${d.mantidos} ${d.mantidos === 1 ? "ficou" : "ficaram"} como está (mudou depois do reajuste).` : base;
 }
@@ -250,7 +251,7 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
     setErro("");
     const r = await fetch("/api/produtos/reajustes-preco", { cache: "no-store" }).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!r?.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os reajustes."); return; }
+    if (!r?.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os reajustes. Tente de novo."); return; }
     setLista(d);
   }
   useEffect(() => { if (aberto) void carregar(); }, [aberto]);
@@ -274,9 +275,9 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
       </button>
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Reajustes de preço" tamanho="lg">
         <div data-lista-reajustes>
-          {erro && <p className="text-sm text-atrasado">{erro}</p>}
+          {erro && (lista ? <p role="alert" className="text-sm text-atrasado-texto">{erro}</p> : <ErroAoCarregar compacto oque="os reajustes" motivo={erro} onTentar={() => void carregar()} />)}
           {!erro && !lista && <p className="text-sm text-ink-muted">Carregando…</p>}
-          {lista && !lista.length && <p className="text-sm text-ink-muted">Nenhum reajuste ainda. Atualizar preço de venda fica em Ações em lote.</p>}
+          {lista && !lista.length && <PrimeiraVez compacto frase="Nenhum reajuste feito." texto="Atualizar preço de venda fica em Ações em lote, na lista." />}
           {lista && lista.length > 0 && (
             <ul className="divide-y divide-surface-linha">
               {lista.map((r) => (

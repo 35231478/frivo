@@ -21,8 +21,8 @@ import {
 } from "@/lib/anotacoes/regras";
 import type { Quem } from "@/lib/anotacoes/servidor";
 
-export const MSG_ANOTACAO_NAO_ENCONTRADA = "Anotação não encontrada.";
-export const MSG_IMAGEM_NAO_ENCONTRADA = "Imagem não encontrada.";
+export const MSG_ANOTACAO_NAO_ENCONTRADA = "Anotação não encontrada. Atualize a página.";
+export const MSG_IMAGEM_NAO_ENCONTRADA = "Imagem não encontrada. Atualize a página.";
 
 /** O que a tela recebe de cada imagem: nunca o conteúdo (a imagem vem pela rota própria). */
 export const SELECT_IMAGEM = { id: true, nome: true, largura: true, altura: true } as const;

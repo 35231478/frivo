@@ -156,7 +156,7 @@ describe("Painel Desempenho", () => {
 
   it("módulo ainda não configurado: explica e leva à configuração só quem pode configurar", async () => {
     await abrir(TUDO, { ativo: false });
-    expect(texto($("[data-desempenho-inativo]"))).toContain("O Desempenho ainda não foi configurado.");
+    expect(texto($("[data-desempenho-inativo]"))).toContain("Desempenho não configurado.Defina grupos do ranking, pesos, faixas e participantes. A medição começa no mês da configuração. Configurar");
     expect($("[data-ir-configurar]")?.getAttribute("href")).toBe("/desempenho/configuracao");
     expect($("[data-ranking]")).toBeNull();
     act(() => root.unmount()); caixa.remove();
@@ -334,7 +334,7 @@ describe("Lista 'A revisar'", () => {
     await clicar("[data-salvar-reclamacao]");
     expect(enviados("POST")[0].corpo).toMatchObject({ tecnicoId: "t3", descricao: "Cliente ligou: o aparelho voltou a pingar", osNumero: "OS-77" });
     expect(enviados("POST")[0].corpo.data).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(texto($("[data-erro-reclamacao]"))).toContain("OS não encontrada");
+    expect(texto($("[data-erro-reclamacao]"))).toContain("OS não encontrada. Confira o número ou deixe em branco.");
     await digitar("[data-campo-os]", "");
     responder("POST /api/desempenho/penalidades", {}, 201);
     await clicar("[data-salvar-reclamacao]");
@@ -358,7 +358,7 @@ describe("Lista 'A revisar'", () => {
     responder("GET /api/desempenho/penalidades", lista([], { ativo: false }));
     await escolher("[data-filtro-situacao]", "");
     expect(enviados("GET").map((p) => p.url)).toEqual(["/api/desempenho/penalidades?situacao=A_REVISAR", "/api/desempenho/penalidades?situacao=CONTA", "/api/desempenho/penalidades"]);
-    expect(texto($("[data-lista-vazia]"))).toContain("ainda não foi configurado");
+    expect(texto($("[data-lista-vazia]"))).toContain("Desempenho não configurado nesta empresa.A configuração fica em Desempenho › Configuração.");
     expect($("[data-nova-reclamacao]")).toBeNull();
   });
 });
@@ -384,7 +384,7 @@ describe("Premiação do mês", () => {
 
   it("cadastrar: título obrigatório; manda o mês da tela, o perfil que disputa e a imagem já reduzida", async () => {
     await abrir(TUDO, []);
-    expect(texto($("[data-sem-premiacao]"))).toBe("Nenhuma premiação cadastrada para novembro de 2026.");
+    expect(texto($("[data-sem-premiacao]"))).toBe("Nenhuma premiação cadastrada para novembro de 2026. Nova premiação");
     await clicar("[data-nova-premiacao]");
     expect(texto($("[data-premiacao-mes]"))).toBe("Premiação de novembro de 2026.");
     await clicar("[data-salvar-premiacao]");
@@ -670,7 +670,7 @@ describe("Modo TV", () => {
 
   it("ninguém no ranking ainda: mensagem no lugar das colunas", async () => {
     await abrir(tv({ grupos: [], premiacoes: [] }));
-    expect(texto($("[data-tv-vazio]"))).toBe("Nenhum colaborador no ranking ainda.");
+    expect(texto($("[data-tv-vazio]"))).toBe("Nenhum colaborador no ranking.");
     expect($("[data-premio-em-disputa]")).toBeNull();
   });
 });
