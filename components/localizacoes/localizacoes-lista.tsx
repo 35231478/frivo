@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FileSpreadsheet, QrCode } from "lucide-react";
+import { FileSpreadsheet, Pencil, QrCode } from "lucide-react";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
@@ -15,9 +15,11 @@ import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import type { LinhaLocalizacao, OpcoesLocalizacoes } from "@/lib/localizacoes/lista-server";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { AvatarCliente } from "@/components/ui/avatar-cliente";
 
 const hrefLocal = (l: LinhaLocalizacao) => `/localizacoes/${l.id}`;
 
+/** `novo`: quem edita Clientes; vale também para o lápis da linha */
 interface Permissoes { exportar: boolean; etiquetas: boolean; novo: boolean }
 
 function Topo({ total, opcoes, pode }: { total: number; opcoes: OpcoesLocalizacoes; pode: Permissoes }) {
@@ -93,7 +95,7 @@ export function LocalizacoesLista({ linhas, opcoes, total, pagina, porPagina, q,
                     </li>
                   ))}
                 </ul>
-                <TabelaProUrl tela="localizacoes" padrao="nome" atributos={{ "data-tabela-localizacoes": true }}
+                <TabelaProUrl tela="localizacoes" padrao="criadoEm" dirPadrao="desc" atributos={{ "data-tabela-localizacoes": true }}
                   colunas={[
                     { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" },
                     { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 200 },
@@ -105,6 +107,7 @@ export function LocalizacoesLista({ linhas, opcoes, total, pagina, porPagina, q,
                     { id: "contato", titulo: "Contato", oculta: true, largura: 160, classe: "truncate" },
                     { id: "telefone", titulo: "Telefone", oculta: true, largura: 150 },
                     { id: "equipamentos", titulo: "Equipamentos", oculta: true, largura: 130, alinhar: "centro", ordenar: "equipamentos" },
+                    ...(pode.novo ? [{ id: "acoes", titulo: "Editar", fixa: true, grudada: true, largura: 64, alinhar: "direita" as const, classe: "py-0.5" }] : []),
                   ]}
                   linhas={linhas.map((l) => ({
                     id: l.id, href: hrefLocal(l), classe: l.ativo ? undefined : "opacity-60", atributos: { "data-localizacao": l.id },
@@ -119,7 +122,17 @@ export function LocalizacoesLista({ linhas, opcoes, total, pagina, porPagina, q,
                           {!l.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                         </span>
                       ),
-                      cliente: <Link prefetch={false} href={`/clientes/${l.clienteId}`} className={cn(PLANILHA.apagado, "block truncate hover:text-primary-600")}>{l.cliente}</Link>,
+                      cliente: (
+                        <Link prefetch={false} href={`/clientes/${l.clienteId}`} className={cn(PLANILHA.apagado, "flex items-center gap-2 min-w-0 hover:text-primary-600")}>
+                          <AvatarCliente nome={l.cliente} logoUrl={l.clienteLogo} size={24} /><span className="truncate">{l.cliente}</span>
+                        </Link>
+                      ),
+                      acoes: (
+                        <Link prefetch={false} href={hrefLocal(l)} aria-label={`Editar ${l.nome}`} title="Editar a localização" data-editar-local={l.id}
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-primary-200 text-primary-700 hover:bg-primary-50">
+                          <Pencil className="w-3.5 h-3.5" aria-hidden />
+                        </Link>
+                      ),
                       endereco: l.endereco ? <span className={PLANILHA.apagado}>{l.endereco}</span> : <Traco />,
                       cidade: l.cidade ? <span className={PLANILHA.apagado}>{l.cidade}</span> : <Traco />,
                       contato: l.contato ? <span className={PLANILHA.apagado}>{l.contato}</span> : <Traco />,
