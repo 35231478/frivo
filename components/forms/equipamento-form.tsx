@@ -673,7 +673,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           {/* ABA 1 — Identificação */}
           {aba === "identificacao" && (
             <div className="space-y-5">
-              <GaleriaImagens fotos={fotos} onChange={setFotos} srcDe={srcFoto} />
+              {/* Como no Field: a foto pequena, e os campos já na primeira tela */}
+              <div className="max-w-60" data-foto-equipamento><GaleriaImagens fotos={fotos} onChange={setFotos} srcDe={srcFoto} /></div>
               <FormGrid>
                 <FormField label="Nome do equipamento" dica="Apelido ou identificação interna. Opcional.">
                   <Input value={form.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex: Split Sala de Reuniões" />
