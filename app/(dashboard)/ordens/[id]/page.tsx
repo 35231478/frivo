@@ -1,6 +1,7 @@
 import { temModulo } from "@/lib/modulos/servidor";
 import { equipamentosForaDoPlano } from "@/lib/pmoc-fora-do-plano-server";
 import type { Metadata } from "next";
+import { podeVerDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { obraDaOs } from "@/lib/projetos/os-server";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { regraDeCobranca } from "@/lib/orcamentos/materiais";
@@ -175,7 +176,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     // Contas a receber da OS (pela medição ou pelo orçamento ligado): só para quem vê o financeiro
     veFinanceiro ? contasVinculadas(empresaId, { ordemServicoId: os.id }) : [],
     // OS no jeito do Field (parte 1): o número da aba Despesas. Só conta para quem vê a aba (a mesma permissão da rota das despesas)
-    veFinanceiro ? prisma.despesaCampo.count({ where: { empresaId, ordemServicoId: os.id } }).catch(() => null) : null,
+    podeVerDespesasCampo(u.permissoes, u.role) ? prisma.despesaCampo.count({ where: { empresaId, ordemServicoId: os.id } }).catch(() => null) : null,
     // OS igual ao Field (parte 3): o número da aba Formulários, com o escopo de quem olha (o técnico vê os das atividades dele)
     contarFormulariosDaOs(empresaId, os.id, filtroEscopo(escopoDaSessao(session))).catch(() => 0),
     // A cobrança da OS: fatura viva, nota emitida, faturamento em partes e "nada a cobrar" (uma depende da outra: em série

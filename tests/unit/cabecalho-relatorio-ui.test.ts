@@ -44,6 +44,20 @@ describe("o topo do relatório", () => {
     expect($("[data-cabecalho-relatorio] [data-exportar]")).toBeTruthy();
   });
 
+  it("24/12: a volta leva só a tela que o perfil abre (o Supervisor, sem financeiro, vai aos Relatórios do operacional)", async () => {
+    const { CabecalhoRelatorio } = await import("@/components/relatorios/cabecalho-relatorio");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const { montarPermissoes, PRESETS } = await import("@/lib/permissoes");
+    const voltas = async (permissoes: any) => {
+      await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(CabecalhoRelatorio, { id: "giro-abc", icone: null, titulo: "Giro e curva ABC" }) })); });
+      return ["[data-voltar-celular]", "[data-voltar-relatorios]"].map((s) => $(s)?.getAttribute("href") ?? null);
+    };
+    expect(await voltas(PRESETS.SUPERVISOR)).toEqual(["/relatorios", "/relatorios"]);
+    expect(await voltas(PRESETS.FINANCEIRO)).toEqual(["/financeiro/relatorios", "/financeiro/relatorios"]);
+    expect(await voltas(montarPermissoes({ estoque: ["visualizar"] }))).toEqual(["/estoque", "/estoque"]);
+    expect(await voltas(montarPermissoes({ ordens: ["visualizar"] }))).toEqual([null, null]);
+  });
+
   it("no celular, só a volta, o título e os três pontos; os três pontos mostram e recolhem os outros botões", async () => {
     const mais = $("[data-mais-do-relatorio]")!;
     const recolhido = () => $("[data-acoes-relatorio]")!.className.includes("max-md:hidden");

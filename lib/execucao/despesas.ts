@@ -8,6 +8,7 @@
  *    o mapa de categorias e as despesas de uma OS (o custo fica na OS);
  *  - sino: as pendentes.
  */
+import { MSG_DESPESA_PROPRIA } from "@/lib/despesas-campo/acesso";
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -398,6 +399,8 @@ export interface DespesaEscritorio {
   correcoesEscritorio: { em: string; detalhes: string; quem: string | null }[];
   /** Ainda dá para corrigir valor e categoria (antes de pagar, lib/execucao/corrigir-despesa) */
   podeCorrigir: boolean;
+  /** De quem está olhando, que não aprova a própria despesa (só vem quando é verdade) */
+  propria?: boolean;
   /** REEMBOLSO — a conta do reembolso (do grupo, antecipada ou avulsa) e a antecipação */
   reembolso: { id: string; numero: string; status: string; tipo: string | null; dia: string | null; dadosPendentes: boolean } | null;
   antecipacao: { em: string; motivo: string | null } | null;
@@ -418,6 +421,8 @@ export interface FiltrosDespesas {
   reembolso?: "a-pagar" | "pago";
   /** Calcula o contexto e os sinais (a tela do escritório) */
   contexto?: boolean;
+  /** Marca como `propria` as destes colaboradores */
+  naoAprovaDe?: string[];
   /** FIN-92: a página pedida (sem: as 500 mais recentes, como antes) */
   skip?: number; /** null = todas do filtro */ take?: number | null;
 }
@@ -515,7 +520,7 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
     select: {
       id: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true, decididoPorId: true, decididoEm: true, criadoEm: true,
       antecipadaEm: true, antecipacaoMotivo: true, pagamentoMeio: true, contaBancaria: { select: { nome: true } }, foto: { select: { despesaId: true } },
-      tecnico: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } }, contaPagar: { select: { id: true, numero: true, status: true } },
+      tecnicoId: true, tecnico: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } }, contaPagar: { select: { id: true, numero: true, status: true } },
       reembolsoConta: { select: { id: true, numero: true, status: true, reembolsoTipo: true, dataVencimento: true, dadosPagamentoPendentes: true, valorPago: true } },
     },
   });
@@ -540,6 +545,7 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
       podeCorrigir: !bloqueioDaCorrecao({ status: d.status, pagamento: d.pagamento, contaPagar: d.contaPagar, reembolso: r ? { status: r.status, pago: Number(r.valorPago) } : null }),
       reembolso: r ? { id: r.id, numero: r.numero, status: r.status, tipo: r.reembolsoTipo, dia: r.dataVencimento ? chaveDiaCivil(r.dataVencimento) : null, dadosPendentes: r.dadosPagamentoPendentes } : null,
       antecipacao: d.antecipadaEm ? { em: d.antecipadaEm.toISOString(), motivo: d.antecipacaoMotivo } : null,
+      ...(f.naoAprovaDe?.includes(d.tecnicoId) && { propria: true }),
       ...(contextos?.get(d.id) && { contexto: contextos.get(d.id) }),
     };
   });
@@ -585,7 +591,8 @@ async function mapaDaEmpresa(empresaId: string, db: Prisma.TransactionClient | t
  */
 export async function aprovarDespesa(
   empresaId: string, id: string, usuarioId: string,
-  op: { categoriaId?: string; antecipar?: { dia: string; motivo: string }; contaBancariaId?: string; centroCustoId?: string | null } = {},
+  /** `naoAprovaDe`: os colaboradores cujas despesas esta pessoa não aprova (lib/despesas-campo/propria-server) */
+  op: { categoriaId?: string; antecipar?: { dia: string; motivo: string }; contaBancariaId?: string; centroCustoId?: string | null; naoAprovaDe?: string[] } = {},
   hoje: string = chaveHojeBR(),
 ): Promise<Resultado<{ contaPagarId: string | null; reembolso: ReembolsoDaAprovacao | null; contaEmpresa?: ContaDaDespesaEmpresa | null }>> {
   const d = await prisma.despesaCampo.findFirst({
@@ -593,6 +600,7 @@ export async function aprovarDespesa(
     select: { id: true, status: true, pagamento: true, categoria: true, valor: true, descricao: true, tecnicoId: true, usuarioId: true, pagamentoMeio: true, contaBancariaId: true },
   });
   if (!d) return erro(404, "Despesa não encontrada. Atualize a página.");
+  if (op.naoAprovaDe?.includes(d.tecnicoId)) return erro(403, MSG_DESPESA_PROPRIA);
   if (d.status !== "PENDENTE") return erro(409, MSG_JA_DECIDIDA);
   if (op.antecipar && op.antecipar.dia < hoje) return erro(400, "Para antecipar, escolha hoje ou uma data adiante.");
   // Pela empresa: a conta que pagou é conferida ANTES de travar (sem ela, nada muda); o comprovante é lido fora da
@@ -668,4 +676,5 @@ export async function salvarMapa(empresaId: string, mapa: MapaCategorias): Promi
   return { ok: true, status: 200, dados: { mapa } };
 }
 
-export const contarDespesasPendentes = (empresaId: string) => prisma.despesaCampo.count({ where: { empresaId, status: "PENDENTE" } });
+export const contarDespesasPendentes = (empresaId: string, naoAprovaDe: string[] = []) =>
+  prisma.despesaCampo.count({ where: { empresaId, status: "PENDENTE", ...(naoAprovaDe.length && { tecnicoId: { notIn: naoAprovaDe } }) } });

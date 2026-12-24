@@ -6,6 +6,7 @@
  * conta o que o escopo liberou. Os grupos que não entram no número do sino (as contas do dia) vêm à parte,
  * em `foraDoNumero`, e só o painel os mostra.
  */
+import { colaboradoresQueNaoAprova } from "@/lib/despesas-campo/propria-server";
 import { contarExportacoesCompletas, SEM_EXPORTACAO_COMPLETA } from "@/lib/exportacao/completa-avisos";
 import { avisosDeRotinas, textoDoAviso } from "@/lib/rotinas/servidor";
 import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
@@ -293,7 +294,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // App do técnico: comentário novo do campo numa OS que esta pessoa ainda não leu
     e.comentariosCampo ? contarComentariosNovos(empresaId, usuarioId, agora, { ordens: eo }) : Promise.resolve({ comentariosCampo: 0, comentarioCampoOsId: null }),
     // App do técnico: despesas de campo esperando aprovação
-    e.despesasCampo && temFinanceiro ? contarDespesasPendentes(empresaId) : Promise.resolve(0),
+    // (quem aprova só pela permissão de equipes não aprova as próprias: elas não contam)
+    e.despesasCampo && temFinanceiro
+      ? colaboradoresQueNaoAprova({ id: usuarioId, empresaId, role: quem?.role, permissoes: quem?.permissoes }).then((nao) => contarDespesasPendentes(empresaId, nao)) : Promise.resolve(0),
     // OS em aberto sem técnico (lib/os/sem-tecnico): a mais antiga vai no link quando é uma só
     e.osSemTecnico
       ? Promise.all([prisma.ordemServico.count({ where: whereSemTecnico }), prisma.ordemServico.findFirst({ where: whereSemTecnico, orderBy: { criadoEm: "asc" }, select: { id: true } })])

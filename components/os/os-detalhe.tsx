@@ -32,6 +32,7 @@ import { PainelOs } from "@/components/os/ficha/painel-os";
 import { AvisoChegadaOs } from "@/components/os/central/aviso-chegada";
 import { ForaDoPlanoOs } from "@/components/pmoc/fora-do-plano-os";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
+import { PERMISSOES_VER_DESPESAS } from "@/lib/despesas-campo/acesso";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
 import { motivoDaTrava, situacaoDaOs } from "@/lib/edicao-contexto";
@@ -95,7 +96,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const temFinanceiro = modulos.tem("financeiro");
   // OS aberta no jeito do Field (parte 1): as abas do Field, na ordem dele; quem não vê o financeiro não vê a Cobrança
   // nem as Despesas (lib/os/abas). O link (?aba=…, os de hoje e os antigos) abre a aba certa.
-  const visiveis = abasVisiveis({ verFinanceiro: pode("financeiro", "visualizar"), temFinanceiro });
+  const visiveis = abasVisiveis({ verFinanceiro: pode("financeiro", "visualizar"), verDespesas: PERMISSOES_VER_DESPESAS.some(([m, a]) => pode(m, a)), temFinanceiro });
   const destinoInicial = destinoPermitido(destinoDoLink(abaInicial), visiveis);
   const [aba, setAba] = useState<AbaOs>(destinoInicial.aba);
   const faixaDeAbas = useFaixaDeAbas<HTMLElement>(aba);

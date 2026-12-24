@@ -13,6 +13,7 @@
  * link para a OS — sai do sino quando alguém do escritório abre a OS (o mesmo "visto" do aceite).
  */
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { podeAprovarDespesasCampo } from "@/lib/despesas-campo/acesso";
 
 /** Janela do aviso de saldo negativo por uso em campo: produtos com uso do app nestes dias */
 export const DIAS_USO_CAMPO_SINO = 30;
@@ -150,7 +151,7 @@ export function escopoDoSino({ permissoes, role, restrito, somenteLeitura = fals
     atividadesEsquecidas: daEmpresa && verOrdens,
     impedimentos: daEmpresa && verOrdens,
     comentariosCampo: daEmpresa && verOrdens,
-    despesasCampo: daEmpresa && p("financeiro", "fluxoCaixa"),
+    despesasCampo: daEmpresa && podeAprovarDespesasCampo(permissoes, role),
     osSemTecnico: daEmpresa && verOrdens,
     orcamentosVencendo: daEmpresa && p("orcamentos", "visualizar"),
     contasPagarHoje: daEmpresa && p("financeiro", "visualizar"),
