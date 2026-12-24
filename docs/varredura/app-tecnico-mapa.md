@@ -230,7 +230,7 @@ Passo a passo, defeitos graves e decisões: `docs/app-tecnico/primeira-vez.md`. 
 | Chat | texto e foto, com e sem sinal; resposta do escritório | ok | a resposta chegou em 3 segundos |
 | Preventiva de 45 em dupla | gravar sem sinal, subir, concluir e assinar | ok | 91 gravações subiram; nada faltou |
 | Fim do dia | "Nada mais agendado hoje" | ok | |
-| OS | "Tirar as fotos" | pendente | abre o equipamento, não a câmera |
+| OS | "Tirar as fotos" | corrigido (24/12) | abre a câmera direto, no lado que falta (antes ou depois) |
 | Dupla | sem sinal nos dois | decisão | os dois começam pela mesma sala |
 
 ## Defeitos do teste de campo de 19/12, conferidos na master
@@ -293,7 +293,7 @@ Passo a passo, defeitos graves e decisões: `docs/app-tecnico/primeira-vez.md`. 
 - Estoque por veículo:
   - o capacitor saiu do veículo que não o tinha, e o saldo do veículo pode ficar negativo sem aviso;
   - o seed de demonstração tem uma SAIDA com quantidade positiva.
-- Escritório, OS › atividade: o selo "Pausada" fica por baixo dos ícones do cartão.
+- Escritório, OS › atividade: o selo "Pausada" ficava por baixo dos ícones do cartão. Corrigido em 24/12.
 - Servidor local (`next start`): o service worker não instala.
   - A lista do modo offline tem 1440 arquivos.
   - Os de rota com `[id]` e `(.)` vêm codificados (`%5B`) e dão 404 no `next start`.
