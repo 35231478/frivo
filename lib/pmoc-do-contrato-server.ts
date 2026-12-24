@@ -91,7 +91,7 @@ export async function criarRascunhosDoContrato(
   empresaId: string, contratoId: string, ator: { usuarioId: string }, agora: Date = new Date(),
 ): Promise<ResultadoRascunhos> {
   const lido = await lerContrato(empresaId, contratoId);
-  if (!lido) throw new ErroRascunhoDoContrato("Contrato não encontrado.", 404);
+  if (!lido) throw new ErroRascunhoDoContrato("Contrato não encontrado. Atualize a página.", 404);
   const { c, unidades } = lido;
   if (!unidades.length) throw new ErroRascunhoDoContrato("O contrato não tem local coberto. Inclua o local no contrato para criar o plano.", 409);
 

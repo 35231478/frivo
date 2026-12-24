@@ -9,7 +9,7 @@ import { obraDoPortal } from "@/lib/projetos/portal-server";
 import { reais } from "@/lib/projetos/planilha";
 import { RelatorioObraCorpo } from "@/components/projetos/relatorio-obra";
 
-export const metadata: Metadata = { title: "Portal — Obra" };
+export const metadata: Metadata = { title: "Portal · Obra" };
 export const dynamic = "force-dynamic";
 
 const dataBR = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");

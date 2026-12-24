@@ -8,6 +8,7 @@ import { CancelarContagem } from "@/components/estoque/contagem/acoes-contagem";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { Stepper } from "@/components/ui/stepper";
 import { RodapeTelaCheia, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { toast } from "@/components/ui/avisos";
@@ -51,7 +52,7 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
     if (escrito === undefined) return true;
     const antes = vista(i), q = lerQuantidade(escrito);
     if (q == null && !(escrito.trim() === "" && antes == null)) {
-      setInvalidos((e) => ({ ...e, [i.produtoId]: escrito.trim() === "" ? "Informe a quantidade. Sem nenhum no local, 0." : "Quantidade inválida." }));
+      setInvalidos((e) => ({ ...e, [i.produtoId]: escrito.trim() === "" ? "Informe a quantidade. Sem nenhum no local, 0." : "Quantidade inválida. Confira o campo." }));
       return false;
     }
     setInvalidos(({ [i.produtoId]: _, ...e }) => e);
@@ -89,7 +90,7 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
         <form className="flex flex-wrap items-center gap-3 px-4 py-3" onSubmit={(e) => { e.preventDefault(); if (busca.trim()) void contagem.buscarFora(busca.trim()).then(setFora); }}>
           <div className="relative w-80">
             <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden />
-            <Input value={busca} onChange={(e) => { setBusca(e.target.value); setFora(null); }} className="pl-9" placeholder="Pesquisar produtos" aria-label="Pesquisar por nome ou código" data-busca />
+            <Input value={busca} onChange={(e) => { setBusca(e.target.value); setFora(null); }} className="pl-9" placeholder="Pesquisar produtos" aria-label="Pesquisar por nome, SKU ou código de barras" data-busca />
           </div>
           {aberta && busca.trim() && <Button type="submit" variant="secondary" data-buscar-fora><Plus className="w-4 h-4" aria-hidden /> Pesquisar fora da lista</Button>}
           <div className="flex gap-1 p-1 bg-surface-alt rounded-lg text-sm font-semibold" role="tablist" aria-label="Produtos">
@@ -116,7 +117,7 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
         )}
         <div role="table" aria-label="Quantidades do inventário" ref={tabela}>
           <div role="row" className={cn(GRADE, "py-2 border-y border-surface-border bg-surface-alt text-xs font-semibold text-ink-muted")}>
-            <span role="columnheader">Código</span><span role="columnheader">Produto</span><span role="columnheader">U.M</span><span role="columnheader" className="text-right">Quantidade inventariada</span>
+            <span role="columnheader">SKU</span><span role="columnheader">Produto</span><span role="columnheader">U.M</span><span role="columnheader" className="text-right">Quantidade inventariada</span>
           </div>
           {visiveis.map((i) => {
             const erro = invalidos[i.produtoId];
@@ -134,7 +135,9 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
               </div>
             );
           })}
-          {visiveis.length === 0 && <p className="px-4 py-8 text-center text-sm text-ink-muted" data-nada>{busca ? "Nenhum produto da lista com essa pesquisa." : "Todos os produtos foram contados."}</p>}
+          {visiveis.length === 0 && (busca
+            ? <SemResultado busca={busca} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-nada />
+            : <PrimeiraVez frase="Todos os produtos foram contados." data-nada />)}
           {rodape}
         </div>
       </section>
@@ -143,7 +146,7 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
           <div className="flex items-center justify-between gap-3">
             {gestor ? <CancelarContagem id={contagemId} numero={dados.numero} depois={lista} /> : <span />}
             <div className="flex items-center gap-2">
-              <Button type="button" variant="secondary" disabled={saindo} onClick={() => void executar(() => { toast("Inventário salvo. Continuar em Estoque › Inventários."); sair(); })} data-salvar-depois>Salvar para depois</Button>
+              <Button type="button" variant="secondary" disabled={saindo} onClick={() => void executar(() => { toast("Inventário salvo. Continue em Estoque › Inventários."); sair(); })} data-salvar-depois>Salvar para depois</Button>
               {gestor
                 ? <Button type="button" loading={saindo} disabled={!prog.contados && !Object.values(digitado).some((v) => v.trim())} onClick={() => void executar(() => { router.replace(`${lista}/${contagemId}`); router.refresh(); })} data-continuar>Continuar <ArrowRight className="w-4 h-4" aria-hidden /></Button>
                 : <Button type="button" loading={saindo} onClick={() => void executar(() => contagem.concluir(sair))} data-concluir>Concluir inventário</Button>}

@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("equipamentos", "editar");
   if (guard.erro) return guard.resposta;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await padronizarTipoDoModelo(guard.session.user!.empresaId, parsed.data.chave, parsed.data.tipoEquipamentoId);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json(r.dados);

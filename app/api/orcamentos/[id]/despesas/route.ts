@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const parsed = despesaSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const r = await alterarDespesa(guard.session.user!.empresaId, id, { tipo: "criar", dados: parsed.data }, guard.session.user!.id);
   return r.ok ? NextResponse.json(r, { status: 201 }) : NextResponse.json({ erro: r.erro }, { status: r.status });
 }

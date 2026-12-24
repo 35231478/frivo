@@ -38,7 +38,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const c = await carregar(id, guard.session.user!.empresaId);
-  if (!c) return NextResponse.json({ erro: "Checklist não encontrado" }, { status: 404 });
+  if (!c) return NextResponse.json({ erro: "Checklist não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(c);
 }
 
@@ -68,7 +68,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const atual = await carregar(id, empresaId);
-  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado" }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado. Atualize a página." }, { status: 404 });
   if (atual.inativadoEm) return NextResponse.json({ erro: ERRO_CHECKLIST_INATIVO }, { status: 409 });
 
   const parsed = editarSchema.safeParse(await req.json().catch(() => null));
@@ -81,7 +81,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   const porItem = new Map(atual.itens.map((i) => [i.itemTemplateId, i]));
-  if (d.itens.some((i) => !porItem.has(i.itemTemplateId))) return NextResponse.json({ erro: "Item de checklist inválido." }, { status: 400 });
+  if (d.itens.some((i) => !porItem.has(i.itemTemplateId))) return NextResponse.json({ erro: "Item de checklist inválido. Atualize a página e tente de novo." }, { status: 400 });
 
   // As respostas como ficam depois da edição (o que não veio continua como está)
   const depois = new Map<string, RespostaDoItem>(atual.itens.map((i) => [i.itemTemplateId, { valor: i.valor, foto: i.foto }]));
@@ -128,7 +128,7 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const { session } = guard;
   const { id } = await params;
   const atual = await prisma.checklistPreenchido.findFirst({ where: { id, empresaId: session.user!.empresaId }, select: { id: true, inativadoEm: true } });
-  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado" }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado. Atualize a página." }, { status: 404 });
   if (!atual.inativadoEm) await prisma.checklistPreenchido.update({ where: { id }, data: { inativadoEm: new Date(), inativadoPorId: session.user!.id } });
   // o inativado sai do modelo novo (como na cópia); as linhas de hoje ficam
   await espelharVeiculoPreenchido(prisma, session.user!.empresaId, id);
@@ -140,9 +140,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("veiculos", "gerenciar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  if ((await req.json().catch(() => ({})))?.ativo !== true) return NextResponse.json({ erro: "Ação inválida" }, { status: 400 });
+  if ((await req.json().catch(() => ({})))?.ativo !== true) return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
   const atual = await prisma.checklistPreenchido.findFirst({ where: { id, empresaId: guard.session.user!.empresaId }, select: { id: true } });
-  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado" }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Checklist não encontrado. Atualize a página." }, { status: 404 });
   await prisma.checklistPreenchido.update({ where: { id }, data: { inativadoEm: null, inativadoPorId: null } });
   await espelharVeiculoPreenchido(prisma, guard.session.user!.empresaId, id);
   return NextResponse.json({ ok: true, ativo: true });

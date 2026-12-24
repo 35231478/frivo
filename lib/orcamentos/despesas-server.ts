@@ -34,11 +34,11 @@ export async function alterarDespesa(empresaId: string, orcamentoId: string, aca
     where: { id: orcamentoId, empresaId },
     select: { id: true, status: true, tipo: true, despesas: { select: { id: true, ordem: true } } },
   });
-  if (!o) return { ok: false, status: 404, erro: "Orçamento não encontrado" };
+  if (!o) return { ok: false, status: 404, erro: "Orçamento não encontrado. Atualize a página." };
   if (o.tipo === "PROPOSTA_CONTRATO") return { ok: false, status: 400, erro: "A proposta de contrato não tem despesas." };
   const motivo = motivoDaLinhaDoOrcamento({}, { status: o.status, faturado: !!(await orcamentoJaFaturado(orcamentoId)) });
   if (motivo) return { ok: false, status: 400, erro: motivo };
-  if (acao.tipo !== "criar" && !o.despesas.some((d) => d.id === acao.despesaId)) return { ok: false, status: 404, erro: "Despesa não encontrada" };
+  if (acao.tipo !== "criar" && !o.despesas.some((d) => d.id === acao.despesaId)) return { ok: false, status: 404, erro: "Despesa não encontrada. Atualize a página." };
 
   return prisma.$transaction(async (tx) => {
     // Trava a linha do orçamento: duas despesas lançadas ao mesmo tempo não perdem a soma uma da outra

@@ -19,7 +19,7 @@ const erroTamanho = (max: number): ResultadoValidacao =>
 
 function validarBytes(bytes: Uint8Array, nomeOriginal: string, op: Opcoes): ResultadoValidacao {
   const tamanhoMax = op.tamanhoMax ?? TAMANHO_MAX_ANEXO;
-  if (bytes.length === 0) return { ok: false, erro: "Arquivo vazio." };
+  if (bytes.length === 0) return { ok: false, erro: "Arquivo vazio. Envie outro." };
   if (bytes.length > tamanhoMax) return erroTamanho(tamanhoMax);
   const nome = nomeSeguro(nomeOriginal);
   const tipo = identificarTipo(bytes, nome);
@@ -52,7 +52,7 @@ export function validarDataUrl(conteudo: string, nome: string, op: Opcoes = {}):
   // base64 ocupa ~4/3 do binário; corta strings absurdas antes de decodificar
   if (conteudo.length > Math.ceil(tamanhoMax * 1.4) + 100) return erroTamanho(tamanhoMax);
   const bytes = decodificarDataUrl(conteudo);
-  if (!bytes) return { ok: false, erro: op.mensagemTipo ?? "Arquivo inválido." };
+  if (!bytes) return { ok: false, erro: op.mensagemTipo ?? "Arquivo inválido. Envie outro." };
   return validarBytes(bytes, nome, op);
 }
 

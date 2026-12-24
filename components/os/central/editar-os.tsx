@@ -24,6 +24,7 @@ import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { somarDiasIso } from "@/lib/os/sugestao-prazo";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** Os campos PRÓPRIOS da OS que vão pelo PUT (o dia e a hora vão pelo PATCH do reagendar). */
 const CAMPOS = ["responsavelId", "prazoExecucao", "prioridade", "descricao", "observacoes", "quantidadePrevista", "tipoOsId"] as const;
@@ -212,7 +213,7 @@ export function EditarOs({
         const res = await gravarConferindoMudanca(`/api/ordens/${os.id}`, { ...corpo, antes: aberta.form });
         const d = await res.json().catch(() => null);
         // Recusado (sem permissão, registro fechado): a gaveta fica aberta com o que foi digitado
-        if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar a OS."); return; }
+        if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar a OS. Tente de novo."); return; }
         atualizada = d;
       }
       const salvouCampos = alterados.length > 0 || limparAgenda;
@@ -229,7 +230,7 @@ export function EditarOs({
           setConflitoAvisado(conflito ? `${dia}|${hora}` : null);
           const motivo = conflito
             ? `${d.erro} Para mover mesmo assim, clique em Salvar de novo.`
-            : (d && typeof d.erro === "string" && d.erro) || (visita ? "Não foi possível reagendar a visita." : "Não foi possível reagendar a OS.");
+            : (d && typeof d.erro === "string" && d.erro) || (visita ? "Não foi possível reagendar a visita. Tente de novo." : "Não foi possível reagendar a OS. Tente de novo.");
           // O erro vai para o campo (dia/hora) quando o servidor diz qual; senão, para a faixa
           erros.erroDaApi({ ...(d ?? {}), erro: salvouCampos ? `Os campos da OS foram salvos, mas o dia não: ${motivo}` : motivo }, motivo);
           if (salvouCampos) onAtualizado(atualizada);
@@ -311,7 +312,7 @@ export function EditarOs({
                 </li>
               ))}
             </ul>
-          ) : <p className="text-ink-muted">Nenhum equipamento vinculado.</p>}
+          ) : <PrimeiraVez compacto frase="Nenhum equipamento vinculado." />}
         </div>
 
         {/* A25: quantos equipamentos a OS deve atender (o aviso de previsto x vinculado fica no Resumo da OS) */}

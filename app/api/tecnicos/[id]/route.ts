@@ -40,7 +40,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       competencias: { select: { id: true } },
     },
   });
-  if (!tecnico) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!tecnico) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(semSigilo(tecnico, session));
 }
 
@@ -61,7 +61,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = (session.user as any).empresaId as string;
 
   const existente = await prisma.tecnico.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
   // Quem não vê o CPF e o RG também não os troca: valem os do cadastro
@@ -141,7 +141,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const saindoDeInativo = rest.statusColaborador !== "INATIVO" && (!existente.ativo || existente.statusColaborador === "INATIVO");
   if (virandoInativo) {
     if (!pode(u.permissoes, "equipes", "excluir", u.role))
-      return NextResponse.json({ erro: "Sem permissão para inativar colaboradores" }, { status: 403 });
+      return NextResponse.json({ erro: "Sem permissão para inativar colaboradores. Fale com o administrador." }, { status: 403 });
     const impacto = await impactoColaborador(id, empresaId);
     if (impacto?.bloqueio) return NextResponse.json({ erro: impacto.bloqueio }, { status: 409 });
   }
@@ -212,7 +212,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (!pode(u.permissoes, "configuracoes", "gerenciar", u.role))
       return NextResponse.json({ erro: "Sem permissão para inativar usuários (Configurações › gerenciar)." }, { status: 403 });
     const impacto = await impactoColaborador(id, empresaId);
-    if (!impacto) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+    if (!impacto) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
     if (impacto.usuarioVinculado) {
       const registro = await prisma.usuario.findUnique({ where: { id: impacto.usuarioVinculado.id } });
       const bloqueio = registro && await verificarAtivoCadastro("usuarios", registro, false, ctx);
@@ -263,10 +263,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!parsed.success) {
       // Campo conhecido com valor ruim: diz qual; qualquer outra coisa (vazio, { ativo: false }, campo estranho) é ação inválida
       const campo = parsed.error.issues.find((i) => i.code !== "unrecognized_keys" && i.path.length > 0);
-      return NextResponse.json({ erro: campo?.message ?? "Ação inválida" }, { status: 400 });
+      return NextResponse.json({ erro: campo?.message ?? "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
     }
     const atual = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { id: true, tipo: true, tipoEquipe: true, crea: true, email: true } });
-    if (!atual) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+    if (!atual) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
     const { crea, formacao, email, rnp, registroUf, rt, ...resto } = parsed.data;
     const seraRt = rt ?? atual.tipo === "RESPONSAVEL_TECNICO";
     // Responsável técnico não fica sem o registro (é o que sai impresso no orçamento, no PMOC e na ART)

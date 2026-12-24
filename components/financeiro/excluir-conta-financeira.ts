@@ -34,7 +34,7 @@ export async function excluirContaFinanceira(c: ContaFinanceiraAcao): Promise<"e
   if (!(await confirmar({ titulo: "Excluir conta financeira?", mensagem, perigo: true, confirmarTexto: "Excluir", cancelarTexto: "Voltar" }))) return null;
   const res = await fetch(base, { method: "DELETE" }).catch(() => null);
   if (res?.ok) { toast("Conta excluída."); return "excluida"; }
-  toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir a conta.", "erro");
+  toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir a conta. Tente de novo.", "erro");
   return null;
 }
 
@@ -59,7 +59,7 @@ export async function mudarAtivoConta(c: { id: string; nome?: string; saldo?: nu
     // Reativar a encerrada tira o "(Encerrada)" do nome
     body: JSON.stringify({ ativo, ...(ativo && c.nome && nomeSemMarca(c.nome) !== c.nome && { nome: nomeSemMarca(c.nome) }) }),
   }).catch(() => null);
-  if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível mudar a conta.", "erro"); return false; }
+  if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível mudar a conta. Tente de novo.", "erro"); return false; }
   toast(ativo ? "Conta reativada." : "Conta inativada.");
   return true;
 }

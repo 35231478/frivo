@@ -139,7 +139,7 @@ describe("CF-04: Multa e juros (Configurar cobranças: boleto e Pix numa tela s�
     respostas[`GET ${URL_B}`] = { status: 500, corpo: { erro: "falhou" } };
     const { CobrancasConfig } = await import("@/components/config/cobrancas-config");
     await montar(createElement(CobrancasConfig));
-    expect(txt($("[data-encargos-falha-leitura]"))).toBe("Não foi possível ler a multa e os juros. Recarregue a página.");
+    expect(txt($("[data-encargos-falha-leitura]"))).toBe("Não foi possível carregar a multa e os juros. Tentar de novo");
     expect(salvar().disabled).toBe(true);
   });
 

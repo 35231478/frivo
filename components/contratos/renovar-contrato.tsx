@@ -140,7 +140,7 @@ function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; a
         body: JSON.stringify(renovar ? { fimNovo, fimEsperado: dados.fimAtual, reajuste } : { acao: doPrevisto ? "APLICAR" : "PERCENTUAL", ...reajuste }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d?.erro ?? `Não foi possível ${renovar ? "renovar" : "reajustar"} o contrato.`, "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? `Não foi possível ${renovar ? "renovar" : "reajustar"} o contrato. Tente de novo.`, "erro"); return; }
       if (renovar) toast(`Contrato renovado até ${dataDaChave(fimNovo)}.`);
       const aplicado = renovar ? d?.reajuste?.texto : d?.texto;
       if (aplicado) toast(aplicado);
@@ -166,7 +166,7 @@ function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; a
       )}>
       <div className="divide-y divide-surface-linha" data-dialogo-renovacao>
         <section className="pb-4" data-chave-renovar>
-          <ToggleSwitch label="Renovar" description={`Fim atual da vigência: ${dataDaChave(dados.fimAtual)}`} checked={renovar} onChange={setRenovar} disabled={salvando} />
+          <ToggleSwitch label="Renovar" description={`Data de término atual: ${dataDaChave(dados.fimAtual)}`} checked={renovar} onChange={setRenovar} disabled={salvando} />
           {renovar && (
             <div className="space-y-2">
               <div className="flex items-end gap-3">
@@ -176,8 +176,8 @@ function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; a
                     value={mesesDigitados ?? (meses != null ? String(meses) : "")} onChange={(e) => mudarMeses(e.target.value)} onBlur={() => setMesesDigitados(null)} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <label className="text-xs font-semibold text-ink" htmlFor="renovacao-fim">Novo fim da vigência</label>
-                  <InputData id="renovacao-fim" value={fimNovo} onChange={(v) => { setMesesDigitados(null); setFimNovo(v); }} aria-label="Novo fim da vigência" />
+                  <label className="text-xs font-semibold text-ink" htmlFor="renovacao-fim">Nova data de término</label>
+                  <InputData id="renovacao-fim" value={fimNovo} onChange={(v) => { setMesesDigitados(null); setFimNovo(v); }} aria-label="Nova data de término" />
                 </div>
               </div>
               {tentou && erroFim && <p className="text-xs text-atrasado-texto" data-erro-fim-novo>{erroFim}</p>}

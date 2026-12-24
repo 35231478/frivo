@@ -5,6 +5,7 @@ import { formatarMoeda } from "@/lib/utils";
 import { neutro } from "@/lib/ui/tokens";
 import { moedaCurta } from "@/lib/financeiro/grafico-meses";
 import { eixoDasBarras, eixoDasLinhas, type SerieComCor } from "@/lib/relatorios/grafico-mensal";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * O gráfico mês a mês dos relatórios (lib/relatorios/grafico-mensal.ts): linhas (o saldo de cada série, com o zero) ou
@@ -48,7 +49,7 @@ export function GraficoMensal({ meses, series, tipo, titulo, numero }: GraficoMe
   const curto = (t: string) => (t.length > MAX_ROTULO ? `${t.slice(0, MAX_ROTULO - 1).trimEnd()}…` : t);
   const passoRotulo = Math.max(1, Math.ceil((Math.max(0, ...meses.map((m) => curto(m.rotulo).length)) * 6 + 6) / larg));
 
-  if (series.length === 0) return <p className="px-3 py-8 text-center text-sm text-ink-muted" data-grafico-vazio>Nenhum valor no período.</p>;
+  if (series.length === 0) return <SemResultado periodo frase="Nenhum valor no período." data-grafico-vazio />;
 
   return (
     <div data-grafico-mensal={tipo}>

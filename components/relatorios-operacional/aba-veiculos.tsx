@@ -11,6 +11,7 @@ import { textoKm } from "@/lib/veiculos/hodometro";
 import type { LinhaVeiculoRelatorio, PainelVeiculos } from "@/lib/relatorios-operacional/veiculos-server";
 import { Bloco, CartaoNumero } from "./pecas";
 import { GraficoPontos } from "./grafico-pontos";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 const n = (v: number) => v.toLocaleString("pt-BR");
 
@@ -37,7 +38,7 @@ export function AbaVeiculos({ painel, sp }: { painel: PainelVeiculos; sp: Params
         <GraficoPontos serie={painel.serie} tipo="barras" nome={painel.serie.porMes ? "Dias de uso" : "Veículos"} formatar={n} hrefDe={(em) => href("vei-usos", { em })} />
       </Bloco>
       <div className="card overflow-hidden" data-bloco="tabela-veiculos">
-        {painel.veiculos.length === 0 ? <p className="py-12 text-center text-sm text-ink-muted" data-lista-vazia>Nenhum dado no período.</p> : (
+        {painel.veiculos.length === 0 ? <SemResultado periodo frase="Nenhum dado no período." data-lista-vazia /> : (
           <TabelaPro
             tela="relatorio-veiculos"
             barra={<span className="text-sm text-ink-muted">Uso por veículo</span>}

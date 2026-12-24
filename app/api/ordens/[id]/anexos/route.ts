@@ -25,7 +25,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
-  if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
   const formData = await req.formData().catch(() => new FormData());
   const file = formData.get("arquivo") as File | null;

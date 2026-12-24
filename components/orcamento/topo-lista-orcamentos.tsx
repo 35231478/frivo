@@ -7,12 +7,14 @@ import { Check, FilePlus2, FileSpreadsheet, Package, Printer, Search, Wrench } f
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
-import { BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
+import { FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
+import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { ROTULO_CARD_ORCAMENTOS } from "@/components/orcamento/orcamentos-periodo";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { escreverLista, lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
 import { FILTRO_A_FATURAR, FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { cn } from "@/lib/utils";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 type Opcao = { value: string; label: string };
 
@@ -34,7 +36,7 @@ const NOVA_VENDA: AcaoLista[] = [
 
 const semAcento = (t: string) => t.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "");
 
-/** As opções de um filtro de várias escolhas, no painel Filtros: marcar e desmarcar valem na hora */
+/** As opções de um filtro de várias escolhas, em Mais filtros: marcar e desmarcar valem na hora */
 function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: string[]; aoMudar: (v: string[]) => void }) {
   const [filtro, setFiltro] = useState("");
   const clientes = useOpcoesDeClientes(def.opcoes, !!def.clientes);
@@ -74,7 +76,9 @@ function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: s
         {achadas.length > opcoes.length && <p className="px-2 py-1.5 text-xs text-ink-subtle" data-chip-teto>e mais {achadas.length - opcoes.length}: pesquise para achar.</p>}
         {clientes.carregando && <p className="px-2 py-2 text-sm text-ink-muted" role="status" data-chip-carregando>Carregando…</p>}
         {clientes.erro && <ErroDosClientes tentar={clientes.tentar} />}
-        {!opcoes.length && !clientes.carregando && !clientes.erro && <p className="px-2 py-2 text-sm text-ink-muted" data-chip-vazio>{filtro.trim() ? `Nada com “${filtro}”.` : def.vazio ?? "Nada para escolher."}</p>}
+        {!opcoes.length && !clientes.carregando && !clientes.erro && (filtro.trim()
+          ? <SemResultado compacto busca={filtro.trim()} rotulo="Limpar pesquisa" onLimpar={() => setFiltro("")} data-chip-vazio />
+          : <PrimeiraVez compacto frase={def.vazio ?? "Nada para escolher."} data-chip-vazio />)}
       </div>
     </div>
   );
@@ -119,7 +123,6 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
       render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> } satisfies FiltroDef] : []),
     { id: "inativos", label: "Cancelados", params: ["inativos"], etiqueta: () => "Com os cancelados", render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar cancelados" /> },
   ];
-
   const card = sp.get("card") ?? "";
   const extras: EtiquetaFiltro[] = [
     ...(card ? [{ id: "card", texto: ROTULO_CARD_ORCAMENTOS[card] ?? card, remover: () => navegar({ card: null }) }] : []),
@@ -139,7 +142,8 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
       <CabecalhoLista
         titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar orçamentos" rotulo="Pesquisar orçamentos" />}
-        filtros={<>{!vistorias && <BotaoFiltros tela="orcamentos" filtros={filtros} navegar={navegar} paramsExtras={PARAMS_ATALHOS} rotulo="Mais filtros" />}<BotoesTopo botoes={[imprimir]} /></>}
+        maisFiltros={!vistorias && <MaisFiltros filtros={filtros} navegar={navegar} />}
+        filtros={<BotoesTopo botoes={[imprimir]} />}
         maisAcoes={<MaisAcoes acoes={vistorias ? [] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }]} soCelular={[...(podeCriar ? [novoOrcamento] : []), imprimir]} />}
         novo={podeCriar ? (
           <>
@@ -148,7 +152,7 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
           </>
         ) : null}
       />
-      {!vistorias && <FiltrosAplicados filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />}
+      {!vistorias && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />}
     </div>
   );
 }

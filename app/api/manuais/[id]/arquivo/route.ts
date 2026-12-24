@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const l = await arquivoDoManual(empresaId, id);
-  if (!l) return NextResponse.json({ erro: "Arquivo não encontrado." }, { status: 404 });
+  if (!l) return NextResponse.json({ erro: "Arquivo não encontrado. Atualize a página." }, { status: 404 });
   const inline = req.nextUrl.searchParams.get("inline") === "1";
   if (l.tipoManual !== "TABELA" || !inline) return respostaDoArquivo(empresaId, l, inline);
 

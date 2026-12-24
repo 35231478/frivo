@@ -4,23 +4,26 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { formatarQtd } from "@/lib/estoque/regras";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import type { SituacaoKit as Situacao } from "@/lib/produtos/kit-server";
 
 /** "Ver situação do estoque" do kit, como no Conta Azul: o saldo dos itens e quantos kits dá para montar */
 export function SituacaoKit({ produto, onFechar }: { produto: { id: string; nome: string }; onFechar: () => void }) {
   const [s, setS] = useState<Situacao | null>(null);
-  const [erro, setErro] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
+    setErro(null);
     fetch(`/api/produtos/${produto.id}/situacao-kit`, { cache: "no-store" })
-      .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok) setS(j); else setErro(j?.erro ?? "Não foi possível carregar o estoque do kit."); })
+      .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok) setS(j); else setErro(j?.erro ?? ""); })
       .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
-  }, [produto.id]);
+  }, [produto.id, tentativa]);
   return (
     <Modal aberto onFechar={onFechar} titulo={`Situação do estoque · ${produto.nome}`} tamanho="media">
       <div className="space-y-4" data-situacao-kit>
-        {erro ? <p className="text-sm text-atrasado-texto" role="alert">{erro}</p> : !s ? <p className="text-sm text-ink-muted">Carregando…</p> : (
+        {erro != null ? <ErroAoCarregar compacto oque="o estoque do kit" motivo={erro || undefined} onTentar={() => setTentativa((n) => n + 1)} /> : !s ? <p className="text-sm text-ink-muted">Carregando…</p> : (
           <>
             <p className="text-sm text-ink-muted">Quantidade potencial de kits: <strong className="text-ink tabular-nums" data-kits-possiveis={s.kits ?? ""}>{s.kits == null ? "sem limite de estoque" : s.kits.toLocaleString("pt-BR")}</strong></p>
             <div className="border border-surface-border rounded-lg overflow-x-auto">

@@ -22,7 +22,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const corpo = await req.json().catch(() => ({}));
   const parsed = salvarMedicaoSchema.safeParse(corpo);
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { id, medicaoId } = await params;
   const versao = typeof corpo?.versao === "string" ? corpo.versao : null;
   return tratarMedicao(async () => NextResponse.json(await salvarMedicao(guard.session.user!.empresaId, id, medicaoId, parsed.data, quemDa(guard.session), versao)));

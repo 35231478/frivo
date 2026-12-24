@@ -35,7 +35,7 @@ export default async function CalculadoraPage() {
           </span>
           <div>
             <h1 className="text-xl font-bold leading-tight">Calculadora de BTU</h1>
-            <p className="text-sm text-cena-apoio">Monte seu projeto e receba o orçamento ideal — grátis.</p>
+            <p className="text-sm text-cena-apoio">Cálculo de BTU por ambiente e orçamento grátis.</p>
           </div>
         </div>
       </header>
