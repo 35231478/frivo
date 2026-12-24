@@ -15,7 +15,7 @@ import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
 import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
-import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw, Star } from "lucide-react";
+import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw, Star } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { FILTROS_SITUACAO, agendamentoDoCartao, duracaoRealMs, filtrarPorSituacao, observacaoDoCartao, textoDuracao, textoDuracaoEstimada } from "@/lib/os/ficha/geral-field";
 import { Modal } from "@/components/ui/modal";
@@ -32,6 +32,7 @@ import { observacaoCurta, ordenarParaPainel } from "@/lib/os/painel-atividades";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ROTULO_ESTADO_ATIVIDADE, TOM_ESTADO_ATIVIDADE, estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
 import { EVENTO_ATIVIDADE_ARQUIVADA } from "@/components/os/ficha/arquivar-atividades";
+import { ExcluirAtividade } from "@/components/os/ficha/excluir-atividade";
 import { pausaAberta, resumoTempo } from "@/lib/pausas/regras";
 import { TextoPausada } from "@/components/os/texto-pausada";
 import { CartaoContinuacao, LinhaDoTempoAtividades, RecadoAtividade, type EscolhaContinuacao } from "@/components/os/continuidade-atividades";
@@ -202,19 +203,6 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       if (!res.ok) { setErroModal(data.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setAtividades((p) => p.map((x) => (x.id === editando.id ? { ...x, ...data } : x)));
       setEditando(null);
-      onMudou?.();
-    } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
-  }
-
-  async function confirmarExclusao() {
-    if (!excluindo) return;
-    setProcessando(true); setErroModal("");
-    try {
-      const res = await fetch(`/api/ordens/${osId}/atividades/${excluindo.id}`, { method: "DELETE" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível excluir. Tente de novo."); return; }
-      setAtividades((p) => p.filter((x) => x.id !== excluindo.id));
-      setExcluindo(null);
       onMudou?.();
     } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
   }
@@ -427,7 +415,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             </button>
           )}
           {podeExcluir && (
-            <button type="button" onClick={() => { setErroModal(""); setExcluindo(a); }} title="Excluir atividade"
+            <button type="button" onClick={() => setExcluindo(a)} title="Excluir atividade"
               className="p-2 rounded-md text-ink-muted hover:text-atrasado hover:bg-atrasado-claro">
               <Trash2 className="w-4 h-4" />
             </button>
@@ -621,22 +609,12 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         </div>
       </Modal>
 
-      {/* ── Excluir atividade ── */}
-      <Modal aberto={!!excluindo} onFechar={() => setExcluindo(null)} titulo="Excluir atividade?" tamanho="sm">
-        <div className="space-y-4">
-          <p className="text-sm text-ink">
-            Tem certeza? A atividade <strong>{excluindo?.titulo}</strong> sai da OS (fica no histórico). Com execução registrada, não pode ser excluída: cancele-a.
-          </p>
-          {erroModal && <ErroModal texto={erroModal} />}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setExcluindo(null)}>Voltar</Button>
-            <button type="button" onClick={confirmarExclusao} disabled={processando}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-lg bg-atrasado hover:brightness-95 text-white disabled:opacity-60">
-              {processando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Sim, excluir
-            </button>
-          </div>
-        </div>
-      </Modal>
+      {/* ── Excluir atividade: a janela diz antes o que ela já tem e oferece cancelar ── */}
+      {excluindo && (
+        <ExcluirAtividade osId={osId} atividade={excluindo} podeCancelar={podeStatus} onFechar={() => setExcluindo(null)}
+          onExcluida={() => { setAtividades((p) => p.filter((x) => x.id !== excluindo.id)); setExcluindo(null); onMudou?.(); }}
+          onCancelada={(d) => { setAtividades((p) => p.map((x) => (x.id === excluindo.id ? { ...x, ...d } : x))); setExcluindo(null); onMudou?.(); }} />
+      )}
 
       {/* RP2: concluir a última atividade em aberto com a próxima manutenção (opcional) */}
       {concluirComRetorno && (
