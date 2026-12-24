@@ -137,8 +137,8 @@ describe.skipIf(!URL_PG)("cadastros depois de em uso (PostgreSQL real)", () => {
     const { validarExecutorDoItem } = await import("@/lib/pmoc-cronograma-rotas");
     await prisma.pmoc.create({ data: { id: "pm1", empresaId: "e1", nome: "Plano", clienteId: "c1", unidadeId: "lVelho", dataInicio: new Date("2026-12-01"), dataExpiracao: new Date("2027-11-30"), tecnicoPadraoId: "tVelho" } });
     await expect(validarExecutorDoPlano("e1", "pm1", { tecnicoPadraoId: "tVelho", equipePadraoId: null })).resolves.toBeUndefined();
-    await expect(validarExecutorDoPlano("e1", "pm1", { tecnicoPadraoId: "tVelho2", equipePadraoId: null })).rejects.toMatchObject({ message: "Técnico inválido ou inativo." });
-    await expect(validarExecutorDoPlano("e1", null, { tecnicoPadraoId: "tVelho", equipePadraoId: null })).rejects.toMatchObject({ message: "Técnico inválido ou inativo." });
+    await expect(validarExecutorDoPlano("e1", "pm1", { tecnicoPadraoId: "tVelho2", equipePadraoId: null })).rejects.toMatchObject({ message: "Técnico inválido ou inativo. Escolha outro." });
+    await expect(validarExecutorDoPlano("e1", null, { tecnicoPadraoId: "tVelho", equipePadraoId: null })).rejects.toMatchObject({ message: "Técnico inválido ou inativo. Escolha outro." });
     // O item: com o técnico dele, com a equipe dele e com "O do plano"
     const item = (x: object) => ({ tipoOsId: "toBom", tecnicoId: null, equipeId: null, ...x }) as never;
     const plano = { tecnicoPadraoId: "tVelho", equipePadraoId: null } as never;

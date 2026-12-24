@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
   if (!e.u) return e.resposta;
   const { u } = e;
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos." }, { status: 400 });
   const { tecnicoId, mudancas, avisarClientes } = lido.data, dia = chaveHojeBR();
   const dele = new Map((await prisma.atividadeOs.findMany({
     where: { empresaId: u.empresaId, tecnicoId, id: { in: mudancas.map((m) => m.id) }, dataAgendada: limitesDoDia(dia) }, select: { id: true, ordemServico: { select: { numero: true } } },

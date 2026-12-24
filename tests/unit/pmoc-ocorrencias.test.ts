@@ -69,8 +69,8 @@ describe("ocorrência do PMOC: datas e resolução", () => {
   it("a data da ocorrência não pode ser futura (hoje pode)", () => {
     expect(erroDaOcorrencia({ data: HOJE, situacao: "ABERTA" }, HOJE)).toBeNull();
     expect(erroDaOcorrencia({ data: "2026-11-11", situacao: "EM_ANDAMENTO" }, HOJE)).toBeNull();
-    expect(erroDaOcorrencia({ data: "2026-11-13", situacao: "ABERTA" }, HOJE)).toBe("A data da ocorrência não pode ser futura.");
-    expect(erroDaOcorrencia({ data: "2026-11-13", situacao: "RESOLVIDA", resolvidaEm: "2026-11-13" }, HOJE)).toBe("A data da ocorrência não pode ser futura.");
+    expect(erroDaOcorrencia({ data: "2026-11-13", situacao: "ABERTA" }, HOJE)).toBe("A data da ocorrência não pode ser futura. Informe hoje ou um dia anterior.");
+    expect(erroDaOcorrencia({ data: "2026-11-13", situacao: "RESOLVIDA", resolvidaEm: "2026-11-13" }, HOJE)).toBe("A data da ocorrência não pode ser futura. Informe hoje ou um dia anterior.");
   });
 
   it("resolvida: a data da resolução fica entre a ocorrência e hoje (as pontas valem); vazia = hoje", () => {
@@ -80,10 +80,10 @@ describe("ocorrência do PMOC: datas e resolução", () => {
     expect(r(HOJE)).toBeNull();           // hoje
     expect(r(null)).toBeNull();           // vazia: vale hoje
     expect(r(undefined)).toBeNull();
-    expect(r("2026-11-09")).toBe("A resolução não pode ser antes da data da ocorrência.");
-    expect(r("2026-11-13")).toBe("A data da resolução não pode ser futura.");
-    expect(r("12/11/2026")).toBe("Data da resolução inválida.");
-    expect(r("2026-02-30")).toBe("Data da resolução inválida.");
+    expect(r("2026-11-09")).toBe("A resolução não pode ser antes da data da ocorrência. Confira as datas.");
+    expect(r("2026-11-13")).toBe("A data da resolução não pode ser futura. Informe hoje ou um dia anterior.");
+    expect(r("12/11/2026")).toBe("Data da resolução inválida. Confira o dia, o mês e o ano.");
+    expect(r("2026-02-30")).toBe("Data da resolução inválida. Confira o dia, o mês e o ano.");
     // Fora da resolvida, a data da resolução nem é olhada
     expect(erroDaOcorrencia({ data: "2026-11-10", situacao: "ABERTA", resolvidaEm: "2020-01-01" }, HOJE)).toBeNull();
     expect(erroDaOcorrencia({ data: "2026-11-10", situacao: "EM_ANDAMENTO", resolvidaEm: "lixo" }, HOJE)).toBeNull();

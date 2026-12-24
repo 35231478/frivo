@@ -32,7 +32,7 @@ export const MOTIVO_MIN = 3;
 export const cancelarFuturasSchema = z.object({
   motivo: z.string({ required_error: "Informe o motivo do cancelamento." }).trim().min(MOTIVO_MIN, "Informe o motivo do cancelamento (mín. 3 caracteres).").max(300, "O motivo vai até 300 caracteres."),
   /** Só as OS depois deste dia (encurtar a vigência); ausente = todas as futuras não iniciadas */
-  apos: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").optional().nullable(),
+  apos: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.").optional().nullable(),
 });
 
 /** O texto pronto do motivo, pelo que aconteceu com o plano (a pessoa pode trocar) */

@@ -127,7 +127,7 @@ export const PRAZO_DIAS_MAX = 365;
 export const prazoDiasSchema = z.preprocess(
   (v) => (v === "" || v === undefined ? null : v),
   z.number({ invalid_type_error: "Prazo padrão: informe um número de dias." }).int("Prazo padrão: use dias inteiros.")
-    .min(0, "Prazo padrão: não pode ser negativo.").max(PRAZO_DIAS_MAX, `Prazo padrão: no máximo ${PRAZO_DIAS_MAX} dias.`).nullable(),
+    .min(0, "Prazo padrão: não pode ser negativo. Informe zero ou mais.").max(PRAZO_DIAS_MAX, `Prazo padrão: no máximo ${PRAZO_DIAS_MAX} dias.`).nullable(),
 );
 
 /**

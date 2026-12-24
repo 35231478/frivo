@@ -208,7 +208,7 @@ describe.skipIf(!URL_PG)("Leva 4A: Clientes, Equipamentos e QR Codes — o servi
       // equipamento da outra empresa que está LIVRE: recusado por ser de outra empresa (e não por já ter etiqueta)
       const livre = await chamar("qrcodes/[id]", "PATCH", { equipamentoId: "eq8" }, { id: "q2" });
       expect(livre.status).toBe(400);
-      expect(livre.json.erro).toBe("Equipamento inválido");
+      expect(livre.json.erro).toBe("Equipamento inválido. Escolha outro.");
       expect(await prisma.qrcode.count({ where: { equipamentoId: "eq8" } })).toBe(0);
       expect(await prisma.qrcode.findUnique({ where: { id: "q9" } })).toEqual(antes);
       expect((await prisma.qrcode.findUnique({ where: { id: "q2" } })).equipamentoId).toBeNull();

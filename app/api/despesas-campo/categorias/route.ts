@@ -20,7 +20,7 @@ export async function PUT(req: NextRequest) {
   if (fora) return fora;
   const body = await req.json().catch(() => null);
   const parsed = mapaSchema.safeParse(body?.mapa);
-  if (!parsed.success) return NextResponse.json({ erro: "Categorias inválidas." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Categorias inválidas. Confira os campos e tente de novo." }, { status: 400 });
   const r = await salvarMapa(guard.session.user.empresaId, parsed.data);
   return r.ok ? NextResponse.json(r.dados) : NextResponse.json({ erro: r.erro }, { status: r.status });
 }

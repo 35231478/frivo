@@ -72,7 +72,7 @@ describe("mensagensDaFila", () => {
     expect(estadoDaMensagem(m[0])).toBe("enviando");
     expect(m[3]).toMatchObject({ falhou: "OS bloqueada para mensagens.", pendente: false });
     expect(estadoDaMensagem(m[3])).toBe("falhou");
-    expect(m[4].falhou).toBe("Recusada pelo servidor.");
+    expect(m[4].falhou).toBe("O escritório não recebeu. Tente de novo.");
   });
   it("a foto vai no balão pela miniatura (a inteira ainda não tem id)", () => {
     expect(m[5].foto).toEqual({ id: null, miniatura: "data:image/jpeg;base64,MIN", equipamento: null, origemEquipamento: null });

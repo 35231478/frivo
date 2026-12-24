@@ -109,7 +109,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
         gravou ||= ok || !!d.salvas;
         if (!ok) {
           if (d.pergunta) setErros({ [d.pergunta]: d.erro });
-          toast(d.erro ?? "Não foi possível salvar as respostas.", "erro");
+          toast(d.erro ?? "Não foi possível salvar as respostas. Tente de novo.", "erro");
           if (gravou) await onGravou();
           return;
         }
@@ -139,7 +139,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
         const imagem = await reduzirImagem(a, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade).then((r) => r.imagem, () => null);
         if (!imagem) { toast("Não foi possível ler a foto. Envie outra.", "erro"); break; }
         const { ok, d } = await chamar(`/api/ordens/${osId}/atividades/${f.atividade.id}/execucao/equipamentos/${f.equipamentoId}/fotos`, "POST", { dataUrl: imagem.dataUrl, itemId });
-        if (!ok) { toast(d.erro ?? "Não foi possível salvar a foto.", "erro"); break; }
+        if (!ok) { toast(d.erro ?? "Não foi possível salvar a foto. Tente de novo.", "erro"); break; }
         n++;
       }
       if (n) { await onGravou(); toast(n === 1 ? "Foto salva." : `${n} fotos salvas.`); }

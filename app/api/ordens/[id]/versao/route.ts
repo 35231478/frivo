@@ -11,6 +11,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
   const versao = await versaoDaOs(guard.session.user!.empresaId, id);
-  if (!versao) return NextResponse.json({ erro: "OS não encontrada." }, { status: 404 });
+  if (!versao) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ versao }, { headers: { "Cache-Control": "private, no-store" } });
 }

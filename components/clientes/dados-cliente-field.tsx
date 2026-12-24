@@ -92,7 +92,7 @@ function CamposDaGeral({ cliente }: { cliente: ClienteDaGeral & { id: string } }
       toast("Cliente atualizado.", "sucesso");
       router.refresh();
     } catch {
-      toast("Sem conexão. As alterações não foram salvas.", "erro");
+      toast("Sem conexão: nada foi salvo. Tente de novo.", "erro");
     } finally { setSalvando(false); }
   }
 

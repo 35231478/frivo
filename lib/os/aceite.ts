@@ -39,7 +39,7 @@ export const MSG_AVALIACAO = "A avaliação vai de 1 a 5 estrelas.";
 export const ROTULO_NOTA: Record<number, string> = { 1: "Péssimo", 2: "Ruim", 3: "Regular", 4: "Bom", 5: "Excelente" };
 export const MSG_OS_NAO_CONCLUIDA = "A OS ainda não está concluída.";
 export const MSG_OS_CANCELADA = "Esta OS foi cancelada.";
-export const MSG_JA_CONFIRMADO = "Este serviço já foi confirmado.";
+export const MSG_JA_CONFIRMADO = "Este serviço já foi confirmado. Atualize a página.";
 
 /* ───────── o que chega ───────── */
 
@@ -230,7 +230,7 @@ export function aceiteNoApp(d: { atividadeConcluida: boolean; retrato: AceiteRet
 }
 
 /** N11: o toque em "Refazer assinatura" chegou tarde — a primeira já subiu (o servidor mantém a primeira) */
-export const MSG_ASSINATURA_JA_SUBIU = "A assinatura já foi enviada: o servidor mantém a primeira e não dá mais para refazer.";
+export const MSG_ASSINATURA_JA_SUBIU = "A assinatura já foi enviada e não pode ser refeita. Para corrigir, fale com o escritório.";
 
 /**
  * N11: as gravações da assinatura colhida neste aparelho que AINDA NÃO SUBIRAM (pendentes ou recusadas) — enquanto

@@ -428,7 +428,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 1: QR e materiais usados (PostgreSQ
     it("recusas: produto inativo/de outra empresa, equipamento fora da atividade, atividade de outro técnico", async () => {
       comoTecnico();
       const r = await sync([material({ clientId: "x1", produtoId: "pInativo", quantidade: 1 })]);
-      expect(r[0]).toMatchObject({ ok: false, status: 400, erro: "Produto não encontrado no catálogo." });
+      expect(r[0]).toMatchObject({ ok: false, status: 400, erro: "Produto não encontrado no catálogo. Atualize a tela." });
       expect((await sync([material({ clientId: "x2", produtoId: "pE2", quantidade: 1 })]))[0].status).toBe(400);
       expect((await sync([material({ clientId: "x3", produtoId: "pCap", quantidade: 1, equipamentoId: "eqP" })]))[0]).toMatchObject({ status: 404, erro: "Este equipamento não está nesta atividade." });
       comoTecnico("t2", "uT2", "maria@clima.com");

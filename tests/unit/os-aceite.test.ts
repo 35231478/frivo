@@ -105,8 +105,8 @@ describe("aceite do cliente: o estado da OS", () => {
     expect(motivoSemAceite("AGENDADA", { situacao: "PENDENTE" })).toBe("A OS ainda não está concluída.");
     expect(motivoSemAceite("CANCELADA", { situacao: "PENDENTE" })).toBe("Esta OS foi cancelada.");
     expect(motivoSemAceite("CANCELADA", { situacao: "CONFIRMADO" })).toBe("Esta OS foi cancelada.");
-    expect(motivoSemAceite("CONCLUIDA", { situacao: "CONFIRMADO" })).toBe("Este serviço já foi confirmado.");
-    expect(motivoSemAceite("EM_ANDAMENTO", { situacao: "CONFIRMADO" })).toBe("Este serviço já foi confirmado.");
+    expect(motivoSemAceite("CONCLUIDA", { situacao: "CONFIRMADO" })).toBe("Este serviço já foi confirmado. Atualize a página.");
+    expect(motivoSemAceite("EM_ANDAMENTO", { situacao: "CONFIRMADO" })).toBe("Este serviço já foi confirmado. Atualize a página.");
   });
 });
 

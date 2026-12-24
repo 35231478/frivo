@@ -156,10 +156,10 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     expect(await tentar({ gravidade: "URGENTE" })).toBe("400 Escolha a gravidade.");
     expect(await tentar({ data: "10/11/2026" })).toBe("400 Informe a data da ocorrência.");
     expect(await tentar({ situacao: "FECHADA" })).toBe("400 Situação inválida. Atualize a página e tente de novo.");
-    expect(await tentar({ data: "2026-11-13" })).toBe("400 A data da ocorrência não pode ser futura.");
-    expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-09" })).toBe("400 A resolução não pode ser antes da data da ocorrência.");
-    expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-13" })).toBe("400 A data da resolução não pode ser futura.");
-    expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "ontem" })).toBe("400 Data da resolução inválida.");
+    expect(await tentar({ data: "2026-11-13" })).toBe("400 A data da ocorrência não pode ser futura. Informe hoje ou um dia anterior.");
+    expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-09" })).toBe("400 A resolução não pode ser antes da data da ocorrência. Confira as datas.");
+    expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-13" })).toBe("400 A data da resolução não pode ser futura. Informe hoje ou um dia anterior.");
+    expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "ontem" })).toBe("400 Data da resolução inválida. Confira o dia, o mês e o ano.");
     expect(await erro(chamar("lista", "POST", { id }))).toBe("400 Informe a data da ocorrência."); // sem corpo
     expect(await tentar({ data: HOJE })).toMatch(/^201/); // hoje pode
     expect(await total()).toBe(1);
@@ -278,7 +278,7 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     // Edição inválida não muda nada
     const antes = JSON.stringify(await gravada(o.id));
     expect(await erro(chamar("uma", "PUT", { id, oc: o.id, corpo: { ...corpo, descricao: "x" } }))).toBe("400 Descreva o problema (mín. 3 caracteres).");
-    expect(await erro(chamar("uma", "PUT", { id, oc: o.id, corpo: { ...corpo, data: "2026-12-01" } }))).toBe("400 A data da ocorrência não pode ser futura.");
+    expect(await erro(chamar("uma", "PUT", { id, oc: o.id, corpo: { ...corpo, data: "2026-12-01" } }))).toBe("400 A data da ocorrência não pode ser futura. Informe hoje ou um dia anterior.");
     expect(await erro(chamar("uma", "PUT", { id, oc: o.id, corpo: { ...corpo, equipamentoId: "q3" } }))).toMatch(/^400 Este equipamento não está no PMOC/);
     expect(await erro(chamar("uma", "PUT", { id, oc: o.id, corpo: { ...corpo, ordemServicoId: "osOutro" } }))).toBe("400 Esta OS é de outro cliente.");
     expect(await erro(chamar("uma", "PUT", { id, oc: o.id, corpo: { ...corpo, anexo: HTML } }))).toBe("400 O anexo deve ser foto (JPG ou PNG) ou PDF.");
@@ -326,8 +326,8 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     const id = await plano();
     const o = await criar(id);
     const tentar = (corpo: unknown) => erro(chamar("uma", "PATCH", { id, oc: o.id, corpo }));
-    expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-09" })).toBe("400 A resolução não pode ser antes da data da ocorrência.");
-    expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-13" })).toBe("400 A data da resolução não pode ser futura.");
+    expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-09" })).toBe("400 A resolução não pode ser antes da data da ocorrência. Confira as datas.");
+    expect(await tentar({ situacao: "RESOLVIDA", resolvidaEm: "2026-11-13" })).toBe("400 A data da resolução não pode ser futura. Informe hoje ou um dia anterior.");
     expect(await tentar({ situacao: "CANCELADA" })).toBe("400 Situação inválida. Atualize a página e tente de novo.");
     expect(await tentar({})).toBe("400 Situação inválida. Atualize a página e tente de novo.");
     expect(await tentar({ restaurar: "sim" })).toBe("400 Situação inválida. Atualize a página e tente de novo."); // só `restaurar: true` restaura

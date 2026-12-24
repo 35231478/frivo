@@ -125,8 +125,8 @@ export async function criarDocumento(empresaId: string, usuarioId: string | null
   await conferirResponsavel(prisma, empresaId, d.responsavelId);
   if (d.renovaId) {
     const anterior = await prisma.documentoEmpresa.findFirst({ where: { id: d.renovaId, empresaId }, select: { substituidoPorId: true } });
-    if (!anterior) throw new ErroDocumento("Documento a renovar não encontrado.", 404);
-    if (anterior.substituidoPorId) throw new ErroDocumento("Este documento já foi renovado.", 409);
+    if (!anterior) throw new ErroDocumento("Documento a renovar não encontrado. Atualize a página.", 404);
+    if (anterior.substituidoPorId) throw new ErroDocumento("Este documento já foi renovado. Atualize a página.", 409);
   }
   const { g, campos } = await camposArquivo(empresaId, arquivo);
   return criarComArquivo([g], () => prisma.$transaction(async (tx) => {
@@ -134,7 +134,7 @@ export async function criarDocumento(empresaId: string, usuarioId: string | null
     if (d.renovaId) {
       // Só o que ainda não foi renovado (duas renovações ao mesmo tempo: a segunda desfaz tudo)
       const r = await tx.documentoEmpresa.updateMany({ where: { id: d.renovaId, empresaId, substituidoPorId: null }, data: { substituidoPorId: novo.id, substituidoEm: new Date() } });
-      if (!r.count) throw new ErroDocumento("Este documento já foi renovado.", 409);
+      if (!r.count) throw new ErroDocumento("Este documento já foi renovado. Atualize a página.", 409);
     }
     return novo;
   }));

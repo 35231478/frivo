@@ -185,7 +185,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     const id = await rascunho();
     const casos: [Record<string, unknown>, string][] = [
       [{ tipoOsId: "" }, "Selecione o tipo de OS."],
-      [{ tipoOsId: "toE2" }, "Tipo de OS inválido."],
+      [{ tipoOsId: "toE2" }, "Tipo de OS inválido. Escolha outro."],
       [{ tipoOsId: "toInativo" }, "Este tipo de OS está inativo. Escolha outro."],
       [{ diaExecucao: 29 }, "O dia de execução vai de 1 a 28."],
       [{ diaExecucao: 0 }, "O dia de execução vai de 1 a 28."],
@@ -194,7 +194,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
       [{ intervaloMeses: 1.5 }, "Informe um número inteiro de meses."],
       [{ dataInicio: "12/11/2026" }, "Informe a data de início."],
       [{ dataInicio: "2027-11-12" }, "A data de início é depois da expiração do plano."],
-      [{ tipoEquipamentoId: "teE2" }, "Tipo de equipamento inválido."],
+      [{ tipoEquipamentoId: "teE2" }, "Tipo de equipamento inválido. Escolha outro."],
       [{ equipamentoId: "qFora" }, "Este equipamento não está no PMOC. Inclua-o na aba Equipamentos AVAC."],
       [{ equipamentoId: "qE2" }, "Este equipamento não está no PMOC. Inclua-o na aba Equipamentos AVAC."],
       [{ tipoEquipamentoId: "teSplit", equipamentoId: "q1" }, "Escolha um tipo de equipamento OU um equipamento, não os dois."],
@@ -346,7 +346,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     const expirado = await rascunho(["q1"], { status: "PUBLICADO", dataInicio: new Date("2025-11-01T00:00:00Z"), dataExpiracao: new Date("2026-11-11T00:00:00Z") });
     await prisma.pmocCronograma.create({ data: { pmocId: expirado, tipoOsId: "toMensal", dataInicio: new Date("2025-11-01T00:00:00Z"), intervaloMeses: 1, diaExecucao: 25 } });
     expect(await ler(expirado)).toMatchObject({ motivo: "EXPIRADO", previa: { criar: 0 } });
-    expect(await reagendar(expirado)).toMatchObject({ status: 409, json: { erro: "Plano expirado: o cronograma não gera mais OS." } });
+    expect(await reagendar(expirado)).toMatchObject({ status: 409, json: { erro: "Plano expirado: o cronograma não gera mais OS. Renove o plano." } });
 
     const { id } = await publicado(["q1"], { intervaloMeses: 12 });
     await prisma.pmoc.update({ where: { id }, data: { ativo: false } });

@@ -244,8 +244,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
 
   async function salvar() {
     setErro("");
-    if (!form.placa.trim()) { setErro("Placa é obrigatória."); setAba("identificacao"); return; }
-    if (!form.modelo.trim()) { setErro("Modelo é obrigatório."); setAba("identificacao"); return; }
+    if (!form.placa.trim()) { setErro("Informe a placa."); setAba("identificacao"); return; }
+    if (!form.modelo.trim()) { setErro("Informe o modelo."); setAba("identificacao"); return; }
     if (documentos.some((d) => !d.nome.trim())) { setErro("Preencha o nome de todos os documentos."); setAba("documentos"); return; }
     if (!comecar()) return;
     try {
@@ -261,7 +261,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
         ...(isEditing && { antes: aoAbrir, fotosMexidas: JSON.stringify(resumoDasFotos(fotos, fotosRotulos)) !== JSON.stringify(aoAbrir.fotos) }),
       }, isEditing ? "PUT" : "POST");
       if (res.status === 413) { setErro("As fotos e os documentos somam mais que o limite de um envio. Remova algum, salve e anexe depois."); return; }
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(fraseDoErro(e, "Não foi possível salvar o veículo.")); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(fraseDoErro(e, "Não foi possível salvar o veículo. Tente de novo.")); return; }
       const salvo = await res.json().catch(() => ({}));
       const criadas = Number(salvo?.despesas?.criadas ?? 0);
       const contas = criadas === 1 ? " Conta a pagar gerada." : criadas > 1 ? ` ${criadas} contas a pagar geradas.` : "";
@@ -759,7 +759,7 @@ function ManutencoesPanel({ pedida, veiculoId, manutencoes, setManutencoes, some
         }),
       });
       // Recusado: o formulário fica aberto com o que foi digitado e a tela diz por quê
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível registrar a manutenção."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível registrar a manutenção. Tente de novo."), "erro"); return; }
       const { revisaoDoVeiculo, ...nova } = await res.json();
       setManutencoes([nova, ...manutencoes]);
       if (revisaoDoVeiculo && onRevisao) onRevisao(revisaoDoVeiculo);
@@ -790,7 +790,7 @@ function ManutencoesPanel({ pedida, veiculoId, manutencoes, setManutencoes, some
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...m, quilometragem: m.quilometragem || null, custo: m.custo || null, proximaData: m.proximaData || null, proximaKm: m.proximaKm || null, fornecedorId: m.fornecedorId || null }),
       });
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível salvar a manutenção."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível salvar a manutenção. Tente de novo."), "erro"); return; }
       const salva = await res.json();
       setManutencoes(manutencoes.map((x) => (x.id === salva.id ? salva : x)));
       setMostra(false);
@@ -804,7 +804,7 @@ function ManutencoesPanel({ pedida, veiculoId, manutencoes, setManutencoes, some
     try {
       const res = await fetch(`/api/veiculos/${veiculoId}/manutencoes?manutencaoId=${id}`, { method: "DELETE" });
       // Recusado (sem permissão…): a manutenção continua na lista
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível excluir a manutenção."), "erro"); return; }
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível excluir a manutenção. Tente de novo."), "erro"); return; }
       setManutencoes(manutencoes.filter((x) => x.id !== id));
       // VO-42: a revisão que veio da manutenção excluída sai também do formulário (senão o Salvar a gravaria de volta)
       const d = await res.json().catch(() => null);

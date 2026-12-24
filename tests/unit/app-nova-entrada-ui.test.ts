@@ -83,8 +83,8 @@ describe("7 dias sem contato com o servidor", () => {
   it("a conta e o texto do aviso", () => {
     const em = (d: number) => situacaoContato({ em: T0, entrada: 1, visto: T0 }, T0 + d * DIA);
     expect([4.9, 5, 6.9, 7, 30].map((d) => em(d).fase)).toEqual(["ok", "aviso", "aviso", "entrada", "entrada"]);
-    expect(textoAvisoContato(em(5))).toBe("Sem contato com o servidor há 5 dias. Em 2 dias, o app pede nova entrada.");
-    expect(textoAvisoContato(em(6))).toBe("Sem contato com o servidor há 6 dias. Em 1 dia, o app pede nova entrada.");
+    expect(textoAvisoContato(em(5))).toBe("App sem sinal há 5 dias. Em 2 dias, o app pede nova entrada.");
+    expect(textoAvisoContato(em(6))).toBe("App sem sinal há 6 dias. Em 1 dia, o app pede nova entrada.");
   });
 
   it("no 4º dia nada muda; no 5º avisa e o app segue; com sinal, o aviso sai e a conta recomeça", async () => {

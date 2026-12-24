@@ -8,6 +8,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if ("resposta" in g) return g.resposta;
   const { id } = await params;
   const local = await localDaEmpresa(g.usuario.empresaId, id);
-  if (!local) return NextResponse.json({ erro: "Local não encontrado" }, { status: 404 });
+  if (!local) return NextResponse.json({ erro: "Local não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ registros: await historicoDoLocal(g.usuario.empresaId, local) }, { headers: { "Cache-Control": "private, no-store" } });
 }

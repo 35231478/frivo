@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   const corpo = await req.json().catch(() => ({}));
   const alvoId = typeof corpo?.usuarioId === "string" && corpo.usuarioId ? corpo.usuarioId : u.id;
   const alvo = await prisma.usuario.findFirst({ where: { id: alvoId, empresaId: u.empresaId }, select: { id: true, nome: true } });
-  if (!alvo) return NextResponse.json({ erro: "Usuário não encontrado nesta empresa." }, { status: 404 });
+  if (!alvo) return NextResponse.json({ erro: "Usuário não encontrado nesta empresa. Atualize a página." }, { status: 404 });
 
   const chaves = chavesVapid();
   const faltando = VARIAVEIS.filter((v) => !(process.env[v] ?? "").trim());
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
         id: i.id, aparelho: rotuloAparelho(i.userAgent), inscritoEm: i.criadoEm, ultimoEnvioEm: i.ultimoEnvioEm,
         // null = inscrito antes desta versão (a impressão ainda não era gravada)
         chaveConfere: i.chaveImpressao ? i.chaveImpressao === impressao : null,
-        servico: r?.servico ?? null, ok: r?.ok ?? false, status: r?.status ?? null, motivo: r?.motivo ?? (chaves ? "Não enviado." : "Push desligado no servidor."),
+        servico: r?.servico ?? null, ok: r?.ok ?? false, status: r?.status ?? null, motivo: r?.motivo ?? (chaves ? "Não enviado." : "Notificações indisponíveis. Fale com o suporte do Frivo."),
         detalhe: r?.detalhe ?? null, removido: r?.removido ?? false,
       };
     }),

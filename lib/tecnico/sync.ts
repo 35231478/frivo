@@ -550,7 +550,7 @@ async function reservarOperacao(ator: Ator, op: { id: string; tipo: string; ativ
   }
 }
 
-const MSG_FALHA_GRAVAR = "Não foi possível gravar agora: o app tenta de novo sozinho.";
+const MSG_FALHA_GRAVAR = "Não foi possível salvar agora. O app tenta de novo.";
 
 /** Processa um lote, em ordem. Nunca lança por causa de uma operação: cada uma tem o seu resultado. */
 export async function processarLote(ator: Ator, operacoes: unknown[], lote: OpcoesLote = {}): Promise<ResultadoOperacao[]> {

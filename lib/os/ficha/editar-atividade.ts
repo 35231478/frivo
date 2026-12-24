@@ -44,10 +44,10 @@ export function conferirHorarios(p: PedidoHorarios, agora: Date): ResultadoHorar
   if (ini && !iniciada) return { ok: false, erro: "Só a atividade em andamento ou concluída tem data de início." };
   if (fim && p.status !== "CONCLUIDA") return { ok: false, erro: "Só a atividade concluída tem data de conclusão." };
   const limite = agora.getTime() + FOLGA_FUTURO_MS;
-  if ((ini && ini.getTime() > limite) || (fim && fim.getTime() > limite)) return { ok: false, erro: "O início e a conclusão não podem ficar no futuro." };
+  if ((ini && ini.getTime() > limite) || (fim && fim.getTime() > limite)) return { ok: false, erro: "O início e a conclusão não podem ficar no futuro. Confira a data e a hora." };
   const iniFinal = ini !== undefined ? ini : p.iniciadaAntes;
   const fimFinal = fim !== undefined ? fim : p.concluidaAntes;
-  if (iniFinal && fimFinal && fimFinal.getTime() < iniFinal.getTime()) return { ok: false, erro: "A conclusão não pode ser antes do início." };
+  if (iniFinal && fimFinal && fimFinal.getTime() < iniFinal.getTime()) return { ok: false, erro: "A conclusão não pode ser antes do início. Confira as datas." };
   return { ok: true, ...(ini !== undefined ? { iniciadaEm: ini } : {}), ...(fim !== undefined ? { concluidaEm: fim } : {}) };
 }
 

@@ -51,7 +51,7 @@ describe("regra do lançamento pelo escritório", () => {
     expect(dataDespesaEscritorioValida("2026-09-01", "2026-12-11")).toBeNull();
     expect(dataDespesaEscritorioValida("2026-12-12", "2026-12-11")).toMatch(/futuro/);
     expect(dataDespesaEscritorioValida("2025-12-01", "2026-12-11")).toMatch(/um ano/);
-    expect(dataDespesaEscritorioValida("2026-13-40", "2026-12-11")).toBe("Data inválida.");
+    expect(dataDespesaEscritorioValida("2026-13-40", "2026-12-11")).toBe("Data inválida. Confira o dia, o mês e o ano.");
   });
   it("o corpo: atividade e colaborador obrigatórios, os campos do app, nada a mais", () => {
     const corpo = { atividadeId: "a1", tecnicoId: "t1", categoria: "PEDAGIO", valor: 12.5, data: "2026-12-10", pagamento: "EMPRESA" };

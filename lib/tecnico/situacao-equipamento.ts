@@ -37,7 +37,7 @@ export const MSG_ESCRITORIO_CORRIGIU = "A situação deste equipamento foi corri
 /** O texto como é gravado: sem espaços nas pontas; vazio = não informado */
 export const necessidadeLimpa = (v: string | null | undefined) => (v ?? "").trim() || null;
 
-const situacao = z.enum(SITUACOES_EQUIPAMENTO as unknown as [SituacaoEquipamento, ...SituacaoEquipamento[]], { errorMap: () => ({ message: "Situação inválida." }) }).nullable();
+const situacao = z.enum(SITUACOES_EQUIPAMENTO as unknown as [SituacaoEquipamento, ...SituacaoEquipamento[]], { errorMap: () => ({ message: "Situação inválida. Escolha outra." }) }).nullable();
 
 /** A gravação na fila: o que muda (situação e/ou o que precisa) e o que o técnico via antes */
 export const situacaoEquipamentoSchema = z.object({

@@ -119,7 +119,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
   function updateField(field: keyof ContatoFormData, value: any) { setForm((f) => ({ ...f, [field]: value })); }
 
   async function salvar() {
-    if (!form.nome.trim()) { setErro("Nome do contato é obrigatório."); return; }
+    if (!form.nome.trim()) { setErro("Informe o nome do contato."); return; }
     setSalvando(true); setErro("");
     try {
       if (editando === "novo") {

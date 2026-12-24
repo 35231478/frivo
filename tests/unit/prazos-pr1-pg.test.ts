@@ -140,7 +140,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 1: prazo de execução × data pre
     for (const prazoExecucao of ["amanhã", "2026-13-45", "2026-02-31", "20/11/2026"]) {
       const r = await novaOs({ prazoExecucao });
       expect(r.status, prazoExecucao).toBe(400);
-      expect(r.json.erro).toBe("Prazo para concluir inválido.");
+      expect(r.json.erro).toBe("Prazo para concluir inválido. Confira o campo.");
     }
     expect(await prisma.ordemServico.count()).toBe(antes);
   });
@@ -170,7 +170,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 1: prazo de execução × data pre
 
     const ruim = await editar({ prazoExecucao: "31/02/2026" });
     expect(ruim.status).toBe(400);
-    expect(ruim.json.erro).toBe("Prazo para concluir inválido.");
+    expect(ruim.json.erro).toBe("Prazo para concluir inválido. Confira o campo.");
     expect(iso((await lerOs(os.id)).prazoExecucao)).toBe("2026-11-27T00:00:00.000Z");
 
     expect((await editar({ descricao: "Outra descrição" })).status).toBe(200); // sem o campo no pedido: fica como está

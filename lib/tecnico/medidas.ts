@@ -13,12 +13,12 @@ const positivo = (max: number, msg: string) => z.number({ invalid_type_error: ms
 export const medidaSchema = z.object({
   ambiente: z.string().trim().min(1, "Informe o ambiente.").max(AMBIENTE_MAX, `Ambiente de até ${AMBIENTE_MAX} caracteres.`),
   /** m² */
-  area: positivo(100_000, "Área inválida."),
+  area: positivo(100_000, "Área inválida. Confira o campo."),
   /** BTU/h de cada aparelho */
-  btu: positivo(1_000_000, "Capacidade inválida."),
+  btu: positivo(1_000_000, "Capacidade inválida. Confira o campo."),
   /** Metros de tubulação de cada aparelho */
-  metros: positivo(1_000, "Metros de tubulação inválidos."),
-  aparelhos: z.number({ invalid_type_error: "Quantidade inválida." }).int("Quantidade inválida.").min(1, "Quantidade inválida.").max(200, "Quantidade inválida."),
+  metros: positivo(1_000, "Metros de tubulação inválidos. Confira o campo."),
+  aparelhos: z.number({ invalid_type_error: "Quantidade inválida. Confira o campo." }).int("Quantidade inválida. Confira o campo.").min(1, "Quantidade inválida. Confira o campo.").max(200, "Quantidade inválida. Confira o campo."),
 }).strict();
 export type MedidaAmbiente = z.infer<typeof medidaSchema>;
 export const medidasSchema = z.array(medidaSchema).max(MAX_AMBIENTES, `Até ${MAX_AMBIENTES} ambientes por vistoria.`);

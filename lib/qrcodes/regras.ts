@@ -18,7 +18,7 @@ import { nomeEquipamentoQr } from "@/lib/qrcode-rotulos";
  * não "descancelam" nem cancelam duas vezes.
  */
 
-const NAO_ENCONTRADO = falha("nao_encontrado", "Não encontrado (ou de outra empresa)");
+const NAO_ENCONTRADO = falha("nao_encontrado", "Registro não encontrado. Atualize a página.");
 export const MSG_MOTIVO_OBRIGATORIO = "Informe o motivo.";
 const motivoDe = (ctx: ContextoItem) => (ctx.motivo ?? "").trim().slice(0, 500);
 
@@ -87,7 +87,7 @@ export async function vincularQrcode(id: string, equipamentoId: string | null, c
   if (soAvulsa && q.equipamentoId && q.equipamentoId !== equipamentoId) return falha("invalido", MSG_QR_JA_VINCULADO);
   if (equipamentoId) {
     const equip = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId: ctx.empresaId }, select: { qrcode: { select: { id: true } } } });
-    if (!equip) return falha("invalido", "Equipamento inválido");
+    if (!equip) return falha("invalido", "Equipamento inválido. Escolha outro.");
     if (equip.qrcode && equip.qrcode.id !== id) return falha("invalido", "Este equipamento já possui um QR Code vinculado.");
   }
   const { count } = await prisma.qrcode.updateMany({

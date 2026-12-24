@@ -25,7 +25,7 @@ const subscriptionSchema = z.object({
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
-  if (!chavesVapid()) return NextResponse.json({ erro: "As notificações ainda não foram ligadas no servidor." }, { status: 409 });
+  if (!chavesVapid()) return NextResponse.json({ erro: "Notificações indisponíveis. Fale com o suporte do Frivo." }, { status: 409 });
   const userId = session.user!.id;
   const empresaId = session.user!.empresaId;
 

@@ -24,7 +24,7 @@ export const MSG_MENSAGEM_VAZIA = "Escreva a mensagem ou anexe uma foto.";
  * a fila sobe em ordem, então a citada chega antes da resposta). Um dos dois, nunca os dois.
  */
 export const refCitacaoSchema = z.object({ id: id.optional(), clientId: id.optional() }).strict()
-  .refine((r) => !!r.id !== !!r.clientId, { message: "Mensagem citada inválida." });
+  .refine((r) => !!r.id !== !!r.clientId, { message: "Mensagem citada inválida. Atualize a tela e tente de novo." });
 export type RefCitacao = z.infer<typeof refCitacaoSchema>;
 /** Uma mensagem da conversa da OS (o técnico pela fila do app; o escritório pela tela): texto, foto ou os dois */
 export const comentarioSchema = z.object({

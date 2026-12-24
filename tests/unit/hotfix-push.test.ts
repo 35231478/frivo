@@ -31,14 +31,14 @@ describe("a resposta do serviço de push", () => {
     expect(["ok", "inscricao_morta", "chave_diferente", "recusado", "temporario"].filter((s) => apagarInscricao(s as never))).toEqual(["inscricao_morta", "chave_diferente"]);
   });
   it("o motivo em português, sem endpoint nem chave", () => {
-    expect(motivoDaResposta({ status: 201 })).toBe("Aceito pelo serviço de push.");
-    expect(motivoDaResposta({ status: 410 })).toContain("expirou");
-    expect(motivoDaResposta({ status: 403, corpo: "do not correspond" })).toContain("outra chave VAPID");
-    expect(motivoDaResposta({ status: 413 })).toBe("Mensagem grande demais para o serviço de push.");
-    expect(motivoDaResposta({ status: 429 })).toContain("esperar");
-    expect(motivoDaResposta({ status: null })).toBe("Sem resposta do serviço de push (rede).");
-    expect(motivoDaResposta({ status: 502 })).toBe("Erro temporário no serviço de push (502).");
-    expect(motivoDaResposta({ status: 400, corpo: "x" })).toBe("Recusado pelo serviço de push (400).");
+    expect(motivoDaResposta({ status: 201 })).toBe("Notificação enviada.");
+    expect(motivoDaResposta({ status: 410 })).toContain("desativadas");
+    expect(motivoDaResposta({ status: 403, corpo: "do not correspond" })).toContain("ativar as notificações de novo");
+    expect(motivoDaResposta({ status: 413 })).toBe("Mensagem grande demais para a notificação. Encurte o texto.");
+    expect(motivoDaResposta({ status: 429 })).toContain("Tente de novo em instantes");
+    expect(motivoDaResposta({ status: null })).toBe("O aparelho não respondeu. Tente de novo em instantes.");
+    expect(motivoDaResposta({ status: 502 })).toBe("A notificação não saiu. Tente de novo em instantes.");
+    expect(motivoDaResposta({ status: 400, corpo: "x" })).toBe("O aparelho recusou a notificação. Ative as notificações de novo no aparelho.");
     expect(trechoDoCorpo(`  a\n\n b  ${"c".repeat(300)}`)).toHaveLength(200);
     expect(trechoDoCorpo("   ")).toBeNull();
   });

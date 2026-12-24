@@ -107,7 +107,7 @@ describe("o formulário", () => {
     expect(ok).toEqual({ nome: "Recepção", setor: "", areaM2: 12.35, areaEstimada: true, ocupantesFixos: 3, ocupantesFlutuantes: null, atividade: null, cargaTermicaBtuh: null });
     expect(ambienteSchema.parse({ nome: "Sala", areaEstimada: true }).areaEstimada).toBe(false);
     for (const [corpo, msg] of [
-      [{ nome: "  " }, "Informe o nome do ambiente."], [{}, "Informe o nome do ambiente."], [{ nome: "Sala", areaM2: -1 }, "Área: não pode ser negativa."],
+      [{ nome: "  " }, "Informe o nome do ambiente."], [{}, "Informe o nome do ambiente."], [{ nome: "Sala", areaM2: -1 }, "Área: não pode ser negativa. Informe zero ou mais."],
       [{ nome: "Sala", ocupantesFixos: 2.5 }, "Ocupantes fixos: número inteiro."], [{ nome: "Sala", cargaTermicaBtuh: "12000" }, "Carga térmica: informe um número."],
     ] as const) {
       const r = ambienteSchema.safeParse(corpo);

@@ -22,7 +22,7 @@ export async function respostaDoScan(motor: MotorDoScan, atividadeId: string, va
     .sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0))[0];
   // Saiu da fila (o retrato novo já chegou) ou foi confirmada: vinculado
   if (!op || op.estado === "enviada") return { estado: "ok" };
-  if (op.estado === "erro") return { estado: "recusado", motivo: op.erro?.trim() || "Recusado pelo servidor." };
+  if (op.estado === "erro") return { estado: "recusado", motivo: op.erro?.trim() || "O escritório não recebeu o QR code. Leia de novo." };
   return { estado: "aEnviar" }; // a rede falhou no meio (ou a atividade espera outra gravação): sobe depois
 }
 

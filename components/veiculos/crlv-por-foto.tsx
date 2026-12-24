@@ -25,10 +25,10 @@ async function lerCrlvComIa(imagem: string): Promise<{ ok: true; dados: any } | 
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }), signal: ctrl.signal,
     });
     const dados = await res.json().catch(() => null);
-    if (!res.ok || !dados) return { ok: false, erro: dados?.erro ?? "A leitura automática não respondeu." };
+    if (!res.ok || !dados) return { ok: false, erro: dados?.erro ?? "A leitura automática não respondeu. Tente de novo ou preencha os campos." };
     return { ok: true, dados };
   } catch (e: any) {
-    return { ok: false, erro: e?.name === "AbortError" ? "A leitura demorou demais (tempo esgotado)." : "Sem conexão com o servidor." };
+    return { ok: false, erro: e?.name === "AbortError" ? "A leitura demorou demais. Tente de novo ou preencha os campos." : "Sem conexão. Tente de novo." };
   } finally {
     clearTimeout(timer);
   }
@@ -71,7 +71,7 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
       setEtapa("inicio"); return;
     }
     const r = await lerCrlvComIa(imagem);
-    if (!r.ok) { setErro(`${r.erro} Preencha os campos manualmente abaixo.`); setEtapa("inicio"); return; }
+    if (!r.ok) { setErro(r.erro); setEtapa("inicio"); return; }
     if (!r.dados.legivel) {
       setErro(`Não foi possível ler o documento${r.dados.problema_imagem ? ` (${r.dados.problema_imagem})` : ""}. Tente outra foto, com o documento inteiro e sem reflexo, ou preencha manualmente.`);
       setEtapa("inicio"); return;

@@ -20,7 +20,7 @@ export const PRAZO_AVISO_MAX = 365;
 const MINIMO: Readonly<PrazosAviso> = { garantiaEquipamento: 0, foraDaFaixa: 1, garantiaObra: 0 };
 
 const dias = (min: number) => z.number({ invalid_type_error: "Informe os dias em número." }).int("Informe os dias em número inteiro.")
-  .min(min, min ? `No mínimo ${min} dia.` : "Os dias não podem ser negativos.").max(PRAZO_AVISO_MAX, `No máximo ${PRAZO_AVISO_MAX} dias.`);
+  .min(min, min ? `No mínimo ${min} dia.` : "Os dias não podem ser negativos. Informe zero ou mais.").max(PRAZO_AVISO_MAX, `No máximo ${PRAZO_AVISO_MAX} dias.`);
 
 /** O que a rota (/api/configuracoes/prazos-aviso) aceita: um ou mais dos três, nada além */
 export const prazosAvisoSchema = z.object({

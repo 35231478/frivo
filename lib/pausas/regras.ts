@@ -44,7 +44,7 @@ export const MOTIVO_MAX = 80;
 
 export const MSG_MOTIVO_OBRIGATORIO = "Escolha o motivo da pausa.";
 export const MSG_TEXTO_OBRIGATORIO = "Escreva o motivo (pelo menos 3 letras).";
-export const MSG_JA_PAUSADA = "A atividade já está pausada.";
+export const MSG_JA_PAUSADA = "A atividade já está pausada. Atualize a tela.";
 /** Encerrar a visita quando o colega (mesma OS) já tocou em Retomar */
 export const MSG_JA_RETOMADA = "OS já retomada por outro técnico. A visita continua aberta.";
 export const MSG_NAO_PAUSADA = "A atividade não está pausada.";

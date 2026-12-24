@@ -25,7 +25,7 @@ export function rotuloSync(e: EstadoSync): { texto: string; detalhe: string } {
     case "erro": return { texto: e.erros === 1 ? "1 não enviada" : `${e.erros} não enviadas`, detalhe: "Toque para ver o motivo" };
     case "sessao": return { texto: "Entre de novo", detalhe: "Sessão expirada. Nada foi perdido" };
     // B3 (auditoria 05/12): com sinal, o servidor recusou o envio — o motivo, não "Sem sinal"
-    case "recusado": return { texto: n ? `Não enviado (${n})` : "Não enviado", detalhe: (e.recusaEnvio ?? "O servidor recusou o envio").replace(/\.$/, "") };
+    case "recusado": return { texto: n ? `Não enviado (${n})` : "Não enviado", detalhe: (e.recusaEnvio ?? "O escritório não recebeu. Toque para ver o motivo").replace(/\.$/, "") };
     default: return { texto: "Sincronizado", detalhe: "Tudo enviado ao escritório" };
   }
 }

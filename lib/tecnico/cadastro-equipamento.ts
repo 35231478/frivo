@@ -51,7 +51,7 @@ const texto = (max: number) => z.string().trim().max(max).optional();
 
 export const cadastroEquipamentoSchema = z.object({
   /** Id do equipamento, gerado no aparelho */
-  id: z.string().uuid("Identificador do equipamento inválido."),
+  id: z.string().uuid("Equipamento não reconhecido. Atualize a tela e tente de novo."),
   /** Valor do seletor de tipo: chave do tipo padrão ou "custom:<id>" — sempre um tipo que JÁ existe */
   tipo: z.string().trim().min(1, MSG_TIPO_OBRIGATORIO).max(80),
   marca: texto(80),

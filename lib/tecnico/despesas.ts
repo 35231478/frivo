@@ -92,7 +92,7 @@ const camposDespesa = {
     .refine((n) => n <= VALOR_MAX, `No máximo R$ ${VALOR_MAX.toLocaleString("pt-BR")}.`)
     .refine(temAteDuasCasas, "Use no máximo 2 casas decimais."),
   /** O dia da despesa (Brasília), "AAAA-MM-DD" */
-  data: z.string().regex(DIA, "Data inválida."),
+  data: z.string().regex(DIA, "Data inválida. Confira o dia, o mês e o ano."),
   pagamento: z.enum(["PROPRIO", "EMPRESA"], { errorMap: () => ({ message: "Diga como foi paga." }) }),
   /** Paga pela empresa: dinheiro ou cartão (o app de antes não manda: o escritório escolhe a conta na aprovação) */
   meio: z.enum(MEIOS_DESPESA).optional(),
@@ -137,8 +137,8 @@ export type DadosDespesaEscritorio = z.infer<typeof despesaEscritorioSchema>;
 /** O escritório lança o atrasado (o app para em DIAS_MAX_ATRAS), mas não o futuro nem um dia de mais de um ano atrás (erro de digitação). */
 export const DIAS_MAX_ATRAS_ESCRITORIO = 366;
 export function dataDespesaEscritorioValida(dia: string, hoje: string): string | null {
-  if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T12:00:00Z`))) return "Data inválida.";
-  if (dia > hoje) return "A data não pode ser no futuro.";
+  if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T12:00:00Z`))) return "Data inválida. Confira o dia, o mês e o ano.";
+  if (dia > hoje) return "A data não pode ser no futuro. Informe hoje ou um dia anterior.";
   const dias = Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${dia}T12:00:00Z`)) / 86_400_000);
   if (dias > DIAS_MAX_ATRAS_ESCRITORIO) return "A data passa de um ano atrás: confira o dia.";
   return null;
@@ -189,8 +189,8 @@ export const podeCorrigirDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio
 
 /* ───────── P-23 (varredura g4-23): corrigir e reenviar a despesa RECUSADA ───────── */
 
-export const MSG_REENVIO_SO_RECUSADA = "Só a despesa recusada pode ser reenviada.";
-export const MSG_REENVIO_APROVADA = "Despesa já aprovada pelo escritório: o reenvio não é possível.";
+export const MSG_REENVIO_SO_RECUSADA = "Só a despesa recusada pode ser reenviada. Atualize a tela.";
+export const MSG_REENVIO_APROVADA = "Despesa já aprovada: não precisa enviar de novo.";
 export const MSG_REENVIO_SEM_MUDANCA = "Corrija a despesa antes de reenviar.";
 /**
  * P-23 — o técnico pode corrigir e reenviar? Só a dele que o escritório RECUSOU (e que não ficou com um envio ou uma
@@ -210,8 +210,8 @@ export function detalhesDoReenvio(recusa: { motivo: string | null; por: string |
 
 /** O dia da despesa vale? Não pode ser no futuro nem mais antiga que DIAS_MAX_ATRAS (dias civis em Brasília). */
 export function dataDespesaValida(dia: string, hoje: string): string | null {
-  if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T12:00:00Z`))) return "Data inválida.";
-  if (dia > hoje) return "A data não pode ser no futuro.";
+  if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T12:00:00Z`))) return "Data inválida. Confira o dia, o mês e o ano.";
+  if (dia > hoje) return "A data não pode ser no futuro. Informe hoje ou um dia anterior.";
   const dias = Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${dia}T12:00:00Z`)) / 86_400_000);
   if (dias > DIAS_MAX_ATRAS) return `Despesa com mais de ${DIAS_MAX_ATRAS} dias: fale com o escritório.`;
   return null;
@@ -333,7 +333,7 @@ export function resumoDespesas(l: { status: string; pagamento: string; valor: nu
 
 export const MSG_DESPESAS_DESLIGADAS = "Lançar despesas pelo app está desligado na empresa.";
 /** N2: o lançamento desligado vale também para corrigir e excluir (a lista do app fica só para leitura) */
-export const MSG_DESPESAS_DESLIGADAS_CORRIGIR = "Lançar despesas pelo app está desligado na empresa: a despesa não pode ser corrigida nem excluída pelo app.";
+export const MSG_DESPESAS_DESLIGADAS_CORRIGIR = "Despesas pelo app desligadas na empresa. Para corrigir ou excluir, fale com o escritório.";
 /** N2: o rótulo discreto de "Minhas despesas" com o lançamento desligado */
 export const ROTULO_DESPESAS_SO_LEITURA = "Lançamento desligado pela empresa: só leitura";
 export const MSG_SEM_COLABORADOR = "Seu usuário não está ligado a um colaborador. Fale com o escritório.";

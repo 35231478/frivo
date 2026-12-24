@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const parsed = envioDiarioSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, erro: parsed.error.issues[0]?.message ?? "Checklist inválido. Atualize a página e tente de novo." }, { status: 400, headers: SEM_CACHE });
   const tecnico = await tecnicoDaSessao(session);
-  if (!tecnico) return NextResponse.json({ ok: false, erro: "Seu usuário não está ligado a um colaborador." }, { status: 400, headers: SEM_CACHE });
+  if (!tecnico) return NextResponse.json({ ok: false, erro: "Usuário sem colaborador ligado. Fale com o escritório." }, { status: 400, headers: SEM_CACHE });
   try {
     const r = await registrarEnvioDiario({ empresaId: u.empresaId, usuarioId: u.id, tecnicoId: tecnico.id, envio: parsed.data });
     return NextResponse.json(r, { headers: SEM_CACHE });
