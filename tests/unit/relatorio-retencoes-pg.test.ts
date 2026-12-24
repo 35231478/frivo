@@ -243,4 +243,40 @@ describe.skipIf(!URL_PG)("Relatório de retenções e DRE (PostgreSQL real)", ()
     expect(secao("DEDUCOES").valores[3]).toBe(-161.5);
     expect(resultado[3]).toBe(2838.5);
   });
+
+  it("Filtrar período por e as pílulas: a nota entra uma vez, no primeiro vencimento ou no primeiro recebimento; com rateio, a parte da categoria", async () => {
+    const { relatorioRetencoesDaEmpresa } = await import("@/lib/financeiro/relatorio-retencoes-server");
+    const dia = (x: string) => new Date(`${x}T00:00:00.000Z`);
+    await prisma.cliente.create({ data: { id: "c7", empresaId: "e1", nome: "Cliente das datas", cpfCnpj: "44.444.444/0001-44" } });
+    await prisma.categoriaFinanceira.createMany({ data: [{ id: "kA", empresaId: "e1", nome: "Projeto", tipo: "RECEITA" }, { id: "kB", empresaId: "e1", nome: "Montagem", tipo: "RECEITA" }] });
+    const nova = (id: string, x: Record<string, unknown>) => prisma.contaReceber.create({ data: { id, empresaId: "e1", clienteId: "c7", numero: id, descricao: id, valor: 950, status: "A_RECEBER", ...x } });
+    const nota = { retIssAliquota: 5, valorRetencoes: 50, valorBruto: 1000, categoriaId: "kA" };
+    await nova("AV-1", { ...nota, dataCompetencia: dia("2024-03-10"), dataVencimento: dia("2024-04-10"), status: "RECEBIDO", valorRecebido: 950, dataRecebimento: dia("2024-05-06") });
+    await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: "AV-1", origem: "MANUAL", valor: 950, data: dia("2024-05-06") } });
+    // Parcelada em duas: o primeiro vencimento em maio e o primeiro recebimento em junho
+    await nova("AV-2", { ...nota, dataCompetencia: dia("2024-03-20"), dataVencimento: dia("2024-05-15"), status: "PARCELADO" });
+    await nova("AV-2-1", { valor: 475, lancamentoId: "AV-2", dataVencimento: dia("2024-05-15"), status: "RECEBIDO", valorRecebido: 475, dataRecebimento: dia("2024-06-02") });
+    await nova("AV-2-2", { valor: 475, lancamentoId: "AV-2", dataVencimento: dia("2024-06-15") });
+    const { normalizarRateio } = await import("@/lib/financeiro/rateio");
+    const { gravarRateio } = await import("@/lib/financeiro/rateio-receber-server");
+    await gravarRateio(prisma, { empresaId: "e1", contaId: "AV-1", linhas: normalizarRateio([
+      { categoriaId: "kA", valor: 633.33, percentual: 0, centros: [] }, { categoriaId: "kB", valor: 316.67, percentual: 0, centros: [] },
+    ], 950) });
+
+    const rel = (sp: Record<string, string>) => relatorioRetencoesDaEmpresa("e1", { ano: "2024", ...sp }, AGORA);
+    const meses = async (base: string) => (await rel({ base })).itens.map((i) => [i.numero, i.dia, i.total]);
+    expect(await meses("competencia")).toEqual([["AV-1", "2024-03-10", 50], ["AV-2", "2024-03-20", 50]]);
+    expect(await meses("vencimento")).toEqual([["AV-1", "2024-04-10", 50], ["AV-2", "2024-05-15", 50]]);
+    expect(await meses("baixa")).toEqual([["AV-1", "2024-05-06", 50], ["AV-2", "2024-06-02", 50]]);
+    // A parcela seguinte não repete a nota
+    expect((await rel({ base: "vencimento", mes: "6" })).itens).toEqual([]);
+
+    const [todas, a, b] = await Promise.all([rel({}), rel({ f_categoria: "kA" }), rel({ f_categoria: "kB" })]);
+    expect(todas.filtros.find((f) => f.id === "categoria")!.opcoes.map((o) => o.rotulo)).toEqual(["Montagem", "Projeto"]);
+    expect([a.itens.length, b.itens.length]).toEqual([2, 1]);
+    for (const k of ["bruto", "liquido", "desconto"] as const) expect(Math.round((a.somas[k] + b.somas[k]) * 100) / 100, k).toBe(todas.somas[k]);
+    expect(Math.round((a.totais.total + b.totais.total) * 100) / 100).toBe(100);
+    // O centavo que sobra vai para a primeira linha do rateio, como em toda a casa
+    expect([a.itens.find((i) => i.numero === "AV-1")!.total, b.totais.total]).toEqual([33.34, 16.66]);
+  });
 });
