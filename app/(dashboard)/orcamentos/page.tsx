@@ -16,7 +16,7 @@ import { AtalhosOrcamentos, QuadrosOrcamentos, VerTodoPeriodo, type ResumoOrcame
 import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orcamentos";
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
 import { tiposDaListaOrcamentos } from "@/lib/orcamentos/tipos-lista-server";
-import { FILTRO_VENCENDO, dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
+import { FILTRO_VENCENDO, PRAZOS_SEM_RESPOSTA, dataDaEtapa, etapaCiclo, whereSemResposta } from "@/lib/orcamentos/ciclo";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { pode } from "@/lib/permissoes";
@@ -138,7 +138,7 @@ export default async function OrcamentosPage({
   }
   // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
   const usaPedidoP = usaPedidoCliente(empresaId);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, vendedores, marcadores, contratantes, tipos, servicosUsados, produtosUsados] = await Promise.all([
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, vendedores, marcadores, contratantes, tipos, servicosUsados, produtosUsados, semResposta7, semResposta15] = await Promise.all([
     prisma.orcamento.count({ where }),
     opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
@@ -159,6 +159,8 @@ export default async function OrcamentosPage({
     // Filtro Produto/Serviço: só os itens do catálogo que estão em algum orçamento
     prisma.servico.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.produto.findMany({ where: { empresaId, orcamentoItens: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    // Sem resposta há 7 e 15 dias: de qualquer período, no escopo de quem vê
+    ...PRAZOS_SEM_RESPOSTA.map((dias) => prisma.orcamento.count({ where: { empresaId, AND: [whereSemResposta(dias, agora), escopo] } })),
   ]);
   const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => [k, aggCards[i]])) as ResumoOrcamentos;
   const pagina = paginaValida(paginaPedida, porPagina, total);
@@ -200,7 +202,7 @@ export default async function OrcamentosPage({
     <div className="space-y-3">
       <TopoListaOrcamentos
         {...topo} total={total} diasVencendo={diasVencendo} periodo={periodoTela(periodo)}
-        atalhos={<AtalhosOrcamentos resumoPedido={resumoPedido} vistorias={vistorias} />}
+        atalhos={<AtalhosOrcamentos resumoPedido={resumoPedido} vistorias={vistorias} semResposta={{ 7: semResposta7, 15: semResposta15 }} />}
         tipos={tipos}
         chips={[
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },

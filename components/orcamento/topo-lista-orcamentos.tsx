@@ -29,7 +29,7 @@ type Opcao = { value: string; label: string };
 export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean; /** O filtro Cliente: a lista inteira vem quando o painel abre; aqui, só os escolhidos */ clientes?: boolean; /** O que dizer quando ainda não há opção */ vazio?: string }
 
 /** Os parâmetros que não são do painel: o cartão de funil, o atalho Aguardando pedido e os links do sino e das pendências */
-const PARAMS_ATALHOS = ["card", "pedido", "resposta", "validade", "faturar"];
+const PARAMS_ATALHOS = ["card", "pedido", "resposta", "validade", "semResposta", "faturar"];
 
 /** Quantas opções a lista desenha de uma vez */
 const TETO_LISTA = 60;
@@ -141,6 +141,7 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
     ...(sp.get("pedido") === FILTRO_AGUARDANDO_PEDIDO ? [{ id: "pedido", texto: "Aguardando pedido", remover: () => navegar({ pedido: null }) }] : []),
     ...(sp.get("resposta") === "nova" ? [{ id: "resposta", texto: "Respostas novas do cliente", remover: () => navegar({ resposta: null }) }] : []),
     ...(sp.get("validade") === FILTRO_VENCENDO ? [{ id: "vencendo", texto: diasVencendo != null ? `Vencem em até ${diasVencendo} dias` : "Vencendo", remover: () => navegar({ validade: null }) }] : []),
+    ...(lerSemResposta(sp.get("semResposta")) ? [{ id: "sem-resposta", texto: `Sem resposta há ${sp.get("semResposta")} dias`, remover: () => navegar({ semResposta: null }) }] : []),
     ...(sp.get("faturar") === FILTRO_A_FATURAR ? [{ id: "faturar", texto: "A faturar", remover: () => navegar({ faturar: null }) }] : []),
   ];
   // "Limpar filtros" tira os filtros e os atalhos; a busca e o período ficam
