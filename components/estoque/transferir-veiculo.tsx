@@ -1,6 +1,5 @@
 "use client";
 
-import type { CodigoVisto } from "@/lib/produtos/codigo";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight } from "lucide-react";
@@ -15,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { textoSaldoNoLocal } from "@/lib/estoque/locais";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { numeroDigitado } from "@/lib/forms/erros";
+import type { CodigoVisto } from "@/lib/produtos/codigo";
 
 export type Sentido = "PARA_VEICULO" | "PARA_ALMOXARIFADO";
 export interface ProdutoTransferencia { id: string; nome: string; codigo: CodigoVisto; unidade: string; saldoEmpresa: number; saldoVeiculo: number | null; registrado?: number }
