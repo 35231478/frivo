@@ -92,6 +92,10 @@ describe("F4: a tela do fluxo diário", () => {
   it("o gráfico: legenda das cinco séries; o mouse num dia mostra os cinco números", async () => {
     await montar(base);
     expect(txt($("[data-grafico-fluxo-diario] [data-legenda]"))).toBe("Recebimentos Pagamentos Transferências de entrada Transferências de saída Saldo");
+    // Como no Conta Azul (auditoria, linhas 693 a 695): a legenda embaixo, no meio; "01 dez"; um ponto do saldo por dia
+    expect($("[data-grafico-fluxo-diario]")!.lastElementChild!.matches("[data-legenda].justify-center")).toBe(true);
+    expect(document.querySelectorAll("[data-ponto-saldo]").length).toBe(document.querySelectorAll("[data-dia-grafico]").length);
+    expect(txt($("[data-grafico-fluxo-diario]"))).toMatch(/\d{2} dez/);
     expect($("[data-linha-saldo]")).not.toBeNull();
     await act(async () => { $("[data-dia-grafico='2026-12-09']")!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
     const det = $("[data-detalhe-dia='2026-12-09']");
