@@ -598,7 +598,6 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
             </div>
           );
         })}
-        <FaixasAntes />
       </div>
 
       <div className="space-y-1" data-campo-nome={nome} data-campo-com-erro={erroLista ? "" : undefined}>
