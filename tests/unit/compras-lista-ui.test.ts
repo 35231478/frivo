@@ -112,6 +112,20 @@ describe("Compras: a tabela", () => {
     expect(await abrirMenu($("[data-linha='c2'] [aria-label='Ações de PCI-2']"))).toEqual(["Editar", "Clonar", "Excluir"]);
   });
 
+  it("o recorrente tem Editar, Clonar e Excluir; Clonar abre a cópia e Excluir pergunta e apaga só a regra", async () => {
+    await montar();
+    const acoes = () => $("[data-recorrente='r1'] [aria-label='Ações de Filtros do mês']");
+    expect(await abrirMenu(acoes())).toEqual(["Editar", "Clonar", "Gerar pedido agora", "Pausar", "Excluir"]);
+    await clicar($("[data-item='clonar']"));
+    expect(($("[data-editor-recorrencia='novo'] [data-campo-recorrencia='nome']") as HTMLInputElement).value).toBe("Filtros do mês (cópia)");
+    await clicar($$("[data-editor-recorrencia] button").find((b) => txt(b) === "Cancelar"));
+    await abrirMenu(acoes());
+    await clicar($("[data-excluir-recorrente]"));
+    expect(document.body.textContent).toContain("Os pedidos já gerados continuam na lista.");
+    await clicar($$("button").find((b) => txt(b) === "Excluir" && !b.hasAttribute("data-excluir-marcadas")));
+    expect(chamadas).toContainEqual({ url: "/api/compras/recorrentes/r1", metodo: "DELETE" });
+  });
+
   it("enviar: E-mail vale; WhatsApp sem telefone fica desligado com o motivo", async () => {
     await montar();
     await clicar($("[data-linha='c1'] [data-enviar-linha]"));
@@ -128,6 +142,8 @@ describe("Compras: a tabela", () => {
     await clicar($("[data-linha='c1'] input[type=checkbox]"));
     expect(document.body.textContent).toContain("1 registro selecionado");
     expect(excluir().disabled || excluir().getAttribute("aria-disabled") === "true").toBe(false);
+    await clicar($("[data-recorrente='r1'] input[type=checkbox]"));
+    expect(document.body.textContent).toContain("2 registros selecionados");
   });
 
   it("mês sem compra oferece todo o período", async () => {
