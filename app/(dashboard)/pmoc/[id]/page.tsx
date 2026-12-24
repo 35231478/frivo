@@ -29,6 +29,7 @@ export default async function PmocPage({ params, searchParams }: {
   // Os locais do plano (o dele primeiro): cada um tem os laudos da qualidade do ar dele
   const locais = new Map([[pmoc.unidadeId, pmoc.unidade.nome]]);
   for (const { equipamento: e } of pmoc.equipamentos) if (e.unidade && cobertoPeloPlano(e, pmoc.clienteId) && !locais.has(e.unidadeId)) locais.set(e.unidadeId, e.unidade.nome);
+  const ordenados = [...locais].sort(([a, x], [b, y]) => Number(b === pmoc.unidadeId) - Number(a === pmoc.unidadeId) || x.localeCompare(y, "pt-BR", { numeric: true }));
   const [destino, pendentes, avisoArt, renovacoes] = await Promise.all([
     destinoDoCliente(pmoc.clienteId, empresaId), ocorrenciasPendentes(pmoc.id),
     avisoDaArtDoPlano(empresaId, pmoc.artId, pmoc.contratoId), renovacoesDoPlano(pmoc.id, empresaId),
@@ -42,7 +43,7 @@ export default async function PmocPage({ params, searchParams }: {
       <PmocEditor key={`${pmoc.id}-${pmoc.ativo}`} inicial={dados} abaInicial={aba} copiaRecente={copia === "1"} criadoRecente={criado === "1"} renovadoRecente={renovado === "1"} config={config} avisoArt={avisoArt} renovacao={renovacoes.at(-1) ?? null} avisoCiente={ciente && aviso ? aviso.tipo : null} destino={destino} ocorrenciasPendentes={pendentes} />
       {/* PMOC PR C (C3): o laudo da qualidade do ar é do LOCAL (o mesmo da ficha do cliente); o plano mostra o de cada local dele */}
       <div className="mt-6 rounded-card border border-surface-border bg-white p-4 space-y-6" data-laudos-do-plano>
-        {[...locais].map(([unidadeId, nome]) => <LaudosQualidadeAr key={unidadeId} unidadeId={unidadeId} unidadeNome={nome}
+        {ordenados.map(([unidadeId, nome]) => <LaudosQualidadeAr key={unidadeId} unidadeId={unidadeId} unidadeNome={nome}
           podeRegistrar={pode(quem.permissoes, "pmoc", "criar", quem.role)} podeExcluir={pode(quem.permissoes, "pmoc", "excluir", quem.role)}
           podeEditar={pode(quem.permissoes, "pmoc", "editar", quem.role)} />)}
       </div>

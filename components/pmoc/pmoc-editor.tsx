@@ -754,9 +754,10 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
   }
   async function remover(e: EquipamentoPmoc) {
     // auditoria 05/12, N10: confirmação da casa antes de excluir do plano
+    const deOnde = pmoc.status === "PUBLICADO" ? "do plano e das OS futuras não iniciadas" : "do plano";
     const ok = await confirmar({
       titulo: "Excluir do PMOC?",
-      mensagem: `${rotuloEquip(e) || "O equipamento"} deixa de ser coberto por este plano${pmoc.status === "PUBLICADO" ? " e sai das OS futuras que ainda não começaram" : ""}. O cadastro do equipamento e o que já foi feito continuam.`,
+      mensagem: `${rotuloEquip(e) || "O equipamento"} sai ${deOnde}. O cadastro e o que já foi feito ficam.`,
       confirmarTexto: "Excluir", perigo: true,
     });
     if (!ok) return;
