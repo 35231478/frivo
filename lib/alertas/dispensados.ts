@@ -7,16 +7,17 @@
  */
 import { PENDENCIAS, type AreaComPendencias, type IdPendencia } from "@/lib/alertas/pendencias";
 import type { AvisoDoNumero } from "@/lib/alertas/lidos";
-import { hrefChecklistsComAlertas, hrefLeadsSite } from "@/lib/alertas/destinos-sino";
+import { hrefChecklistsComAlertas, hrefLeadsSite, umOuLista } from "@/lib/alertas/destinos-sino";
 import { hrefBoletosPagosHoje } from "@/lib/financeiro/boleto-problema";
-import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
+import { AVISO_PEDIDO_PARADO, urlDoAvisoOs, type AvisoDaLista } from "@/lib/listas/avisos-os";
 
 export const CHAVE_DISPENSADOS = "sino:dispensados";
 
 type Contagem = Partial<Record<string, unknown>>;
 interface DefSoNoSino { rotulo: string; href: string | ((d: Contagem) => string) }
-/** O aceite e a avaliação abrem a OS mais recente, como no sino */
-const hrefOs = (campo: string) => (d: Contagem) => (d[campo] ? `/ordens/${String(d[campo])}` : "/ordens");
+/** Como no sino: uma OS só abre ela; mais de uma, a lista com as mesmas OS do número (lib/listas/avisos-os) */
+const hrefOs = (campo: string, idDaOs: string, aviso: AvisoDaLista, ordem = "") => (d: Contagem) =>
+  umOuLista(Number(d[campo]) || 0, d[idDaOs] as string | null | undefined, (id) => `/ordens/${id}`, urlDoAvisoOs(aviso) + ordem);
 
 /**
  * Os alertas que só o sino mostra (os outros estão no catálogo de Pendências): o rótulo é o do sino
@@ -26,9 +27,9 @@ const hrefOs = (campo: string) => (d: Contagem) => (d[campo] ? `/ordens/${String
 export const SO_NO_SINO: Record<Exclude<AvisoDoNumero, IdPendencia | "atendimentosAtraso">, DefSoNoSino> = {
   leadsSite: { rotulo: "Novos leads do site", href: hrefLeadsSite(undefined, null) },
   orcamentosRespondidos: { rotulo: "Respostas de orçamentos", href: "/orcamentos?resposta=nova&periodo=todos" },
-  avaliacoesBaixas: { rotulo: "Avaliações baixas do cliente", href: hrefOs("avaliacaoBaixaOsId") },
-  aceitesRessalva: { rotulo: "Ressalvas de clientes", href: hrefOs("aceiteRessalvaOsId") },
-  aceitesConfirmados: { rotulo: "Serviços confirmados pelo cliente", href: hrefOs("aceiteConfirmadoOsId") },
+  avaliacoesBaixas: { rotulo: "Avaliações baixas do cliente", href: hrefOs("avaliacoesBaixas", "avaliacaoBaixaOsId", "nota-baixa") },
+  aceitesRessalva: { rotulo: "Ressalvas de clientes", href: hrefOs("aceitesRessalva", "aceiteRessalvaOsId", "ressalva") },
+  aceitesConfirmados: { rotulo: "Serviços confirmados pelo cliente", href: hrefOs("aceitesConfirmados", "aceiteConfirmadoOsId", "confirmado") },
   admissoesAssinadas: { rotulo: "Admissões assinadas", href: "/admissoes?situacao=ASSINADO" },
   nfseRejeitadas: { rotulo: "NFS-e com falha", href: "/financeiro/notas-fiscais?situacao=falha&periodo=todos" },
   nfseAguardando: { rotulo: "NFS-e em transmissão", href: "/financeiro/notas-fiscais?situacao=transmissao&periodo=todos" },
@@ -39,7 +40,7 @@ export const SO_NO_SINO: Record<Exclude<AvisoDoNumero, IdPendencia | "atendiment
   pmocsExpirados: { rotulo: "PMOC expirados", href: "/pmoc?status=EXPIRADO" },
   separacoesPendentes: { rotulo: "OS com material a separar", href: "/estoque/separacao" },
   devolucoesPendentes: { rotulo: "OS com material a devolver", href: "/estoque/devolucao" },
-  pedidosAtrasados: { rotulo: "Pedido do cliente atrasado", href: `/ordens?pedido=${FILTRO_AGUARDANDO_PEDIDO}&periodo=todos&sort=criadoEm&dir=asc` },
+  pedidosAtrasados: { rotulo: "Pedido do cliente atrasado", href: hrefOs("pedidosAtrasados", "pedidoAtrasadoOsId", AVISO_PEDIDO_PARADO, "&sort=criadoEm&dir=asc") },
   nfPedidos: { rotulo: "NF chegou nos seus pedidos", href: "/compras/pedidos?periodo=todos" },
   prazosVencidos: { rotulo: "Etapas com prazo vencidas", href: "/ordens/etapas?status=ATRASADO" },
   etapasVencendoHoje: { rotulo: "Etapas vencendo hoje", href: "/ordens/etapas?status=VENCE_HOJE" },

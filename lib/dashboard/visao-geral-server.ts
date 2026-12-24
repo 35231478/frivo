@@ -37,6 +37,7 @@ import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { FILTRO_PARTE, hrefLancamentosSemConta, mesContraAnterior, type ParteFinanceira, filtroAmanha } from "@/lib/dashboard/visao-geral";
+import { fabricanteModelo, nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { FONTES_VENCIMENTOS, type BlocoId, type FonteVencimento } from "@/lib/dashboard/blocos";
 import { dadosOsDoDia, MAX_EQUIPE } from "@/lib/dashboard/dados";
 import { totalAFaturar } from "@/lib/financeiro/a-faturar";
@@ -313,9 +314,9 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
     ver.has("equipamentos") ? prazosAvisoDaEmpresa(empresaId).then((p) => prisma.equipamento.findMany({
       where: { empresaId, ativo: true, garantiaAte: { gte: hoje, lte: ate(p.garantiaEquipamento) } },
       orderBy: { garantiaAte: "asc" },
-      select: { id: true, nome: true, marca: true, modelo: true, garantiaAte: true, unidade: { select: { cliente: { select: { nome: true, nomeFantasia: true } } } } },
+      select: { id: true, nome: true, tipo: true, tipoEquipamento: { select: { nome: true } }, marca: true, modelo: true, capacidade: true, garantiaAte: true, unidade: { select: { cliente: { select: { nome: true, nomeFantasia: true } } } } },
     })).then((xs) => xs.map((e): ItemVencimento => ({
-      fonte: "equipamentos", data: chaveDiaCivil(e.garantiaAte!), titulo: `Garantia · ${e.nome || [e.marca, e.modelo].filter(Boolean).join(" ")}`,
+      fonte: "equipamentos", data: chaveDiaCivil(e.garantiaAte!), titulo: `Garantia · ${e.nome || fabricanteModelo(e) || nomeDoEquipamento(e)}`,
       detalhe: nomeCliente(e.unidade?.cliente), href: `/equipamentos/${e.id}`,
     }))) : [],
     ver.has("veiculos") ? Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId)]).then(async ([dias, quitados]) => {
