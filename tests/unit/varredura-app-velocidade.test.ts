@@ -23,8 +23,11 @@ function retrato(id: string) {
     cartao: { atividadeId: id, osId: "os1", osNumero: "OS-1" },
     execucao: { atividade: { id, titulo: gravado ? "Preventiva (com o que subiu)" : "Preventiva", status: "AGENDADA", tipoOs: null }, os: { id: "os1", numero: "OS-1" }, bloqueada: false, equipamentos: [], adicionais: [], conclusao: {} },
     equipamentosUnidade: [], checklistsPorTipo: {}, geradoEm: new Date().toISOString(),
+    ...(marca && { marca }),
   };
 }
+/** A marca do que o servidor já gravou na OS (null = retrato sem marca) */
+let marca: string | null = null;
 
 let banco: BancoTecnico;
 let motor: MotorSync;
@@ -39,6 +42,7 @@ beforeEach(async () => {
   pedidos = [];
   relogio = 1_000_000;
   gravado = false;
+  marca = null;
   const fetch = (async (url: string, init?: RequestInit) => {
     pedidos.push(url);
     // A resposta demora um pouco (para haver pedidos "em curso" ao mesmo tempo)
@@ -48,6 +52,7 @@ beforeEach(async () => {
       const { operacoes } = JSON.parse(String(init!.body)) as { operacoes: { id: string }[] };
       return json({ resultados: operacoes.map((o) => ({ id: o.id, ok: true, status: 201, dados: {} })) });
     }
+    if (url.endsWith("?marca=1")) return json({ marca });
     if (url.startsWith("/api/tecnico/atividades/")) return json(retrato(decodeURIComponent(url.split("/").pop()!)));
     if (url === "/api/tecnico/meu-dia") return json({ atividades: [], anteriores: [] });
     if (url === "/api/tecnico/catalogo") return json({ produtos: [{ id: "p1" }] });
@@ -104,6 +109,23 @@ describe("g1-07: a volta ao app não rebaixa o que é recente", () => {
     expect(pedidos.filter((u) => u.endsWith("/a1"))).toHaveLength(2);
   });
 
+  it("24/12: a OS em andamento, mesmo recente, confere a marca: só baixa inteira quando o colega avançou", async () => {
+    const { emAndamentoDoDia } = await import("@/components/tecnico/meu-dia");
+    const cartao = (atividadeId: string, status: string) => ({ atividadeId, status }) as never;
+    const dia = { atividades: [cartao("a1", "EM_ANDAMENTO"), cartao("a2", "AGENDADA")], anteriores: [cartao("a0", "EM_ANDAMENTO")] };
+    expect(emAndamentoDoDia(dia)).toEqual(["a1", "a0"]);
+    marca = "m1";
+    await motor.prepararSemSinal(["a1", "a2"]);
+    pedidos.length = 0;
+    const conferir = () => motor.conferirRetrato("a1");
+    await conferir();
+    expect(pedidos).toEqual(["/api/tecnico/atividades/a1?marca=1"]); // nada mudou: poucos bytes
+    marca = "m2";
+    await conferir();
+    expect(pedidos.slice(1)).toEqual(["/api/tecnico/atividades/a1?marca=1", "/api/tecnico/atividades/a1"]);
+    expect((await banco.retrato("a1"))?.retrato.marca).toBe("m2");
+  });
+
   it("o catálogo baixado hoje vale (sem ida ao servidor); com mais de um dia, baixa de novo", async () => {
     const primeiro = await motor.listaRecente("catalogo", "/api/tecnico/catalogo", CATALOGO_RECENTE_MS);
     expect(primeiro.doAparelho).toBe(false);
@@ -119,6 +141,7 @@ describe("g1-07: a volta ao app não rebaixa o que é recente", () => {
   it("o Meu dia usa os dois limites; abrir a OS continua buscando a cópia nova (contexto)", () => {
     const dia = ler("components/tecnico/meu-dia.tsx");
     expect(dia).toContain("{ recenteMs: RETRATO_RECENTE_MS }");
+    expect(dia).toContain("for (const id of emAndamentoDoDia(x.dados)) void motor.conferirRetrato(id);");
     expect(dia).toContain('motor.listaRecente("catalogo", "/api/tecnico/catalogo", CATALOGO_RECENTE_MS)');
     expect(ler("components/tecnico/contexto.tsx")).toMatch(/motor\.baixarRetrato\(atividadeId\)/);
     expect(RETRATO_RECENTE_MS).toBe(10 * 60_000);
