@@ -7180,6 +7180,7 @@ model Fornecedor {
   recorrenciasPagar ContaPagarRecorrencia[]
   notasCompra       NotaCompra[]
   notasRecebidas    NotaRecebida[]
+  notasProduto      NotaFiscalProduto[]
   deParas           DeParaProdutoFornecedor[]
   pedidosCompra     PedidoCompraInterno[]
   /// Frente F (item 3)
@@ -13829,10 +13830,13 @@ model FinanceiroFechamento {
 model NotaFiscalProduto {
   id                        String    @id @default(cuid())
   empresaId                 String    @map("empresa_id")
-  clienteId                 String    @map("cliente_id")
+  /// Vazio só na nota avulsa de um fornecedor que não é cliente (fornecedorId)
+  clienteId                 String?   @map("cliente_id")
+  /// O fornecedor da nota avulsa de compra ou de remessa
+  fornecedorId              String?   @map("fornecedor_id")
   contaReceberId            String?   @map("conta_receber_id")
   orcamentoId               String?   @map("orcamento_id")
-  /// RECEITA | ORCAMENTO (de que tela partiu) | DEVOLUCAO (partiu da nota em notaReferenciada)
+  /// RECEITA | ORCAMENTO (de que tela partiu) | DEVOLUCAO (partiu da nota em notaReferenciada) | COMPRA, REMESSA (avulsas)
   origem                    String
   /// HOMOLOGACAO (só ele nesta fase) | PRODUCAO
   ambiente                  String    @default("HOMOLOGACAO")
@@ -13842,7 +13846,7 @@ model NotaFiscalProduto {
   naturezaNome              String    @map("natureza_nome")
   /// 1 = normal; 4 = devolução
   finalidade                Int       @default(1)
-  /// Nota de ENTRADA (a devolução de venda); as outras são de saída
+  /// Nota de ENTRADA (a devolução de venda e a compra avulsa); as outras são de saída
   entrada                   Boolean   @default(false)
   /// Na devolução: a nota que está sendo devolvida e a chave dela (vai no XML)
   notaReferenciadaId        String?   @map("nota_referenciada_id")
@@ -13907,7 +13911,8 @@ model NotaFiscalProduto {
   atualizadoEm              DateTime  @updatedAt @map("atualizado_em")
 
   empresa      Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  cliente      Cliente                   @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  cliente      Cliente?                  @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  fornecedor   Fornecedor?               @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
   contaReceber ContaReceber?             @relation(fields: [contaReceberId], references: [id], onDelete: SetNull)
   orcamento    Orcamento?                @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
   itens        NotaFiscalProdutoItem[]
@@ -13919,6 +13924,7 @@ model NotaFiscalProduto {
   @@unique([empresaId, ambiente, serie, numero])
   @@index([empresaId, status])
   @@index([clienteId])
+  @@index([fornecedorId])
   @@index([contaReceberId])
   @@index([orcamentoId])
   @@index([notaReferenciadaId])

@@ -44,6 +44,12 @@ async function carregar(db: Db, empresaId: string, notaId: string) {
   return { n, originais, devolvidos, itens: itensDevolviveis(originais, devolvidos) };
 }
 
+/** A nota devolvida é de uma venda: tem cliente (só a avulsa pode não ter, e ela não chega aqui) */
+function clienteDe(n: { cliente: ClienteCarga | null }): ClienteCarga {
+  if (!n.cliente) throw new ErroNfe("Só a nota de venda tem devolução de venda.", 409);
+  return n.cliente;
+}
+
 /** O que falta no emitente, no cliente e na série para a devolução sair */
 async function conferir(empresaId: string, cliente: ClienteCarga) {
   const emitente = await carregarEmitente(empresaId);
@@ -63,7 +69,7 @@ export async function propostaDevolucao(empresaId: string, notaId: string) {
   const { n, itens } = await carregar(prisma, empresaId, notaId);
   const pode = podeDevolverNfe(n);
   if (!pode.ok) throw new ErroNfe(pode.motivo, 409);
-  const { pendencias } = await conferir(empresaId, n.cliente as ClienteCarga);
+  const { pendencias } = await conferir(empresaId, clienteDe(n));
   return { nota: { id: n.id, rotulo: rotuloSerieNf(n.serie, n.numero), cliente: n.destNome }, itens, pendencias };
 }
 export type PropostaDevolucao = Awaited<ReturnType<typeof propostaDevolucao>>;
@@ -75,7 +81,7 @@ const dadosDestinatario = (d: Awaited<ReturnType<typeof destinatarioDe>>) => ({
 
 export async function emitirDevolucao(empresaId: string, notaId: string, usuarioId: string | null, pedido: PedidoDevolucao[]) {
   const antes = await carregar(prisma, empresaId, notaId);
-  const c = await conferir(empresaId, antes.n.cliente as ClienteCarga);
+  const c = await conferir(empresaId, clienteDe(antes.n));
   if (c.pendencias.length || !c.serie) throw new ErroNfe("Corrija o que falta antes de emitir.", 422, c.pendencias);
   const serie = c.serie;
 
@@ -137,7 +143,7 @@ export async function reenviarDevolucao(empresaId: string, notaId: string, usuar
   if (!n.notaReferenciada) throw new ErroNfe("A nota devolvida não existe mais.", 422);
   const pode = podeDevolverNfe(n.notaReferenciada);
   if (!pode.ok) throw new ErroNfe(pode.motivo, 409);
-  const c = await conferir(empresaId, n.cliente as ClienteCarga);
+  const c = await conferir(empresaId, clienteDe(n));
   // a série já está escolhida: o número é desta nota
   const pendencias = c.pendencias.filter((p) => p.area !== "nota");
   if (pendencias.length) throw new ErroNfe("Corrija o que falta antes de enviar de novo.", 422, pendencias);

@@ -95,10 +95,16 @@ export function indicadorIe(d: Pick<DestinatarioNfe, "inscricaoEstadual" | "indi
 }
 
 const LINK_CLIENTE = (id: string) => `/clientes/${id}/editar`;
+/** A ficha do fornecedor que não é cliente (a do que é cliente é a do cliente) */
+export const LINK_FORNECEDOR = (id: string) => `/clientes/fornecedor/${id}`;
 
-export function pendenciasDestinatario(d: DestinatarioNfe): Pendencia[] {
+/** `fornecedor`: na nota avulsa, o cadastro é o de um fornecedor que não é cliente */
+export function pendenciasDestinatario(d: DestinatarioNfe, quem: "cliente" | "fornecedor" = "cliente"): Pendencia[] {
   const p: Pendencia[] = [];
-  const add = (texto: string) => p.push({ area: "tomador", texto, link: LINK_CLIENTE(d.id), rotuloLink: "Editar o cliente" });
+  const add = (texto: string) => p.push({
+    area: "tomador", texto: quem === "cliente" ? texto : texto.replace(/cliente/g, "fornecedor"),
+    link: quem === "cliente" ? LINK_CLIENTE(d.id) : LINK_FORNECEDOR(d.id), rotuloLink: quem === "cliente" ? "Editar o cliente" : "Abrir o fornecedor",
+  });
   const doc = digitos(d.cpfCnpj ?? "");
   if (!doc) add("CPF ou CNPJ do cliente.");
   else if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) add("CPF/CNPJ do cliente inválido.");

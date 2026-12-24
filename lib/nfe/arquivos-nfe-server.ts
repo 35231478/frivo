@@ -39,7 +39,8 @@ export async function arquivoNfe(empresaId: string, notaId: string, tipo: TipoAr
 /** Para quem a nota vai por padrão: os e-mails de cobrança do cliente (o contato de faturamento), senão o da nota */
 export async function destinatariosNfe(empresaId: string, notaId: string) {
   const n = await carregar(empresaId, notaId);
-  const cobranca = await getEmailsCobranca(n.cliente);
+  // Sem cliente (nota avulsa de quem só é fornecedor), vale o e-mail que está na nota
+  const cobranca = n.cliente ? await getEmailsCobranca(n.cliente) : [];
   const sugeridos = [...new Set([...cobranca, ...(n.destEmail ? [n.destEmail] : [])].map((e) => e.trim().toLowerCase()).filter(Boolean))];
   const enviados = await prisma.notaFiscalProdutoEvento.findMany({
     where: { notaId: n.id, tipo: "EMAIL", status: "ENVIADO" }, orderBy: { criadoEm: "desc" }, take: 5, select: { mensagem: true, criadoEm: true },

@@ -10,7 +10,7 @@
  * Cliente/Fornecedor, Tipo, Situação e Valor; por nota DANFE, XML, carta de correção e cancelar (os diálogos do PR4);
  * Nova ▾ (venda, outras naturezas); Ações ▾ (contador, exportar); a configuração em 3 passos.
  * Diferenças do Conta Azul 428 a 435: Valor é a última antes de Ações; devolução (Entrada, com a nota que cita), prévia
- * do DANFE antes de emitir, cancelar com a pergunta da venda, envio das notas ao contador; sem remessa e compra avulsas.
+ * do DANFE antes de emitir, cancelar com a pergunta da venda, envio das notas ao contador; compra e remessa avulsas só para a empresa em teste.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -77,7 +77,7 @@ const NOTAS = [
   linha({ id: "nD", status: "CONCLUIDO", numero: 14, cancelamentoStatus: "PENDENTE" }),
 ];
 const DADOS = (o: Partial<DadosCentralNfe> = {}): DadosCentralNfe => ({
-  notas: NOTAS, pendentes: [], total: NOTAS.length, pagina: 1, porPagina: 50, semNcm: 0, passos: PASSOS_OK,
+  notas: NOTAS, pendentes: [], total: NOTAS.length, pagina: 1, porPagina: 50, semNcm: 0, passos: PASSOS_OK, avulsa: false,
   resumo: {
     aberto: { q: 2, v: 1000 }, pendentes: { q: 1, v: 40 }, transmissao: { q: 0, v: 0 }, emitidas: { q: 2, v: 3700 }, falha: { q: 1, v: 40 },
     canceladas: { q: 1, v: 900 }, total: { q: 4, v: 4640 },
@@ -277,6 +277,58 @@ describe("aba NF-e", () => {
     act(() => root.unmount());
     await tela(DADOS(), "fiscal");
     expect($("[data-nova-nfe]")).toBeNull();
+  });
+
+  const ABERTURA = {
+    tipo: "COMPRA", ufEmitente: "SP", pedeIbsCbs: false, pendencias: [], series: [{ id: "s1", serie: 1, proximoNumero: 15, padrao: true }],
+    clientes: [], fornecedores: [{ id: "f1", nome: "Peças Exemplo (fictícia)", documento: "11444777000161", uf: "SP" }],
+  };
+  it("Nova ▾ com a empresa em teste: Compra e Remessa; a janela abre com CFOP e tributos vazios e diz o que falta", async () => {
+    await tela(DADOS({ avulsa: true }));
+    await clicar($("[data-nova-nfe]"));
+    const m = $("[data-menu-acoes]")!;
+    expect(itens(m).map(([id]) => id)).toEqual(["nova-venda", "nova-venda-receita", "nova-compra", "nova-remessa", "nova-naturezas"]);
+    rotas["GET /api/fiscal/nfe/avulsa?tipo=COMPRA"] = { status: 200, corpo: ABERTURA };
+    await clicar($('[data-item="nova-compra"]', m));
+    await esperar();
+    const j = $('[data-nfe-avulsa="COMPRA"]')!;
+    for (const c of ["natureza", "consumidor", "cfop", "csosn", "cstPis", "cstCofins"]) expect([c, ($(`[data-campo="${c}"]`, j) as HTMLInputElement).value]).toEqual([c, ""]);
+    await clicar($('[data-acao="emitir-avulsa"]'));
+    expect(txt($("[data-pendencias-nfe]"))).toMatch(/Escolha o fornecedor\..*Informe a natureza da operação\..*Escolha se é consumidor final\..*informe o CFOP, escolha o CSOSN, escolha o CST do PIS, escolha o CST da COFINS/);
+    expect(pedidos.filter((p) => p.metodo === "POST")).toEqual([]);
+    // O segundo item também nasce vazio; copiar do primeiro é um clique da pessoa
+    await digitar($('[data-campo="cfop"]', j) as HTMLInputElement, "1556");
+    await clicar($('[data-acao="mais-produto"]', j));
+    const cfops = () => $$('[data-campo="cfop"]', j).map((x) => (x as HTMLInputElement).value);
+    expect(cfops()).toEqual(["1556", ""]);
+    await clicar($('[data-acao="copiar-tributos"]', j));
+    expect(cfops()).toEqual(["1556", "1556"]);
+  });
+
+  it("avulsa com falha: Corrigir e enviar de novo abre a nota com o que tinha; sem a chave, não aparece; nunca devolução de venda", async () => {
+    const nota = linha({ id: "nV", status: "REJEITADO", origem: null, origemTipo: "COMPRA", tipo: "Entrada", entrada: true, numero: 20, motivo: "CFOP inválido" });
+    await tela(DADOS({ notas: [nota] }));
+    expect(itens(await abrirMenu("nV")).map(([id]) => id)).not.toContain("corrigir-avulsa");
+    act(() => root.unmount());
+    await tela(DADOS({ notas: [nota, linha({ id: "nR", status: "CONCLUIDO", origem: null, origemTipo: "REMESSA" })], avulsa: true }));
+    expect(itens(await abrirMenu("nR")).map(([id]) => id)).not.toContain("devolver");
+    act(() => root.unmount());
+    await tela(DADOS({ notas: [nota], avulsa: true }));
+    rotas["GET /api/fiscal/nfe/nV/avulsa"] = { status: 200, corpo: { abertura: ABERTURA, nota: {
+      tipo: "COMPRA", pessoa: { tipo: "FORNECEDOR", id: "f1" }, naturezaNome: "Compra para uso", consumidorFinal: false, serieId: "s1", serie: 1, numero: 20, motivo: "CFOP inválido",
+      itens: [{ produtoId: "p1", quantidade: 2, valorUnitario: 10, cfop: "1556", csosn: "102", aliquotaCreditoSn: null, cstPis: "70", cstCofins: "70" }],
+      valorFrete: 0, valorDesconto: 0, informacoesComplementares: null, transporte: { modalidadeFrete: 9 } } } };
+    rotas["PUT /api/fiscal/nfe/nV/avulsa"] = { status: 200, corpo: { nota: { id: "nV", status: "CONCLUIDO", motivo: null } } };
+    await clicar($('[data-item="corrigir-avulsa"]', await abrirMenu("nV")));
+    await esperar();
+    expect(txt($("[data-motivo-nfe]"))).toBe("CFOP inválido");
+    expect(($('[data-nfe-avulsa] [data-campo="cfop"]') as HTMLInputElement).value).toBe("1556");
+    expect(txt($("[data-total-avulsa]"))).toMatch(/20,00/);
+    await clicar($('[data-acao="emitir-avulsa"]'));
+    await esperar();
+    const [p] = pedidos.filter((x) => x.metodo === "PUT");
+    expect(p.corpo).toMatchObject({ tipo: "COMPRA", pessoa: { tipo: "FORNECEDOR", id: "f1" }, consumidorFinal: false, itens: [{ cfop: "1556", cstPis: "70" }] });
+    expect(avisos.toasts).toEqual(["NF-e de compra emitida."]);
   });
 
   it("Ações ▾: planilha com os filtros da tela; contador só para quem gerencia as configurações", async () => {

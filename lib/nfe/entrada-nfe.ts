@@ -62,6 +62,24 @@ export const entradaNfeSchema = z.object({
 
 export const reenvioNfeSchema = z.object(corpo).refine(totalCabe, TOTAL_ALTO);
 
+/** NF-e avulsa de compra e de remessa: só o formato; o que falta escolher volta do servidor, item a item */
+export const avulsaNfeSchema = z.object({
+  tipo: z.enum(["COMPRA", "REMESSA"]),
+  pessoa: z.object({ tipo: z.enum(["CLIENTE", "FORNECEDOR"]), id: z.string().max(60) }),
+  naturezaNome: z.string().max(200),
+  consumidorFinal: z.boolean().nullable(),
+  ibscbsClassTrib: z.string().max(10).nullish(),
+  serieId: z.string().nullish(),
+  itens: z.array(z.object({
+    produtoId: z.string().max(60),
+    quantidade: numero("Quantidade inválida.").refine((v) => v >= 0, "Quantidade inválida.").refine((v) => v <= MAX_QTD_NFE, MSG_NFE_ALTA_DEMAIS),
+    valorUnitario: numero("Preço inválido.").refine((v) => v >= 0, "Preço inválido.").refine((v) => v <= MAX_VALOR_NFE, MSG_NFE_ALTA_DEMAIS),
+    cfop: z.string().max(10), csosn: z.string().max(5), cstPis: z.string().max(5), cstCofins: z.string().max(5),
+    aliquotaCreditoSn: numero("Alíquota do crédito inválida.").nullish(),
+  })).max(200, "Até 200 produtos por nota."),
+  valorFrete: corpo.valorFrete, valorDesconto: corpo.valorDesconto, transporte: corpo.transporte, informacoesComplementares: corpo.informacoesComplementares,
+}).refine((c) => totalCabe({ linhas: c.itens, valorFrete: c.valorFrete }), TOTAL_ALTO);
+
 /** Lote (PR3b): só as origens; cada nota sai com o que a emissão avulsa sugere */
 export const loteNfeSchema = z.object({
   origens: z.array(z.object({ tipo: z.enum(["RECEITA", "ORCAMENTO"]), id: z.string().min(1) }), { invalid_type_error: "Selecione as receitas da nota." })

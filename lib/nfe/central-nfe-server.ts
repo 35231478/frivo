@@ -10,10 +10,12 @@
  */
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
+import { ehAvulsa } from "@/lib/nfe/avulsa-nfe";
+import { avulsaDaEmpresa } from "@/lib/nfe/avulsa-liberada-server";
 import { janela, lerPaginacao, paginaValida, um, type ParamsUrl } from "@/lib/listagem";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { wherePeriodo } from "@/lib/nfse/central";
-import { LABEL_STATUS_NFE, rotuloSerieNf, type StatusNfe } from "@/lib/nfe/nota-nfe";
+import { LABEL_STATUS_NFE, rotuloSerieNf, type StatusNfe, LINK_NFE_PRODUTO } from "@/lib/nfe/nota-nfe";
 import { atalhoDoMotivo } from "@/lib/nfe/arquivos-nfe";
 import { passosConfigNfe } from "@/lib/nfe/passos-config-nfe";
 import { AMBIENTE_NFE_LIBERADO } from "@/lib/nfe/serie-nfe";
@@ -62,7 +64,7 @@ const whereEmAberto = (empresaId: string, q: string) => ({
 
 const SELECT_LINHA = {
   id: true, status: true, serie: true, numero: true, chave: true, autorizadaEm: true, criadoEm: true, destNome: true, destCpfCnpj: true,
-  valorTotal: true, motivo: true, origem: true, clienteId: true, orcamentoId: true, contaReceberId: true, plugnotasId: true, ambiente: true,
+  valorTotal: true, motivo: true, origem: true, clienteId: true, fornecedorId: true, orcamentoId: true, contaReceberId: true, plugnotasId: true, ambiente: true,
   cancelamentoStatus: true, cancelamentoMotivo: true, canceladaEm: true, cancelamentoJustificativa: true,
   naturezaNome: true, protocolo: true, tentativa: true, entrada: true, finalidade: true,
   // A devolução cita a nota devolvida; a nota mostra as devoluções dela que valem
@@ -86,6 +88,12 @@ function origemDaNota(n: Pick<LinhaBanco, "orcamentoId" | "contaReceberId" | "or
   return null;
 }
 
+/** A avulsa não usa as regras fiscais: o CFOP e os tributos se corrigem nela mesma ("Corrigir e enviar de novo") */
+function atalhoDaLinha(n: LinhaBanco, origem: ReturnType<typeof origemDaNota>) {
+  const a = atalhoDoMotivo(n.motivo, origem, n.clienteId, n.fornecedorId);
+  return ehAvulsa(n.origem) && a?.link === LINK_NFE_PRODUTO ? null : a;
+}
+
 function paraTela(n: LinhaBanco) {
   const origem = origemDaNota(n);
   const falhou = n.status === "REJEITADO" || n.status === "DENEGADO";
@@ -94,7 +102,7 @@ function paraTela(n: LinhaBanco) {
     serie: n.serie, numero: n.numero, chave: n.chave, autorizadaEm: n.autorizadaEm?.toISOString() ?? null, criadoEm: n.criadoEm.toISOString(),
     destNome: n.destNome, destCpfCnpj: n.destCpfCnpj, valorTotal: Number(n.valorTotal), ambiente: n.ambiente,
     motivo: n.motivo, origem, origemTipo: n.origem,
-    /** A devolução de venda é de entrada; o resto do que o Frivo emite é de saída */
+    /** A devolução de venda e a compra avulsa são de entrada; o resto do que o Frivo emite é de saída */
     tipo: n.entrada ? "Entrada" as const : "Saída" as const, entrada: n.entrada, finalidade: n.finalidade,
     /** "001 - 12": a nota que esta devolve, e as devoluções desta */
     devolve: n.notaReferenciada ? rotuloSerieNf(n.notaReferenciada.serie, n.notaReferenciada.numero) : null,
@@ -104,7 +112,7 @@ function paraTela(n: LinhaBanco) {
     vendaPendente: n.status === "CANCELADO" && n.cancelamentoEfeitos.length > 0 && !n.cancelamentoEfeitosEm,
     naturezaNome: n.naturezaNome, protocolo: n.protocolo, tentativa: n.tentativa,
     /** A falha com o atalho para corrigir: o cadastro que o motivo aponta; senão, a origem (onde envia de novo) */
-    atalho: falhou ? atalhoDoMotivo(n.motivo, origem, n.clienteId) : null,
+    atalho: falhou ? atalhoDaLinha(n, origem) : null,
     cancelamentoStatus: n.cancelamentoStatus, cancelamentoMotivo: n.cancelamentoMotivo, canceladaEm: n.canceladaEm?.toISOString() ?? null,
     cancelamentoJustificativa: n.cancelamentoJustificativa,
     ultimaCorrecao: n.correcoes.length ? { sequencia: n.correcoes[0].sequencia, status: n.correcoes[0].status } : null,
@@ -191,7 +199,7 @@ export async function notasParaExportar(empresaId: string, sp: ParamsUrl, agora 
 /** A aba NF-e inteira: cartões, lista da página (notas ou, em "Em aberto", os orçamentos sem nota), filtros e passos */
 export async function carregarCentralNfe(empresaId: string, sp: ParamsUrl, agora = new Date()) {
   const f = lerFiltrosNfe(sp, agora);
-  const [resumo, semNcm, passos] = await Promise.all([cartoes(empresaId, f), produtosSemNcmPendentes(empresaId), configuracaoNfe(empresaId, agora)]);
+  const [resumo, semNcm, passos, avulsa] = await Promise.all([cartoes(empresaId, f), produtosSemNcmPendentes(empresaId), configuracaoNfe(empresaId, agora), avulsaDaEmpresa(empresaId)]);
   const filtros = { q: f.q, situacao: f.situacao ?? "", periodo: periodoTela(f.periodo) };
 
   if (f.situacao === "aberto") {
@@ -207,7 +215,7 @@ export async function carregarCentralNfe(empresaId: string, sp: ParamsUrl, agora
       id: o.id, codigo: o.codigo, nome: o.nome, cliente: o.cliente.nome, valorProdutos: Number(o.totalProdutos),
       atualizadoEm: o.atualizadoEm.toISOString(), link: `/orcamentos/${o.id}?aba=cobranca`,
     }));
-    return { notas: [] as NfeLinha[], pendentes, total, pagina, porPagina: f.porPagina, resumo, filtros, semNcm, passos };
+    return { notas: [] as NfeLinha[], pendentes, total, pagina, porPagina: f.porPagina, resumo, filtros, semNcm, passos, avulsa };
   }
 
   // Só ids e datas para ordenar; depois, a página
@@ -218,6 +226,6 @@ export async function carregarCentralNfe(empresaId: string, sp: ParamsUrl, agora
   const daPagina = ordem.slice(skip, skip + take);
   const porId = new Map((daPagina.length ? await buscarLinhas(daPagina) : []).map((n) => [n.id, n]));
   const notas = daPagina.map((id) => porId.get(id)).filter((n): n is LinhaBanco => !!n).map(paraTela);
-  return { notas, pendentes: [] as { id: string; codigo: string; nome: string; cliente: string; valorProdutos: number; atualizadoEm: string; link: string }[], total, pagina, porPagina: f.porPagina, resumo, filtros, semNcm, passos };
+  return { notas, pendentes: [] as { id: string; codigo: string; nome: string; cliente: string; valorProdutos: number; atualizadoEm: string; link: string }[], total, pagina, porPagina: f.porPagina, resumo, filtros, semNcm, passos, avulsa };
 }
 export type DadosCentralNfe = Awaited<ReturnType<typeof carregarCentralNfe>>;
