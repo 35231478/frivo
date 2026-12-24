@@ -35,9 +35,9 @@ import {
 } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { VisitasDoVeiculo } from "@/components/veiculos/visitas-do-veiculo";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { VisitasDoVeiculo } from "@/components/veiculos/visitas-do-veiculo";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
