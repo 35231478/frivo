@@ -17,8 +17,10 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { EVENTO_SINO, rotuloDoSino } from "@/lib/ui/sino";
 import type { ContagemSino } from "@/lib/alertas/sino-server";
-import { avisoDoItem, escopoDoItem, itemPendencia, type IdPendencia } from "@/lib/alertas/pendencias";
+import { avisoDoItem, escopoDoItem, itemPendencia, type DadosPendencias, type IdPendencia } from "@/lib/alertas/pendencias";
 import { assinaturaDoAviso, type AvisoDoNumero } from "@/lib/alertas/lidos";
+import { NO_FIM_DA_ABA, contaNoTotal, textoDoTotal } from "@/lib/alertas/resumo";
+import { soInforma, type IdDispensavel } from "@/lib/alertas/dispensados";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { escopoDoSino } from "@/lib/alertas/sino";
@@ -35,9 +37,9 @@ import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * A resposta de /api/alertas: a contagem do sino (lib/alertas/sino-server), sem as contas do dia (só o painel).
- * `total` é o número do sino (só o não lido); `totalGeral`, todos; `lidos`, os avisos lidos hoje (lib/alertas/lidos).
+ * `total` é o número do sino, o mesmo da aba e da tela Pendências (lib/alertas/resumo); `totalGeral`, todos; `lidos`, os avisos lidos hoje (lib/alertas/lidos).
  */
-type Alertas = Omit<ContagemSino, "foraDoNumero"> & { totalGeral?: number; lidos?: AvisoDoNumero[]; /** Notificações por ler (lib/notificacoes) */ notificacoes?: number };
+type Alertas = Omit<ContagemSino, "foraDoNumero"> & { foraDoNumero?: DadosPendencias["foraDoNumero"]; dispensados?: IdDispensavel[]; totalGeral?: number; lidos?: AvisoDoNumero[]; /** Notificações por ler (lib/notificacoes) */ notificacoes?: number };
 
 interface HeaderProps {
   session: Session;
@@ -262,12 +264,12 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
   // Os itens que também estão no painel de pendências: rótulo, ícone e destino do catálogo (lib/alertas/pendencias).
   // O servidor já zera o que a pessoa não pode ver; a tela confere de novo pela mesma regra (escopoDoSino).
   // Item com 0 não aparece (o AlertaItem também não desenha o zero).
-  const escopo = useMemo(() => escopoDoSino({ permissoes: usuario.permissoes, role: usuario.role, restrito: false }), [usuario.permissoes, usuario.role]);
+  const escopo = useMemo(() => escopoDoSino({ permissoes: usuario.permissoes, role: usuario.role, restrito: false, somenteLeitura: usuario.somenteLeitura === true }), [usuario.permissoes, usuario.role, usuario.somenteLeitura]);
   const doPainel = (id: IdPendencia) => {
-    if (!alertas || !escopo[escopoDoItem(id)]) return null;
+    if (!alertas || !escopo[escopoDoItem(id)] || alertas.dispensados?.includes(id)) return null;
     const i = itemPendencia(id, alertas);
     if (i.valor <= 0) return null;
-    return <AlertaItem href={i.href} icone={ICONE_PENDENCIA[i.icone]} cor={COR_TOM[i.tom]} label={i.rotulo} valor={i.valor} detalhe={i.detalhe} {...toque(avisoDoItem(id))} />;
+    return <AlertaItem key={id} href={i.href} icone={ICONE_PENDENCIA[i.icone]} cor={COR_TOM[i.tom]} label={i.rotulo} valor={i.valor} detalhe={i.detalhe} {...toque(avisoDoItem(id))} />;
   };
   // O TOQUE num aviso: fecha o sino, marca o aviso como lido (o número cai na hora) e vai para o destino.
   // A marca é gravada no servidor (/api/alertas/lidos, com keepalive: a navegação não a corta).
@@ -277,13 +279,15 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
   const marcando = useRef<Promise<unknown>>(Promise.resolve());
   const toque = (campo: AvisoDoNumero | null) => ({
     lido: !!campo && lidos.has(campo),
+    // O que só informa (nota emitida, boleto pago) vai para o fim da aba, fora do total
+    informa: !!campo && soInforma(campo),
     onClick: () => {
       setSinoAberto(false);
       if (!campo || !alertas || lidos.has(campo)) return;
       const valor = Number(alertas[campo]) || 0;
       if (valor <= 0) return;
       const assinatura = assinaturaDoAviso(alertas, campo);
-      setAlertas((a) => (a ? { ...a, total: Math.max(0, a.total - valor), lidos: [...(a.lidos ?? []), campo] } : a));
+      setAlertas((a) => (a ? { ...a, total: contaNoTotal(campo) ? Math.max(0, a.total - valor) : a.total, lidos: [...(a.lidos ?? []), campo] } : a));
       const anterior = marcando.current;
       marcando.current = anterior.then(() => fetch("/api/alertas/lidos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campo, assinatura }), keepalive: true })).catch(() => {});
     },
@@ -319,7 +323,7 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
   }, []);
 
   const total = alertas?.total ?? 0;
-  // O número do sino é o das notificações por ler; pendência sem notificação nova acende só o ponto
+  // O número do sino é o total das pendências (lib/alertas/resumo); a notificação por ler acende o ponto
   const naoLidas = alertas?.notificacoes ?? 0;
   // A lista do sino, na ordem de sempre: só os itens com algo a fazer (o lido fica, apagado, enquanto estiver de pé).
   // Sem nenhum, "Nada pendente". Children.toArray tira os nulos (e os false) e o filtro tira os itens com 0.
@@ -396,8 +400,10 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
       {podeVer("veiculos") && <AlertaItem href="/veiculos?status=manutencao" icone={Wrench} cor="text-acento" label="Veículos em manutenção" valor={alertas?.veiculosManutencao ?? 0} {...toque("veiculosManutencao")} />}
       {podeVer("financeiro", "contasReceber") && <AlertaItem href={hrefBoletosPagosHoje()} icone={Barcode} cor="text-ok" label="Boletos pagos hoje" valor={alertas?.boletosPagos ?? 0} {...toque("boletosPagos")} />}
       {podeVer("financeiro", "contasReceber") && (alertas?.boletosAConferir ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.boletosAConferir, alertas?.boletoAConferirId, (id) => `/financeiro/contas-receber?conta=${id}`, "/financeiro/contas-receber?boleto=problema&periodo=todos")} icone={Barcode} cor="text-atrasado" label="Boletos a conferir no banco" valor={alertas?.boletosAConferir ?? 0} {...toque("boletosAConferir")} />}
+      {NO_FIM_DA_ABA.map((id) => doPainel(id))}
     </>
-  ).props.children).filter((el) => isValidElement<{ valor: number }>(el) && el.props.valor > 0);
+  ).props.children).filter((el): el is React.ReactElement<{ valor: number; informa?: boolean }> => isValidElement<{ valor: number }>(el) && el.props.valor > 0);
+  const queSoInformam = itensDoSino.filter((el) => el.props.informa);
 
   return (
     <header data-cabecalho className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 pt-[calc(0.75rem+var(--area-segura-topo))] flex items-center justify-between gap-4 shrink-0 print:hidden">
@@ -472,10 +478,10 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
             title="Notificações" aria-label={rotuloDoSino(naoLidas, total)} aria-haspopup="true" aria-expanded={sinoAberto} data-botao-sino
           >
             <Bell className="w-5 h-5" aria-hidden />
-            {naoLidas === 0 && total > 0 && <span aria-hidden data-sino-ponto className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-atencao ring-2 ring-white" />}
-            {naoLidas > 0 && (
-              <span aria-hidden className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-atrasado text-white text-[10px] font-semibold tabular-nums rounded-full ring-2 ring-white flex items-center justify-center">
-                {naoLidas > 99 ? "99+" : naoLidas}
+            {naoLidas > 0 && <span aria-hidden data-sino-ponto className="absolute bottom-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-acento ring-2 ring-white" />}
+            {total > 0 && (
+              <span aria-hidden data-sino-numero className={cn("absolute min-w-[18px] h-[18px] px-1 bg-atrasado text-white text-[10px] font-semibold tabular-nums rounded-full ring-2 ring-white flex items-center justify-center", total > 999 ? "-top-1 -right-2" : "-top-0.5 -right-0.5")}>
+                {textoDoTotal(total)}
               </span>
             )}
           </button>
@@ -489,7 +495,15 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
                 ) : itensDoSino.length === 0 ? (
                   <PrimeiraVez compacto frase="Nada pendente." data-sino-nada />
                 ) : (
-                  <div className="divide-y divide-surface-linha">{itensDoSino}</div>
+                  <>
+                    <div className="divide-y divide-surface-linha">{itensDoSino.filter((el) => !el.props.informa)}</div>
+                    {queSoInformam.length > 0 && (
+                      <div data-sino-outros className="border-t border-surface-border">
+                        <p className="px-4 pt-3 pb-1 text-xs font-medium text-ink-muted">Outros alertas</p>
+                        <div className="divide-y divide-surface-linha">{queSoInformam}</div>
+                      </div>
+                    )}
+                  </>
                 )} />
             </div>
           )}
@@ -537,6 +551,8 @@ function AlertaItem({
   onClick: () => void;
   /** Já tocado hoje: fica na lista, apagado, e fora do número do sino (lib/alertas/lidos) */
   lido?: boolean;
+  /** Só informa: fica em Outros alertas, fora do total (lib/alertas/dispensados › soInforma) */
+  informa?: boolean;
   /** Uma linha a mais sob o rótulo (parte 5b: o valor da fila A faturar) */
   detalhe?: string | null;
 }) {

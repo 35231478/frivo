@@ -51,6 +51,11 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
 
   const contar = (permissoes: Permissoes = permissoesTotais(), agora = MEIO_DIA, restrito = false, usuarioId = "uA") =>
     servidor.contarSino({ empresaId: "e1", usuarioId, escopo: sino.escopoDoSino({ permissoes, role: "OPERADOR", restrito }), filtroTecnico: {}, agora });
+  /** O total que a tela Pendências mostra a quem está na sessão */
+  const totalDaTela = async () => {
+    const { default: Pagina } = await import("@/app/(dashboard)/pendencias/page");
+    return Number(/data-pendencias-total="(\d+)"/.exec(renderToStaticMarkup(await Pagina()))![1]);
+  };
   /** A lista que o toque abre: a URL do catálogo, lida como a página lê */
   const spDaUrl = (href: string) => Object.fromEntries(new URL(href, "http://x").searchParams);
 
@@ -234,7 +239,7 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
     modulos.esquecerModulos("e1");
   });
 
-  it("sino (/api/alertas): OS sem técnico e orçamento vencendo entram no número; as contas do dia, não", async () => {
+  it("sino (/api/alertas): OS sem técnico e orçamento vencendo e contas do dia entram no número, o mesmo da tela Pendências", async () => {
     const { GET } = await import("@/app/api/alertas/route");
     // dados do dia de HOJE (relógio real): um orçamento vencendo amanhã e uma conta a pagar de hoje
     const hoje = hojeDiaCivil();
@@ -244,22 +249,23 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
     expect(antes.osSemTecnico).toBe(4);
     expect(antes.orcamentosVencendo).toBe(1);
     expect(antes.orcamentoVencendoId).toBe("oHoje");
-    // Na lista do sino só as contas vencidas (liberado 22/12), fora do número; as contas do dia ficam no painel
-    expect(Object.keys(antes.foraDoNumero).sort()).toEqual(["contasPagarVencidas", "contasReceberVencidas"]);
+    expect(antes.total).toBe(await totalDaTela());
     // atribuir o técnico tira a OS do número
     await prisma.atividadeOs.update({ where: { id: "a2" }, data: { tecnicoId: "t1" } });
     const atribuida = await (await GET()).json();
     expect([atribuida.osSemTecnico, antes.total - atribuida.total]).toEqual([3, 1]);
     await prisma.atividadeOs.update({ where: { id: "a2" }, data: { tecnicoId: null } });
-    // o orçamento respondido sai do número; a conta de hoje não entra nele
+    // o orçamento respondido sai do número; a conta de hoje entra nele
     await prisma.contaPagar.create({ data: { id: "pHoje", empresaId: "e1", numero: "CP-H", fornecedor: "Frio Sul", descricao: "Gás", valorTotal: 50, saldoRestante: 50, status: "PENDENTE", dataVencimento: hoje } });
     await prisma.orcamento.update({ where: { id: "oHoje" }, data: { status: "APROVADO", respostaVistaEm: new Date() } });
     const depois = await (await GET()).json();
     expect(depois.orcamentosVencendo).toBe(0);
-    expect(antes.total - depois.total).toBe(1); // saiu o orçamento; a conta de hoje não somou nada
+    expect(antes.total - depois.total).toBe(0); // saiu o orçamento e entrou a conta de hoje
+    expect(depois.total).toBe(await totalDaTela());
     const painel = await contar(permissoesTotais(), new Date());
     expect(painel.foraDoNumero.contasPagarHoje).toBe(1);
-    expect(painel.total).toBe(depois.total);
+    // a soma dos avisos com marca de lido (totalGeral) continua sem as contas do dia
+    expect(painel.total).toBe(depois.totalGeral);
     // o técnico (modo técnico) não recebe nada da empresa pelo sino
     tecnico();
     const t = await (await GET()).json();
@@ -282,11 +288,13 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
       expect(antes.osSemTecnico).toBe(4);
       // a resposta de orçamento ainda não vista (o7, aprovado pelo cliente): uma só, o link abre o orçamento
       expect([antes.orcamentosRespondidos, antes.orcamentoRespondidoId]).toEqual([1, "o7"]);
-      expect([antes.total, antes.totalGeral, antes.lidos]).toEqual([antes.totalGeral, antes.totalGeral, []]);
+      expect([antes.total, antes.lidos]).toEqual([await totalDaTela(), []]);
       // o toque: grava o lido do aviso (com a assinatura que a tela mostrava) e o número cai 4
       expect((await tocar({ campo: "osSemTecnico", assinatura: assinaturaDoAviso(antes, "osSemTecnico") })).status).toBe(200);
       const lido = await ler();
       expect([lido.total, lido.totalGeral, lido.lidos]).toEqual([antes.total - 4, antes.totalGeral, ["osSemTecnico"]]);
+      // a tela Pendências desconta o mesmo lido, com o item apagado
+      expect(await totalDaTela()).toBe(lido.total);
       const guardado = await prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId: "uA", chave: "sino:lidos" } } });
       expect(guardado.valor).toEqual({ osSemTecnico: { assinatura: "4:os1", dia: "2027-03-10" } });
       // é de cada pessoa: outra pessoa do escritório continua com o número cheio
@@ -301,7 +309,8 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
       expect((await ler()).total).toBe(antes.total - 4); // a mesma situação de quando foi lido
       // no outro dia, com a situação ainda de pé, volta a contar
       vi.setSystemTime(new Date(MEIO_DIA.getTime() + 86_400_000));
-      expect((await ler()).total).toBe(antes.total);
+      const amanha = await ler();
+      expect([amanha.osSemTecnico, amanha.lidos, amanha.total]).toEqual([4, [], await totalDaTela()]);
       vi.setSystemTime(MEIO_DIA);
       // o que não é aviso do número, ou sem assinatura: recusado; sem sessão: 401
       expect((await tocar({ campo: "contasPagarHoje", assinatura: "1:" })).status).toBe(400);
@@ -329,7 +338,7 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
       expect([antes.osSemTecnico, antes.orcamentosRespondidos]).toEqual([4, 1]);
       let h = await html();
       expect(h).toContain('data-dispensar-alerta="osSemTecnico"');
-      expect(h).toContain('data-outro-alerta="orcamentosRespondidos"'); // só o sino mostrava
+      expect(h).toContain('data-pendencia="orcamentosRespondidos"'); // só o sino mostrava; pede ação, então entra na área e no total
       expect(h).not.toContain('data-recolhido="dispensados"');
       // Dois toques ao mesmo tempo: um não apaga o outro
       expect((await Promise.all([gravar({ id: "osSemTecnico", dispensar: true }), gravar({ id: "orcamentosRespondidos", dispensar: true })])).map((r) => r.status)).toEqual([200, 200]);
@@ -337,7 +346,8 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
       expect([depois.osSemTecnico, depois.orcamentosRespondidos, depois.total, depois.totalGeral]).toEqual([0, 0, antes.total - 5, antes.totalGeral - 5]);
       h = await html();
       expect(h).not.toContain('data-pendencia="osSemTecnico"');
-      expect(h).not.toContain('data-outro-alerta="orcamentosRespondidos"');
+      expect(h).not.toContain('data-pendencia="orcamentosRespondidos"');
+      expect(await totalDaTela()).toBe(depois.total);
       expect(h).toContain('data-alerta-dispensado="osSemTecnico"');
       // Registro novo e outro dia: continua dispensado
       await prisma.ordemServico.create({ data: { id: "osNova", empresaId: "e1", numero: "OS-N", clienteId: "c1", unidadeId: "un1", criadoPorId: "uA", descricao: "Ar quente", status: "ABERTA" } });
@@ -358,6 +368,33 @@ describe.skipIf(!URL_PG)("painel de pendências (PostgreSQL real)", () => {
       for (const c of [{ id: "naoExiste", dispensar: true }, { id: "toString", dispensar: true }, { id: "osSemTecnico" }]) expect((await gravar(c)).status).toBe(400);
       sessao.atual = null;
       expect((await gravar({ id: "osSemTecnico", dispensar: true })).status).toBe(401);
+    } finally {
+      vi.useRealTimers();
+      await prisma.preferenciaUsuario.deleteMany({ where: { chave: "sino:dispensados" } });
+    }
+  });
+
+  it("um total só: o número do sino é o da tela Pendências em todo perfil, com e sem dispensado", async () => {
+    const { GET } = await import("@/app/api/alertas/route");
+    const { gravarDispensado } = await import("@/lib/alertas/dispensados-server");
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(MEIO_DIA);
+    try {
+      const perfis: [string, () => void][] = [["total", () => escritorio()], ["financeiro", () => escritorio(SO_FINANCEIRO())], ["orçamentos", () => escritorio(SO_ORCAMENTOS())],
+        ...Object.entries(PRESETS).map(([nome, p]) => [nome, () => escritorio(p as Permissoes)] as [string, () => void]), ["técnico", tecnico]];
+      const totais: Record<string, number> = {};
+      for (const dispensar of [false, true]) {
+        if (dispensar) for (const id of ["osSemTecnico", "contasPagarHoje", "despesasDuplicadas"] as const) await gravarDispensado("uA", id, true);
+        for (const [nome, entrar] of perfis) {
+          entrar();
+          const { total } = await (await GET()).json();
+          expect(await totalDaTela(), `${nome}, dispensar ${dispensar}`).toBe(total);
+          totais[`${nome}:${dispensar}`] = total;
+        }
+      }
+      // 4 OS sem técnico, 2 contas a pagar de hoje e 1 despesa parecida
+      expect(totais["total:false"] - totais["total:true"]).toBe(7);
+      expect(totais["financeiro:false"]).toBeGreaterThan(0);
+      expect(totais["técnico:false"]).toBe(0);
     } finally {
       vi.useRealTimers();
       await prisma.preferenciaUsuario.deleteMany({ where: { chave: "sino:dispensados" } });

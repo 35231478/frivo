@@ -4,8 +4,12 @@ import { CheckCircle2, ChevronDown, ChevronRight } from "lucide-react";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { contarSino } from "@/lib/alertas/sino-server";
-import { escopoDoItem, painelDePendencias, totalDoPainel, type IdPendencia } from "@/lib/alertas/pendencias";
-import { SO_NO_SINO, areasSemDispensados, outrosAlertas, rotuloDoAlerta } from "@/lib/alertas/dispensados";
+import { escopoDoItem, type IdPendencia } from "@/lib/alertas/pendencias";
+import { resumoPendencias, textoDoTotal } from "@/lib/alertas/resumo";
+import { avisosLidos } from "@/lib/alertas/lidos";
+import { lidosDoUsuario } from "@/lib/alertas/lidos-server";
+import { chaveHojeBR } from "@/lib/fuso";
+import { SO_NO_SINO, rotuloDoAlerta } from "@/lib/alertas/dispensados";
 import { dispensadosDoUsuario } from "@/lib/alertas/dispensados-server";
 import { DispensarAlerta } from "@/components/alertas/dispensar-alerta";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
@@ -23,7 +27,7 @@ import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Pendências" };
 
-const AJUDA = "O que precisa de ação hoje, por área, conforme o perfil. As contas do dia aparecem só aqui.";
+const AJUDA = "O que precisa de ação hoje, por área, conforme o perfil. O número do sino e a aba Pendências mostram o mesmo total.";
 
 /** Painel de pendências do escritório: o que precisa de ação hoje (lib/alertas/pendencias). */
 export default async function PendenciasPage() {
@@ -31,15 +35,16 @@ export default async function PendenciasPage() {
   const u = session.user;
   const escopoTecnico = escopoDaSessao(session);
   const escopo = escopoDoSino({ permissoes: u.permissoes, role: u.role, restrito: escopoTecnico.restrito, somenteLeitura: emSomenteLeitura(u) });
-  const [contagem, guardados] = await Promise.all([
+  const hoje = chaveHojeBR();
+  const [contagem, guardados, lidos] = await Promise.all([
     contarSino({ empresaId: u.empresaId, usuarioId: u.id!, escopo, filtroTecnico: filtroEscopo(escopoTecnico), quem: u, painel: true }),
     dispensadosDoUsuario(u.id!),
+    lidosDoUsuario(u.id!, hoje),
   ]);
-  const areas = areasSemDispensados(painelDePendencias(contagem, escopo), guardados);
-  const outros = outrosAlertas(contagem, guardados);
+  // O mesmo total do sino e da aba Pendências (lib/alertas/resumo): sem os dispensados e sem o lido hoje
+  const { areas, outros, total, lidosHoje } = resumoPendencias(contagem, escopo, guardados, avisosLidos(contagem, lidos, hoje));
   // Só o que a pessoa ainda pode ver volta pela lista de dispensados
   const dispensados = guardados.filter((id) => id in SO_NO_SINO || escopo[escopoDoItem(id as IdPendencia)]);
-  const total = totalDoPainel(areas);
   // Junção de 16/12: a aba Pendências técnicas só para quem entra em /ocorrencias (trata algum tipo, painel ligado)
   const veTecnicas = tiposQuePodeTratar(u.permissoes as Permissoes, u.role).length > 0 && (await ocorrenciasLigadas(u.empresaId));
   const abas: AbaDaTela[] = [{ href: "/pendencias", label: "Pendências" }, ...(veTecnicas ? [{ href: "/ocorrencias", label: "Pendências técnicas" }] : [])];
@@ -49,7 +54,10 @@ export default async function PendenciasPage() {
       <AbasDaTela abas={abas} />
       <div>
         <h1 className="page-title flex items-center gap-1.5">Pendências de hoje <Dica texto={AJUDA} rotulo="Pendências de hoje" lado="direita" /></h1>
-        <p className="page-subtitle">{total === 0 ? "Nada esperando ação." : total === 1 ? "1 item esperando ação." : `${total} itens esperando ação.`}</p>
+        <p className="page-subtitle" data-pendencias-total={total}>
+          {total === 0 ? "Nada esperando ação." : total === 1 ? "1 item esperando ação." : `${textoDoTotal(total)} itens esperando ação.`}
+          {lidosHoje > 0 && ` ${textoDoTotal(lidosHoje)} ${lidosHoje === 1 ? "lido" : "lidos"} hoje no sino.`}
+        </p>
       </div>
 
       {areas.length === 0 ? (
@@ -64,8 +72,8 @@ export default async function PendenciasPage() {
                   const Icone = ICONE_PENDENCIA[i.icone];
                   return (
                     <li key={i.id} className="flex items-center pr-2">
-                      <Link href={i.href} data-pendencia={i.id}
-                        className="flex flex-1 min-w-0 items-center gap-3 pl-5 pr-2 py-3.5 min-h-[52px] hover:bg-surface-alt transition-colors">
+                      <Link href={i.href} data-pendencia={i.id} data-lido={i.lido || undefined} title={i.lido ? "Lido hoje no sino, fora do total" : undefined}
+                        className={cn("flex flex-1 min-w-0 items-center gap-3 pl-5 pr-2 py-3.5 min-h-[52px] hover:bg-surface-alt transition-colors", i.lido && "opacity-60")}>
                         <Icone className={cn("w-5 h-5 shrink-0", COR_TOM[i.tom])} aria-hidden />
                         <span className="flex-1 min-w-0 text-sm font-medium text-ink">{i.rotulo}</span>
                         {/* O detalhe (nome do cliente, por exemplo) não espreme o rótulo: no celular, corta com reticências */}

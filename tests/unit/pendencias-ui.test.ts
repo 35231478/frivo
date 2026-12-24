@@ -65,7 +65,8 @@ describe("sino: o link do painel e os itens novos", () => {
     await sino({ osSemTecnico: 2, osSemTecnicoId: "os1", total: 2 });
     expect($$("[data-sino-menu] a").at(-1)!.hasAttribute("data-sino-pendencias")).toBe(true);
     expect(txt($("[data-aba-sino=pendencias]"))).toBe("Pendências (2)");
-    expect($("[data-sino-ponto]")).not.toBeNull(); // sem notificação por ler, a pendência é só o ponto
+    expect(txt($("[data-sino-numero]"))).toBe("2"); // o número do sino é o da aba
+    expect($("[data-sino-ponto]")).toBeNull(); // o ponto é da notificação por ler
   });
 
   it("OS sem técnico e orçamento vencendo: com vários, a lista filtrada; com um só, o registro; zero não aparece", async () => {
@@ -78,9 +79,12 @@ describe("sino: o link do painel e os itens novos", () => {
     expect([link("OS sem técnico"), link("Orçamentos vencendo")]).toEqual([null, null]);
   });
 
-  it("as contas do dia nunca aparecem no sino (mesmo que venham na resposta)", async () => {
-    await sino({ despesasCampo: 1, foraDoNumero: { contasPagarHoje: 4, contasReceberHoje: 2 }, total: 1 });
+  it("as contas do dia aparecem no sino como em Pendências, com o mesmo destino; sem Financeiro, não (mesmo que venham na resposta)", async () => {
+    const contas = { despesasCampo: 1, foraDoNumero: { contasPagarHoje: 4, contasReceberHoje: 2 }, total: 7 };
+    await sino(contas, montarPermissoes({ ordens: ["visualizar"] } as never));
     expect(txt($("[data-sino-menu]"))).not.toMatch(/Contas a (pagar|receber)/);
+    await sino(contas);
+    expect([txt(link("Contas a pagar vencendo hoje")), link("Contas a receber vencendo hoje")?.getAttribute("href")]).toEqual(["Contas a pagar vencendo hoje4", "/financeiro/contas-receber?card=VENCE_HOJE&periodo=hoje"]);
     expect(link("Despesas de campo a aprovar")?.getAttribute("href")).toBe("/financeiro/despesas-campo");
   });
 
