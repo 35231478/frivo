@@ -8,6 +8,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, hojeDiaCivil, diasAteDiaCivil, partesBR } from "@/lib/fuso";
+import { bancosSemResposta, conferirAntesDeCobrar, type AntesDeCobrar } from "@/lib/financeiro/conferir-antes-de-cobrar-server";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { MAX_DIAS_LEMBRETE } from "@/lib/financeiro/renegociacao";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
@@ -20,7 +21,6 @@ import {
 import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaEtapaNoCanal } from "@/lib/financeiro/regua-whatsapp-server";
 import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
-import { bancosSemResposta, conferirAntesDeCobrar, type AntesDeCobrar } from "@/lib/financeiro/conferir-antes-de-cobrar-server";
 import { diaDaSemanaBR } from "@/lib/mensagens/horario";
 import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 
@@ -79,9 +79,10 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
     },
     orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
     select: {
-      id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, boletoStatus: true, boletoBanco: true,
+      id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, emailsFaturamento: true, emailReceberLembretes: true, whatsappFaturamento: true } },
       lembretesCobranca: { where: { canal }, select: { etapa: true, status: true, chave: true } },
+      formaPagamento: true, boletoStatus: true, boletoBanco: true,
     },
   });
   const comSaldo = contas
