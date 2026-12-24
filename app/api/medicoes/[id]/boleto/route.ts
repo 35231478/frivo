@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
 import { ErroBoleto } from "@/lib/financeiro/boleto-server";
+import { TEXTO_VALIDACAO_ITAU } from "@/lib/bancos/itau-regras";
 import { emitirBoletosDaMedicao } from "@/lib/financeiro/boleto-medicao-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -19,6 +20,7 @@ export async function POST(_req: Request, { params }: Params) {
     const r = await emitirBoletosDaMedicao(u.empresaId, id, { usuarioId: u.id, podeMudarEncargos: pode(u.permissoes, "financeiro", "encargosBoleto", u.role) });
     return NextResponse.json(r, { status: r.emitidas.length ? 201 : 200 });
   } catch (e) {
+    if ((e as Error)?.message === TEXTO_VALIDACAO_ITAU) return NextResponse.json({ erro: TEXTO_VALIDACAO_ITAU, teste: true }, { status: 409 });
     if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });
     return NextResponse.json({ erro: (e as Error)?.message ?? "Não foi possível emitir o boleto. Tente de novo." }, { status: 502 });
   }
