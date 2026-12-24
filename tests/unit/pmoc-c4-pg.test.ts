@@ -214,6 +214,21 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     expect(new Set(links)).toEqual(new Set(["https://app.exemplo.com/relatorio/os/TokenGeralFevereiro_0001", "https://app.exemplo.com/relatorio/os/TokenGeralCorretiva_0003"]));
   });
 
+  it("o equipamento tirado do plano continua no relatório e no documento com a TAG e o nome; o de outro local entra em Locais", async () => {
+    const { id } = await planoComHistoria();
+    await prisma.unidade.upsert({ where: { id: "u2" }, update: {}, create: { id: "u2", empresaId: "e1", clienteId: "c1", nome: "Anexo", logradouro: "Rua 2", numero: "50" } });
+    await prisma.equipamento.upsert({ where: { id: "q3" }, update: {}, create: { id: "q3", empresaId: "e1", unidadeId: "u2", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "S4", tipoEquipamentoId: "teSplit", nome: "Split anexo", patrimonio: "AC-003" } });
+    await prisma.pmocEquipamento.create({ data: { pmocId: id, equipamentoId: "q3" } });
+    await prisma.pmocEquipamento.deleteMany({ where: { pmocId: id, equipamentoId: "q2" } });
+    const { modelo } = await (await import("@/lib/pmoc-relatorio-mensal-server")).gerarRelatorioMensal({ id, empresaId: "e1" }, "2027-02", AGORA) as any;
+    expect(modelo.manutencoes.map((m: any) => [m.equipamento, m.local])).toEqual([["AC-001 · Split recepção", "Sede Centro"], ["AC-002 · Split consultório", "Sede Centro"]]);
+    expect(modelo.identificacao.find((c: any) => c.rotulo === "Locais").valor).toBe("Sede Centro, Anexo");
+    const { carregarDocumento } = await import("@/lib/pmoc-documento-server"), { montarDocumento } = await import("@/lib/pmoc-documento");
+    const c = await carregarDocumento({ id, empresaId: "e1" }, AGORA), doc = montarDocumento(c!.dados);
+    expect(JSON.stringify(doc)).not.toContain("retirado do plano");
+    expect(doc.equipamentos.map((e: any) => e.tag)).toEqual(["AC-003", "AC-001"]); // a relação dos cobertos não muda
+  });
+
   it("ENVIAR O RELATÓRIO POR E-MAIL: o modelo PMOC_RELATORIO_MENSAL com o mês; mês inválido: 400 no campo", async () => {
     const { id } = await planoComHistoria();
     email.ativa = true;
