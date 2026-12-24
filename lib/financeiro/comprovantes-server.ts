@@ -20,7 +20,6 @@ import {
 
 /** Pagamentos sem comprovante até aqui atrás: o arquivo do banco é de poucos dias */
 const DIAS_PAGAS = 60;
-const TETO_CONTAS = 2000;
 const chave = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 
 export class ErroComprovantes extends Error {}
@@ -35,11 +34,11 @@ async function contasParaComprovante(empresaId: string, semFolha: boolean): Prom
   const desde = new Date(Date.now() - DIAS_PAGAS * 86_400_000);
   const semComprovante = { estornadoEm: null, comprovante: null, dataPagamento: { gte: desde } };
   const [abertas, pagas] = await Promise.all([
-    prisma.contaPagar.findMany({ where: { empresaId, status: { in: ["PENDENTE", "VENCIDO", "PAGO_PARCIAL"] }, AND: folha }, select: SELECT, orderBy: { dataVencimento: "asc" }, take: TETO_CONTAS }),
+    prisma.contaPagar.findMany({ where: { empresaId, status: { in: ["PENDENTE", "VENCIDO", "PAGO_PARCIAL"] }, AND: folha }, select: SELECT, orderBy: { dataVencimento: "asc" } }),
     prisma.contaPagar.findMany({
       where: { empresaId, status: "PAGO_TOTAL", pagamentos: { some: semComprovante }, AND: folha },
       select: { ...SELECT, pagamentos: { where: semComprovante, orderBy: { dataPagamento: "desc" }, take: 1, select: { id: true, valor: true, dataPagamento: true } } },
-      orderBy: { dataPagamento: "desc" }, take: TETO_CONTAS,
+      orderBy: { dataPagamento: "desc" },
     }),
   ]);
   const linha = (c: (typeof abertas)[number], pg: ContaParaComprovante["pagamento"]): ContaParaComprovante => {
