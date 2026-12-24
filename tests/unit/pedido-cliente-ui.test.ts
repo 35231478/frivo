@@ -179,6 +179,16 @@ describe("a gaveta do pedido do cliente", () => {
     await clicar($("[data-salvar-pedido]"));
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ numero: "OC-1", medicaoId: "m1", osIds: [], orcamentoIds: [] });
   });
+
+  it("a fatura de contrato: mostra a fatura e o total dela, e repete com 1 clique o pedido da última", async () => {
+    respostas["GET /api/pedidos-cliente/alvos?med=m2"] = { status: 200, corpo: ALVOS({ itens: [], total: 9308.49, fatura: { rotulo: "Fatura 2", ultimoPedido: "2027NE000123" } }) };
+    const { GavetaPedido } = await import("@/components/pedido-cliente/gaveta-pedido");
+    await montar(createElement(GavetaPedido, { aberto: true, onFechar: () => {}, alvo: { medicaoId: "m2" } }));
+    expect(txt($("[data-pedido-cobre]"))).toContain("Fatura 2 · Total R$ 9.308,49");
+    await clicar($("[data-pedido-repetir]"));
+    expect($<HTMLInputElement>("[data-pedido-numero]")!.value).toBe("2027NE000123");
+    expect($("[data-pedido-repetir]")).toBeNull();
+  });
 });
 
 describe("a etiqueta", () => {
