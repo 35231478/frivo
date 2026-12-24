@@ -265,7 +265,7 @@ export default async function ClientesPage({
           barra={massa ? <BarraAcoesMassa lugar="tabela" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} /> : undefined}
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-            { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 270, reserva: 300 }, // cabem a logo, o nome, o aviso de inadimplente e o ícone do contrato, com qualquer coluna ligada
+            { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 230, reserva: 250 }, // cabem a logo, o nome, o aviso de inadimplente e o ícone do contrato, com qualquer coluna ligada
             // Tela única (22/12, retorno do Edione: discreto): "Tipo", estreita, texto simples (Cliente, Fornecedor ou
             // Cliente e fornecedor). Marcar ou desmarcar fica no cadastro aberto e, em lote, em Mais ações da seleção
             { id: "perfis", titulo: "Tipo", largura: 150, classe: "truncate" },
@@ -403,7 +403,7 @@ const Situacao = ({ ativo }: { ativo: boolean }) => <span className={ativo ? "pi
 /** A logo não vem na leitura da lista (é uma imagem inteira por cliente) */
 const SEM_LOGO = { logo: true } satisfies Prisma.ClienteOmit;
 /** A célula do nome mede a si mesma: com a coluna estreita, o aviso de inadimplente vira ícone e não corta o nome */
-const CELULA_NOME = "flex w-full items-center gap-2 min-w-0 [container-type:inline-size]";
+const CELULA_NOME = "flex w-full items-center gap-1.5 min-w-0 [container-type:inline-size]";
 
 /** O status financeiro na lista é só o aviso: aparece quando há parcela vencida em aberto */
 function SeloInadimplente({ curto = false }: { curto?: boolean }) {
