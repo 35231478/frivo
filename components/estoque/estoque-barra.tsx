@@ -8,10 +8,11 @@ import { BarraFiltros, textoEtiqueta, type FiltroDef } from "@/components/listag
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { CampoBusca, type Opcao } from "@/components/listagem/listagem-ui";
-import { acoesDosBotoes, BotoesTopo, CabecalhoLista, LinhaComFiltros, MaisAcoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
+import { acoesDosBotoes, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { NovaMovimentacao } from "@/components/estoque/nova-movimentacao";
 import { ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
+import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { Dica } from "@/components/ui/dica";
@@ -84,12 +85,8 @@ export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = fa
       />}
       {podeLancar && <GavetaImportacao entidade="estoque" aberto={importando} onFechar={() => setImportando(false)} />}
       <div className={soFiltros ? "space-y-2" : "mt-3 space-y-2"}>
-      <LinhaComFiltros>
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 sm:flex-none sm:w-80"><BuscaUrl lista="estoque" placeholder="Pesquisar produtos" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" /></div>
-        <MaisFiltros filtros={filtros} navegar={navegar} />
-      </div>
-      </LinhaComFiltros>
+      <LinhaPesquisa busca={<BuscaUrl lista="estoque" placeholder="Pesquisar" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" />}
+        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />} />
       <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />
       </div>
     </>
@@ -133,7 +130,7 @@ export function BarraExtrato({ periodo, tipos, origens }: { periodo: PeriodoTela
   );
 }
 
-const COR_ABA: Record<AbaEstoque, string> = { disponivel: "text-ok-texto", reservado: "text-atencao-texto", esgotado: "text-atrasado-texto", todos: "text-ink" };
+const COR_ABA: Record<AbaEstoque, string> = { disponivel: "text-ok-texto", reservado: "text-atencao-texto", esgotado: "text-atrasado-texto", todos: "text-acento" };
 
 /**
  * As abas Disponível, Reservado, Esgotado e Todos com a contagem de cada uma, na faixa do Conta Azul. A aba vai na URL

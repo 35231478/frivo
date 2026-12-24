@@ -378,4 +378,48 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
     expect((await getVendedores(req("vendas-vendedores", "formato=csv"))).status).toBe(401);
     entrar();
   });
+
+  it("linha 730: o desconto fica nos itens a que pertence, no orçamento e na fatura com um contrato e uma OS", async () => {
+    // O orçamento com R$ 200 de desconto só nos produtos e R$ 100 de deslocamento: 1.000 + (500 - 200) + 100
+    await prisma.orcamento.create({ data: {
+      id: "o730", empresaId: "e1", codigo: "ORC-730", tokenPublico: "tok-o730", nome: "Proposta", clienteId: "c2", criadoPorId: "uA", status: "APROVADO",
+      descontoProdutos: 200, desconto: 200, totalGeral: 1400,
+      servicos: { create: [{ servicoId: "s2", descricao: "Instalação", quantidade: 1, valorUnitario: 1000, valorTotal: 1000 }] },
+      produtos: { create: [{ produtoId: "p1", descricao: "Filtro", quantidade: 2, valorUnitario: 250, valorTotal: 500 }] },
+      despesas: { create: [{ descricao: "Deslocamento", quantidade: 1, valorUnitario: 100, valorTotal: 100 }] },
+    } });
+    await receber({ cliente: "c2", valor: 1400, comp: "2024-05-10", orcamentoId: "o730" });
+    // A fatura do contrato com R$ 100 de desconto (1.000 - 100) e uma OS de 500, sem desconto
+    await prisma.contrato.create({ data: {
+      id: "k730", empresaId: "e1", clienteId: "c4", numero: "730", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: dia("2024-01-01"), valorMensal: 900, descontoTipo: "VALOR", desconto: 100,
+      itens: { create: [{ servicoId: "s1", descricao: "Contrato 730 — mensalidade", quantidade: 1, valorUnitario: 1000 }] },
+    } });
+    await prisma.ordemServico.create({ data: { id: "os730", empresaId: "e1", clienteId: "c4", numero: "OS-730", descricao: "Limpeza", criadoPorId: "uA" } });
+    await prisma.medicao.create({ data: {
+      id: "m730", empresaId: "e1", clienteId: "c4", contratoId: "k730", numero: "FAT-730", tokenPublico: "tok-m730", mes: 6, ano: 2024, valorTotal: 1500, descontoValor: 100, valorLiquido: 1400,
+      itens: { create: [
+        { tipo: "SERVICO", servicoId: "s1", descricao: "Contrato 730 — mensalidade", quantidade: 1, valorUnitario: 1000, valorTotal: 1000, ordem: 0 },
+        { tipo: "SERVICO", descricao: "Limpeza", ordemServicoId: "os730", quantidade: 1, valorUnitario: 500, valorTotal: 500, ordem: 1 },
+      ] },
+    } });
+    await receber({ cliente: "c4", valor: 1400, comp: "2024-06-10", medicaoId: "m730" });
+
+    const { itensVendidosDaEmpresa } = await import("@/lib/financeiro/vendas-relatorios-server");
+    const linhas = async (sp: Record<string, string>) => (await itensVendidosDaEmpresa("e1", sp, AGORA)).linhas.map((l) => [l.nome, l.valor]);
+    expect(await linhas({ mes: "2024-05" })).toEqual([["Instalação de split", 1000], ["Despesa — Deslocamento", 100]]);
+    expect(await linhas({ mes: "2024-05", tipo: "produto" })).toEqual([["Filtro de ar", 300]]);
+    expect(await linhas({ mes: "2024-06" })).toEqual([["Manutenção preventiva", 900], ["Limpeza", 500]]);
+
+    // O relatório pronto (e o personalizado, da mesma fonte): bruto, desconto e líquido de cada item
+    const { relatorioMontado } = await import("@/lib/relatorios/montado-server");
+    const { modeloPorId } = await import("@/lib/relatorios/modelos");
+    const abrir = async (id: string, mes: string) => {
+      const r: any = await relatorioMontado("e1", modeloPorId(id)!, { mes, colunas: "item,bruto,desconto,liquido" }, { id: "uA", permissoes: permissoesTotais(), role: "ADMIN" }, AGORA);
+      const cols = ["bruto", "desconto", "liquido"].map((c) => r.quadro.colunas.findIndex((x: any) => x.id === c));
+      return r.quadro.linhas.map((l: any) => cols.map((c) => l.celulas[c]));
+    };
+    expect(await abrir("produtos-detalhe", "2024-05")).toEqual([[500, 200, 300]]);
+    expect((await abrir("servicos-detalhe", "2024-05")).sort((a: number[], b: number[]) => b[2] - a[2])).toEqual([[1000, 0, 1000], [100, 0, 100]]);
+    expect((await abrir("servicos-detalhe", "2024-06")).sort((a: number[], b: number[]) => b[2] - a[2])).toEqual([[1000, 100, 900], [500, 0, 500]]);
+  });
 });

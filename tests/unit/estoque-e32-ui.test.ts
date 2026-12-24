@@ -126,8 +126,8 @@ describe("Kits de produtos (na lista de Produtos)", () => {
     expect(chamadas.find((c) => c.url.includes("pagina="))!.url).toContain("formato=KIT");
     expect($("[data-acao=novo-kit]")).not.toBeNull();
     expect($("[data-acao=novo-cadastro]")).toBeNull();
-    // Caçada V30: a tela dos kits chamava tudo de produto ("Pesquisar produtos…", "Nenhum produto cadastrado")
-    expect($("input[placeholder]")!.getAttribute("placeholder")).toBe("Pesquisar kits de produtos…");
+    // Caçada V30: a tela dos kits não chama nada de produto; o campo de pesquisa é só "Pesquisar" em toda lista (#1791)
+    expect($("input[placeholder]")!.getAttribute("placeholder")).toBe("Pesquisar");
   });
 
   it("novo kit: valor unitário e total por item, soma no Valor de venda até a pessoa digitar outro; kit não é oferecido como item", async () => {

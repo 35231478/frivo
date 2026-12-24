@@ -14,14 +14,16 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle, ArrowLeft, Ban, Calculator, CheckCircle2, ChevronDown, Download, ExternalLink, FilePenLine, FileSpreadsheet, FileText,
-  Eye, Mail, Package, Plus, RefreshCw, Send, Settings2, Sigma, Clock3, ShoppingCart, Undo2, Wallet,
+  Eye, Mail, Plus, RefreshCw, Send, Settings2, ShoppingCart, Undo2, Wallet,
 } from "lucide-react";
 import { useState } from "react";
-import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
+import { BarraPeriodo } from "@/components/listagem/periodo-cards";
+import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
@@ -74,7 +76,6 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
   const [email, setEmail] = useState<NfeLinha | null>(null);
   const [devolver, setDevolver] = useState<NfeLinha | null>(null);
   const [evento, setEvento] = useState<{ tipo: "cancelar" | "corrigir"; nota: NotaNfeTela } | null>(null);
-  const cartao = (g: GrupoNfe) => ({ ativo: filtros.situacao === g, onClick: () => navegar({ situacao: filtros.situacao === g ? null : g }) });
   const emAberto = filtros.situacao === "aberto";
   const aoEvento = (n: NotaNfeTela, fechar: boolean) => { if (fechar) setEvento(null); else setEvento((e) => (e ? { ...e, nota: n } : e)); router.refresh(); };
   // Caçada NF-e N-5: a nota em transmissão (ou o cancelamento e a carta pendentes) só se atualizava na tela da origem,
@@ -111,7 +112,6 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
   return (
     <div className="space-y-3" data-nfe-central>
       <div className="flex items-center gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg"><Package className="w-5 h-5 text-ink-muted" /></div>
         <h1 className="page-title">Notas fiscais de produto</h1>
         <Dica texto="NF-e de venda, remessa e devolução emitidas pelo PlugNotas a partir dos orçamentos aprovados e das receitas. Nesta fase, só homologação (sem valor fiscal)." rotulo="Notas fiscais de produto" lado="direita" />
         {podeEnviar && <div className="ml-auto"><NovaNfe aberto={resumo.aberto.q} onVenda={() => navegar({ situacao: "aberto" })} /></div>}
@@ -119,9 +119,20 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
 
       <ConfiguracaoNfe passos={dados.passos} />
 
+      {dados.semNcm > 0 && (
+        <div className="flex items-start gap-2 rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-sem-ncm={dados.semNcm}>
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <p>
+            {dados.semNcm === 1 ? "1 produto dos orçamentos sem NF-e está sem NCM." : `${dados.semNcm} produtos dos orçamentos sem NF-e estão sem NCM.`}{" "}
+            <Link href={`${hrefSecaoConfig("produtos")}&ncm=sem`} className="font-semibold underline whitespace-nowrap" data-acao="produtos-sem-ncm">Preencher o NCM</Link>
+          </p>
+        </div>
+      )}
+
+      <PainelDaLista>
       <BarraFiltros
         periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
         filtros={[
           { id: "situacao", label: "Situação", params: ["situacao"], render: () => (
@@ -134,25 +145,16 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
         extras={<AcoesCentral />}
       />
 
-      <GradeCards colunas={4}>
-        <CardResumo id="canceladas" rotulo="Canceladas" icone={Ban} cor="text-ink-muted" q={resumo.canceladas.q} v={resumo.canceladas.v} {...cartao("canceladas")} />
-        <CardResumo id="pendentes" rotulo="Pendentes" icone={Clock3} cor="text-atencao-texto" q={resumo.pendentes.q} v={resumo.pendentes.v}
-          legenda={resumo.falha.q ? `${plural(resumo.pendentes.q, "nota", "notas")} · ${resumo.falha.q} com falha` : undefined}
-          dica="Em transmissão para a SEFAZ ou com falha: ainda não autorizadas." {...cartao("pendentes")} />
-        <CardResumo id="emitidas" rotulo="Emitidas" icone={CheckCircle2} cor="text-ok-texto" q={resumo.emitidas.q} v={resumo.emitidas.v} {...cartao("emitidas")} />
-        <CardResumo id="total" rotulo="Total do período" icone={Sigma} cor="text-acento" q={resumo.total.q} v={resumo.total.v}
-          dica="Todas as notas do período, canceladas inclusive." ativo={false} onClick={filtros.situacao ? () => navegar({ situacao: null }) : undefined} />
-      </GradeCards>
-
-      {dados.semNcm > 0 && (
-        <div className="flex items-start gap-2 rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-sem-ncm={dados.semNcm}>
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          <p>
-            {dados.semNcm === 1 ? "1 produto dos orçamentos sem NF-e está sem NCM." : `${dados.semNcm} produtos dos orçamentos sem NF-e estão sem NCM.`}{" "}
-            <Link href={`${hrefSecaoConfig("produtos")}&ncm=sem`} className="font-semibold underline whitespace-nowrap" data-acao="produtos-sem-ncm">Preencher o NCM</Link>
-          </p>
-        </div>
-      )}
+      {/* A mesma faixa da nota de serviço, sem ícones, como no Conta Azul: a quantidade no rótulo e o valor embaixo */}
+      <FaixaQuantidade rotuloAcessivel="Notas do período" ativa={filtros.situacao || "total"}
+        onEscolher={(id) => navegar({ situacao: id === "total" || filtros.situacao === id ? null : id })}
+        partes={[
+          { id: "canceladas", rotulo: "Canceladas", cor: "text-ink-muted", ...resumo.canceladas },
+          { id: "pendentes", rotulo: "Pendentes", cor: "text-atencao-texto", ...resumo.pendentes,
+            dica: `Em transmissão para a SEFAZ ou com falha: ainda não autorizadas.${resumo.falha.q ? ` ${resumo.falha.q} com falha.` : ""}` },
+          { id: "emitidas", rotulo: "Emitidas", cor: "text-ok-texto", ...resumo.emitidas },
+          { id: "total", rotulo: "Total do período", cor: "text-acento", q: resumo.total.q, v: resumo.total.v, dica: "Todas as notas do período, canceladas inclusive." },
+        ]} />
 
       <div className="card overflow-hidden">
         {emAberto ? <ListaEmAberto dados={dados} onVoltar={() => navegar({ situacao: null })} /> : dados.notas.length === 0 ? (
@@ -161,7 +163,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
           <>
             <div data-tabela-rolagem>
               <TabelaPro
-                tela="notas-nfe"
+                tela="notas-nfe" colunasNoCabecalho
                 atributos={{ "data-tabela-nfe": true }}
                 colunas={[
                   { id: "numero", titulo: "Série - NF", largura: 104 },
@@ -225,6 +227,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
             rotulo={emAberto ? (dados.total === 1 ? "orçamento" : "orçamentos") : dados.total === 1 ? "nota" : "notas"} />
         </div>
       </div>
+      </PainelDaLista>
       {/* Fora do espaço entre os blocos: a margem dele descia o fundo da janela e deixava uma faixa clara no alto */}
       <div className="contents">
       {devolver && <DevolverNfe notaId={devolver.id} rotulo={rotuloSerieNf(devolver.serie, devolver.numero)} onFechar={() => setDevolver(null)} onPronto={() => { setDevolver(null); router.refresh(); }} />}

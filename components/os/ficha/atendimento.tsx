@@ -1,5 +1,6 @@
 "use client";
 
+import { ABAIXO_DO_CABECALHO } from "@/components/os/ficha/ancora";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { forwardRef, useMemo, useState, type ReactNode } from "react";
 import { ATIVIDADES_MAX, OsAtividades } from "@/components/os/os-atividades";
@@ -72,7 +73,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
   return (
     <section
       ref={ref} data-painel-atividades data-atendimento-os data-destacado={destacado ? "" : undefined} aria-labelledby="titulo-atendimento-os" tabIndex={-1}
-      className={cn("bg-surface-page rounded-card border shadow-card scroll-mt-4 transition-shadow outline-none",
+      className={cn("bg-surface-page rounded-card border shadow-card transition-shadow outline-none", ABAIXO_DO_CABECALHO,
         destacado ? "border-acento ring-4 ring-acento/15" : "border-surface-border")}
     >
       <OsAtividades

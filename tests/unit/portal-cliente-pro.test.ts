@@ -62,7 +62,7 @@ describe("rótulo do equipamento: o NOME, nunca marca + modelo repetido", () => 
       "components/forms/orcamento-form.tsx",
     ]) expect(ler(f), f).toContain("rotuloEquipamentoCoberto(");
     expect(ler("lib/projetos/entrega-server.ts")).toContain("nome: nomeDoEquipamento(e), fabricante: fabricanteDistinto(e)");
-    expect(ler("app/api/solicitacoes/route.ts")).toContain("nomeDoEquipamento(s.equipamento)");
+    expect(ler("lib/solicitacoes-server.ts")).toContain("nomeDoEquipamento(s.equipamento)");
     // Rodada 3 (PR 1): a lista de chamados lê as OS por lib/portal/inicio-server.ts (o mesmo do Início)
     expect(ler("app/(portal)/portal/(protegido)/chamados/page.tsx")).toContain("osDoPortal(");
     for (const f of ["lib/portal/inicio-server.ts", "app/(portal)/portal/(protegido)/chamados/[id]/page.tsx", "app/(portal)/portal/(protegido)/chamados/novo/page.tsx"]) {
