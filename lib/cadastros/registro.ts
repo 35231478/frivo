@@ -274,6 +274,8 @@ export interface DefCadastro {
   padraoContaAzul?: boolean;
   /** O título da coluna da situação, quando o Conta Azul usa outro (Serviços: Status) */
   tituloSituacao?: string;
+  /** A coluna da situação aparece em todas as abas, e não só em Todos (Locais de estoque, como no Conta Azul) */
+  situacaoSempre?: boolean;
   /** Editar e Excluir com o nome à vista na linha, no lugar dos ícones */
   acoesComNome?: boolean;
   /** As faixas do alto da lista (com a contagem de cada uma), no lugar de Ativos / Inativos / Todos. A primeira é a padrão. */
@@ -1115,7 +1117,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   "locais-estoque": {
     entidade: "locais-estoque", modelo: "localEstoque", singular: "local de estoque", plural: "locais de estoque",
-    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true,
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true, situacaoSempre: true,
     busca: ["nome", "descricao"], ordem: [{ padrao: "desc" }, { nome: "asc" }],
     campos: [
       { key: "nome", label: "Nome do local", obrigatorio: true, placeholder: "Ex.: Depósito 2" },
