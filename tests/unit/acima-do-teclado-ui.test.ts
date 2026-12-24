@@ -40,9 +40,16 @@ describe("a pesquisa acima do teclado", () => {
   it("com lugar de sobra, fica onde está; e para de olhar depois que o teclado abriu", () => {
     fundo = 120; altura = 514;
     subirAcimaDoTeclado(campo);
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(1500);
     expect(subiu).not.toHaveBeenCalled();
     expect(aoMudar).toBeNull();
+  });
+
+  it("teclado lento, que abre depois da primeira conta: o campo ainda sobe", () => {
+    subirAcimaDoTeclado(campo);
+    vi.advanceTimersByTime(900);
+    altura = 514; aoMudar!();
+    expect(subiu).toHaveBeenCalledTimes(1);
   });
 
   it("aparelho que não avisa da mudança: confere uma vez depois do tempo do teclado", () => {

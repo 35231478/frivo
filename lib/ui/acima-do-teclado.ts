@@ -8,8 +8,10 @@
 export const LUGAR_DA_LISTA = 320;
 /** O rótulo do campo continua à vista */
 const RESPIRO = "3.5rem";
-/** O teclado leva este tempo para abrir; depois disso, a conta vale como estiver */
+/** O teclado costuma abrir neste tempo: a conta é feita mesmo que o navegador não avise */
 const ESPERA_DO_TECLADO_MS = 400;
+/** Até quando o aviso de um teclado lento ainda vale. Depois, mudar a altura (a barra do navegador) não mexe na tela */
+const LIMITE_DO_TECLADO_MS = 1500;
 
 /** Falta lugar embaixo do campo para a lista, na parte da tela que o teclado deixou livre? */
 export const faltaLugar = (fundoDoCampo: number, alturaVisivel: number, lugar = LUGAR_DA_LISTA) => alturaVisivel - fundoDoCampo < lugar;
@@ -27,8 +29,9 @@ export function subirAcimaDoTeclado(campo: HTMLElement | null): () => void {
     campo.style.scrollMarginTop = RESPIRO;
     campo.scrollIntoView({ block: "start" });
   };
-  const desligar = () => { visivel?.removeEventListener("resize", conferir); clearTimeout(fim); };
+  const desligar = () => { visivel?.removeEventListener("resize", conferir); clearTimeout(conta); clearTimeout(fim); };
   visivel?.addEventListener("resize", conferir);
-  const fim = setTimeout(() => { conferir(); desligar(); }, ESPERA_DO_TECLADO_MS);
+  const conta = setTimeout(conferir, ESPERA_DO_TECLADO_MS);
+  const fim = setTimeout(desligar, LIMITE_DO_TECLADO_MS);
   return desligar;
 }

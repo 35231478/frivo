@@ -622,7 +622,7 @@ function BuscaCatalogo({
   const comGrupos = !!tabelaDoClienteId && daTabela.length > 0;
 
   return (
-    <div className="flex-1 min-w-[240px]" ref={ref}>
+    <div className="flex-1 min-w-[240px]" ref={ref} onFocus={(e) => { if (e.target instanceof HTMLInputElement) subirAcimaDoTeclado(ref.current); }}>
       {/* Ícone, campo e lista na mesma caixa */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
@@ -630,7 +630,7 @@ function BuscaCatalogo({
           type="text"
           value={query}
           onChange={(e) => { setQuery(e.target.value); setAberto(true); }}
-          onFocus={() => { setAberto(true); subirAcimaDoTeclado(ref.current); }}
+          onFocus={() => setAberto(true)}
           onKeyDown={(e) => {
             // Enter dentro de um formulário não envia o formulário: escolhe o primeiro item achado (varredura 16/12, 2.4)
             if (e.key === "Enter") {
