@@ -12,7 +12,7 @@ import { formatarData } from "@/lib/utils";
 import { textoDuracao } from "@/lib/viagens/duracao";
 import { carregarViagens } from "@/lib/viagens/lista-server";
 
-/** Exportar do Histórico de viagens: todas as do período e do veículo da tela, com as mesmas permissões dela */
+/** Exportar do Histórico de viagens: todas as do período e dos filtros da tela, com as mesmas permissões dela */
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("veiculos", "visualizar");
   if (guard.erro) return guard.resposta;
