@@ -65,7 +65,8 @@ export function PortalDefinirSenhaForm({ erroDoLink, convite, email }: { erroDoL
         {/* O gerenciador de senhas do aparelho guarda a senha com o e-mail certo */}
         {email && <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />}
         <h2 className="text-lg font-semibold text-ink" data-titulo-senha={convite ? "convite" : "recuperacao"}>{convite ? "Criar a senha" : "Criar nova senha"}</h2>
-        <p className="text-sm text-ink-muted mt-1">{convite ? `Primeiro acesso de ${primeiroNome(convite.nome)}.` : "Escolha a senha de acesso ao portal."}{email && <> E-mail de acesso: <span className="font-medium text-ink break-all" data-email-de-acesso>{email}</span>.</>}</p>
+        <p className="text-sm text-ink-muted mt-1">{convite ? `Primeiro acesso de ${primeiroNome(convite.nome)}.` : "Escolha a senha de acesso ao portal."}</p>
+        {email && <p className="text-sm text-ink-muted mt-1">E-mail de acesso: <span className="inline-block max-w-full font-medium text-ink [overflow-wrap:anywhere]" data-email-de-acesso>{email}</span></p>}
       </div>
       <ResumoDeErros className="py-2.5 px-3" />
       <FormField label={convite ? "Senha" : "Nova senha"} name="senha">

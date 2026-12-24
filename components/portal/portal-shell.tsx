@@ -121,7 +121,7 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* PC2-15: quem está logado, também no celular (o primeiro nome), leva à Minha conta */}
             <Link href={ROTA_PERFIL_PORTAL} title={`${contatoNome} · ${TITULO_PERFIL}`} aria-current={ativo(ROTA_PERFIL_PORTAL) ? "page" : undefined} data-portal-perfil-link
               className={cn("flex min-h-[44px] items-center gap-2 rounded-lg px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-page", ativo(ROTA_PERFIL_PORTAL) && "bg-acento-claro")}>
@@ -166,7 +166,7 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
           </div>
         </nav>
 
-        <main className="flex-1 min-w-0 px-4 md:px-0 py-6 pb-28 md:pb-12">{children}</main>
+        <main className="flex-1 min-w-0 px-4 md:px-0 py-6 pb-28 md:pb-12 max-md:[&_select]:min-h-[44px] max-md:[&_input[type=search]]:min-h-[44px]">{children}</main>
       </div>
 
       {/* Barra inferior (celular) */}
