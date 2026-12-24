@@ -329,7 +329,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Financeiro (PostgreSQL real)", ()
       }
       const forn = await import("@/app/(dashboard)/financeiro/fornecedores/page");
       // Tela única (22/12): o endereço antigo abre Clientes e fornecedores na aba Fornecedores (sem o gate do financeiro)
-      expect(await destinoDoRedirect(async () => forn.default())).toBe("/clientes?perfil=fornecedores");
+      expect(await destinoDoRedirect(async () => forn.default({}))).toBe("/clientes?perfil=fornecedores");
       const { moduloDaRotaModular } = await import("@/lib/modulos/catalogo");
       expect([moduloDaRotaModular("/financeiro/fornecedores"), moduloDaRotaModular("/financeiro/contas-pagar")]).toEqual([null, "financeiro"]);
     });
