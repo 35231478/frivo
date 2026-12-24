@@ -54,6 +54,12 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 | AO | `2027-07-16_orcamento_desconto_pavimento.sql` |
 | AR | `2027-07-15_despesa_litros_veiculo.sql` |
 
+## Consertos de permissão
+
+A varredura dos Pacotes AM a AP está em `docs/varredura/permissao-pacotes-am-ap-24-12.md`. Os consertos do AM entraram pelo AO, no #2235, para não reiniciar a CI do #2234. O custo na lista da Frivo IA e o documento do PMOC no portal já estão assim na master, então o #2235 deve entrar logo depois do #2234.
+
+O agendador de relatórios ganhou uma confirmação ao salvar com e-mail de fora da empresa. É o único comportamento novo do lote.
+
 ## Fora dos pacotes, à espera de decisão
 
 Dois commits de `claude/soma-ao-correcoes` mudam o que o cliente vê no link e no PDF do orçamento, também no que já foi enviado:
