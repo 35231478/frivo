@@ -416,7 +416,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       >
         {/* O nome da empresa não quebra em duas linhas (em ~1200 px virava "Clima / Total") */}
         <span className={PARTE_DA_TRILHA} style={{ order: breadcrumb.length }}>
-          <Link href={ROTA_INICIO} className="text-ink-muted hover:text-primary-600 transition-colors whitespace-nowrap truncate max-w-[14rem]" data-trilha-empresa>
+          <Link href={ROTA_INICIO} className="text-ink-muted hover:text-primary-600 transition-colors whitespace-nowrap truncate max-w-[14rem] shrink-0" data-trilha-empresa>
             {usuario.empresaNome}
           </Link>
           {breadcrumb.length > 0 && <SetaDaTrilha />}
