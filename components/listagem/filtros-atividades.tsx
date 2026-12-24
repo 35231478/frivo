@@ -6,15 +6,15 @@ import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
 import { ROTULO_SITUACAO, SITUACOES } from "@/lib/operacao/situacao";
 
 /** Os filtros das atividades do dia, guardados na própria tela (Mapa e Linha do tempo) */
-export interface FiltrosAtividades { tecnico: string; equipe: string; tipo: string; situacao: string }
-export const SEM_FILTRO_ATIVIDADES: FiltrosAtividades = { tecnico: "", equipe: "", tipo: "", situacao: "" };
+export interface FiltrosAtividades { tecnico: string; equipe: string; tipo: string; situacao: string; /** D-58: só na Linha do tempo */ obra: string }
+export const SEM_FILTRO_ATIVIDADES: FiltrosAtividades = { tecnico: "", equipe: "", tipo: "", situacao: "", obra: "" };
 
 type Item = { id: string; nome: string };
 
-/** O "Filtrar" do Mapa e da Linha do tempo: a gaveta do operacional com colaborador, equipe, tipo de OS e situação */
-export function FiltrarAtividades({ tela, filtros, onMudar, tecnicos, equipes, tiposOs }: {
+/** O "Filtrar" do Mapa e da Linha do tempo: a gaveta do operacional com colaborador, equipe, obra (quando há), tipo de OS e situação */
+export function FiltrarAtividades({ tela, filtros, onMudar, tecnicos, equipes, tiposOs, obras = [] }: {
   tela: string; filtros: FiltrosAtividades; onMudar: (f: (atual: FiltrosAtividades) => FiltrosAtividades) => void;
-  tecnicos: Item[]; equipes: Item[]; tiposOs: Item[];
+  tecnicos: Item[]; equipes: Item[]; tiposOs: Item[]; obras?: Item[];
 }) {
   const navegar = (m: Record<string, string | null>) =>
     onMudar((f) => ({ ...f, ...Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v ?? ""])) }));
@@ -32,6 +32,7 @@ export function FiltrarAtividades({ tela, filtros, onMudar, tecnicos, equipes, t
     <GavetaFiltros tela={tela} navegar={navegar} valores={{ ...filtros }} filtros={[
       campo("tecnico", "Colaborador", "Todos", nomes(tecnicos)),
       campo("equipe", "Equipe", "Todas", nomes(equipes)),
+      ...(obras.length || filtros.obra ? [campo("obra", "Obra", "Todas", nomes(obras))] : []),
       campo("tipo", "Tipo de OS", "Todos", nomes(tiposOs)),
       campo("situacao", "Situação", "Todas", SITUACOES.map((s) => ({ value: s, label: ROTULO_SITUACAO[s] }))),
     ]} />

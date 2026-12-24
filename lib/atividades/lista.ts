@@ -11,6 +11,7 @@
  *   numero       o número da OS (ou parte dele), dos links antigos
  *   clienteId    o cliente
  *   tecnicoId    o colaborador responsável pela atividade
+ *   projetoId    a obra (D-58)
  *   situacao     AGENDADA, EM_DESLOCAMENTO, EM_ANDAMENTO, CONCLUIDA, CANCELADA
  *   de, ate      o dia do agendamento (aaaa-mm-dd)
  *   atrasadas=1  só as atrasadas (condAtividadeAtrasada) — o "Precisa da sua atenção" do Painel abre aqui
@@ -25,6 +26,7 @@ import { hojeDiaCivil, inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { whereChegouSemIniciar } from "@/lib/os/comecou";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { condPassouDoHorario } from "@/lib/despacho/regras";
+import { obraDaVisita, type ObraDaVisita } from "@/lib/projetos/obra-da-visita";
 
 /**
  * A ATIVIDADE ATRASADA (o "Precisa da sua atenção" do Painel e o filtro `atrasadas=1` da lista): a que não começou
@@ -50,7 +52,7 @@ export const ORDENS_ATIVIDADES = ["identificador", "agendamento", "cliente"] as 
 export type OrdemAtividades = (typeof ORDENS_ATIVIDADES)[number];
 
 /** Os parâmetros que a gaveta Filtros liga (o "Limpar filtros" tira todos) */
-export const PARAMS_FILTROS_ATIVIDADES = ["busca", "numero", "clienteId", "tecnicoId", "situacao", "de", "ate", "arquivadas", "descricao", "tipoOsId"] as const;
+export const PARAMS_FILTROS_ATIVIDADES = ["busca", "numero", "clienteId", "tecnicoId", "situacao", "de", "ate", "arquivadas", "descricao", "tipoOsId", "projetoId"] as const;
 
 export type ParamsAtividades = Partial<Record<string, string | string[] | undefined>>;
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
@@ -77,6 +79,9 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
   if (numero) os.AND = [{ OR: [{ numero: { contains: numero, mode: "insensitive" } }, { chamadoNumero: { contains: numero, mode: "insensitive" } }] }];
   const clienteId = um(sp.clienteId);
   if (clienteId) os.clienteId = clienteId;
+  // D-58: as visitas de uma obra (a OS gerada pela etapa ou ligada à mão), como na lista de OS
+  const projetoId = um(sp.projetoId);
+  if (projetoId) os.projetoVinculo = { projetoId };
   // Como no Field: a descrição da OS e o tipo de OS (o da visita; sem ele, o da OS)
   const descricao = um(sp.descricao);
   if (descricao) os.descricao = { contains: descricao, mode: "insensitive" };
@@ -125,6 +130,7 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
     ands.push({
       OR: [
         { titulo: contem },
+        { ordemServico: { projetoVinculo: { etapa: { nome: contem } } } },
         { tipoOs: { nome: contem } },
         { tecnico: { nome: contem } },
         { tecnicosEquipe: { some: { tecnico: { nome: contem } } } },
@@ -181,6 +187,7 @@ export interface AtividadeDoBanco {
     id: string; numero: string; chamadoNumero: string | null; descricao?: string | null;
     cliente: { nome: string; nomeFantasia: string | null };
     unidade: { nome: string; logradouro?: string | null; numero?: string | null; cidade?: string | null; estado?: string | null } | null;
+    projetoVinculo?: { projeto: { id: string; numero: string; titulo: string }; etapa: { nome: string } | null } | null;
   };
 }
 
@@ -198,6 +205,8 @@ export interface LinhaAtividade {
   localizacao: string | null;
   endereco: string | null;
   titulo: string; tipo: string | null;
+  /** D-58: a obra e a etapa, na OS de obra */
+  obra?: ObraDaVisita | null;
   situacao: string; colaborador: string | null; colaboradorAvatar: string | null;
   /** Lote 9: o id do responsável (o "Trocar técnico" sugere quem sai) */
   colaboradorId?: string | null;
@@ -218,6 +227,7 @@ export function linhaAtividade(a: AtividadeDoBanco): LinhaAtividade {
     titulo: a.titulo, tipo: a.tipoOs?.nome ?? null,
     situacao: a.status, colaborador: a.tecnico?.nome ?? null, colaboradorAvatar: a.tecnico?.avatar ?? null,
     arquivada: !!a.arquivadaEm,
+    ...(a.ordemServico.projetoVinculo && { obra: obraDaVisita(a.ordemServico.projetoVinculo) }),
     ...(a.tecnicoId !== undefined && { colaboradorId: a.tecnicoId }),
   };
 }

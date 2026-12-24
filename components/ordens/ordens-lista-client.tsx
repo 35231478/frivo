@@ -49,6 +49,8 @@ import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { duracaoCurta } from "@/lib/pausas/regras";
 import { ROTULO_SITUACAO_ATIVIDADE, type SituacaoAtividadeLista } from "@/lib/atividades/lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { EtapaDaObra } from "@/components/projetos/etapa-da-obra";
+import type { ObraDaVisita } from "@/lib/projetos/obra-da-visita";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 interface TecnicoView { id: string; nome: string; avatar: string | null }
@@ -72,7 +74,7 @@ interface OrdemView {
   /** O pedido do cliente (etiqueta "Aguardando pedido" / "Pedido nº X"); null = o cliente não exige */
   pedidoCliente?: PedidoDaLinha | null;
   /** Projetos (O-1, PR B): a obra da OS (o selo ao lado do número) */
-  obra?: { id: string; numero: string; titulo: string } | null;
+  obra?: ObraDaVisita | null;
   /** Colunas que vieram do Field: o endereço do local (a unidade), a descrição e os marcadores (etiquetas) */
   endereco?: string | null;
   descricao?: string | null;
@@ -520,6 +522,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                   <p className="text-sm font-medium text-ink truncate">{os.cliente}</p>
                 </div>
                 <p className="text-xs text-ink-muted truncate mt-1">{os.unidade ?? "—"}{os.responsavel ? ` · ${os.responsavel}` : ""}</p>
+                {os.obra?.etapa && <EtapaDaObra obra={os.obra} soEtapa />}
                 <div className="flex items-center gap-2 mt-2 flex-wrap">
                   <StatusDaOs os={os} />
                   <span className={CLASSE_PRIORIDADE[os.prioridade]}>{LABELS_PRIORIDADE[os.prioridade]}</span>
@@ -594,7 +597,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                 cliente: (
                   <div className="flex items-center gap-2 min-w-0">
                     <AvatarCliente nome={os.cliente} logoUrl={os.clienteLogo} size={24} />
-                    <span className={cn(PLANILHA.nome, "line-clamp-2 break-words")}>{os.cliente}</span>
+                    <span className="block min-w-0"><span className={cn(PLANILHA.nome, "line-clamp-2 break-words")}>{os.cliente}</span>{os.obra?.etapa && <EtapaDaObra obra={os.obra} soEtapa />}</span>
                   </div>
                 ),
                 tipo: <span className={cn(PLANILHA.apagado, "line-clamp-2 break-words")} data-tipo-os-lista>{os.tipos?.join(", ") || "—"}</span>,
