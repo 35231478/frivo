@@ -386,7 +386,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       )}
 
       {/* QA-44: nada de "Obrigatório" antes de tentar salvar (o asterisco do rótulo diz isso; a falta acusa no campo ao salvar) */}
-      {(valor.tecnicoIds.length > 1 || tipoOsId) && (
+      {(valor.tecnicoIds.length > 1 || (tipoOsId && !enxuto)) && (
         <p className="text-[11px] text-ink-subtle" data-dica-quem-executa>
           {valor.tecnicoIds.length > 1
             ? "Todos podem executar e concluir a atividade; o responsável responde por ela."

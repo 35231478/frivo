@@ -166,6 +166,7 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
     expect(await colaboradores()).not.toContain("Maria Souza");
     // Nova OS (Field, linha 159): uma linha curta; o atalho só aparece ao pedir
     expect($("[data-ocultos-competencia]")!.textContent).toContain("sem competência neste tipo de OS");
+    expect($("[data-dica-quem-executa]")).toBeNull();
     expect($("[data-habilitar-competencia]")).toBeNull();
     await clicar($("[data-abrir-habilitar]"));
     // o atalho virou o campo COM BUSCA: abrir a lista e clicar no colaborador
