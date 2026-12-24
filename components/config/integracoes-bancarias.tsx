@@ -16,7 +16,7 @@ import { quandoFoi } from "@/components/config/bancos/quando-foi";
 import type { CartaoBanco } from "@/lib/bancos/situacao-server";
 import type { IdBancoCobranca } from "@/lib/bancos/registro";
 
-const AMBIENTE = { SANDBOX: "Sandbox", PRODUCAO: "Produção" } as const;
+const AMBIENTE = { SANDBOX: "Teste", PRODUCAO: "Produção" } as const;
 
 /**
  * Configurações › Integrações bancárias: um cartão por banco que emite boleto (lib/bancos/registro), com a situação

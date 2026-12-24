@@ -9,7 +9,7 @@ import { mesmoNome } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { lerMapa } from "@/lib/tecnico/despesas";
 import {
-  chaveCategoria, CODIGO_GRUPO_VALIDO, ehTipoCategoria, MAX_CODIGO, MSG_CODIGO_GRUPO, OPERACOES_PADRAO, operacaoPadrao, PLANO_PADRAO, usoEmDespesa, usoEmReceita,
+  chaveCategoria, CODIGO_GRUPO_VALIDO, ehTipoCategoria, MAX_CODIGO, MSG_CODIGO_GRUPO, OPERACOES_DA_TELA, OPERACOES_PADRAO, operacaoPadrao, PLANO_PADRAO, usoEmDespesa, usoEmReceita,
   type TipoCategoria, type UsoCategoria,
 } from "@/lib/financeiro/plano-categorias";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
@@ -177,7 +177,7 @@ export async function usoParaExcluir(empresaId: string, id: string, db: Db = pri
   const [uso, padroes] = await Promise.all([
     usoDasCategorias(empresaId, [id], db), db.categoriaPadrao.findMany({ where: { empresaId, categoriaId: id }, select: { operacao: true } }),
   ]);
-  return { uso: uso.get(id) ?? vazio(), operacoes: OPERACOES_PADRAO.filter((o) => padroes.some((p) => p.operacao === o.id)).map((o) => o.rotulo) };
+  return { uso: uso.get(id) ?? vazio(), operacoes: OPERACOES_DA_TELA.filter((o) => padroes.some((p) => p.operacao === o.id)).map((o) => o.rotulo) };
 }
 
 const linhasDaRegra = (json: unknown) => (Array.isArray(json) ? (json as LinhaRateio[]).map((l) => ({ ...l, centros: l.centros ?? [] })) : []);
@@ -411,7 +411,8 @@ export async function usoDasCategorias(empresaId: string, ids?: readonly string[
     // C-1: o faturamento do contrato, a recorrência a receber, a categoria padrão e a regra da conciliação também usam
     db.contrato.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     db.contaReceberRecorrencia.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
-    db.categoriaPadrao.groupBy({ by: ["categoriaId"], where: { empresaId, ...(ids && { categoriaId: { in: [...ids] } }) }, _count: { _all: true } }),
+    // (a operação `semUso`, fora da tela, não conta: ninguém a lê, e não haveria onde trocar para poder excluir)
+    db.categoriaPadrao.groupBy({ by: ["categoriaId"], where: { empresaId, operacao: { notIn: OPERACOES_PADRAO.filter((o) => o.semUso).map((o) => o.id) }, ...(ids && { categoriaId: { in: [...ids] } }) }, _count: { _all: true } }),
     db.conciliacaoAutomacao.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     // O rateio da regra que se repete é um JSON: sem contar aqui, a categoria só dele saía de vez e a próxima conta falhava
     db.contaReceberRecorrencia.findMany({ where: { empresaId, rateio: { not: Prisma.DbNull } }, select: { categoriaId: true, rateio: true } }),

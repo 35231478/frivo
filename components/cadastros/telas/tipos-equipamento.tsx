@@ -21,7 +21,6 @@ export function TiposEquipamentoTela({ titulo }: { titulo?: string } = {}) {
             <span>{t.nome}{t.chaveEnum && <span className="ml-2 text-[10px] font-semibold bg-surface-alt text-ink-muted px-1.5 py-0.5 rounded">padrão</span>}</span>
           </span>
         );
-        if (col === "descricao") return t.descricao || "—";
         if (col === "uso") {
           const partes = [t._count?.equipamentos && pl(t._count.equipamentos, "equipamento", "equipamentos"), t._count?.formTypeMappings && pl(t._count.formTypeMappings, "formulário", "formulários"), t._count?.checklistItens && pl(t._count.checklistItens, "item no checklist", "itens no checklist")].filter(Boolean);
           return partes.length ? partes.join(" · ") : "—";

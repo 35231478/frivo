@@ -16,7 +16,7 @@ import { ImportarNota } from "@/components/compras/importar-nota";
 import { Drawer } from "@/components/ui/drawer";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { StatusPill } from "@/components/ui/status-pill";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
@@ -119,6 +119,25 @@ export function PainelBusca({ busca, podeAtivar }: { busca: DadosRecebidas["busc
     }
   }
 
+  async function desligar() {
+    if (!(await confirmar({
+      titulo: "Desligar a busca automática?",
+      mensagem: "As notas novas deixam de chegar, sem conta a pagar automática. As já recebidas ficam.",
+      perigo: true, confirmarTexto: "Desligar",
+    }))) return;
+    setLigando(true);
+    try {
+      const r = await fetch("/api/fiscal/recebidas/ativar", { method: "DELETE" });
+      if (!r.ok) { const d = await r.json().catch(() => ({})); toast(d.erro ?? "Não foi possível desligar a busca. Tente de novo.", "erro"); return; }
+      toast("Busca automática desligada.");
+      router.refresh();
+    } catch {
+      toast("Sem conexão. Tente de novo.", "erro");
+    } finally {
+      setLigando(false);
+    }
+  }
+
   const linkDadosFiscais = podeAtivar
     ? <Link href="/financeiro/fiscal" className="btn-secondary h-9 py-0 shrink-0" data-ir-dados-fiscais><FileBadge className="w-4 h-4" aria-hidden />Abrir Dados fiscais</Link>
     : <p className="text-xs text-ink-muted">Peça a quem cuida dos dados fiscais da empresa.</p>;
@@ -163,9 +182,12 @@ export function PainelBusca({ busca, podeAtivar }: { busca: DadosRecebidas["busc
         </p>
       )}
       {busca.ativa && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="text-xs text-ink-muted" data-ultima-busca>
           {busca.buscaEm ? `Última busca em ${formatarDataHora(busca.buscaEm)}. A próxima roda sozinha amanhã cedo.` : "A primeira busca pode levar até 24 horas para trazer as notas."}
         </p>
+        {podeAtivar && <button type="button" onClick={desligar} disabled={ligando} className="text-xs font-medium text-acento hover:underline" data-desligar-busca>Desligar busca</button>}
+        </div>
       )}
     </div>
   );

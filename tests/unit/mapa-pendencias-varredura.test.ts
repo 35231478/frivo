@@ -28,6 +28,8 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     tecnico: { findMany: vi.fn(() => { chamadas.push("tecnicos"); return tecnicos.promessa; }) },
     atividadeOs: { findMany: vi.fn(async () => { chamadas.push("atividades"); return []; }) },
+    feriado: { findMany: vi.fn(async () => []) },
+    usuario: { findMany: vi.fn(async () => []) },
     configuracao: { findUnique: vi.fn(() => { chamadas.push("aoVivo"); return configuracao.promessa; }) },
   },
 }));

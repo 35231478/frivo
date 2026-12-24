@@ -13,7 +13,7 @@ import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { codigoDoProduto } from "@/lib/produtos/codigo";
 import { custosMedios } from "@/lib/estoque/custo";
 import { custearRazao } from "@/lib/estoque/custo-na-data";
-import { lancamento, ORDEM_DO_RAZAO, SELECT_LANCAMENTO } from "@/lib/estoque/custo-na-data-server";
+import { lerRazao } from "@/lib/estoque/custo-na-data-server";
 import { origemNoExtrato } from "@/lib/estoque/regras";
 import { condOrigem, reservadosDe } from "@/lib/estoque/servidor";
 import { dadosDasTransferencias, ehTransferencia, paginaComTransferencias, transferenciasDoEstoque } from "@/lib/estoque/transferencias-server";
@@ -38,10 +38,7 @@ export async function giroDaEmpresa(empresaId: string, sp: Sp, agora: Date = new
       where: { empresaId, controlaEstoque: true },
       select: { id: true, nome: true, codigo: true, sku: true, unidade: true, categoriaProduto: { select: { nome: true } } },
     }),
-    prisma.movimentacaoEstoque.findMany({
-      where: { empresaId, ...(periodo.lt && { data: { lt: periodo.lt } }) },
-      orderBy: ORDEM_DO_RAZAO, select: SELECT_LANCAMENTO,
-    }),
+    lerRazao(empresaId, { antesDe: periodo.lt }),
   ]);
   const ate = periodo.dias?.ate ?? hoje;
   // O separado para OS é o de agora: só o período que chega até hoje soma ele ao valor em estoque
@@ -49,8 +46,8 @@ export async function giroDaEmpresa(empresaId: string, sp: Sp, agora: Date = new
     custosMedios(empresaId, produtos.map((p) => p.id)),
     ate >= hoje ? reservadosDe(empresaId, null) : new Map<string, number>(),
   ]);
-  const valores = custearRazao(movs.map(lancamento));
-  const razao: MovGiro[] = movs.map((m) => ({ valor: valores.get(m.id)?.valor ?? null, produtoId: m.produtoId, dia: chaveDiaBR(m.data), tipo: m.tipo, origem: m.origem, quantidade: Number(m.quantidade), saldoApos: Number(m.saldoApos) }));
+  const valores = custearRazao(movs);
+  const razao: MovGiro[] = movs.map((m) => ({ valor: valores.get(m.id)?.valor ?? null, produtoId: m.produtoId, dia: chaveDiaBR(m.data), tipo: m.tipo, origem: m.origem, quantidade: m.quantidade, saldoApos: m.saldoApos }));
   const cadastro: ProdutoGiro[] = produtos.map((p) => ({
     id: p.id, nome: p.nome, codigo: codigoDoProduto(p), unidade: p.unidade, categoria: p.categoriaProduto?.nome ?? null, custoMedio: custos.get(p.id) ?? null, reservado: reservados.get(p.id) ?? 0,
   }));
@@ -74,9 +71,7 @@ export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { com
   const transferencias = tipo && !soTransferencias ? [] : doPeriodo;
   const total = totalMovs + transferencias.length;
   // O custo de cada saída depende do que entrou antes: o razão dos produtos do período, do começo até o fim dele
-  const valores = o.comCusto && todas.length ? custearRazao((await prisma.movimentacaoEstoque.findMany({
-    where: { empresaId, produtoId: { in: [...new Set(todas.map((m) => m.produtoId))] }, ...(periodo.lt && { data: { lt: periodo.lt } }) }, orderBy: ORDEM_DO_RAZAO, select: SELECT_LANCAMENTO,
-  })).map(lancamento)) : null;
+  const valores = o.comCusto && todas.length ? custearRazao(await lerRazao(empresaId, { produtoIds: [...new Set(todas.map((m) => m.produtoId))], antesDe: periodo.lt })) : null;
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = o.exportar ? 1 : paginaValida(pedida, porPagina, total);
   const daPagina = await paginaComTransferencias({ totalMovs, transferencias, ...(o.exportar ? { skip: 0, take: LIMITE_EXPORTAR } : janela(pagina, porPagina)), lerMovs: (skip, take) => prisma.movimentacaoEstoque.findMany({

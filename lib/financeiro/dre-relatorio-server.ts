@@ -72,8 +72,8 @@ async function fonte(empresaId: string, base: BaseDre, sp: ParamsUrl, o: OpcoesD
 }
 
 /**
- * O total de cada linha no ano anterior. O ano que ainda corre compara com os mesmos meses (até o último período com
- * lançamento): janeiro contra janeiro, não contra o ano inteiro. O ano encerrado compara com o ano inteiro.
+ * O total de cada linha no ano anterior. O ano que ainda corre compara com os mesmos meses (até o último mês com
+ * lançamento, em toda periodicidade: pelo fim da coluna, a Anual comparava dois meses com doze): janeiro contra janeiro, não contra o ano inteiro. O ano encerrado compara com o ano inteiro.
  */
 function totaisDoAnoAnterior(f: Awaited<ReturnType<typeof fonte>>, ateMes: string): Record<string, number> {
   const { linhas } = montarDreColunas({
@@ -101,6 +101,7 @@ export async function relatorioDreDaEmpresa(empresaId: string, base: BaseDre, sp
   const comMovimento = new Set(f.filtrados.flatMap((m) => colunaDoDia(m.dia, ano, periodicidade) ?? []));
   const indices = todas.map((_, i) => i).filter((i) => (mes ? todas[i].de.startsWith(mes) : comMovimento.has(i)));
   if (f.params.ordemMes === "za") indices.reverse();
+  const ultimoMes = f.filtrados.reduce((ate, m) => (colunaDoDia(m.dia, ano, periodicidade) != null && m.dia.slice(5, 7) > ate ? m.dia.slice(5, 7) : ate), "00");
   const posicao = new Map(indices.map((i, k) => [i, k]));
   const montar = (movimentos: MovimentoComOrigem[]) => montarDreColunas({
     colunas: indices.length, movimentos, categorias: f.categorias, itens: f.itens, vazios: f.vazios,
@@ -120,7 +121,7 @@ export async function relatorioDreDaEmpresa(empresaId: string, base: BaseDre, sp
   return {
     base, params: f.params, colunas: indices.map((i) => todas[i]), ...dre, ...(mes && { anterior: await valoresDoMesAnterior(empresaId, mes, f, agora, db) }),
     opcoes: opcoesDaDre(f.movimentos, f.categorias, f.centros, f.itens, f.params),
-    ...(la && { anoAnterior: totaisDoAnoAnterior(la, ano < anoBR(agora) ? "12" : indices.length ? todas[Math.max(...indices)].ate.slice(5, 7) : "00") }),
+    ...(la && { anoAnterior: totaisDoAnoAnterior(la, ano < anoBR(agora) ? "12" : ultimoMes) }),
   };
 }
 

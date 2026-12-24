@@ -204,14 +204,16 @@ describe("aba Vínculos", () => {
     expect(todos("tbody tr td:first-child", tabela).map(txt)).toEqual(["Split", "Cassete"]);
     respostas["PUT /api/tipos-equipamento/te1/formularios/m1"] = { status: 200, corpo: { ...VINCULOS[0], tipoOs: { id: "to2", nome: "Corretiva", cor: "#a00" } } };
     await escolher($("[data-vinculo='m1'] [data-vinculo-tipo-os]", tabela), "to2");
-    respostas["PUT /api/tipos-equipamento/te2/formularios/m2"] = { status: 200, corpo: { ...VINCULOS[1], obrigatorioImpedimento: true } };
-    await clicar($("[data-vinculo='m2'] [data-flag-vinculo='obrigatorioImpedimento']", tabela));
+    respostas["PUT /api/tipos-equipamento/te2/formularios/m2"] = { status: 200, corpo: { ...VINCULOS[1], obrigatorioConcluir: true } };
+    await clicar($("[data-vinculo='m2'] [data-flag-vinculo='obrigatorioConcluir']", tabela));
     expect(gravacoes().map((c) => [c.metodo, c.url, c.corpo])).toEqual([
       ["PUT", "/api/tipos-equipamento/te1/formularios/m1", { tipoOsId: "to2" }],
-      ["PUT", "/api/tipos-equipamento/te2/formularios/m2", { obrigatorioImpedimento: true }],
+      ["PUT", "/api/tipos-equipamento/te2/formularios/m2", { obrigatorioConcluir: true }],
     ]);
     expect(($("[data-vinculo='m1'] [data-vinculo-tipo-os]", tabela) as HTMLSelectElement).value).toBe("to2");
-    expect(($("[data-vinculo='m2'] [data-flag-vinculo='obrigatorioImpedimento']", tabela) as HTMLInputElement).checked).toBe(true);
+    expect(($("[data-vinculo='m2'] [data-flag-vinculo='obrigatorioConcluir']", tabela) as HTMLInputElement).checked).toBe(true);
+    // 24/12: "Obrigatório ao impedir" não tinha efeito e saiu da tela
+    expect(txt(g)).not.toContain("ao impedir");
   });
 
   it("o interruptor muda na hora; se o servidor recusar, volta e avisa", async () => {

@@ -71,7 +71,7 @@ export function enderecoStr(e: { endereco?: string | null; numero?: string | nul
  */
 export function DadosClienteContrato({ cliente, contrato, pmoc, localizacao }: {
   cliente: ClienteInfo; contrato?: ContratoInfo | null; pmoc?: PmocDaOs | null;
-  localizacao?: { nome: string | null; endereco: string | null } | null;
+  localizacao?: { nome: string | null; endereco: string | null; responsavel?: string | null } | null;
 }) {
   // O documento do cliente só quando é um CPF ou CNPJ de verdade (lib/documento)
   const docCliente = documentoParaMostrar(cliente.cpfCnpj);
@@ -87,11 +87,12 @@ export function DadosClienteContrato({ cliente, contrato, pmoc, localizacao }: {
           <p className="font-semibold text-ink">{nomeExibido(cliente)}</p>
           {docCliente && <p className="text-sm text-ink-muted" data-documento-cliente>{docCliente.rotulo} {docCliente.valor}</p>}
           {localizacao ? (
-            (localizacao.nome || localizacao.endereco) && (
+            (localizacao.nome || localizacao.endereco || localizacao.responsavel) && (
               <div className="mt-2" data-localizacao>
                 <p className="text-xs uppercase tracking-wider text-ink-muted">Local</p>
                 {localizacao.nome && <p className="text-sm font-semibold text-ink">{localizacao.nome}</p>}
                 {localizacao.endereco && <p className="text-sm text-ink-muted">{localizacao.endereco}</p>}
+                {localizacao.responsavel && <p className="text-sm text-ink-muted break-words" data-responsavel-local>Contato responsável: {localizacao.responsavel}</p>}
               </div>
             )
           ) : enderecoStr(cliente) && <p className="text-sm text-ink-muted">{enderecoStr(cliente)}</p>}

@@ -17,6 +17,7 @@ import { testesDosEquipamentos } from "@/lib/projetos/teste-pressao-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { gerarQrCodeEquipamento } from "@/lib/qrcode-server";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
+import { prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib/os/abertura";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { FormularioInvalido, definirFormulariosDaAtividade, formulariosParaEscolher, semChecklistGeral } from "@/lib/formularios/da-atividade-server";
@@ -302,6 +303,8 @@ export async function gerarOsStartup(empresaId: string, projetoId: string, d: { 
       data: {
         empresaId, numero, clienteId: p.clienteId, unidadeId: p.unidadeId, responsavelId: quem.usuarioId, criadoPorId: quem.usuarioId,
         prioridade: "NORMAL", status: "ABERTA", descricao: `Start-up e comissionamento dos equipamentos da obra ${p.numero} ${p.titulo}.`,
+        // O prazo padrão do tipo de OS, como na OS aberta à mão
+        prazoExecucao: prazoAoCriar({ dataAgendada: prep.execucao.dataAgendada, diasDoTipo: prep.execucao.prazoExecucaoDias }),
       },
       select: { id: true, numero: true },
     });

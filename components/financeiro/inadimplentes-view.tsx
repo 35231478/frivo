@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, Bell, ChevronDown, ChevronRight, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, X } from "lucide-react";
+import {
+  BarChart3, Bell, ChevronDown, ChevronRight, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, UserX, X,
+} from "lucide-react";
+import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
 import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
@@ -97,6 +100,9 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
   const filtrando = (!!faixa && !emResolvidas) || !!busca.trim();
   // Caçada da cobrança K-8: a linha de total soma só a aba aberta; "Total" sozinho parecia o "Total vencido" do cartão
   const rotuloTotal = filtrando ? "Total do filtro" : aba === "andamento" ? "Total em andamento" : "Total das atrasadas";
+  // A lista aparece em lotes de clientes; os totais, as abas e o arquivo exportado são sempre de todos
+  const lote = useLotes(clientes.length, `${aba}|${faixa ?? ""}|${busca.trim()}`);
+  const naTela = clientes.slice(0, lote.mostrados);
   const total = clientes.reduce((s, c) => s + Math.round(c.total * 100), 0) / 100;
   const contas = clientes.reduce((s, c) => s + c.parcelas.length, 0);
   const todosAbertos = clientes.every((c) => !fechados.has(c.clienteId));
@@ -256,7 +262,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                   <th className="px-4 py-2 text-right font-medium">Ações</th>
                 </tr>
               </thead>
-              {clientes.map((c) => {
+              {naTela.map((c) => {
                 const aberto = !fechados.has(c.clienteId);
                 const doCliente = marcadasDo(c);
                 return (
@@ -336,7 +342,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
           </div>
           {/* No celular, cartões: o cliente com o ⋮ dele e, aberto, as contas com o ⋮ de cada uma */}
           <ul className="sm:hidden divide-y divide-surface-border" data-cartoes-inadimplentes>
-            {clientes.map((c) => {
+            {naTela.map((c) => {
               const aberto = !fechados.has(c.clienteId);
               const doCliente = marcadasDo(c);
               return (
@@ -390,6 +396,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
               <span className="tabular-nums">{formatarMoeda(total)}</span>
             </li>
           </ul>
+          <VerMaisLote {...lote} className="px-4 py-3 border-t border-surface-border" />
           </>
         )}
       </section>
@@ -562,6 +569,8 @@ function HistoricoCobrancas({ clienteId, contaId }: { clienteId: string; contaId
 
 /** A aba Resolvidas: uma linha por conta, a resolvida mais recente primeiro */
 function TabelaResolvidas({ lista, filtrando, onLimpar }: { lista: ContaResolvida[]; filtrando: boolean; onLimpar: () => void }) {
+  const lote = useLotes(lista.length, String(filtrando), { tamanho: 50 });
+  const naTela = lista.slice(0, lote.mostrados);
   if (!lista.length) {
     return filtrando
       ? <SemResultado frase="Nenhuma conta resolvida com estes filtros." onLimpar={onLimpar} data-sem-resolvidas />
@@ -582,7 +591,7 @@ function TabelaResolvidas({ lista, filtrando, onLimpar }: { lista: ContaResolvid
           </tr>
         </thead>
         <tbody className="divide-y divide-surface-border">
-          {lista.map((c) => (
+          {naTela.map((c) => (
             <tr key={c.id} data-resolvida={c.id}>
               <td className="px-4 py-2">
                 <span className="block font-medium text-ink">{c.clienteNome}</span>
@@ -604,7 +613,7 @@ function TabelaResolvidas({ lista, filtrando, onLimpar }: { lista: ContaResolvid
       </table>
     </div>
     <ul className="sm:hidden divide-y divide-surface-border" data-cartoes-resolvidas>
-      {lista.map((c) => (
+      {naTela.map((c) => (
         <li key={c.id} className="px-4 py-3 text-sm" data-cartao-resolvida={c.id}>
           <div className="flex justify-between gap-2">
             <span className="min-w-0 font-medium text-ink break-words">{c.clienteNome}</span>
@@ -621,6 +630,7 @@ function TabelaResolvidas({ lista, filtrando, onLimpar }: { lista: ContaResolvid
         <span className="tabular-nums">{formatarMoeda(total)}</span>
       </li>
     </ul>
+    <VerMaisLote {...lote} className="px-4 py-3 border-t border-surface-border" />
     </>
   );
 }

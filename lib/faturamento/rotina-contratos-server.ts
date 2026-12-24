@@ -274,7 +274,7 @@ async function etapaBoleto(ex: Execucao): Promise<boolean> {
       if (boletoItauPodeTerSaido(e.message)) { await pendencia(ex, `O boleto não saiu (${c.numero}: ${e.message}) Depois, use "Tentar de novo".`); return false; }
       if (e instanceof BoletoRecusado) { recusados.push(`${c.numero}: ${e.message}`); continue; }
       if (e.message === TEXTO_ITAU_DESLIGADO) { await pendencia(ex, "O Itaú não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações bancárias e use \"Tentar de novo\"."); return false; }
-      if (e.message.startsWith("Integração com o Banco Inter")) { await pendencia(ex, "O Banco Inter não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações e use \"Tentar de novo\"."); return false; }
+      if (e.message.startsWith("Integração com o Banco Inter")) { await pendencia(ex, "O Banco Inter não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações bancárias e use \"Tentar de novo\"."); return false; }
       if (e.message.startsWith("Já existe um boleto")) continue; // a tela emitiu no meio: não emite outro
       throw e;
     }

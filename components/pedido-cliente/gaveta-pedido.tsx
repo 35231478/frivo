@@ -20,6 +20,8 @@ interface ItemAlvo { tipo: "os" | "orcamento"; id: string; numero: string; valor
 interface Alvos {
   itens: ItemAlvo[]; mesmoCliente: boolean; /** null = sem permissão para ver valores */ total: number | null; podeLiberar: boolean;
   cliente: { nome: string; comprasNome: string | null; comprasEmail: string | null; comprasTelefone: string | null } | null;
+  /** A fatura de contrato (sem OS nem orçamento): o nome dela e o pedido da última fatura do contrato */
+  fatura?: { rotulo: string; ultimoPedido: string | null } | null;
 }
 
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -78,7 +80,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
 
   const valorNum = lerValorPedido(valor);
   const total = coberto ? coberto.total : alvos?.total ?? null;
-  const alerta = useMemo(() => (alvos && total != null && typeof valorNum === "number" && !Number.isNaN(valorNum) ? alertaValorPedido(valorNum, total) : null), [alvos, valorNum, total]);
+  const alerta = useMemo(() => (alvos && total != null && typeof valorNum === "number" && !Number.isNaN(valorNum) ? alertaValorPedido(valorNum, total, !!alvos.fatura) : null), [alvos, valorNum, total]);
   const numeroOk = limparNumeroPedido(numero);
   const valorOk = valorNum === null || (!Number.isNaN(valorNum) && valorNum >= 0);
   const aguardando = (alvos?.itens ?? []).filter((i) => i.aguardando);
@@ -148,7 +150,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
             <div className="rounded-lg bg-surface-page px-3 py-2.5 text-sm space-y-1" data-pedido-cobre>
               {alvos.cliente && <p className="font-semibold text-ink">{alvos.cliente.nome}</p>}
               <p className="text-ink-muted">
-                {(coberto?.numeros.length ? coberto.numeros : alvos.itens.map((i) => i.numero)).join(", ")}
+                {(coberto?.numeros.length ? coberto.numeros : alvos.fatura ? [alvos.fatura.rotulo] : alvos.itens.map((i) => i.numero)).join(", ")}
                 {total != null && <span className="text-ink"> · Total {reais(total)}</span>}
               </p>
               {alvos.cliente && (alvos.cliente.comprasNome || alvos.cliente.comprasEmail || alvos.cliente.comprasTelefone) && (
@@ -177,6 +179,11 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
                 <FormField label="Número do pedido" required error={tentou && !numeroOk ? "Informe o número do pedido do cliente." : undefined}>
                   <Input value={numero} onChange={(e) => setNumero(e.target.value)} maxLength={60} autoFocus data-pedido-numero error={tentou && !numeroOk} />
                 </FormField>
+                {alvos.fatura?.ultimoPedido && !numeroOk && (
+                  <button type="button" onClick={() => setNumero(alvos.fatura!.ultimoPedido!)} className="text-sm text-acento hover:underline" data-pedido-repetir>
+                    Usar {alvos.fatura.ultimoPedido}, o da última fatura
+                  </button>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <FormField label="Data">
                     <span data-pedido-data><InputData value={data} onChange={setData} aria-label="Data do pedido" /></span>

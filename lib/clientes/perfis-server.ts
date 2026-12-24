@@ -14,6 +14,8 @@ import { prisma } from "@/lib/prisma";
 import { digitos } from "@/lib/documento";
 import { avisoContasEmAberto, MSG_UM_PERFIL, type IdPerfil, type ResultadoPerfil } from "@/lib/clientes/perfis";
 import { registrarAlteracaoCliente, type QuemAlterou } from "@/lib/clientes/alteracoes-server";
+import { faltandoNoCliente, resumoFaltando, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
+import { temEndereco } from "@/lib/clientes/endereco-principal";
 import { STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 
@@ -227,6 +229,12 @@ export async function trocarPerfil(
   // Já existe cliente com o mesmo CPF/CNPJ: liga a ele (nunca cria outro)
   const mesmo = f.documento ? await clienteComMesmoDocumentoTx(tx, empresaId, f.documento) : null;
   if (mesmo?.fornecedor) return { status: "recusado", nome, motivo: "Já existe um cadastro com este CPF/CNPJ ligado a outro fornecedor." };
+  // Cliente que nasce aqui segue os obrigatórios do cadastro (Configurações › Cadastro de clientes); o que já existe, não
+  if (!mesmo) {
+    const cfg = await tx.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true, ...SELECT_PREFERENCIAS_CLIENTE } });
+    const falta = resumoFaltando(faltandoNoCliente(cfg, f)) ?? (cfg?.clienteExigirUnidade && !temEndereco(f) ? "Informe o endereço: obrigatório nas preferências da empresa." : null);
+    if (falta) return { status: "recusado", nome, motivo: falta };
+  }
   const clienteId = mesmo
     ? mesmo.id
     : (await tx.cliente.create({ data: dadosDoClienteDoFornecedor(empresaId, f), select: { id: true } })).id;

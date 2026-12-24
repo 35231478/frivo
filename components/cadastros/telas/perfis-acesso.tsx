@@ -42,7 +42,6 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
           </span>
         );
         if (col === "tipo") return TIPOS_PERFIL_LABEL[p.tipo] ?? p.tipo;
-        if (col === "descricao") return p.descricao ? <span className="block truncate" title={p.descricao}>{p.descricao}</span> : "—";
         if (col === "situacao") return (
           <StatusPill tom={p.ativo ? "ok" : "previsto"} tamanho="sm" data-situacao-perfil={p.ativo ? "ativo" : "inativo"}>{p.ativo ? "Ativo" : "Inativo"}</StatusPill>
         );

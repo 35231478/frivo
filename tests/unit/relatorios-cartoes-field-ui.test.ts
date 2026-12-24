@@ -59,6 +59,16 @@ describe("Veículos", () => {
     await abrir(h(AbaVeiculos, { painel, sp: {} }), "OPERADOR");
     expect(tela.querySelector("[data-ver-viagens]")).toBeNull();
   });
+
+  it("no celular, as listas de uso e de custo por veículo têm título", async () => {
+    const grupos = { combustivel: 100, pedagio: 0, manutencao: 0, documentos: 0 };
+    await abrir(h(AbaVeiculos, { sp: {}, painel: {
+      ...painel, veiculos: [{ id: "v1", placa: "ABC1D23", modelo: "Fiat Fiorino", dias: 2, horas: 3, usado: true }],
+      custos: { veiculos: [{ id: "v1", placa: "ABC1D23", modelo: "Fiat Fiorino", grupos, total: 100, km: null, porKm: null }], grupos, total: 100, aprovar: { quantas: 0, valor: 0 }, semConta: { quantas: 0, valor: 0 } },
+    } as any }));
+    expect(tela.querySelector("[data-cartao-veiculo]")!.parentElement!.textContent).toMatch(/^Uso por veículo/);
+    expect(tela.querySelector("[data-cartao-custo-veiculo]")!.parentElement!.textContent).toMatch(/^Custo por veículo/);
+  });
 });
 
 it("Pontuação: 1º, 2º e 3º na leitura, com o primeiro no centro da tela larga", async () => {

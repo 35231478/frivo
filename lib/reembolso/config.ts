@@ -14,6 +14,7 @@
  * preparado).
  */
 import { z } from "zod";
+import { chaveDiaBR } from "@/lib/fuso";
 import { CATEGORIAS_DESPESA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import { dataDoVencimento, descricaoDoVencimento, lerVencimento, MAX_DIA_FIXO, MAX_DIA_UTIL, VENCIMENTO_TIPOS, type VencimentoFechamento } from "@/lib/comissoes/regras";
 
@@ -62,7 +63,11 @@ export const REEMBOLSO_PADRAO: ReembolsoConfig = {
 export const ANTECEDENCIA_MAX = 30;
 export const N_DIAS_MAX = 60;
 export const DIAS_ATRASO_MAX = 60;
+/** "A partir de": até quantos dias à frente (mais que isso é ano digitado errado, e todo reembolso venceria lá) */
+export const BASE_MAX_DIAS = 365;
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
+/** O dia existe no calendário ("2027-02-31" e "2027-99-99" não) */
+export const diaExiste = (dia: string) => DIA.test(dia) && !Number.isNaN(Date.parse(`${dia}T00:00:00Z`)) && new Date(`${dia}T00:00:00Z`).toISOString().slice(0, 10) === dia;
 const IDS = CATEGORIAS_DESPESA.map((c) => c.id) as [CategoriaDespesa, ...CategoriaDespesa[]];
 
 const inteiro = (v: unknown, min: number, max: number, padrao: number) => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : padrao);
@@ -88,7 +93,7 @@ export function lerReembolsoConfig(json: unknown): ReembolsoConfig {
     salario: lerVencimento(sal.tipo, sal.dia),
     diaSemana: inteiro(j.diaSemana, 0, 6, p.diaSemana),
     nDias: inteiro(j.nDias, 1, N_DIAS_MAX, p.nDias),
-    base: typeof j.base === "string" && DIA.test(j.base) && !Number.isNaN(Date.parse(`${j.base}T00:00:00Z`)) ? j.base : p.base,
+    base: typeof j.base === "string" && diaExiste(j.base) ? j.base : p.base,
     antecedenciaDias: inteiro(j.antecedenciaDias, 0, ANTECEDENCIA_MAX, p.antecedenciaDias),
     limites,
     exigeOs: typeof j.exigeOs === "boolean" ? j.exigeOs : p.exigeOs,
@@ -107,7 +112,7 @@ export const reembolsoConfigSchema = z.object({
     .refine((v) => v.tipo !== "DIA_UTIL" || v.dia <= MAX_DIA_UTIL, { message: `Dia útil: de 1 a ${MAX_DIA_UTIL}.`, path: ["dia"] }),
   diaSemana: z.number().int().min(0).max(6),
   nDias: z.number().int().min(1, "Pelo menos 1 dia.").max(N_DIAS_MAX, `No máximo ${N_DIAS_MAX} dias.`),
-  base: z.string().regex(DIA, "Data-base inválida. Confira o dia, o mês e o ano."),
+  base: z.string().refine(diaExiste, "Data-base inválida. Confira o dia, o mês e o ano."),
   antecedenciaDias: z.number().int().min(0).max(ANTECEDENCIA_MAX),
   limites: z.record(z.enum(IDS), z.object({ porDespesa: limiteValor, porDia: limiteValor })),
   exigeOs: z.boolean(),
@@ -115,7 +120,11 @@ export const reembolsoConfigSchema = z.object({
   diasAtrasoSinal: z.number().int().min(1).max(DIAS_ATRASO_MAX),
   formaPagamento: z.enum(FORMAS_REEMBOLSO),
   centroCustoId: z.string().min(1).max(64).nullable(),
-}).strict();
+}).strict().superRefine((c, ctx) => {
+  // Só quando a data vale: com outro "Quando reembolsar", o campo nem aparece na tela
+  if (c.quando === "A_CADA_N_DIAS" && diaExiste(c.base) && c.base > somarDias(chaveDiaBR(new Date()), BASE_MAX_DIAS))
+    ctx.addIssue({ code: "custom", message: "A data vai até 1 ano à frente.", path: ["base"] });
+});
 
 /* ───────── as datas (dias civis "AAAA-MM-DD", contas em UTC à meia-noite) ───────── */
 

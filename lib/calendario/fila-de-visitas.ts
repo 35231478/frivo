@@ -160,7 +160,10 @@ export function janelaDaJornada(
 }
 
 const HORA_FILA = /^([01]\d|2[0-3]):[0-5]\d$/;
-/** Configurações › Horário comercial › Fila da agenda: a folga entre locais e o almoço padrão (os dois ou nenhum) */
+/** O almoço padrão não toma o expediente: com o dia inteiro nele, nenhuma visita caberia na fila */
+export const ALMOCO_MAX_MIN = 180;
+const minutosDaHora = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+/** Configurações › Horário comercial › Agenda: a folga entre locais e o almoço padrão (os dois ou nenhum) */
 export const filaDaAgendaSchema = z.object({
   folgaMin: z.number({ invalid_type_error: "Informe a folga em minutos." }).int("Informe a folga em minutos inteiros.").min(0, "A folga não pode ser negativa.").max(240, "A folga vai até 240 minutos."),
   almocoInicio: z.string().regex(HORA_FILA, "Informe o início do almoço no formato hh:mm.").nullable(),
@@ -168,5 +171,6 @@ export const filaDaAgendaSchema = z.object({
 }).superRefine((d, ctx) => {
   if (!d.almocoInicio !== !d.almocoFim) ctx.addIssue({ code: "custom", path: [d.almocoInicio ? "almocoFim" : "almocoInicio"], message: "Informe o início e o fim do almoço, ou deixe os dois vazios." });
   else if (d.almocoInicio && d.almocoFim && d.almocoFim <= d.almocoInicio) ctx.addIssue({ code: "custom", path: ["almocoFim"], message: "O fim do almoço vem depois do início." });
+  else if (d.almocoInicio && d.almocoFim && minutosDaHora(d.almocoFim) - minutosDaHora(d.almocoInicio) > ALMOCO_MAX_MIN) ctx.addIssue({ code: "custom", path: ["almocoFim"], message: "O almoço vai até 3 horas." });
 });
 export type FilaDaAgenda = z.infer<typeof filaDaAgendaSchema>;

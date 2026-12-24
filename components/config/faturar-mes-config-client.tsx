@@ -11,7 +11,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura } from "@/components/config/permissao-config";
 import { formatarData, formatarMoeda } from "@/lib/utils";
-import { lerCompetencia, rotuloCompetencia, type ResumoAutomatico } from "@/lib/faturamento/faturar-mes";
+import { lerCompetencia, rotuloCompetencia, soGeraNoMesQueVem, type ResumoAutomatico } from "@/lib/faturamento/faturar-mes";
 
 interface Config { corte: number; auto: boolean; dia: number }
 
@@ -40,6 +40,8 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
   const [assumiu, setAssumiu] = useState(false);
   const mudar = (p: Partial<Config>) => setCfg((c) => ({ ...c, ...p }));
   const desab = !podeEditar || salvando;
+  // Ligar ou trocar o dia com o dia já passado: a rotina só gera no mês que vem, e a tela diz antes de salvar
+  const mesQueVem = cfg.auto && (!inicial.auto || inicial.dia !== cfg.dia) && soGeraNoMesQueVem(cfg.dia, ultima?.resumo.competencia ?? null);
 
   async function salvar() {
     setSalvando(true);
@@ -47,7 +49,7 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
       const r = await gravar(cfg);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
-      toast(cfg.auto ? `Salvo. As faturas saem sozinhas no dia ${cfg.dia}.` : "Salvo.");
+      toast(mesQueVem ? `Salvo. A próxima geração é no dia ${cfg.dia} do mês que vem.` : cfg.auto ? `Salvo. As faturas saem sozinhas no dia ${cfg.dia}.` : "Salvo.");
       router.refresh();
       if (cfg.auto && responsavelSemAcesso) setAssumiu(true);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
@@ -79,6 +81,9 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
             </Select>
             <span>de cada mês</span>
           </label>
+        )}
+        {mesQueVem && (
+          <p className="text-sm text-atencao-texto" data-so-mes-que-vem>A próxima geração é no dia {cfg.dia} do mês que vem. Neste mês, as faturas saem só pelo Faturar o mês.</p>
         )}
         {cfg.auto && inicial.auto && ligadoPor && <p className="text-sm text-ink-muted" data-ligado-por>As faturas saem em nome de {ligadoPor}.</p>}
         {cfg.auto && inicial.auto && responsavelSemAcesso && !assumiu && (

@@ -112,6 +112,25 @@ describe.skipIf(!URL_PG)("D-52 — trazer do orçamento (PostgreSQL real)", () =
     expect(await prisma.projetoItem.count({ where: { projetoId: obra, planilha: "CUSTO", produtoId: { in: ["p1", "p2"] } } })).toBe(2);
   });
 
+  it("por pavimento (D-67): capítulos por andar com a mesma soma; no custo, o material gravado na etapa do andar", async () => {
+    await prisma.orcamentoServico.update({ where: { id: "s1" }, data: { pavimento: "1º pavimento", ambiente: "Recepção" } });
+    await prisma.orcamentoProduto.updateMany({ where: { orcamentoId: "o1" }, data: { pavimento: "Térreo", ordem: 0 } });
+    await prisma.orcamentoProduto.create({ data: { orcamentoId: "o1", descricao: "Evaporadora VRF (fictícia)", produtoId: "p1", quantidade: 2, valorUnitario: 5200, valorTotal: 10400, ordem: 2, pavimento: "1º pavimento" } });
+    const [t, a1] = await Promise.all([["Térreo: infraestrutura", 1], ["1º andar: infraestrutura", 2]].map(([nome, ordem]) => prisma.projetoEtapa.create({ data: { empresaId: "e1", projetoId: obra, nome, ordem } })));
+    const c = await orc();
+    // Como na proposta: dentro do pavimento, o item sem ambiente vem antes
+    expect(c.json.grupos.map((g: any) => [g.nome, g.itens.map((i: any) => i.quantidade)])).toEqual([["Térreo", [24]], ["1º pavimento", [2, 24]], ["Despesas", [1]]]);
+    expect(c.json.total).toBe(5760 + 124800 + 10400 + 40);
+    expect((await salvar(c.json.grupos, null)).json).toMatchObject({ total: c.json.total });
+    const r = await orc("custo");
+    expect(r.json.grupos.map((g: any) => [g.nome, g.itens.map((i: any) => [i.descricao, i.quantidade, i.etapaId])])).toEqual([
+      ["Térreo", [["Evaporadora VRF (fictícia)", 24, t.id]]], ["1º pavimento", [["Evaporadora VRF (fictícia)", 2, a1.id], ["Tubo de cobre", 120, a1.id]]], ["Despesas", [["Frete", 1, null]]],
+    ]);
+    const s = await chamar("planilha", "PUT", { id: obra, planilha: "custo", corpo: { base: null, capitulos: r.json.grupos } });
+    expect(s.status, JSON.stringify(s.json)).toBe(200);
+    expect(await prisma.projetoItem.count({ where: { projetoId: obra, planilha: "CUSTO", etapaId: a1.id } })).toBe(2);
+  });
+
   it("acesso: sem Orçamentos › Visualizar, sem o botão e 404; só os próprios; sem Editar, 403; outra empresa, 404", async () => {
     so({ projetos: ["visualizar", "editar"] });
     expect((await ler()).orcamento).toBeNull();

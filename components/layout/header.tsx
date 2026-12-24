@@ -332,6 +332,19 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
+  // Esc fecha o sino, e o foco volta para o botão dele
+  useEffect(() => {
+    if (!sinoAberto) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      setSinoAberto(false);
+      sinoRef.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [sinoAberto]);
+
   const total = alertas?.total ?? 0;
   // O número do sino é o total das pendências (lib/alertas/resumo); a notificação por ler acende o ponto
   const naoLidas = alertas?.notificacoes ?? 0;
@@ -499,7 +512,7 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
           </button>
 
           {sinoAberto && (
-            <div data-sino-menu className="fixed inset-x-4 top-[calc(4rem+var(--area-segura-topo))] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[26rem] max-h-[calc(100dvh-6rem)] max-sm:max-h-[calc(100dvh-5.5rem-var(--area-segura-topo)-var(--area-segura-baixo))] flex flex-col bg-white border border-surface-border rounded-card shadow-elevated z-30">
+            <div data-sino-menu className="fixed inset-x-4 top-[calc(4rem+var(--area-segura-topo))] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[26rem] max-h-[calc(100dvh-6rem)] max-lg:max-h-[calc(100dvh-9rem-var(--area-segura-topo)-var(--area-segura-baixo))] flex flex-col bg-white border border-surface-border rounded-card shadow-elevated z-30">
               <PainelNotificacoes onFechar={() => setSinoAberto(false)} onNaoLidas={(n) => setAlertas((a) => (a ? { ...a, notificacoes: n } : a))} totalPendencias={total} naoLidasAntes={naoLidas}
                 pendencias={!alertas ? (
                   sinoFalhou ? <ErroAoCarregar compacto oque="os alertas" onTentar={() => window.dispatchEvent(new Event(EVENTO_SINO))} />

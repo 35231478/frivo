@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArchiveRestore, ImagePlus, Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
@@ -162,14 +163,21 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
     <>
       <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-surface-border bg-white lg:sticky lg:top-0 lg:z-10 lg:rounded-tr-card">
         <h2 className="text-lg font-semibold text-ink flex-1 min-w-[10rem]" data-titulo-respostas>{`Respostas (${perguntas.length})`}</h2>
-        <label className="flex items-center gap-1 text-sm text-ink-muted">
-          Visibilidade:
-          <select value={privado ? "privado" : "publico"} onChange={(e) => setPrivado(e.target.value === "privado")} disabled={!podeEditar}
-            aria-label="Visibilidade" data-visibilidade className="bg-transparent text-sm font-semibold text-acento rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-acento cursor-pointer disabled:cursor-default">
-            <option value="publico">Público</option>
-            <option value="privado">Privado</option>
-          </select>
-        </label>
+        {f.interno ? (
+          <span className="flex items-center gap-1 text-sm text-ink-muted" data-visibilidade-interno>
+            Visibilidade: <span className="font-semibold text-ink">Interno</span>
+            <Dica rotulo="Visibilidade" texto="O formulário é interno e não sai para o cliente. A opção fica em Configurações › Formulários." />
+          </span>
+        ) : (
+          <label className="flex items-center gap-1 text-sm text-ink-muted">
+            Visibilidade:
+            <select value={privado ? "privado" : "publico"} onChange={(e) => setPrivado(e.target.value === "privado")} disabled={!podeEditar}
+              aria-label="Visibilidade" data-visibilidade className="bg-transparent text-sm font-semibold text-acento rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-acento cursor-pointer disabled:cursor-default">
+              <option value="publico">Público</option>
+              <option value="privado">Privado</option>
+            </select>
+          </label>
+        )}
         {podeEditar && (
           <>
             <Button variant="outline" size="sm" onClick={() => void arquivar()} loading={ocupado === "arquivar"} data-arquivar-formulario>

@@ -152,13 +152,13 @@ describe.skipIf(!URL_PG)("Decisões D-19 a D-21 (PostgreSQL real)", () => {
   });
 
   it("D-20: Configurações › Horário comercial grava a folga e o almoço; dado ruim e sem permissão não gravam", async () => {
-    expect((await chamar("fila", "GET")).json).toEqual({ folgaMin: 30, almocoInicio: "12:00", almocoFim: "13:00" });
+    expect((await chamar("fila", "GET")).json).toMatchObject({ folgaMin: 30, almocoInicio: "12:00", almocoFim: "13:00" });
     const r = await chamar("fila", "PUT", { corpo: { folgaMin: 45, almocoInicio: "11:30", almocoFim: "12:30" } });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
-    expect((await chamar("fila", "GET")).json).toEqual({ folgaMin: 45, almocoInicio: "11:30", almocoFim: "12:30" });
+    expect((await chamar("fila", "GET")).json).toMatchObject({ folgaMin: 45, almocoInicio: "11:30", almocoFim: "12:30" });
     expect((await chamar("fila", "PUT", { corpo: { folgaMin: 45, almocoInicio: "13:00", almocoFim: null } })).status).toBe(400);
     expect((await chamar("fila", "PUT", { corpo: { folgaMin: -5, almocoInicio: null, almocoFim: null } })).status).toBe(400);
-    expect((await chamar("fila", "PUT", { corpo: { folgaMin: 0, almocoInicio: "", almocoFim: "" } })).json).toEqual({ folgaMin: 0, almocoInicio: null, almocoFim: null });
+    expect((await chamar("fila", "PUT", { corpo: { folgaMin: 0, almocoInicio: "", almocoFim: "" } })).json).toMatchObject({ folgaMin: 0, almocoInicio: null, almocoFim: null });
     como(montarPermissoes({ configuracoes: ["visualizar"] }));
     expect((await chamar("fila", "PUT", { corpo: { folgaMin: 10, almocoInicio: null, almocoFim: null } })).status).toBe(403);
     expect((await chamar("fila", "GET")).json.folgaMin).toBe(0);

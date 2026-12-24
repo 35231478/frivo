@@ -34,7 +34,7 @@ export interface PedidoMover {
   /** Na troca em lote, a visita sem `de` entre os técnicos é recusada (na Linha do tempo, `de` é a linha de origem) */
   exigirDe?: boolean;
   confirmarConflito?: boolean;
-  /** D-65: a visita sem hora marcada troca de técnico e segue sem hora (`hora: null`, no mesmo dia) */
+  /** D-65: a visita sem hora marcada muda de dia ou troca de técnico e segue sem hora (`hora: null`) */
   manterSemHora?: boolean;
   /** Linha do tempo: o dia e o `de` são o que estava na tela; se a visita já mudou, recusa (VO-44) */
   conferirTela?: boolean;
@@ -51,6 +51,8 @@ export interface PedidoMover {
 export interface VisitaMovida {
   osId: string; osNumero: string; atividadeId: string;
   dataAnterior: Date | null; quando: Date; trocouTecnico: boolean;
+  /** Segue sem hora marcada: o e-mail ao cliente diz só o dia */
+  semHora: boolean;
 }
 
 export type ResultadoMover =
@@ -98,7 +100,8 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   if (!dia) return falha(p.dia ? 400 : 422, p.dia ? "Data inválida." : MSG_SEM_AGENDAMENTO);
   let hh: number; let mm: number;
   // Só vale enquanto a visita está sem hora: se alguém marcou a hora nesse meio tempo, a hora marcada fica
-  const semHora = !!p.manterSemHora && !p.hora && ativ.semHorario && !!atual && dia === chaveDiaBR(ativ.dataAgendada!);
+  const semHora = !!p.manterSemHora && !p.hora && ativ.semHorario && !!atual;
+  const mesmoDia = !!ativ.dataAgendada && dia === chaveDiaBR(ativ.dataAgendada);
   if (semHora) { hh = atual.hora; mm = atual.minuto; } else if (p.hora) {
     [hh, mm] = p.hora.split(":").map(Number);
     if (hh > 23 || mm > 59) return falha(400, "Hora inválida. Use o formato 00:00.");
@@ -136,7 +139,7 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
 
   // Conflito: as outras visitas marcadas de quem vai executar, naquele dia
   const [a, m, d] = dia.split("-").map(Number);
-  const quando = semHora ? ativ.dataAgendada! : instanteBR(a, m - 1, d, hh, mm);
+  const quando = semHora && mesmoDia ? ativ.dataAgendada! : instanteBR(a, m - 1, d, hh, mm);
   const executores = tecnicos ? [tecnicos.responsavel, ...tecnicos.outros].filter((x): x is string => !!x) : nova.tecnicoIds;
   // VO-45: conferir e gravar numa transação só, com a visita e o dia de cada executor travados. Dois gestores pondo
   // visitas no mesmo horário do mesmo técnico ao mesmo tempo não passam os dois pela conferência
@@ -152,7 +155,7 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
       hh * 60 + mm, ativ.duracaoMin,
     );
     if (conflitos.length && !p.confirmarConflito) return { conflitos };
-    if (!semHora) await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: false } });
+    if (!semHora || !mesmoDia) await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: semHora } });
     const novos = tecnicos ? await gravarTecnicos(tx, ativ.id, tecnicos, { avisarSaida: p.avisarSaida }) : [];
     return { conflitos, novos, gravou: true as const };
   });
@@ -167,5 +170,5 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   const mudouHorario = (ativ.semHorario && !semHora) || ativ.dataAgendada?.getTime() !== quando.getTime();
   const acao = trocaTecnico && !mudouHorario ? p.acaoSoTroca : undefined;
   await aposReagendarVisita({ empresaId, usuarioId, osId: os.id, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes, novos: res.novos, ...(acao && { acao }) });
-  return { ok: true, visita: { osId: os.id, osNumero: os.numero, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, quando, trocouTecnico: trocaTecnico } };
+  return { ok: true, visita: { osId: os.id, osNumero: os.numero, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, quando, trocouTecnico: trocaTecnico, semHora } };
 }

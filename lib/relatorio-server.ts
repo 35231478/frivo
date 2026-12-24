@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { comLocalDaEpoca } from "@/lib/equipamento/local-na-data-server";
+import { SELECT_RESPONSAVEL_LOCAL } from "@/lib/localizacoes/responsavel";
 import { semFormulariosPrivados } from "@/lib/relatorio-os/privados";
 import { chavesPrivadas } from "@/lib/relatorio-os/privados-server";
 import { conformeEspecialidades } from "@/lib/atividade-equipe";
@@ -195,7 +196,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
           empresa: true,
           cliente: true,
           // R4: a LOCALIZAÇÃO atendida com o endereço dela (antes saía o endereço principal do cliente)
-          unidade: { select: { id: true, nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true, cep: true } },
+          unidade: { select: { id: true, nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true, cep: true, contatoResponsavel: SELECT_RESPONSAVEL_LOCAL } },
           contrato: {
             select: { numero: true, artNumero: true, responsavelTecnico: { select: { nome: true, crea: true } } },
           },

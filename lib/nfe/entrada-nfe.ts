@@ -15,7 +15,7 @@ const opcionalNumero = (msg: string) => z.union([z.literal(""), z.null(), z.unde
 export const MAX_VALOR_NFE = 9_999_999_999;
 export const MAX_QTD_NFE = 99_999_999;
 const MAX_VOLUMES_NFE = 999_999;
-const MAX_PESO_NFE = 999_999_999;
+export const MAX_PESO_NFE = 999_999_999;
 export const MSG_NFE_ALTA_DEMAIS = "Valor alto demais para a nota: confira os números.";
 
 export const transporteSchema = z.object({

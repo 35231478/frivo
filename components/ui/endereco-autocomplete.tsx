@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Input } from "@/components/ui/input";
 import { Loader2, MapPin } from "lucide-react";
+import { UF_MAP } from "@/lib/geocode";
 
 interface NominatimResult {
   display_name: string;
@@ -41,17 +42,6 @@ interface EnderecoAutocompleteProps {
   disabled?: boolean;
 }
 
-const UF_MAP: Record<string, string> = {
-  "Acre": "AC", "Alagoas": "AL", "Amapá": "AP", "Amazonas": "AM",
-  "Bahia": "BA", "Ceará": "CE", "Distrito Federal": "DF", "Espírito Santo": "ES",
-  "Goiás": "GO", "Maranhão": "MA", "Mato Grosso": "MT", "Mato Grosso do Sul": "MS",
-  "Minas Gerais": "MG", "Pará": "PA", "Paraíba": "PB", "Paraná": "PR",
-  "Pernambuco": "PE", "Piauí": "PI", "Rio de Janeiro": "RJ",
-  "Rio Grande do Norte": "RN", "Rio Grande do Sul": "RS", "Rondônia": "RO",
-  "Roraima": "RR", "Santa Catarina": "SC", "São Paulo": "SP", "Sergipe": "SE",
-  "Tocantins": "TO",
-};
-
 export function EnderecoAutocomplete({
   value, onChange, onSelect, placeholder = "Digite o endereço…", disabled,
 }: EnderecoAutocompleteProps) {
@@ -62,7 +52,7 @@ export function EnderecoAutocomplete({
   const abortRef = useRef<AbortController | null>(null);
 
   const buscar = useCallback(async (q: string) => {
-    if (q.length < 3) { setSugestoes([]); return; }
+    if (q.trim().length < 5) { setSugestoes([]); return; }
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
@@ -70,12 +60,13 @@ export function EnderecoAutocomplete({
     try {
       const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=br&limit=5&q=${encodeURIComponent(q)}`;
       const res = await fetch(url, {
-        headers: { "User-Agent": "Frivo/1.0", "Accept-Language": "pt-BR" },
+        headers: { "Accept-Language": "pt-BR" },
         signal: ctrl.signal,
       });
       const data: NominatimResult[] = await res.json();
       setSugestoes(data);
-      setAberto(data.length > 0);
+      // Quem já saiu do campo não vê a lista cobrir os de baixo
+      setAberto(data.length > 0 && !!containerRef.current?.contains(document.activeElement));
     } catch (e: any) {
       if (e.name !== "AbortError") setSugestoes([]);
     } finally {
@@ -83,8 +74,11 @@ export function EnderecoAutocomplete({
     }
   }, []);
 
+  // Só o que a pessoa digita vira consulta: abrir o cadastro já preenchido ou escolher na lista, não
+  const digitou = useRef(false);
   useEffect(() => {
-    const timer = setTimeout(() => buscar(value), 500);
+    if (!digitou.current) return;
+    const timer = setTimeout(() => { digitou.current = false; void buscar(value); }, 800);
     return () => clearTimeout(timer);
   }, [value, buscar]);
 
@@ -122,11 +116,11 @@ export function EnderecoAutocomplete({
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setAberto(false); }}>
       <div className="relative">
         <Input
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => { digitou.current = true; onChange(e.target.value); }}
           onFocus={() => { if (sugestoes.length > 0) setAberto(true); }}
           placeholder={placeholder}
           disabled={disabled}

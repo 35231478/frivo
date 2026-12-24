@@ -11,6 +11,7 @@
  * o serviço de maior intervalo, nunca os dois — e as datas já ajustadas pelo fim de semana. É o
  * plano, não a agenda: não depende de quais OS já foram geradas, mudadas à mão ou canceladas.
  */
+import { responsavelDoLocal, type ContatoDoLocal } from "@/lib/localizacoes/responsavel";
 import { formatarCep } from "@/lib/cep";
 import { DESCRICAO_PADRAO_PMOC, LABELS_STATUS_PMOC, dataBR, situacaoPmoc, type ContratoDoPmoc, type StatusExibidoPmoc } from "@/lib/pmoc";
 import {
@@ -105,7 +106,7 @@ export interface DadosDocumento {
   };
   /** `endereco` (numa linha) e `contato` (telefone e e-mail): o proprietário, locatário ou preposto da Portaria 3.523, Anexo I, item 2 */
   cliente: { nome: string; nomeFantasia: string | null; cpfCnpj: string | null; endereco?: string | null; contato?: string | null };
-  unidade: { id?: string; contatoResponsavel?: { nome: string; cargo?: string | null; ativo: boolean } | null; nome: string; telefone?: string | null; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
+  unidade: { id?: string; nome: string; telefone?: string | null; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null; contatoResponsavel?: ContatoDoLocal };
   /** Todos os locais cobertos, o do plano primeiro, com o endereço (ausente ou um só = vale `unidade`) */
   locais?: DadosDocumento["unidade"][];
   /** Só um dos locais do plano (lib/pmoc-local); ausente = o plano inteiro */
@@ -322,9 +323,13 @@ export function camposDoLocal(d: Pick<DadosDocumento, "unidade" | "locais">): Ca
   const locais = d.locais && d.locais.length > 1 ? d.locais : [d.unidade];
   const enderecos = locais.map((l) => ({ nome: txt(l.nome), endereco: enderecoDoc(l) })).filter((l) => l.endereco);
   const distintos = new Set(enderecos.map((l) => l.endereco));
+  // O contato responsável de cada local; o mesmo em todos (ou um local só) sai uma vez, sem o nome do local
+  const comResponsavel = locais.map((l) => ({ nome: txt(l.nome), quem: responsavelDoLocal(l.contatoResponsavel) })).filter((l) => l.quem);
+  const umSo = comResponsavel.length === locais.length && new Set(comResponsavel.map((l) => l.quem)).size === 1;
   return [
     { rotulo: locais.length > 1 ? "Locais" : "Local", valor: locais.map((l) => txt(l.nome)).filter(Boolean).join(", ") || "—" },
     { rotulo: distintos.size > 1 ? "Endereços" : "Endereço", valor: (distintos.size > 1 ? enderecos.map((l) => `${l.nome}: ${l.endereco}`).join("\n") : [...distintos][0]) || "—" },
+    ...(comResponsavel.length ? [{ rotulo: comResponsavel.length > 1 && !umSo ? "Contatos responsáveis" : "Contato responsável", valor: umSo ? comResponsavel[0].quem! : comResponsavel.map((l) => `${l.nome}: ${l.quem}`).join("\n") }] : []),
   ];
 }
 
@@ -398,12 +403,8 @@ const aplicaSe = (item: ItemCronograma, nomes: ItemDoDocumento | undefined) =>
 
 /** "Unidade Norte, 1 dos 5 locais do plano" (vazio = o plano inteiro) */
 export const campoDoRecorte = (d: Pick<DadosDocumento, "recorte">): CampoDoc[] => (d.recorte ? [{ rotulo: "Abrangência", valor: `${d.recorte.local}, ${d.recorte.n} dos ${d.recorte.total} locais do plano` }] : []);
-/** O responsável pelo local (cadastro do local), no documento de um local só: na identificação e na linha de assinatura */
-export function responsavelDoLocal(d: Pick<DadosDocumento, "recorte" | "unidade">): string {
-  const c = d.recorte?.n === 1 ? d.unidade.contatoResponsavel : null;
-  return c?.ativo ? [txt(c.nome), txt(c.cargo)].filter(Boolean).join(" · ") : "";
-}
-const campoDoResponsavel = (d: Pick<DadosDocumento, "recorte" | "unidade">): CampoDoc[] => { const valor = responsavelDoLocal(d); return valor ? [{ rotulo: "Responsável pelo local", valor }] : []; };
+/** O contato responsável no documento de um local só: vai na linha de assinatura (na identificação, em camposDoLocal) */
+export const responsavelDoRecorte = (d: Pick<DadosDocumento, "recorte" | "unidade">): string => (d.recorte?.n === 1 && responsavelDoLocal(d.unidade.contatoResponsavel)) || "";
 /** O nome do plano no arquivo, com o local quando é o documento dele */
 export const nomeComLocal = (d: Pick<DadosDocumento, "pmoc" | "recorte">) => (d.recorte ? `${d.pmoc.nome} - ${d.recorte.local}` : d.pmoc.nome);
 
@@ -669,7 +670,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
         { rotulo: "Cliente", valor: cliente || "—" },
         { rotulo: "CNPJ/CPF", valor: txt(d.cliente.cpfCnpj) ? formatarCpfCnpj(txt(d.cliente.cpfCnpj)) : "—" },
         ...camposDoCliente(d),
-        ...camposDoLocal(d), ...campoDoResponsavel(d),
+        ...camposDoLocal(d),
         ...telefoneDosLocais(d),
       ] },
       { grupo: "Plano", campos: [
@@ -699,7 +700,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     ocorrencias, resumoOcorrencias: resumoDasOcorrencias(contarOcorrencias(registradas)),
     cumprimento: montarCumprimento(d, (id) => nomesDoItem.get(id)?.tipoOsNome ?? "Serviço"),
     ...(d.assinaturaCliente ? { assinaturaCliente: assinaturaNoDocumento(d.assinaturaCliente) } : {}),
-    ...(responsavelDoLocal(d) ? { responsavelLocal: responsavelDoLocal(d) } : {}),
+    ...(responsavelDoRecorte(d) ? { responsavelLocal: responsavelDoRecorte(d) } : {}),
     laudos: linhasDosLaudos(d),
     ambientes: montarAmbientes(d.ambientes, ativos),
     geradoEm: dataBR(chaveDiaBR(d.geradoEm)),

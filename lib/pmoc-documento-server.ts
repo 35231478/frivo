@@ -4,6 +4,7 @@
  * e lib/pmoc-documento-pdf (como ele é desenhado).
  */
 import { nomeOuFabricante } from "@/lib/equipamento-descricao";
+import { SELECT_RESPONSAVEL_LOCAL } from "@/lib/localizacoes/responsavel";
 import { corpoDoArquivo } from "@/lib/pdf/fluxo";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -112,7 +113,7 @@ export async function destinoDoLocal(unidadeId: string, clienteId: string, empre
 
 export type ReferenciaDoPlano = { id: string; empresaId: string } | { tokenPublico: string };
 
-const SELECT_LOCAL = { nome: true, telefone: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, contatoResponsavel: { select: { nome: true, cargo: true, ativo: true } } } satisfies Prisma.UnidadeSelect;
+const SELECT_LOCAL = { nome: true, telefone: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, contatoResponsavel: SELECT_RESPONSAVEL_LOCAL } satisfies Prisma.UnidadeSelect;
 const SELECT_EQUIPAMENTO = {
   id: true, ativo: true, patrimonio: true, nome: true, marca: true, modelo: true, tipo: true, tipoEquipamentoId: true, capacidade: true,
   setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { clienteId: true, ...SELECT_LOCAL } },

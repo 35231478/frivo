@@ -119,7 +119,7 @@ export interface ItemVenda {
 
 /** Categoria é texto livre: compara sem maiúscula e sem acento ("Instalacao" = "Instalação") */
 const semAcento = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").trim().toLocaleLowerCase("pt-BR");
-const igualTexto = (a?: string | null, b?: string | null) => !!a && !!b && semAcento(a) === semAcento(b);
+export const mesmaCategoria = (a?: string | null, b?: string | null) => !!a && !!b && semAcento(a) === semAcento(b);
 
 /** A regra vale para esta pessoa, neste papel, neste item? */
 export function regraSeAplica(r: RegraComissao, pessoa: Beneficiario, item: Pick<ItemVenda, "tipo" | "servicoId" | "categoria">, papel: Papel): boolean {
@@ -131,7 +131,7 @@ export function regraSeAplica(r: RegraComissao, pessoa: Beneficiario, item: Pick
   if (item.tipo === "PRODUTO") return r.sobreTipo === "PECAS";
   if (r.sobreTipo === "PECAS") return false;
   if (r.sobreTipo === "SERVICO") return !!item.servicoId && r.servicoId === item.servicoId;
-  if (r.sobreTipo === "CATEGORIA") return igualTexto(r.categoria, item.categoria);
+  if (r.sobreTipo === "CATEGORIA") return mesmaCategoria(r.categoria, item.categoria);
   return true;
 }
 
@@ -591,6 +591,11 @@ export function comissoesPorPessoa(movs: readonly { usuarioId: string | null; no
 /* ───────── o que a tela manda ───────── */
 
 const PCT_MAX = 100;
+/** O teto do valor fixo: por item (ou equipamento atendido) e por contrato fechado. Acima disso é erro de digitação. */
+export const FIXO_ITEM_MAX = 10_000;
+export const FIXO_CONTRATO_MAX = 100_000;
+/** O que a coluna guarda (Decimal 12,4): vale até para a regra inativa, que não passa pelo teto (para poder inativar a antiga) */
+const VALOR_COLUNA_MAX = 99_999_999;
 /** O % de cada cargo na divisão (normalizado depois sobre os cargos presentes: 60/40 e 6/4 dão o mesmo) */
 export const PCT_DIVISAO_MAX = 100;
 export const MSG_PAPEL_INATIVO = "Por enquanto só os papéis Vendedor e Executor geram comissão.";
@@ -606,7 +611,7 @@ export const regraSchema = z.object({
   categoria: z.string().trim().max(60).nullish(),
   servicoId: z.string().trim().min(1).nullish(),
   base: z.enum(BASES),
-  valor: z.coerce.number({ invalid_type_error: "Informe o valor." }).min(0, "O valor não pode ser negativo. Informe zero ou mais."),
+  valor: z.coerce.number({ invalid_type_error: "Informe o valor." }).min(0, "O valor não pode ser negativo. Informe zero ou mais.").max(VALOR_COLUNA_MAX, "O valor é maior que o permitido."),
   ativo: z.boolean().optional(),
   /** COM-1.2: só em "Sobre: Contratos" */
   tipoContrato: z.enum(TIPOS_CONTRATO).nullish(),
@@ -631,6 +636,8 @@ export const regraSchema = z.object({
   if (r.sobreTipo !== "CONTRATOS" && baseDeContrato) erro("base", MSG_BASE_SO_CONTRATO);
   if (r.sobreTipo === "CONTRATOS" && r.papel !== "VENDEDOR") erro("papel", MSG_CONTRATO_VENDEDOR);
   if (r.base !== "FIXO_ITEM" && r.base !== "FIXO_CONTRATO" && r.valor > PCT_MAX) erro("valor", "O percentual vai de 0 a 100.");
+  if (r.ativo !== false && r.base === "FIXO_ITEM" && r.valor > FIXO_ITEM_MAX) erro("valor", "O valor por item vai até R$ 10.000,00.");
+  if (r.ativo !== false && r.base === "FIXO_CONTRATO" && r.valor > FIXO_CONTRATO_MAX) erro("valor", "O valor por contrato vai até R$ 100.000,00.");
   if (r.valor <= 0) erro("valor", "Informe um valor maior que zero.");
 });
 export type RegraEntrada = z.infer<typeof regraSchema>;
@@ -661,6 +668,9 @@ export const ROTULO_QUANDO_EXECUTOR: Record<QuandoExecutor, string> = {
   CONCLUSAO_OS: "Na conclusão da OS", ACEITE: "No aceite do cliente", RECEBIMENTO: "No recebimento da OS",
 };
 export const RETORNO_DIAS_MAX = 365;
+export const MSG_PRAZO_RETORNO = `Prazo do retorno: de 1 a ${RETORNO_DIAS_MAX} dias.`;
+/** O mesmo aviso em Comissões e em Desempenho: a mudança também alcança serviços antigos */
+export const AVISO_RETORNO_PASSADO = "Mudar o prazo ou os tipos também abre revisão na comissão de serviços já feitos. Nada é estornado sozinho.";
 
 /* ───────── o vencimento da conta a pagar do fechamento (COM-1.1) ───────── */
 
@@ -713,7 +723,7 @@ export const configComissaoSchema = z.object({
   // COM-2 (opcionais: a tela antiga manda só os dois de cima)
   executorQuando: z.enum(QUANDO_EXECUTOR).optional(),
   // CF-10: o mesmo prazo do Desempenho (de 1 a 365; para não contar retorno, nenhum tipo marcado)
-  retornoDias: z.coerce.number().int("Dias do retorno: número inteiro.").min(1, "Dias do retorno: de 1 a 365.").max(RETORNO_DIAS_MAX, "Dias do retorno: de 1 a 365.").optional(),
+  retornoDias: z.coerce.number().int(MSG_PRAZO_RETORNO).min(1, MSG_PRAZO_RETORNO).max(RETORNO_DIAS_MAX, MSG_PRAZO_RETORNO).optional(),
   /** Os tipos de OS que contam como retorno (a mesma lista do Desempenho: mudar aqui muda lá) */
   tiposRetorno: z.array(z.string().trim().min(1).max(64)).max(200).optional(),
   /** COM-1.1: o vencimento da conta a pagar do fechamento (sem os dois, fica como está) */

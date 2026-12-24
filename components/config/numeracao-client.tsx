@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { SomenteLeitura } from "@/components/config/permissao-config";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,9 @@ const COLUNAS: ColunaPro[] = [
   { id: "exemplo", titulo: "Vai sair como", largura: 150 },
   { id: "acoes", titulo: "Salvar", semTitulo: true, fixa: true, largura: 96, alinhar: "direita" },
 ];
+
+/** A partir deste salto, salvar pede confirmação */
+const SALTO_A_CONFIRMAR = 1000;
 
 /**
  * Numeração de documentos, no padrão de lista: uma linha por tipo com o maior número já usado e o campo
@@ -48,6 +51,10 @@ export function NumeracaoClient({ inicial, podeEditar }: { inicial: NumeracaoTel
     const erro = problema(n);
     if (erro) { setMsgs((m) => ({ ...m, [n.tipo]: { texto: erro } })); return; }
     const proximo = Number(valores[n.tipo]);
+    // Com documento emitido, a numeração não volta: um dígito a mais deixaria todo documento seguinte com o número errado
+    if (n.maiorUsado > 0 && proximo - minimoPermitido(n.maiorUsado) >= SALTO_A_CONFIRMAR && !(await confirmar({
+      titulo: "Pular a numeração?", mensagem: `O próximo número sai como ${formatarNumero(n.tipo, proximo)}. Não dá para voltar depois.`, confirmarTexto: "Pular a numeração",
+    }))) return;
     setSalvando(n.tipo);
     try {
       const r = await fetch("/api/configuracoes/numeracao", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo: n.tipo, proximo }) });
