@@ -14,6 +14,7 @@ import { dividirPeloRateio } from "@/lib/financeiro/dre-centros";
 import { ROTULO_ORIGEM_EXTRATO, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, pessoaDaLinha, tipoDaLinha, type OrigemLancamento } from "@/lib/financeiro/extrato";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { temRateio } from "@/lib/financeiro/rateio";
+import { posicaoDaLinha, posicoesNoRateio } from "@/lib/financeiro/rateio-posicao-server";
 import { rateiosPorConta } from "@/lib/financeiro/rateio-categorias-server";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { categoriasDaLinha, centrosDaLinha } from "@/lib/financeiro/rateio-filtro";
@@ -201,13 +202,14 @@ async function fonteCaixa(p: PedidoFonte): Promise<RegistrosDaFonte> {
   const conta = new Map(e.contas.map((c) => [c.id, c.nome])), centro = new Map(centros.map((c) => [c.id, c.nome])), categoria = new Map(categorias.map((c) => [c.id, c.nome]));
   const contas = e.linhas.map((l) => contaDaLinha(l));
   const rateios = await rateiosPorConta(p.empresaId, contas.filter((c) => !!c), prisma);
+  const posicoes = await posicoesNoRateio(p.empresaId, contas.filter((c): c is NonNullable<typeof c> => !!c && temRateio(rateios.get(`${c.lista}:${c.id}`))), prisma);
   return {
     periodo: periodoTela(e.periodo), avisos: [`Saldo antes do período: ${brl(e.saldoAnterior)}.`],
     // Uma parte por categoria e centro do rateio, como na DRE: a categoria soma só o que é dela (juntarCaixa refaz a linha)
     registros: e.linhas.flatMap((l, i) => {
       const c = contas[i], r = c && rateios.get(`${c.lista}:${c.id}`);
       const partes = temRateio(r) && l.valor > 0
-        ? dividirPeloRateio({ tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId }, r).map((m) => ({ valor: Number(m.valor), categoria: categoria.get(m.categoriaId ?? "") ?? null, centro: centro.get(m.centroCustoId ?? "") ?? null }))
+        ? dividirPeloRateio({ tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId }, r, false, posicaoDaLinha(posicoes, l, c!)).map((m) => ({ valor: Number(m.valor), categoria: categoria.get(m.categoriaId ?? "") ?? null, centro: centro.get(m.centroCustoId ?? "") ?? null }))
         : [{ valor: l.valor, categoria: categoriasDaLinha(l, categorias) || null, centro: centrosDaLinha(l, (id) => centro.get(id)) || null }];
       return partes.map((x, k): Registro => ({
         chave: k ? `${l.id}|${k}` : l.id, href: l.href || null, ids: { conta: l.contaBancariaId, lancamento: l.id },

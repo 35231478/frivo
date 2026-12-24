@@ -5,8 +5,8 @@
  * contas a pagar usa estas quando ganhar rateio.
  *
  *  - valor e % andam juntos: o % é sempre do valor da conta (na linha) ou do valor da linha (no centro);
- *  - a soma fecha em centavos. Ao dividir de novo (parcelas, valor novo), os centavos que sobram vão para a PRIMEIRA
- *    linha, a mesma regra das parcelas (lib/financeiro/parcelas.ts › reajustarValores);
+ *  - a soma fecha em centavos, e o centavo que sobra fica sempre na PRIMEIRA linha. Todo valor da conta (o lançamento,
+ *    cada baixa, o que falta e a perda) se divide pela mesma função, repartirCentavos;
  *  - categoria não repete; são no mínimo duas linhas (com uma só, não é rateio: a chave desliga);
  *  - a conta com rateio guarda a categoria e o centro da MAIOR linha (no empate, a primeira): principalDoRateio.
  */
@@ -93,11 +93,61 @@ export function normalizarRateio(linhas: readonly LinhaRateio[], total: number):
   }));
 }
 
+/**
+ * A REGRA ÚNICA DA DIVISÃO: quantos dos primeiros `total` centavos são de cada peso. Cada centavo tem um dono fixo: o
+ * primeiro peso recebe o centavo assim que a parte dele começa, e os outros, quando a parte deles completa um centavo.
+ *  - a soma é sempre `total`, e nenhuma parte diminui quando o total cresce (nem fica negativa);
+ *  - com o total igual à soma dos pesos, cada parte é o próprio peso: a conta paga aos poucos termina no rateio gravado;
+ *  - o centavo que sobra fica na primeira linha, e ela não passa do valor dela para receber sobra das outras.
+ * Dividir cada baixa sozinha arredondava uma vez por baixa: a soma por categoria ficava 1 centavo longe do lançamento.
+ */
+export function repartirCentavos(pesos: readonly number[], total: number): number[] {
+  const soma = pesos.reduce((s, p) => s + p, 0);
+  if (!(soma > 0) || !(total > 0)) return pesos.map(() => 0);
+  // Até 2^53 a conta é exata com número comum; acima disso (centenas de milhões de reais), com BigInt
+  const exato = Math.max(soma, total) <= 90_000_000;
+  const piso = (p: number) => (exato ? Math.floor((p * total) / soma) : Number((BigInt(p) * BigInt(total)) / BigInt(soma)));
+  const menor = (a: number, pa: number, b: number, pb: number) => (exato ? a * pb < b * pa : BigInt(a) * BigInt(pb) < BigInt(b) * BigInt(pa));
+  const partes = pesos.map((p) => (p > 0 ? piso(p) : 0));
+  const primeiro = pesos.findIndex((p) => p > 0);
+  for (let sobra = total - partes.reduce((s, v) => s + v, 0); sobra > 0; sobra--) {
+    // O próximo centavo: o do peso que chega primeiro à vez dele (no empate, o que não é o primeiro peso)
+    let k = -1, vez = 0;
+    pesos.forEach((p, i) => {
+      if (!(p > 0)) return;
+      const daVez = i === primeiro ? partes[i] : partes[i] + 1;
+      if (k < 0 || menor(daVez, p, vez, pesos[k]) || (k === primeiro && !menor(vez, pesos[k], daVez, p))) { k = i; vez = daVez; }
+    });
+    partes[k]++;
+  }
+  return partes;
+}
+
+/** Os valores levados para outro total; sem proporção (tudo zero), partes iguais */
+const noTotal = (valores: readonly number[], total: number): number[] => {
+  const pesos = valores.map(cent);
+  return pesos.some((p) => p > 0) && cent(total) > 0 ? repartirCentavos(pesos, cent(total)).map(reais) : reajustarValores([...valores], total);
+};
+
+/**
+ * Um valor que é só um pedaço da conta (uma baixa, o que falta, a perda), dividido pelo rateio. `antes` é quanto da conta
+ * vem antes dele: o que já tinha sido baixado. Os pedaços seguidos somam, por categoria e centro, o rateio da conta.
+ */
+export function pedacoDoRateio(linhas: readonly LinhaRateio[], valor: number, antes = 0): { categoriaId: string; centroCustoId: string | null; valor: number }[] {
+  const ate = (c: number) => {
+    const partes = repartirCentavos(linhas.map((l) => cent(l.valor)), c);
+    return linhas.flatMap((l, i) => (l.centros?.length ? repartirCentavos(l.centros.map((x) => cent(x.valor)), partes[i]) : [partes[i]]));
+  };
+  const de = Math.max(0, cent(antes)), fim = ate(de + cent(valor)), inicio = de ? ate(de) : null;
+  return linhas.flatMap((l) => (l.centros?.length ? l.centros.map((c) => c.centroCustoId) : [null]).map((centroCustoId) => ({ categoriaId: l.categoriaId, centroCustoId })))
+    .map((x, i) => ({ ...x, valor: reais(fim[i] - (inicio?.[i] ?? 0)) }));
+}
+
 /** Os centros da linha divididos de novo pelo valor dela, na proporção de antes (centavos na primeira) */
 export function ajustarCentros(linha: LinhaRateio): LinhaRateio {
   const centros = linha.centros ?? [];
   if (!centros.length) return { ...linha, centros: [] };
-  const novos = reajustarValores(centros.map((c) => c.valor), linha.valor);
+  const novos = noTotal(centros.map((c) => c.valor), linha.valor);
   return { ...linha, centros: centros.map((c, k) => ({ ...c, valor: novos[k], percentual: percentualDoValor(novos[k], linha.valor) })) };
 }
 
@@ -108,7 +158,7 @@ export function ajustarCentros(linha: LinhaRateio): LinhaRateio {
  */
 export function distribuirRateio(linhas: readonly LinhaRateio[], novoTotal: number): LinhaRateio[] {
   if (!linhas.length) return [];
-  const novos = reajustarValores(linhas.map((l) => l.valor), novoTotal);
+  const novos = noTotal(linhas.map((l) => l.valor), novoTotal);
   return linhas.map((l, k) => ajustarCentros({
     categoriaId: l.categoriaId, valor: novos[k], percentual: percentualDoValor(novos[k], novoTotal), centros: (l.centros ?? []).map((c) => ({ ...c })),
   }));

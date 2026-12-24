@@ -14,6 +14,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { principalDaBaixa } from "@/lib/financeiro/baixas";
 import { dividirPeloRateio } from "@/lib/financeiro/dre-centros";
 import { temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
@@ -123,13 +124,15 @@ const semNome = <T extends LinhaComValor>(g: T[], id: string): T => ({
  */
 export function separarParteDaFolha<T extends LinhaComValor & { rateio?: unknown; encargo?: unknown }>(
   linhas: readonly T[], ehFolha: (l: T) => boolean, rateioDe: (l: T) => readonly LinhaRateio[] | null | undefined, f: { categoria?: string; centro?: string },
+  /** Quanto da conta já tinha sido baixado antes da linha (rateio-posicao-server) */
+  antesDe: (l: T) => number = () => 0,
 ): T[] {
   if (!temFiltroDeClassificacao(f)) return [...linhas];
   return linhas.flatMap((l) => {
     const rateio = ehFolha(l) ? rateioDe(l) : null;
     if (!rateio || !temRateio(rateio)) return [l];
     // O encargo da baixa tem categoria própria: do rateio, só os centros
-    const parte = cent(parteFiltrada(l.valor, rateio, f, !!l.encargo)), resto = cent(l.valor) - parte;
+    const parte = cent(parteFiltrada(l.valor, rateio, f, !!l.encargo, antesDe(l))), resto = cent(l.valor) - parte;
     return [
       ...(parte ? [{ ...l, valor: parte / 100, rateio: undefined, categoriaId: (!l.encargo && f.categoria) || l.categoriaId, centroCustoId: f.centro || l.centroCustoId }] : []),
       ...(resto ? [{ ...l, valor: resto / 100, rateio: undefined, categoriaId: null, centroCustoId: null }] : []),
@@ -156,7 +159,7 @@ export const juntarFolhaDaCompetencia = <T extends LinhaDeCompetencia>(linhas: r
   (g, k) => ({ ...semNome(g, `${PREFIXO_FOLHA}${k || "sem"}`), dia: g.map((l) => l.dia).sort().at(-1)!, condicao: "", repeticao: false }),
 );
 
-interface ParcelaComData { id: string; lado: string; data: string; vencimento: string | null; aberto: number; baixado: number; perda: number; descricao: string; nome: string; pessoa?: string | null; href: string; origem?: string; categorias?: string[]; centros?: string[]; conta?: string | null; rateio?: LinhaRateio[] }
+interface ParcelaComData { id: string; lado: string; data: string; vencimento: string | null; aberto: number; baixado: number; perda: number; descricao: string; nome: string; pessoa?: string | null; href: string; origem?: string; categorias?: string[]; centros?: string[]; conta?: string | null; rateio?: LinhaRateio[]; antes?: { aberto: number; baixado: number; perda: number } }
 
 /** A parcela de folha com rateio, dividida por categoria e centro (centavos): a linha juntada não guarda o rateio de ninguém */
 function dividirParcela<T extends ParcelaComData>(p: T): T[] {
@@ -164,7 +167,7 @@ function dividirParcela<T extends ParcelaComData>(p: T): T[] {
   const partes = new Map<string, T>();
   for (const campo of ["aberto", "baixado"] as const) {
     if (!p[campo]) continue;
-    for (const x of dividirPeloRateio({ tipo: "SAIDA", dia: "", valor: p[campo] / 100, categoriaId: null }, p.rateio)) {
+    for (const x of dividirPeloRateio({ tipo: "SAIDA", dia: "", valor: p[campo] / 100, categoriaId: null }, p.rateio, false, (p.antes?.[campo] ?? 0) / 100)) {
       const k = `${x.categoriaId ?? ""}|${x.centroCustoId ?? ""}`;
       const parte = partes.get(k) ?? { ...p, rateio: undefined, aberto: 0, baixado: 0, categorias: x.categoriaId ? [x.categoriaId] : [], centros: x.centroCustoId ? [x.centroCustoId] : [] };
       parte[campo] += cent(x.valor);
@@ -185,8 +188,8 @@ export const juntarFolhaDaRelacao = <T extends ParcelaComData>(parcelas: readonl
   }),
 );
 
-interface BaixaDaFolha { id: string; dia: string; contaBancariaId: string | null; contaNome: string; nome: string; descricao: string; forma: string | null; principal: number; juros: number; multa: number; desconto: number; tarifa: number; liquido: number; href: string; agrupadas?: number; contaId?: string; origem?: string | null; pessoa?: string | null; vencimento?: string | null; categorias?: string[]; centros?: string[]; rateio?: LinhaRateio[] }
-const VALORES_DA_BAIXA = ["principal", "juros", "multa", "desconto", "tarifa", "liquido"] as const;
+interface BaixaDaFolha { id: string; dia: string; contaBancariaId: string | null; contaNome: string; nome: string; descricao: string; forma: string | null; principal: number; juros: number; multa: number; desconto: number; tarifa: number; liquido: number; href: string; agrupadas?: number; contaId?: string; origem?: string | null; pessoa?: string | null; vencimento?: string | null; categorias?: string[]; centros?: string[]; rateio?: LinhaRateio[]; antes?: number }
+const VALORES_DA_BAIXA = ["juros", "multa", "desconto", "tarifa", "liquido"] as const;
 
 /** O pagamento de folha com rateio em uma linha por categoria e centro: só a primeira conta como baixa */
 function dividirBaixa<T extends BaixaDaFolha>(b: T): T[] {
@@ -194,7 +197,7 @@ function dividirBaixa<T extends BaixaDaFolha>(b: T): T[] {
   const partes = new Map<string, T>();
   for (const campo of VALORES_DA_BAIXA) {
     if (!(b[campo] > 0)) continue;
-    for (const x of dividirPeloRateio({ tipo: "SAIDA", dia: "", valor: b[campo], categoriaId: null }, b.rateio)) {
+    for (const x of dividirPeloRateio({ tipo: "SAIDA", dia: "", valor: b[campo], categoriaId: null }, b.rateio, false, campo === "liquido" ? b.antes ?? 0 : 0)) {
       const k = `${x.categoriaId ?? ""}|${x.centroCustoId ?? ""}`;
       const parte = partes.get(k) ?? {
         ...b, rateio: undefined, agrupadas: partes.size ? 0 : b.agrupadas, principal: 0, juros: 0, multa: 0, desconto: 0, tarifa: 0, liquido: 0,
@@ -204,7 +207,7 @@ function dividirBaixa<T extends BaixaDaFolha>(b: T): T[] {
       partes.set(k, parte);
     }
   }
-  return partes.size ? [...partes.values()] : [{ ...b, rateio: undefined }];
+  return partes.size ? [...partes.values()].map((x) => ({ ...x, principal: principalDaBaixa(x) })) : [{ ...b, rateio: undefined }];
 }
 /** A Análise de pagamentos: uma baixa por dia, conta bancária, categoria e centro de custo */
 export const juntarFolhaDasBaixas = <T extends BaixaDaFolha>(baixas: readonly T[], daFolha: ReadonlySet<string>): T[] => juntarFolha(

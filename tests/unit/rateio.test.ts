@@ -77,8 +77,8 @@ describe("distribuirRateio: proporcional, centavos na primeira linha", () => {
     expect(valores(distribuirRateio([L("a", 1), L("b", 1), L("c", 1)], 100))).toEqual([33.34, 33.33, 33.33]);
   });
 
-  it("os centavos que sobram vão para a PRIMEIRA linha, mesmo que não seja a maior", () => {
-    expect(valores(distribuirRateio([L("a", 0.01), L("b", 0.01), L("c", 0.01)], 0.05))).toEqual([0.03, 0.01, 0.01]);
+  it("o centavo que sobra vai para a PRIMEIRA linha, mesmo que não seja a maior; com mais de um, cada linha recebe até um", () => {
+    expect(valores(distribuirRateio([L("a", 0.01), L("b", 0.01), L("c", 0.01)], 0.05))).toEqual([0.02, 0.02, 0.01]);
     expect(valores(distribuirRateio([L("a", 100), L("b", 200)], 0.02))).toEqual([0.01, 0.01]);
   });
 

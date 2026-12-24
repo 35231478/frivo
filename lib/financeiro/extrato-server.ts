@@ -13,7 +13,8 @@ import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, moviment
 import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { rateiosPorConta } from "@/lib/financeiro/rateio-categorias-server";
+import { posicaoDaLinha, posicoesNoRateio } from "@/lib/financeiro/rateio-posicao-server";
+import { rateiosPorConta, type ContaDoValor } from "@/lib/financeiro/rateio-categorias-server";
 import { classificacaoDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
@@ -110,8 +111,10 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const doFiltro = { categoria: um(sp.categoria), centro: um(sp.centro) };
   const rateiosDaFolha = folha.size && temFiltroDeClassificacao(doFiltro)
     ? await rateiosPorConta(empresaId, [...folha].map((id) => ({ lista: "pagar" as const, id })), db) : new Map<string, never>();
+  const posicoesDaFolha = await posicoesNoRateio(empresaId, [...rateiosDaFolha.keys()].map((k) => ({ lista: "pagar" as const, id: k.slice("pagar:".length) })), db);
   const juntar = <T extends Parameters<typeof juntarFolhaDoCaixa>[0][number]>(linhas: readonly T[]): T[] => juntarFolhaDoCaixa(
-    separarParteDaFolha(linhas, (l) => (l.origem === "PAGAMENTO" || l.origem === "PAGAR") && folha.has(l.contaId), (l) => rateiosDaFolha.get(`pagar:${l.contaId}`), doFiltro),
+    separarParteDaFolha(linhas, (l) => (l.origem === "PAGAMENTO" || l.origem === "PAGAR") && folha.has(l.contaId), (l) => rateiosDaFolha.get(`pagar:${l.contaId}`), doFiltro,
+      (l) => (l.origem === "PAGAMENTO" ? posicoesDaFolha.daBaixa(l.id) : posicoesDaFolha.doAberto({ lista: "pagar", id: l.contaId }))),
     folha, !!doFiltro.centro);
   // A folha junta por dia, conta e categoria somando os valores: o saldo anterior somado no banco continua o mesmo
   const realizados = juntar(movimentosRealizados(fontes, faixaDetalhe.dias));
@@ -152,11 +155,12 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const rateios = await rateiosPorConta(empresaId, contasDasLinhas.filter((c) => !!c), db);
   // Com filtro de categoria ou centro, a conta com rateio mostra e soma só a parte filtrada (22/12)
   const comParte = temFiltroDeClassificacao(filtros);
+  const posicoes = comParte ? await posicoesNoRateio(empresaId, contasDasLinhas.filter((c) => !!c && rateios.has(`${c.lista}:${c.id}`)) as ContaDoValor[], db) : null;
   extrato.linhas.forEach((l, i) => {
     const c = contasDasLinhas[i], r = c && rateios.get(`${c.lista}:${c.id}`);
     if (!r) return;
     l.rateio = classificacaoDoRateio(r);
-    const parte = comParte ? parteFiltrada(l.valor, r, filtros) : l.valor;
+    const parte = posicoes ? parteFiltrada(l.valor, r, filtros, false, posicaoDaLinha(posicoes, l, c)) : l.valor;
     if (parte !== l.valor) l.parte = parte;
   });
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
