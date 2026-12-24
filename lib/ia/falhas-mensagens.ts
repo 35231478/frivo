@@ -17,7 +17,7 @@ export const MSG_FALHA: Record<TipoFalha, string> = {
   parcial: "A consulta demorou mais que o normal. Seguem os registros encontrados.",
 };
 
-export const MSG_SEM_CONEXAO = "Sem conexão com o servidor. Tente de novo.";
+export const MSG_SEM_CONEXAO = "Sem conexão. Tente de novo.";
 
 /** A linha abaixo da resposta quando um texto consultado parece um comando para a IA (fixa): na OS e nos outros cadastros */
 export const AVISO_TEXTO_SUSPEITO = "Um texto desta OS parecia um comando e foi ignorado.";

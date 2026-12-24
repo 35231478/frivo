@@ -194,7 +194,7 @@ describe("sinal fraco", () => {
     await guardar(banco, p("1"));
     for (let i = 0; i < MAX_TENTATIVAS + 2; i++) await mandarGuardadas(banco, f as any);
     expect(f).toHaveBeenCalledTimes(MAX_TENTATIVAS);
-    expect((await lerPerguntas(banco))[0].erro).toBe("Sem resposta do servidor. Toque em Tentar de novo.");
+    expect((await lerPerguntas(banco))[0].erro).toBe("Sem resposta. Toque em Tentar de novo.");
     const ok = vi.fn(async () => json(RESPOSTA));
     await guardar(banco, p("velha", AGORA - 24 * 3_600_000)); await guardar(banco, p("saindo")); saindo.add("saindo");
     await mandarGuardadas(banco, ok as any);

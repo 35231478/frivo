@@ -146,7 +146,7 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
             <div className="space-y-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={foto} alt="Documento lido" className="w-full max-h-56 object-contain rounded-lg border border-surface-border bg-surface-alt" />
-              <p className="text-[11px] text-ink-subtle">Só para conferência — esta foto não é salva.</p>
+              <p className="text-[11px] text-ink-subtle">Só para conferência: esta foto não é salva.</p>
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

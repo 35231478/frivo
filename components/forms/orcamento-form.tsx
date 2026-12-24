@@ -1299,7 +1299,7 @@ function Formulario({
                 <FormField label={tipo === "PROPOSTA_CONTRATO" ? "Local" : "Unidade (endereço do “Para:”)"} dica={tipo === "PROPOSTA_CONTRATO"
                   ? "Com equipamentos marcados, o contrato cobre os locais deles. Sem nenhum marcado, cobre este local."
                   : osOrigem
-                  ? `O endereço onde a ${rotuloDaOs(osOrigem.numero)} foi feita. O orçamento que nasce da OS é para o mesmo local.`
+                  ? `O endereço onde a ${rotuloDaOs(osOrigem.numero)} foi feita. O orçamento vale para o mesmo local.`
                   : "Endereço exibido no campo “Para:” do documento. Em branco, é usado o endereço do cadastro do cliente."}>
                   <div className="flex items-center gap-1.5" data-campo-com-edicao="unidade">
                     <div className="flex-1 min-w-0">
@@ -1339,7 +1339,7 @@ function Formulario({
                 loading={gerandoIa}
                 disabled={!iaDisponivel}
                 data-gerar-descricao-ia
-                title={iaDisponivel ? "Rascunha o texto com a descrição da OS, os equipamentos, as fotos e os itens — revise antes de salvar" : "IA não configurada"}
+                title={iaDisponivel ? "Rascunha o texto com a descrição da OS, os equipamentos, as fotos e os itens. Revise antes de salvar" : "IA não configurada"}
               >
                 {descricao.trim() ? <RefreshCw className="w-3.5 h-3.5" aria-hidden /> : <Sparkles className="w-3.5 h-3.5" aria-hidden />}
                 {descricao.trim() ? "Gerar outra descrição (IA)" : "Gerar descrição profissional (IA)"}

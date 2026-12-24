@@ -319,13 +319,13 @@ export function GerarDocumento({
             {/* ───────── a prévia ───────── */}
             {previa && (
               <div data-previa-documento>
-                <p className="text-sm font-semibold text-ink mb-1.5">Prévia — ainda não gerado</p>
+                <p className="text-sm font-semibold text-ink mb-1.5">Prévia, ainda não gerado</p>
                 {previa.desconhecidos.length > 0 && (
                   <div className="flex items-start gap-2 bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-3 py-2 mb-2" data-previa-desconhecidos>
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>
                       O modelo usa <strong className="font-mono">{previa.desconhecidos.map((c) => `{{${c}}}`).join(", ")}</strong>,
-                      que o sistema não conhece — sai assim mesmo no documento. Corrija o modelo em Configurações.
+                      que o sistema não conhece e sai assim no documento. Corrija o modelo em Configurações.
                     </span>
                   </div>
                 )}

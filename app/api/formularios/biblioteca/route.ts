@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   const empresaId = session.user!.empresaId;
 
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Atualize a página." }, { status: 400 });
   const modelo = modeloDaBiblioteca(corpo.data.modelo);
   if (!modelo) return NextResponse.json({ erro: "Modelo não encontrado na biblioteca." }, { status: 404 });
 

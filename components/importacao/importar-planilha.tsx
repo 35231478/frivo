@@ -435,7 +435,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
           )}
           {!!resultado.avisos?.length && (
             <div className="space-y-1" data-avisos-resultado>
-              <p className="text-sm font-medium text-atencao-texto">{plural(resultado.avisos.length, "linha gravada", "linhas gravadas")} com aviso — revise:</p>
+              <p className="text-sm font-medium text-atencao-texto">{plural(resultado.avisos.length, "linha gravada", "linhas gravadas")} com aviso. Revise:</p>
               <ul className="text-xs text-atencao-texto space-y-0.5 max-h-48 overflow-y-auto">
                 {resultado.avisos.slice(0, 50).map((a) => <li key={a.linha}>linha {a.linha}{a.rotulo ? ` (${a.rotulo})` : ""}: {a.avisos.join(" ")}</li>)}
                 {resultado.avisos.length > 50 && <li>… e mais {resultado.avisos.length - 50} — veja todos na planilha de avisos.</li>}

@@ -1077,7 +1077,7 @@ export function motivoDaFalha(e: unknown, entidade: EntidadeImportacao): string 
   if (x?.code === "P2002")
     return `Já existe um registro com ${entidade === "veiculos" ? "esta placa" : entidade === "colaboradores" ? "este CPF" : entidade === "contratos" ? "este número de contrato" : "este documento"} (cadastrado enquanto a planilha era gravada). Gere a prévia de novo.`;
   if (x?.message?.includes("não foi encontrado")) return x.message;
-  return "Não foi possível gravar esta linha. Gere a prévia de novo.";
+  return "Não foi possível salvar esta linha. Gere a prévia de novo.";
 }
 /** A transação acabou antes da gravação (tempo ou conexão): a culpa não é da linha */
 export const transacaoEncerrada = (e: unknown) => ["P2028", "P1001", "P1002", "P1008", "P1017", "P2024"].includes((e as { code?: string })?.code ?? "");
@@ -1160,7 +1160,7 @@ async function gravarTudo(
     try { f = await gravarLinha(tx, entidade, l, empresaId, preparo); } catch (e) {
       if (transacaoEncerrada(e)) throw e;
       const motivo = motivoDaFalha(e, entidade);
-      if (motivo.startsWith("Não foi possível gravar esta linha")) console.error("[importacao] linha não gravada", { entidade, linha: l.linha }, e);
+      if (motivo.startsWith("Não foi possível salvar esta linha")) console.error("[importacao] linha não gravada", { entidade, linha: l.linha }, e);
       throw new ErroGravacao(`Linha ${l.linha}${l.rotulo ? ` (${l.rotulo})` : ""}: ${motivo} ${MSG_NADA_GRAVADO}`, l, motivo);
     }
     if (f.r === "criado") res.criados++; else if (f.r === "atualizado") res.atualizados++;
@@ -1170,7 +1170,7 @@ async function gravarTudo(
   }
   res.avisos.sort((a, b) => a.linha - b.linha);
   if (ef.contratosSuspensos)
-    res.observacoes.push(`${ef.contratosSuspensos === 1 ? "1 contrato ativo entrou SUSPENSO" : `${ef.contratosSuspensos} contratos ativos entraram SUSPENSOS`}: faturamento automático, NFS-e, boleto, recorrência de OS, renovação automática e reajuste estão desligados. Revise cada um e ative pela tela do contrato — só então a cobrança começa.`);
+    res.observacoes.push(`${ef.contratosSuspensos === 1 ? "1 contrato ativo entrou SUSPENSO" : `${ef.contratosSuspensos} contratos ativos entraram SUSPENSOS`}: faturamento automático, NFS-e, boleto, recorrência de OS, renovação automática e reajuste estão desligados. Revise e ative cada um na tela do contrato: só então a cobrança começa.`);
   if (ef.receitasRecebidas)
     res.observacoes.push(`${ef.receitasRecebidas === 1 ? "1 receita entrou recebida" : `${ef.receitasRecebidas} receitas entraram recebidas`}, com o recebimento na data da planilha (sem e-mail de confirmação ao cliente).`);
   const ligadas = resumoLigadasAContrato(ef.ligadasAContrato ?? []);

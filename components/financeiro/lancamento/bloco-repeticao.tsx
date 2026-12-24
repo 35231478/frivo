@@ -25,7 +25,7 @@ import {
  */
 
 export const AJUDA_REPETIR = "Cria uma conta para cada ocorrência, todas de uma vez, cada uma com vencimento e competência próprios. Cobrança com OS, PMOC, medição ou nota fiscal é contrato.";
-const AJUDA_PREVIA = "As contas que vão nascer ao salvar, com o número de cada uma no conjunto. A competência anda junto com o vencimento.";
+const AJUDA_PREVIA = "As contas criadas ao salvar, com o número de cada uma. A competência anda junto com o vencimento.";
 
 /** "Repetir lançamento?": a chave acima do título "Condição de pagamento" (a posição do Conta Azul, nos dois tipos); ligada, as configurações ficam ao lado dela */
 export function ChaveRepetir({ ligada, onChange }: { ligada: boolean; onChange: (ligada: boolean) => void }) {

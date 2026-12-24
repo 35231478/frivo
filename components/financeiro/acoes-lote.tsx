@@ -312,7 +312,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
 
   const Ignoradas = ({ itens }: { itens: { id: string; numero: string; motivo: string }[] }) => itens.length === 0 ? null : (
     <div className="rounded-lg border border-surface-border" data-ignoradas>
-      <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-ink-muted border-b border-surface-border bg-surface-alt/60">Ignoradas — por quê</p>
+      <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-ink-muted border-b border-surface-border bg-surface-alt/60">Ignoradas: motivo de cada uma</p>
       <ul className="divide-y divide-surface-border max-h-56 overflow-y-auto">
         {itens.map((i) => (
           <li key={i.id} className="px-3 py-1.5 text-sm flex flex-wrap gap-x-2" data-ignorada={i.id}>

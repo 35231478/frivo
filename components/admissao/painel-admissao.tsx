@@ -90,7 +90,7 @@ export function PainelAdmissao({ colaborador, admissao, cargos, validadePadrao }
         <p className="flex items-start gap-1.5 text-xs text-ink-muted" data-painel-consentimento>
           <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-ok-texto" aria-hidden />
           Tratamento dos dados aceito em {formatarData(admissao.consentimentoEm, "dd/MM/yyyy HH:mm")}.
-          <Dica rotulo="Consentimento" texto="O aceite do colaborador fica registrado com data, hora, IP e navegador — é a prova exigida pela LGPD." />
+          <Dica rotulo="Consentimento" texto="O aceite do colaborador fica registrado com data, hora, IP e navegador, como prova para a LGPD." />
         </p>
       )}
 

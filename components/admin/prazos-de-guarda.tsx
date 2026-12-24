@@ -37,7 +37,7 @@ export function PrazosDeGuarda({ empresas, empresaId, prazos, previa }: { empres
     try {
       const r = await fetch("/api/admin/guarda", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(valores) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar os prazos."); return; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar os prazos. Tente de novo."); return; }
       toast("Prazos salvos.");
       iniciar(() => router.refresh());
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }

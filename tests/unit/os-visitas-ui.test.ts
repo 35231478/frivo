@@ -190,7 +190,7 @@ describe("OS › visitas: o diálogo de planejar", () => {
     respostas[`POST ${URL_V}`] = { status: 200, corpo: { resultado: {}, estado: { ...COM_PLANO, sobras: 0 } } };
     await abrir();
     await clicar($("[data-planejar-visitas]"));
-    expect(texto($("[data-modal-planejar]"))).toContain("Opcional. Em branco, as visitas nascem sem quem execute, para distribuir depois.");
+    expect(texto($("[data-modal-planejar]"))).toContain("Opcional. Em branco, as visitas ficam sem técnico, para distribuir depois.");
     await digitar(POR_DIA, "30");
     await clicar($("[data-confirmar-visitas]"));
     expect(envios()).toEqual([{

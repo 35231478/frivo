@@ -85,7 +85,7 @@ export function lerArquivoDeModelo(texto: string): ModeloLido {
   const chaves = new Set<string>();
   for (const [i, p] of a.data.perguntas.entries()) {
     const c = campoFormularioSchema.safeParse(p);
-    if (!c.success) return { ok: false, erro: `A pergunta ${i + 1} do arquivo é inválida.` };
+    if (!c.success) return { ok: false, erro: `A pergunta ${i + 1} do arquivo é inválida. Exporte o modelo de novo.` };
     const chave = c.data.chave ?? `p${i + 1}`;
     if (chaves.has(chave)) return { ok: false, erro: `A pergunta ${i + 1} do arquivo repete a chave "${chave}".` };
     chaves.add(chave);

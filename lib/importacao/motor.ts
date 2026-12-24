@@ -57,15 +57,15 @@ export interface LigacaoColunas {
 export function lerLigacoes(bruto: unknown, colunas: ColunaImportacao[]): Ligacoes | undefined {
   if (bruto == null || bruto === "") return undefined;
   let v: unknown = bruto;
-  if (typeof bruto === "string") { try { v = JSON.parse(bruto); } catch { throw new ErroImportacao("Ligação de colunas inválida."); } }
-  if (!v || typeof v !== "object" || Array.isArray(v)) throw new ErroImportacao("Ligação de colunas inválida.");
+  if (typeof bruto === "string") { try { v = JSON.parse(bruto); } catch { throw new ErroImportacao("Ligação de colunas inválida. Ligue as colunas de novo."); } }
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new ErroImportacao("Ligação de colunas inválida. Ligue as colunas de novo.");
   // Só as colunas do modelo (um mapa enorme já tem chave de fora e é recusado na 1ª)
   const entradas = Object.entries(v as Record<string, unknown>);
   const chaves = new Set(colunas.map((c) => c.chave));
   const saida: Ligacoes = {};
   for (const [k, x] of entradas) {
     if (!chaves.has(k)) throw new ErroImportacao(`Ligação de colunas inválida: “${k}” não é uma coluna do modelo.`);
-    if (x !== null && (typeof x !== "string" || x.length > 200)) throw new ErroImportacao("Ligação de colunas inválida.");
+    if (x !== null && (typeof x !== "string" || x.length > 200)) throw new ErroImportacao("Ligação de colunas inválida. Ligue as colunas de novo.");
     saida[k] = x as string | null;
   }
   return saida;
@@ -530,7 +530,7 @@ export function linhasModelo(def: DefImportacao, refs: Record<string, OpcaoRef[]
     o.exportada && def.soCadastra
       ? ["Importante", "", "Esta planilha veio do sistema. A linha sem mudança fica de fora ao voltar; a linha nova é cadastrada.", ""]
       : o.exportada
-      ? ["Importante", "", `Esta planilha veio do sistema: edite e envie de volta em “Importar planilha”. Cada linha ATUALIZA o seu cadastro pelo id_sistema — não altere essa coluna. Linhas novas (id_sistema vazio) são cadastradas.`, ""]
+      ? ["Importante", "", `Esta planilha veio do sistema: edite e envie de volta em “Importar planilha”. Cada linha atualiza o cadastro pelo id_sistema: não altere essa coluna. Linhas novas (id_sistema vazio) são cadastradas.`, ""]
       : ["Importante", "", o.exemplos === 2 ? "As linhas de exemplo (2 e 3) são só um modelo: apague ou troque pelos seus dados antes de enviar." : `A linha de exemplo (linha 2) é só um modelo: apague ou troque pelos seus dados antes de enviar.`, ""],
     // A planilha que só cadastra (contratos, PMOC, receitas, despesas) diz isso no lugar do "são atualizados"
     ["", "", def.soCadastra ?? `${def.plural[0].toUpperCase()}${def.plural.slice(1)} que já existem (mesmo ${def.chaveDescricao}) são ${def.feminino ? "ATUALIZADAS" : "ATUALIZADOS"}; células vazias não apagam nada.`, ""],

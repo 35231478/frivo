@@ -164,7 +164,7 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // CHAT-1.1: corrigir (ou tirar) o equipamento de uma foto do chat desta OS — a mensagem pelo id, ou pelo clientId se
   // ainda estava na fila; o mesmo valor de novo não muda nada; a trilha fica no histórico da OS
   z.object({ ...base, tipo: z.literal("fotoChatEquipamento"), dados: z.object({ comentario: ref, equipamentoId: id.nullable() }).strict()
-    .refine((d) => !!d.comentario.id !== !!d.comentario.clientId, { message: "Mensagem inválida." }) }).strict(),
+    .refine((d) => !!d.comentario.id !== !!d.comentario.clientId, { message: "Mensagem inválida. Escreva de novo." }) }).strict(),
   // Despesa de campo com a foto do cupom: numa atividade (vai para a OS dela) ou fora de OS (atividadeId = "sem-os")
   z.object({ ...base, tipo: z.literal("despesa"), dados: despesaSchema }).strict(),
   // D7: corrigir ou excluir a despesa que o escritório ainda não decidiu (vai na mesma fila da despesa, atrás dela)

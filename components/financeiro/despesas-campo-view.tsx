@@ -327,7 +327,7 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
                     </ul>
                   )}
                   {d.pagamento === "PROPRIO" && c?.semDadosPagamento && (
-                    <p className="text-xs text-atrasado-texto" data-sem-dados-pagamento>Sem dados de pagamento: a conta nasce incompleta.</p>
+                    <p className="text-xs text-atrasado-texto" data-sem-dados-pagamento>Sem dados de pagamento: a conta fica incompleta.</p>
                   )}
                   {podeDecidir && d.propria && d.status === "PENDENTE" && <p className="text-xs text-ink-muted" data-despesa-propria>Despesa própria: a aprovação é de outra pessoa.</p>}
                   {d.status === "RECUSADA" && d.motivoRecusa && <p className="text-sm text-atrasado-texto" data-motivo>Motivo: {d.motivoRecusa}</p>}
@@ -551,7 +551,7 @@ function ModalAprovar({ d, cats, verFinanceiro, podeAntecipar, onFechar, onFeito
     const erro = await enviar(`/api/despesas-campo/${d.id}/aprovar`, corpo);
     setSalvando(false);
     if (erro) { toast(erro, "erro"); return; }
-    toast(!doBolso ? `Aprovada. A conta a pagar já paga nasceu em ${contaEscolhida?.nome ?? "a conta escolhida"}.` : antecipar ? `Aprovada. Reembolso antecipado para ${dataBR(dia)}.` : previa ? `Aprovada. Reembolso em ${dataBR(previa.dia)}${previa.agrupa ? " (com as outras do colaborador)" : ""}.` : "Aprovada.");
+    toast(!doBolso ? `Aprovada. A conta a pagar foi criada como paga em ${contaEscolhida?.nome ?? "a conta escolhida"}.` : antecipar ? `Aprovada. Reembolso antecipado para ${dataBR(dia)}.` : previa ? `Aprovada. Reembolso em ${dataBR(previa.dia)}${previa.agrupa ? " (com as outras do colaborador)" : ""}.` : "Aprovada.");
     onFeito();
   }
   return (
@@ -575,7 +575,7 @@ function ModalAprovar({ d, cats, verFinanceiro, podeAntecipar, onFechar, onFeito
                       ? <>, na conta {previa.grupo.numero} ({previa.grupo.despesas} {previa.grupo.despesas === 1 ? "despesa" : "despesas"}, {formatarMoeda(previa.grupo.valor)})</>
                       : <>, numa conta nova do colaborador</>)}.</p>
                   <p className={previa.semDadosPagamento ? "text-atrasado-texto" : "text-ink-muted"} data-previa-destino>
-                    {previa.semDadosPagamento ? "Sem dados de pagamento: a conta nasce incompleta (cadastre o PIX ou a conta na ficha do colaborador)." : previa.destino}
+                    {previa.semDadosPagamento ? "Sem dados de pagamento: a conta fica incompleta (cadastre o PIX ou a conta na ficha do colaborador)." : previa.destino}
                   </p>
                 </>
               ) : previaFalhou

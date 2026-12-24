@@ -168,7 +168,7 @@ describe("datas da Nova OS", () => {
     expect(prazo.querySelector("[data-input-hora]")).toBeNull(); // só a data
     const dicaPrazo = prazo.querySelector("[data-dica]")!;
     expect(document.getElementById(dicaPrazo.getAttribute("aria-describedby")!)!.textContent).toBe(
-      "Opcional. Após esta data, a OS é sinalizada como atrasada. Se o tipo de OS tem prazo padrão, o campo já vem sugerido a partir do dia agendado — dá para ajustar.");
+      "Opcional. Depois desta data, a OS fica atrasada. O tipo de OS com prazo padrão já sugere a data, que pode ser mudada.");
   });
 
   describe("prazo sugerido pelo tipo de OS", () => {

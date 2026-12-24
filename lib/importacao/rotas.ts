@@ -36,7 +36,7 @@ export async function exigirImportacao(ctx: Ctx): Promise<
   const permissoes = (u.permissoes ?? {}) as Permissoes;
   const req = PERMISSOES_IMPORTACAO[entidade];
   if (!temRequisito(req.criar, permissoes, u.role))
-    return { ok: false, resposta: NextResponse.json({ erro: `Sem permissão para importar ${IMPORTACOES[entidade].plural} (precisa poder criar).` }, { status: 403 }) };
+    return { ok: false, resposta: NextResponse.json({ erro: `Sem permissão para importar ${IMPORTACOES[entidade].plural}. Fale com o administrador.` }, { status: 403 }) };
   const desligado = await moduloDesligado(entidade, u.empresaId);
   if (desligado) return { ok: false, resposta: desligado };
   return {
@@ -60,7 +60,7 @@ export async function exigirExportacao(ctx: Ctx): Promise<
   const doApp = bloqueioPainelTecnico(session);
   if (doApp) return { ok: false, resposta: doApp };
   if (!temRequisito(PERMISSOES_EXPORTACAO[entidade], (u.permissoes ?? {}) as Permissoes, u.role))
-    return { ok: false, resposta: NextResponse.json({ erro: `Sem permissão para baixar a planilha de ${IMPORTACOES[entidade].plural}.` }, { status: 403 }) };
+    return { ok: false, resposta: NextResponse.json({ erro: `Sem permissão para baixar a planilha de ${IMPORTACOES[entidade].plural}. Fale com o administrador.` }, { status: 403 }) };
   const desligado = await moduloDesligado(entidade, u.empresaId);
   if (desligado) return { ok: false, resposta: desligado };
   const permissoes = (u.permissoes ?? {}) as Permissoes;
@@ -68,7 +68,7 @@ export async function exigirExportacao(ctx: Ctx): Promise<
   // CPF do responsável
   const semCpf = ocultaDadosPessoais(permissoes, u.role);
   if (semCpf && entidade === "colaboradores")
-    return { ok: false, resposta: NextResponse.json({ erro: "Sem permissão para ver CPF, RG e documentos do colaborador." }, { status: 403 }) };
+    return { ok: false, resposta: NextResponse.json({ erro: "Sem permissão para ver CPF, RG e documentos do colaborador. Fale com o administrador." }, { status: 403 }) };
   return { ok: true, entidade, empresaId: u.empresaId, usuarioId: u.id, papel: u.role ?? undefined, semCpf, permitido: (m, a) => pode(permissoes, m, a, u.role) };
 }
 

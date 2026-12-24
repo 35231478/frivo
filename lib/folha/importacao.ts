@@ -26,7 +26,7 @@ export const COLUNAS = [
   { chave: "adicional_valor", titulo: "adicional_valor", obrig: false, ajuda: "Ou valor fixo em R$ (tem prioridade sobre o %)", exemplo: "" },
   { chave: "horas_extras_valor", titulo: "horas_extras_valor", obrig: false, ajuda: "Estimativa mensal em R$", exemplo: "250,00" },
   { chave: "vale_transporte", titulo: "vale_transporte", obrig: false, ajuda: "Custo mensal do VT em R$", exemplo: "220,00" },
-  { chave: "desconta_vt", titulo: "desconta_vt", obrig: false, ajuda: "Sim/Não — desconto de até 6% do empregado (CLT). Padrão: Sim", exemplo: "Sim" },
+  { chave: "desconta_vt", titulo: "desconta_vt", obrig: false, ajuda: "Sim/Não: desconto de até 6% do empregado (CLT). Padrão: Sim", exemplo: "Sim" },
   { chave: "vale_alimentacao", titulo: "vale_alimentacao", obrig: false, ajuda: "VA/VR mensal em R$", exemplo: "600,00" },
   { chave: "plano_saude", titulo: "plano_saude", obrig: false, ajuda: "Custo mensal da empresa em R$", exemplo: "350,00" },
   { chave: "outros_beneficios", titulo: "outros_beneficios", obrig: false, ajuda: "R$ por mês", exemplo: "" },

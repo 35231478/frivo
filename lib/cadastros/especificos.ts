@@ -876,7 +876,7 @@ type LinhaMaterialEquip = Parameters<typeof montarMaterialEquipamento>[0][number
 
 /* ───────────────────────── Kits de produtos (E3.2) ───────────────────────── */
 const msgKit = (k: { nome: string; ativo: boolean }) =>
-  `Já existe o kit “${k.nome}”${k.ativo ? "" : " (inativo — reative-o em vez de cadastrar de novo)"}.`;
+  `Já existe o kit “${k.nome}”${k.ativo ? "" : " (inativo: reative em vez de cadastrar de novo)"}.`;
 
 /**
  * Kit: nome único na empresa; itens = produtos da empresa (novo precisa estar ativo; o que o kit já tinha fica).
@@ -948,7 +948,7 @@ async function contaBancariaComNome(empresaId: string, nome: string, exceto?: st
   });
 }
 const msgContaBancaria = (c: { nome: string; ativo: boolean }) =>
-  `Já existe a conta “${c.nome}”${c.ativo ? "" : " (inativa — reative-a em vez de cadastrar de novo)"}.`;
+  `Já existe a conta “${c.nome}”${c.ativo ? "" : " (inativa: reative em vez de cadastrar de novo)"}.`;
 
 /**
  * O que vai para o banco: o nome do banco sai da lista pelo código (sem código, fica o texto que veio); a data do

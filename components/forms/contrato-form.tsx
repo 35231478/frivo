@@ -949,7 +949,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           />
           <ToggleSwitch
             label="Aprovar sem esperar o cliente"
-            dica="Ligada: a medição do contrato já nasce aprovada (a conta a receber sai na hora). Desligada: a medição vai por e-mail para o cliente aprovar pelo link, e a rotina espera."
+            dica="Ligada: a medição do contrato é criada aprovada e a conta a receber sai na hora. Desligada: a medição vai por e-mail para o cliente aprovar pelo link, e a rotina espera."
             checked={aprovacaoAutomaticaVal}
             onChange={(v) => setValue("aprovacaoAutomatica", v, { shouldDirty: true })}
             disabled={!podeAutomatizar || !faturamentoAutomaticoVal}

@@ -15,7 +15,7 @@ describe("aba Cobrança do orçamento, vazia", () => {
   const frase = "Nenhuma cobrança gerada.";
   it("antes da aprovação segue a chave da empresa; aprovado manda faturar", () => {
     for (const s of ["RASCUNHO", "ENVIADO"]) {
-      expect(semCobranca(comum(s), ligado)).toEqual({ frase, texto: "A conta a receber nasce na aprovação do orçamento." });
+      expect(semCobranca(comum(s), ligado)).toEqual({ frase, texto: "A conta a receber é criada na aprovação do orçamento." });
       expect(semCobranca(comum(s), { ...ligado, geraCobranca: false })).toEqual({ frase, texto: "Depois da aprovação, fature o orçamento para criar a conta a receber." });
     }
     // Quem não vê o Financeiro não lê "nenhuma cobrança" numa venda que pode ter
@@ -32,7 +32,7 @@ describe("aba Cobrança do orçamento, vazia", () => {
 
   it("aba OS: a mesma regra", () => {
     const os = "Nenhuma OS gerada.";
-    expect(semOs(comum("ENVIADO"), { geraOs: true })).toEqual({ frase: os, texto: "A OS nasce na aprovação do orçamento." });
+    expect(semOs(comum("ENVIADO"), { geraOs: true })).toEqual({ frase: os, texto: "A OS é criada na aprovação do orçamento." });
     expect(semOs(comum("ENVIADO"), { geraOs: false })).toEqual({ frase: os, texto: "Depois da aprovação, use Gerar OS." });
     expect(semOs(comum("CANCELADO"), { geraOs: true })).toEqual({ frase: os });
     expect(semOs({ tipo: "PROPOSTA_CONTRATO", status: "ENVIADO" }, { geraOs: true })).toEqual({ frase: os, texto: "As OS saem do contrato." });

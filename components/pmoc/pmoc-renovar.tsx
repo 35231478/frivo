@@ -95,7 +95,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
         <div className="space-y-4" data-modal-renovar>
           <p className="text-sm text-ink-muted">
             <span>Cria o plano da próxima vigência, já com o cronograma. </span>
-            <span>Ele nasce em rascunho: nenhuma OS é gerada até publicar.</span>
+            <span>Ele fica em rascunho: nenhuma OS é gerada até publicar.</span>
           </p>
           {!previa && !erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
           {previa && (

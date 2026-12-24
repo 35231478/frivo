@@ -31,5 +31,5 @@ export const caixaLinha = <T extends string | null | undefined>(v: T): T =>
 
 /** Campo Zod de nome próprio obrigatório (para os cadastros do registro). */
 export const nomeProprioZod = (opts: { min?: number; max?: number; msg?: string } = {}) =>
-  z.string().trim().min(opts.min ?? 1, opts.msg ?? "Nome é obrigatório.").max(opts.max ?? 200)
+  z.string().trim().min(opts.min ?? 1, opts.msg ?? "Informe o nome.").max(opts.max ?? 200)
     .transform((v) => padronizarNome(v));

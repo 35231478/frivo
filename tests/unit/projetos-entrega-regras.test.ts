@@ -139,7 +139,7 @@ describe("as linhas do contrato viram equipamentos sugeridos", () => {
       { tipoEquipamentoId: "t1", marca: "Marca (fictícia)", modelo: "" },
     ]);
     expect(ok).toHaveLength(1);
-    expect(campos).toEqual({ "linha:1.tipoEquipamentoId": "Escolha o tipo.", "linha:1.marca": "Marca é obrigatória", "linha:2.modelo": "Modelo é obrigatório" });
+    expect(campos).toEqual({ "linha:1.tipoEquipamentoId": "Escolha o tipo.", "linha:1.marca": "Informe a marca", "linha:2.modelo": "Informe o modelo" });
   });
 });
 

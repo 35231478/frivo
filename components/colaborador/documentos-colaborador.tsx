@@ -328,8 +328,8 @@ export function DocumentosColaborador({
         <Modal aberto onFechar={() => setVerContrato(false)} titulo="Contrato assinado" tamanho="lg">
           <p className="text-sm text-ink-muted mb-3">
             Assinado em {formatarData(contratoAssinado.assinadoEm)}
-            {contratoAssinado.assinadoPor ? ` por ${contratoAssinado.assinadoPor}` : ""}. É o texto congelado no
-            momento da assinatura — mudar o modelo depois não altera este.
+            {contratoAssinado.assinadoPor ? ` por ${contratoAssinado.assinadoPor}` : ""}. O texto é o do
+            momento da assinatura: mudar o modelo depois não altera este.
           </p>
           <pre className="whitespace-pre-wrap text-sm text-ink bg-surface-alt border border-surface-border rounded-lg p-4 max-h-[60vh] overflow-y-auto font-sans">
             {contratoAssinado.texto}

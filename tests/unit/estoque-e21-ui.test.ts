@@ -215,7 +215,7 @@ describe("preço de venda na linha", () => {
     await clicar($(`${linha} [data-modo="margem"]`));
     await digitar($(`${linha} input[name="margem"]`), "30");
     expect([txt(`${linha} [data-preco]`), txt(`${linha} [data-margem]`), txt(`${linha} [data-markup]`)]).toEqual(["R$ 985,57", "30,0%", "42,9%"]);
-    expect(txt(`${linha} [data-situacao-preco]`)).toBe("Novo preço — vai para o produto ao confirmar e lançar");
+    expect(txt(`${linha} [data-situacao-preco]`)).toBe("Novo preço: vai para o produto ao confirmar e lançar");
     expect($("[data-salvar-preco]")).toBeNull();
     respostas["/api/compras/notas/n1/conciliacao"] = { status: 200, corpo: { faltam: 1 } };
     await clicar(botao("Salvar rascunho"));
@@ -233,7 +233,7 @@ describe("preço de venda na linha", () => {
     await digitar($('[data-preco-item="1"] input[name="margem"]'), "100");
     expect(txt('[data-preco-item="1"] [role="alert"]')).toBe("A margem sobre a venda precisa ser menor que 100%.");
     await clicar(botao("Salvar rascunho"));
-    expect(txt('p[role="alert"].font-medium')).toBe("Item 1: preço de venda inválido — corrija ou mantenha o preço atual.");
+    expect(txt('p[role="alert"].font-medium')).toBe("Item 1: preço de venda inválido. Corrija ou mantenha o preço atual.");
     expect(ultima("/api/compras/notas")).toBeUndefined();
     act(() => root.unmount()); caixa.remove();
     await central({ podePrecificar: false });
@@ -275,7 +275,7 @@ describe("preço de venda na linha", () => {
     await digitar($('[data-fator-item="3"]'), "0,5");
     await digitar(nome, "Tubo de cobre 1/4");
     expect(valor('[data-fator-item="3"]')).toBe("0,5"); // o fator ficou
-    expect(txt('[data-preco-item="3"] [data-situacao-preco]')).toBe("Produto novo — sem preço ainda");
+    expect(txt('[data-preco-item="3"] [data-situacao-preco]')).toBe("Produto novo, sem preço");
     await digitar($('[data-preco-item="3"] input[name="preco"]'), "39,90");
     await digitar(nome, "");
     await clicar(botao("Salvar rascunho"));

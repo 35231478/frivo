@@ -110,7 +110,7 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
   }).catch((e: { code?: string }) => { throw e?.code === "P2025" ? new ErroRefEmpresa("Produto: opção inválida. Escolha de novo.") : e; });
   const saldoAtual = Number(atual.saldo);
   const { tipo, origem, delta } = calcularMovimento(m.operacao, saldoAtual, m.valor);
-  if (m.operacao === "AJUSTE" && delta === 0) throw new ErroEstoque("O saldo já é esse — não há o que ajustar.");
+  if (m.operacao === "AJUSTE" && delta === 0) throw new ErroEstoque("O saldo já é esse. Informe outra quantidade.");
   // Sem saldo, não há o que valorizar: a próxima entrada com custo já recomeça o custo médio
   if (m.operacao === "CUSTO_MEDIO" && !(saldoAtual > 0)) throw new ErroEstoque("Sem saldo, o custo médio recomeça na próxima entrada com custo.");
   if (m.conferirRepetida && (m.operacao === "ENTRADA" || m.operacao === "SAIDA")) {

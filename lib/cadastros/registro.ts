@@ -299,7 +299,7 @@ const vazio = (v: unknown) => v === undefined || v === null || (typeof v === "st
 
 /** Texto opcional: "" vira null (limpa o campo). */
 const textoOpcional = (max = 2000) => z.preprocess((v) => (vazio(v) ? null : v), z.string().trim().max(max).nullable());
-const nome = z.string().trim().min(1, "Nome é obrigatório.").max(200);
+const nome = z.string().trim().min(1, "Informe o nome.").max(200);
 
 /** Número opcional: "" vira null (não informado), aceita "12,5" e "1.234,56"; nunca erro 500. Sem `max`, vale o da menor coluna (Int4 ou Decimal 10,2; caçada PC5-8). */
 const MAX_INTEIRO = 2_147_483_647;
@@ -438,10 +438,10 @@ export const CAMPOS_NFSE_SERVICO: CampoCadastro[] = [
   { key: "aliquotaISS", label: "Alíquota de ISS (%)", tipo: "numero", placeholder: "Ex: 5,00", grupo: GRUPO_NFSE, permissao: FISCAL,
     ajuda: "Em branco, a nota usa a alíquota de ISS da empresa." },
   { key: "issRetido", label: "ISS retido pelo tomador", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
-    opcoes: [{ value: "false", label: "Não" }, { value: "true", label: "Sim — o tomador retém e recolhe o ISS" }] },
+    opcoes: [{ value: "false", label: "Não" }, { value: "true", label: "Sim: o tomador retém e recolhe o ISS" }] },
   // 17/12, item 2: exceção da LC 116, art. 3º (padrão: ISS devido no município do prestador)
   { key: "issDevidoNoLocal", label: "ISS devido no local da prestação", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
-    opcoes: [{ value: "false", label: "Não — no município do prestador (regra geral)" }, { value: "true", label: "Sim — exceção da LC 116, art. 3º" }] },
+    opcoes: [{ value: "false", label: "Não: no município do prestador (regra geral)" }, { value: "true", label: "Sim: exceção da LC 116, art. 3º" }] },
   // Reforma tributária (NT 009): vazio = o padrão da empresa, em Dados fiscais
   { key: "ibscbsClassTrib", label: "Classificação tributária do IBS/CBS", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
     opcoes: [{ value: "", label: "Padrão da empresa" }, ...CCLASSTRIB_NFSE.map((c) => ({ value: c.codigo, label: rotuloClassTrib(c.codigo) }))] },
@@ -466,7 +466,7 @@ export const RETENCOES_FEDERAIS_SERVICO = [
 ] as const;
 export const CAMPOS_RETENCAO_SERVICO: CampoCadastro[] = RETENCOES_FEDERAIS_SERVICO.flatMap((r) => [
   { key: r.reter, label: `Reter ${r.rotulo}`, tipo: "select" as const, grupo: GRUPO_NFSE, permissao: FISCAL,
-    opcoes: [{ value: "false", label: "Não" }, { value: "true", label: `Sim — o tomador retém o ${r.rotulo}` }] },
+    opcoes: [{ value: "false", label: "Não" }, { value: "true", label: `Sim: o tomador retém o ${r.rotulo}` }] },
   { key: r.aliquota, label: `Alíquota ${r.rotulo} (%)`, tipo: "numero" as const, placeholder: `Ex: ${r.exemplo}`, grupo: GRUPO_NFSE, permissao: FISCAL },
 ]);
 
@@ -544,7 +544,7 @@ const PERMISSOES_FISCAL: Record<AcaoCadastro, Requisito> = {
 const cfopSaida = z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "") : v),
   z.string({ required_error: "Informe o CFOP." }).refine(cfopSaidaValido, "CFOP de saída: 4 dígitos, começando por 5, 6 ou 7."));
 const cstPisCofins = (rotulo: string) => z.preprocess((v) => (vazio(v) ? undefined : v),
-  z.string().refine((c) => CODIGOS_CST_PIS_COFINS.includes(c), `CST do ${rotulo} inválido.`));
+  z.string().refine((c) => CODIGOS_CST_PIS_COFINS.includes(c), `CST do ${rotulo} inválido. Confira o código.`));
 
 const UNIDADES_SERVICO = [
   { value: "un", label: "Unidade (un)" }, { value: "hora", label: "Hora (h)" },
@@ -1258,7 +1258,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       {
         // R5: a OS concluída com este tipo vira "Orçamento a fazer" para quem faz orçamento (lib/orcamentos/pendencia)
         key: "pedirOrcamento", label: "Ao concluir, pedir orçamento", tipo: "booleano",
-        ajuda: "Sim: ao concluir a OS, nasce o aviso “Orçamento a fazer” para quem faz orçamento (sino, Pendências e e-mail), como na vistoria e na visita técnica. Não: a OS conclui sem pedir orçamento; o técnico ainda pode marcar “Precisa de orçamento” no app.",
+        ajuda: "Sim: concluir a OS avisa quem faz orçamento, no sino, nas Pendências e por e-mail. Não: conclui sem aviso, e o técnico ainda pode marcar “Precisa de orçamento” no app.",
       },
       // Leva de campo 05/12 (T2, item 13): o que o app do técnico mostra neste tipo (lib/os/perfil-tipo-os.ts). O grupo
       // tem seção própria (components/cadastros/telas/tipos-os.tsx): no tipo novo, sugere pelo nome
@@ -1414,7 +1414,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     campos: [
       { key: "nome", label: "Motivo", obrigatorio: true, placeholder: "Ex: Falta de peça, Cliente ausente" },
       { key: "tipo", label: "Tipo", tipo: "select", obrigatorio: true, opcoes: [{ value: "IMPEDIMENTO", label: "Impedimento (avisa o escritório)" }, { value: "INTERVALO", label: "Intervalo (almoço, pausa)" }],
-        ajuda: "Impedimento avisa o escritório (sino e push) e permite encerrar a visita como “Não concluída — precisa voltar”. Intervalo só para o relógio." },
+        ajuda: "Impedimento avisa o escritório e permite encerrar a visita sem concluir. Intervalo só para o relógio." },
       { key: "pedeTexto", label: "O técnico escreve o motivo", tipo: "booleano", ajuda: "Para o “Outro”: o técnico precisa escrever o que aconteceu." },
       { key: "ordem", label: "Ordem na lista", tipo: "inteiro", placeholder: "1" },
     ],

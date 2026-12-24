@@ -259,7 +259,7 @@ describe("Despesas de campo: filtros, contexto e sinais", () => {
   it("sem dados de pagamento: a linha avisa que a conta nasce incompleta; sem foto, o Cupom fica desligado", async () => {
     lista = [D({ contexto: ctx({ semDadosPagamento: true, destino: "Sem dados de pagamento", temFoto: false }) })];
     await abrirDespesas();
-    expect(texto($("[data-sem-dados-pagamento]"))).toBe("Sem dados de pagamento: a conta nasce incompleta.");
+    expect(texto($("[data-sem-dados-pagamento]"))).toBe("Sem dados de pagamento: a conta fica incompleta.");
     expect($<HTMLButtonElement>("[data-ver-cupom]")!.disabled).toBe(true);
   });
 });
@@ -359,7 +359,7 @@ describe("Despesas de campo: a prévia na aprovação e antecipar", () => {
     await abrirDespesas();
     await clicar("[data-aprovar]");
     expect(texto($("[data-previa-reembolso] p"))).toBe("Na aprovação: reembolso em 29/11/2026.");
-    expect(texto($("[data-previa-destino]"))).toBe("Sem dados de pagamento: a conta nasce incompleta (cadastre o PIX ou a conta na ficha do colaborador).");
+    expect(texto($("[data-previa-destino]"))).toBe("Sem dados de pagamento: a conta fica incompleta (cadastre o PIX ou a conta na ficha do colaborador).");
     await escolher("[data-categoria-financeira]", "cfV");
     await clicar("[data-confirmar-aprovar]");
     expect(posts("/aprovar")[0].corpo).toEqual({ categoriaId: "cfV" });
@@ -440,10 +440,10 @@ describe("Despesas de campo: aprovar a paga pela empresa escolhe a conta ou o ca
     expect(conta.value).toBe("cbCartao");
     expect([...conta.querySelectorAll("optgroup")].map((g) => g.label)).toEqual(["Caixa", "Contas bancárias", "Cartões de crédito"]);
     expect($<HTMLSelectElement>("[data-centro-custo]")!.value).toBe("cc1");
-    expect(texto($("[data-previa-empresa]"))).toBe("Nasce a conta a pagar já paga no cartão Visa final 1234, em 28/11/2026: entra na fatura do cartão, com o comprovante. O custo da OS-R1 e a conta são o mesmo registro.");
+    expect(texto($("[data-previa-empresa]"))).toBe("A conta a pagar é criada como paga no cartão Visa final 1234, em 28/11/2026: entra na fatura do cartão, com o comprovante. O custo da OS-R1 e a conta são o mesmo registro.");
     await clicar("[data-confirmar-aprovar]");
     expect(posts("/aprovar")).toEqual([{ url: "/api/despesas-campo/d1/aprovar", metodo: "POST", corpo: { contaBancariaId: "cbCartao", categoriaId: "cfC", centroCustoId: "cc1" } }]);
-    expect(avisos.toast).toHaveBeenCalledWith("Aprovada. A conta a pagar já paga nasceu em Visa final 1234.");
+    expect(avisos.toast).toHaveBeenCalledWith("Aprovada. A conta a pagar foi criada como paga em Visa final 1234.");
   });
 
   it("sem conta sugerida: Aprovar fica desligado até escolher; trocar para o caixa muda a prévia; sem centro vai null", async () => {
@@ -456,7 +456,7 @@ describe("Despesas de campo: aprovar a paga pela empresa escolhe a conta ou o ca
     expect(texto($("[data-previa-empresa]"))).toMatch(/^Escolha a conta ou o cartão que pagou\./);
     await escolher("[data-conta-que-pagou]", "cbCaixa");
     expect(botao().disabled).toBe(false);
-    expect(texto($("[data-previa-empresa]"))).toMatch(/^Nasce a conta a pagar já paga em Caixa da loja, em 28\/11\/2026, com o comprovante\./);
+    expect(texto($("[data-previa-empresa]"))).toMatch(/^A conta a pagar é criada como paga em Caixa da loja, em 28\/11\/2026, com o comprovante\./);
     await clicar(botao());
     expect(posts("/aprovar")[0].corpo).toEqual({ contaBancariaId: "cbCaixa", categoriaId: "cfC", centroCustoId: null });
   });

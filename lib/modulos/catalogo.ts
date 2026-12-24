@@ -83,7 +83,7 @@ const NUCLEO: ModuloCatalogo[] = [
   },
   {
     id: "clientes", nome: "Clientes", icone: "Users", categoria: "operacao", nucleo: true,
-    descricao: "A carteira de clientes, locais e contatos — tudo no sistema se pendura nela.",
+    descricao: "A carteira de clientes, locais e contatos, base dos outros módulos.",
     rotas: ["/clientes", "/localizacoes", "/arts"], permissoes: [["clientes"]],
   },
   {
@@ -111,7 +111,7 @@ const NUCLEO: ModuloCatalogo[] = [
   },
   {
     id: "configuracoes", nome: "Configurações", icone: "Settings", categoria: "operacao", nucleo: true,
-    descricao: "Os ajustes da empresa — inclusive o que liga e desliga os outros módulos.",
+    descricao: "Os ajustes da empresa e os módulos ligados.",
     rotas: ["/configuracoes"], permissoes: [["configuracoes"]],
   },
 ];
@@ -201,7 +201,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "financeiro", nome: "Financeiro", icone: "Wallet", categoria: "financeiro", gateAtivo: true,
     descricao: "Contas a receber e a pagar, medições, fluxo de caixa e tesouraria.",
-    aoDesligar: "Concluir a OS, aprovar o relatório e lançar a NF de compra continuam; só não nasce conta a pagar nem a receber.",
+    aoDesligar: "Concluir a OS, aprovar o relatório e lançar a NF de compra continuam; só não geram conta a pagar nem a receber.",
     // Desligado: OS, relatório, nota de compra, fechamento do Desempenho, contrato e obra seguem —
     // a parte do dinheiro deles simplesmente não acontece (if no servidor, nunca 403). Ver docs.
     rotas: ["/financeiro", "/api/contas-receber", "/api/contas-pagar", "/api/medicoes", "/api/faturamento-contratos", "/api/despesas-campo"],

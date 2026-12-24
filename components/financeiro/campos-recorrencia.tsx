@@ -18,7 +18,7 @@ import {
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const AJUDA_REPETICAO = "A repetição fica dentro da própria conta: ligando aqui, o sistema abre uma conta a pagar por mês (ou no intervalo escolhido), cada uma independente. Pagar, ajustar ou cancelar uma não mexe nas outras, e o ajuste de uma conta já aberta pergunta se vale só para ela ou daqui para a frente.";
-const AJUDA_PREVIA = `São as contas que vão nascer com esta regra, todas de uma vez. A repetição sempre termina: até ${MAX_OCORRENCIAS} ocorrências.`;
+const AJUDA_PREVIA = `As contas criadas por esta regra, todas de uma vez. A repetição sempre termina: até ${MAX_OCORRENCIAS} ocorrências.`;
 
 /** Ordinais do "Cobrar sempre no": 1º dia do mês … 31º dia do mês */
 const DIAS = Array.from({ length: MAX_DIA - MIN_DIA + 1 }, (_, i) => i + MIN_DIA);
@@ -122,7 +122,7 @@ export function CamposRecorrencia({ valor: f, onChange, anoBase, descricao, valo
         <input type="checkbox" className="mt-0.5" checked={f.valorEstimado} onChange={(e) => upd("valorEstimado", e.target.checked)} />
         <span className="min-w-0">
           Valor a confirmar (estimado)
-          <span className="block text-xs text-ink-muted">Para energia, água e cartão: a conta nasce com o valor previsto e o ajuste vem com o boleto.</span>
+          <span className="block text-xs text-ink-muted">Para energia, água e cartão: a conta é criada com o valor previsto e o ajuste vem com o boleto.</span>
         </span>
       </label>
 
