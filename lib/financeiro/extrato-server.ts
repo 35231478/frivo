@@ -221,13 +221,16 @@ async function faturasPrevistas(empresaId: string, agora: Date, db: Db): Promise
   return lista;
 }
 
+/** A despesa em aberto ou já paga */
+const ehDespesa = (l: { origem: string }) => l.origem === "PAGAR" || l.origem === "PAGAMENTO";
+
 /**
- * O "2/3" das linhas de despesa do extrato: a parcela e a duplicata pelo número gravado; a ocorrência da repetição pelo
- * mesmo cálculo da lista do contas a pagar (numerosDaRepeticao: o número gravado ou, nas contas de antes do P4, a
+ * O "2/3" das linhas de despesa do extrato, em aberto ou paga: a parcela e a duplicata pelo número gravado; a ocorrência da
+ * repetição pelo mesmo cálculo da lista do contas a pagar (numerosDaRepeticao: o número gravado ou, nas contas de antes do P4, a
  * posição pela competência). Uma leitura só, das contas que estão nas linhas.
  */
 async function numerarDespesas(empresaId: string, linhas: { origem: string; contaId: string; parcela?: string | null }[], db: Db) {
-  const ids = [...new Set(linhas.filter((l) => l.origem === "PAGAR" && !l.parcela && l.contaId).map((l) => l.contaId))];
+  const ids = [...new Set(linhas.filter((l) => ehDespesa(l) && !l.parcela && l.contaId).map((l) => l.contaId))];
   if (!ids.length) return;
   const contas = await emLotesDeIds(ids, (lote) => db.contaPagar.findMany({
     where: { id: { in: lote }, empresaId }, select: { id: true, parcelaNumero: true, parcelaTotal: true, recorrenciaId: true },
@@ -237,5 +240,5 @@ async function numerarDespesas(empresaId: string, linhas: { origem: string; cont
     parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal,
     recorrenciaNumero: repeticao.get(c.id)?.numero ?? null, recorrenciaTotal: repeticao.get(c.id)?.total ?? null,
   })]));
-  for (const l of linhas) if (l.origem === "PAGAR" && !l.parcela && porId.get(l.contaId)) l.parcela = porId.get(l.contaId);
+  for (const l of linhas) if (ehDespesa(l) && !l.parcela && porId.get(l.contaId)) l.parcela = porId.get(l.contaId);
 }
