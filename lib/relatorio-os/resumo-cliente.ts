@@ -128,6 +128,10 @@ function ondeDaLinha(l: LinhaResumo, m: Montagem): string {
   return [salaENome(l.sala, limpo(m.nomes[l.id]), m.comNome(l.id)), m.variosSetores ? limpo(l.setor) : null].filter(Boolean).join(", ");
 }
 
+/** O equipamento pelo nome e pelo local, sem tipo nem BTU: "Chiller 2, Central de água gelada" */
+export const ondeNoResumo = (b: Pick<EquipamentoDoResumo, "titulo" | "descricao" | "local">) =>
+  distintos([nomeProprio(b), b.local.principal, b.local.complemento]).join(", ") || "Equipamento";
+
 /** O que o técnico encontrou, como ele escreveu ("compressor não liga; dreno entupido") */
 const achado = (l: LinhaResumo) => cortar(l.encontrado.map(semPonto).filter(Boolean).map(minuscula).join("; "), MAX_DETALHE);
 
@@ -197,6 +201,9 @@ function linhaDosNaoAtendidos(e: EntradaResumoCliente, m: Montagem): string | nu
   const resto = ns.length - nomeados.length;
   return `${plural(ns.length, "equipamento não atendido", "equipamentos não atendidos")}: ${listaNatural([...nomeados, ...(resto > 0 ? [`mais ${resto}`] : [])])}.`;
 }
+
+/** Só a frase dos não atendidos (null = todos atendidos) */
+export const textoDosNaoAtendidos = (e: EntradaResumoCliente) => linhaDosNaoAtendidos(e, montar(e));
 
 /** "Recomendação: troca do compressor (Coordenacao); troca do filtro (Sala 102 e Sala 104)." Só o que foi registrado */
 function linhaDaRecomendacao(m: Montagem): string | null {

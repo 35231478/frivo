@@ -26,6 +26,7 @@ import { resolverFotosAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO, type LinhaFo
 import { notaDoAceite } from "@/lib/os/aceite";
 import { LABELS_STATUS_OS , comparaNatural } from "@/lib/utils";
 import { resumoDoTecnico, resumoParaRelatorio } from "@/lib/os/resumo-final";
+import { comoNoResumo } from "@/lib/os/resumo-desatualizado-server";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo, marcaPadronizada } from "@/lib/equipamento-descricao";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
@@ -807,6 +808,7 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string, o
   // Por referência, nenhum arquivo é lido (nem do armazenamento): a página busca cada foto pela rota do link
   if (os) await comLocalDaEpoca(empresaId, os.atividades, os);
   if (os) await Promise.all([marcarAudios(os.atividades), carga === "conteudo" ? resolverFotosServico(os.atividades) : null]);
+  if (os) os.atividades = await comoNoResumo(os.atividades); // resumo desatualizado: o relatório espera o escritório
   return (os ? { ...os, pmoc: pmocDaOs(os) } : null) as unknown as OsParaRelatorio | null;
 }
 
