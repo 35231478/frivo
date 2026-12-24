@@ -30,7 +30,10 @@ export interface RetratoOrcamento {
   servicos: LinhaRetrato[]; produtos: LinhaRetrato[];
   descontoServicos: number; tipoDescontoServicos: "VALOR" | "PERCENTUAL";
   descontoProdutos: number; tipoDescontoProdutos: "VALOR" | "PERCENTUAL";
+  /** O frete e as outras despesas. Ausente nas versões guardadas antes: restaurar mantém as do orçamento */
+  despesas?: DespesaRetrato[];
 }
+export interface DespesaRetrato { descricao: string; quantidade: number; valorUnitario: number; valorTotal: number; observacao: string | null; ordem: number; frete: boolean }
 
 export const round2 = arredondar;
 
