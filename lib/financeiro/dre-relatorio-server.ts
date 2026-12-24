@@ -5,7 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { anoBR } from "@/lib/fuso";
 import { um, type ParamsUrl } from "@/lib/listagem";
-import { montarDreColunas, type BaseDre, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
+import { montarDreColunas, rotuloDaLinhaDre, type BaseDre, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
 import { lerAnoDre, movimentosDoAno } from "@/lib/financeiro/dre-server";
 import {
   colunaDoDia, colunasDoAno, filtrarMovimentosDre, filtrosDreDaUrl, movimentosDaCelula, opcoesDaDre, ordensDreDaUrl, periodicidadeDaUrl, porDaUrl,
@@ -104,7 +104,7 @@ export async function lancamentosDaCelulaDre(
   const coluna = celula.periodo === "total" ? null : colunas.findIndex((c) => c.de === celula.periodo);
   if (coluna === -1) return null;
   const dre = montarDreColunas({ colunas: 1, movimentos: f.filtrados, categorias: f.categorias, itens: f.itens, coluna: () => 0 });
-  const titulo = rotuloDaLinha(dre.linhas, celula.linha);
+  const titulo = rotuloDaLinhaDre(dre.linhas, celula.linha);
   if (!titulo) return null;
   const movimentos = movimentosDaCelula(f.filtrados, f.categorias, { linha: celula.linha, coluna, ano, periodicidade, itens: f.itens });
   const { linhas, total } = montarLancamentosDoValor(movimentos, { categorias: f.categorias, centros: f.centros });
@@ -114,19 +114,6 @@ export async function lancamentosDaCelulaDre(
     filtros: filtrosDaDreEmTexto(base, f.params, opcoesDaDre(f.movimentos, f.categorias, f.centros, f.itens, f.params)).slice(1),
     links: linksDaCelula(base, f.params, dias),
   };
-}
-
-function rotuloDaLinha(linhas: LinhaEstruturaDre[], id: string): string | null {
-  for (const l of linhas) {
-    if (l.tipo === "resultado") { if (l.id === id) return l.rotulo; continue; }
-    if (l.secao.id === id) return l.secao.rotulo;
-    for (const g of l.secao.grupos) {
-      if (g.id === id) return g.rotulo;
-      const c = g.categorias.find((x) => x.id === id);
-      if (c) return `${g.rotulo} › ${c.rotulo}`;
-    }
-  }
-  return null;
 }
 
 /** Por baixa, o Extrato do período; nas outras datas, a Relação de contas do mês */

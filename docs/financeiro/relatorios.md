@@ -268,7 +268,9 @@ histórico do print da lista é de demonstração.
   - Análise de recebimentos e Análise de pagamentos são dois relatórios na lista, com categoria, centro de custo,
     pílulas e o período pela baixa, pelo vencimento ou pela competência.
   - Posição de contas: as mesmas pílulas e o valor bruto ou líquido (o líquido já sem a tarifa).
-  - DRE por centro de custo com as pílulas da DRE; a Visão de caixa por centro de custo é a mesma tela com `regime=caixa`.
+  - DRE por centro de custo com as pílulas da DRE; a Visão de caixa por centro de custo é a mesma tela com `regime=caixa`. Cada valor
+    abre os lançamentos que o formam (`/api/financeiro/relatorios/dre-centro-custo/lancamentos`), como na DRE; a soma da
+    lista é o valor.
   - Relação de vendas com a nota, a negociação e os valores; compras com valor unitário, bruto, desconto e frete.
   - Giro de estoque e Curva ABC são dois relatórios.
 - **O que cada pessoa vê:** só os lados que ela pode abrir, sem a folha para quem não tem a permissão, e o custo de

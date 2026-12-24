@@ -356,3 +356,17 @@ export function hrefDre(base: BaseDre, ano: number, centro?: string | null): str
   if (centro) q.set("centro", centro);
   return `${base === "competencia" ? "/financeiro/relatorios/dre" : "/financeiro/relatorios/visao-de-caixa"}?${q.toString()}`;
 }
+
+/** O nome da linha pelo id ("Custos", "4.02 Custos dos serviços › Materiais"); null = a linha não está no relatório */
+export function rotuloDaLinhaDre(linhas: LinhaEstruturaDre[], id: string): string | null {
+  for (const l of linhas) {
+    if (l.tipo === "resultado") { if (l.id === id) return l.rotulo; continue; }
+    if (l.secao.id === id) return l.secao.rotulo;
+    for (const g of l.secao.grupos) {
+      if (g.id === id) return g.rotulo;
+      const c = g.categorias.find((x) => x.id === id);
+      if (c) return `${g.rotulo} › ${c.rotulo}`;
+    }
+  }
+  return null;
+}
