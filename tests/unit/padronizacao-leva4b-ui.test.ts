@@ -641,10 +641,10 @@ describe("Modelos de checklist de veículo: aba Inativos e Reativar", () => {
 describe("lista de veículos", () => {
   const v = (id: string, extra: object = {}) => ({
     id, placa: `FRV${id}`, marca: "Fiat", modelo: "Fiorino", ano: "2022", anoModelo: "2023", combustivel: "Flex", cor: "Branco", tipo: "CARRO", tipoLabel: "Carro",
-    status: "ATIVO", km: 1000, foto: null, responsavel: "João", equipe: { nome: "Alfa", cor: "#0EA5E9" }, documento: null, revisao: null, checklistHoje: null, ...extra,
+    status: "ATIVO", km: 1000, foto: null, responsavel: "João", equipe: { nome: "Alfa", cor: "#0EA5E9" }, documento: null, revisao: null, avarias: [], ...extra,
   });
   const FILTROS = { q: "", tipos: [], status: "todos", aviso: "", ordem: "placa", dir: "asc", pagina: 1, porPagina: 50 };
-  const RESUMO = { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1 };
+  const RESUMO = { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1, avaria: 0 };
   async function abrir(permissoes: Permissoes) {
     const { VeiculosListaClient } = await import("@/app/(dashboard)/veiculos/veiculos-lista-client");
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
@@ -778,9 +778,9 @@ describe("visão de cartões: sem Inativar no cartão (como no Field, fica no to
       const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
       const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
       const veic = (id: string, extra: object = {}) => ({ id, placa: `FRV${id}`, marca: "Fiat", modelo: "Fiorino", ano: "2022", anoModelo: "2023", combustivel: "Flex", cor: "Branco", tipo: "CARRO", tipoLabel: "Carro",
-        status: "ATIVO", km: 1000, foto: null, responsavel: "João", equipe: null, documento: null, revisao: null, checklistHoje: null, ...extra });
+        status: "ATIVO", km: 1000, foto: null, responsavel: "João", equipe: null, documento: null, revisao: null, avarias: [], ...extra });
       const FV = { q: "", tipos: [], status: "todos", aviso: "", ordem: "placa", dir: "asc", pagina: 1, porPagina: 50 };
-      const RV = { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1 };
+      const RV = { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1, avaria: 0 };
       await montar(createElement(SelecaoMassaProvider, { entidade: "veiculos", idsPagina: ["1", "2"], total: 2, children: createElement(VeiculosListaClient, { itens: [veic("1"), veic("2", { status: "INATIVO" })] as any, total: 2, filtros: FV as any, tipos: [], resumo: RV }) }),
         V(["visualizar", "gerenciar", "excluir"]));
       expect($('[data-visao="cards"]')).toBeTruthy();

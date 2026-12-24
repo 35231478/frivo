@@ -47,6 +47,8 @@ import { AvisoOsMarcadas } from "@/components/veiculos/aviso-os-marcadas";
 import type { OsMarcada } from "@/lib/veiculos/os-marcadas-server";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
+import { AvariasDoVeiculo } from "@/components/veiculos/avarias-do-veiculo";
+import type { Avaria } from "@/lib/veiculos/avarias";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
 import { DICA_RESPONSAVEL_DO_VEICULO } from "@/lib/veiculos/responsavel-padrao";
 import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVencendo, tipoQuitavel, tipoTemDespesa } from "@/lib/veiculos/despesas";
@@ -92,7 +94,7 @@ function formatarPlaca(v: string): string {
 
 const ABAS_VEICULO: Aba[] = ["identificacao", "responsavel", "documentos", "manutencoes", "checklists", "historico"];
 
-export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {}, lancaManutencao = false, osMarcadas = [] }: {
+export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {}, lancaManutencao = false, osMarcadas = [], avarias = [] }: {
   initialData?: any;
   /** Os dias de aviso da empresa (Configurações; padrão 30): o destaque "vencendo" dos documentos */
   diasAviso?: number;
@@ -104,6 +106,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   lancaManutencao?: boolean;
   /** As OS por fazer que saem com o veículo: em manutenção ou inativo, o Status avisa */
   osMarcadas?: OsMarcada[];
+  /** Os itens do checklist com avaria em aberto */
+  avarias?: Avaria[];
   /** A aba que abre (`?aba=` da ficha: o sino leva a Documentos ou Checklists) */
   abaInicial?: string;
   ocorrencias?: { descricao: string; count: number }[];
@@ -168,6 +172,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   const [colaboradores, setColaboradores] = useState<Opt[]>([]);
   const [equipes, setEquipes] = useState<EquipeResumo[]>([]);
   const [manutencoes, setManutencoes] = useState<any[]>(initialData?.manutencoes ?? []);
+  const [manutencaoDaAvaria, setManutencaoDaAvaria] = useState<{ descricao: string } | null>(null);
 
   useEffect(() => {
     fetch(comManter("/api/tecnicos", [initialData?.responsavelId, ...(initialData?.documentos ?? []).map((d: any) => d.condutorId)])).then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
@@ -536,6 +541,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
             );
           })}
         </nav>
+        {/* Fora do fieldset: quem só consulta também abre a foto da avaria */}
+        {aba === "manutencoes" && <AvariasDoVeiculo avarias={avarias} manutencoes={manutencoes} podeRegistrar={!somenteLeitura} onRegistrar={(descricao) => setManutencaoDaAvaria({ descricao })} />}
 
         {/* Veículo quebrou: fora do fieldset, porque quem só vê o veículo também pode trocar o das visitas */}
         {isEditing && veiculoId && aba === "identificacao" && pode("ordens", "editar") && (
@@ -628,7 +635,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                 <FormField label="Próxima revisão — Data"><InputData value={form.proximaRevisaoData} onChange={(v) => upd("proximaRevisaoData", v)} /></FormField>
               </FormGrid>
             </FormSection>
-            {isEditing && <ManutencoesPanel contas={contasDespesa} lanca={lancaManutencao} veiculoId={veiculoId!} manutencoes={manutencoes} setManutencoes={setManutencoes} somenteLeitura={somenteLeitura}
+            {isEditing && <ManutencoesPanel pedida={manutencaoDaAvaria} contas={contasDespesa} lanca={lancaManutencao} veiculoId={veiculoId!} manutencoes={manutencoes} setManutencoes={setManutencoes} somenteLeitura={somenteLeitura}
               onRegistrada={(nova) => setForm((f) => ({ ...f, ...proximaRevisaoAposManutencao(f, nova) }))}
               onRevisao={(r) => setForm((f) => ({ ...f, ...r }))} />}
           </div>
@@ -698,9 +705,11 @@ async function erroDa(res: Response, reserva: string): Promise<string> {
   return fraseDoErro(await res.json().catch(() => null), reserva);
 }
 
-function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitura, contas, lanca, onRegistrada, onRevisao }: {
+function ManutencoesPanel({ pedida, veiculoId, manutencoes, setManutencoes, somenteLeitura, contas, lanca, onRegistrada, onRevisao }: {
   /** D-44: as contas a pagar das manutenções, por id, e se a pessoa pode lançar */
   contas: Record<string, ContaDaDespesa>; lanca: boolean;
+  /** O conserto de uma avaria: abre o registro com a descrição */
+  pedida?: { descricao: string } | null;
   veiculoId: string; manutencoes: any[]; setManutencoes: (m: any[]) => void; somenteLeitura?: boolean;
   /** A manutenção registrada com próxima data ou km: o formulário do veículo passa a mostrar o que o servidor gravou */
   onRegistrada: (m: { proximaKm: string; proximaData: string }) => void;
@@ -710,6 +719,15 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
   const [mostra, setMostra] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [m, setM] = useState(MANUTENCAO_NOVA);
+  const [editando, setEditando] = useState<string | null>(null);
+  const registroRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pedida) return;
+    setEditando(null);
+    setM({ ...MANUTENCAO_NOVA, tipo: "CORRETIVA", descricao: pedida.descricao, dataRealizacao: chaveHojeBR() });
+    setMostra(true);
+    requestAnimationFrame(() => registroRef.current?.scrollIntoView?.({ block: "center" }));
+  }, [pedida]);
   /** A conta da manutenção que ainda vale: a cancelada libera o botão de novo */
   const contaDa = (mn: any) => { const c = mn.contaPagarId ? contas[mn.contaPagarId] : undefined; return c && c.status !== "CANCELADO" ? c : null; };
 
@@ -738,7 +756,6 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
   }
 
   // auditoria 05/12, E8: corrigir uma manutenção já registrada (o mesmo formulário, PUT na rota)
-  const [editando, setEditando] = useState<string | null>(null);
   const dia = (v: unknown) => (v ? String(v).slice(0, 10) : "");
   function editar(mn: any) {
     setM({ tipo: mn.tipo, descricao: mn.descricao ?? "", quilometragem: mn.quilometragem?.toString() ?? "", custo: mn.custo != null ? String(Number(mn.custo)) : "",
@@ -822,7 +839,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
       )}
 
       {mostra ? (
-        <div className="border border-surface-border bg-surface-alt/60 rounded-lg p-4 space-y-3">
+        <div ref={registroRef} className="border border-surface-border bg-surface-alt/60 rounded-lg p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-semibold text-ink">{editando ? "Editar manutenção" : "Registrar manutenção"}</h4>
             <button type="button" onClick={() => setMostra(false)} className="text-ink-muted hover:text-ink"><X className="w-4 h-4" /></button>

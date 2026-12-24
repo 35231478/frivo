@@ -11,6 +11,7 @@ import {
 import { lerFiltros } from "@/lib/equipamento-listagem";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
+import { avariasEmAberto } from "@/lib/veiculos/avarias-server";
 import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
 import { veiculosPertoDaRevisao } from "@/lib/veiculos/revisao-aviso-server";
 import { LABELS_STATUS_VEICULO, TIPOS_VEICULO, lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
@@ -198,8 +199,8 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     }
     case "veiculos": {
       // Os mesmos avisos da lista: os dias da empresa e sem o documento já pago (D-43)
-      const [dias, quitados, perto] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId), veiculosPertoDaRevisao(empresaId)]);
-      const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp), {}, dias, sp.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, sp.q) : [], quitados, perto);
+      const [dias, quitados, perto, avarias] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), documentosQuitados(empresaId), veiculosPertoDaRevisao(empresaId), avariasEmAberto(empresaId)]);
+      const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp), {}, dias, sp.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, sp.q) : [], quitados, perto, avarias.map((a) => a.veiculoId));
       return pegar(prisma.veiculo.findMany({ where, select: { id: true }, take }), prisma.veiculo.count({ where }));
     }
     case "equipes": {
