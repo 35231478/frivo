@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, ChevronDown, Copy, Download, Eye, FileSpreadsheet, FileText, FileUp, Link2, Paperclip, Pencil, Printer, Trash2, Unlink, X } from "lucide-react";
+import { BarChart3, Check, ChevronDown, Copy, Download, Eye, FileSpreadsheet, FileText, FileUp, Link2, Paperclip, Pencil, Printer, Trash2, Unlink, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { DICA_COLUNA_RESUMO } from "@/lib/financeiro/lista-pagar";
@@ -303,7 +303,9 @@ function ExtratoTela(p: ExtratoViewProps) {
     if (!s) return <span className="text-ink-subtle">{ROTULO_SITUACAO_EXTRATO.SALDO_INICIAL}</span>;
     return (
       <span className="inline-flex items-center gap-1.5">
-        <span className={cn("inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", s.classe)} data-situacao={l.situacao}>{s.label}</span>
+        <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", s.classe)} data-situacao={l.situacao}>
+          {s.label}{(l.situacao === "RECEBIDO" || l.situacao === "PAGO") && <Check className="w-3 h-3" aria-hidden data-quitada />}
+        </span>
         {l.conciliada && <span title="Conciliado com o extrato do banco" aria-label="Conciliado com o extrato do banco" data-conciliada><Link2 className="w-3.5 h-3.5 text-primary-600" aria-hidden /></span>}
       </span>
     );
