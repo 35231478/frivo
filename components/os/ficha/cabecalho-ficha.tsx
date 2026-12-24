@@ -149,7 +149,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
   const equipamentosDaOs = [...new Set((os.atividades ?? []).flatMap((a: any) => (a.equipamentos ?? []).map((e: any) => e.equipamentoId)))].slice(0, 60) as string[];
   const hrefDuplicar = `/ordens/nova?${new URLSearchParams({
     clienteId: os.clienteId, ...(os.unidadeId && { unidadeId: os.unidadeId }), ...(os.descricao && { descricao: String(os.descricao).slice(0, 1500) }), prioridade: os.prioridade,
-    ...(primeira?.tipoOs?.id && { tipoOsId: primeira.tipoOs.id }), ...(equipamentosDaOs.length && { equipamentoIds: equipamentosDaOs.join(",") }),
+    ...((primeira?.tipoOs?.id ?? os.tipoOsId) && { tipoOsId: primeira?.tipoOs?.id ?? os.tipoOsId }), ...(equipamentosDaOs.length && { equipamentoIds: equipamentosDaOs.join(",") }),
   })}`;
   const atualizadoEm = os.atualizadoEm ? formatarDataHora(os.atualizadoEm) : null;
   // No painel por cima da lista (parte 1b), o X fecha: no celular no lugar da seta de voltar, no computador no canto
